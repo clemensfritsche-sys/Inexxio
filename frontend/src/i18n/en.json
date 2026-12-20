@@ -323,5 +323,15 @@
   "Mit Ihrem Namen nehmen Sie die Offerte {nr} über {betrag} an.": "By entering your name, you accept quotation {nr} for {betrag}.",
   "Gültig bis {tag}.": "Valid until {tag}.",
   "Ihr Name": "Your name",
-  "Offerte annehmen": "Accept quotation"
+  "Offerte annehmen": "Accept quotation",
+  "Abgelehnt von {name} am {tag}": "Declined by {name} on {tag}",
+  "Preis": "Price",
+  "Termin": "Timing",
+  "Anderer Anbieter": "Another supplier",
+  "Verschoben": "Postponed",
+  "Anderer Grund": "Other reason",
+  "Offerte ablehnen": "Decline quotation",
+  "Schade. Wenn Sie mögen, sagen Sie uns warum – freiwillig.": "A pity. If you like, tell us why – it is optional.",
+  "Grund": "Reason",
+  "Ein Satz dazu (freiwillig)": "A sentence about it (optional)"
 }

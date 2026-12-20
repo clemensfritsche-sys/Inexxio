@@ -11,7 +11,7 @@ from app.domain import competences, gates, template
 from app.domain.errors import Forbidden, Invalid
 from app.services import objects, orders, record_labels, templates
 
-AT_END = {"end": {"invoice": "at_end"}}
+AT_END = {"billing": "at_end"}
 
 
 @pytest.fixture
@@ -28,7 +28,7 @@ def test_versions_count_from_one_per_thing_and_read_as_nr_dash_n(db, builder, re
     """R3 + R4: die erste Fassung ist «-1», die nächste «-2» – je Vorlage für sich."""
     other = templates.create(db, builder, "Montage")
     one = templates.release(db, builder, regie, AT_END, "Erste Fassung")
-    two = templates.release(db, builder, regie, {"end": {"invoice": "none"}}, "Ohne Rechnung")
+    two = templates.release(db, builder, regie, {"billing": "none"}, "Ohne Rechnung")
     first_other = templates.release(db, builder, other, AT_END, "Erste")
     assert (one.n, two.n, first_other.n) == (1, 2, 1)
     assert objects.version_nr(regie.object_id, two.n) == f"{regie.object_id:09d}-2"
@@ -75,7 +75,7 @@ def test_an_order_keeps_its_version(db, builder, regie, make_person, own_company
     lea = make_person()
     order = orders.create(db, builder, {"template": regie.object_id, "party": lea.object_id,
                                         "company": own_company.object_id, "title": "Kran Halle 2"})
-    newer = templates.release(db, builder, regie, {"end": {"invoice": "none"}}, "Ohne Rechnung")
+    newer = templates.release(db, builder, regie, {"billing": "none"}, "Ohne Rechnung")
     version, _ = orders.version_of(db, order)
     assert version.n == 1 and template.invoices_at_end(version.content)
     with pytest.raises(DBAPIError):
@@ -131,7 +131,7 @@ def test_the_routes_show_the_lock_and_the_version_nr(db, builder, make_person, o
         o = c.post("/api/v1/erp/orders", json={"template": t["object_id"], "party": staff.object_id,
                                                 "company": own_company.object_id,
                                                 "due": "2027-01-31"}).json()
-        assert o["version_nr"] == f"{t['object_id']:09d}-1" and o["invoices_at_end"] is True
+        assert o["version_nr"] == f"{t['object_id']:09d}-1" and o["billing"] == "at_end"
         assert o["version"] == 1 and "branch" not in o
         assert c.get(f"/api/v1/erp/objects/{o['object_id']}").json()["object_type"] == "order"
         who["me"] = staff

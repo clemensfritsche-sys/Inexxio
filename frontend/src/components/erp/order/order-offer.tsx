@@ -2,14 +2,14 @@
 
 import { useState, type ReactNode } from 'react';
 import {
-  Check, CircleDollarSign, Eye, FilePlus, FileSignature, HandCoins, Handshake, House, Layers, Send, UserRound,
+  Ban, Check, CircleDollarSign, Eye, FilePlus, FileSignature, HandCoins, Handshake, House, Layers, Send, UserRound,
   type LucideIcon,
 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
-import { day, today } from '@/lib/when';
+import { day, dayWritten, today } from '@/lib/when';
 import { formatAmount } from '@/lib/utils';
 import { ACCEPT_WAYS, OWNERSHIP, type Ownership } from '@/lib/vocab';
 import { PAPER_WORDS } from '@/lib/mail-draft';
@@ -43,6 +43,11 @@ const refusalOf = (e: unknown, fallback: string): Refusal =>
 /** Ein Tag in `n` Tagen als «JJJJ-MM-TT» – «gültig bis» ist vorbelegt mit heute + 30. */
 const inDays = (n: number) => today(new Date(Date.now() + n * 86_400_000));
 const OFFER_DAYS = 30;
+/** Die Knöpfe neben «gültig bis» (D3) – in so vielen Tagen. */
+const VALID_DAYS = [14, 30, 60] as const;
+
+/** Verlangt die Fassung eine Offerte (Verrechnung «Offerte → …», D1)? */
+const needsOffer = (money: Money) => money.billing === 'offer' || money.billing === 'deposit';
 
 const ROW = { display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' } as const;
 const FORM = { display: 'flex', flexDirection: 'column', gap: 12, padding: '12px 0', borderTop: '1px solid var(--border-1)' } as const;
@@ -50,9 +55,9 @@ const GRID = { display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, 
 
 // ─── Die Stufen ──────────────────────────────────────────────────────────────
 
-/** Gilt die Stufe des Belegs mit Offerte? Sonst gibt es keine Leiste (Fassung «Nichts vorher», ohne Offerte). */
+/** Gilt die Stufe des Belegs mit Offerte? Sonst gibt es keine Leiste (Verrechnung ohne Offerte, keine gestellt). */
 export function withOffer(money: Money): boolean {
-  return money.money_before !== 'nothing' || !!money.offers?.length || !!money.acceptance;
+  return needsOffer(money) || !!money.offers?.length || !!money.acceptance;
 }
 
 /**
@@ -91,6 +96,7 @@ export function MoneyStages({ money }: { money: Money }) {
 const OFFER_STATE: Record<string, { word: string; color: string }> = {
   open: { word: 'gilt', color: 'var(--warning)' },
   accepted: { word: 'angenommen', color: 'var(--success)' },
+  rejected: { word: 'abgelehnt', color: 'var(--danger)' },
   superseded: { word: 'ersetzt', color: 'var(--fg-4)' },
   changed: { word: 'gilt nicht mehr', color: 'var(--danger)' },
   expired: { word: 'abgelaufen', color: 'var(--danger)' },
@@ -111,7 +117,7 @@ export function OfferList({ money }: { money: Money }) {
             <LedgerRow
               ident={<>Offerte <ObjId value={o.document_object_id} mono={false} /></>}
               // Der Zustand schrumpft nie (Platz des Datums); «gültig bis» gibt am Handy zuerst nach.
-              meta={`gültig bis ${day(o.valid_until)}`}
+              meta={`gültig bis ${day(o.valid_until)}${o.deposit ? ` · Anzahlung ${money.currency} ${formatAmount(o.deposit)}` : ''}`}
               date={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 <StatusDot color={st.color} />{st.word}</span>}
               amount={<span style={o.current ? undefined : { color: 'var(--fg-4)' }}>
@@ -119,6 +125,13 @@ export function OfferList({ money }: { money: Money }) {
           </div>
         );
       })}
+      {offers.filter((o) => o.rejection).map((o) => (
+        <div key={`r${o.number}`} style={{ fontSize: 13, color: 'var(--fg-2)' }}>
+          <Ban size={15} style={{ color: 'var(--danger)', display: 'inline', verticalAlign: '-2px', marginRight: 8 }} aria-hidden />
+          Abgelehnt von <strong style={{ color: 'var(--fg-1)' }}>{o.rejection!.name}</strong> am {day(o.rejection!.at)}
+          {' '}{o.rejection!.via_word} · Offerte {o.number}{o.rejection!.words ? ` · ${o.rejection!.words}` : ''}
+        </div>
+      ))}
       {yes && (
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap', fontSize: 13, color: 'var(--fg-2)' }}>
           <span style={{ flex: '1 1 0', minWidth: 0 }}>
@@ -185,11 +198,11 @@ export function OwnershipChoice({ order, money }: { order: number; money: Money 
 
 // ─── Der Hauptknopf je Stufe und die leisen Knöpfe ───────────────────────────
 
-type Open = 'offer' | 'accept' | 'deposit' | 'partial' | null;
+type Open = 'offer' | 'accept' | 'reject' | 'deposit' | 'partial' | null;
 
 /**
  * **Was als Nächstes kommt** – nach `next`: «Offerte stellen» (mit «gültig bis»), «Zusage erfassen»,
- * «Anzahlungsrechnung stellen» (vorbelegt mit dem Anteil der Fassung). «Rechnung stellen» baut
+ * «Anzahlungsrechnung stellen» (vorbelegt mit der Anzahlung der Offerte), dazu «Ablehnung erfassen» (D5). «Rechnung stellen» baut
  * `order-money.Issue` und kommt als `invoice` herein – verdeckt, solange ein anderes Papier offen ist. Daneben leise: «Neue Offerte», «Anzahlung», «Teilrechnung» – nur solange der
  * Beleg nicht verrechnet ist; was nicht geht, sagt im Hover warum.
  */
@@ -203,7 +216,7 @@ export function OfferSteps({ order, money, invoice }: { order: Order; money: Mon
   const final = money.stage === 'invoiced';
   const latest = money.offers?.find((o) => o.current);
   // Die Fassung verlangt eine Offerte, sie geht aber noch nicht (`next` leer): das Schloss mit dem Satz.
-  const offerLock = !final && !money.acceptance && !money.may_offer && money.money_before !== 'nothing'
+  const offerLock = !final && !money.acceptance && !money.may_offer && needsOffer(money)
     && (next === 'offer' || next == null) ? money.why_offer ?? null : null;
   const quiet = (o: 'offer' | 'deposit' | 'partial', label: string, Icon: LucideIcon, may: boolean, why?: string | null) => (
     <span data-tip={may ? undefined : why ?? undefined} className="inline-flex">
@@ -220,6 +233,10 @@ export function OfferSteps({ order, money, invoice }: { order: Order; money: Mon
             <button type="button" className="erp-actbtn erp-actbtn-main" aria-pressed={shown === 'accept'}
               onClick={() => toggle('accept')}><FileSignature size={14} /> Zusage erfassen</button>
           )}
+          {money.may_reject && (
+            <button type="button" className="erp-actbtn" aria-pressed={shown === 'reject'}
+              onClick={() => toggle('reject')}><Ban size={14} /> Ablehnung erfassen</button>
+          )}
         </div>
       )}
       {offerLock && <GateLock sentence={offerLock} />}
@@ -231,8 +248,9 @@ export function OfferSteps({ order, money, invoice }: { order: Order; money: Mon
           {quiet('partial', PAPER_WORDS.partial, CircleDollarSign, money.may_partial, money.why_partial)}
         </div>
       )}
-      {shown === 'offer' && money.may_offer && <OfferForm order={order} main={main === 'offer'} />}
+      {shown === 'offer' && money.may_offer && <OfferForm order={order} money={money} main={main === 'offer'} />}
       {shown === 'accept' && money.may_accept && <AcceptForm order={order} onDone={() => setOpen(null)} />}
+      {shown === 'reject' && money.may_reject && <RejectForm order={order} money={money} onDone={() => setOpen(null)} />}
       {shown === 'deposit' && money.may_deposit && <PartForm order={order} money={money} kind="deposit" main={main === 'deposit'} />}
       {shown === 'partial' && money.may_partial && <PartForm order={order} money={money} kind="partial" main={false} />}
       {/* Die Schlussrechnung steht da, solange kein anderes Papier offen ist – nie zwei Formulare übereinander. */}
@@ -280,15 +298,22 @@ export function PreviewSheet({ word, html, onClose }: { word: string; html: stri
   );
 }
 
-/** **Offerte stellen** – «gültig bis» (vorbelegt heute + 30), Vorschau, per Mail oder ohne. */
-function OfferForm({ order, main }: { order: Order; main: boolean }) {
+/**
+ * **Offerte stellen** – «gültig bis» mit den Knöpfen 14 · 30 · 60 Tage und dem ausgeschriebenen Datum (D3),
+ * bei der Verrechnung mit Anzahlung die Anzahlung (D4: vorbelegt mit dem Anteil der Fassung, wahlweise ein
+ * Betrag); Vorschau, per Mail oder ohne.
+ */
+function OfferForm({ order, money, main }: { order: Order; money: Money; main: boolean }) {
   const qc = useQueryClient();
   const [until, setUntil] = useState(() => inDays(OFFER_DAYS));
+  const deposit = useDepositShare(money.billing === 'deposit' ? money.offer_deposit_percent ?? null : null, null);
   const [paper, setPaper] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<Refusal>(null);
   const { busy, run } = useAction('Nicht gestellt.');
   const mail = useOfferPaper(order);
-  const body = { valid_until: until || null };
+  const withDeposit = money.billing === 'deposit';
+  const share = withDeposit ? deposit.share : { percent: null, amount: null };
+  const body = { valid_until: until || null, deposit_percent: share.percent, deposit_amount: share.amount };
   const fail = (e: unknown) => setRefusal(refusalOf(e, 'Nicht gestellt.'));
   const look = async () => {
     setRefusal(null);
@@ -300,17 +325,114 @@ function OfferForm({ order, main }: { order: Order; main: boolean }) {
     const res = await run(() => api.issueOffer(order.object_id, body), fail);
     if (res) qc.setQueryData(qk.orderMoney(order.object_id), res);
   };
+  const own = ['valid_until', 'deposit_percent', 'deposit_amount'];
   return (
     <div style={FORM}>
-      <div style={GRID}>
-        <DayField name="valid_until" label="Gültig bis" value={until} onChange={setUntil} min={today()}
-          error={refusal?.field === 'valid_until' ? refusal.msg : null}
-          info="Bis dahin lässt sich die Offerte über ihren Link annehmen; danach meldet sich «Offerte nachfassen»." />
+      <div style={{ display: 'flex', gap: 12, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+        <div style={{ width: 160 }}>
+          <DayField name="valid_until" label="Gültig bis" value={until} onChange={setUntil} min={today()}
+            error={refusal?.field === 'valid_until' ? refusal.msg : null}
+            info="Bis dahin lässt sich die Offerte über ihren Link annehmen oder ablehnen; danach meldet sich «Offerte nachfassen»." />
+        </div>
+        <div style={ROW} role="group" aria-label="Gültig für">
+          {VALID_DAYS.map((n) => (
+            <button key={n} type="button" className="erp-actbtn" aria-pressed={until === inDays(n)}
+              onClick={() => setUntil(inDays(n))}>{n} Tage</button>
+          ))}
+        </div>
+        {until && <Quiet>{dayWritten(until)}</Quiet>}
       </div>
+      {withDeposit && (
+        <DepositShare word="Anzahlung" state={deposit} currency={money.currency} refusal={refusal}
+          percentField="deposit_percent" amountField="deposit_amount"
+          info={money.offer_deposit_percent != null ? `Aus der Fassung: ${money.offer_deposit_percent} %.` : undefined} />
+      )}
       <PaperButtons word={PAPER_WORDS.offer} main={main} busy={busy}
-        onMail={() => mail({ paper: 'offer', valid_until: until })} onLook={() => void look()} onIssue={() => void issue()} />
-      {refusal && refusal.field !== 'valid_until' && <ErrorText msg={refusal.msg} />}
+        onMail={() => mail({ paper: 'offer', valid_until: until, percent: share.percent, amount: share.amount })}
+        onLook={() => void look()} onIssue={() => void issue()} />
+      {refusal && !own.includes(refusal.field ?? '') && <ErrorText msg={refusal.msg} />}
       {paper !== null && <PreviewSheet word={PAPER_WORDS.offer} html={paper} onClose={() => setPaper(null)} />}
+    </div>
+  );
+}
+
+/** Ein Anteil am Total: Prozent ODER Betrag brutto – der Zustand der beiden Felder. */
+function useDepositShare(percentPreset: number | null, amountPreset: string | null) {
+  const [mode, setMode] = useState<string>(amountPreset != null ? 'amount' : 'percent');
+  const [percent, setPercent] = useState(percentPreset != null ? String(percentPreset) : '');
+  const [amount, setAmount] = useState(amountPreset ?? '');
+  const share = mode === 'percent'
+    ? { percent: percent.trim() ? Number(percent) : null, amount: null }
+    : { percent: null, amount: amount.trim() || null };
+  const empty = mode === 'percent' ? !percent.trim() : !amount.trim();
+  return { mode, setMode, percent, setPercent, amount, setAmount, share, empty };
+}
+type DepositState = ReturnType<typeof useDepositShare>;
+
+/** Die Wahl Prozent · Betrag und das eine Feld – für die Offerte (D4) und die Anzahlungs- bzw. Teilrechnung. */
+function DepositShare({ word, state, currency, refusal, percentField, amountField, info, amountInfo }: {
+  word: string; state: DepositState; currency: string; refusal: Refusal;
+  percentField: string; amountField: string; info?: string; amountInfo?: string;
+}) {
+  const at = (f: string) => (refusal?.field === f ? refusal.msg : null);
+  return (
+    <>
+      <div style={{ maxWidth: 260 }}><Segmented value={state.mode} onChange={state.setMode} options={SHARE} /></div>
+      <div style={GRID}>
+        {state.mode === 'percent'
+          ? <Field name={percentField} label={`${word} (%)`} value={state.percent} onChange={state.setPercent} decimals={0}
+              required error={at(percentField)} info={`${info ? `${info} ` : ''}Ganze Zahl 1–100 – vom Total brutto.`} />
+          : <Field name={amountField} label={`${word} brutto (${currency})`} value={state.amount} onChange={state.setAmount}
+              decimals={2} required error={at(amountField)} info={amountInfo ?? 'Höchstens das Total; verteilt nach den Sätzen.'} />}
+      </div>
+    </>
+  );
+}
+
+const REJECT_ORDER = ['price', 'date', 'competitor', 'postponed', 'other'];
+
+/**
+ * **Ablehnung erfassen** (D5) – wer (vorbelegt die Partei), wie (Mail · Telefon · Brief · vor Ort), der
+ * Grund freiwillig (die Gründe vom Server) und ein Satz dazu. Genau einmal je Offerte; der Auftrag bleibt.
+ */
+function RejectForm({ order, money, onDone }: { order: Order; money: Money; onDone: () => void }) {
+  const qc = useQueryClient();
+  const [name, setName] = useState(order.party.name ?? '');
+  const [via, setVia] = useState<string>('');
+  const [reason, setReason] = useState<string>('');
+  const [note, setNote] = useState('');
+  const [refusal, setRefusal] = useState<Refusal>(null);
+  const { busy, run } = useAction('Nicht erfasst.');
+  const at = (f: string) => (refusal?.field === f ? refusal.msg : null);
+  const words = money.reject_reasons ?? {};
+  const reasons = REJECT_ORDER.filter((k) => k in words).map((value) => ({ value, label: words[value] }));
+  const save = async () => {
+    setRefusal(null);
+    const res = await run(() => api.rejectOffer(order.object_id, {
+      name: name.trim(), via: via as Via, reason: (reason || null) as Reason | null, note: note.trim() || null,
+    }), (e) => setRefusal(refusalOf(e, 'Nicht erfasst.')));
+    if (res) { qc.setQueryData(qk.orderMoney(order.object_id), res); onDone(); }
+  };
+  return (
+    <div style={FORM}>
+      <Field name="name" label="Wer hat abgelehnt" value={name} onChange={setName} maxLength={200} required error={at('name')} />
+      <div>
+        <Label missing={!via}>Wie</Label>
+        <Segmented value={via} onChange={setVia} options={HAND_WAYS} />
+        {at('via') && <ErrorText msg={at('via')!} />}
+      </div>
+      <div>
+        <Label>Grund (freiwillig)</Label>
+        <Segmented value={reason} onChange={(v) => setReason(v === reason ? '' : v)} options={reasons} />
+      </div>
+      <Field name="note" label="Ein Satz dazu (freiwillig)" value={note} onChange={setNote} maxLength={500} rows={2}
+        error={at('note')} />
+      {refusal && !['name', 'via', 'note'].includes(refusal.field ?? '') && <ErrorText msg={refusal.msg} />}
+      <div style={ROW}>
+        <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy || !name.trim() || !via}
+          onClick={() => void save()}><Ban size={14} /> Ablehnung festhalten</button>
+        <button type="button" className="erp-actbtn" onClick={onDone}>Zurück</button>
+      </div>
     </div>
   );
 }
@@ -318,6 +440,7 @@ function OfferForm({ order, main }: { order: Order; main: boolean }) {
 /** Die Wege einer Zusage von Hand – «über den Link» kommt nur von `/dokument`. */
 const HAND_WAYS = Object.entries(ACCEPT_WAYS).filter(([k]) => k !== 'link').map(([value, label]) => ({ value, label }));
 type Via = 'mail' | 'phone' | 'letter' | 'site';
+type Reason = 'price' | 'date' | 'competitor' | 'postponed' | 'other';
 
 interface Choice { object_id: number; name: string }
 const findPeople = (q: string): Promise<Choice[]> => api.searchPeople(q)
@@ -398,29 +521,26 @@ const SHARE = [{ value: 'percent', label: 'Prozent' }, { value: 'amount', label:
 
 /**
  * **Anzahlungs- oder Teilrechnung** – ein Anteil des Totals: Prozent ODER Betrag (brutto), bei der
- * Anzahlung vorbelegt mit dem Anteil der Fassung; die Teilrechnung nennt ihren Leistungszeitraum.
+ * Anzahlung vorbelegt mit der Anzahlung der angenommenen Offerte (D4); die Teilrechnung nennt ihren Leistungszeitraum.
  * Was noch zu stellen ist, steht dabei (`billable`).
  */
 function PartForm({ order, money, kind, main }: {
   order: Order; money: Money; kind: 'deposit' | 'partial'; main: boolean;
 }) {
   const qc = useQueryClient();
+  // Die Anzahlung übernimmt die der angenommenen Offerte (D4) – Prozent oder Betrag, änderbar.
   const preset = kind === 'deposit' ? money.deposit_percent ?? null : null;
-  const [mode, setMode] = useState<string>('percent');
-  const [percent, setPercent] = useState(preset != null ? String(preset) : '');
-  const [amount, setAmount] = useState('');
+  const amountPreset = kind === 'deposit' ? money.deposit_amount ?? null : null;
+  const state = useDepositShare(preset, amountPreset);
   const [service, setService] = useState<Service>({ service_from: '', service_to: '' });
   const [paper, setPaper] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<Refusal>(null);
   const { busy, run } = useAction('Nicht gestellt.');
   const mail = useOfferPaper(order);
   const word = PAPER_WORDS[kind];
-  const share = mode === 'percent'
-    ? { percent: percent.trim() ? Number(percent) : null, amount: null }
-    : { percent: null, amount: amount.trim() || null };
+  const { share, empty } = state;
   const body = { ...share, ...(kind === 'partial' ? serviceBody(service) : { service_from: null, service_to: null }) };
   const fail = (e: unknown) => setRefusal(refusalOf(e, 'Nicht gestellt.'));
-  const at = (f: string) => (refusal?.field === f ? refusal.msg : null);
   const look = async () => {
     setRefusal(null);
     const res = await run(() => api.partPreview(order.object_id, kind, body), fail);
@@ -432,7 +552,6 @@ function PartForm({ order, money, kind, main }: {
     const res = await run(() => api.issuePart(order.object_id, kind, body), fail);
     if (res) void qc.invalidateQueries({ queryKey: qk.orderMoney(order.object_id) });
   };
-  const empty = mode === 'percent' ? !percent.trim() : !amount.trim();
   return (
     <div style={FORM}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap', fontSize: 13, color: 'var(--fg-3)' }}>
@@ -441,14 +560,10 @@ function PartForm({ order, money, kind, main }: {
         <span>von</span>
         <Amount value={money.gross} currency={money.currency} weight={500} />
       </div>
-      <div style={{ maxWidth: 260 }}><Segmented value={mode} onChange={setMode} options={SHARE} /></div>
-      <div style={GRID}>
-        {mode === 'percent'
-          ? <Field name="percent" label="Anteil (%)" value={percent} onChange={setPercent} decimals={0} required
-              error={at('percent')} info={preset != null ? `Aus der Fassung: ${preset} %. Ganze Zahl 1–100.` : 'Ganze Zahl 1–100 – vom Total brutto.'} />
-          : <Field name="amount" label={`Betrag brutto (${money.currency})`} value={amount} onChange={setAmount} decimals={2} required
-              error={at('amount')} info={`Höchstens ${money.currency} ${formatAmount(money.billable)}; verteilt nach den Sätzen.`} />}
-      </div>
+      <DepositShare word="Anteil" state={state} currency={money.currency} refusal={refusal}
+        percentField="percent" amountField="amount"
+        info={preset != null || amountPreset != null ? 'Aus der Offerte.' : undefined}
+        amountInfo={`Höchstens ${money.currency} ${formatAmount(money.billable)}; verteilt nach den Sätzen.`} />
       {kind === 'partial' && <ServiceDate service={service} setService={setService} />}
       {empty ? <Quiet>Zuerst den Anteil angeben.</Quiet> : (
         <PaperButtons word={word} main={main} busy={busy}

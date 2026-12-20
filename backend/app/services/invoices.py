@@ -604,17 +604,19 @@ def part_problem(db: Session, order: Order, voucher: Optional[Voucher], kind: st
     rows = beleg.lines_of(db, voucher)
     if voucher is None or not rows:
         return f"Der Auftrag {nr} hat keine Position – eine Rechnung braucht mindestens eine."
-    problem = _common_problem(db, order, voucher, rows, day, service)
+    content = beleg.content_of(db, order)
+    problem = gates.check("T7", content, [beleg.line_dict(ln) for ln in rows]) or \
+        _common_problem(db, order, voucher, rows, day, service)
     if problem:
         return problem
     from . import offers
-    before = tpl.money_before(beleg.content_of(db, order))
+    before = tpl.money_before(content)
     if offers.acceptance_of(db, voucher) is None and (kind == money.DEPOSIT or before != "nothing"):
         return f"Eine {word} kommt nach der Zusage – zuerst die Offerte annehmen lassen."
     if kind == money.PARTIAL and before == tpl.DEPOSIT and not any(
             e.kind == money.DEPOSIT for e in beleg.billed(db, voucher)):
-        return ("Bei «Offerte, Zusage und Anzahlung» ist die erste Rechnung nach der Zusage die Anzahlung "
-                "– zuerst die Anzahlungsrechnung stellen.")
+        return (f"Bei «{tpl.WORDS['billing'][tpl.DEPOSIT]}» ist die erste Rechnung nach der Zusage die "
+                "Anzahlung – zuerst die Anzahlungsrechnung stellen.")
     if billable(db, voucher) <= 0:
         return f"Am Auftrag {nr} ist das ganze Total schon gestellt."
     return switch_problem(db, voucher, rows, _span(service, day)[1], word)
@@ -640,14 +642,17 @@ def _part_draft(db: Session, order_nr: int, kind: str, data: Any) -> Part:
     service = data if kind == money.PARTIAL else ServiceIn()
     why = part_problem(db, order, voucher, kind, day, service)
     if why:
-        _part_refuse(db, voucher, kind, why, day, service)
+        _part_refuse(db, order, voucher, kind, why, day, service)
     assert voucher is not None
     first, last = _span(service, day)
     split = payments.positions(db, voucher, last)
     total = Decimal(money.totals(split, voucher.currency)["gross"])
     amount = payments.amount_of(data.amount) if getattr(data, "amount", None) else None
+    percent = data.percent
+    if kind == money.DEPOSIT and percent is None and amount is None:      # die Anzahlung der Offerte (D4)
+        percent, amount = offers.deposit_of(db, order, voucher)
     before = earlier(db, voucher)
-    gross = money.part_amount(total, total - billable(db, voucher), percent=data.percent,
+    gross = money.part_amount(total, total - billable(db, voucher), percent=percent,
                               amount=amount, currency=voucher.currency)
     had: dict[str, tuple[Decimal, Decimal]] = {}
     for e in before:
@@ -659,18 +664,20 @@ def _part_draft(db: Session, order_nr: int, kind: str, data: Any) -> Part:
     return Part(order=order, voucher=voucher, kind=kind, bill=beleg.billing(db, order),
                 rows=rows, total=total, gross=gross, doc_date=day,
                 service_from=service.service_from, service_to=service.service_to,
-                percent=data.percent, offer=offers.number_of(db, current.offer_id) if current else None,
+                percent=percent, offer=offers.number_of(db, current.offer_id) if current else None,
                 received=credited(db, voucher, gross))
 
 
-def _part_refuse(db: Session, voucher: Optional[Voucher], kind: str, why: str, day: date,
-                 service: ServiceIn) -> None:
-    """Die Abweisung einer Anzahlungs- bzw. Teilrechnung – mit Code bzw. Feld, wo es eins gibt."""
+def _part_refuse(db: Session, order: Order, voucher: Optional[Voucher], kind: str, why: str,
+                 day: date, service: ServiceIn) -> None:
+    """Die Abweisung einer Anzahlungs- bzw. Teilrechnung – mit Code bzw. Feld, wo es eins gibt (T7 mit
+    seinem Code ``gate_T7``)."""
     beleg.assert_not_cancelled(db, None, voucher)
     if beleg.issued(db, voucher):
         raise Conflict(why, code="issued")
     if voucher is not None:
         rows = beleg.lines_of(db, voucher)
+        gates.require("T7", beleg.content_of(db, order), [beleg.line_dict(ln) for ln in rows])
         if money.ownership_problem((ln.kind for ln in rows), voucher.ownership) == why:
             raise Invalid(why, field="ownership")
         if rows and why == switch_problem(db, voucher, rows, _span(service, day)[1],

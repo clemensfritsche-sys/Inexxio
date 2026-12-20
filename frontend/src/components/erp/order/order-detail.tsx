@@ -6,7 +6,7 @@ import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { orderName } from '@/lib/record-name';
 import { useAutosaveValue } from '@/lib/use-autosave';
-import { day, when } from '@/lib/when';
+import { day, NOTHING, when } from '@/lib/when';
 import { TEMPLATE_WORDS } from '@/lib/vocab';
 import { Card, DetailBody, DetailHeader, ReadField, RecordPane, jumpToPart } from '@/components/erp/detail-frame';
 import { HistoryCard } from '@/components/erp/history';
@@ -77,7 +77,8 @@ function OrderPage({ order, onBack }: { order: Order; onBack: () => void }) {
                 <ObjId value={order.template.object_id} label={order.version_nr} />
                 {order.template.name && <span style={{ marginLeft: 8 }}>{order.template.name}</span>}
               </>} />
-              <ReadField label="Schluss" value={TEMPLATE_WORDS.invoice[order.invoices_at_end ? 'at_end' : 'none']} />
+              <ReadField label="Verrechnung" value={order.billing && order.billing in TEMPLATE_WORDS.billing
+                ? TEMPLATE_WORDS.billing[order.billing as keyof typeof TEMPLATE_WORDS.billing] : NOTHING} />
             </div>
           </Card>
           <Card title="Kunde" jump info="Wer bestellt – immer eine Person; mit Firma: für die Firma oder privat.">
@@ -113,8 +114,8 @@ const MAIN_WORD = {
 
 /**
  * **Der eine Hauptknopf** (Zielbild 7.1 Nr. 4, R44) – nach der Stufe des Geldes (`next`): «Offerte
- * stellen» · «Zusage erfassen» · «Anzahlungsrechnung stellen» · «Rechnung stellen» (diese nur bei
- * `invoices_at_end`). Die Rechnung und die Anzahlung (mit dem Anteil der Fassung) öffnen gleich die
+ * stellen» · «Zusage erfassen» · «Anzahlungsrechnung stellen» · «Rechnung stellen» (nie bei der
+ * Verrechnung «Keine Rechnung», T7). Die Rechnung und die Anzahlung (mit der Anzahlung der Offerte) öffnen gleich die
  * Mail an die Partei; sonst – und wenn es noch nicht geht – führt er zum Abschnitt «Geld», wo Form
  * bzw. Schloss mit Satz stehen (der Satz auch hier im Hover).
  */
@@ -123,11 +124,11 @@ function MainButton({ order }: { order: Order }) {
   const offer = useOfferPaper(order);
   const next = money?.next;
   if (!money || !next || !(next in MAIN_WORD)) return null;
-  if (next === 'invoice' && !order.invoices_at_end) return null;
+  if (next === 'invoice' && order.billing === 'none') return null;
   const key = next as keyof typeof MAIN_WORD;
   const direct = key === 'invoice' ? (money.may_issue ? () => offer() : null)
-    : key === 'deposit' && money.may_deposit && money.deposit_percent != null
-      ? () => offer({ paper: 'deposit', percent: money.deposit_percent }) : null;
+    : key === 'deposit' && money.may_deposit && (money.deposit_percent != null || money.deposit_amount != null)
+      ? () => offer({ paper: 'deposit', percent: money.deposit_percent ?? null, amount: money.deposit_amount ?? null }) : null;
   const why = key === 'invoice' ? money.why : key === 'offer' ? money.why_offer
     : key === 'deposit' ? money.why_deposit : money.why_accept;
   const may = key === 'invoice' ? money.may_issue : key === 'offer' ? money.may_offer

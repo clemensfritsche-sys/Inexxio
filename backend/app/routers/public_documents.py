@@ -17,7 +17,7 @@ from ..core.auth import maybe_user
 from ..core.database import DB
 from ..models import Document, UserProfile
 from ..schemas.documents import DeclineIn, PayIn, PayOut, PayStateOut, PublicMail, SignIn
-from ..schemas.money import AcceptLinkIn
+from ..schemas.money import AcceptLinkIn, RejectLinkIn
 from ..services import log, mail_link, offers, people, signing, stripe_pay, visitor
 from ..domain.errors import NotFound, TooMany
 
@@ -132,5 +132,22 @@ def accept(token: str, nr: int, data: AcceptLinkIn, db: Session = DB,
     if not visitor.allow_all("accept"):            # … und zählt nicht über alle Links
         raise TooMany(busy)
     offers.accept_by_link(db, seen.doc(nr), name=data.name, person=seen.person)
+    db.flush()
+    return _page(db, seen)
+
+
+@router.post("/{token}/{nr}/refuse", response_model=PublicMail, dependencies=[public("link")])
+def reject(token: str, nr: int, data: RejectLinkIn, db: Session = DB,
+           login: Optional[UserProfile] = LOGIN):
+    """**Offerte ablehnen** – mit dem eigenen Namen, der Grund freiwillig; genau einmal je Offerte, nie nach
+    der Zusage (``offers.reject_problem``). Bei uns wird daraus eine offene Nachricht."""
+    busy = "Zu viele Versuche in kurzer Zeit – bitte später noch einmal oder rufen Sie uns an."
+    if not visitor.allow_link("reject", token, ACCEPT_LIMIT):
+        raise TooMany(busy)
+    seen = _Seen(db, token, login)
+    if not visitor.allow_all("reject"):
+        raise TooMany(busy)
+    offers.reject_by_link(db, seen.doc(nr), name=data.name, person=seen.person, reason=data.reason,
+                          note=data.note)
     db.flush()
     return _page(db, seen)

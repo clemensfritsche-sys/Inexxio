@@ -3512,6 +3512,73 @@
         }
       }
     },
+    "/api/v1/public/document/{token}/{nr}/refuse": {
+      "post": {
+        "tags": [
+          "public"
+        ],
+        "summary": "Reject",
+        "description": "**Offerte ablehnen** – mit dem eigenen Namen, der Grund freiwillig; genau einmal je Offerte, nie nach\nder Zusage (``offers.reject_problem``). Bei uns wird daraus eine offene Nachricht.",
+        "operationId": "reject_api_v1_public_document__token___nr__refuse_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Token"
+            }
+          },
+          {
+            "name": "nr",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Nr"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectLinkIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicMail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/payments/webhook": {
       "post": {
         "tags": [
@@ -8823,6 +8890,64 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/AcceptIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/money/reject": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Offer Reject",
+        "description": "Die Ablehnung der aktuellen Offerte von Hand erfassen (wer, wie, der Grund freiwillig) – genau einmal je Offerte; danach keine Zusage zu ihr, der Auftrag bleibt.",
+        "operationId": "offer_reject_api_v1_erp_orders__object_id__money_reject_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectIn"
               }
             }
           }
@@ -15054,7 +15179,7 @@
               }
             ],
             "title": "Percent",
-            "description": "Der Anteil am Total in Prozent (ganze Zahl 1–100) – genau eins von `percent` und `amount`; bei einer Anzahlung ist der Anteil der Fassung vorbelegt."
+            "description": "Der Anteil am Total in Prozent (ganze Zahl 1–100) – genau eins von `percent` und `amount`; bei einer Anzahlung: beide leer = die Anzahlung der angenommenen Offerte (D4)."
           },
           "amount": {
             "anyOf": [
@@ -15086,7 +15211,7 @@
               "reminder"
             ],
             "title": "Paper",
-            "description": "Was die Mail freigibt: 'invoice' (Rechnung bzw. Schlussrechnung), 'offer' (Offerte, mit `valid_until`), 'deposit' (Anzahlungsrechnung) oder 'partial' (Teilrechnung) – die beiden mit `percent` oder `amount` –, 'credit' (Gutschrift, mit `credit`), 'cancel' (Storno – alle seine Papiere, mit `cancel`) oder 'reminder' (Mahnung, mit `reminder`).",
+            "description": "Was die Mail freigibt: 'invoice' (Rechnung bzw. Schlussrechnung), 'offer' (Offerte, mit `valid_until`; bei der Verrechnung mit Anzahlung nennen `percent` oder `amount` deren Anzahlung, leer = der Anteil der Fassung), 'deposit' (Anzahlungsrechnung; leer = die Anzahlung der angenommenen Offerte) oder 'partial' (Teilrechnung) – die beiden mit `percent` oder `amount` –, 'credit' (Gutschrift, mit `credit`), 'cancel' (Storno – alle seine Papiere, mit `cancel`) oder 'reminder' (Mahnung, mit `reminder`).",
             "default": "invoice"
           },
           "valid_until": {
@@ -16916,11 +17041,17 @@
             "title": "Work",
             "description": "Tor T2: das Schloss mit dem Satz (Wartet auf die Zusage · auf die Anzahlung …); leer = die Arbeit kann beginnen."
           },
-          "money_before": {
-            "type": "string",
-            "title": "Money Before",
-            "description": "Geld vor der Arbeit aus der Fassung.",
-            "default": "nothing"
+          "billing": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Billing",
+            "description": "Die Verrechnung aus der Fassung: 'none' · 'at_end' · 'offer' · 'deposit' (`domain/template`)."
           },
           "may_offer": {
             "type": "boolean",
@@ -16954,6 +17085,31 @@
             ],
             "title": "Why Accept"
           },
+          "may_reject": {
+            "type": "boolean",
+            "title": "May Reject",
+            "description": "«Ablehnung erfassen» geht (die aktuelle Offerte, D5).",
+            "default": false
+          },
+          "why_reject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why Reject"
+          },
+          "reject_reasons": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Reject Reasons",
+            "description": "Die Gründe einer Ablehnung: Schlüssel → Wort."
+          },
           "may_deposit": {
             "type": "boolean",
             "title": "May Deposit",
@@ -16980,7 +17136,31 @@
               }
             ],
             "title": "Deposit Percent",
-            "description": "Der Anteil der Anzahlung aus der Fassung (Vorbelegung)."
+            "description": "Die Anzahlung als Anteil – die der angenommenen Offerte, sonst der Fassung (Vorbelegung der Anzahlungsrechnung)."
+          },
+          "deposit_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deposit Amount",
+            "description": "Die Anzahlung als Betrag brutto – nennt die angenommene Offerte einen Betrag (Vorbelegung)."
+          },
+          "offer_deposit_percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offer Deposit Percent",
+            "description": "Der Anteil der Fassung – Vorbelegung der Anzahlung in «Offerte stellen»."
           },
           "may_partial": {
             "type": "boolean",
@@ -17397,11 +17577,38 @@
             ],
             "title": "Valid Until",
             "description": "Gültig bis (nicht vor heute); leer = heute + 30 Tage. Danach lässt sie sich nicht mehr annehmen, und es entsteht die Aufgabe «Offerte nachfassen»."
+          },
+          "deposit_percent": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deposit Percent",
+            "description": "Nur bei der Verrechnung «Offerte → Anzahlung → Schlussrechnung»: die Anzahlung als Anteil am Total in Prozent (ganze Zahl 1–100) – höchstens eins von `deposit_percent` und `deposit_amount`; beide leer = der Anteil der Fassung. Sonst leer lassen."
+          },
+          "deposit_amount": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deposit Amount",
+            "description": "Nur bei der Verrechnung mit Anzahlung: die Anzahlung als Betrag BRUTTO in CHF («3000.00», «3'000.00»), höchstens das Total – statt des Anteils."
           }
         },
         "type": "object",
         "title": "OfferIn",
-        "description": "**Was eine Offerte beim Freigeben braucht** – bis wann sie gilt."
+        "description": "**Was eine Offerte beim Freigeben braucht** – bis wann sie gilt und, bei der Verrechnung mit\nAnzahlung, die Anzahlung."
       },
       "OfferOut": {
         "properties": {
@@ -17427,7 +17634,7 @@
           "state": {
             "type": "string",
             "title": "State",
-            "description": "Ob sie sich annehmen lässt: 'open', 'accepted', 'superseded', 'changed', 'expired', 'cancelled' – 'open' = ja."
+            "description": "Ob sie sich annehmen lässt: 'open', 'accepted', 'rejected', 'superseded', 'changed', 'expired', 'cancelled' – 'open' = ja."
           },
           "why": {
             "anyOf": [
@@ -17445,6 +17652,41 @@
             "type": "boolean",
             "title": "Current",
             "description": "Die jüngste Offerte des Belegs (nur sie gilt)."
+          },
+          "deposit_percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deposit Percent",
+            "description": "Die Anzahlung, die sie nennt, als Anteil (%)."
+          },
+          "deposit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deposit",
+            "description": "Die Anzahlung, die sie nennt, brutto – leer = keine."
+          },
+          "rejection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RejectionOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Die Ablehnung – leer = nicht abgelehnt."
           }
         },
         "type": "object",
@@ -17897,10 +18139,17 @@
             "title": "Why Buyer",
             "description": "Warum nicht – der Satz (`money.buyer_problem`)."
           },
-          "invoices_at_end": {
-            "type": "boolean",
-            "title": "Invoices At End",
-            "description": "Stellt er am Schluss eine Rechnung (aus der Fassung; Hauptknopf «Rechnung stellen»)?"
+          "billing": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Billing",
+            "description": "Die Verrechnung aus seiner Fassung: 'none' (keine Rechnung) · 'at_end' (Rechnung am Schluss) · 'offer' (Offerte → Schlussrechnung) · 'deposit' (Offerte → Anzahlung → Schlussrechnung)."
           },
           "not_before": {
             "anyOf": [
@@ -17967,7 +18216,6 @@
           "version",
           "version_nr",
           "business",
-          "invoices_at_end",
           "created_at"
         ],
         "title": "OrderOut",
@@ -18285,7 +18533,7 @@
               }
             ],
             "title": "Percent",
-            "description": "Der Anteil am Total in Prozent (ganze Zahl 1–100) – genau eins von `percent` und `amount`; bei einer Anzahlung ist der Anteil der Fassung vorbelegt."
+            "description": "Der Anteil am Total in Prozent (ganze Zahl 1–100) – genau eins von `percent` und `amount`; bei einer Anzahlung: beide leer = die Anzahlung der angenommenen Offerte (D4)."
           },
           "amount": {
             "anyOf": [
@@ -19423,7 +19671,7 @@
           "state": {
             "type": "string",
             "title": "State",
-            "description": "'open' (annehmbar: Knopf «Offerte annehmen»), 'accepted', 'superseded' (eine neuere gilt), 'changed' (die Positionen sind seither geändert) oder 'expired' (abgelaufen)."
+            "description": "'open' (annehmbar: Knopf «Offerte annehmen»), 'accepted', 'rejected' (abgelehnt), 'superseded' (eine neuere gilt), 'changed' (die Positionen sind seither geändert), 'expired' (abgelaufen) oder 'cancelled' (storniert)."
           },
           "number": {
             "type": "string",
@@ -19482,6 +19730,45 @@
             ],
             "title": "Replaced By",
             "description": "Die neuere Offerte – nur bei 'superseded'."
+          },
+          "rejected_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejected By",
+            "description": "Abgelehnt von (Name) – nur bei 'rejected'."
+          },
+          "rejected_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejected At",
+            "description": "Abgelehnt am – nur bei 'rejected'."
+          },
+          "may_reject": {
+            "type": "boolean",
+            "title": "May Reject",
+            "description": "«Offerte ablehnen» geht (offen, abgelaufen oder verändert).",
+            "default": false
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Reasons",
+            "description": "Die Gründe einer Ablehnung (Schlüssel; die Wörter sagt die Seite in ihrer Sprache)."
           },
           "phone": {
             "anyOf": [
@@ -20305,6 +20592,194 @@
         ],
         "title": "RegistrationOut",
         "description": "Eine offene Anmeldung – EO (Militär, Vaterschaft), Suva (Unfall) oder Quellensteuer (Beginn\nder Pflicht, fällig nach 8 Tagen), nur für den Admin."
+      },
+      "RejectIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Wer abgelehnt hat – der Name, wie er gesagt oder geschrieben hat (1–200 Zeichen)."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "price",
+                  "date",
+                  "competitor",
+                  "postponed",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Der Grund (freiwillig): 'price' (Preis), 'date' (Termin), 'competitor' (anderer Anbieter), 'postponed' (verschoben), 'other' (anderer Grund)."
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "description": "Ein Satz dazu (freiwillig, höchstens 500 Zeichen)."
+          },
+          "person": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person",
+            "description": "Die Objektnummer der Person, die abgelehnt hat; leer = die Partei des Auftrags."
+          },
+          "via": {
+            "type": "string",
+            "enum": [
+              "mail",
+              "phone",
+              "letter",
+              "site"
+            ],
+            "title": "Via",
+            "description": "Wie: 'mail' (per Mail), 'phone' (am Telefon), 'letter' (per Brief), 'site' (vor Ort)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "via"
+        ],
+        "title": "RejectIn",
+        "description": "**Eine Ablehnung von Hand erfassen** – die Partei lehnt die aktuelle Offerte ab (der Auftrag bleibt)."
+      },
+      "RejectLinkIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Ihr Name (Pflicht, 1–200 Zeichen)."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "price",
+                  "date",
+                  "competitor",
+                  "postponed",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Der Grund (freiwillig): 'price' (Preis), 'date' (Termin), 'competitor' (anderer Anbieter), 'postponed' (verschoben), 'other' (anderer Grund)."
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "description": "Ein Satz dazu (freiwillig, höchstens 500 Zeichen)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "RejectLinkIn",
+        "description": "**Eine Offerte über ihren Link ablehnen** – der Grund ist freiwillig."
+      },
+      "RejectionOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "via": {
+            "type": "string",
+            "title": "Via",
+            "description": "Wie: 'link' (über den Link) oder 'mail' (per Mail), 'phone' (am Telefon), 'letter' (per Brief), 'site' (vor Ort)."
+          },
+          "via_word": {
+            "type": "string",
+            "title": "Via Word"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Der Grund: 'price' (Preis), 'date' (Termin), 'competitor' (anderer Anbieter), 'postponed' (verschoben), 'other' (anderer Grund); leer = keiner genannt."
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "words": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Words",
+            "description": "Grund und Satz in Worten («Preis: zu teuer»)."
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "via",
+          "via_word",
+          "at"
+        ],
+        "title": "RejectionOut",
+        "description": "Die Ablehnung einer Offerte (D5)."
       },
       "ReleaseIn": {
         "properties": {
@@ -23775,7 +24250,7 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Content",
-            "description": "Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück; Vorgabe none), money_before (nothing = Nichts vorher · offer = Offerte und Zusage · deposit = Offerte, Zusage und Anzahlung; Vorgabe nothing; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der bezahlten Anzahlung), deposit_percent (ganze Zahl 1–100, der Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen), steps (leere Liste – Schritte kommen mit E3), end.invoice (none = Keine Rechnung · at_end = Rechnung am Schluss; Pflichtwahl ohne Vorbelegung – fehlt sie, lässt sich die Fassung nicht freigeben). Beispiel: {\"start\": {\"pieces\": \"none\"}, \"money_before\": \"nothing\", \"steps\": [], \"end\": {\"invoice\": \"at_end\"}}."
+            "description": "Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück; Vorgabe none), billing (none = Keine Rechnung · at_end = Rechnung am Schluss · offer = Offerte → Schlussrechnung · deposit = Offerte → Anzahlung → Schlussrechnung; die Verrechnung – Pflichtwahl ohne Vorbelegung, fehlt sie, lässt sich die Fassung nicht freigeben; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der bezahlten Anzahlung; bei none gibt es keine Rechnung), deposit_percent (ganze Zahl 1–100, der Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen; vorbelegt in der Offerte), steps (leere Liste – Schritte kommen mit E3). Beispiel: {\"start\": {\"pieces\": \"none\"}, \"billing\": \"at_end\", \"steps\": []}."
           },
           "name": {
             "anyOf": [

@@ -39,7 +39,7 @@ from tests.factories import house, new_person, party
 from tests.runner import session
 
 APP = pathlib.Path(__file__).resolve().parents[1] / "app"
-AT_END = {"end": {"invoice": "at_end"}}
+AT_END = {"billing": "at_end"}
 
 
 @pytest.fixture
@@ -156,10 +156,10 @@ def test_t7_a_zero_price_without_reason_holds_with_its_sentence(db, staff, monke
 
 
 def test_t7_a_version_without_invoice_at_end_does_not_invoice(db, staff, monkeypatch):
-    order = make_order(db, staff, content={"end": {"invoice": "none"}})
+    order = make_order(db, staff, content={"billing": "none"})
     beleg.add_line(db, order.object_id, line())
     assert gates.check("T7", beleg.content_of(db, order), []) == \
-        "Die Fassung dieses Auftrags stellt keine Rechnung am Schluss."
+        "Die Fassung dieses Auftrags stellt keine Rechnung (Verrechnung «Keine Rechnung»)."
     with pytest.raises(Invalid):
         invoices.release(db, staff, order.object_id, ServiceIn())
     with gates.off("T7"):

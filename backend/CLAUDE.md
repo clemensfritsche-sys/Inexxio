@@ -168,7 +168,7 @@ Ein neuer Zustand eines Dokuments ist **eine Zeile in `document_states.CATALOG`*
 
 ## API-Endpunkte (aus dem Code)
 Quelle: `@router.<methode>(…)` in `app/routers/*.py` mit dem Präfix aus `APIRouter(prefix=…)`,
-registriert in `main.py`. **202 Routen**. Auth: `admin` = `require_admin`,
+registriert in `main.py`. **204 Routen**. Auth: `admin` = `require_admin`,
 `staff` = `require_employee` (admin oder employee), `user` = angemeldet, `–` = ohne
 Anmeldung. Einige Routen prüfen zusätzlich im Rumpf (vermerkt).
 
@@ -218,6 +218,7 @@ Anmeldung. Einige Routen prüfen zusätzlich im Rumpf (vermerkt).
 | POST | `/api/v1/public/document/{token}/{nr}/pay` | – (Token) | **Mit Karte bezahlen** (E3): das Zahlfeld auf der Seite (Stripe Embedded Checkout, `ui_mode` `embedded_page`) über den offenen Betrag einer Rechnung in ihrer Währung (`adaptive_pricing` aus, `locale` = `lang`) → `{client_secret, publishable_key}`; nur wenn `pay` am Dokument steht (`stripe_pay.assert_pay`, sonst 409 `not_payable`); gebucht wird erst durch den Webhook |
 | GET | `/api/v1/public/document/{token}/{nr}/pay/{session}` | – (Token) | **Stand nach der Rückkehr** vom Zahlfeld (`stripe_pay.returned`): `paid` · `pending` · `open` – gelesen beim Dienst, schreibt nichts; eine Kennung einer anderen Rechnung: 404 |
 | POST | `/api/v1/public/document/{token}/{nr}/accept` | – (Token) | **Offerte annehmen** (E4) mit Name – nur die aktuelle, gültige Offerte; 10 Versuche je Link und Stunde, 409 `not_offer` |
+| POST | `/api/v1/public/document/{token}/{nr}/refuse` | – (Token) | **Offerte ablehnen** (E5 Runde 2) mit Name, Grund freiwillig (`price` · `date` · `competitor` · `postponed` · `other`) und Satz – genau einmal, danach keine Zusage; wird eine offene Nachricht an uns (`offers.reject_by_link`) |
 | GET | `/api/v1/attachments/{token}/preview` | – | Vorschaubild der ersten Seite (PDF, Bild), abgeleitet |
 | GET | `/api/v1/erp/messages/{id}/attachments/{index}` | staff | Ein Anhang für den Entwurf – aus Gmail geholt bzw. aus dem Korb (`mailbox.attachment`) |
 | GET | `/api/v1/public/legal/{kind}?country=` | – | AGB (der Gesellschaft zum Land des Besuchers) · Datenschutz · Impressum (des Betreibers) als A4-Dokument oder als Link auf die Datei (`legal.for_visitor`) |
@@ -281,7 +282,7 @@ Anmeldung. Einige Routen prüfen zusätzlich im Rumpf (vermerkt).
 | POST · PATCH · DELETE | `/api/v1/erp/orders/{nr}/lines` · `/{id}` | staff | Positionen (nach der Rechnung 409 `issued`; `services/money`) |
 | POST | `/api/v1/erp/orders/{nr}/invoice/preview` · `/invoice` | staff | **Rechnung**: Vorschau ohne Nummer (`x-draft`) · stellen ohne Mail; mit Mail: `POST /erp/messages` mit `invoice` (`services/invoices`) |
 | POST | `/api/v1/erp/orders/{nr}/money/payments` · `/writeoff` · `/keep` | staff (Fähigkeit «Büro» · Admin) | **Geld kommt herein** (E3): Zahlung erfassen (vor der Rechnung mit Quittung; `online` abgewiesen) · Rest ausbuchen mit Grund · Überzahlung behalten – je Satz (`services/payments`) |
-| PUT · POST | `/api/v1/erp/orders/{nr}/money/ownership` · `/offer/preview` · `/offer` · `/accept` · `/{deposit\|partial}/preview` · `/{deposit\|partial}` | staff (Zusage: «Büro» · Admin) | **E4**: Eigentumswahl · Offerte (Vorschau `x-draft`, Freigabe löst die alte ab) · Zusage von Hand · Anzahlungs- und Teilrechnung (Prozent oder Betrag, ≤ Rest; `services/offers`, `invoices`) |
+| PUT · POST | `/api/v1/erp/orders/{nr}/money/ownership` · `/offer/preview` · `/offer` · `/accept` · `/reject` · `/{deposit\|partial}/preview` · `/{deposit\|partial}` | staff (Zusage: «Büro» · Admin) | **E4**: Eigentumswahl · Offerte (Vorschau `x-draft`, Freigabe löst die alte ab) · Zusage von Hand · `/reject` Ablehnung von Hand (`offers.reject_by_hand`) · Anzahlungs- und Teilrechnung (Prozent oder Betrag, ≤ Rest; `services/offers`, `invoices`) |
 | POST | `/api/v1/erp/orders/{nr}/money/credit/preview` · `/credit` | staff (Fähigkeit «Büro» · Admin) | **Gutschrift** (E5a) zu einer Rechnung (`invoice`): `mode` `whole` · `lines` (je Position Menge oder Betrag netto) · `rates` (Betrag brutto je Satz), `reason`; höchstens der Rest, Satz der Rechnung; Vorschau ohne Nummer (`x-draft`); mit Mail: `POST /erp/messages` mit `invoice.paper` `credit` (`services/credits`) |
 | POST | `/api/v1/erp/orders/{nr}/money/cancel/preview` · `/cancel` | staff (Fähigkeit «Büro» · Admin) | **Storno** (E5a): Gutschriften über alles noch Gutschreibbare, optional eine Rechnung «Stornogebühr» (`fee`); danach weist der Beleg jede Änderung ab (409 `cancelled`); Vorschau aller Papiere (`x-draft`) |
 | POST | `/api/v1/erp/orders/{nr}/money/refunds` | staff (Fähigkeit «Büro» · Admin) | **Rückzahlung** (E5a) einer Überzahlung (`amount`, `day`, `method` ohne `online`, `payee`, `reference`), höchstens was eingegangen ist (`money.refundable`) und nicht online kam; Karte nur über den Webhook |

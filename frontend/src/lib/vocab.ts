@@ -12,8 +12,7 @@ export type Competence = (typeof COMPETENCES)[number];
 /** Die Wahlen im Inhalt einer Vorlage: Teil → Wert → Wort (`domain/template.WORDS`). */
 export const TEMPLATE_WORDS = {
   "pieces": {"none": "Ohne Stück"},
-  "money_before": {"nothing": "Nichts vorher", "offer": "Offerte und Zusage", "deposit": "Offerte, Zusage und Anzahlung"},
-  "invoice": {"none": "Keine Rechnung", "at_end": "Rechnung am Schluss"},
+  "billing": {"none": "Keine Rechnung", "at_end": "Rechnung am Schluss", "offer": "Offerte → Schlussrechnung", "deposit": "Offerte → Anzahlung → Schlussrechnung"},
 } as const;
 
 /** Versandarten einer E-Mail (`communication.DELIVERIES`). */
@@ -351,6 +350,7 @@ export type AcceptWay = keyof typeof ACCEPT_WAYS;
 export const OFFER_STATES = {
   "open": "Die Offerte lässt sich annehmen.",
   "accepted": "Die Offerte ist angenommen.",
+  "rejected": "Die Offerte ist abgelehnt.",
   "superseded": "Die Offerte ist durch eine neuere ersetzt.",
   "changed": "Die Offerte gilt nicht mehr – die Positionen haben sich seither geändert.",
   "expired": "Die Offerte ist abgelaufen.",

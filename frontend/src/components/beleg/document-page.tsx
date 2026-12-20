@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, Clock, CreditCard, Handshake, LogIn, X } from 'lucide-react';
+import { Ban, Check, Clock, CreditCard, Handshake, LogIn, X } from 'lucide-react';
 import type { PublicDocument as View, PublicMail as Mail } from '@/types';
 import { api, ApiError, assetUrl } from '@/lib/api';
 import { day } from '@/lib/when';
@@ -167,6 +167,7 @@ function Signing({ token, view, person, name, onMail }: {
 }
 
 /** Zurück vom Zahlfeld: welche Rechnung und wie es steht (`unknown`: der Stand liess sich nicht lesen). */
+type Reason = 'price' | 'date' | 'competitor' | 'postponed' | 'other';
 type Back = { nr: number; state: 'paid' | 'pending' | 'open' | 'unknown' };
 
 /** ►► **Nach dem Bezahlen** – der Stand beim Zahlungsdienst, in einem Satz. Gebucht hat hier nichts: das
@@ -286,16 +287,28 @@ function AcceptOffer({ token, view, name, onMail }: {
       </p>
     );
   }
+  if (o.state === 'rejected') {
+    return (
+      <p className={css.noteText} role="status" style={{ textAlign: 'center', margin: '32px auto 0', display: 'flex',
+        alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+        <Ban size={18} strokeWidth={2.25} />
+        {t('Abgelehnt von {name} am {tag}', { name: o.rejected_by ?? '', tag: day(o.rejected_at) })}
+      </p>
+    );
+  }
   if (o.state !== 'open') {
     return (
-      <div className={css.note}>
-        <h2 className={css.noteTitle}>{why(o)}</h2>
-        {o.phone && (
-          <p className={css.noteText}>
-            {t('Bitte rufen Sie uns an:')} <a href={`tel:${o.phone.replace(/\s/g, '')}`} style={{ color: 'inherit' }}>{o.phone}</a>
-          </p>
-        )}
-      </div>
+      <>
+        <div className={css.note}>
+          <h2 className={css.noteTitle}>{why(o)}</h2>
+          {o.phone && (
+            <p className={css.noteText}>
+              {t('Bitte rufen Sie uns an:')} <a href={`tel:${o.phone.replace(/\s/g, '')}`} style={{ color: 'inherit' }}>{o.phone}</a>
+            </p>
+          )}
+        </div>
+        {o.may_reject && <RejectOffer token={token} view={view} name={name} onMail={onMail} />}
+      </>
     );
   }
   const accept = () => run(async () => { onMail(await api.acceptDocument(token, view.object_id, who.trim())); });
@@ -309,6 +322,64 @@ function AcceptOffer({ token, view, name, onMail }: {
         autoComplete="name" onEnter={() => { if (who.trim()) void accept(); }} />
       <button type="button" className={`${css.btn} ${css.agree}`} disabled={busy || !who.trim()} onClick={() => void accept()}>
         <Handshake size={18} strokeWidth={2.25} />{t('Offerte annehmen')}
+      </button>
+      {error && <p className={css.err} role="alert">{error}</p>}
+      {o.may_reject && <RejectOffer token={token} view={view} name={who || name} onMail={onMail} />}
+    </div>
+  );
+}
+
+/** Die Gründe einer Ablehnung in der Sprache der Seite – der Schlüssel kommt vom Server (`reasons`). */
+function useReasonWords(): Record<string, string> {
+  const t = useT();
+  return {
+    price: t('Preis'), date: t('Termin'), competitor: t('Anderer Anbieter'), postponed: t('Verschoben'),
+    other: t('Anderer Grund'),
+  };
+}
+
+/**
+ * ►► **Offerte ablehnen** (D5) – leise unter dem Annehmen: erst ein Klick öffnet Name, den freiwilligen Grund
+ * und einen Satz dazu. Danach «Abgelehnt von … am …»; bei uns wird daraus eine offene Nachricht. ◄◄
+ */
+function RejectOffer({ token, view, name, onMail }: {
+  token: string; view: View; name: string | null | undefined; onMail: (m: Mail) => void;
+}) {
+  const t = useT();
+  const words = useReasonWords();
+  const [open, setOpen] = useState(false);
+  const [who, setWho] = useState(name ?? '');
+  const [reason, setReason] = useState<string | null>(null);
+  const [note, setNote] = useState('');
+  const { busy, error, run } = useAction();
+  const o = view.offer;
+  if (!o) return null;
+  if (!open) {
+    return (
+      <div style={{ textAlign: 'center', marginTop: 8 }}>
+        <button type="button" className={`${css.btn} ${css.quiet}`} onClick={() => setOpen(true)}>{t('Offerte ablehnen')}</button>
+      </div>
+    );
+  }
+  const reject = () => run(async () => {
+    onMail(await api.rejectDocument(token, view.object_id, { name: who.trim(), reason: (reason || null) as Reason | null, note: note.trim() || null }));
+  });
+  return (
+    <div style={{ maxWidth: 460, margin: '24px auto 0', display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <p className={css.noteText} style={{ textAlign: 'center' }}>
+        {t('Schade. Wenn Sie mögen, sagen Sie uns warum – freiwillig.')}
+      </p>
+      <Field name="reject_name" label={t('Ihr Name')} value={who} onChange={setWho} maxLength={200} required autoComplete="name" />
+      <div role="group" aria-label={t('Grund')} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
+        {(o.reasons ?? []).map((k) => (
+          <button key={k} type="button" className={`${css.btn} ${css.quiet}`} aria-pressed={reason === k}
+            style={reason === k ? { borderColor: 'var(--fg-1)', color: 'var(--fg-1)' } : undefined}
+            onClick={() => setReason(reason === k ? null : k)}>{words[k] ?? k}</button>
+        ))}
+      </div>
+      <Field name="reject_note" label={t('Ein Satz dazu (freiwillig)')} value={note} onChange={setNote} maxLength={500} rows={2} />
+      <button type="button" className={css.btn} disabled={busy || !who.trim()} onClick={() => void reject()}>
+        <Ban size={18} strokeWidth={2.25} />{t('Offerte ablehnen')}
       </button>
       {error && <p className={css.err} role="alert">{error}</p>}
     </div>

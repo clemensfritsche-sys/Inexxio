@@ -38,7 +38,7 @@ def view(db: Session, order: Order, *, detail: bool = True) -> OrderOut:
         firm=NamedRef(object_id=firm.object_id, name=sites.legal_name(firm) or "") if firm else None,
         may_buyer=detail and why is None, why_buyer=why,
         version_nr=version_nr(found.object_id, version.n),
-        invoices_at_end=tpl.invoices_at_end(version.content),
+        billing=tpl.billing(version.content),
         not_before=order.not_before, due=order.due,
         belongs_to=ref(order.belongs_to) if order.belongs_to else None,
         created_at=order.created_at,

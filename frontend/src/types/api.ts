@@ -1350,6 +1350,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/document/{token}/{nr}/refuse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject
+         * @description **Offerte ablehnen** – mit dem eigenen Namen, der Grund freiwillig; genau einmal je Offerte, nie nach
+         *     der Zusage (``offers.reject_problem``). Bei uns wird daraus eine offene Nachricht.
+         */
+        post: operations["reject_api_v1_public_document__token___nr__refuse_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/payments/webhook": {
         parameters: {
             query?: never;
@@ -3236,6 +3257,26 @@ export interface paths {
          * @description Die Zusage zur aktuellen Offerte von Hand erfassen (wer, wie – Mail, Telefon, Brief, vor Ort –, optional ein Dokument als Beleg) – genau einmal je Auftrag.
          */
         post: operations["offer_accept_api_v1_erp_orders__object_id__money_accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/money/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Offer Reject
+         * @description Die Ablehnung der aktuellen Offerte von Hand erfassen (wer, wie, der Grund freiwillig) – genau einmal je Offerte; danach keine Zusage zu ihr, der Auftrag bleibt.
+         */
+        post: operations["offer_reject_api_v1_erp_orders__object_id__money_reject_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5949,7 +5990,7 @@ export interface components {
             service_to?: string | null;
             /**
              * Percent
-             * @description Der Anteil am Total in Prozent (ganze Zahl 1–100) – genau eins von `percent` und `amount`; bei einer Anzahlung ist der Anteil der Fassung vorbelegt.
+             * @description Der Anteil am Total in Prozent (ganze Zahl 1–100) – genau eins von `percent` und `amount`; bei einer Anzahlung: beide leer = die Anzahlung der angenommenen Offerte (D4).
              */
             percent?: number | null;
             /**
@@ -5964,7 +6005,7 @@ export interface components {
             order: number;
             /**
              * Paper
-             * @description Was die Mail freigibt: 'invoice' (Rechnung bzw. Schlussrechnung), 'offer' (Offerte, mit `valid_until`), 'deposit' (Anzahlungsrechnung) oder 'partial' (Teilrechnung) – die beiden mit `percent` oder `amount` –, 'credit' (Gutschrift, mit `credit`), 'cancel' (Storno – alle seine Papiere, mit `cancel`) oder 'reminder' (Mahnung, mit `reminder`).
+             * @description Was die Mail freigibt: 'invoice' (Rechnung bzw. Schlussrechnung), 'offer' (Offerte, mit `valid_until`; bei der Verrechnung mit Anzahlung nennen `percent` oder `amount` deren Anzahlung, leer = der Anteil der Fassung), 'deposit' (Anzahlungsrechnung; leer = die Anzahlung der angenommenen Offerte) oder 'partial' (Teilrechnung) – die beiden mit `percent` oder `amount` –, 'credit' (Gutschrift, mit `credit`), 'cancel' (Storno – alle seine Papiere, mit `cancel`) oder 'reminder' (Mahnung, mit `reminder`).
              * @default invoice
              * @enum {string}
              */
@@ -6922,11 +6963,10 @@ export interface components {
              */
             work?: string | null;
             /**
-             * Money Before
-             * @description Geld vor der Arbeit aus der Fassung.
-             * @default nothing
+             * Billing
+             * @description Die Verrechnung aus der Fassung: 'none' · 'at_end' · 'offer' · 'deposit' (`domain/template`).
              */
-            money_before: string;
+            billing?: string | null;
             /**
              * May Offer
              * @default false
@@ -6942,6 +6982,21 @@ export interface components {
             /** Why Accept */
             why_accept?: string | null;
             /**
+             * May Reject
+             * @description «Ablehnung erfassen» geht (die aktuelle Offerte, D5).
+             * @default false
+             */
+            may_reject: boolean;
+            /** Why Reject */
+            why_reject?: string | null;
+            /**
+             * Reject Reasons
+             * @description Die Gründe einer Ablehnung: Schlüssel → Wort.
+             */
+            reject_reasons?: {
+                [key: string]: string;
+            };
+            /**
              * May Deposit
              * @default false
              */
@@ -6950,9 +7005,19 @@ export interface components {
             why_deposit?: string | null;
             /**
              * Deposit Percent
-             * @description Der Anteil der Anzahlung aus der Fassung (Vorbelegung).
+             * @description Die Anzahlung als Anteil – die der angenommenen Offerte, sonst der Fassung (Vorbelegung der Anzahlungsrechnung).
              */
             deposit_percent?: number | null;
+            /**
+             * Deposit Amount
+             * @description Die Anzahlung als Betrag brutto – nennt die angenommene Offerte einen Betrag (Vorbelegung).
+             */
+            deposit_amount?: string | null;
+            /**
+             * Offer Deposit Percent
+             * @description Der Anteil der Fassung – Vorbelegung der Anzahlung in «Offerte stellen».
+             */
+            offer_deposit_percent?: number | null;
             /**
              * May Partial
              * @default false
@@ -7177,7 +7242,8 @@ export interface components {
         };
         /**
          * OfferIn
-         * @description **Was eine Offerte beim Freigeben braucht** – bis wann sie gilt.
+         * @description **Was eine Offerte beim Freigeben braucht** – bis wann sie gilt und, bei der Verrechnung mit
+         *     Anzahlung, die Anzahlung.
          */
         OfferIn: {
             /**
@@ -7185,6 +7251,16 @@ export interface components {
              * @description Gültig bis (nicht vor heute); leer = heute + 30 Tage. Danach lässt sie sich nicht mehr annehmen, und es entsteht die Aufgabe «Offerte nachfassen».
              */
             valid_until?: string | null;
+            /**
+             * Deposit Percent
+             * @description Nur bei der Verrechnung «Offerte → Anzahlung → Schlussrechnung»: die Anzahlung als Anteil am Total in Prozent (ganze Zahl 1–100) – höchstens eins von `deposit_percent` und `deposit_amount`; beide leer = der Anteil der Fassung. Sonst leer lassen.
+             */
+            deposit_percent?: number | null;
+            /**
+             * Deposit Amount
+             * @description Nur bei der Verrechnung mit Anzahlung: die Anzahlung als Betrag BRUTTO in CHF («3000.00», «3'000.00»), höchstens das Total – statt des Anteils.
+             */
+            deposit_amount?: string | null;
         };
         /**
          * OfferOut
@@ -7210,7 +7286,7 @@ export interface components {
             gross: string;
             /**
              * State
-             * @description Ob sie sich annehmen lässt: 'open', 'accepted', 'superseded', 'changed', 'expired', 'cancelled' – 'open' = ja.
+             * @description Ob sie sich annehmen lässt: 'open', 'accepted', 'rejected', 'superseded', 'changed', 'expired', 'cancelled' – 'open' = ja.
              */
             state: string;
             /**
@@ -7223,6 +7299,18 @@ export interface components {
              * @description Die jüngste Offerte des Belegs (nur sie gilt).
              */
             current: boolean;
+            /**
+             * Deposit Percent
+             * @description Die Anzahlung, die sie nennt, als Anteil (%).
+             */
+            deposit_percent?: number | null;
+            /**
+             * Deposit
+             * @description Die Anzahlung, die sie nennt, brutto – leer = keine.
+             */
+            deposit?: string | null;
+            /** @description Die Ablehnung – leer = nicht abgelehnt. */
+            rejection?: components["schemas"]["RejectionOut"] | null;
         };
         /** OnshapeLook */
         OnshapeLook: {
@@ -7436,10 +7524,10 @@ export interface components {
              */
             why_buyer?: string | null;
             /**
-             * Invoices At End
-             * @description Stellt er am Schluss eine Rechnung (aus der Fassung; Hauptknopf «Rechnung stellen»)?
+             * Billing
+             * @description Die Verrechnung aus seiner Fassung: 'none' (keine Rechnung) · 'at_end' (Rechnung am Schluss) · 'offer' (Offerte → Schlussrechnung) · 'deposit' (Offerte → Anzahlung → Schlussrechnung).
              */
-            invoices_at_end: boolean;
+            billing?: string | null;
             /**
              * Not Before
              * @description Termin am Start: nicht vor.
@@ -7634,7 +7722,7 @@ export interface components {
             service_to?: string | null;
             /**
              * Percent
-             * @description Der Anteil am Total in Prozent (ganze Zahl 1–100) – genau eins von `percent` und `amount`; bei einer Anzahlung ist der Anteil der Fassung vorbelegt.
+             * @description Der Anteil am Total in Prozent (ganze Zahl 1–100) – genau eins von `percent` und `amount`; bei einer Anzahlung: beide leer = die Anzahlung der angenommenen Offerte (D4).
              */
             percent?: number | null;
             /**
@@ -8181,7 +8269,7 @@ export interface components {
         PublicOffer: {
             /**
              * State
-             * @description 'open' (annehmbar: Knopf «Offerte annehmen»), 'accepted', 'superseded' (eine neuere gilt), 'changed' (die Positionen sind seither geändert) oder 'expired' (abgelaufen).
+             * @description 'open' (annehmbar: Knopf «Offerte annehmen»), 'accepted', 'rejected' (abgelehnt), 'superseded' (eine neuere gilt), 'changed' (die Positionen sind seither geändert), 'expired' (abgelaufen) oder 'cancelled' (storniert).
              */
             state: string;
             /**
@@ -8220,6 +8308,27 @@ export interface components {
              * @description Die neuere Offerte – nur bei 'superseded'.
              */
             replaced_by?: string | null;
+            /**
+             * Rejected By
+             * @description Abgelehnt von (Name) – nur bei 'rejected'.
+             */
+            rejected_by?: string | null;
+            /**
+             * Rejected At
+             * @description Abgelehnt am – nur bei 'rejected'.
+             */
+            rejected_at?: string | null;
+            /**
+             * May Reject
+             * @description «Offerte ablehnen» geht (offen, abgelaufen oder verändert).
+             * @default false
+             */
+            may_reject: boolean;
+            /**
+             * Reasons
+             * @description Die Gründe einer Ablehnung (Schlüssel; die Wörter sagt die Seite in ihrer Sprache).
+             */
+            reasons?: string[];
             /**
              * Phone
              * @description Das Telefon der Gesellschaft – für «rufen Sie uns an».
@@ -8632,6 +8741,91 @@ export interface components {
              * Format: date-time
              */
             since: string;
+        };
+        /**
+         * RejectIn
+         * @description **Eine Ablehnung von Hand erfassen** – die Partei lehnt die aktuelle Offerte ab (der Auftrag bleibt).
+         */
+        RejectIn: {
+            /**
+             * Name
+             * @description Wer abgelehnt hat – der Name, wie er gesagt oder geschrieben hat (1–200 Zeichen).
+             */
+            name: string;
+            /**
+             * Reason
+             * @description Der Grund (freiwillig): 'price' (Preis), 'date' (Termin), 'competitor' (anderer Anbieter), 'postponed' (verschoben), 'other' (anderer Grund).
+             */
+            reason?: ("price" | "date" | "competitor" | "postponed" | "other") | null;
+            /**
+             * Note
+             * @description Ein Satz dazu (freiwillig, höchstens 500 Zeichen).
+             */
+            note?: string | null;
+            /**
+             * Person
+             * @description Die Objektnummer der Person, die abgelehnt hat; leer = die Partei des Auftrags.
+             */
+            person?: number | null;
+            /**
+             * Via
+             * @description Wie: 'mail' (per Mail), 'phone' (am Telefon), 'letter' (per Brief), 'site' (vor Ort).
+             * @enum {string}
+             */
+            via: "mail" | "phone" | "letter" | "site";
+        };
+        /**
+         * RejectLinkIn
+         * @description **Eine Offerte über ihren Link ablehnen** – der Grund ist freiwillig.
+         */
+        RejectLinkIn: {
+            /**
+             * Name
+             * @description Ihr Name (Pflicht, 1–200 Zeichen).
+             */
+            name: string;
+            /**
+             * Reason
+             * @description Der Grund (freiwillig): 'price' (Preis), 'date' (Termin), 'competitor' (anderer Anbieter), 'postponed' (verschoben), 'other' (anderer Grund).
+             */
+            reason?: ("price" | "date" | "competitor" | "postponed" | "other") | null;
+            /**
+             * Note
+             * @description Ein Satz dazu (freiwillig, höchstens 500 Zeichen).
+             */
+            note?: string | null;
+        };
+        /**
+         * RejectionOut
+         * @description Die Ablehnung einer Offerte (D5).
+         */
+        RejectionOut: {
+            /** Name */
+            name: string;
+            /**
+             * Via
+             * @description Wie: 'link' (über den Link) oder 'mail' (per Mail), 'phone' (am Telefon), 'letter' (per Brief), 'site' (vor Ort).
+             */
+            via: string;
+            /** Via Word */
+            via_word: string;
+            /**
+             * Reason
+             * @description Der Grund: 'price' (Preis), 'date' (Termin), 'competitor' (anderer Anbieter), 'postponed' (verschoben), 'other' (anderer Grund); leer = keiner genannt.
+             */
+            reason?: string | null;
+            /** Note */
+            note?: string | null;
+            /**
+             * Words
+             * @description Grund und Satz in Worten («Preis: zu teuer»).
+             */
+            words?: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
         };
         /**
          * ReleaseIn
@@ -9937,7 +10131,7 @@ export interface components {
         VersionIn: {
             /**
              * Content
-             * @description Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück; Vorgabe none), money_before (nothing = Nichts vorher · offer = Offerte und Zusage · deposit = Offerte, Zusage und Anzahlung; Vorgabe nothing; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der bezahlten Anzahlung), deposit_percent (ganze Zahl 1–100, der Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen), steps (leere Liste – Schritte kommen mit E3), end.invoice (none = Keine Rechnung · at_end = Rechnung am Schluss; Pflichtwahl ohne Vorbelegung – fehlt sie, lässt sich die Fassung nicht freigeben). Beispiel: {"start": {"pieces": "none"}, "money_before": "nothing", "steps": [], "end": {"invoice": "at_end"}}.
+             * @description Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück; Vorgabe none), billing (none = Keine Rechnung · at_end = Rechnung am Schluss · offer = Offerte → Schlussrechnung · deposit = Offerte → Anzahlung → Schlussrechnung; die Verrechnung – Pflichtwahl ohne Vorbelegung, fehlt sie, lässt sich die Fassung nicht freigeben; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der bezahlten Anzahlung; bei none gibt es keine Rechnung), deposit_percent (ganze Zahl 1–100, der Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen; vorbelegt in der Offerte), steps (leere Liste – Schritte kommen mit E3). Beispiel: {"start": {"pieces": "none"}, "billing": "at_end", "steps": []}.
              */
             content: {
                 [key: string]: unknown;
@@ -12323,6 +12517,42 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AcceptLinkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicMail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_api_v1_public_document__token___nr__refuse_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+                nr: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectLinkIn"];
             };
         };
         responses: {
@@ -15537,6 +15767,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AcceptIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    offer_reject_api_v1_erp_orders__object_id__money_reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectIn"];
             };
         };
         responses: {

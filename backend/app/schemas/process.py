@@ -127,8 +127,9 @@ class OrderOut(BaseModel):
         "Die Firma der Person – nur dann gibt es die Wahl; leer = privat (und in der Liste immer leer)."))
     may_buyer: bool = Field(False, description="Lässt sich «für die Firma · privat» jetzt ändern?")
     why_buyer: Optional[str] = Field(None, description="Warum nicht – der Satz (`money.buyer_problem`).")
-    invoices_at_end: bool = Field(description=(
-        "Stellt er am Schluss eine Rechnung (aus der Fassung; Hauptknopf «Rechnung stellen»)?"))
+    billing: Optional[str] = Field(None, description=(
+        "Die Verrechnung aus seiner Fassung: 'none' (keine Rechnung) · 'at_end' (Rechnung am Schluss) · "
+        "'offer' (Offerte → Schlussrechnung) · 'deposit' (Offerte → Anzahlung → Schlussrechnung)."))
     not_before: Optional[date] = Field(None, description="Termin am Start: nicht vor.")
     due: Optional[date] = Field(None, description="Termin am Schluss: fertig bis.")
     belongs_to: Optional[NamedRef] = Field(None, description="Der Auftrag, zu dem er gehört.")

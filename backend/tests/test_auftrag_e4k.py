@@ -28,8 +28,8 @@ from tests.test_geld import line, make_order
 #: Die Fixtures von ``test_geld`` (das Haus, eine handelnde Admin-Person).
 db, staff = test_geld.db, test_geld.staff
 
-AT_END = {"end": {"invoice": "at_end"}}
-OFFER = {"money_before": "offer", "end": {"invoice": "at_end"}}
+AT_END = {"billing": "at_end"}
+OFFER = {"billing": "offer"}
 
 
 # ---------------------------------------------------------------------------

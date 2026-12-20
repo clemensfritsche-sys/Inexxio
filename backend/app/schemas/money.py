@@ -77,14 +77,23 @@ _WAYS = ", ".join(f"'{k}' ({w})" for k, w in _m.ACCEPT_WAYS.items() if k != _m.L
 _STAGES = ", ".join(f"'{k}' ({w})" for k, w in _m.STAGES.items())
 _INVOICE_STATES = ", ".join(f"'{k}' ({w})" for k, w in _m.INVOICE_STATES.items())
 _OFFER_STATES = ", ".join(f"'{k}'" for k in _m.OFFER_STATES)
+_REASONS = ", ".join(f"'{k}' ({w})" for k, w in _m.REJECT_REASONS.items())
 
 
 class OfferIn(BaseModel):
-    """**Was eine Offerte beim Freigeben braucht** – bis wann sie gilt."""
+    """**Was eine Offerte beim Freigeben braucht** – bis wann sie gilt und, bei der Verrechnung mit
+    Anzahlung, die Anzahlung."""
 
     valid_until: Optional[date] = Field(None, description=(
         f"Gültig bis (nicht vor heute); leer = heute + {_m.OFFER_DAYS} Tage. Danach lässt sie sich nicht "
         "mehr annehmen, und es entsteht die Aufgabe «Offerte nachfassen»."))
+    deposit_percent: Optional[int] = Field(None, ge=1, le=100, description=(
+        "Nur bei der Verrechnung «Offerte → Anzahlung → Schlussrechnung»: die Anzahlung als Anteil am Total "
+        "in Prozent (ganze Zahl 1–100) – höchstens eins von `deposit_percent` und `deposit_amount`; beide "
+        "leer = der Anteil der Fassung. Sonst leer lassen."))
+    deposit_amount: Optional[str] = Field(None, max_length=20, description=(
+        "Nur bei der Verrechnung mit Anzahlung: die Anzahlung als Betrag BRUTTO in CHF («3000.00», "
+        "«3'000.00»), höchstens das Total – statt des Anteils."))
 
 
 class PartIn(ServiceIn):
@@ -92,7 +101,7 @@ class PartIn(ServiceIn):
 
     percent: Optional[int] = Field(None, ge=1, le=100, description=(
         "Der Anteil am Total in Prozent (ganze Zahl 1–100) – genau eins von `percent` und `amount`; "
-        "bei einer Anzahlung ist der Anteil der Fassung vorbelegt."))
+        "bei einer Anzahlung: beide leer = die Anzahlung der angenommenen Offerte (D4)."))
     amount: Optional[str] = Field(None, max_length=20, description=(
         "Der Betrag BRUTTO in CHF («3000.00», «3'000.00») – genau eins von `percent` und `amount`. "
         "Anzahlung und Teilrechnungen zusammen höchstens das Total."))
@@ -204,8 +213,10 @@ class InvoiceIn(PartIn):
     paper: Literal["invoice", "offer", "deposit", "partial", "credit", "cancel", "reminder"] = Field(
         "invoice", description=(
             "Was die Mail freigibt: 'invoice' (Rechnung bzw. Schlussrechnung), 'offer' (Offerte, mit "
-            "`valid_until`), 'deposit' (Anzahlungsrechnung) oder 'partial' (Teilrechnung) – die beiden "
-            "mit `percent` oder `amount` –, 'credit' (Gutschrift, mit `credit`), 'cancel' (Storno – alle "
+            "`valid_until`; bei der Verrechnung mit Anzahlung nennen `percent` oder `amount` deren "
+            "Anzahlung, leer = der Anteil der Fassung), 'deposit' (Anzahlungsrechnung; leer = die Anzahlung "
+            "der angenommenen Offerte) oder 'partial' (Teilrechnung) – die beiden mit `percent` oder "
+            "`amount` –, 'credit' (Gutschrift, mit `credit`), 'cancel' (Storno – alle "
             "seine Papiere, mit `cancel`) oder 'reminder' (Mahnung, mit `reminder`)."))
     valid_until: Optional[date] = Field(None, description="Nur bei 'offer': gültig bis; leer = heute + "
                                         f"{_m.OFFER_DAYS} Tage.")
@@ -238,6 +249,26 @@ class AcceptLinkIn(BaseModel):
 
     name: str = Field(min_length=1, max_length=200, description="Ihr Name (Pflicht, 1–200 Zeichen) – "
                       "mit ihm nehmen Sie die Offerte an.")
+
+
+class RejectLinkIn(BaseModel):
+    """**Eine Offerte über ihren Link ablehnen** – der Grund ist freiwillig."""
+
+    name: str = Field(min_length=1, max_length=200, description="Ihr Name (Pflicht, 1–200 Zeichen).")
+    reason: Optional[Literal["price", "date", "competitor", "postponed", "other"]] = Field(
+        None, description=f"Der Grund (freiwillig): {_REASONS}.")
+    note: Optional[str] = Field(None, max_length=_m.REJECT_NOTE_MAX, description=(
+        f"Ein Satz dazu (freiwillig, höchstens {_m.REJECT_NOTE_MAX} Zeichen)."))
+
+
+class RejectIn(RejectLinkIn):
+    """**Eine Ablehnung von Hand erfassen** – die Partei lehnt die aktuelle Offerte ab (der Auftrag bleibt)."""
+
+    name: str = Field(min_length=1, max_length=200, description="Wer abgelehnt hat – der Name, wie er "
+                      "gesagt oder geschrieben hat (1–200 Zeichen).")
+    person: Optional[int] = Field(None, description="Die Objektnummer der Person, die abgelehnt hat; "
+                                  "leer = die Partei des Auftrags.")
+    via: Literal["mail", "phone", "letter", "site"] = Field(description=f"Wie: {_WAYS}.")
 
 
 class PeriodIn(BaseModel):
@@ -444,6 +475,17 @@ class IssuedOut(BaseModel):
                                         "`may_collect`.")
 
 
+class RejectionOut(BaseModel):
+    """Die Ablehnung einer Offerte (D5)."""
+    name: str
+    via: str = Field(description=f"Wie: 'link' (über den Link) oder {_WAYS}.")
+    via_word: str
+    reason: Optional[str] = Field(None, description=f"Der Grund: {_REASONS}; leer = keiner genannt.")
+    note: Optional[str] = None
+    words: Optional[str] = Field(None, description="Grund und Satz in Worten («Preis: zu teuer»).")
+    at: datetime
+
+
 class OfferOut(BaseModel):
     """Eine Offerte des Belegs."""
     number: str = Field(description="Die Offertnummer (Objektnummer des Papiers).")
@@ -453,6 +495,9 @@ class OfferOut(BaseModel):
     state: str = Field(description=f"Ob sie sich annehmen lässt: {_OFFER_STATES} – 'open' = ja.")
     why: Optional[str] = Field(None, description="Der Satz zum Zustand (leer bei 'open').")
     current: bool = Field(description="Die jüngste Offerte des Belegs (nur sie gilt).")
+    deposit_percent: Optional[int] = Field(None, description="Die Anzahlung, die sie nennt, als Anteil (%).")
+    deposit: Optional[str] = Field(None, description="Die Anzahlung, die sie nennt, brutto – leer = keine.")
+    rejection: Optional[RejectionOut] = Field(None, description="Die Ablehnung – leer = nicht abgelehnt.")
 
 
 class AcceptanceOut(BaseModel):
@@ -539,15 +584,24 @@ class MoneyOut(BaseModel):
     acceptance: Optional[AcceptanceOut] = None
     work: Optional[str] = Field(None, description="Tor T2: das Schloss mit dem Satz (Wartet auf die "
                                 "Zusage · auf die Anzahlung …); leer = die Arbeit kann beginnen.")
-    money_before: str = Field("nothing", description="Geld vor der Arbeit aus der Fassung.")
+    billing: Optional[str] = Field(None, description=(
+        "Die Verrechnung aus der Fassung: 'none' · 'at_end' · 'offer' · 'deposit' (`domain/template`)."))
     may_offer: bool = False
     why_offer: Optional[str] = None
     may_accept: bool = False
     why_accept: Optional[str] = None
+    may_reject: bool = Field(False, description="«Ablehnung erfassen» geht (die aktuelle Offerte, D5).")
+    why_reject: Optional[str] = None
+    reject_reasons: dict[str, str] = Field(default_factory=lambda: dict(_m.REJECT_REASONS),
+                                           description="Die Gründe einer Ablehnung: Schlüssel → Wort.")
     may_deposit: bool = False
     why_deposit: Optional[str] = None
-    deposit_percent: Optional[int] = Field(None, description="Der Anteil der Anzahlung aus der Fassung "
-                                           "(Vorbelegung).")
+    deposit_percent: Optional[int] = Field(None, description="Die Anzahlung als Anteil – die der angenommenen "
+                                           "Offerte, sonst der Fassung (Vorbelegung der Anzahlungsrechnung).")
+    deposit_amount: Optional[str] = Field(None, description="Die Anzahlung als Betrag brutto – nennt die "
+                                          "angenommene Offerte einen Betrag (Vorbelegung).")
+    offer_deposit_percent: Optional[int] = Field(None, description="Der Anteil der Fassung – Vorbelegung der "
+                                                 "Anzahlung in «Offerte stellen».")
     may_partial: bool = False
     why_partial: Optional[str] = None
     billable: str = Field("0.00", description="Was Anzahlung und Teilrechnungen noch stellen dürfen: "

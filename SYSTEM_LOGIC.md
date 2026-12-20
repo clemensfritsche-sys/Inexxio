@@ -59,7 +59,7 @@
 | R42 | Hinaus und Papiere nur für Stücke mit allen Prüfpunkten gut, ohne offene Prüfung oder Befund, mit gültiger Fähigkeit. | E13 | offen |
 | R43 | Die Konformitätserklärung nur für gute Stücke, unterschrieben von einer bevollmächtigten Person, nie von der KI. | E13 | offen |
 | R44 | Der Ausgang ist abgeleitet; ein Auftrag ohne Stück ist erfüllt, wenn jeder Schritt erledigt oder «nicht nötig» ist. | E2 | offen |
-| R45 | Steht im Start «Geld vorher», beginnt die Arbeit erst mit Zusage bzw. bezahlter Anzahlung. | E4 | gebaut in E4 (`money_before` der Fassung, Offerte, Zusage per Link und von Hand, Anzahlungsrechnung; Tor T2) – die Arbeit hinter dem Schloss kommt mit E10 |
+| R45 | Steht im Start «Geld vorher», beginnt die Arbeit erst mit Zusage bzw. bezahlter Anzahlung. | E4 | gebaut in E4 (`money_before`, seit Migration 224 abgeleitet aus der Verrechnung `billing` der Fassung, Offerte, Zusage per Link und von Hand, Anzahlungsrechnung; Tor T2) – die Arbeit hinter dem Schloss kommt mit E10 |
 | R46 | «Gehört zu» zeigt auf höchstens einen Auftrag, ohne Zyklus; Stunden, Kosten, Fortschritt rechnen hoch. | E14 | offen |
 | R47 | Eine Fähigkeit «mit Nachweis» gilt nur an Tagen mit gültigem Nachweis-Dokument. | E13 | offen |
 | R48 | Ein Prüfpunkt kann ein Papier im Schluss verlangen; welche, steht in der Vorlage des Betriebs. | E13 | offen |

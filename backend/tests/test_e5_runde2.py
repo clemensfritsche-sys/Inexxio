@@ -1,4 +1,4 @@
-"""►►► **E5 Runde 2 – Rechtsgrund der Stornogebühr und Gutschrift zur Quittung** (Entscheide
+"""►►► **E5 Runde 2 – Rechtsgrund der Stornogebühr, Gutschrift zur Quittung, Vorlage und Offerte** (Entscheide
 ``docs/konzept/neubau/e5-runde2-entscheide.md`` A1, A2; Invarianten I24, I32). ◄◄◄
 
 * **A1**: die Stornogebühr verlangt ihren Rechtsgrund ohne Vorbelegung – Entgelt mit Steuercode, oder
@@ -7,32 +7,42 @@
 * **A2**: eine Rückzahlung vor jeder Rechnung korrigiert die Quittung – Papier «Gutschrift zur Quittung <Nr>
   vom <Datum>» mit Netto und Steuer je Satz; danach rechnet keine Rechnung die zurückbezahlte Quittung an.
   Nach einer Rechnung (Gutschrift, doppelte Zahlung) bleibt die Rückzahlung ohne Papier.
+* **D1–D5**: die Verrechnung als EINE Frage (Migration 224 bildet die alten Schalter ab), «Schlussrechnung
+  stellen» als Aufgabe, «gültig bis» einmal auf dem Papier, die Anzahlung in der Offerte, Offerte ablehnen.
 
 Je Regel die Gegenprobe."""
 
 from __future__ import annotations
 
+import importlib.util
+from datetime import timedelta
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 
 from app.core import clock
 from app.core.actor import act
-from app.core.auth import get_current_user
+from app.core.auth import get_current_user, maybe_user
 from app.core.database import get_db
-from app.domain import money
-from app.domain.errors import Conflict, Invalid
+from app.domain import competences as comp
+from app.domain import gates, money
+from app.domain import template as tpl
+from app.domain.errors import Conflict, Forbidden, Invalid
 from app.main import app
-from app.models import Cancellation, Document, MoneyEvent
-from app.schemas.money import CancelIn, FeeIn, ServiceIn
-from app.services import credits, documents, invoices, payments
+from app.models import Cancellation, Document, Message, MoneyEvent, Rejection, Template, Version
+from app.schemas.money import CancelIn, FeeIn, PartIn, RejectIn, ServiceIn
+from app.services import communication, credits, documents, invoices, objects, offers, payments, tasks, visitor
 from app.services import money as beleg
 from tests import invariants
 from tests.factories import house, new_person
 from tests.runner import session
+from tests.test_geld import line
 from tests.test_korrigieren_mahnen import _deposit_paid, _invoiced, _lines, _ok, _order, _two_rates
+from tests.test_offerte_schluss import _accept, _sent_offer
 
 D = Decimal
 
@@ -228,3 +238,317 @@ def test_after_an_invoice_a_refund_has_no_paper(db, staff):
     assert r.document_id is None and r.credits_id is None
     assert payments.reverse_problem(db, r) is None
     _ok(db, "I24", "I31", "I32")
+
+
+# ===========================================================================
+# D – Vorlage und Offerte (D1 Verrechnung, D2 Schlussrechnung fällig, D3 gültig bis, D4 Anzahlung,
+# D5 ablehnen)
+# ===========================================================================
+
+
+
+def _keys(db) -> set[str]:
+    return {t.key for t in tasks.collect(db)}
+
+
+def _reject(db, staff, order, **kw):
+    data = {"name": "Hans Muster", "via": "phone", **kw}
+    return offers.reject_by_hand(db, staff, order.object_id, RejectIn(**data))
+
+
+@pytest.fixture
+def pub(db, monkeypatch):
+    monkeypatch.setattr(db, "commit", db.flush)
+    visitor.reset()
+    app.dependency_overrides[get_db] = lambda: db
+    app.dependency_overrides[maybe_user] = lambda: None
+    yield TestClient(app)
+    app.dependency_overrides.pop(get_db, None)
+    app.dependency_overrides.pop(maybe_user, None)
+    visitor.reset()
+
+
+# ---------------------------------------------------------------------------
+# D1 – die Verrechnung ist EINE Frage
+# ---------------------------------------------------------------------------
+
+def test_billing_is_one_question_and_the_old_switches_are_gone():
+    """Vier Wahlen, ohne Vorbelegung (eine Lücke, T1); die alten Schalter «Geld vorher» und «Rechnung am
+    Schluss» weist die Form ab – ein widersprüchliches Paar lässt sich nicht mehr sagen. Gegenprobe: mit
+    Wahl ist die Fassung frei."""
+    assert tpl.BILLING == ("none", "at_end", "offer", "deposit")
+    assert tpl.empty()["billing"] is None and tpl.gaps(tpl.empty())
+    for old in ({"money_before": "deposit", "deposit_percent": 30}, {"end": {"invoice": "none"}}):
+        with pytest.raises(Invalid) as e:
+            tpl.clean(old)
+        assert e.value.field == "content" and "Unbekannter Teil" in e.value.detail
+    with pytest.raises(Invalid) as e:
+        tpl.clean({"billing": "later"})
+    assert e.value.field == "content.billing"
+    for choice in tpl.BILLING:
+        body = {"billing": choice, **({"deposit_percent": 30} if choice == "deposit" else {})}
+        assert tpl.release_problem(tpl.clean(body), "Grund") is None
+    assert [tpl.money_before({"billing": c}) for c in tpl.BILLING] == ["nothing", "nothing", "offer", "deposit"]
+    assert [tpl.invoices_at_end({"billing": c}) for c in tpl.BILLING] == [False, True, True, True]
+
+
+def test_no_invoice_means_no_final_no_deposit_no_partial_and_no_main_button(db, staff):
+    """«Keine Rechnung» (T7): weder Schluss- noch Teil- noch Anzahlungsrechnung (Code ``gate_T7``), kein
+    Hauptknopf. Gegenprobe: mit ausgeschaltetem T7 ginge die Teilrechnung durch; «Rechnung am Schluss»
+    zeigt den Knopf «Rechnung stellen»."""
+    order = _order(db, staff, before="none")
+    assert tpl.billing(beleg.content_of(db, order)) == "none"
+    for kind in ("partial", "deposit"):
+        with pytest.raises(Invalid) as e:
+            invoices.part_preview(db, order.object_id, kind, PartIn(percent=10))
+        assert e.value.code == "gate_T7"
+    with pytest.raises(Invalid) as e:
+        invoices.preview(db, order.object_id, ServiceIn())
+    assert e.value.code == "gate_T7"
+    view = beleg.view(db, order.object_id, staff)
+    assert view["next"] is None and not view["may_partial"] and view["billing"] == "none"
+    with gates.off("T7"):
+        assert invoices.part_preview(db, order.object_id, "partial", PartIn(percent=10))["html"]
+    plain = _order(db, staff)
+    assert beleg.view(db, plain.object_id, staff)["next"] == "invoice"
+
+
+def _migration():
+    path = Path(__file__).resolve().parents[1] / "alembic" / "versions" / "224_verrechnung_ablehnung.py"
+    spec = importlib.util.spec_from_file_location("m224", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_the_migration_maps_every_old_pair_to_one_billing(db, staff):
+    """Migration 224 bildet jede alte Fassung ab: Geld vorher bleibt (auch neben «keine Rechnung» – das
+    widersprüchliche Paar), sonst die Wahl am Schluss; ohne Wahl bleibt die Lücke; ein Anteil ohne Anzahlung
+    fällt weg. Gegenprobe: unabgebildet liest der Code die alte Form nicht (eine Lücke)."""
+    cases = [({"money_before": "nothing", "end": {"invoice": "none"}}, "none"),
+             ({"money_before": "nothing", "end": {"invoice": "at_end"}}, "at_end"),
+             ({"end": {"invoice": "at_end"}}, "at_end"),
+             ({"money_before": "offer", "end": {"invoice": "at_end"}}, "offer"),
+             ({"money_before": "offer", "end": {"invoice": "none"}}, "offer"),
+             ({"money_before": "deposit", "deposit_percent": 30, "end": {"invoice": "none"}}, "deposit"),
+             ({"money_before": "nothing", "end": {"invoice": None}}, None)]
+    t = Template(object_id=objects.next_object_id(db, "template"), name=None)
+    db.add(t)
+    db.flush()
+    rows = []
+    for n, (old, _want) in enumerate(cases, start=1):
+        v = Version(thing_object_id=t.object_id, n=n, name="Alt", content={"start": {"pieces": "none"},
+                    "steps": [], **old}, reason="alt", released_by=staff.id)
+        db.add(v)
+        rows.append(v)
+    db.flush()
+    assert tpl.billing(rows[1].content) is None and tpl.gaps(rows[1].content)     # Gegenprobe: alte Form
+    db.execute(text(_migration().VERSIONS_SQL))
+    for v, (_old, want) in zip(rows, cases):
+        db.refresh(v)
+        assert tpl.billing(v.content) == want, (v.content, want)
+        assert "money_before" not in v.content and "end" not in v.content
+    assert rows[5].content["deposit_percent"] == 30
+    assert "deposit_percent" not in rows[4].content
+
+
+# ---------------------------------------------------------------------------
+# D2 – die Aufgabe «Schlussrechnung stellen»
+# ---------------------------------------------------------------------------
+
+def test_the_final_invoice_is_due_after_the_end_date_with_an_acceptance(db, staff):
+    """«Fertig bis» vorbei, Zusage da, keine Schlussrechnung → Aufgabe am Auftrag (Büro, «geld»). Gegenproben:
+    vor dem Termin keine, ohne Zusage keine, nach der Schlussrechnung keine."""
+    order = _order(db, staff, before="offer")
+    v = beleg.voucher_of(db, order)
+    key = f"final-due:{v.id}"
+    order.due = clock.today() - timedelta(days=1)
+    db.flush()
+    offers.release(db, staff, order.object_id, None)
+    assert key not in _keys(db)                                            # ohne Zusage keine
+    _accept(db, staff, order)
+    [task] = [t for t in tasks.collect(db) if t.key == key]
+    assert task.object_id == order.object_id and task.part == offers.PART and task.competence == comp.BUERO
+    order.due = clock.today()
+    db.flush()
+    assert key not in _keys(db)                                            # «fertig bis» heute: noch nicht
+    order.due = clock.today() - timedelta(days=3)
+    db.flush()
+    invoices.release(db, staff, order.object_id, ServiceIn())
+    assert key not in _keys(db)
+
+
+def test_a_deposit_invoice_also_makes_the_final_invoice_due(db, staff):
+    """Mit gestellter Anzahlungsrechnung ist die Schlussrechnung nach «Fertig bis» ebenso fällig."""
+    order = _order(db, staff, line(quantity="1", price="1000.00"), before="deposit", percent=30)
+    offers.release(db, staff, order.object_id, None)
+    _accept(db, staff, order)
+    invoices.part_release(db, staff, order.object_id, "deposit", PartIn())
+    order.due = clock.today() - timedelta(days=1)
+    db.flush()
+    assert f"final-due:{beleg.voucher_of(db, order).id}" in _keys(db)
+
+
+# ---------------------------------------------------------------------------
+# D3 – «gültig bis» steht nur einmal auf dem Papier
+# ---------------------------------------------------------------------------
+
+def test_valid_until_stands_once_on_the_paper(db, staff):
+    """Das Datum steht in den Angaben – der Satz darunter wiederholt es nicht (OR 3). Gegenprobe: das
+    ausgeschriebene Datum steht nirgends."""
+    order = _order(db, staff)
+    until = clock.today() + timedelta(days=14)
+    html = offers.preview(db, order.object_id, until)["html"]
+    assert html.count(clock.day(until)) == 1
+    assert clock.written(until) not in html
+
+
+# ---------------------------------------------------------------------------
+# D4 – die Offerte trägt die Anzahlung
+# ---------------------------------------------------------------------------
+
+def test_the_offer_carries_the_deposit_from_the_template_or_as_an_amount(db, staff):
+    """Vorbelegt mit dem Anteil der Fassung; wahlweise ein Betrag; festgehalten an der Offerte und auf dem
+    Papier. Abgewiesen: beides, ein Betrag über dem Total, eine Anzahlung ohne Anzahlung in der Fassung."""
+    order = _order(db, staff, line(quantity="1", price="1000.00"), before="deposit", percent=30)
+    offer, _doc = offers.release(db, staff, order.object_id, None)
+    assert (offer.deposit_percent, offer.deposit_amount) == (30, None)
+    html = offers.preview(db, order.object_id, None, deposit_amount="500.00")["html"]
+    assert "Anzahlung nach Zusage (CHF 500.00)" in html
+    for kw, field in (({"deposit_percent": 20, "deposit_amount": "100"}, "deposit_percent"),
+                      ({"deposit_amount": "5000.00"}, "deposit_amount"),
+                      ({"deposit_amount": "0"}, "deposit_amount")):
+        with pytest.raises(Invalid) as e:
+            offers.preview(db, order.object_id, None, **kw)
+        assert e.value.field == field, kw
+    plain = _order(db, staff, before="offer")
+    with pytest.raises(Invalid) as e:
+        offers.preview(db, plain.object_id, None, deposit_percent=20)
+    assert e.value.field == "deposit_percent"
+    assert offers.release(db, staff, plain.object_id, None)[0].deposit_percent is None
+
+
+def test_the_deposit_is_part_of_the_fingerprint(db, staff):
+    """Dieselben Positionen mit anderer Anzahlung ergeben einen anderen Fingerabdruck; ohne Anzahlung bleibt
+    der Abdruck so, wie ihn ältere Offerten tragen. Gegenprobe: die Offerte gilt mit ihrer Anzahlung."""
+    order = _order(db, staff, line(quantity="1", price="1000.00"), before="deposit", percent=30)
+    v = beleg.voucher_of(db, order)
+    plain = offers.fingerprint_of(db, v)
+    assert offers.fingerprint_of(db, v, (None, None)) == plain
+    assert offers.fingerprint_of(db, v, (30, None)) != plain
+    assert offers.fingerprint_of(db, v, (30, None)) != offers.fingerprint_of(db, v, (None, D("300.00")))
+    offer, _ = offers.release(db, staff, order.object_id, None, deposit_amount="300.00")
+    assert offer.fingerprint == offers.fingerprint_of(db, v, (None, D("300.00")))
+    assert offers.state_of(db, offer) == "open"
+
+
+def test_the_deposit_invoice_takes_the_offers_deposit_and_stays_changeable(db, staff):
+    """Ohne Angabe übernimmt die Anzahlungsrechnung den Betrag der angenommenen Offerte; eine Angabe ändert
+    ihn. Gegenprobe: ohne die Übernahme fehlte der Betrag (abgewiesen)."""
+    order = _order(db, staff, line(quantity="1", price="1000.00"), before="deposit", percent=30)
+    offers.release(db, staff, order.object_id, None, deposit_amount="250.00")
+    _accept(db, staff, order)
+    view = beleg.view(db, order.object_id, staff)
+    assert view["deposit_amount"] == "250.00" and view["deposit_percent"] is None
+    assert view["offer_deposit_percent"] == 30
+    assert invoices.part_preview(db, order.object_id, "deposit", PartIn())["gross"] == "250.00"
+    assert invoices.part_preview(db, order.object_id, "deposit", PartIn(percent=10))["gross"] == "108.10"
+    real = offers.deposit_of
+    offers.deposit_of = lambda db_, o, v: (None, None)                      # Bug-Form: nichts übernommen
+    try:
+        with pytest.raises(Invalid):
+            invoices.part_preview(db, order.object_id, "deposit", PartIn())
+    finally:
+        offers.deposit_of = real
+
+
+# ---------------------------------------------------------------------------
+# D5 – Offerte ablehnen
+# ---------------------------------------------------------------------------
+
+def test_rejecting_by_link_is_once_blocks_the_acceptance_and_opens_a_message(db, staff, pub):
+    """Auf ``/dokument``: ablehnen mit Name und freiwilligem Grund → «abgelehnt», eine offene Nachricht an
+    uns (Betreff «Offerte <Nr>», eine Aufgabe), der Auftrag bleibt. Danach weder Zusage noch zweite
+    Ablehnung (409)."""
+    order = _order(db, staff, before="offer")
+    offer, token = _sent_offer(db, staff, order)
+    nr = db.get(Document, offer.document_id).object_id
+    page = pub.get(f"/api/v1/public/document/{token}").json()
+    [d] = [d for d in page["documents"] if d["object_id"] == nr]
+    assert d["offer"]["may_reject"] and "price" in d["offer"]["reasons"]
+    r = pub.post(f"/api/v1/public/document/{token}/{nr}/refuse",
+                 json={"name": "Hans Muster", "reason": "price", "note": "zu teuer"})
+    assert r.status_code == 200, r.text
+    [d] = [d for d in r.json()["documents"] if d["object_id"] == nr]
+    assert d["offer"]["state"] == "rejected" and d["offer"]["rejected_by"] == "Hans Muster"
+    assert not d["offer"]["may_reject"]
+    no = offers.rejection_of(db, offer)
+    assert (no.via, no.reason, no.note) == ("link", "price", "zu teuer")
+    msg = db.query(Message).filter(Message.subject == f"Offerte {objects.obj_nr(nr)}",
+                                   Message.inbound.is_(True)).one()
+    assert "Preis: zu teuer" in msg.body and msg.sender_object_id == order.party_object_id
+    assert any(t.topic == msg.topic and t.place == order.party_object_id
+               for t in communication.open_threads(db))
+    assert beleg.cancellation_of(db, beleg.voucher_of(db, order)) is None          # der Auftrag bleibt
+    r = pub.post(f"/api/v1/public/document/{token}/{nr}/accept", json={"name": "Hans"})
+    assert r.status_code == 409 and r.json()["code"] == "rejected"
+    r = pub.post(f"/api/v1/public/document/{token}/{nr}/refuse", json={"name": "Hans"})
+    assert r.status_code == 409 and r.json()["code"] == "rejected"
+
+
+def test_after_the_acceptance_there_is_no_rejection(db, staff):
+    """Umgekehrt: nach der Zusage weist die Ablehnung ab (409 ``accepted``); «Ablehnung erfassen» ist nicht
+    angeboten. Gegenprobe: vor der Zusage geht sie."""
+    order = _order(db, staff, before="offer")
+    offers.release(db, staff, order.object_id, None)
+    assert beleg.view(db, order.object_id, staff)["may_reject"]
+    _accept(db, staff, order)
+    with pytest.raises(Conflict) as e:
+        _reject(db, staff, order)
+    assert e.value.code == "accepted"
+    assert not beleg.view(db, order.object_id, staff)["may_reject"]
+
+
+def test_one_rejection_per_offer_by_service_and_by_index(db, staff):
+    """Genau eine Ablehnung je Offerte: der Dienst weist die zweite ab, und der eindeutige Index hält sie
+    auch ohne ihn. Gegenprobe: ohne den Index ginge eine zweite Zeile durch."""
+    order = _order(db, staff, before="offer")
+    offers.release(db, staff, order.object_id, None)
+    first = _reject(db, staff, order, reason="date")
+    with pytest.raises(Conflict):
+        _reject(db, staff, order, name="Zweite")
+    second = dict(voucher_id=first.voucher_id, offer_id=first.offer_id, name="Doppelt", via="mail",
+                  at=clock.utcnow())
+    with db.begin_nested():
+        with pytest.raises(IntegrityError):
+            db.add(Rejection(**second))
+            db.flush()
+    with db.begin_nested() as sp:
+        db.execute(text("ALTER TABLE offer_rejections DROP CONSTRAINT offer_rejections_offer_id_key"))
+        db.add(Rejection(**second))
+        db.flush()                                                        # Bug-Form: geht durch
+        assert db.query(Rejection).filter(Rejection.offer_id == first.offer_id).count() == 2
+        sp.rollback()
+
+
+def test_rejecting_by_hand_leaves_a_note_and_drops_the_follow_up(db, staff):
+    """Von Hand: eine Notiz an der Partei (keine offene Nachricht), nur «Büro» oder der Admin. Eine
+    abgelaufene, abgelehnte Offerte braucht kein «nachfassen». Gegenprobe: ohne Ablehnung steht es da."""
+    order = _order(db, staff, before="offer")
+    offer, _ = offers.release(db, staff, order.object_id, clock.today())
+    v = beleg.voucher_of(db, order)
+    real = clock.today
+    clock.today = lambda: real() + timedelta(days=2)
+    try:
+        assert f"offer-due:{v.id}" in _keys(db)
+        with pytest.raises(Forbidden):
+            _reject(db, new_person(db, "employee", first_name="Ohne", last_name="Büro"), order)
+        _reject(db, staff, order, reason="postponed", note="nächstes Jahr")
+        assert offers.state_of(db, offer) == "rejected"
+        assert f"offer-due:{v.id}" not in _keys(db)
+    finally:
+        clock.today = real
+    note = db.query(Message).filter(Message.subject.like("Offerte %"), Message.channel == "note").one()
+    assert "verschoben: nächstes Jahr" in note.body
+    out = beleg.view(db, order.object_id, staff)["offers"][0]
+    assert out["state"] == "rejected" and out["rejection"]["words"] == "verschoben: nächstes Jahr"

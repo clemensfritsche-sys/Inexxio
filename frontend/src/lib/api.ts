@@ -1114,6 +1114,11 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/orders/{object_id}/money/accept', { path: { object_id: objectId }, body });
   }
 
+  /** **Ablehnung erfassen** (D5) – die aktuelle Offerte von Hand, der Grund freiwillig; die Antwort ist der Abschnitt «Geld». */
+  rejectOffer(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/reject'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/reject', { path: { object_id: objectId }, body });
+  }
+
   /** Das Papier einer Anzahlungs- bzw. Teilrechnung ohne Nummer – nichts gespeichert. */
   partPreview(objectId: number, kind: 'deposit' | 'partial',
     body: In<'post', '/api/v1/erp/orders/{object_id}/money/{kind}/preview'>) {
@@ -1222,6 +1227,11 @@ class ApiClient {
   /** **Offerte annehmen** (öffentlich, `/dokument`) – mit dem eigenen Namen; die Antwort ist die Seite. */
   acceptDocument(token: string, nr: number, name: string) {
     return this.call('post', '/api/v1/public/document/{token}/{nr}/accept', { path: { token, nr }, body: { name } });
+  }
+
+  /** **Offerte ablehnen** (öffentlich, `/dokument`, D5) – Name, Grund freiwillig; die Antwort ist die Seite. */
+  rejectDocument(token: string, nr: number, body: In<'post', '/api/v1/public/document/{token}/{nr}/refuse'>) {
+    return this.call('post', '/api/v1/public/document/{token}/{nr}/refuse', { path: { token, nr }, body });
   }
 
   /** Bis wann die Bücher einer eigenen Gesellschaft abgeschlossen sind. */

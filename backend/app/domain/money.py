@@ -292,10 +292,12 @@ def zero_problem(line: dict[str, Any]) -> Optional[str]:
 
 @gates.gate("T7")
 def invoice_problem(content: dict[str, Any], lines: list[dict[str, Any]]) -> Optional[str]:
-    """►►► **Tor T7 «Rechnung»** – die Rechnung kommt am Schluss (die Fassung des Auftrags sagt
-    «Rechnung am Schluss»); Preis 0 nur mit Grund (R68). ◄◄◄"""
+    """►►► **Tor T7 «Rechnung»** – der Auftrag stellt Rechnungen (die Verrechnung der Fassung ist nicht
+    «Keine Rechnung», D1) – das gilt für die Schluss-, die Anzahlungs- und die Teilrechnung; Preis 0
+    nur mit Grund (R68). ◄◄◄"""
     if not template.invoices_at_end(content):
-        return "Die Fassung dieses Auftrags stellt keine Rechnung am Schluss."
+        return (f"Die Fassung dieses Auftrags stellt keine Rechnung (Verrechnung "
+                f"«{template.WORDS['billing'][template.NONE]}»).")
     return next((why for ln in lines if (why := zero_problem(ln))), None)
 
 
@@ -798,11 +800,14 @@ def _receipt_part(rows: dict[str, dict[str, Any]], take: Decimal, have: Decimal,
 
 def fingerprint(lines: Iterable[dict[str, Any]], ownership: Optional[str], currency: str, *,
                 due_days: Optional[int] = None, to: Iterable[str] = (),
-                codes: Iterable[dict[str, Any]] = ()) -> str:
+                codes: Iterable[dict[str, Any]] = (),
+                deposit: Optional[tuple[Optional[int], Optional[Decimal]]] = None) -> str:
     """►► **Der Fingerabdruck einer Offerte** – die Prüfsumme der Positionen (Art, Text, Menge,
     Einheit, Preis, Steuercode, Grund), der Eigentumswahl, der Zahlungsfrist (``due_days``), der
-    Anschrift der Partei, wie sie auf dem Papier steht (``to``), und der Steuercodes mit ihrem Satz
-    (``codes`` = ``split``). Ändert sich eins davon, gilt die Offerte nicht mehr. ◄◄"""
+    Anschrift der Partei, wie sie auf dem Papier steht (``to``), der Steuercodes mit ihrem Satz
+    (``codes`` = ``split``) und der Anzahlung, die die Offerte nennt (``deposit`` = Prozent, Betrag –
+    D4; ohne Anzahlung nicht im Text, so bleibt der Abdruck älterer Offerten gleich). Ändert sich eins
+    davon, gilt die Offerte nicht mehr. ◄◄"""
     import hashlib
     import json
     rows = [[str(ln["kind"]), str(ln["text"]), f"{D(ln['quantity']).normalize():f}",
@@ -810,7 +815,9 @@ def fingerprint(lines: Iterable[dict[str, Any]], ownership: Optional[str], curre
              ln.get("zero_reason") or ""] for ln in lines]
     body = json.dumps({"lines": rows, "ownership": ownership, "currency": currency,
                        "due_days": due_days, "to": list(to),
-                       "codes": [[str(c["code"]), f"{D(c['rate']):.2f}"] for c in codes]},
+                       "codes": [[str(c["code"]), f"{D(c['rate']):.2f}"] for c in codes],
+                       **({"deposit": [deposit[0], None if deposit[1] is None else f"{D(deposit[1]):.2f}"]}
+                          if deposit is not None and deposit != (None, None) else {})},
                       ensure_ascii=False, separators=(",", ":"))
     return hashlib.sha256(body.encode("utf-8")).hexdigest()
 
@@ -820,6 +827,7 @@ def fingerprint(lines: Iterable[dict[str, Any]], ownership: Optional[str], curre
 OFFER_STATES: dict[str, str] = {
     "open": "Die Offerte lässt sich annehmen.",
     "accepted": "Die Offerte ist angenommen.",
+    "rejected": "Die Offerte ist abgelehnt.",
     "superseded": "Die Offerte ist durch eine neuere ersetzt.",
     "changed": "Die Offerte gilt nicht mehr – die Positionen haben sich seither geändert.",
     "expired": "Die Offerte ist abgelaufen.",
@@ -830,11 +838,14 @@ OFFER_DAYS = 30
 
 
 def offer_state(*, accepted: bool, current: bool, same: bool, valid_until: date,
-                today: date, cancelled: bool = False) -> str:
-    """►►► **Die Lage einer Offerte** – angenommen ≻ storniert (E5a) ≻ ersetzt (nicht die jüngste des
-    Belegs) ≻ verändert (Fingerabdruck anders) ≻ abgelaufen (``valid_until`` vorbei) ≻ ``open``. ◄◄◄"""
+                today: date, cancelled: bool = False, rejected: bool = False) -> str:
+    """►►► **Die Lage einer Offerte** – angenommen ≻ abgelehnt (D5) ≻ storniert (E5a) ≻ ersetzt (nicht
+    die jüngste des Belegs) ≻ verändert (Fingerabdruck anders) ≻ abgelaufen (``valid_until`` vorbei) ≻
+    ``open``. ◄◄◄"""
     if accepted:
         return "accepted"
+    if rejected:
+        return "rejected"
     if cancelled:
         return "cancelled"
     if not current:
@@ -850,6 +861,64 @@ def offer_state(*, accepted: bool, current: bool, same: bool, valid_until: date,
 LINK = "link"
 ACCEPT_WAYS: dict[str, str] = {LINK: "über den Link", "mail": "per Mail", "phone": "am Telefon",
                                "letter": "per Brief", "site": "vor Ort"}
+
+#: ►► **Warum eine Offerte abgelehnt wurde** (D5, ``offer_rejections.reason``) – freiwillig. ◄◄
+REJECT_REASONS: dict[str, str] = {"price": "Preis", "date": "Termin", "competitor": "anderer Anbieter",
+                                  "postponed": "verschoben", "other": "anderer Grund"}
+#: Welche Lagen einer Offerte sich ablehnen lassen: annehmbar, abgelaufen oder bei uns verändert – nie eine
+#: angenommene, abgelehnte, ersetzte oder stornierte.
+REJECTABLE = ("open", "expired", "changed")
+#: Wie lang der freie Satz zur Ablehnung sein darf.
+REJECT_NOTE_MAX = 500
+
+
+def reject_words(reason: Optional[str], note: Optional[str]) -> str:
+    """Der Grund einer Ablehnung in Worten – «Preis: zu teuer», «Preis», «zu teuer» oder leer."""
+    word = REJECT_REASONS.get(reason or "", "")
+    text_ = " ".join(str(note or "").split())
+    return ": ".join(p for p in (word, text_) if p)
+
+
+def offer_deposit_problem(*, deposit: bool, percent: Optional[int], amount: Optional[Decimal],
+                          gross: Decimal, currency: str = HOME_CURRENCY) -> Optional[tuple[str, str]]:
+    """►►► **Was an der Anzahlung einer Offerte nicht passt** (D4) – (Feld, Satz) oder ``None``. Nur bei
+    der Verrechnung mit Anzahlung, dort genau eins von Anteil (ganze Zahl 1–100) und Betrag (brutto, > 0,
+    höchstens das Total). ◄◄◄"""
+    if not deposit:
+        if percent is not None or amount is not None:
+            return ("deposit_percent" if percent is not None else "deposit_amount",
+                    "Eine Anzahlung nennt die Offerte nur, wenn die Fassung des Auftrags eine verlangt.")
+        return None
+    if (percent is None) == (amount is None):
+        return "deposit_percent", "Die Anzahlung: entweder ein Anteil in Prozent oder ein Betrag – genau eins."
+    if percent is not None and (isinstance(percent, bool) or not isinstance(percent, int)
+                                or not 1 <= percent <= 100):
+        return "deposit_percent", f"«{percent}» ist kein Anteil – eine ganze Zahl von 1 bis 100."
+    if amount is not None and D(amount) <= 0:
+        return "deposit_amount", "Die Anzahlung ist grösser als 0."
+    if amount is not None and D(amount) > gross:
+        return "deposit_amount", (f"Die Anzahlung geht höchstens bis zum Total {currency} "
+                                  f"{cur.shown(gross, currency)}.")
+    return None
+
+
+def assert_offer_deposit(*, deposit: bool, percent: Optional[int], amount: Optional[Decimal],
+                         gross: Decimal, currency: str = HOME_CURRENCY) -> None:
+    """Dieselbe Regel als Tor – ``Invalid`` am Feld."""
+    why = offer_deposit_problem(deposit=deposit, percent=percent, amount=amount, gross=gross,
+                                currency=currency)
+    if why:
+        raise Invalid(why[1], field=why[0])
+
+
+def offer_deposit(percent: Optional[int], amount: Optional[Decimal], gross: Decimal,
+                  currency: str = HOME_CURRENCY) -> Optional[Decimal]:
+    """Der Betrag der Anzahlung brutto, die eine Offerte nennt – ``None``: keine."""
+    if amount is not None:
+        return D(amount)
+    if percent is not None:
+        return cur.round_to(gross * D(percent) / D(100), currency)
+    return None
 
 
 # ---------------------------------------------------------------------------

@@ -256,8 +256,8 @@ class PublicPay(BaseModel):
 class PublicOffer(BaseModel):
     """Was ``/dokument`` zu einer Offerte zeigt – die Wörter sagt die Seite in ihrer Sprache."""
     state: str = Field(description="'open' (annehmbar: Knopf «Offerte annehmen»), 'accepted', "
-                       "'superseded' (eine neuere gilt), 'changed' (die Positionen sind seither geändert) "
-                       "oder 'expired' (abgelaufen).")
+                       "'rejected' (abgelehnt), 'superseded' (eine neuere gilt), 'changed' (die Positionen "
+                       "sind seither geändert), 'expired' (abgelaufen) oder 'cancelled' (storniert).")
     number: str = Field(description="Die Nummer der Offerte (Objektnummer ihres Papiers).")
     gross: str = Field(description="Das Total brutto (Dezimalzahl, Punkt).")
     currency: str = Field(description="Die Währung (ISO 4217).")
@@ -265,6 +265,11 @@ class PublicOffer(BaseModel):
     accepted_by: Optional[str] = Field(None, description="Angenommen von (Name) – nur bei 'accepted'.")
     accepted_at: Optional[datetime] = Field(None, description="Angenommen am – nur bei 'accepted'.")
     replaced_by: Optional[str] = Field(None, description="Die neuere Offerte – nur bei 'superseded'.")
+    rejected_by: Optional[str] = Field(None, description="Abgelehnt von (Name) – nur bei 'rejected'.")
+    rejected_at: Optional[datetime] = Field(None, description="Abgelehnt am – nur bei 'rejected'.")
+    may_reject: bool = Field(False, description="«Offerte ablehnen» geht (offen, abgelaufen oder verändert).")
+    reasons: list[str] = Field(default_factory=list, description=(
+        "Die Gründe einer Ablehnung (Schlüssel; die Wörter sagt die Seite in ihrer Sprache)."))
     phone: Optional[str] = Field(None, description="Das Telefon der Gesellschaft – für «rufen Sie uns an».")
     why: Optional[str] = Field(None, description="Warum sie sich nicht annehmen lässt (deutsch, der Satz "
                                "des ERP); leer = annehmbar.")

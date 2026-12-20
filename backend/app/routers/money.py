@@ -12,7 +12,7 @@ from ..core.database import DB
 from ..models import UserProfile
 from ..core import clock
 from ..schemas.money import (
-    AcceptIn, BankFileOut, CancelIn, CardRefundIn, CancelOut, CancelPreviewOut, CreditIn, IssuedOut, KeepIn, LineIn,
+    AcceptIn, RejectIn, BankFileOut, CancelIn, CardRefundIn, CancelOut, CancelPreviewOut, CreditIn, IssuedOut, KeepIn, LineIn,
     LinePatch, MoneyOut, OfferIn, OpenItemsOut, OwnershipIn, PaperOut, PartIn, PaymentIn, PeriodIn,
     PeriodOut, RefundIn, ReminderIn, ReverseIn, ServiceIn, TermsIn, WriteOffIn,
 )
@@ -89,14 +89,16 @@ def set_ownership(object_id: int, data: OwnershipIn, db: Session = DB,
 def offer_preview(object_id: int, data: OfferIn, db: Session = DB,
                   _: UserProfile = Depends(require_employee)):
     """Die Offerte eines Auftrags als Papier, wie sie freigegeben würde – ohne Nummer; nichts gespeichert."""
-    return offers.preview(db, object_id, data.valid_until)
+    return offers.preview(db, object_id, data.valid_until, deposit_percent=data.deposit_percent,
+                          deposit_amount=data.deposit_amount)
 
 
 @router.post("/orders/{object_id}/money/offer", response_model=MoneyOut)
 def offer_release(object_id: int, data: OfferIn, db: Session = DB,
                   user: UserProfile = Depends(require_employee)):
     """Offerte stellen: Nummer, Papier (Dokument «Offerte» am Auftrag) und Fingerabdruck der Positionen – ohne Mail; eine frühere Offerte wird abgelöst; senden geht über eine Mail mit «invoice» und `paper` 'offer'."""
-    offers.release(db, user, object_id, data.valid_until)
+    offers.release(db, user, object_id, data.valid_until, deposit_percent=data.deposit_percent,
+                   deposit_amount=data.deposit_amount)
     return money.view(db, object_id, user)
 
 
@@ -105,6 +107,14 @@ def offer_accept(object_id: int, data: AcceptIn, db: Session = DB,
                  user: UserProfile = Depends(require_employee)):
     """Die Zusage zur aktuellen Offerte von Hand erfassen (wer, wie – Mail, Telefon, Brief, vor Ort –, optional ein Dokument als Beleg) – genau einmal je Auftrag."""
     offers.accept_by_hand(db, user, object_id, data)
+    return money.view(db, object_id, user)
+
+
+@router.post("/orders/{object_id}/money/reject", response_model=MoneyOut)
+def offer_reject(object_id: int, data: RejectIn, db: Session = DB,
+                 user: UserProfile = Depends(require_employee)):
+    """Die Ablehnung der aktuellen Offerte von Hand erfassen (wer, wie, der Grund freiwillig) – genau einmal je Offerte; danach keine Zusage zu ihr, der Auftrag bleibt."""
+    offers.reject_by_hand(db, user, object_id, data)
     return money.view(db, object_id, user)
 
 

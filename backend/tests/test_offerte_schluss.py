@@ -43,8 +43,10 @@ D = Decimal
 
 
 def content(before: str = "nothing", percent: int | None = None) -> dict:
-    out = {"start": {"pieces": "none"}, "money_before": before, "steps": [],
-           "end": {"invoice": "at_end"}}
+    """Der Inhalt einer Fassung – ``before`` nach der früheren Wahl «Geld vorher»: ``nothing`` heisst
+    heute «Rechnung am Schluss»."""
+    out = {"start": {"pieces": "none"}, "billing": "at_end" if before == "nothing" else before,
+           "steps": []}
     if percent is not None:
         out["deposit_percent"] = percent
     return out
@@ -131,7 +133,7 @@ def _rows(db, event) -> dict[str, tuple[Decimal, Decimal]]:
 
 def test_money_before_is_one_form_and_deposit_without_percent_is_a_gap():
     """``deposit`` ohne Anteil ist eine Lücke (T1); ein Anteil bei einer anderen Wahl wird abgewiesen;
-    ältere Fassungen ohne Angabe gelten als «Nichts vorher». Gegenprobe: mit Anteil frei."""
+    «Geld vorher» ist nur eine Lesart der Verrechnung (D1). Gegenprobe: mit Anteil frei."""
     assert tpl.release_problem(content("deposit"), "Grund") \
         and "Anteil der Anzahlung" in tpl.release_problem(content("deposit"), "Grund")
     assert tpl.release_problem(content("deposit", 30), "Grund") is None
@@ -142,8 +144,8 @@ def test_money_before_is_one_form_and_deposit_without_percent_is_a_gap():
     for bad in (0, 101, 33.5, True, "30"):
         with pytest.raises(Invalid):
             tpl.clean(content("deposit", bad))
-    assert tpl.money_before({"end": {"invoice": "at_end"}}) == "nothing"
-    assert set(tpl.WORDS["money_before"]) == set(tpl.MONEY_BEFORE)
+    assert tpl.money_before({"billing": "at_end"}) == "nothing"
+    assert set(tpl.WORDS["billing"]) == set(tpl.BILLING) == set(tpl.MONEY_BEFORE)
 
 
 # ---------------------------------------------------------------------------
@@ -222,7 +224,7 @@ def test_a_changed_offer_can_not_be_accepted(db, staff, monkeypatch):
         _accept(db, staff, order)
     assert "gilt nicht mehr" in e.value.detail or "geändert" in e.value.detail
     assert beleg.view(db, order.object_id, staff)["stage"] == "draft"
-    monkeypatch.setattr(offers, "fingerprint_of", lambda db, v: offer.fingerprint)   # Bug-Form
+    monkeypatch.setattr(offers, "fingerprint_of", lambda db, v, deposit=None: offer.fingerprint)   # Bug-Form
     assert _accept(db, staff, order).offer_id == offer.id
 
 

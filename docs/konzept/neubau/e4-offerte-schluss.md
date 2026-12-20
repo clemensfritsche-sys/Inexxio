@@ -16,11 +16,15 @@ Schlussrechnung mit Abzug je Satz.** Alles am Abschnitt «Geld» des Auftrags; k
 **Positionen sind änderbar, bis es eine Zusage oder eine Rechnung gibt** – danach festgeschrieben
 (Nachträge kommen mit E10 «verrechnen?»).
 
-## Die Vorlage: «Geld vorher» (R45)
+## Die Vorlage: die Verrechnung (R45, E5 Runde 2 D1)
 
-`money_before` in der Fassung: `nothing` («Nichts vorher») · `offer` («Offerte und Zusage») · `deposit`
-(«Offerte, Zusage und Anzahlung») mit `deposit_percent` (ganze Zahl 1–100, Pflicht genau bei `deposit`; fehlt
-er, ist das eine Lücke – T1). EINE Form in `domain/template` (nie eine zweite).
+EINE Frage in der Fassung, `billing` (Pflichtwahl ohne Vorbelegung, fehlt sie: Lücke – T1): `none` «Keine
+Rechnung» · `at_end` «Rechnung am Schluss» · `offer` «Offerte → Schlussrechnung» · `deposit` «Offerte →
+Anzahlung → Schlussrechnung» mit `deposit_percent` (ganze Zahl 1–100, Pflicht genau bei `deposit`). «Geld
+vorher» (`money_before`) ist daraus abgeleitet (`domain/template.money_before`), nie gespeichert. Bei `none`
+weist T7 jede Rechnung ab – auch Anzahlungs- und Teilrechnung –, und der Hauptknopf fehlt. Migration 224 hat
+die frühere Form (`money_before` + `end.invoice`) in die eine Frage übertragen (ein Widerspruch «Offerte, aber
+keine Rechnung» wurde Offerte). EINE Form in `domain/template`.
 
 ## Tor T2 «Geld vorher» (R45)
 
@@ -42,9 +46,12 @@ Rechnung** (Satz am Feld). Änderbar bis zur Zusage, danach eingefroren. Sie ste
 ## Offerte
 
 - **«Offerte stellen»** (Vorschau → Freigeben wie die Rechnung): Papier «Offerte» als Dokument (Objektnummer =
-  Offertnummer), Positionen, Total je Satz, **gültig bis** (vorbelegt heute + 30 Tage, änderbar), Zahlungsbedingung,
-  bei `deposit` der Satz «Anzahlung 30 % nach Zusage». Kein Geldereignis, keine Journalnummer (eine Offerte
-  bucht nichts).
+  Offertnummer), Positionen, Total je Satz, **gültig bis** (vorbelegt heute + 30 Tage, Knöpfe 14 · 30 · 60
+  Tage, daneben das Datum ausgeschrieben; auf dem Papier nur einmal, in den Angaben), Zahlungsbedingung,
+  bei `deposit` **die Anzahlung der Offerte** (`offers.deposit_percent` ODER `deposit_amount`, vorbelegt mit dem
+  Anteil der Fassung, `money.offer_deposit_problem` ↔ `assert_offer_deposit`) im Satz «Anzahlung 30 % nach
+  Zusage (CHF …)» – sie gehört zum Fingerabdruck; die Anzahlungsrechnung übernimmt sie vorbelegt, änderbar
+  (`offers.deposit_of`). Kein Geldereignis, keine Journalnummer (eine Offerte bucht nichts).
 - Die Offerte trägt den **Fingerabdruck** der Positionen, der Eigentumswahl, der Zahlungsfrist, der Anschrift
   der Partei (wie sie aufs Papier kommt) und der Steuercodes mit ihrem Satz (Prüfsumme). Gilt nur, solange
   sich nichts geändert hat: wer danach Positionen ändert, sieht «Die Offerte 100000150 gilt nicht mehr – neu
@@ -55,7 +62,16 @@ Rechnung** (Satz am Feld). Änderbar bis zur Zusage, danach eingefroren. Sie ste
   Geschäftsbedingungen (Fassung vom …): <Link auf /agb>». Die Offerte hält das AGB-Dokument der Gesellschaft
   fest (`offers.terms_document_id`); die Zusage gilt genau einer Offerte und zeigt so, welche Fassung galt
   (auch im Ereignis `money.accepted`). Rechnungen jeder Art und Quittungen nennen keine AGB.
-- **Aufgabe** «Offerte nachfassen»: gültig bis vorbei, keine Zusage → am Auftrag, Büro, Datum = gültig bis.
+- **Aufgabe** «Offerte nachfassen»: gültig bis vorbei, keine Zusage, nicht abgelehnt → am Auftrag, Büro, Datum = gültig bis.
+- **Ablehnen** (E5 Runde 2 D5): auf `/dokument` («Offerte ablehnen», Name, Grund freiwillig: Preis · Termin ·
+  anderer Anbieter · verschoben · anderer Grund, ein Satz bis 500 Zeichen) oder von Hand im ERP («Ablehnung
+  erfassen», mit Weg). Genau einmal je Offerte (`offer_rejections`, eindeutig, append-only, Migration 224);
+  danach keine Zusage, nach einer Zusage keine Ablehnung (`offers.reject_problem` ↔ `assert_reject`, 409
+  `rejected` · `accepted`). Von aussen wird daraus eine **offene Nachricht an uns** (Betreff «Offerte <Nr>», im
+  Postfach der Gesellschaft, = Aufgabe), von Hand eine Notiz; Ereignis `money.rejected`. Der Auftrag bleibt –
+  nie still storniert; eine neue Offerte ist möglich.
+- **Aufgabe «Schlussrechnung stellen»** (`final-due:<Beleg>`): «Fertig bis» vorbei, Zusage oder
+  Anzahlungsrechnung da, keine Schlussrechnung → am Auftrag, Teil «Geld», Büro, Datum = Tag nach «Fertig bis».
 
 ## Zusage
 
