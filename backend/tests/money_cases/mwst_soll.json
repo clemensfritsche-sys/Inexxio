@@ -496,6 +496,32 @@
       }
     },
     {
+      "id": "storno_schadenersatz",
+      "titel": "Storno nach bezahlter Anzahlung 30 %, Stornogebuehr 500.00 als Schadenersatz",
+      "art": "storno",
+      "recht": "Annullierungsentschaedigung nach AGB oder Reugeld ist kein Entgelt (MWSTG Art. 18 Abs. 2 Bst. i, MWST-Info 04 Ziff. 3.8): keine Steuer, keine Zeile MWST, nur der Pflichtsatz",
+      "eingabe": {
+        "waehrung": "CHF",
+        "positionen": [{"preis": "10000.00", "menge": 1, "satz": "normal"}],
+        "anzahlung_prozent": "30",
+        "geld": [["payment", "3243.00"]],
+        "gebuehr": [{"preis": "500.00", "menge": 1, "satz": "damages"}]
+      },
+      "soll": {
+        "anzahlung": "3243.00",
+        "gutschrift": [
+          {"satz": "normal", "prozent": "8.10", "netto": "3000.00", "steuer": "243.00", "pflichtsatz": null}
+        ],
+        "gebuehr": [
+          {"satz": "damages", "prozent": "0.00", "netto": "500.00", "steuer": "0.00", "pflichtsatz": "Annullierungsentschädigung, nicht der MWST unterliegend (MWSTG Art. 18 Abs. 2 Bst. i)."}
+        ],
+        "gebuehr_brutto": "500.00",
+        "offen": "-2743.00",
+        "zustand": "overpaid",
+        "nach_rueckzahlung": {"offen": "0.00", "zustand": "settled"}
+      }
+    },
+    {
       "id": "mahnung_erste_stufe",
       "titel": "Faellig vor 15 Tagen, 1000.00 offen – Zahlungserinnerung ab dem Tag nach der Faelligkeit",
       "art": "mahnung",

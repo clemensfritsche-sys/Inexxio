@@ -309,7 +309,7 @@ def place_of(db: Session, voucher: Voucher) -> int:
 def _book(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, kind: str, day: date,
           rows: list[dict[str, str]], method: Optional[str] = None, payer: Optional[int] = None,
           reference: Optional[str] = None, reason: Optional[str] = None,
-          reverses_id: Optional[int] = None,
+          reverses_id: Optional[int] = None, credits_id: Optional[int] = None,
           paper: Optional[Callable[[], Document]] = None) -> MoneyEvent:
     """►►► **Ein Geldereignis buchen** – wie ``invoices.release``: Journalnummer unter der Sperre der
     Gesellschaft, die Referenz eindeutig (unter derselben Sperre geprüft), die Periode nach dem
@@ -326,7 +326,7 @@ def _book(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, kind: 
                        voucher_id=voucher.id, document_id=doc.id if doc is not None else None,
                        doc_date=day, tax_point=day, period=period, currency=voucher.currency,
                        method=method, reference=reference, reason=reason, reverses_id=reverses_id,
-                       created_by=actor.id if actor is not None else None)
+                       credits_id=credits_id, created_by=actor.id if actor is not None else None)
     db.add(event)
     db.flush()
     for row in rows:
@@ -338,6 +338,8 @@ def _book(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, kind: 
         payload["document"] = doc.object_id
     if reverses_id is not None:
         payload["reverses"] = reverses_id
+    if credits_id is not None:
+        payload["credits"] = credits_id
     log.event(db, f"money.{kind}", place_of(db, voucher), payload)
     return event
 
@@ -451,6 +453,9 @@ def reverse_problem(db: Session, event: MoneyEvent) -> Optional[str]:
     word = money.EVENT_WORDS.get(event.kind, event.kind)
     if event.kind not in money.REVERSIBLE:
         return f"Eine {word} (Journal Nr. {event.journal_no}) wird nicht gegengebucht."
+    if event.kind == money.REFUND and event.credits_id is not None:
+        return (f"Die {word} (Journal Nr. {event.journal_no}) hat ihr Papier «Gutschrift zur Quittung» – sie "
+                f"bleibt; was falsch ist, korrigiert eine neue Zahlung.")
     if event.kind == money.WRITEOFF and _cancelled(db, event):
         return (f"Die {word} (Journal Nr. {event.journal_no}) bleibt – der Auftrag ist storniert, sie steht "
                 f"für das, was der Storno nicht mehr gutschrieb.")
@@ -552,7 +557,13 @@ def refund(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day: 
     höchstens die Überzahlung, Weg ohne ``online`` (eine Kartenzahlung erstattet der Zahlungsdienst; sein
     Webhook bucht sie mit ``source="stripe"`` – das Geld ist dann schon draussen, gebucht wird es immer),
     Empfänger vorbelegt der Zahler der letzten Zahlung (R67). Je Satz verteilt wie die Überzahlung;
-    gegenbuchbar wie eine Zahlung. Geprüft unter der Sperre des Journals. ◄◄◄"""
+    gegenbuchbar wie eine Zahlung. Geprüft unter der Sperre des Journals. ◄◄◄
+
+    **Vor jeder Rechnung** (E5 Runde 2, A2) korrigiert sie eine Vorauszahlung mit Quittung: je Quittung
+    (die jüngste zuerst, keine über ihren Rest) eine Rückzahlung mit ``credits_id`` = die Zahlung und dem
+    Papier «Gutschrift zur Quittung <Nr> vom <Datum>» (Netto und Steuer je Satz wie die Quittung); diese
+    wird nicht gegengebucht. Nach einer Gutschrift oder einer doppelten Zahlung bleibt sie ohne Papier.
+    Zurück kommt die erste gebuchte Rückzahlung."""
     _may(actor, source)
     _voucher_ok(voucher)
     assert_method(method, source)
@@ -564,13 +575,80 @@ def refund(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day: 
     if source != STRIPE:
         assert_refund(db, voucher, amount)
     events = events_of(db, voucher)
+    first: Optional[MoneyEvent] = None
+    if not _invoiced(events):
+        # A2: vor jeder Rechnung korrigiert die Rückzahlung eine Quittung – je Quittung ihr Papier.
+        for receipt, rows in _receipt_portions(db, voucher, amount, day):
+            event = _book(db, actor, voucher, kind=money.REFUND, day=day, rows=rows, method=method,
+                          payer=who, reference=reference if first is None else None, credits_id=receipt.id,
+                          paper=lambda r=receipt, rr=rows: _receipt_credit(db, actor, voucher, r, day=day,
+                                                                           method=method, rows=rr))
+            first = first or event
+            amount -= sum((Decimal(r["net"]) + Decimal(r["tax"]) for r in rows), Decimal(0))
+        if amount <= 0 and first is not None:
+            return first
+        events = events_of(db, voucher)
     try:
         rows = _refund_rows(db, voucher, events, amount, day)
     except ValueError:
+        if first is not None:
+            return first
         raise Invalid(f"Am Auftrag {objects.obj_nr(place_of(db, voucher))} ist kein Geld eingegangen – "
                       f"zurückbezahlt wird nur, was da ist.", field="amount") from None
-    return _book(db, actor, voucher, kind=money.REFUND, day=day, rows=rows, method=method,
-                 payer=who, reference=reference)
+    event = _book(db, actor, voucher, kind=money.REFUND, day=day, rows=rows, method=method,
+                  payer=who, reference=reference if first is None else None)
+    return first or event
+
+
+def receipt_left(db: Session, voucher: Optional[Voucher]) -> list[tuple[MoneyEvent, dict[str, dict[str, Decimal]]]]:
+    """►► **Was von jeder Quittung noch steht** (A2) – je Vorauszahlung mit Papier, nicht gegengebucht,
+    älteste zuerst: je Steuercode ``{rate, net, tax}`` minus jede Rückzahlung, die auf sie zeigt
+    (``credits_id``). Eine Quittung ohne Rest steht nicht da. EINE Lesart für Rückzahlung und
+    Anrechnung (``receipts``). ◄◄"""
+    events = events_of(db, voucher)
+    undone = {e.reverses_id for e in events if e.reverses_id}
+    paid = [e for e in events if e.kind == money.PAYMENT and e.document_id and e.id not in undone]
+    back = [e for e in events if e.kind == money.REFUND and e.credits_id]
+    lines = _lines_by_event(db, paid + back)
+    out = []
+    for e in paid:
+        rows = {ln.tax_code: {"rate": ln.rate, "net": ln.net, "tax": ln.tax} for ln in lines[e.id]}
+        for r in back:
+            if r.credits_id != e.id:
+                continue
+            for ln in lines[r.id]:
+                row = rows.setdefault(ln.tax_code, {"rate": ln.rate, "net": Decimal(0), "tax": Decimal(0)})
+                row["net"] -= ln.net
+                row["tax"] -= ln.tax
+        rows = {c: r for c, r in rows.items() if r["net"] + r["tax"] > 0}
+        if rows:
+            out.append((e, rows))
+    return out
+
+
+def _receipt_portions(db: Session, voucher: Voucher, amount: Decimal, day: date
+                      ) -> list[tuple[MoneyEvent, list[dict[str, str]]]]:
+    """Die Rückzahlung auf die Quittungen verteilt – die jüngste zuerst, keine über ihren Rest; je
+    Quittung die Zeilen je Satz (ihr ganzer Rest genau, ein Teil verteilt nach ihren Beträgen, ihr Satz)."""
+    code = voucher.currency
+    out = []
+    for receipt, left in reversed(receipt_left(db, voucher)):
+        if amount <= 0:
+            break
+        whole = sum((r["net"] + r["tax"] for r in left.values()), Decimal(0))
+        if amount >= whole:
+            rows = [{"code": c, "rate": f"{r['rate']:.2f}", "net": cur.money(r["net"], code),
+                     "tax": cur.money(r["tax"], code), "gross": cur.money(r["net"] + r["tax"], code),
+                     "word": money.CODES[c].word if c in money.CODES else c,
+                     "note": money.CODES[c].note if c in money.CODES else None} for c, r in left.items()]
+            portion = whole
+        else:
+            rows = money.allocate(amount, {c: r["net"] + r["tax"] for c, r in left.items()}, code, day,
+                                  {c: r["rate"] for c, r in left.items()})
+            portion = amount
+        out.append((receipt, sorted(rows, key=lambda r: -Decimal(r["rate"]))))
+        amount -= portion
+    return out
 
 
 def _refund_tasks(db: Session) -> list[tasks.Task]:
@@ -640,25 +718,75 @@ def _receipt(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day
     return doc
 
 
+#: Das Papier einer Rückzahlung vor der Rechnung (A2) – die Gutschrift zur Quittung, im Feld der Gutschrift.
+RECEIPT_CREDIT_ART = "Gutschrift"
+RECEIPT_CREDIT_FIELD = "money.credit"
+
+
+def _receipt_credit(db: Session, actor: Optional[UserProfile], voucher: Voucher, receipt: MoneyEvent, *,
+                    day: date, method: str, rows: list[dict[str, str]]) -> Document:
+    """►► **«Gutschrift zur Quittung <Nr> vom <Datum>»** (A2) – das Papier einer Rückzahlung, die eine
+    Vorauszahlung mit Quittung korrigiert: Netto und Steuer je Satz (anteilig wie die Quittung), Faden
+    «Auftrag | Quittung», Dokument am Auftrag (Feld ``money.credit``, Teil ``money:credit-<Nr>``) und an
+    der Partei; eingefroren wie jede Gutschrift. ◄◄"""
+    from . import invoices
+    order_nr = place_of(db, voucher)
+    bill = beleg.billing_of(db, voucher)
+    company = sites.require_own(db, voucher.company_object_id)
+    paper_of = db.get(Document, receipt.document_id)
+    receipt_nr = objects.obj_nr(paper_of.object_id) if paper_of is not None else ""
+    nr = objects.next_object_id(db, "document")
+    number = objects.obj_nr(nr)
+    code = voucher.currency
+    net = sum((Decimal(r["net"]) for r in rows), Decimal(0))
+    gross = sum((Decimal(r["net"]) + Decimal(r["tax"]) for r in rows), Decimal(0))
+    sums = [("Netto", cur.shown(net, code))]
+    sums += [(f"MWST {r['word']} {Decimal(r['rate']):.1f} % auf {cur.shown(Decimal(r['net']), code)}",
+              cur.shown(Decimal(r["tax"]), code)) for r in rows]
+    notes = list(dict.fromkeys(r["note"] for r in rows if r.get("note")))
+    lines = [a4.Line(qty="", name=f"Rückzahlung zu Satz {r['word']} {Decimal(r['rate']):.1f} %", sub="",
+                     price="", amount=cur.shown(Decimal(r["net"]), code)) for r in rows]
+    facts = [("Quittung vom", clock.day(receipt.doc_date)), ("Zurückbezahlt am", clock.day(day)),
+             ("Weg", money.METHODS[method])]
+    html = a4.render(a4.Doc(
+        word=RECEIPT_CREDIT_ART, number=number, day=clock.day(day),
+        refs=[("Auftrag", objects.obj_nr(order_nr)), (RECEIPT_ART, receipt_nr)], facts=facts,
+        to=beleg.addressee(bill), lead=receipt_credit_lead(receipt_nr, receipt.doc_date),
+        lines=lines, currency=code, sums=sums, notes=notes, total=cur.shown(gross, code),
+        total_label="Gutschrift total", sender=invoices.sender_of(company)))
+    doc, _ = documents.file(
+        db, raw=html.encode("utf-8"), filename=f"Gutschrift-{number}.html", mime="text/html",
+        art=RECEIPT_CREDIT_ART,
+        name=f"{RECEIPT_CREDIT_ART} {number} {bill.get('name') or objects.obj_nr(voucher.party_object_id)}",
+        source="payment", actor=actor, object_id=nr,
+        refs=[documents.RefIn(object_id=order_nr, field=RECEIPT_CREDIT_FIELD, part=f"money:credit-{number}"),
+              documents.RefIn(object_id=voucher.party_object_id)],
+        facts={"Gutschrift": number, "Quittung": receipt_nr, "Auftrag": objects.obj_nr(order_nr),
+               "Zurückbezahlt am": clock.day(day), "Total": f"{code} {cur.shown(gross, code)}"})
+    return doc
+
+
+def receipt_credit_lead(receipt_nr: str, day: date) -> str:
+    """Die erste Zeile des Papiers: «Gutschrift zur Quittung <Nr> vom <Datum>»."""
+    return f"Gutschrift zur Quittung {receipt_nr} vom {clock.written(day)}"
+
+
 def receipts(db: Session, voucher: Optional[Voucher]) -> list[dict[str, Any]]:
     """Die Vorauszahlungen eines Belegs mit Quittung, die nicht gegengebucht sind, älteste zuerst:
-    Nummer, Tag, Brutto, Zeilen je Satz. Welche Rechnung welche anrechnet, sagt
-    ``invoices.credited`` (der Reihe nach, nie doppelt)."""
-    events = [e for e in events_of(db, voucher) if e.kind == money.PAYMENT and e.document_id]
-    if not events:
+    Nummer, Tag, Brutto, Zeilen je Satz – **ohne was eine Gutschrift zur Quittung zurückgab**
+    (``receipt_left``, A2). Welche Rechnung welche anrechnet, sagt ``invoices.credited`` (der Reihe
+    nach, nie doppelt)."""
+    found = receipt_left(db, voucher)
+    if not found:
         return []
-    undone = {r for (r,) in db.query(MoneyEvent.reverses_id).filter(
-        MoneyEvent.reverses_id.in_([e.id for e in events]))}
-    lines = _lines_by_event(db, events)
     papers = {d.id: d.object_id for d in db.query(Document).filter(
-        Document.id.in_([e.document_id for e in events]))}
+        Document.id.in_([e.document_id for e, _ in found]))}
     return [{"number": objects.obj_nr(papers[e.document_id]), "day": e.doc_date,
-             "gross": _gross(lines[e.id]),
-             "rows": [{"code": ln.tax_code, "rate": ln.rate, "word": money.CODES[ln.tax_code].word
-                       if ln.tax_code in money.CODES else ln.tax_code, "tax": ln.tax,
-                       "gross": ln.net + ln.tax}
-                      for ln in sorted(lines[e.id], key=lambda x: -x.rate)]}
-            for e in events if e.id not in undone]
+             "gross": sum((r["net"] + r["tax"] for r in rows.values()), Decimal(0)),
+             "rows": [{"code": c, "rate": r["rate"], "word": money.CODES[c].word
+                       if c in money.CODES else c, "tax": r["tax"], "gross": r["net"] + r["tax"]}
+                      for c, r in sorted(rows.items(), key=lambda x: -x[1]["rate"])]}
+            for e, rows in found]
 
 
 # ---------------------------------------------------------------------------
@@ -750,7 +878,7 @@ SELECT * FROM (
                sum(coalesce((SELECT sum(m.net + m.tax) FROM money_lines m WHERE m.money_event_id = i.id), 0)
                    - coalesce((SELECT sum(c.net + c.tax) FROM money_events g
                                  JOIN money_lines c ON c.money_event_id = g.id
-                                WHERE g.credits_id = i.id), 0)) OVER (ORDER BY i.id) AS upto
+                                WHERE g.credits_id = i.id AND g.kind = 'credit'), 0)) OVER (ORDER BY i.id) AS upto
           FROM money_events i
          WHERE i.voucher_id = b.voucher AND i.kind IN ({_KINDS_SQL})) x
        WHERE x.upto > b.claimed - b.open + :tolerance
@@ -869,7 +997,8 @@ def events_out(db: Session, voucher: Optional[Voucher], viewer: Optional[UserPro
                     "reversed_by": undone.get(e.id),
                     "can_reverse": allowed and e.kind in money.REVERSIBLE
                     and e.method != money.ONLINE and e.id not in undone
-                    and not (gone and e.kind == money.WRITEOFF)})
+                    and not (gone and e.kind == money.WRITEOFF)
+                    and not (e.kind == money.REFUND and e.credits_id is not None)})
     return out
 
 

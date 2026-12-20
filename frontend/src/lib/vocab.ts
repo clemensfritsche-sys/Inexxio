@@ -259,6 +259,7 @@ export const TAX_CODES = {
   "export": {"word": "Export", "note": "Steuerfreie Ausfuhrlieferung"},
   "reverse": {"word": "Reverse Charge", "note": "Steuerschuldnerschaft des Leistungsempfängers"},
   "outside": {"word": "Nicht im Inland steuerbar", "note": "Ort der Dienstleistung im Ausland (MWSTG Art. 8 Abs. 1) – nicht im Inland steuerbar"},
+  "damages": {"word": "Nicht steuerbar (Schadenersatz)", "note": "Annullierungsentschädigung, nicht der MWST unterliegend (MWSTG Art. 18 Abs. 2 Bst. i)."},
 } as const;
 export type TaxCode = keyof typeof TAX_CODES;
 
@@ -312,6 +313,13 @@ export const CREDIT_MODES = {
   "rates": "Betrag je Satz",
 } as const;
 export type CreditMode = keyof typeof CREDIT_MODES;
+
+/** Der Rechtsgrund der Stornogebühr (E5 Runde 2, `money.FEE_KINDS`): Entgelt mit Steuercode · Schadenersatz ohne MWST. */
+export const FEE_KINDS = {
+  "remuneration": "Entschädigung für erbrachte Arbeit / einvernehmliche Auflösung",
+  "damages": "Annullierungsentschädigung nach AGB / Reugeld",
+} as const;
+export type FeeKind = keyof typeof FEE_KINDS;
 
 /** Der Stand einer Rechnung (E5a, `money.INVOICE_STATES`, `money.invoice_state`). */
 export const INVOICE_STATES = {

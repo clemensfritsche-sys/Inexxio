@@ -52,10 +52,13 @@ def invoice_paper(db: Session, actor: UserProfile, data: Any) -> list[Document]:
 
 def paper_subject(doc: Document) -> str:
     """►► **Der Betreff einer Mail, die ein Papier stellt** (Inhaber 20.12.2026): das Wort des Papiers
-    und seine Nummer – «Rechnung 100000207», «Offerte 100000210»; nie ein getippter Zusatz. In der
-    Vorschau (noch ohne Nummer) nur das Wort. ◄◄"""
+    und seine Nummer – «Rechnung 100000207», «Offerte 100000210»; nie ein getippter Zusatz. Jede Art einer
+    Rechnung heisst hier «Rechnung» wie auf dem Papier (B2, ``money.paper_title``). In der Vorschau (noch
+    ohne Nummer) nur das Wort. ◄◄"""
+    from ..domain import money
     from . import objects
-    return f"{doc.art} {objects.obj_nr(doc.object_id)}" if doc.object_id else doc.art
+    word = money.paper_title(doc.art)
+    return f"{word} {objects.obj_nr(doc.object_id)}" if doc.object_id else word
 
 
 def _recipients(roles: dict[str, list[int]]) -> list[int]:

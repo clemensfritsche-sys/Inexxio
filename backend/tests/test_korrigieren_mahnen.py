@@ -121,12 +121,13 @@ def test_a_partial_credit_per_position_has_its_own_paper_and_event(db, staff):
 
 
 def test_the_credit_paper_names_its_invoice_and_reason(db, staff):
-    """Abnahme 1: im Kopf Faden «Auftrag … | Rechnung …», in den Angaben «Rechnung vom <Datum>» und der Grund
+    """Abnahme 1: zuoberst in den Fakten der Faden «Auftrag …», «Rechnung …» (B1), in den Angaben «Rechnung vom <Datum>» und der Grund
     (escaped), «Gutschrift total», kein Zahlteil. Gegenprobe: das Rechnungspapier trägt einen Zahlteil."""
     order, v, doc = _invoiced(db, staff)
     c = credits.draft(db, staff, order.object_id, CreditIn(invoice=str(doc.object_id), reason="Kratzer <b>"))
     html = credits.paper(db, c, None)
-    assert f"Auftrag {order.object_id:09d}" in html and f"Rechnung {doc.object_id:09d}" in html
+    assert (f'<span class="ref">Auftrag</span><span class="ref num">{order.object_id:09d}</span>'
+            f'<span class="ref">Rechnung</span><span class="ref num">{doc.object_id:09d}</span>') in html
     assert "Rechnung vom" in html and clock.written(clock.today()).split("\u00a0")[-1] in html
     assert "Kratzer &lt;b&gt;" in html and "Gutschrift total" in html
     assert "Empfangsschein" not in html
@@ -320,10 +321,10 @@ def test_cancel_after_a_paid_deposit(db, staff):
     keine Rechnung, keine Position; die Gebühr bleibt gutschreibbar; kein zweiter Storno."""
     order, v = _deposit_paid(db, staff)
     preview = credits.cancel_preview(db, staff, order.object_id,
-                                     CancelIn(reason="Kunde verzichtet", fee=FeeIn(net="500.00")))
+                                     CancelIn(reason="Kunde verzichtet", fee=FeeIn(net="500.00", kind="remuneration", tax_code="normal")))
     assert [p["word"] for p in preview["papers"]] == ["Gutschrift", "Rechnung"]
     assert db.query(MoneyEvent).filter(MoneyEvent.kind == "credit").count() == 0    # Vorschau: nichts
-    docs = credits.cancel(db, staff, order.object_id, CancelIn(reason="Kunde verzichtet", fee=FeeIn(net="500.00")))
+    docs = credits.cancel(db, staff, order.object_id, CancelIn(reason="Kunde verzichtet", fee=FeeIn(net="500.00", kind="remuneration", tax_code="normal")))
     assert [d.art for d in docs] == ["Gutschrift", "Rechnung"]
     events = {e.kind: e for e in payments.events_of(db, v)}
     assert _lines(db, events["credit"]) == {"normal": (D("3000.00"), D("243.00"))}
@@ -383,7 +384,7 @@ def test_the_cancel_mail_carries_all_papers(db, staff):
     keine Nummer. Gegenprobe: ohne Rechnung und Gebühr kein Papier – die Mail wird abgewiesen."""
     order, v = _deposit_paid(db, staff)
     data = {"order": order.object_id, "paper": "cancel",
-            "cancel": {"reason": "Kunde verzichtet", "fee": {"net": "500.00"}}}
+            "cancel": {"reason": "Kunde verzichtet", "fee": {"net": "500.00", "kind": "remuneration", "tax_code": "normal"}}}
     msg_in = MessageIn(channel=_channel(db, staff), to=[order.party_object_id], subject="Storno",
                        body="Wie besprochen.", invoice=data)
     before = db.query(Document).count()
@@ -575,7 +576,7 @@ def test_the_routes(db, staff, http):
     assert r.status_code == 400 and r.json()["field"] == "rates.0.gross"
     r = http.post(f"{base}/credit", json={"invoice": str(doc.object_id), "reason": "Mängel"})
     assert r.status_code == 200 and r.json()["kind"] == "credit"
-    r = http.post(f"{base}/cancel/preview", json={"reason": "weg", "fee": {"net": "100.00"}})
+    r = http.post(f"{base}/cancel/preview", json={"reason": "weg", "fee": {"net": "100.00", "kind": "remuneration", "tax_code": "normal"}})
     assert r.status_code == 200 and [p["word"] for p in r.json()["papers"]] == ["Rechnung"]
     r = http.post(f"{base}/refunds", json={"amount": "1.00", "method": "bank"})
     assert r.status_code == 409 and r.json()["code"] == "refund"
@@ -818,7 +819,7 @@ def test_the_storno_mail_says_what_lies_in_it(db, staff):
     assert "Die Rechnung über die Stornogebühr liegt bei." in money.storno_lead(credits=0, fee=True)
     order, v = _deposit_paid(db, staff)
     assert beleg.view(db, order.object_id, staff)["cancel_credits"] == 1
-    seen = credits.cancel_preview(db, staff, order.object_id, CancelIn(reason="weg", fee=FeeIn(net="500.00")))
+    seen = credits.cancel_preview(db, staff, order.object_id, CancelIn(reason="weg", fee=FeeIn(net="500.00", kind="remuneration", tax_code="normal")))
     assert "Die Gutschrift und die Rechnung über die Stornogebühr liegen bei." in seen["lead"]
     bare = _order(db, staff)
     assert beleg.view(db, bare.object_id, staff)["cancel_credits"] == 0

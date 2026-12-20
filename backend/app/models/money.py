@@ -107,7 +107,12 @@ class MoneyEvent(Base, TimestampMixin):
         CheckConstraint("kind NOT IN ('writeoff', 'offset', 'credit') "
                         "OR length(btrim(coalesce(reason, ''))) > 0", name="ck_money_events_reason"),
         # E5a (Migration 222): die Gutschrift zeigt auf ihre Rechnung, die Rückzahlung trägt ihren Weg.
-        CheckConstraint("(kind = 'credit') = (credits_id IS NOT NULL)", name="ck_money_events_credit"),
+        CheckConstraint("kind <> 'credit' OR credits_id IS NOT NULL", name="ck_money_events_credit"),
+        # E5 Runde 2 (Migration 223): eine Rückzahlung zur Quittung zeigt auf deren Zahlung und trägt
+        # genau dann ihr Papier «Gutschrift zur Quittung».
+        CheckConstraint("credits_id IS NULL OR kind IN ('credit', 'refund')", name="ck_money_events_credits_kind"),
+        CheckConstraint("kind <> 'refund' OR (credits_id IS NULL) = (document_id IS NULL)",
+                        name="ck_money_events_refund_paper"),
         CheckConstraint("kind <> 'refund' OR method IS NOT NULL", name="ck_money_events_refund_method"),
         Index("ix_money_events_credits", "credits_id"),
         Index("uq_money_events_reference", "company_object_id", "reference", unique=True,
@@ -147,7 +152,8 @@ class MoneyEvent(Base, TimestampMixin):
     #: Der Grund – Pflicht an Ausbuchung, Gegenbuchung und Gutschrift.
     reason: Mapped[Optional[str]] = mapped_column(String(200))
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
-    #: Die Gutschrift zeigt auf genau eine Rechnung desselben Belegs (E5a, G1).
+    #: Die Gutschrift zeigt auf genau eine Rechnung desselben Belegs (E5a, G1); eine Rückzahlung mit
+    #: Papier auf die Zahlung, deren Quittung sie korrigiert (Migration 223).
     credits_id: Mapped[Optional[int]] = mapped_column(
         BigInteger, ForeignKey("money_events.id", ondelete="RESTRICT"))
 
@@ -251,6 +257,8 @@ class Cancellation(Base, TimestampMixin):
     __tablename__ = "cancellations"
     __table_args__ = (
         CheckConstraint("length(btrim(reason)) > 0", name="cancellations_reason_check"),
+        CheckConstraint("fee_kind IN ('remuneration', 'damages')", name="cancellations_fee_kind_check"),
+        CheckConstraint("(fee_event_id IS NULL) = (fee_kind IS NULL)", name="ck_cancellations_fee_kind"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
@@ -259,6 +267,8 @@ class Cancellation(Base, TimestampMixin):
     reason: Mapped[str] = mapped_column(String(200), nullable=False)
     fee_event_id: Mapped[Optional[int]] = mapped_column(
         BigInteger, ForeignKey("money_events.id", ondelete="RESTRICT"), unique=True)
+    #: Der Rechtsgrund der Gebühr (Migration 223, ``domain/money.FEE_KINDS``): Entgelt · Schadenersatz.
+    fee_kind: Mapped[Optional[str]] = mapped_column(String(20))
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
 
 

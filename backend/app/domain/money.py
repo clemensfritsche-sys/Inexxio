@@ -56,6 +56,16 @@ HOME_CURRENCY = "CHF"
 INVOICE, DEPOSIT, PARTIAL, FEE = "invoice", "deposit", "partial", "fee"
 INVOICE_KINDS: dict[str, str] = {INVOICE: "Schlussrechnung", DEPOSIT: "Anzahlungsrechnung",
                                  PARTIAL: "Teilrechnung", FEE: "Rechnung Stornogebühr"}
+
+
+def paper_title(art: str) -> str:
+    """►► **Das grosse Wort auf dem Papier und im Betreff seiner Mail** (B2, Inhaber 20.12.2026): jede Art
+    einer Rechnung – Schluss-, Anzahlungs-, Teilrechnung, Stornogebühr – heisst dort «Rechnung»; die Art
+    selbst bleibt im ERP (``Document.art``, Listen) und steht auf dem Papier als erste Zeile. Alle übrigen
+    Papiere behalten ihr Wort. ◄◄"""
+    return vo.INVOICE_NOUN if art in INVOICE_KINDS.values() else art
+
+
 #: Was vor der Schlussrechnung gestellt wird – sie zieht es je Satz ab.
 EARLIER_KINDS: tuple[str, ...] = (DEPOSIT, PARTIAL)
 
@@ -117,25 +127,36 @@ class Code:
     note: Optional[str] = None
     domestic: bool = True
     closed: Optional[str] = None
+    #: Ein Entgelt (``True``) – oder kein Entgelt, nicht der MWST unterliegend (Schadenersatz): dann
+    #: steht keine Steuerzeile auf dem Papier, und an einer Position ist der Code nie wählbar.
+    taxable: bool = True
 
 
+#: Der Code für **Schadenersatz** (E5 Runde 2, A1): eine Stornogebühr als Annullierungsentschädigung nach
+#: AGB oder Reugeld ist kein Entgelt (MWSTG Art. 18 Abs. 2 Bst. i, MWST-Info 04 Ziff. 3.8) – Satz 0, und
+#: auf dem Papier keine Zeile MWST, nur der Satz ``note``. Nur an der Stornogebühr, nie an einer Position.
+DAMAGES = "damages"
 #: ►►► **Die Steuercodes unseres Verkaufs.** ◄◄◄ Wort und Pflichtsatz aus der Bibliothek
 #: (``voucher.VAT_RATES``, eine Stelle für die Wörter); Ware ins Ausland ist ein Code, in E2 gesperrt.
 CODES: dict[str, Code] = {
     v.key: Code(key=v.key, word=v.label, note=v.note, domestic=v.key in vo.DOMESTIC_VAT,
                 closed=(f"Ware ins Ausland {LATER_E5}." if v.key == vo.EXPORT_VAT else None))
     for v in vo.VAT_RATES if v.key != vo.NONE_VAT
-}
+} | {DAMAGES: Code(key=DAMAGES, word="Nicht steuerbar (Schadenersatz)",
+                   note="Annullierungsentschädigung, nicht der MWST unterliegend (MWSTG Art. 18 Abs. 2 Bst. i).",
+                   taxable=False)}
 
 #: ►►► **Die Sätze je Stichtag – der ganze Satz** (R63). ◄◄◄ Ein neuer Satz ist eine neue Zeile;
 #: eine alte ändert sich nie (gestellte Rechnungen tragen ihren Satz eingefroren).
 RATES: dict[date, dict[str, Decimal]] = {
     # MWSTG Art. 25, gültig 1.1.2018–31.12.2023 (Ablauf der IV-Zusatzfinanzierung).
     date(2018, 1, 1): {"normal": D("7.70"), "reduced": D("2.50"), "lodging": D("3.70"),
-                       "export": D("0.00"), "reverse": D("0.00"), "outside": D("0.00")},
+                       "export": D("0.00"), "reverse": D("0.00"), "outside": D("0.00"),
+                       DAMAGES: D("0.00")},
     # MWSTG Art. 25, gültig ab 1.1.2024 (Zusatzfinanzierung AHV 21, Volksabstimmung 25.9.2022).
     date(2024, 1, 1): {"normal": D("8.10"), "reduced": D("2.60"), "lodging": D("3.80"),
-                       "export": D("0.00"), "reverse": D("0.00"), "outside": D("0.00")},
+                       "export": D("0.00"), "reverse": D("0.00"), "outside": D("0.00"),
+                       DAMAGES: D("0.00")},
 }
 
 
@@ -143,7 +164,7 @@ def code_problem(code: Any) -> Optional[str]:
     """Warum ``code`` kein Steuercode ist – oder ``None``."""
     if code not in CODES:
         return (f"«{code}» ist kein Steuercode. Möglich: "
-                + ", ".join(f"{c.key} ({c.word})" for c in CODES.values()) + ".")
+                + ", ".join(f"{c.key} ({c.word})" for c in CODES.values() if c.taxable) + ".")
     return None
 
 
@@ -246,6 +267,8 @@ def line_problem(*, kind: str, code: str, price: Decimal, zero_reason: Optional[
     problem = code_problem(code)
     if problem:
         return "tax_code", problem
+    if not CODES[code].taxable:
+        return "tax_code", f"«{CODES[code].word}» gibt es nur an der Stornogebühr, nie an einer Position."
     if CODES[code].closed:
         return "tax_code", CODES[code].closed
     if code not in allowed:
@@ -842,6 +865,42 @@ CREDIT_REASONS: tuple[str, ...] = ("Mängel", "Preisnachlass", "Rücknahme", "Fa
 STORNO_REASON = "Storno"
 #: Die Bezeichnung der Rechnung «Stornogebühr», vorbelegt (S2).
 FEE_TEXT = "Stornogebühr"
+#: ►►► **Der Rechtsgrund der Stornogebühr – Pflicht, ohne Vorbelegung** (E5 Runde 2, A1). ◄◄◄ Entgelt:
+#: mit Steuercode der Leistung; Schadenersatz: kein Entgelt, ohne MWST (Code ``DAMAGES``).
+FEE_REMUNERATION, FEE_DAMAGES = "remuneration", "damages"
+FEE_KINDS: dict[str, str] = {
+    FEE_REMUNERATION: "Entschädigung für erbrachte Arbeit / einvernehmliche Auflösung",
+    FEE_DAMAGES: "Annullierungsentschädigung nach AGB / Reugeld",
+}
+
+
+def fee_problem(kind: Optional[str], code: Optional[str],
+                allowed: tuple[str, ...]) -> Optional[tuple[str, str]]:
+    """►► **Was am Rechtsgrund der Stornogebühr nicht passt** – (Feld, Satz) oder ``None`` (A1). ◄◄
+
+    Der Grund ist Pflicht (``fee.kind``); ein Entgelt braucht einen Steuercode der Leistung aus
+    ``allowed`` (``fee.tax_code``), Schadenersatz hat keinen. ↔ ``assert_fee``."""
+    if kind not in FEE_KINDS:
+        return "fee.kind", ("Wählen Sie den Rechtsgrund der Stornogebühr: «" + "» oder «".join(FEE_KINDS.values())
+                            + "».")
+    if kind == FEE_DAMAGES:
+        if code not in (None, "", DAMAGES):
+            return "fee.tax_code", ("Schadenersatz ist kein Entgelt und trägt keine MWST – ohne Steuercode.")
+        return None
+    if not code:
+        return "fee.tax_code", "Ein Entgelt braucht einen Steuercode – wählen Sie ihn."
+    if code_problem(code) or not CODES[code].taxable or code not in allowed:
+        return "fee.tax_code", (f"«{code}» passt nicht – möglich: "
+                                + ", ".join(CODES[c].word for c in allowed if c in CODES) + ".")
+    return None
+
+
+def assert_fee(kind: Optional[str], code: Optional[str], allowed: tuple[str, ...]) -> str:
+    """Weist ab, was ``fee_problem`` nennt; gibt den Steuercode der Gebühr zurück."""
+    found = fee_problem(kind, code, allowed)
+    if found:
+        raise Invalid(found[1], field=found[0])
+    return DAMAGES if kind == FEE_DAMAGES else str(code)
 
 
 def _code_row(code: str, rate: Any, net: Decimal, tax: Decimal, currency: str) -> dict[str, str]:

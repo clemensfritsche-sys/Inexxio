@@ -380,6 +380,14 @@ def thread_of(db: Session, order: Order, voucher: Optional[Voucher]) -> list[tup
     return refs
 
 
+def final_lead(earlier: list[dict[str, Any]]) -> str:
+    """►► **Die fette erste Zeile der Schlussrechnung** (B2: gross steht «Rechnung») – «Schlussrechnung –
+    abzüglich Anzahlungsrechnung <Nr>, …»; ohne frühere Rechnungen keine. ◄◄"""
+    if not earlier:
+        return ""
+    return "Schlussrechnung – abzüglich " + ", ".join(f"{e['word']} {e['number']}" for e in earlier)
+
+
 def paper(db: Session, d: Draft, number: Optional[str]) -> str:
     """►►► **Das Papier der Rechnung** – ``number`` ``None`` = Vorschau. Dieselbe Funktion für
     Vorschau und Freigabe: was man sieht, ist, was gestellt wird. ◄◄◄"""
@@ -394,9 +402,9 @@ def paper(db: Session, d: Draft, number: Optional[str]) -> str:
                      price=_shown(ln.price, code),
                      amount=_shown(money.line_net(ln.quantity, ln.price, code), code))
              for ln in d.lines]
-    doc = a4.Doc(word=d.word, number=number or NO_NUMBER, to=beleg.addressee(d.bill),
+    doc = a4.Doc(word=ART if d.earlier else d.word, number=number or NO_NUMBER, to=beleg.addressee(d.bill),
                  day=clock.day(d.doc_date), refs=thread_of(db, d.order, d.voucher), facts=_facts(d),
-                 lines=lines, currency=code, sums=sums, notes=notes,
+                 lead=final_lead(d.earlier), lines=lines, currency=code, sums=sums, notes=notes,
                  total=_shown(d.sums["gross"], code), received=received, rest=rest,
                  payslip=_payslip(d, company, number), sender=sender)
     return a4.render(doc)
@@ -507,6 +515,9 @@ def _frozen(db: Session, doc: Document) -> Optional[str]:
     kind = db.query(MoneyEvent.kind).filter(MoneyEvent.document_id == doc.id).scalar()
     if kind is None:
         return None
+    if kind == money.REFUND:
+        return (f"Die Gutschrift zur Quittung {objects.obj_nr(doc.object_id)} gehört zu einer Rückzahlung – "
+                f"ihr Papier wird nie abgelöst und nie gelöscht.")
     if kind == money.CREDIT:
         return (f"Die Gutschrift {objects.obj_nr(doc.object_id)} ist gestellt – ihr Papier wird nie "
                 f"abgelöst und nie gelöscht; falsch gutgeschrieben wird mit einer neuen Rechnung.")
@@ -669,11 +680,11 @@ def _part_refuse(db: Session, voucher: Optional[Voucher], kind: str, why: str, d
 
 
 def part_paper(db: Session, p: Part, number: Optional[str]) -> str:
-    """►► **Das Papier einer Anzahlungs- bzw. Teilrechnung** – Bezug auf die Offerte bzw. Zusage, der
-    Betrag je Satz mit Steuer, der Zahlteil; dieselbe Funktion für Vorschau und Freigabe. ◄◄"""
+    """►► **Das Papier einer Anzahlungs- bzw. Teilrechnung** – gross «Rechnung», die Art als fette erste
+    Zeile mit dem Bezug auf die Offerte (B2), der Betrag je Satz mit Steuer, der Zahlteil; dieselbe Funktion
+    für Vorschau und Freigabe. ◄◄"""
     company = sites.require_own(db, p.order.company_object_id)
     code = p.voucher.currency
-    word = money.EVENT_WORDS[p.kind]
     facts: list[tuple[str, str]] = []
     if p.service_from is not None:
         facts.append(("Leistungszeitraum", f"{clock.day(p.service_from)} – "
@@ -682,17 +693,17 @@ def part_paper(db: Session, p: Part, number: Optional[str]) -> str:
     if p.bill.get("uid"):
         facts.append(("Ihre UID", p.bill["uid"]))
     share = f"{p.percent} % " if p.percent else ""
-    what = "Anzahlung" if p.kind == money.DEPOSIT else "Teilbetrag"
-    letter = (f"<p>{what} {share}auf das Total von {code} {_shown(p.total, code)}"
-              + (f" gemäss Offerte {p.offer}" if p.offer else "") + ".</p>")
+    what = "Anzahlung" if p.kind == money.DEPOSIT else "Teilrechnung"
+    lead = (f"{what} {share}auf das Total von {code} {_shown(p.total, code)}"
+            + (f" gemäss Offerte {p.offer}" if p.offer else ""))
     sums = [(f"Netto {r['word']} {Decimal(r['rate']):.1f} %", _shown(r["net"], code)) for r in p.rows]
     sums += [(f"MWST {r['word']} {Decimal(r['rate']):.1f} % auf {_shown(r['net'], code)}",
               _shown(r["tax"], code)) for r in p.rows]
     notes = list(dict.fromkeys(r["note"] for r in p.rows if r.get("note")))
     received, rest = _received(p)
-    doc = a4.Doc(word=word, number=number or NO_NUMBER, to=beleg.addressee(p.bill),
+    doc = a4.Doc(word=ART, number=number or NO_NUMBER, to=beleg.addressee(p.bill),
                  day=clock.day(p.doc_date), refs=thread_of(db, p.order, p.voucher), facts=facts,
-                 letter=letter, currency=code, sums=sums,
+                 lead=lead, currency=code, sums=sums,
                  notes=notes, total=_shown(p.gross, code), received=received, rest=rest,
                  payslip=_payslip(p, company, number), sender=sender_of(company))
     return a4.render(doc)

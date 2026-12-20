@@ -3,7 +3,11 @@
 * **AGB nur in der Offerte**, als ein Satz mit Fassung und Link – keine angehängten AGB-Seiten; Rechnung,
   Anzahlungs-, Teil-, Schlussrechnung und Quittung nennen keine AGB. Die Offerte hält das AGB-Dokument fest
   (``offers.terms_document_id``), die Zusage sagt, welche Fassung galt.
-* **Der rote Faden**: unter Nummer | Datum steht «Auftrag …» (und, wo es einen gibt, der Bezug).
+* **Der Kopf** (B1, 20.12.2026): über der Haarlinie nur das Wort und «Nr. | Datum»; **der rote Faden**
+  («Auftrag …», wo es einen gibt der Bezug) zuoberst fett in den Fakten, darunter eine feine Linie; auf der
+  Folgeseite des Zahlteils «Nr. | Datum | Auftrag …».
+* **Der Titel** (B2): jede Art einer Rechnung heisst gross «Rechnung», die Art steht als fette erste Zeile;
+  der Betreff der Mail ebenso «Rechnung <Nr>».
 * **Kein Punkt «·»** im Kopf, in der Fusszeile, im Namen des Dokuments und im Betreff der Mail.
 
 Je Regel die Gegenprobe: ein Wächter, der nie anschlägt, ist von einem kaputten nicht zu unterscheiden."""
@@ -118,9 +122,19 @@ def test_no_invoice_paper_mentions_agb(db, staff):
     assert "Geschäftsbedingungen" in _text(offer_html), "Gegenprobe"
 
 
-def test_every_paper_names_its_order_under_number_and_date_without_a_dot(db, staff):
-    """Der Kopf: Nummer | Datum mit dem Strich, darunter «Auftrag <Nr>» (bei der Anzahlung dazu die
-    Offerte); die Fusszeile ohne «·». Der Auftrag steht nicht noch einmal in den Fakten rechts."""
+def _facts(html: str) -> str:
+    """Das Feld rechts neben der Anschrift auf der ersten Seite."""
+    return html.split('<div class="facts">', 1)[1].split("</div>", 1)[0]
+
+
+def _word(html: str) -> str:
+    return re.search(r'<div class="word"[^>]*>([^<]*)</div>', html).group(1)
+
+
+def test_every_paper_names_its_order_at_the_top_of_its_facts_without_a_dot(db, staff):
+    """B1: über der Haarlinie nur «Nr. | Datum»; zuoberst in den Fakten fett «Auftrag <Nr>» (bei der Anzahlung
+    dazu die Offerte), dann eine feine Linie, dann die übrigen Fakten; die Fusszeile ohne «·».
+    Gegenprobe: ein Papier ohne Bezug hat keine Zeile des Fadens und keine Linie."""
     order = _order(db, staff, before="offer")
     offer, _doc = offers.release(db, staff, order.object_id, None)
     _accept(db, staff, order)
@@ -133,14 +147,60 @@ def test_every_paper_names_its_order_under_number_and_date_without_a_dot(db, sta
     for name, html in papers.items():
         head = _head(html)
         assert "·" not in head and a4.SEP in head, name
-        assert re.search(r'<span class="refs">Auftrag \d{9}', head), name
+        assert "Auftrag" not in head, name
+        facts = _facts(html)
+        assert re.match(r'<span class="ref">Auftrag</span><span class="ref num">\d{9}</span>', facts), name
+        assert '<span class="refline"></span><span class="lbl">' in facts, name
         assert "·" not in _foot(html) and a4.SEP in _foot(html), name
-        assert '<span class="lbl">Auftrag</span>' not in html, name
-    assert f"Auftrag {nr}{a4.SEP}Offerte {offer_nr}" in _head(papers["Anzahlung"])
-    assert f"Nr. 100000999{a4.SEP}" in _head(papers["Anzahlung"])
-    # Gegenprobe: ein Papier ohne Bezug hat keine Zeile des Fadens.
-    bare = a4.render(a4.Doc(word="Rechnung", number="1", to=[], facts=[], day="1.1.2027"))
-    assert 'class="refs"' not in bare
+    assert (f'<span class="ref">Auftrag</span><span class="ref num">{nr}</span>'
+            f'<span class="ref">Offerte</span><span class="ref num">{offer_nr}</span><span class="refline">'
+            in _facts(papers["Anzahlung"]))
+    assert _head(papers["Anzahlung"]).startswith(f"Nr. 100000999{a4.SEP}")
+    bare = a4.render(a4.Doc(word="Rechnung", number="1", to=[], facts=[("Zahlbar bis", "1.2.2027")],
+                            day="1.1.2027"))
+    assert 'class="ref' not in bare
+
+
+def test_the_slip_page_names_the_order_beside_number_and_date():
+    """B1: steht der Zahlteil auf einer eigenen Seite, trägt ihr Kopf «Nr. | Datum | Auftrag <Nr>».
+    Gegenprobe: die erste Seite trägt den Auftrag nicht im Kopf."""
+    slip = a4.Payslip(iban="CH00", creditor=["x"], debtor=[], reference="", currency="CHF", amount="1.00",
+                      info="", qr_svg="")
+    many = [a4.Line(qty="1", name=f"Position {i}", price="1.00", amount="1.00") for i in range(12)]
+    html = a4.render(a4.Doc(word="Rechnung", number="100000999", to=["A"], facts=[("Zahlbar bis", "1")],
+                            day="1.1.2027", refs=[("Auftrag", "100000206")], lines=many, total="12.00",
+                            payslip=slip))
+    heads = re.findall(r'<p class="meta num">(.*?)</p>', html)
+    assert len(heads) == 2
+    assert heads[1] == f"Nr. 100000999{a4.SEP}1.1.2027{a4.SEP}Auftrag 100000206"
+    assert "Auftrag" not in heads[0]
+
+
+def test_every_kind_of_invoice_is_called_rechnung_with_its_kind_as_first_line(db, staff):
+    """B2: Anzahlungs-, Teil- und Schlussrechnung heissen gross «Rechnung»; die Art steht fett als erste Zeile
+    («Anzahlung 10 % auf das Total …», «Teilrechnung …», «Schlussrechnung – abzüglich …»); das ERP behält die
+    Art (``Document.art``). Gegenprobe: Offerte und Quittung behalten ihr Wort, die Rechnung allein hat keine
+    erste Zeile."""
+    order = _order(db, staff, before="offer")
+    offers.release(db, staff, order.object_id, None)
+    _accept(db, staff, order)
+    seen = {}
+    for kind in ("deposit", "partial"):
+        p = invoices._part_draft(db, order.object_id, kind, PartIn(percent=10))
+        seen[kind] = invoices.part_paper(db, p, None)
+        _event, doc = invoices.part_release(db, staff, order.object_id, kind, PartIn(percent=10))
+        assert doc.art == {"deposit": "Anzahlungsrechnung", "partial": "Teilrechnung"}[kind]
+    seen["final"] = invoices.preview(db, order.object_id, ServiceIn())["html"]
+    for kind, html in seen.items():
+        assert _word(html) == "Rechnung", kind
+    assert '<p class="lead">Anzahlung 10 % auf das Total von CHF' in seen["deposit"]
+    assert '<p class="lead">Teilrechnung 10 % auf das Total von CHF' in seen["partial"]
+    assert re.search(r'<p class="lead">Schlussrechnung – abzüglich Anzahlungsrechnung \d{9}, Teilrechnung '
+                     r'\d{9}</p>', seen["final"])
+    plain = invoices.preview(db, _order(db, staff).object_id, ServiceIn())["html"]
+    assert _word(plain) == "Rechnung" and 'class="lead"' not in plain
+    offer_html = offers.preview(db, _order(db, staff, before="offer").object_id, None)["html"]
+    assert _word(offer_html) == "Offerte"
 
 
 def test_the_name_and_the_mail_subject_are_word_and_number(db, staff):
@@ -155,6 +215,12 @@ def test_the_name_and_the_mail_subject_are_word_and_number(db, staff):
     number = objects.obj_nr(doc.object_id)
     assert msg.subject == f"Rechnung {number}"
     assert doc.name.startswith(f"Rechnung {number} ") and "·" not in doc.name
+    # B2: auch eine Anzahlungsrechnung heisst im Betreff «Rechnung <Nr>» – das ERP behält die Art.
+    from app.services import sending
+    early_doc = Document(object_id=100000555, art="Anzahlungsrechnung", name="x", mime="text/html", source="invoice")
+    assert sending.paper_subject(early_doc) == "Rechnung 100000555"
+    assert sending.paper_subject(Document(object_id=100000556, art="Offerte", name="x", mime="text/html",
+                                          source="invoice")) == "Offerte 100000556"
     assert db.query(MailLink).filter(MailLink.message_id == msg.id).count() == 1
     # Quittung: eine Vorauszahlung vor jeder Rechnung.
     early = _order(db, staff)

@@ -9,7 +9,8 @@ from pydantic import BaseModel, Field
 from ..domain import money as _m
 
 _KINDS = ", ".join(f"'{k}' ({w})" for k, w in _m.LINE_KINDS.items())
-_CODES = ", ".join(f"'{c.key}' ({c.word})" for c in _m.CODES.values())
+_CODES = ", ".join(f"'{c.key}' ({c.word})" for c in _m.CODES.values() if c.taxable)
+_FEE_KINDS = ", ".join(f"'{k}' ({w})" for k, w in _m.FEE_KINDS.items())
 _REASONS = ", ".join(f"'{k}' ({w})" for k, w in _m.ZERO_REASONS.items())
 _METHODS = ", ".join(f"'{k}' ({w})" for k, w in _m.METHODS.items() if k != _m.ONLINE)
 _STATES = ", ".join(f"'{k}' ({w})" for k, w in _m.STATES.items())
@@ -145,9 +146,12 @@ class FeeIn(BaseModel):
                       f"Papier (1–500 Zeichen); vorbelegt «{_m.FEE_TEXT}».")
     net: str = Field(max_length=20, description="Der Betrag NETTO in der Währung des Belegs, grösser als 0 "
                      "(«500.00»).")
+    kind: Optional[str] = Field(None, max_length=20, description=(
+        f"Der Rechtsgrund – Pflicht, ohne Vorbelegung: {_FEE_KINDS}. Entgelt trägt MWST nach Steuercode; "
+        "Schadenersatz ist kein Entgelt und trägt keine MWST (MWSTG Art. 18 Abs. 2 Bst. i)."))
     tax_code: Optional[str] = Field(None, max_length=20, description=(
-        f"Der Steuercode einer Leistung: {_CODES}; leer = der Vorschlag nach Anschrift (im Inland der "
-        "Normalsatz)."))
+        f"Nur beim Entgelt (`remuneration`) und dort Pflicht – der Steuercode einer Leistung, der zur "
+        f"Anschrift passt: {_CODES}. Beim Schadenersatz leer."))
 
 
 class CancelIn(BaseModel):

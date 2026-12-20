@@ -292,6 +292,11 @@ def _qty(line: money.LineLeft, quantity: Optional[Decimal]) -> str:
     return f"{quantity.normalize():f} {line.unit}".strip() if quantity is not None else ""
 
 
+def _taxable(code: str) -> bool:
+    """Trägt der Code eine Steuerzeile auf dem Papier? (Schadenersatz nicht, A1.)"""
+    return money.CODES[code].taxable if code in money.CODES else True
+
+
 def paper(db: Session, c: CreditDraft, number_: Optional[str]) -> str:
     """►► **Das Papier der Gutschrift** – Faden «Auftrag | Rechnung <Nr>», in den Angaben «Rechnung vom»
     und der Grund; je Position bzw. je Satz eine Zeile, Netto, MWST je Satz, «Gutschrift total»; kein
@@ -307,7 +312,9 @@ def paper(db: Session, c: CreditDraft, number_: Optional[str]) -> str:
     net = sum((Decimal(r["net"]) for r in c.rows), Decimal(0))
     sums = [("Netto", invoices._shown(net, code))]
     sums += [(f"MWST {r['word']} {Decimal(r['rate']):.1f} % auf {invoices._shown(r['net'], code)}",
-              invoices._shown(r["tax"], code)) for r in c.rows]
+              invoices._shown(r["tax"], code)) for r in c.rows if _taxable(r["code"])]
+    if not any(_taxable(r["code"]) for r in c.rows):
+        sums = []
     notes = list(dict.fromkeys(r["note"] for r in c.rows if r.get("note")))
     facts = [("Rechnung vom", clock.written(c.invoice.event.doc_date)), ("Grund", escape(c.reason))]
     if c.bill.get("uid"):
@@ -400,6 +407,8 @@ class FeeDraft:
     code: str
     rows: list[dict[str, str]]
     doc_date: date
+    #: Der Rechtsgrund (``money.FEE_KINDS``) – Entgelt oder Schadenersatz.
+    kind: str = money.FEE_REMUNERATION
 
     @property
     def gross(self) -> Decimal:
@@ -420,27 +429,25 @@ class CancelDraft:
 
 
 def _fee(db: Session, order: Order, voucher: Voucher, data: Any, day: date) -> Optional[FeeDraft]:
-    """Die Gebühr aus der Eingabe – Betrag netto > 0, Steuercode einer Leistung (nach Anschrift wählbar,
-    vorbelegt der erste, R63), mit einem Satz für heute."""
+    """Die Gebühr aus der Eingabe – Rechtsgrund Pflicht ohne Vorbelegung (A1, ``money.assert_fee``): ein
+    Entgelt mit Steuercode einer Leistung (nach Anschrift wählbar), Schadenersatz ohne MWST (Code
+    ``damages``); Betrag netto > 0, mit einem Satz für heute."""
     if data is None:
         return None
     bill = beleg.billing(db, order)
-    choices = beleg.allowed(bill, "service")
-    code = data.tax_code or choices[0]
-    net = _value(data.net, "net")
+    choices = tuple(c for c in beleg.allowed(bill, "service") if not money.CODES[c].closed)
+    code = money.assert_fee(getattr(data, "kind", None), data.tax_code, choices)
+    net = _value(data.net, "fee.net")
     if net is None or net <= 0 or net != cur.round_to(net, voucher.currency) or net > beleg.MAX_PRICE:
         raise Invalid(f"Die Stornogebühr ist ein Betrag netto über 0, auf {voucher.currency} gerundet "
-                      f"(«500.00»).", field="net")
-    found = money.line_problem(kind="service", code=code, price=net, zero_reason=None, allowed=choices)
-    if found:
-        raise Invalid(found[1], field="tax_code")
+                      f"(«500.00»).", field="fee.net")
     problem = money.rate_problem(code, day, day)
     if problem:
-        raise Invalid(problem, field="tax_code")
+        raise Invalid(problem, field="fee.tax_code")
     text = (data.text or "").strip() or money.FEE_TEXT
     rows = money.split([(code, net)], voucher.currency, day)
     return FeeDraft(order=order, voucher=voucher, bill=bill, text=text, net=net, code=code, rows=rows,
-                    doc_date=day)
+                    doc_date=day, kind=data.kind)
 
 
 def cancel_draft(db: Session, actor: Optional[UserProfile], order_nr: int, data: Any) -> CancelDraft:
@@ -465,10 +472,12 @@ def cancel_draft(db: Session, actor: Optional[UserProfile], order_nr: int, data:
 
 def fee_paper(db: Session, f: FeeDraft, number_: Optional[str]) -> str:
     """►► **Das Papier der Rechnung «Stornogebühr»** – eine Zeile, Steuer, Total, Zahlteil; Faden wie jede
-    Rechnung (Auftrag, angenommene Offerte). ◄◄"""
+    Rechnung (Auftrag, angenommene Offerte). Als Schadenersatz ohne Netto und MWST, nur mit dem Satz
+    «nicht der MWST unterliegend» (A1). ◄◄"""
     company = sites.require_own(db, f.order.company_object_id)
     code = f.voucher.currency
     row = f.rows[0]
+    taxable = money.CODES[row["code"]].taxable
     facts = [("Leistungsdatum", clock.day(f.doc_date)),
              ("Zahlbar bis", clock.day(f.doc_date + timedelta(days=f.voucher.due_days)))]
     if f.bill.get("uid"):
@@ -480,7 +489,7 @@ def fee_paper(db: Session, f: FeeDraft, number_: Optional[str]) -> str:
                  currency=code,
                  sums=[("Netto", invoices._shown(row["net"], code)),
                        (f"MWST {row['word']} {Decimal(row['rate']):.1f} % auf {invoices._shown(row['net'], code)}",
-                        invoices._shown(row["tax"], code))],
+                        invoices._shown(row["tax"], code))] if taxable else [],
                  notes=[row["note"]] if row.get("note") else [], total=invoices._shown(f.gross, code),
                  payslip=invoices._payslip(f, company, number_), sender=invoices.sender_of(company))
     return a4.render(doc)
@@ -515,11 +524,13 @@ def cancel(db: Session, actor: Optional[UserProfile], order_nr: int, data: Any) 
         docs.append(doc)
     db.add(Cancellation(voucher_id=s.voucher.id, reason=s.reason,
                         fee_event_id=fee_event.id if fee_event is not None else None,
+                        fee_kind=s.fee.kind if s.fee is not None else None,
                         created_by=actor.id if actor is not None else None))
     db.flush()
     log.event(db, "money.cancel", s.order.object_id,
               {"credits": [d.object_id for d in docs[:len(s.credits)]],
-               "fee": docs[-1].object_id if fee_event is not None else None})
+               "fee": docs[-1].object_id if fee_event is not None else None,
+               "fee_kind": s.fee.kind if s.fee is not None else None})
     return docs
 
 

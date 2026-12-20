@@ -2,9 +2,11 @@
 Rechtstexte, verfasste Papiere: immer derselbe Aufbau. ◄◄◄
 
 A4, Ränder 20 mm, rechte Spalte ab 118 mm. Seite 1: der Dokumenttyp gross und blass oben
-links, das Logo mit Unterzeile (39 mm) oben rechts, darunter EINE Zeile Nummer | Datum und – wo
-es einen gibt – **der rote Faden** (``Doc.refs``: «Auftrag 100000206 | Offerte 100000210»); darunter
-links die Anschrift (Fensterkuvert), rechts die Fakten. Positionen, Summe, Konditionen. **Der Absender
+links, das Logo mit Unterzeile (39 mm) oben rechts, darunter auf der Haarlinie EINE Zeile Nummer | Datum;
+darunter links die Anschrift (Fensterkuvert), rechts die Fakten – **zuoberst fett der rote Faden**
+(``Doc.refs``: «Auftrag 100000206», «Offerte 100000210»), eine feine Linie, dann die übrigen Fakten
+(Inhaber 20.12.2026, B1). Die Art eines Papiers kann als fette erste Zeile über den Positionen stehen
+(``Doc.lead``, B2: «Anzahlung 30 % auf das Total …»). Positionen, Summe, Konditionen. **Der Absender
 steht an EINER Stelle**: in der Fusszeile (Name, Sitz, MWST-Nummer, Seitenzahl). Bei einer
 Rechnung darunter der Schweizer Zahlteil. **Die AGB hängen an keinem Papier** (Inhaber 20.12.2026):
 die Offerte nennt sie in einem Satz mit Fassung und Link (``Doc.agb``), sonst steht nichts davon da.
@@ -65,13 +67,18 @@ box-shadow:0 1px 2px rgba(10,10,11,.06),0 12px 40px rgba(10,10,11,.10);border-ra
 white-space:nowrap;padding-bottom:4px}
 .logo{width:39mm;height:auto;flex:0 0 auto}
 .meta{margin:4px 0 0;padding-bottom:10px;border-bottom:1px solid var(--line);font-size:11px;color:var(--fg-3)}
-.meta .refs{display:block;margin-top:3px}
 .head{margin-top:12mm;display:grid;grid-template-columns:98mm 1fr}
 .to{padding-right:8mm;font-size:13.5px;line-height:1.55}
 .facts{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-content:start;align-items:baseline}
 .lbl{font-size:10.5px;color:var(--fg-3)}
 .num{font-variant-numeric:tabular-nums;white-space:nowrap}
 .fact{font-size:12.5px}
+.ref{font-size:12.5px;font-weight:600;color:var(--fg-1)}
+.refline{grid-column:1/-1;border-top:1px solid var(--line);margin:1px 0}
+.lead{margin:14mm 0 0;font-size:13px;font-weight:600;line-height:1.45}
+.lead+table.pos{margin-top:6mm}
+.lead+.after{margin-top:3mm!important}
+.lead+.sum{margin-top:6mm}
 table.pos{width:100%;border-collapse:collapse;margin-top:14mm}
 table.pos th{padding:0 0 10px;font-weight:600;text-align:left;white-space:nowrap}
 table.pos th.r,table.pos td.r{text-align:right}
@@ -192,8 +199,9 @@ class Doc:
     facts: list[tuple[str, str]]
     #: Der Tag des Papiers – im Kopf jeder Seite neben der Nummer.
     day: str = ""
-    #: **Der rote Faden** – unter Nummer und Datum, auf jeder Seite: der Auftrag und der Bezug
-    #: (Wort, Nummer), z. B. ``[("Auftrag", "100000206"), ("Offerte", "100000210")]``.
+    #: **Der rote Faden** – zuoberst in den Fakten, fett, dann eine feine Linie (B1): der Auftrag und der
+    #: Bezug (Wort, Nummer), z. B. ``[("Auftrag", "100000206"), ("Offerte", "100000210")]``; auf einer
+    #: Folgeseite steht der Auftrag im Kopf neben Nummer und Datum.
     refs: list[tuple[str, str]] = field(default_factory=list)
     lines: list[Line] = field(default_factory=list)
     currency: str = "CHF"
@@ -216,6 +224,8 @@ class Doc:
     agb: Optional[Agb] = None
     #: Statt der Positionen nur ein Text (Mahnung, Stornierung ohne Rechnung).
     letter: str = ""
+    #: Die Art des Papiers als fette erste Zeile über den Positionen bzw. dem Text (B2) – Text, kein HTML.
+    lead: str = ""
     #: Die Nummer ist die des Dokuments – erst nach dem Ablegen bekannt, eingesetzt beim Zeigen
     #: (``NR_MARK``, ``signing.signed_html``): die Lohnabrechnung.
     numbered: bool = False
@@ -229,7 +239,9 @@ def render(doc: Doc) -> str:
     pages = 1 + apart
     first = _first_page(doc, pages, slip=not apart)
     if apart and doc.payslip is not None:
-        first += (f'<section class="sheet">{_head(doc.word, _nr_day(doc.number, doc.day), doc.refs)}'
+        thread = [f"{a} {b}" for a, b in doc.refs[:1]]
+        meta = joined([f"Nr. {doc.number}" if doc.number else "", doc.day, *thread])
+        first += (f'<section class="sheet">{_head(doc.word, meta)}'
                   f'{_foot(doc.sender, 2, pages)}{_slip(doc.payslip)}</section>')
     return _html(f"{doc.word} {doc.number}".strip(), first)
 
@@ -340,12 +352,12 @@ WORD_PX = 56     # die Grösse des Worts im Kopf
 WORD_FITS = 19   # so viele Zeichen passen in dieser Grösse neben das Logo
 
 
-def _head(word: str, meta: str, refs: Optional[list[tuple[str, str]]] = None) -> str:
+def _head(word: str, meta: str) -> str:
     """►►► **Der Kopf jeder Seite jedes Papiers** (Inhaber 07.12.2026: der Kopf des verfassten
-    Papiers gilt für alle) – das Wort gross und blass, das Logo rechts, darunter eine Zeile
-    (Nummer | Datum, bei einem Rechtstext «Gültig ab …»), darunter der rote Faden (``refs``: «Auftrag
-    100000206 | Offerte 100000210»), auf einer Haarlinie. ◄◄◄ ``meta`` ist fertiges HTML (eine Marke
-    darf darin stehen, ``NR_MARK``)."""
+    Papiers gilt für alle) – das Wort gross und blass, das Logo rechts, darunter auf einer Haarlinie
+    EINE Zeile (Nummer | Datum, bei einem Rechtstext «Gültig ab …»). ◄◄◄ Der rote Faden steht nicht
+    hier, sondern zuoberst in den Fakten (B1, ``_refs``). ``meta`` ist fertiges HTML (eine Marke darf
+    darin stehen, ``NR_MARK``)."""
     # **Eine Grösse für jedes Papier** (56 px – «Auftragsbestätigung», das längste Wort eines
     # Belegs, passt neben das Logo); nur ein längeres Wort eines verfassten Papiers wird im
     # Verhältnis kleiner, nie abgeschnitten.
@@ -353,14 +365,17 @@ def _head(word: str, meta: str, refs: Optional[list[tuple[str, str]]] = None) ->
     return (f'<div class="top"><div class="word" aria-hidden="true" '
             f'style="--size:{size}px">{escape(word)}</div>'
             f'<img class="logo" alt="INEXXIO" src="data:image/svg+xml;base64,{_LOGO}"></div>'
-            f'<p class="meta num">{meta}{_refs(refs)}</p>')
+            f'<p class="meta num">{meta}</p>')
 
 
-def _refs(refs: Optional[list[tuple[str, str]]]) -> str:
-    """Die Zeile des roten Fadens – leer ohne Bezug."""
+def _refs(refs: Optional[list[tuple[str, str]]], more: bool) -> str:
+    """►► **Der rote Faden in den Fakten** (B1) – je Bezug eine fette Zeile (Wort, Nummer), darunter
+    eine feine Linie, wenn weitere Fakten folgen; leer ohne Bezug. ◄◄"""
     if not refs:
         return ""
-    return f'<span class="refs">{joined([f"{a} {b}" for a, b in refs])}</span>'
+    rows = "".join(f'<span class="ref">{escape(a)}</span><span class="ref num">{escape(b)}</span>'
+                   for a, b in refs)
+    return rows + ('<span class="refline"></span>' if more else "")
 
 
 def _nr_day(number: str, day: str) -> str:
@@ -375,10 +390,10 @@ def _foot(sender: str | list[str], page: int, of: int) -> str:
 
 
 def _first_page(doc: Doc, pages: int, *, slip: bool = True) -> str:
-    facts = "".join(f'<span class="lbl">{escape(a)}</span><span class="fact num">{b}</span>'
-                    for a, b in doc.facts)
+    facts = _refs(doc.refs, bool(doc.facts)) + "".join(
+        f'<span class="lbl">{escape(a)}</span><span class="fact num">{b}</span>' for a, b in doc.facts)
     to = "<br>".join(escape(x) for x in doc.to if x)
-    body = _letter(doc) if doc.letter else _positions(doc)
+    body = _letter(doc) if doc.letter or (doc.lead and not doc.lines) else _positions(doc)
     terms = ""
     if doc.terms:
         cells = "".join(f'<div><div class="lbl">{escape(a)}</div><div class="v">{escape(b)}'
@@ -386,7 +401,7 @@ def _first_page(doc: Doc, pages: int, *, slip: bool = True) -> str:
         terms = (f'<div class="terms" style="grid-template-columns:repeat({len(doc.terms)},'
                  f'1fr)">{cells}</div>')
     meta = f"{NR_MARK}{escape(doc.day)}" if doc.numbered else _nr_day(doc.number, doc.day)
-    return (f'<section class="sheet">{_head(doc.word, meta, doc.refs)}'
+    return (f'<section class="sheet">{_head(doc.word, meta)}'
             f'<div class="head"><div class="to">{to}</div><div class="facts">{facts}</div>'
             f'</div>{body}{terms}{doc.after}{_agb_line(doc.agb)}{_foot(doc.sender, 1, pages)}'
             f'{_slip(doc.payslip) if doc.payslip and slip else ""}</section>')
@@ -403,9 +418,14 @@ def _agb_line(agb: Optional[Agb]) -> str:
             f'{escape(shown)}</a></p>')
 
 
+def _lead(doc: Doc) -> str:
+    """Die Art als fette erste Zeile (B2) – leer ohne."""
+    return f'<p class="lead">{escape(doc.lead)}</p>' if doc.lead else ""
+
+
 def _letter(doc: Doc) -> str:
-    return f'<div class="after" style="margin-top:14mm">{doc.letter}</div>' + (
-        _sums(doc) if doc.total else "")
+    text = f'<div class="after" style="margin-top:14mm">{doc.letter}</div>' if doc.letter else ""
+    return _lead(doc) + text + (_sums(doc) if doc.total else "")
 
 
 def _positions(doc: Doc) -> str:
@@ -420,7 +440,7 @@ def _positions(doc: Doc) -> str:
         + f'</td><td class="r num">{escape(ln.price)}</td>'
         f'<td class="r num">{escape(ln.amount)}</td></tr>'
         for i, ln in enumerate(doc.lines))
-    return (f'<table class="pos"><thead><tr>{th}</tr></thead><tbody>{rows}</tbody></table>'
+    return (_lead(doc) + f'<table class="pos"><thead><tr>{th}</tr></thead><tbody>{rows}</tbody></table>'
             + _sums(doc))
 
 
@@ -547,9 +567,14 @@ def _plain(html: str) -> str:
 def _slip_fits(doc: Doc) -> bool:
     """**Passt der Zahlteil unter den Inhalt von Seite 1?** – gerechnet wie die Seiten eines
     Rechtstexts (``_lines``), mit einer Zeile Reserve; im Zweifel eine eigene Seite."""
-    y = _HEAD_TOP + (16 if doc.refs else 0) + max(len([x for x in doc.to if x]) * 21, len(doc.facts) * 24.5)
+    facts = (len(doc.refs) + len(doc.facts)) * 24.5 + (9 if doc.refs and doc.facts else 0)
+    y = _HEAD_TOP + max(len([x for x in doc.to if x]) * 21, facts)
+    if doc.lead:
+        y += 53 + _lines(doc.lead, 13, 600, _TEXT_W) * 18.85 - 30
     if doc.letter:
         y += 53 + sum(_lines(t, 13, 400, _TEXT_W) * 18.85 for t in _plain(doc.letter).split("\n"))
+    elif doc.lead and not doc.lines:
+        y += 49                       # die Summe 6 mm unter der Zeile statt der Tabelle
     else:
         y += 53 + 26 + sum(23 + _lines(ln.name, 13, 600, _NAME_W) * 18.85
                            + (_lines(_plain(ln.sub), 11.5, 400, _NAME_W) * 16.7 if ln.sub else 0)

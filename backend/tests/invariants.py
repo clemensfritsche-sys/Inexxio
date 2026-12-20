@@ -12,7 +12,7 @@ alten Prozess-Kerns (I01–I15) sind mit ihm gegangen (E1); es bleiben der Lohn 
 Geld des Neubaus (I17 Journal lückenlos, I18 Rechnungspapier ↔ Geldereignis; E3: I19 Saldo,
 I20 Referenz einmal, I21 Gegenbuchung einmal; E4: I22 Steuer der Gesamtleistung; E5a: I23 Gutschrift ≤
 Rechnung, I24 Gutschrift 1:1, I25 = I19 mit Gutschrift, Rückzahlung und Gebühr, I26 storniert = alles
-gutgeschrieben bzw. ausgebucht, I27 Mahnstufen, I30 Minderungen ≤ gestellt, I31 Rückzahlungen ≤ Zahlungen).
+gutgeschrieben bzw. ausgebucht, I27 Mahnstufen, I30 Minderungen ≤ gestellt, I31 Rückzahlungen ≤ Zahlungen, I32 Gutschrift zur Quittung).
 """
 
 from dataclasses import dataclass, field
@@ -262,7 +262,8 @@ def i23(db: Session) -> list[str]:
 
 @_check("I24", "Gutschrift und Papier gehören 1:1 zusammen, zur Rechnung desselben Belegs",
         "G1/G7 – jede «credit» hat genau ein Papier im Feld «money.credit» (nicht gelöscht) und zeigt auf eine "
-        "Rechnung jeder Art desselben Belegs; jedes Papier in diesem Feld gehört zu einer Gutschrift (SQL).")
+        "Rechnung jeder Art desselben Belegs; jedes Papier in diesem Feld gehört zu einer Gutschrift oder einer "
+        "Rückzahlung zur Quittung (A2, ``credits_id``) (SQL).")
 def i24(db: Session) -> list[str]:
     bad = db.execute(text("""
         SELECT e.id FROM money_events e
@@ -277,7 +278,8 @@ def i24(db: Session) -> list[str]:
     papers = db.execute(text("""
         SELECT d.object_id FROM documents d
           JOIN document_refs r ON r.document_id = d.id AND r.field = 'money.credit'
-         WHERE NOT EXISTS (SELECT 1 FROM money_events e WHERE e.document_id = d.id AND e.kind = 'credit')
+         WHERE NOT EXISTS (SELECT 1 FROM money_events e WHERE e.document_id = d.id
+                              AND (e.kind = 'credit' OR (e.kind = 'refund' AND e.credits_id IS NOT NULL)))
          ORDER BY 1""")).scalars()
     return ([f"Gutschrift (Ereignis {i}): ohne Papier im Feld «money.credit» oder ohne Rechnung desselben "
              f"Belegs" for i in bad]
@@ -379,6 +381,45 @@ def i31(db: Session) -> list[str]:
              > sum(CASE WHEN coalesce(o.kind, e.kind) = 'payment' THEN m.net + m.tax ELSE 0 END)
          ORDER BY 1""")).mappings()
     return [f"Beleg {r['voucher_id']}: zurückbezahlt {r['refunded']} > bezahlt {r['paid']}" for r in rows]
+
+
+@_check("I32", "Eine Rückzahlung vor der Rechnung korrigiert eine Quittung – mit Papier, nie über sie hinaus",
+        "A2 (E5 Runde 2) – eine Rückzahlung mit ``credits_id`` zeigt auf eine Zahlung mit Quittung desselben "
+        "Belegs und hat ihr Papier im Feld «money.credit»; je Quittung und Steuercode Σ ihrer Rückzahlungen ≤ "
+        "ihre Zeile (Netto und Steuer je für sich); eine Rückzahlung an einem Beleg ohne Rechnung, an dem eine "
+        "Quittung steht, hat Papier (SQL).")
+def i32(db: Session) -> list[str]:
+    bad = db.execute(text("""
+        SELECT e.id FROM money_events e
+          LEFT JOIN money_events p ON p.id = e.credits_id
+          LEFT JOIN documents d ON d.id = e.document_id
+         WHERE e.kind = 'refund' AND e.credits_id IS NOT NULL
+           AND (p.id IS NULL OR p.kind <> 'payment' OR p.document_id IS NULL
+                OR p.voucher_id IS DISTINCT FROM e.voucher_id OR d.id IS NULL OR d.deleted_at IS NOT NULL
+                OR NOT EXISTS (SELECT 1 FROM document_refs r WHERE r.document_id = d.id
+                                  AND r.field = 'money.credit' AND r.is_active))
+         ORDER BY 1""")).scalars()
+    over = db.execute(text("""
+        SELECT c.credits_id AS id, c.tax_code, coalesce(l.net, 0) AS net, coalesce(l.tax, 0) AS tax,
+               c.net AS cnet, c.tax AS ctax
+          FROM (SELECT g.credits_id, m.tax_code, sum(m.net) AS net, sum(m.tax) AS tax
+                  FROM money_events g JOIN money_lines m ON m.money_event_id = g.id
+                 WHERE g.kind = 'refund' AND g.credits_id IS NOT NULL GROUP BY 1, 2) c
+          LEFT JOIN money_lines l ON l.money_event_id = c.credits_id AND l.tax_code = c.tax_code
+         WHERE c.net > coalesce(l.net, 0) OR c.tax > coalesce(l.tax, 0) ORDER BY 1, 2""")).mappings()
+    bare = db.execute(text("""
+        SELECT e.id FROM money_events e
+         WHERE e.kind = 'refund' AND e.credits_id IS NULL
+           AND EXISTS (SELECT 1 FROM money_events p WHERE p.voucher_id = e.voucher_id AND p.kind = 'payment'
+                          AND p.document_id IS NOT NULL AND p.id < e.id)
+           AND NOT EXISTS (SELECT 1 FROM money_events i WHERE i.voucher_id = e.voucher_id AND i.id < e.id
+                              AND i.kind IN ('invoice', 'deposit', 'partial', 'fee'))
+         ORDER BY 1""")).scalars()
+    return ([f"Rückzahlung (Ereignis {i}): ohne Quittung desselben Belegs oder ohne Papier im Feld "
+             f"«money.credit»" for i in bad]
+            + [f"Quittung (Ereignis {r['id']}), Satz {r['tax_code']}: zurückbezahlt {r['cnet']}/{r['ctax']} > "
+               f"erhalten {r['net']}/{r['tax']}" for r in over]
+            + [f"Rückzahlung (Ereignis {i}) vor jeder Rechnung ohne Gutschrift zur Quittung" for i in bare])
 
 
 def run(db: Session, *, only: Optional[set[str]] = None) -> list[Finding]:

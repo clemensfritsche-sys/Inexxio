@@ -154,6 +154,8 @@ def build() -> str:
                   money.STAGES, "MoneyStage")
     lines += _map("CREDIT_MODES", "Die drei Formen einer Gutschrift (E5a, `money.CREDIT_MODES`).",
                   money.CREDIT_MODES, "CreditMode")
+    lines += _map("FEE_KINDS", "Der Rechtsgrund der Stornogebühr (E5 Runde 2, `money.FEE_KINDS`): Entgelt mit "
+                  "Steuercode · Schadenersatz ohne MWST.", money.FEE_KINDS, "FeeKind")
     lines += _map("INVOICE_STATES", "Der Stand einer Rechnung (E5a, `money.INVOICE_STATES`, "
                   "`money.invoice_state`).", money.INVOICE_STATES, "InvoiceState")
     lines += _map("OWNERSHIP", "Die Eigentumswahl am Beleg (R15, `money.OWNERSHIP`).",

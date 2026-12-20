@@ -5485,8 +5485,13 @@ export interface components {
              */
             net: string;
             /**
+             * Kind
+             * @description Der Rechtsgrund – Pflicht, ohne Vorbelegung: 'remuneration' (Entschädigung für erbrachte Arbeit / einvernehmliche Auflösung), 'damages' (Annullierungsentschädigung nach AGB / Reugeld). Entgelt trägt MWST nach Steuercode; Schadenersatz ist kein Entgelt und trägt keine MWST (MWSTG Art. 18 Abs. 2 Bst. i).
+             */
+            kind?: string | null;
+            /**
              * Tax Code
-             * @description Der Steuercode einer Leistung: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar); leer = der Vorschlag nach Anschrift (im Inland der Normalsatz).
+             * @description Nur beim Entgelt (`remuneration`) und dort Pflicht – der Steuercode einer Leistung, der zur Anschrift passt: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar). Beim Schadenersatz leer.
              */
             tax_code?: string | null;
         };

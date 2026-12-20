@@ -76,6 +76,7 @@ höchstens der Rest der Position; erreicht das Netto eines Satzes den Rest, ist 
 | Fall | Eingabe | Ergebnis |
 |---|---|---|
 | `storno_nach_anzahlung` | 10'000.00 netto zu 8.1; Anzahlung 30 % = 3'243.00 bezahlt; Gebühr 500.00 zu 8.1 | Gutschrift 3'000.00 / 243.00; Gebühr 500.00 / 40.50 = 540.50; offen −2'702.50 / überzahlt; Rückzahlung → 0.00 / beglichen |
+| `storno_schadenersatz` | wie oben, die Gebühr 500.00 als Schadenersatz (Annullierungsentschädigung nach AGB) | Gutschrift 3'000.00 / 243.00; Gebühr 500.00 / 0.00 = 500.00, ohne Zeile MWST, Pflichtsatz «nicht der MWST unterliegend» (MWSTG Art. 18 Abs. 2 Bst. i); offen −2'743.00 / überzahlt; Rückzahlung → 0.00 / beglichen |
 
 ## Mahnung – seit E5a im Neubau (`money.next_reminder`)
 

@@ -7,7 +7,7 @@ import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
 import { day } from '@/lib/when';
-import { CREDIT_MODES, INVOICE_STATES, MONEY_STAGES, lookup, type CreditMode, type InvoiceState as InvoiceStateKey } from '@/lib/vocab';
+import { CREDIT_MODES, FEE_KINDS, INVOICE_STATES, MONEY_STAGES, lookup, type CreditMode, type FeeKind, type InvoiceState as InvoiceStateKey } from '@/lib/vocab';
 import { PAPER_WORDS } from '@/lib/mail-draft';
 import { TONE, type StatusCfg } from '@/lib/status-tone';
 import { todoChanged } from '@/lib/todo';
@@ -350,8 +350,15 @@ export function CancelOrder({ order, money }: { order: Order; money: Money }) {
 }
 
 const FEE = [{ value: 'none', label: 'Ohne Stornogebühr' }, { value: 'fee', label: 'Mit Stornogebühr' }];
+/** Der Name des Knopfs je Rechtsgrund – der ganze Satz kommt vom Server (`FEE_KINDS`). */
+const FEE_KIND_LABEL: Record<FeeKind, string> = { remuneration: 'Entgelt (mit MWST)', damages: 'Schadenersatz (ohne MWST)' };
+const FEE_KIND_OPTIONS = (Object.keys(FEE_KINDS) as FeeKind[]).map((k) => ({ value: k, label: FEE_KIND_LABEL[k] }));
 
-/** Grund (intern), Schalter «Mit Stornogebühr» (Text, Betrag netto, Steuercode als Knöpfe), Vorschau aller Papiere. */
+/**
+ * Grund (intern), Schalter «Mit Stornogebühr» (Text, Betrag netto, **Rechtsgrund als zwei Knöpfe ohne
+ * Vorbelegung** – Entgelt mit Steuercode als Knöpfe, ebenfalls ohne Vorbelegung; Schadenersatz ohne MWST,
+ * E5 Runde 2 A1), Vorschau aller Papiere.
+ */
 function CancelForm({ order, money, onDone }: { order: Order; money: Money; onDone: () => void }) {
   const qc = useQueryClient();
   const codes = money.codes.service ?? [];
@@ -359,13 +366,15 @@ function CancelForm({ order, money, onDone }: { order: Order; money: Money; onDo
   const [withFee, setWithFee] = useState('none');
   const [text, setText] = useState('Stornogebühr');
   const [net, setNet] = useState('');
-  const [code, setCode] = useState(codes[0]?.code ?? '');
+  const [kind, setKind] = useState<FeeKind | ''>('');
+  const [code, setCode] = useState('');
   const [papers, setPapers] = useState<string[] | null>(null);
   const [refusal, setRefusal] = useState<Refusal>(null);
   const { busy, run } = useAction('Nicht storniert.');
   const mail = useOfferPaper(order);
   const body: CancelIn = { reason: reason.trim(),
-    fee: withFee === 'fee' ? { text: text.trim(), net: net.trim(), tax_code: code || null } : null };
+    fee: withFee === 'fee' ? { text: text.trim(), net: net.trim(), kind: kind || null,
+      tax_code: kind === 'remuneration' ? code || null : null } : null };
   const fail = (e: unknown) => setRefusal(refusalOf(e, 'Nicht storniert.'));
   const at = (f: string) => (refusal?.field === f || refusal?.field === `fee.${f}` ? refusal.msg : null);
   const look = async () => {
@@ -398,8 +407,20 @@ function CancelForm({ order, money, onDone }: { order: Order; money: Money; onDo
             <Field name="fee_net" label={`Betrag netto (${money.currency})`} value={net} onChange={setNet} decimals={2}
               required error={at('net')} />
           </div>
-          <Segmented value={code} onChange={setCode}
-            options={codes.map((c) => ({ value: c.code, label: `${c.word} ${Number(c.rate)} %` }))} />
+          <div>
+            <Label missing={!kind}>Rechtsgrund</Label>
+            <Segmented value={kind} onChange={(v) => setKind(v as FeeKind)} options={FEE_KIND_OPTIONS} />
+            <Quiet>{kind ? FEE_KINDS[kind] : 'Wählen: Entgelt oder Schadenersatz – davon hängt die MWST ab.'}</Quiet>
+            {at('kind') && <ErrorText msg={at('kind') ?? ''} />}
+          </div>
+          {kind === 'remuneration' && (
+            <div>
+              <Label missing={!code}>Steuercode</Label>
+              <Segmented value={code} onChange={setCode}
+                options={codes.map((c) => ({ value: c.code, label: `${c.word} ${Number(c.rate)} %` }))} />
+              {at('tax_code') && <ErrorText msg={at('tax_code') ?? ''} />}
+            </div>
+          )}
         </>
       )}
       {!reason.trim() ? <Quiet>Zuerst den Grund angeben.</Quiet> : (
@@ -407,7 +428,7 @@ function CancelForm({ order, money, onDone }: { order: Order; money: Money; onDo
           send="Stornieren und senden" issue="Ohne Mail stornieren" sure="Endgültig stornieren"
           onMail={papered ? () => void send() : undefined} onLook={() => void look()} onIssue={() => void cancel()} />
       )}
-      {refusal && !['reason', 'fee.text', 'fee.net', 'text', 'net'].includes(refusal.field ?? '') && <ErrorText msg={refusal.msg} />}
+      {refusal && !['reason', 'fee.text', 'fee.net', 'fee.kind', 'fee.tax_code', 'text', 'net'].includes(refusal.field ?? '') && <ErrorText msg={refusal.msg} />}
       <div><button type="button" className="erp-actbtn" onClick={onDone}><Undo2 size={14} /> Zurück</button></div>
       {papers !== null && (papers.length
         ? <PreviewSheet word={PAPER_WORDS.cancel} html={papers} onClose={() => setPapers(null)} />
