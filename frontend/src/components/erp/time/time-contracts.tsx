@@ -228,7 +228,7 @@ function WageFields({ d, set, fe, first, waiver }: {
   return (
     <div className="kt-grid2">
       <Field name="monthly_wage" label="Monatslohn brutto (bei diesem Pensum)" value={d.monthly}
-        onChange={(v) => set('monthly', v)} decimals={2} placeholder="5360.00" required
+        onChange={(v) => set('monthly', v)} decimals={2} currency="CHF" placeholder="5360.00" required
         info={INFO.monthly_wage} error={fe('monthly_wage')} />
       <Field name="function" label="Funktion" value={d.fn} onChange={(v) => set('fn', v)} required
         maxLength={80} placeholder="Fahrzeugschlosser" info={INFO.function} error={fe('function')} />
@@ -241,7 +241,7 @@ function WageFields({ d, set, fe, first, waiver }: {
           info={INFO.probation_months} error={fe('probation_months')} />
       </>}
       <Field name="flat_expenses" label="Pauschalspesen je Monat" value={d.flat}
-        onChange={(v) => set('flat', v)} decimals={2} placeholder="keine – Spesen gegen Beleg"
+        onChange={(v) => set('flat', v)} decimals={2} currency="CHF" placeholder="keine – Spesen gegen Beleg"
         info={INFO.flat_expenses} error={fe('flat_expenses')} />
       {d.flat.trim() && (
         <SelectField name="flat_expenses_kind" label="Art der Pauschale" value={d.flatKind} required

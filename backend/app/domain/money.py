@@ -71,7 +71,7 @@ def paper_title(art: str) -> str:
 EARLIER_KINDS: tuple[str, ...] = (DEPOSIT, PARTIAL)
 
 #: Was eine Position ist (``voucher_lines.kind``) – die Arten des Orts der Leistung (``vat_place.KINDS``):
-#: Ware · Arbeit an einem Gegenstand · Dienstleistung.
+#: Ware · Arbeit (``work``, mit Ort) · Arbeit, die nur plant, berät, schult (``service``).
 LINE_KINDS: dict[str, str] = vp.KINDS
 
 @dataclass(frozen=True)
@@ -868,7 +868,7 @@ def offer_state(*, accepted: bool, current: bool, same: bool, valid_until: date,
 
 #: ►► **Wie eine Zusage kam** (``acceptances.via``) – ``link`` nur über ``/dokument``. ◄◄
 LINK = "link"
-ACCEPT_WAYS: dict[str, str] = {LINK: "über den Link", "mail": "per Mail", "phone": "am Telefon",
+ACCEPT_WAYS: dict[str, str] = {LINK: "per Link", "mail": "per Mail", "phone": "am Telefon",
                                "letter": "per Brief", "site": "vor Ort"}
 
 #: ►► **Warum eine Offerte abgelehnt wurde** (D5, ``offer_rejections.reason``) – freiwillig. ◄◄
@@ -945,30 +945,25 @@ STORNO_REASON = "Storno"
 FEE_TEXT = "Stornogebühr"
 #: ►►► **Der Rechtsgrund der Stornogebühr – Pflicht, ohne Vorbelegung** (E5 Runde 2, A1 · G). ◄◄◄
 #: Vergütung erbrachter Leistung: mit dem Code der Leistung; Annullierungsentschädigung: kein Entgelt, ohne
-#: MWST (Code ``DAMAGES``) – nur, wenn die AGB der angenommenen Offerte die Klausel Ziff. 12.2 tragen.
+#: MWST (Code ``DAMAGES``) – immer wählbar, wenn storniert wird (die Prüfung der AGB-Klausel entfernt, Inhaber
+#: 20.12.2026: ob Schadenersatz oder Entgelt, entscheidet der Grund der Zahlung, nicht die AGB).
 FEE_REMUNERATION, FEE_DAMAGES = "remuneration", "damages"
 FEE_KINDS: dict[str, str] = {
     FEE_REMUNERATION: "Vergütung erbrachter Leistung",
-    FEE_DAMAGES: "Annullierungsentschädigung (AGB Ziff. 12.2)",
+    FEE_DAMAGES: "Annullierungsentschädigung",
 }
-#: Warum die Annullierungsentschädigung fehlt, wenn die AGB der Zusage die Klausel nicht tragen.
-NO_CLAUSE = ("Eine Annullierungsentschädigung verlangt die Klausel Ziff. 12.2 in den AGB der angenommenen "
-             "Offerte – {why}. Möglich ist die Vergütung erbrachter Leistung.")
 
 
-def fee_problem(kind: Optional[str], code: Optional[str], allowed: tuple[str, ...],
-                no_clause: Optional[str] = None) -> Optional[tuple[str, str]]:
+def fee_problem(kind: Optional[str], code: Optional[str], allowed: tuple[str, ...]
+                ) -> Optional[tuple[str, str]]:
     """►► **Was am Rechtsgrund der Stornogebühr nicht passt** – (Feld, Satz) oder ``None`` (A1, G). ◄◄
 
-    Der Grund ist Pflicht (``fee.kind``); die Annullierungsentschädigung nur ohne ``no_clause`` (warum die
-    AGB der Zusage die Klausel nicht tragen) und ohne Steuercode; eine Vergütung braucht einen Code der
+    Der Grund ist Pflicht (``fee.kind``); die Annullierungsentschädigung ohne Steuercode; eine Vergütung braucht einen Code der
     Leistung aus ``allowed`` (``fee.tax_code``). ↔ ``assert_fee``."""
     if kind not in FEE_KINDS:
         return "fee.kind", ("Wählen Sie den Rechtsgrund der Stornogebühr: «" + "» oder «".join(FEE_KINDS.values())
                             + "».")
     if kind == FEE_DAMAGES:
-        if no_clause:
-            return "fee.kind", NO_CLAUSE.format(why=no_clause)
         if code not in (None, "", DAMAGES):
             return "fee.tax_code", ("Schadenersatz ist kein Entgelt und trägt keine MWST – ohne Steuercode.")
         return None
@@ -980,10 +975,9 @@ def fee_problem(kind: Optional[str], code: Optional[str], allowed: tuple[str, ..
     return None
 
 
-def assert_fee(kind: Optional[str], code: Optional[str], allowed: tuple[str, ...],
-               no_clause: Optional[str] = None) -> str:
+def assert_fee(kind: Optional[str], code: Optional[str], allowed: tuple[str, ...]) -> str:
     """Weist ab, was ``fee_problem`` nennt; gibt den Steuercode der Gebühr zurück."""
-    found = fee_problem(kind, code, allowed, no_clause)
+    found = fee_problem(kind, code, allowed)
     if found:
         raise Invalid(found[1], field=found[0])
     return DAMAGES if kind == FEE_DAMAGES else str(code)

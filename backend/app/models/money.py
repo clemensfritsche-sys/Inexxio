@@ -74,7 +74,7 @@ class VoucherLine(Base, TimestampMixin, SoftDeleteMixin):
         Index("ix_voucher_lines_voucher", "voucher_id"),
         CheckConstraint("kind IN ('service', 'goods', 'work')", name="voucher_lines_kind_check"),
         CheckConstraint("work_place IN ('workshop', 'site')", name="voucher_lines_work_place_check"),
-        CheckConstraint("(kind = 'work') = (work_place IS NOT NULL)", name="ck_voucher_lines_work_place"),
+        CheckConstraint("kind = 'work' OR work_place IS NULL", name="ck_voucher_lines_work_place"),
         CheckConstraint("zero_reason IN ('garantie', 'kulanz', 'muster', 'geschenk')",
                         name="voucher_lines_zero_reason_check"),
     )
@@ -92,7 +92,7 @@ class VoucherLine(Base, TimestampMixin, SoftDeleteMixin):
     price: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
     tax_code: Mapped[str] = mapped_column(String(20), nullable=False)
     zero_reason: Mapped[Optional[str]] = mapped_column(String(20))
-    #: Der Ort der Arbeit (``domain/vat_place.WORK_PLACES``) – Pflicht genau bei ``work``.
+    #: Der Ort der Arbeit (``domain/vat_place.WORK_PLACES``) – nur bei ``work``; Pflicht erst mit Bezug zum Ausland.
     work_place: Mapped[Optional[str]] = mapped_column(String(10))
 
 

@@ -3563,6 +3563,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/money/events/{event_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Payment Confirm
+         * @description Eine Zahlung oder Rückzahlung der Partei per Mail bestätigen – ohne Papier und ohne MWST, genau einmal (ein zweites Mal mit `again`).
+         */
+        post: operations["payment_confirm_api_v1_erp_money_events__event_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/money/events/{event_id}/reverse": {
         parameters: {
             query?: never;
@@ -3813,7 +3833,7 @@ export interface components {
             person?: components["schemas"]["PartyOut"] | null;
             /**
              * Via
-             * @description Wie: 'link' (über den Link) oder 'mail' (per Mail), 'phone' (am Telefon), 'letter' (per Brief), 'site' (vor Ort).
+             * @description Wie: 'link' (per Link) oder 'mail' (per Mail), 'phone' (am Telefon), 'letter' (per Brief), 'site' (vor Ort).
              */
             via: string;
             /** Via Word */
@@ -4770,6 +4790,18 @@ export interface components {
             signers: components["schemas"]["SignerOut"][];
         };
         /**
+         * ConfirmIn
+         * @description **Bestätigung senden** – eine Mail ohne MWST zu einer Zahlung oder Rückzahlung.
+         */
+        ConfirmIn: {
+            /**
+             * Again
+             * @description «Neu senden»: schon bestätigt, noch einmal (sonst 409 `confirmed`).
+             * @default false
+             */
+            again: boolean;
+        };
+        /**
          * ConsentRow
          * @description Eine An- oder Abmeldung – der Nachweis.
          */
@@ -5542,6 +5574,22 @@ export interface components {
              * @description An einer Kartenzahlung: ausgelöste Erstattungen, die der Zahlungsdienst noch nicht gemeldet hat (brutto) – «wird gebucht».
              */
             card_pending?: string | null;
+            /**
+             * Confirmed At
+             * @description An einer Zahlung oder Rückzahlung: wann zuletzt eine Bestätigung hinausging (`money.confirmed`) – sonst leer.
+             */
+            confirmed_at?: string | null;
+            /**
+             * Can Confirm
+             * @description «Bestätigung senden» geht (bzw. «Neu senden», wenn schon bestätigt) – Recht, E-Mail der Partei, Postfach (`payments.confirm_problem`).
+             * @default false
+             */
+            can_confirm: boolean;
+            /**
+             * Confirm Why
+             * @description Warum «Bestätigung senden» nicht geht – nur an einer Zahlung oder Rückzahlung, die man bestätigen dürfte.
+             */
+            confirm_why?: string | null;
         };
         /**
          * ExpenseConfirmIn
@@ -5620,7 +5668,7 @@ export interface components {
         FeeIn: {
             /**
              * Text
-             * @description Die Bezeichnung auf dem Papier (1–500 Zeichen); leer = «Stornogebühr» bzw. bei der Annullierungsentschädigung «Annullierungsentschädigung (AGB Ziff. 12.2)».
+             * @description Die Bezeichnung auf dem Papier (1–500 Zeichen); leer = «Stornogebühr» bzw. bei der Annullierungsentschädigung «Annullierungsentschädigung».
              */
             text?: string | null;
             /**
@@ -5630,7 +5678,7 @@ export interface components {
             net: string;
             /**
              * Kind
-             * @description Der Rechtsgrund – Pflicht, ohne Vorbelegung: 'remuneration' (Vergütung erbrachter Leistung), 'damages' (Annullierungsentschädigung (AGB Ziff. 12.2)). Die Vergütung trägt die MWST der Leistung; die Annullierungsentschädigung ist kein Entgelt und trägt keine MWST (MWSTG Art. 18 Abs. 2 Bst. i) – nur, wenn die AGB der angenommenen Offerte die Klausel Ziff. 12.2 tragen (`damages_why`).
+             * @description Der Rechtsgrund – Pflicht, ohne Vorbelegung: 'remuneration' (Vergütung erbrachter Leistung), 'damages' (Annullierungsentschädigung). Die Vergütung trägt die MWST der Leistung; die Annullierungsentschädigung ist kein Entgelt und trägt keine MWST (MWSTG Art. 18 Abs. 2 Bst. i) – nur, wenn der Kunde vor der Ablieferung zurücktritt und es nicht um geleistete Arbeit geht.
              */
             kind?: string | null;
             /**
@@ -6258,18 +6306,18 @@ export interface components {
         };
         /**
          * LineIn
-         * @description **Eine Position** am Beleg des Auftrags – Ware, Arbeit an einem Gegenstand oder Dienstleistung.
+         * @description **Eine Position** am Beleg des Auftrags – Ware oder Arbeit.
          */
         LineIn: {
             /**
              * Kind
-             * @description Was die Position ist: 'goods' (Ware), 'work' (Arbeit an einem Gegenstand), 'service' (Dienstleistung). Ware = ein Gegenstand wird geliefert; Arbeit an einem Gegenstand = Service, Reparatur, Prüfung, Aufbau (braucht `work_place`); Dienstleistung = Engineering, Pläne, Beratung, Schulung. Spesen, Reise und Transport bekommen die Art der Hauptleistung.
+             * @description Was die Position ist: 'goods' (Ware), 'work' (Arbeit), 'service' (Arbeit: nur Planung, Beratung, Schulung). Ware = ein Gegenstand wird geliefert; Arbeit = jede Arbeit (Service, Reparatur, Prüfung, Montage) – im Inland genügt `work` ohne Ort. Mit Bezug zum Ausland (Lieferadresse oder Sitz ausserhalb CH, LI, Büsingen; `abroad`) braucht eine Arbeit die Antwort auf «Wo und woran?»: an einem Gegenstand `work` mit `work_place`, nur Planung, Beratung, Schulung `service`. Spesen, Reise und Transport bekommen die Art der Hauptleistung.
              * @enum {string}
              */
             kind: "goods" | "work" | "service";
             /**
              * Work Place
-             * @description Nur bei Arbeit an einem Gegenstand, dann Pflicht – der Ort der Arbeit: 'workshop' (bei INEXXIO), 'site' (beim Kunden). Beim Kunden heisst: im Land der Lieferadresse.
+             * @description Nur bei `work`: der Ort der Arbeit, 'workshop' (bei INEXXIO), 'site' (beim Kunden). Leer im Inland; mit Bezug zum Ausland Pflicht (sonst hält das Papier). Beim Kunden heisst: im Land der Lieferadresse.
              */
             work_place?: ("workshop" | "site") | null;
             /**
@@ -6373,12 +6421,12 @@ export interface components {
         LinePatch: {
             /**
              * Kind
-             * @description Was die Position ist: 'goods' (Ware), 'work' (Arbeit an einem Gegenstand), 'service' (Dienstleistung). Ware = ein Gegenstand wird geliefert; Arbeit an einem Gegenstand = Service, Reparatur, Prüfung, Aufbau (braucht `work_place`); Dienstleistung = Engineering, Pläne, Beratung, Schulung. Spesen, Reise und Transport bekommen die Art der Hauptleistung.
+             * @description Was die Position ist: 'goods' (Ware), 'work' (Arbeit), 'service' (Arbeit: nur Planung, Beratung, Schulung). Ware = ein Gegenstand wird geliefert; Arbeit = jede Arbeit (Service, Reparatur, Prüfung, Montage) – im Inland genügt `work` ohne Ort. Mit Bezug zum Ausland (Lieferadresse oder Sitz ausserhalb CH, LI, Büsingen; `abroad`) braucht eine Arbeit die Antwort auf «Wo und woran?»: an einem Gegenstand `work` mit `work_place`, nur Planung, Beratung, Schulung `service`. Spesen, Reise und Transport bekommen die Art der Hauptleistung.
              */
             kind?: ("goods" | "work" | "service") | null;
             /**
              * Work Place
-             * @description Nur bei Arbeit an einem Gegenstand, dann Pflicht – der Ort der Arbeit: 'workshop' (bei INEXXIO), 'site' (beim Kunden). Beim Kunden heisst: im Land der Lieferadresse.
+             * @description Nur bei `work`: der Ort der Arbeit, 'workshop' (bei INEXXIO), 'site' (beim Kunden). Leer im Inland; mit Bezug zum Ausland Pflicht (sonst hält das Papier). Beim Kunden heisst: im Land der Lieferadresse.
              */
             work_place?: ("workshop" | "site") | null;
             /**
@@ -6838,7 +6886,7 @@ export interface components {
             needs_assembly: boolean;
             /**
              * Abroad
-             * @description Lieferadresse oder Sitz liegen ausserhalb des Inlands (CH, LI, Büsingen) – dann zeigt der Abschnitt die Lieferbedingung.
+             * @description Lieferadresse oder Sitz liegen ausserhalb des Inlands (CH, LI, Büsingen) – dann zeigt der Abschnitt die Lieferbedingung, und eine Arbeit fragt «Wo und woran?».
              * @default false
              */
             abroad: boolean;
@@ -7037,11 +7085,6 @@ export interface components {
              * @description Die Codes einer Stornogebühr als Vergütung erbrachter Leistung – die der Positionen.
              */
             fee_codes?: string[];
-            /**
-             * Damages Why
-             * @description Warum es keine Annullierungsentschädigung gibt (AGB der Zusage ohne Ziff. 12.2) – leer: sie ist wählbar.
-             */
-            damages_why?: string | null;
             /**
              * Delivery Hint
              * @description Lieferstopp als Hinweis: eine andere Rechnung der Partei ist ab der 2. Mahnung offen.
@@ -8363,6 +8406,11 @@ export interface components {
             hangs_at?: number | null;
             /** @description Online mit Karte bezahlen (`POST …/{token}/{nr}/pay` – das Zahlfeld auf der Seite) – nur bei einer Rechnung, wenn der Zahlungsdienst bereit und mehr als 0.05 offen ist; sonst leer (kein Knopf). */
             pay?: components["schemas"]["PublicPay"] | null;
+            /**
+             * Credit Note
+             * @description Nur bei einer Rechnung, deren jüngste Gutschrift einen Zahlteil trägt, und mit offenem Rest: stimmt der Rest noch mit dem Zahlteil der Gutschrift überein «Offen sind noch CHF x (Gutschrift <Nr> vom …). Bitte mit dem Zahlteil der Gutschrift bezahlen …», sonst nur «Offen sind noch CHF x.»; ohne Zahlteil leer (``credits.credit_note``).
+             */
+            credit_note?: string | null;
             /** @description Nur bei einer Offerte: ihr Zustand – bei 'open' nimmt man sie mit `POST …/{token}/{nr}/accept` (Name Pflicht) an; sonst leer. */
             offer?: components["schemas"]["PublicOffer"] | null;
         };
@@ -8928,23 +8976,21 @@ export interface components {
             name: string;
             /**
              * Via
-             * @description Wie: 'link' (über den Link) oder 'mail' (per Mail), 'phone' (am Telefon), 'letter' (per Brief), 'site' (vor Ort).
+             * @description Wie: 'link' (per Link) oder 'mail' (per Mail), 'phone' (am Telefon), 'letter' (per Brief), 'site' (vor Ort).
              */
             via: string;
             /** Via Word */
             via_word: string;
             /**
              * Reason
-             * @description Der Grund: 'price' (Preis), 'date' (Termin), 'competitor' (anderer Anbieter), 'postponed' (verschoben), 'other' (anderer Grund); leer = keiner genannt.
+             * @description Der Grund als Schlüssel: 'price' (Preis), 'date' (Termin), 'competitor' (anderer Anbieter), 'postponed' (verschoben), 'other' (anderer Grund); leer = keiner genannt. Das Wort steht im Vokabular (`REJECT_REASONS`).
              */
             reason?: string | null;
-            /** Note */
-            note?: string | null;
             /**
-             * Words
-             * @description Grund und Satz in Worten («Preis: zu teuer»).
+             * Note
+             * @description Der Satz des Kunden, wie er ihn schrieb (getrennt vom Grund).
              */
-            words?: string | null;
+            note?: string | null;
             /**
              * At
              * Format: date-time
@@ -16428,6 +16474,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IssuedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    payment_confirm_api_v1_erp_money_events__event_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyOut"];
                 };
             };
             /** @description Validation Error */

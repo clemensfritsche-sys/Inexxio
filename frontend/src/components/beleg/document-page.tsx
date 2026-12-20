@@ -108,11 +108,25 @@ export function DocumentPage() {
             <Signing token={token} view={d} person={mail.person} name={mail.person_name} onMail={setMail} />
             {(back?.nr !== d.object_id || back.state === 'open') && <PayByCard token={token} view={d} />}
             <AcceptOffer token={token} view={d} name={mail.person_name} onMail={setMail} />
+            <CreditNote view={d} />
           </section>
           <Body view={d} />
         </article>
       ))}
     </div>
+  );
+}
+
+/**
+ * **Was nach einer Gutschrift noch offen ist** (R1 Punkt 7) – der Satz des Servers (`credits.credit_note`), wie er
+ * ist: er sagt selbst, ob der Zahlteil der Gutschrift gilt; ohne Satz nichts.
+ */
+function CreditNote({ view }: { view: View }) {
+  if (!view.credit_note) return null;
+  return (
+    <p className={css.noteText} role="note" style={{ textAlign: 'center', margin: '32px auto 0', maxWidth: 560 }}>
+      {view.credit_note}
+    </p>
   );
 }
 
@@ -339,7 +353,7 @@ function useReasonWords(): Record<string, string> {
 }
 
 /**
- * ►► **Offerte ablehnen** (D5) – leise unter dem Annehmen: erst ein Klick öffnet Name, den freiwilligen Grund
+ * ►► **Offerte ablehnen** (D5) – leise unter dem Annehmen, ein Textlink (R1): erst ein Klick öffnet Name, den freiwilligen Grund
  * und einen Satz dazu. Danach «Abgelehnt von … am …»; bei uns wird daraus eine offene Nachricht. ◄◄
  */
 function RejectOffer({ token, view, name, onMail }: {
@@ -356,8 +370,8 @@ function RejectOffer({ token, view, name, onMail }: {
   if (!o) return null;
   if (!open) {
     return (
-      <div style={{ textAlign: 'center', marginTop: 8 }}>
-        <button type="button" className={`${css.btn} ${css.quiet}`} onClick={() => setOpen(true)}>{t('Offerte ablehnen')}</button>
+      <div style={{ textAlign: 'center', marginTop: 24 }}>
+        <button type="button" className={css.link} onClick={() => setOpen(true)}>{t('Offerte ablehnen')}</button>
       </div>
     );
   }
@@ -372,13 +386,14 @@ function RejectOffer({ token, view, name, onMail }: {
       <Field name="reject_name" label={t('Ihr Name')} value={who} onChange={setWho} maxLength={200} required autoComplete="name" />
       <div role="group" aria-label={t('Grund')} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
         {(o.reasons ?? []).map((k) => (
-          <button key={k} type="button" className={`${css.btn} ${css.quiet}`} aria-pressed={reason === k}
-            style={reason === k ? { borderColor: 'var(--fg-1)', color: 'var(--fg-1)' } : undefined}
-            onClick={() => setReason(reason === k ? null : k)}>{words[k] ?? k}</button>
+          <button key={k} type="button" className={css.pick} aria-pressed={reason === k}
+            onClick={() => setReason(reason === k ? null : k)}>
+            {reason === k && <Check size={16} strokeWidth={2.5} aria-hidden />}{words[k] ?? k}
+          </button>
         ))}
       </div>
       <Field name="reject_note" label={t('Ein Satz dazu (freiwillig)')} value={note} onChange={setNote} maxLength={500} rows={2} />
-      <button type="button" className={css.btn} disabled={busy || !who.trim()} onClick={() => void reject()}>
+      <button type="button" className={`${css.btn} ${css.neutral}`} disabled={busy || !who.trim()} onClick={() => void reject()}>
         <Ban size={18} strokeWidth={2.25} />{t('Offerte ablehnen')}
       </button>
       {error && <p className={css.err} role="alert">{error}</p>}

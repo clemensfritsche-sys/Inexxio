@@ -248,10 +248,19 @@ def assert_place(db: Session, order: Order, voucher: Optional[Voucher], *, field
                  bill: Optional[dict[str, Any]] = None) -> None:
     """``place_problem`` als Tor – für **jeden** Weg zu einem Papier, das nicht über ``invoices._common_problem``
     geht (Quittung einer Vorauszahlung, Rechnung «Stornogebühr»): abgewiesen mit dem Satz des Halts, am Feld
-    ``field`` der Eingabe (ohne: das Feld des Halts am Auftrag)."""
+    ``field`` der Eingabe (ohne: das Feld des Halts am Auftrag). Hält eine Position («Wo und woran?»), steht die
+    Abweisung an ihrem Feld ``lines.{i}.work_place`` (``halt_field``) – dort wird geantwortet."""
     halt = place_problem(db, order, voucher, bill)
     if halt is not None:
-        raise Invalid(halt.halt or "", field=field or halt.field)
+        raise Invalid(halt.halt or "", field=halt_field(halt, field))
+
+
+def halt_field(halt: vat_place.Decision, field: Optional[str] = None) -> Optional[str]:
+    """►► **Das Feld eines Halts** – EINE Regel für jedes Papier: hält eine Position, ihr Feld
+    (``lines.{i}.work_place``); sonst das Feld der Eingabe ``field``, ohne es das des Halts am Auftrag. ◄◄"""
+    if halt.field and halt.field.startswith("lines."):
+        return halt.field
+    return field or halt.field
 
 
 def _recode(db: Session, order: Order, voucher: Voucher) -> None:
@@ -509,8 +518,7 @@ def abroad_view(db: Session, order: Order, voucher: Optional[Voucher], bill: dic
             "incoterm_place": voucher.incoterm_place if voucher is not None else None,
             "assembly": voucher.assembly if voucher is not None else None,
             "needs_assembly": vat_place.needs_assembly(place, kinds),
-            "abroad": not vat_place.inland(place.delivery_country, place.delivery_zip)
-            or not vat_place.inland(place.seat_country, place.seat_zip),
+            "abroad": vat_place.foreign(place),
             "place_hints": vat_place.hints(codes, place, kinds),
             "export_proof_open": place_service.proof_open(db, order),
             "place_halt": halt.halt if halt is not None else None}
@@ -542,7 +550,8 @@ def view(db: Session, order_nr: int, viewer: Optional[Any] = None) -> dict[str, 
         found = money.line_problem(kind=ln.kind, code=ln.tax_code, price=ln.price, zero_reason=ln.zero_reason,
                                    allowed=allowed(bill, ln.kind, ln.work_place, voucher=voucher, rows=rows),
                                    work_place=ln.work_place)
-        problem = found[1] if found else money.zero_problem(line_dict(ln))
+        problem = (found[1] if found else vat_place.where_problem(ln.kind, ln.work_place, place_of(bill, voucher))
+                   or money.zero_problem(line_dict(ln)))
         lines.append({"id": ln.id, "pos": ln.pos, "kind": ln.kind, "work_place": ln.work_place,
                       "text": ln.text, "quantity": f"{ln.quantity.normalize():f}", "unit": ln.unit,
                       "price": f"{ln.price:.2f}", "tax_code": ln.tax_code,
@@ -552,8 +561,7 @@ def view(db: Session, order_nr: int, viewer: Optional[Any] = None) -> dict[str, 
                       "problem": problem})
     split = money.split([(ln.tax_code, money.line_net(ln.quantity, ln.price, currency))
                          for ln in rows if ln.tax_code in money.CODES], currency, today)
-    kinds = [(k, None) for k in money.LINE_KINDS if k != vat_place.WORK] + [
-        (vat_place.WORK, w) for w in vat_place.WORK_PLACES]
+    kinds = [(k, None) for k in money.LINE_KINDS] + [(vat_place.WORK, w) for w in vat_place.WORK_PLACES]
     codes = {f"{k}:{w}" if w else k: [{"code": c, "word": money.CODES[c].word,
                                         "rate": f"{money.rate_of(c, today):.2f}", "note": money.CODES[c].note}
                                        for c in allowed(bill, k, w, voucher=voucher, rows=rows)]

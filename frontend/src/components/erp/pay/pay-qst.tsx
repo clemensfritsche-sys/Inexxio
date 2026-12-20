@@ -71,7 +71,7 @@ function Akonto({ company, month, a }: { company: number; month: string; a: PayR
         {a.reported_at
           ? <Pill tone="done" label={`${a.period_word} gemeldet am ${day(a.reported_at)}`} />
           : <>
-              <Field name="amount" label="Betrag CHF" value={amount} onChange={setAmount} decimals={2} required
+              <Field name="amount" label="Betrag" value={amount} onChange={setAmount} decimals={2} currency="CHF" required
                 info="Der bezahlte Betrag der Akontorechnung – daraus rechnet die AHV-Lohnbescheinigung den Ausgleich." />
               <button type="button" className="erp-actbtn erp-actbtn-neutral" disabled={busy || !!a.problem || !amount.trim()}
                 data-tip={a.problem ?? undefined}

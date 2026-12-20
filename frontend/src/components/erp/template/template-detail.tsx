@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
@@ -8,13 +8,14 @@ import { templateStatus } from '@/lib/record-status';
 import { useAutosaveValue } from '@/lib/use-autosave';
 import { formatWhen } from '@/lib/when';
 import { WORDS } from '@/lib/words';
-import { Card, DetailBody, DetailHeader, ReadField, RecordPane } from '@/components/erp/detail-frame';
+import { Card, DetailBody, DetailHeader, RecordPane } from '@/components/erp/detail-frame';
 import { HistoryCard } from '@/components/erp/history';
 import { Quiet } from '@/components/erp/hints';
 import { Field } from '@/components/form/field';
 import { SaveStatusIndicator } from '@/components/form/save-status';
 import { DetailSkeleton } from '@/components/erp/skeleton';
 import { TemplateFlow } from './template-flow';
+import { formOf, type TemplateForm } from '@/lib/template-draft';
 import type { Template, TemplateVersion } from '@/types';
 
 /**
@@ -39,22 +40,25 @@ export function TemplateDetail({ objectId, initial, onBack }: {
   return <TemplatePage key={objectId} template={query.data} onBack={onBack} />;
 }
 
-/** Die Seite: Kopf (Name, Nummer, jüngste Fassung), Ablauf, Fassungen, Stammdaten, Verlauf. */
+/** Die Seite: Kopf (Name, Nummer, jüngste Fassung), Ablauf (mit dem Namen), Fassungen, Verlauf. */
 function TemplatePage({ template, onBack }: { template: Template; onBack: () => void }) {
   const qc = useQueryClient();
   const id = template.object_id;
   const put = (t: Template) => qc.setQueryData(qk.template(id), t);
-  const [form, setForm] = useState({ name: template.name });
-  // ►► **Der Name gehört zur Fassung**: frei nur im Entwurf vor der ersten Fassung; danach ändert
-  // ihn nur die nächste Fassung (Feld «Name» beim Freigeben, `rename_problem`). ◄◄
+  // Der Entwurf der nächsten Fassung (`lib/template-draft`): Name, Verrechnung, Anteil – gilt erst mit ihr.
+  const [form, setForm] = useState<TemplateForm>(() => formOf(template));
+  // ►► **Der Name gehört zur Fassung**: vor der ersten Fassung speichert er selbst; danach ändert ihn nur
+  // die nächste Fassung (`rename_problem`). ◄◄
   const free = !template.rename_problem;
-  const { status, errorMsg } = useAutosaveValue(form, async (v) => {
+  const name = useMemo(() => ({ name: form.name }), [form.name]);
+  const { status, errorMsg } = useAutosaveValue(name, async (v) => {
     // Ein leerer Name geht nicht hinaus – das Feld sagt «fehlt».
     if (!free || !v.name.trim() || v.name.trim() === template.name) return;
     put(await api.updateTemplate(id, { name: v.name.trim() }));
   });
   const latest = template.versions.at(-1);
   const shown = free ? form.name.trim() : template.name;
+  const released = (t: Template) => { put(t); setForm(formOf(t)); };
   return (
     <div className="flex-1 flex flex-col min-h-0">
       <DetailHeader type="template" title={shown || null} placeholder="Ohne Name"
@@ -68,19 +72,13 @@ function TemplatePage({ template, onBack }: { template: Template; onBack: () => 
         )} />
       <RecordPane>
         <DetailBody>
-          <Card title="Ablauf" jump info="Start · Schritte · Schluss – ändert sich nur über eine neue Fassung.">
-            <TemplateFlow template={template} onReleased={put} />
+          <Card title="Ablauf" jump info="Name · Start · Verrechnung · Schritte – gilt erst mit der nächsten Fassung.">
+            <TemplateFlow template={template} form={form} setForm={setForm} onReleased={released}
+              onName={free ? <Field name="name" label="Name" required value={form.name} maxLength={200}
+                onChange={(n) => setForm({ ...form, name: n })} /> : undefined} />
           </Card>
           <Card title={`${WORDS.version}en`} jump>
             <Versions versions={template.versions} />
-          </Card>
-          <Card title="Stammdaten" jump>
-            <div className="kt-grid2">
-              {free
-                ? <Field name="name" label="Name" required value={form.name} maxLength={200}
-                    onChange={(name) => setForm((f) => ({ ...f, name }))} />
-                : <ReadField label="Name" value={<span data-tip={template.rename_problem ?? undefined}>{template.name}</span>} />}
-            </div>
           </Card>
           <HistoryCard objectId={id} />
         </DetailBody>

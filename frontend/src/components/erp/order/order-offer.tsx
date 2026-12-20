@@ -12,7 +12,7 @@ import { useAction } from '@/lib/use-action';
 import { dayWritten, today } from '@/lib/when';
 import { formatAmount } from '@/lib/utils';
 import { ACCEPT_WAYS, OWNERSHIP, type Ownership } from '@/lib/vocab';
-import { PAPER_WORDS } from '@/lib/mail-draft';
+import { PAPER_WORDS, offerBody } from '@/lib/mail-draft';
 import { Label, Segmented } from '@/components/erp/controls';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { GateLock } from '@/components/erp/gate-lock';
@@ -157,7 +157,7 @@ export function OfferForm({ order, money, onDone }: { order: Order; money: Money
   const mail = useOfferPaper(order);
   const withDeposit = money.billing === 'deposit';
   const share = withDeposit ? deposit.share : { percent: null, amount: null };
-  const body = { valid_until: until || null, deposit_percent: share.percent, deposit_amount: share.amount };
+  const { body, draft } = offerBody(until, share);
   const fail = (e: unknown) => setRefusal(refusalOf(e, 'Nicht gestellt.'));
   const look = async () => {
     setRefusal(null);
@@ -176,7 +176,7 @@ export function OfferForm({ order, money, onDone }: { order: Order; money: Money
         <div style={{ width: 160 }}>
           <DayField name="valid_until" label="Gültig bis" value={until} onChange={setUntil} min={today()}
             error={refusal?.field === 'valid_until' ? refusal.msg : null}
-            info="Bis dahin lässt sich die Offerte über ihren Link annehmen oder ablehnen; danach meldet sich «Offerte nachfassen»." />
+            info="Bis dahin lässt sich die Offerte über ihren Link annehmen oder ablehnen; ist sie danach weder angenommen noch abgelehnt, meldet sich «Offerte nachfassen»." />
         </div>
         <div style={ROW} role="group" aria-label="Gültig für">
           {VALID_DAYS.map((n) => (
@@ -192,7 +192,7 @@ export function OfferForm({ order, money, onDone }: { order: Order; money: Money
           info={money.offer_deposit_percent != null ? `Aus der Fassung: ${money.offer_deposit_percent} %.` : undefined} />
       )}
       <PaperButtons word={PAPER_WORDS.offer} busy={busy} onBack={onDone}
-        onMail={() => mail({ paper: 'offer', valid_until: until, percent: share.percent, amount: share.amount })}
+        onMail={() => mail(draft)}
         onLook={() => void look()} onIssue={() => void issue()} />
       {refusal && !own.includes(refusal.field ?? '') && <ErrorText msg={refusal.msg} />}
       {paper !== null && <PreviewSheet word={PAPER_WORDS.offer} html={paper} onClose={() => setPaper(null)} />}
@@ -226,8 +226,8 @@ function DepositShare({ word, state, currency, refusal, percentField, amountFiel
         {state.mode === 'percent'
           ? <Field name={percentField} label={`${word} (%)`} value={state.percent} onChange={state.setPercent} decimals={0}
               required error={at(percentField)} info={`${info ? `${info} ` : ''}Ganze Zahl 1–100 – vom Total brutto.`} />
-          : <Field name={amountField} label={`${word} brutto (${currency})`} value={state.amount} onChange={state.setAmount}
-              decimals={2} required error={at(amountField)} info={amountInfo ?? 'Höchstens das Total; verteilt nach den Sätzen.'} />}
+          : <Field name={amountField} label={`${word} brutto`} value={state.amount} onChange={state.setAmount}
+              decimals={2} currency={currency} required error={at(amountField)} info={amountInfo ?? 'Höchstens das Total; verteilt nach den Sätzen.'} />}
       </div>
     </>
   );
@@ -281,7 +281,7 @@ export function RejectForm({ order, money, onDone }: { order: Order; money: Mone
   );
 }
 
-/** Die Wege einer Zusage von Hand – «über den Link» kommt nur von `/dokument`. */
+/** Die Wege einer Zusage von Hand – «per Link» kommt nur von `/dokument`. */
 const HAND_WAYS = Object.entries(ACCEPT_WAYS).filter(([k]) => k !== 'link').map(([value, label]) => ({ value, label }));
 type Via = 'mail' | 'phone' | 'letter' | 'site';
 type Reason = 'price' | 'date' | 'competitor' | 'postponed' | 'other';

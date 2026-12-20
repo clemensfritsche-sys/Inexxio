@@ -14,7 +14,8 @@
  *    Browser ist die zweite Fassung einer Regel mit Ausnahme.
  * 4. **Die Hausregeln in ESLint sind scharf** – geprüft wird, dass ESLint die Bug-Form wirklich
  *    abweist (ein toter `useState`-Setter, `toLocaleString`, ein Datum über das ICU, ein
- *    Rollenvergleich, `disabled={busy}` an einem Feld, ein `<select>` im Neubau – R82), nicht, wie
+ *    Rollenvergleich, `disabled={busy}` an einem Feld, ein `<select>` im Neubau – R82, die Währung in der
+ *    Beschriftung eines Betrags – R1), nicht, wie
  *    die Konfiguration aussieht.
  *
  *     node --test scripts/house.test.mjs
@@ -104,6 +105,12 @@ test('ESLint weist jede Hausregel als Fehler ab – und lässt das Richtige durc
     ['ein Rollenvergleich', "export const s = (r: string) => r === 'employee';", 'no-restricted-syntax'],
     ['busy sperrt ein Feld', 'export function A({ busy }: { busy: boolean }) { return <input disabled={busy} />; }',
       'no-restricted-syntax'],
+    // R1 Punkt 6: die Währung steht im Feld (`currency`), nie in der Beschriftung.
+    ['die Währung in der Beschriftung', 'export const A = () => <Field name="a" label="Betrag CHF" value="" decimals={2} />;',
+      'no-restricted-syntax'],
+    ['die Währung als Wert in der Beschriftung',
+      'export const A = ({ m }: { m: { currency: string } }) => <Field name="a" label={`Betrag (${m.currency})`} value="" decimals={2} />;',
+      'no-restricted-syntax'],
   ];
   for (const [what, code, rule] of cases) {
     assert.ok((await rules(head + code)).includes(rule), `ESLint lässt durch: ${what}`);
@@ -116,6 +123,9 @@ test('ESLint weist jede Hausregel als Fehler ab – und lässt das Richtige durc
   }
   const fine = 'export function A({ go }: { go: () => void }) { const [x, _setX] = useState(0); return <b onClick={go}>{x}</b>; }';
   assert.deepEqual(await rules(head + fine), [], 'ESLint weist richtigen Code ab');
+  const amount = "import { Field } from '@/components/form/field';\n"
+    + 'export const A = () => <Field name="a" label="Betrag" value="" decimals={2} currency="CHF" />;';
+  assert.deepEqual(await rules(amount), [], 'ESLint weist einen Betrag mit currency ab');
 });
 
 test('npm run lint ist ESLint selbst – und neben der Flat Config liegt keine alte', () => {

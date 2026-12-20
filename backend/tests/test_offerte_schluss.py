@@ -1141,3 +1141,17 @@ def test_two_receipts_before_the_invoice_each_have_their_paper(db, staff):
     d = invoices._draft(db, order.object_id, ServiceIn())
     assert [r["gross"] for r in d.received] == [D("100.00"), D("200.00")]
     assert d.rest == D("737.76")
+
+
+def test_offer_mail_keeps_deposit_amount(db, staff):
+    """R1 Punkt 4 (Befund F2): «Freigeben und senden» einer Offerte mit dem Betrag der Anzahlung – die Offerte trägt
+    genau diesen Betrag, nicht den Anteil der Fassung. Gegenprobe: ohne Angabe gilt der Anteil der Fassung."""
+    order = _order(db, staff, before="deposit", percent=30)
+    communication.create(db, MessageIn(
+        channel=_channel(db, staff), to=[order.party_object_id], subject="Offerte", body="Anbei unsere Offerte.",
+        invoice={"order": order.object_id, "paper": "offer", "amount": "1000.00"}), staff)
+    offer = offers.current(db, _voucher(db, order))
+    assert (offer.deposit_percent, offer.deposit_amount) == (None, D("1000.00"))
+    other = _order(db, staff, before="deposit", percent=30)
+    _sent_offer(db, staff, other)
+    assert offers.current(db, _voucher(db, other)).deposit_percent == 30

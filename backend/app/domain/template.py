@@ -158,3 +158,22 @@ def release_problem(content: dict[str, Any], reason: Any) -> Optional[str]:
 def assert_release(content: dict[str, Any], reason: Any) -> None:
     """Das Tor T1 – wirft ``Invalid`` mit dem Satz von ``release_problem`` (Code ``gate_T1``)."""
     gates.require("T1", content, reason)
+
+
+# ─── Keine Fassung ohne Änderung (R1 Korrekturen, Inhaber 20.12.2026) ─────────────────────────────
+
+def same_problem(content: dict[str, Any], name: str, last_content: Optional[dict[str, Any]],
+                 last_name: Optional[str], last_n: int) -> Optional[str]:
+    """►► **Warum diese Fassung nichts Neues ist** – Inhalt (``clean``) und Name gleich wie in der jüngsten
+    Fassung ``last_n``; ``None`` = sie ändert etwas (oder es gibt noch keine). ↔ ``assert_changed``. ◄◄"""
+    if last_content is None or content != last_content or name != last_name:
+        return None
+    return f"Nichts geändert – Fassung {last_n} gilt schon so."
+
+
+def assert_changed(content: dict[str, Any], name: str, last_content: Optional[dict[str, Any]],
+                   last_name: Optional[str], last_n: int) -> None:
+    """``same_problem`` als Tor – abgewiesen am Feld ``content``."""
+    why = same_problem(content, name, last_content, last_name, last_n)
+    if why:
+        raise Invalid(why, field="content")

@@ -14,7 +14,6 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ..core import locks
@@ -42,15 +41,18 @@ def by_n(db: Session, thing_object_id: int, n: int) -> Optional[Version]:
 
 def release(db: Session, actor: UserProfile, thing_object_id: int, content: Any,
             reason: Any, name: str) -> Version:
-    """►► **Eine Fassung freigeben** – Recht (R23), Form (``template.clean``), Tor T1 (R21), dann
-    die nächste Nummer je Ding unter Sperre (R3); ``name`` ist der Name, den das Ding mit dieser
+    """►► **Eine Fassung freigeben** – Recht (R23), Form (``template.clean``), Tor T1 (R21), nie ohne
+    Änderung gegenüber der jüngsten (``template.assert_changed``), dann die nächste Nummer je Ding unter
+    Sperre (R3); ``name`` ist der Name, den das Ding mit dieser
     Fassung trägt. Speichert mit ``flush``, nie ``commit``. ◄◄"""
     policy.require(actor, "version.release")
     clean = template.clean(content)
     template.assert_release(clean, reason)
     locks.xact(db, locks.VERSION, thing_object_id)
-    top = (db.query(func.max(Version.n)).filter(Version.thing_object_id == thing_object_id)
-           .scalar()) or 0
+    last = latest(db, thing_object_id)
+    if last is not None:
+        template.assert_changed(clean, name, dict(last.content), last.name, last.n)
+    top = last.n if last is not None else 0
     version = Version(thing_object_id=thing_object_id, n=top + 1, name=name, content=clean,
                       reason=str(reason or "").strip(),
                       released_by=actor.id)

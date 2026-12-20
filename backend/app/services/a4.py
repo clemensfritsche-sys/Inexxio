@@ -91,7 +91,7 @@ grid-template-columns:1fr auto;gap:6px 24px;padding-top:12px;border-top:1px soli
 .sum .k{color:var(--fg-3)}.sum .v{text-align:right}
 .sum .tot{grid-column:1/-1;display:flex;justify-content:space-between;gap:24px;margin-top:4px;
 font:700 15px var(--body);padding-top:10px;border-top:1.5px solid var(--fg-1)}
-.note{grid-column:1/-1;font-size:11px;color:var(--fg-3)}
+.note{grid-column:1/-1;font-size:11px;color:var(--fg-3);white-space:normal;width:0;min-width:100%}
 .terms{margin-top:12mm;display:grid;gap:16px}
 .terms .v{margin-top:4px;font-size:12.5px}
 .agbline{margin:14px 0 0;font-size:11.5px;color:var(--fg-3)}

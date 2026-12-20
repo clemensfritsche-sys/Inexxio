@@ -175,7 +175,8 @@ export function FieldAction({ icon, label, disabled, onClick }: {
  */
 export function Segmented({ value, onChange, options, disabled, tip }: {
   value: string; onChange: (v: string) => void;
-  options: { value: string; label: string; icon?: LucideIcon }[];
+  /** ``tip`` je Knopf: was er bedeutet (Hover). */
+  options: { value: string; label: string; icon?: LucideIcon; tip?: string }[];
   /** Gesperrt – der Wert bleibt sichtbar, der Grund steht in ``tip`` (Hover). */
   disabled?: boolean;
   tip?: string;
@@ -195,6 +196,7 @@ export function Segmented({ value, onChange, options, disabled, tip }: {
               disabled={disabled}
               aria-label={o.label}
               aria-pressed={active}
+              data-tip={o.tip}
               style={{
                 display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
                 gap: 6,

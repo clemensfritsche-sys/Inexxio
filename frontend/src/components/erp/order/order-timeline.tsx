@@ -3,14 +3,14 @@
 import { useState, type ReactNode } from 'react';
 import { Ban, ChevronRight, Clock, CreditCard, Gavel, Handshake, Mail, ReceiptText, Send, Undo2 } from 'lucide-react';
 import { day } from '@/lib/when';
-import { MONEY_EVENT_WORDS, PAYMENT_METHODS, lookup } from '@/lib/vocab';
+import { MONEY_EVENT_WORDS, PAYMENT_METHODS, REJECT_REASONS, lookup } from '@/lib/vocab';
 import { StatusBadge } from '@/components/erp/fields';
 import { Quiet } from '@/components/erp/hints';
 import { ObjId } from '@/components/erp/obj-id';
 import { Amount } from '@/components/erp/ui/ledger';
 import { useMoneyForm } from './order-form';
 import { useSendReceipt } from './order-paper';
-import { CardRefund, Reverse } from './order-payments';
+import { CardRefund, ConfirmPayment, Reverse } from './order-payments';
 import { CollectSheet, CreditForm, ReminderForm, invoiceCfg } from './order-correct';
 import { mainKey } from './order-next';
 import type { StatusCfg } from '@/lib/status-tone';
@@ -22,7 +22,7 @@ import type { IssuedInvoice, MoneyEvent, Order, OrderMoney as Money } from '@/ty
  * Ausbuchung, Gutschrift, Rückzahlung. Der Stand steht als Etikett (vom Server: `IssuedOut.state`, der
  * Zustand der Offerte). Ein Klick auf eine Zeile klappt auf, was dazu gehört – an der Rechnung Stand,
  * Mahnungen und ihre Handlungen («Gutschrift», die nächste Mahnstufe, «Zahlungsbefehl ablegen»), an der
- * Zahlung Weg, Referenz, «Quittung senden», «Mit Karte erstatten», «Gegenbuchen». Eine Zahlung und ihre
+ * Zahlung Weg, Referenz, «Quittung senden», «Bestätigung senden», «Mit Karte erstatten», «Gegenbuchen». Eine Zahlung und ihre
  * Gegenbuchung sind EINE durchgestrichene Zeile. Jede Nummer steht genau einmal und wird nie gekürzt.
  */
 
@@ -30,21 +30,20 @@ type Offer = NonNullable<Money['offers']>[number];
 type Acceptance = NonNullable<Money['acceptance']>;
 type Item =
   | { t: 'offer'; date: string; o: Offer }
-  | { t: 'reject'; date: string; o: Offer }
   | { t: 'accept'; date: string; yes: Acceptance }
   | { t: 'event'; date: string; e: MoneyEvent; undo?: MoneyEvent };
 
 /** Eine Rechnung – Schluss-, Anzahlungs-, Teilrechnung (E4) oder Stornogebühr (E5a). */
 const BILLS = new Set(['invoice', 'deposit', 'partial', 'fee']);
 
-/** Die Zeilen in der Reihenfolge der Tage – bei gleichem Tag Offerte, Ablehnung, Zusage, dann das Geld. */
+/** Die Zeilen in der Reihenfolge der Tage – bei gleichem Tag Offerte, Zusage, dann das Geld. */
 function itemsOf(money: Money): Item[] {
   const events = money.events ?? [];
   const undoOf = new Map(events.filter((e) => e.reverses != null).map((e) => [e.reverses!, e]));
   const items: Item[] = [];
   for (const o of [...(money.offers ?? [])].reverse()) {
+    // Eine Ablehnung ist keine eigene Zeile: sie steht an ihrer Offerte (Etikett «abgelehnt | <Grund>»).
     items.push({ t: 'offer', date: o.doc_date ?? '', o });
-    if (o.rejection) items.push({ t: 'reject', date: o.rejection.at.slice(0, 10), o });
   }
   if (money.acceptance) items.push({ t: 'accept', date: money.acceptance.at.slice(0, 10), yes: money.acceptance });
   for (const e of events) {
@@ -66,7 +65,6 @@ export function Timeline({ order, money }: { order: Order; money: Money }) {
       <div style={{ borderTop: '1px solid var(--border-1)' }}>
         {items.map((it) => {
           if (it.t === 'offer') return <OfferRow key={`o${it.o.number}`} money={money} o={it.o} />;
-          if (it.t === 'reject') return <RejectRow key={`r${it.o.number}`} o={it.o} />;
           if (it.t === 'accept') return <AcceptRow key="yes" yes={it.yes} />;
           return <EventRow key={it.e.id} order={order} money={money} e={it.e} undo={it.undo} />;
         })}
@@ -116,23 +114,40 @@ const OFFER_BADGE: Record<string, StatusCfg> = {
   cancelled: { label: 'storniert', color: 'var(--fg-3)', bg: 'var(--bg-3)' },
 };
 
+/**
+ * **Eine Offerte – eine Zeile** (R1 Punkt 4): Etikett mit dem Zustand; bei «abgelehnt» der Grund als Wort aus dem
+ * Vokabular gleich im Etikett («abgelehnt | Preis» – der Server liefert den Schlüssel `reason`, die Oberfläche
+ * schneidet nichts aus einem Text). Aufgeklappt nur, was die Zeile nicht sagt: offen «gültig bis», offen oder
+ * angenommen die Anzahlung, abgelehnt wann, von wem, wie und der Satz des Kunden (`note`, nur hier); der Satz des
+ * Servers (`why`).
+ */
 function OfferRow({ money, o }: { money: Money; o: Offer }) {
-  const badge = OFFER_BADGE[o.state] ?? { label: o.state, color: 'var(--fg-3)', bg: 'var(--bg-3)' };
+  const no = o.rejection;
+  const plain = OFFER_BADGE[o.state] ?? { label: o.state, color: 'var(--fg-3)', bg: 'var(--bg-3)' };
+  const reason = no?.reason ? lookup(REJECT_REASONS, no.reason) : undefined;
+  const badge = reason ? { ...plain, label: `${plain.label} | ${reason}` } : plain;
+  const live = o.state === 'open' || o.state === 'accepted';
+  const meta = o.state === 'open' ? `gültig bis ${day(o.valid_until)}` : undefined;
+  const deposit = live && o.deposit;
+  const body = deposit || no || o.why;
   return (
     <Row word="Offerte" nr={o.document_object_id} badge={badge} date={o.doc_date ?? ''}
       amount={<span style={o.current ? undefined : { color: 'var(--fg-4)' }}><Amount value={o.gross} currency={money.currency} /></span>}
-      meta={o.state === 'open' ? `gültig bis ${day(o.valid_until)}` : undefined}>
-      <span>Gültig bis {day(o.valid_until)}{o.deposit ? <> · Anzahlung <Amount value={o.deposit} currency={money.currency} size={12.5} weight={500} /></> : null}</span>
-      {o.why && <Quiet>{o.why}</Quiet>}
+      meta={meta}>
+      {body ? (
+        <>
+          {deposit && <span>Anzahlung <Amount value={o.deposit!} currency={money.currency} size={12.5} weight={500} /></span>}
+          {no && (
+            <span>
+              <Ban size={13} aria-hidden style={{ display: 'inline', verticalAlign: '-2px', marginRight: 6, color: 'var(--fg-3)' }} />
+              Abgelehnt am {day(no.at.slice(0, 10))} von <strong style={{ color: 'var(--fg-1)' }}>{no.name}</strong> ({no.via_word})
+            </span>
+          )}
+          {no?.note && <span>«{no.note}»</span>}
+          {o.why && !no && <Quiet>{o.why}</Quiet>}
+        </>
+      ) : null}
     </Row>
-  );
-}
-
-function RejectRow({ o }: { o: Offer }) {
-  const no = o.rejection!;
-  return (
-    <Row word={<><Ban size={13} aria-hidden style={{ display: 'inline', verticalAlign: '-2px', marginRight: 6, color: 'var(--fg-3)' }} />Abgelehnt</>}
-      date={no.at.slice(0, 10)} meta={<>von <strong style={{ color: 'var(--fg-1)' }}>{no.name}</strong> {no.via_word}{no.words ? ` · ${no.words}` : ''}</>} />
   );
 }
 
@@ -181,7 +196,8 @@ function EventRow({ order, money, e, undo }: { order: Order; money: Money; e: Mo
   // Weg und Referenz stehen gleich unter der Zeile; Grund und Bezug der Gutschrift und die Gegenbuchung beim Aufklappen.
   const inline = !inv && !undone && e.kind !== 'credit' && meta.length > 0;
   const body = !!inv || !!undo || !!e.card_pending || (!inline && meta.length > 0)
-    || (!undone && (e.can_card_refund || e.can_reverse || (e.kind === 'payment' && e.document_object_id != null)));
+    || (!undone && (e.can_card_refund || e.can_reverse || e.can_confirm || e.confirmed_at != null
+      || (e.kind === 'payment' && e.document_object_id != null)));
   return (
     <Row word={word} nr={own ? e.document_object_id : null} badge={badge} date={e.doc_date} struck={undone}
       amount={<Amount value={e.gross} sign={e.minus ? '−' : undefined} currency={money.currency} />} meta={inline ? meta.join(' · ') : undefined}>
@@ -204,11 +220,12 @@ function EventBody({ order, money, e, undo, meta }: {
   const undone = e.reversed_by != null;
   const receipt = e.kind === 'payment' && !undone && e.document_object_id != null ? e.document_object_id : null;
   const key = (k: string) => `${k}:${e.id}`;
-  const acts = !undone && (receipt != null || e.can_card_refund || e.can_reverse);
+  const acts = !undone && (receipt != null || e.can_card_refund || e.can_reverse || e.can_confirm);
   return (
     <>
       {meta.length > 0 && <span>{meta.join(' · ')}</span>}
       {receipt != null && <span>Quittung <ObjId value={receipt} mono={false} /></span>}
+      {e.confirmed_at && !undone && <span>Bestätigung gesendet am {day(e.confirmed_at)}</span>}
       {undo && <span>Gegengebucht am {day(undo.doc_date)}{undo.reason ? ` – «${undo.reason}»` : ''}</span>}
       {e.card_pending && (
         <span>Erstattung ausgelöst, wird gebucht · <Amount value={e.card_pending} currency={money.currency} size={12.5} weight={500} /></span>
@@ -219,6 +236,7 @@ function EventBody({ order, money, e, undo, meta }: {
             <button type="button" className={QUIET_BTN} style={BTN} onClick={() => sendReceipt(receipt)}
               data-tip="Eine Mail an die Partei – die Quittung steht schon darin"><Send size={13} /> Quittung senden</button>
           )}
+          {e.can_confirm && <ConfirmPayment order={order.object_id} event={e} />}
           {e.can_card_refund && (
             <button type="button" className={QUIET_BTN} style={BTN} onClick={() => form.show(key('card'), 'row')}
               data-tip="Über den Zahlungsdienst zurück auf die Karte – gebucht wird, sobald er es meldet">

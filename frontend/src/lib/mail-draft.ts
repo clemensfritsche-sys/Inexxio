@@ -8,6 +8,14 @@
  */
 import type { CancelIn, CreditIn } from '@/types';
 
+/** ►► **Die Werte der Offerte – EINE Stelle** für Vorschau, «Ohne Mail stellen» und die Mail (R1 Punkt 4): der
+ *  Rumpf der Route (`OfferIn`) und der Entwurf der Mail entstehen aus denselben Eingaben. ◄◄ */
+export function offerBody(until: string, share: { percent: number | null; amount: string | null }) {
+  const body = { valid_until: until || null, deposit_percent: share.percent, deposit_amount: share.amount };
+  const draft = { paper: 'offer' as const, valid_until: until, percent: share.percent, amount: share.amount };
+  return { body, draft };
+}
+
 export interface Ref { object_id: number; name: string }
 
 /** **Welches Papier eine Mail freigibt** (`InvoiceIn.paper`, E4/E5a) – Rechnung, Offerte, Anzahlungs- oder
@@ -38,15 +46,20 @@ export interface InvoiceDraft {
   word?: string;
 }
 
-/** Was der Dienst zu diesem Papier nimmt – dieselben Werte für Vorschau und Freigabe. */
+/** Die Papiere, die einen Anteil tragen: die Offerte (ihre Anzahlung), Anzahlungs- und Teilrechnung. */
+const SHARED: PaperKind[] = ['offer', 'deposit', 'partial'];
+
+/** Was der Dienst zu diesem Papier nimmt – dieselben Werte für Vorschau und Freigabe. Der Anteil geht bei
+ *  jedem Papier mit, das einen trägt – auch bei der Offerte (R1 Punkt 4, Befund F2: dort ging er verloren). */
 export function paperBody(d: InvoiceDraft) {
   const paper = d.paper ?? 'invoice';
+  const shared = SHARED.includes(paper);
   return {
     paper,
     service_from: d.service_from || null, service_to: d.service_to || null,
     valid_until: paper === 'offer' ? d.valid_until || null : null,
-    percent: paper === 'deposit' || paper === 'partial' ? d.percent ?? null : null,
-    amount: paper === 'deposit' || paper === 'partial' ? d.amount || null : null,
+    percent: shared ? d.percent ?? null : null,
+    amount: shared ? d.amount || null : null,
     credit: paper === 'credit' ? d.credit ?? null : null,
     cancel: paper === 'cancel' ? d.cancel ?? null : null,
     reminder: paper === 'reminder' && d.reminder ? { invoice: d.reminder } : null,

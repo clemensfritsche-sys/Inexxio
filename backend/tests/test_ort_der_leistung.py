@@ -82,31 +82,83 @@ def _tasks(db, prefix):
 # Positionsart und Ort der Arbeit
 # ---------------------------------------------------------------------------
 
-def test_work_needs_its_place_and_only_work_has_one(db, staff):
-    """Arbeit an einem Gegenstand ohne Ort der Arbeit → abgewiesen am Feld ``work_place``; ein Ort an einer
-    Ware ebenso. Gegenprobe: mit Ort geht es; wird die Arbeit zur Dienstleistung, fällt der Ort weg."""
+def test_work_inland_needs_no_place_and_only_work_has_one(db, staff):
+    """Im Inland ist «Arbeit» ohne Ort richtig (R1 Korrekturen): kein Halt, Inlandsätze. Ein Ort an einer Ware
+    ist abgewiesen am Feld ``work_place``. Gegenprobe: mit Ort geht es; wird die Arbeit zur Planung
+    (``service``), fällt der Ort weg."""
     order = make_order(db, staff)
-    with pytest.raises(Invalid) as e:
-        beleg.add_line(db, order.object_id, line(kind="work"))
-    assert e.value.field == "work_place"
+    ln = beleg.add_line(db, order.object_id, line(kind="work"))
+    assert ln.tax_code == "normal" and ln.work_place is None
+    view = beleg.view(db, order.object_id, staff)
+    assert view["place_halt"] is None and not view["abroad"] and view["lines"][0]["problem"] is None
     with pytest.raises(Invalid) as e:
         beleg.add_line(db, order.object_id, line(kind="goods", work_place="site"))
     assert e.value.field == "work_place"
-    ln = beleg.add_line(db, order.object_id, line(kind="work", work_place="workshop"))
-    assert ln.tax_code == "normal" and ln.work_place == "workshop"
+    beleg.change_line(db, order.object_id, ln.id, LinePatch(work_place="workshop"))
+    assert ln.work_place == "workshop"
     beleg.change_line(db, order.object_id, ln.id, LinePatch(kind="service"))
     assert ln.work_place is None
 
 
-def test_the_database_holds_the_place_of_work_exactly_at_work(db, staff):
-    """Der Check der Datenbank (Bug-Form: Arbeit ohne Ort) – Gegenprobe: mit Ort schreibt es."""
+def test_work_abroad_without_answer_halts_at_its_field(db, staff):
+    """Mit Bezug zum Ausland hält eine Arbeit ohne Antwort auf «Wo und woran?»: die Ansicht fragt
+    (``abroad``), die Position nennt den Satz, «Rechnung stellen» ist gesperrt, und ein Papier über einen anderen
+    Weg wird am Feld ``lines.0.work_place`` abgewiesen. Gegenprobe: mit der Antwort «beim Kunden» geht es."""
+    order = _order(db, staff, lines=[line(kind="work", text="Prüfung", quantity="1", price="900.00")])
+    view = beleg.view(db, order.object_id, staff)
+    assert view["abroad"] and view["place_halt"] == vat_place.NEED_WHERE and not view["may_issue"]
+    assert view["lines"][0]["problem"] == vat_place.NEED_WHERE
+    with pytest.raises(Invalid) as e:
+        beleg.assert_place(db, order, beleg.voucher_of(db, order))
+    assert e.value.field == "lines.0.work_place"
+    ln = beleg.lines_of(db, beleg.voucher_of(db, order))[0]
+    beleg.change_line(db, order.object_id, ln.id, LinePatch(work_place="site"))
+    view = beleg.view(db, order.object_id, staff)
+    assert view["place_halt"] is None and _codes(db, order) == ["abroad"]
+
+
+def test_every_paper_refuses_at_the_line_that_asks_where(db, staff):
+    """R1-Prüfung 6: der Halt «Wo und woran?» kommt bei **jedem** Papier am Feld ``lines.0.work_place`` an –
+    Rechnung (auch Schluss), Offerte, Anzahlung, Teil, Quittung einer Vorauszahlung, Stornogebühr (EINE Regel,
+    ``money.halt_field`` über ``invoices.common_field`` bzw. ``assert_place``). Gegenprobe: ein anderer Halt
+    (Montage) behält das Feld der Eingabe bzw. des Auftrags."""
+    from app.schemas.money import CancelIn, FeeIn, PartIn
+    from app.services import credits
+    order = _order(db, staff, lines=[line(kind="work", text="Prüfung", quantity="1", price="900.00")])
+    nr, v = order.object_id, beleg.voucher_of(db, order)
+    tries = {
+        "Rechnung": lambda: invoices.preview(db, nr, ServiceIn()),
+        "Offerte": lambda: offers.preview(db, nr, None),
+        "Anzahlung": lambda: invoices.part_preview(db, nr, "deposit", PartIn(percent=30)),
+        "Teil": lambda: invoices.part_preview(db, nr, "partial", PartIn(percent=30)),
+        "Quittung": lambda: payments.record(db, staff, v, day=clock.today(), amount=Decimal("100.00"),
+                                            method="bank"),
+        "Stornogebühr": lambda: credits.cancel_preview(db, staff, nr, CancelIn(
+            reason="Kunde tritt zurück", fee=FeeIn(net="100.00", kind="remuneration"))),
+    }
+    for what, go in tries.items():
+        with pytest.raises(Invalid) as e:
+            go()
+        assert (what, e.value.field, str(e.value)) == (what, "lines.0.work_place", vat_place.NEED_WHERE)
+    ln = beleg.lines_of(db, v)[0]
+    beleg.change_line(db, nr, ln.id, LinePatch(work_place="site"))
+    beleg.add_line(db, nr, _goods())
+    with pytest.raises(Invalid) as e:
+        payments.record(db, staff, v, day=clock.today(), amount=Decimal("100.00"), method="bank")
+    assert e.value.field == "amount" and str(e.value) == vat_place.NEED_ASSEMBLY
+
+
+def test_the_database_holds_a_place_only_at_work(db, staff):
+    """Der Check der Datenbank (Migration 226): ein Ort nur bei ``work``, eine Arbeit ohne Ort geht (die alte
+    Regel aus 225 hätte sie abgewiesen – Gegenprobe der Lockerung). Bug-Form: Ware mit Ort → abgewiesen."""
     order = make_order(db, staff)
     ln = beleg.add_line(db, order.object_id, line(kind="work", work_place="site"))
+    with db.begin_nested():
+        db.execute(text("UPDATE voucher_lines SET work_place = NULL WHERE id = :i"), {"i": ln.id})
     with pytest.raises(Exception):
         with db.begin_nested():
-            db.execute(text("UPDATE voucher_lines SET work_place = NULL WHERE id = :i"), {"i": ln.id})
-    with db.begin_nested():
-        db.execute(text("UPDATE voucher_lines SET work_place = 'workshop' WHERE id = :i"), {"i": ln.id})
+            db.execute(text("UPDATE voucher_lines SET kind = 'goods', work_place = 'site' WHERE id = :i"),
+                       {"i": ln.id})
 
 
 def test_buesingen_and_liechtenstein_are_inland(db, staff):

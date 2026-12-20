@@ -214,8 +214,8 @@ export const FEDERAL_RATES: Readonly<Record<string, readonly (readonly [string, 
 /** Arten einer Position am Beleg (`money.LINE_KINDS`). */
 export const MONEY_LINE_KINDS = {
   "goods": "Ware",
-  "work": "Arbeit an einem Gegenstand",
-  "service": "Dienstleistung",
+  "work": "Arbeit",
+  "service": "Arbeit: nur Planung, Beratung, Schulung",
 } as const;
 export type MoneyLineKind = keyof typeof MONEY_LINE_KINDS;
 
@@ -225,6 +225,14 @@ export const WORK_PLACES = {
   "site": "beim Kunden",
 } as const;
 export type WorkPlace = keyof typeof WORK_PLACES;
+
+/** «Wo und woran?» – die Frage an eine Arbeit mit Bezug zum Ausland (`vat_place.WHERE`): Ort der Arbeit bzw. `service` → Wort und Hilfe. */
+export const WORK_WHERE = {
+  "workshop": {"label": "bei uns, an einer Maschine oder einem Fahrzeug", "hint": "Service, Reparatur, Prüfung, Umbau bei INEXXIO."},
+  "site": {"label": "beim Kunden, an einer Maschine oder Anlage", "hint": "Service, Reparatur, Prüfung, Montage vor Ort."},
+  "service": {"label": "nur Planung, Beratung, Schulung", "hint": "Engineering, Pläne, Beratung, Schulung – ohne Arbeit an einem Gegenstand."},
+} as const;
+export type WorkWhere = keyof typeof WORK_WHERE;
 
 /** Die Montage im Ausland – Pflichtwahl ohne Vorgabe (`vat_place.ASSEMBLY`). */
 export const ASSEMBLY = {
@@ -348,7 +356,7 @@ export type CreditMode = keyof typeof CREDIT_MODES;
 /** Der Rechtsgrund der Stornogebühr (E5 Runde 2, `money.FEE_KINDS`): Vergütung mit dem Code der Leistung · Annullierungsentschädigung ohne MWST. */
 export const FEE_KINDS = {
   "remuneration": "Vergütung erbrachter Leistung",
-  "damages": "Annullierungsentschädigung (AGB Ziff. 12.2)",
+  "damages": "Annullierungsentschädigung",
 } as const;
 export type FeeKind = keyof typeof FEE_KINDS;
 
@@ -370,13 +378,23 @@ export type Ownership = keyof typeof OWNERSHIP;
 
 /** Wie eine Zusage kam (`money.ACCEPT_WAYS`; `link` nur über /dokument). */
 export const ACCEPT_WAYS = {
-  "link": "über den Link",
+  "link": "per Link",
   "mail": "per Mail",
   "phone": "am Telefon",
   "letter": "per Brief",
   "site": "vor Ort",
 } as const;
 export type AcceptWay = keyof typeof ACCEPT_WAYS;
+
+/** Warum eine Offerte abgelehnt wurde (`money.REJECT_REASONS`, freiwillig). */
+export const REJECT_REASONS = {
+  "price": "Preis",
+  "date": "Termin",
+  "competitor": "anderer Anbieter",
+  "postponed": "verschoben",
+  "other": "anderer Grund",
+} as const;
+export type RejectReason = keyof typeof REJECT_REASONS;
 
 /** Ob sich eine Offerte annehmen lässt (`money.OFFER_STATES`). */
 export const OFFER_STATES = {

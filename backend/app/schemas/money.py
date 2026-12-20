@@ -25,19 +25,20 @@ Assembly = Literal["attach", "install"]
 _PLACES = ", ".join(f"'{k}' ({w})" for k, w in _vp.WORK_PLACES.items())
 _ASSEMBLY = ", ".join(f"'{k}' ({w})" for k, w in _vp.ASSEMBLY.items())
 _INCOTERMS = ", ".join(f"'{t.key}' ({t.label})" for t in _inco.INCOTERMS)
-_KIND_HELP = (f"Was die Position ist: {_KINDS}. Ware = ein Gegenstand wird geliefert; Arbeit an einem "
-              "Gegenstand = Service, Reparatur, Prüfung, Aufbau (braucht `work_place`); Dienstleistung = "
-              "Engineering, Pläne, Beratung, Schulung. Spesen, Reise und Transport bekommen die Art der "
-              "Hauptleistung.")
-_PLACE_HELP = (f"Nur bei Arbeit an einem Gegenstand, dann Pflicht – der Ort der Arbeit: {_PLACES}. "
-               "Beim Kunden heisst: im Land der Lieferadresse.")
+_KIND_HELP = (f"Was die Position ist: {_KINDS}. Ware = ein Gegenstand wird geliefert; Arbeit = jede Arbeit "
+              "(Service, Reparatur, Prüfung, Montage) – im Inland genügt `work` ohne Ort. Mit Bezug zum Ausland "
+              "(Lieferadresse oder Sitz ausserhalb CH, LI, Büsingen; `abroad`) braucht eine Arbeit die Antwort auf "
+              "«Wo und woran?»: an einem Gegenstand `work` mit `work_place`, nur Planung, Beratung, Schulung "
+              "`service`. Spesen, Reise und Transport bekommen die Art der Hauptleistung.")
+_PLACE_HELP = (f"Nur bei `work`: der Ort der Arbeit, {_PLACES}. Leer im Inland; mit Bezug zum Ausland Pflicht "
+               "(sonst hält das Papier). Beim Kunden heisst: im Land der Lieferadresse.")
 _CODE_HELP = (f"Der Steuercode: {_CODES}. Er folgt dem Ort der Leistung (Art der Position, Ort der Arbeit, "
               "Lieferadresse, für die Firma oder privat, Lieferbedingung, Montage): im Inland die Sätze zur "
               "Wahl, sonst steht er fest. Leer = der Vorschlag.")
 
 
 class LineIn(BaseModel):
-    """**Eine Position** am Beleg des Auftrags – Ware, Arbeit an einem Gegenstand oder Dienstleistung."""
+    """**Eine Position** am Beleg des Auftrags – Ware oder Arbeit."""
 
     kind: LineKind = Field(description=_KIND_HELP)
     work_place: Optional[WorkPlace] = Field(None, description=_PLACE_HELP)
@@ -188,7 +189,7 @@ class FeeIn(BaseModel):
     kind: Optional[str] = Field(None, max_length=20, description=(
         f"Der Rechtsgrund – Pflicht, ohne Vorbelegung: {_FEE_KINDS}. Die Vergütung trägt die MWST der "
         "Leistung; die Annullierungsentschädigung ist kein Entgelt und trägt keine MWST (MWSTG Art. 18 Abs. 2 "
-        "Bst. i) – nur, wenn die AGB der angenommenen Offerte die Klausel Ziff. 12.2 tragen (`damages_why`)."))
+        "Bst. i) – nur, wenn der Kunde vor der Ablieferung zurücktritt und es nicht um geleistete Arbeit geht."))
     tax_code: Optional[str] = Field(None, max_length=20, description=(
         f"Nur bei der Vergütung (`remuneration`) und dort Pflicht – ein Code der Positionen des Auftrags "
         f"(`fee_codes`): {_CODES}. Bei der Annullierungsentschädigung leer."))
@@ -342,6 +343,12 @@ class KeepIn(BaseModel):
     day: Optional[date] = Field(None, description="Der Tag, nicht in der Zukunft; leer = heute.")
 
 
+class ConfirmIn(BaseModel):
+    """**Bestätigung senden** – eine Mail ohne MWST zu einer Zahlung oder Rückzahlung."""
+
+    again: bool = Field(False, description="«Neu senden»: schon bestätigt, noch einmal (sonst 409 `confirmed`).")
+
+
 class ReverseIn(BaseModel):
     """**Gegenbuchen** – eine falsch erfasste Zahlung, Ausbuchung oder Überzahlung aufheben."""
 
@@ -385,6 +392,12 @@ class EventOut(BaseModel):
                                             "nie mehr als der Beleg) – der vorbelegte Betrag.")
     card_pending: Optional[str] = Field(None, description="An einer Kartenzahlung: ausgelöste Erstattungen, die "
                                         "der Zahlungsdienst noch nicht gemeldet hat (brutto) – «wird gebucht».")
+    confirmed_at: Optional[datetime] = Field(None, description="An einer Zahlung oder Rückzahlung: wann zuletzt "
+                                             "eine Bestätigung hinausging (`money.confirmed`) – sonst leer.")
+    can_confirm: bool = Field(False, description="«Bestätigung senden» geht (bzw. «Neu senden», wenn schon "
+                              "bestätigt) – Recht, E-Mail der Partei, Postfach (`payments.confirm_problem`).")
+    confirm_why: Optional[str] = Field(None, description="Warum «Bestätigung senden» nicht geht – nur an einer "
+                                       "Zahlung oder Rückzahlung, die man bestätigen dürfte.")
 
 
 class OpenItemOut(BaseModel):
@@ -516,11 +529,11 @@ class IssuedOut(BaseModel):
 class RejectionOut(BaseModel):
     """Die Ablehnung einer Offerte (D5)."""
     name: str
-    via: str = Field(description=f"Wie: 'link' (über den Link) oder {_WAYS}.")
+    via: str = Field(description=f"Wie: 'link' (per Link) oder {_WAYS}.")
     via_word: str
-    reason: Optional[str] = Field(None, description=f"Der Grund: {_REASONS}; leer = keiner genannt.")
-    note: Optional[str] = None
-    words: Optional[str] = Field(None, description="Grund und Satz in Worten («Preis: zu teuer»).")
+    reason: Optional[str] = Field(None, description=f"Der Grund als Schlüssel: {_REASONS}; leer = keiner genannt. "
+                                  "Das Wort steht im Vokabular (`REJECT_REASONS`).")
+    note: Optional[str] = Field(None, description="Der Satz des Kunden, wie er ihn schrieb (getrennt vom Grund).")
     at: datetime
 
 
@@ -545,7 +558,7 @@ class AcceptanceOut(BaseModel):
     offer: str = Field(description="Die Nummer der angenommenen Offerte.")
     name: str
     person: Optional[PartyOut] = None
-    via: str = Field(description=f"Wie: 'link' (über den Link) oder {_WAYS}.")
+    via: str = Field(description=f"Wie: 'link' (per Link) oder {_WAYS}.")
     via_word: str
     at: datetime
     document_object_id: Optional[int] = None
@@ -572,7 +585,7 @@ class MoneyOut(BaseModel):
     needs_assembly: bool = Field(False, description="Die Wahl der Montage gilt (Ware und Arbeit beim Kunden "
                                  "im Ausland) – ohne sie geht kein Papier.")
     abroad: bool = Field(False, description="Lieferadresse oder Sitz liegen ausserhalb des Inlands (CH, LI, "
-                         "Büsingen) – dann zeigt der Abschnitt die Lieferbedingung.")
+                         "Büsingen) – dann zeigt der Abschnitt die Lieferbedingung, und eine Arbeit fragt «Wo und woran?».")
     place_hints: list[str] = Field(default_factory=list, description="Was zum Ort der Leistung zu wissen ist "
                                    "(Ausfuhrnachweis, EXW, 48-h-Regel, Unternehmerbescheinigung).")
     place_halt: Optional[str] = Field(None, description="Warum kein Papier geht (Montage wählen, Registrierung "
@@ -629,8 +642,6 @@ class MoneyOut(BaseModel):
                                       description="Vorschläge für den Grund einer Gutschrift.")
     fee_codes: list[str] = Field(default_factory=list, description="Die Codes einer Stornogebühr als "
                                  "Vergütung erbrachter Leistung – die der Positionen.")
-    damages_why: Optional[str] = Field(None, description="Warum es keine Annullierungsentschädigung gibt "
-                                       "(AGB der Zusage ohne Ziff. 12.2) – leer: sie ist wählbar.")
     delivery_hint: Optional[str] = Field(None, description="Lieferstopp als Hinweis: eine andere Rechnung "
                                          "der Partei ist ab der 2. Mahnung offen.")
     #: E4 – die Stufe, Offerte, Zusage, Anzahlung, Eigentum, T2.

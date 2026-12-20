@@ -135,6 +135,9 @@ def build() -> str:
                   money.LINE_KINDS, "MoneyLineKind")
     lines += _map("WORK_PLACES", "Der Ort der Arbeit an einem Gegenstand (`vat_place.WORK_PLACES`).",
                   vat_place.WORK_PLACES, "WorkPlace")
+    lines += _map("WORK_WHERE", f"«{vat_place.WHERE_QUESTION}» – die Frage an eine Arbeit mit Bezug zum Ausland "
+                  "(`vat_place.WHERE`): Ort der Arbeit bzw. `service` → Wort und Hilfe.",
+                  {k: {"label": w, "hint": h} for k, (w, h) in vat_place.WHERE.items()}, "WorkWhere")
     lines += _map("ASSEMBLY", "Die Montage im Ausland – Pflichtwahl ohne Vorgabe (`vat_place.ASSEMBLY`).",
                   vat_place.ASSEMBLY, "Assembly")
     lines += _map("INCOTERMS", "Die Lieferbedingungen (Incoterms 2020, `incoterms.INCOTERMS`): Kürzel → Name und Satz.",
@@ -168,6 +171,8 @@ def build() -> str:
                   money.OWNERSHIP, "Ownership")
     lines += _map("ACCEPT_WAYS", "Wie eine Zusage kam (`money.ACCEPT_WAYS`; `link` nur über /dokument).",
                   money.ACCEPT_WAYS, "AcceptWay")
+    lines += _map("REJECT_REASONS", "Warum eine Offerte abgelehnt wurde (`money.REJECT_REASONS`, freiwillig).",
+                  money.REJECT_REASONS, "RejectReason")
     lines += _map("OFFER_STATES", "Ob sich eine Offerte annehmen lässt (`money.OFFER_STATES`).",
                   money.OFFER_STATES, "OfferState")
     lines += _list("WRITEOFF_REASONS", "Vorschläge für den Grund einer Ausbuchung "

@@ -90,6 +90,8 @@ Die finalen Antworten des Gremiums: `mwst-ort-und-codes.md` (Soll für Teil G).
    **Annullierungsentschädigung 10 %** des Nettopreises der nicht ausgeführten Leistungen. Neue Fassung der Vorlage
    (`backend/app/assets/legal/agb/<gültig ab>.md`). Die Stornogebühr «Annullierungsentschädigung» (`damages`) ist nur
    wählbar, wenn die AGB-Fassung der angenommenen Offerte die Klausel trägt.
+   *Nachtrag 20.12.2026 (R1):* diese Prüfung ist entfernt; die Annullierungsentschädigung ist immer wählbar
+   (`r1-korrekturen-entscheide.md` Punkt 9). Die Klausel bleibt in der Vorlage.
 2. **Mahngebühr bleibt in den AGB** (Ziff. 6, CHF/EUR 20) als Möglichkeit; in aller Regel wird sie nicht verlangt.
    Das ERP mahnt weiter **ohne Gebühr**; kein Schalter. Soll sie einmal verlangt werden, ist das eine Position auf
    einer eigenen Rechnung von Hand.

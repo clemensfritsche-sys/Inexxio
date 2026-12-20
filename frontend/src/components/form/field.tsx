@@ -91,16 +91,23 @@ interface FieldProps extends FieldSpec {
 }
 
 /**
- * ►►► **Das Feld** – Text, Telefon, E-Mail, Zahl (`decimals`) oder mehrzeilig (`rows`); nur
+ * ►►► **Das Feld** – Text, Telefon, E-Mail, Zahl (`decimals`), Betrag (`currency`) oder mehrzeilig (`rows`); nur
  * lesen (`readOnly`) sieht aus wie Text unter derselben Beschriftung. ◄◄◄
  */
 export function Field({ label, id, placeholder, list, rows, info, aside, autoComplete, maxLength, autoFocus, ...spec }: FieldProps) {
-  const f = useField(rows ? { ...spec, onEnter: undefined } : spec);
+  const [editing, set] = useState(false);
+  const f = useField(rows ? { ...spec, onEnter: undefined } : spec, { editing, set });
   return (
     <FieldFrame id={id} label={label} info={info} aside={aside} note={f.note} mark={f.empty && !spec.readOnly && 'missing'}>
       {(fid) => rows ? (
         <textarea id={fid} name={spec.name} rows={rows} placeholder={placeholder} maxLength={maxLength}
           autoFocus={autoFocus} className="kt-input" {...f.control} />
+      ) : spec.currency ? (
+        <div className="kt-amount">
+          <input id={fid} name={spec.name} type="text" placeholder={placeholder} maxLength={maxLength}
+            autoFocus={autoFocus} className="kt-input ix-tnum" {...f.control} />
+          <span aria-hidden>{spec.currency}</span>
+        </div>
       ) : (
         <input id={fid} name={spec.name} type={spec.type ?? 'text'} placeholder={placeholder} list={list}
           maxLength={maxLength} autoComplete={autoComplete} autoFocus={autoFocus} className="kt-input" {...f.control} />
@@ -109,7 +116,7 @@ export function Field({ label, id, placeholder, list, rows, info, aside, autoCom
   );
 }
 
-interface SelectFieldProps extends Omit<FieldSpec, 'type' | 'readOnly' | 'onEnter' | 'hint' | 'decimals' | 'signed'> {
+interface SelectFieldProps extends Omit<FieldSpec, 'type' | 'readOnly' | 'onEnter' | 'hint' | 'decimals' | 'signed' | 'currency'> {
   label: string;
   id?: string;
   onChange: (v: string) => void;
@@ -234,9 +241,11 @@ export function DayInput({ className, style, 'aria-label': ariaLabel, ...spec }:
  * **Ein Feld in freiem Aussehen** – die Logik von `useField`, Klasse und Stil vom Aufrufer.
  * `required` bleibt am Element, wie der Aufrufer es setzt.
  */
-export function Input({ name, value, onChange, type, required, readOnly, onEnter, error, hint, decimals, signed, ...look }:
+export function Input({ name, value, onChange, type, required, readOnly, onEnter, error, hint, decimals, signed, currency, ...look }:
   FieldSpec & Look<InputHTMLAttributes<HTMLInputElement>>) {
-  const f = useField({ name, value, onChange, type, required, readOnly, onEnter, error, hint, decimals, signed });
+  const [editing, set] = useState(false);
+  const f = useField({ name, value, onChange, type, required, readOnly, onEnter, error, hint, decimals, signed, currency },
+    { editing, set });
   return <input type={type} required={required} {...look} {...f.control}
     inputMode={look.inputMode ?? f.control.inputMode} />;
 }
