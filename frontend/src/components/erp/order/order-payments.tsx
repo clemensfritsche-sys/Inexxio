@@ -189,7 +189,8 @@ export function PaymentForm({ order, money, onDone }: { order: Order; money: Mon
       <Field name="reference" label="Referenz" value={reference} onChange={setReference} maxLength={80}
         placeholder="Referenz der Bank" error={at('reference')} onEnter={() => void save()}
         info="Die Referenz der Gutschrift – eine Referenz gehört zu genau einer Zahlung." />
-      {refusal && !refusal.field && <ErrorText msg={refusal.msg} />}
+      {/* Ein Feld, das dieses Formular nicht hat (z. B. der Halt einer Position «lines.0.work_place»), steht hier als Satz. */}
+      {refusal && !['amount', 'day', 'method', 'payer', 'reference'].includes(refusal.field ?? '') && <ErrorText msg={refusal.msg} />}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy || !amount.trim()}
           onClick={() => void save()}><Banknote size={14} /> Zahlung buchen</button>
@@ -273,7 +274,7 @@ export function RefundForm({ order, money, onDone }: { order: Order; money: Mone
       </div>
       <Field name="reference" label="Referenz" value={reference} onChange={setReference} maxLength={80}
         placeholder="Referenz der Bank" error={at('reference')} onEnter={() => void save()} />
-      {refusal && !refusal.field && <ErrorText msg={refusal.msg} />}
+      {refusal && !['amount', 'day', 'method', 'payee', 'reference'].includes(refusal.field ?? '') && <ErrorText msg={refusal.msg} />}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy || !amount.trim()}
           onClick={() => void save()}><Redo2 size={14} /> Rückzahlung buchen</button>

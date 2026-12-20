@@ -248,10 +248,19 @@ def assert_place(db: Session, order: Order, voucher: Optional[Voucher], *, field
                  bill: Optional[dict[str, Any]] = None) -> None:
     """``place_problem`` als Tor – für **jeden** Weg zu einem Papier, das nicht über ``invoices._common_problem``
     geht (Quittung einer Vorauszahlung, Rechnung «Stornogebühr»): abgewiesen mit dem Satz des Halts, am Feld
-    ``field`` der Eingabe (ohne: das Feld des Halts am Auftrag)."""
+    ``field`` der Eingabe (ohne: das Feld des Halts am Auftrag). Hält eine Position («Wo und woran?»), steht die
+    Abweisung an ihrem Feld ``lines.{i}.work_place`` (``halt_field``) – dort wird geantwortet."""
     halt = place_problem(db, order, voucher, bill)
     if halt is not None:
-        raise Invalid(halt.halt or "", field=field or halt.field)
+        raise Invalid(halt.halt or "", field=halt_field(halt, field))
+
+
+def halt_field(halt: vat_place.Decision, field: Optional[str] = None) -> Optional[str]:
+    """►► **Das Feld eines Halts** – EINE Regel für jedes Papier: hält eine Position, ihr Feld
+    (``lines.{i}.work_place``); sonst das Feld der Eingabe ``field``, ohne es das des Halts am Auftrag. ◄◄"""
+    if halt.field and halt.field.startswith("lines."):
+        return halt.field
+    return field or halt.field
 
 
 def _recode(db: Session, order: Order, voucher: Voucher) -> None:

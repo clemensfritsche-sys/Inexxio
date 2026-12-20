@@ -171,6 +171,8 @@ def build() -> str:
                   money.OWNERSHIP, "Ownership")
     lines += _map("ACCEPT_WAYS", "Wie eine Zusage kam (`money.ACCEPT_WAYS`; `link` nur über /dokument).",
                   money.ACCEPT_WAYS, "AcceptWay")
+    lines += _map("REJECT_REASONS", "Warum eine Offerte abgelehnt wurde (`money.REJECT_REASONS`, freiwillig).",
+                  money.REJECT_REASONS, "RejectReason")
     lines += _map("OFFER_STATES", "Ob sich eine Offerte annehmen lässt (`money.OFFER_STATES`).",
                   money.OFFER_STATES, "OfferState")
     lines += _list("WRITEOFF_REASONS", "Vorschläge für den Grund einer Ausbuchung "

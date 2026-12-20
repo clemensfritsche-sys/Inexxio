@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import { Ban, ChevronRight, Clock, CreditCard, Gavel, Handshake, Mail, ReceiptText, Send, Undo2 } from 'lucide-react';
 import { day } from '@/lib/when';
-import { MONEY_EVENT_WORDS, PAYMENT_METHODS, lookup } from '@/lib/vocab';
+import { MONEY_EVENT_WORDS, PAYMENT_METHODS, REJECT_REASONS, lookup } from '@/lib/vocab';
 import { StatusBadge } from '@/components/erp/fields';
 import { Quiet } from '@/components/erp/hints';
 import { ObjId } from '@/components/erp/obj-id';
@@ -42,7 +42,7 @@ function itemsOf(money: Money): Item[] {
   const undoOf = new Map(events.filter((e) => e.reverses != null).map((e) => [e.reverses!, e]));
   const items: Item[] = [];
   for (const o of [...(money.offers ?? [])].reverse()) {
-    // Eine Ablehnung ist keine eigene Zeile: sie steht an ihrer Offerte (Etikett «abgelehnt», Grund daneben).
+    // Eine Ablehnung ist keine eigene Zeile: sie steht an ihrer Offerte (Etikett «abgelehnt | <Grund>»).
     items.push({ t: 'offer', date: o.doc_date ?? '', o });
   }
   if (money.acceptance) items.push({ t: 'accept', date: money.acceptance.at.slice(0, 10), yes: money.acceptance });
@@ -114,26 +114,20 @@ const OFFER_BADGE: Record<string, StatusCfg> = {
   cancelled: { label: 'storniert', color: 'var(--fg-3)', bg: 'var(--bg-3)' },
 };
 
-/** Der erste Satz eines Textes – kurz genug für die Zeile. */
-const firstSentence = (t: string) => (t.match(/^.*?[.!?](\s|$)/)?.[0] ?? t).trim();
-
-/** Der Grund einer Ablehnung kurz: das Wort des Grundes (`words` ohne den Satz des Kunden), sonst dessen erster Satz. */
-function reasonOf(no: NonNullable<Offer['rejection']>): string | undefined {
-  const note = no.note?.trim() ?? '';
-  const word = no.words && note && no.words.endsWith(note) ? no.words.slice(0, -note.length).replace(/[\s:–·]+$/, '') : no.words;
-  return word || (note ? firstSentence(note) : undefined);
-}
-
 /**
- * **Eine Offerte – eine Zeile** (R1 Punkt 4): Etikett mit dem Zustand; bei «abgelehnt» der Grund kurz daneben (das
- * Wort, sonst der erste Satz des Kunden). Aufgeklappt nur, was die Zeile nicht sagt: offen «gültig bis», offen oder
- * angenommen die Anzahlung, abgelehnt wann, von wem, wie und der Satz des Kunden; der Satz des Servers (`why`).
+ * **Eine Offerte – eine Zeile** (R1 Punkt 4): Etikett mit dem Zustand; bei «abgelehnt» der Grund als Wort aus dem
+ * Vokabular gleich im Etikett («abgelehnt | Preis» – der Server liefert den Schlüssel `reason`, die Oberfläche
+ * schneidet nichts aus einem Text). Aufgeklappt nur, was die Zeile nicht sagt: offen «gültig bis», offen oder
+ * angenommen die Anzahlung, abgelehnt wann, von wem, wie und der Satz des Kunden (`note`, nur hier); der Satz des
+ * Servers (`why`).
  */
 function OfferRow({ money, o }: { money: Money; o: Offer }) {
-  const badge = OFFER_BADGE[o.state] ?? { label: o.state, color: 'var(--fg-3)', bg: 'var(--bg-3)' };
   const no = o.rejection;
+  const plain = OFFER_BADGE[o.state] ?? { label: o.state, color: 'var(--fg-3)', bg: 'var(--bg-3)' };
+  const reason = no?.reason ? lookup(REJECT_REASONS, no.reason) : undefined;
+  const badge = reason ? { ...plain, label: `${plain.label} | ${reason}` } : plain;
   const live = o.state === 'open' || o.state === 'accepted';
-  const meta = o.state === 'open' ? `gültig bis ${day(o.valid_until)}` : no ? reasonOf(no) : undefined;
+  const meta = o.state === 'open' ? `gültig bis ${day(o.valid_until)}` : undefined;
   const deposit = live && o.deposit;
   const body = deposit || no || o.why;
   return (

@@ -206,9 +206,8 @@ def _draft(db: Session, order_nr: int, valid_until: Optional[date], *,
         beleg.assert_not_cancelled(db, order, voucher)
         if beleg.edit_problem(db, order, voucher):
             raise Conflict(why, code="issued")
-        field = "ownership" if voucher is not None and money.ownership_problem(
-            (ln.kind for ln in beleg.lines_of(db, voucher)), voucher.ownership) == why else None
-        raise Invalid(why, field=field)
+        from . import invoices
+        raise Invalid(why, field=invoices.common_field(db, order, voucher, why) if voucher is not None else None)
     assert voucher is not None
     day = clock.today()
     rows = beleg.lines_of(db, voucher)
@@ -714,8 +713,7 @@ def _offers_out(db: Session, voucher: Optional[Voucher]) -> list[dict[str, Any]]
 
 def _rejection_out(no: Rejection) -> dict[str, Any]:
     return {"name": no.name, "via": no.via, "via_word": money.ACCEPT_WAYS.get(no.via, no.via),
-            "reason": no.reason, "note": no.note, "words": money.reject_words(no.reason, no.note) or None,
-            "at": no.at}
+            "reason": no.reason, "note": no.note, "at": no.at}
 
 
 def deposit_of(db: Session, order: Order, voucher: Optional[Voucher]) -> tuple[Optional[int], Optional[Decimal]]:

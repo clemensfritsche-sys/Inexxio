@@ -8408,7 +8408,7 @@ export interface components {
             pay?: components["schemas"]["PublicPay"] | null;
             /**
              * Credit Note
-             * @description Nur bei einer Rechnung mit Gutschrift und offenem Rest: «Offen sind noch CHF x (Gutschrift <Nr> vom …).» – ihr Zahlteil gilt nicht mehr, der der Gutschrift schon; sonst leer.
+             * @description Nur bei einer Rechnung, deren jüngste Gutschrift einen Zahlteil trägt, und mit offenem Rest: stimmt der Rest noch mit dem Zahlteil der Gutschrift überein «Offen sind noch CHF x (Gutschrift <Nr> vom …). Bitte mit dem Zahlteil der Gutschrift bezahlen …», sonst nur «Offen sind noch CHF x.»; ohne Zahlteil leer (``credits.credit_note``).
              */
             credit_note?: string | null;
             /** @description Nur bei einer Offerte: ihr Zustand – bei 'open' nimmt man sie mit `POST …/{token}/{nr}/accept` (Name Pflicht) an; sonst leer. */
@@ -8983,16 +8983,14 @@ export interface components {
             via_word: string;
             /**
              * Reason
-             * @description Der Grund: 'price' (Preis), 'date' (Termin), 'competitor' (anderer Anbieter), 'postponed' (verschoben), 'other' (anderer Grund); leer = keiner genannt.
+             * @description Der Grund als Schlüssel: 'price' (Preis), 'date' (Termin), 'competitor' (anderer Anbieter), 'postponed' (verschoben), 'other' (anderer Grund); leer = keiner genannt. Das Wort steht im Vokabular (`REJECT_REASONS`).
              */
             reason?: string | null;
-            /** Note */
-            note?: string | null;
             /**
-             * Words
-             * @description Grund und Satz in Worten («Preis: zu teuer»).
+             * Note
+             * @description Der Satz des Kunden, wie er ihn schrieb (getrennt vom Grund).
              */
-            words?: string | null;
+            note?: string | null;
             /**
              * At
              * Format: date-time

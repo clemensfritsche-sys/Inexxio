@@ -70,17 +70,20 @@ class InvoiceState:
                                     today=today)
 
 
-def states(db: Session, vouchers: list[Voucher], credit: Optional[tuple[int, Decimal]] = None
-           ) -> dict[int, list[InvoiceState]]:
+def states(db: Session, vouchers: list[Voucher], credit: Optional[tuple[int, Decimal]] = None,
+           until: Optional[int] = None) -> dict[int, list[InvoiceState]]:
     """►►► **Je Beleg seine Rechnungen mit «offen je Rechnung» und den Mahnungen** – drei Abfragen für
     alle Belege (Ereignisse mit Zeilen, Papiere, Mahnungen). ◄◄◄ ``credit`` = (Rechnung, Betrag brutto) einer
     Gutschrift, die erst entsteht: so stünde es danach – dieselbe Rechnung wie für die Mahnung, für den Zahlteil
-    der Gutschrift (R1 Korrekturen, Punkt 7)."""
+    der Gutschrift (R1 Korrekturen, Punkt 7). ``until`` = nur Ereignisse bis zu dieser Id – so stand es damals
+    (der Zahlteil einer freigegebenen Gutschrift, ``open_then``)."""
     by_id = {v.id: v for v in vouchers}
     if not by_id:
         return {}
-    events = (db.query(MoneyEvent).filter(MoneyEvent.voucher_id.in_(list(by_id)))
-              .order_by(MoneyEvent.id).all())
+    query = db.query(MoneyEvent).filter(MoneyEvent.voucher_id.in_(list(by_id)))
+    if until is not None:
+        query = query.filter(MoneyEvent.id <= until)
+    events = query.order_by(MoneyEvent.id).all()
     lines: dict[int, list[MoneyLine]] = {e.id: [] for e in events}
     if events:
         for ln in db.query(MoneyLine).filter(MoneyLine.money_event_id.in_(list(lines))):
@@ -121,6 +124,15 @@ def open_after_credit(db: Session, voucher: Voucher, invoice_event_id: int, gros
     """►► **Was an dieser Rechnung nach einer Gutschrift über ``gross`` noch offen wäre** – ``states`` mit der
     Gutschrift, die erst entsteht (dieselbe Zahl, die die Mahnung danach zeigte). ◄◄"""
     for s in states(db, [voucher], credit=(invoice_event_id, gross)).get(voucher.id, []):
+        if s.event.id == invoice_event_id:
+            return s.open
+    return Decimal(0)
+
+
+def open_then(db: Session, voucher: Voucher, invoice_event_id: int, until: int) -> Decimal:
+    """Was an dieser Rechnung offen war, gleich nach dem Ereignis ``until`` (dieselbe Rechnung wie
+    ``open_after_credit`` – für eine Gutschrift genau der Betrag ihres Zahlteils)."""
+    for s in states(db, [voucher], until=until).get(voucher.id, []):
         if s.event.id == invoice_event_id:
             return s.open
     return Decimal(0)

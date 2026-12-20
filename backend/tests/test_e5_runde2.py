@@ -606,4 +606,7 @@ def test_rejecting_by_hand_leaves_a_note_and_drops_the_follow_up(db, staff):
     note = db.query(Message).filter(Message.subject.like("Offerte %"), Message.channel == "note").one()
     assert "verschoben: nächstes Jahr" in note.body
     out = beleg.view(db, order.object_id, staff)["offers"][0]
-    assert out["state"] == "rejected" and out["rejection"]["words"] == "verschoben: nächstes Jahr"
+    assert out["state"] == "rejected" and out["rejection"]["reason"] == "postponed" \
+        and out["rejection"]["note"] == "nächstes Jahr"
+    # R1-Prüfung 1: Grund (Schlüssel) und Satz getrennt – kein zusammengesetzter Text, den jemand zerschneiden müsste.
+    assert "words" not in out["rejection"]

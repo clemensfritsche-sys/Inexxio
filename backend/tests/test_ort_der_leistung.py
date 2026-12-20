@@ -117,6 +117,37 @@ def test_work_abroad_without_answer_halts_at_its_field(db, staff):
     assert view["place_halt"] is None and _codes(db, order) == ["abroad"]
 
 
+def test_every_paper_refuses_at_the_line_that_asks_where(db, staff):
+    """R1-Prüfung 6: der Halt «Wo und woran?» kommt bei **jedem** Papier am Feld ``lines.0.work_place`` an –
+    Rechnung (auch Schluss), Offerte, Anzahlung, Teil, Quittung einer Vorauszahlung, Stornogebühr (EINE Regel,
+    ``money.halt_field`` über ``invoices.common_field`` bzw. ``assert_place``). Gegenprobe: ein anderer Halt
+    (Montage) behält das Feld der Eingabe bzw. des Auftrags."""
+    from app.schemas.money import CancelIn, FeeIn, PartIn
+    from app.services import credits
+    order = _order(db, staff, lines=[line(kind="work", text="Prüfung", quantity="1", price="900.00")])
+    nr, v = order.object_id, beleg.voucher_of(db, order)
+    tries = {
+        "Rechnung": lambda: invoices.preview(db, nr, ServiceIn()),
+        "Offerte": lambda: offers.preview(db, nr, None),
+        "Anzahlung": lambda: invoices.part_preview(db, nr, "deposit", PartIn(percent=30)),
+        "Teil": lambda: invoices.part_preview(db, nr, "partial", PartIn(percent=30)),
+        "Quittung": lambda: payments.record(db, staff, v, day=clock.today(), amount=Decimal("100.00"),
+                                            method="bank"),
+        "Stornogebühr": lambda: credits.cancel_preview(db, staff, nr, CancelIn(
+            reason="Kunde tritt zurück", fee=FeeIn(net="100.00", kind="remuneration"))),
+    }
+    for what, go in tries.items():
+        with pytest.raises(Invalid) as e:
+            go()
+        assert (what, e.value.field, str(e.value)) == (what, "lines.0.work_place", vat_place.NEED_WHERE)
+    ln = beleg.lines_of(db, v)[0]
+    beleg.change_line(db, nr, ln.id, LinePatch(work_place="site"))
+    beleg.add_line(db, nr, _goods())
+    with pytest.raises(Invalid) as e:
+        payments.record(db, staff, v, day=clock.today(), amount=Decimal("100.00"), method="bank")
+    assert e.value.field == "amount" and str(e.value) == vat_place.NEED_ASSEMBLY
+
+
 def test_the_database_holds_a_place_only_at_work(db, staff):
     """Der Check der Datenbank (Migration 226): ein Ort nur bei ``work``, eine Arbeit ohne Ort geht (die alte
     Regel aus 225 hätte sie abgewiesen – Gegenprobe der Lockerung). Bug-Form: Ware mit Ort → abgewiesen."""

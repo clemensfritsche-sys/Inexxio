@@ -307,6 +307,13 @@ NEW_OPEN = ("Neu offen: {amount} aus Rechnung {invoice}. Bitte mit diesem Zahlte
             "Rechnung gilt nicht mehr.")
 
 
+def carries_slip(rest: Decimal) -> bool:
+    """►► **Trägt die Gutschrift einen Zahlteil?** – nur, wenn danach mehr als die Toleranz offen bleibt
+    (``money.TOLERANCE``, dieselbe Schwelle wie die Mahnung, ``InvoiceState.owed``). EINE Regel für das Papier
+    (``paper``) und den Satz auf der Seite des Links (``credit_note``). ◄◄"""
+    return rest > money.TOLERANCE
+
+
 def paper(db: Session, c: CreditDraft, number_: Optional[str]) -> str:
     """►► **Das Papier der Gutschrift** – Faden «Auftrag | Rechnung <Nr>», in den Angaben «Rechnung vom»
     und der Grund; je Position bzw. je Satz eine Zeile, Netto, MWST je Satz, «Gutschrift total». Bleibt an der
@@ -331,7 +338,7 @@ def paper(db: Session, c: CreditDraft, number_: Optional[str]) -> str:
     facts = [("Rechnung vom", clock.written(c.invoice.event.doc_date)), ("Grund", c.reason)]
     if c.bill.get("uid"):
         facts.append(("Ihre UID", c.bill["uid"]))
-    payslip = invoices._payslip(c, company, c.invoice.number) if c.rest > 0 else None
+    payslip = invoices._payslip(c, company, c.invoice.number) if carries_slip(c.rest) else None
     if payslip is not None:
         notes.append(NEW_OPEN.format(amount=f"{code} {cur.shown(c.rest, code)}", invoice=c.invoice.number))
     doc = a4.Doc(word=ART, number=number_ or invoices.NO_NUMBER, to=beleg.addressee(c.bill),
@@ -344,26 +351,39 @@ def paper(db: Session, c: CreditDraft, number_: Optional[str]) -> str:
 
 
 def credit_note(db: Session, doc: Document) -> Optional[str]:
-    """►► **Der Hinweis über einer gutgeschriebenen Rechnung auf der Seite des Links** (R1 Korrekturen, Punkt 7):
-    «Offen sind noch CHF x (Gutschrift <Nr> vom …).» – nur, wenn die Rechnung eine Gutschrift hat und noch
-    etwas offen ist (die Zahl der Mahnung, ``reminders.states``); sonst ``None``. Ihr Zahlteil gilt dann nicht
-    mehr, der der Gutschrift schon. ◄◄"""
+    """►► **Der Satz über einer gutgeschriebenen Rechnung auf der Seite des Links** (R1 Korrekturen, Punkt 7;
+    Prüfung Punkt 5). Der Zahlteil steht auf dem Papier der Gutschrift (``paper``), hier nur der Satz – und nur,
+    wenn er stimmt. Darum zählt allein die **jüngste Gutschrift** und das, was gleich nach ihr offen war
+    (``reminders.open_then`` – genau der Betrag ihres Zahlteils, ``carries_slip``):
+
+    - trug sie keinen Zahlteil (nichts offen danach) → kein Satz; es gilt, was die Rechnung sagt;
+    - ist der offene Rest noch genau dieser Betrag → «… mit dem Zahlteil der Gutschrift bezahlen»;
+    - hat sich der Rest seither geändert (Zahlung, Gegenbuchung) → nur «Offen sind noch CHF …», ohne auf
+      einen Zahlteil zu zeigen, der nicht mehr passt.
+
+    Ob der Zahlteil überhaupt gedruckt werden konnte (IBAN, ``qrbill.problem``), entscheidet dieselbe
+    Gesellschaft wie bei der Rechnung – hätte die Gutschrift keinen, hätte auch die Rechnung keinen. ◄◄"""
     from . import payments, reminders
     voucher = payments.voucher_by_invoice_number(db, objects.obj_nr(doc.object_id))
     if voucher is None:
         return None
     state = next((s for s in reminders.of_voucher(db, voucher) if s.event.document_id == doc.id), None)
-    if state is None or state.credited <= 0 or state.open <= money.TOLERANCE:
+    if state is None or state.credited <= 0 or not state.owed:
         return None
     last = (db.query(MoneyEvent).filter(MoneyEvent.credits_id == state.event.id, MoneyEvent.kind == money.CREDIT)
             .order_by(MoneyEvent.id.desc()).first())
     paper_ = db.get(Document, last.document_id) if last is not None and last.document_id else None
     if last is None or paper_ is None:
         return None
+    slip = reminders.open_then(db, voucher, state.event.id, last.id)
+    if not carries_slip(slip):
+        return None
     code = voucher.currency
-    return (f"Offen sind noch {code} {cur.shown(state.open, code)} (Gutschrift {objects.obj_nr(paper_.object_id)} "
-            f"vom {clock.day(last.doc_date)}). Bitte mit dem Zahlteil der Gutschrift bezahlen – der Zahlteil dieser "
-            "Rechnung gilt nicht mehr.")
+    open_ = f"Offen sind noch {code} {cur.shown(state.open, code)}"
+    if slip != state.open:
+        return open_ + "."
+    return (f"{open_} (Gutschrift {objects.obj_nr(paper_.object_id)} vom {clock.day(last.doc_date)}). Bitte mit "
+            "dem Zahlteil der Gutschrift bezahlen – der Zahlteil dieser Rechnung gilt nicht mehr.")
 
 
 def _out(word: str, html: str, gross: Decimal, c_voucher: Voucher, db: Session, day: date) -> dict[str, Any]:
@@ -483,11 +503,12 @@ def _fee(db: Session, order: Order, voucher: Voucher, data: Any, day: date) -> O
     if data is None:
         return None
     bill = beleg.billing(db, order)
-    code = money.assert_fee(getattr(data, "kind", None), data.tax_code, fee_codes(db, order, voucher, bill))
-    if data.kind != money.FEE_DAMAGES:
+    if getattr(data, "kind", None) == money.FEE_REMUNERATION:
         # Die Vergütung erbrachter Leistung ist Entgelt mit dem Code der Leistung – sie hält wie jedes Papier am
-        # Ort der Leistung (G). Die Annullierungsentschädigung ist Schadenersatz, keine Leistung: kein Ort, kein Halt.
+        # Ort der Leistung (G), vor der Wahl des Codes (der folgt erst aus der Antwort, z. B. «Wo und woran?»).
+        # Die Annullierungsentschädigung ist Schadenersatz, keine Leistung: kein Ort, kein Halt.
         beleg.assert_place(db, order, voucher, field="fee.kind", bill=bill)
+    code = money.assert_fee(getattr(data, "kind", None), data.tax_code, fee_codes(db, order, voucher, bill))
     net = _value(data.net, "fee.net")
     if net is None or net <= 0 or net != cur.round_to(net, voucher.currency) or net > beleg.MAX_PRICE:
         raise Invalid(f"Die Stornogebühr ist ein Betrag netto über 0, auf {voucher.currency} gerundet "

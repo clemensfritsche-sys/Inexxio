@@ -325,7 +325,7 @@ eine Antwort, keine Meldung «Nicht geladen» (`lib/use-feed`).
   Zeit, Lohn). Ein loses `<input>`/`<select>`/`<textarea>` unter
   `components/{erp,account,beleg}` weist ESLint ab (`RAW_FIELD`); die Ausnahmen (Suchfelder,
   Nachrichten-Eingabe, Kästchen, Dateiwahl) stehen dort mit Grund. **Ein Betrag** trägt `currency`
-  («CHF» im Feld, rechtsbündig, beim Verlassen «1'250.00» – `settleAmount`, `.kt-amount`); die
+  («CHF» im Feld, rechtsbündig, ausserhalb des Tippens «1'250.00» – `amountShown` über `lib/utils.formatAmount`, **nur die Anzeige**: das Verlassen ändert den Wert nicht, kein zweites Auto-Save; `numericOnly` liest Apostroph und Komma; `.kt-amount`); die
   Währung steht nie in der Beschriftung (ESLint, `house.test.mjs`).
 - **Eine Handlung am Server = `useAction`** (`lib/use-action.ts`): `useAction(fallback?)`,
   `run(fn, onError?)` setzt `busy`, leert den Fehler, gibt das Ergebnis zurück oder den Satz des

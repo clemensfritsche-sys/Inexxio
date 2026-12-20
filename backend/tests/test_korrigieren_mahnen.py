@@ -172,6 +172,44 @@ def test_credit_whole_no_payslip(db, staff):
     assert credits.credit_note(db, doc) is None                         # nichts mehr offen
 
 
+def test_credit_payslip_threshold_is_the_tolerance(db, staff):
+    """R1-Prüfung 2: bleibt nach der Gutschrift höchstens die Toleranz offen (0.04), trägt sie keinen Zahlteil –
+    dieselbe Schwelle wie die Mahnung (``InvoiceState.owed``). Gegenprobe: 0.06 offen → Zahlteil."""
+    order, _v, doc = _invoiced(db, staff)
+    nr = f"{doc.object_id:09d}"
+    small = credits.draft(db, staff, order.object_id, CreditIn(invoice=nr, mode="rates", reason="Nachlass",
+                                                               rates=[_rate("normal", "1037.72")]))
+    assert small.rest == D("0.04") and not credits.carries_slip(small.rest)
+    assert "Empfangsschein" not in credits.paper(db, small, None)
+    more = credits.draft(db, staff, order.object_id, CreditIn(invoice=nr, mode="rates", reason="Nachlass",
+                                                              rates=[_rate("normal", "1037.70")]))
+    assert more.rest == D("0.06") and "Empfangsschein" in credits.paper(db, more, None)
+
+
+def test_credit_note_only_while_the_slip_still_fits(db, staff):
+    """R1-Prüfung 5: der Satz «mit dem Zahlteil der Gutschrift bezahlen» nur, solange der offene Rest genau der
+    Betrag ihres Zahlteils ist. Nach einer Teilzahlung nur «Offen sind noch CHF …» ohne Zahlteil; wird die Zahlung
+    gegengebucht, stimmt der Zahlteil wieder (Gegenprobe)."""
+    order, v, doc = _invoiced(db, staff)
+    _credit(db, staff, order, doc, mode="rates", reason="Nachlass", rates=[_rate("normal", "200.00")])
+    assert "Zahlteil der Gutschrift" in credits.credit_note(db, doc)
+    paid = payments.record(db, staff, v, day=clock.today(), amount=D("100.00"), method="bank")
+    assert credits.credit_note(db, doc) == "Offen sind noch CHF 737.76."
+    payments.reverse(db, staff, paid.id, reason="falsch erfasst")
+    assert "Zahlteil der Gutschrift" in credits.credit_note(db, doc)
+
+
+def test_credit_note_none_when_the_credit_had_no_slip(db, staff):
+    """R1-Prüfung 5: bezahlt, dann gutgeschrieben (kein Zahlteil, nichts offen), dann die Zahlung gegengebucht –
+    jetzt ist wieder etwas offen, aber die Gutschrift trug keinen Zahlteil: kein Satz, der auf ihn zeigt."""
+    order, v, doc = _invoiced(db, staff)
+    paid = payments.record(db, staff, v, day=clock.today(), amount=D("1037.76"), method="bank")
+    _credit(db, staff, order, doc, mode="rates", reason="Nachlass", rates=[_rate("normal", "200.00")])
+    payments.reverse(db, staff, paid.id, reason="falsch erfasst")
+    assert reminders.of_voucher(db, v)[0].owed
+    assert credits.credit_note(db, doc) is None
+
+
 def test_credit_after_payment_no_payslip(db, staff):
     """Schon bezahlt, dann gutgeschrieben: an der Rechnung ist nichts offen (es ist zu viel bezahlt) – kein
     Zahlteil."""
@@ -266,6 +304,29 @@ def test_lines_only_at_the_invoice_with_positions(db, staff):
     assert e.value.field == "mode"
     event, _ = _credit(db, staff, order, dep, mode="rates", rates=[CreditRateIn(code="normal", gross="1081.00")])
     assert _lines(db, event) == {"normal": (D("1000.00"), D("81.00"))}
+
+
+def test_the_confirmation_names_the_invoice_the_payment_went_to(db, staff):
+    """R1-Prüfung 8: Anzahlungs- und danach Teilrechnung, dann eine Zahlung – sie geht der Reihe nach an die
+    älteste offene (``money.open_per_invoice``): die Bestätigung nennt die Anzahlung, nicht die jüngste Rechnung.
+    Nennt die Referenz der Zahlung die Teilrechnung (QR-Referenz), diese. Gegenprobe: ist die Anzahlung bezahlt,
+    nennt die nächste Zahlung die Teilrechnung."""
+    from app.services import qrbill
+    order = _order(db, staff, line(quantity="1", price="10000.00"), before="deposit", percent=30)
+    offers.release(db, staff, order.object_id, None)
+    _accept(db, staff, order)
+    _ev, dep = invoices.part_release(db, staff, order.object_id, "deposit", PartIn(percent=30))
+    _ev, part = invoices.part_release(db, staff, order.object_id, "partial", PartIn(percent=20))
+    v = beleg.voucher_of(db, order)
+    some = payments.record(db, staff, v, day=clock.today(), amount=D("100.00"), method="bank")
+    assert payments._invoice_of_payment(db, v, some).id == dep.id
+    ref = qrbill.reference(f"{part.object_id:09d}")
+    named = payments.record(db, staff, v, day=clock.today(), amount=D("50.00"), method="bank", reference=ref)
+    assert payments._invoice_of_payment(db, v, named).id == part.id
+    rest = reminders.of_voucher(db, v)[0].open
+    payments.record(db, staff, v, day=clock.today(), amount=rest, method="bank")
+    later = payments.record(db, staff, v, day=clock.today(), amount=D("10.00"), method="bank")
+    assert payments._invoice_of_payment(db, v, later).id == part.id
 
 
 def test_i23_catches_a_credit_over_the_invoice(db, staff, monkeypatch):

@@ -386,6 +386,16 @@ export const ACCEPT_WAYS = {
 } as const;
 export type AcceptWay = keyof typeof ACCEPT_WAYS;
 
+/** Warum eine Offerte abgelehnt wurde (`money.REJECT_REASONS`, freiwillig). */
+export const REJECT_REASONS = {
+  "price": "Preis",
+  "date": "Termin",
+  "competitor": "anderer Anbieter",
+  "postponed": "verschoben",
+  "other": "anderer Grund",
+} as const;
+export type RejectReason = keyof typeof REJECT_REASONS;
+
 /** Ob sich eine Offerte annehmen lässt (`money.OFFER_STATES`). */
 export const OFFER_STATES = {
   "open": "Die Offerte lässt sich annehmen.",

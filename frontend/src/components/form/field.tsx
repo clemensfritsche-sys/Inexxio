@@ -95,7 +95,8 @@ interface FieldProps extends FieldSpec {
  * lesen (`readOnly`) sieht aus wie Text unter derselben Beschriftung. ◄◄◄
  */
 export function Field({ label, id, placeholder, list, rows, info, aside, autoComplete, maxLength, autoFocus, ...spec }: FieldProps) {
-  const f = useField(rows ? { ...spec, onEnter: undefined } : spec);
+  const [editing, set] = useState(false);
+  const f = useField(rows ? { ...spec, onEnter: undefined } : spec, { editing, set });
   return (
     <FieldFrame id={id} label={label} info={info} aside={aside} note={f.note} mark={f.empty && !spec.readOnly && 'missing'}>
       {(fid) => rows ? (
@@ -242,7 +243,9 @@ export function DayInput({ className, style, 'aria-label': ariaLabel, ...spec }:
  */
 export function Input({ name, value, onChange, type, required, readOnly, onEnter, error, hint, decimals, signed, currency, ...look }:
   FieldSpec & Look<InputHTMLAttributes<HTMLInputElement>>) {
-  const f = useField({ name, value, onChange, type, required, readOnly, onEnter, error, hint, decimals, signed, currency });
+  const [editing, set] = useState(false);
+  const f = useField({ name, value, onChange, type, required, readOnly, onEnter, error, hint, decimals, signed, currency },
+    { editing, set });
   return <input type={type} required={required} {...look} {...f.control}
     inputMode={look.inputMode ?? f.control.inputMode} />;
 }

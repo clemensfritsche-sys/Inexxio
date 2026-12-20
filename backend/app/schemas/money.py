@@ -531,9 +531,9 @@ class RejectionOut(BaseModel):
     name: str
     via: str = Field(description=f"Wie: 'link' (per Link) oder {_WAYS}.")
     via_word: str
-    reason: Optional[str] = Field(None, description=f"Der Grund: {_REASONS}; leer = keiner genannt.")
-    note: Optional[str] = None
-    words: Optional[str] = Field(None, description="Grund und Satz in Worten («Preis: zu teuer»).")
+    reason: Optional[str] = Field(None, description=f"Der Grund als Schlüssel: {_REASONS}; leer = keiner genannt. "
+                                  "Das Wort steht im Vokabular (`REJECT_REASONS`).")
+    note: Optional[str] = Field(None, description="Der Satz des Kunden, wie er ihn schrieb (getrennt vom Grund).")
     at: datetime
 
 

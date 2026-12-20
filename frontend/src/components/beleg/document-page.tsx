@@ -108,17 +108,25 @@ export function DocumentPage() {
             <Signing token={token} view={d} person={mail.person} name={mail.person_name} onMail={setMail} />
             {(back?.nr !== d.object_id || back.state === 'open') && <PayByCard token={token} view={d} />}
             <AcceptOffer token={token} view={d} name={mail.person_name} onMail={setMail} />
-            {/* Eine Gutschrift mit offenem Rest: was noch offen ist – der Zahlteil steht auf ihrem Papier (R1 Punkt 7). */}
-            {d.credit_note && (
-              <p className={css.noteText} role="note" style={{ textAlign: 'center', margin: '32px auto 0', maxWidth: 560 }}>
-                {d.credit_note}
-              </p>
-            )}
+            <CreditNote view={d} />
           </section>
           <Body view={d} />
         </article>
       ))}
     </div>
+  );
+}
+
+/**
+ * **Was nach einer Gutschrift noch offen ist** (R1 Punkt 7) – der Satz des Servers (`credits.credit_note`), wie er
+ * ist: er sagt selbst, ob der Zahlteil der Gutschrift gilt; ohne Satz nichts.
+ */
+function CreditNote({ view }: { view: View }) {
+  if (!view.credit_note) return null;
+  return (
+    <p className={css.noteText} role="note" style={{ textAlign: 'center', margin: '32px auto 0', maxWidth: 560 }}>
+      {view.credit_note}
+    </p>
   );
 }
 

@@ -1377,10 +1377,23 @@ def assert_confirm(db: Session, event: MoneyEvent, *, again: bool = False) -> No
 
 
 def _invoice_of_payment(db: Session, voucher: Voucher, event: MoneyEvent) -> Optional[Document]:
-    """Die Rechnung, auf die eine Zahlung geht: die jüngste, die an ihrem Tag gestellt war – sonst ``None``
-    (Vorauszahlung)."""
-    bills = [e for e in beleg.billed(db, voucher) if e.doc_date <= event.doc_date and e.document_id]
-    return db.get(Document, bills[-1].document_id) if bills else None
+    """►► **Die Rechnung, die eine Zahlung betrifft** – so, wie das ERP sie zuordnet: nennt ihre Referenz eine
+    Rechnung des Belegs (Nummer, QR- oder RF-Referenz, ``invoice_number_of``), diese; sonst die älteste, die
+    unmittelbar vor der Zahlung noch offen war (``money.open_per_invoice`` über ``reminders.states`` bis vor
+    sie – die Zahlung geht der Reihe nach an die älteste). Ist keine mehr offen (Überzahlung), die jüngste;
+    gibt es noch keine (Vorauszahlung), ``None``. ◄◄"""
+    from . import reminders
+    bills = [e for e in beleg.billed(db, voucher) if e.id < event.id and e.document_id]
+    if not bills:
+        return None
+    papers = {d.id: d for d in db.query(Document).filter(Document.id.in_([e.document_id for e in bills]))}
+    named = invoice_number_of(event.reference) if event.reference else None
+    for e in bills:
+        if named is not None and papers[e.document_id].object_id == named:
+            return papers[e.document_id]
+    states = reminders.states(db, [voucher], until=event.id - 1).get(voucher.id, [])
+    first = next((s for s in states if s.owed and s.event.document_id), None)
+    return papers.get(first.event.document_id) if first is not None else papers[bills[-1].document_id]
 
 
 def confirm(db: Session, actor: Optional[UserProfile], event: MoneyEvent, *, again: bool = False,

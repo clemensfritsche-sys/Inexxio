@@ -193,6 +193,19 @@ def _common_problem(db: Session, order: Order, voucher: Voucher, rows: list[Any]
     return None
 
 
+def common_field(db: Session, order: Order, voucher: Voucher, why: str) -> Optional[str]:
+    """►► **Das Feld zum Satz von ``_common_problem``** – für jede Abweisung eines Papiers (Rechnung, Offerte,
+    Anzahlung, Teil): die Eigentumswahl (``ownership``) oder der Halt des Orts der Leistung mit seinem Feld
+    (``money.halt_field``: «Wo und woran?» an ``lines.{i}.work_place``); sonst ``None``. ◄◄"""
+    rows = beleg.lines_of(db, voucher)
+    if money.ownership_problem((ln.kind for ln in rows), voucher.ownership) == why:
+        return "ownership"
+    halt = beleg.place_problem(db, order, voucher)
+    if halt is not None and halt.halt == why:
+        return beleg.halt_field(halt)
+    return None
+
+
 def earlier(db: Session, voucher: Optional[Voucher]) -> list[dict[str, Any]]:
     """►► **Die früheren Anzahlungs- und Teilrechnungen** eines Belegs – Art, Nummer, Datum, Brutto und
     ihre Zeilen je Satz (``code, rate, word, net, tax``) – das «Abzüglich» der Schlussrechnung. ◄◄"""
@@ -240,9 +253,9 @@ def _draft(db: Session, order_nr: int, service: ServiceIn) -> Draft:
         if voucher is not None:                       # das Tor mit seiner Art und seinem Code
             gates.require("T7", beleg.content_of(db, order),
                           [beleg.line_dict(ln) for ln in beleg.lines_of(db, voucher)])
-            if money.ownership_problem((ln.kind for ln in beleg.lines_of(db, voucher)),
-                                       voucher.ownership) == why:
-                raise Invalid(why, field="ownership")
+            field = common_field(db, order, voucher, why)
+            if field:
+                raise Invalid(why, field=field)
             if why == switch_problem(db, voucher, beleg.lines_of(db, voucher),
                                      _span(service, day)[1], "Schlussrechnung"):
                 raise Invalid(why, field="service_to")
@@ -690,8 +703,9 @@ def _part_refuse(db: Session, order: Order, voucher: Optional[Voucher], kind: st
     if voucher is not None:
         rows = beleg.lines_of(db, voucher)
         gates.require("T7", beleg.content_of(db, order), [beleg.line_dict(ln) for ln in rows])
-        if money.ownership_problem((ln.kind for ln in rows), voucher.ownership) == why:
-            raise Invalid(why, field="ownership")
+        field = common_field(db, order, voucher, why)
+        if field:
+            raise Invalid(why, field=field)
         if rows and why == switch_problem(db, voucher, rows, _span(service, day)[1],
                                           money.EVENT_WORDS[kind]):
             raise Invalid(why, field="service_to")
