@@ -7,11 +7,12 @@ import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
 import { dayWritten, today } from '@/lib/when';
-import { Card } from '@/components/erp/detail-frame';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { Skeleton } from '@/components/erp/skeleton';
 import { DayField } from '@/components/form/field';
 import { BankFile, OpenItems } from './company-money';
+import { Rates } from './company-rates';
+import { Card, TodoAt } from '@/components/erp/detail-frame';
 
 /** Der Vorschlag: das Monatsende nach dem bisherigen Abschluss – sonst das Ende des Vormonats. */
 function proposal(closed: string | null | undefined): string {
@@ -27,9 +28,10 @@ function proposal(closed: string | null | undefined): string {
  * ►►► **Der Abschnitt «Geld» einer eigenen Gesellschaft** (Neubau E2 · E3). ◄◄◄ Offene Posten, Bankdatei
  * einlesen (`company-money`) und die Bücher: «Abgeschlossen bis» und – nur der Admin – «Abschliessen» bis
  * zu einem Monatsende (Tor T13). Endgültig: eine Periode öffnet sich nie wieder, darum fragt der Knopf
- * einmal nach. Welche Tage gehen, sagt der Server (am Feld).
+ * einmal nach. Welche Tage gehen, sagt der Server (am Feld). Am Betreiber für den Admin dazu die **Kurse** fremder
+ * Währungen (E5b-1, `company-rates`) – dort steht die Aufgabe «Kurs eintragen» (Teil `geld`).
  */
-export function CompanyBooks({ company, isAdmin }: { company: number; isAdmin: boolean }) {
+export function CompanyBooks({ company, isAdmin, operator }: { company: number; isAdmin: boolean; operator: boolean }) {
   return (
     <Card title="Geld" jump wide>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
@@ -45,6 +47,14 @@ export function CompanyBooks({ company, isAdmin }: { company: number; isAdmin: b
           <span className="ix-micro is-quiet">Bücher</span>
           <Books company={company} isAdmin={isAdmin} />
         </div>
+        {operator && isAdmin && (
+          <TodoAt part="geld" objectId={company}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <span className="ix-micro is-quiet">Kurse</span>
+              <Rates />
+            </div>
+          </TodoAt>
+        )}
       </div>
     </Card>
   );

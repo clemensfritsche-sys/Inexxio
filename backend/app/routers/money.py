@@ -14,10 +14,10 @@ from ..core import clock
 from ..schemas.money import (
     AbroadIn, AcceptIn, RejectIn, BankFileOut, CancelIn, CardRefundIn, ConfirmIn, CancelOut, CancelPreviewOut, CreditIn, IssuedOut, KeepIn, LineIn,
     LinePatch, MoneyOut, OfferIn, OpenItemsOut, OwnershipIn, PaperOut, PartIn, PaymentIn, PeriodIn,
-    PeriodOut, RefundIn, ReminderIn, ReverseIn, ServiceIn, TermsIn, WriteOffIn,
+    PeriodOut, CurrencyIn, RateIn, RatesOut, RefundIn, ReminderIn, ReverseIn, ServiceIn, TermsIn, WriteOffIn,
 )
 from ..domain import camt
-from ..services import bank_file, credits, invoices, money, offers, payments, periods, reminders, sites, stripe_pay
+from ..services import bank_file, credits, fx, invoices, money, offers, payments, periods, reminders, sites, stripe_pay
 from ..services import place  # noqa: F401 – meldet Aufgaben und das Feld «Ausfuhrnachweis» an
 
 router = APIRouter(prefix="/api/v1/erp", tags=["money"])
@@ -85,6 +85,14 @@ def set_ownership(object_id: int, data: OwnershipIn, db: Session = DB,
     return money.view(db, object_id, user)
 
 
+@router.put("/orders/{object_id}/money/currency", response_model=MoneyOut)
+def set_currency(object_id: int, data: CurrencyIn, db: Session = DB,
+                 user: UserProfile = Depends(require_employee)):
+    """Die Währung des Auftrags setzen (CHF oder EUR) – vorbelegt aus dem Land der Rechnungsanschrift, änderbar bis zum ersten Papier; die Preise bleiben Zahlen, sie werden nicht umgerechnet."""
+    money.set_currency(db, object_id, data.currency)
+    return money.view(db, object_id, user)
+
+
 @router.put("/orders/{object_id}/money/abroad", response_model=MoneyOut)
 def set_abroad(object_id: int, data: AbroadIn, db: Session = DB,
                user: UserProfile = Depends(require_employee)):
@@ -134,7 +142,8 @@ def payment_record(object_id: int, data: PaymentIn, db: Session = DB,
     """Eine Zahlung zum Auftrag erfassen (Betrag brutto, Valuta, Weg, Zahler, Referenz) – nach der Rechnung verteilt nach ihren Sätzen, vorher eine Vorauszahlung mit Quittung."""
     voucher = payments.voucher_for_order(db, object_id)
     payments.record(db, user, voucher, day=data.day or clock.today(), amount=payments.amount_of(data.amount),
-                    method=data.method, payer=data.payer, reference=data.reference)
+                    method=data.method, payer=data.payer, reference=data.reference,
+                    chf=payments.chf_of(data.chf))
     return money.view(db, object_id, user)
 
 
@@ -194,7 +203,8 @@ def refund_record(object_id: int, data: RefundIn, db: Session = DB,
     """Eine Rückzahlung erfassen – nur bei «überzahlt», höchstens die Überzahlung (Betrag brutto, Tag, Weg, Empfänger, Referenz); eine Kartenzahlung online erstattet der Zahlungsdienst, das ERP bucht sie selbst."""
     voucher = payments.voucher_for_order(db, object_id)
     payments.refund(db, user, voucher, day=data.day or clock.today(), amount=payments.amount_of(data.amount),
-                    method=data.method, payee=data.payee, reference=data.reference)
+                    method=data.method, payee=data.payee, reference=data.reference,
+                    chf=payments.chf_of(data.chf))
     return money.view(db, object_id, user)
 
 
@@ -262,6 +272,19 @@ def open_items(object_id: int, after: Optional[str] = None, db: Session = DB,
                _: UserProfile = Depends(require_employee)):
     """Offene Posten einer eigenen Gesellschaft: je Rechnung, die noch offen ist, Partei, Datum, fällig und offen – die ältesten fälligen zuerst, 30 je Seite (`after` = `next` der vorigen Seite)."""
     return payments.open_items(db, object_id, after=after)
+
+
+@router.get("/rates", response_model=RatesOut)
+def rates_of(db: Session = DB, _: UserProfile = Depends(require_admin)):
+    """Die Kurse je Währung (ESTV-Monatsmittel): die letzten zwölf Monate und der nächste – nur der Admin."""
+    return fx.view(db)
+
+
+@router.post("/rates", response_model=RatesOut)
+def rate_enter(data: RateIn, db: Session = DB, user: UserProfile = Depends(require_admin)):
+    """Den Kurs einer Währung für einen Monat eintragen (ESTV-Monatsmittel, Franken für 1 Einheit) – eine Berichtigung ist ein neuer Eintrag, der jüngste gilt; nur der Admin."""
+    fx.enter(db, user, currency=data.currency, month=data.month, rate=data.rate)
+    return fx.view(db)
 
 
 @router.get("/companies/{object_id}/periods", response_model=PeriodOut)

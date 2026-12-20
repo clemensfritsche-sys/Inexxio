@@ -3203,6 +3203,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/orders/{object_id}/money/currency": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Currency
+         * @description Die Währung des Auftrags setzen (CHF oder EUR) – vorbelegt aus dem Land der Rechnungsanschrift, änderbar bis zum ersten Papier; die Preise bleiben Zahlen, sie werden nicht umgerechnet.
+         */
+        put: operations["set_currency_api_v1_erp_orders__object_id__money_currency_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/orders/{object_id}/money/abroad": {
         parameters: {
             query?: never;
@@ -3617,6 +3637,30 @@ export interface paths {
         get: operations["open_items_api_v1_erp_companies__object_id__open_items_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rates Of
+         * @description Die Kurse je Währung (ESTV-Monatsmittel): die letzten zwölf Monate und der nächste – nur der Admin.
+         */
+        get: operations["rates_of_api_v1_erp_rates_get"];
+        put?: never;
+        /**
+         * Rate Enter
+         * @description Den Kurs einer Währung für einen Monat eintragen (ESTV-Monatsmittel, Franken für 1 Einheit) – eine Berichtigung ist ein neuer Eintrag, der jüngste gilt; nur der Admin.
+         */
+        post: operations["rate_enter_api_v1_erp_rates_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4105,6 +4149,11 @@ export interface components {
              * @description Die Währung (ISO 4217), wie in der Datei.
              */
             currency: string;
+            /**
+             * Instructed
+             * @description Der Betrag, den der Zahler in Auftrag gab, mit Währung («899.85 EUR», InstdAmt) – eine Rechnung in EUR wird mit ihm bezahlt, gutgeschrieben in CHF ist `amount`.
+             */
+            instructed?: string | null;
             /**
              * Reference
              * @description Die strukturierte Referenz (RF… oder QR-Referenz), wie in der Datei.
@@ -5043,6 +5092,19 @@ export interface components {
              * @description Der Betrag BRUTTO in der Währung des Belegs («345.92»), höchstens der Rest dieses Codes (`credit_left`).
              */
             gross: string;
+        };
+        /**
+         * CurrencyIn
+         * @description **Die Währung des Auftrags** (E5b-1) – vorbelegt aus dem Land der Rechnungsanschrift, änderbar bis zum ersten
+         *     Papier.
+         */
+        CurrencyIn: {
+            /**
+             * Currency
+             * @description CHF oder EUR (der QR-Zahlteil kennt nur sie). Die Preise bleiben Zahlen – sie werden nicht umgerechnet. Fest ab dem ersten Papier (Offerte, Rechnung, Quittung).
+             * @enum {string}
+             */
+            currency: "CHF" | "EUR";
         };
         /** DayOut */
         DayOut: {
@@ -6849,6 +6911,31 @@ export interface components {
             party: number;
             /** Currency */
             currency: string;
+            /**
+             * Currencies
+             * @description Die Währungen, in denen verkauft wird (CHF, EUR).
+             */
+            currencies?: string[];
+            /**
+             * Currency Why
+             * @description Warum sich die Währung nicht mehr ändern lässt (ein Papier ist freigegeben) – leer: änderbar.
+             */
+            currency_why?: string | null;
+            /**
+             * Currency Note
+             * @default
+             */
+            currency_note: string;
+            /**
+             * Rate Line
+             * @description In Fremdwährung: «Kurs 0.94000 CHF/EUR | März 2027» – oder der Satz, dass er fehlt.
+             */
+            rate_line?: string | null;
+            /**
+             * Rate Hint
+             * @description Woher der Kurs kommt.
+             */
+            rate_hint?: string | null;
             /** Due Days */
             due_days: number;
             /**
@@ -7574,10 +7661,16 @@ export interface components {
             overdue: boolean;
             /** Open */
             open: string;
+            /**
+             * Currency
+             * @description Die Währung des Postens (E5b-1) – Summen nie gemischt.
+             * @default CHF
+             */
+            currency: string;
         };
         /**
          * OpenItemsOut
-         * @description **Offene Posten** einer eigenen Gesellschaft – die ältesten fälligen zuerst, in Seiten.
+         * @description **Offene Posten** einer eigenen Gesellschaft – die ältesten fälligen zuerst, in Seiten; Summen je Währung.
          */
         OpenItemsOut: {
             /** Company */
@@ -7587,8 +7680,22 @@ export interface components {
              * @default []
              */
             items: components["schemas"]["OpenItemOut"][];
+            /**
+             * Sums
+             * @description Was offen ist, je Währung (über alle Seiten).
+             */
+            sums?: components["schemas"]["OpenSumOut"][];
             /** Next */
             next?: string | null;
+        };
+        /** OpenSumOut */
+        OpenSumOut: {
+            /** Currency */
+            currency: string;
+            /** Open */
+            open: string;
+            /** Count */
+            count: number;
         };
         /**
          * OrderIn
@@ -8089,7 +8196,7 @@ export interface components {
         PaymentIn: {
             /**
              * Amount
-             * @description Der Betrag BRUTTO in CHF, grösser als 0, zwei Nachkommastellen («1037.76», «1'000.00»); vorbelegt ist, was offen ist.
+             * @description Der Betrag BRUTTO in der Währung des Auftrags (`currency`), grösser als 0, zwei Nachkommastellen («1037.76», «1'000.00»); vorbelegt ist, was offen ist.
              */
             amount: string;
             /**
@@ -8112,6 +8219,11 @@ export interface components {
              * @description Die Referenz der Bank bzw. der Gutschrift (höchstens 80 Zeichen), eindeutig je Gesellschaft; leer = keine.
              */
             reference?: string | null;
+            /**
+             * Chf
+             * @description Nur in Fremdwährung (EUR): der Betrag, den die Bank in CHF gutschrieb bzw. belastete («838.12») – Pflicht bei einer Überweisung, bei bar und Karte am Terminal, wenn bekannt (sonst gilt der Monatskurs); daraus der Kurs der Zahlung (CHF ÷ Betrag, Quelle «Bank» bzw. «Karte»). In CHF leer.
+             */
+            chf?: string | null;
         };
         /**
          * PeriodIn
@@ -8582,6 +8694,65 @@ export interface components {
              */
             month: string;
         };
+        /** RateCurrencyOut */
+        RateCurrencyOut: {
+            /** Currency */
+            currency: string;
+            /**
+             * Months
+             * @default []
+             */
+            months: components["schemas"]["RateMonthOut"][];
+        };
+        /**
+         * RateIn
+         * @description **Einen Kurs eintragen** (E5b-1) – das ESTV-Monatsmittel einer Währung für einen Monat; eine Berichtigung ist
+         *     ein neuer Eintrag für denselben Monat (der jüngste gilt).
+         */
+        RateIn: {
+            /**
+             * Currency
+             * @description Die Währung (ISO 4217, drei Grossbuchstaben, nicht CHF), z. B. «EUR».
+             */
+            currency: string;
+            /**
+             * Month
+             * Format: date
+             * @description Der Monat – sein Erster («2027-03-01»), höchstens der nächste.
+             */
+            month: string;
+            /**
+             * Rate
+             * @description Der Kurs: Franken für 1 Einheit der Währung, über 0, höchstens 6 Nachkommastellen («0.94», «0.931400») – das ESTV-Monatsmittel, publiziert um den 25. des Vormonats.
+             */
+            rate: string;
+        };
+        /** RateMonthOut */
+        RateMonthOut: {
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /**
+             * Words
+             * @description «März 2027».
+             */
+            words: string;
+            /**
+             * Rate
+             * @description Der geltende Kurs (der jüngste Eintrag) – leer: fehlt.
+             */
+            rate?: string | null;
+            /**
+             * Corrected
+             * @description Wie oft er berichtigt wurde.
+             * @default 0
+             */
+            corrected: number;
+            /** Entered */
+            entered?: string | null;
+        };
         /**
          * Rates
          * @description ►►► **Die Sätze einer eigenen Gesellschaft ab Stichtag** – je Stichtag der ganze Satz. ◄◄◄
@@ -8696,6 +8867,27 @@ export interface components {
             valid_from: string;
             /** @description Die Sätze aus den Verfügungen (je Feld die Quelle). */
             rates: components["schemas"]["Rates"];
+        };
+        /**
+         * RatesOut
+         * @description **Die Kurse** – je Währung die letzten zwölf Monate und der nächste (nur Admin).
+         */
+        RatesOut: {
+            /**
+             * Currencies
+             * @default []
+             */
+            currencies: components["schemas"]["RateCurrencyOut"][];
+            /**
+             * Next
+             * Format: date
+             * @description Der späteste Monat, für den sich ein Kurs eintragen lässt.
+             */
+            next: string;
+            /** Source */
+            source: string;
+            /** Hint */
+            hint: string;
         };
         /** RatesRowOut */
         RatesRowOut: {
@@ -8866,6 +9058,11 @@ export interface components {
              * @description Die Referenz der Bank (höchstens 80 Zeichen), eindeutig je Gesellschaft; leer = keine.
              */
             reference?: string | null;
+            /**
+             * Chf
+             * @description Nur in Fremdwährung (EUR): der Betrag, den die Bank in CHF gutschrieb bzw. belastete («838.12») – Pflicht bei einer Überweisung, bei bar und Karte am Terminal, wenn bekannt (sonst gilt der Monatskurs); daraus der Kurs der Zahlung (CHF ÷ Betrag, Quelle «Bank» bzw. «Karte»). In CHF leer.
+             */
+            chf?: string | null;
         };
         /**
          * RegistrationOut
@@ -15855,6 +16052,41 @@ export interface operations {
             };
         };
     };
+    set_currency_api_v1_erp_orders__object_id__money_currency_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CurrencyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     set_abroad_api_v1_erp_orders__object_id__money_abroad_put: {
         parameters: {
             query?: never;
@@ -16577,6 +16809,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OpenItemsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rates_of_api_v1_erp_rates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RatesOut"];
+                };
+            };
+        };
+    };
+    rate_enter_api_v1_erp_rates_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RatesOut"];
                 };
             };
             /** @description Validation Error */

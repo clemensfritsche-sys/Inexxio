@@ -44,7 +44,7 @@ from ..domain import template as tpl
 from ..domain.errors import Conflict, Invalid
 from ..models import Document, MoneyEvent, MoneyLine, Order, UserProfile, Voucher
 from ..schemas.money import ServiceIn
-from . import a4, address, documents, journal, log, objects, periods, qrbill, sending, sites
+from . import a4, address, documents, fx, journal, log, objects, periods, qrbill, sending, sites
 from . import money as beleg
 
 #: Was auf dem Papier statt der Nummer steht, solange es eine Vorschau ist.
@@ -78,6 +78,8 @@ class Draft:
     received: list[dict[str, Any]] = field(default_factory=list)
     #: Frühere Anzahlungs- und Teilrechnungen (E4, ``earlier``) – «Abzüglich» je Satz.
     earlier: list[dict[str, Any]] = field(default_factory=list)
+    #: Der Kurs (E5b-1, W4) – in CHF ``None``; derselbe für Papier und Geldzeilen.
+    fx: Optional[fx.Fx] = None
 
     @property
     def gross(self) -> Decimal:
@@ -129,7 +131,8 @@ def issue_problem(db: Session, order: Order, voucher: Optional[Voucher], day: da
         return gate
     return _common_problem(db, order, voucher, rows, day, service) or \
         switch_problem(db, voucher, rows, _span(service, day)[1], "Schlussrechnung") or \
-        gates.check("T2", beleg.content_of(db, order), **work_state(db, voucher))
+        gates.check("T2", beleg.content_of(db, order), **work_state(db, voucher)) or \
+        fx.rate_problem(db, voucher.currency, day)
 
 
 def switch_problem(db: Session, voucher: Voucher, rows: list[Any], tax_day: date,
@@ -164,7 +167,7 @@ def work_state(db: Session, voucher: Optional[Voucher]) -> dict[str, Any]:
 def _common_problem(db: Session, order: Order, voucher: Voucher, rows: list[Any], day: date,
                     service: Optional[ServiceIn]) -> Optional[str]:
     """Was jede Rechnung braucht (Schluss, Anzahlung, Teil – und die Offerte ohne Leistungsdatum):
-    Hauswährung, Eigentumswahl bei Ware (R15), Steuercodes nach dem Ort der Leistung und sein Halt (G:
+    eine Währung des Verkaufs (CHF · EUR), Eigentumswahl bei Ware (R15), Steuercodes nach dem Ort der Leistung und sein Halt (G:
     Montage wählen, Registrierung DE/AT, UID in AT), Sätze über den Leistungszeitraum, kein Minus."""
     problem = money.currency_problem(voucher.currency)
     if problem:
@@ -260,6 +263,7 @@ def _draft(db: Session, order_nr: int, service: ServiceIn) -> Draft:
                                      _span(service, day)[1], "Schlussrechnung"):
                 raise Invalid(why, field="service_to")
             gates.require("T2", beleg.content_of(db, order), **work_state(db, voucher))
+            fx.assert_rate(db, voucher.currency, day)
         raise Invalid(why)
     assert voucher is not None
     first, last = _span(service, day)
@@ -270,7 +274,8 @@ def _draft(db: Session, order_nr: int, service: ServiceIn) -> Draft:
               lines=rows, split=split, sums=money.totals(split, voucher.currency),
               doc_date=day, tax_day=last,
               service_from=service.service_from, service_to=service.service_to,
-              codes=list(dict.fromkeys(ln.tax_code for ln in rows)), earlier=earlier(db, voucher))
+              codes=list(dict.fromkeys(ln.tax_code for ln in rows)), earlier=earlier(db, voucher),
+              fx=fx.freeze(db, voucher.currency, day))
     d.received = credited(db, voucher, d.own)
     return d
 
@@ -320,7 +325,16 @@ def _sums(d: Draft) -> tuple[list[tuple[str, str]], list[str]]:
                      f"{_shown(row['net'], code)}", _shown(row["tax"], code)))
         if row.get("note") and row["note"] not in notes:
             notes.append(row["note"])
-    return sums, notes + place_notes(d.split, d.bill, d.voucher)
+    # Die Offerte ist kein Geldereignis und trägt keinen Kurs (ihr Entwurf hat kein ``fx``).
+    rate = getattr(d, "fx", None)
+    kurs = rate_notes(d.voucher, rate, d.rows) if rate is not None else []
+    return sums, notes + place_notes(d.split, d.bill, d.voucher) + kurs
+
+
+def rate_notes(voucher: Voucher, rate: Optional[fx.Fx], rows: list[dict[str, Any]]) -> list[str]:
+    """►► **Unter den Summen eines Papiers in Fremdwährung** (E5b-1, §2.3): die Kurszeile und je Satz «MWST 8.1 %
+    in CHF 76.14» – aus denselben Franken, die die Geldzeilen bekommen (``fx.chf_lines``). ◄◄"""
+    return fx.paper_notes(voucher.currency, rate, rows, fx.chf_lines(rate, rows))
 
 
 def place_notes(split: list[dict[str, Any]], bill: dict[str, Any], voucher: Voucher) -> list[str]:
@@ -460,19 +474,21 @@ def release(db: Session, actor: Optional[UserProfile], order_nr: int,
     return _issue(db, actor, d.order, d.voucher, kind=money.INVOICE,
                   art=d.word if d.earlier else ART, bill=d.bill,
                   html_of=lambda number: paper(db, d, number), doc_date=d.doc_date,
-                  service=(d.service_from, d.service_to), rows=d.rows, gross=d.gross)
+                  service=(d.service_from, d.service_to), rows=d.rows, gross=d.gross, rate=d.fx)
 
 
 def _issue(db: Session, actor: Optional[UserProfile], order: Order, voucher: Voucher, *, kind: str,
            art: str, bill: dict[str, Any], html_of: Callable[[str], str], doc_date: date,
            service: tuple[Optional[date], Optional[date]], rows: list[dict[str, str]],
            gross: Decimal, credits: Optional[MoneyEvent] = None, reason: Optional[str] = None,
-           facts: Optional[dict[str, str]] = None) -> tuple[MoneyEvent, Document]:
+           facts: Optional[dict[str, str]] = None, rate: Optional[fx.Fx] = None) -> tuple[MoneyEvent, Document]:
     """►► **Eine Rechnung jeder Art buchen – die EINE Stelle** (Schluss, Anzahlung, Teil, Stornogebühr –
     und die Gutschrift, E5a): Journalnummer unter Sperre, Periode, T13, Nummer, Papier mit genau dieser
     Nummer, Dokument im Feld ``money.invoice`` bzw. ``money.credit`` (Anzahlung, Teil, Gebühr, Gutschrift
     je mit eigenem Teil, ``part_of``), Geldereignis (die Gutschrift mit ihrer Rechnung ``credits`` und dem
-    Grund), je Steuercode eine Zeile, Ereignis ``money.<Art>``. ◄◄"""
+    Grund), je Steuercode eine Zeile mit ihren Franken, Ereignis ``money.<Art>``. In Fremdwährung trägt es den
+    Kurs ``rate``, mit dem auch das Papier rechnete (E5b-1, W4: ``fx.freeze``, die Gutschrift den ihrer Rechnung)
+    – fehlt er, scheitert das Ereignis an der Datenbank (``ck_money_events_rate``), nie still. ◄◄"""
     company = voucher.company_object_id
     jno = journal.next_number(db, company)            # sperrt das Journal der Gesellschaft
     period = periods.booking_period(db, company, doc_date)
@@ -495,14 +511,16 @@ def _issue(db: Session, actor: Optional[UserProfile], order: Order, voucher: Vou
                        party_object_id=party, voucher_id=voucher.id, document_id=doc.id,
                        doc_date=doc_date, tax_point=doc_date, period=period,
                        currency=voucher.currency, service_from=service[0], service_to=service[1],
+                       rate=rate.rate if rate else None, rate_source=rate.source if rate else None,
+                       rate_date=rate.day if rate else None,
                        credits_id=credits.id if credits is not None else None, reason=reason,
                        created_by=actor.id if actor is not None else None)
     db.add(event)
     db.flush()
-    for row in rows:
+    for row, (net_chf, tax_chf) in zip(rows, fx.chf_lines(rate, rows)):
         db.add(MoneyLine(money_event_id=event.id, tax_code=row["code"],
                          rate=Decimal(row["rate"]), net=Decimal(row["net"]),
-                         tax=Decimal(row["tax"])))
+                         tax=Decimal(row["tax"]), net_chf=net_chf, tax_chf=tax_chf))
     db.flush()
     payload: dict[str, Any] = {"document": nr, "journal_no": jno, "period": period.isoformat()}
     if credits is not None:
@@ -604,6 +622,8 @@ class Part:
     offer: Optional[str]
     #: Die Quittungen (R65), die diese Rechnung anrechnet (``credited``) – «Bereits erhalten».
     received: list[dict[str, Any]] = field(default_factory=list)
+    #: Der Kurs (E5b-1) – in CHF ``None``.
+    fx: Optional[fx.Fx] = None
 
     @property
     def rest(self) -> Decimal:
@@ -644,7 +664,8 @@ def part_problem(db: Session, order: Order, voucher: Optional[Voucher], kind: st
                 "Anzahlung – zuerst die Anzahlungsrechnung stellen.")
     if billable(db, voucher) <= 0:
         return f"Am Auftrag {nr} ist das ganze Total schon gestellt."
-    return switch_problem(db, voucher, rows, _span(service, day)[1], word)
+    return switch_problem(db, voucher, rows, _span(service, day)[1], word) or \
+        fx.rate_problem(db, voucher.currency, day)
 
 
 def billable(db: Session, voucher: Optional[Voucher]) -> Decimal:
@@ -690,7 +711,7 @@ def _part_draft(db: Session, order_nr: int, kind: str, data: Any) -> Part:
                 rows=rows, total=total, gross=gross, doc_date=day,
                 service_from=service.service_from, service_to=service.service_to,
                 percent=percent, offer=offers.number_of(db, current.offer_id) if current else None,
-                received=credited(db, voucher, gross))
+                received=credited(db, voucher, gross), fx=fx.freeze(db, voucher.currency, day))
 
 
 def _part_refuse(db: Session, order: Order, voucher: Optional[Voucher], kind: str, why: str,
@@ -709,6 +730,7 @@ def _part_refuse(db: Session, order: Order, voucher: Optional[Voucher], kind: st
         if rows and why == switch_problem(db, voucher, rows, _span(service, day)[1],
                                           money.EVENT_WORDS[kind]):
             raise Invalid(why, field="service_to")
+        fx.assert_rate(db, voucher.currency, day)
     raise Invalid(why)
 
 
@@ -733,7 +755,7 @@ def part_paper(db: Session, p: Part, number: Optional[str]) -> str:
     sums += [(f"MWST {r['word']} {Decimal(r['rate']):.1f} % auf {_shown(r['net'], code)}",
               _shown(r["tax"], code)) for r in p.rows]
     notes = list(dict.fromkeys(r["note"] for r in p.rows if r.get("note")))
-    notes += place_notes(p.rows, p.bill, p.voucher)
+    notes += place_notes(p.rows, p.bill, p.voucher) + rate_notes(p.voucher, p.fx, p.rows)
     received, rest = _received(p)
     doc = a4.Doc(word=ART, number=number or NO_NUMBER, to=beleg.addressee(p.bill),
                  day=clock.day(p.doc_date), refs=thread_of(db, p.order, p.voucher), facts=facts,
@@ -761,7 +783,7 @@ def part_release(db: Session, actor: Optional[UserProfile], order_nr: int, kind:
     p = _part_draft(db, order_nr, kind, data)
     return _issue(db, actor, p.order, p.voucher, kind=kind, art=money.EVENT_WORDS[kind], bill=p.bill,
                   html_of=lambda number: part_paper(db, p, number), doc_date=p.doc_date,
-                  service=(p.service_from, p.service_to), rows=p.rows, gross=p.gross)
+                  service=(p.service_from, p.service_to), rows=p.rows, gross=p.gross, rate=p.fx)
 
 
 documents.FROZEN.append(_frozen)

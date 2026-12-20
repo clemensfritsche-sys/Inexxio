@@ -1100,6 +1100,21 @@ class ApiClient {
   }
 
   /** Lieferbedingung und Montage im Ausland (E5 Runde 2, G) – daraus folgt der Steuercode von Ware und Arbeit. */
+  /** **Die Währung des Belegs** (E5b-1) – CHF oder EUR, bis zum ersten Papier; die Preise bleiben Zahlen. */
+  setOrderCurrency(objectId: number, currency: 'CHF' | 'EUR') {
+    return this.call('put', '/api/v1/erp/orders/{object_id}/money/currency', { path: { object_id: objectId }, body: { currency } });
+  }
+
+  /** **Die Kurse** (E5b-1): je Währung im Gebrauch die letzten zwölf Monate und der nächste – nur der Admin. */
+  rates(req?: Req) {
+    return this.call('get', '/api/v1/erp/rates', {}, req);
+  }
+
+  /** **Einen Kurs eintragen** (ESTV-Monatsmittel) – eine Berichtigung ist ein neuer Eintrag, der jüngste gilt. */
+  enterRate(body: In<'post', '/api/v1/erp/rates'>) {
+    return this.call('post', '/api/v1/erp/rates', { body });
+  }
+
   setAbroad(objectId: number, body: In<'put', '/api/v1/erp/orders/{object_id}/money/abroad'>) {
     return this.call('put', '/api/v1/erp/orders/{object_id}/money/abroad', { path: { object_id: objectId }, body });
   }

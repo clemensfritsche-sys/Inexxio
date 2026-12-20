@@ -57,6 +57,8 @@ export type CancelIn = components['schemas']['CancelIn'];
 export type OpenItem = components['schemas']['OpenItemOut'];
 export type BankFileOut = components['schemas']['BankFileOut'];
 export type BankRow = components['schemas']['BankRow'];
+/** Ein Monat der Kurse (E5b-1, «Kurse» am Betreiber). */
+export type RateMonth = components['schemas']['RateMonthOut'];
 
 /** **Ein Dokument** – jede freigegebene Datei (`services/documents`). */
 export type DocumentSummary = components['schemas']['DocumentSummary'];

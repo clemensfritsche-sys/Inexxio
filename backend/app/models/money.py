@@ -130,6 +130,9 @@ class MoneyEvent(Base, TimestampMixin):
                         name="ck_money_events_refund_paper"),
         CheckConstraint("kind <> 'refund' OR method IS NOT NULL", name="ck_money_events_refund_method"),
         Index("ix_money_events_credits", "credits_id"),
+        # E5b-1 (Migration 227): woher der Kurs kommt – das Monatsmittel, die Bank, die Karte.
+        CheckConstraint("rate_source IS NULL OR rate_source IN ('ESTV-Monatsmittel', 'Bank', 'Karte')",
+                        name="ck_money_events_rate_source"),
         Index("uq_money_events_reference", "company_object_id", "reference", unique=True,
               postgresql_where=text("reference IS NOT NULL")),
     )
@@ -185,6 +188,30 @@ class MoneyLine(Base, TimestampMixin):
     rate: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False)
     net: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
     tax: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    #: In Franken, eingefroren mit dem Kurs des Ereignisses (E5b-1, W5); in CHF gleich ``net``/``tax``.
+    net_chf: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    tax_chf: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+
+
+class FxRate(Base, TimestampMixin):
+    """Der Kurs einer Währung für einen Monat (E5b-1, W3) – append-only; die jüngste Zeile je Währung und
+    Monat gilt (``services/fx.rate_of``). ``rate`` = Franken für eine Einheit der Währung."""
+    __tablename__ = "fx_rates"
+    __table_args__ = (
+        Index("ix_fx_rates_currency_month", "currency", "month", "id"),
+        CheckConstraint("currency <> 'CHF'", name="ck_fx_rates_currency"),
+        CheckConstraint("extract(day FROM month) = 1", name="ck_fx_rates_month"),
+        CheckConstraint("rate > 0", name="ck_fx_rates_rate"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False)
+    #: Der Monat (immer der 1.).
+    month: Mapped[date] = mapped_column(Date, nullable=False)
+    rate: Mapped[Decimal] = mapped_column(Numeric(14, 6), nullable=False)
+    source: Mapped[str] = mapped_column(String(40), nullable=False, default="ESTV-Monatsmittel",
+                                        server_default="ESTV-Monatsmittel")
+    created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
 
 
 class Period(Base, TimestampMixin):

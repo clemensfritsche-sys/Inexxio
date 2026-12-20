@@ -242,11 +242,113 @@ def _ort(e: dict) -> dict:
             "vermerke": vat_place.notes((d.codes[0] for d in found), place)}
 
 
+# ---------------------------------------------------------------------------
+# Währung und Kurs (E5b-1) – rein über ``domain/money`` (to_chf, spread_chf, bank_rate) und die Sätze aus
+# ``services/fx`` (Kurszeile, Halt), ohne Datenbank; die Wege am Auftrag prüft ``tests/test_kurs.py``.
+# ---------------------------------------------------------------------------
+
+def _fx(kurs: str, quelle: str = "ESTV-Monatsmittel", tag: str = "2027-03-01") -> Any:
+    from datetime import date
+
+    from app.services import fx
+    return fx.Fx(Decimal(kurs), quelle, date.fromisoformat(tag))
+
+
+def _kurs_zeilen(rows: list[dict[str, str]], chf: list[tuple[Decimal, Decimal]], code: str) -> list[dict]:
+    return [{"satz": r["code"], "netto": r["net"], "steuer": r["tax"], "netto_chf": cur.money(n, "CHF"),
+             "steuer_chf": cur.money(t, "CHF"), "pflichtsatz": r.get("note")} for r, (n, t) in zip(rows, chf)]
+
+
+def _kurs_rechnung(e: dict) -> dict:
+    from app.services import fx
+    code = e["waehrung"]
+    satz = None
+    if "ort" in e:
+        o = e["ort"]
+        place = vat_place.Place(delivery_country=o["lieferland"], seat_country=o["sitzland"], business=o["firma"],
+                                uid="DE123456789" if o["firma"] else None)
+        [satz] = money.choices(vat_place.GOODS, None, place, [(vat_place.GOODS, None)])
+    rows = money.split(_nets(e["positionen"], satz, code), code, clock.today())
+    rate = _fx(e["kurs"])
+    chf = rate.lines(rows)
+    return {"zeilen": _kurs_zeilen(rows, chf, code), "papier": fx.paper_notes(code, rate, rows, chf)}
+
+
+def _kurs_betrag(e: dict) -> dict:
+    return {"chf": cur.money(money.to_chf(Decimal(e["betrag"]), Decimal(e["kurs"])), "CHF")}
+
+
+def _kurs_gutschrift(e: dict) -> dict:
+    """Die Gutschrift nimmt den Kurs ihrer Rechnung (W4) – der Monatskurs der Gutschrift zählt nicht."""
+    code = e["waehrung"]
+    rows = money.split(_nets(e["positionen"], None, code), code, clock.today())
+    return {"zeilen": _kurs_zeilen(rows, _fx(e["kurs_rechnung"]).lines(rows), code)}
+
+
+def _kurs_zahlung(e: dict) -> dict:
+    code = e["waehrung"]
+    rows = money.split(_nets(e["positionen"], None, code), code, clock.today())
+    gross = _gross(rows, code)
+    paid, chf = Decimal(e["zahlung"]), Decimal(e["zahlung_chf"])
+    parts = money.allocate(paid, {r["code"]: Decimal(r["net"]) + Decimal(r["tax"]) for r in rows}, code,
+                           clock.today())
+    rate = money.bank_rate(chf, paid)
+    spread = money.spread_chf(parts, chf, rate)
+    now = money.balance([money.Entry(money.INVOICE, gross), money.Entry(money.PAYMENT, paid)])
+    return {"rechnung": cur.money(gross, code), "offen": cur.money(now.open, code), "zustand": now.state,
+            "kurs": f"{rate:.6f}",
+            "quelle": money.BANK, "chf_summe": cur.money(sum((n + t for n, t in spread), Decimal(0)), "CHF")}
+
+
+def _kurs_fehlt(e: dict) -> dict:
+    from datetime import date
+
+    from app.services import fx
+    day = date.fromisoformat(e["datum"])
+    return {"halt": fx.missing_words(e["waehrung"], day), "aufgabe": f"money-rate:{e['waehrung']}:{day:%Y-%m}"}
+
+
+def _kurs_anzahlung_schluss(e: dict) -> dict:
+    """Anzahlung zum Kurs ihres Monats, die Schlussrechnung (der Rest je Satz) zu ihrem – jede für sich."""
+    code = e["waehrung"]
+    whole = money.split(_nets(e["positionen"], None, code), code, clock.today())
+    gross = _gross(whole, code)
+    dep = money.allocate_part(cur.round_to(gross * Decimal(e["anzahlung_prozent"]) / 100, code), whole, {}, code)
+    left = {r["code"]: r for r in dep}
+    final = [dict(r, net=cur.money(Decimal(r["net"]) - Decimal(left[r["code"]]["net"]), code),
+                  tax=cur.money(Decimal(r["tax"]) - Decimal(left[r["code"]]["tax"]), code)) for r in whole]
+    dep_chf, fin_chf = _fx(e["kurs_anzahlung"]).lines(dep), _fx(e["kurs_schluss"]).lines(final)
+    return {"anzahlung": _kurs_zeilen(dep, dep_chf, code), "schluss": _kurs_zeilen(final, fin_chf, code),
+            "steuer_chf_summe": cur.money(sum((t for _, t in dep_chf + fin_chf), Decimal(0)), "CHF")}
+
+
+def _kurs_karte(e: dict) -> dict:
+    """Online mit Karte: zum Monatskurs (ESTV) des Zahltags; ohne ihn bietet die Seite die Karte nicht an."""
+    from datetime import date
+
+    from app.services import fx
+    amount = Decimal(e["zahlung"])
+    if e.get("kurs") is None:
+        return {"karte": fx.missing_words(e["waehrung"], date.fromisoformat(e["datum"]))}
+    rate = Decimal(e["kurs"])
+    return {"kurs": money.rate_shown(rate), "quelle": money.ESTV,
+            "chf": cur.money(money.to_chf(amount, rate), "CHF")}
+
+
+_KURS = {"rechnung": _kurs_rechnung, "betrag": _kurs_betrag, "gutschrift": _kurs_gutschrift,
+         "zahlung": _kurs_zahlung, "fehlt": _kurs_fehlt, "anzahlung_schluss": _kurs_anzahlung_schluss,
+         "karte": _kurs_karte}
+
+
+def _kurs(e: dict) -> dict:
+    return _KURS[e["vorgang"]](e)
+
+
 def rechne(fall: dict) -> dict:
     """Ein Fall der Tabelle → das Ergebnis, in der Form von ``fall["soll"]``."""
     neu = {"rechnung": _rechnung, "entgeltsminderung": _entgeltsminderung, "saldo": _saldo,
            "gutschrift": _gutschrift, "gutschrift_position": _gutschrift_position, "storno": _storno,
-           "mahnung": _mahnung, "ort_der_leistung": _ort}
+           "mahnung": _mahnung, "ort_der_leistung": _ort, "kurs": _kurs}
     if fall["art"] in neu:
         return neu[fall["art"]](fall["eingabe"])
     return alt.rechne(fall)

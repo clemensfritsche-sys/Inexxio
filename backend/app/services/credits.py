@@ -31,7 +31,7 @@ from ..domain import currency as cur
 from ..domain import number
 from ..domain.errors import Conflict, Invalid
 from ..models import Cancellation, CreditLine, Document, MoneyEvent, MoneyLine, Order, UserProfile, Voucher
-from . import a4, invoices, log, objects, periods, sites
+from . import a4, fx, invoices, log, objects, periods, sites
 from . import money as beleg
 
 #: Die Art des Papiers einer Gutschrift.
@@ -335,6 +335,7 @@ def paper(db: Session, c: CreditDraft, number_: Optional[str]) -> str:
     if not any(_taxable(r["code"]) for r in c.rows):
         sums = []
     notes = list(dict.fromkeys(r["note"] for r in c.rows if r.get("note")))
+    notes += invoices.rate_notes(c.voucher, fx.of_event(c.invoice.event), c.rows)
     facts = [("Rechnung vom", clock.written(c.invoice.event.doc_date)), ("Grund", c.reason)]
     if c.bill.get("uid"):
         facts.append(("Ihre UID", c.bill["uid"]))
@@ -410,7 +411,8 @@ def _book(db: Session, actor: Optional[UserProfile], c: CreditDraft) -> tuple[Mo
     event, doc = invoices._issue(
         db, actor, c.order, c.voucher, kind=money.CREDIT, art=ART, bill=c.bill,
         html_of=lambda nr: paper(db, c, nr), doc_date=c.doc_date, service=(None, None), rows=c.rows,
-        gross=c.gross, credits=c.invoice.event, reason=c.reason, facts={"Rechnung": c.invoice.number})
+        gross=c.gross, credits=c.invoice.event, reason=c.reason, facts={"Rechnung": c.invoice.number},
+        rate=fx.of_event(c.invoice.event))
     for line, quantity, net in c.lines:
         db.add(CreditLine(money_event_id=event.id, voucher_line_id=line.id, quantity=quantity, net=net))
     db.flush()
@@ -467,6 +469,8 @@ class FeeDraft:
     doc_date: date
     #: Der Rechtsgrund (``money.FEE_KINDS``) – Entgelt oder Schadenersatz.
     kind: str = money.FEE_REMUNERATION
+    #: Der Kurs (E5b-1) – in CHF ``None``.
+    fx: Optional[fx.Fx] = None
 
     @property
     def gross(self) -> Decimal:
@@ -520,7 +524,7 @@ def _fee(db: Session, order: Order, voucher: Voucher, data: Any, day: date) -> O
                                          else money.FEE_TEXT)
     rows = money.split([(code, net)], voucher.currency, day)
     return FeeDraft(order=order, voucher=voucher, bill=bill, text=text, net=net, code=code, rows=rows,
-                    doc_date=day, kind=data.kind)
+                    doc_date=day, kind=data.kind, fx=fx.freeze(db, voucher.currency, day))
 
 
 def cancel_draft(db: Session, actor: Optional[UserProfile], order_nr: int, data: Any) -> CancelDraft:
@@ -563,7 +567,8 @@ def fee_paper(db: Session, f: FeeDraft, number_: Optional[str]) -> str:
                  sums=[("Netto", invoices._shown(row["net"], code)),
                        (f"MWST {row['word']} {Decimal(row['rate']):.1f} % auf {invoices._shown(row['net'], code)}",
                         invoices._shown(row["tax"], code))] if taxable else [],
-                 notes=[row["note"]] if row.get("note") else [], total=invoices._shown(f.gross, code),
+                 notes=([row["note"]] if row.get("note") else []) + invoices.rate_notes(f.voucher, f.fx, f.rows),
+                 total=invoices._shown(f.gross, code),
                  payslip=invoices._payslip(f, company, number_), sender=invoices.sender_of(company))
     return a4.render(doc)
 
@@ -593,7 +598,7 @@ def cancel(db: Session, actor: Optional[UserProfile], order_nr: int, data: Any) 
         fee_event, doc = invoices._issue(
             db, actor, f.order, f.voucher, kind=money.FEE, art=invoices.ART, bill=f.bill,
             html_of=lambda nr: fee_paper(db, f, nr), doc_date=f.doc_date, service=(f.doc_date, None),
-            rows=f.rows, gross=f.gross)
+            rows=f.rows, gross=f.gross, rate=f.fx)
         docs.append(doc)
     db.add(Cancellation(voucher_id=s.voucher.id, reason=s.reason,
                         fee_event_id=fee_event.id if fee_event is not None else None,

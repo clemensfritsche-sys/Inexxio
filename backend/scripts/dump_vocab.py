@@ -161,6 +161,10 @@ def build() -> str:
                   money.EVENT_WORDS, "MoneyEventKind")
     lines += _map("MONEY_STAGES", "Die Stufen eines Belegs (E4, `money.STAGES`, abgeleitet).",
                   money.STAGES, "MoneyStage")
+    lines += _map("RATE_SOURCES", "Woher der Kurs eines Geldereignisses in Fremdwährung kommt (E5b-1, "
+                  "`money.RATE_SOURCES`) – Quelle → Hover.", money.RATE_SOURCES, "RateSource")
+    lines += _map("SALE_CURRENCIES", "In diesen Währungen verkauft das ERP (E5b-1, `money.SALE_CURRENCIES`).",
+                  {c: c for c in money.SALE_CURRENCIES}, "SaleCurrency")
     lines += _map("CREDIT_MODES", "Die drei Formen einer Gutschrift (E5a, `money.CREDIT_MODES`).",
                   money.CREDIT_MODES, "CreditMode")
     lines += _map("FEE_KINDS", "Der Rechtsgrund der Stornogebühr (E5 Runde 2, `money.FEE_KINDS`): Vergütung mit "

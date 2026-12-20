@@ -56,6 +56,8 @@ RULES: dict[str, Rule] = {
     "mailbox.connect": Rule(ADMIN, "Ein Postfach verbindet oder trennt nur der Admin."),
     # Geld (Neubau E2): Perioden schliessen (R66)
     "money.period": Rule(ADMIN, "Perioden schliesst nur der Admin."),
+    # E5b-1: der Kurs je Währung und Monat (ESTV-Monatsmittel) – eine Zahl, die jede Buchung in Fremdwährung trägt.
+    "money.rate": Rule(ADMIN, "Kurse trägt nur der Admin ein."),
     # Geld (Neubau E3): Zahlung erfassen, Rest ausbuchen, Überzahlung behalten, gegenbuchen
     "money.payment": Rule(STAFF, f"Geld erfasst und bucht aus, wer «{BUERO}» kann – oder der Admin.",
                           skill=BUERO),

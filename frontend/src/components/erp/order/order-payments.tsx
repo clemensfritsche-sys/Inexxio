@@ -136,6 +136,20 @@ const findPayers = (q: string): Promise<Choice[]> => Promise.all([api.searchPeop
     ...firms.map((f) => ({ object_id: f.object_id, name: f.legal_name })),
   ]);
 
+/** Die Hauswährung – in ihr fragt kein Formular nach Franken. */
+const HOME = 'CHF';
+
+/**
+ * **Was das Feld «in CHF» braucht** (E5b-1, W6): bei einer Überweisung der Betrag der Bank (Pflicht, er steht auf
+ * dem Auszug), bar oder mit Karte am Terminal freiwillig – leer gilt der Monatskurs.
+ */
+function chfInfo(method: string, way: 'in' | 'out'): string {
+  if (method === 'bank') return way === 'in' ? 'Was die Bank in Franken gutschrieb – er steht auf dem Auszug.'
+    : 'Was die Bank in Franken belastete – er steht auf dem Auszug.';
+  if (method === 'card') return 'Der Betrag in Franken auf dem Beleg des Terminals; leer = Monatskurs.';
+  return 'Freiwillig – leer gilt der Monatskurs.';
+}
+
 /** Die Wege, die von Hand gehen – online bucht nur der Zahlungsdienst selbst. */
 const HAND_METHODS = Object.entries(PAYMENT_METHODS)
   .filter(([k]) => k !== 'online').map(([value, label]) => ({ value, label }));
@@ -152,15 +166,17 @@ export function PaymentForm({ order, money, onDone }: { order: Order; money: Mon
   const [method, setMethod] = useState('bank');
   const [payer, setPayer] = useState<number | null>(null);
   const [reference, setReference] = useState('');
+  const [chf, setChf] = useState('');
   const [refusal, setRefusal] = useState<Refusal>(null);
   const { busy, run } = useAction('Nicht gebucht.');
   const at = (field: string) => (refusal?.field === field ? refusal.msg : null);
   const party = order.party;
+  const foreign = money.currency !== HOME;
   const save = async () => {
     setRefusal(null);
     const res = await run(() => api.recordPayment(order.object_id, {
       amount: amount.trim(), day: when || null, method,
-      payer: payer ?? null, reference: reference.trim() || null,
+      payer: payer ?? null, reference: reference.trim() || null, chf: foreign ? chf.trim() || null : null,
     }), (e) => setRefusal(refusalOf(e)));
     if (res) { qc.setQueryData(qk.orderMoney(order.object_id), res); onDone(); }
   };
@@ -170,6 +186,10 @@ export function PaymentForm({ order, money, onDone }: { order: Order; money: Mon
       <div style={grid}>
         <Field name="amount" label="Betrag" value={amount} onChange={setAmount} decimals={2} currency={money.currency}
           required error={at('amount')} onEnter={() => void save()} info="Brutto, wie er einging." />
+        {foreign && (
+          <Field name="chf" label="Gutgeschrieben" value={chf} onChange={setChf} decimals={2} currency={HOME}
+            required={method === 'bank'} error={at('chf')} onEnter={() => void save()} info={chfInfo(method, 'in')} />
+        )}
         <DayField name="day" label="Valuta" value={when} onChange={setWhen} error={at('day')}
           info="Der Tag, an dem das Geld einging – nicht in der Zukunft." />
       </div>
@@ -190,7 +210,7 @@ export function PaymentForm({ order, money, onDone }: { order: Order; money: Mon
         placeholder="Referenz der Bank" error={at('reference')} onEnter={() => void save()}
         info="Die Referenz der Gutschrift – eine Referenz gehört zu genau einer Zahlung." />
       {/* Ein Feld, das dieses Formular nicht hat (z. B. der Halt einer Position «lines.0.work_place»), steht hier als Satz. */}
-      {refusal && !['amount', 'day', 'method', 'payer', 'reference'].includes(refusal.field ?? '') && <ErrorText msg={refusal.msg} />}
+      {refusal && !['amount', 'chf', 'day', 'method', 'payer', 'reference'].includes(refusal.field ?? '') && <ErrorText msg={refusal.msg} />}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy || !amount.trim()}
           onClick={() => void save()}><Banknote size={14} /> Zahlung buchen</button>
@@ -239,14 +259,16 @@ export function RefundForm({ order, money, onDone }: { order: Order; money: Mone
   const [method, setMethod] = useState('bank');
   const [payee, setPayee] = useState<number | null>(null);
   const [reference, setReference] = useState('');
+  const [chf, setChf] = useState('');
   const [refusal, setRefusal] = useState<Refusal>(null);
   const { busy, run } = useAction('Nicht gebucht.');
   const at = (field: string) => (refusal?.field === field ? refusal.msg : null);
+  const foreign = money.currency !== HOME;
   const save = async () => {
     setRefusal(null);
     const res = await run(() => api.recordRefund(order.object_id, {
       amount: amount.trim(), day: when || null, method,
-      payee: payee ?? preset.object_id, reference: reference.trim() || null,
+      payee: payee ?? preset.object_id, reference: reference.trim() || null, chf: foreign ? chf.trim() || null : null,
     }), (e) => setRefusal(refusalOf(e)));
     if (res) { qc.setQueryData(qk.orderMoney(order.object_id), res); onDone(); }
   };
@@ -256,6 +278,10 @@ export function RefundForm({ order, money, onDone }: { order: Order; money: Mone
       <div style={grid}>
         <Field name="amount" label="Betrag" value={amount} onChange={setAmount} decimals={2} currency={money.currency}
           required error={at('amount')} onEnter={() => void save()} info="Brutto, höchstens die Überzahlung." />
+        {foreign && (
+          <Field name="chf" label="Belastet" value={chf} onChange={setChf} decimals={2} currency={HOME}
+            required={method === 'bank'} error={at('chf')} onEnter={() => void save()} info={chfInfo(method, 'out')} />
+        )}
         <DayField name="day" label="Tag" value={when} onChange={setWhen} error={at('day')}
           info="Der Tag, an dem das Geld hinausging – nicht in der Zukunft." />
       </div>
@@ -274,7 +300,7 @@ export function RefundForm({ order, money, onDone }: { order: Order; money: Mone
       </div>
       <Field name="reference" label="Referenz" value={reference} onChange={setReference} maxLength={80}
         placeholder="Referenz der Bank" error={at('reference')} onEnter={() => void save()} />
-      {refusal && !['amount', 'day', 'method', 'payee', 'reference'].includes(refusal.field ?? '') && <ErrorText msg={refusal.msg} />}
+      {refusal && !['amount', 'chf', 'day', 'method', 'payee', 'reference'].includes(refusal.field ?? '') && <ErrorText msg={refusal.msg} />}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy || !amount.trim()}
           onClick={() => void save()}><Redo2 size={14} /> Rückzahlung buchen</button>

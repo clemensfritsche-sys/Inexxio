@@ -22,7 +22,8 @@ function Part({ children }: { children: React.ReactNode }) {
 
 /**
  * ►►► **Offene Posten** einer eigenen Gesellschaft (E3) – je Rechnung, die noch offen ist: Nummer,
- * Partei, Datum, fällig, offen; die ältesten fälligen zuerst, 30 je Seite. Ein Klick öffnet den Auftrag. ◄◄◄
+ * Partei, Datum, fällig, offen in seiner Währung; die ältesten fälligen zuerst, 30 je Seite; oben die Summe je
+ * Währung (E5b-1 – nie gemischt). Ein Klick öffnet den Auftrag. ◄◄◄
  */
 export function OpenItems({ company }: { company: number }) {
   const q = useInfiniteQuery({
@@ -35,8 +36,18 @@ export function OpenItems({ company }: { company: number }) {
   if (!q.data) return <Skeleton rows={3} />;
   const items = q.data.pages.flatMap((p) => p.items ?? []);
   if (!items.length) return <Quiet>Keine offenen Posten.</Quiet>;
+  const sums = q.data.pages[0]?.sums ?? [];
   return (
     <div style={{ display: 'flex', flexDirection: 'column' }}>
+      {sums.length > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 2, paddingBottom: 8, borderBottom: '1px solid var(--border-2)' }}>
+          {sums.map((t) => (
+            <LedgerRow key={t.currency} ident={<strong>Offen {t.currency}</strong>}
+              meta={t.count === 1 ? '1 Posten' : `${t.count} Posten`}
+              amount={<Amount value={t.open} currency={t.currency} weight={700} />} />
+          ))}
+        </div>
+      )}
       {items.map((i) => <OpenItemRow key={i.invoice_object_id} item={i} />)}
       {q.hasNextPage && (
         <MoreButton noun="weitere Posten" busy={q.isFetchingNextPage} onMore={() => void q.fetchNextPage()} />
@@ -57,7 +68,8 @@ function OpenItemRow({ item: i }: { item: OpenItem }) {
         date={i.overdue
           ? <span style={{ color: 'var(--danger)', fontWeight: 600 }}>fällig seit {day(i.due)}</span>
           : <>fällig {day(i.due)}</>}
-        amount={<Amount value={i.open} color={i.overdue ? 'var(--danger)' : undefined} />} />
+        amount={<Amount value={i.open} currency={i.currency}
+          color={i.overdue ? 'var(--danger)' : undefined} />} />
       <span style={{ fontSize: 12, color: 'var(--fg-3)', overflowWrap: 'anywhere' }}>
         {i.party.name ?? i.party.object_id}{SEP}vom {day(i.doc_date)}</span>
     </button>
@@ -140,8 +152,8 @@ export function BankFile({ company }: { company: number }) {
 
 /** Eine Gutschrift der Datei: Rechnung und Partei (zugeordnet) bzw. ihre Angaben und der Grund. */
 function BankRowLine({ row: r }: { row: BankRow }) {
-  const extra = joined([r.invoice ? r.invoice.party.name : null, r.reference ? `Ref. ${r.reference}` : null,
-    r.reason]);
+  const extra = joined([r.invoice ? r.invoice.party.name : null, r.instructed ? `bezahlt ${r.instructed}` : null,
+    r.reference ? `Ref. ${r.reference}` : null, r.reason]);
   return (
     <div style={{ padding: '8px 0', borderBottom: '1px solid var(--border-1)', display: 'flex', flexDirection: 'column', gap: 2 }}>
       <LedgerRow

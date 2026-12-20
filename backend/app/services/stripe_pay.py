@@ -43,7 +43,7 @@ from ..domain import currency as cur
 from ..domain import money, policy
 from ..domain.errors import Conflict, Invalid, NotFound, Rejected
 from ..models import Document, MoneyEvent, Voucher
-from . import objects, payments, people
+from . import fx, objects, payments, people
 from . import log as events
 
 
@@ -172,6 +172,10 @@ def _payable(db: Session, doc: Document) -> tuple[Optional[str], Optional[Vouche
     if voucher is None:
         return f"Das Dokument {nr} ist keine Rechnung – online bezahlt wird nur eine Rechnung.", None, None
     problem = money.currency_problem(voucher.currency)
+    if problem:
+        return problem, None, None
+    # E5b-1 (W10): in Fremdwährung nur mit dem Kurs des laufenden Monats – sonst bucht der Webhook ohne Kurs.
+    problem = fx.rate_problem(db, voucher.currency, clock.today())
     if problem:
         return problem, None, None
     b = payments.balance_of(db, voucher)
