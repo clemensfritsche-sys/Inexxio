@@ -56,21 +56,22 @@ const dialogKey = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto
   ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`);
 
 /**
- * **Mit Karte erstatten** (E5 Runde 2, E2) – Betrag (vorbelegt: was diese Zahlung brachte, höchstens was sich
- * erstatten lässt), ein Schlüssel je geöffnetem Dialog. Gebucht wird nichts: bis der Zahlungsdienst meldet, steht
- * an der Zahlung «Erstattung ausgelöst, wird gebucht».
+ * **Mit Karte erstatten** (E5 Runde 2, E2) – Betrag (vorbelegt: was sich von DIESER Zahlung noch erstatten lässt,
+ * `card_refund_left` vom Server), ein Schlüssel je Versuch: nach einer Abweisung zieht der Dialog einen neuen –
+ * der alte ist beim Server verbraucht, ein zweiter Versuch mit anderem Betrag scheitert so nie an der Idempotenz.
+ * Gebucht wird nichts: bis der Zahlungsdienst meldet, steht an der Zahlung «Erstattung ausgelöst, wird gebucht».
  */
 export function CardRefund({ order, money, event, onDone }: { order: number; money: Money; event: MoneyEvent; onDone: () => void }) {
   const qc = useQueryClient();
-  const [key] = useState(dialogKey);
-  const cap = money.card_refund_amount ?? '';
-  const [amount, setAmount] = useState(cap && Number(cap) < Number(event.gross) ? cap : event.gross);
+  const [key, setKey] = useState(dialogKey);
+  const cap = event.card_refund_left ?? '';
+  const [amount, setAmount] = useState(cap);
   const [refusal, setRefusal] = useState<Refusal>(null);
   const { busy, run } = useAction('Nicht erstattet.');
   const go = async () => {
     setRefusal(null);
     const res = await run(() => api.cardRefund(order, { payment: event.id, amount: amount.trim(), key }),
-      (e) => setRefusal(refusalOf(e)));
+      (e) => { setRefusal(refusalOf(e)); setKey(dialogKey()); });
     if (res) { qc.setQueryData(qk.orderMoney(order), res); onDone(); }
   };
   return (

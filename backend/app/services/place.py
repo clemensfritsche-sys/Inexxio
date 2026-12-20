@@ -10,7 +10,7 @@ Die Regel selbst ist rein (``domain/vat_place``); ``services/money`` wendet sie 
   der Admin mit dem Kunden (DAP statt DDP, Bestellung für die Firma, Auftrag zurückgeben).
 * Feld **«Ausfuhrnachweis»** (``money.export_proof``) am Auftrag und Aufgabe ``money-export-proof:<Auftrag>``
   («Büro», wie jede Aufgabe am Geld): von der ersten gestellten Rechnung mit Ausfuhr (Code ``export``) bis ein
-  Dokument im Feld liegt. **Keine Umbuchung auf 8.1 %** – ohne Nachweis schuldet INEXXIO die MWST im Hundert
+  Dokument im Feld liegt – nicht nach dem Storno und nicht, wenn jede solche Rechnung ganz gutgeschrieben ist. **Keine Umbuchung auf 8.1 %** – ohne Nachweis schuldet INEXXIO die MWST im Hundert
   (8.1/108.1); das sagt der Hinweis (``vat_place.HINT_PROOF``), die Abrechnung macht der Treuhänder.
 """
 
@@ -33,8 +33,9 @@ EXPORT_PROOF = "money.export_proof"
 #: Die Stelle im Auftrag (``data-todo``) – der Abschnitt «Geld».
 PART = "geld"
 
-#: Aufträge mit einer gestellten Rechnung mit Ausfuhr – ohne Dokument im Feld «Ausfuhrnachweis»; der Tag
-#: der ersten solchen Rechnung. EINE Abfrage.
+#: Aufträge mit einer gestellten Rechnung mit Ausfuhr, **deren Ausfuhr noch steht** – nicht storniert und nicht
+#: ganz gutgeschrieben (Netto ``export`` der Rechnung minus ihre Gutschriften zu diesem Code über 0) – ohne
+#: Dokument im Feld «Ausfuhrnachweis»; der Tag der ersten solchen Rechnung. EINE Abfrage.
 _PROOF_SQL = f"""
 SELECT o.object_id AS order_nr, min(e.doc_date) AS first_day
   FROM money_events e
@@ -43,6 +44,10 @@ SELECT o.object_id AS order_nr, min(e.doc_date) AS first_day
   JOIN orders o ON o.id = v.order_id
  WHERE e.kind IN ({", ".join(f"'{k}'" for k in money.INVOICE_KINDS)})
    AND (CAST(:order AS bigint) IS NULL OR o.object_id = :order)
+   AND NOT EXISTS (SELECT 1 FROM cancellations c WHERE c.voucher_id = v.id)
+   AND l.net > coalesce((SELECT sum(cl.net) FROM money_events c
+                           JOIN money_lines cl ON cl.money_event_id = c.id AND cl.tax_code = l.tax_code
+                          WHERE c.kind = '{money.CREDIT}' AND c.credits_id = e.id), 0)
    AND NOT EXISTS (SELECT 1 FROM document_refs r
                     WHERE r.object_id = o.object_id AND r.field = '{EXPORT_PROOF}' AND r.is_active)
  GROUP BY o.object_id

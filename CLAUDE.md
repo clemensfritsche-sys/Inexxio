@@ -45,7 +45,9 @@ Zahlung:   Stripe Embedded Checkout (services/stripe_pay): «Mit Karte bezahlen�
            signaturgeprüft, genau einmal über payments.record; danach genau eine Zahlungsbestätigung
            über outbox, stripe_pay._thank; docs/stripe-setup.md). Schlüssel eingeschränkt (rk_…).
            «Mit Karte erstatten» im ERP (stripe_pay.card_refund: Refund API, Idempotency-Key je
-           Dialog, nur Ereignis money.refund_requested – gebucht nur durch charge.refunded). Bankdatei
+           Dialog; money.refund_requested VOR dem Aufruf in eigener, sofort gespeicherter Sitzung, danach
+           money.refund_sent bzw. money.refund_failed; höchstens der Rest DIESER Zahlung,
+           payments.card_left – gebucht nur durch charge.refunded). Bankdatei
            camt.054/053 (domain/camt, services/bank_file) ordnet Gutschriften über die Referenz zu
 E-Mail:    Gmail API – je eigener Gesellschaft ein Postfach, Abgleich + Versand.
            OPTIONAL: ohne OAuth-Client wird eine Mail nur erfasst (docs/gmail-setup.md)

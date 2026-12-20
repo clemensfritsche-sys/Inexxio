@@ -21,7 +21,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
-from html import escape
 from typing import Any, Optional
 
 from sqlalchemy.orm import Session
@@ -316,9 +315,9 @@ def paper(db: Session, c: CreditDraft, number_: Optional[str]) -> str:
     if not any(_taxable(r["code"]) for r in c.rows):
         sums = []
     notes = list(dict.fromkeys(r["note"] for r in c.rows if r.get("note")))
-    facts = [("Rechnung vom", clock.written(c.invoice.event.doc_date)), ("Grund", escape(c.reason))]
+    facts = [("Rechnung vom", clock.written(c.invoice.event.doc_date)), ("Grund", c.reason)]
     if c.bill.get("uid"):
-        facts.append(("Ihre UID", escape(c.bill["uid"])))
+        facts.append(("Ihre UID", c.bill["uid"]))
     doc = a4.Doc(word=ART, number=number_ or invoices.NO_NUMBER, to=beleg.addressee(c.bill),
                  day=clock.day(c.doc_date),
                  refs=[("Auftrag", objects.obj_nr(c.order.object_id)), ("Rechnung", c.invoice.number)],
@@ -452,7 +451,8 @@ def damages_problem(db: Session, voucher: Optional[Voucher]) -> Optional[str]:
 
 def _fee(db: Session, order: Order, voucher: Voucher, data: Any, day: date) -> Optional[FeeDraft]:
     """Die Gebühr aus der Eingabe – Rechtsgrund Pflicht ohne Vorbelegung (A1, G, ``money.assert_fee``): die
-    Vergütung erbrachter Leistung mit dem Code der Leistung (``fee_codes``), die Annullierungsentschädigung
+    Vergütung erbrachter Leistung mit dem Code der Leistung (``fee_codes``) und dem Halt des Orts der Leistung
+    (``money.assert_place``), die Annullierungsentschädigung
     ohne MWST (Code ``damages``) nur mit der Klausel in den AGB der Zusage (``damages_problem``); Betrag
     netto > 0, mit einem Satz für heute."""
     if data is None:
@@ -460,6 +460,10 @@ def _fee(db: Session, order: Order, voucher: Voucher, data: Any, day: date) -> O
     bill = beleg.billing(db, order)
     code = money.assert_fee(getattr(data, "kind", None), data.tax_code, fee_codes(db, order, voucher, bill),
                             damages_problem(db, voucher))
+    if data.kind != money.FEE_DAMAGES:
+        # Die Vergütung erbrachter Leistung ist Entgelt mit dem Code der Leistung – sie hält wie jedes Papier am
+        # Ort der Leistung (G). Die Annullierungsentschädigung ist Schadenersatz, keine Leistung: kein Ort, kein Halt.
+        beleg.assert_place(db, order, voucher, field="fee.kind", bill=bill)
     net = _value(data.net, "fee.net")
     if net is None or net <= 0 or net != cur.round_to(net, voucher.currency) or net > beleg.MAX_PRICE:
         raise Invalid(f"Die Stornogebühr ist ein Betrag netto über 0, auf {voucher.currency} gerundet "
@@ -505,7 +509,7 @@ def fee_paper(db: Session, f: FeeDraft, number_: Optional[str]) -> str:
     facts = [("Leistungsdatum", clock.day(f.doc_date)),
              ("Zahlbar bis", clock.day(f.doc_date + timedelta(days=f.voucher.due_days)))]
     if f.bill.get("uid"):
-        facts.append(("Ihre UID", escape(f.bill["uid"])))
+        facts.append(("Ihre UID", f.bill["uid"]))
     doc = a4.Doc(word=invoices.ART, number=number_ or invoices.NO_NUMBER, to=beleg.addressee(f.bill),
                  day=clock.day(f.doc_date), refs=invoices.thread_of(db, f.order, f.voucher), facts=facts,
                  lines=[a4.Line(qty="1", name=f.text, sub="", price=invoices._shown(f.net, code),

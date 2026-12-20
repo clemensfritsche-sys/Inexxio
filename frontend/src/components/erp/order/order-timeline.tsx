@@ -4,16 +4,15 @@ import { useState, type ReactNode } from 'react';
 import { Ban, ChevronRight, Clock, CreditCard, Gavel, Handshake, Mail, ReceiptText, Send, Undo2 } from 'lucide-react';
 import { day } from '@/lib/when';
 import { MONEY_EVENT_WORDS, PAYMENT_METHODS, lookup } from '@/lib/vocab';
-import { todoChanged } from '@/lib/todo';
 import { StatusBadge } from '@/components/erp/fields';
 import { Quiet } from '@/components/erp/hints';
 import { ObjId } from '@/components/erp/obj-id';
 import { Amount } from '@/components/erp/ui/ledger';
-import { DraftSheet } from '@/components/erp/document-draft';
 import { useMoneyForm } from './order-form';
 import { useSendReceipt } from './order-paper';
 import { CardRefund, Reverse } from './order-payments';
-import { CreditForm, ReminderForm, invoiceCfg } from './order-correct';
+import { CollectSheet, CreditForm, ReminderForm, invoiceCfg } from './order-correct';
+import { mainKey } from './order-next';
 import type { StatusCfg } from '@/lib/status-tone';
 import type { IssuedInvoice, MoneyEvent, Order, OrderMoney as Money } from '@/types';
 
@@ -185,7 +184,7 @@ function EventRow({ order, money, e, undo }: { order: Order; money: Money; e: Mo
     || (!undone && (e.can_card_refund || e.can_reverse || (e.kind === 'payment' && e.document_object_id != null)));
   return (
     <Row word={word} nr={own ? e.document_object_id : null} badge={badge} date={e.doc_date} struck={undone}
-      amount={<Amount value={e.gross} currency={money.currency} />} meta={inline ? meta.join(' · ') : undefined}>
+      amount={<Amount value={e.gross} sign={e.minus ? '−' : undefined} currency={money.currency} />} meta={inline ? meta.join(' · ') : undefined}>
       {!body ? null : inv ? <InvoiceBody order={order} money={money} inv={inv} />
         : <EventBody order={order} money={money} e={e} undo={undo} meta={inline ? [] : meta} />}
     </Row>
@@ -244,7 +243,10 @@ function InvoiceBody({ order, money, inv }: { order: Order; money: Money; inv: I
   const owed = inv.state === 'open' || inv.state === 'overdue';
   const key = (k: string) => `${k}:${inv.number}`;
   const mine = form.open?.at === 'row' && form.open.key.endsWith(`:${inv.number}`);
-  const next = inv.reminder;
+  // Was als Hauptknopf «Als Nächstes» steht (z. B. «2. Mahnung»), steht hier nicht noch einmal (C2).
+  const main = mainKey(money);
+  const next = inv.reminder && main !== key('remind') ? inv.reminder : null;
+  const collect = inv.may_collect && !!inv.collect_part && main !== key('collect');
   return (
     <>
       <span style={{ display: 'flex', gap: '2px 14px', flexWrap: 'wrap' }}>
@@ -261,13 +263,13 @@ function InvoiceBody({ order, money, inv }: { order: Order; money: Money; inv: I
         </span>
       ))}
       {next && !inv.may_remind && inv.remind_why && <Quiet>{inv.remind_why}</Quiet>}
-      {!mine && (inv.may_credit || (next && inv.may_remind) || (inv.may_collect && inv.collect_part)) && (
+      {!mine && (inv.may_credit || (next && inv.may_remind) || collect) && (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {next && inv.may_remind && (
             <button type="button" className={QUIET_BTN} style={BTN} onClick={() => form.show(key('remind'), 'row')}>
               <Mail size={13} /> {next.word}</button>
           )}
-          {inv.may_collect && inv.collect_part && (
+          {collect && (
             <button type="button" className={QUIET_BTN} style={BTN} onClick={() => form.show(key('collect'), 'row')}
               data-tip="Dreimal gemahnt, die Frist ist vorbei – den Zahlungsbefehl scannen oder als Datei ablegen">
               <Gavel size={13} /> Zahlungsbefehl ablegen</button>
@@ -280,20 +282,8 @@ function InvoiceBody({ order, money, inv }: { order: Order; money: Money; inv: I
         </div>
       )}
       {form.is(key('credit'), 'row') && inv.may_credit && <CreditForm order={order} money={money} inv={inv} onDone={form.close} />}
-      {form.is(key('remind'), 'row') && inv.may_remind && next && <ReminderForm order={order} inv={inv} onDone={form.close} />}
+      {form.is(key('remind'), 'row') && inv.may_remind && inv.reminder && <ReminderForm order={order} inv={inv} onDone={form.close} />}
       {form.is(key('collect'), 'row') && <CollectSheet order={order} inv={inv} onDone={form.close} />}
     </>
-  );
-}
-
-/** **Zahlungsbefehl ablegen** – der Entwurf eines Dokuments im Feld `money.collection` der Rechnung. */
-export function CollectSheet({ order, inv, onDone }: { order: Order; inv: IssuedInvoice; onDone: () => void }) {
-  if (!inv.collect_part) return null;
-  return (
-    <DraftSheet onCancel={onDone}
-      seed={{ source: 'scan', art: 'Zahlungsbefehl',
-              target: { object_id: order.object_id, part: inv.collect_part, field: 'money.collection', extra: {},
-                        label: 'Betreibung' } }}
-      onFiled={() => { onDone(); todoChanged(); }} />
   );
 }

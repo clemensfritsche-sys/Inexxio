@@ -244,6 +244,16 @@ def place_problem(db: Session, order: Order, voucher: Optional[Voucher],
     return vat_place.order_halt(place_of(bill or billing(db, order), voucher), kinds_of(rows))
 
 
+def assert_place(db: Session, order: Order, voucher: Optional[Voucher], *, field: Optional[str] = None,
+                 bill: Optional[dict[str, Any]] = None) -> None:
+    """``place_problem`` als Tor – für **jeden** Weg zu einem Papier, das nicht über ``invoices._common_problem``
+    geht (Quittung einer Vorauszahlung, Rechnung «Stornogebühr»): abgewiesen mit dem Satz des Halts, am Feld
+    ``field`` der Eingabe (ohne: das Feld des Halts am Auftrag)."""
+    halt = place_problem(db, order, voucher, bill)
+    if halt is not None:
+        raise Invalid(halt.halt or "", field=field or halt.field)
+
+
 def _recode(db: Session, order: Order, voucher: Voucher) -> None:
     """Nach jeder Änderung am Ort der Leistung: jede Position, deren Code nicht mehr wählbar ist, bekommt den
     Vorschlag (im Ausland steht der Code fest – der Mensch wählt die Angaben, nicht den Code)."""

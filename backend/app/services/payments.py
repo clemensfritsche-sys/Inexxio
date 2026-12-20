@@ -311,7 +311,7 @@ def _book(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, kind: 
           rows: list[dict[str, str]], method: Optional[str] = None, payer: Optional[int] = None,
           reference: Optional[str] = None, reason: Optional[str] = None,
           reverses_id: Optional[int] = None, credits_id: Optional[int] = None,
-          paper: Optional[Callable[[], Document]] = None) -> MoneyEvent:
+          paper: Optional[Callable[[], Document]] = None, card: Optional[int] = None) -> MoneyEvent:
     """►►► **Ein Geldereignis buchen** – wie ``invoices.release``: Journalnummer unter der Sperre der
     Gesellschaft, die Referenz eindeutig (unter derselben Sperre geprüft), die Periode nach dem
     Datum (geschlossen → die nächste offene, R66), Tor T13; dann das Papier (Quittung), das
@@ -341,6 +341,8 @@ def _book(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, kind: 
         payload["reverses"] = reverses_id
     if credits_id is not None:
         payload["credits"] = credits_id
+    if card is not None:
+        payload["payment"] = card                     # die Kartenzahlung, die erstattet ist (``card_refunded``)
     log.event(db, f"money.{kind}", place_of(db, voucher), payload)
     return event
 
@@ -375,6 +377,7 @@ def record(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day: 
     paper: Optional[Callable[[], Document]] = None
     if not _invoiced(events):
         beleg.assert_not_cancelled(db, None, voucher)
+        _assert_receipt_place(db, voucher)
     if _invoiced(events):
         weights, rates = _invoice_weights(events, _lines_by_event(db, events))
     else:
@@ -393,6 +396,21 @@ def record(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day: 
                                  rows=rows)
     return _book(db, actor, voucher, kind=money.PAYMENT, day=day, rows=rows, method=method,
                  payer=who, reference=reference, paper=paper)
+
+
+def _receipt_halt(db: Session, voucher: Voucher) -> Optional[str]:
+    """Der Halt des Orts der Leistung (``money.place_problem``) für die Quittung einer Vorauszahlung – oder
+    ``None``. Ohne Auftrag (Kostenart) gibt es keinen."""
+    order = db.get(Order, voucher.order_id) if voucher.order_id is not None else None
+    halt = beleg.place_problem(db, order, voucher) if order is not None else None
+    return halt.halt if halt is not None else None
+
+
+def _assert_receipt_place(db: Session, voucher: Voucher) -> None:
+    """Vor jeder Rechnung entsteht mit der Zahlung ein Papier (Quittung) – es hält wie jedes am Ort der
+    Leistung (G): abgewiesen am Feld ``amount``, bevor etwas gebucht ist (EINE Regel, ``money.assert_place``)."""
+    if voucher.order_id is not None:
+        beleg.assert_place(db, db.get(Order, voucher.order_id), voucher, field="amount")
 
 
 def _settle(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, kind: str,
@@ -447,10 +465,25 @@ def _cancelled(db: Session, event: MoneyEvent) -> bool:
     return beleg.cancellation_of(db, voucher) is not None
 
 
+def _receipt_credited(db: Session, event: MoneyEvent) -> Optional[str]:
+    """Die Nummer der ersten «Gutschrift zur Quittung», die auf diese Zahlung zeigt (``credits_id``) – oder
+    ``None``."""
+    if event.kind != money.PAYMENT:
+        return None
+    back = (db.query(MoneyEvent).filter(MoneyEvent.credits_id == event.id, MoneyEvent.kind == money.REFUND)
+            .order_by(MoneyEvent.id).first())
+    if back is None:
+        return None
+    paper = db.get(Document, back.document_id) if back.document_id else None
+    return objects.obj_nr(paper.object_id) if paper is not None else f"(Journal Nr. {back.journal_no})"
+
+
 def reverse_problem(db: Session, event: MoneyEvent) -> Optional[str]:
     """Warum sich dieses Ereignis nicht gegenbuchen lässt – oder ``None``: nur Zahlung, Ausbuchung,
     Überzahlung; eine Online-Zahlung nie von Hand; je Original genau einmal; eine Ausbuchung an einem
-    stornierten Auftrag nie (sie steht dort für die Gutschrift, die der Storno nicht mehr stellte)."""
+    stornierten Auftrag nie (sie steht dort für die Gutschrift, die der Storno nicht mehr stellte); eine
+    Vorauszahlung nie, sobald eine «Gutschrift zur Quittung» auf sie zeigt (A2 – die Steuer der Quittung ist
+    dann schon korrigiert; eine Gegenbuchung zöge sie ein zweites Mal ab)."""
     word = money.EVENT_WORDS.get(event.kind, event.kind)
     if event.kind not in money.REVERSIBLE:
         return f"Eine {word} (Journal Nr. {event.journal_no}) wird nicht gegengebucht."
@@ -463,6 +496,10 @@ def reverse_problem(db: Session, event: MoneyEvent) -> Optional[str]:
     if event.method == money.ONLINE:
         return (f"Die {word} online (Journal Nr. {event.journal_no}) wird nicht von Hand gegengebucht – "
                 f"{ONLINE_REFUND}")
+    credited = _receipt_credited(db, event)
+    if credited is not None:
+        return (f"Die {word} (Journal Nr. {event.journal_no}) hat schon ihre Gutschrift zur Quittung "
+                f"{credited} – sie bleibt; was falsch ist, korrigiert eine neue Zahlung.")
     done = db.query(MoneyEvent).filter(MoneyEvent.reverses_id == event.id).first()
     if done is not None:
         return (f"Die {word} (Journal Nr. {event.journal_no}) ist schon gegengebucht "
@@ -527,10 +564,13 @@ def assert_refund(db: Session, voucher: Voucher, amount: Decimal) -> None:
 # «Mit Karte erstatten» (E5 Runde 2, E2) – ausgelöst im ERP, gebucht nur durch den Webhook
 # ---------------------------------------------------------------------------
 
-#: Das Ereignis einer im ERP ausgelösten Erstattung (``stripe_pay.card_refund``) – gebucht wird sie erst,
-#: wenn der Zahlungsdienst sie meldet (Referenz = Kennung der Erstattung ``re_…``).
+#: ►► **Die Ereignisse einer im ERP ausgelösten Erstattung** (``stripe_pay.card_refund``) – alle drei in eigener,
+#: sofort gespeicherter Sitzung (sie gelten, auch wenn die Anfrage danach zurückrollt): ``requested`` **vor** dem
+#: Aufruf des Dienstes (Schlüssel, Zahlung, Betrag – ab da zählt der Betrag gegen die Obergrenze), ``sent`` mit
+#: der Kennung der Erstattung ``re_…``, ``failed``, wenn der Dienst abweist oder sie später scheitert (dann
+#: wartet sie nicht mehr). Gebucht wird sie erst, wenn der Dienst sie meldet (Referenz = ``re_…``). ◄◄
 REFUND_REQUESTED = "money.refund_requested"
-#: Der Zahlungsdienst meldet eine ausgelöste Erstattung als gescheitert – sie wartet nicht mehr.
+REFUND_SENT = "money.refund_sent"
 REFUND_FAILED = "money.refund_failed"
 #: Der Schlüssel eines Dialogs «Mit Karte erstatten» (vom Browser beim Öffnen gewählt).
 KEY_PATTERN = r"^[A-Za-z0-9-]{8,64}$"
@@ -539,29 +579,63 @@ _REQUESTED_SQL = text(
     "SELECT payload FROM log WHERE event = :name AND object_id = :place ORDER BY id")
 
 
+def _logged(db: Session, name: str, place: int, voucher: Voucher) -> list[dict[str, Any]]:
+    return [r[0] for r in db.execute(_REQUESTED_SQL, {"name": name, "place": place})
+            if r[0] and str(r[0].get("voucher")) == str(voucher.id)]
+
+
 def requested_refunds(db: Session, voucher: Optional[Voucher], *, waiting: bool = True) -> list[dict[str, Any]]:
-    """►► **Die ausgelösten Erstattungen eines Belegs** (``money.refund_requested``) – mit ``waiting`` nur die,
-    die noch **nicht gebucht** sind (keine Rückzahlung ``online`` mit ihrer Kennung) und nicht als gescheitert
-    gemeldet. EINE Lesart für Obergrenze und Anzeige «Erstattung ausgelöst, wird gebucht». ◄◄"""
+    """►► **Die ausgelösten Erstattungen eines Belegs** (``money.refund_requested``, je mit ``refund`` aus
+    ``money.refund_sent``, sobald der Dienst sie angenommen hat) – mit ``waiting`` nur die, die noch **nicht
+    gebucht** sind (keine Rückzahlung ``online`` mit ihrer Kennung) und nicht gescheitert (``money.refund_failed``
+    zu ihrem Schlüssel bzw. ihrer Kennung). EINE Lesart für Obergrenze und Anzeige «ausgelöst, wird gebucht». ◄◄"""
     if voucher is None:
         return []
     place = place_of(db, voucher)
-    rows = [r[0] for r in db.execute(_REQUESTED_SQL, {"name": REFUND_REQUESTED, "place": place})
-            if r[0] and str(r[0].get("voucher")) == str(voucher.id)]
-    if not waiting or not rows:
+    asked = _logged(db, REFUND_REQUESTED, place, voucher)
+    if not asked:
+        return []
+    sent = {str(r.get("key")): str(r.get("refund") or "") for r in _logged(db, REFUND_SENT, place, voucher)}
+    rows = [{**r, "refund": r.get("refund") or sent.get(str(r.get("key"))) or None} for r in asked]
+    if not waiting:
         return rows
-    ids = [str(r.get("refund") or "") for r in rows]
+    ids = [str(r["refund"]) for r in rows if r["refund"]]
     booked = {e.reference for e in db.query(MoneyEvent.reference).filter(
         MoneyEvent.company_object_id == voucher.company_object_id, MoneyEvent.kind == money.REFUND,
-        MoneyEvent.method == money.ONLINE, MoneyEvent.reference.in_(ids))}
-    failed = {str(r[0].get("refund")) for r in db.execute(_REQUESTED_SQL, {"name": REFUND_FAILED, "place": place})
-              if r[0]}
-    return [r for r in rows if str(r.get("refund")) not in booked | failed]
+        MoneyEvent.method == money.ONLINE, MoneyEvent.reference.in_(ids))} if ids else set()
+    failed = _logged(db, REFUND_FAILED, place, voucher)
+    gone = {str(r.get("key")) for r in failed if r.get("key")} | {
+        f"re:{r.get('refund')}" for r in failed if r.get("refund")}
+    return [r for r in rows if r["refund"] not in booked and str(r.get("key")) not in gone
+            and f"re:{r['refund']}" not in gone]
 
 
 def _waiting_sum(rows: list[dict[str, Any]], payment: Optional[int] = None) -> Decimal:
     return sum((Decimal(str(r.get("amount") or 0)) for r in rows
                 if payment is None or str(r.get("payment")) == str(payment)), Decimal(0))
+
+
+def card_refunded(db: Session, voucher: Optional[Voucher]) -> dict[int, Decimal]:
+    """►► **Was je Kartenzahlung schon erstattet und gebucht ist** – die Rückzahlungen ``online``, deren Buchung
+    (Ereignis ``money.refund``) die Zahlung nennt (der Webhook kennt sie über die Kennung ``payment_intent``). ◄◄"""
+    if voucher is None:
+        return {}
+    events = [e for e in events_of(db, voucher) if e.kind == money.REFUND and e.method == money.ONLINE]
+    if not events:
+        return {}
+    of = {str(r.get("journal_no")): r.get("payment") for r in _logged_any(db, f"money.{money.REFUND}",
+                                                                          place_of(db, voucher))}
+    lines = _lines_by_event(db, events)
+    out: dict[int, Decimal] = {}
+    for e in events:
+        payment = of.get(str(e.journal_no))
+        if payment is not None:
+            out[int(payment)] = out.get(int(payment), Decimal(0)) + _gross(lines[e.id])
+    return out
+
+
+def _logged_any(db: Session, name: str, place: int) -> list[dict[str, Any]]:
+    return [r[0] for r in db.execute(_REQUESTED_SQL, {"name": name, "place": place}) if r[0]]
 
 
 def card_refundable(db: Session, voucher: Optional[Voucher]) -> Decimal:
@@ -573,6 +647,16 @@ def card_refundable(db: Session, voucher: Optional[Voucher]) -> Decimal:
     b = balance_of(db, voucher)
     whole = min(max(online_left(db, voucher), Decimal(0)), money.refundable(b))
     return max(Decimal(0), whole - _waiting_sum(requested_refunds(db, voucher)))
+
+
+def card_left(db: Session, voucher: Voucher, payment: MoneyEvent) -> Decimal:
+    """►►► **Was sich von DIESER Kartenzahlung noch erstatten lässt** – bezahlt minus ihre gebuchten
+    Rückzahlungen online (``card_refunded``) minus ihre ausgelösten, wartenden, und nie mehr als der ganze Beleg
+    (``card_refundable``). EINE Zahl für Obergrenze, Knopf und vorbelegten Betrag. ◄◄◄"""
+    paid = _gross(_lines_by_event(db, [payment])[payment.id])
+    own = (paid - card_refunded(db, voucher).get(payment.id, Decimal(0))
+           - _waiting_sum(requested_refunds(db, voucher), payment.id))
+    return max(Decimal(0), min(card_refundable(db, voucher), own))
 
 
 def card_payment(db: Session, voucher: Voucher, payment: int) -> MoneyEvent:
@@ -587,23 +671,21 @@ def card_payment(db: Session, voucher: Voucher, payment: int) -> MoneyEvent:
 def card_refund_problem(db: Session, voucher: Voucher, payment: MoneyEvent, amount: Decimal
                         ) -> Optional[str]:
     """►► **Warum diese Erstattung mit Karte nicht geht** – oder ``None``: grösser als 0, in der Genauigkeit der
-    Währung, höchstens ``card_refundable`` und höchstens, was diese Zahlung brachte, ohne ihre ausgelösten. ◄◄"""
+    Währung, höchstens ``card_left`` dieser Zahlung (und damit ``card_refundable`` des Belegs). ◄◄"""
     code = voucher.currency
     if amount <= 0:
         return money.REFUND_POSITIVE
     if amount != cur.round_to(amount, code):
         return f"«{amount}» hat mehr Nachkommastellen, als {code} kennt."
-    cap = card_refundable(db, voucher)
-    if cap <= money.TOLERANCE:
+    if card_refundable(db, voucher) <= money.TOLERANCE:
         if not balance_of(db, voucher).overpaid:
             return ("Erstattet wird nur, was zu viel bezahlt ist – zuerst eine Gutschrift bzw. den Storno "
                     "stellen.")
         return ("Mit Karte ist nichts mehr zu erstatten – ausgelöste Erstattungen werden gebucht, sobald der "
                 "Zahlungsdienst sie meldet.")
-    paid = _gross(_lines_by_event(db, [payment])[payment.id])
-    cap = min(cap, paid - _waiting_sum(requested_refunds(db, voucher), payment.id))
+    cap = card_left(db, voucher, payment)
     if amount > cap:
-        return f"Mit Karte erstattet wird höchstens {code} {cur.shown(max(cap, Decimal(0)), code)}."
+        return f"Mit Karte erstattet wird von dieser Zahlung höchstens {code} {cur.shown(cap, code)}."
     return None
 
 
@@ -644,7 +726,7 @@ def _refund_rows(db: Session, voucher: Voucher, events: list[MoneyEvent], amount
 
 def refund(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day: date, amount: Decimal,
            method: str, payee: Optional[int] = None, reference: Optional[str] = None,
-           source: str = HAND) -> MoneyEvent:
+           source: str = HAND, card: Optional[int] = None) -> MoneyEvent:
     """►►► **«Rückzahlung erfassen»** (Z1) – Geld geht an die Partei zurück: nur bei «überzahlt», Betrag
     höchstens die Überzahlung, Weg ohne ``online`` (eine Kartenzahlung erstattet der Zahlungsdienst; sein
     Webhook bucht sie mit ``source="stripe"`` – das Geld ist dann schon draussen, gebucht wird es immer),
@@ -655,7 +737,8 @@ def refund(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day: 
     (die jüngste zuerst, keine über ihren Rest) eine Rückzahlung mit ``credits_id`` = die Zahlung und dem
     Papier «Gutschrift zur Quittung <Nr> vom <Datum>» (Netto und Steuer je Satz wie die Quittung); diese
     wird nicht gegengebucht. Nach einer Gutschrift oder einer doppelten Zahlung bleibt sie ohne Papier.
-    Zurück kommt die erste gebuchte Rückzahlung."""
+    Zurück kommt die erste gebuchte Rückzahlung. ``card`` (nur vom Zahlungsdienst): die Kartenzahlung, die
+    erstattet ist – sie steht im Ereignis (``card_refunded``)."""
     _may(actor, source)
     _voucher_ok(voucher)
     assert_method(method, source)
@@ -688,7 +771,8 @@ def refund(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day: 
         raise Invalid(f"Am Auftrag {objects.obj_nr(place_of(db, voucher))} ist kein Geld eingegangen – "
                       f"zurückbezahlt wird nur, was da ist.", field="amount") from None
     event = _book(db, actor, voucher, kind=money.REFUND, day=day, rows=rows, method=method,
-                  payer=who, reference=reference if first is None else None)
+                  payer=who, reference=reference if first is None else None,
+                  card=card if source == STRIPE else None)
     return first or event
 
 
@@ -763,16 +847,19 @@ def _refund_tasks(db: Session) -> list[tasks.Task]:
 # ---------------------------------------------------------------------------
 
 def receipt_for(db: Session, voucher: Voucher) -> tuple[str, Optional[str]]:
-    """►► **Die Pflichtzeile «Für» der Quittung** (G, ``mwst-ort-und-codes.md`` §4) – «<Titel des Auftrags
-    bzw. Beschreibung> gemäss Offerte <Nr> vom <Datum>» und die Offertnummer (angenommen, sonst die jüngste;
-    ohne Offerte keine). Die Beschreibung ohne Titel: die erste Position, «und weitere» bei mehreren. ◄◄"""
+    """►► **Die Pflichtzeile «Für» der Quittung** (G, ``mwst-ort-und-codes.md`` §4; MWSTG 26: die Leistung) –
+    «<erste Position> und n weitere Positionen gemäss Offerte <Nr> vom <Datum>» und die Offertnummer
+    (angenommen, sonst die jüngste; ohne Offerte keine). **Der Titel des Auftrags steht nie darauf** – er ist
+    intern (Entscheid B3); beschrieben wird die Leistung mit den Positionen, die die Offerte trägt (nach der
+    Zusage ändert sich keine). ◄◄"""
     from . import offers
-    order = db.get(Order, voucher.order_id)
     rows = beleg.lines_of(db, voucher)
-    what = (order.title or "").strip() if order is not None else ""
-    if not what and rows:
-        what = rows[0].text + (" und weitere Positionen" if len(rows) > 1 else "")
-    what = what or f"Auftrag {objects.obj_nr(order.object_id) if order is not None else ''}".strip()
+    what = rows[0].text.strip() if rows else ""
+    more = len(rows) - 1
+    if more > 0:
+        what += f" und {more} weitere Position" + ("en" if more > 1 else "")
+    if not what:
+        what = f"Auftrag {objects.obj_nr(place_of(db, voucher))}"
     yes = offers.acceptance_of(db, voucher)
     offer = db.get(Offer, yes.offer_id) if yes is not None else offers.current(db, voucher)
     if offer is None:
@@ -856,11 +943,14 @@ def _receipt_credit(db: Session, actor: Optional[UserProfile], voucher: Voucher,
     code = voucher.currency
     net = sum((Decimal(r["net"]) for r in rows), Decimal(0))
     gross = sum((Decimal(r["net"]) + Decimal(r["tax"]) for r in rows), Decimal(0))
-    sums = [("Netto", cur.shown(net, code))]
-    sums += [(f"MWST {r['word']} {Decimal(r['rate']):.1f} % auf {cur.shown(Decimal(r['net']), code)}",
-              cur.shown(Decimal(r["tax"]), code)) for r in rows]
+    # Wie die Quittung (G): ein Code ohne Steuer (Ausfuhr, Lieferung im Ausland …) trägt nur seinen Pflichtsatz.
+    taxed = [r for r in rows if Decimal(r["rate"]) != 0]
+    sums = [("Netto", cur.shown(net, code))] + [
+        (f"MWST {r['word']} {Decimal(r['rate']):.1f} % auf {cur.shown(Decimal(r['net']), code)}",
+         cur.shown(Decimal(r["tax"]), code)) for r in taxed] if taxed else []
     notes = list(dict.fromkeys(r["note"] for r in rows if r.get("note")))
-    lines = [a4.Line(qty="", name=f"Rückzahlung zu Satz {r['word']} {Decimal(r['rate']):.1f} %", sub="",
+    lines = [a4.Line(qty="", name=f"Rückzahlung zu Satz {r['word']}"
+                     + (f" {Decimal(r['rate']):.1f} %" if Decimal(r["rate"]) != 0 else ""), sub="",
                      price="", amount=cur.shown(Decimal(r["net"]), code)) for r in rows]
     facts = [("Quittung vom", clock.day(receipt.doc_date)), ("Zurückbezahlt am", clock.day(day)),
              ("Weg", money.METHODS[method])]
@@ -1095,7 +1185,6 @@ def events_out(db: Session, voucher: Optional[Voucher], viewer: Optional[UserPro
         Document.id.in_([e.document_id for e in events if e.document_id]))} if events else {}
     names = record_labels.labels(db, {e.payer_object_id for e in events if e.payer_object_id})
     allowed = viewer is not None and policy.may(viewer, "money.payment")
-    gone = beleg.cancellation_of(db, voucher) is not None
     card = _card_rows(db, voucher, events, allowed)
     out = []
     for e in events:
@@ -1106,16 +1195,14 @@ def events_out(db: Session, voucher: Optional[Voucher], viewer: Optional[UserPro
                     if credits is not None and credits.document_id in papers else None,
                     "journal_no": e.journal_no, "doc_date": e.doc_date, "period": e.period,
                     "gross": cur.money(_gross(lines[e.id]), e.currency), "method": e.method,
+                    "minus": e.kind in money.MINUS,
                     "payer": {"object_id": payer, "name": names[payer].name if payer in names else None}
                     if payer else None,
                     "reference": e.reference, "reason": e.reason,
                     "document_object_id": papers.get(e.document_id) if e.document_id else None,
                     "reverses": e.reverses_id if e.reverses_id in by_id else None,
                     "reversed_by": undone.get(e.id),
-                    "can_reverse": allowed and e.kind in money.REVERSIBLE
-                    and e.method != money.ONLINE and e.id not in undone
-                    and not (gone and e.kind == money.WRITEOFF)
-                    and not (e.kind == money.REFUND and e.credits_id is not None),
+                    "can_reverse": allowed and e.kind in money.REVERSIBLE and reverse_problem(db, e) is None,
                     **card.get(e.id, {})})
     return out
 
@@ -1123,16 +1210,19 @@ def events_out(db: Session, voucher: Optional[Voucher], viewer: Optional[UserPro
 def _card_rows(db: Session, voucher: Optional[Voucher], events: list[MoneyEvent], allowed: bool
                ) -> dict[int, dict[str, Any]]:
     """Je Kartenzahlung, was «Mit Karte erstatten» braucht: ob es geht (``can_card_refund`` – Recht, Dienst
-    eingerichtet, etwas zu erstatten) und was ausgelöst ist und noch auf die Buchung wartet (``card_pending``)."""
+    eingerichtet, von DIESER Zahlung etwas zu erstatten), wie viel höchstens (``card_refund_left`` – ``card_left``,
+    der vorbelegte Betrag) und was ausgelöst ist und noch auf die Buchung wartet (``card_pending``)."""
     cards = [e for e in events if e.kind == money.PAYMENT and e.method == money.ONLINE and e.reference]
     if voucher is None or not cards:
         return {}
     waiting = requested_refunds(db, voucher)
-    can = allowed and payment_service_ready() and card_refundable(db, voucher) > money.TOLERANCE
+    ready = allowed and payment_service_ready()
     out = {}
     for e in cards:
         pending = _waiting_sum(waiting, e.id)
-        out[e.id] = {"can_card_refund": can,
+        left = card_left(db, voucher, e) if ready else Decimal(0)
+        out[e.id] = {"can_card_refund": left > money.TOLERANCE,
+                     "card_refund_left": cur.money(left, voucher.currency) if left > money.TOLERANCE else None,
                      "card_pending": cur.money(pending, voucher.currency) if pending > 0 else None}
     return out
 
@@ -1151,12 +1241,13 @@ def view(db: Session, voucher: Optional[Voucher], viewer: Optional[UserProfile] 
         # Offerte; eine Vorauszahlung (Quittung) geht, sobald es Positionen gibt (nicht nach dem Storno).
         return {"open": "0.00", "state": None, "due": None, "overdue": False, "events": [],
                 "may_pay": allowed and voucher is not None and not gone
-                and bool(positions(db, voucher, clock.today())),
+                and bool(positions(db, voucher, clock.today())) and _receipt_halt(db, voucher) is None,
                 "may_write_off": False, "may_keep": False, "may_refund": False}
     b = balance_of(db, voucher)
     due = due_of(db, voucher)
     invoiced = _invoiced(events)
-    pay_ok = allowed and (invoiced or (not gone and bool(positions(db, voucher, clock.today()))))
+    pay_ok = allowed and (invoiced or (not gone and bool(positions(db, voucher, clock.today()))
+                                       and _receipt_halt(db, voucher) is None))
     keep = money.keepable(b, cancelled=gone)
     online = min(max(online_left(db, voucher), Decimal(0)), money.refundable(b))
     hand = money.refund_by_hand(b, online)

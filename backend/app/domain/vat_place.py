@@ -141,13 +141,14 @@ def _object_code(place: Place, rows: list[tuple[str, Optional[str]]]) -> Decisio
     return Decision((EXPORT,) if place.assembly == ATTACH else (ABROAD,))
 
 
-def _halt(place: Place, found: Decision, country: str) -> Decision:
-    """Die Halte nach dem Code: Registrierung DE/AT (privat mit ``abroad``; DDP mit Ausfuhr), UID in AT."""
+def _halt(place: Place, found: Decision, country: str, *, goods: bool = False) -> Decision:
+    """Die Halte nach dem Code: Registrierung DE/AT (privat mit ``abroad``; DDP, sobald Ware nach DE/AT geht –
+    gleich mit welchem Code, auch als Werklieferung ``abroad``: die Einfuhr wäre unsere), UID in AT."""
     code = found.codes[0]
     if code == ABROAD and not place.business and country in REGISTER_COUNTRIES:
         return Decision(found.codes, halt=REGISTER_PRIVATE.format(country=country), field="business",
                         register=True)
-    if code == EXPORT and (place.incoterm or "").upper() == DDP and country in REGISTER_COUNTRIES:
+    if goods and (place.incoterm or "").upper() == DDP and country in REGISTER_COUNTRIES:
         return Decision(found.codes, halt=REGISTER_DDP.format(country=country), field="incoterm",
                         register=True)
     if code in (ABROAD, REVERSE) and place.business and country == "AT" and not (place.uid or "").strip():
@@ -172,7 +173,8 @@ def decide(kind: str, work_place: Optional[str], place: Place,
         return _halt(place, found, _country(place.seat_country))
     if inland(place.delivery_country, place.delivery_zip):
         return Decision(DOMESTIC)
-    return _halt(place, _object_code(place, rows), _country(place.delivery_country))
+    return _halt(place, _object_code(place, rows), _country(place.delivery_country),
+                 goods=any(k == GOODS for k, _ in rows))
 
 
 def order_halt(place: Place, lines: Iterable[tuple[str, Optional[str]]]) -> Optional[Decision]:

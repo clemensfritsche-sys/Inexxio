@@ -215,11 +215,15 @@ gebuchten Zahlung – Meldung `error`, nichts gebucht).
 > **Erstatten (E5 Runde 2, E2 – ersetzt den E5a-Entscheid «nur im Dashboard»):** an einer Kartenzahlung im
 > Abschnitt «Geld» steht **«Mit Karte erstatten»** (Recht `money.payment`, nur bei «überzahlt»). Betrag brutto,
 > Teilbetrag erlaubt, höchstens was sich zurückzahlen lässt und online kam (`online_left`, `refundable`) –
-> **abzüglich ausgelöster, noch nicht gebuchter Erstattungen** (`payments.card_refundable`). Der Server ruft
-> `POST /v1/refunds` (`payment_intent` der Zahlung, `amount` in der kleinsten Einheit, Idempotency-Key aus dem
-> Schlüssel des Dialogs – derselbe Dialog erstattet nie zweimal) und schreibt **nur** das Ereignis
-> `money.refund_requested` (Betrag, Zahlung, `re_…`); ein Fehler des Dienstes ist ein deutscher Satz am Betrag;
-> im Probelauf der KI geht nichts hinaus. An der Zahlung steht dann «Erstattung ausgelöst, wird gebucht».
+> **je Zahlung: bezahlt − ihre gebuchten Online-Rückzahlungen − ihre ausgelösten, noch nicht gebuchten**
+> (`payments.card_left`, vorbelegt als `card_refund_left`). Der Server schreibt **zuerst** `money.refund_requested`
+> (Schlüssel, Zahlung, Betrag) in einer eigenen, sofort gespeicherten Sitzung – so zählt eine Erstattung auch,
+> wenn die Anfrage danach scheitert –, ruft dann `POST /v1/refunds` (`payment_intent` der Zahlung, `amount` in der
+> kleinsten Einheit, Idempotency-Key `inexxio-refund-<Schlüssel>`, der Schlüssel auch in `metadata.key` –
+> derselbe Dialog erstattet nie zweimal) und schreibt `money.refund_sent` (`re_…`) bzw. bei einem Fehler
+> `money.refund_failed`; ein Fehler des Dienstes ist ein deutscher Satz am Betrag (auch `idempotency_error`),
+> ein verbrauchter Schlüssel wird abgewiesen (`key`) – die Oberfläche zieht einen neuen. Fehlt `sent`, verknüpft
+> der Webhook die Erstattung über `metadata.key`. Im Probelauf der KI geht nichts hinaus, auch kein Ereignis. An der Zahlung steht dann «Erstattung ausgelöst, wird gebucht».
 > **Gebucht wird nur durch `charge.refunded` bzw. `charge.refund.updated`** – dieselbe Quelle wie für eine
 > Erstattung, die jemand im Dashboard auslöst (das geht weiterhin). Ein Endpoint, der diese zwei Ereignisse nicht
 > hört, lässt die Rechnung «überzahlt» und die Erstattung «ausgelöst» stehen. Jedes andere

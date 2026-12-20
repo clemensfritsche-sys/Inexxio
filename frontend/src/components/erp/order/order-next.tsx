@@ -13,8 +13,7 @@ import { GateLock } from '@/components/erp/gate-lock';
 import { formWithButton, useMoneyForm } from './order-form';
 import { AcceptForm, IssueForm, OfferForm, PartForm, RejectForm, needsOffer } from './order-offer';
 import { PaymentForm, RefundForm, WriteOffForm, useKeep } from './order-payments';
-import { CancelForm, ReminderForm } from './order-correct';
-import { CollectSheet } from './order-timeline';
+import { CancelForm, CollectSheet, ReminderForm } from './order-correct';
 import type { IssuedInvoice, Order, OrderMoney as Money } from '@/types';
 
 /**
@@ -86,6 +85,13 @@ function mainOf(money: Money, acts: Act[], lock: string | null): Act | null {
   if (lock) return null;
   const first = acts[0];
   return first && !first.aside ? first : null;
+}
+
+/** **Der Schlüssel der Handlung, die vorne steht** (`remind:<Nr>`, `pay` …) – die Zeitlinie zeigt sie nicht
+ * noch einmal (C2: eine Handlung, eine Stelle). Dieselbe Wahl wie `NextStep`. */
+export function mainKey(money: Money): string | null {
+  const acts = actsOf(money, () => undefined);
+  return mainOf(money, acts, lockOf(money))?.key ?? null;
 }
 
 export function NextStep({ order, money }: { order: Order; money: Money }) {

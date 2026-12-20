@@ -61,6 +61,9 @@ STRIPE_TROUBLE = ("Der Zahlungsdienst hat die Anfrage abgelehnt. Die technischen
                   "stehen im Protokoll.")
 STRIPE_OFFLINE = ("Der Zahlungsdienst ist gerade nicht erreichbar. Bitte in einem Moment "
                   "erneut versuchen.")
+#: Der Dienst kennt den Schlüssel des Dialogs schon mit anderen Angaben (Idempotency-Key).
+KEY_USED_SERVICE = ("Der Zahlungsdienst kennt diesen Dialog schon mit anderen Angaben – bitte das Formular neu "
+                    "öffnen und den Betrag noch einmal eingeben.")
 #: Was wir auf Deutsch sagen können – der Rest bleibt bewusst allgemein.
 STRIPE_REASONS: dict[str, str] = {
     "charge_already_refunded": ("Diese Zahlung ist bereits vollständig zurückerstattet."),
@@ -76,6 +79,9 @@ STRIPE_REASONS: dict[str, str] = {
     "card_declined": "Die Karte wurde abgelehnt.",
     "expired_card": "Die Karte ist abgelaufen.",
     "rate_limit": STRIPE_OFFLINE,
+    # Derselbe Idempotency-Key mit anderen Angaben (ein zweiter Versuch im selben Dialog mit anderem Betrag).
+    "idempotency_error": KEY_USED_SERVICE,
+    "idempotency_key_in_use": KEY_USED_SERVICE,
 }
 
 
@@ -84,6 +90,8 @@ def _message(exc: Exception) -> str:
     code = str(getattr(exc, "code", "") or "")
     if code in STRIPE_REASONS:
         return STRIPE_REASONS[code]
+    if type(exc).__name__ == "IdempotencyError":
+        return STRIPE_REASONS["idempotency_error"]
     if type(exc).__name__ in ("APIConnectionError", "RateLimitError"):
         return STRIPE_OFFLINE
     return STRIPE_TROUBLE
@@ -273,45 +281,99 @@ def returned(doc: Document, session_id: str) -> str:
 # «Mit Karte erstatten» (E5 Runde 2, E2) – ausgelöst im ERP, gebucht nur durch den Webhook
 # ---------------------------------------------------------------------------
 
+#: Ein Schlüssel, der schon einmal scheiterte (oder für einen anderen Betrag gilt) – der Dialog zieht neu.
+KEY_USED = ("Dieser Dialog wurde schon einmal gesendet – bitte das Formular neu öffnen und den Betrag noch "
+            "einmal eingeben.")
+
+
+def _note(db: Session, name: str, place: int, payload: dict[str, Any], *, must: bool = False) -> None:
+    """►►► **Ein Ereignis der Erstattung sofort festhalten – in eigener Sitzung** (wie ``mailbox._note_sent``). ◄◄◄
+
+    Begründet: ``money.refund_requested`` muss gelten, **bevor** der Dienst gefragt wird, und bleiben, auch wenn
+    die Anfrage danach zurückrollt – sonst wäre Geld beim Dienst ausgelöst, das die Obergrenze nicht kennt, und ein
+    zweiter Dialog erstattete es noch einmal. Darum speichert diese eine Stelle selbst (``commit``), unter dem
+    Handelnden der Anfrage. Im Probelauf nie: zuerst ``outside.now`` (der Aufrufer), und der Riegel in
+    ``core/outside`` weist jedes Speichern ab. ``must``: scheitert das Festhalten, geht nichts zum Dienst (ein
+    deutscher Satz); sonst (nach dem Dienst) nur eine Meldung – der Webhook holt die Verbindung über den Schlüssel
+    in den Metadaten nach (``_linked``)."""
+    from ..core.actor import act
+    from ..core.database import ACTOR_KEY, SessionLocal
+    s = SessionLocal()
+    try:
+        who = db.info.get(ACTOR_KEY) or {}
+        act(s, who.get("kind") or "system", who.get("id"), who.get("source") or "job")
+        events.event(s, name, place, payload)
+        s.commit()
+    except Exception as exc:  # noqa: BLE001 – vor dem Dienst: abweisen; danach: melden
+        s.rollback()
+        if must:
+            log.warning("Erstattung nicht festgehalten – %s: %s", type(exc).__name__, exc)
+            raise Conflict(STRIPE_OFFLINE, field="amount") from None
+        report.warn(f"Zahlungsdienst: {name} {payload.get('key')} nicht festgehalten – {exc!r}")
+    finally:
+        s.close()
+
+
 def card_refund(db: Session, actor: Any, voucher: Voucher, *, payment: int, amount: Decimal,
                 key: str) -> Optional[str]:
     """►►► **Eine Kartenzahlung erstatten** – beim Dienst (Refund über ihre Kennung ``payment_intent``, Betrag in
     der kleinsten Einheit, Teilbetrag erlaubt), **gebucht wird nichts**: die Rückzahlung bucht erst der Webhook
-    (``charge.refunded`` · ``charge.refund.updated``) – eine Quelle. Hier steht nur das Ereignis
-    ``money.refund_requested`` (Betrag, Zahlung, Kennung der Erstattung, Schlüssel). ◄◄◄
+    (``charge.refunded`` · ``charge.refund.updated``) – eine Quelle. ◄◄◄
 
-    **Nie doppelt**: ``key`` ist der Schlüssel des Dialogs (der Browser wählt ihn beim Öffnen) – derselbe
-    Schlüssel noch einmal fragt den Dienst nicht und schreibt nichts (zurück die Kennung von damals); beim Dienst
-    ist er der Idempotency-Key. Die Obergrenze zieht ausgelöste, noch nicht gebuchte Erstattungen ab
-    (``payments.card_refundable``), geprüft unter der Sperre des Journals. Ein Fehler des Dienstes ist ein
-    deutscher Satz am Feld ``amount``; im Probelauf geht nichts hinaus (``_speaking`` → ``outside.now``).
+    **Zuerst festgehalten, dann gefragt**: unter der Sperre des Journals geprüft (``payments.assert_card_refund``),
+    dann ``money.refund_requested`` (Schlüssel, Zahlung, Betrag) in eigener, sofort gespeicherter Sitzung
+    (``_note``) – ab da zählt der Betrag gegen die Obergrenze, gleich was danach geschieht. Dann der Dienst mit
+    demselben Schlüssel als Idempotency-Key; nimmt er an: ``money.refund_sent`` mit der Kennung ``re_…``; weist er
+    ab: ``money.refund_failed`` (wartet nicht mehr) und ein deutscher Satz am Feld ``amount``.
 
-    Der Dienst wird **vor** dem Speichern gefragt (wie ``checkout``) – seine Antwort braucht das Ereignis. Geht
-    das Speichern danach schief, fehlt nur die Anzeige «ausgelöst»: gebucht wird trotzdem, durch den Webhook."""
+    **Nie doppelt**: derselbe Schlüssel noch einmal (Doppelklick) fragt den Dienst nicht, wenn er schon angenommen
+    hat (zurück die Kennung von damals); hängt er dazwischen (die Anfrage riss ab), fragt er mit demselben Key noch
+    einmal – der Dienst antwortet wie beim ersten Mal. Ein gescheiterter Schlüssel oder einer mit anderem Betrag:
+    ``KEY_USED`` am Feld ``key`` (der Browser zieht nach einer Abweisung einen neuen). Im Probelauf geht nichts
+    hinaus und nichts wird festgehalten (``outside.now`` zuerst)."""
     policy.require(actor, "money.payment")
     if not re.fullmatch(payments.KEY_PATTERN, key or ""):
         raise Invalid("Der Schlüssel des Dialogs fehlt oder ist ungültig – bitte das Formular neu öffnen.",
                       field="key")
     paid = payments.card_payment(db, voucher, payment)
     locks.xact(db, locks.JOURNAL, voucher.company_object_id)     # Obergrenze und Auslösen in einem Zug
-    for done in payments.requested_refunds(db, voucher, waiting=False):
-        if done.get("key") == key:
-            return str(done.get("refund") or "") or None
-    payments.assert_card_refund(db, voucher, paid, amount)
+    outside.now("Mit Karte erstatten")
+    place = payments.place_of(db, voucher)
+    asked = {"voucher": voucher.id, "payment": paid.id, "amount": cur.money(amount, voucher.currency),
+             "currency": voucher.currency, "key": key}
+    prior = next((r for r in payments.requested_refunds(db, voucher, waiting=False) if r.get("key") == key), None)
+    if prior is not None:
+        if prior.get("refund"):
+            return str(prior["refund"])
+        waiting = any(r.get("key") == key for r in payments.requested_refunds(db, voucher))
+        if not waiting or str(prior.get("payment")) != str(paid.id) or prior.get("amount") != asked["amount"]:
+            raise Conflict(KEY_USED, code="key", field="key")
+    else:
+        payments.assert_card_refund(db, voucher, paid, amount)
+        _note(db, payments.REFUND_REQUESTED, place, asked, must=True)
+    return _ask(db, voucher, paid, amount, key, place)
+
+
+def _ask(db: Session, voucher: Voucher, paid: MoneyEvent, amount: Decimal, key: str, place: int) -> str:
+    """Den Dienst fragen (die Erstattung ist schon festgehalten) – angenommen: ``money.refund_sent``; abgewiesen:
+    ``money.refund_failed`` und der Satz."""
     stripe = _api()
-    with _speaking("Mit Karte erstatten", field="amount"):
-        refund = _plain(stripe.Refund.create(
-            payment_intent=paid.reference, amount=_minor(amount, voucher.currency),
-            metadata={"company": str(voucher.company_object_id), "voucher": str(voucher.id),
-                      "payment": str(paid.id)},
-            idempotency_key=f"inexxio-refund-{key}"))
-    rid = str(refund.get("id") or "")
-    if not rid or refund.get("status") in FAILED:
-        raise Conflict(STRIPE_REASONS.get(str(refund.get("failure_reason") or ""), STRIPE_TROUBLE),
-                       field="amount")
-    events.event(db, payments.REFUND_REQUESTED, payments.place_of(db, voucher), {
-        "voucher": voucher.id, "payment": paid.id, "amount": cur.money(amount, voucher.currency),
-        "currency": voucher.currency, "refund": rid, "key": key})
+    try:
+        with _speaking("Mit Karte erstatten", field="amount"):
+            refund = _plain(stripe.Refund.create(
+                payment_intent=paid.reference, amount=_minor(amount, voucher.currency),
+                metadata={"company": str(voucher.company_object_id), "voucher": str(voucher.id),
+                          "payment": str(paid.id), "key": key},
+                idempotency_key=f"inexxio-refund-{key}"))
+        rid = str(refund.get("id") or "")
+        if not rid or refund.get("status") in FAILED:
+            raise Conflict(STRIPE_REASONS.get(str(refund.get("failure_reason") or ""), STRIPE_TROUBLE),
+                           field="amount")
+    except Rejected as exc:
+        _note(db, payments.REFUND_FAILED, place, {"voucher": voucher.id, "key": key, "reason": exc.detail})
+        raise
+    _note(db, payments.REFUND_SENT, place, {"voucher": voucher.id, "payment": paid.id, "key": key,
+                                            "refund": rid})
     return rid
 
 
@@ -486,13 +548,14 @@ def _refund(db: Session, refund: dict[str, Any], intent: Any) -> str:
     if voucher is None or str(refund.get("currency") or "").upper() != voucher.currency:
         report.error(f"Zahlungsdienst: Erstattung {ref} passt zu keiner gebuchten Zahlung – nicht gebucht")
         return "unknown"
+    _linked(db, refund)
     if payments.reference_problem(db, voucher.company_object_id, ref):
         return "known"
     try:
         with db.begin_nested():
             payments.refund(db, None, voucher, day=clock.today(),
                             amount=_amount_of(refund.get("amount"), voucher.currency), method=money.ONLINE,
-                            payee=paid.payer_object_id, reference=ref, source=payments.STRIPE)
+                            payee=paid.payer_object_id, reference=ref, source=payments.STRIPE, card=paid.id)
     except Conflict as exc:
         if exc.code == "reference":
             return "known"
@@ -506,6 +569,39 @@ def _refund(db: Session, refund: dict[str, Any], intent: Any) -> str:
 
 _ASKED_SQL = text("SELECT object_id, payload ->> 'voucher' FROM log WHERE event = :name "
                   "AND payload ->> 'refund' = :ref ORDER BY id LIMIT 1")
+_KEYED_SQL = text("SELECT object_id, payload ->> 'voucher' FROM log WHERE event = :name "
+                  "AND payload ->> 'key' = :key AND payload ->> 'voucher' = :voucher ORDER BY id LIMIT 1")
+
+
+def _key_of(refund: dict[str, Any]) -> tuple[str, str]:
+    """Schlüssel und Beleg aus den Metadaten einer im ERP ausgelösten Erstattung (leer: im Dashboard)."""
+    meta = refund.get("metadata") or {}
+    return str(meta.get("key") or ""), str(meta.get("voucher") or "")
+
+
+def _asked(db: Session, refund: dict[str, Any]) -> Optional[Any]:
+    """Die im ERP ausgelöste Erstattung zu dieser Meldung – über ihre Kennung (``money.refund_sent``, ältere:
+    ``money.refund_requested``) oder den Schlüssel in den Metadaten; ``None``: im Dashboard ausgelöst."""
+    ref = str(refund.get("id") or "")
+    for name in (payments.REFUND_SENT, payments.REFUND_REQUESTED):
+        row = db.execute(_ASKED_SQL, {"name": name, "ref": ref}).first() if ref else None
+        if row is not None:
+            return row
+    key, voucher = _key_of(refund)
+    return db.execute(_KEYED_SQL, {"name": payments.REFUND_REQUESTED, "key": key, "voucher": voucher}
+                      ).first() if key else None
+
+
+def _linked(db: Session, refund: dict[str, Any]) -> None:
+    """Riss die Anfrage nach dem Dienst ab, fehlt ``money.refund_sent`` – die Meldung holt es nach (Schlüssel in
+    den Metadaten), damit die ausgelöste Erstattung mit ihrer Buchung nicht mehr wartet."""
+    ref = str(refund.get("id") or "")
+    key, voucher = _key_of(refund)
+    if not ref or not key or db.execute(_ASKED_SQL, {"name": payments.REFUND_SENT, "ref": ref}).first():
+        return
+    asked = db.execute(_KEYED_SQL, {"name": payments.REFUND_REQUESTED, "key": key, "voucher": voucher}).first()
+    if asked is not None:
+        events.event(db, payments.REFUND_SENT, asked[0], {"voucher": asked[1], "key": key, "refund": ref})
 
 
 def _refund_failed(db: Session, refund: dict[str, Any]) -> str:
@@ -513,11 +609,12 @@ def _refund_failed(db: Session, refund: dict[str, Any]) -> str:
     ``canceled`` meldet: sie wartet nicht mehr («ausgelöst» verschwindet), das Ereignis ``money.refund_failed``
     sagt es im Verlauf, einmal; das Geld ist nicht draussen, gebucht wird nichts. Eine fremde bleibt ``pending``."""
     ref = str(refund.get("id") or "")
-    asked = db.execute(_ASKED_SQL, {"name": payments.REFUND_REQUESTED, "ref": ref}).first()
+    asked = _asked(db, refund)
     if asked is None:
         return "pending"
     if db.execute(_ASKED_SQL, {"name": payments.REFUND_FAILED, "ref": ref}).first() is None:
-        events.event(db, payments.REFUND_FAILED, asked[0], {"voucher": asked[1], "refund": ref,
+        key = (refund.get("metadata") or {}).get("key")
+        events.event(db, payments.REFUND_FAILED, asked[0], {"voucher": asked[1], "refund": ref, "key": key,
                                                             "status": refund.get("status")})
         report.warn(f"Zahlungsdienst: ausgelöste Erstattung {ref} ist «{refund.get('status')}» – nichts gebucht "
                     f"(Auftrag {objects.obj_nr(asked[0])})")

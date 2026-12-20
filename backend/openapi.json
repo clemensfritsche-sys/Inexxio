@@ -11466,7 +11466,7 @@
             "type": "string",
             "maxLength": 20,
             "title": "Amount",
-            "description": "Der Betrag BRUTTO, grösser als 0 – Teilbetrag erlaubt; höchstens `card_refund_amount` (vorbelegt) und was diese Zahlung brachte."
+            "description": "Der Betrag BRUTTO, grösser als 0 – Teilbetrag erlaubt; höchstens `events[].card_refund_left` dieser Zahlung (vorbelegt)."
           },
           "key": {
             "type": "string",
@@ -11474,7 +11474,7 @@
             "minLength": 8,
             "pattern": "^[A-Za-z0-9-]+$",
             "title": "Key",
-            "description": "Der Schlüssel des Dialogs (8–64 Zeichen, Buchstaben, Ziffern, Bindestrich, z. B. eine UUID), gewählt beim Öffnen: derselbe Schlüssel noch einmal erstattet nie ein zweites Mal."
+            "description": "Der Schlüssel des Dialogs (8–64 Zeichen, Buchstaben, Ziffern, Bindestrich, z. B. eine UUID), gewählt beim Öffnen: derselbe Schlüssel noch einmal erstattet nie ein zweites Mal; nach einer Abweisung einen neuen wählen."
           }
         },
         "type": "object",
@@ -14122,6 +14122,12 @@
             "type": "string",
             "title": "Gross"
           },
+          "minus": {
+            "type": "boolean",
+            "title": "Minus",
+            "description": "Steht mit Minus da: eine Gutschrift mindert die Forderung, eine Rückzahlung geht hinaus (`money.MINUS`; nur die Anzeige, `gross` bleibt, wie er ist).",
+            "default": false
+          },
           "method": {
             "anyOf": [
               {
@@ -14219,6 +14225,18 @@
             "title": "Can Card Refund",
             "description": "An einer Kartenzahlung: «Mit Karte erstatten» geht.",
             "default": false
+          },
+          "card_refund_left": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Card Refund Left",
+            "description": "An einer Kartenzahlung: was sich von ihr höchstens erstatten lässt (bezahlt − ihre gebuchten und ausgelösten Erstattungen, nie mehr als der Beleg) – der vorbelegte Betrag."
           },
           "card_pending": {
             "anyOf": [

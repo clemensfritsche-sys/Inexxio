@@ -248,21 +248,23 @@ def test_exw_and_workshop_work_carry_their_hints(db, staff):
 # ---------------------------------------------------------------------------
 
 def test_a_receipt_names_what_it_is_for_and_the_offer(db, staff):
-    """Vorauszahlung nach einer Offerte: «Für: <Titel> gemäss Offerte <Nr> vom <Datum>», die Offerte im roten
-    Faden. Mit Ausfuhr: keine Zeile MWST, der Pflichtsatz steht. Gegenprobe: ohne Offerte nur der Titel."""
+    """Vorauszahlung nach einer Offerte: «Für: <erste Position> gemäss Offerte <Nr> vom <Datum>», die Offerte im
+    roten Faden – der Titel des Auftrags nie (intern, B3). Mit Ausfuhr: keine Zeile MWST, der Pflichtsatz steht.
+    Gegenprobe: ohne Offerte nur die Position."""
     order = _order(db, staff, lines=[_goods()])
     beleg.set_ownership(db, order.object_id, "party")
     offers.release(db, staff, order.object_id, None)
     v = beleg.voucher_of(db, order)
     for_line, offer_nr = payments.receipt_for(db, v)
-    assert for_line.startswith("Kran Halle 2 gemäss Offerte ") and offer_nr
+    assert for_line.startswith("Schwenkkran gemäss Offerte ") and offer_nr and "Kran Halle 2" not in for_line
     payments.record(db, staff, v, day=clock.today(), amount=D("8000.00"), method="bank")
     doc = db.query(Document).filter(Document.art == payments.RECEIPT_ART).order_by(Document.id.desc()).first()
     html = documents.raw_of(db, doc).decode()
-    assert f"Offerte {offer_nr}" in html and "gemäss Offerte" in html
+    assert f"Offerte {offer_nr}" in html and "gemäss Offerte" in html and "Kran Halle 2" not in html
     assert "darin MWST" not in html and "Steuerfreie Ausfuhr" in html
     bare = _order(db, staff, "CH", "9450", lines=[line()])
-    assert payments.receipt_for(db, beleg.voucher_of(db, bare)) == ("Kran Halle 2", None)
+    first = beleg.lines_of(db, beleg.voucher_of(db, bare))[0].text
+    assert payments.receipt_for(db, beleg.voucher_of(db, bare)) == (first, None)
 
 
 # ---------------------------------------------------------------------------

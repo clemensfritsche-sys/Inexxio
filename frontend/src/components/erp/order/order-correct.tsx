@@ -16,6 +16,8 @@ import { Amount } from '@/components/erp/ui/ledger';
 import { Field } from '@/components/form/field';
 import { BackButton, PaperButtons, PreviewSheet } from './order-offer';
 import { useOfferPaper } from './order-paper';
+import { todoChanged } from '@/lib/todo';
+import { DraftSheet } from '@/components/erp/document-draft';
 import type { CancelIn, CreditIn, IssuedInvoice, Order, OrderMoney as Money } from '@/types';
 
 /**
@@ -335,5 +337,17 @@ export function CancelForm({ order, money, onDone }: { order: Order; money: Mone
         ? <PreviewSheet word={PAPER_WORDS.cancel} html={papers} onClose={() => setPapers(null)} />
         : <Quiet>Der Storno stellt kein Papier – es gibt nichts gutzuschreiben.</Quiet>)}
     </div>
+  );
+}
+
+/** **Zahlungsbefehl ablegen** – der Entwurf eines Dokuments im Feld `money.collection` der Rechnung. */
+export function CollectSheet({ order, inv, onDone }: { order: Order; inv: IssuedInvoice; onDone: () => void }) {
+  if (!inv.collect_part) return null;
+  return (
+    <DraftSheet onCancel={onDone}
+      seed={{ source: 'scan', art: 'Zahlungsbefehl',
+              target: { object_id: order.object_id, part: inv.collect_part, field: 'money.collection', extra: {},
+                        label: 'Betreibung' } }}
+      onFiled={() => { onDone(); todoChanged(); }} />
   );
 }

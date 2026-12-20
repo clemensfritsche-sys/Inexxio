@@ -4334,12 +4334,12 @@ export interface components {
             payment: number;
             /**
              * Amount
-             * @description Der Betrag BRUTTO, grösser als 0 – Teilbetrag erlaubt; höchstens `card_refund_amount` (vorbelegt) und was diese Zahlung brachte.
+             * @description Der Betrag BRUTTO, grösser als 0 – Teilbetrag erlaubt; höchstens `events[].card_refund_left` dieser Zahlung (vorbelegt).
              */
             amount: string;
             /**
              * Key
-             * @description Der Schlüssel des Dialogs (8–64 Zeichen, Buchstaben, Ziffern, Bindestrich, z. B. eine UUID), gewählt beim Öffnen: derselbe Schlüssel noch einmal erstattet nie ein zweites Mal.
+             * @description Der Schlüssel des Dialogs (8–64 Zeichen, Buchstaben, Ziffern, Bindestrich, z. B. eine UUID), gewählt beim Öffnen: derselbe Schlüssel noch einmal erstattet nie ein zweites Mal; nach einer Abweisung einen neuen wählen.
              */
             key: string;
         };
@@ -5500,6 +5500,12 @@ export interface components {
             period: string;
             /** Gross */
             gross: string;
+            /**
+             * Minus
+             * @description Steht mit Minus da: eine Gutschrift mindert die Forderung, eine Rückzahlung geht hinaus (`money.MINUS`; nur die Anzeige, `gross` bleibt, wie er ist).
+             * @default false
+             */
+            minus: boolean;
             /** Method */
             method?: string | null;
             payer?: components["schemas"]["PartyOut"] | null;
@@ -5526,6 +5532,11 @@ export interface components {
              * @default false
              */
             can_card_refund: boolean;
+            /**
+             * Card Refund Left
+             * @description An einer Kartenzahlung: was sich von ihr höchstens erstatten lässt (bezahlt − ihre gebuchten und ausgelösten Erstattungen, nie mehr als der Beleg) – der vorbelegte Betrag.
+             */
+            card_refund_left?: string | null;
             /**
              * Card Pending
              * @description An einer Kartenzahlung: ausgelöste Erstattungen, die der Zahlungsdienst noch nicht gemeldet hat (brutto) – «wird gebucht».

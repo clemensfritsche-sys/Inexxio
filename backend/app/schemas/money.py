@@ -230,10 +230,11 @@ class CardRefundIn(BaseModel):
     payment: int = Field(description="Die Kartenzahlung, die erstattet wird: die Id des Geldereignisses "
                          "(`events[].id`, Weg `online`, `can_card_refund`).")
     amount: str = Field(max_length=20, description="Der Betrag BRUTTO, grösser als 0 – Teilbetrag erlaubt; "
-                        "höchstens `card_refund_amount` (vorbelegt) und was diese Zahlung brachte.")
+                        "höchstens `events[].card_refund_left` dieser Zahlung (vorbelegt).")
     key: str = Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9-]+$",
                      description="Der Schlüssel des Dialogs (8–64 Zeichen, Buchstaben, Ziffern, Bindestrich, z. B. "
-                     "eine UUID), gewählt beim Öffnen: derselbe Schlüssel noch einmal erstattet nie ein zweites Mal.")
+                     "eine UUID), gewählt beim Öffnen: derselbe Schlüssel noch einmal erstattet nie ein zweites Mal; nach einer Abweisung "
+                     "einen neuen wählen.")
 
 
 class InvoiceIn(PartIn):
@@ -364,6 +365,8 @@ class EventOut(BaseModel):
     period: date
     #: Brutto, mit dem Vorzeichen seiner Zeilen (eine Gegenbuchung negativ).
     gross: str
+    minus: bool = Field(False, description="Steht mit Minus da: eine Gutschrift mindert die Forderung, eine "
+                        "Rückzahlung geht hinaus (`money.MINUS`; nur die Anzeige, `gross` bleibt, wie er ist).")
     method: Optional[str] = None
     payer: Optional[PartyOut] = None
     reference: Optional[str] = None
@@ -377,6 +380,9 @@ class EventOut(BaseModel):
     #: Die Gutschrift: die Nummer ihrer Rechnung (E5a).
     credits: Optional[str] = None
     can_card_refund: bool = Field(False, description="An einer Kartenzahlung: «Mit Karte erstatten» geht.")
+    card_refund_left: Optional[str] = Field(None, description="An einer Kartenzahlung: was sich von ihr höchstens "
+                                            "erstatten lässt (bezahlt − ihre gebuchten und ausgelösten Erstattungen, "
+                                            "nie mehr als der Beleg) – der vorbelegte Betrag.")
     card_pending: Optional[str] = Field(None, description="An einer Kartenzahlung: ausgelöste Erstattungen, die "
                                         "der Zahlungsdienst noch nicht gemeldet hat (brutto) – «wird gebucht».")
 

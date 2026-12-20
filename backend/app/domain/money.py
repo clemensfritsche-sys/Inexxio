@@ -331,6 +331,10 @@ CREDIT, REFUND = "credit", "refund"
 SIGN: dict[str, int] = {INVOICE: 1, DEPOSIT: 1, PARTIAL: 1, FEE: 1, OVERPAYMENT: 1, REFUND: 1,
                         PAYMENT: -1, WRITEOFF: -1, CREDIT: -1}
 
+#: ►► **Was mit Minus dasteht** (Zeitlinie am Auftrag): eine Gutschrift mindert die Forderung, eine
+#: Rückzahlung geht hinaus. ◄◄ Nur die Anzeige – der Saldo rechnet mit ``SIGN``.
+MINUS: tuple[str, ...] = (CREDIT, REFUND)
+
 #: Was sich gegenbuchen lässt (eine Gegenbuchung nie – sie selbst wäre das Original; eine Gutschrift
 #: nie – falsch gutgeschrieben ist eine neue Rechnung, G7).
 REVERSIBLE: tuple[str, ...] = (PAYMENT, WRITEOFF, OVERPAYMENT, REFUND)

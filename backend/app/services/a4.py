@@ -195,7 +195,8 @@ class Doc:
     word: str
     number: str
     to: list[str]
-    #: Was im Feld rechts neben der Anschrift steht – ohne Nummer und Datum (die stehen im Kopf).
+    #: Was im Feld rechts neben der Anschrift steht – ohne Nummer und Datum (die stehen im Kopf); **reiner Text**,
+    #: die Vorlage setzt ihn maskiert ein (``escape``) – wer Angaben baut, maskiert nie selbst.
     facts: list[tuple[str, str]]
     #: Der Tag des Papiers – im Kopf jeder Seite neben der Nummer.
     day: str = ""
@@ -391,7 +392,7 @@ def _foot(sender: str | list[str], page: int, of: int) -> str:
 
 def _first_page(doc: Doc, pages: int, *, slip: bool = True) -> str:
     facts = _refs(doc.refs, bool(doc.facts)) + "".join(
-        f'<span class="lbl">{escape(a)}</span><span class="fact num">{b}</span>' for a, b in doc.facts)
+        f'<span class="lbl">{escape(a)}</span><span class="fact num">{escape(b)}</span>' for a, b in doc.facts)
     to = "<br>".join(escape(x) for x in doc.to if x)
     body = _letter(doc) if doc.letter or (doc.lead and not doc.lines) else _positions(doc)
     terms = ""

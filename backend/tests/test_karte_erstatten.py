@@ -14,6 +14,7 @@ Nie ins Netz: ``stripe.Refund.create`` ist nachgebildet. Je Regel die Gegenprobe
 
 from __future__ import annotations
 
+import uuid
 from decimal import Decimal
 
 import pytest
@@ -44,11 +45,13 @@ def refunds(monkeypatch):
     made: list[dict] = []
     by_key: dict[str, dict] = {}
 
+    run = uuid.uuid4().hex[:8]       # je Test eigene Kennungen – wie beim Dienst nie zweimal dieselbe
+
     def create(**kw):
         made.append(kw)
         key = kw.get("idempotency_key")
         if key not in by_key:
-            by_key[key] = {"id": f"re_erp_{len(by_key) + 1}", "object": "refund", "status": "pending",
+            by_key[key] = {"id": f"re_erp_{run}_{len(by_key) + 1}", "object": "refund", "status": "pending",
                            "amount": kw["amount"], "currency": "chf", "payment_intent": kw["payment_intent"]}
         return by_key[key]
     monkeypatch.setattr(stripe.Refund, "create", staticmethod(create))
@@ -64,10 +67,9 @@ def _overpaid(db, staff):
     return paper, voucher, second
 
 
-def _requested(db):
-    from sqlalchemy import text
-    return db.execute(text("SELECT payload FROM log WHERE event = 'money.refund_requested' ORDER BY id")
-                      ).scalars().all()
+def _requested(db, voucher):
+    """Die ausgelösten Erstattungen dieses Belegs (festgehalten in eigener Sitzung – darum je Beleg gelesen)."""
+    return payments.requested_refunds(db, voucher, waiting=False)
 
 
 # ---------------------------------------------------------------------------
@@ -83,7 +85,7 @@ def test_a_card_refund_asks_the_service_and_books_nothing(db, staff, ready, refu
     rid = stripe_pay.card_refund(db, staff, voucher, payment=second.id, amount=D("200.00"), key=KEY)
     [call] = refunds
     assert (call["payment_intent"], call["amount"]) == ("pi_test_2", 20000) and KEY in call["idempotency_key"]
-    [asked] = _requested(db)
+    [asked] = _requested(db, voucher)
     assert asked["refund"] == rid and asked["amount"] == "200.00" and asked["payment"] == second.id
     assert db.query(MoneyEvent).filter(MoneyEvent.kind == "refund").count() == 0
     view = payments.view(db, voucher, staff)
@@ -106,7 +108,7 @@ def test_the_same_dialog_never_refunds_twice(db, staff, ready, refunds):
     _, voucher, second = _overpaid(db, staff)
     rid = stripe_pay.card_refund(db, staff, voucher, payment=second.id, amount=D("400.00"), key=KEY)
     assert stripe_pay.card_refund(db, staff, voucher, payment=second.id, amount=D("400.00"), key=KEY) == rid
-    assert len(refunds) == 1 and len(_requested(db)) == 1
+    assert len(refunds) == 1 and len(_requested(db, voucher)) == 1
     with pytest.raises(Conflict) as e:
         stripe_pay.card_refund(db, staff, voucher, payment=second.id, amount=D("100.05"), key=KEY + "x")
     assert e.value.field == "amount" and "100.00" in e.value.detail and len(refunds) == 1
@@ -163,13 +165,19 @@ def test_a_refusal_of_the_service_is_a_german_sentence_at_the_amount(db, staff, 
     with pytest.raises(Conflict) as e:
         stripe_pay.card_refund(db, staff, voucher, payment=second.id, amount=D("100.00"), key=KEY)
     assert e.value.field == "amount" and e.value.detail == stripe_pay.STRIPE_REASONS["charge_disputed"]
-    assert "dispute" not in e.value.detail and _requested(db) == []
+    # Festgehalten war sie vor dem Dienst – abgewiesen wartet sie nicht mehr, die Obergrenze ist wieder frei.
+    assert len(_requested(db, voucher)) == 1 and payments.requested_refunds(db, voucher) == []
+    assert payments.card_refundable(db, voucher) == D("500.00")
+    # Derselbe Schlüssel noch einmal: der Dialog zieht nach einer Abweisung einen neuen – der alte gilt nicht mehr.
+    with pytest.raises(Conflict) as e:
+        stripe_pay.card_refund(db, staff, voucher, payment=second.id, amount=D("100.00"), key=KEY)
+    assert e.value.field == "key"
 
     def strange(**_kw):
         raise stripe.InvalidRequestError("Something odd.", "x", code="odd_thing")
     monkeypatch.setattr(stripe.Refund, "create", staticmethod(strange))
     with pytest.raises(Conflict) as e:
-        stripe_pay.card_refund(db, staff, voucher, payment=second.id, amount=D("100.00"), key=KEY)
+        stripe_pay.card_refund(db, staff, voucher, payment=second.id, amount=D("100.00"), key=KEY + "z")
     assert e.value.detail == stripe_pay.STRIPE_TROUBLE
 
 
@@ -182,7 +190,7 @@ def test_in_a_trial_run_nothing_goes_out_and_only_the_right_may(db, staff, ready
     clerk = new_person(db, "employee")
     with pytest.raises(Forbidden):
         stripe_pay.card_refund(db, clerk, voucher, payment=second.id, amount=D("100.00"), key=KEY)
-    assert refunds == [] and _requested(db) == []
+    assert refunds == [] and _requested(db, voucher) == []
 
 
 def test_a_failed_requested_refund_stops_waiting_once(db, staff, ready, refunds):
@@ -197,7 +205,8 @@ def test_a_failed_requested_refund_stops_waiting_once(db, staff, ready, refunds)
     assert _hook(db, failed) == "failed" and _hook(db, failed) == "failed"
     assert db.query(MoneyEvent).filter(MoneyEvent.kind == "refund").count() == 0
     assert payments.card_refundable(db, voucher) == D("500.00")
-    assert db.execute(text("SELECT count(*) FROM log WHERE event = 'money.refund_failed'")).scalar() == 1
+    assert db.execute(text("SELECT count(*) FROM log WHERE event = 'money.refund_failed' "
+                           "AND payload ->> 'voucher' = :v"), {"v": str(voucher.id)}).scalar() == 1
 
 
 def test_the_route_refunds_and_answers_the_whole_section(db, staff, ready, refunds, http):
