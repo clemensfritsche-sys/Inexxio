@@ -22,7 +22,11 @@ from app.services import address_book, offers, orders, record_labels, templates
 from app.services import money as beleg
 from app.services.objects import version_nr
 from tests.factories import party
-from tests.test_geld import db, line, make_order, staff  # noqa: F401 – Fixtures
+from tests import test_geld
+from tests.test_geld import line, make_order
+
+#: Die Fixtures von ``test_geld`` (das Haus, eine handelnde Admin-Person).
+db, staff = test_geld.db, test_geld.staff
 
 AT_END = {"end": {"invoice": "at_end"}}
 OFFER = {"money_before": "offer", "end": {"invoice": "at_end"}}
