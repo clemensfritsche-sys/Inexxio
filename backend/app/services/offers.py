@@ -703,6 +703,7 @@ def _offers_out(db: Session, voucher: Optional[Voucher]) -> list[dict[str, Any]]
         no = rejection_of(db, o)
         out.append({"number": objects.obj_nr(papers[o.document_id]),
                     "document_object_id": papers[o.document_id], "valid_until": o.valid_until,
+                    "doc_date": clock.local_day(o.created_at) if o.created_at else None,
                     "gross": cur.money(o.gross, voucher.currency), "state": state,
                     "why": None if state == "open" else money.OFFER_STATES[state],
                     "current": i == 0, "deposit_percent": o.deposit_percent,

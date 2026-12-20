@@ -18,6 +18,7 @@ import { GateLock } from '@/components/erp/gate-lock';
 import { ORDER_MONEY_PART, OrderMoney, useOrderMoney } from './order-money';
 import { Buyer } from './order-buyer';
 import { useOfferPaper } from './order-paper';
+import { openMoneyForm } from './order-form';
 import type { Order } from '@/types';
 
 /**
@@ -116,8 +117,8 @@ const MAIN_WORD = {
  * **Der eine Hauptknopf** (Zielbild 7.1 Nr. 4, R44) – nach der Stufe des Geldes (`next`): «Offerte
  * stellen» · «Zusage erfassen» · «Anzahlungsrechnung stellen» · «Rechnung stellen» (nie bei der
  * Verrechnung «Keine Rechnung», T7). Die Rechnung und die Anzahlung (mit der Anzahlung der Offerte) öffnen gleich die
- * Mail an die Partei; sonst – und wenn es noch nicht geht – führt er zum Abschnitt «Geld», wo Form
- * bzw. Schloss mit Satz stehen (der Satz auch hier im Hover).
+ * Mail an die Partei; sonst – und wenn es noch nicht geht – führt er zum Abschnitt «Geld» und öffnet
+ * dort unter «Als Nächstes» sein Formular bzw. zeigt das Schloss mit dem Satz (der Satz auch hier im Hover).
  */
 function MainButton({ order }: { order: Order }) {
   const money = useOrderMoney(order.object_id);
@@ -137,7 +138,12 @@ function MainButton({ order }: { order: Order }) {
     <button type="button" className="erp-actbtn erp-actbtn-main" style={{ height: 34 }}
       data-tip={direct ? 'Eine Mail an die Partei – mit «Freigeben und senden» bekommt das Papier seine Nummer'
         : !may ? why ?? undefined : undefined}
-      onClick={() => (direct ? direct() : jumpToPart(ORDER_MONEY_PART))}>
+      onClick={() => {
+        if (direct) return direct();
+        // Er springt in den Abschnitt «Geld» und öffnet dort das Formular seiner Stufe (geht es noch nicht: das Schloss).
+        jumpToPart(ORDER_MONEY_PART);
+        if (may) openMoneyForm(key);
+      }}>
       {MAIN_WORD[key]}
     </button>
   );

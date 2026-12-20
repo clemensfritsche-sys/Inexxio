@@ -206,6 +206,8 @@ def test_an_offer_is_a_paper_without_booking(db, staff):
     assert ref == 1
     view = beleg.view(db, order.object_id, staff)
     assert view["stage"] == "offered" and view["offers"][0]["state"] == "open"
+    # Ihr Tag in der Zeitlinie «Papiere und Zahlungen» (E5 Runde 2, C3): der Schweizer Tag der Freigabe.
+    assert view["offers"][0]["doc_date"] == clock.today()
     assert view["next"] == "accept"
     with pytest.raises(Invalid) as e:
         offers.release(db, staff, order.object_id, clock.today() - timedelta(days=1))

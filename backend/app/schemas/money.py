@@ -490,6 +490,8 @@ class OfferOut(BaseModel):
     """Eine Offerte des Belegs."""
     number: str = Field(description="Die Offertnummer (Objektnummer des Papiers).")
     document_object_id: int
+    doc_date: Optional[date] = Field(None, description="Der Tag, an dem sie gestellt wurde (Schweizer Tag) – "
+                                     "ihr Platz in der Zeitlinie «Papiere und Zahlungen».")
     valid_until: date
     gross: str = Field(description="Das Total brutto (Dezimalzahl, Punkt).")
     state: str = Field(description=f"Ob sie sich annehmen lässt: {_OFFER_STATES} – 'open' = ja.")

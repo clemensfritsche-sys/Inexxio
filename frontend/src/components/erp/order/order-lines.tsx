@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { Check, Plus, Trash2, TriangleAlert, Undo2 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
@@ -9,10 +9,12 @@ import { useAction } from '@/lib/use-action';
 import { useAutosaveValue } from '@/lib/use-autosave';
 import { MONEY_LINE_KINDS, MONEY_UNITS, ZERO_REASONS, lookup, type MoneyLineKind, type MoneyUnit, type ZeroReason } from '@/lib/vocab';
 import { Label, Segmented } from '@/components/erp/controls';
-import { ErrorText } from '@/components/erp/hints';
+import { ErrorText, Quiet } from '@/components/erp/hints';
 import { Amount } from '@/components/erp/ui/ledger';
 import { Field } from '@/components/form/field';
 import { SaveStatusIndicator } from '@/components/form/save-status';
+import { formatAmount } from '@/lib/utils';
+import { useMoneyForm } from './order-form';
 import type { MoneyLine, OrderMoney } from '@/types';
 
 /** Was eine Position in der Eingabe hält – alles als Text, wie getippt. */
@@ -79,7 +81,8 @@ function LineFields({ form, set, money, refusal, onEnter }: {
           options={UNITS.map((u) => ({ value: u, label: u }))} />
         {at('unit') && <ErrorText msg={at('unit')!} />}
       </div>
-      {codes.length > 0 && (
+      {/* Die Steuer nur, wenn es eine Wahl gibt (E5 Runde 2, C4) – sonst gilt der eine Code von selbst. */}
+      {codes.length > 1 && (
         <div>
           <Label>Steuer</Label>
           <Segmented value={codes.some((c) => c.code === form.tax_code) ? form.tax_code : codes[0].code}
@@ -105,7 +108,9 @@ function LineFields({ form, set, money, refusal, onEnter }: {
  * **Eine Position, die es gibt** – speichert selbst (Auto-Save, `PATCH …/lines/{id}`), ✕ entfernt sie.
  * Was der Server an ihr bemängelt (`problem`), steht darunter; die Antwort ist der ganze Abschnitt.
  */
-export function LineEditor({ order, line, money }: { order: number; line: MoneyLine; money: OrderMoney }) {
+function LineEditor({ order, line, money, onClose }: {
+  order: number; line: MoneyLine; money: OrderMoney; onClose: () => void;
+}) {
   const qc = useQueryClient();
   const [form, setForm] = useState<LineForm>(() => formOf(line));
   const [refusal, setRefusal] = useState<Refusal>(null);
@@ -118,16 +123,18 @@ export function LineEditor({ order, line, money }: { order: number; line: MoneyL
   });
   const remove = async () => {
     const res = await drop.run(() => api.dropOrderLine(order, line.id));
-    if (res) qc.setQueryData(qk.orderMoney(order), res);
+    if (res) { qc.setQueryData(qk.orderMoney(order), res); onClose(); }
   };
   return (
-    <div style={{ padding: '14px 0', borderBottom: '1px solid var(--border-1)', display: 'flex', flexDirection: 'column', gap: 10 }}>
+    <div style={{ padding: '12px 0 14px', borderBottom: '1px solid var(--border-1)', display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <span className="ix-micro is-quiet">Position {line.pos}</span>
         <SaveStatusIndicator status={status} errorMsg={errorMsg} />
         <span style={{ marginLeft: 'auto' }}><Amount value={line.net} currency={money.currency} /></span>
         <button type="button" className="erp-actbtn erp-actbtn-icon" aria-label="Position entfernen"
           data-tip="Position entfernen" disabled={drop.busy} onClick={() => void remove()}><Trash2 size={14} /></button>
+        <button type="button" className="erp-actbtn erp-actbtn-icon" aria-label="Fertig" data-tip="Fertig – gespeichert wird von selbst"
+          onClick={onClose}><Check size={14} /></button>
       </div>
       <LineFields form={form} set={(p) => setForm((f) => ({ ...f, ...p }))} money={money} refusal={refusal} />
       {line.problem && <p style={{ margin: 0, fontSize: 13, color: 'var(--warning)' }}>{line.problem}</p>}
@@ -137,7 +144,7 @@ export function LineEditor({ order, line, money }: { order: number; line: MoneyL
 }
 
 /** **Eine Position dazu** – sie entsteht mit «Hinzufügen» (oder Enter), danach speichert sie selbst. */
-export function NewLine({ order, money }: { order: number; money: OrderMoney }) {
+function NewLine({ order, money, onClose }: { order: number; money: OrderMoney; onClose: () => void }) {
   const qc = useQueryClient();
   const [form, setForm] = useState<LineForm>(EMPTY);
   const [refusal, setRefusal] = useState<Refusal>(null);
@@ -145,18 +152,83 @@ export function NewLine({ order, money }: { order: number; money: OrderMoney }) 
   const add = async () => {
     setRefusal(null);
     const res = await run(() => api.addOrderLine(order, bodyOf(form, money)), (e) => setRefusal(refusalOf(e)));
-    if (res) { qc.setQueryData(qk.orderMoney(order), res); setForm({ ...EMPTY, kind: form.kind }); }
+    if (res) { qc.setQueryData(qk.orderMoney(order), res); onClose(); }
   };
   return (
-    <div style={{ padding: '14px 0', display: 'flex', flexDirection: 'column', gap: 10 }}>
+    <div style={{ padding: '12px 0 14px', borderBottom: '1px solid var(--border-1)', display: 'flex', flexDirection: 'column', gap: 10 }}>
       <span className="ix-micro is-quiet">Neue Position</span>
       <LineFields form={form} set={(p) => setForm((f) => ({ ...f, ...p }))} money={money} refusal={refusal}
         onEnter={() => void add()} />
-      <div>
-        <button type="button" className="erp-actbtn" disabled={busy} onClick={() => void add()}>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button type="button" className="erp-actbtn erp-actbtn-neutral" disabled={busy} onClick={() => void add()}>
           <Plus size={14} /> Hinzufügen
         </button>
+        <button type="button" className="erp-actbtn" onClick={onClose}><Undo2 size={14} /> Zurück</button>
       </div>
     </div>
   );
+}
+
+/**
+ * ►►► **Die Positionen** (E5 Runde 2, C4) – eine Zeile je Position; ein Klick öffnet den Editor nur für
+ * diese (Auto-Save), «+ Position» ist selbst eine Zeile. Nach der Zusage bzw. der ersten Rechnung
+ * (`may_edit` aus) ändern sie sich nicht mehr und stehen zugeklappt als eine Zeile. Die Steuer steht an
+ * der Zeile nur, wenn der Auftrag mehr als einen Satz hat. ◄◄◄
+ */
+export function LineList({ order, money }: { order: number; money: OrderMoney }) {
+  const form = useMoneyForm();
+  const [shown, setShown] = useState(money.may_edit);
+  const editing = form.open?.key.startsWith('line:') ? form.open.key.slice(5) : null;
+  const close = () => form.close();
+  const rates = money.split.length > 1;
+  const cur = money.currency;
+  const head = (
+    <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+      <span className="ix-micro is-quiet">Positionen</span>
+      {!money.may_edit && money.lines.length > 0 && (
+        <button type="button" className="erp-linkbtn" aria-expanded={shown} onClick={() => setShown((v) => !v)}>
+          {shown ? 'zuklappen' : `${money.lines.length} ${money.lines.length === 1 ? 'Position' : 'Positionen'} zeigen`}
+        </button>
+      )}
+    </div>
+  );
+  if (!money.may_edit && !shown) return head;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column' }}>
+      {head}
+      <div style={{ borderTop: '1px solid var(--border-1)', marginTop: 4 }}>
+        {money.lines.map((l) => (money.may_edit && editing === String(l.id)
+          ? <LineEditor key={l.id} order={order} line={l} money={money} onClose={close} />
+          : <LineRow key={l.id} line={l} currency={cur} rates={rates}
+              onOpen={money.may_edit ? () => form.show(`line:${l.id}`, 'row') : undefined} />))}
+        {money.may_edit && (editing === 'new'
+          ? <NewLine order={order} money={money} onClose={close} />
+          : (
+            <button type="button" className="erp-line-add" onClick={() => form.show('line:new', 'row')}>
+              <Plus size={14} aria-hidden /> Position
+            </button>
+          ))}
+      </div>
+    </div>
+  );
+}
+
+/** Eine Position als Zeile – Bezeichnung, Menge × Preis (die Steuer nur bei mehreren Sätzen), Betrag. */
+function LineRow({ line: l, currency, rates, onOpen }: {
+  line: MoneyLine; currency: string; rates: boolean; onOpen?: () => void;
+}) {
+  const zero = l.zero_reason ? ` · ${lookup(ZERO_REASONS, l.zero_reason) ?? l.zero_reason}` : '';
+  const body = (
+    <>
+      <span className="erp-line-text">
+        <span style={{ color: 'var(--fg-3)', marginRight: 8 }} className="ix-tnum">{l.pos}</span>{l.text || <Quiet>ohne Bezeichnung</Quiet>}
+        <span className="erp-line-meta ix-tnum">{l.quantity} {l.unit} × {formatAmount(l.price)}{rates ? ` · ${l.tax_word}` : ''}{zero}</span>
+        {l.problem && <span className="erp-line-problem"><TriangleAlert size={12} aria-hidden /> {l.problem}</span>}
+      </span>
+      <Amount value={l.net} currency={currency} />
+    </>
+  );
+  return onOpen
+    ? <button type="button" className="erp-line" onClick={onOpen} data-tip="Ändern">{body}</button>
+    : <div className="erp-line">{body}</div>;
 }

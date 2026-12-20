@@ -7275,6 +7275,11 @@ export interface components {
             /** Document Object Id */
             document_object_id: number;
             /**
+             * Doc Date
+             * @description Der Tag, an dem sie gestellt wurde (Schweizer Tag) – ihr Platz in der Zeitlinie «Papiere und Zahlungen».
+             */
+            doc_date?: string | null;
+            /**
              * Valid Until
              * Format: date
              */

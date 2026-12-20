@@ -1,25 +1,23 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import {
-  Ban, Check, CircleDollarSign, Eye, FilePlus, FileSignature, HandCoins, Handshake, House, Layers, Send, UserRound,
+  Ban, Eye, FilePlus, Handshake, House, Send, Undo2, UserRound,
   type LucideIcon,
 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
-import { day, dayWritten, today } from '@/lib/when';
+import { dayWritten, today } from '@/lib/when';
 import { formatAmount } from '@/lib/utils';
 import { ACCEPT_WAYS, OWNERSHIP, type Ownership } from '@/lib/vocab';
 import { PAPER_WORDS } from '@/lib/mail-draft';
 import { Label, Segmented } from '@/components/erp/controls';
-import { StatusDot } from '@/components/erp/fields';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { GateLock } from '@/components/erp/gate-lock';
 import { ObjectSelect } from '@/components/erp/object-select';
-import { ObjId } from '@/components/erp/obj-id';
-import { Amount, LedgerRow } from '@/components/erp/ui/ledger';
+import { Amount } from '@/components/erp/ui/ledger';
 import { DraftSheet, Sheet } from '@/components/erp/document-draft';
 import { Paper } from '@/components/beleg/paper';
 import { DayField, Field } from '@/components/form/field';
@@ -27,12 +25,11 @@ import { ServiceDate, serviceBody, useOfferPaper, type Service } from './order-p
 import type { Order, OrderMoney as Money } from '@/types';
 
 /**
- * ►►► **Offerte, Zusage, Anzahlung und Teil am Abschnitt «Geld»** (E4, `docs/konzept/neubau/
- * e4-offerte-schluss.md` «Was man sieht»). ◄◄◄ Oben die Stufen als Leiste (Offerte · Zusage ·
- * Rechnungen), darunter EIN Hauptknopf nach `MoneyOut.next` – «Offerte stellen» → «Zusage erfassen»
- * → «Anzahlungsrechnung stellen» → «Rechnung stellen» (`order-money.Issue`). «Teilrechnung» und eine
- * Anzahlung von Hand sind leise Knöpfe; was nicht geht, sagt seinen Grund im Hover (`why_*`). Die
- * Oberfläche baut keine Regel nach: jede Antwort ist der ganze Abschnitt.
+ * ►►► **Die Formulare der Papiere am Abschnitt «Geld»** (E4, `docs/konzept/neubau/e4-offerte-schluss.md`;
+ * Aufbau E5 Runde 2 C). ◄◄◄ Offerte (mit «gültig bis» und der Anzahlung), Zusage, Ablehnung, Anzahlungs-
+ * und Teilrechnung, Rechnung – geöffnet aus «Als Nächstes» (`order-next`), je mit «Zurück»; die drei Knöpfe
+ * eines Papiers (`PaperButtons`: per Mail – der eine schwarze –, Vorschau, ohne Mail) und die Eigentumswahl.
+ * Die Oberfläche baut keine Regel nach: jede Antwort ist der ganze Abschnitt.
  */
 
 /** Eine Abweisung des Servers und ihr Feld – sie steht dort, nicht oben. */
@@ -47,109 +44,11 @@ const OFFER_DAYS = 30;
 const VALID_DAYS = [14, 30, 60] as const;
 
 /** Verlangt die Fassung eine Offerte (Verrechnung «Offerte → …», D1)? */
-const needsOffer = (money: Money) => money.billing === 'offer' || money.billing === 'deposit';
+export const needsOffer = (money: Money) => money.billing === 'offer' || money.billing === 'deposit';
 
 const ROW = { display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' } as const;
-const FORM = { display: 'flex', flexDirection: 'column', gap: 12, padding: '12px 0', borderTop: '1px solid var(--border-1)' } as const;
+const FORM = { display: 'flex', flexDirection: 'column', gap: 12 } as const;
 const GRID = { display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', maxWidth: 400 } as const;
-
-// ─── Die Stufen ──────────────────────────────────────────────────────────────
-
-/** Gilt die Stufe des Belegs mit Offerte? Sonst gibt es keine Leiste (Verrechnung ohne Offerte, keine gestellt). */
-export function withOffer(money: Money): boolean {
-  return needsOffer(money) || !!money.offers?.length || !!money.acceptance;
-}
-
-/**
- * **Die Stufen als Leiste** – Offerte · Zusage · Rechnungen; erledigt mit Haken, die laufende mit dem
- * leisen Akzent, darunter je ein kurzer Satz (Nummer, wer zusagte, wie viele Rechnungen).
- */
-export function MoneyStages({ money }: { money: Money }) {
-  const latest = money.offers?.find((o) => o.current);
-  const yes = money.acceptance;
-  const bills = money.invoices.length;
-  const final = money.stage === 'invoiced';
-  const steps: { word: string; done: boolean; now: boolean; said: string }[] = [
-    { word: 'Offerte', done: !!yes || money.stage === 'offered', now: money.stage === 'draft',
-      said: latest ? `${latest.number}${latest.state === 'open' ? ` · bis ${day(latest.valid_until)}` : ''}` : 'noch keine' },
-    { word: 'Zusage', done: !!yes, now: money.stage === 'offered',
-      said: yes ? `${yes.name} · ${day(yes.at)}` : 'ausstehend' },
-    { word: 'Rechnungen', done: final, now: money.stage === 'accepted',
-      said: final ? 'verrechnet' : bills ? `${bills} gestellt` : 'noch keine' },
-  ];
-  return (
-    <ol className="erp-stages" aria-label="Stufen">
-      {steps.map((s) => (
-        <li key={s.word} data-done={s.done || undefined} data-now={(!s.done && s.now) || undefined}>
-          <span className="erp-stage-mark" aria-hidden>{s.done ? <Check size={12} strokeWidth={3} /> : null}</span>
-          <span className="erp-stage-word">{s.word}</span>
-          <span className="erp-stage-said ix-tnum">{s.said}</span>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-// ─── Offerten und Zusage ─────────────────────────────────────────────────────
-
-/** Der Zustand einer Offerte als Punkt und kurzes Wort – der Satz dazu im Hover (`why`). */
-const OFFER_STATE: Record<string, { word: string; color: string }> = {
-  open: { word: 'gilt', color: 'var(--warning)' },
-  accepted: { word: 'angenommen', color: 'var(--success)' },
-  rejected: { word: 'abgelehnt', color: 'var(--danger)' },
-  superseded: { word: 'ersetzt', color: 'var(--fg-4)' },
-  changed: { word: 'gilt nicht mehr', color: 'var(--danger)' },
-  expired: { word: 'abgelaufen', color: 'var(--danger)' },
-  cancelled: { word: 'storniert', color: 'var(--fg-4)' },
-};
-
-/** **Die Offerten** – jüngste zuerst, je mit Zustand und Papier; darunter die Zusage. */
-export function OfferList({ money }: { money: Money }) {
-  const offers = money.offers ?? [];
-  const yes = money.acceptance;
-  if (!offers.length && !yes) return null;
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      {offers.map((o) => {
-        const st = OFFER_STATE[o.state] ?? { word: o.state, color: 'var(--fg-3)' };
-        return (
-          <div key={o.number} data-tip={o.why ?? undefined}>
-            <LedgerRow
-              ident={<>Offerte <ObjId value={o.document_object_id} mono={false} /></>}
-              // Der Zustand schrumpft nie (Platz des Datums); «gültig bis» gibt am Handy zuerst nach.
-              meta={`gültig bis ${day(o.valid_until)}${o.deposit ? ` · Anzahlung ${money.currency} ${formatAmount(o.deposit)}` : ''}`}
-              date={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <StatusDot color={st.color} />{st.word}</span>}
-              amount={<span style={o.current ? undefined : { color: 'var(--fg-4)' }}>
-                <Amount value={o.gross} currency={money.currency} /></span>} />
-          </div>
-        );
-      })}
-      {offers.filter((o) => o.rejection).map((o) => (
-        <div key={`r${o.number}`} style={{ fontSize: 13, color: 'var(--fg-2)' }}>
-          <Ban size={15} style={{ color: 'var(--danger)', display: 'inline', verticalAlign: '-2px', marginRight: 8 }} aria-hidden />
-          Abgelehnt von <strong style={{ color: 'var(--fg-1)' }}>{o.rejection!.name}</strong> am {day(o.rejection!.at)}
-          {' '}{o.rejection!.via_word} · Offerte {o.number}{o.rejection!.words ? ` · ${o.rejection!.words}` : ''}
-        </div>
-      ))}
-      {yes && (
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap', fontSize: 13, color: 'var(--fg-2)' }}>
-          <span style={{ flex: '1 1 0', minWidth: 0 }}>
-            <Handshake size={15} style={{ color: 'var(--success)', display: 'inline', verticalAlign: '-2px', marginRight: 8 }} aria-hidden />
-            Angenommen von <strong style={{ color: 'var(--fg-1)' }}>{yes.name}</strong> am {day(yes.at)} {yes.via_word}
-            {' '}· Offerte {yes.offer}</span>
-          {yes.document_object_id != null && <ObjId value={yes.document_object_id} label="Beleg" mono={false} />}
-          {/* Welche AGB galten: die Fassung, die die angenommene Offerte nannte (Inhaber 20.12.2026). */}
-          {yes.agb_object_id != null && (
-            <span data-tip="Die AGB, die die angenommene Offerte nannte">
-              <ObjId value={yes.agb_object_id} label={`AGB vom ${day(yes.agb_valid_from)}`} mono={false} />
-            </span>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
 
 // ─── Eigentum ────────────────────────────────────────────────────────────────
 
@@ -196,94 +95,39 @@ export function OwnershipChoice({ order, money }: { order: number; money: Money 
   );
 }
 
-// ─── Der Hauptknopf je Stufe und die leisen Knöpfe ───────────────────────────
-
-type Open = 'offer' | 'accept' | 'reject' | 'deposit' | 'partial' | null;
-
-/**
- * **Was als Nächstes kommt** – nach `next`: «Offerte stellen» (mit «gültig bis»), «Zusage erfassen»,
- * «Anzahlungsrechnung stellen» (vorbelegt mit der Anzahlung der Offerte), dazu «Ablehnung erfassen» (D5). «Rechnung stellen» baut
- * `order-money.Issue` und kommt als `invoice` herein – verdeckt, solange ein anderes Papier offen ist. Daneben leise: «Neue Offerte», «Anzahlung», «Teilrechnung» – nur solange der
- * Beleg nicht verrechnet ist; was nicht geht, sagt im Hover warum.
- */
-export function OfferSteps({ order, money, invoice }: { order: Order; money: Money; invoice?: ReactNode }) {
-  const [open, setOpen] = useState<Open>(null);
-  const next = money.next ?? null;
-  // Der Hauptknopf steht immer offen da (ausser «Zusage erfassen» – erst die Offerte nennen).
-  const main: Open = next === 'offer' || next === 'deposit' ? next : null;
-  const shown: Open = open ?? main;
-  const toggle = (o: Exclude<Open, null>) => setOpen((now) => (now === o ? null : o));
-  const final = money.stage === 'invoiced';
-  const latest = money.offers?.find((o) => o.current);
-  // Die Fassung verlangt eine Offerte, sie geht aber noch nicht (`next` leer): das Schloss mit dem Satz.
-  const offerLock = !final && !money.acceptance && !money.may_offer && needsOffer(money)
-    && (next === 'offer' || next == null) ? money.why_offer ?? null : null;
-  const quiet = (o: 'offer' | 'deposit' | 'partial', label: string, Icon: LucideIcon, may: boolean, why?: string | null) => (
-    <span data-tip={may ? undefined : why ?? undefined} className="inline-flex">
-      <button type="button" className="erp-actbtn" aria-pressed={shown === o} disabled={!may} onClick={() => toggle(o)}>
-        <Icon size={14} /> {label}</button>
-    </span>
-  );
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      {next === 'accept' && latest && (
-        <div style={ROW}>
-          <Quiet>Wartet auf die Zusage zur Offerte {latest.number} – gültig bis {day(latest.valid_until)}.</Quiet>
-          {money.may_accept && (
-            <button type="button" className="erp-actbtn erp-actbtn-main" aria-pressed={shown === 'accept'}
-              onClick={() => toggle('accept')}><FileSignature size={14} /> Zusage erfassen</button>
-          )}
-          {money.may_reject && (
-            <button type="button" className="erp-actbtn" aria-pressed={shown === 'reject'}
-              onClick={() => toggle('reject')}><Ban size={14} /> Ablehnung erfassen</button>
-          )}
-        </div>
-      )}
-      {offerLock && <GateLock sentence={offerLock} />}
-      {!final && money.lines.length > 0 && (
-        <div style={ROW}>
-          {next !== 'offer' && !money.acceptance && !offerLock && quiet('offer', money.offers?.length ? 'Neue Offerte' : 'Offerte',
-            Layers, money.may_offer, money.why_offer)}
-          {next !== 'deposit' && quiet('deposit', 'Anzahlung', HandCoins, money.may_deposit, money.why_deposit)}
-          {quiet('partial', PAPER_WORDS.partial, CircleDollarSign, money.may_partial, money.why_partial)}
-        </div>
-      )}
-      {shown === 'offer' && money.may_offer && <OfferForm order={order} money={money} main={main === 'offer'} />}
-      {shown === 'accept' && money.may_accept && <AcceptForm order={order} onDone={() => setOpen(null)} />}
-      {shown === 'reject' && money.may_reject && <RejectForm order={order} money={money} onDone={() => setOpen(null)} />}
-      {shown === 'deposit' && money.may_deposit && <PartForm order={order} money={money} kind="deposit" main={main === 'deposit'} />}
-      {shown === 'partial' && money.may_partial && <PartForm order={order} money={money} kind="partial" main={false} />}
-      {/* Die Schlussrechnung steht da, solange kein anderes Papier offen ist – nie zwei Formulare übereinander. */}
-      {shown == null && invoice}
-    </div>
-  );
-}
-
-/** Die drei Knöpfe eines Papiers: per Mail stellen (der eine rote, sonst schwarz), Vorschau, ohne Mail.
+/** **Die Knöpfe eines Papiers**: per Mail stellen (der eine schwarze Knopf), Vorschau, ohne Mail, Zurück.
+ *  Rot gibt es hier nicht – auch nicht für «Endgültig …» (rot ist nur der Kopf des Auftrags, E5 Runde 2 C2).
  *  `send` · `issue` · `sure` ersetzen die Wörter (Gutschrift «freigeben», Storno «stornieren»). */
-export function PaperButtons({ word, main, busy, onMail, onLook, onIssue, send, issue, sure: sureWord }: {
-  word: string; main: boolean; busy: boolean;
+export function PaperButtons({ word, busy, onMail, onLook, onIssue, onBack, send, issue, sure: sureWord }: {
+  word: string; busy: boolean;
   /** Ohne `onMail` kein Senden – es entsteht kein Papier, das in eine Mail gehörte. */
-  onMail?: () => void; onLook: () => void; onIssue: () => void;
+  onMail?: () => void; onLook: () => void; onIssue: () => void; onBack?: () => void;
   send?: string; issue?: string; sure?: string;
 }) {
   const [sure, setSure] = useState(false);
   return (
     <div style={ROW}>
       {onMail && (
-        <button type="button" className={`erp-actbtn ${main ? 'erp-actbtn-main' : 'erp-actbtn-primary'}`} onClick={onMail}
+        <button type="button" className="erp-actbtn erp-actbtn-primary" onClick={onMail}
           disabled={busy} data-tip={`Eine Mail an die Partei – mit «Freigeben und senden» bekommt die ${word} ihre Nummer`}>
           <Send size={14} /> {send ?? `${word} stellen`}</button>
       )}
-      <button type="button" className="erp-actbtn" disabled={busy} onClick={onLook}
+      <button type="button" className="erp-actbtn erp-actbtn-neutral" disabled={busy} onClick={onLook}
         data-tip="Das Papier, wie es freigegeben würde – ohne Nummer"><Eye size={14} /> Vorschau</button>
       {!sure
-        ? <button type="button" className="erp-actbtn" onClick={() => setSure(true)}
-            data-tip="Nummer und Papier – ohne Mail; endgültig">{issue ?? 'Ohne Mail stellen'}</button>
-        : <button type="button" className="erp-actbtn" disabled={busy} onClick={() => { setSure(false); onIssue(); }}
-            style={{ color: 'var(--danger)' }}>{sureWord ?? 'Endgültig stellen – Nummer ziehen'}</button>}
+        ? <button type="button" className={`erp-actbtn ${onMail ? 'erp-actbtn-neutral' : 'erp-actbtn-primary'}`}
+            onClick={() => setSure(true)} data-tip="Nummer und Papier – ohne Mail; endgültig">{issue ?? 'Ohne Mail stellen'}</button>
+        : <button type="button" className="erp-actbtn erp-actbtn-neutral" disabled={busy}
+            onClick={() => { setSure(false); onIssue(); }} style={{ borderColor: 'var(--fg-1)' }}>
+            {sureWord ?? 'Endgültig stellen – Nummer ziehen'}</button>}
+      {onBack && <BackButton onClick={onBack} />}
     </div>
   );
+}
+
+/** **«Zurück»** – jedes Formular hat es; es schliesst nur das Formular. */
+export function BackButton({ onClick }: { onClick: () => void }) {
+  return <button type="button" className="erp-actbtn" onClick={onClick}><Undo2 size={14} /> Zurück</button>;
 }
 
 /** Das Papier ohne Nummer im Blatt über der Seite – beim Storno alle seine Papiere untereinander. */
@@ -303,7 +147,7 @@ export function PreviewSheet({ word, html, onClose }: { word: string; html: stri
  * bei der Verrechnung mit Anzahlung die Anzahlung (D4: vorbelegt mit dem Anteil der Fassung, wahlweise ein
  * Betrag); Vorschau, per Mail oder ohne.
  */
-function OfferForm({ order, money, main }: { order: Order; money: Money; main: boolean }) {
+export function OfferForm({ order, money, onDone }: { order: Order; money: Money; onDone: () => void }) {
   const qc = useQueryClient();
   const [until, setUntil] = useState(() => inDays(OFFER_DAYS));
   const deposit = useDepositShare(money.billing === 'deposit' ? money.offer_deposit_percent ?? null : null, null);
@@ -323,7 +167,7 @@ function OfferForm({ order, money, main }: { order: Order; money: Money; main: b
   const issue = async () => {
     setRefusal(null);
     const res = await run(() => api.issueOffer(order.object_id, body), fail);
-    if (res) qc.setQueryData(qk.orderMoney(order.object_id), res);
+    if (res) { qc.setQueryData(qk.orderMoney(order.object_id), res); onDone(); }
   };
   const own = ['valid_until', 'deposit_percent', 'deposit_amount'];
   return (
@@ -336,7 +180,7 @@ function OfferForm({ order, money, main }: { order: Order; money: Money; main: b
         </div>
         <div style={ROW} role="group" aria-label="Gültig für">
           {VALID_DAYS.map((n) => (
-            <button key={n} type="button" className="erp-actbtn" aria-pressed={until === inDays(n)}
+            <button key={n} type="button" className="erp-actbtn erp-actbtn-neutral" aria-pressed={until === inDays(n)}
               onClick={() => setUntil(inDays(n))}>{n} Tage</button>
           ))}
         </div>
@@ -347,7 +191,7 @@ function OfferForm({ order, money, main }: { order: Order; money: Money; main: b
           percentField="deposit_percent" amountField="deposit_amount"
           info={money.offer_deposit_percent != null ? `Aus der Fassung: ${money.offer_deposit_percent} %.` : undefined} />
       )}
-      <PaperButtons word={PAPER_WORDS.offer} main={main} busy={busy}
+      <PaperButtons word={PAPER_WORDS.offer} busy={busy} onBack={onDone}
         onMail={() => mail({ paper: 'offer', valid_until: until, percent: share.percent, amount: share.amount })}
         onLook={() => void look()} onIssue={() => void issue()} />
       {refusal && !own.includes(refusal.field ?? '') && <ErrorText msg={refusal.msg} />}
@@ -395,7 +239,7 @@ const REJECT_ORDER = ['price', 'date', 'competitor', 'postponed', 'other'];
  * **Ablehnung erfassen** (D5) – wer (vorbelegt die Partei), wie (Mail · Telefon · Brief · vor Ort), der
  * Grund freiwillig (die Gründe vom Server) und ein Satz dazu. Genau einmal je Offerte; der Auftrag bleibt.
  */
-function RejectForm({ order, money, onDone }: { order: Order; money: Money; onDone: () => void }) {
+export function RejectForm({ order, money, onDone }: { order: Order; money: Money; onDone: () => void }) {
   const qc = useQueryClient();
   const [name, setName] = useState(order.party.name ?? '');
   const [via, setVia] = useState<string>('');
@@ -431,7 +275,7 @@ function RejectForm({ order, money, onDone }: { order: Order; money: Money; onDo
       <div style={ROW}>
         <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy || !name.trim() || !via}
           onClick={() => void save()}><Ban size={14} /> Ablehnung festhalten</button>
-        <button type="button" className="erp-actbtn" onClick={onDone}>Zurück</button>
+        <BackButton onClick={onDone} />
       </div>
     </div>
   );
@@ -452,7 +296,7 @@ const findDocuments = (q: string): Promise<Choice[]> => api.getDocuments(q, 20)
  * **Zusage erfassen** – wer (Name vorbelegt mit der Partei, die Person dazu), wie (Mail · Telefon ·
  * Brief · vor Ort, nichts vorbelegt) und optional das Dokument, das sie belegt. Genau einmal.
  */
-function AcceptForm({ order, onDone }: { order: Order; onDone: () => void }) {
+export function AcceptForm({ order, onDone }: { order: Order; onDone: () => void }) {
   const qc = useQueryClient();
   const party = order.party;
   const [name, setName] = useState(party.name ?? '');
@@ -506,7 +350,7 @@ function AcceptForm({ order, onDone }: { order: Order; onDone: () => void }) {
       <div style={ROW}>
         <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy || !name.trim() || !via}
           onClick={() => void save()}><Handshake size={14} /> Zusage festhalten</button>
-        <button type="button" className="erp-actbtn" onClick={onDone}>Zurück</button>
+        <BackButton onClick={onDone} />
       </div>
       {drafting && (
         <DraftSheet seed={{ refs: [{ object_id: order.object_id, label: `Auftrag ${order.object_id}` }] }}
@@ -524,8 +368,8 @@ const SHARE = [{ value: 'percent', label: 'Prozent' }, { value: 'amount', label:
  * Anzahlung vorbelegt mit der Anzahlung der angenommenen Offerte (D4); die Teilrechnung nennt ihren Leistungszeitraum.
  * Was noch zu stellen ist, steht dabei (`billable`).
  */
-function PartForm({ order, money, kind, main }: {
-  order: Order; money: Money; kind: 'deposit' | 'partial'; main: boolean;
+export function PartForm({ order, money, kind, onDone }: {
+  order: Order; money: Money; kind: 'deposit' | 'partial'; onDone: () => void;
 }) {
   const qc = useQueryClient();
   // Die Anzahlung übernimmt die der angenommenen Offerte (D4) – Prozent oder Betrag, änderbar.
@@ -550,7 +394,7 @@ function PartForm({ order, money, kind, main }: {
     setRefusal(null);
     // Die Antwort ist die Rechnung; der Abschnitt lädt nach (`feed.TOUCHES`).
     const res = await run(() => api.issuePart(order.object_id, kind, body), fail);
-    if (res) void qc.invalidateQueries({ queryKey: qk.orderMoney(order.object_id) });
+    if (res) { void qc.invalidateQueries({ queryKey: qk.orderMoney(order.object_id) }); onDone(); }
   };
   return (
     <div style={FORM}>
@@ -565,13 +409,44 @@ function PartForm({ order, money, kind, main }: {
         info={preset != null || amountPreset != null ? 'Aus der Offerte.' : undefined}
         amountInfo={`Höchstens ${money.currency} ${formatAmount(money.billable)}; verteilt nach den Sätzen.`} />
       {kind === 'partial' && <ServiceDate service={service} setService={setService} />}
-      {empty ? <Quiet>Zuerst den Anteil angeben.</Quiet> : (
-        <PaperButtons word={word} main={main} busy={busy}
+      {empty ? <div style={ROW}><Quiet>Zuerst den Anteil angeben.</Quiet><BackButton onClick={onDone} /></div> : (
+        <PaperButtons word={word} busy={busy} onBack={onDone}
           onMail={() => mail({ paper: kind, ...share, ...(kind === 'partial' ? service : {}) })}
           onLook={() => void look()} onIssue={() => void issue()} />
       )}
       {refusal && !['percent', 'amount'].includes(refusal.field ?? '') && <ErrorText msg={refusal.msg} />}
       {paper !== null && <PreviewSheet word={word} html={paper} onClose={() => setPaper(null)} />}
+    </div>
+  );
+}
+
+/**
+ * **Rechnung stellen** – Leistungsdatum oder Zeitraum, «Vorschau» (das Papier ohne Nummer), «Rechnung
+ * stellen» (die Mail an die Partei, «Freigeben und senden») und – ohne Mail – «Ohne Mail stellen».
+ * Geht es nicht, steht nur das Schloss mit dem Satz des Servers.
+ */
+export function IssueForm({ order, money, onDone }: { order: Order; money: Money; onDone: () => void }) {
+  const [service, setService] = useState<Service>({ service_from: '', service_to: '' });
+  const [paper, setPaper] = useState<string | null>(null);
+  const { busy, error, run } = useAction('Nicht gestellt.');
+  const offer = useOfferPaper(order);
+  if (!money.may_issue) return <GateLock sentence={money.why ?? ''} />;
+  const look = async () => {
+    const res = await run(() => api.invoicePreview(order.object_id, serviceBody(service)));
+    if (res) setPaper(res.html);
+  };
+  const issue = async () => {
+    // Die Antwort lädt den Auftrag nach (`feed.TOUCHES`): danach steht die Rechnung da.
+    const res = await run(() => api.issueInvoice(order.object_id, serviceBody(service)));
+    if (res) onDone();
+  };
+  return (
+    <div style={FORM}>
+      <ServiceDate service={service} setService={setService} />
+      <PaperButtons word={PAPER_WORDS.invoice} busy={busy} onBack={onDone}
+        onMail={() => offer(service)} onLook={() => void look()} onIssue={() => void issue()} />
+      {error && <ErrorText msg={error} />}
+      {paper !== null && <PreviewSheet word={PAPER_WORDS.invoice} html={paper} onClose={() => setPaper(null)} />}
     </div>
   );
 }

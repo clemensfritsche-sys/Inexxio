@@ -17621,6 +17621,19 @@
             "type": "integer",
             "title": "Document Object Id"
           },
+          "doc_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doc Date",
+            "description": "Der Tag, an dem sie gestellt wurde (Schweizer Tag) – ihr Platz in der Zeitlinie «Papiere und Zahlungen»."
+          },
           "valid_until": {
             "type": "string",
             "format": "date",
