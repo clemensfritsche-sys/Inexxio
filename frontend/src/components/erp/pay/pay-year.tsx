@@ -29,6 +29,7 @@ import { NOTHING, day, today } from '@/lib/when';
 import type { TodoItem } from '@/types';
 import { Pill, Sect } from '../time/time-ui';
 import { DocLink, FactLine, rejection } from './pay-ui';
+import { SEP } from '@/lib/words';
 
 type Paper = Awaited<ReturnType<typeof api.payYearList>>;
 type Data = Record<string, unknown>;
@@ -110,7 +111,7 @@ function Digits({ data }: { data: Data }) {
       ))}
       {remarks.length > 0 && (
         <div style={{ display: 'grid', gap: 2 }}>
-          <span className="ix-micro">15 · Bemerkungen</span>
+          <span className="ix-micro">15. Bemerkungen</span>
           {remarks.map((r) => <span key={r} style={{ fontSize: 12.5, color: 'var(--fg-2)' }}>{r}</span>)}
         </div>
       )}
@@ -179,10 +180,10 @@ const KINDS: { value: Kind; label: string; word: string; info: string }[] = [
 /** Eine Person in einer Liste – Name mit Nummer, darunter die Spalten als Satz. */
 function PersonLine({ r, parts }: { r: Data; parts: [string, unknown][] }) {
   return (
-    <FactLine title={`${str(r.name)}${r.ahv_nr ? ` · ${str(r.ahv_nr)}` : ''}`}
+    <FactLine title={`${str(r.name)}${r.ahv_nr ? `${SEP}${str(r.ahv_nr)}` : ''}`}
       state={r.from ? <span className="ix-tnum" style={{ fontSize: 12, color: 'var(--fg-4)' }}>{day(str(r.from))} – {day(str(r.to))}</span> : null}
       value={<span className="ix-tnum" style={{ color: 'var(--fg-3)' }}>
-        {parts.filter(([, v]) => v != null).map(([w, v]) => `${w} ${formatAmount(str(v))}`).join(' · ') || NOTHING}</span>} />
+        {parts.filter(([, v]) => v != null).map(([w, v]) => `${w} ${formatAmount(str(v))}`).join(SEP) || NOTHING}</span>} />
   );
 }
 
@@ -192,7 +193,7 @@ function Contributions({ rows, rounding }: { rows: Data[]; rounding: string }) {
     <div style={{ display: 'grid', gap: 4 }}>
       {rows.map((c) => (
         <LedgerRow key={str(c.key)} ident={str(c.word)}
-          meta={Number(c.difference) ? `Kasse ${formatAmount(str(c.kasse))} · Rundung ${formatAmount(str(c.difference))}` : undefined}
+          meta={Number(c.difference) ? `Kasse ${formatAmount(str(c.kasse))}${SEP}Rundung ${formatAmount(str(c.difference))}` : undefined}
           tip={rounding} amount={<Amount value={str(c.amount)} currency="CHF" />} />
       ))}
     </div>
@@ -206,7 +207,7 @@ function AhvBody({ d }: { d: Data }) {
     <>
       {list(d.rows).map((r) => <PersonLine key={str(r.number)} r={r}
         parts={[['AHV', r.ahv_base], ['ALV', r.alv_base], ['FAK', r.fak_base], ['Zulagen', Number(r.allowance) ? r.allowance : null]]} />)}
-      <LedgerRow ident={<b>Summe</b>} meta={`ALV ${formatAmount(str(t.alv_base))} · Zulagen ${formatAmount(str(t.allowance))}`}
+      <LedgerRow ident={<b>Summe</b>} meta={`ALV ${formatAmount(str(t.alv_base))}${SEP}Zulagen ${formatAmount(str(t.allowance))}`}
         amount={<Amount value={str(t.ahv_base)} currency="CHF" />} />
       <span className="ix-micro">Beiträge</span>
       <Contributions rows={list(d.contributions)} rounding={str(d.rounding)} />
@@ -228,7 +229,7 @@ function SuvaBody({ d, expected, setExpected, next }: { d: Data; expected: strin
     <>
       {list(d.rows).map((r) => <PersonLine key={str(r.number)} r={r}
         parts={[['UVG', r.uvg_due], ['über Höchstbetrag', Number(r.over) ? r.over : null], ['BU', r.bu], ['NBU', r.nbu]]} />)}
-      <LedgerRow ident={<b>Summe UVG</b>} meta={`BU ${formatAmount(str(d.bu))} · NBU ${formatAmount(str(d.nbu))}`}
+      <LedgerRow ident={<b>Summe UVG</b>} meta={`BU ${formatAmount(str(d.bu))}${SEP}NBU ${formatAmount(str(d.nbu))}`}
         amount={<Amount value={str(d.uvg_due)} currency="CHF" />} />
       <span className="ix-micro">Kontrolle</span>
       <Contributions rows={list(d.control)} rounding={str(d.rounding)} />

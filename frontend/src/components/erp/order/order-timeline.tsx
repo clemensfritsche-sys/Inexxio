@@ -15,6 +15,7 @@ import { CollectSheet, CreditForm, ReminderForm, invoiceCfg } from './order-corr
 import { mainKey } from './order-next';
 import type { StatusCfg } from '@/lib/status-tone';
 import type { IssuedInvoice, MoneyEvent, Order, OrderMoney as Money } from '@/types';
+import { SEP } from '@/lib/words';
 
 /**
  * ►►► **Papiere und Zahlungen – eine Zeitlinie** (E5 Runde 2, C3). ◄◄◄ Eine Zeile je Ereignis, nach dem Tag:
@@ -200,7 +201,7 @@ function EventRow({ order, money, e, undo }: { order: Order; money: Money; e: Mo
       || (e.kind === 'payment' && e.document_object_id != null)));
   return (
     <Row word={word} nr={own ? e.document_object_id : null} badge={badge} date={e.doc_date} struck={undone}
-      amount={<Amount value={e.gross} sign={e.minus ? '−' : undefined} currency={money.currency} />} meta={inline ? meta.join(' · ') : undefined}>
+      amount={<Amount value={e.gross} sign={e.minus ? '−' : undefined} currency={money.currency} />} meta={inline ? meta.join(SEP) : undefined}>
       {!body ? null : inv ? <InvoiceBody order={order} money={money} inv={inv} />
         : <EventBody order={order} money={money} e={e} undo={undo} meta={inline ? [] : meta} />}
     </Row>
@@ -223,12 +224,12 @@ function EventBody({ order, money, e, undo, meta }: {
   const acts = !undone && (receipt != null || e.can_card_refund || e.can_reverse || e.can_confirm);
   return (
     <>
-      {meta.length > 0 && <span>{meta.join(' · ')}</span>}
+      {meta.length > 0 && <span>{meta.join(SEP)}</span>}
       {receipt != null && <span>Quittung <ObjId value={receipt} mono={false} /></span>}
       {e.confirmed_at && !undone && <span>Bestätigung gesendet am {day(e.confirmed_at)}</span>}
       {undo && <span>Gegengebucht am {day(undo.doc_date)}{undo.reason ? ` – «${undo.reason}»` : ''}</span>}
       {e.card_pending && (
-        <span>Erstattung ausgelöst, wird gebucht · <Amount value={e.card_pending} currency={money.currency} size={12.5} weight={500} /></span>
+        <span>Erstattung ausgelöst, wird gebucht{SEP}<Amount value={e.card_pending} currency={money.currency} size={12.5} weight={500} /></span>
       )}
       {acts && !form.open?.key.endsWith(`:${e.id}`) && (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

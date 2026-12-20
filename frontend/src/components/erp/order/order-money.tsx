@@ -6,7 +6,7 @@ import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAutosaveValue } from '@/lib/use-autosave';
 import { OWNERSHIP, type Ownership } from '@/lib/vocab';
-import { WORDS } from '@/lib/words';
+import { WORDS, joined } from '@/lib/words';
 import { Card } from '@/components/erp/detail-frame';
 import { Skeleton } from '@/components/erp/skeleton';
 import { Amount, LedgerRow } from '@/components/erp/ui/ledger';
@@ -100,12 +100,12 @@ function Conditions({ order, money }: { order: number; money: Money }) {
   const shown = placeShown(money);
   const [open, setOpen] = useState(false);
   const chosen = money.ownership as Ownership | null | undefined;
-  const parts = [
+  const parts = joined([
     `Zahlungsfrist ${money.due_days === 0 ? 'sofort' : `${money.due_days} Tage`}`,
     owned ? `Eigentum ${chosen ? OWNERSHIP[chosen] : 'nicht gewählt'}` : null,
     shown ? `Lieferbedingung ${termWord(money) ?? 'keine'}` : null,
     money.needs_assembly ? `Montage ${assemblyWord(money)}` : null,
-  ].filter(Boolean).join(' · ');
+  ]);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap', fontSize: 13, color: 'var(--fg-2)' }}>

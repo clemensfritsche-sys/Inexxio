@@ -8,6 +8,7 @@ import { useSearch } from '@/lib/use-search';
 import { useOutside } from '@/lib/use-outside';
 import { FieldAction, inputCls } from '@/components/erp/controls';
 import { FieldFrame } from '@/components/form/field';
+import { SEP } from '@/lib/words';
 
 /**
  * **Eine Zeile der Auswahl – in der Form des Scanners**: `label` die Hauptangabe (Objektnummer,
@@ -16,7 +17,7 @@ import { FieldFrame } from '@/components/form/field';
 export interface SelectOption { value: string; label: string; name?: string }
 
 /** Wie eine Zeile als **Text** aussieht – im geschlossenen Feld und beim Filtern. */
-const optionText = (o: SelectOption) => (o.name ? `${o.label} · ${o.name}` : o.label);
+const optionText = (o: SelectOption) => (o.name ? `${o.label}${SEP}${o.name}` : o.label);
 
 /** Durchsuchbare Referenz-Auswahl (Combobox). Filtert Optionen per Tippen –
  *  z. B. «003» findet die Objektnummer 100000003. */

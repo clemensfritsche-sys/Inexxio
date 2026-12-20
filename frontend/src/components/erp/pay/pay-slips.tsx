@@ -22,6 +22,7 @@ import type { PayLine, PaySlip, PersonPayView } from '@/types';
 import { IconButton, Pill, Sect } from '../time/time-ui';
 import { TimeBlock } from './pay-time';
 import { DocLink, FactLine } from './pay-ui';
+import { SEP } from '@/lib/words';
 
 /** Der Zustand einer Abrechnung als Pille – das Wort und sein Ton. */
 export function SlipState({ state }: { state: PaySlip['state'] }) {
@@ -44,7 +45,7 @@ function SlipRow({ slip }: { slip: PaySlip }) {
               ? <DocLink nr={slip.document} url={slip.url} label={t('Lohnabrechnung')} tip={t('Lohnabrechnung öffnen')} /> : null}
             date={<SlipState state={slip.state} />}
             amount={<Amount value={slip.payout} currency="CHF" />}
-            tip={t('Brutto {brutto} · Netto {netto} · Auszahlung {aus}',
+            tip={t('Brutto {brutto} | Netto {netto} | Auszahlung {aus}',
               { brutto: formatAmount(slip.gross), netto: formatAmount(slip.net), aus: formatAmount(slip.payout) })} />
         </div>
         {slip.time && <IconButton icon={open ? ChevronUp : ChevronDown} label={open ? t('Zeit zu') : t('Zeit zeigen')}
@@ -62,7 +63,7 @@ function LineRow({ line, action }: { line: PayLine; action?: ReactNode }) {
   return (
     <div data-tip={voided ? t('Zurückgenommen – gilt nicht, steht auf keiner Abrechnung.')
       : t('Zeile von Hand – steht auf der Abrechnung ihres Monats.')}>
-      <FactLine title={`${monthTitle(line.month)} · ${line.word}`}
+      <FactLine title={`${monthTitle(line.month)}${SEP}${line.word}`}
         state={voided
           ? <span style={{ display: 'inline-flex', gap: 8, alignItems: 'baseline' }}>
               <Pill tone="neutral" label={t('Zurückgenommen')} />

@@ -33,6 +33,7 @@ import type { StaffFact, StaffFactIn, StaffFactsView } from '@/types';
 import { Pill, QuietButton } from '../time/time-ui';
 import { NoticePreview, noticeShows, noticeValue, useNoticePreview } from './pay-notice';
 import { FactLine, NO_ERROR, type Rejection, YesNo, rejection } from './pay-ui';
+import { SEP } from '@/lib/words';
 
 type Kind = StaffFactKind;
 /** Die Felder einer Art – je Art aus dem Schema; fehlt eine Art dort, baut es nicht. */
@@ -91,7 +92,7 @@ function summary(kind: Kind, v: Record<string, unknown> | null, t: ReturnType<ty
     if ('enum' in f) return [choice(w, kind, f.key, String(x))];
     return [String(x)];
   });
-  return parts.join(' · ') || NOTHING;
+  return parts.join(SEP) || NOTHING;
 }
 
 type Draft = Record<string, string | boolean | null>;
@@ -310,7 +311,7 @@ function FactRow({ kind, title: name, chain, missing, admin, open, error, onOpen
       : <Pill tone="pending" label={t('Gemeldet')} tip={t('Gilt erst mit der Bestätigung der Administration.')} />;
   const old = chain?.force && chain.force.id !== head?.id && !ended(chain.force) ? chain.force : null;
   const meta = !head ? undefined : gone ? t('gibt es nicht mehr')
-    : `${summary(kind, head.value ?? null, t, w, country)}${head.correction ? ` · ${t('berichtigt')}` : ''}`;
+    : `${summary(kind, head.value ?? null, t, w, country)}${head.correction ? `${SEP}${t('berichtigt')}` : ''}`;
   return (
     <div style={{ display: 'grid', gap: 4 }} data-where-kind={`staff.${kind}`}>
       <FactLine title={name} value={meta} state={state}
@@ -414,7 +415,7 @@ export function StaffFacts({ view, onWrite, onConfirm, docs, only }: {
       )}
       {view.warnings.map((x) => <Quiet key={x}><span style={{ color: 'var(--warning)' }}>{x}</span></Quiet>)}
       {PERSON.filter((k) => !STAFF_FACT_KINDS[k].keyed && show(k)).map((k) => row(k, '', label(k)))}
-      {children.map((c) => row('child', c.head.key, `${label('child')} ${c.head.key} · ${childName(c.head)}`))}
+      {children.map((c) => row('child', c.head.key, `${label('child')} ${c.head.key}${SEP}${childName(c.head)}`))}
       {open?.id === 'child:new'
         ? row('child', '', label('child'), 'child:new')
         : <QuietButton icon={Plus} label={t('Kind hinzufügen')} onClick={() => setOpen({ id: 'child:new', mode: 'change' })}
@@ -424,7 +425,7 @@ export function StaffFacts({ view, onWrite, onConfirm, docs, only }: {
           <div style={{ height: 1, background: 'var(--border-1)' }} />
           <Quiet>Nur die Administration – aus der Verfügung der Familienausgleichskasse, der Beitragsliste der
             Pensionskasse und dem Tarif der Quellensteuer.</Quiet>
-          {children.map((c) => row('allowance', c.head.key, `${STAFF_FACT_KINDS.allowance.label} · ${childName(c.head)}`))}
+          {children.map((c) => row('allowance', c.head.key, `${STAFF_FACT_KINDS.allowance.label}${SEP}${childName(c.head)}`))}
           {ADMIN.filter((k) => !STAFF_FACT_KINDS[k].keyed && (k !== 'qst_tariff' || view.qst_liable || all.has('qst_tariff:')))
             .map((k) => row(k, '', STAFF_FACT_KINDS[k].label))}
           {view.canton_problem && <Quiet>{view.canton_problem}</Quiet>}

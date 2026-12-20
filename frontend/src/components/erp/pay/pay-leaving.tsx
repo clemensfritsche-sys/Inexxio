@@ -32,6 +32,7 @@ import type { PersonPayView, StaffFactsView, TimeView, TodoItem } from '@/types'
 import { Sect } from '../time/time-ui';
 import { useNoticePreview } from './pay-notice';
 import { DocLink, FactLine, NO_ERROR, type Rejection, rejection } from './pay-ui';
+import { SEP } from '@/lib/words';
 
 type VacationCut = PersonPayView['vacation_cut'][number];
 
@@ -56,7 +57,7 @@ function ExitDay({ person, facts }: { person: number; facts: StaffFactsView }) {
       <FactLine title="Austrittstag"
         state={p?.day ? <span className="ix-tnum" style={{ fontSize: 13, fontWeight: 600 }}>{day(p.day)}</span>
           : p ? <span style={{ fontSize: 12.5, color: 'var(--danger)' }}>nichtig</span> : null}
-        value={<span style={{ color: 'var(--fg-3)' }}>{BY_WORD[by] ?? by} · zugegangen {day(n.valid_from)}</span>} />
+        value={<span style={{ color: 'var(--fg-3)' }}>{BY_WORD[by] ?? by}{SEP}zugegangen {day(n.valid_from)}</span>} />
       {p?.void && <Quiet>{p.void}</Quiet>}
       {p?.day && <Quiet>Die Anstellung endet an diesem Tag von selbst – ein Vertrag danach ist ein Wiedereintritt.</Quiet>}
     </>
@@ -146,7 +147,7 @@ function LeavingTask({ item, person, funds, death, onFile, onCompose }: {
       text="Verfassen, unterschreiben und das von Hand unterschriebene Papier ablegen."
       action={<ActionButton icon={FileSignature} label="Zeugnis verfassen" onClick={onCompose} />} />;
     case 'pay-death': return <TaskRow item={item} title="Lohnnachgenuss"
-      text={<>{death ? <><span className="ix-tnum">{death.months}</span> {death.months === 1 ? 'Monat' : 'Monate'} · <Amount value={death.amount} currency="CHF" /> – </> : null}
+      text={<>{death ? <><span className="ix-tnum">{death.months}</span> {death.months === 1 ? 'Monat' : 'Monate'}{SEP}<Amount value={death.amount} currency="CHF" /> – </> : null}
         als Zeile von Hand «Lohnnachgenuss (OR 338)» auszahlen oder einen Beleg «kein Anspruch» ablegen.</>}
       action={<ActionButton icon={FilePlus2} label="Beleg ablegen" onClick={() => onFile({ part: 'staff:death-pay', art: 'Lohnnachgenuss' })} />} />;
     default: return null;

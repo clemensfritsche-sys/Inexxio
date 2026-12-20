@@ -13,6 +13,7 @@ import { ObjId, useErpNav } from '@/components/erp/obj-id';
 import { Skeleton } from '@/components/erp/skeleton';
 import { Amount, LedgerRow } from '@/components/erp/ui/ledger';
 import type { BankFileOut, BankRow, OpenItem } from '@/types';
+import { SEP, joined } from '@/lib/words';
 
 /** Ein kleiner Titel innerhalb des Abschnitts «Geld» – kein Untertitel, nur das Wort. */
 function Part({ children }: { children: React.ReactNode }) {
@@ -58,7 +59,7 @@ function OpenItemRow({ item: i }: { item: OpenItem }) {
           : <>fällig {day(i.due)}</>}
         amount={<Amount value={i.open} color={i.overdue ? 'var(--danger)' : undefined} />} />
       <span style={{ fontSize: 12, color: 'var(--fg-3)', overflowWrap: 'anywhere' }}>
-        {i.party.name ?? i.party.object_id} · vom {day(i.doc_date)}</span>
+        {i.party.name ?? i.party.object_id}{SEP}vom {day(i.doc_date)}</span>
     </button>
   );
 }
@@ -109,7 +110,7 @@ export function BankFile({ company }: { company: number }) {
       {booked && (
         <p style={{ margin: 0, fontSize: 13, display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'baseline' }}>
           <strong>{booked.booked} gebucht</strong>
-          {booked.document_object_id != null && <>· Bankauszug <ObjId value={booked.document_object_id} mono={false} /></>}
+          {booked.document_object_id != null && <>{SEP}Bankauszug <ObjId value={booked.document_object_id} mono={false} /></>}
         </p>
       )}
       {view && (
@@ -120,7 +121,7 @@ export function BankFile({ company }: { company: number }) {
             if (!rows.length) return null;
             return (
               <div key={g.state} style={{ display: 'flex', flexDirection: 'column' }}>
-                <Part>{g.title} · {rows.length}</Part>
+                <Part>{g.title}{SEP}{rows.length}</Part>
                 {rows.map((r) => <BankRowLine key={r.key} row={r} />)}
               </div>
             );
@@ -139,8 +140,8 @@ export function BankFile({ company }: { company: number }) {
 
 /** Eine Gutschrift der Datei: Rechnung und Partei (zugeordnet) bzw. ihre Angaben und der Grund. */
 function BankRowLine({ row: r }: { row: BankRow }) {
-  const extra = [r.invoice ? r.invoice.party.name : null, r.reference ? `Ref. ${r.reference}` : null, r.reason]
-    .filter(Boolean).join(' · ');
+  const extra = joined([r.invoice ? r.invoice.party.name : null, r.reference ? `Ref. ${r.reference}` : null,
+    r.reason]);
   return (
     <div style={{ padding: '8px 0', borderBottom: '1px solid var(--border-1)', display: 'flex', flexDirection: 'column', gap: 2 }}>
       <LedgerRow
@@ -151,7 +152,7 @@ function BankRowLine({ row: r }: { row: BankRow }) {
         amount={<Amount value={r.amount} currency={r.currency} />} />
       {(extra || r.invoice) && (
         <span style={{ fontSize: 12, color: r.state === 'unmatched' ? 'var(--warning)' : 'var(--fg-3)', overflowWrap: 'anywhere' }}>
-          {r.invoice && <>Auftrag <ObjId value={r.invoice.order_object_id} mono={false} style={{ fontSize: 12 }} />{extra && ' · '}</>}
+          {r.invoice && <>Auftrag <ObjId value={r.invoice.order_object_id} mono={false} style={{ fontSize: 12 }} />{extra && SEP}</>}
           {extra}
         </span>
       )}

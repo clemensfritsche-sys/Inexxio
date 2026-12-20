@@ -11,6 +11,7 @@ import { ObjId, useErpNav } from '@/components/erp/obj-id';
 import { draftFrom, useCapture, type CaptureActions } from '@/components/erp/capture/capture-context';
 import { noteOf, offerNote } from '@/lib/note-draft';
 import type { Handgriff } from '@/types';
+import { SEP } from '@/lib/words';
 
 /**
  * ►►► **Ein Vorschlag als Karte** – im Gespräch und am Datensatz («Auf einen Blick»). ◄◄◄
@@ -66,9 +67,9 @@ export function HandgriffCard({ h, at = 'talk', onChanged, onLeave }: {
           <span className="erp-hg-meta">
             <ObjId value={h.object_id} />
             <span className="truncate" style={{ minWidth: 0 }}>{h.label}</span>
-            <span aria-hidden>·</span>
+            <span aria-hidden>{SEP.trim()}</span>
             <span>{h.source}</span>
-            <span aria-hidden>·</span>
+            <span aria-hidden>{SEP.trim()}</span>
             <span className="tabular-nums" data-tip={whenTitle(h.at)}>{when(h.at)}</span>
           </span>
           {at === 'record' && h.state === 'open' && (h.changes?.length ? <Changes h={h} /> : <Values body={h.body} />)}
@@ -151,7 +152,7 @@ function StateIcon({ h }: { h: Handgriff }) {
 
 function StateLine({ h }: { h: Handgriff }) {
   if (h.state === 'done') {
-    return <span className="erp-hg-state">Übernommen{h.result ? <> · <ObjId value={h.result} /></> : null}</span>;
+    return <span className="erp-hg-state">Übernommen{h.result ? <>{SEP}<ObjId value={h.result} /></> : null}</span>;
   }
   if (h.state === 'dropped') return <span className="erp-hg-state">Weggelegt</span>;
   if (h.state === 'waiting') return <span className="erp-hg-state">Wartet auf Vorschlag {(h.waits_for ?? []).join(', ')}</span>;

@@ -23,6 +23,7 @@ import { Paper } from '@/components/beleg/paper';
 import { DayField, Field } from '@/components/form/field';
 import { ServiceDate, serviceBody, useOfferPaper, type Service } from './order-paper';
 import type { Order, OrderMoney as Money } from '@/types';
+import { SEP } from '@/lib/words';
 
 /**
  * ►►► **Die Formulare der Papiere am Abschnitt «Geld»** (E4, `docs/konzept/neubau/e4-offerte-schluss.md`;
@@ -290,7 +291,7 @@ interface Choice { object_id: number; name: string }
 const findPeople = (q: string): Promise<Choice[]> => api.searchPeople(q)
   .then((rows) => rows.map((p) => ({ object_id: p.object_id, name: p.name ?? '' })));
 const findDocuments = (q: string): Promise<Choice[]> => api.getDocuments(q, 20)
-  .then((rows) => rows.map((d) => ({ object_id: d.object_id, name: `${d.art} · ${d.name}` })));
+  .then((rows) => rows.map((d) => ({ object_id: d.object_id, name: `${d.art}${SEP}${d.name}` })));
 
 /**
  * **Zusage erfassen** – wer (Name vorbelegt mit der Partei, die Person dazu), wie (Mail · Telefon ·
@@ -355,7 +356,7 @@ export function AcceptForm({ order, onDone }: { order: Order; onDone: () => void
       {drafting && (
         <DraftSheet seed={{ refs: [{ object_id: order.object_id, label: `Auftrag ${order.object_id}` }] }}
           onCancel={() => setDrafting(false)}
-          onFiled={(d) => { setDrafting(false); setDoc({ object_id: d.object_id, name: `${d.art} · ${d.name}` }); }} />
+          onFiled={(d) => { setDrafting(false); setDoc({ object_id: d.object_id, name: `${d.art}${SEP}${d.name}` }); }} />
       )}
     </div>
   );
@@ -399,7 +400,7 @@ export function PartForm({ order, money, kind, onDone }: {
   return (
     <div style={FORM}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap', fontSize: 13, color: 'var(--fg-3)' }}>
-        <span>{word} · noch zu stellen</span>
+        <span>{word}{SEP}noch zu stellen</span>
         <Amount value={money.billable} currency={money.currency} />
         <span>von</span>
         <Amount value={money.gross} currency={money.currency} weight={500} />

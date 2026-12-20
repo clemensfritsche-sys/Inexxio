@@ -1,3 +1,4 @@
+
 /**
  * ►►► **Die Stecknadel** – auf eine Stelle der Oberfläche zeigen und sie in Worte fassen. ◄◄◄
  *
@@ -12,6 +13,8 @@
  * `data-where-*` (`detail-frame`, `detail-tabs`, `module-card`, `beleg/shared`). Daraus wird
  * die Herkunft «Zahlung › Positionen» – die eine Angabe, die ohne Raten zur Stelle führt.
  */
+
+import { SEP } from '@/lib/words';
 
 /** Unsere eigene Oberfläche (das «+», seine Knöpfe) ist nie das Ziel der Stecknadel. */
 export const PIN_UI = 'data-pin-ui';
@@ -118,7 +121,7 @@ export function describePlace(el: Element, openRecord?: number | null, win: Wind
   const kind = kindOf(el);
   if (label) parts.push(`${kind ? `${kind} ` : ''}«${label}»`);
   else if (kind) parts.push(kind);
-  return `Stelle: ${parts.join(' · ')}`;
+  return `Stelle: ${parts.join(SEP)}`;
 }
 
 /** Die kleine Leiste während des Zeigens – im Dokument, in dem gezeigt wird, ohne Stilblatt. */

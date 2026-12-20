@@ -23,6 +23,7 @@ import { useAction } from '@/lib/use-action';
 import type { CompanyTimeView, HolidayOut, TodoItem } from '@/types';
 import { HR, IconButton, QuietButton, ROW_FORM, Sect, TimeDate, TimeField, timeIcon } from './time-ui';
 import { Skeleton } from '../skeleton';
+import { SEP } from '@/lib/words';
 
 const GRID = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 190px), 1fr))', gap: '8px 20px' } as const;
 
@@ -51,7 +52,7 @@ function CantonSelect({ v, company, onView }: {
     <Select name="canton" value={canton} onChange={setCanton}
       style={{ padding: '4px 8px', borderRadius: 8, border: '1px solid var(--border-1)', background: 'var(--bg-1)', fontSize: 13 }}>
       <option value="">{NOTHING}</option>
-      {v.cantons.map(([c, name]) => <option key={c} value={c}>{c} · {name}</option>)}
+      {v.cantons.map(([c, name]) => <option key={c} value={c}>{`${c}${SEP}${name}`}</option>)}
     </Select>
   );
 }
@@ -78,7 +79,7 @@ function Holidays({ v, company, onView, onYear, todo }: {
   const n = picked.length;
   const iso = add?.d || null;
   return (
-    <Sect title={<>Feiertage{canton ? ` · ${canton[1]}` : ''}<TodoChip items={todo} /></>}
+    <Sect title={<>Feiertage{canton ? `${SEP}${canton[1]}` : ''}<TodoChip items={todo} /></>}
       info={v.vocab.texts.holidays}
       right={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
         <IconButton icon={ChevronLeft} label="Voriges Jahr" height={24} onClick={() => year(v.year - 1)} />
@@ -163,7 +164,7 @@ function Arts({ v }: { v: CompanyTimeView }) {
               <Icon size={14} style={{ color: 'var(--fg-3)', marginTop: 2, flex: 'none' }} />
               <span style={{ minWidth: 0, flex: 1 }}>
                 <span style={{ display: 'block', font: '600 13px var(--font-body)', color: 'var(--fg-1)' }}>{a.label}</span>
-                <span style={{ display: 'block', fontSize: 12, color: 'var(--fg-3)' }}>{a.effect_label} · {proof}</span>
+                <span style={{ display: 'block', fontSize: 12, color: 'var(--fg-3)' }}>{a.effect_label}{SEP}{proof}</span>
               </span>
             </div>
           );
@@ -195,7 +196,7 @@ export function CompanyTime({ company, todo }: { company: number; todo: TodoItem
           {HR}
           <Arts v={v} />
           {HR}
-          <Sect title="Regeln · Schweiz" info={v.vocab.texts.rules}>
+          <Sect title="Regeln der Schweiz" info={v.vocab.texts.rules}>
             <div style={GRID}>
               {v.rules.map(([k, val]) => (
                 <span key={k} style={{ display: 'grid', gap: 2 }}>

@@ -10,6 +10,7 @@ import { userDisplayName } from '@/lib/utils';
 import type { ScanCandidate } from '@/lib/scan';
 import type { StatusCfg } from '@/lib/status-tone';
 import type { CompanySettings, DocumentSummary, ErpRecordType, Order, Tasks, Todo, TodoItem, Template, UserProfile } from '@/types';
+import { SEP } from '@/lib/words';
 
 /**
  * ►►► **Die Listen des ERP-Feeds – als Queries, zusammengeführt zu EINER Zeilenfolge.** ◄◄◄
@@ -83,7 +84,7 @@ export function rowTitle(row: Row): string | null {
   if (row.type === 'organization') return organizationName(row.data);
   if (row.type === 'template') return row.data.name;
   if (row.type === 'order') return orderName(row.data);
-  return `${row.data.art} · ${row.data.name}`;
+  return `${row.data.art}${SEP}${row.data.name}`;
 }
 
 // Der Zustand kommt aus der EINEN Ableitung (`lib/record-status`) – genau wie der Name.
@@ -117,7 +118,7 @@ export function feedMatch(row: Row, needle: string): boolean {
 export function toCandidate(row: Row): ScanCandidate {
   const label = TYPE_META[row.type].label;
   const title = rowTitle(row);
-  return { objectId: row.objectId as number, label: title ? `${label} · ${title}` : label };
+  return { objectId: row.objectId as number, label: title ? `${label}${SEP}${title}` : label };
 }
 
 /** Alle Zeilen, höchste Objektnummer zuerst (Zeilen ohne Nummer stabil ans Ende). */

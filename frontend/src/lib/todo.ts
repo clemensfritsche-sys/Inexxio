@@ -9,6 +9,7 @@
  */
 import { createContext, useContext } from 'react';
 import type { Todo, TodoItem } from '@/types';
+import { SEP } from '@/lib/words';
 
 /** Etwas, das die Aufgaben ändern kann, ist geschehen – der Feed lädt sie neu. */
 export const TODO_CHANGED = 'erp:todo-changed';
@@ -37,7 +38,7 @@ export function sectionItems(todo: Todo | null | undefined, ...sections: string[
 export function todoTip(items: TodoItem[]): string {
   if (items.length && items.every((i) => i.orphan && !i.mine)) return 'Niemand im Personal kann das';
   const who = [...new Set(items.map((i) => i.holder_name).filter(Boolean))];
-  return who.length ? `Zu tun · genommen von ${who.join(', ')}` : 'Zu tun';
+  return who.length ? `Zu tun${SEP}genommen von ${who.join(', ')}` : 'Zu tun';
 }
 
 /** Zur Stelle springen – zuerst meine Aufgabe; steht eine nicht auf der Seite, die nächste. */

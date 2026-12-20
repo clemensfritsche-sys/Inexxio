@@ -25,6 +25,7 @@ import { day, when } from '@/lib/when';
 import { useT } from '@/lib/lang';
 import { errorText, useAction } from '@/lib/use-action';
 import type { McpGrant, Passkey } from '@/types';
+import { SEP } from '@/lib/words';
 
 interface Props {
   /** `null` = die eigene Person (Konto), sonst ihre Objektnummer (ERP). */
@@ -104,10 +105,10 @@ export function PasskeyList({ owner }: Props) {
         )
         : passkeys.map((pk) => (
           <Row key={pk.id} icon={Fingerprint}
-            tag={pk.backed_up ? t('Passkey · synchronisiert') : 'Passkey'} title={pk.device_name || 'Passkey'}
+            tag={pk.backed_up ? t('Passkey, synchronisiert') : 'Passkey'} title={pk.device_name || 'Passkey'}
             // Ein Tag – in jeder Sprache des Kontos lesbar.
             meta={t('Hinzugefügt am {tag}', { tag: day(pk.created_at) })
-              + (pk.last_used_at ? ` · ${t('zuletzt benutzt am {tag}', { tag: day(pk.last_used_at) })}` : '')}
+              + (pk.last_used_at ? `${SEP}${t('zuletzt benutzt am {tag}', { tag: day(pk.last_used_at) })}` : '')}
             action={t('Passkey entfernen')} actIcon={Trash2} onAct={() => void remove(pk.id)} />
         ))}
       {!self ? (
@@ -157,7 +158,7 @@ export function ClaudeList({ owner, self = false }: { owner: number; self?: bool
       {error && <p className="kt-note is-error">{error}</p>}
       {grants.map((g) => (
         <Row key={g.id} icon={Sparkles} tag="Verbunden" title={g.client}
-          meta={`Erlaubt ${when(g.at)} · zuletzt benutzt ${when(g.used)}`}
+          meta={`Erlaubt ${when(g.at)}${SEP}zuletzt benutzt ${when(g.used)}`}
           action="Trennen" actIcon={Unlink} onAct={() => void cut(g.id)} />
       ))}
       {!self && grants.length === 0 && <p className="kt-note">Kein Claude verbunden.</p>}

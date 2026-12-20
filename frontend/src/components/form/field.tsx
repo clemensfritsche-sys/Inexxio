@@ -4,6 +4,7 @@ import { InfoHint } from '@/components/erp/hints';
 import { day, parseDay, typeDay } from '@/lib/when';
 import { useT } from '@/lib/lang';
 import { useField, type FieldNote, type FieldSpec } from './use-field';
+import { SEP } from '@/lib/words';
 
 /**
  * ►►► **Der Feld-Baustein des ERP** – jedes bearbeitbare Feld eines Datensatzes steht hier
@@ -61,7 +62,7 @@ export function FieldFrame({ id: given, label, mark, info, aside, note, children
     <div className="kt-f">
       <div className="kt-f-h">
         <label htmlFor={id}>
-          {label}{mark && <em> · {mark === 'invalid' ? t('ungültig') : t('fehlt')}</em>}
+          {label}{mark && <em>{SEP}{mark === 'invalid' ? t('ungültig') : t('fehlt')}</em>}
         </label>
         {info && <InfoHint text={info} />}
         {aside && <span style={{ marginLeft: 'auto', display: 'inline-flex' }}>{aside}</span>}

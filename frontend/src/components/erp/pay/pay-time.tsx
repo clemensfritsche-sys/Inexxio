@@ -35,6 +35,7 @@ import { day, dayShort, today, when } from '@/lib/when';
 import type { PayExpense, PayExpenseIn, PayRegistration, PersonPayView, TodoItem } from '@/types';
 import { Pill, QuietButton, Sect, hm, sgn } from '../time/time-ui';
 import { DocLink, FactLine, NO_ERROR, type Rejection, rejection } from './pay-ui';
+import { SEP } from '@/lib/words';
 
 // ─── Der Block «Zeit (Vormonat)» ────────────────────────────────────────────────────────────
 
@@ -82,7 +83,7 @@ export function TimeBlock({ block }: { block: unknown }) {
     <div style={{ display: 'grid', gap: 4 }}>
       <span className="ix-micro">{t('Zeit (Vormonat)')}</span>
       <span className="ix-tnum" style={{ fontSize: 13, color: 'var(--fg-2)' }}>
-        {t('Stand {tag}', { tag: day(b.day) })}{parts.length ? `: ${parts.join(' · ')}` : ''}</span>
+        {t('Stand {tag}', { tag: day(b.day) })}{parts.length ? `: ${parts.join(SEP)}` : ''}</span>
       {b.absences.map((a, i) => {
         const unpaid = Number(a.unpaid) > 0;
         return (
@@ -245,8 +246,8 @@ export function PayRegistrations({ person, todo }: { person: number; todo: TodoI
               <TodoChip items={todo.filter((i) => i.key === r.task)} /></span>}
             value={<span style={{ color: 'var(--fg-3)' }}>
               {r.kind === 'qst'
-                ? `pflichtig ab ${day(r.day)} · anmelden bis ${day(r.since)}`
-                : `${r.label} ${r.day === r.until ? day(r.day) : `${dayShort(r.day)}–${day(r.until)}`} · erfasst ${when(r.since)}`}</span>}
+                ? `pflichtig ab ${day(r.day)}${SEP}anmelden bis ${day(r.since)}`
+                : `${r.label} ${r.day === r.until ? day(r.day) : `${dayShort(r.day)}–${day(r.until)}`}${SEP}erfasst ${when(r.since)}`}</span>}
             actions={<ActionButton icon={FilePlus2} label="Ablegen" onClick={() => setFiling(r)} />} />
         ))}
       </div>

@@ -31,6 +31,7 @@ import {
   IconButton, Pill, QuietButton, ROW_FORM, Sect, TimeDate, TimeField, WEEKDAYS, daysLabel, hm, hours, parseHm, parseSigned,
   sgn, vacationText,
 } from './time-ui';
+import { SEP, joined } from '@/lib/words';
 
 const STATE = {
   current: { tone: 'done', label: 'Aktuell' },
@@ -93,7 +94,7 @@ function WageLines({ c }: { c: TimeContract }) {
   ].filter(Boolean);
   return (
     <div style={{ fontSize: 13, color: 'var(--fg-3)', lineHeight: 1.5 }} className="tabular-nums">
-      {facts.join(' · ')}
+      {facts.join(SEP)}
     </div>
   );
 }
@@ -108,20 +109,20 @@ function ContractRow({ c, daySoll, admin, paper, onCorrect }: {
 }) {
   const s = STATE[c.state];
   const scope = c.pensum != null
-    ? `${formatAmount(c.pensum, Number(c.pensum) % 1 ? 1 : 0)} % · ${hours(c.weekly_minutes)} h`
+    ? `${formatAmount(c.pensum, Number(c.pensum) % 1 ? 1 : 0)} %${SEP}${hours(c.weekly_minutes)} h`
     : `${hours(c.weekly_minutes)} h/Woche`;
   return (
     <div style={{ display: 'grid', gap: 6 }}>
       <FactLine title={`${c.service_from ? 'Eintritt' : 'ab'} ${dayText(c.valid_from)}`}
         state={<Pill tone={s.tone} label={s.label} />}
-        value={<>{`${c.function ? `${c.function} · ` : ''}${scope} · ${daysLabel(c.workdays)} · ${Number(c.vacation_weeks) ? `${Number(c.vacation_weeks)} Wochen Ferien` : `Ferien ${c.vacation_legal ?? 'gesetzlich'}`}`}
-          {` · ${chf(c.monthly_wage)} × ${c.thirteenth ? 13 : 12}`}</>} />
+        value={<>{`${c.function ? `${c.function}${SEP}` : ''}${scope}${SEP}${daysLabel(c.workdays)}${SEP}${Number(c.vacation_weeks) ? `${Number(c.vacation_weeks)} Wochen Ferien` : `Ferien ${c.vacation_legal ?? 'gesetzlich'}`}`}
+          {`${SEP}${chf(c.monthly_wage)} × ${c.thirteenth ? 13 : 12}`}</>} />
       <WageLines c={c} />
       {c.warnings.map((w) => <Quiet key={w}><span style={{ color: 'var(--warning)' }}>{w}</span></Quiet>)}
       {c.closing_day && (
         <Row k={`Austritt am ${dayText(c.closing_day)}`}
           v={c.closing_account != null && c.closing_vacation != null
-            ? `Schlussstand ${sgn(c.closing_account)} h · Ferien ${Object.values(vacationText(c.closing_vacation, daySoll)).join(' ')}`
+            ? `Schlussstand ${sgn(c.closing_account)} h${SEP}Ferien ${Object.values(vacationText(c.closing_vacation, daySoll)).join(' ')}`
             : 'aus der Kündigung'}
           hint="Die Anstellung endet am Austrittstag aus der Kündigung. Danach Stundenkonto und Ferienguthaben am Ende dieses Tages – der Wert für die Schlussabrechnung." />
       )}
@@ -444,12 +445,12 @@ export function Bookings({ view, onBook }: {
             return (
               <div key={b.id} style={{ display: 'grid', gap: 4 }}>
                 <LedgerRow ident={dayText(b.day)}
-                  meta={[b.art ? view.vocab.booking_arts?.[b.art] ?? b.art : '', b.note].filter(Boolean).join(' · ')}
+                  meta={joined([b.art ? view.vocab.booking_arts?.[b.art] ?? b.art : '', b.note])}
                   actions={view.is_admin && b.voidable
                     ? <IconButton icon={Undo2} label="Zurücknehmen – wird festgehalten, nicht gelöscht" onClick={() => void undo(b.id)} />
                     : undefined}
                   date={b.by ? <span data-tip={`Gebucht von ${b.by}`} style={{ fontSize: 11.5, cursor: 'help' }}>{b.by}</span> : undefined}
-                  amount={parts.join(' · ')} />
+                  amount={parts.join(SEP)} />
                 {voidErr?.id === b.id && <ErrorText msg={voidErr.msg} />}
               </div>
             );
