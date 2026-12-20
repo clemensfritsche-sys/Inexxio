@@ -81,3 +81,17 @@ Alle Empfehlungen der Treuhand-Runde gelten (Liste «Was das Soll ändern muss»
 `docs/history/2026-12-20-e5-runde2-experten.md`). Die offenen Punkte (Einordnung Service/Reparatur/Prüfung als
 werkvertragliche Lieferung, Montage DE/AT, Stornogebühr in den AGB, Form der Schlussrechnung U7) beantwortet ein
 eigenes Expertenteam **final**; dessen Antworten werden umgesetzt.
+
+Die finalen Antworten des Gremiums: `mwst-ort-und-codes.md` (Soll für Teil G).
+
+## H – Entscheide zu den Antworten des Gremiums (20.12.2026)
+
+1. **AGB Ziff. 12.2 «Rücktritt vor Fertigstellung»** kommt in die AGB, Wortlaut wie in `mwst-ort-und-codes.md` §3,
+   **Annullierungsentschädigung 10 %** des Nettopreises der nicht ausgeführten Leistungen. Neue Fassung der Vorlage
+   (`backend/app/assets/legal/agb/<gültig ab>.md`). Die Stornogebühr «Annullierungsentschädigung» (`damages`) ist nur
+   wählbar, wenn die AGB-Fassung der angenommenen Offerte die Klausel trägt.
+2. **Mahngebühr bleibt in den AGB** (Ziff. 6, CHF/EUR 20) als Möglichkeit; in aller Regel wird sie nicht verlangt.
+   Das ERP mahnt weiter **ohne Gebühr**; kein Schalter. Soll sie einmal verlangt werden, ist das eine Position auf
+   einer eigenen Rechnung von Hand.
+3. **Privatkunde in DE/AT** (Arbeit beim Kunden, Werklieferung) **und DDP mit Ware nach DE/AT: anhalten** – Halt mit
+   Aufgabe `money-register` «Registrierung DE/AT nötig»; keine Registrierung geplant.
