@@ -10,7 +10,10 @@ Tor T2). ◄◄◄
   verändert · abgelaufen · offen) – EINE Regel für Link, Hand, Seite und Abschnitt
   (``accept_problem`` ↔ ``assert_accept``).
 * ``accept_by_link`` · ``accept_by_hand`` – **die Zusage, genau einmal je Beleg** (eindeutiger Index,
-  append-only): Ereignis ``money.accepted``, eine Notiz an der Partei. Danach sind Positionen und
+  append-only): Ereignis ``money.accepted`` (mit den AGB der Offerte), eine Notiz an der Partei.
+* **AGB** (Inhaber 20.12.2026): die Offerte hängt keine AGB-Seiten an, sie nennt sie in einem Satz mit
+  Fassung und Link (``agb_of``) und hält das Dokument fest (``offers.terms_document_id``, append-only) –
+  die Zusage gilt genau einer Offerte, also belegt sie, welche Fassung galt. Danach sind Positionen und
   Eigentumswahl eingefroren (``services/money.edit_problem``).
 * ``public`` – was ``/dokument`` zu einer Offerte zeigt (annehmbar oder warum nicht, mit Telefon).
 * ``view`` – der Teil «Offerte, Zusage, Anzahlung, Stufe, T2» im Abschnitt «Geld».
@@ -81,7 +84,7 @@ def fingerprint_of(db: Session, voucher: Voucher) -> str:
     Satz von heute."""
     from . import payments
     rows = beleg.lines_of(db, voucher)
-    bill = beleg.billing(db, voucher.party_object_id)
+    bill = beleg.billing_of(db, voucher)
     return money.fingerprint(
         ({"kind": ln.kind, "text": ln.text, "quantity": ln.quantity, "unit": ln.unit,
           "price": ln.price, "tax_code": ln.tax_code, "zero_reason": ln.zero_reason} for ln in rows),
@@ -173,7 +176,7 @@ def _draft(db: Session, order_nr: int, valid_until: Optional[date]) -> Draft:
     rows = beleg.lines_of(db, voucher)
     split = money.split([(ln.tax_code, money.line_net(ln.quantity, ln.price, voucher.currency))
                          for ln in rows], voucher.currency, day)
-    return Draft(order=order, voucher=voucher, bill=beleg.billing(db, order.party_object_id),
+    return Draft(order=order, voucher=voucher, bill=beleg.billing(db, order),
                  lines=rows, split=split, sums=money.totals(split, voucher.currency), doc_date=day,
                  valid_until=_valid_until(valid_until, day),
                  deposit_percent=tpl.deposit_percent(beleg.content_of(db, order)))
@@ -203,8 +206,7 @@ def paper(db: Session, d: Draft, number: Optional[str]) -> str:
     from . import invoices
     company = sites.require_own(db, d.order.company_object_id)
     code = d.voucher.currency
-    facts = [("Auftrag", objects.obj_nr(d.order.object_id)), ("Gültig bis", clock.day(d.valid_until)),
-             ("Zahlungsbedingung", _terms(d))]
+    facts = [("Gültig bis", clock.day(d.valid_until)), ("Zahlungsbedingung", _terms(d))]
     if d.bill.get("uid"):
         facts.append(("Ihre UID", d.bill["uid"]))
     sums, notes = invoices._sums(d)  # type: ignore[arg-type] – dieselben Summen wie die Rechnung
@@ -214,11 +216,25 @@ def paper(db: Session, d: Draft, number: Optional[str]) -> str:
                      amount=cur.shown(money.line_net(ln.quantity, ln.price, code), code))
              for ln in d.lines]
     doc = a4.Doc(word=ART, number=number or invoices.NO_NUMBER,
-                 to=beleg.addressee(d.bill),
-                 day=clock.day(d.doc_date), facts=facts, lines=lines, currency=code, sums=sums,
-                 notes=notes, total=cur.shown(d.gross, code), after=_after(d),
-                 sender=invoices.sender_of(company), terms_of=legal.text_of(db, company, legal.AGB))
+                 to=beleg.addressee(d.bill), day=clock.day(d.doc_date),
+                 refs=[("Auftrag", objects.obj_nr(d.order.object_id))], facts=facts, lines=lines,
+                 currency=code, sums=sums, notes=notes, total=cur.shown(d.gross, code),
+                 after=_after(d), sender=invoices.sender_of(company), agb=agb_of(agb_document(db, d)))
     return a4.render(doc)
+
+
+def agb_document(db: Session, d: Draft) -> Optional[Document]:
+    """►► **Die AGB, die diese Offerte nennt** – das Dokument im Feld ``company.agb`` der stellenden
+    Gesellschaft, wie es jetzt gilt (``None``: sie hat keine). Mit der Offerte festgehalten
+    (``offers.terms_document_id``) – so belegt die Zusage, welche Fassung galt. ◄◄"""
+    return legal.document_of(db, sites.require_own(db, d.order.company_object_id), legal.AGB)
+
+
+def agb_of(doc: Optional[Document]) -> Optional[a4.Agb]:
+    """Der Satz auf dem Papier: die Fassung (gültig ab) und der Link auf die Seite ``/agb``."""
+    if doc is None:
+        return None
+    return a4.Agb(day=clock.day(legal.valid_from_of(doc)), url=f"{sites.website_url()}/agb")
 
 
 def preview(db: Session, order_nr: int, valid_until: Optional[date]) -> dict[str, Any]:
@@ -241,9 +257,10 @@ def release(db: Session, actor: UserProfile, order_nr: int,
     nr = objects.next_object_id(db, "document")
     number = objects.obj_nr(nr)
     party = d.order.party_object_id
+    agb = agb_document(db, d)
     doc, _ = documents.file(
         db, raw=paper(db, d, number).encode("utf-8"), filename=f"Offerte-{number}.html",
-        mime="text/html", art=ART, name=f"{number} · {d.bill.get('name') or objects.obj_nr(party)}",
+        mime="text/html", art=ART, name=f"{ART} {number} {d.bill.get('name') or objects.obj_nr(party)}",
         source="offer", actor=actor, object_id=nr, refs=[documents.RefIn(object_id=party)],
         facts={"Offerte": number, "Auftrag": objects.obj_nr(d.order.object_id),
                "Gültig bis": clock.day(d.valid_until),
@@ -253,11 +270,13 @@ def release(db: Session, actor: UserProfile, order_nr: int,
         old = db.get(Document, before.document_id)
         documents.replace(db, doc, old.object_id, actor)
     row = Offer(voucher_id=d.voucher.id, document_id=doc.id, fingerprint=fingerprint_of(db, d.voucher),
-                valid_until=d.valid_until, gross=d.gross, created_by=actor.id)
+                valid_until=d.valid_until, gross=d.gross, created_by=actor.id,
+                terms_document_id=agb.id if agb is not None else None)
     db.add(row)
     db.flush()
     log.event(db, "money.offer", d.order.object_id,
               {"document": nr, "valid_until": d.valid_until.isoformat(),
+               "agb": agb.object_id if agb is not None else None,
                "replaces": objects.obj_nr(db.get(Document, before.document_id).object_id)
                if before is not None else None})
     return row, doc
@@ -343,7 +362,9 @@ def _accept(db: Session, actor: Optional[UserProfile], offer: Offer, *, name: st
     db.add(row)
     db.flush()
     place = beleg_place(db, voucher)
-    log.event(db, "money.accepted", place, {"offer": nr, "via": via, "name": name})
+    agb = db.get(Document, offer.terms_document_id) if offer.terms_document_id else None
+    log.event(db, "money.accepted", place, {"offer": nr, "via": via, "name": name,
+                                            "agb": agb.object_id if agb is not None else None})
     from .communication import write
     sender = actor.object_id if actor is not None else voucher.company_object_id
     note = Message(sender_object_id=sender, channel="intern", subject=f"Offerte {nr}",
@@ -485,7 +506,11 @@ def _acceptance_out(db: Session, voucher: Optional[Voucher]) -> Optional[dict[st
     who = yes.person_object_id
     named = record_labels.labels(db, [who]).get(who) if who else None
     doc = db.get(Document, yes.document_id) if yes.document_id else None
+    offer = db.get(Offer, yes.offer_id)
+    agb = db.get(Document, offer.terms_document_id) if offer.terms_document_id else None
     return {"offer": number_of(db, yes.offer_id), "name": yes.name,
+            "agb_object_id": agb.object_id if agb is not None else None,
+            "agb_valid_from": legal.valid_from_of(agb) if agb is not None else None,
             "person": {"object_id": who, "name": named.name if named else None} if who else None,
             "via": yes.via, "via_word": money.ACCEPT_WAYS.get(yes.via, yes.via), "at": yes.at,
             "document_object_id": doc.object_id if doc is not None else None}

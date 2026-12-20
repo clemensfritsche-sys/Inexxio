@@ -8,7 +8,6 @@ import { orderName } from '@/lib/record-name';
 import { useAutosaveValue } from '@/lib/use-autosave';
 import { day, when } from '@/lib/when';
 import { TEMPLATE_WORDS } from '@/lib/vocab';
-import { WORDS } from '@/lib/words';
 import { Card, DetailBody, DetailHeader, ReadField, RecordPane, jumpToPart } from '@/components/erp/detail-frame';
 import { HistoryCard } from '@/components/erp/history';
 import { ObjId } from '@/components/erp/obj-id';
@@ -17,6 +16,7 @@ import { SaveStatusIndicator } from '@/components/form/save-status';
 import { DetailSkeleton } from '@/components/erp/skeleton';
 import { GateLock } from '@/components/erp/gate-lock';
 import { ORDER_MONEY_PART, OrderMoney, useOrderMoney } from './order-money';
+import { Buyer } from './order-buyer';
 import { useOfferPaper } from './order-paper';
 import type { Order } from '@/types';
 
@@ -73,10 +73,15 @@ function OrderPage({ order, onBack }: { order: Order; onBack: () => void }) {
           <Figures order={order} />
           <Card title="Ablauf" jump>
             <div className="kt-grid2">
-              <ReadField label="Vorlage" value={<ObjId value={order.template.object_id} mono={false}
-                label={`${order.template.name} · ${WORDS.version} ${order.version_nr}`} />} />
+              <ReadField label="Vorlage" value={<>
+                <ObjId value={order.template.object_id} label={order.version_nr} />
+                {order.template.name && <span style={{ marginLeft: 8 }}>{order.template.name}</span>}
+              </>} />
               <ReadField label="Schluss" value={TEMPLATE_WORDS.invoice[order.invoices_at_end ? 'at_end' : 'none']} />
             </div>
+          </Card>
+          <Card title="Kunde" jump info="Wer bestellt – immer eine Person; mit Firma: für die Firma oder privat.">
+            <Buyer order={order} />
           </Card>
           <OrderMoney order={order} />
           <Card title="Stammdaten" jump>

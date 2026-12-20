@@ -180,7 +180,9 @@ gcloud storage buckets add-iam-policy-binding gs://$P-files \
 
 ## Rechtstexte
 
-AGB und Datenschutz sind Pflichtfelder jeder eigenen Gesellschaft. Jedes Papier hängt die AGB
-seiner Gesellschaft an (Markdown aus der Vorlage wird gesetzt; ein PDF wird genannt); die
+AGB und Datenschutz sind Pflichtfelder jeder eigenen Gesellschaft. **Kein Papier hängt die AGB an**
+(Inhaber 20.12.2026): die Offerte nennt sie in einem Satz mit Fassung und Link auf `/agb` und hält das
+Dokument fest (`offers.terms_document_id` – die Zusage belegt so, welche Fassung galt); Rechnungen und
+Quittungen nennen keine AGB. Die
 Website zeigt die AGB der Gesellschaft zum Land des Besuchers, Datenschutz und Impressum des
 Betreibers. `app/assets/legal/` ist die Vorlage («Aus Vorlage übernehmen», nur Admin).

@@ -27,8 +27,10 @@ def view(db: Session, found: Template, viewer: UserProfile) -> TemplateOut:
     # Das Schloss (R84): erst das Recht, dann die erste Lücke (T1) – den Grund nennt man beim Freigeben.
     problem = policy.problem(viewer, "version.release") or (gaps[0] if gaps else None)
     return TemplateOut(
-        object_id=found.object_id, name=found.name,
-        versions=[VersionOut(n=v.n, version_nr=version_nr(v.thing_object_id, v.n), reason=v.reason,
+        object_id=found.object_id, name=templates.name_of(db, found),
+        rename_problem=templates.name_problem(db, found),
+        versions=[VersionOut(n=v.n, version_nr=version_nr(v.thing_object_id, v.n), name=v.name,
+                             reason=v.reason,
                              released_by=who.get(v.released_by),
                              released_at=v.created_at, content=v.content) for v in all_versions],
         draft=draft, gaps=gaps,
@@ -60,7 +62,8 @@ def get_template(object_id: int, db: Session = DB,
 @router.patch("/templates/{object_id}", response_model=TemplateOut)
 def update_template(object_id: int, body: TemplatePatch, db: Session = DB,
                     actor: UserProfile = Depends(require_employee)):
-    """Den Namen einer Vorlage ändern – der Inhalt ändert sich nur mit einer neuen Fassung."""
+    """Den Namen einer Vorlage ändern – nur vor der ersten Fassung; danach ändern Name und Inhalt sich
+    nur mit einer neuen Fassung."""
     found = templates.update(db, templates.get(db, object_id), body.model_dump(exclude_unset=True))
     return view(db, found, actor)
 
@@ -68,8 +71,8 @@ def update_template(object_id: int, body: TemplatePatch, db: Session = DB,
 @router.post("/templates/{object_id}/versions", response_model=TemplateOut, status_code=201)
 def release_version(object_id: int, body: VersionIn, db: Session = DB,
                     actor: UserProfile = Depends(require_employee)):
-    """Die nächste Fassung einer Vorlage freigeben – mit Grund und ohne Lücke (T1), nur wer
-    «Konstruieren» kann oder der Admin (R23)."""
+    """Die nächste Fassung einer Vorlage freigeben – mit Grund und ohne Lücke (T1), mit ihrem Namen,
+    nur wer «Konstruieren» kann oder der Admin (R23)."""
     found = templates.get(db, object_id)
-    templates.release(db, actor, found, body.content, body.reason)
+    templates.release(db, actor, found, body.content, body.reason, body.name)
     return view(db, found, actor)

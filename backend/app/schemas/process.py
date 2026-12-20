@@ -21,13 +21,18 @@ class TemplateIn(BaseModel):
 
 
 class TemplatePatch(BaseModel):
-    """Den Namen einer Vorlage ändern; was fehlt, bleibt."""
-    name: Optional[str] = Field(None, min_length=1, max_length=200, description=_NAME)
+    """Den Namen einer Vorlage ändern – nur vor der ersten Fassung; was fehlt, bleibt."""
+    name: Optional[str] = Field(None, min_length=1, max_length=200, description=(
+        _NAME + " Nur vor der ersten Fassung – danach gehört der Name zur Fassung und ändert sich "
+        "nur mit einer neuen (`name` beim Freigeben)."))
 
 
 class VersionIn(BaseModel):
     """Die nächste Fassung einer Vorlage freigeben (Tor T1: Grund und keine Lücke)."""
     content: dict[str, Any] = Field(description=tpl.DESCRIPTION)
+    name: Optional[str] = Field(None, max_length=200, description=(
+        "Der Name, den die Vorlage mit dieser Fassung trägt (höchstens 200 Zeichen); leer = der "
+        "bisherige. Der Name ändert sich nur so – mit einer neuen Fassung."))
     reason: str = Field(max_length=2000, description=(
         "Warum diese Fassung (Pflicht, nicht leer, höchstens 2000 Zeichen), z. B. «Erste Fassung» "
         "oder «Rechnung am Schluss statt keine Rechnung»."))
@@ -52,16 +57,22 @@ class OrderIn(BaseModel):
         "Termin am Schluss: fertig bis zu diesem Tag (JJJJ-MM-TT), nicht vor «nicht vor»."))
     belongs_to: Optional[int] = Field(None, description=(
         f"{_NR} eines anderen Auftrags, zu dem dieser gehört (leer = keiner)."))
+    business: Optional[bool] = Field(None, description=(
+        "Bestellt die Person für ihre Firma (true) oder privat (false)? Nur mit Firma wählbar; "
+        "leer = für die Firma, wenn die Person einer zugeordnet ist, sonst privat."))
 
 
 class OrderPatch(BaseModel):
-    """Titel oder Termine eines Auftrags ändern; die Fassung ändert sich nie (R24)."""
+    """Titel, Termine oder «für die Firma · privat» ändern; die Fassung ändert sich nie (R24)."""
     title: Optional[str] = Field(None, max_length=200, description=(
         "Der Titel (höchstens 200 Zeichen); leer = keiner."))
     not_before: Optional[date] = Field(None, description=(
         "Termin am Start: nicht vor diesem Tag (JJJJ-MM-TT); null = keiner."))
     due: Optional[date] = Field(None, description=(
         "Termin am Schluss: fertig bis (JJJJ-MM-TT), nicht vor «nicht vor»; null = keiner."))
+    business: Optional[bool] = Field(None, description=(
+        "Bestellt die Person für ihre Firma (true) oder privat (false)? Nur mit Firma wählbar; "
+        "änderbar, solange kein Papier (Offerte, Rechnung, Quittung) freigegeben ist."))
 
 
 # ─── Heraus ──────────────────────────────────────────────────────────────────────────────
@@ -72,6 +83,7 @@ class VersionOut(BaseModel):
         "Die Fassung je Vorlage (1, 2, …) – an der Vorlage selbst heisst sie nur so, «Fassung 2»."))
     version_nr: str = Field(description=(
         "Nummer mit Fassung, z. B. «100000123-2» (R4) – so nennt man sie von aussen (Auftrag, Papier)."))
+    name: str = Field(description="Der Name, den die Vorlage mit dieser Fassung trägt.")
     reason: str = Field(description="Warum diese Fassung.")
     released_by: Optional[NamedRef] = Field(None, description="Wer sie freigab.")
     released_at: datetime = Field(description="Wann sie freigegeben wurde (UTC).")
@@ -81,7 +93,11 @@ class VersionOut(BaseModel):
 class TemplateOut(BaseModel):
     """Eine Vorlage mit ihren Fassungen und dem Schloss «Fassung freigeben» (R84)."""
     object_id: int = Field(description=f"{_NR} der Vorlage.")
-    name: str = Field(description="Der Name.")
+    name: str = Field(description=(
+        "Der Name – der ihrer jüngsten Fassung, ohne Fassung der des Entwurfs."))
+    rename_problem: Optional[str] = Field(None, description=(
+        "Warum sich der Name nicht frei ändern lässt (ab der ersten Fassung: nur mit einer neuen); "
+        "leer = frei änderbar."))
     versions: list[VersionOut] = Field(description="Die Fassungen, die erste zuerst.")
     draft: dict[str, Any] = Field(description=(
         "Wovon der nächste Entwurf ausgeht: der Inhalt der jüngsten Fassung, sonst der leere."))
@@ -99,10 +115,18 @@ class OrderOut(BaseModel):
     title: Optional[str] = Field(None, description="Der Titel.")
     party: NamedRef = Field(description="Für wen (eine Person).")
     company: NamedRef = Field(description="Die eigene Gesellschaft, die ihn führt.")
-    template: NamedRef = Field(description="Die Vorlage.")
+    template: NamedRef = Field(description=(
+        "Die Vorlage – mit dem Namen **seiner** Fassung (der Name gehört zur Fassung)."))
     version: int = Field(description="Die Fassung n, nach der er läuft (fest, R24).")
     version_nr: str = Field(description=(
         "Vorlage mit Fassung, z. B. «100000123-2» (R4) – so nennt der Auftrag die Fassung, nach der er läuft."))
+    business: bool = Field(description=(
+        "Bestellt für die Firma (true) oder privat (false) – die Rechnung geht an die Firma «z. H.» "
+        "der Person bzw. an die Person."))
+    firm: Optional[NamedRef] = Field(None, description=(
+        "Die Firma der Person – nur dann gibt es die Wahl; leer = privat (und in der Liste immer leer)."))
+    may_buyer: bool = Field(False, description="Lässt sich «für die Firma · privat» jetzt ändern?")
+    why_buyer: Optional[str] = Field(None, description="Warum nicht – der Satz (`money.buyer_problem`).")
     invoices_at_end: bool = Field(description=(
         "Stellt er am Schluss eine Rechnung (aus der Fassung; Hauptknopf «Rechnung stellen»)?"))
     not_before: Optional[date] = Field(None, description="Termin am Start: nicht vor.")

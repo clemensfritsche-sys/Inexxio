@@ -206,7 +206,7 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
 ## 8. E-Mail
 
 **Eine Vorlage für jede Mail des Hauses – wie ein Brief** (`mail_layout.compose`, Inhaber 28.11.2026;
-**Richtung E «Leicht»** 07.12.2026, gewählt im Artefakt «Mail-Richtung»): eine **weisse Karte** (8 px,
+**Richtung E «Leicht»** 07.12.2026, gewählt im Artefakt «Mail-Richtung»): eine **weisse Karte** (4 px wie der Kopf der Website, Knopf ebenso; Inhaber 20.12.2026;
 Haarlinie Grau-200) auf Grau-100, kein Kasten im Kasten · **Briefkopf = ein weisses Band, randlos**
 (EIN Bild 600 × 64 wie das Bild unten, `briefkopf-<Prüfsumme>.png`): links INEXXIO mit Unterzeile
 «Kranbau · Fahrzeugbau · Service» (`inexxio-horizontal-tagline-light`, 28 px hoch), rechts «ehemals HS

@@ -65,14 +65,15 @@ def make_order(db, staff, *, content=None, customer=None) -> Order:
     tpl = Template(object_id=objects.next_object_id(db, "template"), name="Service Regie")
     db.add(tpl)
     db.flush()
-    ver = Version(thing_object_id=tpl.object_id, n=1, content=content or AT_END,
+    ver = Version(thing_object_id=tpl.object_id, n=1, name=tpl.name, content=content or AT_END,
                   reason="Erste Fassung", released_by=staff.id)
     db.add(ver)
     db.flush()
     who = customer or party(db, "Kunde")
     order = Order(object_id=objects.next_object_id(db, "order"), version_id=ver.id,
                   party_object_id=who.object_id,
-                  company_object_id=sites.find_operator(db).object_id, title="Kran Halle 2")
+                  company_object_id=sites.find_operator(db).object_id, title="Kran Halle 2",
+                  business=who.company_object_id is not None)
     db.add(order)
     db.flush()
     return order
@@ -238,7 +239,6 @@ def test_the_paper_says_the_term_once_and_the_service_day_is_the_invoice_day(db,
     order = make_order(db, staff)
     beleg.add_line(db, order.object_id, line())
     html = invoices.preview(db, order.object_id, ServiceIn())["html"]
-    # (Das Wort «Zahlungsfrist» darf in den angehängten AGB stehen – nur nicht als Zeile der Rechnung.)
     assert "Zahlbar bis" in html and 'class="terms"' not in html and "Tage netto" not in html
     assert "Leistungsdatum" in html and "Leistungszeitraum" not in html
 

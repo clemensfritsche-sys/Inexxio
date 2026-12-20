@@ -1,6 +1,6 @@
 """►►► **Die Fassung – EINE Stelle** (Zielbild Fassung 9: R3, R19, R21, R23; Bauplan E2). ◄◄◄
 
-Eine Fassung «<Nummer>-<n>» friert den Inhalt eines Dings ein (heute die Vorlage, ab E8 auch der
+Eine Fassung «<Nummer>-<n>» friert den Inhalt **und den Namen** eines Dings ein (heute die Vorlage, ab E8 auch der
 Artikel). ``n`` beginnt bei 1 und ist lückenlos je Ding: vergeben unter der Sperre
 ``locks.VERSION`` je Ding (R3), eindeutig in der Datenbank. Eine freigegebene Fassung ändert sich
 nie – die Tabelle ist append-only (``domain/log.APPEND_ONLY``, R19); ändern heisst: die nächste
@@ -41,16 +41,17 @@ def by_n(db: Session, thing_object_id: int, n: int) -> Optional[Version]:
 
 
 def release(db: Session, actor: UserProfile, thing_object_id: int, content: Any,
-            reason: Any) -> Version:
+            reason: Any, name: str) -> Version:
     """►► **Eine Fassung freigeben** – Recht (R23), Form (``template.clean``), Tor T1 (R21), dann
-    die nächste Nummer je Ding unter Sperre (R3). Speichert mit ``flush``, nie ``commit``. ◄◄"""
+    die nächste Nummer je Ding unter Sperre (R3); ``name`` ist der Name, den das Ding mit dieser
+    Fassung trägt. Speichert mit ``flush``, nie ``commit``. ◄◄"""
     policy.require(actor, "version.release")
     clean = template.clean(content)
     template.assert_release(clean, reason)
     locks.xact(db, locks.VERSION, thing_object_id)
     top = (db.query(func.max(Version.n)).filter(Version.thing_object_id == thing_object_id)
            .scalar()) or 0
-    version = Version(thing_object_id=thing_object_id, n=top + 1, content=clean,
+    version = Version(thing_object_id=thing_object_id, n=top + 1, name=name, content=clean,
                       reason=str(reason or "").strip(),
                       released_by=actor.id)
     db.add(version)

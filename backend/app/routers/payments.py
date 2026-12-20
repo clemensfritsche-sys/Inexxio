@@ -1,7 +1,7 @@
 """**Die eine Tür, durch die der Zahlungsdienst hereinruft.**
 
 Ein Endpunkt, keine Anmeldung, eine Signaturprüfung. ``stripe_pay.handle_webhook`` prüft die
-Signatur und bucht eine bezahlte Bezahlseite (``checkout.session.completed``) als Zahlung an ihrer
+Signatur und bucht eine bezahlte Bezahlseite (``checkout.session.completed``, später bestätigt ``…async_payment_succeeded``) als Zahlung an ihrer
 Rechnung – genau einmal (Neubau E3).
 
 Der Router ist öffentlich – die Grenze zwischen «angemeldetes Personal» und «ein Fremder mit

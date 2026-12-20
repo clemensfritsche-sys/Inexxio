@@ -70,7 +70,8 @@ class VoucherLine(Base, TimestampMixin, SoftDeleteMixin):
     kind: Mapped[str] = mapped_column(String(10), nullable=False)
     text: Mapped[str] = mapped_column(String(500), nullable=False)
     quantity: Mapped[Decimal] = mapped_column(Numeric(14, 3), nullable=False)
-    unit: Mapped[Optional[str]] = mapped_column(String(20))
+    #: Die Einheit aus der festen Liste (``domain/money.UNITS``, Zeichen wie auf dem Papier).
+    unit: Mapped[str] = mapped_column(String(20), nullable=False)
     #: Netto je Einheit in der Währung des Belegs.
     price: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
     tax_code: Mapped[str] = mapped_column(String(20), nullable=False)
@@ -181,6 +182,11 @@ class Offer(Base, TimestampMixin):
     valid_until: Mapped[date] = mapped_column(Date, nullable=False)
     gross: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
+    #: Die AGB, die das Papier nennt (Satz mit Fassung und Link, Inhaber 20.12.2026) – das Dokument im
+    #: Feld ``company.agb`` der Gesellschaft bei der Freigabe; leer, wenn sie keine hatte. Die Zusage
+    #: gilt genau einer Offerte – so steht fest, welche Fassung galt.
+    terms_document_id: Mapped[Optional[int]] = mapped_column(
+        BigInteger, ForeignKey("documents.id", ondelete="RESTRICT"))
 
 
 class Acceptance(Base, TimestampMixin):

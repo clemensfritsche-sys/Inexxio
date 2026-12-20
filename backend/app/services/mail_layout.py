@@ -230,6 +230,11 @@ def _signature_lines(firm: Firm, signer: Optional[Signer], body: str,
     return [*([hello, ""] if hello else []), *signature_lines(firm, signer)]
 
 
+#: Der Trenner der Fusszeile – ein feiner senkrechter Strich wie auf dem Papier (``a4.SEP``), kein
+#: Punkt (Inhaber 20.12.2026); als Zeichen, weil Mailprogramme Rahmen an Inline-Elementen verwerfen.
+FOOT_SEP = f'&nbsp;<span style="color:{RULE}">|</span>&nbsp;'
+
+
 def _footer_parts(firm: Firm) -> list[str]:
     """Die Fusszeile unter der Karte: Gesellschaft, Anschrift, E-Mail, Website."""
     return [x for x in (firm.name, ", ".join(firm.address), firm.email, _host()) if x]
@@ -251,7 +256,7 @@ def text(subject: str, body: str, firm: Firm, signer: Optional[Signer],
          extra: Optional[Extra] = None) -> str:
     off = [f"{unsubscribe.text} {unsubscribe.label}: {unsubscribe.url}"] if unsubscribe else []
     return "\n".join([dc.title(subject), "", body, "", *_signature_lines(firm, signer, body, lang, extra),
-                      "", "—", *_promo_text(lang), "", " · ".join(_footer_parts(firm)),
+                      "", "—", *_promo_text(lang), "", " | ".join(_footer_parts(firm)),
                       *off]).strip() + "\n"
 
 
@@ -264,8 +269,13 @@ GAP, PAD = 16, 40
 #: ►► **Dieselbe Luft oben und unten** (Inhaber 10.12.2026): von der Linie unter dem Briefkopf zum
 #: Betreff und von der Unterschrift zum Bild unten – so steht der Inhalt ruhig in der Karte. ◄◄
 AIR = 16
-#: Radien wie v4: Karte 8 px, Knopf 6 px.
-CARD_R, BTN_R = 8, 6
+#: ►► **Ecken wie der Kopf der Website** (Inhaber 13.12.2026 bzw. 20.12.2026): Karte und Knopf 4 px. ◄◄
+#: Die Bilder oben und unten tragen die Ecke selbst (``_EDGE``) – Gmail schneidet mit ``overflow`` nicht
+#: überall ab, sonst stünde eine eckige Bildkante über der runden Haarlinie.
+CARD_R, BTN_R = 4, 4
+#: Die Ecke eines randlosen Bildes – innen an der Haarlinie (1 px), oben bzw. unten.
+_EDGE = {"top": f"border-radius:{CARD_R - 1}px {CARD_R - 1}px 0 0",
+         "bottom": f"border-radius:0 0 {CARD_R - 1}px {CARD_R - 1}px"}
 #: Ein Link öffnet ein neues Fenster.
 NEW = ' target="_blank" rel="noopener"'
 
@@ -375,10 +385,11 @@ def _promo(lang: str = "de") -> str:
     base = get_settings().frontend_base_url.rstrip("/")
     src = base + p["src"].replace("{lang}", lang)
     alt = f'{p["title"]} – {p["text"]}'
-    return (f'<tr><td style="padding:0;font-size:0;line-height:0"><a href="{escape(base + p["href"])}"'
+    return (f'<tr><td style="padding:0;font-size:0;line-height:0;{_EDGE["bottom"]}">'
+            f'<a href="{escape(base + p["href"])}"'
             f'{NEW} style="display:block"><img src="{escape(src)}" width="{PROMO_W}" '
             f'height="{PROMO_H}" alt="{escape(alt)}" style="display:block;width:100%;'
-            f'max-width:{PROMO_W}px;height:auto;border:0"></a></td></tr>')
+            f'max-width:{PROMO_W}px;height:auto;border:0;{_EDGE["bottom"]}"></a></td></tr>')
 
 
 #: Der dunkle Modus – dort, wo der Client ihn meldet (Apple Mail, Outlook, iOS). Gmail
@@ -409,10 +420,10 @@ def _rule() -> str:
 def _letterhead(base: str) -> str:
     """►► **Der Briefkopf** – ein weisses Bild über die ganze Breite der Karte, wie das Bild unten;
     in jedem Modus gleich; ein Klick führt auf die Website (Inhaber 10.12.2026). ◄◄"""
-    return (f'<tr><td style="padding:0;font-size:0;line-height:0"><a href="{escape(base)}"{NEW} '
+    return (f'<tr><td style="padding:0;font-size:0;line-height:0;{_EDGE["top"]}"><a href="{escape(base)}"{NEW} '
             f'style="display:block"><img src="{base}{HEAD}" '
             f'width="{HEAD_W}" height="{HEAD_H}" alt="{HEAD_ALT}" style="display:block;width:100%;'
-            f'max-width:{HEAD_W}px;height:auto;border:0"></a></td></tr>')
+            f'max-width:{HEAD_W}px;height:auto;border:0;{_EDGE["top"]}"></a></td></tr>')
 
 
 def _footer(firm: Firm, unsubscribe: Optional[Unsubscribe] = None) -> str:
@@ -433,7 +444,7 @@ def _footer(firm: Firm, unsubscribe: Optional[Unsubscribe] = None) -> str:
            if unsubscribe else "")
     return (f'<tr><td class="ix-pad ix-t3" align="center" style="padding:18px {PAD}px 0;'
             f'font-family:{FONT};font-size:12px;line-height:18px;color:{TEXT_3};text-align:center">'
-            f'{" · ".join(parts)}{off}</td></tr>')
+            f'{FOOT_SEP.join(parts)}{off}</td></tr>')
 
 
 def _html(subject: str, lead: str, firm: Firm, signer: Optional[Signer],

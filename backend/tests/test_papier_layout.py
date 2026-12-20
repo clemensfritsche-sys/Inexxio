@@ -1,6 +1,6 @@
 """**Ein Layout für jedes Papier** (Inhaber 07.12.2026): Beleg, Rechtstext und verfasstes Papier
 kommen aus derselben Vorlage (``services/a4``) – jede Seite trägt denselben Kopf (Wort, Logo,
-«Nr. · Datum» bzw. «Gültig ab …») und dieselbe Fusszeile mit «Seite x von n».
+«Nr. | Datum» bzw. «Gültig ab …») und dieselbe Fusszeile mit «Seite x von n».
 
 Bug-Form: eine Papierart baut ihren Kopf selbst oder lässt ihn auf Folgeseiten weg – dann sieht
 ein Papier anders aus als die übrigen."""
@@ -8,7 +8,7 @@ import re
 
 from app.services import a4, legal
 
-SENDER = "INEXXIO GmbH · Waldweg 1 · 9546 Wängi · CHE-123.456.788 MWST"
+SENDER = ["INEXXIO GmbH", "Waldweg 1", "9546 Wängi", "CHE-123.456.788 MWST"]
 
 
 def _agb():
@@ -24,7 +24,7 @@ def _papers() -> dict[str, str]:
     bill = a4.render(a4.Doc(word="Auftragsbestätigung", day="07.12.2026", number="100000167-1",
                             to=["Muster AG"], facts=[("Bestellt", "07.12.2026")], lines=[line],
                             sums=[("Netto", "10.00")], total="10.00", terms=[],
-                            sender=SENDER, terms_of=agb))
+                            sender=SENDER, agb=a4.Agb(day="01.01.2026", url="https://x.test/agb")))
     rules = a4.standalone(agb, sender=SENDER)
     paper = a4.written(a4.Writing(word="Vertrag", title="Arbeitsvertrag", day="07.12.2026",
                                   intro=["Zwischen A und B."], sections=[]),

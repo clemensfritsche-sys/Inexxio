@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Clock, CreditCard, Handshake, LogIn, X } from 'lucide-react';
 import type { PublicDocument as View, PublicMail as Mail } from '@/types';
 import { api, ApiError, assetUrl } from '@/lib/api';
@@ -13,7 +13,7 @@ import { Paper, StageWord } from './paper';
 import { Consent, NoteBlock } from './consent';
 import css from './beleg.module.css';
 import { errorText, useAction } from '@/lib/use-action';
-import { useT } from '@/lib/lang';
+import { currentLang, useT } from '@/lib/lang';
 import { formatAmount } from '@/lib/utils';
 import { Field } from '@/components/form/field';
 
@@ -43,9 +43,9 @@ export function DocumentPage() {
   const [token, setToken] = useState<string | null>(null);
   const [mail, setMail] = useState<Mail | null>(null);
   const [failed, setFailed] = useState<{ title: string; text: string } | null>(null);
-  // Zurück von der Kasse des Zahlungsdienstes (`?bezahlt=<Rechnung>`): gebucht wird erst über seine Meldung.
-  const [paid, setPaid] = useState(false);
-  const t = useT();
+  // Zurück vom Zahlfeld (`?bezahlt=<Rechnung>&sitzung=<Kennung>`): der Stand, gelesen – gebucht wird nur
+  // über die Meldung des Dienstes.
+  const [back, setBack] = useState<Back | null>(null);
 
   const load = useCallback(async (t: string) => {
     try {
@@ -62,10 +62,16 @@ export function DocumentPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const t = params.get('t');
-    setPaid(params.has('bezahlt'));
     if (!t) { setFailed(NO_LINK); return; }
     setToken(t);
     void load(t);
+    const nr = Number(params.get('bezahlt'));
+    if (!nr) return;
+    const session = params.get('sitzung');
+    // Ohne Kennung: die frühere Bezahlseite kam nur nach dem Bezahlen hierher zurück.
+    if (!session) { setBack({ nr, state: 'pending' }); return; }
+    api.payState(t, nr, session).then(({ state }) => setBack({ nr, state }))
+      .catch(() => setBack({ nr, state: 'unknown' }));
   }, [load]);
 
   useEffect(() => {
@@ -94,19 +100,13 @@ export function DocumentPage() {
         </nav>
       )}
       {mail.login && <LoginBlock token={token} />}
-      {paid && (
-        <section className={css.wrap}>
-          <p className={css.noteText} role="status" style={{ textAlign: 'center', margin: '24px auto 0' }}>
-            {t('Danke – die Zahlung wird verbucht.')}
-          </p>
-        </section>
-      )}
+      {back && <Returned back={back} />}
       {docs.map((d) => (
         <article key={d.object_id} id={`d${d.object_id}`} style={many ? { scrollMarginTop: 140 } : undefined}>
           <section className={css.wrap}>
             {many && <h2 style={{ margin: '48px 0 0', textAlign: 'center', font: '600 24px/1.2 var(--font-display)' }}>{titleOf(d)}</h2>}
             <Signing token={token} view={d} person={mail.person} name={mail.person_name} onMail={setMail} />
-            {!paid && <PayByCard token={token} view={d} />}
+            {(back?.nr !== d.object_id || back.state === 'open') && <PayByCard token={token} view={d} />}
             <AcceptOffer token={token} view={d} name={mail.person_name} onMail={setMail} />
           </section>
           <Body view={d} />
@@ -166,25 +166,83 @@ function Signing({ token, view, person, name, onMail }: {
   );
 }
 
-/** ►► **Mit Karte bezahlen** (E3) – die Kasse des Zahlungsdienstes über den offenen Betrag; gebucht
- *  wird erst, wenn er die Zahlung meldet. Ohne `pay` (beglichen, kein Zahlungsdienst) kein Knopf. ◄◄ */
+/** Zurück vom Zahlfeld: welche Rechnung und wie es steht (`unknown`: der Stand liess sich nicht lesen). */
+type Back = { nr: number; state: 'paid' | 'pending' | 'open' | 'unknown' };
+
+/** ►► **Nach dem Bezahlen** – der Stand beim Zahlungsdienst, in einem Satz. Gebucht hat hier nichts: das
+ *  tut nur seine Meldung an den Server (Webhook); darum heisst es «wird verbucht». ◄◄ */
+function Returned({ back }: { back: Back }) {
+  const t = useT();
+  const said = {
+    paid: t('Danke – die Zahlung ist eingegangen und wird verbucht.'),
+    pending: t('Danke – die Zahlung wird verbucht, sobald sie bestätigt ist.'),
+    open: t('Die Zahlung ist nicht abgeschlossen.'),
+    unknown: t('Der Stand der Zahlung lässt sich gerade nicht lesen. Bitte laden Sie die Seite in einem Moment neu.'),
+  }[back.state];
+  const done = back.state === 'paid' || back.state === 'pending';
+  return (
+    <section className={css.wrap}>
+      <p className={css.noteText} role="status" style={{ textAlign: 'center', margin: '24px auto 0', display: 'flex',
+        alignItems: 'center', justifyContent: 'center', gap: 8, color: done ? 'var(--success)' : undefined }}>
+        {done && <Check size={18} strokeWidth={2.25} />}{said}
+      </p>
+    </section>
+  );
+}
+
+/** Ein Zahlfeld je Seite – der Dienst erlaubt nur eines; ein neues schliesst das offene (`close`). */
+let openField: { close: () => void } | null = null;
+
+/**
+ * ►► **Mit Karte bezahlen** (E3, eingebettet) – ein Klick holt die Bezahlung vom Server (offener Betrag,
+ * Währung der Rechnung), lädt erst dann Stripe.js und setzt das Zahlfeld **unter den Knopf**: der Kunde
+ * bleibt auf unserer Seite. Nach dem Bezahlen kommt er mit `?bezahlt=…&sitzung=…` zurück (`Returned`);
+ * gebucht wird nur über die Meldung des Dienstes. Ohne `pay` (beglichen, kein Zahlungsdienst) nichts. ◄◄
+ */
 function PayByCard({ token, view }: { token: string; view: View }) {
   const t = useT();
   const { busy, error, run } = useAction();
+  const box = useRef<HTMLDivElement>(null);
+  const [shown, setShown] = useState(false);
+  const field = useRef<{ destroy: () => void } | null>(null);
+
+  const close = useCallback(() => {
+    field.current?.destroy();
+    field.current = null;
+    setShown(false);
+  }, []);
+  useEffect(() => () => { field.current?.destroy(); }, []);
+
   const pay = view.pay;
   if (!pay) return null;
-  const go = () => run(async () => {
-    const { url } = await api.payDocument(token, view.object_id);
-    window.location.assign(url);
+  const open = () => run(async () => {
+    openField?.close();
+    const { client_secret: secret, publishable_key: key } = await api.payDocument(token, view.object_id, currentLang());
+    const { loadStripe } = await import('@stripe/stripe-js');
+    const stripe = await loadStripe(key);
+    if (!stripe || !box.current) throw new Error(t('Das Zahlfeld lässt sich gerade nicht laden. Bitte versuchen Sie es in einem Moment erneut.'));
+    const checkout = await stripe.createEmbeddedCheckoutPage({ fetchClientSecret: () => Promise.resolve(secret) });
+    checkout.mount(box.current);
+    field.current = checkout;
+    openField = { close };
+    setShown(true);
   });
   return (
     <>
-      <div className={css.acts}>
-        <button type="button" className={`${css.btn} ${css.main}`} disabled={busy} onClick={() => void go()}>
-          <CreditCard size={18} strokeWidth={2.25} />
-          {t('Mit Karte bezahlen · {betrag}', { betrag: `${pay.currency} ${formatAmount(pay.open)}` })}
-        </button>
-      </div>
+      {!shown && (
+        <div className={css.acts}>
+          <button type="button" className={`${css.btn} ${css.main}`} disabled={busy} onClick={() => void open()}>
+            <CreditCard size={18} strokeWidth={2.25} />
+            {t('Mit Karte bezahlen · {betrag}', { betrag: `${pay.currency} ${formatAmount(pay.open)}` })}
+          </button>
+        </div>
+      )}
+      <div ref={box} className={css.checkout} role="region" aria-label={t('Zahlfeld')} />
+      {shown && (
+        <div className={css.acts}>
+          <button type="button" className={`${css.btn} ${css.quiet}`} onClick={close}>{t('Abbrechen')}</button>
+        </div>
+      )}
       {error && <p className={css.err} role="alert">{error}</p>}
     </>
   );

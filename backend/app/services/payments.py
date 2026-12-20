@@ -459,14 +459,20 @@ def _receipt(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day
     und an der Partei; eingefroren wie die Rechnung (``documents.FROZEN``). ◄◄"""
     from . import invoices
     order_nr = place_of(db, voucher)
-    bill = beleg.billing(db, voucher.party_object_id)
+    bill = beleg.billing_of(db, voucher)
     company = sites.require_own(db, voucher.company_object_id)
     nr = objects.next_object_id(db, "document")
     number = objects.obj_nr(nr)
     code = voucher.currency
     gross = sum((Decimal(r["gross"]) for r in rows), Decimal(0))
-    facts = [("Auftrag", objects.obj_nr(order_nr)), ("Erhalten am", clock.day(day)),
-             ("Weg", money.METHODS[method])]
+    facts = [("Erhalten am", clock.day(day)), ("Weg", money.METHODS[method])]
+    # Der rote Faden: der Auftrag und, wo es eine gibt, die jüngste gestellte Rechnung.
+    refs = [("Auftrag", objects.obj_nr(order_nr))]
+    billed = beleg.billed(db, voucher)
+    if billed:
+        last = invoices.issued_out(db, billed[-1])
+        if last["number"]:
+            refs.append((last["word"], last["number"]))
     if payer != voucher.party_object_id:
         named = record_labels.labels(db, [payer]).get(payer)
         facts.append(("Bezahlt von", named.name if named else objects.obj_nr(payer)))
@@ -474,7 +480,7 @@ def _receipt(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day
              cur.shown(Decimal(r["tax"]), code)) for r in rows]
     notes = list(dict.fromkeys(r["note"] for r in rows if r.get("note")))
     html = a4.render(a4.Doc(
-        word=RECEIPT_ART, number=number, day=clock.day(day), facts=facts,
+        word=RECEIPT_ART, number=number, day=clock.day(day), refs=refs, facts=facts,
         to=beleg.addressee(bill),
         letter=(f"<p>Wir bestätigen, am {clock.written(day)} {code} {cur.shown(gross, code)} als "
                 f"Vorauszahlung für den Auftrag {objects.obj_nr(order_nr)} erhalten zu haben. "
@@ -483,7 +489,8 @@ def _receipt(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day
         total_label="Erhalten", sender=invoices.sender_of(company)))
     doc, _ = documents.file(
         db, raw=html.encode("utf-8"), filename=f"Quittung-{number}.html", mime="text/html",
-        art=RECEIPT_ART, name=f"{number} · {bill.get('name') or objects.obj_nr(voucher.party_object_id)}",
+        art=RECEIPT_ART,
+        name=f"{RECEIPT_ART} {number} {bill.get('name') or objects.obj_nr(voucher.party_object_id)}",
         source="payment", actor=actor, object_id=nr,
         refs=[documents.RefIn(object_id=order_nr, field=RECEIPT_FIELD, part=f"money:receipt-{number}"),
               documents.RefIn(object_id=voucher.party_object_id)],

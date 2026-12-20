@@ -8,7 +8,7 @@ import { templateStatus } from '@/lib/record-status';
 import { useAutosaveValue } from '@/lib/use-autosave';
 import { formatWhen } from '@/lib/when';
 import { WORDS } from '@/lib/words';
-import { Card, DetailBody, DetailHeader, RecordPane } from '@/components/erp/detail-frame';
+import { Card, DetailBody, DetailHeader, ReadField, RecordPane } from '@/components/erp/detail-frame';
 import { HistoryCard } from '@/components/erp/history';
 import { Quiet } from '@/components/erp/hints';
 import { Field } from '@/components/form/field';
@@ -45,21 +45,25 @@ function TemplatePage({ template, onBack }: { template: Template; onBack: () => 
   const id = template.object_id;
   const put = (t: Template) => qc.setQueryData(qk.template(id), t);
   const [form, setForm] = useState({ name: template.name });
+  // ►► **Der Name gehört zur Fassung**: frei nur im Entwurf vor der ersten Fassung; danach ändert
+  // ihn nur die nächste Fassung (Feld «Name» beim Freigeben, `rename_problem`). ◄◄
+  const free = !template.rename_problem;
   const { status, errorMsg } = useAutosaveValue(form, async (v) => {
     // Ein leerer Name geht nicht hinaus – das Feld sagt «fehlt».
-    if (!v.name.trim()) return;
+    if (!free || !v.name.trim() || v.name.trim() === template.name) return;
     put(await api.updateTemplate(id, { name: v.name.trim() }));
   });
   const latest = template.versions.at(-1);
+  const shown = free ? form.name.trim() : template.name;
   return (
     <div className="flex-1 flex flex-col min-h-0">
-      <DetailHeader type="template" title={form.name.trim() || null} placeholder="Ohne Name"
+      <DetailHeader type="template" title={shown || null} placeholder="Ohne Name"
         objectId={id} onBack={onBack} status={templateStatus(template) ?? undefined}
         right={<SaveStatusIndicator status={status} errorMsg={errorMsg} />}
         actions={latest && (
           <span className="ix-tnum" style={{ fontSize: 13, color: 'var(--fg-3)' }}
             data-tip={`Die jüngste ${WORDS.version} – nach ihr laufen neue Aufträge.`} data-tip-pos="bottom">
-            {WORDS.version} {latest.n}
+            {latest.version_nr}
           </span>
         )} />
       <RecordPane>
@@ -72,8 +76,10 @@ function TemplatePage({ template, onBack }: { template: Template; onBack: () => 
           </Card>
           <Card title="Stammdaten" jump>
             <div className="kt-grid2">
-              <Field name="name" label="Name" required value={form.name} maxLength={200}
-                onChange={(name) => setForm((f) => ({ ...f, name }))} />
+              {free
+                ? <Field name="name" label="Name" required value={form.name} maxLength={200}
+                    onChange={(name) => setForm((f) => ({ ...f, name }))} />
+                : <ReadField label="Name" value={<span data-tip={template.rename_problem ?? undefined}>{template.name}</span>} />}
             </div>
           </Card>
           <HistoryCard objectId={id} />
@@ -83,7 +89,7 @@ function TemplatePage({ template, onBack }: { template: Template; onBack: () => 
   );
 }
 
-/** **Die Fassungen** – die jüngste zuoberst: «Fassung n» (an der Vorlage nur die Zahl), Grund, wer, wann. Eingefroren (R19). */
+/** **Die Fassungen** – die jüngste zuoberst: «Fassung n» (an der Vorlage nur die Zahl), ihr Name, Grund, wer, wann. Eingefroren (R19). */
 function Versions({ versions }: { versions: TemplateVersion[] }) {
   if (!versions.length) return <Quiet>Noch keine {WORDS.version} – erst mit ihr kann ein Auftrag nach dieser Vorlage laufen.</Quiet>;
   return (
@@ -96,7 +102,9 @@ function Versions({ versions }: { versions: TemplateVersion[] }) {
             <span className="ix-tnum" style={{ flex: 'none', fontWeight: 600, fontSize: 13, color: 'var(--fg-1)' }}>
               {WORDS.version} {v.n}
             </span>
-            <span style={{ flex: 1, minWidth: 0, fontSize: 13, color: 'var(--fg-2)', overflowWrap: 'anywhere' }}>{v.reason}</span>
+            <span style={{ flex: 1, minWidth: 0, fontSize: 13, color: 'var(--fg-2)', overflowWrap: 'anywhere' }}>
+              <span style={{ color: 'var(--fg-1)' }}>{v.name}</span> · {v.reason}
+            </span>
             <span style={{ flex: 'none', fontSize: 12, color: 'var(--fg-3)' }}>{v.released_by?.name}</span>
             <span className="ix-tnum" style={{ flex: 'none', fontSize: 12, color: 'var(--fg-3)' }} data-tip={w.title}>{w.text}</span>
           </div>

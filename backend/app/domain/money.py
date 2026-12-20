@@ -56,6 +56,43 @@ EARLIER_KINDS: tuple[str, ...] = (DEPOSIT, PARTIAL)
 #: Was eine Position ist (``voucher_lines.kind``).
 LINE_KINDS: dict[str, str] = {"service": "Leistung", "goods": "Ware"}
 
+@dataclass(frozen=True)
+class Unit:
+    """Eine Einheit einer Position: das Zeichen, wie es auf dem Papier steht (= der Schlüssel), das
+    Wort und der Code nach UN/ECE Recommendation 20 (für die E-Rechnung)."""
+    sign: str
+    word: str
+    code: str
+
+
+#: ►►► **Die Einheiten einer Position – eine feste, kleine Liste** (Inhaber 20.12.2026). ◄◄◄
+#: Gespeichert wird das Zeichen (``voucher_lines.unit``); die erste ist der Vorschlag.
+UNITS: dict[str, Unit] = {u.sign: u for u in (
+    Unit("Stk", "Stück", "H87"), Unit("h", "Stunde", "HUR"), Unit("m", "Meter", "MTR"),
+    Unit("m²", "Quadratmeter", "MTK"), Unit("m³", "Kubikmeter", "MTQ"),
+    Unit("kg", "Kilogramm", "KGM"), Unit("l", "Liter", "LTR"), Unit("km", "Kilometer", "KMT"),
+    Unit("Pauschal", "Pauschal", "LS"),
+)}
+#: Ohne Wahl: Stück.
+DEFAULT_UNIT = "Stk"
+
+
+def unit_problem(unit: Any) -> Optional[str]:
+    """►► **Ist das eine Einheit der Liste?** – der Satz nennt die erlaubten, sonst ``None``. ◄◄"""
+    if unit in UNITS:
+        return None
+    return f"«{unit}» ist keine Einheit. Möglich: {' · '.join(UNITS)}."
+
+
+def assert_unit(unit: Any) -> str:
+    """Die Einheit – leer = Stück; eine unbekannte wird abgewiesen (Feld ``unit``), nie umgedeutet."""
+    found = DEFAULT_UNIT if unit is None or str(unit).strip() == "" else str(unit).strip()
+    problem = unit_problem(found)
+    if problem:
+        raise Invalid(problem, field="unit")
+    return found
+
+
 #: ►► **Gründe für Preis 0** (R68, ``voucher_lines.zero_reason``). ◄◄
 ZERO_REASONS: dict[str, str] = {"garantie": "Garantie", "kulanz": "Kulanz", "muster": "Muster",
                                 "geschenk": "Geschenk"}
@@ -268,6 +305,16 @@ EVENT_WORDS: dict[str, str] = {INVOICE: "Rechnung", DEPOSIT: "Anzahlungsrechnung
 ONLINE = "online"
 METHODS: dict[str, str] = {"bank": "Überweisung", "cash": "Bar", "card": "Karte am Terminal",
                            ONLINE: "Online mit Karte"}
+
+#: ►► **Der Knopf «Zahlung erfassen»** – vor der ersten Rechnung ist es eine Vorauszahlung (sie
+#: bekommt eine Quittung), danach eine Zahlung an die Rechnung. ◄◄
+PAY_WORDS: dict[str, str] = {"before": "Vorauszahlung erfassen", "after": "Zahlung erfassen"}
+
+
+def pay_word(billed: bool) -> str:
+    """Wie der Knopf heisst – ``billed``: gibt es schon eine Rechnung (jeder Art)?"""
+    return PAY_WORDS["after" if billed else "before"]
+
 
 #: ►►► **Die Toleranz** – |offen| ≤ 0.05 gilt als beglichen, ohne Buchung (Rundung). ◄◄◄
 TOLERANCE = D("0.05")

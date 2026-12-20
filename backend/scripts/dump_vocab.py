@@ -133,6 +133,9 @@ def build() -> str:
     lines += _staff_facts()
     lines += _map("MONEY_LINE_KINDS", "Arten einer Position am Beleg (`money.LINE_KINDS`).",
                   money.LINE_KINDS, "MoneyLineKind")
+    lines += _map("MONEY_UNITS", "Die Einheiten einer Position, in dieser Reihenfolge – Zeichen → Wort "
+                  "und UN/ECE-Code (`money.UNITS`); die erste ist der Vorschlag.",
+                  {u.sign: {"word": u.word, "code": u.code} for u in money.UNITS.values()}, "MoneyUnit")
     lines += _map("ZERO_REASONS", "Gründe für Preis 0 (R68, `money.ZERO_REASONS`).",
                   money.ZERO_REASONS, "ZeroReason")
     lines += _map("INVOICE_KINDS", "Rechnungsarten (`money.INVOICE_KINDS`; E4: Schluss-, Anzahlungs- und Teilrechnung).",

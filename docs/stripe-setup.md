@@ -1,37 +1,30 @@
 # Zahlungsdienst (Stripe) — Setup
 
-> **Stand E3 (Dezember 2026): online mit Karte über Stripe Checkout (gehostet).** Auf `/dokument`
-> einer offenen Rechnung (offen > 0.05, beide Schlüssel gesetzt) steht «Mit Karte bezahlen»
-> (`POST /api/v1/public/document/{token}/{nr}/pay` → Bezahlseite von Stripe über den offenen Betrag,
-> Metadaten `company` · `voucher` · `invoice`, zurück auf `/dokument?t=…`). **Gebucht wird nur durch
-> den Webhook** (`checkout.session.completed` mit `payment_status = paid` → `payments.record`, Weg
-> `online`, Referenz = `payment_intent`; eine zweite Zustellung bucht nichts). Was unten über das
-> eingebettete Payment Element, Beleg und Erstattung steht, beschreibt den alten Stand (Erstatten
-> kommt mit E5); die Einrichtung der Schlüssel gilt weiter, die Ereignisse des Webhooks stehen in §3.
+> **Stand E4k (20.12.2026, Entscheid Inhaber «Variante B»): online mit Karte über Stripe Embedded
+> Checkout – das Zahlfeld steht auf unserer Seite.** Auf `/dokument` einer offenen Rechnung (offen > 0.05,
+> beide Schlüssel gesetzt) steht «Mit Karte bezahlen · CHF …». Ein Klick holt
+> `POST /api/v1/public/document/{token}/{nr}/pay` (`{lang}` = Sprache der Seite) →
+> `{client_secret, publishable_key}`; **erst dann** lädt der Browser Stripe.js (`@stripe/stripe-js`,
+> `loadStripe` → `createEmbeddedCheckoutPage`) und setzt das Zahlfeld unter den Knopf. Der Kunde verlässt
+> INEXXIO nicht. Nach dem Bezahlen kommt er auf `/dokument?t=…&bezahlt=<Rechnung>&sitzung=<Kennung>` zurück;
+> die Seite fragt `GET …/{nr}/pay/{sitzung}` (liest den Stand bei Stripe – `paid` · `pending` · `open` –,
+> **schreibt nichts**) und sagt ihn in einem Satz. **Gebucht wird nur durch den Webhook**
+> (`checkout.session.completed` mit `payment_status = paid` → `payments.record`, Weg `online`, Referenz =
+> `payment_intent`; eine zweite Zustellung bucht nichts). Die gehostete Bezahlseite (E3) gibt es nicht mehr.
+> Erstatten kommt mit E5.
 
-Der Zahlungsdienst ist **optional**. Ohne Schlüssel läuft alles unverändert: bezahlt wird
-per **Überweisung**, und die trägt ein Mensch ein. Das ist kein Fallback, sondern der
-B2B-Normalfall — der Knopf «Jetzt bezahlen» erscheint dann gar nicht erst.
+**Die Checkout Session** (`stripe_pay.checkout`, API-Fassung `2026-09-30.endive` des SDK 16.0):
 
-> **Das ERP nennt Betrag und Währung. Stripe kassiert.**
->
-> Im Vorgängersystem stand es umgekehrt (dort hiess es wörtlich «Stripe ist Quelle der
-> Wahrheit»), und daraus kam fast die ganze Komplexität: `stripe_*`-Snapshot-Spalten an
-> vier Tabellen, ein Webhook, der **Aufträge erzeugte**, ein `CheckoutIntent` mit
-> Reservierungen und ein Aufräumer für verlassene Warenkörbe. Heute schreibt der Webhook
-> **eine Zeile Geld** (`services/voucher.record_payment`) und sonst nichts.
-
-> ►►► **Bezahlt wird BEI UNS, nicht dort.** ◄◄◄
->
-> Es gibt keinen Zahllink mehr. Der Zahlende — Kunde **oder** Personal — bleibt im ERP:
-> die Karte, die Wörter, der Betrag und der Knopf sind unsere. Vom Dienst kommen nur die
-> **Eingabefelder** (ein *Payment Element* in einem iframe), und das ist ihr Sinn: so
-> berührt **keine Kartennummer je unseren Server**. Die 3-D-Secure-Abfrage gehört der
-> Bank; sie liesse sich gar nicht nachbauen.
->
-> **Was das ERP weiss, wird nicht gefragt**: Name, E-Mail und Rechnungsadresse der
-> Gegenpartei reisen mit und werden dem Element als feste Angabe übergeben. Fehlt die
-> Adresse, fragt es sie — eine halbe Vorbelegung wäre schlechter als die Frage.
+| Parameter | Wert | warum |
+|---|---|---|
+| `ui_mode` | `embedded_page` | das Zahlfeld auf unserer Seite (bis zur API-Fassung 2026-09 hiess der Wert `embedded`) |
+| `line_items` | eine Zeile «Rechnung <Nr>», offener Betrag in der kleinsten Einheit der **Währung der Rechnung** | das ERP nennt Betrag und Währung |
+| `adaptive_pricing` | `{"enabled": false}` | **ausdrücklich aus** – Stripe rechnete sonst in die Währung des Kunden um, mit seinem Kurs |
+| `locale` | `de` · `fr` · `en` · `it` (Sprache der Seite) | das Zahlfeld spricht wie `/dokument` |
+| `customer_email` | E-Mail der Partei der Rechnung, wenn sie eine gültige hat | die einzige Angabe, die Checkout immer fragt, steht schon da |
+| `return_url` | `/dokument?t=…[&lang=…]&bezahlt=<Nr>&sitzung={CHECKOUT_SESSION_ID}` | `redirect_on_completion = always`: nach dem Bezahlen (auch nach TWINT oder 3-D Secure) kommt man hierher |
+| `metadata` (auch am PaymentIntent) | `company` · `voucher` · `invoice` | der Webhook findet den Beleg (unverändert seit E3) |
+| nicht gesetzt | `billing_address_collection` (Standard `auto`: nur, wenn eine Zahlart sie verlangt), `phone_number_collection`, `allow_promotion_codes`, `payment_method_types` | minimale Eingaben; welche Zahlarten, entscheidet das Dashboard (dynamische Zahlarten) |
 
 ## 1. Sandbox-Schlüssel
 
@@ -40,11 +33,11 @@ Im Stripe-Dashboard oben das **Sandbox/Test**-Konto wählen. Unter
 
 | Schlüssel | wofür |
 |---|---|
-| **Secret key** (`sk_test_…`) | Der Server legt die Zahlungsabsicht an und prüft den Webhook. |
-| **Publishable key** (`pk_test_…`) | Der Browser rendert damit das Formular. |
+| **Secret key** (`sk_test_…`) | Der Server legt die Bezahlung (Checkout Session) an, liest ihren Stand und prüft den Webhook. |
+| **Publishable key** (`pk_test_…`) | Der Browser setzt damit das Zahlfeld ein (`loadStripe`). |
 
 **Beide sind Pflicht**, und das ist eine Ableitung, keine Einstellung: einer allein wäre
-eine halbe Strasse — der Knopf erschiene, und der Dialog bliebe leer
+eine halbe Strasse — der Knopf erschiene, und das Zahlfeld bliebe leer
 (`config.payment_service_ready()`).
 
 > **Zwei Schlüssel, zwei Wege — und das ist kein Widerspruch.** Der *Secret Key* ist ein
@@ -60,7 +53,7 @@ eine halbe Strasse — der Knopf erschiene, und der Dialog bliebe leer
 **Welche Arten angeboten werden, entscheidet das Konto**, nicht unser Code:
 **Settings → Payments → Payment methods**. Für die Schweiz sinnvoll: **Karte** und
 **TWINT** (≈ 1.3 % + 0.30 statt 1.5–2.9 % + 0.30 — die günstigere Sofortzahlung). Unser
-Code fragt `automatic_payment_methods` und führt **keine eigene Liste**: die wäre die
+Code setzt an der Checkout Session **keine** `payment_method_types` (dynamische Zahlarten) und führt **keine eigene Liste**: die wäre die
 zweite Stelle, an der beim nächsten Freischalten jemand nichts sieht.
 
 > **Stand im Sandbox-Konto** (gemessen am 05.09.2026, `payment_method_configurations`):
@@ -71,9 +64,40 @@ zweite Stelle, an der beim nächsten Freischalten jemand nichts sieht.
 > Pix, Satispay) — sie stehen sonst alle im Formular. Was davon bleibt, ist eine
 > **Konto**-Entscheidung; der Code fragt sie nicht.
 
-**Adaptive Pricing → Disabled** (das ist der Standard — **nicht** aktivieren). Wir geben
-Betrag **und** Währung vor (`stripe_pay.prepare`); wäre es an, rechnete Stripe unsere Zahl
-mit **seinem** Kurs erneut um: angezeigt € 11.80, belastet € 11.82.
+**Adaptive Pricing** schaltet der Code je Bezahlung aus (`adaptive_pricing.enabled = false`) – die
+Einstellung im Dashboard spielt darum keine Rolle; trotzdem **nicht** aktivieren. Wir geben Betrag **und**
+Währung vor; wäre es an, rechnete Stripe unsere Zahl mit **seinem** Kurs erneut um: angezeigt € 11.80,
+belastet € 11.82.
+
+### Domains registrieren (Apple Pay, Google Pay, Link)
+
+**Beim eingebetteten Zahlfeld Pflicht** (anders als bei der gehosteten Seite, die auf `checkout.stripe.com`
+lief): jede Domain, auf der das Zahlfeld steht, muss unter **Settings → Payment method domains**
+(`dashboard.stripe.com/settings/payment_method_domains`) eingetragen sein – sonst fehlen Apple Pay (Pflicht),
+Google Pay und Link im Feld still, die Karte geht trotzdem. Einzutragen:
+
+- Sandbox: `inexxio-dev.web.app`
+- Live: `inexxio.com` (und jede weitere Domain, unter der `/dokument` erreichbar ist, z. B. `www.inexxio.com`,
+  `inexxio-prod.web.app`). Eine im Live-Modus eingetragene Domain gilt auch in den Sandboxes.
+
+Apple Merchant ID oder Zertifikat braucht es nicht – das erledigt Stripe. Die Seite erlaubt Zahlungen im
+Rahmen von Stripe (`Permissions-Policy: payment=(self "https://js.stripe.com" "https://checkout.stripe.com")`,
+`firebase.json`).
+
+### Browser-Schutzregel (CSP)
+
+Was das eingebettete Zahlfeld braucht, steht in `firebase.json` (laut Stripe «Integration security guide»,
+Abschnitte Stripe.js und Checkout, gelesen am 20.12.2026):
+
+| Direktive | Stripe |
+|---|---|
+| `script-src` | `https://js.stripe.com` `https://*.js.stripe.com` `https://checkout.stripe.com` |
+| `frame-src` | `https://js.stripe.com` `https://*.js.stripe.com` `https://hooks.stripe.com` `https://checkout.stripe.com` |
+| `connect-src` | `https://api.stripe.com` `https://checkout.stripe.com` |
+| `img-src` | `https://*.stripe.com` |
+
+Link (`*.link.com`) läuft im Rahmen von Stripe und steht darum nicht in unserer Regel. Fehlt dort etwas, zeigt
+die Konsole des Browsers «Refused to …» – dann genau diese Adresse ergänzen, nicht breiter.
 
 **Stripe Tax bleibt aus.** Es berechnete eine Steuer, die wir nicht kennen — die
 Umkehrung des Grundsatzes oben. Die Steuer steht am Beleg (`vouchers.vat`).
@@ -122,15 +146,18 @@ ebenso — sie ist nur nirgends aufgeschrieben, während diese hier stabil und b
 
 1. **Developers → Webhooks → Add endpoint**
 2. **Endpoint URL**: die Adresse oben
-3. **Events** — genau dieses eine, mehr liest der Code nicht (E3):
+3. **Events** — genau diese zwei, mehr liest der Code nicht:
    - `checkout.session.completed`
+   - `checkout.session.async_payment_succeeded` (eine Zahlart, die erst später bestätigt –
+     ohne dieses Ereignis bliebe eine solche Zahlung nie gebucht)
 4. Speichern → **Signing secret** (`whsec_…`) kopieren.
 
 > ⚠ **Seit E3 ist es wieder `checkout.session.completed`** (die gehostete Bezahlseite). Ein
 > Endpoint, der noch auf `payment_intent.succeeded` · `charge.refunded` · `refund.updated` hört
 > (Stand bis E1), muss **umgestellt** werden – sonst bleibt eine bezahlte Rechnung auf «offen»,
-> obwohl das Geld da ist. **Für `inexxio-dev` steht das noch aus** (Endpoint
-> `we_1TnvmEQr3aoUqi8iTHk0Ukj0`). **Umstellen, nicht neu anlegen** — und das ist der Punkt: das *Signing Secret* eines Endpoints ändert sich
+> obwohl das Geld da ist. **`inexxio-dev`** (Endpoint `we_1TnvmEQr3aoUqi8iTHk0Ukj0`) hört seit
+> 19.12.2026 auf `checkout.session.completed`; **`checkout.session.async_payment_succeeded` ist
+> dort noch hinzuzufügen**. **Umstellen, nicht neu anlegen** — und das ist der Punkt: das *Signing Secret* eines Endpoints ändert sich
 > beim Umstellen **nicht**, `STRIPE_WEBHOOK_SECRET` bleibt also gültig. Ein neuer Endpoint
 > hätte ein neues Secret gebraucht, und bis es im Secret Manager steht, liefe jede Meldung
 > in «Ungültige Signatur».
@@ -143,6 +170,7 @@ curl -sS https://api.stripe.com/v1/webhook_endpoints \
   -u "sk_test_DEIN_KEY:" \
   -d url="https://inexxio-dev.web.app/api/v1/payments/webhook" \
   -d "enabled_events[]=checkout.session.completed" \
+  -d "enabled_events[]=checkout.session.async_payment_succeeded" \
   -d description="Inexxio dev" | python3 -m json.tool
 ```
 
@@ -209,44 +237,40 @@ Cloud-Run-Deploy, als Teil von `--set-env-vars`:
 ```
 
 Kein Secret Manager, kein `gcloud`, keine IAM-Bindung — der Wert steht ohnehin im Browser
-jedes Zahlenden, genau wie `NEXT_PUBLIC_FIREBASE_API_KEY` ein paar Zeilen tiefer. Für die
-Produktion tritt der `pk_live_…` an dieselbe Stelle.
+jedes Zahlenden. **Für die Produktion** kommt er aus dem Secret Manager (`deploy-prod.yml`: Eingabe leer →
+`deploy.yml` nennt `STRIPE_PUBLISHABLE_KEY` als optionales Secret): dort muss der Inhaber
+`STRIPE_PUBLISHABLE_KEY` (`pk_live_…`) in `inexxio-prod` anlegen, wie die zwei Geheimnisse in §4.
+
+**Das Zahlfeld braucht keinen neuen Schlüssel**: der Browser bekommt den öffentlichen Schlüssel mit der
+Antwort von `…/pay` (`publishable_key`) – keine eigene Route, keine Variable im Frontend-Build.
 
 **Ohne diese Zeile ist der Dienst schlicht nicht eingerichtet** — kein Fehler, kein Stub,
-kein 503: `payment_service_ready()` ist `False`, und der Knopf «Jetzt bezahlen» erscheint
-nicht (`VoucherEmbed.can` führt `pay_online` dann gar nicht).
+kein 503: `payment_service_ready()` ist `False`, und der Knopf «Mit Karte bezahlen» erscheint
+nicht (`stripe_pay.offer` gibt `None`).
 
 ## 6. Testen (Sandbox)
 
-1. Artikel mit einem **Zahlung**-Modul anlegen (Richtung **Einnahme**, ein Partner),
-   Auftrag freigeben.
-2. Am Beleg: Positionen bepreisen, Fristen und Lieferbedingung setzen → **Anbieten** →
-   **Offerte annehmen** → **Rechnung stellen**.
-3. Im Fach **Begleichen** steht der offene Betrag; als Zahlungsart **Karte** wählen –
-   daneben **«Jetzt bezahlen»**.
-4. Klicken → das Formular öffnet sich **in der Karte**: Testkarte
-   `4242 4242 4242 4242`, beliebiges künftiges Datum, beliebige CVC/PLZ. Name, E-Mail und
-   Adresse stehen schon da, wenn sie am Benutzer gepflegt sind.
-5. Nach der Zahlung meldet der **Webhook** – nicht der Browser: die Zeile erscheint mit
-   der `pi_…`-Referenz in der Buchungsliste. (Die Karte sagt darum «ausgeführt» und nicht
-   «gebucht»: dazwischen liegt eine Sekunde, die niemandem gehört.)
-6. **Als Gegenpartei prüfen**: mit dem Benutzer anmelden, der als Partner eingetragen ist
-   — er sieht den Auftrag, sein Modul, den offenen Betrag und denselben Knopf. Er sieht
-   **keine** Freigabe-Liste, keine fremden Preise und hat **keine** Buchungs-Knöpfe.
-7. **Erstatten** an der Kartenzahlung («Online erstatten», `refund_online` →
-   `stripe_pay.refund`; idempotent, der Knopf verschwindet, sobald nichts mehr erstattbar
-   ist) oder im Stripe-Dashboard → `charge.refunded` bucht **je Erstattung** eine
-   negative Zahlung mit eigener Referenz. Gebucht wird in beiden Fällen nur vom Webhook.
-   Scheitert sie später, bucht `refund.updated` sie zurück («Erstattung gescheitert»).
+1. Einen Auftrag mit Positionen anlegen und die Rechnung **per Mail** stellen (`order-money`, «Rechnung
+   stellen»); die Mail trägt den Link auf `/dokument`.
+2. Den Link öffnen: unter dem Papier steht **«Mit Karte bezahlen · CHF …»**.
+3. Klicken → das Zahlfeld erscheint **auf der Seite** (die Adresse bleibt `/dokument?t=…`): Testkarte
+   `4242 4242 4242 4242`, beliebiges künftiges Datum, beliebige CVC. Die E-Mail steht schon da, wenn die
+   Partei eine hat. Für 3-D Secure `4000 0027 6000 3184`.
+4. Nach dem Bezahlen leitet Stripe auf `/dokument?…&bezahlt=…&sitzung=cs_test_…` zurück: «Danke – die
+   Zahlung ist eingegangen und wird verbucht.»; der Knopf ist weg.
+5. Der **Webhook** bucht – nicht der Browser: am Auftrag steht die Zahlung `online` mit der `pi_…`-Referenz.
+   Bleibt sie aus, im Dashboard unter Webhooks nachsehen (§3).
+6. Gegenprobe: das Zahlfeld öffnen und «Abbrechen» – nichts gebucht, der Knopf steht wieder da.
+7. Mit `?lang=fr` geöffnet spricht das Zahlfeld Französisch, und die Rückkehr bleibt französisch.
 
 ## Was es bewusst NICHT gibt
 
 | | warum |
 |---|---|
-| Ein Zahllink / gehostete Kasse | Der Kunde stand auf einer fremden Seite mit fremdem Namen. Die Bezahlkarte ist unsere; nur die Eingabefelder gehören dem Dienst — und genau deshalb berührt keine Kartennummer unseren Server. |
+| Ein Zahllink / gehostete Kasse | Der Kunde stand auf einer fremden Seite mit fremdem Namen (bis E3 die gehostete Bezahlseite; seit 20.12.2026 eingebettet). Die Seite ist unsere; nur das Zahlfeld gehört dem Dienst — und genau deshalb berührt keine Kartennummer unseren Server. |
 | Ein Kunden-Datensatz beim Dienst (`Customer`) | Zwei Stammdaten für dieselbe Person, und die zweite ausserhalb des ERP. Die Angaben reisen je Zahlung mit. |
 | Eine Quittungs-Mail des Dienstes | Fremdes Briefpapier für einen Vorgang, der bei uns steht. Der Nachweis ist die Zeile am Beleg. |
-| Eine eigene Liste von Zahlungsarten | Was angeboten wird, entscheidet das Konto (`automatic_payment_methods`). Eine zweite Liste sähe beim nächsten Freischalten nichts. |
+| Eine eigene Liste von Zahlungsarten | Was angeboten wird, entscheidet das Konto (dynamische Zahlarten der Checkout Session, kein `payment_method_types`). Eine zweite Liste sähe beim nächsten Freischalten nichts. |
 | Ein `manual`-Provider | Er simulierte einen Zahlungsdienstleister samt eigener Bezahlseite. Eine Überweisung braucht keine Simulation — sie braucht ein Feld. |
 | Ein Provider-Rahmen mit zwei Implementierungen | Eine Abstraktion über einer Zeile. |
 | Stripe Tax | Es berechnete eine Zahl, die wir nicht kennen. |

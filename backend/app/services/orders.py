@@ -4,7 +4,8 @@ Ein Auftrag läuft nach einer **freigegebenen Fassung einer Vorlage**; **Anlegen
 (R24): die Fassung, die beim Anlegen galt, bleibt – die Datenbank hält sie fest
 (``trg_orders_version_fixed``), der Dienst bietet nichts an, um sie zu ändern.
 
-* **Für wen**: eine Person – es bestellt immer eine Person, nie eine Firma (``party_object_id``).
+* **Für wen**: eine Person – es bestellt immer eine Person, nie eine Firma (``party_object_id``);
+  **für ihre Firma oder privat** (``business``, vorbelegt mit «Firma», wenn sie einer zugeordnet ist).
 * **Welche Gesellschaft ihn führt**: eine unserer offenen (``sites.require_own``); ohne Wahl die
   Gesellschaft der handelnden Person (``sites.company_of_person``: ihre Firma, sonst der Betreiber).
 * **Termine** (R52): «nicht vor» am Start, «fertig bis» am Schluss – sie gehören dem Auftrag.
@@ -22,6 +23,7 @@ from sqlalchemy.orm import Session
 from ..domain.errors import Invalid, NotFound
 from ..models import Order, Template, UserProfile, Version
 from . import lookup, objects, people, sites, templates, versions
+from . import money as beleg
 
 
 def get(db: Session, object_id: int) -> Order:
@@ -50,10 +52,10 @@ def _version(db: Session, template_object_id: int, n: Optional[int]) -> tuple[Te
                else versions.latest(db, found.object_id))
     if version is None:
         if n is not None:
-            raise Invalid(f"Die Fassung «{objects.version_nr(found.object_id, n)}» gibt es nicht.",
+            raise Invalid(f"«{objects.version_nr(found.object_id, n)}» gibt es nicht.",
                           field="version")
-        raise Invalid(f"Die Vorlage «{found.name}» hat noch keine freigegebene Fassung.",
-                      field="template")
+        raise Invalid(f"Die Vorlage «{templates.name_of(db, found)}» hat noch keine freigegebene "
+                      "Fassung.", field="template")
     return found, version
 
 
@@ -93,6 +95,17 @@ def _belongs_to(db: Session, object_id: Optional[int]) -> Optional[int]:
     return object_id
 
 
+def _business(party: UserProfile, wanted: Optional[bool]) -> bool:
+    """Für die Firma oder privat – ohne Wahl «Firma», wenn die Person einer zugeordnet ist."""
+    firm = people.is_business(party)
+    if wanted is None:
+        return firm
+    if wanted and not firm:
+        raise Invalid(f"«{people.name(party)}» ist keiner Firma zugeordnet – sie bestellt privat.",
+                      field="business")
+    return bool(wanted)
+
+
 def _text(raw: Any) -> Optional[str]:
     return (str(raw).strip() or None) if raw is not None else None
 
@@ -105,9 +118,10 @@ def create(db: Session, actor: UserProfile, data: dict[str, Any]) -> Order:
     company = _company(db, actor, data.get("company"))
     _dates(data.get("not_before"), data.get("due"))
     belongs = _belongs_to(db, data.get("belongs_to"))
+    business = _business(party, data.get("business"))
     order = Order(object_id=objects.next_object_id(db, "order"), version_id=version.id,
                   party_object_id=party.object_id, company_object_id=company,
-                  title=_text(data.get("title")),
+                  title=_text(data.get("title")), business=business,
                   not_before=data.get("not_before"), due=data.get("due"),
                   belongs_to=belongs, created_by=actor.id)
     db.add(order)
@@ -115,12 +129,13 @@ def create(db: Session, actor: UserProfile, data: dict[str, Any]) -> Order:
     return order
 
 
-#: Was sich an einem Auftrag ändern lässt – die Fassung nie (R24), Partei und Gesellschaft nicht.
-EDITABLE = ("title", "not_before", "due")
+#: Was sich an einem Auftrag ändern lässt – die Fassung nie (R24), Partei und Gesellschaft nicht;
+#: «für die Firma · privat» nur bis zum ersten Papier (``money.buyer_problem``).
+EDITABLE = ("title", "not_before", "due", "business")
 
 
 def update(db: Session, order: Order, fields: dict[str, Any]) -> Order:
-    """Titel und Termine ändern – nichts sonst (``EDITABLE``)."""
+    """Titel, Termine und «für die Firma · privat» ändern – nichts sonst (``EDITABLE``)."""
     unknown = set(fields) - set(EDITABLE)
     if unknown:
         raise Invalid(f"Das lässt sich an einem Auftrag nicht ändern: {', '.join(sorted(unknown))}.",
@@ -131,5 +146,7 @@ def update(db: Session, order: Order, fields: dict[str, Any]) -> Order:
     if "title" in fields:
         order.title = _text(fields["title"])
     order.not_before, order.due = not_before, due
+    if fields.get("business") is not None:
+        beleg.set_buyer(db, order, bool(fields["business"]))
     db.flush()
     return order

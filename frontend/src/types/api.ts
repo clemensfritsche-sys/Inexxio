@@ -1298,10 +1298,31 @@ export interface paths {
         put?: never;
         /**
          * Pay
-         * @description **Mit Karte bezahlen** – die Bezahlseite des Zahlungsdienstes über den offenen Betrag einer
-         *     Rechnung (``stripe_pay.checkout``); gebucht wird erst, wenn der Dienst die Zahlung meldet.
+         * @description **Mit Karte bezahlen** – das Zahlfeld des Zahlungsdienstes auf dieser Seite, über den offenen
+         *     Betrag einer Rechnung (``stripe_pay.checkout``); gebucht wird erst, wenn der Dienst die Zahlung meldet.
          */
         post: operations["pay_api_v1_public_document__token___nr__pay_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/document/{token}/{nr}/pay/{session}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Paid
+         * @description **Wie steht die Bezahlung?** – nach der Rückkehr vom Zahlfeld, gelesen beim Dienst; schreibt nichts
+         *     (``stripe_pay.returned``).
+         */
+        get: operations["paid_api_v1_public_document__token___nr__pay__session__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2958,7 +2979,8 @@ export interface paths {
         head?: never;
         /**
          * Update Template
-         * @description Den Namen einer Vorlage ändern – der Inhalt ändert sich nur mit einer neuen Fassung.
+         * @description Den Namen einer Vorlage ändern – nur vor der ersten Fassung; danach ändern Name und Inhalt sich
+         *     nur mit einer neuen Fassung.
          */
         patch: operations["update_template_api_v1_erp_templates__object_id__patch"];
         trace?: never;
@@ -2974,8 +2996,8 @@ export interface paths {
         put?: never;
         /**
          * Release Version
-         * @description Die nächste Fassung einer Vorlage freigeben – mit Grund und ohne Lücke (T1), nur wer
-         *     «Konstruieren» kann oder der Admin (R23).
+         * @description Die nächste Fassung einer Vorlage freigeben – mit Grund und ohne Lücke (T1), mit ihrem Namen,
+         *     nur wer «Konstruieren» kann oder der Admin (R23).
          */
         post: operations["release_version_api_v1_erp_templates__object_id__versions_post"];
         delete?: never;
@@ -3027,7 +3049,7 @@ export interface paths {
         head?: never;
         /**
          * Update Order
-         * @description Titel oder Termine eines Auftrags ändern – die Fassung bleibt (R24).
+         * @description Titel, Termine oder «für die Firma · privat» eines Auftrags ändern – die Fassung bleibt (R24).
          */
         patch: operations["update_order_api_v1_erp_orders__object_id__patch"];
         trace?: never;
@@ -3561,6 +3583,16 @@ export interface components {
             at: string;
             /** Document Object Id */
             document_object_id?: number | null;
+            /**
+             * Agb Object Id
+             * @description Die AGB, die die angenommene Offerte nannte – das Dokument der Gesellschaft (leer: die Offerte nannte keine).
+             */
+            agb_object_id?: number | null;
+            /**
+             * Agb Valid From
+             * @description Ab wann diese Fassung der AGB gilt.
+             */
+            agb_valid_from?: string | null;
         };
         /**
          * AddressIn
@@ -5724,7 +5756,7 @@ export interface components {
             quantity: string;
             /**
              * Unit
-             * @description Die Einheit («h», «Stk», «Pauschal»), höchstens 20 Zeichen; leer = keine.
+             * @description Die Einheit, genau eine aus der Liste: «Stk» (Stück) · «h» (Stunde) · «m» (Meter) · «m²» (Quadratmeter) · «m³» (Kubikmeter) · «kg» (Kilogramm) · «l» (Liter) · «km» (Kilometer) · «Pauschal» (Pauschal); leer = «Stk».
              */
             unit?: string | null;
             /**
@@ -5755,8 +5787,11 @@ export interface components {
             text: string;
             /** Quantity */
             quantity: string;
-            /** Unit */
-            unit?: string | null;
+            /**
+             * Unit
+             * @description Die Einheit (Zeichen aus `money.UNITS`).
+             */
+            unit: string;
             /** Price */
             price: string;
             /** Tax Code */
@@ -5792,7 +5827,7 @@ export interface components {
             quantity?: string | null;
             /**
              * Unit
-             * @description Die Einheit; leer = keine.
+             * @description Die Einheit, genau eine aus der Liste: «Stk» (Stück) · «h» (Stunde) · «m» (Meter) · «m²» (Quadratmeter) · «m³» (Kubikmeter) · «kg» (Kilogramm) · «l» (Liter) · «km» (Kilometer) · «Pauschal» (Pauschal); leer = «Stk».
              */
             unit?: string | null;
             /**
@@ -6284,6 +6319,12 @@ export interface components {
              */
             may_pay: boolean;
             /**
+             * Pay Word
+             * @description Wie der Knopf «Zahlung erfassen» heisst: vor der ersten Rechnung «Vorauszahlung erfassen» (sie bekommt eine Quittung), danach «Zahlung erfassen» (`money.pay_word`).
+             * @default Vorauszahlung erfassen
+             */
+            pay_word: string;
+            /**
              * May Write Off
              * @default false
              */
@@ -6765,6 +6806,11 @@ export interface components {
              * @description Objektnummer (9-stellig) eines anderen Auftrags, zu dem dieser gehört (leer = keiner).
              */
             belongs_to?: number | null;
+            /**
+             * Business
+             * @description Bestellt die Person für ihre Firma (true) oder privat (false)? Nur mit Firma wählbar; leer = für die Firma, wenn die Person einer zugeordnet ist, sonst privat.
+             */
+            business?: boolean | null;
         };
         /**
          * OrderOut
@@ -6785,7 +6831,7 @@ export interface components {
             party: components["schemas"]["NamedRef"];
             /** @description Die eigene Gesellschaft, die ihn führt. */
             company: components["schemas"]["NamedRef"];
-            /** @description Die Vorlage. */
+            /** @description Die Vorlage – mit dem Namen **seiner** Fassung (der Name gehört zur Fassung). */
             template: components["schemas"]["NamedRef"];
             /**
              * Version
@@ -6797,6 +6843,24 @@ export interface components {
              * @description Vorlage mit Fassung, z. B. «100000123-2» (R4) – so nennt der Auftrag die Fassung, nach der er läuft.
              */
             version_nr: string;
+            /**
+             * Business
+             * @description Bestellt für die Firma (true) oder privat (false) – die Rechnung geht an die Firma «z. H.» der Person bzw. an die Person.
+             */
+            business: boolean;
+            /** @description Die Firma der Person – nur dann gibt es die Wahl; leer = privat (und in der Liste immer leer). */
+            firm?: components["schemas"]["NamedRef"] | null;
+            /**
+             * May Buyer
+             * @description Lässt sich «für die Firma · privat» jetzt ändern?
+             * @default false
+             */
+            may_buyer: boolean;
+            /**
+             * Why Buyer
+             * @description Warum nicht – der Satz (`money.buyer_problem`).
+             */
+            why_buyer?: string | null;
             /**
              * Invoices At End
              * @description Stellt er am Schluss eine Rechnung (aus der Fassung; Hauptknopf «Rechnung stellen»)?
@@ -6828,7 +6892,7 @@ export interface components {
         };
         /**
          * OrderPatch
-         * @description Titel oder Termine eines Auftrags ändern; die Fassung ändert sich nie (R24).
+         * @description Titel, Termine oder «für die Firma · privat» ändern; die Fassung ändert sich nie (R24).
          */
         OrderPatch: {
             /**
@@ -6846,6 +6910,11 @@ export interface components {
              * @description Termin am Schluss: fertig bis (JJJJ-MM-TT), nicht vor «nicht vor»; null = keiner.
              */
             due?: string | null;
+            /**
+             * Business
+             * @description Bestellt die Person für ihre Firma (true) oder privat (false)? Nur mit Firma wählbar; änderbar, solange kein Papier (Offerte, Rechnung, Quittung) freigegeben ist.
+             */
+            business?: boolean | null;
         };
         /**
          * OvertimeOut
@@ -7063,6 +7132,17 @@ export interface components {
             last_used_at?: string | null;
         };
         /**
+         * PayIn
+         * @description Mit Karte bezahlen – in welcher Sprache das Zahlfeld spricht.
+         */
+        PayIn: {
+            /**
+             * Lang
+             * @description Die Sprache der Seite (`de` · `fr` · `en` · `it`; leer = Deutsch) – so spricht das Zahlfeld, und dorthin kommt man nach dem Bezahlen zurück.
+             */
+            lang?: ("de" | "fr" | "en" | "it") | null;
+        };
+        /**
          * PayLineIn
          * @description ►► **Eine Zeile von Hand** für Person und Monat (nur Admin) – sie übersteht ein Neu-Freigeben. ◄◄
          */
@@ -7134,14 +7214,19 @@ export interface components {
         };
         /**
          * PayOut
-         * @description Die Bezahlseite des Zahlungsdienstes – dorthin geht der Browser.
+         * @description Das Zahlfeld auf unserer Seite (Stripe Embedded Checkout) – damit setzt der Browser es ein.
          */
         PayOut: {
             /**
-             * Url
-             * @description Die Adresse der Bezahlseite (Stripe Checkout); zurück kommt man auf die Seite des Links (`&bezahlt=<Rechnung>` nach dem Bezahlen).
+             * Client Secret
+             * @description Das Geheimnis dieser einen Bezahlung (Stripe Checkout Session, `ui_mode` `embedded_page`) – nur für das Zahlfeld im Browser.
              */
-            url: string;
+            client_secret: string;
+            /**
+             * Publishable Key
+             * @description Der öffentliche Schlüssel des Zahlungsdienstes (kein Geheimnis, steht im Browser jeder Bezahlseite).
+             */
+            publishable_key: string;
         };
         /** PayPaymentsView */
         PayPaymentsView: {
@@ -7149,6 +7234,18 @@ export interface components {
             company_object_id: number;
             /** Months */
             months: components["schemas"]["PayMonthOut"][];
+        };
+        /**
+         * PayStateOut
+         * @description Wie die Bezahlung nach der Rückkehr steht – gelesen beim Dienst, nichts gebucht.
+         */
+        PayStateOut: {
+            /**
+             * State
+             * @description 'paid' (abgeschlossen und bezahlt – gebucht wird über die Meldung des Dienstes), 'pending' (abgeschlossen, das Geld ist unterwegs), 'open' (nicht abgeschlossen oder abgelaufen).
+             * @enum {string}
+             */
+            state: "paid" | "pending" | "open";
         };
         /**
          * PaymentIn
@@ -7472,7 +7569,7 @@ export interface components {
             actions: string[];
             /** Hangs At */
             hangs_at?: number | null;
-            /** @description Online mit Karte bezahlen (`POST …/{token}/{nr}/pay`) – nur bei einer Rechnung, wenn der Zahlungsdienst bereit und mehr als 0.05 offen ist; sonst leer (kein Knopf). */
+            /** @description Online mit Karte bezahlen (`POST …/{token}/{nr}/pay` – das Zahlfeld auf der Seite) – nur bei einer Rechnung, wenn der Zahlungsdienst bereit und mehr als 0.05 offen ist; sonst leer (kein Knopf). */
             pay?: components["schemas"]["PublicPay"] | null;
             /** @description Nur bei einer Offerte: ihr Zustand – bei 'open' nimmt man sie mit `POST …/{token}/{nr}/accept` (Name Pflicht) an; sonst leer. */
             offer?: components["schemas"]["PublicOffer"] | null;
@@ -8710,9 +8807,14 @@ export interface components {
             object_id: number;
             /**
              * Name
-             * @description Der Name.
+             * @description Der Name – der ihrer jüngsten Fassung, ohne Fassung der des Entwurfs.
              */
             name: string;
+            /**
+             * Rename Problem
+             * @description Warum sich der Name nicht frei ändern lässt (ab der ersten Fassung: nur mit einer neuen); leer = frei änderbar.
+             */
+            rename_problem?: string | null;
             /**
              * Versions
              * @description Die Fassungen, die erste zuerst.
@@ -8749,12 +8851,12 @@ export interface components {
         };
         /**
          * TemplatePatch
-         * @description Den Namen einer Vorlage ändern; was fehlt, bleibt.
+         * @description Den Namen einer Vorlage ändern – nur vor der ersten Fassung; was fehlt, bleibt.
          */
         TemplatePatch: {
             /**
              * Name
-             * @description Der Name der Vorlage, z. B. «Service Regie» (Pflicht, höchstens 200 Zeichen).
+             * @description Der Name der Vorlage, z. B. «Service Regie» (Pflicht, höchstens 200 Zeichen). Nur vor der ersten Fassung – danach gehört der Name zur Fassung und ändert sich nur mit einer neuen (`name` beim Freigeben).
              */
             name?: string | null;
         };
@@ -9202,6 +9304,11 @@ export interface components {
                 [key: string]: unknown;
             };
             /**
+             * Name
+             * @description Der Name, den die Vorlage mit dieser Fassung trägt (höchstens 200 Zeichen); leer = der bisherige. Der Name ändert sich nur so – mit einer neuen Fassung.
+             */
+            name?: string | null;
+            /**
              * Reason
              * @description Warum diese Fassung (Pflicht, nicht leer, höchstens 2000 Zeichen), z. B. «Erste Fassung» oder «Rechnung am Schluss statt keine Rechnung».
              */
@@ -9222,6 +9329,11 @@ export interface components {
              * @description Nummer mit Fassung, z. B. «100000123-2» (R4) – so nennt man sie von aussen (Auftrag, Papier).
              */
             version_nr: string;
+            /**
+             * Name
+             * @description Der Name, den die Vorlage mit dieser Fassung trägt.
+             */
+            name: string;
             /**
              * Reason
              * @description Warum diese Fassung.
@@ -11500,7 +11612,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PayIn"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -11509,6 +11625,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PayOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    paid_api_v1_public_document__token___nr__pay__session__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+                nr: number;
+                session: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayStateOut"];
                 };
             };
             /** @description Validation Error */

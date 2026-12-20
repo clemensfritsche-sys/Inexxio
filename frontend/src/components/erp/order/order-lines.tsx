@@ -7,7 +7,7 @@ import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
 import { useAutosaveValue } from '@/lib/use-autosave';
-import { MONEY_LINE_KINDS, ZERO_REASONS, lookup, type MoneyLineKind, type ZeroReason } from '@/lib/vocab';
+import { MONEY_LINE_KINDS, MONEY_UNITS, ZERO_REASONS, lookup, type MoneyLineKind, type MoneyUnit, type ZeroReason } from '@/lib/vocab';
 import { Label, Segmented } from '@/components/erp/controls';
 import { ErrorText } from '@/components/erp/hints';
 import { Amount } from '@/components/erp/ui/ledger';
@@ -17,18 +17,21 @@ import type { MoneyLine, OrderMoney } from '@/types';
 
 /** Was eine Position in der Eingabe hält – alles als Text, wie getippt. */
 interface LineForm {
-  kind: MoneyLineKind; text: string; quantity: string; unit: string; price: string;
+  kind: MoneyLineKind; text: string; quantity: string; unit: MoneyUnit; price: string;
   tax_code: string; zero_reason: ZeroReason | '';
 }
 
 /** Eine Abweisung des Servers und ihr Feld (`ApiError.field`) – sie steht dort, nicht oben. */
 type Refusal = { field: string | null; msg: string } | null;
 
-const EMPTY: LineForm = { kind: 'service', text: '', quantity: '1', unit: '', price: '', tax_code: '', zero_reason: '' };
+/** Die Einheiten in der Reihenfolge des Servers – die erste («Stk») ist der Vorschlag. */
+const UNITS = Object.keys(MONEY_UNITS) as MoneyUnit[];
+
+const EMPTY: LineForm = { kind: 'service', text: '', quantity: '1', unit: UNITS[0], price: '', tax_code: '', zero_reason: '' };
 
 const formOf = (l: MoneyLine): LineForm => ({
   kind: lookup(MONEY_LINE_KINDS, l.kind) ? l.kind as MoneyLineKind : 'service', text: l.text,
-  quantity: l.quantity, unit: l.unit ?? '', price: l.price, tax_code: l.tax_code,
+  quantity: l.quantity, unit: lookup(MONEY_UNITS, l.unit) ? l.unit as MoneyUnit : UNITS[0], price: l.price, tax_code: l.tax_code,
   zero_reason: l.zero_reason && lookup(ZERO_REASONS, l.zero_reason) ? l.zero_reason as ZeroReason : '',
 });
 
@@ -40,7 +43,7 @@ const isZero = (price: string) => price.trim() !== '' && Number(price.replace(/[
 function bodyOf(f: LineForm, money: OrderMoney) {
   const codes = (money.codes[f.kind] ?? []).map((c) => c.code);
   return {
-    kind: f.kind, text: f.text.trim(), quantity: f.quantity.trim() || '1', unit: f.unit.trim() || null,
+    kind: f.kind, text: f.text.trim(), quantity: f.quantity.trim() || '1', unit: f.unit,
     price: f.price.trim(), tax_code: codes.includes(f.tax_code) ? f.tax_code : null,
     zero_reason: isZero(f.price) && f.zero_reason ? f.zero_reason : null,
   };
@@ -67,10 +70,14 @@ function LineFields({ form, set, money, refusal, onEnter }: {
       <div style={grid}>
         <Field name="quantity" label="Menge" value={form.quantity} onChange={(quantity) => set({ quantity })}
           decimals={3} error={at('quantity')} onEnter={onEnter} />
-        <Field name="unit" label="Einheit" value={form.unit} onChange={(unit) => set({ unit })} maxLength={20}
-          placeholder="h" error={at('unit')} onEnter={onEnter} />
         <Field name="price" label={`Preis netto (${money.currency})`} value={form.price}
           onChange={(price) => set({ price })} decimals={2} required error={at('price')} onEnter={onEnter} />
+      </div>
+      <div>
+        <Label>Einheit</Label>
+        <Segmented value={form.unit} onChange={(v) => set({ unit: v as MoneyUnit })}
+          options={UNITS.map((u) => ({ value: u, label: u }))} />
+        {at('unit') && <ErrorText msg={at('unit')!} />}
       </div>
       {codes.length > 0 && (
         <div>
