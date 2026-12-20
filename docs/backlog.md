@@ -90,6 +90,29 @@ zuerst allein, E2 erst danach – sonst fehlt die Rückfallrevision ohne Wiederh
   Geld, das eingeht (bar, Bank), muss sich buchen lassen; es ist dann eine Überzahlung (behalten, zurück mit E5),
   keine Quittung. Die Oberfläche belegt den Betrag dort nicht mit 0.00 vor.
 
+**Aus dem Soll E5 (20.12.2026, `docs/konzept/neubau/e5-korrigieren-mahnen-ausland.md`) – Fragen an den Treuhänder:**
+- **TH1 Teilgutschrift**: Steuer mit dem eingefrorenen Satz der Originalrechnung, Steuerpunkt und Periode = Tag der
+  Gutschrift (MWSTG 41) – bestätigen.
+- **TH2 Stornogebühr**: Entgelt (Vorschlag 8.1 %) oder Schadenersatz ohne Entgelt? Hängt es davon ab, ob schon
+  gearbeitet wurde? Bis zur Antwort ist der Normalsatz vorbelegt (lieber zu viel als zu wenig Steuer).
+- **TH3 Rückzahlung einer Vorauszahlung** (Quittung, R65): Steuerkorrektur am Tag der Rückzahlung, je Satz verteilt wie
+  die Zahlung?
+- **TH4 Proforma** = Rechnung über 0 mit Geldereignis ohne Zeilen und Journalnummer – zulässig? Wie wird eine Ausfuhr
+  ohne Entgelt (Muster, Garantie, Geschenk) in der MWST-Abrechnung deklariert?
+- **TH5 Geschenk über CHF 500** je Empfänger und Jahr: Bemessung (Einstand?), Geschenk ins Ausland, Buchung des
+  Eigenverbrauchs. Das ERP stellt nur die Aufgabe.
+- **TH6 Montage im Ausland**: Code «Export» (Ware verlässt die Schweiz) oder «Lieferung im Ausland» mit anderem
+  Pflichtsatz; Registrierung im Zielland. **DDP**: wer schuldet die Einfuhrsteuer, Registrierung nötig?
+- **TH7 Fremdwährung**: welcher ESTV-Monatsmittelkurs (Monat des Steuerpunkts?), oder Tageskurs; CHF-Steuer = Steuer ×
+  Kurs, kaufmännisch gerundet; ist «MWST in CHF» auf dem Papier Pflicht (das ERP zeigt sie immer)?
+- **TH8 Gutschrift in Fremdwährung** zum Kurs der Originalrechnung (nicht des Gutschrifttags) – richtig?
+- **TH9 Kursdifferenz** einer Zahlung in EUR: das ERP hält nur den Kurs der Zahlung fest (Bank oder Monatskurs),
+  die Differenz bucht später die Buchhaltung – genügt das?
+- **TH10 Ausfuhrnachweis**: welche Form genügt (Veranlagungsverfügung Export aus Passar), bis wann, was gilt, wenn er
+  fehlt?
+- **Für den Inhaber (E5)**: EUR-Zahlungen auf das CHF-Konto (QR in EUR, die Bank rechnet um) oder ein eigenes
+  EUR-Konto? Mahngebühren/Verzugszins bleiben weg, solange die AGB keine vereinbaren.
+
 Aus dem Audit vom August 2026 (`docs/history/2026-08-findings.md`, dort mit Ursache).
 
 1. **S94 – «Noch nicht erfasst: OK.» nennt den Punkt, aber nicht das Stück.**
