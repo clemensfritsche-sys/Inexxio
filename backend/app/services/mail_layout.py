@@ -230,6 +230,11 @@ def _signature_lines(firm: Firm, signer: Optional[Signer], body: str,
     return [*([hello, ""] if hello else []), *signature_lines(firm, signer)]
 
 
+#: Der Trenner der Fusszeile – ein feiner senkrechter Strich wie auf dem Papier (``a4.SEP``), kein
+#: Punkt (Inhaber 20.12.2026); als Zeichen, weil Mailprogramme Rahmen an Inline-Elementen verwerfen.
+FOOT_SEP = f'&nbsp;<span style="color:{RULE}">|</span>&nbsp;'
+
+
 def _footer_parts(firm: Firm) -> list[str]:
     """Die Fusszeile unter der Karte: Gesellschaft, Anschrift, E-Mail, Website."""
     return [x for x in (firm.name, ", ".join(firm.address), firm.email, _host()) if x]
@@ -251,7 +256,7 @@ def text(subject: str, body: str, firm: Firm, signer: Optional[Signer],
          extra: Optional[Extra] = None) -> str:
     off = [f"{unsubscribe.text} {unsubscribe.label}: {unsubscribe.url}"] if unsubscribe else []
     return "\n".join([dc.title(subject), "", body, "", *_signature_lines(firm, signer, body, lang, extra),
-                      "", "—", *_promo_text(lang), "", " · ".join(_footer_parts(firm)),
+                      "", "—", *_promo_text(lang), "", " | ".join(_footer_parts(firm)),
                       *off]).strip() + "\n"
 
 
@@ -439,7 +444,7 @@ def _footer(firm: Firm, unsubscribe: Optional[Unsubscribe] = None) -> str:
            if unsubscribe else "")
     return (f'<tr><td class="ix-pad ix-t3" align="center" style="padding:18px {PAD}px 0;'
             f'font-family:{FONT};font-size:12px;line-height:18px;color:{TEXT_3};text-align:center">'
-            f'{" · ".join(parts)}{off}</td></tr>')
+            f'{FOOT_SEP.join(parts)}{off}</td></tr>')
 
 
 def _html(subject: str, lead: str, firm: Firm, signer: Optional[Signer],

@@ -274,3 +274,15 @@ def test_the_signature_is_checked(db, staff, ready, http):
     assert r.status_code == 200 and r.json() == {"status": "booked"}
     r = http.post("/api/v1/payments/webhook", content=raw, headers={"Stripe-Signature": sig})
     assert r.json() == {"status": "known"}
+
+
+def test_a_payment_confirmed_later_is_booked_once(db, staff, ready):
+    """Eine Zahlart, die erst später bestätigt: zuerst ``completed`` unbezahlt (nichts gebucht), dann
+    ``async_payment_succeeded`` bezahlt → gebucht, eine zweite Zustellung bucht nichts."""
+    paper, voucher, _ = _sent_invoice(db, staff)
+    assert _hook(db, _completed(voucher, paper, paid="unpaid")) == "unpaid"
+    later = _completed(voucher, paper)
+    later["type"] = "checkout.session.async_payment_succeeded"
+    assert _hook(db, later) == "booked"
+    assert _hook(db, later) == "known"
+    assert db.query(MoneyEvent).filter(MoneyEvent.reference == "pi_test_1").count() == 1

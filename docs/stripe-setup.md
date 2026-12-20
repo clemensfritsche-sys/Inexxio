@@ -146,15 +146,18 @@ ebenso — sie ist nur nirgends aufgeschrieben, während diese hier stabil und b
 
 1. **Developers → Webhooks → Add endpoint**
 2. **Endpoint URL**: die Adresse oben
-3. **Events** — genau dieses eine, mehr liest der Code nicht (E3):
+3. **Events** — genau diese zwei, mehr liest der Code nicht:
    - `checkout.session.completed`
+   - `checkout.session.async_payment_succeeded` (eine Zahlart, die erst später bestätigt –
+     ohne dieses Ereignis bliebe eine solche Zahlung nie gebucht)
 4. Speichern → **Signing secret** (`whsec_…`) kopieren.
 
 > ⚠ **Seit E3 ist es wieder `checkout.session.completed`** (die gehostete Bezahlseite). Ein
 > Endpoint, der noch auf `payment_intent.succeeded` · `charge.refunded` · `refund.updated` hört
 > (Stand bis E1), muss **umgestellt** werden – sonst bleibt eine bezahlte Rechnung auf «offen»,
-> obwohl das Geld da ist. **Für `inexxio-dev` steht das noch aus** (Endpoint
-> `we_1TnvmEQr3aoUqi8iTHk0Ukj0`). **Umstellen, nicht neu anlegen** — und das ist der Punkt: das *Signing Secret* eines Endpoints ändert sich
+> obwohl das Geld da ist. **`inexxio-dev`** (Endpoint `we_1TnvmEQr3aoUqi8iTHk0Ukj0`) hört seit
+> 19.12.2026 auf `checkout.session.completed`; **`checkout.session.async_payment_succeeded` ist
+> dort noch hinzuzufügen**. **Umstellen, nicht neu anlegen** — und das ist der Punkt: das *Signing Secret* eines Endpoints ändert sich
 > beim Umstellen **nicht**, `STRIPE_WEBHOOK_SECRET` bleibt also gültig. Ein neuer Endpoint
 > hätte ein neues Secret gebraucht, und bis es im Secret Manager steht, liefe jede Meldung
 > in «Ungültige Signatur».
@@ -167,6 +170,7 @@ curl -sS https://api.stripe.com/v1/webhook_endpoints \
   -u "sk_test_DEIN_KEY:" \
   -d url="https://inexxio-dev.web.app/api/v1/payments/webhook" \
   -d "enabled_events[]=checkout.session.completed" \
+  -d "enabled_events[]=checkout.session.async_payment_succeeded" \
   -d description="Inexxio dev" | python3 -m json.tool
 ```
 

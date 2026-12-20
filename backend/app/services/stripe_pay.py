@@ -108,8 +108,12 @@ def _speaking(what: str) -> Iterator[None]:
 #: ist sie erst mit ``payment_status`` = ``paid``. Die Kennung der Zahlung (``payment_intent``) wird
 #: die Referenz des Geldereignisses – eindeutig je Gesellschaft, darum bucht eine zweite Zustellung
 #: nichts doppelt.
+#: ``checkout.session.async_payment_succeeded`` kommt bei einer Zahlart, die erst später bestätigt
+#: (die Bezahlseite war ``completed`` mit ``unpaid``) – dieselbe Session, jetzt ``paid``: dieselbe
+#: Buchung, genau einmal über die Kennung der Zahlung.
 COMPLETED = "checkout.session.completed"
-EVENTS = (COMPLETED,)
+SUCCEEDED_LATER = "checkout.session.async_payment_succeeded"
+EVENTS = (COMPLETED, SUCCEEDED_LATER)
 
 
 def _api():
@@ -260,7 +264,7 @@ def handle_webhook(db: Session, *, raw: bytes, signature: Optional[str]) -> str:
     """►►► **Eine Rückmeldung entgegennehmen** – signaturgeprüft: ohne gültige Signatur ist es
     keine Meldung des Dienstes, sondern ein Fremder, der Zahlungen erfinden möchte. ◄◄◄
 
-    ``checkout.session.completed`` mit ``paid`` bucht die Zahlung (``booked``; schon gebucht:
+    ``checkout.session.completed`` bzw. ``…async_payment_succeeded`` mit ``paid`` bucht die Zahlung (``booked``; schon gebucht:
     ``known``); unbezahlt ``unpaid``; jede andere Meldung ``ignored``."""
     stripe = _api()
     secret = get_settings().stripe_webhook_secret
