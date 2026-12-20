@@ -3311,7 +3311,7 @@
           "public"
         ],
         "summary": "Pay",
-        "description": "**Mit Karte bezahlen** – die Bezahlseite des Zahlungsdienstes über den offenen Betrag einer\nRechnung (``stripe_pay.checkout``); gebucht wird erst, wenn der Dienst die Zahlung meldet.",
+        "description": "**Mit Karte bezahlen** – das Zahlfeld des Zahlungsdienstes auf dieser Seite, über den offenen\nBetrag einer Rechnung (``stripe_pay.checkout``); gebucht wird erst, wenn der Dienst die Zahlung meldet.",
         "operationId": "pay_api_v1_public_document__token___nr__pay_post",
         "security": [
           {
@@ -3338,6 +3338,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/PayIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Data"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -3345,6 +3362,72 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PayOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/document/{token}/{nr}/pay/{session}": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "Paid",
+        "description": "**Wie steht die Bezahlung?** – nach der Rückkehr vom Zahlfeld, gelesen beim Dienst; schreibt nichts\n(``stripe_pay.returned``).",
+        "operationId": "paid_api_v1_public_document__token___nr__pay__session__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Token"
+            }
+          },
+          {
+            "name": "nr",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Nr"
+            }
+          },
+          {
+            "name": "session",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayStateOut"
                 }
               }
             }
@@ -17053,6 +17136,31 @@
         "title": "PasskeyResponse",
         "description": "Ein registrierter Passkey (Auflistung/Verwaltung im Konto). Ohne Krypto-Material."
       },
+      "PayIn": {
+        "properties": {
+          "lang": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "de",
+                  "fr",
+                  "en",
+                  "it"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lang",
+            "description": "Die Sprache der Seite (`de` · `fr` · `en` · `it`; leer = Deutsch) – so spricht das Zahlfeld, und dorthin kommt man nach dem Bezahlen zurück."
+          }
+        },
+        "type": "object",
+        "title": "PayIn",
+        "description": "Mit Karte bezahlen – in welcher Sprache das Zahlfeld spricht."
+      },
       "PayLineIn": {
         "properties": {
           "month": {
@@ -17209,18 +17317,24 @@
       },
       "PayOut": {
         "properties": {
-          "url": {
+          "client_secret": {
             "type": "string",
-            "title": "Url",
-            "description": "Die Adresse der Bezahlseite (Stripe Checkout); zurück kommt man auf die Seite des Links (`&bezahlt=<Rechnung>` nach dem Bezahlen)."
+            "title": "Client Secret",
+            "description": "Das Geheimnis dieser einen Bezahlung (Stripe Checkout Session, `ui_mode` `embedded_page`) – nur für das Zahlfeld im Browser."
+          },
+          "publishable_key": {
+            "type": "string",
+            "title": "Publishable Key",
+            "description": "Der öffentliche Schlüssel des Zahlungsdienstes (kein Geheimnis, steht im Browser jeder Bezahlseite)."
           }
         },
         "type": "object",
         "required": [
-          "url"
+          "client_secret",
+          "publishable_key"
         ],
         "title": "PayOut",
-        "description": "Die Bezahlseite des Zahlungsdienstes – dorthin geht der Browser."
+        "description": "Das Zahlfeld auf unserer Seite (Stripe Embedded Checkout) – damit setzt der Browser es ein."
       },
       "PayPaymentsView": {
         "properties": {
@@ -17242,6 +17356,26 @@
           "months"
         ],
         "title": "PayPaymentsView"
+      },
+      "PayStateOut": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "paid",
+              "pending",
+              "open"
+            ],
+            "title": "State",
+            "description": "'paid' (abgeschlossen und bezahlt – gebucht wird über die Meldung des Dienstes), 'pending' (abgeschlossen, das Geld ist unterwegs), 'open' (nicht abgeschlossen oder abgelaufen)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "state"
+        ],
+        "title": "PayStateOut",
+        "description": "Wie die Bezahlung nach der Rückkehr steht – gelesen beim Dienst, nichts gebucht."
       },
       "PaymentIn": {
         "properties": {
@@ -17917,7 +18051,7 @@
                 "type": "null"
               }
             ],
-            "description": "Online mit Karte bezahlen (`POST …/{token}/{nr}/pay`) – nur bei einer Rechnung, wenn der Zahlungsdienst bereit und mehr als 0.05 offen ist; sonst leer (kein Knopf)."
+            "description": "Online mit Karte bezahlen (`POST …/{token}/{nr}/pay` – das Zahlfeld auf der Seite) – nur bei einer Rechnung, wenn der Zahlungsdienst bereit und mehr als 0.05 offen ist; sonst leer (kein Knopf)."
           },
           "offer": {
             "anyOf": [

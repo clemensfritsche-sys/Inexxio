@@ -1,7 +1,7 @@
 """►►► **Online mit Karte (E3)** – die Bezahlseite auf ``/dokument`` und die Buchung durch den Webhook
 (Soll ``docs/konzept/neubau/e3-geld-herein.md`` «Online mit Karte»; ``services/stripe_pay``). ◄◄◄
 
-Nie ins Netz: die Bezahlseite ist ersetzt (``stripe.checkout.Session.create``), der Webhook trägt eine
+Nie ins Netz: die Bezahlung ist ersetzt (``stripe.checkout.Session.create`` · ``retrieve``), der Webhook trägt eine
 echte Signatur mit einem Test-Geheimnis. Je Regel ein Test und eine Gegenprobe."""
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from app.core.config import get_settings
 from app.core.database import get_db
 from app.domain.errors import Conflict, Invalid
 from app.main import app
-from app.models import Document, MailLink, MoneyEvent
+from app.models import Document, MailLink, MoneyEvent, UserProfile
 from app.schemas.communication import MessageIn
 from app.services import communication, payments, stripe_pay
 from app.services import money as beleg
@@ -59,14 +59,30 @@ def ready(monkeypatch):
     monkeypatch.setattr(s, "stripe_secret_key", "sk_test_x")
     monkeypatch.setattr(s, "stripe_publishable_key", "pk_test_x")
     monkeypatch.setattr(s, "stripe_webhook_secret", SECRET)
-    made: list[dict] = []
+    made = _Made()
+    sessions = made.sessions
 
     def create(**kw):
         made.append(kw)
-        return {"id": "cs_test_1", "url": "https://checkout.stripe.com/c/pay/cs_test_1"}
+        sessions["cs_test_1"] = {"id": "cs_test_1", "client_reference_id": kw["client_reference_id"],
+                                 "status": "open", "payment_status": "unpaid"}
+        return {"id": "cs_test_1", "client_secret": "cs_test_1_secret_x"}
+
+    def retrieve(sid, **_kw):
+        made.append({"retrieve": sid})
+        return sessions[sid]
     import stripe
     monkeypatch.setattr(stripe.checkout.Session, "create", staticmethod(create))
+    monkeypatch.setattr(stripe.checkout.Session, "retrieve", staticmethod(retrieve))
     return made
+
+
+class _Made(list):
+    """Die Aufrufe beim nachgebildeten Dienst – dazu seine Bezahlungen (``sessions``)."""
+
+    def __init__(self):
+        super().__init__()
+        self.sessions: dict[str, dict] = {}
 
 
 @pytest.fixture
@@ -137,26 +153,72 @@ def test_the_page_offers_pay_for_an_open_invoice_only(db, staff, ready, http):
     assert doc["pay"] is None
 
 
-def test_pay_opens_a_checkout_over_the_open_amount(db, staff, ready, http):
-    """Die Bezahlseite: CHF, offener Betrag in Rappen, eine Zeile «Rechnung <Nr>», Metadaten, zurück
-    auf die Seite des Links; nichts gebucht. Gegenprobe: bezahlt → 409 mit Satz, kein Aufruf."""
+def test_pay_opens_an_embedded_checkout_over_the_open_amount(db, staff, ready, http):
+    """Das Zahlfeld auf unserer Seite (``embedded_page``): CHF, offener Betrag in Rappen, eine Zeile
+    «Rechnung <Nr>», Metadaten, keine Umrechnung durch den Dienst, Sprache der Seite, E-Mail der Partei,
+    zurück auf die Seite des Links mit der Kennung; nichts gebucht. Gegenprobe: bezahlt → 409 mit Satz,
+    kein Aufruf."""
     paper, voucher, token = _sent_invoice(db, staff)
     nr = f"{paper.object_id:09d}"
-    r = http.post(f"/api/v1/public/document/{token}/{paper.object_id}/pay")
+    r = http.post(f"/api/v1/public/document/{token}/{paper.object_id}/pay", json={"lang": "fr"})
     assert r.status_code == 200, r.text
-    assert r.json() == {"url": "https://checkout.stripe.com/c/pay/cs_test_1"}
+    assert r.json() == {"client_secret": "cs_test_1_secret_x", "publishable_key": "pk_test_x"}
     [kw] = ready
     item = kw["line_items"][0]["price_data"]
-    assert (kw["mode"], item["currency"], item["unit_amount"]) == ("payment", "chf", 103776)
+    assert (kw["mode"], kw["ui_mode"], item["currency"], item["unit_amount"]) == (
+        "payment", "embedded_page", "chf", 103776)
     assert item["product_data"]["name"] == f"Rechnung {nr}"
     assert kw["metadata"] == {"company": str(voucher.company_object_id), "voucher": str(voucher.id),
                               "invoice": nr}
-    assert f"/dokument?t={token}" in kw["success_url"] and kw["cancel_url"].endswith(f"t={token}")
+    assert kw["adaptive_pricing"] == {"enabled": False} and kw["locale"] == "fr"
+    assert "success_url" not in kw and "cancel_url" not in kw
+    assert kw["return_url"].endswith(f"/dokument?t={token}&lang=fr&bezahlt={nr}&sitzung={{CHECKOUT_SESSION_ID}}")
+    party = db.query(UserProfile).filter(UserProfile.object_id == voucher.party_object_id).one()
+    assert kw["customer_email"] == party.email
+    for asked in ("billing_address_collection", "phone_number_collection", "allow_promotion_codes",
+                  "payment_method_types"):
+        assert asked not in kw
     assert payments.balance_of(db, voucher).state == "open"
     payments.record(db, staff, voucher, day=clock.today(), amount=D("1037.76"), method="bank")
     r = http.post(f"/api/v1/public/document/{token}/{paper.object_id}/pay")
     assert r.status_code == 409 and r.json()["code"] == "not_payable" and "beglichen" in r.json()["detail"]
     assert len(ready) == 1
+
+
+def test_without_language_it_speaks_german(db, staff, ready, http):
+    """Ohne Sprache (oder eine unbekannte) spricht das Zahlfeld Deutsch, und die Rückkehr trägt kein ``lang``."""
+    paper, _voucher, token = _sent_invoice(db, staff)
+    assert http.post(f"/api/v1/public/document/{token}/{paper.object_id}/pay").status_code == 200
+    [kw] = ready
+    assert kw["locale"] == "de" and "&lang=" not in kw["return_url"]
+    r = http.post(f"/api/v1/public/document/{token}/{paper.object_id}/pay", json={"lang": "es"})
+    assert r.status_code == 422 and len(ready) == 1
+
+
+def test_the_return_reads_the_state_and_books_nothing(db, staff, ready, http):
+    """Nach der Rückkehr: der Stand beim Dienst – offen, abgeschlossen und bezahlt, abgeschlossen und
+    unterwegs; **nichts gebucht** (das tut nur der Webhook). Gegenproben: eine fremde Kennung → 404, eine
+    Kennung einer anderen Rechnung → 404, beide ohne Buchung."""
+    paper, voucher, token = _sent_invoice(db, staff)
+    http.post(f"/api/v1/public/document/{token}/{paper.object_id}/pay")
+    sessions = ready.sessions
+    url = f"/api/v1/public/document/{token}/{paper.object_id}/pay/cs_test_1"
+    before = db.query(MoneyEvent).count()
+    assert http.get(url).json() == {"state": "open"}
+    sessions["cs_test_1"].update(status="complete", payment_status="paid")
+    assert http.get(url).json() == {"state": "paid"}
+    sessions["cs_test_1"].update(payment_status="unpaid")
+    assert http.get(url).json() == {"state": "pending"}
+    assert db.query(MoneyEvent).count() == before
+    assert payments.balance_of(db, voucher).state == "open"
+    asked = len(ready)
+    r = http.get(f"/api/v1/public/document/{token}/{paper.object_id}/pay/pi_evil")
+    assert r.status_code == 404 and len(ready) == asked
+    sessions["cs_test_2"] = {"id": "cs_test_2", "client_reference_id": "999999999", "status": "complete",
+                             "payment_status": "paid"}
+    r = http.get(f"/api/v1/public/document/{token}/{paper.object_id}/pay/cs_test_2")
+    assert r.status_code == 404
+    assert db.query(MoneyEvent).count() == before
 
 
 def test_pay_is_refused_without_service_and_for_a_foreign_document(db, staff, ready, http):

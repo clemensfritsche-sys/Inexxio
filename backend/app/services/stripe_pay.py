@@ -3,11 +3,12 @@
 
 * ``pay_problem`` ↔ ``assert_pay`` – ob eine Rechnung auf ``/dokument`` online bezahlt werden kann:
   ein Rechnungspapier, Zahlungsdienst bereit, mehr als die Toleranz offen; ``offer`` ist dieselbe Regel
-  als Angabe der Seite (``pay``: offen, Währung), ``checkout`` legt die Bezahlseite an (Stripe Checkout,
-  gehostet, über den offenen Betrag; Metadaten Gesellschaft, Beleg, Rechnung).
+  als Angabe der Seite (``pay``: offen, Währung), ``checkout`` legt die Bezahlung an (Stripe Embedded
+  Checkout: das Zahlfeld steht **auf unserer Seite**, über den offenen Betrag in der Währung der Rechnung;
+  Metadaten Gesellschaft, Beleg, Rechnung), ``returned`` liest nach der Rückkehr nur ihren Stand.
 * ``handle_webhook`` – die **Signatur** prüfen; ``checkout.session.completed`` mit ``paid`` bucht
   über ``payments.record`` (Weg ``online``, Referenz = Kennung der Zahlung, ohne Person, Quelle
-  ``payments.STRIPE``) – **gebucht wird nur hier**, nie auf der Rückkehr der Bezahlseite. Eine zweite
+  ``payments.STRIPE``) – **gebucht wird nur hier**, nie auf der Rückkehr (``returned`` liest nur). Eine zweite
   Zustellung bucht nichts; jede andere Meldung wird quittiert.
 * Die eine Naht zum Dienst (``_speaking`` – jeder Rohfehler wird ein deutscher Satz, im Probelauf geht
   nichts hinaus), Beträge in der kleinsten Einheit der Währung (``_minor`` ↔ ``_amount_of``), der
@@ -22,6 +23,7 @@ antwortet mit 404.
 """
 
 import logging
+import re
 from contextlib import contextmanager
 from decimal import Decimal
 from typing import Any, Iterator, Optional
@@ -34,7 +36,7 @@ from ..domain import currency as cur
 from ..domain import money
 from ..domain.errors import Conflict, Invalid, NotFound, Rejected
 from ..models import Document, Voucher
-from . import objects, payments
+from . import objects, payments, people
 from . import log as events
 
 
@@ -178,27 +180,76 @@ def offer(db: Session, doc: Document) -> Optional[dict[str, str]]:
     return {"open": cur.money(b.open, voucher.currency), "currency": voucher.currency}
 
 
-def checkout(db: Session, doc: Document, *, back: str) -> str:
-    """►►► **Die Bezahlseite anlegen** (Stripe Checkout, gehostet) – über den offenen Betrag, eine
-    Zeile «Rechnung <Nr>», Metadaten Gesellschaft, Beleg, Rechnung (auch an der Zahlung selbst);
-    zurück auf ``back`` (die Seite des Links). Gebucht wird erst durch den Webhook. ◄◄◄"""
+#: **Das Zahlfeld steht auf unserer Seite** (Stripe Embedded Checkout; der Name des Modus ab der API-Fassung
+#: 2026-09-30, vorher ``embedded``). Es gibt nur diese eine Art – keine gehostete Bezahlseite daneben.
+UI_MODE = "embedded_page"
+#: Wie eine Kennung einer Bezahlung aussieht – was sonst in der Adresse steht, fragt den Dienst nicht.
+_SESSION_ID = re.compile(r"cs_(test|live)_[A-Za-z0-9]{1,200}")
+
+
+def checkout(db: Session, doc: Document, *, back: str, lang: str = "de") -> dict[str, str]:
+    """►►► **Die Bezahlung anlegen** (Stripe Embedded Checkout) – über den offenen Betrag in der Währung
+    der Rechnung, eine Zeile «Rechnung <Nr>», Metadaten Gesellschaft, Beleg, Rechnung (auch an der Zahlung
+    selbst). Zurück auf ``back`` (die Seite des Links) mit ``bezahlt`` und der Kennung der Bezahlung.
+    Gebucht wird erst durch den Webhook. ◄◄◄
+
+    **Das ERP nennt Betrag und Währung**: ``adaptive_pricing`` aus (sonst rechnete Stripe in eine andere
+    Währung um, mit seinem Kurs). Gefragt wird nur, was die Zahlung braucht: keine Adresse, kein Telefon,
+    keine Gutscheine (alles Vorgaben des Dienstes, hier nicht gesetzt); die E-Mail steht schon da, wenn die
+    Rechnung eine hat. Welche Zahlarten (Karte, TWINT, Apple Pay …), entscheidet das Konto beim Dienst.
+    Zurück an die Seite: ihr ``client_secret`` und der öffentliche Schlüssel."""
     voucher, b = assert_pay(db, doc)
     stripe = _api()
     nr = objects.obj_nr(doc.object_id)
     meta = {"company": str(voucher.company_object_id), "voucher": str(voucher.id), "invoice": nr}
+    extra: dict[str, Any] = {}
+    email = _email_of(db, voucher)
+    if email:
+        extra["customer_email"] = email
     with _speaking("Bezahlung mit Karte vorbereiten"):
         session = stripe.checkout.Session.create(
-            mode="payment", client_reference_id=nr, metadata=meta,
+            mode="payment", ui_mode=UI_MODE, client_reference_id=nr, metadata=meta,
             line_items=[{"quantity": 1, "price_data": {
                 "currency": voucher.currency.lower(), "unit_amount": _minor(b.open, voucher.currency),
                 "product_data": {"name": f"Rechnung {nr}"}}}],
             payment_intent_data={"metadata": meta, "description": f"Rechnung {nr}"},
-            success_url=f"{back}&bezahlt={nr}", cancel_url=back)
-    url = str(_plain(session).get("url") or "")
-    if not url:
+            adaptive_pricing={"enabled": False}, locale=lang if lang in LOCALES else "de",
+            redirect_on_completion="always",
+            return_url=f"{back}&bezahlt={nr}&sitzung={{CHECKOUT_SESSION_ID}}", **extra)
+    secret = str(_plain(session).get("client_secret") or "")
+    if not secret:
         raise Conflict(STRIPE_TROUBLE)
     events.event(db, "money.checkout", payments.place_of(db, voucher), {"invoice": nr})
-    return url
+    return {"client_secret": secret, "publishable_key": get_settings().stripe_publishable_key}
+
+
+#: Die Sprachen der Seite – Stripe spricht sie alle (``locale``).
+LOCALES = ("de", "fr", "en", "it")
+
+
+def _email_of(db: Session, voucher: Voucher) -> Optional[str]:
+    """Die E-Mail der Partei der Rechnung – nur eine, die wie eine aussieht (der Dienst wiese sonst ab)."""
+    who = people.by_object_id(db, voucher.party_object_id)
+    email = (who.email or "").strip() if who else ""
+    return email if people.is_email(email) else None
+
+
+def returned(doc: Document, session_id: str) -> str:
+    """►► **Wie steht die Bezahlung nach der Rückkehr?** – liest beim Dienst, **schreibt nichts** (gebucht
+    hat, wenn überhaupt, der Webhook). ``paid`` (abgeschlossen und bezahlt) · ``pending`` (abgeschlossen,
+    das Geld noch unterwegs) · ``open`` (nicht abgeschlossen, auch abgelaufen). Eine Kennung, die nicht zu
+    dieser Rechnung gehört: 404. ◄◄"""
+    nr = objects.obj_nr(doc.object_id)
+    if not _SESSION_ID.fullmatch(session_id or ""):
+        raise NotFound("Diese Bezahlung gibt es nicht.")
+    stripe = _api()
+    with _speaking("Stand der Bezahlung lesen"):
+        session = _plain(stripe.checkout.Session.retrieve(session_id))
+    if str(session.get("client_reference_id") or "") != nr:
+        raise NotFound("Diese Bezahlung gehört nicht zu dieser Rechnung.")
+    if session.get("status") != "complete":
+        return "open"
+    return "paid" if session.get("payment_status") in ("paid", "no_payment_required") else "pending"
 
 
 # ---------------------------------------------------------------------------

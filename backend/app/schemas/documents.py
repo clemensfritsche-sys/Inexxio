@@ -287,17 +287,33 @@ class PublicDocument(BaseModel):
     #: Abgelöst: das Dokument, an dem es hängt – hier unterschreibt niemand mehr.
     hangs_at: Optional[int] = None
     pay: Optional[PublicPay] = Field(None, description=(
-        "Online mit Karte bezahlen (`POST …/{token}/{nr}/pay`) – nur bei einer Rechnung, wenn der "
+        "Online mit Karte bezahlen (`POST …/{token}/{nr}/pay` – das Zahlfeld auf der Seite) – nur bei einer Rechnung, wenn der "
         "Zahlungsdienst bereit und mehr als 0.05 offen ist; sonst leer (kein Knopf)."))
     offer: Optional[PublicOffer] = Field(None, description=(
         "Nur bei einer Offerte: ihr Zustand – bei 'open' nimmt man sie mit `POST …/{token}/{nr}/accept` "
         "(Name Pflicht) an; sonst leer."))
 
 
+class PayIn(BaseModel):
+    """Mit Karte bezahlen – in welcher Sprache das Zahlfeld spricht."""
+    lang: Optional[Literal["de", "fr", "en", "it"]] = Field(None, description=(
+        "Die Sprache der Seite (`de` · `fr` · `en` · `it`; leer = Deutsch) – so spricht das Zahlfeld, und "
+        "dorthin kommt man nach dem Bezahlen zurück."))
+
+
 class PayOut(BaseModel):
-    """Die Bezahlseite des Zahlungsdienstes – dorthin geht der Browser."""
-    url: str = Field(description="Die Adresse der Bezahlseite (Stripe Checkout); zurück kommt man auf "
-                                 "die Seite des Links (`&bezahlt=<Rechnung>` nach dem Bezahlen).")
+    """Das Zahlfeld auf unserer Seite (Stripe Embedded Checkout) – damit setzt der Browser es ein."""
+    client_secret: str = Field(description="Das Geheimnis dieser einen Bezahlung (Stripe Checkout Session, "
+                                           "`ui_mode` `embedded_page`) – nur für das Zahlfeld im Browser.")
+    publishable_key: str = Field(description="Der öffentliche Schlüssel des Zahlungsdienstes (kein Geheimnis, "
+                                             "steht im Browser jeder Bezahlseite).")
+
+
+class PayStateOut(BaseModel):
+    """Wie die Bezahlung nach der Rückkehr steht – gelesen beim Dienst, nichts gebucht."""
+    state: Literal["paid", "pending", "open"] = Field(description=(
+        "'paid' (abgeschlossen und bezahlt – gebucht wird über die Meldung des Dienstes), 'pending' "
+        "(abgeschlossen, das Geld ist unterwegs), 'open' (nicht abgeschlossen oder abgelaufen)."))
 
 
 class PublicMail(BaseModel):
