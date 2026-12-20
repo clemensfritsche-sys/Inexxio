@@ -102,7 +102,8 @@ def state_of(db: Session, offer: Offer, voucher: Optional[Voucher] = None) -> st
     return money.offer_state(accepted=yes is not None and yes.offer_id == offer.id,
                              current=latest is not None and latest.id == offer.id and yes is None,
                              same=offer.fingerprint == fingerprint_of(db, voucher),
-                             valid_until=offer.valid_until, today=clock.today())
+                             valid_until=offer.valid_until, today=clock.today(),
+                             cancelled=beleg.cancellation_of(db, voucher) is not None)
 
 
 def offer_valid(db: Session, voucher: Optional[Voucher]) -> bool:
@@ -140,6 +141,9 @@ def offer_problem(db: Session, order: Order, voucher: Optional[Voucher]) -> Opti
     Codes nach Anschrift, kein Minus). ◄◄"""
     from . import invoices
     nr = objects.obj_nr(order.object_id)
+    gone = beleg.cancelled_problem(db, order, voucher)
+    if gone:
+        return gone
     if acceptance_of(db, voucher) is not None:
         return f"Der Auftrag {nr} ist zugesagt – eine neue Offerte gibt es nicht; Nachträge kommen mit E10."
     if beleg.billed(db, voucher):
@@ -166,6 +170,7 @@ def _draft(db: Session, order_nr: int, valid_until: Optional[date]) -> Draft:
     voucher = beleg.voucher_of(db, order)
     why = offer_problem(db, order, voucher)
     if why:
+        beleg.assert_not_cancelled(db, order, voucher)
         if beleg.edit_problem(db, order, voucher):
             raise Conflict(why, code="issued")
         field = "ownership" if voucher is not None and money.ownership_problem(
@@ -326,6 +331,8 @@ def accept_problem(db: Session, offer: Offer) -> Optional[tuple[str, str]]:
         if newer is None and yes is not None:
             newer = number_of(db, yes.offer_id)
         return state, f"Die Offerte {nr} ist ersetzt durch {newer or 'eine neuere'}.{call}"
+    if state == "cancelled":
+        return state, f"Der Auftrag ist storniert – die Offerte {nr} lässt sich nicht mehr annehmen.{call}"
     if state == "changed":
         return state, f"Die Offerte {nr} gilt nicht mehr – sie wird neu gestellt.{call}"
     return state, f"Die Offerte {nr} ist am {clock.day(offer.valid_until)} abgelaufen.{call}"
@@ -465,8 +472,9 @@ SELECT o.voucher_id, o.valid_until, ord.object_id AS order_nr
    AND o.valid_until < :today
    AND NOT EXISTS (SELECT 1 FROM acceptances a WHERE a.voucher_id = o.voucher_id)
    AND NOT EXISTS (SELECT 1 FROM money_events e WHERE e.voucher_id = o.voucher_id
-                    AND e.kind IN ('invoice', 'deposit', 'partial'))
-""")
+                    AND e.kind IN ({kinds}))
+   AND NOT EXISTS (SELECT 1 FROM cancellations c WHERE c.voucher_id = o.voucher_id)
+""".replace("{kinds}", ", ".join(f"'{k}'" for k in money.INVOICE_KINDS)))
 
 
 def _due_tasks(db: Session) -> list[tasks.Task]:
@@ -536,10 +544,12 @@ def view(db: Session, order: Order, voucher: Optional[Voucher], viewer: Optional
     has_deposit = any(e.kind == money.DEPOSIT for e in beleg.billed(db, voucher))
     rows = beleg.lines_of(db, voucher)
     before = tpl.money_before(content)
-    nxt = _next(before=before, accepted=yes is not None, has_deposit=has_deposit, final=final,
-                may_offer=why_offer is None, offer_open=why_accept is None)
+    nxt = None if beleg.cancellation_of(db, voucher) is not None else _next(
+        before=before, accepted=yes is not None, has_deposit=has_deposit, final=final,
+        may_offer=why_offer is None, offer_open=why_accept is None)
+    gone = beleg.cancellation_of(db, voucher)
     return {"stage": money.stage(final=final, accepted=yes is not None,
-                                 offer_valid=offer_valid(db, voucher)),
+                                 offer_valid=offer_valid(db, voucher), cancelled=gone is not None),
             "ownership": voucher.ownership if voucher is not None else None,
             "needs_ownership": any(ln.kind == money.GOODS for ln in rows),
             "may_own": voucher is None or beleg.edit_problem(db, order, voucher) is None,
@@ -571,8 +581,12 @@ def _next(*, before: str, accepted: bool, has_deposit: bool, final: bool, may_of
 
 
 def order_lock(db: Session, order: Order) -> Optional[str]:
-    """Das Schloss oben am Auftrag – der Satz von T2, solange er gilt (``None``: offen)."""
+    """Das Schloss oben am Auftrag – der Satz von T2, solange er gilt (``None``: offen); an einem
+    stornierten Auftrag statt dessen «Storniert am …» (E5a, S3)."""
     from . import invoices
     voucher = beleg.voucher_of(db, order)
+    gone = beleg.cancellation_of(db, voucher)
+    if gone is not None:
+        return beleg.cancelled_words(gone)
     return money.work_problem(beleg.content_of(db, order), **invoices.work_state(db, voucher))
 

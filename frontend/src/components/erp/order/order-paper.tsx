@@ -10,8 +10,8 @@ import { DayField } from '@/components/form/field';
 import type { Order } from '@/types';
 
 /**
- * ►►► **Ein Papier aus dem Geld des Auftrags** – was Rechnung, Offerte, Anzahlungs- und Teilrechnung
- * teilen: die Mail an die Partei (`useOfferPaper`) und das Leistungsdatum an EINER Stelle
+ * ►►► **Ein Papier aus dem Geld des Auftrags** – was Rechnung, Offerte, Anzahlungs- und Teilrechnung,
+ * Gutschrift, Storno und Mahnung (E5a) teilen: die Mail an die Partei (`useOfferPaper`) und das Leistungsdatum an EINER Stelle
  * (`ServiceDate`). Gelesen von `order-money` und `order-offer`. ◄◄◄
  */
 
@@ -25,10 +25,18 @@ const MAIL_LEAD: Record<PaperKind, string> = {
   offer: 'Gerne sende ich Ihnen unsere Offerte zu «{name}». Sie können sie über den Link gleich annehmen.',
   deposit: 'Gerne stelle ich Ihnen die vereinbarte Anzahlung zu «{name}». Herzlichen Dank für Ihren Auftrag.',
   partial: 'Gerne stelle ich Ihnen unsere Teilrechnung zu «{name}». Herzlichen Dank für Ihren Auftrag.',
+  credit: 'Gerne schicke ich Ihnen die Gutschrift zu unserer Rechnung {invoice}.',
+  cancel: 'Wie besprochen haben wir den Auftrag «{name}» storniert. Die Papiere dazu liegen bei.',
+  // Gutschrift, Storno und Mahnung bringen ihren Satz vom Server (`lead` der Vorschau bzw. `reminder.lead`) –
+  // diese gelten nur, wenn er fehlt.
+  reminder: 'Unsere Rechnung {invoice} ist noch offen.',
 };
 
 /** Was ein Papier ausser dem Auftrag trägt – Art, Leistung, gültig bis, Anteil (`lib/mail-draft`). */
-type PaperMail = Omit<InvoiceDraft, 'order' | 'service_from' | 'service_to'> & Partial<Service>;
+type PaperMail = Omit<InvoiceDraft, 'order' | 'service_from' | 'service_to'> & Partial<Service> & {
+  /** Der erste Satz, wenn der Server ihn sagt (Gutschrift, Storno, Mahnung). */
+  lead?: string;
+};
 
 /**
  * ►►► **Ein Papier stellen = eine Mail an die Partei, mit dem Papier darin** (Senden U20, E4). ◄◄◄
@@ -42,13 +50,15 @@ export function useOfferPaper(order: Order): (paper?: PaperMail) => void {
     const party = order.party;
     const kind = p.paper ?? 'invoice';
     const name = orderName({ title: order.title ?? null, party }) ?? `Auftrag ${order.object_id}`;
+    const { lead, ...draft } = p;
+    const invoice = draft.credit?.invoice ?? draft.reminder ?? '';
     offerMail({
       // Der Betreff ist das Papier mit seiner Nummer – die setzt der Server beim Freigeben.
-      person: party.object_id, to: [party], subject: PAPER_WORDS[kind],
-      body: `${GREETING} ${party.name}\n\n${MAIL_LEAD[kind].replace('{name}', name)}`,
+      person: party.object_id, to: [party], subject: draft.word ?? PAPER_WORDS[kind],
+      body: `${GREETING} ${party.name}\n\n${(lead || MAIL_LEAD[kind]).replace('{name}', name).replace('{invoice}', invoice)}`,
       about: [], documents: [],
-      invoice: { ...p, order: { object_id: order.object_id, name }, paper: kind,
-        service_from: p.service_from ?? '', service_to: p.service_to ?? '' },
+      invoice: { ...draft, order: { object_id: order.object_id, name }, paper: kind,
+        service_from: draft.service_from ?? '', service_to: draft.service_to ?? '' },
     });
     nav?.(party.object_id);
   };

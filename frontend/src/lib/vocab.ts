@@ -247,6 +247,7 @@ export const INVOICE_KINDS = {
   "invoice": "Schlussrechnung",
   "deposit": "Anzahlungsrechnung",
   "partial": "Teilrechnung",
+  "fee": "Rechnung Stornogebühr",
 } as const;
 export type InvoiceKind = keyof typeof INVOICE_KINDS;
 
@@ -284,10 +285,13 @@ export const MONEY_EVENT_WORDS = {
   "invoice": "Rechnung",
   "deposit": "Anzahlungsrechnung",
   "partial": "Teilrechnung",
+  "fee": "Rechnung Stornogebühr",
   "payment": "Zahlung",
   "writeoff": "Ausbuchung",
   "overpayment": "Überzahlung behalten",
   "offset": "Gegenbuchung",
+  "credit": "Gutschrift",
+  "refund": "Rückzahlung",
 } as const;
 export type MoneyEventKind = keyof typeof MONEY_EVENT_WORDS;
 
@@ -297,8 +301,26 @@ export const MONEY_STAGES = {
   "offered": "offeriert",
   "accepted": "zugesagt",
   "invoiced": "verrechnet",
+  "cancelled": "storniert",
 } as const;
 export type MoneyStage = keyof typeof MONEY_STAGES;
+
+/** Die drei Formen einer Gutschrift (E5a, `money.CREDIT_MODES`). */
+export const CREDIT_MODES = {
+  "whole": "Ganze Rechnung",
+  "lines": "Je Position",
+  "rates": "Betrag je Satz",
+} as const;
+export type CreditMode = keyof typeof CREDIT_MODES;
+
+/** Der Stand einer Rechnung (E5a, `money.INVOICE_STATES`, `money.invoice_state`). */
+export const INVOICE_STATES = {
+  "overdue": "überfällig",
+  "open": "offen",
+  "settled": "beglichen",
+  "credited": "gutgeschrieben",
+} as const;
+export type InvoiceState = keyof typeof INVOICE_STATES;
 
 /** Die Eigentumswahl am Beleg (R15, `money.OWNERSHIP`). */
 export const OWNERSHIP = {
@@ -324,6 +346,7 @@ export const OFFER_STATES = {
   "superseded": "Die Offerte ist durch eine neuere ersetzt.",
   "changed": "Die Offerte gilt nicht mehr – die Positionen haben sich seither geändert.",
   "expired": "Die Offerte ist abgelaufen.",
+  "cancelled": "Der Auftrag ist storniert – die Offerte lässt sich nicht mehr annehmen.",
 } as const;
 export type OfferState = keyof typeof OFFER_STATES;
 

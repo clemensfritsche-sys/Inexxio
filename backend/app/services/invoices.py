@@ -19,9 +19,13 @@ nach den Sätzen (``money.allocate``). Die Rechnung am Schluss zieht frühere je
 und heisst dann «Schlussrechnung»; ohne frühere bleibt sie die «Rechnung» aus E2. Sie hält Tor T2
 («Geld vorher») und die Eigentumswahl (R15).
 
+**E5a**: ``_issue`` bucht auch die Gutschrift (``credit``, Feld ``money.credit``, mit ihrer Rechnung
+``credits_id`` und dem Grund) und die Rechnung «Stornogebühr» (``fee``) – ``services/credits`` stellt
+sie zusammen, gebucht wird hier.
+
 **Geldereignisse schreibt nur dieses Modul** (R59, Wächter in ``tests/test_geld.py``). Das
 Rechnungspapier meldet sich bei ``documents.FROZEN`` an: es wird nie abgelöst und nie gelöscht
-(R60) – korrigiert wird mit einer Gutschrift (E5).
+(R60) – korrigiert wird mit einer Gutschrift.
 """
 
 from __future__ import annotations
@@ -48,6 +52,8 @@ NO_NUMBER = "wird bei der Freigabe vergeben"
 #: Die Art des Dokuments und das Pflichtfeld am Auftrag.
 ART = "Rechnung"
 FIELD = "money.invoice"
+#: Das Pflichtfeld der Gutschrift (E5a, G7) – eingefroren wie die Rechnung.
+CREDIT_FIELD = "money.credit"
 #: Die Zeilen einer Anschrift, die im Inland nicht auf das Papier gehören (``money.addressee``).
 HOME_LINES = beleg.HOME_LINES
 
@@ -107,8 +113,12 @@ def issue_problem(db: Session, order: Order, voucher: Optional[Voucher], day: da
                   service: Optional[ServiceIn] = None) -> Optional[str]:
     """►► **Warum «Rechnung stellen» nicht geht** – oder ``None`` (R84: der Knopf sagt seinen
     Grund). Eine Rechnung am Schluss je Beleg, Positionen, Tor T7, Hauswährung, Eigentumswahl bei Ware
-    (R15), Steuercodes nach Anschrift, Sätze über den Leistungszeitraum, kein Minus, Tor T2 (E4). ◄◄"""
+    (R15), Steuercodes nach Anschrift, Sätze über den Leistungszeitraum, kein Minus, Tor T2 (E4); an einem
+    stornierten Auftrag nichts mehr (E5a, S3). ◄◄"""
     nr = objects.obj_nr(order.object_id)
+    gone = beleg.cancelled_problem(db, order, voucher)
+    if gone:
+        return gone
     if beleg.issued(db, voucher):
         return f"Der Auftrag {nr} ist verrechnet – eine Einzelrechnung je Auftrag."
     rows = beleg.lines_of(db, voucher)
@@ -175,7 +185,7 @@ def _common_problem(db: Session, order: Order, voucher: Voucher, rows: list[Any]
             return problem
     if sum((money.line_net(ln.quantity, ln.price, voucher.currency) for ln in rows),
            Decimal(0)) < 0:
-        return "Eine Rechnung geht nicht unter 0 – was zurückgeht, ist eine Gutschrift (E5)."
+        return "Eine Rechnung geht nicht unter 0 – was zurückgeht, ist eine Gutschrift."
     return None
 
 
@@ -220,6 +230,7 @@ def _draft(db: Session, order_nr: int, service: ServiceIn) -> Draft:
     day = clock.today()
     why = issue_problem(db, order, voucher, day, service)
     if why:
+        beleg.assert_not_cancelled(db, order, voucher)
         if beleg.issued(db, voucher):
             raise Conflict(why, code="issued")
         if voucher is not None:                       # das Tor mit seiner Art und seinem Code
@@ -422,11 +433,13 @@ def release(db: Session, actor: Optional[UserProfile], order_nr: int,
 def _issue(db: Session, actor: Optional[UserProfile], order: Order, voucher: Voucher, *, kind: str,
            art: str, bill: dict[str, Any], html_of: Callable[[str], str], doc_date: date,
            service: tuple[Optional[date], Optional[date]], rows: list[dict[str, str]],
-           gross: Decimal) -> tuple[MoneyEvent, Document]:
-    """►► **Eine Rechnung jeder Art buchen – die EINE Stelle** (Schluss, Anzahlung, Teil): Journalnummer
-    unter Sperre, Periode, T13, Nummer, Papier mit genau dieser Nummer, Dokument im Feld
-    ``money.invoice`` (Anzahlung und Teil je mit eigenem Teil, ``part_of``), Geldereignis, je Steuercode
-    eine Zeile, Ereignis ``money.<Art>``. ◄◄"""
+           gross: Decimal, credits: Optional[MoneyEvent] = None, reason: Optional[str] = None,
+           facts: Optional[dict[str, str]] = None) -> tuple[MoneyEvent, Document]:
+    """►► **Eine Rechnung jeder Art buchen – die EINE Stelle** (Schluss, Anzahlung, Teil, Stornogebühr –
+    und die Gutschrift, E5a): Journalnummer unter Sperre, Periode, T13, Nummer, Papier mit genau dieser
+    Nummer, Dokument im Feld ``money.invoice`` bzw. ``money.credit`` (Anzahlung, Teil, Gebühr, Gutschrift
+    je mit eigenem Teil, ``part_of``), Geldereignis (die Gutschrift mit ihrer Rechnung ``credits`` und dem
+    Grund), je Steuercode eine Zeile, Ereignis ``money.<Art>``. ◄◄"""
     company = voucher.company_object_id
     jno = journal.next_number(db, company)            # sperrt das Journal der Gesellschaft
     period = periods.booking_period(db, company, doc_date)
@@ -439,14 +452,17 @@ def _issue(db: Session, actor: Optional[UserProfile], order: Order, voucher: Vou
         db, raw=html_of(number).encode("utf-8"), filename=f"{art}-{number}.html", mime="text/html",
         art=art, name=f"{art} {number} {bill.get('name') or objects.obj_nr(party)}",
         source="invoice", actor=actor, object_id=nr,
-        refs=[documents.RefIn(object_id=order.object_id, field=FIELD, part=part_of(kind, number)),
+        refs=[documents.RefIn(object_id=order.object_id,
+                              field=CREDIT_FIELD if kind == money.CREDIT else FIELD,
+                              part=part_of(kind, number)),
               documents.RefIn(object_id=party)],
-        facts={word: number, "Auftrag": objects.obj_nr(order.object_id),
+        facts={word: number, "Auftrag": objects.obj_nr(order.object_id), **(facts or {}),
                "Total": f"{voucher.currency} {_shown(gross, voucher.currency)}"})
     event = MoneyEvent(journal_no=jno, company_object_id=company, kind=kind,
                        party_object_id=party, voucher_id=voucher.id, document_id=doc.id,
                        doc_date=doc_date, tax_point=doc_date, period=period,
                        currency=voucher.currency, service_from=service[0], service_to=service[1],
+                       credits_id=credits.id if credits is not None else None, reason=reason,
                        created_by=actor.id if actor is not None else None)
     db.add(event)
     db.flush()
@@ -455,14 +471,16 @@ def _issue(db: Session, actor: Optional[UserProfile], order: Order, voucher: Vou
                          rate=Decimal(row["rate"]), net=Decimal(row["net"]),
                          tax=Decimal(row["tax"])))
     db.flush()
-    log.event(db, f"money.{kind}", order.object_id,
-              {"document": nr, "journal_no": jno, "period": period.isoformat()})
+    payload: dict[str, Any] = {"document": nr, "journal_no": jno, "period": period.isoformat()}
+    if credits is not None:
+        payload["credits"] = credits.id
+    log.event(db, f"money.{kind}", order.object_id, payload)
     return event, doc
 
 
 def part_of(kind: str, number: str) -> Optional[str]:
-    """Der Teil des Papiers im Feld ``money.invoice`` am Auftrag – die Schlussrechnung ohne (wie E2),
-    Anzahlung und Teil je ``money:<Art>-<Nummer>``, so stehen alle Rechnungen eines Auftrags nebeneinander."""
+    """Der Teil des Papiers am Auftrag – die Schlussrechnung ohne (wie E2), Anzahlung, Teil, Gebühr und
+    Gutschrift je ``money:<Art>-<Nummer>``, so stehen alle Papiere eines Auftrags nebeneinander."""
     return None if kind == money.INVOICE else f"money:{kind}-{number}"
 
 
@@ -484,23 +502,34 @@ def issued_out(db: Session, event: MoneyEvent) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 def _frozen(db: Session, doc: Document) -> Optional[str]:
-    """R60: das Papier eines Geldereignisses (Rechnung, Quittung) wird nie abgelöst und nie gelöscht."""
+    """R60: das Papier eines Geldereignisses (Rechnung, Gutschrift, Quittung) wird nie abgelöst und nie
+    gelöscht."""
     kind = db.query(MoneyEvent.kind).filter(MoneyEvent.document_id == doc.id).scalar()
     if kind is None:
         return None
+    if kind == money.CREDIT:
+        return (f"Die Gutschrift {objects.obj_nr(doc.object_id)} ist gestellt – ihr Papier wird nie "
+                f"abgelöst und nie gelöscht; falsch gutgeschrieben wird mit einer neuen Rechnung.")
     if kind not in money.INVOICE_KINDS:
         return (f"Die {doc.art} {objects.obj_nr(doc.object_id)} gehört zu einer Buchung – ihr Papier "
                 f"wird nie abgelöst und nie gelöscht; falsch Erfasstes wird gegengebucht.")
     return (f"Die {doc.art} {objects.obj_nr(doc.object_id)} ist gestellt – ihr Papier wird nie "
-            f"abgelöst und nie gelöscht; korrigiert wird mit einer Gutschrift (E5).")
+            f"abgelöst und nie gelöscht; korrigiert wird mit einer Gutschrift.")
 
 
 def paper_for_mail(db: Session, actor: UserProfile, order_nr: int, data: Any,
-                   preview_only: bool) -> Document:
+                   preview_only: bool) -> Any:
     """«Freigeben und senden»: freigeben und das Papier zurückgeben – in der Vorschau der Mail
     nur ein Papier ohne Nummer, das nie gespeichert wird (kein Dokument, keine Nummer). ``data.paper``
-    sagt, welches: Rechnung (Vorgabe), Offerte, Anzahlungs- oder Teilrechnung (E4)."""
+    sagt, welches: Rechnung (Vorgabe), Offerte, Anzahlungs- oder Teilrechnung (E4); Gutschrift, Storno
+    (alle seine Papiere) und Mahnung (E5a)."""
     kind = getattr(data, "paper", "invoice") or "invoice"
+    if kind in ("credit", "cancel"):
+        from . import credits
+        return credits.paper_for_mail(db, actor, order_nr, data, preview_only)
+    if kind == "reminder":
+        from . import reminders
+        return reminders.paper_for_mail(db, actor, order_nr, data, preview_only)
     if kind == "offer":
         from . import offers
         return offers.paper_for_mail(db, actor, order_nr, data, preview_only)
@@ -556,6 +585,9 @@ def part_problem(db: Session, order: Order, voucher: Optional[Voucher], kind: st
     Betrag prüft ``money.part_problem``. ◄◄"""
     nr = objects.obj_nr(order.object_id)
     word = money.EVENT_WORDS[kind]
+    gone = beleg.cancelled_problem(db, order, voucher)
+    if gone:
+        return gone
     if beleg.issued(db, voucher):
         return f"Der Auftrag {nr} ist verrechnet – nach der Schlussrechnung kommt keine {word}."
     rows = beleg.lines_of(db, voucher)
@@ -623,6 +655,7 @@ def _part_draft(db: Session, order_nr: int, kind: str, data: Any) -> Part:
 def _part_refuse(db: Session, voucher: Optional[Voucher], kind: str, why: str, day: date,
                  service: ServiceIn) -> None:
     """Die Abweisung einer Anzahlungs- bzw. Teilrechnung – mit Code bzw. Feld, wo es eins gibt."""
+    beleg.assert_not_cancelled(db, None, voucher)
     if beleg.issued(db, voucher):
         raise Conflict(why, code="issued")
     if voucher is not None:

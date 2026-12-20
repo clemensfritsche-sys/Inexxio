@@ -32,7 +32,7 @@ from app.models import (Acceptance, Document, MailLink, Message, MoneyEvent, Mon
                         UserProfile)
 from app.schemas.communication import MessageIn
 from app.schemas.money import AcceptIn, LinePatch, PartIn, ServiceIn
-from app.services import communication, invoices, mail_link, offers, payments, tasks, visitor
+from app.services import communication, invoices, mail_link, offers, payments, reminders, tasks, visitor
 from app.services import money as beleg
 from tests import invariants
 from tests.factories import house, new_person
@@ -758,6 +758,12 @@ def _purge(order_nr: int, staff_id: int) -> None:
           JOIN orders o ON o.id = v.order_id WHERE o.object_id = :o AND e.document_id IS NOT NULL
         UNION SELECT document_id FROM document_refs WHERE object_id = :o"""), p)
     for sql in (
+        "DELETE FROM credit_lines WHERE money_event_id IN (SELECT e.id FROM money_events e JOIN vouchers v "
+        "ON v.id = e.voucher_id JOIN orders o ON o.id = v.order_id WHERE o.object_id = :o)",
+        "DELETE FROM reminders WHERE money_event_id IN (SELECT e.id FROM money_events e JOIN vouchers v "
+        "ON v.id = e.voucher_id JOIN orders o ON o.id = v.order_id WHERE o.object_id = :o)",
+        "DELETE FROM cancellations WHERE voucher_id IN (SELECT v.id FROM vouchers v JOIN orders o "
+        "ON o.id = v.order_id WHERE o.object_id = :o)",
         "DELETE FROM money_lines WHERE money_event_id IN (SELECT e.id FROM money_events e JOIN vouchers v "
         "ON v.id = e.voucher_id JOIN orders o ON o.id = v.order_id WHERE o.object_id = :o)",
         "DELETE FROM money_events WHERE voucher_id IN (SELECT v.id FROM vouchers v JOIN orders o "
@@ -999,13 +1005,13 @@ def test_due_is_the_oldest_invoice_not_covered(db, staff, monkeypatch):
     [row] = payments._open_rows(db, voucher=v.id)
     assert row["invoice"] == dep_doc.object_id and row["due"] == today - timedelta(days=10)
     assert payments.due_of(db, v) == row["due"]
-    assert f"money-due:{v.id}" in {t.key for t in payments._due_tasks(db)}
+    assert f"money-due:{v.id}" in {t.key for t in reminders._tasks(db)}
     items = payments.open_items(db, v.company_object_id)["items"]
     assert any(i["invoice_object_id"] == dep_doc.object_id for i in items)
     _pay(db, staff, v, "3243.00")
     [row] = payments._open_rows(db, voucher=v.id)
     assert row["invoice"] == part_doc.object_id and row["due"] == today + timedelta(days=25)
-    assert f"money-due:{v.id}" not in {t.key for t in payments._due_tasks(db)}
+    assert f"money-due:{v.id}" not in {t.key for t in reminders._tasks(db)}
 
 
 # ---------------------------------------------------------------------------

@@ -13,6 +13,9 @@
 * E4 (Migration 219): die Eigentumswahl am Beleg (``ownership``), die Offerte (``Offer``) und die Zusage
   (``Acceptance``, genau eine je Beleg) – beide **append-only**.
 * ``Period`` – «abgeschlossen bis» je Gesellschaft (R66, T13); **append-only**.
+* E5a (Migration 222): die Gutschrift zeigt auf ihre Rechnung (``credits_id``), je Position, was sie
+  mindert (``CreditLine``), der Storno eines Belegs (``Cancellation``, genau einer) und die Mahnung
+  (``Reminder``, eine je Rechnung und Stufe) – alle **append-only**.
 """
 
 from datetime import date, datetime
@@ -85,13 +88,13 @@ class MoneyEvent(Base, TimestampMixin):
         Index("ix_money_events_voucher", "voucher_id"),
         CheckConstraint("journal_no >= 1", name="money_events_journal_no_check"),
         CheckConstraint(
-            "kind IN ('invoice', 'deposit', 'partial', 'final', 'credit', 'payment', 'writeoff', "
-            "'overpayment', 'offset', 'supplier_invoice', 'import', 'payroll', 'payment_file', "
-            "'expenses')", name="money_events_kind_check"),
+            "kind IN ('invoice', 'deposit', 'partial', 'final', 'credit', 'fee', 'payment', 'refund', "
+            "'writeoff', 'overpayment', 'offset', 'supplier_invoice', 'import', 'payroll', "
+            "'payment_file', 'expenses')", name="money_events_kind_check"),
         CheckConstraint("extract(day FROM period) = 1", name="money_events_period_check"),
         CheckConstraint("currency = 'CHF' OR (rate IS NOT NULL AND rate_source IS NOT NULL "
                         "AND rate_date IS NOT NULL)", name="ck_money_events_rate"),
-        CheckConstraint("kind NOT IN ('invoice', 'deposit', 'partial', 'final', 'credit') "
+        CheckConstraint("kind NOT IN ('invoice', 'deposit', 'partial', 'final', 'credit', 'fee') "
                         "OR document_id IS NOT NULL", name="ck_money_events_paper"),
         CheckConstraint("service_from IS NULL OR service_to IS NULL OR service_from <= service_to",
                         name="ck_money_events_service"),
@@ -101,8 +104,12 @@ class MoneyEvent(Base, TimestampMixin):
         CheckConstraint("kind <> 'payment' OR method IS NOT NULL",
                         name="ck_money_events_payment_method"),
         CheckConstraint("(kind = 'offset') = (reverses_id IS NOT NULL)", name="ck_money_events_offset"),
-        CheckConstraint("kind NOT IN ('writeoff', 'offset') OR length(btrim(coalesce(reason, ''))) > 0",
-                        name="ck_money_events_reason"),
+        CheckConstraint("kind NOT IN ('writeoff', 'offset', 'credit') "
+                        "OR length(btrim(coalesce(reason, ''))) > 0", name="ck_money_events_reason"),
+        # E5a (Migration 222): die Gutschrift zeigt auf ihre Rechnung, die Rückzahlung trägt ihren Weg.
+        CheckConstraint("(kind = 'credit') = (credits_id IS NOT NULL)", name="ck_money_events_credit"),
+        CheckConstraint("kind <> 'refund' OR method IS NOT NULL", name="ck_money_events_refund_method"),
+        Index("ix_money_events_credits", "credits_id"),
         Index("uq_money_events_reference", "company_object_id", "reference", unique=True,
               postgresql_where=text("reference IS NOT NULL")),
     )
@@ -137,9 +144,12 @@ class MoneyEvent(Base, TimestampMixin):
     #: Die Gegenbuchung zeigt auf ihr Original – je Original genau eine (eindeutig).
     reverses_id: Mapped[Optional[int]] = mapped_column(
         BigInteger, ForeignKey("money_events.id", ondelete="RESTRICT"), unique=True)
-    #: Der Grund – Pflicht an Ausbuchung und Gegenbuchung.
+    #: Der Grund – Pflicht an Ausbuchung, Gegenbuchung und Gutschrift.
     reason: Mapped[Optional[str]] = mapped_column(String(200))
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
+    #: Die Gutschrift zeigt auf genau eine Rechnung desselben Belegs (E5a, G1).
+    credits_id: Mapped[Optional[int]] = mapped_column(
+        BigInteger, ForeignKey("money_events.id", ondelete="RESTRICT"))
 
 
 class MoneyLine(Base, TimestampMixin):
@@ -212,4 +222,62 @@ class Acceptance(Base, TimestampMixin):
     document_id: Mapped[Optional[int]] = mapped_column(
         BigInteger, ForeignKey("documents.id", ondelete="RESTRICT"))
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
+
+
+class CreditLine(Base, TimestampMixin):
+    """Was eine Gutschrift «je Position» an einer Position mindert (E5a) – Menge (leer: ein Betrag)
+    und Netto; append-only."""
+    __tablename__ = "credit_lines"
+    __table_args__ = (
+        Index("ix_credit_lines_event", "money_event_id"),
+        Index("ix_credit_lines_line", "voucher_line_id"),
+        CheckConstraint("quantity IS NULL OR quantity > 0", name="credit_lines_quantity_check"),
+        CheckConstraint("net > 0", name="credit_lines_net_check"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    money_event_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("money_events.id", ondelete="RESTRICT"), nullable=False)
+    voucher_line_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("voucher_lines.id", ondelete="RESTRICT"), nullable=False)
+    quantity: Mapped[Optional[Decimal]] = mapped_column(Numeric(14, 3))
+    net: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+
+
+class Cancellation(Base, TimestampMixin):
+    """Der Storno eines Belegs (E5a) – genau einer je Beleg, mit Grund (intern) und der Rechnung der
+    Stornogebühr, wenn es eine gibt; append-only (kein Zurück, S5)."""
+    __tablename__ = "cancellations"
+    __table_args__ = (
+        CheckConstraint("length(btrim(reason)) > 0", name="cancellations_reason_check"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    voucher_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("vouchers.id", ondelete="RESTRICT"), nullable=False, unique=True)
+    reason: Mapped[str] = mapped_column(String(200), nullable=False)
+    fee_event_id: Mapped[Optional[int]] = mapped_column(
+        BigInteger, ForeignKey("money_events.id", ondelete="RESTRICT"), unique=True)
+    created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
+
+
+class Reminder(Base, TimestampMixin):
+    """Eine Mahnung (E5a) – je Rechnung und Stufe (1–3) eine Zeile, ihr Papier, der offene Betrag
+    und die neue Frist; kein Geldereignis; append-only."""
+    __tablename__ = "reminders"
+    __table_args__ = (
+        UniqueConstraint("money_event_id", "level", name="uq_reminders_level"),
+        CheckConstraint("level BETWEEN 1 AND 3", name="reminders_level_check"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    money_event_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("money_events.id", ondelete="RESTRICT"), nullable=False)
+    level: Mapped[int] = mapped_column(Integer, nullable=False)
+    document_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("documents.id", ondelete="RESTRICT"), nullable=False, unique=True)
+    open_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False)
+    pay_until: Mapped[date] = mapped_column(Date, nullable=False)
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)

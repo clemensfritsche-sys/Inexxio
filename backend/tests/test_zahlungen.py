@@ -392,21 +392,23 @@ def test_a_closed_period_books_into_the_next_open(db, staff):
 
 
 def test_an_overdue_invoice_is_a_task_until_it_is_paid(db, staff, monkeypatch):
-    """Über «Zahlbar bis» und offen → Aufgabe am Auftrag, Abschnitt «Geld», «Büro», Datum = fällig;
-    bezahlt → weg. Gegenprobe: am Tag der Fälligkeit noch keine."""
+    """Über «Zahlbar bis» und offen → Aufgabe «mahnen» am Auftrag, Abschnitt «Geld», «Büro», Datum = ab
+    wann die Zahlungserinnerung geht (der Tag nach «Zahlbar bis», E5a M2); bezahlt → weg. Gegenprobe: am
+    Tag der Fälligkeit noch keine."""
+    from app.services import reminders
     order, v = _invoiced(db, staff, due_days=10)
     key = f"money-due:{v.id}"
     due = payments.due_of(db, v)
     monkeypatch.setattr(clock, "today", lambda: due)
-    assert key not in {t.key for t in payments._due_tasks(db)}
+    assert key not in {t.key for t in reminders._tasks(db)}
     monkeypatch.setattr(clock, "today", lambda: due + timedelta(days=1))
     [task] = [t for t in tasks.collect(db) if t.key == key]
     assert task.object_id == order.object_id and task.part == "geld"
-    assert task.competence == comp.BUERO and task.since == tasks.start_of(due)
+    assert task.competence == comp.BUERO and task.since == tasks.start_of(due + timedelta(days=1))
     view = beleg.view(db, order.object_id, staff)
     assert view["overdue"] and view["due"] == due
     _pay(db, staff, v, "1037.76")
-    assert key not in {t.key for t in payments._due_tasks(db)}
+    assert key not in {t.key for t in reminders._tasks(db)}
 
 
 def test_open_items_oldest_due_first_in_pages(db, staff, monkeypatch):

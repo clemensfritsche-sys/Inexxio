@@ -286,3 +286,113 @@ def test_a_payment_confirmed_later_is_booked_once(db, staff, ready):
     assert _hook(db, later) == "booked"
     assert _hook(db, later) == "known"
     assert db.query(MoneyEvent).filter(MoneyEvent.reference == "pi_test_1").count() == 1
+
+
+# ---------------------------------------------------------------------------
+# E5a: erstattet im Zahlungsdienst – das ERP bucht die Rückzahlung selbst (Z2)
+# ---------------------------------------------------------------------------
+
+def _refunded(*, pi="pi_test_1", refunds=None, embedded=True) -> dict:
+    charge = {"id": "ch_test_1", "object": "charge", "payment_intent": pi, "currency": "chf",
+              "amount_refunded": sum(r["amount"] for r in refunds or [])}
+    if embedded:
+        charge["refunds"] = {"object": "list", "data": refunds or []}
+    return {"id": "evt_r1", "object": "event", "type": "charge.refunded", "data": {"object": charge}}
+
+
+def _re(rid="re_test_1", amount=103776, status="succeeded", pi="pi_test_1") -> dict:
+    return {"id": rid, "object": "refund", "amount": amount, "currency": "chf", "status": status,
+            "payment_intent": pi, "charge": "ch_test_1"}
+
+
+def test_a_card_refund_is_booked_once_by_the_webhook(db, staff, ready):
+    """Z2: ``charge.refunded`` bucht je gelungene Erstattung eine Rückzahlung (Weg ``online``, Referenz =
+    Kennung der Erstattung, Empfänger der Zahler) – zweimal zugestellt: eine. Eine Erstattung, die noch
+    nicht gelungen ist, bucht nichts; gelingt sie später (``charge.refund.updated``), genau einmal.
+    Gegenprobe: eine Erstattung zu einer unbekannten Zahlung bucht nichts und meldet sich."""
+    paper, voucher, _ = _sent_invoice(db, staff)
+    assert _hook(db, _completed(voucher, paper)) == "booked"
+    assert payments.balance_of(db, voucher).state == "settled"
+    event = _refunded(refunds=[_re(amount=50000), _re("re_test_2", amount=10000, status="pending")])
+    assert _hook(db, event) == "booked"
+    assert _hook(db, event) == "known"
+    [refund] = db.query(MoneyEvent).filter(MoneyEvent.kind == "refund").all()
+    assert refund.method == "online" and refund.reference == "re_test_1"
+    assert refund.payer_object_id == voucher.party_object_id
+    b = payments.balance_of(db, voucher)
+    assert b.open == D("500.00") and b.refunded == D("500.00")
+    later = {"id": "evt_r2", "object": "event", "type": "charge.refund.updated",
+             "data": {"object": _re("re_test_2", amount=10000)}}
+    assert _hook(db, later) == "booked"
+    assert _hook(db, later) == "known"
+    assert db.query(MoneyEvent).filter(MoneyEvent.kind == "refund").count() == 2
+    assert _hook(db, _refunded(pi="pi_unknown", refunds=[_re("re_x", pi="pi_unknown")])) == "unknown"
+    assert db.query(MoneyEvent).filter(MoneyEvent.reference == "re_x").count() == 0
+
+
+def test_a_card_refund_reads_the_refunds_when_the_event_lacks_them(db, staff, ready, monkeypatch):
+    """Neuere Fassungen der Schnittstelle schicken die Erstattungen nicht mit – sie werden beim Dienst
+    gelesen (nachgebildet). Gegenprobe: ohne Erstattung wird nichts gebucht."""
+    import stripe
+
+    paper, voucher, _ = _sent_invoice(db, staff)
+    _hook(db, _completed(voucher, paper))
+
+    class _List:
+        def __init__(self, data):
+            self.data = data
+
+        def auto_paging_iter(self):
+            return iter(self.data)
+    found: list[dict] = []
+    monkeypatch.setattr(stripe.Refund, "list", staticmethod(lambda **kw: _List(found)))
+    assert _hook(db, _refunded(embedded=False)) == "ignored"
+    found.append(_re())
+    assert _hook(db, _refunded(embedded=False)) == "booked"
+    assert payments.balance_of(db, voucher).open == D("1037.76")
+
+
+def test_a_card_payment_is_never_refunded_by_hand(db, staff, ready):
+    """Von Hand gibt es ``online`` nie – auch nicht bei der Rückzahlung. Solange die Überzahlung nicht grösser
+    ist als, was online kam und nicht erstattet ist, erstattet der Zahlungsdienst (Z2, Befund der Prüfung): kein
+    «Rückzahlung erfassen», nur der Satz; sonst ginge dasselbe Geld zweimal hinaus. Gegenprobe: was darüber
+    hinaus zu viel kam, geht von Hand – genau das."""
+    paper, voucher, _ = _sent_invoice(db, staff)
+    _hook(db, _completed(voucher, paper, amount=10000))                       # 100.00 online
+    payments.record(db, staff, voucher, day=clock.today(), amount=D("1037.76"), method="bank")
+    with pytest.raises(Invalid) as e:
+        payments.refund(db, staff, voucher, day=clock.today(), amount=D("100.00"), method="online")
+    assert e.value.field == "method"
+    view = payments.view(db, voucher, staff)
+    assert not view["may_refund"] and view["refund_amount"] is None
+    assert view["refund_note"] == f"100.00 kam online mit Karte – {payments.ONLINE_REFUND}"
+    with pytest.raises(Conflict) as e:
+        payments.refund(db, staff, voucher, day=clock.today(), amount=D("100.00"), method="bank")
+    assert e.value.code == "refund" and payments.ONLINE_REFUND in e.value.detail
+    payments.record(db, staff, voucher, day=clock.today(), amount=D("50.00"), method="bank")
+    view = payments.view(db, voucher, staff)
+    assert view["may_refund"] and view["refund_amount"] == "50.00" and view["refund_note"]
+    with pytest.raises(Conflict):
+        payments.refund(db, staff, voucher, day=clock.today(), amount=D("50.05"), method="bank")
+    payments.refund(db, staff, voucher, day=clock.today(), amount=D("50.00"), method="bank")
+    assert not payments.view(db, voucher, staff)["may_refund"]
+
+
+def test_a_failed_card_refund_that_was_booked_reports_itself(db, staff, ready, monkeypatch):
+    """Befund der Prüfung: meldet der Dienst eine schon gebuchte Erstattung danach ``failed`` bzw.
+    ``canceled``, ist das Geld nicht draussen – das meldet sich als Fehler mit Auftrag und Referenz, ohne
+    Gegenbuchung von selbst. Gegenprobe: eine nie gebuchte, die scheitert, bleibt still (``pending``)."""
+    from app.core import report
+    said: list[str] = []
+    monkeypatch.setattr(report, "error", lambda message, **facts: said.append(message))
+    paper, voucher, _ = _sent_invoice(db, staff)
+    _hook(db, _completed(voucher, paper))
+    assert _hook(db, _refunded(refunds=[_re(amount=50000)])) == "booked"
+    failed = {"id": "evt_r3", "object": "event", "type": "charge.refund.updated",
+              "data": {"object": _re(amount=50000, status="failed")}}
+    assert _hook(db, failed) == "failed"
+    assert len(said) == 1 and "re_test_1" in said[0] and "Auftrag 1" in said[0] and "failed" in said[0]
+    assert db.query(MoneyEvent).filter(MoneyEvent.kind == "offset").count() == 0
+    never = {"id": "evt_r4", "object": "event", "type": "charge.refund.updated",
+             "data": {"object": _re("re_never", amount=100, status="canceled")}}
+    assert _hook(db, never) == "pending" and len(said) == 1

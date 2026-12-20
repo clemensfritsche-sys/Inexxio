@@ -54,7 +54,8 @@ test('Personen, Firmen, Dokumente, Zeit – je ihre Listen', () => {
   assert.deepEqual(touched(`/api/v1/erp/orders/${oid}/lines`), ['orders']);
   assert.deepEqual(touched(`/api/v1/erp/orders/${oid}/invoice`), ['documents', 'orders']);
   // E4: Offerte, Zusage, Anzahlung legen Papiere an und ändern das Schloss oben am Auftrag.
-  for (const p of ['offer', 'accept', 'deposit', 'partial', 'ownership']) {
+  // E5a: Gutschrift, Storno, Rückzahlung und Mahnung ebenso.
+  for (const p of ['offer', 'accept', 'deposit', 'partial', 'ownership', 'credit', 'cancel', 'refunds', 'reminder']) {
     assert.deepEqual(touched(`/api/v1/erp/orders/${oid}/money/${p}`), ['documents', 'orders', 'todo'], p);
   }
 });
@@ -64,6 +65,8 @@ test('Prüfen und Vorschau-Lesen ändern keine Liste', () => {
     '/api/v1/erp/documents/read', '/api/v1/erp/documents/compose', '/api/v1/erp/messages/preview',
     `/api/v1/erp/orders/${oid}/invoice/preview`, `/api/v1/erp/orders/${oid}/money/offer/preview`,
     `/api/v1/erp/orders/${oid}/money/deposit/preview`, `/api/v1/erp/orders/${oid}/money/partial/preview`,
+    `/api/v1/erp/orders/${oid}/money/credit/preview`, `/api/v1/erp/orders/${oid}/money/cancel/preview`,
+    `/api/v1/erp/orders/${oid}/money/reminder/preview`,
     '/api/v1/auth/passkeys/register/verify', `/api/v1/public/document/${token}/${oid}/sign`]) {
     assert.deepEqual(touched(p), [], p);
   }

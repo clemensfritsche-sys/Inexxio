@@ -1,4 +1,4 @@
-"""Geld am Auftrag (Neubau E2 · E3 · E4) – Positionen, Rechnung stellen, Zahlungen und Ausgleich, Perioden,
+"""Geld am Auftrag (Neubau E2 · E3 · E4 · E5a) – Positionen, Rechnung stellen, Zahlungen und Ausgleich, Perioden,
 offene Posten und die Bankdatei der Gesellschaft (``services/money`` · ``invoices`` · ``payments`` ·
 ``periods`` · ``bank_file``)."""
 
@@ -12,11 +12,12 @@ from ..core.database import DB
 from ..models import UserProfile
 from ..core import clock
 from ..schemas.money import (
-    AcceptIn, BankFileOut, IssuedOut, KeepIn, LineIn, LinePatch, MoneyOut, OfferIn, OpenItemsOut, OwnershipIn,
-    PaperOut, PartIn, PaymentIn, PeriodIn, PeriodOut, ReverseIn, ServiceIn, TermsIn, WriteOffIn,
+    AcceptIn, BankFileOut, CancelIn, CancelOut, CancelPreviewOut, CreditIn, IssuedOut, KeepIn, LineIn,
+    LinePatch, MoneyOut, OfferIn, OpenItemsOut, OwnershipIn, PaperOut, PartIn, PaymentIn, PeriodIn,
+    PeriodOut, RefundIn, ReminderIn, ReverseIn, ServiceIn, TermsIn, WriteOffIn,
 )
 from ..domain import camt
-from ..services import bank_file, invoices, money, offers, payments, periods, sites
+from ..services import bank_file, credits, invoices, money, offers, payments, periods, reminders, sites
 
 router = APIRouter(prefix="/api/v1/erp", tags=["money"])
 
@@ -132,6 +133,64 @@ def payment_keep(object_id: int, data: KeepIn, db: Session = DB,
     """Eine Überzahlung am Auftrag behalten – das Zuviel wird Entgelt, je Steuersatz."""
     voucher = payments.voucher_for_order(db, object_id)
     payments.keep_overpayment(db, user, voucher, day=data.day or clock.today())
+    return money.view(db, object_id, user)
+
+
+@router.post("/orders/{object_id}/money/credit/preview", response_model=PaperOut,
+             openapi_extra={"x-draft": True})
+def credit_preview(object_id: int, data: CreditIn, db: Session = DB,
+                   user: UserProfile = Depends(require_employee)):
+    """Die Gutschrift zu einer Rechnung des Auftrags als Papier, wie sie freigegeben würde (ganze Rechnung, je Position oder Betrag je Satz, mit Grund) – ohne Nummer; nichts gespeichert."""
+    return credits.preview(db, user, object_id, data)
+
+
+@router.post("/orders/{object_id}/money/credit", response_model=IssuedOut)
+def credit_release(object_id: int, data: CreditIn, db: Session = DB,
+                   user: UserProfile = Depends(require_employee)):
+    """Gutschrift stellen: zu genau einer Rechnung des Auftrags, nie mehr als gestellt – Nummer, Papier (Dokument «Gutschrift» am Auftrag) und Geldereignis in einem Zug; ohne Mail (senden über eine Mail mit `paper` 'credit')."""
+    event, _doc = credits.release(db, user, object_id, data)
+    return invoices.issued_out(db, event)
+
+
+@router.post("/orders/{object_id}/money/cancel/preview", response_model=CancelPreviewOut,
+             openapi_extra={"x-draft": True})
+def cancel_preview(object_id: int, data: CancelIn, db: Session = DB,
+                   user: UserProfile = Depends(require_employee)):
+    """Die Papiere eines Storno, wie sie entstünden (je Rechnung mit Rest eine Gutschrift, dazu die Rechnung «Stornogebühr») – ohne Nummer; nichts gespeichert."""
+    return credits.cancel_preview(db, user, object_id, data)
+
+
+@router.post("/orders/{object_id}/money/cancel", response_model=CancelOut)
+def cancel_release(object_id: int, data: CancelIn, db: Session = DB,
+                   user: UserProfile = Depends(require_employee)):
+    """Den Auftrag stornieren: jede Rechnung mit Rest wird ganz gutgeschrieben, auf Wunsch eine Rechnung «Stornogebühr», danach keine Offerte, Rechnung oder Position mehr – in einem Zug, nicht zurückzunehmen; ohne Mail (senden über eine Mail mit `paper` 'cancel')."""
+    docs = credits.cancel(db, user, object_id, data)
+    return {"documents": [d.object_id for d in docs], "money": money.view(db, object_id, user)}
+
+
+@router.post("/orders/{object_id}/money/refunds", response_model=MoneyOut)
+def refund_record(object_id: int, data: RefundIn, db: Session = DB,
+                  user: UserProfile = Depends(require_employee)):
+    """Eine Rückzahlung erfassen – nur bei «überzahlt», höchstens die Überzahlung (Betrag brutto, Tag, Weg, Empfänger, Referenz); eine Kartenzahlung online erstattet der Zahlungsdienst, das ERP bucht sie selbst."""
+    voucher = payments.voucher_for_order(db, object_id)
+    payments.refund(db, user, voucher, day=data.day or clock.today(), amount=payments.amount_of(data.amount),
+                    method=data.method, payee=data.payee, reference=data.reference)
+    return money.view(db, object_id, user)
+
+
+@router.post("/orders/{object_id}/money/reminder/preview", response_model=PaperOut,
+             openapi_extra={"x-draft": True})
+def reminder_preview(object_id: int, data: ReminderIn, db: Session = DB,
+                     _: UserProfile = Depends(require_employee)):
+    """Die nächste Mahnung zu einer überfälligen Rechnung des Auftrags als Papier (Stufe 1–3, offener Betrag, neue Frist, Zahlteil) – ohne Nummer; nichts gespeichert."""
+    return reminders.preview(db, object_id, data)
+
+
+@router.post("/orders/{object_id}/money/reminder", response_model=MoneyOut)
+def reminder_release(object_id: int, data: ReminderIn, db: Session = DB,
+                     user: UserProfile = Depends(require_employee)):
+    """Die nächste Mahnung zu einer überfälligen Rechnung stellen – ein Papier (Dokument der Stufe am Auftrag), kein Geldereignis; Stufe n erst nach der Frist von Stufe n−1, höchstens drei; ohne Mail (senden über eine Mail mit `paper` 'reminder')."""
+    reminders.release(db, user, object_id, data)
     return money.view(db, object_id, user)
 
 

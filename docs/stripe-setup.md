@@ -146,10 +146,14 @@ ebenso — sie ist nur nirgends aufgeschrieben, während diese hier stabil und b
 
 1. **Developers → Webhooks → Add endpoint**
 2. **Endpoint URL**: die Adresse oben
-3. **Events** — genau diese zwei, mehr liest der Code nicht:
+3. **Events** — genau diese vier, mehr liest der Code nicht:
    - `checkout.session.completed`
    - `checkout.session.async_payment_succeeded` (eine Zahlart, die erst später bestätigt –
      ohne dieses Ereignis bliebe eine solche Zahlung nie gebucht)
+   - `charge.refunded` (seit E5a: eine Erstattung, **von Hand im Stripe-Dashboard** ausgelöst,
+     wird im ERP eine Rückzahlung `online` an der Rechnung – je Erstattung `re_…` genau einmal)
+   - `charge.refund.updated` (eine Erstattung, die beim ersten Ereignis noch `pending` war, wird
+     gebucht, sobald sie `succeeded` ist)
 4. Speichern → **Signing secret** (`whsec_…`) kopieren.
 
 > ⚠ **Seit E3 ist es wieder `checkout.session.completed`** (die gehostete Bezahlseite). Ein
@@ -171,11 +175,19 @@ curl -sS https://api.stripe.com/v1/webhook_endpoints \
   -d url="https://inexxio-dev.web.app/api/v1/payments/webhook" \
   -d "enabled_events[]=checkout.session.completed" \
   -d "enabled_events[]=checkout.session.async_payment_succeeded" \
+  -d "enabled_events[]=charge.refunded" \
+  -d "enabled_events[]=charge.refund.updated" \
   -d description="Inexxio dev" | python3 -m json.tool
 ```
 
 Die Antwort nennt, was geschah: `booked` (gebucht) · `known` (schon gebucht) · `unpaid` (abgeschlossen,
-nicht bezahlt) · `unknown` (passt zu keiner Rechnung – Meldung `error`, nichts gebucht). Jedes andere
+nicht bezahlt) · `pending` (Erstattung noch nicht durch) · `unknown` (passt zu keiner Rechnung bzw. zu keiner
+gebuchten Zahlung – Meldung `error`, nichts gebucht).
+
+> **Erstatten (E5a, Entscheid des Inhabers 20.12.2026):** eine Kartenzahlung erstattet man **von Hand im
+> Stripe-Dashboard** (Zahlung öffnen → «Erstatten»); das ERP hat dafür keinen Knopf und bucht eine Rückzahlung
+> `online` nie von Hand. Gebucht wird sie nur durch `charge.refunded` bzw. `charge.refund.updated`. Ein
+> Endpoint, der diese zwei Ereignisse nicht hört, lässt die Rechnung «überzahlt» stehen. Jedes andere
 Ereignis wird mit `200 {"status":"ignored"}` quittiert. Ein Fehlercode darauf
 brächte Stripe nur dazu, es endlos erneut zuzustellen.
 
@@ -276,7 +288,7 @@ nicht (`stripe_pay.offer` gibt `None`).
 | Stripe Tax | Es berechnete eine Zahl, die wir nicht kennen. |
 | Customer Portal / Subscriptions | Wiederkehrende Aufträge werden eine **Schlaufe im Prozess** (PROCESS_CORE §6.6), kein Abo-Objekt beim Zahlungsdienst. |
 | `stripe_customer_id` & Co. | Die Id steht in `voucher_entries.reference` — in derselben Spalte, in der bei einer Überweisung der Zahlungszweck steht. Ein Feld, zwei Wege. |
-| Ein zweiter Weg für die **Buchung** einer Erstattung | Den Knopf gibt es seit Testnotiz #860 (`refund_online` → `stripe_pay.refund`) — wer im Dashboard erstattet, müsste das ERP verlassen und dort die Zahlung wiederfinden, die hier eine Zeile mit einer Nummer ist. **Gebucht** wird trotzdem nur vom Webhook (`charge.refunded`): der Auslöser ist neu, die Quelle nicht. |
+| Ein zweiter Weg für die **Buchung** einer Erstattung | Ausgelöst wird eine Erstattung im Stripe-Dashboard (Inhaber 20.12.2026: kein Knopf im ERP, keine geheime Schreibberechtigung für Erstattungen am Dienst); **gebucht** wird sie nur vom Webhook (`charge.refunded` · `charge.refund.updated`) – eine Quelle. |
 | Eine Überweisung beim Dienst | Für **CHF** bietet er gar keine an, und wo er sie anbietet, kostet sie Gebühren für Geld, das sonst gratis ankommt. Genau deshalb überweist man — die **QR-Rechnung** (`services/qrbill`) ist eine Auskunft, keine Buchung. |
 
 ## Go-Live

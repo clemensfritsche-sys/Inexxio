@@ -364,7 +364,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     delivery, viewers, about, documents, homeOff, closing, invoice } = draft;
   /** Die Mail, wie sie hinausginge (`POST /erp/messages/preview`) – gezeigt im Blatt; mit einer
    *  Rechnung (Offerte, Anzahlung, Teil) darunter ihr Papier ohne Nummer. */
-  const [preview, setPreview] = useState<{ html: string; paper: string | null } | null>(null);
+  const [preview, setPreview] = useState<{ html: string; papers: string[] } | null>(null);
   const setTo: Set<Person[]> = (v) => patch({ to: v });
   const setCc: Set<Person[]> = (v) => patch({ cc: v });
   const setBcc: Set<Person[]> = (v) => patch({ bcc: v });
@@ -521,8 +521,8 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     if (!channel) return;
     const shown = await run(async () => {
       const mail = await api.previewMessage(payloadOf(channel.key));
-      const paper = carries && invoice ? await paperPreview(invoice) : null;
-      return { html: mail.html, paper: paper?.html ?? null };
+      const papers = carries && invoice ? await paperPreview(invoice) : [];
+      return { html: mail.html, papers };
     });
     if (shown) setPreview(shown);
   };
@@ -764,7 +764,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
       </div>
       </fieldset>
     </form>
-    {preview !== null && <MailPreview html={preview.html} paper={preview.paper} onClose={() => setPreview(null)} />}
+    {preview !== null && <MailPreview html={preview.html} papers={preview.papers} onClose={() => setPreview(null)} />}
     </>
   );
 }
@@ -794,13 +794,18 @@ function Closing({ value, signature, onChange }: {
   );
 }
 
-/** **Das Papier der Mail ohne Nummer** – Rechnung, Offerte, Anzahlungs- oder Teilrechnung (E4). */
-function paperPreview(i: InvoiceDraft) {
-  const { paper, service_from, service_to, valid_until, percent, amount } = paperBody(i);
+/** **Die Papiere der Mail ohne Nummer** – Rechnung, Offerte, Anzahlungs- oder Teilrechnung (E4), Gutschrift,
+ *  Mahnung und – beim Storno – alle seine Papiere (E5a). */
+async function paperPreview(i: InvoiceDraft): Promise<string[]> {
+  const { paper, service_from, service_to, valid_until, percent, amount, credit, cancel, reminder } = paperBody(i);
   const nr = i.order.object_id;
-  if (paper === 'offer') return api.offerPreview(nr, { valid_until });
-  if (paper === 'deposit' || paper === 'partial') return api.partPreview(nr, paper, { percent, amount, service_from, service_to });
-  return api.invoicePreview(nr, { service_from, service_to });
+  if (paper === 'cancel' && cancel) return ((await api.cancelPreview(nr, cancel)).papers ?? []).map((p) => p.html);
+  const one = paper === 'offer' ? api.offerPreview(nr, { valid_until })
+    : paper === 'deposit' || paper === 'partial' ? api.partPreview(nr, paper, { percent, amount, service_from, service_to })
+      : paper === 'credit' && credit ? api.creditPreview(nr, credit)
+        : paper === 'reminder' && reminder ? api.reminderPreview(nr, reminder)
+          : api.invoicePreview(nr, { service_from, service_to });
+  return [(await one).html];
 }
 
 /** Ein Werkzeug in der Leiste der Eingabe – Symbol, Name im Hover. */

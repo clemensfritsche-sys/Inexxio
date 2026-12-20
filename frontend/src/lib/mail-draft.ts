@@ -6,15 +6,19 @@
  * «Betrifft», die Dokumente und – von «Rechnung stellen», «Offerte stellen» … am Auftrag – das Papier. Gehalten
  * wird er bis dahin im Browser (`sessionStorage`), wie `lib/note-draft`.
  */
+import type { CancelIn, CreditIn } from '@/types';
+
 export interface Ref { object_id: number; name: string }
 
-/** **Welches Papier eine Mail freigibt** (`InvoiceIn.paper`, E4) – Rechnung, Offerte, Anzahlungs- oder
- *  Teilrechnung. */
-export type PaperKind = 'invoice' | 'offer' | 'deposit' | 'partial';
+/** **Welches Papier eine Mail freigibt** (`InvoiceIn.paper`, E4/E5a) – Rechnung, Offerte, Anzahlungs- oder
+ *  Teilrechnung, Gutschrift, Storno (alle seine Papiere) oder Mahnung. */
+export type PaperKind = 'invoice' | 'offer' | 'deposit' | 'partial' | 'credit' | 'cancel' | 'reminder';
 
-/** Wie das Papier heisst – die Zeile in der Eingabe, der Knopf am Auftrag. */
+/** Wie das Papier heisst – die Zeile in der Eingabe, der Knopf am Auftrag. Die Mahnung heisst je Stufe
+ *  anders («Zahlungserinnerung» …) – das Wort ihrer Stufe reist im Entwurf mit (`InvoiceDraft.word`). */
 export const PAPER_WORDS: Record<PaperKind, string> = {
   invoice: 'Rechnung', offer: 'Offerte', deposit: 'Anzahlungsrechnung', partial: 'Teilrechnung',
+  credit: 'Gutschrift', cancel: 'Storno', reminder: 'Mahnung',
 };
 
 /** **Das Papier einer Mail** – «Freigeben und senden» stellt es (`MessageIn.invoice`): der Auftrag,
@@ -26,6 +30,12 @@ export interface InvoiceDraft {
   valid_until?: string;
   percent?: number | null;
   amount?: string | null;
+  /** E5a: die Gutschrift, der Storno bzw. die Nummer der Rechnung, die gemahnt wird. */
+  credit?: CreditIn | null;
+  cancel?: CancelIn | null;
+  reminder?: string | null;
+  /** Das Wort des Papiers, wenn es nicht `PAPER_WORDS` ist (die Stufe einer Mahnung). */
+  word?: string;
 }
 
 /** Was der Dienst zu diesem Papier nimmt – dieselben Werte für Vorschau und Freigabe. */
@@ -37,6 +47,9 @@ export function paperBody(d: InvoiceDraft) {
     valid_until: paper === 'offer' ? d.valid_until || null : null,
     percent: paper === 'deposit' || paper === 'partial' ? d.percent ?? null : null,
     amount: paper === 'deposit' || paper === 'partial' ? d.amount || null : null,
+    credit: paper === 'credit' ? d.credit ?? null : null,
+    cancel: paper === 'cancel' ? d.cancel ?? null : null,
+    reminder: paper === 'reminder' && d.reminder ? { invoice: d.reminder } : null,
   };
 }
 

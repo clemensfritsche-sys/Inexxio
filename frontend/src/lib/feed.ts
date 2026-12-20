@@ -66,18 +66,23 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   // Eine Kündigung prüfen (Lohn 3) speichert nichts.
   ['=erp/records/*/staff-facts/notice/preview', []],
   ['=erp/onshape/step', []],
-  // Die Vorschau einer Mail, Rechnung, Offerte, Anzahlungs- oder Teilrechnung zieht keine Nummer
+  // Die Vorschau einer Mail, Rechnung, Offerte, Anzahlungs- oder Teilrechnung, Gutschrift, Mahnung
+  // oder eines Storno zieht keine Nummer
   // und speichert nichts.
   ['=erp/messages/preview', []],
   ['=erp/orders/*/invoice/preview', []],
   ['=erp/orders/*/money/offer/preview', []],
   ['=erp/orders/*/money/deposit/preview', []],
   ['=erp/orders/*/money/partial/preview', []],
+  ['=erp/orders/*/money/credit/preview', []],
+  ['=erp/orders/*/money/cancel/preview', []],
+  ['=erp/orders/*/money/reminder/preview', []],
   ['=auth/me/email-check', []],
   ['auth/passkeys', []],
   ['public', []],
-  // Ein Dokument im Feld des Lohns (Spesenquittung, Anmeldung EO/Suva) ändert dessen Ansicht.
-  ['erp/documents', ['documents', 'todo', 'document', 'documentsOf', 'pay', ...LOGGED]],
+  // Ein Dokument im Feld des Lohns (Spesenquittung, Anmeldung EO/Suva) bzw. des Geldes (Zahlungsbefehl im
+  // Feld «Betreibung») ändert dessen Ansicht.
+  ['erp/documents', ['documents', 'todo', 'document', 'documentsOf', 'pay', 'order', ...LOGGED]],
   ['erp/attachments', ['documents', 'todo', 'document', 'documentsOf', ...LOGGED]],
   // Eine Person kann dabei eine Firma anlegen (`sites.resolve`); fehlende Angaben zählen.
   // Der Zugang einer Person (Passkeys zählen in der Liste der Personen).

@@ -14,7 +14,10 @@
   nichts hinaus), Beträge in der kleinsten Einheit der Währung (``_minor`` ↔ ``_amount_of``), der
   Schlüssel (``_api``).
 
-Erstatten kommt mit E5.
+* **Erstatten** (E5a, Z2): erstattet wird **von Hand im Dashboard des Dienstes**; ``charge.refunded`` (je
+  Erstattung der Zahlung) bzw. ``charge.refund.updated`` (eine Erstattung, die erst später gelingt) bucht je
+  gelungene Erstattung eine Rückzahlung über ``payments.refund`` (Weg ``online``, Referenz = Kennung der
+  Erstattung ``re_…``, Beleg über die gebuchte Zahlung) – genau einmal, das Geld ist dann schon draussen.
 
 ## Ohne Schlüssel gibt es das alles nicht
 
@@ -35,7 +38,7 @@ from ..core.config import get_settings, payment_service_ready
 from ..domain import currency as cur
 from ..domain import money
 from ..domain.errors import Conflict, Invalid, NotFound, Rejected
-from ..models import Document, Voucher
+from ..models import Document, MoneyEvent, Voucher
 from . import objects, payments, people
 from . import log as events
 
@@ -114,6 +117,10 @@ def _speaking(what: str) -> Iterator[None]:
 COMPLETED = "checkout.session.completed"
 SUCCEEDED_LATER = "checkout.session.async_payment_succeeded"
 EVENTS = (COMPLETED, SUCCEEDED_LATER)
+#: Erstattet (E5a): die Zahlung (``charge``) mit ihren Erstattungen – bzw. eine Erstattung, deren Stand
+#: sich ändert (``succeeded`` erst später).
+REFUNDED = "charge.refunded"
+REFUND_UPDATED = "charge.refund.updated"
 
 
 def _api():
@@ -265,7 +272,8 @@ def handle_webhook(db: Session, *, raw: bytes, signature: Optional[str]) -> str:
     keine Meldung des Dienstes, sondern ein Fremder, der Zahlungen erfinden möchte. ◄◄◄
 
     ``checkout.session.completed`` bzw. ``…async_payment_succeeded`` mit ``paid`` bucht die Zahlung (``booked``; schon gebucht:
-    ``known``); unbezahlt ``unpaid``; jede andere Meldung ``ignored``."""
+    ``known``); unbezahlt ``unpaid``; ``charge.refunded`` · ``charge.refund.updated`` buchen die
+    Rückzahlung (E5a; noch nicht gelungen ``pending``); jede andere Meldung ``ignored``."""
     stripe = _api()
     secret = get_settings().stripe_webhook_secret
     if not secret:
@@ -280,9 +288,14 @@ def handle_webhook(db: Session, *, raw: bytes, signature: Optional[str]) -> str:
         raise Invalid("Ungültige Signatur.")
 
     kind = str(event.get("type") or "")
+    obj = (event.get("data") or {}).get("object") or {}
+    if kind == REFUNDED:
+        return _refunded(db, obj)
+    if kind == REFUND_UPDATED:
+        return _refund(db, obj, obj.get("payment_intent"))
     if kind not in EVENTS:
         return "ignored"
-    session = (event.get("data") or {}).get("object") or {}
+    session = obj
     if session.get("payment_status") != "paid":
         report.info(f"Zahlungsdienst: Bezahlseite {session.get('id')} abgeschlossen, aber nicht "
                     f"bezahlt – nichts gebucht")
@@ -330,6 +343,74 @@ def _book(db: Session, session: dict[str, Any]) -> str:
         return "unbooked"
     except Rejected as exc:
         report.error(f"Zahlungsdienst: Zahlung {reference} nicht gebucht – {exc.detail}")
+        return "unbooked"
+    return "booked"
+
+
+def _refunds_of(charge: dict[str, Any]) -> list[dict[str, Any]]:
+    """Die Erstattungen einer Zahlung – aus der Meldung, sonst beim Dienst gelesen (neuere Fassungen der
+    Schnittstelle schicken sie nicht mehr mit)."""
+    found = (charge.get("refunds") or {}).get("data")
+    if found is not None:
+        return [_plain(r) for r in found]
+    stripe = _api()
+    with _speaking("Erstattungen lesen"):
+        return [_plain(r) for r in stripe.Refund.list(charge=charge.get("id"), limit=100).auto_paging_iter()]
+
+
+def _refunded(db: Session, charge: dict[str, Any]) -> str:
+    """``charge.refunded``: je gelungene Erstattung eine Rückzahlung – was schon gebucht ist, bleibt."""
+    results = [_refund(db, r, charge.get("payment_intent")) for r in _refunds_of(charge)]
+    if "booked" in results:
+        return "booked"
+    return results[0] if results else "ignored"
+
+
+#: Die Stände einer Erstattung, die heissen: das Geld ging nicht hinaus.
+FAILED = ("failed", "canceled")
+
+
+def _refund(db: Session, refund: dict[str, Any], intent: Any) -> str:
+    """►► **Eine Erstattung als Rückzahlung buchen** – nur ``succeeded``, Beleg über die gebuchte Zahlung
+    mit der Kennung ``intent``, Referenz = Kennung der Erstattung (``known``, wenn schon gebucht); was zu
+    keiner Zahlung passt, meldet sich als Fehler – nie still verloren; ebenso eine gebuchte, die der Dienst
+    danach ``failed`` bzw. ``canceled`` meldet. ◄◄"""
+    ref = str(refund.get("id") or "")
+    if refund.get("status") in FAILED and ref:
+        booked = db.query(MoneyEvent).filter(MoneyEvent.reference == ref, MoneyEvent.kind == money.REFUND,
+                                             MoneyEvent.method == money.ONLINE).first()
+        if booked is not None:
+            # Gebucht war sie, nun meldet der Dienst sie gescheitert – das Geld ist nicht draussen. Keine
+            # Gegenbuchung von selbst (eine Online-Buchung bucht nur der Dienst): ein Mensch klärt es.
+            place = payments.place_of(db, db.get(Voucher, booked.voucher_id)) if booked.voucher_id else None
+            report.error(f"Zahlungsdienst: Erstattung {ref} ist «{refund.get('status')}», aber als "
+                         f"Rückzahlung gebucht (Auftrag {objects.obj_nr(place) if place else '?'}, "
+                         f"Geldereignis {booked.id}) – im Dashboard prüfen und klären")
+            return "failed"
+        return "pending"
+    if refund.get("status") != "succeeded" or not ref:
+        return "pending"
+    paid = (db.query(MoneyEvent).filter(MoneyEvent.reference == str(intent or ""),
+                                        MoneyEvent.kind == money.PAYMENT,
+                                        MoneyEvent.method == money.ONLINE).first()) if intent else None
+    voucher = db.get(Voucher, paid.voucher_id) if paid is not None and paid.voucher_id else None
+    if voucher is None or str(refund.get("currency") or "").upper() != voucher.currency:
+        report.error(f"Zahlungsdienst: Erstattung {ref} passt zu keiner gebuchten Zahlung – nicht gebucht")
+        return "unknown"
+    if payments.reference_problem(db, voucher.company_object_id, ref):
+        return "known"
+    try:
+        with db.begin_nested():
+            payments.refund(db, None, voucher, day=clock.today(),
+                            amount=_amount_of(refund.get("amount"), voucher.currency), method=money.ONLINE,
+                            payee=paid.payer_object_id, reference=ref, source=payments.STRIPE)
+    except Conflict as exc:
+        if exc.code == "reference":
+            return "known"
+        report.error(f"Zahlungsdienst: Erstattung {ref} nicht gebucht – {exc.detail}")
+        return "unbooked"
+    except Rejected as exc:
+        report.error(f"Zahlungsdienst: Erstattung {ref} nicht gebucht – {exc.detail}")
         return "unbooked"
     return "booked"
 
