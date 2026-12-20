@@ -91,7 +91,9 @@ def _prompt(reqs: list[Requirement], arts: list[str], hint: Optional[str] = None
              "- keywords_de / keywords_en: je 5 bis 15 Stichworte für die Suche.",
              "- numbers: jede Nummer und Referenz (Bestellnummer, Rechnungsnummer, neunstellige "
              "Nummern, Lose).",
-             "- facts: die wichtigsten Angaben (höchstens 30) als Bezeichnung und Wert.",
+             "- facts: die wichtigsten Angaben (höchstens 30) als Bezeichnung und Wert. Ist es die Rechnung eines "
+             "Lieferanten an uns (art «Lieferantenrechnung»), nimm dazu genau diese Bezeichnungen, soweit sie auf "
+             "dem Blatt stehen – " + "; ".join(f"«{f}»: {_help(f)}" for f in BILL_FIELDS) + ".",
              "- requirement und values: Passt das Dokument zu einer dieser offenen Anforderungen, "
              "gib ihre Nummer an und lies jedes ihrer Felder ab, wie es dort beschrieben ist (label "
              "= der Name des Feldes). Sonst null und leere values."]
@@ -143,8 +145,43 @@ _KINDS: dict[str, tuple[str, Callable[[str], Optional[str]]]] = {
                _amount),
     "uid": ("die MWST-Nummer bzw. UID, z. B. CHE-123.456.789", _uid),
 }
+def _currency(text: str) -> Optional[str]:
+    """Die Währung als ISO-Code («CHF», «EUR», auch «Fr.» und «€»); was keine bekannte ist, bleibt leer."""
+    from ..domain import currency as cur
+    t = text.strip().upper().replace(".", "")
+    t = {"FR": "CHF", "SFR": "CHF", "€": "EUR", "$": "USD", "US$": "USD"}.get(t, t)
+    return t if t in cur.CURRENCIES else None
+
+
+def _iban(text: str) -> Optional[str]:
+    """Die IBAN in Gruppen zu vier («CH93 0076 2011 6238 5295 7»), geprüft (``domain/iban``); sonst leer."""
+    from ..domain import iban
+    raw = "".join(text.split()).upper()
+    return None if not raw or iban.problem(raw) else iban.grouped(raw)
+
+
+_KINDS["currency"] = ("die Währung als ISO-Code, z. B. CHF oder EUR", _currency)
+_KINDS["iban"] = ("die IBAN aus dem Zahlteil, z. B. CH93 0076 2011 6238 5295 7", _iban)
+
+#: ►► **Die Felder einer Lieferantenrechnung** (E6-1, §4.4) – die KI liest sie in ``facts`` ab, sobald das Blatt die
+#: Rechnung eines Lieferanten an uns ist; die Leser bringen sie in die Form des Dialogs «Lieferantenrechnung buchen»
+#: (``bill_read``). Netto und MWST je Satz heissen nach dem Satz von heute, gespeichert unter dem Code. ◄◄
+BILL_FIELDS: tuple[str, ...] = (
+    "Rechnungsnummer", "Rechnungsdatum", "Fälligkeit", "Gesamtbetrag", "Währung", "MWST-Nummer", "IBAN",
+    "Netto 8.1 %", "MWST 8.1 %", "Netto 2.6 %", "MWST 2.6 %", "Netto 3.8 %", "MWST 3.8 %", "ohne MWST")
+FIELD_KEYS.update({"Währung": "currency", "IBAN": "iban", "Netto 8.1 %": "net_normal", "MWST 8.1 %": "tax_normal",
+                   "Netto 2.6 %": "net_reduced", "MWST 2.6 %": "tax_reduced", "Netto 3.8 %": "net_lodging",
+                   "MWST 3.8 %": "tax_lodging", "ohne MWST": "net_none"})
+
 _KIND_OF = {"billed_on": "day", "due_on": "day", "date": "day", "from": "day", "to": "day",
-            "amount": "amount", "party_uid": "uid"}
+            "amount": "amount", "party_uid": "uid", "currency": "currency", "iban": "iban",
+            **{f"{side}_{code}": "amount" for side in ("net", "tax") for code in ("normal", "reduced", "lodging", "none")}}
+
+
+def bill_read(facts: dict) -> dict[str, str]:
+    """►► **Was von einer Lieferantenrechnung gelesen ist** – aus den Angaben des Dokuments (``facts``) die Felder
+    ``BILL_FIELDS``, je durch ihren Leser (``clean``); was er nicht versteht, fehlt. ◄◄"""
+    return clean({k: str(v) for k, v in (facts or {}).items() if k in BILL_FIELDS})
 
 
 def _help(label: str) -> str:

@@ -29,6 +29,10 @@ sie als Argument.
   je Position ``line_credit_problem`` ↔ ``line_credit``; Rückzahlung ``refund_problem``, behalten nur,
   was zu viel bezahlt ist (``keepable`` · ``keep_problem``); Mahnung ``next_reminder`` ·
   ``remind_problem`` ↔ ``assert_remind``; der Storno als Stufe ``cancelled``.
+* **E6-1 «Lieferantenrechnung»** (unten): die Steuercodes des Einkaufs ``PURCHASE_CODES`` (normal, reduced,
+  lodging, none – ``purchase_choices`` nach dem Sitz des Lieferanten, ``purchase_code_problem`` ↔
+  ``assert_purchase_code``), die Positionsarten ``BILL_KINDS`` (Ware · Kosten, ``bill_line_problem`` ↔
+  ``assert_bill_line``) und die Zeilen je Satz **wie gedruckt** (``bill_rows``, Hinweis ``printed_tax_hint``).
 * **E3 «Geld kommt herein»**: ``balance`` – Saldo und Zustand aus den Ereignissen (``Entry``,
   Vorzeichen ``SIGN``, Toleranz 0.05), EINE Funktion; ``allocate`` – einen Betrag (brutto) anteilig
   auf die Steuercodes verteilen, Steuer aus dem Brutto heraus (``tax_in``), auf den Rappen genau
@@ -531,13 +535,19 @@ def period_problem(closed: Optional[date], period: date) -> Optional[str]:
 #: Die Geldereignisse von E3 (``money_events.kind``) – und von E5a die Gutschrift und die Rückzahlung.
 PAYMENT, WRITEOFF, OVERPAYMENT, OFFSET = "payment", "writeoff", "overpayment", "offset"
 CREDIT, REFUND = "credit", "refund"
+#: E6-1: die Rechnung eines Lieferanten an uns (``money_events.kind``) – sie fordert wie eine Rechnung, nur
+#: schulden **wir** (am Beleg ``out``); eine Gutschrift des Lieferanten ist dieselbe Art mit Minus.
+SUPPLIER_INVOICE = "supplier_invoice"
+#: ►► **Was fordert** – jede Rechnungsart unseres Verkaufs und die Lieferantenrechnung (E6-1). Am Beleg ``in``
+#: schuldet uns die Partei, am Beleg ``out`` schulden wir; der Saldo rechnet in beiden gleich (``balance``). ◄◄
+CLAIM_KINDS: tuple[str, ...] = (*INVOICE_KINDS, SUPPLIER_INVOICE)
 
 #: ►► **Wie ein Geldereignis den Saldo bewegt** (+ schuldet uns mehr, − weniger). ◄◄ Eine Gegenbuchung
 #: trägt die Zeilen ihres Originals mit umgekehrtem Vorzeichen und zählt mit dem Vorzeichen des
 #: Originals – so hebt sie es genau auf. Eine Gutschrift mindert wie eine Zahlung (Zeilen positiv), eine
 #: Rückzahlung erhöht wie eine Rechnung (E5a, G8 · Z1).
 SIGN: dict[str, int] = {INVOICE: 1, DEPOSIT: 1, PARTIAL: 1, FEE: 1, OVERPAYMENT: 1, REFUND: 1,
-                        PAYMENT: -1, WRITEOFF: -1, CREDIT: -1}
+                        PAYMENT: -1, WRITEOFF: -1, CREDIT: -1, SUPPLIER_INVOICE: 1}
 
 #: ►► **Was mit Minus dasteht** (Zeitlinie am Auftrag): eine Gutschrift mindert die Forderung, eine
 #: Rückzahlung geht hinaus. ◄◄ Nur die Anzeige – der Saldo rechnet mit ``SIGN``.
@@ -552,7 +562,8 @@ EVENT_WORDS: dict[str, str] = {INVOICE: "Rechnung", DEPOSIT: "Anzahlungsrechnung
                                PARTIAL: "Teilrechnung", FEE: "Rechnung Stornogebühr",
                                PAYMENT: "Zahlung", WRITEOFF: "Ausbuchung",
                                OVERPAYMENT: "Überzahlung behalten", OFFSET: "Gegenbuchung",
-                               CREDIT: "Gutschrift", REFUND: "Rückzahlung"}
+                               CREDIT: "Gutschrift", REFUND: "Rückzahlung",
+                               SUPPLIER_INVOICE: "Lieferantenrechnung"}
 
 #: ►► **Der Weg einer Zahlung** (``money_events.method``). ◄◄ ``online`` bucht nur der Zahlungsdienst.
 ONLINE = "online"
@@ -636,7 +647,7 @@ def balance(entries: Iterable[Entry]) -> Balance:
     (``overdue``)."""
     rows = list(entries)
     open_ = sum((signed(e) for e in rows), D(0))
-    claimed, paid = _sum(rows, *INVOICE_KINDS), _sum(rows, PAYMENT)
+    claimed, paid = _sum(rows, *CLAIM_KINDS), _sum(rows, PAYMENT)
     off, kept = _sum(rows, WRITEOFF), _sum(rows, OVERPAYMENT)
     credited, refunded = _sum(rows, CREDIT), _sum(rows, REFUND)
     if abs(open_) <= TOLERANCE:
@@ -712,10 +723,14 @@ def settle_kind(b: Balance) -> Optional[str]:
     return None
 
 
-def reason_problem(kind: str, reason: Optional[str]) -> Optional[str]:
-    """Warum der Grund nicht passt – oder ``None``: Pflicht an Ausbuchung, Gegenbuchung und Gutschrift,
-    höchstens ``REASON_MAX`` Zeichen (nie gekürzt)."""
+def reason_problem(kind: str, reason: Optional[str], *, minus: bool = False) -> Optional[str]:
+    """Warum der Grund nicht passt – oder ``None``: Pflicht an Ausbuchung, Gegenbuchung und Gutschrift, an einer
+    Lieferantenrechnung mit Summe unter 0 (``minus``: die Gutschrift des Lieferanten, E6-1), höchstens
+    ``REASON_MAX`` Zeichen (nie gekürzt)."""
     text = (reason or "").strip()
+    if kind == SUPPLIER_INVOICE and minus and not text:
+        return ("Eine Gutschrift des Lieferanten (Summe unter 0) braucht einen Grund – wofür gibt er Geld zurück "
+                "(z. B. Rücksendung, Preisnachlass)?")
     if kind in REASON_REQUIRED and not text:
         if kind == WRITEOFF:
             return f"Eine Ausbuchung braucht einen Grund (z. B. {', '.join(WRITEOFF_REASONS)})."
@@ -728,9 +743,9 @@ def reason_problem(kind: str, reason: Optional[str]) -> Optional[str]:
     return None
 
 
-def assert_reason(kind: str, reason: Optional[str]) -> str:
+def assert_reason(kind: str, reason: Optional[str], *, minus: bool = False) -> str:
     """Dieselbe Regel als Tor – der Grund ohne Rand, sonst ``Invalid`` am Feld ``reason``."""
-    why = reason_problem(kind, reason)
+    why = reason_problem(kind, reason, minus=minus)
     if why:
         raise Invalid(why, field="reason")
     return (reason or "").strip()
@@ -1576,3 +1591,157 @@ def storno_lead(*, credits: int, fee: bool) -> str:
     many = credits > 1 or len(parts) > 1
     text = " und ".join(parts) + (" liegen bei" if many else " liegt bei")
     return vo.PAPERS[vo.STORNO_DOC].lead.format(papers=text[:1].upper() + text[1:])
+
+
+# ---------------------------------------------------------------------------
+# E6-1 «Lieferantenrechnung» (Bau-Soll ``e5b-e6-ausland-ausgaben.md`` §4, L1–L17)
+# ---------------------------------------------------------------------------
+
+#: ►►► **Die Steuercodes des Einkaufs** – was auf dem Papier eines Lieferanten stehen kann (B31): die drei Sätze
+#: des Inlands und «Ohne MWST» (ein Lieferant unter der Umsatzgrenze, einer im Ausland). Wörter aus der
+#: Bibliothek (``voucher.VAT_RATES``). Ein Lieferant im Ausland stellt in E6-1 nur ``none`` – Einfuhr- und
+#: Bezugsteuer kommen mit E6-2. ◄◄◄
+NONE = vo.NONE_VAT
+PURCHASE_CODES: dict[str, str] = {v.key: v.label for v in vo.VAT_RATES if v.key in (*vo.DOMESTIC_VAT, NONE)}
+
+#: ►► **Was eine Position einer Lieferantenrechnung ist** (``voucher_lines.kind``): Ware (Material für den
+#: Auftrag) · Kosten (alles andere – Fremdarbeit, Miete, Versicherung …). An der Gesellschaft nur Kosten. ◄◄
+COST = "cost"
+BILL_KINDS: dict[str, str] = {GOODS: "Ware", COST: "Kosten"}
+
+#: Ab wann eine gedruckte Steuer als «weicht ab» gilt (über der Toleranz, L9).
+PRINTED_TOLERANCE = TOLERANCE
+
+
+def purchase_rate(code: str, day: date) -> Decimal:
+    """►► **Der Satz eines Einkaufscodes am Tag** – «Ohne MWST» 0, sonst der Satz des Verkaufs (``rate_of``). ◄◄"""
+    if code == NONE:
+        return D("0.00")
+    return rate_of(code, day)
+
+
+def purchase_choices(supplier_country: Optional[str], kind: str = COST) -> tuple[str, ...]:
+    """►► **Welche Codes an einer Position des Lieferanten wählbar sind** (L6) – entscheidet **sein** Sitz:
+    im Inland normal · reduced · lodging · none, im Ausland nur none (E6-1). ``kind`` (Ware · Kosten) zählt erst
+    mit E6-2 (Einfuhr, Bezugsteuer). ◄◄"""
+    return vo.purchase_vat_choices(supplier_country)
+
+
+def purchase_code_problem(code: Any, choices: Iterable[str]) -> Optional[str]:
+    """Warum dieser Code an der Position nicht geht – oder ``None``."""
+    allowed = tuple(choices)
+    if code not in PURCHASE_CODES:
+        return f"«{code}» ist kein Steuercode einer Lieferantenrechnung. Möglich: {either(PURCHASE_CODES)}."
+    if code not in allowed:
+        return (f"«{PURCHASE_CODES[code]}» steht auf der Rechnung dieses Lieferanten nicht – ein Lieferant im "
+                f"Ausland stellt keine Schweizer MWST (möglich: {either([PURCHASE_CODES[c] for c in allowed])}).")
+    return None
+
+
+def assert_purchase_code(code: Any, choices: Iterable[str], field: str = "tax_code") -> str:
+    """Dieselbe Regel als Tor, am Feld ``field``."""
+    why = purchase_code_problem(code, choices)
+    if why:
+        raise Invalid(why, field=field)
+    return str(code)
+
+
+def bill_line_problem(line: dict[str, Any], *, at_order: bool, choices: Iterable[str]
+                      ) -> Optional[tuple[str, str]]:
+    """►► **Was an einer Position einer Lieferantenrechnung nicht passt** – (Feld, Satz) oder ``None`` (L7): Art
+    Ware oder Kosten (an der Gesellschaft nur Kosten), ein Text, Menge ≠ 0, eine Einheit der Liste, ein Code des
+    Einkaufs. Der Preis netto darf negativ sein (Rabatt, Gutschrift des Lieferanten). ◄◄"""
+    kind = line.get("kind")
+    if kind not in BILL_KINDS:
+        return "kind", f"«{kind}» ist keine Art einer Position. Möglich: {either(BILL_KINDS.values())}."
+    if not at_order and kind != COST:
+        return "kind", "An der Gesellschaft ist jede Position «Kosten» – Ware gehört an einen Auftrag."
+    if not str(line.get("text") or "").strip():
+        return "text", "Was ist es? Eine Position braucht ihren Text, wie auf der Rechnung."
+    if D(str(line.get("quantity"))) == 0:
+        return "quantity", "Eine Menge von 0 ist keine Position."
+    why = unit_problem(line.get("unit"))
+    if why:
+        return "unit", why
+    why = purchase_code_problem(line.get("tax_code"), choices)
+    if why:
+        return "tax_code", why
+    return None
+
+
+def assert_bill_line(line: dict[str, Any], *, at_order: bool, choices: Iterable[str], at: str = "") -> None:
+    """Dieselbe Regel als Tor – am Feld ``<at><Feld>`` (``lines.0.tax_code``)."""
+    found = bill_line_problem(line, at_order=at_order, choices=choices)
+    if found:
+        raise Invalid(found[1], field=f"{at}{found[0]}")
+
+
+def printed_tax_hint(word: str, printed: Decimal, computed: Decimal, currency: str) -> Optional[str]:
+    """►► **Weicht die gedruckte Steuer ab?** (L9) – erst über der Toleranz (0.05) ein Hinweis, gebucht wird wie
+    gedruckt (die Vorsteuer ist, was auf der Rechnung steht). ◄◄"""
+    diff = D(printed) - D(computed)
+    if abs(diff) <= PRINTED_TOLERANCE:
+        return None
+    return (f"MWST {word}: gedruckt {cur.shown(D(printed), currency)}, gerechnet {cur.shown(D(computed), currency)} "
+            f"– weicht um {cur.shown(abs(diff), currency)} ab.")
+
+
+def bill_rows(lines: list[dict[str, Any]], taxes: list[dict[str, Any]], currency: str, day: date
+              ) -> tuple[list[dict[str, str]], list[str]]:
+    """►►► **Die Zeilen je Satz einer Lieferantenrechnung – wie gedruckt** (L8, L9). ◄◄◄
+
+    Netto je Code = Σ Menge × Preis der Positionen; die Steuer je Code ist die gedruckte (``taxes``: ``code``,
+    ``tax``), sonst gerechnet (``tax_on``). «Ohne MWST» hat keine Steuer (sonst abgewiesen am Feld
+    ``taxes.<i>.tax``); eine Steuer zu einem Code ohne Position am Feld ``taxes.<i>.code``. Zurück die Zeilen
+    wie ``split`` (Text) und die Hinweise (``printed_tax_hint``)."""
+    nets: dict[str, Decimal] = {}
+    for ln in lines:
+        code = ln["tax_code"]
+        nets[code] = nets.get(code, D(0)) + line_net(D(str(ln["quantity"])), D(str(ln["price"])), currency)
+    printed: dict[str, Decimal] = {}
+    for i, t in enumerate(taxes):
+        code, tax = t.get("code"), D(str(t.get("tax")))
+        if code not in nets:
+            raise Invalid(f"Zu «{PURCHASE_CODES.get(code, code)}» gibt es keine Position.", field=f"taxes.{i}.code")
+        if code == NONE and tax != 0:
+            raise Invalid("Ohne MWST hat keine Steuer – sonst ist es ein anderer Satz.", field=f"taxes.{i}.tax")
+        if tax != cur.round_to(tax, currency):
+            raise Invalid(f"«{tax}» hat mehr Nachkommastellen, als {currency} kennt.", field=f"taxes.{i}.tax")
+        printed[code] = tax
+    rows, hints = [], []
+    order = list(PURCHASE_CODES)
+    for code, net in sorted(nets.items(), key=lambda x: order.index(x[0])):
+        rate = purchase_rate(code, day)
+        computed = tax_on(net, rate, currency)
+        tax = printed.get(code, computed)
+        if net == 0 and tax == 0:
+            continue
+        hint = printed_tax_hint(f"{PURCHASE_CODES[code]} {rate:.1f} %", tax, computed, currency) \
+            if code in printed else None
+        if hint:
+            hints.append(hint)
+        rows.append({"code": code, "rate": f"{rate:.2f}", "word": PURCHASE_CODES[code], "note": None,
+                     "net": cur.money(net, currency), "tax": cur.money(tax, currency),
+                     "gross": cur.money(net + tax, currency)})
+    return sorted(rows, key=lambda r: (-D(r["rate"]), order.index(r["code"]))), hints
+
+
+#: Die Tage bis zur Fälligkeit, wenn der Lieferant keine nennt (L12).
+BILL_DUE_DAYS = 30
+
+#: ►► **Der Stand einer Lieferantenrechnung bzw. eines Lieferanten** (E6-1, das Etikett im Teil «Ausgaben») –
+#: Schlüssel → Wort; generiert nach ``lib/vocab.EXPENSE_STATES``. ◄◄
+EXPENSE_STATES: dict[str, str] = {"due": "fällig", "open": "offen", "paid": "bezahlt", "overpaid": "überzahlt",
+                                  "credit": "Gutschrift"}
+
+
+def expense_state(*, gross: Decimal, open_: Decimal, due_on: Optional[date], today: date) -> str:
+    """►► **Der Stand einer Lieferantenrechnung** – EINE Regel: eine Gutschrift des Lieferanten (Summe unter 0) ·
+    bezahlt (offen höchstens die Toleranz) · fällig (die Fälligkeit ist vorbei) · offen. ◄◄"""
+    if D(gross) < 0:
+        return "credit"
+    if D(open_) <= TOLERANCE:
+        return "paid"
+    if due_on is not None and today > due_on:
+        return "due"
+    return "open"

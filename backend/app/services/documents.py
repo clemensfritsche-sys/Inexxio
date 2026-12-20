@@ -43,6 +43,15 @@ class RefIn:
 #: R60, R71); dieses Modul kennt das Geld nicht. ◄◄◄
 FROZEN: list[Callable[[Session, Document], Optional[str]]] = []
 
+#: ►► **Was ein Modul über ein Dokument sagt** – ein Etikett ohne Handlung auf der Dokumentseite (E6-1: «gebucht |
+#: Journal 17» an einer Lieferantenrechnung). Jedes Modul meldet sich an; das erste, das etwas sagt, gilt. ◄◄
+STAMPS: list[Callable[[Session, Document], Optional[str]]] = []
+
+
+def stamp_of(db: Session, doc: Document) -> Optional[str]:
+    """Das Etikett eines Moduls an ``doc`` – oder ``None``."""
+    return next((said for fn in STAMPS if (said := fn(db, doc))), None)
+
 
 def frozen_problem(db: Session, doc: Document) -> Optional[str]:
     """Warum ``doc`` unverrückbar ist – oder ``None``."""

@@ -15,6 +15,8 @@
 * E5 Runde 2 (Migration 224): die Anzahlung an der Offerte (``deposit_percent`` · ``deposit_amount``) und
   die Ablehnung einer Offerte (``Rejection``, genau eine je Offerte) – **append-only**.
 * ``Period`` – «abgeschlossen bis» je Gesellschaft (R66, T13); **append-only**.
+* E6-1 (Migration 229): der Ausgabe-Beleg (``out``) am Auftrag oder an der Gesellschaft mit Kostenart, die
+  Position «Kosten» (``cost``), die Lieferantenrechnung mit Nummer und Fälligkeit (``due_on``).
 * E5a (Migration 222): die Gutschrift zeigt auf ihre Rechnung (``credits_id``), je Position, was sie
   mindert (``CreditLine``), der Storno eines Belegs (``Cancellation``, genau einer) und die Mahnung
   (``Reminder``, eine je Rechnung und Stufe) – alle **append-only**.
@@ -44,6 +46,11 @@ class Voucher(Base, TimestampMixin):
         CheckConstraint("assembly IN ('attach', 'install')", name="vouchers_assembly_check"),
         Index("uq_vouchers_order_party", "order_id", "party_object_id", "direction", unique=True,
               postgresql_where=text("order_id IS NOT NULL")),
+        # E6-1 (Migration 229): eine Einnahme hängt immer am Auftrag; an der Gesellschaft je Lieferant und
+        # Kostenart genau ein Beleg.
+        CheckConstraint("direction = 'out' OR order_id IS NOT NULL", name="ck_vouchers_in_order"),
+        Index("uq_vouchers_company_party_kind", "company_object_id", "party_object_id", "cost_kind", unique=True,
+              postgresql_where=text("order_id IS NULL")),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
@@ -72,7 +79,7 @@ class VoucherLine(Base, TimestampMixin, SoftDeleteMixin):
     __tablename__ = "voucher_lines"
     __table_args__ = (
         Index("ix_voucher_lines_voucher", "voucher_id"),
-        CheckConstraint("kind IN ('service', 'goods', 'work')", name="voucher_lines_kind_check"),
+        CheckConstraint("kind IN ('service', 'goods', 'work', 'cost')", name="voucher_lines_kind_check"),
         CheckConstraint("work_place IN ('workshop', 'site')", name="voucher_lines_work_place_check"),
         CheckConstraint("kind = 'work' OR work_place IS NULL", name="ck_voucher_lines_work_place"),
         CheckConstraint("zero_reason IN ('garantie', 'kulanz', 'muster', 'geschenk')",
@@ -146,6 +153,12 @@ class MoneyEvent(Base, TimestampMixin):
                         name="ck_money_events_rate_source"),
         Index("uq_money_events_reference", "company_object_id", "reference", unique=True,
               postgresql_where=text("reference IS NOT NULL")),
+        # E6-1 (Migration 229): die Lieferantenrechnung trägt Dokument, Nummer und Fälligkeit; die Nummer ist
+        # eindeutig je Gesellschaft und Lieferant.
+        CheckConstraint("kind NOT IN ('supplier_invoice', 'import') OR (document_id IS NOT NULL AND "
+                        "supplier_number IS NOT NULL AND due_on IS NOT NULL)", name="ck_money_events_bill"),
+        Index("uq_money_events_supplier_number", "company_object_id", "party_object_id", "supplier_number",
+              unique=True, postgresql_where=text("kind IN ('supplier_invoice', 'import')")),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
@@ -171,6 +184,8 @@ class MoneyEvent(Base, TimestampMixin):
     service_from: Mapped[Optional[date]] = mapped_column(Date)
     service_to: Mapped[Optional[date]] = mapped_column(Date)
     supplier_number: Mapped[Optional[str]] = mapped_column(String(60))
+    #: E6-1: die Fälligkeit einer Lieferantenrechnung (Pflicht dort, Migration 229).
+    due_on: Mapped[Optional[date]] = mapped_column(Date)
     #: Der Weg einer Zahlung (``domain/money.METHODS``) – ``online`` bucht nur der Zahlungsdienst.
     method: Mapped[Optional[str]] = mapped_column(String(10))
     #: Referenz der Bank bzw. Kennung des Zahlungsdienstes – eindeutig je Gesellschaft.

@@ -1,5 +1,5 @@
 {
-  "_lies_mich": "MWST-/Geld-Soll (Etappe E0, Bauplan docs/konzept/neubau/bauplan.md). Lesbar: mwst_soll.md. Gefahren von test_mwst_soll.py ueber EINE Funktion rechne(fall) (seit E2 der neue Kern, neu.py; nur die Lieferantenrechnung noch alt.py). Betraege als Text, Geld nie als float. Positionspreise NETTO, Betraege von Lieferantenrechnung und Saldo BRUTTO.",
+  "_lies_mich": "MWST-/Geld-Soll (Etappe E0, Bauplan docs/konzept/neubau/bauplan.md). Lesbar: mwst_soll.md. Gefahren von test_mwst_soll.py ueber EINE Funktion rechne(fall) (seit E2 der neue Kern, neu.py; die aelteren lieferantenrechnung_* noch alt.py, die Lieferantenrechnung wie gedruckt seit E6-1 Art lieferant). Betraege als Text, Geld nie als float. Positionspreise NETTO, Betraege von Lieferantenrechnung und Saldo BRUTTO.",
   "faelle": [
     {
       "id": "inland_gemischt",
@@ -1135,6 +1135,86 @@
       "soll": {
         "karte": "Kurs EUR März 2027 fehlt – der Admin trägt ihn ein (ESTV-Monatsmittel)."
       }
+    },
+    {
+      "id": "lieferant_inland",
+      "titel": "Verzinkerei, 395.00 Kosten zu 8.1 %, gedruckt 32.00",
+      "art": "lieferant",
+      "recht": "Vorsteuer wie gedruckt (MWSTG Art. 28) – Bau-Soll e5b-e6 §4 (E6-1) L8",
+      "eingabe": {"land": "CH", "positionen": [{"menge": "1", "preis": "395.00", "satz": "normal"}], "steuer": {"normal": "32.00"}},
+      "soll": {"halt": null, "zeilen": [["normal", "395.00", "32.00"]], "hinweise": [], "offen": "427.00"}
+    },
+    {
+      "id": "lieferant_gedruckte_steuer_still",
+      "titel": "Gedruckt 32.05 statt 32.00 – innerhalb der Toleranz, kein Hinweis",
+      "art": "lieferant",
+      "recht": "Bau-Soll e5b-e6 §4 (E6-1) L9 (Toleranz 0.05)",
+      "eingabe": {"land": "CH", "positionen": [{"menge": "1", "preis": "395.00", "satz": "normal"}], "steuer": {"normal": "32.05"}},
+      "soll": {"halt": null, "zeilen": [["normal", "395.00", "32.05"]], "hinweise": [], "offen": "427.05"}
+    },
+    {
+      "id": "lieferant_gedruckte_steuer",
+      "titel": "Gedruckt 32.10 statt 32.00 – Hinweis, gebucht wie gedruckt",
+      "art": "lieferant",
+      "recht": "Bau-Soll e5b-e6 §4 (E6-1) L9",
+      "eingabe": {"land": "CH", "positionen": [{"menge": "1", "preis": "395.00", "satz": "normal"}], "steuer": {"normal": "32.10"}},
+      "soll": {"halt": null, "zeilen": [["normal", "395.00", "32.10"]], "hinweise": ["MWST Normalsatz 8.1 %: gedruckt 32.10, gerechnet 32.00 – weicht um 0.10 ab."], "offen": "427.10"}
+    },
+    {
+      "id": "lieferant_ohne_mwst",
+      "titel": "Lieferant unter der Umsatzgrenze, 300.00 ohne MWST",
+      "art": "lieferant",
+      "recht": "Bau-Soll e5b-e6 §4 (E6-1) L6",
+      "eingabe": {"land": "CH", "positionen": [{"menge": "1", "preis": "300.00", "satz": "none"}]},
+      "soll": {"halt": null, "zeilen": [["none", "300.00", "0.00"]], "hinweise": [], "offen": "300.00"}
+    },
+    {
+      "id": "lieferant_steuer_bei_none",
+      "titel": "Ohne MWST mit gedruckter Steuer 5.00 – abgewiesen am Feld",
+      "art": "lieferant",
+      "recht": "Bau-Soll e5b-e6 §4 (E6-1) L8",
+      "eingabe": {"land": "CH", "positionen": [{"menge": "1", "preis": "300.00", "satz": "none"}], "steuer": {"none": "5.00"}},
+      "soll": {"halt": "taxes.0.tax"}
+    },
+    {
+      "id": "lieferant_ausland_ware_eur",
+      "titel": "Stahl aus DE, 1'000.00 EUR Ware, Kurs März 0.94",
+      "art": "lieferant",
+      "recht": "Lieferant im Ausland stellt keine Schweizer MWST; Monatskurs des Rechnungsdatums (MWSTG Art. 54 Abs. 2) – Bau-Soll e5b-e6 §4 (E6-1) L6, L10",
+      "eingabe": {"land": "DE", "waehrung": "EUR", "kurs": "0.94", "positionen": [{"art": "goods", "menge": "1", "preis": "1000.00", "satz": "none"}]},
+      "soll": {"halt": null, "zeilen": [["none", "1000.00", "0.00"]], "hinweise": [], "offen": "1000.00", "chf": [["940.00", "0.00"]]}
+    },
+    {
+      "id": "lieferant_gutschrift",
+      "titel": "Gutschrift des Lieferanten −100.00 zu 8.1 % mit Grund",
+      "art": "lieferant",
+      "recht": "Bau-Soll e5b-e6 §4 (E6-1) L11",
+      "eingabe": {"land": "CH", "grund": "Rücksendung", "positionen": [{"menge": "1", "preis": "-100.00", "satz": "normal"}]},
+      "soll": {"halt": null, "zeilen": [["normal", "-100.00", "-8.10"]], "hinweise": [], "offen": "-108.10"}
+    },
+    {
+      "id": "lieferant_gutschrift_ohne_grund",
+      "titel": "Gutschrift des Lieferanten ohne Grund – abgewiesen",
+      "art": "lieferant",
+      "recht": "Bau-Soll e5b-e6 §4 (E6-1) L11",
+      "eingabe": {"land": "CH", "positionen": [{"menge": "1", "preis": "-100.00", "satz": "normal"}]},
+      "soll": {"halt": "reason"}
+    },
+    {
+      "id": "lieferant_zahlung_eur_chf",
+      "titel": "1'000.00 EUR bezahlt, die Bank belastet CHF 938.50",
+      "art": "lieferant",
+      "recht": "Die Zahlung zum Betrag der Bank (W6) – Bau-Soll e5b-e6 §4 (E6-1) L14",
+      "eingabe": {"land": "DE", "waehrung": "EUR", "kurs": "0.94", "positionen": [{"art": "goods", "menge": "1", "preis": "1000.00", "satz": "none"}], "zahlung": "1000.00", "zahlung_chf": "938.50"},
+      "soll": {"halt": null, "zeilen": [["none", "1000.00", "0.00"]], "hinweise": [], "offen": "1000.00", "chf": [["940.00", "0.00"]], "zahlung": {"kurs": "0.938500", "chf": "938.50"}}
+    },
+    {
+      "id": "lieferant_skonto",
+      "titel": "1'081.00 zu 8.1 %, bezahlt 1'059.38 (Skonto 2 %)",
+      "art": "lieferant",
+      "recht": "Entgeltsminderung mindert die Vorsteuer (MWSTG Art. 41) – Bau-Soll e5b-e6 §4 (E6-1) L15",
+      "eingabe": {"land": "CH", "positionen": [{"menge": "1", "preis": "1000.00", "satz": "normal"}], "bezahlt": "1059.38"},
+      "soll": {"halt": null, "zeilen": [["normal", "1000.00", "81.00"]], "hinweise": [], "offen": "1081.00", "ausbuchung": [["normal", "20.00", "1.62"]]}
     }
   ]
 }

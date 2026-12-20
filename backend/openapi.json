@@ -8284,6 +8284,584 @@
         }
       }
     },
+    "/api/v1/erp/orders/{object_id}/money/bills/preview": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Order Bill Preview",
+        "description": "Eine Lieferantenrechnung am Auftrag prüfen, wie sie gebucht würde – Zeilen je Satz, Summen, Hinweise; nichts gespeichert.",
+        "operationId": "order_bill_preview_api_v1_erp_orders__object_id__money_bills_preview_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BillIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillPreviewOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-draft": true
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/money/bills": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Order Bill Book",
+        "description": "Eine Lieferantenrechnung am Auftrag buchen – aus dem Dokument «Lieferantenrechnung», mit Journalnummer; das Dokument ist danach eingefroren.",
+        "operationId": "order_bill_book_api_v1_erp_orders__object_id__money_bills_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BillIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/money/bills/preview": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Company Bill Preview",
+        "description": "Eine Lieferantenrechnung an einer eigenen Gesellschaft (Kosten mit Kostenart) prüfen – nichts gespeichert.",
+        "operationId": "company_bill_preview_api_v1_erp_companies__object_id__money_bills_preview_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompanyBillIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillPreviewOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-draft": true
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/money/bills": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Company Bill Book",
+        "description": "Eine Lieferantenrechnung an einer eigenen Gesellschaft buchen – Kosten ohne Auftrag, mit Kostenart.",
+        "operationId": "company_bill_book_api_v1_erp_companies__object_id__money_bills_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompanyBillIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyExpensesOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/money/expenses": {
+      "get": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Company Expenses",
+        "description": "Die Ausgaben einer eigenen Gesellschaft je Kostenart – je Lieferant mit Saldo – und die Lieferantenrechnungen, die auf das Buchen warten.",
+        "operationId": "company_expenses_api_v1_erp_companies__object_id__money_expenses_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyExpensesOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/payables": {
+      "get": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Company Payables",
+        "description": "Offene Lieferantenrechnungen einer eigenen Gesellschaft – die fälligen zuerst, 30 je Seite.",
+        "operationId": "company_payables_api_v1_erp_companies__object_id__payables_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayablesOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/money/vouchers/{voucher_id}/payments": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Out Payment",
+        "description": "Eine Zahlung an einen Lieferanten erfassen (Betrag brutto, Valuta, Weg, Referenz) – verteilt nach den Sätzen seiner Rechnungen; nie online, nie vor der Lieferantenrechnung.",
+        "operationId": "out_payment_api_v1_erp_money_vouchers__voucher_id__payments_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "voucher_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Voucher Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpenseVoucherOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/money/vouchers/{voucher_id}/writeoff": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Out Write Off",
+        "description": "Den offenen Rest an einen Lieferanten ausbuchen – je Steuersatz, mit Grund (Skonto, Rundung, Kulanz).",
+        "operationId": "out_write_off_api_v1_erp_money_vouchers__voucher_id__writeoff_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "voucher_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Voucher Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WriteOffIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpenseVoucherOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/money/vouchers/{voucher_id}/keep": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Out Keep",
+        "description": "Zu viel an einen Lieferanten Bezahltes als Aufwand behalten – je Steuersatz.",
+        "operationId": "out_keep_api_v1_erp_money_vouchers__voucher_id__keep_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "voucher_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Voucher Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeepIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpenseVoucherOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/money/vouchers/{voucher_id}/reverse": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Out Reverse",
+        "description": "Eine falsch erfasste Zahlung, Ausbuchung oder Überzahlung an einem Lieferanten gegenbuchen – genau einmal, mit Grund.",
+        "operationId": "out_reverse_api_v1_erp_money_vouchers__voucher_id__reverse_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "voucher_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Voucher Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OutReverseIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpenseVoucherOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/orders/{object_id}/money": {
       "get": {
         "tags": [
@@ -11290,6 +11868,557 @@
         "title": "BankRow",
         "description": "Eine Gutschrift der Bankdatei und ihre Zuordnung."
       },
+      "BillIn": {
+        "properties": {
+          "document": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document",
+            "description": "Die Objektnummer des Dokuments «Lieferantenrechnung» – abgelegt, nicht gelöscht, noch nicht gebucht. Liegt es erst im Vorschlag «Dokument ablegen» bereit, dessen Nummer als `{\"$handgriff\": n}`."
+          },
+          "party": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Party",
+            "description": "Die Objektnummer des Lieferanten – eine fremde Firma (zuerst über ihre MWST-Nummer suchen) oder eine Person; nie eine unserer Gesellschaften."
+          },
+          "number": {
+            "type": "string",
+            "maxLength": 60,
+            "title": "Number",
+            "description": "Die Nummer der Rechnung, wie der Lieferant sie druckt (höchstens 60 Zeichen) – je Lieferant nur einmal (sonst 409 `duplicate`)."
+          },
+          "day": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day",
+            "description": "Das Datum der Rechnung (Steuerpunkt), nicht in der Zukunft."
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On",
+            "description": "Fällig am – wie auf der Rechnung; leer = Datum + 30 Tage."
+          },
+          "currency": {
+            "type": "string",
+            "maxLength": 3,
+            "title": "Currency",
+            "description": "Die Währung der Rechnung (ISO, z. B. CHF, EUR, USD). In Fremdwährung gilt der Monatskurs des Rechnungsdatums – fehlt er, 409 `rate`.",
+            "default": "CHF"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/BillLineIn"
+            },
+            "type": "array",
+            "title": "Lines",
+            "description": "Die Positionen (mindestens eine)."
+          },
+          "taxes": {
+            "items": {
+              "$ref": "#/components/schemas/BillTaxIn"
+            },
+            "type": "array",
+            "title": "Taxes",
+            "description": "Die gedruckte MWST je Satz; ein Satz ohne Eintrag wird gerechnet."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Der Grund – Pflicht, wenn die Summe unter 0 ist (Gutschrift des Lieferanten: Rücksendung, Preisnachlass)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "number"
+        ],
+        "title": "BillIn",
+        "description": "**Eine Lieferantenrechnung buchen** – aus dem abgelegten Papier (Art «Lieferantenrechnung»)."
+      },
+      "BillLineIn": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "maxLength": 10,
+            "title": "Kind",
+            "description": "Die Art: `goods` (Ware), `cost` (Kosten). An der Gesellschaft nur `cost`; Ware ist Material für einen Auftrag."
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Text",
+            "description": "Was es ist, wie auf der Rechnung (höchstens 500 Zeichen)."
+          },
+          "quantity": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Quantity",
+            "description": "Die Menge, nicht 0, höchstens drei Nachkommastellen; leer = 1.",
+            "default": "1"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit",
+            "description": "Die Einheit: Stk, h, m, m², m³, kg, l, km oder Pauschal; leer = Stk."
+          },
+          "price": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Price",
+            "description": "Der Preis je Einheit NETTO (ohne MWST) in der Währung der Rechnung («420.00»); negativ für einen Rabatt oder eine Gutschrift des Lieferanten."
+          },
+          "tax_code": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Tax Code",
+            "description": "Der Steuersatz auf der Rechnung: `normal` (Normalsatz), `reduced` (Reduziert), `lodging` (Beherbergung), `none` (Ohne MWST). Ein Lieferant im Ausland stellt keine Schweizer MWST – dann nur `none`."
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "text",
+          "price",
+          "tax_code"
+        ],
+        "title": "BillLineIn",
+        "description": "Eine Position, wie sie auf der Rechnung des Lieferanten steht."
+      },
+      "BillOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "journal_no": {
+            "type": "integer",
+            "title": "Journal No"
+          },
+          "doc_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Doc Date"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "gross": {
+            "type": "string",
+            "title": "Gross"
+          },
+          "open": {
+            "type": "string",
+            "title": "Open"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "document_object_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Object Id"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "rate_line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Line"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "journal_no",
+          "doc_date",
+          "gross",
+          "open",
+          "state"
+        ],
+        "title": "BillOut",
+        "description": "Eine gebuchte Lieferantenrechnung am Beleg."
+      },
+      "BillPreviewOut": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/BillRowOut"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "net": {
+            "type": "string",
+            "title": "Net"
+          },
+          "tax": {
+            "type": "string",
+            "title": "Tax"
+          },
+          "gross": {
+            "type": "string",
+            "title": "Gross"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "hints": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Hints",
+            "description": "Hinweise: gedruckte MWST weicht ab, Total weicht vom gelesenen Gesamtbetrag ab."
+          },
+          "due_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Due On"
+          },
+          "rate_line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Line"
+          },
+          "chf": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chf",
+            "description": "In Fremdwährung: das Total in Franken."
+          }
+        },
+        "type": "object",
+        "required": [
+          "rows",
+          "net",
+          "tax",
+          "gross",
+          "currency",
+          "due_on"
+        ],
+        "title": "BillPreviewOut",
+        "description": "Die Vorschau einer Lieferantenrechnung – nichts gespeichert."
+      },
+      "BillReadOut": {
+        "properties": {
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          },
+          "billed_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Billed On"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "party_uid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Party Uid"
+          },
+          "iban": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Iban"
+          },
+          "net_normal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Normal"
+          },
+          "tax_normal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax Normal"
+          },
+          "net_reduced": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Reduced"
+          },
+          "tax_reduced": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax Reduced"
+          },
+          "net_lodging": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Lodging"
+          },
+          "tax_lodging": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax Lodging"
+          },
+          "net_none": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net None"
+          }
+        },
+        "type": "object",
+        "title": "BillReadOut",
+        "description": "Was von einem Dokument «Lieferantenrechnung» gelesen ist – die Vorbelegung des Dialogs."
+      },
+      "BillRowOut": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "rate": {
+            "type": "string",
+            "title": "Rate"
+          },
+          "word": {
+            "type": "string",
+            "title": "Word"
+          },
+          "net": {
+            "type": "string",
+            "title": "Net"
+          },
+          "tax": {
+            "type": "string",
+            "title": "Tax"
+          },
+          "gross": {
+            "type": "string",
+            "title": "Gross"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "rate",
+          "word",
+          "net",
+          "tax",
+          "gross"
+        ],
+        "title": "BillRowOut"
+      },
+      "BillTaxIn": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Code",
+            "description": "Der Satz: `normal` (Normalsatz), `reduced` (Reduziert), `lodging` (Beherbergung), `none` (Ohne MWST) – zu ihm gibt es eine Position."
+          },
+          "tax": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Tax",
+            "description": "Die MWST dieses Satzes, wie gedruckt («32.00»). Weicht sie um mehr als 0.05 von der gerechneten ab, kommt ein Hinweis – gebucht wird, was gedruckt ist. Zu `none` nur 0."
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "tax"
+        ],
+        "title": "BillTaxIn",
+        "description": "Die MWST eines Satzes, wie sie auf der Rechnung gedruckt ist."
+      },
       "Body_add_file_api_v1_erp_assistant_files_post": {
         "properties": {
           "files": {
@@ -11912,6 +13041,121 @@
         ],
         "title": "CodeOut"
       },
+      "CompanyBillIn": {
+        "properties": {
+          "document": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document",
+            "description": "Die Objektnummer des Dokuments «Lieferantenrechnung» – abgelegt, nicht gelöscht, noch nicht gebucht. Liegt es erst im Vorschlag «Dokument ablegen» bereit, dessen Nummer als `{\"$handgriff\": n}`."
+          },
+          "party": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Party",
+            "description": "Die Objektnummer des Lieferanten – eine fremde Firma (zuerst über ihre MWST-Nummer suchen) oder eine Person; nie eine unserer Gesellschaften."
+          },
+          "number": {
+            "type": "string",
+            "maxLength": 60,
+            "title": "Number",
+            "description": "Die Nummer der Rechnung, wie der Lieferant sie druckt (höchstens 60 Zeichen) – je Lieferant nur einmal (sonst 409 `duplicate`)."
+          },
+          "day": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day",
+            "description": "Das Datum der Rechnung (Steuerpunkt), nicht in der Zukunft."
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On",
+            "description": "Fällig am – wie auf der Rechnung; leer = Datum + 30 Tage."
+          },
+          "currency": {
+            "type": "string",
+            "maxLength": 3,
+            "title": "Currency",
+            "description": "Die Währung der Rechnung (ISO, z. B. CHF, EUR, USD). In Fremdwährung gilt der Monatskurs des Rechnungsdatums – fehlt er, 409 `rate`.",
+            "default": "CHF"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/BillLineIn"
+            },
+            "type": "array",
+            "title": "Lines",
+            "description": "Die Positionen (mindestens eine)."
+          },
+          "taxes": {
+            "items": {
+              "$ref": "#/components/schemas/BillTaxIn"
+            },
+            "type": "array",
+            "title": "Taxes",
+            "description": "Die gedruckte MWST je Satz; ein Satz ohne Eintrag wird gerechnet."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Der Grund – Pflicht, wenn die Summe unter 0 ist (Gutschrift des Lieferanten: Rücksendung, Preisnachlass)."
+          },
+          "cost_kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Kind",
+            "description": "Wofür das Geld ging: `material` (Material und Waren), `subcontract` (Fremdarbeiten), `rent` (Miete und Nebenkosten), `repair` (Unterhalt und Reparaturen), `leasing` (Leasing), `vehicle` (Fahrzeuge), `insurance` (Versicherungen und Gebühren), `energy` (Energie und Entsorgung), `office` (Büro und Kommunikation), `it` (Informatik und Software), `advice` (Treuhand und Beratung), `marketing` (Werbung), `staff_other` (Weiterbildung und Personal), `asset` (Anschaffung (Anlage)), `other` (Übriges)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "number"
+        ],
+        "title": "CompanyBillIn",
+        "description": "**Eine Lieferantenrechnung an der Gesellschaft buchen** – Kosten ohne Auftrag, mit Kostenart."
+      },
       "CompanyCreate": {
         "properties": {
           "company_name": {
@@ -11950,6 +13194,41 @@
         ],
         "title": "CompanyCreate",
         "description": "Neue **Firma** anlegen: Name und Rechtsform (die Rechtsperson), die UID freiwillig.\nAlles Weitere wird danach am Datensatz gepflegt. ``is_own`` setzt nur ein Admin."
+      },
+      "CompanyExpensesOut": {
+        "properties": {
+          "company": {
+            "type": "integer",
+            "title": "Company"
+          },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/CostKindOut"
+            },
+            "type": "array",
+            "title": "Kinds"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/OpenBillDocOut"
+            },
+            "type": "array",
+            "title": "Documents"
+          },
+          "may_book": {
+            "type": "boolean",
+            "title": "May Book",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "company",
+          "kinds",
+          "documents"
+        ],
+        "title": "CompanyExpensesOut",
+        "description": "Der Teil «Ausgaben» an der Gesellschaft – je Kostenart."
       },
       "CompanyPerson": {
         "properties": {
@@ -13125,6 +14404,43 @@
         ],
         "title": "ContractOut"
       },
+      "CostKindOut": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "word": {
+            "type": "string",
+            "title": "Word"
+          },
+          "hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint"
+          },
+          "vouchers": {
+            "items": {
+              "$ref": "#/components/schemas/ExpenseVoucherOut"
+            },
+            "type": "array",
+            "title": "Vouchers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "word",
+          "vouchers"
+        ],
+        "title": "CostKindOut"
+      },
       "CreditIn": {
         "properties": {
           "invoice": {
@@ -13508,6 +14824,18 @@
               }
             ],
             "title": "Lock"
+          },
+          "stamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stamp",
+            "description": "Was ein Modul über das Dokument sagt, ohne Handlung – an einer Lieferantenrechnung «gebucht | Journal 17» bzw. «noch nicht gebucht – am Auftrag …» (`documents.STAMPS`)."
           },
           "file_url": {
             "anyOf": [
@@ -14658,6 +15986,151 @@
         "title": "ExpenseReadOut",
         "description": "Betrag und Tag einer Quittung, wie die KI sie las (``payroll_time.expense_read``)."
       },
+      "ExpenseVoucherOut": {
+        "properties": {
+          "voucher": {
+            "type": "integer",
+            "title": "Voucher"
+          },
+          "party": {
+            "$ref": "#/components/schemas/PartyOut"
+          },
+          "cost_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Kind"
+          },
+          "cost_word": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Word"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "open": {
+            "type": "string",
+            "title": "Open"
+          },
+          "paid": {
+            "type": "string",
+            "title": "Paid"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "state_word": {
+            "type": "string",
+            "title": "State Word"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "bills": {
+            "items": {
+              "$ref": "#/components/schemas/BillOut"
+            },
+            "type": "array",
+            "title": "Bills"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/EventOut"
+            },
+            "type": "array",
+            "title": "Events"
+          },
+          "may_pay": {
+            "type": "boolean",
+            "title": "May Pay",
+            "default": false
+          },
+          "pay_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pay Amount"
+          },
+          "may_write_off": {
+            "type": "boolean",
+            "title": "May Write Off",
+            "default": false
+          },
+          "may_keep": {
+            "type": "boolean",
+            "title": "May Keep",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "voucher",
+          "party",
+          "currency",
+          "open",
+          "paid",
+          "state",
+          "state_word",
+          "bills",
+          "events"
+        ],
+        "title": "ExpenseVoucherOut",
+        "description": "Ein Lieferant an einem Ort (Auftrag bzw. Gesellschaft und Kostenart)."
+      },
+      "ExpensesOut": {
+        "properties": {
+          "vouchers": {
+            "items": {
+              "$ref": "#/components/schemas/ExpenseVoucherOut"
+            },
+            "type": "array",
+            "title": "Vouchers"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/OpenBillDocOut"
+            },
+            "type": "array",
+            "title": "Documents"
+          },
+          "may_book": {
+            "type": "boolean",
+            "title": "May Book",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "ExpensesOut",
+        "description": "Der Teil «Ausgaben» an einem Auftrag."
+      },
       "FeeIn": {
         "properties": {
           "text": {
@@ -14829,6 +16302,18 @@
               }
             ],
             "title": "Lock"
+          },
+          "stamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stamp",
+            "description": "Was ein Modul über das Dokument sagt, ohne Handlung – an einer Lieferantenrechnung «gebucht | Journal 17» bzw. «noch nicht gebucht – am Auftrag …» (`documents.STAMPS`)."
           },
           "file_url": {
             "anyOf": [
@@ -17940,6 +19425,17 @@
             ],
             "title": "Next",
             "description": "Der Hauptknopf: 'offer' · 'accept' · 'deposit' · 'invoice'; leer = keiner."
+          },
+          "expenses": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExpensesOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "E6-1: der Teil «Ausgaben» – je Lieferant der Saldo, Lieferantenrechnungen, die auf das Buchen warten."
           }
         },
         "type": "object",
@@ -18620,6 +20116,35 @@
         ],
         "title": "OnshapeVersion"
       },
+      "OpenBillDocOut": {
+        "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "read": {
+            "$ref": "#/components/schemas/BillReadOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "object_id",
+          "name",
+          "created_at",
+          "read"
+        ],
+        "title": "OpenBillDocOut",
+        "description": "Ein Dokument «Lieferantenrechnung», das hier auf das Buchen wartet."
+      },
       "OpenItemOut": {
         "properties": {
           "voucher": {
@@ -19073,6 +20598,29 @@
         "type": "object",
         "title": "OrderPatch",
         "description": "Titel, Termine oder «für die Firma · privat» ändern; die Fassung ändert sich nie (R24)."
+      },
+      "OutReverseIn": {
+        "properties": {
+          "event": {
+            "type": "integer",
+            "title": "Event",
+            "description": "Die Nummer des Geldereignisses (aus `events`), das aufgehoben wird."
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Reason",
+            "description": "Was war falsch? (Pflicht)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "event",
+          "reason"
+        ],
+        "title": "OutReverseIn",
+        "description": "**Gegenbuchen** an einem Ausgabe-Beleg – eine falsch erfasste Zahlung, Ausbuchung oder Überzahlung."
       },
       "OvertimeOut": {
         "properties": {
@@ -19719,6 +21267,123 @@
         ],
         "title": "PayStateOut",
         "description": "Wie die Bezahlung nach der Rückkehr steht – gelesen beim Dienst, nichts gebucht."
+      },
+      "PayableOut": {
+        "properties": {
+          "voucher": {
+            "type": "integer",
+            "title": "Voucher"
+          },
+          "bill": {
+            "type": "integer",
+            "title": "Bill"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "place": {
+            "type": "integer",
+            "title": "Place"
+          },
+          "party": {
+            "$ref": "#/components/schemas/PartyOut"
+          },
+          "doc_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Doc Date"
+          },
+          "due_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Due On"
+          },
+          "overdue": {
+            "type": "boolean",
+            "title": "Overdue"
+          },
+          "open": {
+            "type": "string",
+            "title": "Open"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "document_object_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Object Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "voucher",
+          "bill",
+          "place",
+          "party",
+          "doc_date",
+          "due_on",
+          "overdue",
+          "open",
+          "currency"
+        ],
+        "title": "PayableOut"
+      },
+      "PayablesOut": {
+        "properties": {
+          "company": {
+            "type": "integer",
+            "title": "Company"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PayableOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "sums": {
+            "items": {
+              "$ref": "#/components/schemas/OpenSumOut"
+            },
+            "type": "array",
+            "title": "Sums"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next"
+          }
+        },
+        "type": "object",
+        "required": [
+          "company",
+          "items",
+          "sums"
+        ],
+        "title": "PayablesOut",
+        "description": "Offene Lieferantenrechnungen einer Gesellschaft – fällige zuerst, in Seiten."
       },
       "PaymentIn": {
         "properties": {

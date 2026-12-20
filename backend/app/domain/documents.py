@@ -66,6 +66,9 @@ FIELDS: dict[str, str] = {
     "money.collection": "Betreibung",
     # E5 Runde 2 G: der Ausfuhrnachweis (Veranlagungsverfügung Export) am Auftrag mit Ausfuhr
     "money.export_proof": "Ausfuhrnachweis",
+    # E6-1: die Lieferantenrechnung am Auftrag bzw. an der Gesellschaft – gesetzt nur durch das Buchen (Teil
+    # ``money:bill-<Journalnr>``), danach eingefroren wie jedes Papier eines Geldereignisses
+    "money.bill": "Lieferantenrechnung",
 }
 
 #: Ein Teil ohne eigene Seite: ``time:<id>`` (Absenz) · ``staff:<…>`` (Anstellung und
@@ -81,7 +84,8 @@ FIELDS: dict[str, str] = {
 #: ``money:deposit-100000123`` – die Schlussrechnung steht ohne Teil; je Quittung ``money:receipt-<Nummer>``
 #: im Feld ``money.receipt``; E5a: ``money:credit-<Nummer>`` im Feld ``money.credit``, die Rechnung
 #: «Stornogebühr» ``money:fee-<Nummer>``, die Mahnung ``money:reminder-<Rechnungsnr>-<Stufe>`` im Feld
-#: ``money.reminder``, der Zahlungsbefehl ``money:collect-<Rechnungsnr>`` im Feld ``money.collection``).
+#: ``money.reminder``, der Zahlungsbefehl ``money:collect-<Rechnungsnr>`` im Feld ``money.collection``; E6-1: die
+#: Lieferantenrechnung ``money:bill-<Journalnr>`` im Feld ``money.bill``).
 PART = re.compile(r"^(time|staff|pay|qst|money):[0-9A-Za-z\-]{1,48}$")
 
 #: Teile, die nur die Person selbst und der Admin sehen (``services/access``) – an einer

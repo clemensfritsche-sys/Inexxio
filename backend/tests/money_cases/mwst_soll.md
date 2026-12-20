@@ -176,6 +176,30 @@ Satz), `money.paper_word`, `money.proforma_rows` (die Proforma bekommt eine Geld
 
 Gegenprobe (gemacht): `money.needs_customs` auf jede Ware → `inland_ohne_zollangaben` rot.
 
+## Lieferantenrechnung (E6) – seit E6-1 im Neubau (Art `lieferant`, `neu._lieferant`)
+
+Wie gedruckt (`money.bill_rows`): Netto je Satz aus den Positionen, die Steuer je Satz die gedruckte – weicht sie
+um mehr als 0.05 von der gerechneten ab, ein Hinweis; gebucht wird, was gedruckt ist. Wählbar nach dem Sitz des
+Lieferanten (`money.purchase_choices`: Inland normal · reduced · lodging · none, Ausland nur none). Ort, Journal,
+Einfrieren des Dokuments und die Dublette prüft `tests/test_ausgaben.py` (am Dienst). Die älteren Fälle
+`lieferantenrechnung_*` (brutto rückwärts) bleiben.
+
+| Fall | Eingabe | Soll |
+|---|---|---|
+| `lieferant_inland` | CH, 395.00 Kosten zu 8.1 %, gedruckt 32.00 | 395.00 / 32.00, offen 427.00 |
+| `lieferant_gedruckte_steuer_still` | wie oben, gedruckt 32.05 | gebucht 32.05, kein Hinweis |
+| `lieferant_gedruckte_steuer` | wie oben, gedruckt 32.10 | gebucht 32.10, Hinweis «… weicht um 0.10 ab.» |
+| `lieferant_ohne_mwst` | CH, 300.00 ohne MWST | 300.00 / 0.00 |
+| `lieferant_steuer_bei_none` | ohne MWST, gedruckt 5.00 | abgewiesen am Feld `taxes.0.tax` |
+| `lieferant_ausland_ware_eur` | DE, 1'000.00 EUR Ware, Kurs 0.94 | none 1000.00 / 0.00, CHF 940.00 / 0.00 |
+| `lieferant_gutschrift` | −100.00 zu 8.1 %, Grund «Rücksendung» | −100.00 / −8.10 |
+| `lieferant_gutschrift_ohne_grund` | wie oben ohne Grund | abgewiesen am Feld `reason` |
+| `lieferant_zahlung_eur_chf` | 1'000.00 EUR bezahlt, Bank CHF 938.50 | Kurs 0.938500 (Quelle «Bank»), Σ Franken 938.50 |
+| `lieferant_skonto` | 1'081.00 zu 8.1 %, bezahlt 1'059.38 | Ausbuchung 21.62 = 20.00 / 1.62 |
+| `lieferant_doppelt` | dieselbe Nummer desselben Lieferanten zweimal | 409 `duplicate` am Feld `number` – nur am Dienst (`test_ausgaben.test_lieferant_doppelt`) |
+
+Gegenprobe (gemacht): `money.PRINTED_TOLERANCE` auf 0 → `lieferant_gedruckte_steuer_still` rot.
+
 ## Befund 3 – Aufgabe «Ausfuhrnachweis» verschwindet
 
 Export gestellt und bezahlt, Nachweis fehlt → Leiste «proof», `ours`, Aufgabe `pay:<Beleg>`. Nach 121

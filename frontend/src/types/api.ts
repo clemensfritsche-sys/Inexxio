@@ -3075,6 +3075,206 @@ export interface paths {
         patch: operations["update_order_api_v1_erp_orders__object_id__patch"];
         trace?: never;
     };
+    "/api/v1/erp/orders/{object_id}/money/bills/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Order Bill Preview
+         * @description Eine Lieferantenrechnung am Auftrag prüfen, wie sie gebucht würde – Zeilen je Satz, Summen, Hinweise; nichts gespeichert.
+         */
+        post: operations["order_bill_preview_api_v1_erp_orders__object_id__money_bills_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/money/bills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Order Bill Book
+         * @description Eine Lieferantenrechnung am Auftrag buchen – aus dem Dokument «Lieferantenrechnung», mit Journalnummer; das Dokument ist danach eingefroren.
+         */
+        post: operations["order_bill_book_api_v1_erp_orders__object_id__money_bills_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/money/bills/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Company Bill Preview
+         * @description Eine Lieferantenrechnung an einer eigenen Gesellschaft (Kosten mit Kostenart) prüfen – nichts gespeichert.
+         */
+        post: operations["company_bill_preview_api_v1_erp_companies__object_id__money_bills_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/money/bills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Company Bill Book
+         * @description Eine Lieferantenrechnung an einer eigenen Gesellschaft buchen – Kosten ohne Auftrag, mit Kostenart.
+         */
+        post: operations["company_bill_book_api_v1_erp_companies__object_id__money_bills_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/money/expenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Company Expenses
+         * @description Die Ausgaben einer eigenen Gesellschaft je Kostenart – je Lieferant mit Saldo – und die Lieferantenrechnungen, die auf das Buchen warten.
+         */
+        get: operations["company_expenses_api_v1_erp_companies__object_id__money_expenses_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/payables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Company Payables
+         * @description Offene Lieferantenrechnungen einer eigenen Gesellschaft – die fälligen zuerst, 30 je Seite.
+         */
+        get: operations["company_payables_api_v1_erp_companies__object_id__payables_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/money/vouchers/{voucher_id}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Out Payment
+         * @description Eine Zahlung an einen Lieferanten erfassen (Betrag brutto, Valuta, Weg, Referenz) – verteilt nach den Sätzen seiner Rechnungen; nie online, nie vor der Lieferantenrechnung.
+         */
+        post: operations["out_payment_api_v1_erp_money_vouchers__voucher_id__payments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/money/vouchers/{voucher_id}/writeoff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Out Write Off
+         * @description Den offenen Rest an einen Lieferanten ausbuchen – je Steuersatz, mit Grund (Skonto, Rundung, Kulanz).
+         */
+        post: operations["out_write_off_api_v1_erp_money_vouchers__voucher_id__writeoff_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/money/vouchers/{voucher_id}/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Out Keep
+         * @description Zu viel an einen Lieferanten Bezahltes als Aufwand behalten – je Steuersatz.
+         */
+        post: operations["out_keep_api_v1_erp_money_vouchers__voucher_id__keep_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/money/vouchers/{voucher_id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Out Reverse
+         * @description Eine falsch erfasste Zahlung, Ausbuchung oder Überzahlung an einem Lieferanten gegenbuchen – genau einmal, mit Grund.
+         */
+        post: operations["out_reverse_api_v1_erp_money_vouchers__voucher_id__reverse_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/orders/{object_id}/money": {
         parameters: {
             query?: never;
@@ -4178,6 +4378,224 @@ export interface components {
             /** @description Die Rechnung der Referenz, wenn es sie bei dieser Gesellschaft gibt. */
             invoice?: components["schemas"]["BankInvoiceOut"] | null;
         };
+        /**
+         * BillIn
+         * @description **Eine Lieferantenrechnung buchen** – aus dem abgelegten Papier (Art «Lieferantenrechnung»).
+         */
+        BillIn: {
+            /**
+             * Document
+             * @description Die Objektnummer des Dokuments «Lieferantenrechnung» – abgelegt, nicht gelöscht, noch nicht gebucht. Liegt es erst im Vorschlag «Dokument ablegen» bereit, dessen Nummer als `{"$handgriff": n}`.
+             */
+            document?: number | null;
+            /**
+             * Party
+             * @description Die Objektnummer des Lieferanten – eine fremde Firma (zuerst über ihre MWST-Nummer suchen) oder eine Person; nie eine unserer Gesellschaften.
+             */
+            party?: number | null;
+            /**
+             * Number
+             * @description Die Nummer der Rechnung, wie der Lieferant sie druckt (höchstens 60 Zeichen) – je Lieferant nur einmal (sonst 409 `duplicate`).
+             */
+            number: string;
+            /**
+             * Day
+             * @description Das Datum der Rechnung (Steuerpunkt), nicht in der Zukunft.
+             */
+            day?: string | null;
+            /**
+             * Due On
+             * @description Fällig am – wie auf der Rechnung; leer = Datum + 30 Tage.
+             */
+            due_on?: string | null;
+            /**
+             * Currency
+             * @description Die Währung der Rechnung (ISO, z. B. CHF, EUR, USD). In Fremdwährung gilt der Monatskurs des Rechnungsdatums – fehlt er, 409 `rate`.
+             * @default CHF
+             */
+            currency: string;
+            /**
+             * Lines
+             * @description Die Positionen (mindestens eine).
+             */
+            lines?: components["schemas"]["BillLineIn"][];
+            /**
+             * Taxes
+             * @description Die gedruckte MWST je Satz; ein Satz ohne Eintrag wird gerechnet.
+             */
+            taxes?: components["schemas"]["BillTaxIn"][];
+            /**
+             * Reason
+             * @description Der Grund – Pflicht, wenn die Summe unter 0 ist (Gutschrift des Lieferanten: Rücksendung, Preisnachlass).
+             */
+            reason?: string | null;
+        };
+        /**
+         * BillLineIn
+         * @description Eine Position, wie sie auf der Rechnung des Lieferanten steht.
+         */
+        BillLineIn: {
+            /**
+             * Kind
+             * @description Die Art: `goods` (Ware), `cost` (Kosten). An der Gesellschaft nur `cost`; Ware ist Material für einen Auftrag.
+             */
+            kind: string;
+            /**
+             * Text
+             * @description Was es ist, wie auf der Rechnung (höchstens 500 Zeichen).
+             */
+            text: string;
+            /**
+             * Quantity
+             * @description Die Menge, nicht 0, höchstens drei Nachkommastellen; leer = 1.
+             * @default 1
+             */
+            quantity: string;
+            /**
+             * Unit
+             * @description Die Einheit: Stk, h, m, m², m³, kg, l, km oder Pauschal; leer = Stk.
+             */
+            unit?: string | null;
+            /**
+             * Price
+             * @description Der Preis je Einheit NETTO (ohne MWST) in der Währung der Rechnung («420.00»); negativ für einen Rabatt oder eine Gutschrift des Lieferanten.
+             */
+            price: string;
+            /**
+             * Tax Code
+             * @description Der Steuersatz auf der Rechnung: `normal` (Normalsatz), `reduced` (Reduziert), `lodging` (Beherbergung), `none` (Ohne MWST). Ein Lieferant im Ausland stellt keine Schweizer MWST – dann nur `none`.
+             */
+            tax_code: string;
+        };
+        /**
+         * BillOut
+         * @description Eine gebuchte Lieferantenrechnung am Beleg.
+         */
+        BillOut: {
+            /** Id */
+            id: number;
+            /** Number */
+            number?: string | null;
+            /** Journal No */
+            journal_no: number;
+            /**
+             * Doc Date
+             * Format: date
+             */
+            doc_date: string;
+            /** Due On */
+            due_on?: string | null;
+            /** Gross */
+            gross: string;
+            /** Open */
+            open: string;
+            /** State */
+            state: string;
+            /** Document Object Id */
+            document_object_id?: number | null;
+            /** Reason */
+            reason?: string | null;
+            /** Rate Line */
+            rate_line?: string | null;
+        };
+        /**
+         * BillPreviewOut
+         * @description Die Vorschau einer Lieferantenrechnung – nichts gespeichert.
+         */
+        BillPreviewOut: {
+            /** Rows */
+            rows: components["schemas"]["BillRowOut"][];
+            /** Net */
+            net: string;
+            /** Tax */
+            tax: string;
+            /** Gross */
+            gross: string;
+            /** Currency */
+            currency: string;
+            /**
+             * Hints
+             * @description Hinweise: gedruckte MWST weicht ab, Total weicht vom gelesenen Gesamtbetrag ab.
+             */
+            hints?: string[];
+            /**
+             * Due On
+             * Format: date
+             */
+            due_on: string;
+            /** Rate Line */
+            rate_line?: string | null;
+            /**
+             * Chf
+             * @description In Fremdwährung: das Total in Franken.
+             */
+            chf?: string | null;
+        };
+        /**
+         * BillReadOut
+         * @description Was von einem Dokument «Lieferantenrechnung» gelesen ist – die Vorbelegung des Dialogs.
+         */
+        BillReadOut: {
+            /** Reference */
+            reference?: string | null;
+            /** Billed On */
+            billed_on?: string | null;
+            /** Due On */
+            due_on?: string | null;
+            /** Amount */
+            amount?: string | null;
+            /** Currency */
+            currency?: string | null;
+            /** Party Uid */
+            party_uid?: string | null;
+            /** Iban */
+            iban?: string | null;
+            /** Net Normal */
+            net_normal?: string | null;
+            /** Tax Normal */
+            tax_normal?: string | null;
+            /** Net Reduced */
+            net_reduced?: string | null;
+            /** Tax Reduced */
+            tax_reduced?: string | null;
+            /** Net Lodging */
+            net_lodging?: string | null;
+            /** Tax Lodging */
+            tax_lodging?: string | null;
+            /** Net None */
+            net_none?: string | null;
+        };
+        /** BillRowOut */
+        BillRowOut: {
+            /** Code */
+            code: string;
+            /** Rate */
+            rate: string;
+            /** Word */
+            word: string;
+            /** Net */
+            net: string;
+            /** Tax */
+            tax: string;
+            /** Gross */
+            gross: string;
+        };
+        /**
+         * BillTaxIn
+         * @description Die MWST eines Satzes, wie sie auf der Rechnung gedruckt ist.
+         */
+        BillTaxIn: {
+            /**
+             * Code
+             * @description Der Satz: `normal` (Normalsatz), `reduced` (Reduziert), `lodging` (Beherbergung), `none` (Ohne MWST) – zu ihm gibt es eine Position.
+             */
+            code: string;
+            /**
+             * Tax
+             * @description Die MWST dieses Satzes, wie gedruckt («32.00»). Weicht sie um mehr als 0.05 von der gerechneten ab, kommt ein Hinweis – gebucht wird, was gedruckt ist. Zu `none` nur 0.
+             */
+            tax: string;
+        };
         /** Body_add_file_api_v1_erp_assistant_files_post */
         Body_add_file_api_v1_erp_assistant_files_post: {
             /** Files */
@@ -4521,6 +4939,63 @@ export interface components {
             note?: string | null;
         };
         /**
+         * CompanyBillIn
+         * @description **Eine Lieferantenrechnung an der Gesellschaft buchen** – Kosten ohne Auftrag, mit Kostenart.
+         */
+        CompanyBillIn: {
+            /**
+             * Document
+             * @description Die Objektnummer des Dokuments «Lieferantenrechnung» – abgelegt, nicht gelöscht, noch nicht gebucht. Liegt es erst im Vorschlag «Dokument ablegen» bereit, dessen Nummer als `{"$handgriff": n}`.
+             */
+            document?: number | null;
+            /**
+             * Party
+             * @description Die Objektnummer des Lieferanten – eine fremde Firma (zuerst über ihre MWST-Nummer suchen) oder eine Person; nie eine unserer Gesellschaften.
+             */
+            party?: number | null;
+            /**
+             * Number
+             * @description Die Nummer der Rechnung, wie der Lieferant sie druckt (höchstens 60 Zeichen) – je Lieferant nur einmal (sonst 409 `duplicate`).
+             */
+            number: string;
+            /**
+             * Day
+             * @description Das Datum der Rechnung (Steuerpunkt), nicht in der Zukunft.
+             */
+            day?: string | null;
+            /**
+             * Due On
+             * @description Fällig am – wie auf der Rechnung; leer = Datum + 30 Tage.
+             */
+            due_on?: string | null;
+            /**
+             * Currency
+             * @description Die Währung der Rechnung (ISO, z. B. CHF, EUR, USD). In Fremdwährung gilt der Monatskurs des Rechnungsdatums – fehlt er, 409 `rate`.
+             * @default CHF
+             */
+            currency: string;
+            /**
+             * Lines
+             * @description Die Positionen (mindestens eine).
+             */
+            lines?: components["schemas"]["BillLineIn"][];
+            /**
+             * Taxes
+             * @description Die gedruckte MWST je Satz; ein Satz ohne Eintrag wird gerechnet.
+             */
+            taxes?: components["schemas"]["BillTaxIn"][];
+            /**
+             * Reason
+             * @description Der Grund – Pflicht, wenn die Summe unter 0 ist (Gutschrift des Lieferanten: Rücksendung, Preisnachlass).
+             */
+            reason?: string | null;
+            /**
+             * Cost Kind
+             * @description Wofür das Geld ging: `material` (Material und Waren), `subcontract` (Fremdarbeiten), `rent` (Miete und Nebenkosten), `repair` (Unterhalt und Reparaturen), `leasing` (Leasing), `vehicle` (Fahrzeuge), `insurance` (Versicherungen und Gebühren), `energy` (Energie und Entsorgung), `office` (Büro und Kommunikation), `it` (Informatik und Software), `advice` (Treuhand und Beratung), `marketing` (Werbung), `staff_other` (Weiterbildung und Personal), `asset` (Anschaffung (Anlage)), `other` (Übriges).
+             */
+            cost_kind?: string | null;
+        };
+        /**
          * CompanyCreate
          * @description Neue **Firma** anlegen: Name und Rechtsform (die Rechtsperson), die UID freiwillig.
          *     Alles Weitere wird danach am Datensatz gepflegt. ``is_own`` setzt nur ein Admin.
@@ -4548,6 +5023,23 @@ export interface components {
              * @default false
              */
             is_own: boolean;
+        };
+        /**
+         * CompanyExpensesOut
+         * @description Der Teil «Ausgaben» an der Gesellschaft – je Kostenart.
+         */
+        CompanyExpensesOut: {
+            /** Company */
+            company: number;
+            /** Kinds */
+            kinds: components["schemas"]["CostKindOut"][];
+            /** Documents */
+            documents: components["schemas"]["OpenBillDocOut"][];
+            /**
+             * May Book
+             * @default false
+             */
+            may_book: boolean;
         };
         /**
          * CompanyPerson
@@ -5023,6 +5515,17 @@ export interface components {
             /** Closing Vacation */
             closing_vacation?: number | null;
         };
+        /** CostKindOut */
+        CostKindOut: {
+            /** Kind */
+            kind: string;
+            /** Word */
+            word: string;
+            /** Hint */
+            hint?: string | null;
+            /** Vouchers */
+            vouchers: components["schemas"]["ExpenseVoucherOut"][];
+        };
         /**
          * CreditIn
          * @description **Eine Gutschrift** zu genau einer gestellten Rechnung des Auftrags (R60).
@@ -5243,6 +5746,11 @@ export interface components {
             locked: boolean;
             /** Lock */
             lock?: number[] | null;
+            /**
+             * Stamp
+             * @description Was ein Modul über das Dokument sagt, ohne Handlung – an einer Lieferantenrechnung «gebucht | Journal 17» bzw. «noch nicht gebucht – am Auftrag …» (`documents.STAMPS`).
+             */
+            stamp?: string | null;
             /** File Url */
             file_url?: string | null;
             /** Filename */
@@ -5724,6 +6232,67 @@ export interface components {
             day?: string | null;
         };
         /**
+         * ExpenseVoucherOut
+         * @description Ein Lieferant an einem Ort (Auftrag bzw. Gesellschaft und Kostenart).
+         */
+        ExpenseVoucherOut: {
+            /** Voucher */
+            voucher: number;
+            party: components["schemas"]["PartyOut"];
+            /** Cost Kind */
+            cost_kind?: string | null;
+            /** Cost Word */
+            cost_word?: string | null;
+            /** Currency */
+            currency: string;
+            /** Open */
+            open: string;
+            /** Paid */
+            paid: string;
+            /** State */
+            state: string;
+            /** State Word */
+            state_word: string;
+            /** Due On */
+            due_on?: string | null;
+            /** Bills */
+            bills: components["schemas"]["BillOut"][];
+            /** Events */
+            events: components["schemas"]["EventOut"][];
+            /**
+             * May Pay
+             * @default false
+             */
+            may_pay: boolean;
+            /** Pay Amount */
+            pay_amount?: string | null;
+            /**
+             * May Write Off
+             * @default false
+             */
+            may_write_off: boolean;
+            /**
+             * May Keep
+             * @default false
+             */
+            may_keep: boolean;
+        };
+        /**
+         * ExpensesOut
+         * @description Der Teil «Ausgaben» an einem Auftrag.
+         */
+        ExpensesOut: {
+            /** Vouchers */
+            vouchers?: components["schemas"]["ExpenseVoucherOut"][];
+            /** Documents */
+            documents?: components["schemas"]["OpenBillDocOut"][];
+            /**
+             * May Book
+             * @default false
+             */
+            may_book: boolean;
+        };
+        /**
          * FeeIn
          * @description **Die Rechnung «Stornogebühr»** beim Storno – eine Zeile.
          */
@@ -5800,6 +6369,11 @@ export interface components {
             locked: boolean;
             /** Lock */
             lock?: number[] | null;
+            /**
+             * Stamp
+             * @description Was ein Modul über das Dokument sagt, ohne Handlung – an einer Lieferantenrechnung «gebucht | Journal 17» bzw. «noch nicht gebucht – am Auftrag …» (`documents.STAMPS`).
+             */
+            stamp?: string | null;
             /** File Url */
             file_url?: string | null;
             /** Filename */
@@ -7362,6 +7936,8 @@ export interface components {
              * @description Der Hauptknopf: 'offer' · 'accept' · 'deposit' · 'invoice'; leer = keiner.
              */
             next?: string | null;
+            /** @description E6-1: der Teil «Ausgaben» – je Lieferant der Saldo, Lieferantenrechnungen, die auf das Buchen warten. */
+            expenses?: components["schemas"]["ExpensesOut"] | null;
         };
         /**
          * MySignature
@@ -7713,6 +8289,22 @@ export interface components {
             /** At */
             at?: string | null;
         };
+        /**
+         * OpenBillDocOut
+         * @description Ein Dokument «Lieferantenrechnung», das hier auf das Buchen wartet.
+         */
+        OpenBillDocOut: {
+            /** Object Id */
+            object_id: number;
+            /** Name */
+            name: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            read: components["schemas"]["BillReadOut"];
+        };
         /** OpenItemOut */
         OpenItemOut: {
             /** Voucher */
@@ -7928,6 +8520,22 @@ export interface components {
              * @description Bestellt die Person für ihre Firma (true) oder privat (false)? Nur mit Firma wählbar; änderbar, solange kein Papier (Offerte, Rechnung, Quittung) freigegeben ist.
              */
             business?: boolean | null;
+        };
+        /**
+         * OutReverseIn
+         * @description **Gegenbuchen** an einem Ausgabe-Beleg – eine falsch erfasste Zahlung, Ausbuchung oder Überzahlung.
+         */
+        OutReverseIn: {
+            /**
+             * Event
+             * @description Die Nummer des Geldereignisses (aus `events`), das aufgehoben wird.
+             */
+            event: number;
+            /**
+             * Reason
+             * @description Was war falsch? (Pflicht)
+             */
+            reason: string;
         };
         /**
          * OvertimeOut
@@ -8265,6 +8873,50 @@ export interface components {
              * @enum {string}
              */
             state: "paid" | "pending" | "open";
+        };
+        /** PayableOut */
+        PayableOut: {
+            /** Voucher */
+            voucher: number;
+            /** Bill */
+            bill: number;
+            /** Number */
+            number?: string | null;
+            /** Place */
+            place: number;
+            party: components["schemas"]["PartyOut"];
+            /**
+             * Doc Date
+             * Format: date
+             */
+            doc_date: string;
+            /**
+             * Due On
+             * Format: date
+             */
+            due_on: string;
+            /** Overdue */
+            overdue: boolean;
+            /** Open */
+            open: string;
+            /** Currency */
+            currency: string;
+            /** Document Object Id */
+            document_object_id?: number | null;
+        };
+        /**
+         * PayablesOut
+         * @description Offene Lieferantenrechnungen einer Gesellschaft – fällige zuerst, in Seiten.
+         */
+        PayablesOut: {
+            /** Company */
+            company: number;
+            /** Items */
+            items: components["schemas"]["PayableOut"][];
+            /** Sums */
+            sums: components["schemas"]["OpenSumOut"][];
+            /** Next */
+            next?: string | null;
         };
         /**
          * PaymentIn
@@ -15842,6 +16494,350 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    order_bill_preview_api_v1_erp_orders__object_id__money_bills_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillPreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    order_bill_book_api_v1_erp_orders__object_id__money_bills_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    company_bill_preview_api_v1_erp_companies__object_id__money_bills_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanyBillIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillPreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    company_bill_book_api_v1_erp_companies__object_id__money_bills_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanyBillIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyExpensesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    company_expenses_api_v1_erp_companies__object_id__money_expenses_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyExpensesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    company_payables_api_v1_erp_companies__object_id__payables_get: {
+        parameters: {
+            query?: {
+                after?: string | null;
+            };
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayablesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    out_payment_api_v1_erp_money_vouchers__voucher_id__payments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                voucher_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseVoucherOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    out_write_off_api_v1_erp_money_vouchers__voucher_id__writeoff_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                voucher_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WriteOffIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseVoucherOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    out_keep_api_v1_erp_money_vouchers__voucher_id__keep_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                voucher_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeepIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseVoucherOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    out_reverse_api_v1_erp_money_vouchers__voucher_id__reverse_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                voucher_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OutReverseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseVoucherOut"];
                 };
             };
             /** @description Validation Error */
