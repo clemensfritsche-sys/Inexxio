@@ -161,7 +161,7 @@ def test_every_record_the_search_finds_opens(db):
     Datensatz war für die KI «nicht gefunden»."""
     from tests.factories import new_firm
     firm, lea = new_firm(db, "Offen AG"), new_person(db)
-    assert set(ai_tools.ROUTES) == {"user", "organization", "template", "order", "article"}
+    assert set(ai_tools.ROUTES) == {"user", "organization", "template", "order", "article", "piece"}
     from app.services import articles
     konsole = articles.create(db, new_person(db, "admin"), "Konsole")
     for oid in (firm.object_id, lea.object_id, konsole.object_id):

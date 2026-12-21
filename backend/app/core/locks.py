@@ -30,6 +30,7 @@ SPAM = 5053             # «über diese aussortierte Anfrage wird entschieden» 
 PAYROLL = 5054          # Lohnlauf einer Gesellschaft: Freigabe und Zahlungsdatei (``services/payroll``)
 JOURNAL = 5055          # Journal einer Gesellschaft: die nächste Journalnummer, lückenlos (``services/journal``)
 VERSION = 5056          # eine Sache bekommt ihre nächste Fassung (``services/versions``)
+PIECE = 5057            # die Stücke eines Artikels: Eingang gegen die Belegzeile, Ort ohne Zyklus (``services/pieces``)
 # ─── Einzelne Schlüssel (ein Schlüssel; überschneiden sich nie mit den Räumen) ─────────
 STARTUP = 778_899_001   # der Start (``main``): Trigger einer nach dem anderen
 SEAL = 778_899_003      # das Siegel des Logs (im SQL von ``domain/log``)

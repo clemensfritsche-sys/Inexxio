@@ -1,4 +1,4 @@
-import { Users, Building2, FileText, Workflow, ClipboardList, Package } from 'lucide-react';
+import { Users, Building2, FileText, Workflow, ClipboardList, Package, Box } from 'lucide-react';
 import type { ElementType } from 'react';
 import type { ErpRecordType } from '@/types';
 
@@ -27,6 +27,8 @@ export const TYPE_META: Record<ErpRecordType, TypeMeta> = {
   order:            { label: 'Auftrag',     icon: ClipboardList, bg: 'var(--type-order-bg)',    fg: 'var(--type-order)' },
   // Neubau E8: was wir bauen, kaufen oder nutzen – mit Fassungen.
   article:          { label: 'Artikel',     icon: Package,       bg: 'var(--type-article-bg)',  fg: 'var(--type-article)' },
+  // Neubau E9: ein Ding mit eigener Nummer – kein Eintrag im Feed, erreicht über Artikel, Auftrag und Scan.
+  piece:            { label: 'Stück',       icon: Box,           bg: 'var(--type-piece-bg)',    fg: 'var(--type-piece)' },
 };
 
 /**

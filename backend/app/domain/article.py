@@ -47,7 +47,7 @@ INTERCHANGE = {"yes": "Ja", "no": "Nein"}
 PREVIOUS = {"use_up": "Aufbrauchen", "blocked": "Gesperrt"}
 #: Der Zustand einer Fassung (abgeleitet, ``states``).
 STATES = {"valid": "gültig", "waiting": "wartet auf zweite Person", "use_up": "aufbrauchen",
-          "blocked": "gesperrt", "skipped": "nie gültig"}
+          "used_up": "aufgebraucht", "blocked": "gesperrt", "skipped": "nie gültig"}
 
 #: Die Teile des Inhalts in der Reihenfolge der Oberfläche – mit ihrem Wort (Vergleich, Lücken).
 FIELDS: dict[str, str] = {
@@ -290,7 +290,7 @@ class Seen:
 
 @dataclass(frozen=True)
 class State:
-    state: str                         # valid · waiting · use_up · blocked · skipped
+    state: str                         # valid · waiting · use_up · used_up · blocked · skipped
     until: Optional[date] = None       # bei use_up
 
 
@@ -303,10 +303,13 @@ def counts(nr: str, v: Seen) -> bool:
     return gates.check("T9", nr, _second(v), v.confirmed) is None
 
 
-def states(nr: str, versions: list[Seen], today: date) -> dict[int, State]:
+def states(nr: str, versions: list[Seen], today: date,
+           free: Optional[dict[int, Any]] = None) -> dict[int, State]:
     """►►► **Der Zustand jeder Fassung** – abgeleitet, nie gespeichert. ◄◄◄ Gültig ist die jüngste, die keine zweite
     Person braucht oder bestätigt ist (T9). Eine ältere gültige trägt, was ihre Nachfolgerin sagt: aufbrauchen bis
-    (ohne Tag, bis kein Stück mehr da ist; mit Tag spätestens bis dahin, danach gesperrt) oder gesperrt. Eine, die nie galt, ist «wartet» (jünger als die gültige) oder «nie
+    (ohne Tag, bis kein Stück mehr da ist; mit Tag spätestens bis dahin, danach gesperrt) oder gesperrt. «Kein Stück
+    mehr da» heisst: kein Stück dieser Fassung ist frei bei uns (``free``: Fassung → Inhalt, E9) – dann
+    «aufgebraucht»; ohne ``free`` weiss die Ableitung nichts über Stücke. Eine, die nie galt, ist «wartet» (jünger als die gültige) oder «nie
     gültig» (abgelöst, bevor jemand bestätigte)."""
     ordered = sorted(versions, key=lambda v: v.n)
     chain = [v for v in ordered if counts(f"{nr}-{v.n}", v)]
@@ -322,7 +325,8 @@ def states(nr: str, versions: list[Seen], today: date) -> dict[int, State]:
             ch = nxt.content.get("change") or {}
             until = date.fromisoformat(ch["use_up_until"]) if ch.get("use_up_until") else None
             if ch.get("previous") == "use_up" and (until is None or until >= today):
-                out[v.n] = State("use_up", until)
+                empty = free is not None and not free.get(v.n)
+                out[v.n] = State("used_up") if empty else State("use_up", until)
             else:
                 out[v.n] = State("blocked")
     return out

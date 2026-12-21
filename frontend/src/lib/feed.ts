@@ -29,7 +29,7 @@ type FeedList = (typeof FEED_LISTS)[number];
 /** Die Bereiche der Detailansichten – je einer ist das erste Glied ihrer Schlüssel. */
 export const DETAILS = ['document', 'documentsOf', 'history', 'senders', 'mailboxes',
   'newsletter', 'access', 'company', 'pins', 'talks', 'recordings', 'time', 'catalog', 'siteStats',
-  'held', 'pay', 'template', 'order', 'article'] as const;
+  'held', 'pay', 'template', 'order', 'article', 'piece'] as const;
 export type Detail = (typeof DETAILS)[number];
 type Area = FeedList | Detail;
 const AREAS: readonly Area[] = [...FEED_LISTS, ...DETAILS];
@@ -116,6 +116,11 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   // Neubau E8: Prüfen speichert nichts; eine Fassung kann einen neuen Artikel anlegen (R20), «STEP holen» ein
   // Dokument am Artikel.
   ['erp/articles/*/check', []],
+  // Neubau E9: Stücke entstehen am Artikel (Bestand, «zu tun» Nachbestellen), ziehen um, werden gesperrt,
+  // verschrottet (ein Papier für die zweite Person) und stecken in Aufträgen.
+  ['erp/articles/*/pieces', ['article', 'piece', 'order', 'todo', 'documents', 'documentsOf', ...LOGGED]],
+  ['erp/pieces', ['article', 'piece', 'order', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
+  ['erp/orders/*/pieces', ['article', 'piece', 'order', 'todo', ...LOGGED]],
   ['erp/articles', ['articles', 'article', 'documents', 'documentsOf', ...LOGGED]],
   // Rechnung stellen legt das Papier als Dokument am Auftrag an.
   ['erp/orders/*/invoice', ['orders', 'order', 'documents', 'documentsOf', 'document', ...LOGGED]],

@@ -1,0 +1,200 @@
+'use client';
+
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowRightLeft, Ban, FileSignature, Printer, Trash2, Unlock } from 'lucide-react';
+import { api } from '@/lib/api';
+import { qk } from '@/lib/queries';
+import { useAction } from '@/lib/use-action';
+import { printHtml } from '@/lib/print-paper';
+import { PIECE_WORDS, lookup } from '@/lib/vocab';
+import { SEP } from '@/lib/words';
+import { NOTHING, formatWhen } from '@/lib/when';
+import { formatAmount } from '@/lib/utils';
+import { Card, DetailBody, DetailHeader, ReadField, RecordPane } from '@/components/erp/detail-frame';
+import { DocumentField } from '@/components/erp/document-field';
+import { GateLock } from '@/components/erp/gate-lock';
+import { HistoryCard } from '@/components/erp/history';
+import { ErrorText, Quiet } from '@/components/erp/hints';
+import { ObjId } from '@/components/erp/obj-id';
+import { ObjectSelect } from '@/components/erp/object-select';
+import { DetailSkeleton } from '@/components/erp/skeleton';
+import { ActionButton, ACT_H, Steady } from '@/components/erp/ui/action';
+import { Field } from '@/components/form/field';
+import { findHolder, pieceStatus } from './piece-ui';
+import type { Piece } from '@/types';
+
+/**
+ * ►►► **Ein Stück** – ein Ding mit eigener Nummer (Neubau E9, Zielbild Teil 4): was es ist (Artikel, Fassung, Inhalt,
+ * Los), woher (Lieferant, Kunde, gefunden), was es kostete (Einstand), wo es ist (die Kette der Halter) – und was man
+ * mit ihm tun kann: umlagern, sperren, verschrotten (ab einem Verlust mit der zweiten Person, T12). ◄◄◄
+ */
+export function PieceDetail({ objectId, onBack }: { objectId: number; onBack: () => void }) {
+  const query = useQuery({
+    queryKey: qk.piece(objectId),
+    queryFn: ({ signal }) => api.piece(objectId, { signal }),
+    meta: { what: 'Stück' },
+  });
+  if (!query.data) {
+    return query.error
+      ? <div className="flex-1 flex items-center justify-center text-sm" style={{ color: 'var(--danger)' }}>{query.error.message}</div>
+      : <DetailSkeleton />;
+  }
+  return <PiecePage key={objectId} piece={query.data} onBack={onBack} />;
+}
+
+function PiecePage({ piece, onBack }: { piece: Piece; onBack: () => void }) {
+  const qc = useQueryClient();
+  const put = (p: Piece) => qc.setQueryData(qk.piece(p.object_id), p);
+  const label = useAction('Etikett nicht gedruckt.');
+  return (
+    <div className="flex-1 flex flex-col min-h-0">
+      <DetailHeader type="piece" title={piece.name} objectId={piece.object_id} onBack={onBack}
+        status={pieceStatus(piece.state)}
+        actions={(
+          <Steady>
+            <ActionButton icon={Printer} label="Etikett" disabled={label.busy}
+              onClick={() => void label.run(async () => printHtml(await api.pieceLabel(piece.object_id)))} />
+          </Steady>
+        )} />
+      <RecordPane>
+        <DetailBody>
+          {label.error && <ErrorText msg={label.error} />}
+          <Card title="Stück" jump>
+            <Facts piece={piece} />
+          </Card>
+          <Card title="Ort" jump info="Wo das Stück liegt – der direkte Halter, bis zur Person oder Firma. Ein Lagerplatz ist selbst ein Stück.">
+            <Place piece={piece} onChanged={put} />
+          </Card>
+          {(piece.may_block || piece.may_unblock || piece.may_scrap || piece.scrap_problem || piece.mark_reason) && (
+            <Card title="Sperren und verschrotten" jump>
+              <Marks piece={piece} onChanged={put} />
+            </Card>
+          )}
+          <HistoryCard objectId={piece.object_id} />
+        </DetailBody>
+      </RecordPane>
+    </div>
+  );
+}
+
+/** Was es ist und woher – nur gelesen; das Zeugnis als Dokument im Feld `piece.certificate`. */
+function Facts({ piece }: { piece: Piece }) {
+  const origin = lookup(PIECE_WORDS.origin, piece.origin) ?? piece.origin;
+  const w = formatWhen(piece.created_at);
+  return (
+    <div className="kt-grid2">
+      <ReadField label="Artikel" value={<span><ObjId value={piece.article.object_id} /> {piece.article.name}</span>} />
+      <ReadField label="Fassung" value={piece.version_nr} mono
+        autoHint="Nach dieser Fassung entstand das Stück – sie bleibt seine (R25)." />
+      <ReadField label="Inhalt" value={String(Number(piece.content))} unit={piece.unit} mono />
+      <ReadField label="Los / Charge-Nr." value={piece.lot ?? NOTHING} />
+      <ReadField label="Herkunft" value={[origin, piece.reason].filter(Boolean).join(SEP)} />
+      <ReadField label={piece.origin === 'customer' ? 'Kunde' : 'Lieferant'}
+        value={piece.party ? <span><ObjId value={piece.party.object_id} /> {piece.party.name}</span> : NOTHING} />
+      <ReadField label="Gehört" value={piece.owner?.name ?? NOTHING}
+        autoHint="Ein Stück vom Kunden bleibt seins, auch bei uns (R15) – es zählt nie zum Bestand." />
+      <ReadField label="Eingang" value={<span data-tip={w.title}>{w.text}</span>} />
+      <ReadField label="Einstand" value={piece.cost == null ? 'Ohne Preis' : `CHF ${formatAmount(piece.cost)}`} mono
+        autoHint={piece.line ? `Aus der Belegzeile: ${piece.line}` : 'Ohne Belegzeile einer Lieferantenrechnung – kein Einstand.'} />
+      {piece.order && (
+        <ReadField label="Im Auftrag" value={<span><ObjId value={piece.order.object_id} /> {piece.order.name}</span>} />
+      )}
+      <DocumentField value={piece.certificate?.object_id ?? null} label="Zeugnis" field="Zeugnis"
+        required={piece.needs_certificate} seed={{ art: 'Zeugnis' }}
+        target={{ object_id: piece.object_id, field: 'piece.certificate', extra: {}, label: 'Stück' }} />
+    </div>
+  );
+}
+
+/** **Der Ort**: die Kette der Halter, darunter «Umlagern» – ein Lagerplatz (Stück), eine Person oder Firma. */
+function Place({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => void }) {
+  const [to, setTo] = useState<number | null>(null);
+  const { busy, error, run } = useAction('Nicht umgelagert.');
+  const final = piece.state === 'scrapped';
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {piece.chain.length ? (
+        <div style={{ fontSize: 13, color: 'var(--fg-2)', display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'baseline' }}>
+          {piece.chain.map((h, i) => (
+            <span key={h.object_id} style={{ display: 'inline-flex', gap: 6, alignItems: 'baseline' }}>
+              {i > 0 && <span style={{ color: 'var(--fg-4)' }}>in</span>}
+              <ObjId value={h.object_id} /> <span style={{ color: 'var(--fg-1)' }}>{h.name}</span>
+            </span>
+          ))}
+        </div>
+      ) : <Quiet>Noch an keinem Ort.</Quiet>}
+      {!final && (
+        <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+          <div style={{ flex: '1 1 260px', minWidth: 0 }}>
+            <ObjectSelect label="Umlagern nach" value={to} onChange={(id) => setTo(id)} find={findHolder} kind="object"
+              placeholder="Lagerplatz, Person oder Firma – Nummer oder Name" scanLabel="Ort" />
+          </div>
+          <Steady>
+            <ActionButton icon={ArrowRightLeft} label="Umlagern" tone="primary" height={ACT_H.main}
+              disabled={busy || to == null}
+              onClick={() => void run(async () => { onChanged(await api.movePiece(piece.object_id, { holder: to as number, scanned: false })); setTo(null); })} />
+          </Steady>
+        </div>
+      )}
+      {error && <ErrorText msg={error} />}
+    </div>
+  );
+}
+
+/**
+ * **Sperren, Sperre aufheben, verschrotten** – je mit Grund. Verschrotten ist endgültig (R7); ab einem Verlust über der
+ * Grenze braucht es die zweite Person (T12, wie beim Lohn): der Auftrag zum Verschrotten als Papier, das sie
+ * unterschreibt – bis dahin steht der Satz des Servers statt des Knopfs.
+ */
+function Marks({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => void }) {
+  const [reason, setReason] = useState('');
+  const act = useAction('Nicht gespeichert.');
+  const go = (fn: (why: string) => Promise<Piece>) =>
+    void act.run(async () => { onChanged(await fn(reason.trim())); setReason(''); });
+  const paper = () => void act.run(async () => {
+    await api.scrapPaper(piece.object_id, reason.trim());
+    onChanged(await api.piece(piece.object_id));
+  });
+  const final = piece.state === 'scrapped';
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {piece.mark_reason && (
+        <div style={{ fontSize: 13, color: 'var(--fg-2)' }}>
+          {final ? 'Verschrottet' : 'Gesperrt'}: {piece.mark_reason}
+        </div>
+      )}
+      {piece.paper && (
+        <div style={{ fontSize: 13, color: 'var(--fg-2)' }}>
+          Auftrag zum Verschrotten <ObjId value={piece.paper.object_id} />
+          {SEP}{PAPER_WORDS[piece.paper_state] ?? piece.paper_state}
+        </div>
+      )}
+      {!final && (
+        <>
+          <Field name="reason" label="Grund" value={reason} onChange={setReason} maxLength={500}
+            info="Pflicht – steht am Stück und im Verlauf." />
+          <Steady>
+            <div className="ix-actions" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {piece.may_block && <ActionButton icon={Ban} label="Sperren" height={ACT_H.inline}
+                disabled={act.busy || !reason.trim()} onClick={() => go((r) => api.blockPiece(piece.object_id, r))} />}
+              {piece.may_unblock && <ActionButton icon={Unlock} label="Sperre aufheben" height={ACT_H.inline}
+                disabled={act.busy || !reason.trim()} onClick={() => go((r) => api.unblockPiece(piece.object_id, r))} />}
+              {piece.may_paper && <ActionButton icon={FileSignature} label="Auftrag zum Verschrotten erstellen"
+                height={ACT_H.inline} disabled={act.busy || !reason.trim()} onClick={paper} />}
+              {piece.may_scrap && <ActionButton icon={Trash2} label="Verschrotten" tone="danger" height={ACT_H.inline}
+                tip="Endgültig – danach ändert sich am Stück nichts mehr."
+                disabled={act.busy || !reason.trim()} onClick={() => go((r) => api.scrapPiece(piece.object_id, r))} />}
+            </div>
+          </Steady>
+          {!piece.may_scrap && piece.scrap_problem && <GateLock sentence={piece.scrap_problem} />}
+        </>
+      )}
+      {act.error && <ErrorText msg={act.error} />}
+    </div>
+  );
+}
+
+const PAPER_WORDS: Record<string, string> = {
+  none: NOTHING, waiting: 'wartet auf die Unterschrift', signed: 'unterschrieben', declined: 'abgelehnt',
+};

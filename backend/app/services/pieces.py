@@ -1,0 +1,720 @@
+"""►►► **Das Stück – EINE Stelle** (Neubau E9, ``domain/piece``; Zielbild R2, R6–R8, R12–R15, R17, R18, R25, R27; T12). ◄◄◄
+
+* **Entstehen** (``receive``): heute am Artikel – Eingang vom Lieferanten (Los und Zeugnis nach Rückverfolgung, die
+  Belegzeile für den Einstand, sonst «ohne Preis»), vom Kunden, gefunden (mit Grund, etwa «Anfangsbestand»). Dieselbe
+  Stelle ruft später der Start einer Vorlage (E10, Inhaber 21.12.2026: «am Artikel jetzt, über den Auftrag später»).
+* **Ort** (``move``): ein Halter – Stück (Lagerfach), Person, Firma; ohne Zyklus, unter ``locks.PIECE``.
+* **Sperre** (``block`` · ``unblock``) und **Verschrotten** (``scrap``, endgültig – auch der Trigger der Migration 234);
+  ab CHF 500 oder ohne Preis zu zweit (T12) – mit derselben zweiten Person wie für Zahlungsdateien
+  (``pay_journal.checker_of``) und einem Papier, das sie unterschreibt (``scrap_paper``).
+* **Im Auftrag** (``grip`` · ``let_go``): höchstens ein laufender (R8); ein gesperrtes greifen verlangt einen Grund
+  und hebt die Sperre auf (R17).
+* **Lesen** – eine Lesestelle (``facts_of``): die Ketten der Halter in wenigen Abfragen für alle Stücke (nie je Stück),
+  daraus Zustand und «frei bei uns» (``domain/piece``).
+"""
+
+from __future__ import annotations
+
+import html
+from collections import defaultdict
+from dataclasses import dataclass, replace
+from decimal import Decimal
+from typing import Any, Iterable, Optional
+
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from ..core import clock, locks
+from ..domain import competences as comp
+from ..domain import piece as dp
+from ..domain import gates, policy
+from ..domain.errors import Conflict, Invalid, NotFound
+from ..domain.number import decimal as decimal_of
+from ..models import (Article, CompanySettings, Document, DocumentRef, Order, OrderPiece, Piece, PieceMark, PieceMove,
+                      UserProfile, Version, Voucher, VoucherLine)
+from . import articles, documents, objects, record_labels, sites, versions
+
+CERTIFICATE_FIELD = "piece.certificate"
+SCRAP_FIELD = "piece.scrap"
+SCRAP_ART = "Auftrag zum Verschrotten"
+COUNT_MAX = 500
+LOT_MAX = 100
+#: Wie tief eine Kette höchstens geht (Lagerfach im Gestell in der Halle …) – darüber stimmt etwas nicht.
+DEPTH_MAX = 20
+
+
+# ─── Lesen: EINE Stelle ─────────────────────────────────────────────────────────────────────────────
+
+def get(db: Session, object_id: int) -> Piece:
+    found = db.query(Piece).filter(Piece.object_id == object_id).one_or_none()
+    if found is None:
+        raise NotFound(f"Ein Stück «{objects.obj_nr(object_id)}» gibt es nicht.", field="piece")
+    return found
+
+
+def _latest_holders(db: Session, piece_ids: Iterable[int]) -> dict[int, int]:
+    """Je Stück (``pieces.id``) der Halter jetzt – die jüngste Zeile in ``piece_moves``, eine Abfrage."""
+    ids = list(set(piece_ids))
+    if not ids:
+        return {}
+    rows = db.execute(text("SELECT DISTINCT ON (piece_id) piece_id, holder_object_id FROM piece_moves "
+                           "WHERE piece_id = ANY(:ids) ORDER BY piece_id, id DESC"), {"ids": ids}).all()
+    return {p: h for p, h in rows}
+
+
+def _latest_marks(db: Session, piece_ids: Iterable[int]) -> dict[int, str]:
+    ids = list(set(piece_ids))
+    if not ids:
+        return {}
+    rows = db.execute(text("SELECT DISTINCT ON (piece_id) piece_id, kind FROM piece_marks "
+                           "WHERE piece_id = ANY(:ids) ORDER BY piece_id, id DESC"), {"ids": ids}).all()
+    return {p: k for p, k in rows}
+
+
+def _running(db: Session, piece_ids: Iterable[int]) -> dict[int, OrderPiece]:
+    ids = list(set(piece_ids))
+    if not ids:
+        return {}
+    return {op.piece_id: op for op in db.query(OrderPiece).filter(
+        OrderPiece.piece_id.in_(ids), OrderPiece.released_at.is_(None))}
+
+
+def _assets(db: Session, pieces: Iterable[Piece]) -> dict[int, bool]:
+    """Je Stück: ist sein Artikel (in seiner Fassung, R25) ein Betriebsmittel? Eine Abfrage."""
+    keys = {(p.article_object_id, p.version_n) for p in pieces}
+    if not keys:
+        return {}
+    things = {a for a, _ in keys}
+    rows = db.query(Version.thing_object_id, Version.n, Version.content).filter(
+        Version.thing_object_id.in_(things)).all()
+    asset = {(t, n): bool((c or {}).get("asset")) for t, n, c in rows}
+    return {p.id: asset.get((p.article_object_id, p.version_n), False) for p in pieces}
+
+
+@dataclass
+class _Node:
+    holder: dp.Holder
+    parent: Optional[int]       # der Halter dieses Halters (nur bei einem Stück)
+
+
+def _nodes(db: Session, start: set[int]) -> dict[int, _Node]:
+    """►► **Die Halter und ihre Halter** – Ebene für Ebene, je Ebene eine Handvoll Abfragen (nie je Stück). ◄◄"""
+    out: dict[int, _Node] = {}
+    todo = set(start)
+    for _ in range(DEPTH_MAX):
+        todo -= set(out)
+        if not todo:
+            break
+        kinds = objects.types_of(db, todo)
+        own = {c.object_id for c in db.query(CompanySettings).filter(
+            CompanySettings.object_id.in_([i for i in todo if kinds.get(i) == "organization"]),
+            CompanySettings.is_own.is_(True))}
+        staff = {u.object_id for u in db.query(UserProfile).filter(
+            UserProfile.object_id.in_([i for i in todo if kinds.get(i) == "user"]),
+            UserProfile.role.in_(policy.STAFF_ROLES))}
+        held = db.query(Piece).filter(Piece.object_id.in_([i for i in todo if kinds.get(i) == "piece"])).all()
+        assets = _assets(db, held)
+        parents = _latest_holders(db, [p.id for p in held])
+        by_oid = {p.object_id: p for p in held}
+        nxt: set[int] = set()
+        for oid in todo:
+            kind = kinds.get(oid, "")
+            p = by_oid.get(oid)
+            parent = parents.get(p.id) if p is not None else None
+            out[oid] = _Node(dp.Holder(oid, kind, own=oid in own, place=bool(p and assets.get(p.id)),
+                                       staff=oid in staff), parent)
+            if parent is not None:
+                nxt.add(parent)
+        todo = nxt
+    return out
+
+
+def _chain(nodes: dict[int, _Node], first: Optional[int]) -> tuple[dp.Holder, ...]:
+    out: list[dp.Holder] = []
+    at = first
+    while at is not None and at in nodes and len(out) < DEPTH_MAX:
+        node = nodes[at]
+        if any(h.object_id == at for h in out):
+            break
+        out.append(node.holder)
+        at = node.parent
+    return tuple(out)
+
+
+@dataclass(frozen=True)
+class Seen:
+    """Ein Stück, wie es jetzt dasteht – gelesen an EINER Stelle."""
+
+    piece: Piece
+    facts: dp.Facts
+    holder: Optional[int]
+    order: Optional[OrderPiece]
+
+    @property
+    def state(self) -> str:
+        return dp.state(self.facts)
+
+    @property
+    def free(self) -> bool:
+        return dp.free_at_us(self.facts)
+
+
+def facts_of(db: Session, pieces: list[Piece]) -> dict[int, Seen]:
+    """►►► **Die EINE Lesestelle**: je Stück (``pieces.id``) Halter, Kette, Marke, Auftrag – für alle zusammen. ◄◄◄"""
+    ids = [p.id for p in pieces]
+    holders = _latest_holders(db, ids)
+    marks = _latest_marks(db, ids)
+    running = _running(db, ids)
+    assets = _assets(db, pieces)
+    nodes = _nodes(db, set(holders.values()))
+    return {p.id: Seen(p, dp.Facts(origin=p.origin, asset=assets.get(p.id, False), mark=marks.get(p.id),
+                                   in_order=p.id in running, chain=_chain(nodes, holders.get(p.id))),
+                       holders.get(p.id), running.get(p.id))
+            for p in pieces}
+
+
+def seen(db: Session, found: Piece) -> Seen:
+    return facts_of(db, [found])[found.id]
+
+
+def of_article(db: Session, article_object_id: int) -> list[Piece]:
+    return (db.query(Piece).filter(Piece.article_object_id == article_object_id)
+            .order_by(Piece.id.desc()).all())
+
+
+def free_by_version(db: Session, article_object_id: int) -> dict[int, Decimal]:
+    """Je Fassung der Inhalt der Stücke «frei bei uns» – für «aufbrauchen» (``domain/article.states``)."""
+    out: dict[int, Decimal] = defaultdict(Decimal)
+    for s in facts_of(db, of_article(db, article_object_id)).values():
+        if s.free:
+            out[s.piece.version_n] += s.piece.content
+    return dict(out)
+
+
+def stock(db: Session, article_object_ids: Iterable[int]) -> dict[int, Decimal]:
+    """►► **Bestand = «frei bei uns»** je Artikel – der Inhalt der freien Stücke (R14), für viele Artikel zugleich. ◄◄"""
+    ids = list(set(article_object_ids))
+    out: dict[int, Decimal] = {a: Decimal(0) for a in ids}
+    if not ids:
+        return out
+    rows = db.query(Piece).filter(Piece.article_object_id.in_(ids)).all()
+    for s in facts_of(db, rows).values():
+        if s.free:
+            out[s.piece.article_object_id] += s.piece.content
+    return out
+
+
+# ─── Der Einstand (E6-2) ────────────────────────────────────────────────────────────────────────────
+
+def line_place(db: Session, line_id: int) -> tuple[VoucherLine, Voucher]:
+    line = db.get(VoucherLine, line_id)
+    if line is None:
+        raise NotFound(f"Eine Belegzeile {line_id} gibt es nicht.", field="line")
+    return line, db.get(Voucher, line.voucher_id)
+
+
+def costs(db: Session, pieces: list[Piece]) -> dict[int, Optional[Decimal]]:
+    """►► **Der Einstand je Stück** in CHF – aus seiner Belegzeile (Netto in Franken + Anteil Bezugskosten,
+    ``expenses.landed_of``), sonst ``None`` («ohne Preis»). Je Auftrag einmal gerechnet. ◄◄"""
+    from . import expenses
+    out: dict[int, Optional[Decimal]] = {p.id: None for p in pieces}
+    landed: dict[int, dict[int, Decimal]] = {}
+    units = {p.article_object_id: _unit(db, p) for p in pieces}
+    for p in pieces:
+        if p.voucher_line_id is None:
+            continue
+        line, voucher = line_place(db, p.voucher_line_id)
+        if voucher.order_id is None:
+            continue
+        if voucher.order_id not in landed:
+            order = db.get(Order, voucher.order_id)
+            rows = expenses.landed_of(db, order.object_id)["rows"]
+            landed[voucher.order_id] = {r["line"]: Decimal(str(r["landed"])) for r in rows}
+        out[p.id] = dp.unit_cost(landed[voucher.order_id].get(line.id), line.quantity,
+                                 line.unit == units[p.article_object_id], p.content)
+    return out
+
+
+def _unit(db: Session, p: Piece) -> str:
+    v = versions.by_n(db, p.article_object_id, p.version_n)
+    return str((v.content or {}).get("unit") or "") if v is not None else ""
+
+
+# ─── Entstehen (R12, R25, R27) ──────────────────────────────────────────────────────────────────────
+
+@dataclass(frozen=True)
+class Incoming:
+    """Was ein Eingang braucht – Herkunft, wie viele, je Stück der Inhalt, Fassung, Los, wo."""
+
+    origin: str
+    count: int = 1
+    content: Any = None
+    n: Optional[int] = None
+    lot: Optional[str] = None
+    company: Optional[int] = None
+    party: Optional[int] = None
+    line: Optional[int] = None
+    holder: Optional[int] = None
+    certificate: Optional[int] = None
+    reason: Optional[str] = None
+
+
+def _version_for(db: Session, found: Article, n: Optional[int]) -> Version:
+    """R27: ein Stück entsteht nur nach einer freigegebenen Fassung, die gilt oder noch aufgebraucht wird."""
+    rows = versions.of(db, found.object_id)
+    st = articles.states(db, found, rows)
+    if n is None:
+        v = next((v for v in rows if st[v.n].state == "valid"), None)
+        if v is None:
+            raise Invalid(f"Artikel {objects.obj_nr(found.object_id)} hat noch keine gültige Fassung – zuerst "
+                          f"freigeben.", field="n")
+        return v
+    v = next((v for v in rows if v.n == n), None)
+    if v is None or st[v.n].state in ("waiting", "skipped"):
+        raise Invalid(f"Die Fassung {objects.version_nr(found.object_id, n)} gilt nicht – ein Stück entsteht nur "
+                      f"nach einer freigegebenen Fassung.", field="n")
+    return v
+
+
+def trace_needs(content: dict[str, Any]) -> tuple[bool, bool]:
+    """Was die Rückverfolgung beim Eingang verlangt (R12): (Los, Zeugnis)."""
+    trace = content.get("trace")
+    return trace == "lot", trace == "lot" or (trace == "single" and content.get("safety") is True)
+
+
+def _count(raw: Any) -> int:
+    if isinstance(raw, bool) or not isinstance(raw, int) or not 1 <= raw <= COUNT_MAX:
+        raise Invalid(f"Wie viele Stücke – eine ganze Zahl von 1 bis {COUNT_MAX}.", field="count")
+    return raw
+
+
+def _content(raw: Any) -> Decimal:
+    if raw is None or raw == "":
+        return Decimal(1)
+    try:
+        value = decimal_of(raw)
+    except ValueError:
+        value = None
+    if value is None or value <= 0 or value >= Decimal("1e11"):
+        raise Invalid("Der Inhalt je Stück ist eine Zahl über 0 (in der Einheit des Artikels).", field="content")
+    if value != value.quantize(Decimal("0.001")):
+        raise Invalid("Der Inhalt hat höchstens drei Nachkommastellen.", field="content")
+    return value
+
+
+def _party(db: Session, raw: Optional[int], need: bool, word: str) -> Optional[int]:
+    if raw is None:
+        if need:
+            raise Invalid(f"Von welchem {word}? Eine Person oder Firma.", field="party")
+        return None
+    if objects.resolve_object_type(db, raw) not in ("user", "organization"):
+        raise Invalid(f"«{objects.obj_nr(raw)}» ist keine Person und keine Firma.", field="party")
+    return raw
+
+
+def _check_line(db: Session, inc: Incoming, company: int, unit: str, count: int, content: Decimal) -> None:
+    """Die Belegzeile: Ware einer Lieferantenrechnung dieser Gesellschaft und dieses Lieferanten – nie mehr
+    eingegangen, als sie zählt (gleiche Einheit: der Inhalt; sonst die Stücke)."""
+    from ..domain import money
+    line, voucher = line_place(db, inc.line or 0)
+    if voucher.direction != "out" or line.kind != money.GOODS or not line.is_active or line.money_event_id is None:
+        raise Invalid("Die Belegzeile ist keine Ware einer Lieferantenrechnung.", field="line")
+    if voucher.company_object_id != company or voucher.party_object_id != inc.party:
+        raise Invalid("Die Belegzeile gehört zu einem anderen Lieferanten oder einer anderen Gesellschaft.",
+                      field="line")
+    same = line.unit == unit
+    before = db.query(Piece).filter(Piece.voucher_line_id == line.id).all()
+    taken = sum((p.content for p in before), Decimal(0)) if same else Decimal(len(before))
+    adds = content * count if same else Decimal(count)
+    if taken + adds > line.quantity:
+        left = line.quantity - taken
+        raise Invalid(f"Auf dieser Belegzeile sind noch {left:f} {line.unit} offen – nicht mehr.", field="count")
+
+
+@dataclass(frozen=True)
+class OpenLine:
+    """Eine Ware-Zeile einer gebuchten Lieferantenrechnung, auf der noch etwas eingehen kann."""
+    id: int
+    bill: str
+    text: str
+    quantity: Decimal
+    unit: str
+    left: Decimal
+    same_unit: bool
+
+
+def open_lines(db: Session, found: Article, company: Optional[int], party: int) -> list[OpenLine]:
+    """►► **Woher der Einstand kommt** – die Ware-Zeilen der gebuchten Lieferantenrechnungen dieses Lieferanten an
+    dieser Gesellschaft, auf denen noch etwas offen ist (dieselbe Zählung wie ``_check_line``). Die jüngsten
+    zuerst, höchstens 50. ◄◄"""
+    from ..domain import money
+    from ..models import MoneyEvent
+    firm = company if company is not None else getattr(sites.find_operator(db), "object_id", None)
+    current = articles.valid(db, found)
+    unit = str((current.content or {}).get("unit") or "") if current else ""
+    rows = (db.query(VoucherLine, MoneyEvent.supplier_number)
+            .join(Voucher, Voucher.id == VoucherLine.voucher_id)
+            .join(MoneyEvent, MoneyEvent.id == VoucherLine.money_event_id)
+            .filter(Voucher.direction == "out", Voucher.company_object_id == firm,
+                    Voucher.party_object_id == party, VoucherLine.kind == money.GOODS,
+                    VoucherLine.is_active.is_(True))
+            .order_by(VoucherLine.id.desc()).limit(50).all())
+    ids = [line.id for line, _ in rows]
+    taken: dict[int, list[Decimal]] = {}
+    for line_id, content in (db.query(Piece.voucher_line_id, Piece.content)
+                             .filter(Piece.voucher_line_id.in_(ids)).all() if ids else []):
+        taken.setdefault(line_id, []).append(content)
+    out = []
+    for line, number in rows:
+        same = line.unit == unit
+        used = sum(taken.get(line.id, []), Decimal(0)) if same else Decimal(len(taken.get(line.id, [])))
+        if line.quantity - used > 0:
+            out.append(OpenLine(line.id, number or "", line.text, line.quantity, line.unit, line.quantity - used, same))
+    return out
+
+
+def _incoming_problem(content: dict[str, Any], inc: Incoming) -> Optional[tuple[str, str]]:
+    need_lot, need_cert = trace_needs(content)
+    if inc.origin == "found" and not str(inc.reason or "").strip():
+        return "reason", "Gefunden braucht einen Grund, etwa «Anfangsbestand»."
+    if inc.origin != "supplier":
+        return None
+    if need_lot and not str(inc.lot or "").strip():
+        return "lot", "Der Artikel wird nach Los verfolgt – «Los / Charge-Nr.» des Lieferanten gehört dazu."
+    if need_cert and inc.certificate is None:
+        return "certificate", "Der Artikel verlangt ein Zeugnis zum Eingang – zuerst ablegen."
+    return None
+
+
+def receive(db: Session, actor: UserProfile, found: Article, inc: Incoming) -> list[Piece]:
+    """►►► **Stücke entstehen** – die EINE Schreibstelle (auch für den Start einer Vorlage, E10). ◄◄◄"""
+    if inc.origin not in dp.ORIGINS:
+        raise Invalid(f"Woher? {', '.join(dp.ORIGINS.values())}.", field="origin")
+    count, content = _count(inc.count), _content(inc.content)
+    version = _version_for(db, found, inc.n)
+    vc = dict(version.content or {})
+    operator = sites.find_operator(db) if inc.company is None else None
+    firm = sites.require_own(db, inc.company if inc.company is not None else (operator.object_id if operator else None))
+    party = _party(db, inc.party, inc.origin != "found", "Lieferanten" if inc.origin == "supplier" else "Kunden")
+    lot = str(inc.lot or "").strip() or None
+    if lot is not None and len(lot) > LOT_MAX:
+        raise Invalid(f"«Los / Charge-Nr.» hat höchstens {LOT_MAX} Zeichen.", field="lot")
+    why = _incoming_problem(vc, inc)
+    if why is not None:
+        raise Invalid(why[1], field=why[0])
+    locks.xact(db, locks.PIECE, found.object_id)
+    if inc.line is not None:
+        if inc.origin != "supplier":
+            raise Invalid("Eine Belegzeile gehört nur zu einem Eingang vom Lieferanten.", field="line")
+        _check_line(db, replace(inc, party=party), firm.object_id, str(vc.get("unit") or ""),
+                    count, content)
+    holder = _target(db, inc.holder) if inc.holder is not None else dp.Holder(firm.object_id, "organization", own=True)
+    if inc.certificate is not None:
+        documents.by_object_id(db, inc.certificate)
+    made = []
+    for oid in objects.next_object_ids(db, count, "piece"):
+        p = Piece(object_id=oid, article_object_id=found.object_id, version_n=version.n, content=content, lot=lot,
+                  origin=inc.origin, company_object_id=firm.object_id, party_object_id=party,
+                  voucher_line_id=inc.line, reason=str(inc.reason or "").strip() or None, created_by=actor.id)
+        db.add(p)
+        db.flush()
+        db.add(PieceMove(piece_id=p.id, holder_object_id=holder.object_id, scanned=False, created_by=actor.id))
+        if inc.certificate is not None:
+            documents.set_field(db, document_object_id=inc.certificate, object_id=oid, part=None,
+                                field=CERTIFICATE_FIELD)
+        made.append(p)
+    db.flush()
+    return made
+
+
+# ─── Ort (R13) ──────────────────────────────────────────────────────────────────────────────────────
+
+def _target(db: Session, object_id: int) -> dp.Holder:
+    """Der Halter, wohin ein Stück kommt – ein Stück (nicht verschrottet), eine Person oder eine Firma."""
+    kind = objects.resolve_object_type(db, object_id)
+    if kind not in ("piece", "user", "organization"):
+        raise Invalid(f"«{objects.obj_nr(object_id)}» kann nichts halten – ein Stück, eine Person oder eine Firma.",
+                      field="holder")
+    node = _nodes(db, {object_id})[object_id]
+    if kind == "piece":
+        held = get(db, object_id)
+        if _latest_marks(db, [held.id]).get(held.id) == "scrapped":
+            raise Invalid(f"Das Stück {objects.obj_nr(object_id)} ist verschrottet – darin liegt nichts mehr.",
+                          field="holder")
+    return node.holder
+
+
+def _scrapped(db: Session, found: Piece) -> None:
+    if _latest_marks(db, [found.id]).get(found.id) == "scrapped":
+        raise Conflict("Das Stück ist verschrottet – an ihm geschieht nichts mehr.", code="scrapped")
+
+
+def move(db: Session, actor: UserProfile, found: Piece, holder: int, scanned: bool = False) -> Piece:
+    """►► **Umlagern** – ein neuer Halter, ohne Zyklus; mit Ziel-Scan bestätigt (``scanned``). ◄◄"""
+    locks.xact(db, locks.PIECE, found.article_object_id)
+    _scrapped(db, found)
+    target = _target(db, holder)
+    nodes = _nodes(db, {holder})
+    dp.assert_move(found.object_id, target, _chain(nodes, holder))
+    if _latest_holders(db, [found.id]).get(found.id) == holder:
+        raise Invalid(f"Das Stück liegt schon bei {objects.obj_nr(holder)}.", field="holder")
+    db.add(PieceMove(piece_id=found.id, holder_object_id=holder, scanned=bool(scanned), created_by=actor.id))
+    db.flush()
+    return found
+
+
+# ─── Sperre und Verschrotten (R6, R7, T12) ──────────────────────────────────────────────────────────
+
+def _reason(raw: Any) -> str:
+    reason = str(raw or "").strip()
+    if not reason:
+        raise Invalid("Mit Grund.", field="reason")
+    if len(reason) > 500:
+        raise Invalid("Der Grund hat höchstens 500 Zeichen.", field="reason")
+    return reason
+
+
+def _mark(db: Session, actor: UserProfile, found: Piece, kind: str, reason: Any) -> Piece:
+    why = _reason(reason)
+    locks.xact(db, locks.PIECE, found.article_object_id)
+    problem = dp.mark_problem(_latest_marks(db, [found.id]).get(found.id), kind)
+    if problem is not None:
+        raise Conflict(problem, code="mark")
+    db.add(PieceMark(piece_id=found.id, kind=kind, reason=why, created_by=actor.id))
+    db.flush()
+    return found
+
+
+def block(db: Session, actor: UserProfile, found: Piece, reason: Any) -> Piece:
+    return _mark(db, actor, found, "blocked", reason)
+
+
+def unblock(db: Session, actor: UserProfile, found: Piece, reason: Any) -> Piece:
+    return _mark(db, actor, found, "released", reason)
+
+
+def scrap_part(n: int) -> str:
+    return f"piece:scrap-{n}"
+
+
+def _papers(db: Session, found: Piece) -> list[tuple[Document, int]]:
+    """Die Aufträge zum Verschrotten dieses Stücks, der jüngste zuletzt."""
+    rows = (db.query(Document, DocumentRef.part).join(DocumentRef, DocumentRef.document_id == Document.id)
+            .filter(DocumentRef.object_id == found.object_id, DocumentRef.field == SCRAP_FIELD,
+                    DocumentRef.is_active.is_(True)).order_by(DocumentRef.id).all())
+    return [(d, int((part or "-0").rsplit("-", 1)[-1])) for d, part in rows]
+
+
+def paper_state(db: Session, found: Piece, checker: Optional[int]) -> dp.Paper:
+    """Der Stand des jüngsten Auftrags zum Verschrotten – unterschrieben gilt nur die Unterschrift der zweiten
+    Person von heute, auf genau diesem Papier."""
+    papers = _papers(db, found)
+    if not papers:
+        return dp.Paper("none")
+    doc, _ = papers[-1]
+    if doc.deleted_at is not None:
+        return dp.Paper("none")
+    mine = next((s for s in documents.signatures_of(db, [doc.id])[doc.id] if s.person_object_id == checker), None)
+    if mine is not None and mine.declined_at is not None:
+        return dp.Paper("declined", doc.object_id)
+    if mine is not None and mine.signed_at is not None and mine.sha256 == doc.sha256:
+        return dp.Paper("signed", doc.object_id)
+    return dp.Paper("waiting", doc.object_id)
+
+
+def checker_of(db: Session, found: Piece) -> Optional[UserProfile]:
+    from . import pay_journal
+    firm = sites.by_object_id(db, found.company_object_id)
+    return pay_journal.checker_of(db, firm) if firm is not None else None
+
+
+def scrap_problem(db: Session, actor: UserProfile, found: Piece) -> Optional[str]:
+    """►► **Warum dieses Stück (noch) nicht verschrottet wird** – Tor T12 (Auskunft für das Schloss). ◄◄"""
+    if _latest_marks(db, [found.id]).get(found.id) == "scrapped":
+        return "Das Stück ist verschrottet."
+    checker = checker_of(db, found)
+    value = costs(db, [found])[found.id]
+    paper = paper_state(db, found, checker.object_id if checker else None)
+    return gates.check("T12", value, checker.display_name if checker else None,
+                       bool(checker and checker.object_id == actor.object_id), paper)
+
+
+def scrap(db: Session, actor: UserProfile, found: Piece, reason: Any) -> Piece:
+    """►►► **Verschrotten** – endgültig (R7); ab CHF 500 oder ohne Preis nur mit dem unterschriebenen Auftrag der
+    zweiten Person (T12). ◄◄◄"""
+    why = _reason(reason)
+    locks.xact(db, locks.PIECE, found.article_object_id)
+    checker = checker_of(db, found)
+    value = costs(db, [found])[found.id]
+    paper = paper_state(db, found, checker.object_id if checker else None)
+    gates.require("T12", value, checker.display_name if checker else None,
+                  bool(checker and checker.object_id == actor.object_id), paper)
+    if paper.state == "signed":
+        why = f"{why} (Auftrag {objects.obj_nr(paper.number)})"
+    running = _running(db, [found.id]).get(found.id)
+    if running is not None:
+        running.released_at, running.released_by = clock.utcnow(), actor.id
+    return _mark(db, actor, found, "scrapped", why)
+
+
+def scrap_paper(db: Session, actor: UserProfile, found: Piece, reason: Any) -> Document:
+    """►► **Auftrag zum Verschrotten erstellen** – das Papier für die zweite Person (Stück, Einstand, Grund) mit einem
+    Block für ihre Unterschrift; um sie bittet die Mail (Senden, wie jedes Papier). ◄◄"""
+    why = _reason(reason)
+    _scrapped(db, found)
+    checker = checker_of(db, found)
+    if checker is None:
+        raise Invalid("An der Gesellschaft ist keine zweite Person gesetzt – verschrotten geht allein.", field="reason")
+    if checker.object_id == actor.object_id:
+        raise Invalid(dp.loss_problem(None, checker.display_name, True, dp.Paper("none")) or "", field="reason")
+    paper = paper_state(db, found, checker.object_id)
+    if paper.state in ("waiting", "signed"):
+        raise Invalid(f"Für dieses Stück gibt es schon den Auftrag {objects.obj_nr(paper.number)}.", field="reason")
+    n = len(_papers(db, found)) + 1
+    raw = _paper_html(db, found, checker, why, n).encode("utf-8")
+    name = f"Stück {objects.obj_nr(found.object_id)}" + (f" ({n})" if n > 1 else "")
+    doc, _ = documents.file(db, raw=raw, filename=f"verschrotten-{found.object_id}-{n}.html", mime="text/html",
+                            art=SCRAP_ART, name=name, source="piece", refs=[], actor=actor,
+                            facts={"reason": why, "n": n})
+    documents.set_field(db, document_object_id=doc.object_id, object_id=found.object_id, part=scrap_part(n),
+                        field=SCRAP_FIELD)
+    return doc
+
+
+def _paper_html(db: Session, found: Piece, checker: UserProfile, why: str, n: int) -> str:
+    from . import a4, legal
+    firm = sites.by_object_id(db, found.company_object_id)
+    owner = sites.legal_name(firm) if firm else ""
+    value = costs(db, [found])[found.id]
+    label = record_labels.labels(db, [found.object_id]).get(found.object_id)
+    worth = "ohne Preis" if value is None else f"Einstand CHF {value:,.2f}".replace(",", "'")
+    w = a4.Writing(word=SCRAP_ART, title=f"Stück {objects.obj_nr(found.object_id)}" + (f" ({n})" if n > 1 else ""),
+                   day=clock.day(clock.today()),
+                   intro=[f"{owner} verschrottet das Stück {objects.obj_nr(found.object_id)} "
+                          f"({label.name if label else ''}), {worth}.", f"Grund: {why}",
+                          "Verschrottet wird erst mit der Unterschrift unten – endgültig."])
+    return a4.written(w, sender=legal.sender_line(legal.values_of(firm)) if firm else "", signers=[
+        a4.Sign(object_id=checker.object_id, name=checker.display_name or checker.email or "",
+                party="Bestätigt als zweite Person", firm=owner or "")])
+
+
+# ─── Im Auftrag (R8, R17) ───────────────────────────────────────────────────────────────────────────
+
+def grip(db: Session, actor: UserProfile, order: Order, found: Piece, reason: Any = None) -> OrderPiece:
+    """►► **Ein Stück in einen Auftrag nehmen** – in höchstens einem laufenden (R8); ein gesperrtes nur mit Grund,
+    und das hebt die Sperre auf (R17). ◄◄"""
+    locks.xact(db, locks.PIECE, found.article_object_id)
+    _scrapped(db, found)
+    running = _running(db, [found.id]).get(found.id)
+    if running is not None:
+        other = db.get(Order, running.order_id)
+        raise Conflict(f"Das Stück steckt schon im Auftrag {objects.obj_nr(other.object_id)}.", code="running",
+                       field="piece")
+    why = str(reason or "").strip() or None
+    if _latest_marks(db, [found.id]).get(found.id) == "blocked":
+        if why is None:
+            raise Invalid("Das Stück ist gesperrt – wer es greift, nennt den Grund.", field="reason")
+        db.add(PieceMark(piece_id=found.id, kind="released", created_by=actor.id,
+                         reason=f"Gegriffen für Auftrag {objects.obj_nr(order.object_id)}: {why}"))
+    row = OrderPiece(order_id=order.id, piece_id=found.id, reason=why, created_by=actor.id)
+    db.add(row)
+    try:
+        with db.begin_nested():
+            db.flush()
+    except IntegrityError:
+        raise Conflict("Das Stück steckt schon in einem anderen Auftrag.", code="running", field="piece")
+    return row
+
+
+def let_go(db: Session, actor: UserProfile, order: Order, found: Piece) -> None:
+    """Ein Stück aus dem Auftrag nehmen (es ist wieder frei, wenn nichts anderes es hält)."""
+    row = db.query(OrderPiece).filter(OrderPiece.order_id == order.id, OrderPiece.piece_id == found.id,
+                                      OrderPiece.released_at.is_(None)).one_or_none()
+    if row is None:
+        raise NotFound(f"Das Stück {objects.obj_nr(found.object_id)} steckt nicht in diesem Auftrag.", field="piece")
+    row.released_at, row.released_by = clock.utcnow(), actor.id
+    db.flush()
+
+
+def of_order(db: Session, order: Order) -> list[Piece]:
+    ids = [op.piece_id for op in db.query(OrderPiece).filter(OrderPiece.order_id == order.id,
+                                                              OrderPiece.released_at.is_(None))]
+    return db.query(Piece).filter(Piece.id.in_(ids)).order_by(Piece.id).all() if ids else []
+
+
+def running_order(db: Session, object_id: int) -> Optional[int]:
+    """Die Nummer des laufenden Auftrags eines Stücks – die Suche öffnet ihn (Zielbild 7.1.3)."""
+    row = (db.query(Order.object_id).join(OrderPiece, OrderPiece.order_id == Order.id)
+           .join(Piece, Piece.id == OrderPiece.piece_id)
+           .filter(Piece.object_id == object_id, OrderPiece.released_at.is_(None)).first())
+    return row[0] if row else None
+
+
+# ─── Das Etikett ────────────────────────────────────────────────────────────────────────────────────
+
+def label_html(db: Session, found: Piece) -> str:
+    """►► **Das Etikett eines Stücks** – 62 × 29 mm, der QR trägt die Nummer des Stücks (die Suche öffnet es). ◄◄"""
+    from . import qrbill
+    nr = objects.obj_nr(found.object_id)
+    name = record_labels.labels(db, [found.object_id]).get(found.object_id)
+    lot = f"Los {found.lot}" if found.lot else ""
+    return (
+        '<!DOCTYPE html><html lang="de-CH"><head><meta charset="utf-8"><title>' + html.escape(nr) + '</title>'
+        '<style>@page{size:62mm 29mm;margin:0}html,body{margin:0;padding:0}'
+        'body{width:62mm;height:29mm;display:flex;align-items:center;gap:2mm;padding:1.5mm;box-sizing:border-box;'
+        'font-family:Inter,Arial,sans-serif;color:#000}'
+        '.q{width:26mm;height:26mm;flex:none}.t{min-width:0;flex:1}'
+        '.n{font-weight:700;font-size:13pt;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}'
+        '.m{font-size:7.5pt;line-height:1.2;margin-top:1mm;overflow:hidden;display:-webkit-box;'
+        '-webkit-line-clamp:3;-webkit-box-orient:vertical}</style></head><body>'
+        f'<div class="q">{qrbill.plain_svg(nr)}</div><div class="t"><div class="n">{html.escape(nr)}</div>'
+        f'<div class="m">{html.escape(name.name if name else "")}</div>'
+        f'<div class="m">{html.escape(lot)}</div></div></body></html>')
+
+
+# ─── Angemeldet bei anderen Stellen ─────────────────────────────────────────────────────────────────
+
+def _holds(db: Session, person: int) -> bool:
+    """Liegt ein Stück bei dieser Person (sie hält es direkt, es ist nicht verschrottet)? – für «Rückgabe»."""
+    return bool(db.execute(text(
+        "SELECT 1 FROM (SELECT DISTINCT ON (piece_id) piece_id, holder_object_id FROM piece_moves "
+        "ORDER BY piece_id, id DESC) m WHERE m.holder_object_id = :p AND NOT EXISTS (SELECT 1 FROM piece_marks k "
+        "WHERE k.piece_id = m.piece_id AND k.kind = 'scrapped') LIMIT 1"), {"p": person}).first())
+
+
+def _reorder(db: Session, staff: list, now) -> list:
+    """►► **Nachbestellen** (Inhaber 21.12.2026): eine Aufgabe «Büro» am Artikel, solange «frei bei uns» unter dem
+    Mindestbestand liegt. ◄◄"""
+    from . import tasks
+    rows = db.query(Article).filter(Article.min_stock.isnot(None), Article.min_stock > 0).all()
+    if not rows:
+        return []
+    have = stock(db, [a.object_id for a in rows])
+    return [tasks.Task(key=f"article-stock:{a.object_id}", object_id=a.object_id, part="bestand",
+                       competence=comp.BUERO, since=a.created_at)
+            for a in rows if have.get(a.object_id, Decimal(0)) < (a.min_stock or 0)]
+
+
+def _certificate(db: Session, actor: UserProfile, doc: Document, object_id: int, part: Optional[str],
+                 extra: dict[str, Any]) -> Optional[str]:
+    """Das Pflichtfeld «Zeugnis» – nur an einem Stück."""
+    get(db, object_id)
+    return None
+
+
+def _scrap_field(db: Session, actor: UserProfile, doc: Document, object_id: int, part: Optional[str],
+                 extra: dict[str, Any]) -> Optional[str]:
+    """Der Auftrag zum Verschrotten entsteht nur über ``scrap_paper`` – von Hand legt ihn niemand ab."""
+    raise Invalid("Den Auftrag zum Verschrotten erstellt das ERP am Stück («Auftrag zum Verschrotten erstellen»).", field="field")
+
+
+def _register() -> None:
+    from . import fields, payroll_exit, tasks
+    fields.handler(CERTIFICATE_FIELD, _certificate)
+    fields.handler(SCRAP_FIELD, _scrap_field)
+    payroll_exit.HOLDS.append(_holds)
+    tasks.source(_reorder)
+
+
+_register()

@@ -1,0 +1,100 @@
+"""Das Stück (Neubau E9, Migration 234; Zielbild Fassung 9 R2, R6–R8, R12–R15, R17, R18, R25).
+
+* ``Piece`` – ein Stück: eigene Objektnummer (R2, nie ein Suffix), Artikel und Fassung, nach der es entstand (R25),
+  Inhalt, Los, Herkunft. append-only – was sich ändert, ist eine neue Zeile in den Tabellen darunter.
+* ``PieceMove`` – wo es liegt (R13): der Halter, eine Zeile je Ort. Der Ort jetzt ist die jüngste.
+* ``PieceMark`` – gesperrt · aufgehoben · verschrottet (R6, R7), je mit Grund.
+* ``OrderPiece`` – ein Stück in einem Auftrag, in höchstens einem laufenden (R8).
+"""
+
+from datetime import datetime
+from decimal import Decimal
+from typing import Optional
+
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, Numeric, String, Text
+from sqlalchemy.orm import Mapped, mapped_column
+
+from ..core.database import Base
+from .base import TimestampMixin
+
+
+class Piece(Base, TimestampMixin):
+    __tablename__ = "pieces"
+    __table_args__ = (
+        CheckConstraint("content > 0", name="ck_pieces_content"),
+        CheckConstraint("version_n >= 1", name="ck_pieces_version"),
+        CheckConstraint("origin IN ('supplier', 'customer', 'found')", name="ck_pieces_origin"),
+        CheckConstraint("origin <> 'found' OR length(btrim(coalesce(reason, ''))) > 0", name="ck_pieces_found_reason"),
+        CheckConstraint("origin <> 'customer' OR party_object_id IS NOT NULL", name="ck_pieces_customer_party"),
+        Index("ix_pieces_article", "article_object_id"),
+        Index("ix_pieces_line", "voucher_line_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    object_id: Mapped[int] = mapped_column(BigInteger, unique=True, nullable=False)
+    article_object_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    #: Die Fassung «Nr-n» des Artikels, nach der das Stück entstand – eine Tatsache (R25).
+    version_n: Mapped[int] = mapped_column(Integer, nullable=False)
+    #: Der Inhalt beim Entstehen, in der Einheit des Artikels (1 bei einem Stück, 6 m bei einer Stange …).
+    content: Mapped[Decimal] = mapped_column(Numeric(14, 3), nullable=False)
+    #: «Los / Charge-Nr.» des Lieferanten (R12).
+    lot: Mapped[Optional[str]] = mapped_column(String(100))
+    #: Woher: ``supplier`` (vom Lieferanten) · ``customer`` (vom Kunden, bleibt seins) · ``found`` (gefunden).
+    origin: Mapped[str] = mapped_column(String(10), nullable=False)
+    #: Die Gesellschaft, bei der es eingeht – ihr gehört es (R15), ausser es kam vom Kunden.
+    company_object_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    #: Lieferant bzw. Kunde (Person oder Firma).
+    party_object_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+    #: Die Ware-Zeile der Lieferantenrechnung – daraus der Einstand (E6-2); leer = «ohne Preis».
+    voucher_line_id: Mapped[Optional[int]] = mapped_column(
+        BigInteger, ForeignKey("voucher_lines.id", ondelete="RESTRICT"))
+    reason: Mapped[Optional[str]] = mapped_column(Text)
+    created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
+
+
+class PieceMove(Base, TimestampMixin):
+    __tablename__ = "piece_moves"
+    __table_args__ = (
+        Index("ix_piece_moves_piece", "piece_id", "id"),
+        Index("ix_piece_moves_holder", "holder_object_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    piece_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("pieces.id", ondelete="RESTRICT"), nullable=False)
+    #: Wer es hält: ein anderes Stück (Lagerfach, Gestell, Maschine), eine Person oder eine Firma.
+    holder_object_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    #: Mit Ziel-Scan bestätigt.
+    scanned: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
+
+
+class PieceMark(Base, TimestampMixin):
+    __tablename__ = "piece_marks"
+    __table_args__ = (
+        CheckConstraint("kind IN ('blocked', 'released', 'scrapped')", name="ck_piece_marks_kind"),
+        CheckConstraint("length(btrim(reason)) > 0", name="ck_piece_marks_reason"),
+        Index("ix_piece_marks_piece", "piece_id", "id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    piece_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("pieces.id", ondelete="RESTRICT"), nullable=False)
+    kind: Mapped[str] = mapped_column(String(10), nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
+
+
+class OrderPiece(Base, TimestampMixin):
+    __tablename__ = "order_pieces"
+    __table_args__ = (
+        Index("uq_order_pieces_running", "piece_id", unique=True, postgresql_where="released_at IS NULL"),
+        Index("ix_order_pieces_order", "order_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    order_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("orders.id", ondelete="RESTRICT"), nullable=False)
+    piece_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("pieces.id", ondelete="RESTRICT"), nullable=False)
+    #: Warum ein gesperrtes Stück gegriffen wurde (R17).
+    reason: Mapped[Optional[str]] = mapped_column(Text)
+    created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
+    released_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    released_by: Mapped[Optional[int]] = mapped_column(BigInteger)

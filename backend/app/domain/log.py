@@ -63,7 +63,9 @@ APPEND_ONLY = ("time_entries", "time_contracts", "staff_facts", "pay_rates", "wa
                # Neubau E5b-1: der Kurs je Währung und Monat (eine Korrektur ist eine neue Zeile)
                "fx_rates",
                # Neubau E8: die Bestätigung einer Artikel-Fassung durch die zweite Person (R22, T9)
-               "version_confirmations")
+               "version_confirmations",
+               # Neubau E9: das Stück, sein Ort, seine Sperre (R6, R7, R13) – Tatsachen, nie geändert
+               "pieces", "piece_moves", "piece_marks")
 
 
 def append_only_sql() -> str:
@@ -155,6 +157,10 @@ OBJECT: dict[str, str | None] = {
     "articles": _own("object_id"),
     "version_confirmations": ("SELECT thing_object_id FROM versions WHERE id = ($1->>'version_id')::bigint"),
     "orders": _own("object_id"),
+    "pieces": _own("object_id"),
+    "piece_moves": "SELECT object_id FROM pieces WHERE id = ($1->>'piece_id')::bigint",
+    "piece_marks": "SELECT object_id FROM pieces WHERE id = ($1->>'piece_id')::bigint",
+    "order_pieces": "SELECT object_id FROM pieces WHERE id = ($1->>'piece_id')::bigint",
     # Der Beleg hängt an seinem Ort: am Auftrag, sonst an der Gesellschaft (R58).
     "vouchers": ("SELECT COALESCE((SELECT object_id FROM orders WHERE id = ($1->>'order_id')::bigint), "
                  "($1->>'company_object_id')::bigint)"),
@@ -237,6 +243,10 @@ TABLE_WORDS: dict[str, str] = {
     "articles": "Artikel",
     "version_confirmations": "Bestätigung einer Fassung",
     "orders": "Auftrag",
+    "pieces": "Stück",
+    "piece_moves": "Ort eines Stücks",
+    "piece_marks": "Sperre eines Stücks",
+    "order_pieces": "Stück im Auftrag",
     "vouchers": "Beleg",
     "voucher_lines": "Position",
     "money_events": "Geldereignis",
