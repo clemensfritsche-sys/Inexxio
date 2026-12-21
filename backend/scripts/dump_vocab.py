@@ -193,6 +193,10 @@ def build() -> str:
                   "CostKind")
     lines += _map("PURCHASE_CODES", "Die Steuersätze auf einer Lieferantenrechnung (E6-1, `money.PURCHASE_CODES`).",
                   money.PURCHASE_CODES, "PurchaseCode")
+    lines += _map("PURCHASE_RATES", "Die Sätze der Inlandcodes je Stichtag (`money.RATES`) – nur zur Anzeige "
+                  "«Normalsatz 8.1 %» am Tag der Lieferantenrechnung; gerechnet wird am Server.",
+                  {d.isoformat(): {c: f"{r[c].normalize():f}" for c in money.PURCHASE_CODES if c in r}
+                   for d, r in sorted(money.RATES.items())})
     lines += _map("BILL_KINDS", "Die Art einer Position einer Lieferantenrechnung (E6-1, `money.BILL_KINDS`).",
                   money.BILL_KINDS, "BillKind")
     lines += _map("EXPENSE_STATES", "Der Stand einer Lieferantenrechnung bzw. eines Lieferanten (E6-1, "

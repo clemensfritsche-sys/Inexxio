@@ -96,7 +96,7 @@ export function ExpensePlace({ place, vouchers, documents, imports = [], mayBook
 }
 
 /**
- * **Ausgaben am Auftrag** (E6-1) – unter den Einnahmen: je Lieferant eine Zeile mit Stand, wartende Papiere mit
+ * **Ausgaben am Auftrag** (E6-1) – der Inhalt des Abschnitts «Ausgaben» (`order-money.OrderSpend`): je Lieferant eine Zeile mit Stand, wartende Papiere mit
  * «Buchen», der leise Knopf «Lieferantenrechnung buchen». Nie rot.
  */
 export function OrderExpenses({ order, money }: { order: Order; money: Money }) {
@@ -105,7 +105,6 @@ export function OrderExpenses({ order, money }: { order: Order; money: Money }) 
   return (
     <TodoAt part={EXPENSES_PART} objectId={order.object_id}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <span className="ix-micro is-quiet">Ausgaben</span>
         <ExpensePlace place={{ objectId: order.object_id, label: joined([`Auftrag ${order.object_id}`, order.title]),
           order: true }} vouchers={x.vouchers ?? []} documents={x.documents ?? []} imports={x.imports ?? []}
           mayBook={!!x.may_book} />

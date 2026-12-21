@@ -15,7 +15,7 @@ import { DayField, Field } from '@/components/form/field';
 import { SaveStatusIndicator } from '@/components/form/save-status';
 import { DetailSkeleton } from '@/components/erp/skeleton';
 import { GateLock } from '@/components/erp/gate-lock';
-import { ORDER_MONEY_PART, OrderMoney, useOrderMoney } from './order-money';
+import { ORDER_MONEY_PART, OrderMoney, OrderSpend, useOrderMoney } from './order-money';
 import { Buyer } from './order-buyer';
 import { useOfferPaper } from './order-paper';
 import { openMoneyForm } from './order-form';
@@ -86,6 +86,7 @@ function OrderPage({ order, onBack }: { order: Order; onBack: () => void }) {
             <Buyer order={order} />
           </Card>
           <OrderMoney order={order} />
+          <OrderSpend order={order} />
           <Card title="Stammdaten" jump>
             <div className="kt-grid2">
               <Field name="title" label="Titel" value={form.title} onChange={set('title')} maxLength={200}
