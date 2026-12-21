@@ -56,7 +56,8 @@ export function ArticleBooks({ article, onChanged }: { article: Article; onChang
           <Field name="check_months" label="Prüfintervall (Monate)" value={b.check_months}
             onChange={(check_months) => set({ check_months })} decimals={0} info="1 bis 240; leer = keins." />
           <Field name="warranty_months" label="Garantie (Monate)" value={b.warranty_months}
-            onChange={(warranty_months) => set({ warranty_months })} decimals={0} info="1 bis 240." />
+            onChange={(warranty_months) => set({ warranty_months })} decimals={0}
+            info="Freiwillig, zusätzlich zur gesetzlichen Gewährleistung – die gilt immer. Ab Lieferung bzw. Abnahme, 1 bis 240 Monate; leer = keine Garantie." />
         </div>
         {!article.asset_problem && (
           <div>

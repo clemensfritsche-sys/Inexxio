@@ -8332,6 +8332,62 @@
         }
       }
     },
+    "/api/v1/erp/articles/tags": {
+      "get": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "Article Tags",
+        "description": "Merkmale, die Artikel schon tragen – die häufigsten zuerst, damit man sie überall gleich schreibt.",
+        "operationId": "article_tags_api_v1_erp_articles_tags_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 120,
+              "description": "Ein Teil des Merkmals; leer = die häufigsten.",
+              "default": "",
+              "title": "Q"
+            },
+            "description": "Ein Teil des Merkmals; leer = die häufigsten."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "title": "Response Article Tags Api V1 Erp Articles Tags Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/articles/{object_id}": {
       "get": {
         "tags": [
@@ -8561,6 +8617,63 @@
         "summary": "Confirm Version",
         "description": "Als zweite Person eine wartende Fassung bestätigen (T9) – nie, wer sie freigab; danach gilt sie.",
         "operationId": "confirm_version_api_v1_erp_articles__object_id__versions__n__confirm_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "n",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "N"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArticleOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/articles/{object_id}/versions/{n}/onshape": {
+      "post": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "Rewrite Onshape",
+        "description": "Die Nummer der gültigen Fassung noch einmal ans Teil in Onshape schreiben – wie es ausging, steht an der Fassung.",
+        "operationId": "rewrite_onshape_api_v1_erp_articles__object_id__versions__n__onshape_post",
         "security": [
           {
             "HTTPBearer": []
@@ -12383,8 +12496,7 @@
                 "type": "string",
                 "enum": [
                   "yes",
-                  "no",
-                  "unsure"
+                  "no"
                 ]
               },
               {
@@ -12392,7 +12504,7 @@
               }
             ],
             "title": "Interchangeable",
-            "description": "«Passt das neue Teil überall, wo das alte hinging?» – yes = Ja, no = Nein, unsure = Unsicher. Ab der zweiten Fassung Pflicht ohne Vorbelegung; no und unsure ergeben einen neuen Artikel, yes die nächste Fassung."
+            "description": "«Passt das neue Teil überall, wo das alte hinging?» – yes = Ja, no = Nein. Ab der zweiten Fassung Pflicht ohne Vorbelegung; no ergibt einen neuen Artikel, yes die nächste Fassung. Im Zweifel no."
           },
           "previous": {
             "anyOf": [
@@ -12408,7 +12520,7 @@
               }
             ],
             "title": "Previous",
-            "description": "Nur bei yes: was mit der Vorfassung geschieht – use_up = aufbrauchen bis `use_up_until`, blocked = gesperrt."
+            "description": "Nur bei yes: was mit der Vorfassung geschieht – use_up = aufbrauchen (bis kein Stück mehr da ist; mit `use_up_until` spätestens bis zu diesem Tag), blocked = gesperrt."
           },
           "use_up_until": {
             "anyOf": [
@@ -12421,13 +12533,13 @@
               }
             ],
             "title": "Use Up Until",
-            "description": "Bei use_up: bis zu diesem Tag (JJJJ-MM-TT, ab heute)."
+            "description": "Bei use_up freiwillig: spätestens bis zu diesem Tag (JJJJ-MM-TT, ab heute); leer = bis kein Stück mehr da ist."
           },
           "content": {
             "additionalProperties": true,
             "type": "object",
             "title": "Content",
-            "description": "Der Inhalt der Fassung als Objekt mit genau diesen Teilen: unit (Einheit: Stk, h, m, m², m³, kg, l, km, Pauschal; Vorgabe Stk), trace (Rückverfolgung: single = Einzeln, lot = Los, none = Ohne – Pflichtwahl ohne Vorbelegung), safety (sicherheitsrelevant: true oder false – Pflichtwahl ohne Vorbelegung), asset (Betriebsmittel: true = wir nutzen oder vermieten es selbst, nie verkauft, nie verbraucht; Vorgabe false), maturity (Reifegrad: sample = Muster, series = Serie – Pflichtwahl ohne Vorbelegung), spec (Spezifikation in Worten, höchstens 4000 Zeichen), hs_code (Zolltarifnummer, 6 bis 8 Ziffern, z. B. 8431.49), origin (Ursprungsland ISO-2, z. B. CH), onshape (das Teil in Onshape: url, version, part – dazu document, version_name, part_name zum Lesen), step (Objektnummer des STEP-Abzugs, ein Dokument – Pflicht, sobald onshape steht; «STEP holen» legt ihn an). Beispiel: {\"unit\": \"Stk\", \"trace\": \"single\", \"safety\": true, \"asset\": false, \"maturity\": \"series\", \"spec\": \"S355, verzinkt\"}."
+            "description": "Der Inhalt der Fassung als Objekt mit genau diesen Teilen: unit (Einheit: Stk, h, m, m², m³, kg, l, km, Pauschal; Vorgabe Stk), trace (Rückverfolgung: single = Einzeln, lot = Los, none = Ohne – Pflichtwahl ohne Vorbelegung), safety (sicherheitsrelevant: true oder false – Pflichtwahl ohne Vorbelegung), asset (Betriebsmittel: true = wir nutzen oder vermieten es selbst, nie verkauft, nie verbraucht; Vorgabe false), maturity (Reifegrad: sample = Muster, series = Serie – Pflichtwahl ohne Vorbelegung), spec (die Spezifikation als Liste von Merkmalen, je Merkmal ein kurzer Text bis 120 Zeichen, höchstens 40, keines doppelt – z. B. [\"S355\", \"verzinkt\", \"Blech 5 mm\"]; nie ein Text mit Kommas), hs_code (Zolltarifnummer, 6 bis 8 Ziffern, z. B. 8431.49), origin (Ursprungsland ISO-2, z. B. CH), onshape (das Teil in Onshape: url, version, part – dazu document, version_name, part_name zum Lesen), step (Objektnummer des STEP-Abzugs, ein Dokument – Pflicht, sobald onshape steht; «STEP holen» legt ihn an). Beispiel: {\"unit\": \"Stk\", \"trace\": \"single\", \"safety\": true, \"asset\": false, \"maturity\": \"series\", \"spec\": [\"S355\", \"verzinkt\"]}."
           },
           "name": {
             "anyOf": [
@@ -12792,7 +12904,7 @@
               }
             ],
             "title": "Warranty Months",
-            "description": "Garantiedauer in Monaten (1–240)."
+            "description": "Garantie in Monaten (1–240) – freiwillig, ZUSÄTZLICH zur gesetzlichen Gewährleistung (die gilt immer, domain/warranty); gerechnet ab Lieferung bzw. Abnahme. Leer = keine Garantie, nur die Gewährleistung."
           },
           "activated": {
             "anyOf": [
@@ -12848,8 +12960,7 @@
                 "type": "string",
                 "enum": [
                   "yes",
-                  "no",
-                  "unsure"
+                  "no"
                 ]
               },
               {
@@ -12857,7 +12968,7 @@
               }
             ],
             "title": "Interchangeable",
-            "description": "«Passt das neue Teil überall, wo das alte hinging?» – yes = Ja, no = Nein, unsure = Unsicher. Ab der zweiten Fassung Pflicht ohne Vorbelegung; no und unsure ergeben einen neuen Artikel, yes die nächste Fassung."
+            "description": "«Passt das neue Teil überall, wo das alte hinging?» – yes = Ja, no = Nein. Ab der zweiten Fassung Pflicht ohne Vorbelegung; no ergibt einen neuen Artikel, yes die nächste Fassung. Im Zweifel no."
           },
           "previous": {
             "anyOf": [
@@ -12873,7 +12984,7 @@
               }
             ],
             "title": "Previous",
-            "description": "Nur bei yes: was mit der Vorfassung geschieht – use_up = aufbrauchen bis `use_up_until`, blocked = gesperrt."
+            "description": "Nur bei yes: was mit der Vorfassung geschieht – use_up = aufbrauchen (bis kein Stück mehr da ist; mit `use_up_until` spätestens bis zu diesem Tag), blocked = gesperrt."
           },
           "use_up_until": {
             "anyOf": [
@@ -12886,13 +12997,13 @@
               }
             ],
             "title": "Use Up Until",
-            "description": "Bei use_up: bis zu diesem Tag (JJJJ-MM-TT, ab heute)."
+            "description": "Bei use_up freiwillig: spätestens bis zu diesem Tag (JJJJ-MM-TT, ab heute); leer = bis kein Stück mehr da ist."
           },
           "content": {
             "additionalProperties": true,
             "type": "object",
             "title": "Content",
-            "description": "Der Inhalt der Fassung als Objekt mit genau diesen Teilen: unit (Einheit: Stk, h, m, m², m³, kg, l, km, Pauschal; Vorgabe Stk), trace (Rückverfolgung: single = Einzeln, lot = Los, none = Ohne – Pflichtwahl ohne Vorbelegung), safety (sicherheitsrelevant: true oder false – Pflichtwahl ohne Vorbelegung), asset (Betriebsmittel: true = wir nutzen oder vermieten es selbst, nie verkauft, nie verbraucht; Vorgabe false), maturity (Reifegrad: sample = Muster, series = Serie – Pflichtwahl ohne Vorbelegung), spec (Spezifikation in Worten, höchstens 4000 Zeichen), hs_code (Zolltarifnummer, 6 bis 8 Ziffern, z. B. 8431.49), origin (Ursprungsland ISO-2, z. B. CH), onshape (das Teil in Onshape: url, version, part – dazu document, version_name, part_name zum Lesen), step (Objektnummer des STEP-Abzugs, ein Dokument – Pflicht, sobald onshape steht; «STEP holen» legt ihn an). Beispiel: {\"unit\": \"Stk\", \"trace\": \"single\", \"safety\": true, \"asset\": false, \"maturity\": \"series\", \"spec\": \"S355, verzinkt\"}."
+            "description": "Der Inhalt der Fassung als Objekt mit genau diesen Teilen: unit (Einheit: Stk, h, m, m², m³, kg, l, km, Pauschal; Vorgabe Stk), trace (Rückverfolgung: single = Einzeln, lot = Los, none = Ohne – Pflichtwahl ohne Vorbelegung), safety (sicherheitsrelevant: true oder false – Pflichtwahl ohne Vorbelegung), asset (Betriebsmittel: true = wir nutzen oder vermieten es selbst, nie verkauft, nie verbraucht; Vorgabe false), maturity (Reifegrad: sample = Muster, series = Serie – Pflichtwahl ohne Vorbelegung), spec (die Spezifikation als Liste von Merkmalen, je Merkmal ein kurzer Text bis 120 Zeichen, höchstens 40, keines doppelt – z. B. [\"S355\", \"verzinkt\", \"Blech 5 mm\"]; nie ein Text mit Kommas), hs_code (Zolltarifnummer, 6 bis 8 Ziffern, z. B. 8431.49), origin (Ursprungsland ISO-2, z. B. CH), onshape (das Teil in Onshape: url, version, part – dazu document, version_name, part_name zum Lesen), step (Objektnummer des STEP-Abzugs, ein Dokument – Pflicht, sobald onshape steht; «STEP holen» legt ihn an). Beispiel: {\"unit\": \"Stk\", \"trace\": \"single\", \"safety\": true, \"asset\": false, \"maturity\": \"series\", \"spec\": [\"S355\", \"verzinkt\"]}."
           },
           "name": {
             "anyOf": [
@@ -12983,7 +13094,37 @@
               }
             ],
             "title": "Until",
-            "description": "Bei aufbrauchen: bis zu diesem Tag."
+            "description": "Bei aufbrauchen: spätestens bis zu diesem Tag; leer = bis kein Stück mehr da ist."
+          },
+          "onshape": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Onshape",
+            "description": "Was mit der Nummer in Onshape geschah: written = geschrieben, failed = nicht geschrieben (Grund in `onshape_note`), leer = kein Teil aus Onshape oder noch unterwegs."
+          },
+          "onshape_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Onshape Note",
+            "description": "Der Satz dazu – bei failed der Grund."
+          },
+          "may_rewrite": {
+            "type": "boolean",
+            "title": "May Rewrite",
+            "description": "Kann ich die Nummer noch einmal nach Onshape schreiben?",
+            "default": false
           },
           "confirmed_by": {
             "anyOf": [

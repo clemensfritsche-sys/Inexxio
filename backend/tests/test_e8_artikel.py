@@ -18,7 +18,7 @@ from app.services import articles, documents, objects, onshape, record_labels
 from tests.support import after_save
 
 FULL = {"unit": "Stk", "trace": "single", "safety": False, "asset": False, "maturity": "series",
-        "spec": "S355, 5 mm"}
+        "spec": ["S355", "5 mm"]}
 SAFE = {**FULL, "safety": True}
 YES = art.Change("yes", "use_up", None)
 
@@ -45,7 +45,7 @@ def _yes(days: int = 30) -> art.Change:
 def test_versions_count_from_one_and_read_as_nr_dash_n(db, builder, konsole):
     """R3: «-1», dann «-2» – lückenlos je Artikel, unter derselben Sperre wie die Vorlage."""
     _, one = articles.release(db, builder, konsole, FULL, "Erste Fassung", None, art.Change())
-    _, two = articles.release(db, builder, konsole, {**FULL, "spec": "S355, 6 mm"}, "Blech 6 mm", None, _yes())
+    _, two = articles.release(db, builder, konsole, {**FULL, "spec": ["S355", "6 mm"]}, "Blech 6 mm", None, _yes())
     assert (one.n, two.n) == (1, 2)
     assert objects.version_nr(konsole.object_id, two.n) == f"{konsole.object_id:09d}-2"
 
@@ -73,40 +73,41 @@ def test_t1_without_reason(db, builder, konsole):
 
 def test_r20_the_second_version_asks_interchangeable_without_default(db, builder, konsole):
     """R20: ab der zweiten Fassung ist «austauschbar?» Pflicht – ohne Antwort keine Freigabe; «Ja» verlangt, was
-    mit der Vorfassung geschieht, «aufbrauchen» einen Tag."""
+    mit der Vorfassung geschieht; «aufbrauchen» geht ohne Tag, ein Tag in der Vergangenheit nicht."""
     articles.release(db, builder, konsole, FULL, "Erste", None, art.Change())
-    new = {**FULL, "spec": "anders"}
+    new = {**FULL, "spec": ["anders"]}
+    past = clock.today() - timedelta(days=1)
     for change, field in ((art.Change(), "interchangeable"), (art.Change("yes"), "previous"),
-                          (art.Change("yes", "use_up"), "use_up_until")):
+                          (art.Change("yes", "use_up", past), "use_up_until")):
         with pytest.raises(Invalid) as exc:
             articles.release(db, builder, konsole, new, "Zweite", None, change)
         assert exc.value.field == field
     assert articles.release(db, builder, konsole, new, "Zweite", None, _yes())[1].n == 2
 
 
-def test_r20_no_or_unsure_gives_a_new_number_and_the_old_shows_replaced_by(db, builder, konsole):
-    """R20: «Nein»/«Unsicher» → ein neuer Artikel mit Fassung -1; der alte zeigt «ersetzt durch» und ändert sich nicht
+def test_r20_no_gives_a_new_number_and_the_old_shows_replaced_by(db, builder, konsole):
+    """R20: «Nein» (im Zweifel Nein – «Unsicher» gibt es seit 21.12.2026 nicht mehr) → ein neuer Artikel mit Fassung -1; der alte zeigt «ersetzt durch» und ändert sich nicht
     mehr."""
     articles.release(db, builder, konsole, FULL, "Erste", None, art.Change())
-    new, version = articles.release(db, builder, konsole, {**FULL, "spec": "anders gebohrt"}, "Bohrbild neu",
-                                    "Konsole Heckkran B", art.Change("unsure"))
+    new, version = articles.release(db, builder, konsole, {**FULL, "spec": ["anders gebohrt"]}, "Bohrbild neu",
+                                    "Konsole Heckkran B", art.Change("no"))
     assert new.object_id != konsole.object_id and version.n == 1
     assert new.replaces_object_id == konsole.object_id
     assert articles.successor(db, konsole).object_id == new.object_id
     with pytest.raises(Conflict) as exc:
-        articles.release(db, builder, konsole, {**FULL, "spec": "noch anders"}, "Dritte", None, _yes())
+        articles.release(db, builder, konsole, {**FULL, "spec": ["noch anders"]}, "Dritte", None, _yes())
     assert exc.value.code == "replaced" and objects.obj_nr(new.object_id) in exc.value.detail
 
 
 def test_use_up_until_then_blocked(db, builder, konsole, monkeypatch):
     """§5.5: die Vorfassung «aufbrauchen bis …», danach gesperrt; «Gesperrt» sofort."""
     articles.release(db, builder, konsole, FULL, "Erste", None, art.Change())
-    articles.release(db, builder, konsole, {**FULL, "spec": "B"}, "Zweite", None, _yes(10))
+    articles.release(db, builder, konsole, {**FULL, "spec": ["B"]}, "Zweite", None, _yes(10))
     st = articles.states(db, konsole)
     assert st[2].state == "valid" and st[1].state == "use_up"
     monkeypatch.setattr(clock, "today", lambda: st[1].until + timedelta(days=1))
     assert articles.states(db, konsole)[1].state == "blocked"
-    articles.release(db, builder, konsole, {**FULL, "spec": "C"}, "Dritte", None, art.Change("yes", "blocked"))
+    articles.release(db, builder, konsole, {**FULL, "spec": ["C"]}, "Dritte", None, art.Change("yes", "blocked"))
     assert articles.states(db, konsole)[2].state == "blocked"
 
 
@@ -114,7 +115,7 @@ def test_t9_safety_and_interchangeable_waits_for_a_second_person(db, builder, se
     """R22 · T9: sicherheitsrelevant + «austauschbar: Ja» → die neue Fassung wartet, bis eine andere Person bestätigt;
     bis dahin gilt die alte. Wer freigab, kann nicht bestätigen."""
     articles.release(db, builder, konsole, SAFE, "Erste", None, art.Change())
-    articles.release(db, builder, konsole, {**SAFE, "spec": "6 mm"}, "Blech 6 mm", None, _yes())
+    articles.release(db, builder, konsole, {**SAFE, "spec": ["6 mm"]}, "Blech 6 mm", None, _yes())
     st = articles.states(db, konsole)
     assert st[2].state == "waiting" and st[1].state == "valid"
     assert articles.valid(db, konsole).n == 1
@@ -130,7 +131,7 @@ def test_t9_safety_and_interchangeable_waits_for_a_second_person(db, builder, se
 def test_t9_counterproof_without_the_gate_the_new_version_would_count(db, builder, konsole):
     """Gegenprobe T9: Tor aus → die unbestätigte Fassung gälte sofort."""
     articles.release(db, builder, konsole, SAFE, "Erste", None, art.Change())
-    articles.release(db, builder, konsole, {**SAFE, "spec": "6 mm"}, "Blech 6 mm", None, _yes())
+    articles.release(db, builder, konsole, {**SAFE, "spec": ["6 mm"]}, "Blech 6 mm", None, _yes())
     with gates.off("T9"):
         assert articles.valid(db, konsole).n == 2
     assert articles.valid(db, konsole).n == 1
@@ -139,13 +140,13 @@ def test_t9_counterproof_without_the_gate_the_new_version_would_count(db, builde
 def test_t9_unticking_safety_does_not_dodge_the_second_person(db, builder, konsole):
     """R22: wer «sicherheitsrelevant» mit der Änderung abwählt, braucht trotzdem die zweite Person."""
     articles.release(db, builder, konsole, SAFE, "Erste", None, art.Change())
-    articles.release(db, builder, konsole, {**FULL, "spec": "6 mm"}, "Nicht mehr sicherheitsrelevant", None, _yes())
+    articles.release(db, builder, konsole, {**FULL, "spec": ["6 mm"]}, "Nicht mehr sicherheitsrelevant", None, _yes())
     assert articles.states(db, konsole)[2].state == "waiting"
 
 
 def test_t9_not_needed_for_a_plain_article(db, builder, konsole):
     articles.release(db, builder, konsole, FULL, "Erste", None, art.Change())
-    articles.release(db, builder, konsole, {**FULL, "spec": "6 mm"}, "Blech", None, _yes())
+    articles.release(db, builder, konsole, {**FULL, "spec": ["6 mm"]}, "Blech", None, _yes())
     assert articles.valid(db, konsole).n == 2
 
 
@@ -155,7 +156,7 @@ def test_only_who_can_construct_releases_and_confirms(db, make_person, builder, 
     with pytest.raises(Forbidden):
         articles.release(db, plain, konsole, FULL, "Erste", None, art.Change())
     articles.release(db, builder, konsole, SAFE, "Erste", None, art.Change())
-    articles.release(db, builder, konsole, {**SAFE, "spec": "x"}, "Zweite", None, _yes())
+    articles.release(db, builder, konsole, {**SAFE, "spec": ["x"]}, "Zweite", None, _yes())
     with pytest.raises(Forbidden):
         articles.confirm(db, plain, konsole, 2)
 
@@ -170,7 +171,7 @@ def test_a_released_version_and_its_confirmation_never_change(db, builder, secon
     """R19: Fassung und Bestätigung sind append-only – die Datenbank weist eine Änderung ab. Gegenprobe: ohne
     Trigger ginge sie durch."""
     articles.release(db, builder, konsole, SAFE, "Erste", None, art.Change())
-    _, v = articles.release(db, builder, konsole, {**SAFE, "spec": "x"}, "Zweite", None, _yes())
+    _, v = articles.release(db, builder, konsole, {**SAFE, "spec": ["x"]}, "Zweite", None, _yes())
     articles.confirm(db, second, konsole, 2)
     for sql in ("UPDATE versions SET content = '{}'::jsonb WHERE id = :i",
                 "UPDATE version_confirmations SET confirmed_by = 0 WHERE version_id = :i"):
@@ -185,7 +186,7 @@ def test_a_released_version_and_its_confirmation_never_change(db, builder, secon
 
 def test_diff_names_new_gone_changed():
     """§5.5: der Vergleich zur Vorfassung – neu, weg, geändert."""
-    out = {d["field"]: d["kind"] for d in art.diff({**FULL, "hs_code": "8431.49"}, {**FULL, "spec": "6 mm",
+    out = {d["field"]: d["kind"] for d in art.diff({**FULL, "hs_code": "8431.49"}, {**FULL, "spec": ["6 mm"],
                                                                                      "origin": "CH"})}
     assert out == {"spec": "changed", "hs_code": "gone", "origin": "new"}
 
@@ -193,9 +194,9 @@ def test_diff_names_new_gone_changed():
 def test_check_says_what_release_would_do(db, builder, konsole):
     """«Prüfen» rechnet dasselbe wie das Freigeben – ohne zu speichern."""
     articles.release(db, builder, konsole, SAFE, "Erste", None, art.Change())
-    c = articles.check(db, builder, konsole, {**SAFE, "spec": "6 mm"}, "", art.Change("yes", "blocked"))
+    c = articles.check(db, builder, konsole, {**SAFE, "spec": ["6 mm"]}, "", art.Change("yes", "blocked"))
     assert c.asks_change and c.needs_second and not c.new_number and c.problem == art.NO_REASON
-    c = articles.check(db, builder, konsole, {**SAFE, "spec": "6 mm"}, "x", art.Change("no"))
+    c = articles.check(db, builder, konsole, {**SAFE, "spec": ["6 mm"]}, "x", art.Change("no"))
     assert c.new_number and not c.needs_second and c.problem is None
 
 
@@ -315,7 +316,7 @@ def test_routes_release_check_confirm_label(db, builder, second, monkeypatch):
         r = client.post(f"/api/v1/erp/articles/{nr}/versions", json={"content": SAFE, "reason": "Erste"})
         assert r.status_code == 201 and r.json()["version_nr"].endswith("-1")
         r = client.post(f"/api/v1/erp/articles/{nr}/versions", json={
-            "content": {**SAFE, "spec": "6"}, "reason": "Zweite", "interchangeable": "yes", "previous": "blocked"})
+            "content": {**SAFE, "spec": ["6"]}, "reason": "Zweite", "interchangeable": "yes", "previous": "blocked"})
         out = r.json()
         assert out["versions"][1]["state"] == "waiting" and not out["versions"][1]["may_confirm"]
         who["me"] = second
@@ -327,3 +328,66 @@ def test_routes_release_check_confirm_label(db, builder, second, monkeypatch):
     finally:
         app.dependency_overrides.pop(get_current_user, None)
         app.dependency_overrides.pop(get_db, None)
+
+
+def test_use_up_without_a_day_lasts_until_the_stock_is_gone(db, builder, konsole, monkeypatch):
+    """Inhaber 21.12.2026: «aufbrauchen» ohne Tag gilt, bis kein Stück der alten Fassung mehr da ist (ab E9) – bis
+    dahin ohne Ende; der Tag ist freiwillig «spätestens bis»."""
+    articles.release(db, builder, konsole, FULL, "Erste", None, art.Change())
+    articles.release(db, builder, konsole, {**FULL, "spec": ["B"]}, "Zweite", None, YES)
+    monkeypatch.setattr(clock, "today", lambda: clock.utcnow().date() + timedelta(days=4000))
+    st = articles.states(db, konsole)[1]
+    assert st.state == "use_up" and st.until is None
+
+
+def test_unsure_is_no_answer_any_more(db, builder, konsole):
+    """«Unsicher» ist in «Nein» aufgegangen – als Eingabe weist es der Dienst ab, mit den möglichen Antworten."""
+    articles.release(db, builder, konsole, FULL, "Erste", None, art.Change())
+    with pytest.raises(Invalid) as exc:
+        articles.release(db, builder, konsole, {**FULL, "spec": ["B"]}, "Zweite", None, art.Change("unsure"))
+    assert exc.value.field == "interchangeable"
+
+
+@pytest.mark.parametrize("spec,field", [("S355, verzinkt", "content.spec"), (["S355", "s355"], "content.spec.1"),
+                                        (["S355", " "], "content.spec.1"), (["x" * 121], "content.spec.0"),
+                                        ([str(i) for i in range(41)], "content.spec")])
+def test_tags_are_a_list_refused_never_fixed(spec, field):
+    """Die Spezifikation sind Merkmale: eine Liste; ein Text mit Kommas, ein doppeltes, leeres oder zu langes Merkmal
+    und zu viele werden am Feld abgewiesen – nie still getrennt, gekürzt oder entfernt."""
+    with pytest.raises(Invalid) as exc:
+        art.clean({**FULL, "spec": spec})
+    assert exc.value.field == field
+
+
+def test_an_old_text_spec_reads_as_tags_and_tags_in_use_suggests(db, builder, konsole, make_person):
+    """Eine alte Fassung mit Text liest sich als Merkmale (Vergleich ohne falsche Änderung); vorgeschlagen wird, was
+    Artikel schon tragen – die häufigsten zuerst."""
+    assert art.tags("S355, verzinkt ,") == ["S355", "verzinkt"]
+    assert art.spec_of({**FULL, "spec": "S355, 5 mm"}) == art.spec_of(art.clean(FULL))
+    articles.release(db, builder, konsole, FULL, "Erste", None, art.Change())
+    other = articles.create(db, builder, "Lasche")
+    articles.release(db, builder, other, {**FULL, "spec": ["S355", "verzinkt"]}, "Erste", None, art.Change())
+    assert articles.tags_in_use(db, "")[:1] == ["S355"]
+    assert articles.tags_in_use(db, "zink") == ["verzinkt"]
+
+
+def test_onshape_not_configured_is_said_and_rewrite_writes_later(db, builder, konsole, monkeypatch):
+    """Nie still: ist Onshape nicht eingerichtet, steht das an der Fassung; «Noch einmal» schreibt die Nummer der
+    gültigen Fassung, danach nicht mehr."""
+    monkeypatch.setattr(onshape, "configured", lambda: False)
+    monkeypatch.setattr(onshape, "step", lambda *a: b"ISO-10303-21;\nX4\nEND-ISO-10303-21;")
+    link = {"url": "u", "version": "v", "part": "JHD"}
+    doc = articles.fetch_step(db, builder, konsole, "u", "v", "JHD", "Konsole")
+    articles.release(db, builder, konsole, {**FULL, "onshape": link, "step": doc.object_id}, "Erste", None,
+                     art.Change())
+    assert articles.onshape_states(db, konsole)[1] == ("failed", "Nummer nicht in Onshape geschrieben: "
+                                                       + articles.NOT_CONFIGURED)
+    assert articles.rewrite_problem(db, konsole, 1) == articles.NOT_CONFIGURED
+    monkeypatch.setattr(onshape, "configured", lambda: True)
+    written = []
+    monkeypatch.setattr(onshape, "write_number", lambda url, part, nr: written.append(nr))
+    articles.rewrite(db, builder, konsole, 1)
+    assert written == [objects.obj_nr(konsole.object_id)]
+    assert articles.onshape_states(db, konsole)[1][0] == "written"
+    with pytest.raises(Conflict):
+        articles.rewrite(db, builder, konsole, 1)

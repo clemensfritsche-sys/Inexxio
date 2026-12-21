@@ -47,6 +47,7 @@ def view(db: Session, found: Article, viewer: UserProfile) -> ArticleOut:
     steps = _in_field(db, found, articles.STEP_FIELD)
     bought = next(iter(_in_field(db, found, articles.PURCHASE_FIELD).values()), None)
     may = policy.may(viewer, "version.release")
+    sent = articles.onshape_states(db, found)
     out = []
     for v in rows:
         nr = version_nr(found.object_id, v.n)
@@ -59,7 +60,11 @@ def view(db: Session, found: Article, viewer: UserProfile) -> ArticleOut:
             released_at=v.created_at, content=v.content, state=st[v.n].state, until=st[v.n].until,
             confirmed_by=who.get(conf.confirmed_by) if conf else None,
             may_confirm=waiting and why is None, confirm_problem=why,
-            step=steps.get(articles.step_part(v.n))))
+            step=steps.get(articles.step_part(v.n)),
+            onshape=sent.get(v.n, (None, None))[0], onshape_note=sent.get(v.n, (None, None))[1],
+            may_rewrite=may and v.content.get("onshape") is not None
+            and articles.rewrite_problem(db, found, v.n, version=v, state=st[v.n].state,
+                                         sent=sent.get(v.n, ("", ""))[0]) is None))
     current = next((v for v in rows if st[v.n].state == "valid"), None)
     nxt = articles.successor(db, found)
     return ArticleOut(
@@ -86,6 +91,13 @@ def list_articles(q: str = Query("", max_length=200, description="Nummer oder Na
                   db: Session = DB, viewer: UserProfile = Depends(require_employee)):
     """Die Artikel, der jüngste zuerst – mit ``q`` nur, was Nummer oder Name trifft."""
     return [view(db, a, viewer) for a in articles.listing(db, q, limit, offset)]
+
+
+@router.get("/articles/tags", response_model=list[str])
+def article_tags(q: str = Query("", max_length=120, description="Ein Teil des Merkmals; leer = die häufigsten."),
+                 db: Session = DB, viewer: UserProfile = Depends(require_employee)):
+    """Merkmale, die Artikel schon tragen – die häufigsten zuerst, damit man sie überall gleich schreibt."""
+    return articles.tags_in_use(db, q)
 
 
 @router.post("/articles", response_model=ArticleOut, status_code=201)
@@ -135,6 +147,14 @@ def confirm_version(object_id: int, n: int, db: Session = DB, actor: UserProfile
     """Als zweite Person eine wartende Fassung bestätigen (T9) – nie, wer sie freigab; danach gilt sie."""
     found = articles.get(db, object_id)
     articles.confirm(db, actor, found, n)
+    return view(db, found, actor)
+
+
+@router.post("/articles/{object_id}/versions/{n}/onshape", response_model=ArticleOut)
+def rewrite_onshape(object_id: int, n: int, db: Session = DB, actor: UserProfile = Depends(require_employee)):
+    """Die Nummer der gültigen Fassung noch einmal ans Teil in Onshape schreiben – wie es ausging, steht an der Fassung."""
+    found = articles.get(db, object_id)
+    articles.rewrite(db, actor, found, n)
     return view(db, found, actor)
 
 

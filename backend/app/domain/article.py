@@ -12,14 +12,15 @@ Der Inhalt einer Fassung – genau diese Teile:
 - ``safety`` – **sicherheitsrelevant** ja/nein: Pflichtwahl ohne Vorbelegung (R9).
 - ``asset`` – **Betriebsmittel** («wir nutzen oder vermieten es selbst – nie verkauft, nie verbraucht»).
 - ``maturity`` – der **Reifegrad** ``sample`` (Muster) · ``series`` (Serie): Pflichtwahl ohne Vorbelegung.
-- ``spec`` – die Spezifikation in Worten (frei).
+- ``spec`` – die Spezifikation als **Merkmale**: eine Liste kurzer Angaben («S355», «verzinkt», «Blech 5 mm»),
+  je Merkmal eines – nie ein Satz, der mit Kommas trennt (``tags``).
 - ``hs_code`` · ``origin`` – Zolltarifnummer (``domain/hs``) und Ursprung (ISO-2), beide frei.
 - ``onshape`` – woher die Geometrie kommt: Link, Version und Teil in Onshape (frei).
 - ``step`` – die Objektnummer des STEP-Abzugs (ein Dokument; Pflicht, sobald ``onshape`` steht).
 
 Dazu friert jede Fassung ab der zweiten **den Wechsel** ein (``change``, setzt nur der Dienst): «Passt das neue
-Teil überall, wo das alte hinging?» (R20: ``yes`` → nächste Fassung, ``no``/``unsure`` → neue Nummer), was mit der
-Vorfassung geschieht (``use_up`` bis zu einem Tag · ``blocked``) und ob eine zweite Person bestätigen muss (R22,
+Teil überall, wo das alte hinging?» (R20: ``yes`` → nächste Fassung, ``no`` → neue Nummer – im Zweifel Nein), was mit
+der Vorfassung geschieht (``use_up`` – aufbrauchen, auf Wunsch spätestens bis zu einem Tag · ``blocked``) und ob eine zweite Person bestätigen muss (R22,
 T9). Rein: keine Datenbank.
 """
 
@@ -38,9 +39,12 @@ from .words import either
 TRACE = {"single": "Einzeln", "lot": "Los", "none": "Ohne"}
 MATURITY = {"sample": "Muster", "series": "Serie"}
 #: «Passt das neue Teil überall, wo das alte hinging?» (R20) – ohne Vorbelegung.
-INTERCHANGE = {"yes": "Ja", "no": "Nein", "unsure": "Unsicher"}
+#: «Unsicher» gab es bis 21.12.2026 – es wirkte wie «Nein» und ist darin aufgegangen (alte Fassungen lesen es so).
+INTERCHANGE = {"yes": "Ja", "no": "Nein"}
 #: Was mit der Vorfassung geschieht, wenn die neue gilt.
-PREVIOUS = {"use_up": "Aufbrauchen bis …", "blocked": "Gesperrt"}
+#: Aufbrauchen heisst: bis kein Stück der alten Fassung mehr da ist (abgeleitet, sobald es Stücke gibt – E9);
+#: ein Tag ist freiwillig «spätestens bis». «Ab Auftrag …» kommt mit der Stückliste (E10).
+PREVIOUS = {"use_up": "Aufbrauchen", "blocked": "Gesperrt"}
 #: Der Zustand einer Fassung (abgeleitet, ``states``).
 STATES = {"valid": "gültig", "waiting": "wartet auf zweite Person", "use_up": "aufbrauchen",
           "blocked": "gesperrt", "skipped": "nie gültig"}
@@ -51,14 +55,16 @@ FIELDS: dict[str, str] = {
     "maturity": "Reifegrad", "spec": "Spezifikation", "hs_code": "Zolltarifnummer", "origin": "Ursprung",
     "onshape": "Onshape", "step": "STEP-Abzug",
 }
-SPEC_MAX = 4000
+#: Höchstens so viele Merkmale, je höchstens so lang – länger wird abgewiesen, nie gekürzt.
+TAGS_MAX = 40
+TAG_MAX = 120
 _ONSHAPE_KEYS = ("url", "version", "part", "document", "version_name", "part_name")
 
 
 def empty() -> dict[str, Any]:
     """Der Inhalt eines neuen Artikels – die Pflichtwahlen offen (R9)."""
     return {"unit": money.DEFAULT_UNIT, "trace": None, "safety": None, "asset": False, "maturity": None,
-            "spec": "", "hs_code": None, "origin": None, "onshape": None, "step": None}
+            "spec": [], "hs_code": None, "origin": None, "onshape": None, "step": None}
 
 
 def _pick(value: Any, allowed: Iterable[str], field: str) -> Optional[str]:
@@ -102,9 +108,7 @@ def clean(raw: Any) -> dict[str, Any]:
     unit = raw.get("unit") or money.DEFAULT_UNIT
     if unit not in money.UNITS:
         raise Invalid(f"«{unit}» ist keine Einheit. Möglich: {either(money.UNITS)}.", field="content.unit")
-    spec = str(raw.get("spec") or "").strip()
-    if len(spec) > SPEC_MAX:
-        raise Invalid(f"Die Spezifikation ist zu lang (höchstens {SPEC_MAX} Zeichen).", field="content.spec")
+    spec = clean_tags(raw.get("spec"))
     code = str(raw.get("hs_code") or "").strip()
     if hs.problem(code):
         raise Invalid(hs.problem(code) or "", field="content.hs_code")
@@ -124,6 +128,40 @@ def clean(raw: Any) -> dict[str, Any]:
         "spec": spec, "hs_code": hs.tidy(code), "origin": origin,
         "onshape": _onshape(raw.get("onshape")), "step": step,
     }
+
+
+def clean_tags(raw: Any) -> list[str]:
+    """►► **Die Merkmale aus einer Eingabe** – eine Liste kurzer Texte; leer, doppelt, zu lang oder zu viele wird
+    abgewiesen am Feld des Merkmals (``content.spec.<i>``), nie still geändert. ◄◄"""
+    if raw in (None, ""):
+        return []
+    if not isinstance(raw, list):
+        raise Invalid('Die Spezifikation ist eine Liste von Merkmalen, je Merkmal eines – z. B. ["S355", '
+                      '"verzinkt"].', field="content.spec")
+    if len(raw) > TAGS_MAX:
+        raise Invalid(f"Höchstens {TAGS_MAX} Merkmale.", field="content.spec")
+    out: list[str] = []
+    seen: set[str] = set()
+    for i, tag in enumerate(raw):
+        word = str(tag if tag is not None else "").strip()
+        field = f"content.spec.{i}"
+        if not word:
+            raise Invalid("Ein Merkmal ist leer.", field=field)
+        if len(word) > TAG_MAX:
+            raise Invalid(f"Das Merkmal «{word[:30]}…» ist zu lang (höchstens {TAG_MAX} Zeichen).", field=field)
+        if word.casefold() in seen:
+            raise Invalid(f"Das Merkmal «{word}» steht schon da.", field=field)
+        seen.add(word.casefold())
+        out.append(word)
+    return out
+
+
+def tags(value: Any) -> list[str]:
+    """Die Merkmale einer gespeicherten Fassung. Vor dem 21.12.2026 war die Spezifikation ein Text (nur auf der
+    Testumgebung): er liest sich als Merkmale, getrennt an seinen Kommas."""
+    if isinstance(value, list):
+        return [str(t) for t in value]
+    return [t.strip() for t in str(value or "").split(",") if t.strip()]
 
 
 def gaps(content: dict[str, Any]) -> list[tuple[str, str]]:
@@ -146,7 +184,7 @@ def gaps(content: dict[str, Any]) -> list[tuple[str, str]]:
 class Change:
     """Was eine neue Fassung über den Wechsel sagt – eingegeben beim Freigeben."""
 
-    interchangeable: Optional[str] = None      # yes · no · unsure
+    interchangeable: Optional[str] = None      # yes · no
     previous: Optional[str] = None             # use_up · blocked (nur bei yes)
     use_up_until: Optional[date] = None
 
@@ -159,17 +197,15 @@ def change_gaps(change: Change, today: date) -> list[tuple[str, str]]:
     if change.interchangeable != "yes":
         return []
     if change.previous not in PREVIOUS:
-        return [("previous", "Was mit der Vorfassung geschieht, fehlt: aufbrauchen bis zu einem Tag oder gesperrt.")]
-    if change.previous == "use_up" and change.use_up_until is None:
-        return [("use_up_until", "Bis wann wird die Vorfassung aufgebraucht? Der Tag fehlt.")]
+        return [("previous", "Was mit der Vorfassung geschieht, fehlt: aufbrauchen oder gesperrt.")]
     if change.previous == "use_up" and change.use_up_until is not None and change.use_up_until < today:
-        return [("use_up_until", "Aufbrauchen bis ist schon vorbei – ein Tag ab heute, sonst «Gesperrt».")]
+        return [("use_up_until", "«Spätestens bis» ist schon vorbei – ein Tag ab heute, leer oder «Gesperrt».")]
     return []
 
 
 def needs_new_number(change: Change) -> bool:
-    """«Nein» oder «Unsicher» → eine neue Artikelnummer (R20); «Ja» → die nächste Fassung."""
-    return change.interchangeable in ("no", "unsure")
+    """«Nein» → eine neue Artikelnummer (R20); «Ja» → die nächste Fassung."""
+    return change.interchangeable == "no"
 
 
 def needs_second(change: Change, safety_before: Optional[bool], safety_now: Optional[bool]) -> bool:
@@ -187,14 +223,16 @@ def frozen_change(change: Change, second: bool) -> dict[str, Any]:
 
 
 def spec_of(content: dict[str, Any]) -> dict[str, Any]:
-    """Der Inhalt ohne den Wechsel – das, was man vergleicht."""
-    return {k: content.get(k) for k in FIELDS}
+    """Der Inhalt ohne den Wechsel – das, was man vergleicht (die Merkmale immer als Liste)."""
+    out = {k: content.get(k) for k in FIELDS}
+    out["spec"] = tags(out.get("spec"))
+    return out
 
 
 # ─── Vergleich (§5.5: neu · weg · geändert) ───────────────────────────────────────────────────────
 
 def _shown(key: str, value: Any) -> Optional[str]:
-    if value in (None, "", False) and key != "safety":
+    if value in (None, "", False, []) and key != "safety":
         return None
     if key == "trace":
         return TRACE.get(value, str(value))
@@ -205,6 +243,8 @@ def _shown(key: str, value: Any) -> Optional[str]:
     if key == "onshape":
         return " | ".join(x for x in (value.get("document"), value.get("version_name"),
                                      value.get("part_name") or value.get("part")) if x)
+    if key == "spec":
+        return " | ".join(tags(value))
     return str(value)
 
 
@@ -266,7 +306,7 @@ def counts(nr: str, v: Seen) -> bool:
 def states(nr: str, versions: list[Seen], today: date) -> dict[int, State]:
     """►►► **Der Zustand jeder Fassung** – abgeleitet, nie gespeichert. ◄◄◄ Gültig ist die jüngste, die keine zweite
     Person braucht oder bestätigt ist (T9). Eine ältere gültige trägt, was ihre Nachfolgerin sagt: aufbrauchen bis
-    zu einem Tag (danach gesperrt) oder gesperrt. Eine, die nie galt, ist «wartet» (jünger als die gültige) oder «nie
+    (ohne Tag, bis kein Stück mehr da ist; mit Tag spätestens bis dahin, danach gesperrt) oder gesperrt. Eine, die nie galt, ist «wartet» (jünger als die gültige) oder «nie
     gültig» (abgelöst, bevor jemand bestätigte)."""
     ordered = sorted(versions, key=lambda v: v.n)
     chain = [v for v in ordered if counts(f"{nr}-{v.n}", v)]
@@ -281,7 +321,7 @@ def states(nr: str, versions: list[Seen], today: date) -> dict[int, State]:
             nxt = chain[chain.index(v) + 1]
             ch = nxt.content.get("change") or {}
             until = date.fromisoformat(ch["use_up_until"]) if ch.get("use_up_until") else None
-            if ch.get("previous") == "use_up" and until is not None and until >= today:
+            if ch.get("previous") == "use_up" and (until is None or until >= today):
                 out[v.n] = State("use_up", until)
             else:
                 out[v.n] = State("blocked")
