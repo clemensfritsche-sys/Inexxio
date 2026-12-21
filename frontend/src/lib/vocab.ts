@@ -332,6 +332,7 @@ export const MONEY_EVENT_WORDS = {
   "offset": "Gegenbuchung",
   "credit": "Gutschrift",
   "refund": "Rückzahlung",
+  "supplier_invoice": "Lieferantenrechnung",
 } as const;
 export type MoneyEventKind = keyof typeof MONEY_EVENT_WORDS;
 
@@ -440,6 +441,52 @@ export type OfferState = keyof typeof OFFER_STATES;
 /** Vorschläge für den Grund einer Ausbuchung (`money.WRITEOFF_REASONS`, frei änderbar). */
 export const WRITEOFF_REASONS = ["Skonto", "Rundung", "Kulanz", "Uneinbringlich"] as const;
 export type WriteoffReason = (typeof WRITEOFF_REASONS)[number];
+
+/** Die Kostenarten an der Gesellschaft (E6-1, `cost_kinds.KINDS`, vorläufig) – Schlüssel → Wort, Hover und ob stillgelegt. */
+export const COST_KINDS = {
+  "material": {"word": "Material und Waren", "hint": "Material und Handelsware, die an keinem Auftrag hängt", "retired": false},
+  "subcontract": {"word": "Fremdarbeiten", "hint": "Arbeiten Dritter für unsere Leistungen (Verzinken, Laser, Prüfstelle)", "retired": false},
+  "rent": {"word": "Miete und Nebenkosten", "hint": "Halle, Büro, Parkplätze, Nebenkosten", "retired": false},
+  "repair": {"word": "Unterhalt und Reparaturen", "hint": "Maschinen, Werkzeug, Einrichtung, Gebäude", "retired": false},
+  "leasing": {"word": "Leasing", "hint": "Leasing von Maschinen und Geräten", "retired": false},
+  "vehicle": {"word": "Fahrzeuge", "hint": "Service, Treibstoff, Abgaben, Leasing der Fahrzeuge", "retired": false},
+  "insurance": {"word": "Versicherungen und Gebühren", "hint": "Sachversicherungen, Haftpflicht, Bewilligungen, Gebühren", "retired": false},
+  "energy": {"word": "Energie und Entsorgung", "hint": "Strom, Gas, Wasser, Entsorgung", "retired": false},
+  "office": {"word": "Büro und Kommunikation", "hint": "Büromaterial, Telefon, Internet, Porto", "retired": false},
+  "it": {"word": "Informatik und Software", "hint": "Software-Abos (Onshape, Google), Hardware unter CHF 1'000", "retired": false},
+  "advice": {"word": "Treuhand und Beratung", "hint": "Treuhand, Prüfung der Jahresrechnung, Recht, Beratung", "retired": false},
+  "marketing": {"word": "Werbung", "hint": "Website, Inserate, Messen, Werbegeschenke", "retired": false},
+  "staff_other": {"word": "Weiterbildung und Personal", "hint": "Kurse, Personalsuche, Arbeitskleider", "retired": false},
+  "asset": {"word": "Anschaffung (Anlage)", "hint": "Maschine, Fahrzeug, Einrichtung ab CHF 1'000 – wird aktiviert", "retired": false},
+  "other": {"word": "Übriges", "hint": "Was in keine Art passt – der Treuhänder ordnet zu", "retired": false},
+} as const;
+export type CostKind = keyof typeof COST_KINDS;
+
+/** Die Steuersätze auf einer Lieferantenrechnung (E6-1, `money.PURCHASE_CODES`). */
+export const PURCHASE_CODES = {
+  "normal": "Normalsatz",
+  "reduced": "Reduziert",
+  "lodging": "Beherbergung",
+  "none": "Ohne MWST",
+} as const;
+export type PurchaseCode = keyof typeof PURCHASE_CODES;
+
+/** Die Art einer Position einer Lieferantenrechnung (E6-1, `money.BILL_KINDS`). */
+export const BILL_KINDS = {
+  "goods": "Ware",
+  "cost": "Kosten",
+} as const;
+export type BillKind = keyof typeof BILL_KINDS;
+
+/** Der Stand einer Lieferantenrechnung bzw. eines Lieferanten (E6-1, `money.EXPENSE_STATES`). */
+export const EXPENSE_STATES = {
+  "due": "fällig",
+  "open": "offen",
+  "paid": "bezahlt",
+  "overpaid": "überzahlt",
+  "credit": "Gutschrift",
+} as const;
+export type ExpenseState = keyof typeof EXPENSE_STATES;
 
 /** Die Rollen – die Rolle ist der Zugang (`policy.ROLES`). */
 export const ROLES = ["admin", "employee", "user"] as const;

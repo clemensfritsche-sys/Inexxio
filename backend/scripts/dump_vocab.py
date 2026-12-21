@@ -22,7 +22,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from app.domain import communication, competences, countries, payroll, payroll_federal, policy  # noqa: E402
 from app.domain import template  # noqa: E402
 from app.domain import staff_facts, timekeeping  # noqa: E402
-from app.domain import hs, incoterms, money, vat_place  # noqa: E402
+from app.domain import cost_kinds, hs, incoterms, money, vat_place  # noqa: E402
 
 OUT = pathlib.Path(__file__).resolve().parents[2] / "frontend" / "src" / "lib" / "vocab.ts"
 
@@ -187,6 +187,16 @@ def build() -> str:
     lines += _list("WRITEOFF_REASONS", "Vorschläge für den Grund einer Ausbuchung "
                    "(`money.WRITEOFF_REASONS`, frei änderbar).", list(money.WRITEOFF_REASONS),
                    "WriteoffReason")
+    lines += _map("COST_KINDS", "Die Kostenarten an der Gesellschaft (E6-1, `cost_kinds.KINDS`, vorläufig) – "
+                  "Schlüssel → Wort, Hover und ob stillgelegt.",
+                  {k: {"word": c.word, "hint": c.hint, "retired": c.retired} for k, c in cost_kinds.KINDS.items()},
+                  "CostKind")
+    lines += _map("PURCHASE_CODES", "Die Steuersätze auf einer Lieferantenrechnung (E6-1, `money.PURCHASE_CODES`).",
+                  money.PURCHASE_CODES, "PurchaseCode")
+    lines += _map("BILL_KINDS", "Die Art einer Position einer Lieferantenrechnung (E6-1, `money.BILL_KINDS`).",
+                  money.BILL_KINDS, "BillKind")
+    lines += _map("EXPENSE_STATES", "Der Stand einer Lieferantenrechnung bzw. eines Lieferanten (E6-1, "
+                  "`money.EXPENSE_STATES`).", money.EXPENSE_STATES, "ExpenseState")
     lines += _list("ROLES", "Die Rollen – die Rolle ist der Zugang (`policy.ROLES`).",
                    list(policy.ROLES), "Role")
     lines += _list("STAFF_ROLES", "Wer ins ERP darf (`policy.STAFF_ROLES`) – gefragt nur über "

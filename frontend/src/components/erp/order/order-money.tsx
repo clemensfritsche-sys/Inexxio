@@ -21,6 +21,7 @@ import { MoneyStand } from './order-stand';
 import { CurrencyChoice, RateLine } from './order-currency';
 import { NextStep } from './order-next';
 import { Timeline } from './order-timeline';
+import { OrderExpenses } from './order-expenses';
 import type { Order, OrderMoney as Money } from '@/types';
 
 /** **Das Sprungziel des Abschnitts «Geld»** (`data-todo`). */
@@ -64,6 +65,7 @@ export function OrderMoney({ order }: { order: Order }) {
               <Totals money={money} />
             </div>
             <Conditions order={order.object_id} money={money} />
+            <OrderExpenses order={order} money={money} />
           </div>
         </MoneyFormHost>
       )}

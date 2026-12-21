@@ -57,6 +57,15 @@ export type CancelIn = components['schemas']['CancelIn'];
 export type OpenItem = components['schemas']['OpenItemOut'];
 export type BankFileOut = components['schemas']['BankFileOut'];
 export type BankRow = components['schemas']['BankRow'];
+/** **Geld geht hinaus** (E6-1): der Teil «Ausgaben» am Auftrag, ein Lieferant an einem Ort, die Vorschau einer
+ *  Lieferantenrechnung, die Ausgaben einer Gesellschaft je Kostenart, offene Lieferantenrechnungen. */
+export type Expenses = components['schemas']['ExpensesOut'];
+export type ExpenseVoucher = components['schemas']['ExpenseVoucherOut'];
+export type OpenBillDoc = components['schemas']['OpenBillDocOut'];
+export type BillIn = components['schemas']['CompanyBillIn'];
+export type BillPreview = components['schemas']['BillPreviewOut'];
+export type CompanyExpenses = components['schemas']['CompanyExpensesOut'];
+export type Payable = components['schemas']['PayableOut'];
 /** Ein Monat der Kurse (E5b-1, «Kurse» am Betreiber). */
 export type RateMonth = components['schemas']['RateMonthOut'];
 

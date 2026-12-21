@@ -21,7 +21,7 @@ from .domain import log as log_domain
 from .routers import (
     access, admin, assistant, attachments, auth, communication, contact, documents, erp, legal,
     health, history, internal, website,
-    mcp, money, newsletter, onshape, orders, passkey, pay, payments,
+    expenses, mcp, money, newsletter, onshape, orders, passkey, pay, payments,
     public_documents, recordings, site_stats, spam, tasks, templates, timekeeping,
 )
 from .core import report
@@ -332,6 +332,7 @@ app.include_router(mcp.router)
 app.include_router(site_stats.router)
 app.include_router(templates.router)
 app.include_router(orders.router)
+app.include_router(expenses.router)          # vor «money»: …/money/bills ist keine Art einer Rechnung
 app.include_router(money.router)
 
 

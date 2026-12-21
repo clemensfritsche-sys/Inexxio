@@ -111,6 +111,7 @@ def detail(db: Session, doc: Document, viewer: Optional[UserProfile] = None) -> 
         viewers=None if doc.viewers is None else [
             ViewerOut(object_id=i, name=n) for i, n in lock.names(db, doc.viewers)],
         may_lock=viewer is not None and lock.change_problem(db, viewer, doc.created_by) is None,
+        stamp=docs.stamp_of(db, doc),
     )
 
 

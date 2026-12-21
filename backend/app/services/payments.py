@@ -21,7 +21,9 @@ Soll ``docs/konzept/neubau/e3-geld-herein.md``; R59, R64–R67). ◄◄◄
 * Die Aufgabe «mahnen» (``money-due:<Beleg>``) steht in ``services/reminders``; hier
   ``money-refund:<Beleg>`` – überzahlt, und nichts davon lässt sich behalten (Z3).
 
-**Geldereignisse schreiben nur ``services/invoices`` und dieses Modul** (R59).
+**Geldereignisse schreiben nur ``services/invoices``, ``services/expenses`` (die Lieferantenrechnung, E6-1) und
+dieses Modul** (R59). Zahlung, Ausbuchung, Überzahlung und Gegenbuchung gehen an einem Ausgabe-Beleg (``out``)
+genauso – nur nie online, nie vor der Lieferantenrechnung (``out_payment_problem``), ohne Quittung, ohne Bestätigung.
 """
 
 from __future__ import annotations
@@ -87,6 +89,11 @@ def _gross(lines: list[MoneyLine]) -> Decimal:
     return sum((ln.net + ln.tax for ln in lines), Decimal(0))
 
 
+#: Öffentlich für die Ausgaben (``services/expenses``): die Zeilen je Ereignis und ihr Brutto.
+lines_by_event = _lines_by_event
+gross_of = _gross
+
+
 def _entries(events: list[MoneyEvent], lines: dict[int, list[MoneyLine]]) -> list[money.Entry]:
     kinds = {e.id: e.kind for e in events}
     return [money.Entry(e.kind, _gross(lines[e.id]),
@@ -126,8 +133,9 @@ def due_of(db: Session, voucher: Optional[Voucher]) -> Optional[date]:
 
 
 def _invoiced(events: list[MoneyEvent]) -> bool:
-    """Ist schon eine Rechnung gestellt – irgendeine Art (E4: auch Anzahlung und Teil)?"""
-    return any(e.kind in money.INVOICE_KINDS for e in events)
+    """Ist schon eine Rechnung gestellt – irgendeine Art (E4: auch Anzahlung und Teil; E6-1: die
+    Lieferantenrechnung, ``money.CLAIM_KINDS``)?"""
+    return any(e.kind in money.CLAIM_KINDS for e in events)
 
 
 # ---------------------------------------------------------------------------
@@ -248,11 +256,33 @@ def _payer(db: Session, voucher: Voucher, payer: Optional[int], field: str = "pa
 
 
 def _voucher_ok(voucher: Voucher) -> None:
-    if voucher.direction != vo.IN:
-        raise Invalid("In E3 kommt Geld nur zu einem Beleg herein, den wir stellen.")
+    """Ein Beleg, an dem Geld fliesst: unser Verkauf in CHF oder EUR – oder (E6-1) ein Ausgabe-Beleg in der Währung
+    seiner Lieferantenrechnungen (``out_payment_problem`` prüft, was dort dazukommt)."""
+    if voucher.direction == vo.OUT:
+        return
     problem = money.currency_problem(voucher.currency)
     if problem:
         raise Invalid(problem)
+
+
+def out_payment_problem(db: Session, voucher: Voucher, method: str) -> Optional[str]:
+    """►► **Warum eine Zahlung an den Lieferanten nicht geht** – oder ``None`` (E6-1, L15): nie ``online`` (wir zahlen
+    nicht über den Zahlungsdienst), und nie vor einer Lieferantenrechnung – eine Quittung gibt es nur, wo wir
+    verkaufen. An einem Beleg ``in`` nie ein Satz. ◄◄"""
+    if voucher.direction != vo.OUT:
+        return None
+    if method == money.ONLINE:
+        return "Einen Lieferanten bezahlen wir nie online – Überweisung, bar oder Karte am Terminal."
+    if not _invoiced(events_of(db, voucher)):
+        return "Zuerst die Lieferantenrechnung buchen – bezahlt wird, was gebucht ist."
+    return None
+
+
+def assert_out_payment(db: Session, voucher: Voucher, method: str) -> None:
+    """Dieselbe Regel als Tor – am Feld ``method`` (online) bzw. ``amount``."""
+    why = out_payment_problem(db, voucher, method)
+    if why:
+        raise Invalid(why, field="method" if method == money.ONLINE else "amount")
 
 
 # ---------------------------------------------------------------------------
@@ -329,7 +359,7 @@ def _invoice_weights(events: list[MoneyEvent], lines: dict[int, list[MoneyLine]]
     gross: dict[str, Decimal] = {}
     rates: dict[str, Decimal] = {}
     for e in events:
-        if e.kind not in money.INVOICE_KINDS and e.kind != money.CREDIT:
+        if e.kind not in money.CLAIM_KINDS and e.kind != money.CREDIT:
             continue
         sign = -1 if e.kind == money.CREDIT else 1
         for ln in lines[e.id]:
@@ -447,6 +477,7 @@ def record(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day: 
     _may(actor, source)
     _voucher_ok(voucher)
     assert_method(method, source)
+    assert_out_payment(db, voucher, method)
     amount = _amount(amount, voucher.currency)
     day = _day(day)
     assert_chf(db, voucher, method, source, chf, amount=amount, day=day)
@@ -824,6 +855,9 @@ def refund(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day: 
     (``chf_problem``): mehrere Ereignisse teilen ihn nach ihren Beträgen, das letzte nimmt den Rest (``_chf_share``)."""
     _may(actor, source)
     _voucher_ok(voucher)
+    if voucher.direction == vo.OUT:
+        raise Invalid("Eine Rückzahlung gibt es nur an einem Beleg, den wir stellen – was ein Lieferant "
+                      "zurückgibt, ist seine Gutschrift (eine Lieferantenrechnung mit Minus).", field="amount")
     assert_method(method, source)
     amount = _amount(amount, voucher.currency, zero=money.REFUND_POSITIVE)
     day = _day(day)
@@ -1155,6 +1189,9 @@ def voucher_by_invoice_number(db: Session, number: str) -> Optional[Voucher]:
 _SIGN_SQL = "CASE coalesce(o.kind, e.kind) " + " ".join(
     f"WHEN '{k}' THEN {s}" for k, s in money.SIGN.items()) + " ELSE 0 END"
 
+#: Öffentlich für die Ausgaben (``services/expenses``) – derselbe Saldo in SQL.
+SIGN_SQL = _SIGN_SQL
+
 _KINDS_SQL = ", ".join(f"'{k}'" for k in money.INVOICE_KINDS)
 
 #: ►►► **Offen und fällig je Beleg – die EINE Abfrage** (offene Posten, Aufgabe «fällig», «Zahlbar bis»
@@ -1302,6 +1339,7 @@ def events_out(db: Session, voucher: Optional[Voucher], viewer: Optional[UserPro
     allowed = viewer is not None and policy.may(viewer, "money.payment")
     card = _card_rows(db, voucher, events, allowed)
     sent = confirmed(db, voucher)
+    outgoing = voucher is not None and voucher.direction == vo.OUT
     out = []
     for e in events:
         payer = e.payer_object_id
@@ -1319,7 +1357,7 @@ def events_out(db: Session, voucher: Optional[Voucher], viewer: Optional[UserPro
                     "reverses": e.reverses_id if e.reverses_id in by_id else None,
                     "reversed_by": undone.get(e.id),
                     "can_reverse": allowed and e.kind in money.REVERSIBLE and reverse_problem(db, e) is None,
-                    **_confirm_row(db, e, sent, allowed), **card.get(e.id, {})})
+                    **({} if outgoing else _confirm_row(db, e, sent, allowed)), **card.get(e.id, {})})
     return out
 
 
@@ -1470,6 +1508,8 @@ def confirm_problem(db: Session, event: MoneyEvent, *, again: bool = False) -> O
     from . import mailbox, people
     if event.kind not in CONFIRM_SUBJECT or event.reverses_id is not None:
         return "Bestätigt wird eine Zahlung oder eine Rückzahlung."
+    if voucher_of_event(db, event).direction == vo.OUT:
+        return "Eine Zahlung an einen Lieferanten bestätigt man nicht – die Bestätigung ist für unsere Kunden."
     if db.query(MoneyEvent.id).filter(MoneyEvent.reverses_id == event.id).first() is not None:
         return "Diese Buchung ist gegengebucht – es gibt nichts zu bestätigen."
     voucher = voucher_of_event(db, event)

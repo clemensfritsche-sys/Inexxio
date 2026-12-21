@@ -2,7 +2,7 @@
 Perioden der Gesellschaft (``services/money`` · ``invoices`` · ``periods``)."""
 
 from datetime import date, datetime
-from typing import Literal, Optional
+from typing import TYPE_CHECKING, Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -10,6 +10,9 @@ from ..domain import hs as _hs
 from ..domain import incoterms as _inco
 from ..domain import money as _m
 from ..domain import vat_place as _vp
+
+if TYPE_CHECKING:                      # E6-1: zur Laufzeit setzt ``schemas/expenses`` es ein (``model_rebuild``)
+    from .expenses import ExpensesOut
 
 _KINDS = ", ".join(f"'{k}' ({w})" for k, w in _m.LINE_KINDS.items())
 _CODES = ", ".join(f"'{c.key}' ({c.word})" for c in _m.CODES.values() if c.taxable)
@@ -770,6 +773,8 @@ class MoneyOut(BaseModel):
                           "Total − frühere (brutto).")
     next: Optional[str] = Field(None, description="Der Hauptknopf: 'offer' · 'accept' · 'deposit' · "
                                 "'invoice'; leer = keiner.")
+    expenses: Optional["ExpensesOut"] = Field(None, description="E6-1: der Teil «Ausgaben» – je Lieferant der Saldo, "
+                                              "Lieferantenrechnungen, die auf das Buchen warten.")
 
 
 class PaperOut(BaseModel):
@@ -845,3 +850,8 @@ class BankFileOut(BaseModel):
     booked: int = Field(0, description="Wie viele Gutschriften eben gebucht wurden (Vorschau: 0).")
     document_object_id: Optional[int] = Field(None, description="Das Dokument «Bankauszug» an der "
                                                                 "Gesellschaft (Vorschau: leer).")
+
+
+# E6-1, wechselseitig: ``schemas/expenses`` braucht ``EventOut`` und baut ``MoneyOut`` fertig, sobald es
+# ``ExpensesOut`` kennt – gleich, welches der beiden zuerst geladen wird.
+from . import expenses as _expenses  # noqa: E402,F401

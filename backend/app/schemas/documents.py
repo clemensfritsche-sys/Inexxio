@@ -78,6 +78,9 @@ class SignerOut(BaseModel):
 
 
 class DocumentDetail(DocumentSummary):
+    stamp: Optional[str] = Field(None, description="Was ein Modul über das Dokument sagt, ohne Handlung – an einer "
+                                 "Lieferantenrechnung «gebucht | Journal 17» bzw. «noch nicht gebucht – am Auftrag …» "
+                                 "(`documents.STAMPS`).")
     file_url: Optional[str] = None
     filename: Optional[str] = None
     byte_size: int = 0

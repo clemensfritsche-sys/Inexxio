@@ -6,8 +6,8 @@ der Summe (``money.tax_on``), wählbare Codes nach Anschrift (``money.choices``)
 Papiers (``money.paper_word``); seit E3 auch Saldo und Ausgleich (``money.balance``) und Skonto je
 Satz als verteilte Ausbuchung (``money.allocate``); seit E5a Gutschrift (Rest je Satz ``money.credit_left``,
 je Position ``money.line_credit``, je Satz ``money.credit_rows``), Storno mit Gebühr und Rückzahlung und die
-Mahnstufen (``money.next_reminder``). Was noch nicht gebaut ist (Lieferantenrechnung E6), fährt weiter die
-Bibliothek (``alt.py``) – dieselbe Tabelle, bis die Etappe ihren Teil hierher holt.
+Mahnstufen (``money.next_reminder``); seit E6-1 die Lieferantenrechnung wie gedruckt (``money.bill_rows``,
+Art ``lieferant``). Die älteren Fälle ``lieferantenrechnung_*`` fährt weiter die Bibliothek (``alt.py``).
 """
 
 from __future__ import annotations
@@ -376,11 +376,52 @@ def _kurs(e: dict) -> dict:
     return _KURS[e["vorgang"]](e)
 
 
+# ---------------------------------------------------------------------------
+# Die Lieferantenrechnung (E6-1) – rein über ``domain/money`` (bill_rows wie gedruckt, purchase_choices nach
+# dem Sitz, to_chf · bank_rate, allocate für Skonto); Ort, Journal und Dublette prüft ``tests/test_ausgaben.py``.
+# ---------------------------------------------------------------------------
+
+def _lieferant(e: dict) -> dict:
+    from datetime import date
+    code = e.get("waehrung", "CHF")
+    day = date(2027, 3, 10)
+    choices = money.purchase_choices(e.get("land", "CH"))
+    lines = [{"kind": p.get("art", "cost"), "text": "x", "unit": money.DEFAULT_UNIT, "quantity": Decimal(p["menge"]),
+              "price": Decimal(p["preis"]), "tax_code": p["satz"]} for p in e["positionen"]]
+    taxes = [{"code": c, "tax": Decimal(t)} for c, t in e.get("steuer", {}).items()]
+    try:
+        for i, ln in enumerate(lines):
+            money.assert_bill_line(ln, at_order=True, choices=choices, at=f"lines.{i}.")
+        rows, hints = money.bill_rows(lines, taxes, code, day)
+        gross = sum((Decimal(r["gross"]) for r in rows), Decimal(0))
+        money.assert_reason(money.SUPPLIER_INVOICE, e.get("grund"), minus=gross < 0)
+    except Invalid as err:
+        return {"halt": err.field}
+    out: dict[str, Any] = {"halt": None, "zeilen": [[r["code"], r["net"], r["tax"]] for r in rows],
+                           "hinweise": hints, "offen": cur.money(gross, code)}
+    if "kurs" in e:
+        out["chf"] = [[cur.money(n, "CHF"), cur.money(t, "CHF")]
+                      for n, t in money.chf_rows(rows, Decimal(e["kurs"]))]
+    if "zahlung_chf" in e:
+        rate = money.bank_rate(Decimal(e["zahlung_chf"]), Decimal(e["zahlung"]))
+        paid = money.allocate(Decimal(e["zahlung"]), {r["code"]: Decimal(r["gross"]) for r in rows}, code, day,
+                              {r["code"]: Decimal(r["rate"]) for r in rows})
+        out["zahlung"] = {"kurs": f"{rate:.6f}", "chf": cur.money(sum(
+            (n + t for n, t in money.spread_chf(paid, Decimal(e["zahlung_chf"]), rate)), Decimal(0)), "CHF")}
+    if "bezahlt" in e:
+        cut = gross - Decimal(e["bezahlt"])
+        out["ausbuchung"] = [[r["code"], r["net"], r["tax"]] for r in money.allocate(
+            cut, {r["code"]: Decimal(r["gross"]) for r in rows}, code, day,
+            {r["code"]: Decimal(r["rate"]) for r in rows})]
+    return out
+
+
 def rechne(fall: dict) -> dict:
     """Ein Fall der Tabelle → das Ergebnis, in der Form von ``fall["soll"]``."""
     neu = {"rechnung": _rechnung, "entgeltsminderung": _entgeltsminderung, "saldo": _saldo,
            "gutschrift": _gutschrift, "gutschrift_position": _gutschrift_position, "storno": _storno,
-           "mahnung": _mahnung, "ort_der_leistung": _ort, "kurs": _kurs, "zoll": _zoll}
+           "mahnung": _mahnung, "ort_der_leistung": _ort, "kurs": _kurs, "zoll": _zoll,
+           "lieferant": _lieferant}
     if fall["art"] in neu:
         return neu[fall["art"]](fall["eingabe"])
     return alt.rechne(fall)

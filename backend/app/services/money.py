@@ -677,7 +677,7 @@ def view(db: Session, order_nr: int, viewer: Optional[Any] = None) -> dict[str, 
                                        for c in allowed(bill, k, w, voucher=voucher, rows=rows)]
              for k, w in kinds}
     why = invoices.issue_problem(db, order, voucher, today)
-    from . import credits, offers
+    from . import credits, expenses, offers
     return {"order": order.object_id, "company": order.company_object_id,
             "party": order.party_object_id, "currency": currency, **currency_view(db, voucher, currency, today),
             "due_days": voucher.due_days if voucher is not None else DUE_DAYS,
@@ -689,4 +689,5 @@ def view(db: Session, order_nr: int, viewer: Optional[Any] = None) -> dict[str, 
             "may_edit": edit_problem(db, order, voucher) is None, "may_issue": why is None,
             "why": why, **payments.view(db, voucher, viewer),
             **offers.view(db, order, voucher, viewer, may_issue=why is None),
-            **credits.view(db, order, voucher, viewer)}
+            **credits.view(db, order, voucher, viewer),
+            "expenses": expenses.place_view(db, order.object_id, viewer, at_order=True)}

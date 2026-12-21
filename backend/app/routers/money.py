@@ -17,7 +17,7 @@ from ..schemas.money import (
     PeriodOut, CurrencyIn, RateIn, RatesOut, RefundIn, ReminderIn, ReverseIn, ServiceIn, TermsIn, WriteOffIn,
 )
 from ..domain import camt
-from ..services import bank_file, credits, fx, invoices, money, offers, payments, periods, reminders, sites, stripe_pay
+from ..services import bank_file, credits, expenses, fx, invoices, money, offers, payments, periods, reminders, sites, stripe_pay
 from ..services import place  # noqa: F401 – meldet Aufgaben und das Feld «Ausfuhrnachweis» an
 
 router = APIRouter(prefix="/api/v1/erp", tags=["money"])
@@ -255,6 +255,7 @@ def payment_confirm(event_id: int, data: ConfirmIn, db: Session = DB,
                     user: UserProfile = Depends(require_employee)):
     """Eine Zahlung oder Rückzahlung der Partei per Mail bestätigen – ohne Papier und ohne MWST, genau einmal (ein zweites Mal mit `again`)."""
     event = payments.event_by_id(db, event_id)
+    expenses.assert_sale(payments.voucher_of_event(db, event))
     payments.confirm(db, user, event, again=data.again)
     return money.view(db, payments.place_of(db, payments.voucher_of_event(db, event)), user)
 
@@ -263,6 +264,7 @@ def payment_confirm(event_id: int, data: ConfirmIn, db: Session = DB,
 def payment_reverse(event_id: int, data: ReverseIn, db: Session = DB,
                     user: UserProfile = Depends(require_employee)):
     """Eine falsch erfasste Zahlung, Ausbuchung oder Überzahlung gegenbuchen – genau einmal, mit Grund; eine Online-Zahlung nie von Hand."""
+    expenses.assert_sale(payments.voucher_of_event(db, payments.event_by_id(db, event_id)))
     event = payments.reverse(db, user, event_id, reason=data.reason)
     return money.view(db, payments.place_of(db, payments.voucher_of_event(db, event)), user)
 

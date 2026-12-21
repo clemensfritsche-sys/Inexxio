@@ -13,7 +13,8 @@ Geld des Neubaus (I17 Journal lückenlos, I18 Rechnungspapier ↔ Geldereignis; 
 I20 Referenz einmal, I21 Gegenbuchung einmal; E4: I22 Steuer der Gesamtleistung; E5a: I23 Gutschrift ≤
 Rechnung, I24 Gutschrift 1:1, I25 = I19 mit Gutschrift, Rückzahlung und Gebühr, I26 storniert = alles
 gutgeschrieben bzw. ausgebucht, I27 Mahnstufen, I30 Minderungen ≤ gestellt, I31 Rückzahlungen ≤ Zahlungen, I32 Gutschrift zur Quittung; E5b-1: I29 Kurs,
-I33 Franken je Zeile; E5b-2: I28 Ausfuhrnachweis nie still weg).
+I33 Franken je Zeile; E5b-2: I28 Ausfuhrnachweis nie still weg; E6-1: I34 ein Ort je Beleg, I35 die
+Lieferantenrechnung mit Dokument und eindeutiger Nummer).
 """
 
 from dataclasses import dataclass, field
@@ -144,7 +145,8 @@ def i18(db: Session) -> list[str]:
 @_check("I19", "Der Saldo eines Belegs ist die Summe seiner Geldzeilen (mit I25)",
         "E3 – je Beleg mit Rechnung: Σ (Rechnung jeder Art + behalten − Zahlung − Ausbuchung, Gegenbuchung wie "
         "ihr Original) der Zeilen brutto (SQL) = offen aus ``domain/money.balance``; I25 (E5a): dazu "
-        "+ Stornogebühr + Rückzahlung − Gutschrift, auch an einem stornierten Beleg.")
+        "+ Stornogebühr + Rückzahlung − Gutschrift, auch an einem stornierten Beleg; E6-1: an einem Ausgabe-Beleg "
+        "+ Lieferantenrechnung.")
 def i19(db: Session) -> list[str]:
     from decimal import Decimal
 
@@ -155,13 +157,14 @@ def i19(db: Session) -> list[str]:
         SELECT e.voucher_id, sum(CASE coalesce(o.kind, e.kind)
                  WHEN 'invoice' THEN 1 WHEN 'deposit' THEN 1 WHEN 'partial' THEN 1
                  WHEN 'fee' THEN 1 WHEN 'overpayment' THEN 1 WHEN 'refund' THEN 1
+                 WHEN 'supplier_invoice' THEN 1
                  WHEN 'payment' THEN -1 WHEN 'writeoff' THEN -1 WHEN 'credit' THEN -1 ELSE 0 END
                * coalesce(l.net + l.tax, 0)) AS open
           FROM money_events e
           LEFT JOIN money_events o ON o.id = e.reverses_id
           LEFT JOIN money_lines l ON l.money_event_id = e.id
          WHERE e.voucher_id IN (SELECT voucher_id FROM money_events
-                                 WHERE kind IN ('invoice', 'deposit', 'partial', 'fee')
+                                 WHERE kind IN ('invoice', 'deposit', 'partial', 'fee', 'supplier_invoice')
                                 UNION SELECT voucher_id FROM cancellations)
          GROUP BY 1 ORDER BY 1""")).mappings()
     out = []
@@ -540,3 +543,41 @@ def run(db: Session, *, only: Optional[set[str]] = None) -> list[Finding]:
         out.append(Finding(check=check, violations=found[:LIMIT],
                            truncated=len(found) > LIMIT))
     return out
+
+
+@_check("I34", "Jeder Beleg hat genau einen Ort – Einnahmen am Auftrag, Ausgaben am Auftrag oder mit Kostenart",
+        "E6-1 R58 – jeder Beleg ``out`` hängt an einem Auftrag oder an der Gesellschaft mit einer Kostenart aus "
+        "``domain/cost_kinds.KINDS`` (auch einer stillgelegten); jeder Beleg ``in`` hängt an einem Auftrag (SQL).")
+def i34(db: Session) -> list[str]:
+    from app.domain import cost_kinds
+    rows = db.execute(text("""
+        SELECT id, direction, order_id, cost_kind FROM vouchers
+         WHERE (direction = 'in' AND (order_id IS NULL OR cost_kind IS NOT NULL))
+            OR (direction = 'out' AND (order_id IS NULL) = (cost_kind IS NULL))
+            OR (cost_kind IS NOT NULL AND NOT (cost_kind = ANY(:kinds)))
+         ORDER BY 1"""), {"kinds": list(cost_kinds.KINDS)}).mappings()
+    return [f"Beleg {r['id']} ({r['direction']}): Auftrag {r['order_id']}, Kostenart «{r['cost_kind']}»"
+            for r in rows]
+
+
+@_check("I35", "Jede Lieferantenrechnung hat ihr Dokument und eine Nummer, eindeutig je Lieferant",
+        "E6-1 L4 · L5 – jede ``supplier_invoice`` zeigt auf ein Dokument, das nicht gelöscht ist und am Ort im Feld "
+        "``money.bill`` steht; ihre Nummer ist je Gesellschaft und Lieferant eindeutig (SQL).")
+def i35(db: Session) -> list[str]:
+    bare = db.execute(text("""
+        SELECT e.id FROM money_events e
+          JOIN vouchers v ON v.id = e.voucher_id
+          LEFT JOIN orders o ON o.id = v.order_id
+          LEFT JOIN documents d ON d.id = e.document_id
+         WHERE e.kind = 'supplier_invoice'
+           AND (d.id IS NULL OR d.deleted_at IS NOT NULL OR e.supplier_number IS NULL OR NOT EXISTS (
+                SELECT 1 FROM document_refs r WHERE r.document_id = d.id AND r.is_active AND r.field = 'money.bill'
+                   AND r.object_id = coalesce(o.object_id, v.company_object_id)))
+         ORDER BY 1""")).scalars()
+    twice = db.execute(text("""
+        SELECT company_object_id, party_object_id, supplier_number, count(*) AS n FROM money_events
+         WHERE kind = 'supplier_invoice' GROUP BY 1, 2, 3 HAVING count(*) > 1 ORDER BY 1, 2, 3""")).mappings()
+    return ([f"Lieferantenrechnung (Ereignis {i}) ohne ihr Dokument im Feld «money.bill» oder ohne Nummer"
+             for i in bare]
+            + [f"Gesellschaft {r['company_object_id']}, Lieferant {r['party_object_id']}: Nummer "
+               f"«{r['supplier_number']}» {r['n']}-mal" for r in twice])
