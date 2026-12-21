@@ -2624,6 +2624,64 @@
         }
       }
     },
+    "/api/v1/erp/documents/{object_id}/valid-until": {
+      "post": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Set Valid Until",
+        "description": "**«Gültig bis» setzen** – etwa am Nachweis einer Fähigkeit (Schweisszeugnis); leer = ohne Ende.",
+        "operationId": "set_valid_until_api_v1_erp_documents__object_id__valid_until_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ValidUntilIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/documents/{object_id}/field": {
       "post": {
         "tags": [
@@ -9099,7 +9157,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PieceIn"
+                "$ref": "#/components/schemas/app__schemas__piece__PieceIn"
               }
             }
           }
@@ -9297,6 +9355,64 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ReasonIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PieceOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/pieces/{object_id}/split": {
+      "post": {
+        "tags": [
+          "pieces"
+        ],
+        "summary": "Split Piece",
+        "description": "Einen Teil eines freien Stücks abteilen – ein neues Stück am selben Ort; der Rest bleibt im Stück.",
+        "operationId": "split_piece_api_v1_erp_pieces__object_id__split_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SplitIn"
               }
             }
           }
@@ -10663,6 +10779,765 @@
                     "$ref": "#/components/schemas/OrderHoursOut"
                   },
                   "title": "Response Time Orders Api V1 Erp Time  Object Id  Orders Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/finish": {
+      "get": {
+        "tags": [
+          "finish"
+        ],
+        "summary": "Read Finish",
+        "description": "Der Schluss eines Auftrags: je Stück der Stand, wohin es kann und warum nicht, die Papiere, die Befunde.",
+        "operationId": "read_finish_api_v1_erp_orders__object_id__finish_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinishOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "finish"
+        ],
+        "summary": "Do Finish",
+        "description": "Ein Stück abschliessen – gut dorthin, wo die Vorlage es will, gesperrt bleibt es oder geht zum Kunden zurück;\nohne Scan mit Grund.",
+        "operationId": "do_finish_api_v1_erp_orders__object_id__finish_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinishIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinishOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/finish/{finish_id}/undo": {
+      "post": {
+        "tags": [
+          "finish"
+        ],
+        "summary": "Undo Finish",
+        "description": "Einen Schluss zurücknehmen – mit Grund; nur, solange das Stück auf keiner Position und keinem Lieferschein\nsteht und die Schlussrechnung nicht gestellt ist.",
+        "operationId": "undo_finish_api_v1_erp_orders__object_id__finish__finish_id__undo_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "finish_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Finish Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinishUndoIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinishOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/finish/delivery": {
+      "post": {
+        "tags": [
+          "finish"
+        ],
+        "summary": "Make Delivery",
+        "description": "Den Lieferschein erstellen – über die gelieferten Stücke, die auf keinem stehen.",
+        "operationId": "make_delivery_api_v1_erp_orders__object_id__finish_delivery_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinishOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/finish/protocol": {
+      "post": {
+        "tags": [
+          "finish"
+        ],
+        "summary": "Make Protocol",
+        "description": "Das Prüfprotokoll erstellen – über jedes Stück, das durch jeden Schritt ist.",
+        "operationId": "make_protocol_api_v1_erp_orders__object_id__finish_protocol_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinishOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/finish/conformity": {
+      "post": {
+        "tags": [
+          "finish"
+        ],
+        "summary": "Make Conformity",
+        "description": "Die Konformitätserklärung eines Stücks erstellen – mit einem Block für die bevollmächtigte Person; sie gilt\nerst unterschrieben.",
+        "operationId": "make_conformity_api_v1_erp_orders__object_id__finish_conformity_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__schemas__finish__PieceIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinishOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/proofs/{fact_id}/confirm": {
+      "post": {
+        "tags": [
+          "finish"
+        ],
+        "summary": "Confirm Proof",
+        "description": "Einen Befund ohne Nachweis bestätigen – eine Person mit gültigem Nachweis (nie, wer es machte) oder der Admin,\nmit Grund.",
+        "operationId": "confirm_proof_api_v1_erp_orders__object_id__proofs__fact_id__confirm_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "fact_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Fact Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProofConfirmIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinishOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/lines/{line_id}/pieces": {
+      "post": {
+        "tags": [
+          "finish"
+        ],
+        "summary": "Add Line Piece",
+        "description": "Ein geliefertes Stück auf eine Position – nie gesperrt, höchstens auf einer, die Menge reicht; bis zur\nSchlussrechnung.",
+        "operationId": "add_line_piece_api_v1_erp_orders__object_id__lines__line_id__pieces_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "line_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Line Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__schemas__finish__PieceIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/lines/{line_id}/pieces/{piece}": {
+      "delete": {
+        "tags": [
+          "finish"
+        ],
+        "summary": "Drop Line Piece",
+        "description": "Ein Stück von einer Position nehmen – bis zur Schlussrechnung.",
+        "operationId": "drop_line_piece_api_v1_erp_orders__object_id__lines__line_id__pieces__piece__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "line_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Line Id"
+            }
+          },
+          {
+            "name": "piece",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Piece"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/finish": {
+      "get": {
+        "tags": [
+          "finish"
+        ],
+        "summary": "Read Company Finish",
+        "description": "Die Fähigkeiten mit Nachweis und wer Konformitätserklärungen unterschreibt – an einer eigenen Gesellschaft.",
+        "operationId": "read_company_finish_api_v1_erp_companies__object_id__finish_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyFinishOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/finish/proofs": {
+      "put": {
+        "tags": [
+          "finish"
+        ],
+        "summary": "Set Proof Rules",
+        "description": "Welche Fähigkeit einen Nachweis braucht und welche Art von Dokument ihn trägt – nur der Admin.",
+        "operationId": "set_proof_rules_api_v1_erp_companies__object_id__finish_proofs_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProofRulesIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyFinishOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/finish/signer": {
+      "put": {
+        "tags": [
+          "finish"
+        ],
+        "summary": "Set Signer",
+        "description": "Wer Konformitätserklärungen unterschreibt – nur der Admin; leer = der Admin.",
+        "operationId": "set_signer_api_v1_erp_companies__object_id__finish_signer_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignerIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyFinishOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/claims": {
+      "get": {
+        "tags": [
+          "finish"
+        ],
+        "summary": "Read Claims",
+        "description": "Die Garantiefälle eines Jahres an einer eigenen Gesellschaft – Auftrag, Stück, Tag, Stunden des Auftrags.",
+        "operationId": "read_claims_api_v1_erp_companies__object_id__claims_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2100,
+                  "minimum": 2000
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Year"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClaimOut"
+                  },
+                  "title": "Response Read Claims Api V1 Erp Companies  Object Id  Claims Get"
                 }
               }
             }
@@ -16298,7 +17173,7 @@
           "source": {
             "type": "string",
             "title": "Source",
-            "description": "Woher die Datei kommt: 'file' (Datei), 'scan' (Scan), 'compose' (Verfasst), 'mail' (Mail), 'form' (Kontaktformular), 'pay' (Lohn), 'invoice' (Rechnung), 'payment' (Zahlung), 'bank' (Bankdatei), 'offer' (Offerte), 'onshape' (Onshape), 'piece' (Stück).",
+            "description": "Woher die Datei kommt: 'file' (Datei), 'scan' (Scan), 'compose' (Verfasst), 'mail' (Mail), 'form' (Kontaktformular), 'pay' (Lohn), 'invoice' (Rechnung), 'payment' (Zahlung), 'bank' (Bankdatei), 'offer' (Offerte), 'onshape' (Onshape), 'piece' (Stück), 'order' (Auftrag).",
             "default": "file"
           },
           "refs": {
@@ -16837,6 +17712,42 @@
         "type": "object",
         "title": "CheckerIn"
       },
+      "ClaimOut": {
+        "properties": {
+          "order": {
+            "type": "integer",
+            "title": "Order"
+          },
+          "piece": {
+            "type": "integer",
+            "title": "Piece"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "minutes": {
+            "type": "integer",
+            "title": "Minutes",
+            "description": "Die Minuten des Auftrags."
+          }
+        },
+        "type": "object",
+        "required": [
+          "order",
+          "piece",
+          "label",
+          "day",
+          "minutes"
+        ],
+        "title": "ClaimOut",
+        "description": "Ein Garantiefall eines Jahres."
+      },
       "CodeOut": {
         "properties": {
           "code": {
@@ -17079,6 +17990,46 @@
         ],
         "title": "CompanyExpensesOut",
         "description": "Der Teil «Ausgaben» an der Gesellschaft – je Kostenart."
+      },
+      "CompanyFinishOut": {
+        "properties": {
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/ProofRuleIn"
+            },
+            "type": "array",
+            "title": "Rules"
+          },
+          "signer": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signer",
+            "description": "Wer die KE unterschreibt – leer = der Admin."
+          },
+          "signer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signer Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rules"
+        ],
+        "title": "CompanyFinishOut",
+        "description": "Die Einstellungen des Schlusses an einer eigenen Gesellschaft."
       },
       "CompanyImportIn": {
         "properties": {
@@ -19184,6 +20135,18 @@
             "type": "boolean",
             "title": "May Lock",
             "default": false
+          },
+          "valid_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid Until"
           }
         },
         "type": "object",
@@ -20866,6 +21829,18 @@
             "title": "May Lock",
             "default": false
           },
+          "valid_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid Until"
+          },
           "values": {
             "additionalProperties": true,
             "type": "object",
@@ -20932,6 +21907,424 @@
         ],
         "title": "FiledOut",
         "description": "Die Antwort auf «Freigeben»: das Dokument – und ob es dieselbe Datei schon gab."
+      },
+      "FindingOut": {
+        "properties": {
+          "fact": {
+            "type": "integer",
+            "title": "Fact"
+          },
+          "step": {
+            "type": "integer",
+            "title": "Step"
+          },
+          "what": {
+            "type": "string",
+            "title": "What"
+          },
+          "piece": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Piece",
+            "description": "Das Stück."
+          },
+          "by": {
+            "type": "string",
+            "title": "By",
+            "description": "Wer es ohne gültigen Nachweis machte."
+          }
+        },
+        "type": "object",
+        "required": [
+          "fact",
+          "step",
+          "what",
+          "by"
+        ],
+        "title": "FindingOut",
+        "description": "Ein Befund ohne Nachweis (R47)."
+      },
+      "FinishIn": {
+        "properties": {
+          "piece": {
+            "type": "integer",
+            "maximum": 999999999.0,
+            "minimum": 100000001.0,
+            "title": "Piece",
+            "description": "9-stellige Objektnummer des Stücks, das abgeschlossen wird."
+          },
+          "target": {
+            "type": "string",
+            "enum": [
+              "stock",
+              "customer",
+              "stay",
+              "back"
+            ],
+            "title": "Target",
+            "description": "Wohin: `stock` «Ins Lager», `customer` «Zum Kunden», `stay` «Bleibt bei uns», `back` «Zurück zum Kunden». Ein gutes Stück geht dorthin, wo die Vorlage es will; ein gesperrtes bleibt oder geht (nur ein Stück des Kunden) zu ihm zurück."
+          },
+          "holder": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 999999999.0,
+                "minimum": 100000001.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holder",
+            "description": "Nur «ins Lager»: 9-stellige Objektnummer des Lagerplatzes (ein Stück) – leer = die Gesellschaft des Auftrags."
+          },
+          "scanned": {
+            "type": "boolean",
+            "title": "Scanned",
+            "description": "Das Stück wurde eben gescannt (true) – sonst braucht ein Stück mit Rückverfolgung einen Grund.",
+            "default": false
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Warum ohne Scan (höchstens 500 Zeichen)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "piece",
+          "target"
+        ],
+        "title": "FinishIn",
+        "description": "«Abschliessen» – ein Stück verlässt den Auftrag."
+      },
+      "FinishOut": {
+        "properties": {
+          "applies": {
+            "type": "boolean",
+            "title": "Applies",
+            "description": "Der Auftrag hat Stücke – sonst keinen Schluss je Stück."
+          },
+          "good": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Good",
+            "description": "Wohin die Vorlage gute Stücke schickt (`stock` · `customer`)."
+          },
+          "papers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Papers",
+            "description": "Welche Papiere die Vorlage wählt (`protocol` · `conformity`)."
+          },
+          "units": {
+            "items": {
+              "$ref": "#/components/schemas/FinishUnitOut"
+            },
+            "type": "array",
+            "title": "Units"
+          },
+          "deliveries": {
+            "items": {
+              "$ref": "#/components/schemas/FinishPaperOut"
+            },
+            "type": "array",
+            "title": "Deliveries"
+          },
+          "protocols": {
+            "items": {
+              "$ref": "#/components/schemas/FinishPaperOut"
+            },
+            "type": "array",
+            "title": "Protocols"
+          },
+          "delivery_due": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Delivery Due",
+            "description": "Geliefert, auf keinem Lieferschein."
+          },
+          "protocol_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Protocol Problem",
+            "description": "Warum kein Prüfprotokoll erstellt wird."
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/FindingOut"
+            },
+            "type": "array",
+            "title": "Findings"
+          },
+          "unbilled": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Unbilled",
+            "description": "Geliefert, unser, auf keiner Position – der Vorschlag für Positionen."
+          }
+        },
+        "type": "object",
+        "required": [
+          "applies",
+          "papers",
+          "units",
+          "deliveries",
+          "protocols",
+          "delivery_due",
+          "findings",
+          "unbilled"
+        ],
+        "title": "FinishOut",
+        "description": "►► **Der Schluss eines Auftrags** – je Stück der Stand, die Papiere, die Befunde. ◄◄"
+      },
+      "FinishPaperOut": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number",
+            "description": "Die Nummer des Dokuments."
+          },
+          "n": {
+            "type": "integer",
+            "title": "N",
+            "description": "Die laufende Nummer am Auftrag."
+          },
+          "pieces": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Pieces",
+            "description": "Die Stücke darauf."
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "n",
+          "pieces"
+        ],
+        "title": "FinishPaperOut",
+        "description": "Ein Papier des Schlusses am Auftrag."
+      },
+      "FinishUndoIn": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason",
+            "description": "Warum zurücknehmen (1–500 Zeichen)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "FinishUndoIn",
+        "description": "Einen Schluss zurücknehmen."
+      },
+      "FinishUnitOut": {
+        "properties": {
+          "piece": {
+            "type": "integer",
+            "title": "Piece",
+            "description": "9-stellige Objektnummer des Stücks."
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "Artikel «Nr-n» und Name."
+          },
+          "origin": {
+            "type": "string",
+            "title": "Origin",
+            "description": "Woher das Stück kommt (`domain/piece.ORIGINS`, dazu `made`, `split`)."
+          },
+          "blocked": {
+            "type": "boolean",
+            "title": "Blocked",
+            "description": "Gesperrt – es geht nicht als gut hinaus (T5)."
+          },
+          "targets": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Targets",
+            "description": "Wohin es gehen kann (Schlüssel aus «Wohin»)."
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "Warum es (noch) nicht gut hinausgeht (T6, T10) – sonst leer."
+          },
+          "trace": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trace",
+            "description": "Die Rückverfolgung (`single` · `lot`): ohne Scan mit Grund."
+          },
+          "finish": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finish",
+            "description": "Der gültige Schluss (Id) – leer: noch nicht abgeschlossen."
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target",
+            "description": "Wohin es ging."
+          },
+          "day": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day",
+            "description": "Der Tag des Schlusses – beim Kunden das Lieferdatum."
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By",
+            "description": "Wer abschloss."
+          },
+          "undo_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undo Problem",
+            "description": "Warum der Schluss nicht mehr zurückgenommen wird."
+          },
+          "conformity": {
+            "type": "string",
+            "enum": [
+              "none",
+              "waiting",
+              "signed",
+              "declined"
+            ],
+            "title": "Conformity",
+            "description": "Die Konformitätserklärung am Stück."
+          },
+          "conformity_doc": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conformity Doc",
+            "description": "Die jüngste Konformitätserklärung."
+          },
+          "conformity_needed": {
+            "type": "boolean",
+            "title": "Conformity Needed",
+            "description": "Der Schluss verlangt sie (Vorlage oder Prüfpunkt, R48)."
+          },
+          "conformity_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conformity Problem",
+            "description": "Warum sie (noch) nicht erstellt wird."
+          }
+        },
+        "type": "object",
+        "required": [
+          "piece",
+          "label",
+          "origin",
+          "blocked",
+          "targets",
+          "conformity",
+          "conformity_needed"
+        ],
+        "title": "FinishUnitOut",
+        "description": "Ein Stück am Schluss."
       },
       "GapOut": {
         "properties": {
@@ -22358,6 +23751,20 @@
             ],
             "title": "Warranty Months",
             "description": "E10b, nur bei einer Garantieverlängerung: um wie viele Monate (1–120), zusammen mit `warranty_piece`."
+          },
+          "claim_piece": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 999999999.0,
+                "minimum": 100000001.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Claim Piece",
+            "description": "E13, nur bei einem Garantiefall (Preis 0, Grund «Garantie»): die Nummer des gelieferten Stücks, das die Garantie oder Gewährleistung deckt – am Tag der Position muss sie noch laufen, sonst «Kulanz»."
           }
         },
         "type": "object",
@@ -22565,6 +23972,26 @@
             ],
             "title": "Warranty Months",
             "description": "Garantieverlängerung (E10b): um wie viele Monate."
+          },
+          "claim_piece": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Claim Piece",
+            "description": "Garantiefall (E13): das gelieferte Stück, das die Position deckt."
+          },
+          "pieces": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Pieces",
+            "description": "Die Stücke auf dieser Position (E13, S3) – ihre Nummern."
           }
         },
         "type": "object",
@@ -22767,6 +24194,20 @@
             ],
             "title": "Warranty Months",
             "description": "E10b, nur bei einer Garantieverlängerung: um wie viele Monate (1–120), zusammen mit `warranty_piece`. null nimmt sie weg."
+          },
+          "claim_piece": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 999999999.0,
+                "minimum": 100000001.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Claim Piece",
+            "description": "E13, nur bei einem Garantiefall (Preis 0, Grund «Garantie»): die Nummer des gelieferten Stücks, das die Garantie oder Gewährleistung deckt – am Tag der Position muss sie noch laufen, sonst «Kulanz». null nimmt das Stück weg."
           }
         },
         "type": "object",
@@ -27167,7 +28608,7 @@
           "origin": {
             "type": "string",
             "title": "Origin",
-            "description": "supplier = Vom Lieferanten, customer = Vom Kunden, found = Gefunden, made = Im Auftrag entstanden"
+            "description": "supplier = Vom Lieferanten, customer = Vom Kunden, found = Gefunden, made = Im Auftrag entstanden, split = Abgeteilt"
           },
           "state": {
             "type": "string",
@@ -27223,144 +28664,6 @@
         "title": "PieceHit",
         "description": "Ein Treffer der Suche der Stücke – mit seinem Namen («Nr-n Name»)."
       },
-      "PieceIn": {
-        "properties": {
-          "origin": {
-            "type": "string",
-            "enum": [
-              "supplier",
-              "customer",
-              "found"
-            ],
-            "title": "Origin",
-            "description": "Woher – supplier = Vom Lieferanten, customer = Vom Kunden, found = Gefunden"
-          },
-          "count": {
-            "type": "integer",
-            "title": "Count",
-            "description": "Wie viele Stücke – je eines mit eigener Nummer (1 bis 500).",
-            "default": 1
-          },
-          "content": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 20
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Content",
-            "description": "Der Inhalt je Stück in der Einheit des Artikels, z. B. «6» bei einer Stange zu 6 m; leer = 1."
-          },
-          "n": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 1.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "N",
-            "description": "Die Fassung des Artikels; leer = die gültige (R27)."
-          },
-          "lot": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 100
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Lot",
-            "description": "«Los / Charge-Nr.» des Lieferanten – Pflicht, wenn der Artikel nach Los verfolgt wird (R12)."
-          },
-          "company": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Company",
-            "description": "Objektnummer (9-stellig) unserer Gesellschaft, bei der es eingeht; leer = der Betreiber."
-          },
-          "party": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Party",
-            "description": "Objektnummer (9-stellig) des Lieferanten bzw. Kunden (Person oder Firma) – Pflicht ausser bei «gefunden»."
-          },
-          "line": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Line",
-            "description": "Die Ware-Zeile der Lieferantenrechnung (Id) – daraus der Einstand; leer = «ohne Preis»."
-          },
-          "holder": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Holder",
-            "description": "Objektnummer (9-stellig) des Orts: ein Lagerplatz (Stück), eine Person oder Firma; leer = die Gesellschaft."
-          },
-          "certificate": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Certificate",
-            "description": "Objektnummer (9-stellig) des Zeugnisses (Dokument) – Pflicht bei Rückverfolgung Los, und Einzeln mit sicherheitsrelevant."
-          },
-          "reason": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 500
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reason",
-            "description": "Bei «gefunden» Pflicht, z. B. «Anfangsbestand»."
-          }
-        },
-        "type": "object",
-        "required": [
-          "origin"
-        ],
-        "title": "PieceIn",
-        "description": "Stücke entstehen lassen – am Artikel (Eingang vom Lieferanten, vom Kunden, gefunden)."
-      },
       "PieceOut": {
         "properties": {
           "object_id": {
@@ -27400,7 +28703,7 @@
           "origin": {
             "type": "string",
             "title": "Origin",
-            "description": "supplier = Vom Lieferanten, customer = Vom Kunden, found = Gefunden, made = Im Auftrag entstanden"
+            "description": "supplier = Vom Lieferanten, customer = Vom Kunden, found = Gefunden, made = Im Auftrag entstanden, split = Abgeteilt"
           },
           "state": {
             "type": "string",
@@ -27532,6 +28835,45 @@
             "type": "boolean",
             "title": "Needs Certificate",
             "default": false
+          },
+          "delivered": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivered",
+            "description": "Geliefert am (E13: der Schluss «zum Kunden»)."
+          },
+          "legal_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Legal Until",
+            "description": "Gewährleistung bis (ab der Lieferung)."
+          },
+          "warranty_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warranty Until",
+            "description": "Garantie bis, mit Verlängerungen – leer: keine."
           },
           "line": {
             "anyOf": [
@@ -27690,7 +29032,7 @@
           "origin": {
             "type": "string",
             "title": "Origin",
-            "description": "supplier = Vom Lieferanten, customer = Vom Kunden, found = Gefunden, made = Im Auftrag entstanden"
+            "description": "supplier = Vom Lieferanten, customer = Vom Kunden, found = Gefunden, made = Im Auftrag entstanden, split = Abgeteilt"
           },
           "state": {
             "type": "string",
@@ -27931,6 +29273,65 @@
         ],
         "title": "PointOut",
         "description": "Ein Prüfpunkt, wie er am Schritt gilt."
+      },
+      "ProofConfirmIn": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason",
+            "description": "Warum es trotzdem gut ist (1–500 Zeichen)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "ProofConfirmIn",
+        "description": "Einen Befund ohne Nachweis bestätigen (R47)."
+      },
+      "ProofRuleIn": {
+        "properties": {
+          "skill": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Skill",
+            "description": "Die Fähigkeit (`domain/competences`)."
+          },
+          "art": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Art",
+            "description": "Die Art des Dokuments, das sie nachweist («Schweisszeugnis»)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "skill",
+          "art"
+        ],
+        "title": "ProofRuleIn",
+        "description": "Eine Fähigkeit mit Nachweis."
+      },
+      "ProofRulesIn": {
+        "properties": {
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/ProofRuleIn"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Rules",
+            "description": "Je Fähigkeit höchstens ein Eintrag."
+          }
+        },
+        "type": "object",
+        "required": [
+          "rules"
+        ],
+        "title": "ProofRulesIn",
+        "description": "Welche Fähigkeit einen Nachweis braucht (R47) – die ganze Liste."
       },
       "ProposalOut": {
         "properties": {
@@ -30253,6 +31654,27 @@
         "title": "Signatory",
         "description": "Wer unterschreibt – so steht es im Block unter dem Papier."
       },
+      "SignerIn": {
+        "properties": {
+          "person": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 999999999.0,
+                "minimum": 100000001.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person",
+            "description": "9-stellige Objektnummer einer Person des Personals – leer = der Admin."
+          }
+        },
+        "type": "object",
+        "title": "SignerIn",
+        "description": "Wer Konformitätserklärungen unterschreibt."
+      },
       "SignerOut": {
         "properties": {
           "object_id": {
@@ -30833,6 +32255,22 @@
         ],
         "title": "SourceOut",
         "description": "Ein Stück, aus dem genommen werden kann (bzw. das belegt werden kann) – mit Rest und Ort."
+      },
+      "SplitIn": {
+        "properties": {
+          "quantity": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Quantity",
+            "description": "Wie viel abgeteilt wird – in der Einheit des Artikels, über 0 und weniger als der Rest, höchstens drei Nachkommastellen («2.5»)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "quantity"
+        ],
+        "title": "SplitIn",
+        "description": "Einen Teil eines Stücks abteilen (E13)."
       },
       "SplitOut": {
         "properties": {
@@ -33673,6 +35111,26 @@
         "title": "VacationYearOut",
         "description": "Die Ferien eines Jahres in Minuten – frei = Übertrag + Anspruch ± Buchungen − bezogen − geplant."
       },
+      "ValidUntilIn": {
+        "properties": {
+          "valid_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid Until",
+            "description": "Der letzte Tag, an dem es gilt – leer = ohne Ende."
+          }
+        },
+        "type": "object",
+        "title": "ValidUntilIn",
+        "description": "«Gültig bis» eines Dokuments."
+      },
       "ValidationError": {
         "properties": {
           "loc": {
@@ -33719,7 +35177,7 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Content",
-            "description": "Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück, new = Neue Stücke, existing = Vorhandene Stücke; Vorgabe none – new: neue Stücke eines Artikels entstehen beim Anlegen des Auftrags, existing: vorhandene werden im Auftrag gegriffen), billing (none = Keine Rechnung, at_end = Rechnung am Schluss, offer = Offerte → Schlussrechnung, deposit = Offerte → Anzahlung → Schlussrechnung; die Verrechnung – Pflichtwahl ohne Vorbelegung, fehlt sie, lässt sich die Fassung nicht freigeben; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der bezahlten Anzahlung; bei none gibt es keine Rechnung), deposit_percent (ganze Zahl 1–100, der Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen; vorbelegt in der Offerte), steps (die Schritte der Reihe nach, je Schritt what = Titel bis 120 Zeichen, text = Anleitung bis 4000 Zeichen, who = Liste von Fähigkeiten (Büro, Lager, Bauen, Schweissen, Elektrik, Konstruieren, Kranprüfung), where (here = Bei uns, customer = Beim Kunden, away = Auswärts), sometimes (false = immer, true = manchmal – Pflichtwahl ohne Vorbelegung), documents = Liste von Objektnummern von Dokumenten (Unterlagen, höchstens 20), checks = die Prüfpunkte (höchstens 20), je ask = Frage bis 120 Zeichen, form (yesno = Ja/Nein, number = Zahl, text = Text, photo = Foto, signature = Unterschrift), das Soll freiwillig (ohne Soll nur festhalten): bei yesno expect (true = Ja ist gut, false = Nein ist gut), bei number nominal mit minus und plus (Toleranz ≥ 0, als Text «12.5») und unit (Pflicht bei number), by (doer = wer es macht, other = jemand anderes – Pflichtwahl), photo_ok (nur bei other: am Foto prüfen erlaubt, Vorgabe false = nur vor Ort), if_bad (nur mit Soll, Pflicht: rework = nacharbeiten mit rework_max 1–9, block = sperren), sample (nur yesno und number: so viele Werte an einem Los, 1–50, Vorgabe 1), uses = Womit (höchstens 20), je article = Objektnummer eines Artikels und quantity = Menge je Stück in der Einheit des Artikels als Text («0.4») – Pflicht bei Material, weglassen bei einem Betriebsmittel (es wird belegt, nie verbraucht); höchstens 50 Schritte). Beispiel: {\"start\": {\"pieces\": \"new\"}, \"billing\": \"at_end\", \"steps\": [{\"what\": \"Schweissen\", \"text\": \"\", \"who\": [\"Schweissen\"], \"where\": \"here\", \"sometimes\": false, \"documents\": [], \"checks\": [{\"ask\": \"Naht i. O.?\", \"form\": \"yesno\", \"expect\": true, \"by\": \"other\", \"photo_ok\": false, \"if_bad\": \"rework\", \"rework_max\": 2}], \"uses\": [{\"article\": 100000123, \"quantity\": \"0.4\"}]}]}."
+            "description": "Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück, new = Neue Stücke, existing = Vorhandene Stücke; Vorgabe none – new: neue Stücke eines Artikels entstehen beim Anlegen des Auftrags, existing: vorhandene werden im Auftrag gegriffen), billing (none = Keine Rechnung, at_end = Rechnung am Schluss, offer = Offerte → Schlussrechnung, deposit = Offerte → Anzahlung → Schlussrechnung; die Verrechnung – Pflichtwahl ohne Vorbelegung, fehlt sie, lässt sich die Fassung nicht freigeben; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der bezahlten Anzahlung; bei none gibt es keine Rechnung), deposit_percent (ganze Zahl 1–100, der Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen; vorbelegt in der Offerte), steps (die Schritte der Reihe nach, je Schritt what = Titel bis 120 Zeichen, text = Anleitung bis 4000 Zeichen, who = Liste von Fähigkeiten (Büro, Lager, Bauen, Schweissen, Elektrik, Konstruieren, Kranprüfung), where (here = Bei uns, customer = Beim Kunden, away = Auswärts), sometimes (false = immer, true = manchmal – Pflichtwahl ohne Vorbelegung), documents = Liste von Objektnummern von Dokumenten (Unterlagen, höchstens 20), checks = die Prüfpunkte (höchstens 20), je ask = Frage bis 120 Zeichen, form (yesno = Ja/Nein, number = Zahl, text = Text, photo = Foto, signature = Unterschrift), das Soll freiwillig (ohne Soll nur festhalten): bei yesno expect (true = Ja ist gut, false = Nein ist gut), bei number nominal mit minus und plus (Toleranz ≥ 0, als Text «12.5») und unit (Pflicht bei number), by (doer = wer es macht, other = jemand anderes – Pflichtwahl), photo_ok (nur bei other: am Foto prüfen erlaubt, Vorgabe false = nur vor Ort), if_bad (nur mit Soll, Pflicht: rework = nacharbeiten mit rework_max 1–9, block = sperren), sample (nur yesno und number: so viele Werte an einem Los, 1–50, Vorgabe 1), uses = Womit (höchstens 20), je article = Objektnummer eines Artikels und quantity = Menge je Stück in der Einheit des Artikels als Text («0.4») – Pflicht bei Material, weglassen bei einem Betriebsmittel (es wird belegt, nie verbraucht); höchstens 50 Schritte), finish = der Schluss: good (stock = Ins Lager, customer = Zum Kunden; Pflichtwahl ohne Vorbelegung, wenn der Start Stücke hat), papers = Liste aus protocol = Prüfprotokoll, conformity = Konformitätserklärung (freiwillig; der Lieferschein gehört zu customer); ein Prüfpunkt Ja/Nein kann paper_if tragen (true/false: fällt die Antwort so aus, verlangt der Schluss die Konformitätserklärung). Beispiel: {\"start\": {\"pieces\": \"new\"}, \"billing\": \"at_end\", \"steps\": [{\"what\": \"Schweissen\", \"text\": \"\", \"who\": [\"Schweissen\"], \"where\": \"here\", \"sometimes\": false, \"documents\": [], \"checks\": [{\"ask\": \"Naht i. O.?\", \"form\": \"yesno\", \"expect\": true, \"by\": \"other\", \"photo_ok\": false, \"if_bad\": \"rework\", \"rework_max\": 2}], \"uses\": [{\"article\": 100000123, \"quantity\": \"0.4\"}]}]}."
           },
           "name": {
             "anyOf": [
@@ -34226,6 +35684,161 @@
         ],
         "title": "BillIn",
         "description": "**Eine Lieferantenrechnung buchen** – aus dem abgelegten Papier (Art «Lieferantenrechnung»)."
+      },
+      "app__schemas__finish__PieceIn": {
+        "properties": {
+          "piece": {
+            "type": "integer",
+            "maximum": 999999999.0,
+            "minimum": 100000001.0,
+            "title": "Piece",
+            "description": "9-stellige Objektnummer des Stücks."
+          }
+        },
+        "type": "object",
+        "required": [
+          "piece"
+        ],
+        "title": "PieceIn",
+        "description": "Ein Stück – für ein Papier am Stück oder eine Position."
+      },
+      "app__schemas__piece__PieceIn": {
+        "properties": {
+          "origin": {
+            "type": "string",
+            "enum": [
+              "supplier",
+              "customer",
+              "found"
+            ],
+            "title": "Origin",
+            "description": "Woher – supplier = Vom Lieferanten, customer = Vom Kunden, found = Gefunden"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count",
+            "description": "Wie viele Stücke – je eines mit eigener Nummer (1 bis 500).",
+            "default": 1
+          },
+          "content": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content",
+            "description": "Der Inhalt je Stück in der Einheit des Artikels, z. B. «6» bei einer Stange zu 6 m; leer = 1."
+          },
+          "n": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N",
+            "description": "Die Fassung des Artikels; leer = die gültige (R27)."
+          },
+          "lot": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lot",
+            "description": "«Los / Charge-Nr.» des Lieferanten – Pflicht, wenn der Artikel nach Los verfolgt wird (R12)."
+          },
+          "company": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company",
+            "description": "Objektnummer (9-stellig) unserer Gesellschaft, bei der es eingeht; leer = der Betreiber."
+          },
+          "party": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Party",
+            "description": "Objektnummer (9-stellig) des Lieferanten bzw. Kunden (Person oder Firma) – Pflicht ausser bei «gefunden»."
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line",
+            "description": "Die Ware-Zeile der Lieferantenrechnung (Id) – daraus der Einstand; leer = «ohne Preis»."
+          },
+          "holder": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holder",
+            "description": "Objektnummer (9-stellig) des Orts: ein Lagerplatz (Stück), eine Person oder Firma; leer = die Gesellschaft."
+          },
+          "certificate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Certificate",
+            "description": "Objektnummer (9-stellig) des Zeugnisses (Dokument) – Pflicht bei Rückverfolgung Los, und Einzeln mit sicherheitsrelevant."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Bei «gefunden» Pflicht, z. B. «Anfangsbestand»."
+          }
+        },
+        "type": "object",
+        "required": [
+          "origin"
+        ],
+        "title": "PieceIn",
+        "description": "Stücke entstehen lassen – am Artikel (Eingang vom Lieferanten, vom Kunden, gefunden)."
       },
       "app__schemas__process__TemplateIn": {
         "properties": {

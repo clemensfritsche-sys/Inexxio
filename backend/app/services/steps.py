@@ -136,11 +136,19 @@ def load(db: Session, order: Order) -> Loaded:
 
 
 def _units(db: Session, order_ids: list[int]) -> dict[int, list[int]]:
-    """Die Stücke je Auftrag (``pieces.id``), die gerade darin stecken – in der Reihenfolge, in der sie kamen."""
+    """Die Stücke je Auftrag (``pieces.id``) – die gerade darin stecken und (E13) die mit einem gültigen Schluss in
+    ihm (sie liessen den Auftrag beim «Abschliessen» los) –, in der Reihenfolge, in der sie kamen."""
     out: dict[int, list[int]] = {i: [] for i in order_ids}
-    if order_ids:
-        for op in (db.query(OrderPiece).filter(OrderPiece.order_id.in_(order_ids), OrderPiece.released_at.is_(None))
-                   .order_by(OrderPiece.id)):
+    if not order_ids:
+        return out
+    from sqlalchemy import text
+    closed = {(o, p) for o, p in db.execute(text(
+        "SELECT f.order_id, f.piece_id FROM order_finishes f WHERE f.order_id = ANY(:ids) AND f.piece_id IS NOT NULL "
+        "AND f.outcome <> 'undone' AND NOT EXISTS (SELECT 1 FROM order_finishes u WHERE u.undoes_id = f.id)"),
+        {"ids": order_ids}).all()}
+    for op in db.query(OrderPiece).filter(OrderPiece.order_id.in_(order_ids)).order_by(OrderPiece.id):
+        here = op.released_at is None or (op.order_id, op.piece_id) in closed
+        if here and op.piece_id not in out[op.order_id]:
             out[op.order_id].append(op.piece_id)
     return out
 
@@ -267,6 +275,9 @@ def undo(db: Session, actor: UserProfile, order: Order, fact_id: int, reason: An
         raise NotFound("Diesen Eintrag gibt es an diesem Auftrag nicht.")
     from . import uses
     why = ds.undo_problem(steps, prog, _as_facts([row])[0]) or uses.undo_problem(db, row.id)
+    from . import finish
+    if why is None and row.piece_id is not None and row.piece_id in finish.live_of(db, order):
+        why = "Das Stück ist abgeschlossen – zuerst den Schluss zurücknehmen."
     if why:
         raise Conflict(why, code="undo")
     text = _reason(reason)
@@ -299,7 +310,7 @@ def _object_ids(db: Session, profile_ids: set[int]) -> dict[int, int]:
     return {p.id: p.object_id for p in db.query(UserProfile).filter(UserProfile.id.in_(profile_ids))}
 
 
-def _tasks(db: Session) -> list[tasks.Task]:
+def _tasks(db: Session, staff: list[UserProfile]) -> list[tasks.Task]:
     """►► **Die Aufgaben am Ablauf** – je Auftrag und Schritt EINE, solange ein Stück daran steht (dran oder
     Nacharbeit), für die Fähigkeiten des Schritts; dazu (E11) die zweite Prüfung (nie für wer es gemacht hat), die
     Bestätigung einer Abweichung (nie für wer sie wollte), «verrechnen?» und eine neuere Fassung (Büro). Ein Auftrag
@@ -329,7 +340,7 @@ def _tasks(db: Session) -> list[tasks.Task]:
             continue
         got = Loaded(version, steps, prog, facts[order.id], answers[order.id], devs[order.id])
         if steps and not prog.finished:
-            out += _step_tasks(order, got, who)
+            out += _step_tasks(db, order, got, who, staff)
         out += _deviation_tasks(db, order, got, who)
         found = checking.proposal(db, order, got)
         if found is not None:
@@ -339,14 +350,18 @@ def _tasks(db: Session) -> list[tasks.Task]:
 
 
 
-def _step_tasks(order: Order, got: Loaded, who: dict[int, int]) -> list[tasks.Task]:
+def _step_tasks(db: Session, order: Order, got: Loaded, who: dict[int, int],
+                staff: list[UserProfile]) -> list[tasks.Task]:
+    from . import proofs
     out: list[tasks.Task] = []
     for n, step in enumerate(got.steps, start=1):
         skills = tuple(step.get("who") or []) or None
         at = got.prog.at(n)
         if at:
+            # R47 (E13): wem jede Fähigkeit des Schritts nur ohne gültigen Nachweis bleibt, dem wird sie nicht angeboten.
             out.append(tasks.Task(key=key_of(order, n), object_id=order.object_id, part=f"step:{n}",
-                                  competence=skills, since=_since(order, n, at, got.facts, got.prog)))
+                                  competence=skills, since=_since(order, n, at, got.facts, got.prog),
+                                  not_for=proofs.unfit(db, order, skills or (), staff)))
         waiting = got.prog.checking(n)
         if waiting:
             # Nie für wer an JEDEM wartenden Stück selbst Hand anlegte (an einem anderen darf er prüfen).
@@ -380,7 +395,7 @@ def check_key_of(order: Order, n: int) -> str:
     return f"check:{order.object_id}:{n}"
 
 
-tasks.source(lambda db, staff, now: _tasks(db))
+tasks.source(lambda db, staff, now: _tasks(db, staff))
 
 
 # ─── Die Ansicht ────────────────────────────────────────────────────────────────────────────────────

@@ -1,8 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Check, Plus, Trash2, TriangleAlert, Undo2 } from 'lucide-react';
-import { useQueryClient } from '@tanstack/react-query';
+import { Check, Plus, Trash2, TriangleAlert, Undo2, X } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
@@ -15,6 +15,7 @@ import { Label, Segmented } from '@/components/erp/controls';
 import { SearchSelect } from '@/components/erp/search-select';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { findPiece } from '@/components/erp/piece/piece-ui';
+import { ObjId } from '@/components/erp/obj-id';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { Amount } from '@/components/erp/ui/ledger';
 import { Field } from '@/components/form/field';
@@ -32,6 +33,8 @@ interface LineForm {
   hs_code: string; origin: string; customs_value: string;
   /** Die Garantieverlängerung (E10b): das Stück in diesem Auftrag und um wie viele Monate – beides oder keins. */
   warranty: boolean; warranty_piece: number | null; warranty_months: string;
+  /** Garantiefall (E13): das gelieferte Stück, das diese Position betrifft – leer = keiner. */
+  claim: boolean; claim_piece: number | null;
 }
 
 /** Eine Abweisung des Servers und ihr Feld (`ApiError.field`) – sie steht dort, nicht oben. */
@@ -40,7 +43,7 @@ type Refusal = { field: string | null; msg: string } | null;
 /** Die Einheiten in der Reihenfolge des Servers – die erste («Stk») ist der Vorschlag. */
 const UNITS = Object.keys(MONEY_UNITS) as MoneyUnit[];
 
-const EMPTY: LineForm = { kind: 'work', work_place: '', text: '', quantity: '1', unit: UNITS[0], price: '', tax_code: '', zero_reason: '', hs_code: '', origin: '', customs_value: '', warranty: false, warranty_piece: null, warranty_months: '' };
+const EMPTY: LineForm = { kind: 'work', work_place: '', text: '', quantity: '1', unit: UNITS[0], price: '', tax_code: '', zero_reason: '', hs_code: '', origin: '', customs_value: '', warranty: false, warranty_piece: null, warranty_months: '', claim: false, claim_piece: null };
 
 const formOf = (l: MoneyLine): LineForm => ({
   kind: lookup(MONEY_LINE_KINDS, l.kind) ? l.kind as MoneyLineKind : 'work', text: l.text,
@@ -50,6 +53,7 @@ const formOf = (l: MoneyLine): LineForm => ({
   hs_code: l.hs_code ?? '', origin: l.origin ?? '', customs_value: l.customs_value ?? '',
   warranty: l.warranty_piece != null, warranty_piece: l.warranty_piece ?? null,
   warranty_months: l.warranty_months != null ? String(l.warranty_months) : '',
+  claim: l.claim_piece != null, claim_piece: l.claim_piece ?? null,
 });
 
 /** Fragt eine Ware nach Zollangaben? Nur mit Ausfuhr – der Code, den der Server einer Ware hier gibt, ist
@@ -83,6 +87,7 @@ function bodyOf(f: LineForm, money: OrderMoney) {
     // Die Garantieverlängerung: beides oder nichts (null nimmt sie weg); geprüft wird am Server.
     warranty_piece: f.warranty ? f.warranty_piece : null,
     warranty_months: f.warranty && f.warranty_months.trim() ? Number(f.warranty_months.trim()) : null,
+    claim_piece: f.claim ? f.claim_piece : null,
     ...(f.kind === 'goods' ? { hs_code: f.hs_code.trim(), origin: f.origin, customs_value: isZero(f.price) ? f.customs_value.trim() : '' }
       : {}),
   };
@@ -149,6 +154,7 @@ function LineFields({ form, set, money, refusal, onEnter }: {
         </div>
       )}
       <WarrantyFields form={form} set={set} at={at} onEnter={onEnter} />
+      <ClaimField form={form} set={set} at={at} />
       {asksCustoms(form, money) && <CustomsFields form={form} set={set} money={money} at={at} onEnter={onEnter} />}
       {refusal && !refusal.field && <ErrorText msg={refusal.msg} />}
     </div>
@@ -246,6 +252,65 @@ function CustomsFields({ form, set, money, at, onEnter }: {
  * **Eine Position, die es gibt** – speichert selbst (Auto-Save, `PATCH …/lines/{id}`), ✕ entfernt sie.
  * Was der Server an ihr bemängelt (`problem`), steht darunter; die Antwort ist der ganze Abschnitt.
  */
+const CLAIM_TIP = 'Ein Garantiefall: die Position betrifft ein Stück, das wir geliefert haben – solange Gewährleistung '
+  + 'oder Garantie laufen, steht es in der Liste der Garantiefälle der Gesellschaft.';
+
+/** **Garantiefall** (E13) – zugeklappt ein Link; offen das gelieferte Stück. */
+function ClaimField({ form, set, at }: {
+  form: LineForm; set: (p: Partial<LineForm>) => void; at: (f: string) => string | null;
+}) {
+  if (!form.claim) {
+    return (
+      <button type="button" className="erp-linkbtn" style={{ alignSelf: 'flex-start' }} data-tip={CLAIM_TIP}
+        onClick={() => set({ claim: true })}>Garantiefall</button>
+    );
+  }
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+        <Label>Garantiefall</Label>
+        <button type="button" className="erp-linkbtn" onClick={() => set({ claim: false, claim_piece: null })}>entfernen</button>
+      </div>
+      <ObjectSelect label="Das gelieferte Stück" value={form.claim_piece} onChange={(claim_piece) => set({ claim_piece })}
+        find={findPiece} kind="object" placeholder="Nummer, Artikel oder scannen" scanLabel="Stück" />
+      {at('claim_piece') && <ErrorText msg={at('claim_piece')!} />}
+    </div>
+  );
+}
+
+/** **Die Stücke einer Position** (E13, S3) – auf Lieferschein und Rechnung; vorgeschlagen werden die gelieferten,
+ *  die noch auf keiner Position stehen. Ein gesperrtes Stück kommt nie darauf (der Server sagt es). */
+function LinePieces({ order, line }: { order: number; line: MoneyLine }) {
+  const qc = useQueryClient();
+  const finish = useQuery({
+    queryKey: qk.orderFinish(order), queryFn: ({ signal }) => api.orderFinish(order, { signal }), meta: { what: 'Schluss' },
+  });
+  const act = useAction('Nicht gespeichert.');
+  const unbilled = finish.data?.unbilled ?? [];
+  const on = line.pieces ?? [];
+  if (!on.length && !unbilled.length) return null;
+  const put = (fn: () => Promise<OrderMoney>) => void act.run(async () => { qc.setQueryData(qk.orderMoney(order), await fn()); });
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <Label>Stücke</Label>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        {on.map((p) => (
+          <span key={p} style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}>
+            <ObjId value={p} />
+            <button type="button" className="erp-actbtn erp-actbtn-icon" aria-label="Stück wegnehmen" data-tip="Wegnehmen"
+              disabled={act.busy} onClick={() => put(() => api.dropLinePiece(order, line.id, p))}><X size={12} /></button>
+          </span>
+        ))}
+        {unbilled.map((p) => (
+          <button key={p} type="button" className="erp-linkbtn" disabled={act.busy} data-tip="Geliefert, auf keiner Position – dazu"
+            onClick={() => put(() => api.linePiece(order, line.id, p))}>+ {String(p).padStart(9, '0')}</button>
+        ))}
+      </div>
+      {act.error && <ErrorText msg={act.error} />}
+    </div>
+  );
+}
+
 function LineEditor({ order, line, money, onClose }: {
   order: number; line: MoneyLine; money: OrderMoney; onClose: () => void;
 }) {
@@ -277,6 +342,7 @@ function LineEditor({ order, line, money, onClose }: {
           onClick={onClose}><Check size={14} /></button>
       </div>
       <LineFields form={form} set={(p) => setForm((f) => ({ ...f, ...p }))} money={money} refusal={shown} />
+      {form.kind === 'goods' && <LinePieces order={order} line={line} />}
       {line.problem && !line.problem_field && <p style={{ margin: 0, fontSize: 13, color: 'var(--warning)' }}>{line.problem}</p>}
       {drop.error && <ErrorText msg={drop.error} />}
     </div>
@@ -359,12 +425,14 @@ function LineRow({ line: l, currency, rates, onOpen }: {
 }) {
   const zero = l.zero_reason ? `${SEP}${lookup(ZERO_REASONS, l.zero_reason) ?? l.zero_reason}` : '';
   const extension = l.warranty_piece != null ? `${SEP}Garantie + ${l.warranty_months} Monate${SEP}Stück ${l.warranty_piece}` : '';
+  const claim = l.claim_piece != null ? `${SEP}Garantiefall ${String(l.claim_piece).padStart(9, '0')}` : '';
+  const pieces = l.pieces?.length ? `${SEP}${l.pieces.length} Stück` : '';
   const customs = l.customs ? [l.hs_code && `Zolltarif ${l.hs_code}`, l.origin && `Ursprung ${l.origin}`].filter(Boolean).map((x) => `${SEP}${x}`).join('') : '';
   const body = (
     <>
       <span className="erp-line-text">
         <span style={{ color: 'var(--fg-3)', marginRight: 8 }} className="ix-tnum">{l.pos}</span>{l.text || <Quiet>ohne Bezeichnung</Quiet>}
-        <span className="erp-line-meta ix-tnum">{l.quantity} {l.unit} × {formatAmount(l.price)}{rates ? `${SEP}${l.tax_word}` : ''}{zero}{extension}{customs}</span>
+        <span className="erp-line-meta ix-tnum">{l.quantity} {l.unit} × {formatAmount(l.price)}{rates ? `${SEP}${l.tax_word}` : ''}{zero}{extension}{claim}{pieces}{customs}</span>
         {l.problem && <span className="erp-line-problem"><TriangleAlert size={12} aria-hidden /> {l.problem}</span>}
       </span>
       <Amount value={l.net} currency={currency} />

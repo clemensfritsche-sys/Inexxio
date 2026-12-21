@@ -13,6 +13,7 @@ import { Segmented } from '@/components/erp/controls';
 import { DocumentTiles } from '@/components/erp/documents';
 import { LegalTexts } from '@/components/erp/legal-texts';
 import { CompanyBooks } from '@/components/erp/company-books';
+import { CompanyFinish } from '@/components/erp/company-finish';
 import { CompanyTime } from '@/components/erp/time/company-time';
 import { PayRates } from '@/components/erp/pay/pay-rates';
 import { PayPayments, PayRun } from '@/components/erp/pay/pay-run';
@@ -411,6 +412,8 @@ export function OrganizationDetail({ record, isAdmin, onBack, todo }: {
         </>}
         {/* ►►► **Geld** – offene Posten, Bankdatei, Bücher (Tor T13; abschliessen nur der Admin); nur für eine eigene. */}
         {own && record.object_id != null && <CompanyBooks company={record.object_id} name={organizationName(record) ?? `Gesellschaft ${record.object_id}`} isAdmin={isAdmin} operator={isOperator} />}
+        {/* ►►► **Schluss** (E13) – Nachweise der Fähigkeiten, wer die Konformitätserklärung unterschreibt, Garantiefälle. */}
+        {own && record.object_id != null && <CompanyFinish company={record.object_id} isAdmin={isAdmin} />}
         <DocumentTiles objectId={record.object_id} />
         {/* Die Statistik der Website steht am Betreiber – er betreibt sie; sie fragt erst,
             wenn man zu ihr hinunterscrollt. */}

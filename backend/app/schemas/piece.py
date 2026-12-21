@@ -1,6 +1,6 @@
 """Das Stück – was hinein- und herausgeht (``services/pieces``; Neubau E9). Jedes Feld sagt selbst, was es braucht."""
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal, Optional
 
@@ -98,6 +98,9 @@ class PieceOut(PieceRow):
     mark_reason: Optional[str] = Field(None, description="Der Grund der Sperre bzw. des Verschrottens.")
     certificate: Optional[NamedRef] = Field(None, description="Das Zeugnis (Dokument im Feld piece.certificate).")
     needs_certificate: bool = False
+    delivered: Optional[date] = Field(None, description="Geliefert am (E13: der Schluss «zum Kunden»).")
+    legal_until: Optional[date] = Field(None, description="Gewährleistung bis (ab der Lieferung).")
+    warranty_until: Optional[date] = Field(None, description="Garantie bis, mit Verlängerungen – leer: keine.")
     line: Optional[str] = Field(None, description="Die Belegzeile, aus der der Einstand kommt.")
     bill: Optional[NamedRef] = Field(None, description=(
         "Die Lieferantenrechnung dieser Belegzeile: das Dokument, Name «Lieferantenrechnung <Nummer des Lieferanten>»."))
@@ -137,3 +140,10 @@ class StockOut(BaseModel):
     receive_problem: Optional[str] = None
     needs_lot: bool = False
     needs_certificate: bool = False
+
+
+class SplitIn(BaseModel):
+    """Einen Teil eines Stücks abteilen (E13)."""
+    quantity: str = Field(max_length=20, description=(
+        "Wie viel abgeteilt wird – in der Einheit des Artikels, über 0 und weniger als der Rest, höchstens drei "
+        "Nachkommastellen («2.5»)."))

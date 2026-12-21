@@ -111,12 +111,15 @@ class OrderDeviation(Base, TimestampMixin):
     übernehmen bzw. behalten, mit Grund). Entscheide zeigen auf ihre Abweichung (``refers_id``), je Art einmal:
     ``confirm`` (die zweite Person, T8) · ``bill`` (verrechnet oder Kulanz: die Position ``voucher_line_id``, R38).
     Eine Entnahme (E12, ``use_id``) wird ``bill`` (verrechnet, angerechnet) oder ``included`` (im Preis enthalten,
-    beigestellt) – je Entnahme genau einmal. append-only."""
+    beigestellt) – je Entnahme genau einmal. E13: ``proof`` – «ohne Nachweis gemacht – geprüft» an einem «erledigt»
+    (``fact_id``, R47), je Tatsache einmal. append-only."""
 
     __tablename__ = "order_deviations"
     __table_args__ = (
-        CheckConstraint("kind IN ('early', 'drop', 'skip', 'other', 'adopt', 'keep', 'confirm', 'bill', 'included')",
-                        name="ck_order_deviations_kind"),
+        CheckConstraint("kind IN ('early', 'drop', 'skip', 'other', 'adopt', 'keep', 'confirm', 'bill', 'included', "
+                        "'proof')", name="ck_order_deviations_kind"),
+        CheckConstraint("kind <> 'proof' OR fact_id IS NOT NULL", name="ck_order_deviations_proof"),
+        Index("uq_order_deviations_proof", "fact_id", unique=True, postgresql_where="kind = 'proof'"),
         CheckConstraint(
             "(kind = 'confirm' AND refers_id IS NOT NULL AND use_id IS NULL) "
             "OR (kind = 'bill' AND (refers_id IS NULL) <> (use_id IS NULL)) "

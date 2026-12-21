@@ -1,0 +1,182 @@
+"""►►► **Der Schluss – rein** (Neubau E13; Zielbild Fassung 9 R15, R26, R27, R41–R48, R62; Tore T5, T6, T10). ◄◄◄
+
+Ein Auftrag endet je Stück mit dem **Schluss** (``order_finishes``, append-only): gut oder gesperrt, und wohin es
+geht. Hier steht, was die Regeln sagen – ohne Datenbank:
+
+* **Wohin** (``targets``): ein gutes Stück dorthin, wo die Vorlage es will (``stock`` ins Lager · ``customer`` zum
+  Kunden); ein gesperrtes bleibt (``stay``) oder geht – nur ein Stück des Kunden – zurück zu ihm (``back``, R41).
+* **Tor T5 «gesperrt»** (R42): ein gesperrtes Stück geht nie als geliefert hinaus und steht nie auf einer Position.
+* **Tor T6 «hinaus»** (R43): ein gutes Stück geht erst, wenn jeder Schritt erledigt (und geprüft) oder «nicht nötig»
+  ist, kein Befund ohne Nachweis offen (R47), kein Vorschlag einer neueren Fassung wartet (R24) und – beim Kunden –
+  die Papiere da sind, die Vorlage und Prüfpunkte verlangen (R48).
+* **Tor T10 «fassung_scan»** (R26): ein Stück einer gesperrten Fassung geht nicht hinaus und wird nicht gegriffen
+  oder verbaut – der Satz nennt ein freies Stück der gültigen Fassung und wo es liegt.
+* **Position mit Stücken** (S3, R62): je Stück höchstens eine Position eines nicht stornierten Belegs; nur gut zum
+  Kunden abgeschlossene Stücke dieses Auftrags; ein Muster (R27) nur mit Preis 0 und Grund «Muster»; zusammen nie
+  mehr als die Menge der Position.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from decimal import Decimal
+from typing import Any, Optional
+
+from . import gates
+from . import steps as ds
+from .errors import Conflict
+
+#: Wohin – je ein Wort (generiert für die Oberfläche).
+TARGETS = {"stock": "Ins Lager", "customer": "Zum Kunden", "stay": "Bleibt bei uns",
+           "back": "Zurück zum Kunden"}
+
+
+@dataclass(frozen=True)
+class Done:
+    """Ein gültiger Schluss eines Stücks (oder des Auftrags ohne Stück, ``piece = None``)."""
+
+    id: int
+    piece: Optional[int]
+    outcome: str
+    target: str
+    day: Any
+    by: Optional[int] = None
+
+
+@dataclass(frozen=True)
+class Row:
+    """Eine Zeile aus ``order_finishes`` für die Ableitung."""
+
+    id: int
+    piece: Optional[int]
+    outcome: str
+    target: str
+    day: Any
+    undoes: Optional[int] = None
+    by: Optional[int] = None
+
+
+def live(rows: list[Row]) -> dict[Optional[int], Done]:
+    """►► **Der gültige Schluss je Stück** – der jüngste, der nicht zurückgenommen ist. ◄◄"""
+    gone = {r.undoes for r in rows if r.outcome == "undone"}
+    out: dict[Optional[int], Done] = {}
+    for r in sorted(rows, key=lambda r: r.id):
+        if r.outcome != "undone" and r.id not in gone:
+            out[r.piece] = Done(r.id, r.piece, r.outcome, r.target, r.day, r.by)
+    return out
+
+
+def targets(blocked: bool, good: str, from_customer: bool) -> list[str]:
+    """►► **Wohin ein Stück am Schluss gehen kann** – gut: wohin die Vorlage will (``good``); gesperrt: bleibt, und
+    ein Stück des Kunden kann zu ihm zurück (R41). ◄◄"""
+    if blocked:
+        return ["stay", "back"] if from_customer else ["stay"]
+    return [good]
+
+
+def target_problem(target: str, allowed: list[str]) -> Optional[str]:
+    """Warum dieses Ziel nicht geht – oder ``None``."""
+    if target in allowed:
+        return None
+    return f"Wohin? Hier geht nur {', '.join(f'«{TARGETS[t]}»' for t in allowed)}."
+
+
+@gates.gate("T5", error=Conflict)
+def blocked_problem(word: str, blocked: bool) -> Optional[str]:
+    """►►► **Tor T5 «gesperrt»** (R42): ein gesperrtes Stück geht nie als geliefert hinaus und steht auf keiner
+    Position. ``None``: es ist nicht gesperrt. ◄◄◄"""
+    if not blocked:
+        return None
+    return gates.Problem(f"Das Stück {word} ist gesperrt – es geht nicht als geliefert hinaus und steht auf keiner "
+                         "Position.", field="piece")
+
+
+_OPEN = {"next": "ist noch dran", "later": "ist noch nicht gemacht", "wait": "wartet",
+         "check": "wartet auf die Prüfung durch jemand anderes", "confirm": "wartet auf die Bestätigung einer zweiten "
+         "Person", "rework": "muss nachgearbeitet werden"}
+
+
+def open_step(steps: list[dict[str, Any]], prog: ds.Progress, unit: Optional[int]) -> Optional[str]:
+    """Der erste Schritt, der an dieser Einheit nicht durch ist – als Satz, oder ``None``."""
+    for n in range(1, prog.steps + 1):
+        state = prog.state.get((unit, n))
+        if state in _OPEN:
+            what = str(steps[n - 1].get("what") or f"Schritt {n}")
+            return f"«{what}» {_OPEN[state]}."
+    return None
+
+
+@gates.gate("T6", error=Conflict)
+def out_problem(steps: list[dict[str, Any]], prog: ds.Progress, unit: Optional[int], *,
+                proof: Optional[str] = None, proposal: bool = False,
+                papers: Optional[str] = None) -> Optional[str]:
+    """►►► **Tor T6 «hinaus»** (R43, R47, R48): nichts geht als gut hinaus, solange etwas offen ist – die erste offene
+    Sache als Satz: ein Schritt (offen, wartet auf Prüfung oder Bestätigung, Nacharbeit), ein Befund ohne Nachweis
+    (``proof``), ein Vorschlag einer neueren Fassung (``proposal``), ein Papier (``papers``). ``None``: es geht. ◄◄◄"""
+    step = open_step(steps, prog, unit)
+    if step:
+        return gates.Problem(step, field="piece")
+    if proof:
+        return gates.Problem(proof, field="piece")
+    if proposal:
+        return gates.Problem("Eine neuere Fassung der Vorlage wartet auf den Entscheid – übernehmen oder die "
+                             "bisherige behalten.", field="piece")
+    if papers:
+        return gates.Problem(papers, field="piece")
+    return None
+
+
+@gates.gate("T10", error=Conflict)
+def version_problem(word: str, version_nr: str, blocked: bool, valid_nr: Optional[str],
+                    free: Optional[tuple[str, str]]) -> Optional[str]:
+    """►►► **Tor T10 «fassung_scan»** (R26): ein Stück einer gesperrten Fassung geht nicht hinaus, wird nicht
+    gegriffen und nicht verbaut. Der Satz nennt die gültige Fassung und – gibt es eines – ein freies Stück davon mit
+    seinem Halter (``free`` = (Stück, Halter)). Ein Stück des Kunden fragt das Tor nie (seine Reparatur ist
+    erlaubt). ◄◄◄"""
+    if not blocked:
+        return None
+    head = f"Dieses Stück ({word}) ist Fassung {version_nr} und gesperrt"
+    if free is not None:
+        return gates.Problem(f"{head} – nimm {free[0]} aus {free[1]} (Fassung {valid_nr}).", field="piece")
+    if valid_nr:
+        return gates.Problem(f"{head} – gültig ist {valid_nr}; ein freies Stück davon gibt es nicht.", field="piece")
+    return gates.Problem(f"{head}.", field="piece")
+
+
+# ─── Die Position mit Stücken (S3, R62, R27) ────────────────────────────────────────────────────────
+
+def line_piece_problem(*, word: str, finished_here: bool, to_customer: bool, blocked: bool, on_other: Optional[str],
+                       sample: bool, line_price: Decimal, zero_reason: Optional[str], room: Decimal,
+                       amount: Decimal) -> Optional[str]:
+    """►► **Darf dieses Stück auf diese Position?** – der Satz, oder ``None``. ◄◄ Gut zum Kunden abgeschlossen in
+    diesem Auftrag; nie gesperrt (T5); nicht schon auf einer anderen Position (``on_other`` = deren Beschreibung);
+    ein Muster nur gratis mit Grund «Muster» (R27); die Menge reicht (``room`` = was die Position noch fasst,
+    ``amount`` = was das Stück braucht)."""
+    t5 = gates.check("T5", word, blocked)
+    if t5:
+        return t5
+    if not finished_here or not to_customer:
+        return f"Das Stück {word} ist in diesem Auftrag nicht zum Kunden abgeschlossen – zuerst «Abschliessen»."
+    if on_other:
+        return f"Das Stück {word} steht schon auf {on_other}."
+    if sample and (line_price != 0 or zero_reason != "muster"):
+        return f"Das Stück {word} ist ein Muster – es steht nur auf einer Position mit Preis 0 und Grund «Muster»."
+    if amount > room:
+        return f"Die Position fasst nur noch {room.normalize():f} – das Stück {word} braucht {amount.normalize():f}."
+    return None
+
+
+# ─── Die Garantie am Stück (E13, U41) ───────────────────────────────────────────────────────────────
+
+def claim_problem(*, price: Decimal, zero_reason: Optional[str], word: str, delivered: bool,
+                  covered_until: Optional[Any], day: Any) -> Optional[tuple[str, str]]:
+    """►► **Ein Garantiefall** – eine Position mit Preis 0 und Grund «Garantie» nennt das Stück; die Garantie oder
+    Gewährleistung läuft am Tag der Position noch (sonst «Kulanz»). (Feld, Satz) oder ``None``. ◄◄"""
+    if price != 0 or zero_reason != "garantie":
+        return "claim_piece", "Ein Garantiefall ist eine Position mit Preis 0 und Grund «Garantie»."
+    if not delivered:
+        return "claim_piece", f"Das Stück {word} ist nie zum Kunden abgeschlossen – ohne Lieferdatum keine Garantie."
+    if covered_until is None or day > covered_until:
+        return "zero_reason", (f"Garantie und Gewährleistung des Stücks {word} sind abgelaufen – das ist «Kulanz», "
+                               "nicht «Garantie».")
+    return None

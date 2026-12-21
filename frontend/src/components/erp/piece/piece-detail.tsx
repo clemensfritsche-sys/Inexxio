@@ -2,14 +2,14 @@
 
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRightLeft, Ban, FileSignature, Printer, Trash2, Unlock } from 'lucide-react';
+import { ArrowRightLeft, Ban, FileSignature, Printer, Scissors, Trash2, Unlock } from 'lucide-react';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
 import { printHtml } from '@/lib/print-paper';
 import { PIECE_WORDS, lookup } from '@/lib/vocab';
 import { SEP } from '@/lib/words';
-import { NOTHING, formatWhen } from '@/lib/when';
+import { NOTHING, day, formatWhen } from '@/lib/when';
 import { formatAmount } from '@/lib/utils';
 import { Card, DetailBody, DetailHeader, ReadField, RecordPane } from '@/components/erp/detail-frame';
 import { DocumentField } from '@/components/erp/document-field';
@@ -71,6 +71,11 @@ function PiecePage({ piece, onBack }: { piece: Piece; onBack: () => void }) {
               <Links piece={piece} />
             </Card>
           )}
+          {piece.state === 'free' && Number(piece.rest) > 1 && (
+            <Card title="Abteilen" jump info="Einen Teil eines freien Stücks als eigenes Stück abteilen – etwa für den Verkauf ab Lager. Der Rest bleibt in diesem Stück, das neue liegt am selben Ort.">
+              <Split piece={piece} onChanged={put} />
+            </Card>
+          )}
           {(piece.may_block || piece.may_unblock || piece.may_scrap || piece.scrap_problem || piece.mark_reason) && (
             <Card title="Sperren und verschrotten" jump>
               <Marks piece={piece} onChanged={put} />
@@ -110,12 +115,47 @@ function Facts({ piece }: { piece: Piece }) {
         <ReadField label="Lieferantenrechnung" value={<span><ObjId value={piece.bill.object_id} /> {piece.bill.name}</span>}
           autoHint="Das Papier, aus dessen Ware-Zeile das Stück eingegangen ist." />
       )}
+      {piece.delivered && <ReadField label="Geliefert" value={day(piece.delivered)} />}
+      {piece.legal_until && (
+        <ReadField label="Gewährleistung bis" value={day(piece.legal_until)}
+          autoHint="Die gesetzliche Gewährleistung, ab der Lieferung." />
+      )}
+      {piece.warranty_until && (
+        <ReadField label="Garantie bis" value={day(piece.warranty_until)}
+          autoHint="Unsere Garantie, zusätzlich zur Gewährleistung – mit Verlängerungen." />
+      )}
       {piece.order && (
         <ReadField label="Im Auftrag" value={<span><ObjId value={piece.order.object_id} /> {piece.order.name}</span>} />
       )}
       <DocumentField value={piece.certificate?.object_id ?? null} label="Zeugnis" field="Zeugnis"
         required={piece.needs_certificate} seed={{ art: 'Zeugnis' }}
         target={{ object_id: piece.object_id, field: 'piece.certificate', extra: {}, label: 'Stück' }} />
+    </div>
+  );
+}
+
+/** **Abteilen** – eine Menge wird ein neues Stück (gleicher Artikel, gleiche Fassung, gleiches Los). */
+function Split({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => void }) {
+  const [quantity, setQuantity] = useState('');
+  const [made, setMade] = useState<number | null>(null);
+  const act = useAction('Nicht abgeteilt.');
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ maxWidth: 200 }}>
+        <Field name="quantity" label={`Menge (${piece.unit})`} value={quantity} onChange={setQuantity}
+          info="Weniger als der Rest – das neue Stück bekommt diese Menge." />
+      </div>
+      <Steady>
+        <ActionButton icon={Scissors} label="Abteilen" disabled={act.busy || !quantity.trim()}
+          onClick={() => void act.run(async () => {
+            const made = await api.splitPiece(piece.object_id, quantity.trim());
+            setMade(made.object_id);
+            setQuantity('');
+            onChanged(await api.piece(piece.object_id));
+          })} />
+      </Steady>
+      {made != null && <Quiet>Abgeteilt als <ObjId value={made} />.</Quiet>}
+      {act.error && <ErrorText msg={act.error} />}
     </div>
   );
 }

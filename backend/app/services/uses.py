@@ -202,6 +202,13 @@ def _take(db: Session, order: Order, j: int, kind: Kind, need: Decimal, rows: li
         if p.id not in used:
             raise Invalid(f"{label}: das Stück {objects.obj_nr(p.object_id)} wird nicht gebraucht – es reicht schon.",
                           field=f"{at}.pieces")
+    from ..domain import gates
+    from ..domain.errors import Conflict
+    from . import finish
+    for p in rows:
+        stop = gates.check("T10", *finish.version_args(db, p))
+        if stop:
+            raise Conflict(f"{label}: {stop}", code="gate_T10", field=f"{at}.pieces")
     return takes
 
 

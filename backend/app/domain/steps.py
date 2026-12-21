@@ -42,7 +42,8 @@ KINDS = {DONE: "erledigt", SKIPPED: "nicht nötig", UNDONE: "zurückgenommen"}
 #: Die Arten einer Abweichung im Auftrag (E11, ``order_deviations``) – je ein Wort.
 DEVIATIONS = {"early": "vor der Prüfung gemacht", "drop": "Prüfpunkt weggelassen",
               "skip": "nicht nötig – Prüfpunkte fallen weg", "other": "anders gemacht",
-              "adopt": "neue Fassung übernommen", "keep": "bisherige Fassung behalten"}
+              "adopt": "neue Fassung übernommen", "keep": "bisherige Fassung behalten",
+              "proof": "ohne Nachweis gemacht – geprüft"}
 #: So lange nimmt, wer es eben tat, ohne Grund zurück (die Oberfläche zeigt 5 s «Rückgängig»; der Rest ist Netz).
 UNDO_SECONDS = 60
 #: Was einen Schritt hinter sich lässt (für die Reihe) – «wartet auf Prüfung» lässt weiterarbeiten (R34).

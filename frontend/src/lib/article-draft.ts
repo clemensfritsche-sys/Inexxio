@@ -25,6 +25,8 @@ export interface ArticleForm {
   spec: string[];
   hs_code: string;
   origin: string;
+  /** Die Konformität (E13, R48): Richtlinien und Normen – je Zeile eine. */
+  conformity: string;
   onshape: OnshapeLink | null;
   step: number | null;
 }
@@ -74,6 +76,7 @@ export function formOf(a: ArticleLike): ArticleForm {
     spec: tagsOf(d.spec),
     hs_code: text(d.hs_code),
     origin: text(d.origin),
+    conformity: Array.isArray(d.conformity) ? d.conformity.map(String).join('\n') : '',
     onshape: linkOf(d.onshape),
     step: typeof d.step === 'number' ? d.step : null,
   };
@@ -84,6 +87,7 @@ export function contentOf(f: ArticleForm): Record<string, unknown> {
   return {
     unit: f.unit, trace: f.trace, safety: f.safety, asset: f.asset, maturity: f.maturity,
     spec: f.spec, hs_code: f.hs_code.trim() || null, origin: f.origin.trim().toUpperCase() || null,
+    conformity: f.conformity.split('\n').map((l) => l.trim()).filter(Boolean),
     onshape: f.onshape, step: f.step,
   };
 }

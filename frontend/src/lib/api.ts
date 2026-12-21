@@ -1204,6 +1204,81 @@ class ApiClient {
       { path: { object_id: objectId, fact_id: fact }, body: { reason } });
   }
 
+  // ─── Neubau E13: der Schluss (`routers/finish`) ───────────────────────────────────────
+  /** Der Schluss eines Auftrags – je Stück wohin, die Papiere, die Befunde ohne Nachweis. */
+  orderFinish(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/orders/{object_id}/finish', { path: { object_id: objectId } }, req);
+  }
+
+  /** **«Abschliessen»** – ein Stück verlässt den Auftrag (T5, T6, T10). */
+  finishPiece(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/finish'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/finish', { path: { object_id: objectId }, body });
+  }
+
+  /** Einen Schluss mit Grund zurücknehmen. */
+  undoFinish(objectId: number, finish: number, reason: string) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/finish/{finish_id}/undo',
+      { path: { object_id: objectId, finish_id: finish }, body: { reason } });
+  }
+
+  /** Ein Papier des Schlusses am Auftrag erstellen: Lieferschein oder Prüfprotokoll. */
+  finishPaper(objectId: number, paper: 'delivery' | 'protocol') {
+    return paper === 'delivery'
+      ? this.call('post', '/api/v1/erp/orders/{object_id}/finish/delivery', { path: { object_id: objectId } })
+      : this.call('post', '/api/v1/erp/orders/{object_id}/finish/protocol', { path: { object_id: objectId } });
+  }
+
+  /** Die Konformitätserklärung eines Stücks erstellen – sie gilt erst unterschrieben (R48). */
+  makeConformity(objectId: number, piece: number) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/finish/conformity', { path: { object_id: objectId }, body: { piece } });
+  }
+
+  /** **Befund ohne Nachweis bestätigen** (R47) – nie, wer es machte. */
+  confirmProof(objectId: number, fact: number, reason: string) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/proofs/{fact_id}/confirm',
+      { path: { object_id: objectId, fact_id: fact }, body: { reason } });
+  }
+
+  /** Ein geliefertes Stück auf eine Position setzen bzw. wegnehmen (S3). */
+  linePiece(objectId: number, line: number, piece: number) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/lines/{line_id}/pieces',
+      { path: { object_id: objectId, line_id: line }, body: { piece } });
+  }
+
+  dropLinePiece(objectId: number, line: number, piece: number) {
+    return this.call('delete', '/api/v1/erp/orders/{object_id}/lines/{line_id}/pieces/{piece}',
+      { path: { object_id: objectId, line_id: line, piece } });
+  }
+
+  /** Nachweise und Unterzeichner der KE einer eigenen Gesellschaft. */
+  companyFinish(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/companies/{object_id}/finish', { path: { object_id: objectId } }, req);
+  }
+
+  setProofRules(objectId: number, rules: { skill: string; art: string }[]) {
+    return this.call('put', '/api/v1/erp/companies/{object_id}/finish/proofs', { path: { object_id: objectId }, body: { rules } });
+  }
+
+  setConformitySigner(objectId: number, person: number | null) {
+    return this.call('put', '/api/v1/erp/companies/{object_id}/finish/signer', { path: { object_id: objectId }, body: { person } });
+  }
+
+  /** Die Garantiefälle einer eigenen Gesellschaft in einem Jahr (Positionen mit gedecktem Stück). */
+  companyClaims(objectId: number, year: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/companies/{object_id}/claims', { path: { object_id: objectId }, query: { year } }, req);
+  }
+
+  /** **Abteilen** – ein Teil eines freien Stücks wird ein eigenes Stück. */
+  splitPiece(objectId: number, quantity: string) {
+    return this.call('post', '/api/v1/erp/pieces/{object_id}/split', { path: { object_id: objectId }, body: { quantity } });
+  }
+
+  /** «Gültig bis» eines Dokuments (ein Nachweis, R47). */
+  setValidUntil(objectId: number, validUntil: string | null) {
+    return this.call('post', '/api/v1/erp/documents/{object_id}/valid-until',
+      { path: { object_id: objectId }, body: { valid_until: validUntil } });
+  }
+
   // ─── Neubau E11: Prüfen, Abweichungen, neue Fassung (`routers/steps`) ─────────────────
   /** **Als zweite Person prüfen** (R33, T3) – die Prüfpunkte «jemand anderes» an einem Stück. */
   stepCheck(objectId: number, n: number, body: In<'post', '/api/v1/erp/orders/{object_id}/steps/{n}/check'>) {

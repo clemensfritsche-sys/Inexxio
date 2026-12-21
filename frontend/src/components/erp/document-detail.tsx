@@ -13,7 +13,7 @@ import { when } from '@/lib/when';
 import { Card, RecordPane, DetailBody, DetailHeader, ReadField, TodoAt } from '@/components/erp/detail-frame';
 import { HistoryCard } from '@/components/erp/history';
 import { Dialog, Label } from '@/components/erp/controls';
-import { Field } from '@/components/form/field';
+import { DayField, Field } from '@/components/form/field';
 import { ErrorText } from '@/components/erp/hints';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { DocumentTiles, RefChips, mimeIcon } from '@/components/erp/documents';
@@ -207,6 +207,9 @@ export function DocumentDetail({ objectId, onBack }: { objectId: number; onBack:
                     onRemove={(refId) => act(() => api.removeDocumentRef(doc.object_id, refId))} />
                 </RefEditor>
               </TodoAt>
+              <DayField name="valid_until" label="Gültig bis" value={doc.valid_until ?? ''}
+                info="Der letzte Tag, an dem das Dokument gilt – etwa ein Schweisszeugnis als Nachweis einer Fähigkeit. Leer: ohne Ende."
+                onChange={(iso) => void act(() => api.setValidUntil(doc.object_id, iso || null))} />
               <Signatures doc={doc} act={act} />
               <Confidential doc={doc} onChange={(ids) => act(() => api.setDocumentViewers(doc.object_id, ids))} />
             </Card>

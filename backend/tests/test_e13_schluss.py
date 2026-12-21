@@ -1,0 +1,321 @@
+"""►►► **E13 «Schluss als Tor»** – R15, R26, R41–R43, R62; Tore T5, T6, T7, T10. ◄◄◄
+
+Je Regel ein Test, je Tor die Gegenprobe – ein Tor, das nie anschlägt, ist von einem kaputten nicht zu
+unterscheiden."""
+
+from __future__ import annotations
+
+from datetime import date
+from decimal import Decimal
+
+import pytest
+
+from app.core import clock
+from app.core.actor import act
+from app.domain import article as art
+from app.domain import finish as dfin
+from app.domain import gates
+from app.domain import template as tpl
+from app.domain.errors import Conflict, Invalid
+from app.services import articles, finish, finish_papers, objects, proofs, signing, invoices, pieces, steps
+from app.services import money as beleg
+from tests.factories import house, new_person, party
+from tests.runner import session
+from tests.test_geld import line, make_order
+
+DAY = date(2027, 3, 10)
+PART = {"unit": "Stk", "trace": "none", "safety": False, "asset": False, "maturity": "series", "spec": ["Konsole"]}
+PNG = ("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk"
+       "YPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==")
+BAR = {**PART, "unit": "m", "spec": ["Rohr 40x40"]}
+
+
+@pytest.fixture
+def db():
+    s = session()
+    house(s)
+    try:
+        yield s
+    finally:
+        s.rollback()
+        s.close()
+
+
+@pytest.fixture
+def staff(db):
+    who = new_person(db, "admin", first_name="Clemens", last_name="Fritsche")
+    who.competences = ["Bauen", "Konstruieren", "Büro", "Lager"]
+    act(db, "person", who.object_id, "test")
+    return who
+
+
+@pytest.fixture(autouse=True)
+def _today(monkeypatch):
+    monkeypatch.setattr(clock, "today", lambda: DAY)
+
+
+def _article(db, staff, content=PART, name="Konsole"):
+    found = articles.create(db, staff, name)
+    articles.release(db, staff, found, content, "Erste Fassung", None, art.Change())
+    return found
+
+
+def _flow(good="customer", billing="none", papers=()):
+    return tpl.clean({"billing": billing, "start": {"pieces": "existing"},
+                      "finish": {"good": good, "papers": list(papers)},
+                      "steps": [{"what": "Montieren", "who": ["Bauen"], "where": "here", "sometimes": False}]})
+
+
+def _order(db, staff, *, good="customer", billing="none", count=1, origin="found"):
+    console = _article(db, staff)
+    who = party(db, "Kunde")
+    kw = {"party": who.object_id} if origin == "customer" else {"reason": "Anfangsbestand"}
+    made = pieces.receive(db, staff, console, pieces.Incoming(origin=origin, count=count, **kw))
+    order = make_order(db, staff, content=_flow(good, billing), customer=who)
+    for p in made:
+        pieces.grip(db, staff, order, p)
+    return order, made
+
+
+def _done(db, staff, order, p):
+    return steps.done(db, staff, order, 1, p.object_id, scanned=True)
+
+
+# ── Die Vorlage sagt, wohin ─────────────────────────────────────────────────────────────────────────
+
+def test_the_template_finish_is_cleaned_and_names_its_field():
+    assert tpl.clean_finish({"good": "stock", "papers": ["conformity", "protocol"]}) == {
+        "good": "stock", "papers": ["protocol", "conformity"]}
+    for raw, field in [({"good": "weg"}, "content.finish.good"), ({"papers": ["x"]}, "content.finish.papers"),
+                       ({"wohin": 1}, "content.finish")]:
+        with pytest.raises(Invalid) as e:
+            tpl.clean_finish(raw)
+        assert e.value.field == field
+
+
+def test_targets_follow_the_template_and_the_owner():
+    assert dfin.targets(False, "customer", False) == ["customer"]
+    assert dfin.targets(True, "customer", False) == ["stay"]
+    assert dfin.targets(True, "customer", True) == ["stay", "back"]
+
+
+# ── T6 «hinaus» ─────────────────────────────────────────────────────────────────────────────────────
+
+def test_t6_holds_the_finish_until_every_step_is_done(db, staff):
+    order, (p,) = _order(db, staff)
+    with pytest.raises(Conflict) as e:
+        finish.finish(db, staff, order, p.object_id, "customer", scanned=True)
+    assert e.value.code == "gate_T6" and "Montieren" in e.value.detail
+    _done(db, staff, order, p)
+    row = finish.finish(db, staff, order, p.object_id, "customer", scanned=True)
+    assert row.outcome == "good" and pieces.seen(db, p).holder == order.party_object_id
+
+
+def test_t6_counter_check_without_the_gate_it_goes_out(db, staff):
+    order, (p,) = _order(db, staff)
+    with gates.off("T6"):
+        assert finish.finish(db, staff, order, p.object_id, "customer", scanned=True).outcome == "good"
+
+
+# ── T5 «gesperrt» ───────────────────────────────────────────────────────────────────────────────────
+
+def test_t5_a_blocked_piece_never_goes_out_but_may_stay(db, staff):
+    order, (p,) = _order(db, staff)
+    pieces.block(db, staff, p, "Riss")
+    with pytest.raises(Conflict) as e:
+        finish.finish(db, staff, order, p.object_id, "customer", scanned=True)
+    assert e.value.code == "gate_T5"
+    row = finish.finish(db, staff, order, p.object_id, "stay", scanned=True)
+    assert row.outcome == "blocked"
+    with gates.off("T5"):
+        assert dfin.line_piece_problem(word="x", finished_here=True, to_customer=True, blocked=True, on_other=None,
+                                       sample=False, line_price=Decimal(1), zero_reason=None, room=Decimal(1),
+                                       amount=Decimal(1)) is None
+    assert "gesperrt" in dfin.line_piece_problem(word="x", finished_here=True, to_customer=True, blocked=True,
+                                                 on_other=None, sample=False, line_price=Decimal(1),
+                                                 zero_reason=None, room=Decimal(1), amount=Decimal(1))
+
+
+def test_a_blocked_customer_piece_can_go_back(db, staff):
+    order, (p,) = _order(db, staff, origin="customer")
+    pieces.block(db, staff, p, "nicht reparierbar")
+    row = finish.finish(db, staff, order, p.object_id, "back", scanned=True)
+    assert row.target == "back" and pieces.seen(db, p).holder == order.party_object_id
+
+
+def test_a_wrong_target_is_refused_at_its_field(db, staff):
+    order, (p,) = _order(db, staff)
+    _done(db, staff, order, p)
+    with pytest.raises(Invalid) as e:
+        finish.finish(db, staff, order, p.object_id, "stock", scanned=True)
+    assert e.value.field == "target"
+
+
+def test_undo_brings_the_piece_back_into_the_order(db, staff):
+    order, (p,) = _order(db, staff, good="stock")
+    _done(db, staff, order, p)
+    row = finish.finish(db, staff, order, p.object_id, "stock", scanned=True)
+    with pytest.raises(Invalid):
+        finish.undo(db, staff, order, row.id, "")
+    finish.undo(db, staff, order, row.id, "falsch abgeschlossen")
+    assert p.id not in finish.live_of(db, order)
+    assert pieces.seen(db, p).order is not None
+
+
+# ── Die Position trägt Stücke (S3) und T7 ───────────────────────────────────────────────────────────
+
+def test_only_a_piece_finished_to_the_customer_goes_on_a_line(db, staff):
+    order, (p,) = _order(db, staff, billing="at_end")
+    ware = beleg.add_line(db, order.object_id, line(kind="goods", text="Konsole", quantity="1", price="80.00"))
+    with pytest.raises(Conflict):
+        finish.assign(db, staff, order, ware.id, p.object_id)
+    _done(db, staff, order, p)
+    finish.finish(db, staff, order, p.object_id, "customer", scanned=True)
+    finish.assign(db, staff, order, ware.id, p.object_id)
+    assert [x.id for x in finish.line_pieces(db, [ware.id])[ware.id]] == [p.id]
+    with pytest.raises(Conflict):
+        finish.assign(db, staff, order, ware.id, p.object_id)
+
+
+def test_t7_holds_the_final_invoice_until_every_piece_is_finished(db, staff):
+    order, (p,) = _order(db, staff, billing="at_end")
+    beleg.add_line(db, order.object_id, line())
+    voucher = beleg.voucher_of(db, order)
+    assert "nicht abgeschlossen" in finish.halt_problem(db, order, voucher)
+    assert "nicht abgeschlossen" in (invoices.issue_problem(db, order, voucher, DAY) or "")
+    _done(db, staff, order, p)
+    finish.finish(db, staff, order, p.object_id, "customer", scanned=True)
+    assert finish.halt_problem(db, order, voucher) is None
+    assert "nicht abgeschlossen" not in (invoices.issue_problem(db, order, voucher, DAY) or "")
+
+
+def test_t7_with_ownership_to_the_party_every_delivered_piece_is_on_a_line(db, staff):
+    order, (p,) = _order(db, staff, billing="at_end")
+    ware = beleg.add_line(db, order.object_id, line(kind="goods", text="Konsole", quantity="1", price="80.00"))
+    voucher = beleg.voucher_of(db, order)
+    voucher.ownership = "party"
+    _done(db, staff, order, p)
+    finish.finish(db, staff, order, p.object_id, "customer", scanned=True)
+    assert "auf keiner Position" in finish.halt_problem(db, order, voucher)
+    finish.assign(db, staff, order, ware.id, p.object_id)
+    assert finish.halt_problem(db, order, voucher) is None
+
+
+def test_an_order_without_pieces_has_no_finish():
+    assert not finish.applies({"start": {"pieces": "none"}})
+    assert finish.applies({"start": {"pieces": "existing"}})
+
+
+# ── R47 Nachweis an der Fähigkeit ───────────────────────────────────────────────────────────────────
+
+def test_r47_without_proof_no_task_and_a_finding_holds_the_finish(db, staff):
+    worker = new_person(db, "employee", first_name="Werner", last_name="Bauer")
+    worker.competences = ["Bauen"]
+    order, (p,) = _order(db, staff)
+    proofs.set_rules(db, staff, order.company_object_id, [{"skill": "Bauen", "art": "Schweisszeugnis"}])
+    assert worker.object_id in proofs.unfit(db, order, ("Bauen",), [worker, staff])
+    act(db, "person", worker.object_id, "test")
+    _done(db, worker, order, p)
+    act(db, "person", staff.object_id, "test")
+    got = steps.load(db, order)
+    found = proofs.findings(db, order, got)
+    assert [f.by for f in found] == [worker.id]
+    with pytest.raises(Conflict) as e:
+        finish.finish(db, staff, order, p.object_id, "customer", scanned=True)
+    assert e.value.code == "gate_T6" and "Nachweis" in e.value.detail
+    with pytest.raises(Conflict):
+        proofs.confirm(db, worker, order, found[0].fact, "selbst")
+    proofs.confirm(db, staff, order, found[0].fact, "Naht geprüft")
+    assert finish.finish(db, staff, order, p.object_id, "customer", scanned=True).outcome == "good"
+
+
+# ── T10 «fassung_scan» ──────────────────────────────────────────────────────────────────────────────
+
+def test_t10_a_piece_of_a_blocked_version_is_not_gripped_and_names_a_free_one(db, staff):
+    console = _article(db, staff)
+    old = pieces.receive(db, staff, console, pieces.Incoming(origin="found", count=1, reason="Bestand"))[0]
+    articles.release(db, staff, console, {**PART, "spec": ["Konsole", "Bohrung 12"]}, "Neue Bohrung", None, art.Change("yes", "blocked"))
+    new = pieces.receive(db, staff, console, pieces.Incoming(origin="found", count=1, reason="Bestand"))[0]
+    order = make_order(db, staff, content=_flow())
+    with pytest.raises(Conflict) as e:
+        pieces.grip(db, staff, order, old)
+    assert e.value.code == "gate_T10"
+    assert objects.obj_nr(new.object_id) in e.value.detail
+    with gates.off("T10"):
+        pieces.grip(db, staff, order, old)
+
+
+# ── Abteilen ────────────────────────────────────────────────────────────────────────────────────────
+
+def test_split_makes_a_free_piece_and_leaves_the_rest(db, staff):
+    bar = _article(db, staff, BAR, "Rohr 40x40")
+    whole = pieces.receive(db, staff, bar, pieces.Incoming(origin="found", content="6", lot="L-1",
+                                                           reason="Anfangsbestand"))[0]
+    part = pieces.split(db, staff, whole, "2.5")
+    assert part.parent_id == whole.id and part.lot == "L-1" and part.content == Decimal("2.5")
+    assert pieces.seen(db, whole).rest == Decimal("3.5")
+    assert pieces.seen(db, part).free and pieces.seen(db, part).holder == pieces.seen(db, whole).holder
+    for bad in ("3.5", "0", "x"):
+        with pytest.raises(Invalid) as e:
+            pieces.split(db, staff, whole, bad)
+        assert e.value.field == "quantity"
+
+
+# ── Papiere am Schluss (R48, S6) ────────────────────────────────────────────────────────────────────
+
+def test_r48_protocol_and_signed_conformity_before_the_piece_goes_to_the_customer(db, staff):
+    console = _article(db, staff, {**PART, "conformity": ["Maschinenrichtlinie 2006/42/EG"]})
+    who = party(db, "Kunde")
+    (p,) = pieces.receive(db, staff, console, pieces.Incoming(origin="found", count=1, reason="Bestand"))
+    order = make_order(db, staff, content=_flow(papers=("protocol", "conformity")), customer=who)
+    finish_papers.set_signer(db, staff, order.company_object_id, staff.object_id)
+    pieces.grip(db, staff, order, p)
+    _done(db, staff, order, p)
+    with pytest.raises(Conflict) as e:
+        finish.finish(db, staff, order, p.object_id, "customer", scanned=True)
+    assert "Prüfprotokoll" in e.value.detail
+    finish_papers.make_protocol(db, staff, order)
+    with pytest.raises(Conflict) as e:
+        finish.finish(db, staff, order, p.object_id, "customer", scanned=True)
+    assert "Konformitätserklärung" in e.value.detail and "fehlt" in e.value.detail
+    doc = finish_papers.make_conformity(db, staff, order, p.object_id)
+    with pytest.raises(Invalid):
+        finish_papers.make_conformity(db, staff, order, p.object_id)
+    with pytest.raises(Conflict) as e:
+        finish.finish(db, staff, order, p.object_id, "customer", scanned=True)
+    assert "wartet auf die Unterschrift" in e.value.detail
+    signing.sign_here(db, doc, staff, PNG)
+    assert finish.finish(db, staff, order, p.object_id, "customer", scanned=True).outcome == "good"
+
+
+def test_a_sample_never_gets_a_conformity(db, staff):
+    console = _article(db, staff, {**PART, "maturity": "sample", "conformity": ["EN 1090-2"]})
+    (p,) = pieces.receive(db, staff, console, pieces.Incoming(origin="found", count=1, reason="Bestand"))
+    order = make_order(db, staff, content=_flow())
+    pieces.grip(db, staff, order, p)
+    _done(db, staff, order, p)
+    assert "Muster" in finish_papers.conformity_problem(db, order, steps.load(db, order), p)
+
+
+# ── Garantie am Stück ───────────────────────────────────────────────────────────────────────────────
+
+def test_the_cover_starts_with_the_delivery(db, staff):
+    order, (p,) = _order(db, staff)
+    assert finish.cover(db, p).delivered is None
+    _done(db, staff, order, p)
+    finish.finish(db, staff, order, p.object_id, "customer", scanned=True)
+    got = finish.cover(db, p)
+    assert got.delivered == DAY and got.legal_until is not None and got.until > DAY
+
+
+def test_the_delivery_note_lists_the_delivered_pieces_once(db, staff):
+    order, (p, q) = _order(db, staff, count=2)
+    assert finish_papers.delivery_due(db, order) == []
+    for x in (p, q):
+        _done(db, staff, order, x)
+        finish.finish(db, staff, order, x.object_id, "customer", scanned=True)
+    assert {x.id for x in finish_papers.delivery_due(db, order)} == {p.id, q.id}
+    doc = finish_papers.make_delivery(db, staff, order)
+    assert doc.art == finish_papers.DELIVERY_ART
+    assert finish_papers.delivery_due(db, order) == []
+    assert finish_papers.on_delivery(db, order) == {p.id, q.id}

@@ -10,7 +10,9 @@ Sperre, jeder Auftrag –, alles andere ist hier abgeleitet, an EINER Stelle:
 * **Wo es ist** (``where``): *bei uns* nur, wenn die Kette über Lagerplätze (Stücke eines Betriebsmittels) bei einer
   unserer Gesellschaften endet; über ein anderes Stück heisst es *verbaut*; sonst *bei einer Person* oder *beim
   Kunden*.
-* **Eigentum** (R15, aus der Herkunft): vom Kunden bleibt es seins, sonst gehört es uns.
+* **Eigentum** (R15): zuerst der jüngste nicht stornierte Beleg mit dem Stück auf einer Position (E13: ``party`` →
+  es gehört der Partei, ``us`` → uns), sonst die Herkunft – vom Kunden bleibt es seins, sonst gehört es uns. Der
+  Schluss allein setzt nie Eigentum.
 * **«Frei bei uns»** (R14) – die EINE Lesestelle für Bestand: uns gehörig, bei uns, nicht gesperrt, in keinem
   laufenden Auftrag – und kein Betriebsmittel (R18). Ein Mietgerät beim Kunden ist nie Bestand, auch wenn sein Zustand
   sonst gleich aussähe.
@@ -29,10 +31,12 @@ from .errors import Conflict
 
 #: ►► Woher ein Stück kommt – generiert für die Oberfläche (``dump_vocab``). ◄◄
 ORIGINS = {"supplier": "Vom Lieferanten", "customer": "Vom Kunden", "found": "Gefunden"}
+#: ►► Abgeteilt (E13, Verkauf ab Lager): ein Teil des Inhalts eines anderen Stücks (``parent_id``). ◄◄
+SPLIT = "split"
 #: ►► Im Auftrag entstanden (E10a, Start «Neue Stücke») – kein Eingang, darum nicht unter ``ORIGINS``. ◄◄
 MADE = "made"
 #: Jede Herkunft mit ihrem Wort – zum Zeigen.
-ORIGIN_WORDS = {**ORIGINS, MADE: "Im Auftrag entstanden"}
+ORIGIN_WORDS = {**ORIGINS, MADE: "Im Auftrag entstanden", SPLIT: "Abgeteilt"}
 #: Der abgeleitete Zustand eines Stücks.
 STATES = {"free": "frei bei uns", "scrapped": "verschrottet", "blocked": "gesperrt", "in_order": "im Auftrag",
           "built_in": "verbaut", "person": "bei einer Person", "customer": "beim Kunden",
@@ -66,10 +70,16 @@ class Facts:
     in_order: bool             # in einem laufenden Auftrag (R8)
     chain: tuple[Holder, ...]  # vom direkten Halter bis zur Person oder Firma
     used: bool = False         # E12: Material, dessen Rest 0 ist (Inhalt − Σ entnommen, R11)
+    sold: Optional[str] = None  # E13: die Eigentumswahl des jüngsten Belegs mit dem Stück (party · us)
 
 
-def owned_by_us(origin: str) -> bool:
-    """R15 aus der Herkunft: vom Kunden bleibt es seins."""
+def owned_by_us(origin: str, sold: Optional[str] = None) -> bool:
+    """►► **R15 – wem das Stück gehört** – zuerst der Beleg mit dem Stück (``sold``: ``party`` → der Partei, ``us``
+    → uns), sonst die Herkunft: vom Kunden bleibt es seins. ◄◄"""
+    if sold == "party":
+        return False
+    if sold == "us":
+        return True
     return origin != "customer"
 
 
@@ -99,7 +109,7 @@ def state(f: Facts) -> str:
     if f.in_order:
         return "in_order"
     at = where(f.chain)
-    if at == "free" and (f.asset or not owned_by_us(f.origin)):
+    if at == "free" and (f.asset or not owned_by_us(f.origin, f.sold)):
         return "elsewhere"
     return at
 

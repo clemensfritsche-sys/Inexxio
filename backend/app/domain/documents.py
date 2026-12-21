@@ -32,6 +32,7 @@ SOURCES: dict[str, str] = {
     "offer": "Offerte",
     "onshape": "Onshape",
     "piece": "Stück",
+    "order": "Auftrag",
 }
 
 #: ►►► **Die Pflichtfelder** – eine Referenz, die ihr Datensatz braucht. ◄◄◄ Sie hat auf der
@@ -84,6 +85,11 @@ FIELDS: dict[str, str] = {
     # Person (T12, Teil ``piece:scrap-<n>``)
     "piece.certificate": "Zeugnis",
     "piece.scrap": "Auftrag zum Verschrotten",
+    # E13: die Papiere des Schlusses – gesetzt nur durch das ERP (Lieferschein und Prüfprotokoll am Auftrag, Teil
+    # ``order:delivery-<n>`` · ``order:protocol-<n>``; die Konformitätserklärung am Stück, ``piece:conformity-<n>``)
+    "order.delivery": "Lieferschein",
+    "order.protocol": "Prüfprotokoll",
+    "piece.conformity": "Konformitätserklärung",
 }
 
 #: Ein Teil ohne eigene Seite: ``time:<id>`` (Absenz) · ``staff:<…>`` (Anstellung und
@@ -101,8 +107,9 @@ FIELDS: dict[str, str] = {
 #: «Stornogebühr» ``money:fee-<Nummer>``, die Mahnung ``money:reminder-<Rechnungsnr>-<Stufe>`` im Feld
 #: ``money.reminder``, der Zahlungsbefehl ``money:collect-<Rechnungsnr>`` im Feld ``money.collection``; E6-1: die
 #: Lieferantenrechnung ``money:bill-<Journalnr>`` im Feld ``money.bill``; E6-2: die Einfuhr
-#: ``money:import-<Journalnr>`` im Feld ``money.import``) · ``piece:scrap-<n>`` (E9: der Auftrag zum Verschrotten).
-PART = re.compile(r"^(time|staff|pay|qst|money|article|piece):[0-9A-Za-z\-]{1,48}$")
+#: ``money:import-<Journalnr>`` im Feld ``money.import``) · ``piece:scrap-<n>`` (E9: der Auftrag zum Verschrotten) ·
+#: E13: ``order:delivery-<n>`` · ``order:protocol-<n>`` (Lieferschein, Prüfprotokoll) · ``piece:conformity-<n>``.
+PART = re.compile(r"^(time|staff|pay|qst|money|article|piece|order):[0-9A-Za-z\-]{1,48}$")
 
 #: Teile, die nur die Person selbst und der Admin sehen (``services/access``) – an einer
 #: Gesellschaft heisst das: nur der Admin.

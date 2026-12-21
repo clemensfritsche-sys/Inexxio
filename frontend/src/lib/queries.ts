@@ -43,6 +43,11 @@ export const qk = {
   orderPieces: (order: number) => key('order', order, 'pieces'),
   /** Der Ablauf eines Auftrags (E10a): Schritte, wer dran ist, Protokoll, Stunden. */
   orderSteps: (order: number) => key('order', order, 'steps'),
+  /** Der Schluss eines Auftrags (E13): je Stück, Papiere, Befunde. */
+  orderFinish: (order: number) => key('order', order, 'finish'),
+  /** Nachweise und wer die KE unterschreibt (E13) – unter der Gesellschaft. */
+  companyFinish: (company: number) => key('company', company, 'finish'),
+  claims: (company: number, year: number) => key('company', company, 'claims', year),
   /** «Jetzt» (E10a): meine Aufgabe, die nächsten, meine laufenden Aufträge. */
   now: () => key('now'),
   /** Stunden einer Person je Auftrag in einem Monat (E10a, aus «Nehmen» abgeleitet). */

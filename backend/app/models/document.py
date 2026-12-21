@@ -12,10 +12,10 @@ Die Bytes liegen im **Korb** (``attachments``, ``services/attachments``) – die
 die heute schon jedes Bild trägt. ``file_id`` zeigt darauf; nach dem Löschen ist sie leer.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Optional
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, Integer, LargeBinary, String, Text, text
+from sqlalchemy import BigInteger, Date, DateTime, ForeignKey, Index, Integer, LargeBinary, String, Text, text
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -48,6 +48,8 @@ class Document(Base, TimestampMixin):
     #: Was die KI abgelesen hat: Bezeichnung → Wert («Rechnungsnummer» → «RE-26-4471»). Ein
     #: Modul füllt daraus seine Felder vor; ob es passt, entscheidet der Code, nie die KI.
     facts: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB, nullable=True)
+    #: E13 (R47): «gültig bis» – eine Angabe am Dokument (Zeugnis, Kalibrierschein); leer = ohne Frist.
+    valid_until: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
     #: Wer freigegeben hat (``user_profiles.id``).
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
     #: ►►► **Das Schloss** (``services/viewers``): wer es sehen darf – Objektnummern von
