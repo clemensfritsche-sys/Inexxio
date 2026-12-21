@@ -109,8 +109,9 @@ def numbers(db: Session, q: str, *, limit: int = SEARCH_LIMIT) -> list[int]:
     for model, name in ((Order, Order.title), (Template, templates.NAME), (Article, articles.NAME)):
         found += [n for (n,) in db.query(model.object_id).filter(
             lookup.matches(q, model.object_id, name)).order_by(model.id.desc()).limit(limit)]
-    if q.isdigit():
-        found += [n for (n,) in db.query(Piece.object_id).filter(Piece.object_id == int(q))]
+    if q.isdigit():  # ein Stück über einen Teil seiner Nummer («00250») – wie jede andere Nummer
+        found += [n for (n,) in db.query(Piece.object_id).filter(
+            lookup.matches(q, Piece.object_id)).order_by(Piece.id.desc()).limit(limit)]
     found = list(dict.fromkeys(found))
     exact = [n for n in found if str(n) == q]
     return (exact + [n for n in found if n not in exact])[: limit * 2]
