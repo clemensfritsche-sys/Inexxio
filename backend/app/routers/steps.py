@@ -10,8 +10,9 @@ from ..core import clock
 from ..core.auth import require_employee
 from ..core.database import DB
 from ..models import UserProfile
-from ..schemas.step import DoneIn, NowOut, OrderHoursOut, SkipIn, StepsOut, UndoIn
-from ..services import now, orders, people, record_labels, steps, task_time, tasks, time_book
+from ..schemas.step import (BillIn, CheckIn, CorrectIn, DecideIn, DoneIn, DropIn, NowOut, OrderHoursOut, OtherIn,
+                            SkipIn, StepsOut, UndoIn)
+from ..services import checking, now, orders, people, record_labels, steps, task_time, tasks, time_book
 from ..domain.errors import Invalid, NotFound
 
 router = APIRouter(prefix="/api/v1/erp", tags=["steps"])
@@ -25,9 +26,10 @@ def read_steps(object_id: int, db: Session = DB, actor: UserProfile = Depends(re
 
 @router.post("/orders/{object_id}/steps/{n}/done", response_model=StepsOut)
 def step_done(object_id: int, n: int, body: DoneIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
-    """Einen Schritt an einem Stück erledigen – der Reihe nach; ohne Scan mit Grund (Rückverfolgung)."""
+    """Einen Schritt an einem Stück erledigen – der Reihe nach, mit den Antworten auf seine Prüfpunkte; ohne Scan mit
+    Grund (Rückverfolgung)."""
     order = orders.get(db, object_id)
-    steps.done(db, actor, order, n, body.piece, scanned=body.scanned, reason=body.reason)
+    steps.done(db, actor, order, n, body.piece, scanned=body.scanned, reason=body.reason, answers=body.answers)
     return steps.view(db, actor, order)
 
 
@@ -45,6 +47,67 @@ def step_undo(object_id: int, fact_id: int, body: UndoIn, db: Session = DB,
     """Ein «erledigt» oder «nicht nötig» zurücknehmen – gleich danach ohne Grund, sonst mit Grund."""
     order = orders.get(db, object_id)
     steps.undo(db, actor, order, fact_id, body.reason)
+    return steps.view(db, actor, order)
+
+
+@router.post("/orders/{object_id}/steps/{n}/check", response_model=StepsOut)
+def step_check(object_id: int, n: int, body: CheckIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
+    """Die zweite Prüfung an einem Stück (T3) – nie, wer den Schritt dort gemacht hat; mit einer Fähigkeit des Schritts
+    oder als Admin."""
+    order = orders.get(db, object_id)
+    checking.second(db, actor, order, n, body.piece, body.answers)
+    return steps.view(db, actor, order)
+
+
+@router.post("/orders/{object_id}/steps/answers/{answer_id}/correct", response_model=StepsOut)
+def answer_correct(object_id: int, answer_id: int, body: CorrectIn, db: Session = DB,
+                   actor: UserProfile = Depends(require_employee)):
+    """Eine Antwort auf einen Prüfpunkt berichtigen – mit Grund; die alte bleibt im Protokoll sichtbar."""
+    order = orders.get(db, object_id)
+    checking.correct(db, actor, order, answer_id, body.answer, body.reason)
+    return steps.view(db, actor, order)
+
+
+@router.post("/orders/{object_id}/steps/{n}/drop", response_model=StepsOut)
+def check_drop(object_id: int, n: int, body: DropIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
+    """Einen Prüfpunkt für diesen Auftrag weglassen – mit Grund; er fällt erst weg, wenn eine zweite Person bestätigt."""
+    order = orders.get(db, object_id)
+    checking.drop(db, actor, order, n, body.point, body.reason)
+    return steps.view(db, actor, order)
+
+
+@router.post("/orders/{object_id}/deviations", response_model=StepsOut)
+def deviation_other(object_id: int, body: OtherIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
+    """«Anders gemacht» festhalten – mit Grund; berührt es Geld, folgt «verrechnen?»."""
+    order = orders.get(db, object_id)
+    checking.other(db, actor, order, body.step, body.piece, body.reason, body.money)
+    return steps.view(db, actor, order)
+
+
+@router.post("/orders/{object_id}/deviations/{deviation_id}/confirm", response_model=StepsOut)
+def deviation_confirm(object_id: int, deviation_id: int, db: Session = DB,
+                      actor: UserProfile = Depends(require_employee)):
+    """Eine Abweichung als zweite Person bestätigen (T8) – ein Prüfpunkt fällt weg bzw. «nicht nötig» gilt."""
+    order = orders.get(db, object_id)
+    checking.confirm(db, actor, order, deviation_id)
+    return steps.view(db, actor, order)
+
+
+@router.post("/orders/{object_id}/deviations/{deviation_id}/bill", response_model=StepsOut)
+def deviation_bill(object_id: int, deviation_id: int, body: BillIn, db: Session = DB,
+                   actor: UserProfile = Depends(require_employee)):
+    """«Verrechnen?» zu «anders gemacht» entscheiden – eine Position am Auftrag, mit Preis verrechnet, 0 als Kulanz."""
+    order = orders.get(db, object_id)
+    checking.bill(db, actor, order, deviation_id, body)
+    return steps.view(db, actor, order)
+
+
+@router.post("/orders/{object_id}/version", response_model=StepsOut)
+def order_version(object_id: int, body: DecideIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
+    """Eine neuere Fassung der Vorlage übernehmen (nur, solange nichts erledigt ist) oder die bisherige behalten (mit
+    Grund)."""
+    order = orders.get(db, object_id)
+    checking.decide(db, actor, order, body.adopt, body.reason)
     return steps.view(db, actor, order)
 
 

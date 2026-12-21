@@ -53,6 +53,8 @@ class Task:
     rule: str = "erp"
     #: Hinter einem Schloss (``services/viewers``): nur diese Personen – ``None``: offen.
     viewers: Optional[tuple[int, ...]] = None
+    #: Nie diese Personen (Objektnummern) – die zweite Person ist nie, wer es tat (T3, T8, T9; E11).
+    not_for: tuple[int, ...] = ()
 
 
 def start_of(d: date) -> datetime:
@@ -326,6 +328,8 @@ source(lambda db, staff, now: _leaving(db, staff))
 def may(person: UserProfile, task: Task) -> bool:
     """►► **Darf und kann diese Person die Aufgabe?** – Recht (Tor) und Kompetenz. ◄◄"""
     if task.viewers is not None and person.object_id not in task.viewers:
+        return False
+    if person.object_id in task.not_for:
         return False
     if task.only is not None:
         return person.object_id == task.only

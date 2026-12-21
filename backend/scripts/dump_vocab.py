@@ -21,7 +21,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 from app.domain import communication, competences, countries, payroll, payroll_federal, policy  # noqa: E402
 from app.domain import template  # noqa: E402
-from app.domain import article, piece, steps  # noqa: E402
+from app.domain import article, checks, piece, steps  # noqa: E402
 from app.domain import staff_facts, timekeeping  # noqa: E402
 from app.domain import cost_kinds, hs, incoterms, money, vat_place  # noqa: E402
 
@@ -101,6 +101,10 @@ def build() -> str:
                   {"origin": piece.ORIGINS, "origin_all": piece.ORIGIN_WORDS, "state": piece.STATES, "mark": piece.MARKS})
     lines += _map("STEP_WORDS", "Die Wörter der Schritte (E10a, `domain/steps`): Teil → Wert → Wort.",
                   {"state": steps.STATES, "kind": steps.KINDS})
+    lines += _map("CHECK_WORDS", "Die Wörter der Prüfpunkte (E11, `domain/checks`, `domain/template`): Teil → Wert → Wort.",
+                  {"form": checks.FORMS, "by": checks.BY, "if_bad": checks.IF_BAD,
+                   "version": template.VERSION_STATES,
+                   "deviation": steps.DEVIATIONS})
     lines += _map("DELIVERY_LABELS", "Versandarten einer E-Mail (`communication.DELIVERIES`).",
                   communication.DELIVERIES, "DeliveryKey")
     lines.append("/** Das Wort der Anrede einer Mail (`communication.GREETING`). */")

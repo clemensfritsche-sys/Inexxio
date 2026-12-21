@@ -22,6 +22,24 @@ export interface StepForm {
   where: string;
   sometimes: boolean | null;
   documents: number[];
+  /** Die Prüfpunkte des Schritts (E11, `domain/checks`). */
+  checks: CheckForm[];
+}
+
+/** Ein Prüfpunkt in der Eingabe (`domain/checks.clean_check`): Zahlen als Text, Wahlen ohne Vorbelegung (`null`). */
+export interface CheckForm {
+  ask: string;
+  form: string | null;
+  expect: boolean | null;
+  nominal: string;
+  minus: string;
+  plus: string;
+  unit: string;
+  by: string | null;
+  photo_ok: boolean;
+  if_bad: string | null;
+  rework_max: string;
+  sample: string;
 }
 
 /** Die Eingabe: alles als Text bzw. die gewählte Verrechnung (`null` = noch keine). */
@@ -36,7 +54,48 @@ export interface TemplateForm {
 
 /** Ein neuer, leerer Schritt – nichts vorbelegt ausser «bei uns» (der Ort ist keine Pflichtwahl). */
 export function emptyStep(): StepForm {
-  return { what: '', text: '', who: [], where: 'here', sometimes: null, documents: [] };
+  return { what: '', text: '', who: [], where: 'here', sometimes: null, documents: [], checks: [] };
+}
+
+/** Ein neuer Prüfpunkt – Form und «wer prüft» sind Pflichtwahlen ohne Vorbelegung. */
+export function emptyCheck(): CheckForm {
+  return { ask: '', form: null, expect: null, nominal: '', minus: '', plus: '', unit: '', by: null, photo_ok: false,
+    if_bad: null, rework_max: '', sample: '' };
+}
+
+const text = (v: unknown) => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '');
+const pick = (v: unknown) => (typeof v === 'string' ? v : null);
+
+function checkOf(raw: unknown): CheckForm {
+  const r = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
+  return {
+    ask: text(r.ask), form: pick(r.form), expect: typeof r.expect === 'boolean' ? r.expect : null,
+    nominal: text(r.nominal), minus: text(r.minus), plus: text(r.plus), unit: text(r.unit), by: pick(r.by),
+    photo_ok: r.photo_ok === true, if_bad: pick(r.if_bad), rework_max: text(r.rework_max),
+    sample: typeof r.sample === 'number' && r.sample > 1 ? String(r.sample) : '',
+  };
+}
+
+/** Hat der Prüfpunkt ein Soll? (dieselbe Frage wie `domain/checks.has_soll`) – erst dann «wenn nicht gut». */
+export function hasSoll(c: CheckForm): boolean {
+  return (c.form === 'yesno' && c.expect !== null) || (c.form === 'number' && c.nominal.trim() !== '');
+}
+
+const num = (v: string) => (v.trim() ? v.trim() : null);
+const whole = (v: string) => (v.trim() ? Number(v.trim()) : null);
+
+/** ►► **Ein Prüfpunkt, wie er freigegeben wird** – nur die Teile, die es bei seiner Form gibt; alles andere
+ *  bietet die Eingabe gar nicht an (der Server weist Überzähliges ab, er kürzt nie). ◄◄ */
+export function checkOut(c: CheckForm): Record<string, unknown> {
+  const out: Record<string, unknown> = { ask: c.ask.trim(), form: c.form, by: c.by, photo_ok: c.by === 'other' && c.photo_ok };
+  if (c.form === 'yesno') out.expect = c.expect;
+  if (c.form === 'number') Object.assign(out, { nominal: num(c.nominal), minus: num(c.minus), plus: num(c.plus), unit: c.unit.trim() });
+  if (hasSoll(c)) {
+    out.if_bad = c.if_bad;
+    if (c.if_bad === 'rework') out.rework_max = whole(c.rework_max);
+  }
+  if (c.form === 'yesno' || c.form === 'number') out.sample = whole(c.sample) ?? 1;
+  return out;
 }
 
 function stepOf(raw: unknown): StepForm {
@@ -48,12 +107,13 @@ function stepOf(raw: unknown): StepForm {
     where: typeof r.where === 'string' ? r.where : 'here',
     sometimes: typeof r.sometimes === 'boolean' ? r.sometimes : null,
     documents: Array.isArray(r.documents) ? r.documents.filter((d): d is number => typeof d === 'number') : [],
+    checks: Array.isArray(r.checks) ? r.checks.map(checkOf) : [],
   };
 }
 
 /** Ein Schritt, wie er freigegeben wird – Text ohne Leerraum am Rand. */
-function stepOut(s: StepForm): StepForm {
-  return { ...s, what: s.what.trim(), text: s.text.trim() };
+function stepOut(s: StepForm): Record<string, unknown> {
+  return { ...s, what: s.what.trim(), text: s.text.trim(), checks: s.checks.map(checkOut) };
 }
 
 /** Die Eingabe, wie die jüngste Fassung sie hat – der Ausgangspunkt und das Ziel von «Verwerfen». */

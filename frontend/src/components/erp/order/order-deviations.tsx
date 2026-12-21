@@ -1,0 +1,233 @@
+'use client';
+
+import { useState } from 'react';
+import { Check, GitBranch, Plus, Receipt, ShieldCheck } from 'lucide-react';
+import { api, ApiError } from '@/lib/api';
+import { useAction } from '@/lib/use-action';
+import { CHECK_WORDS, MONEY_UNITS, lookup, type MoneyUnit } from '@/lib/vocab';
+import { joined } from '@/lib/words';
+import { formatWhen } from '@/lib/when';
+import { Field } from '@/components/form/field';
+import { Label, Segmented } from '@/components/erp/controls';
+import { ErrorText, Quiet } from '@/components/erp/hints';
+import { GateLock } from '@/components/erp/gate-lock';
+import { ActionButton, ACT_H, Steady } from '@/components/erp/ui/action';
+import type { OrderSteps as Steps } from '@/types';
+
+type Deviation = Steps['deviations'][number];
+type Answer = Steps['answers'][number];
+
+const box = { display: 'flex', flexDirection: 'column', gap: 8, padding: 12, background: 'var(--bg-2)', borderRadius: 8 } as const;
+
+/**
+ * ►►► **Abweichungen** (R34, R37, R38; T8): vor der Prüfung gemacht, Prüfpunkt weggelassen, «nicht nötig» mit
+ * Prüfpunkten, anders gemacht – je mit Grund, wer, wann; «Bestätigen» als zweite Person (nie, wer sie verlangte),
+ * «Verrechnen?» bei «anders gemacht» mit Geld. «Anders gemacht» meldet man hier. ◄◄◄
+ */
+export function Deviations({ order, data }: { order: number; data: Steps }) {
+  const [adding, setAdding] = useState(false);
+  const shown = data.deviations.filter((d) => !d.void);
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, borderTop: '1px solid var(--border-2)', paddingTop: 12 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <span className="ix-micro" data-tip="Was anders lief als in der Vorlage – nachvollziehbar mit Grund.">Abweichungen</span>
+        {!data.finished && (
+          <button type="button" className="erp-linkbtn" onClick={() => setAdding(!adding)}>
+            <Plus size={12} aria-hidden /> Anders gemacht
+          </button>
+        )}
+      </div>
+      {adding && <OtherForm order={order} data={data} onDone={() => setAdding(false)} />}
+      {!shown.length && !adding && <Quiet>Keine.</Quiet>}
+      {shown.map((d) => <DeviationRow key={d.id} order={order} d={d} data={data} />)}
+    </div>
+  );
+}
+
+function DeviationRow({ order, d, data }: { order: number; d: Deviation; data: Steps }) {
+  const [billing, setBilling] = useState(false);
+  const act = useAction('Nicht bestätigt.');
+  const step = d.step != null ? data.steps.find((s) => s.n === d.step) : null;
+  const point = step && d.point != null ? step.checks.find((p) => p.j === d.point) : null;
+  const w = formatWhen(d.at);
+  const line = joined([lookup(CHECK_WORDS.deviation, d.kind) ?? d.kind, step ? `${step.n}. ${step.what}` : null,
+    point ? point.ask : null, d.piece != null ? String(d.piece).padStart(9, '0') : null, d.money ? 'mit Geld' : null, d.by]);
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', fontSize: 12.5 }}>
+        <span style={{ color: 'var(--fg-2)' }}>{line}</span>
+        <span style={{ color: 'var(--fg-3)', fontSize: 11.5 }} data-tip={w.title}>{w.text}</span>
+        {d.may_confirm && (
+          <ActionButton icon={ShieldCheck} label="Bestätigen" disabled={act.busy}
+            onClick={() => void act.run(() => api.confirmDeviation(order, d.id))} />
+        )}
+        {d.may_bill && <ActionButton icon={Receipt} label="Verrechnen?" onClick={() => setBilling(!billing)} />}
+      </div>
+      {d.reason && <Quiet>Grund: {d.reason}</Quiet>}
+      {d.confirmed_by && <Quiet>Bestätigt von {d.confirmed_by}</Quiet>}
+      {d.needs_confirm && !d.confirmed_by && !d.may_confirm && d.confirm_problem && <GateLock sentence={d.confirm_problem} />}
+      {d.billed && <Quiet>{d.billed}</Quiet>}
+      {billing && <BillForm order={order} d={d} onDone={() => setBilling(false)} />}
+      {act.error && <ErrorText msg={act.error} />}
+    </div>
+  );
+}
+
+/** **Anders gemacht** (R38): an welchem Schritt (freiwillig), warum, mit Geld oder ohne – Pflichtwahl ohne Vorbelegung. */
+function OtherForm({ order, data, onDone }: { order: number; data: Steps; onDone: () => void }) {
+  const [step, setStep] = useState<string>('');
+  const [reason, setReason] = useState('');
+  const [money, setMoney] = useState<boolean | null>(null);
+  const act = useAction('Nicht gespeichert.');
+  const options = [{ value: '', label: 'Ganzer Auftrag' }, ...data.steps.map((s) => ({ value: String(s.n), label: `${s.n}. ${s.what}` }))];
+  return (
+    <div style={box}>
+      {data.steps.length <= 6
+        ? <div><Label>Woran?</Label><Segmented value={step} onChange={setStep} options={options} /></div>
+        : null}
+      <Field name="reason" label="Was lief anders und warum?" value={reason} onChange={setReason} maxLength={2000} rows={2} required />
+      <div>
+        <Label missing={money === null}>Kostet es den Kunden etwas?</Label>
+        <div style={{ display: 'flex', gap: 6 }}>
+          {([true, false] as const).map((v) => (
+            <button key={String(v)} type="button" aria-pressed={money === v} className="erp-actbtn erp-actbtn-neutral"
+              style={money === v ? { background: 'var(--accent-soft)', color: 'var(--accent)' } : undefined}
+              onClick={() => setMoney(v)}
+              data-tip={v ? 'Dann fragt das Büro «Verrechnen?» – mit Preis oder als Kulanz.' : undefined}>
+              {v ? 'Ja, mit Geld' : 'Nein'}
+            </button>
+          ))}
+        </div>
+      </div>
+      <Steady>
+        <ActionButton icon={GitBranch} label="Festhalten" tone="primary" height={ACT_H.main}
+          disabled={act.busy || !reason.trim() || money === null}
+          onClick={() => void act.run(async () => {
+            await api.addDeviation(order, { step: step ? Number(step) : null, reason: reason.trim(), money: money === true });
+            onDone();
+          })} />
+      </Steady>
+      {act.error && <ErrorText msg={act.error} />}
+    </div>
+  );
+}
+
+/** **Verrechnen?** (R38) – eine Position am Auftrag: Preis, oder 0 als Kulanz. */
+function BillForm({ order, d, onDone }: { order: number; d: Deviation; onDone: () => void }) {
+  const [text, setText] = useState(d.reason ?? '');
+  const [quantity, setQuantity] = useState('1');
+  const [unit, setUnit] = useState<MoneyUnit>('h');
+  const [price, setPrice] = useState('');
+  const [kind, setKind] = useState<'work' | 'goods'>('work');
+  const act = useAction('Nicht verrechnet.');
+  const [field, setField] = useState<string | null>(null);
+  const fieldError = (f: string) => (field === f ? act.error : null);
+  return (
+    <div style={box}>
+      <Segmented value={kind} onChange={(v) => setKind(v as 'work' | 'goods')}
+        options={[{ value: 'work', label: 'Arbeit' }, { value: 'goods', label: 'Ware' }]} />
+      <Field name="text" label="Bezeichnung" value={text} onChange={setText} maxLength={500} required error={fieldError('text')} />
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+        <div style={{ width: 100 }}>
+          <Field name="quantity" label="Menge" value={quantity} onChange={setQuantity} maxLength={20} error={fieldError('quantity')} />
+        </div>
+        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+          {(Object.keys(MONEY_UNITS) as MoneyUnit[]).map((u) => (
+            <button key={u} type="button" aria-pressed={unit === u} className="erp-actbtn erp-actbtn-neutral"
+              style={unit === u ? { background: 'var(--accent-soft)', color: 'var(--accent)' } : undefined}
+              data-tip={MONEY_UNITS[u].word} onClick={() => setUnit(u)}>{u}</button>
+          ))}
+        </div>
+        <div style={{ width: 140 }}>
+          <Field name="price" label="Preis je Einheit" value={price} onChange={setPrice} maxLength={20} required
+            info="Netto. 0 heisst Kulanz – die Position steht mit Preis 0 und Grund Kulanz." error={fieldError('price')} />
+        </div>
+      </div>
+      <Steady>
+        <ActionButton icon={Check} label={price.trim() === '0' ? 'Als Kulanz festhalten' : 'Verrechnen'} tone="primary"
+          height={ACT_H.main} disabled={act.busy || !text.trim() || !price.trim()}
+          onClick={() => void act.run(async () => {
+            setField(null);
+            await api.billDeviation(order, d.id, { text: text.trim(), quantity: quantity.trim(), unit, price: price.trim(), kind });
+            onDone();
+          }, (e) => setField(e instanceof ApiError ? e.field ?? null : null))} />
+      </Steady>
+      {act.error && !field && <ErrorText msg={act.error} />}
+    </div>
+  );
+}
+
+/** ►► **Eine neuere Fassung der Vorlage** (R24): übernehmen (nur, solange am Auftrag nichts erledigt ist) oder die
+ *  bisherige behalten mit Grund. ◄◄ */
+export function VersionProposal({ order, data }: { order: number; data: Steps }) {
+  const [keeping, setKeeping] = useState(false);
+  const [reason, setReason] = useState('');
+  const act = useAction('Nicht entschieden.');
+  const p = data.proposal;
+  if (!p) return null;
+  return (
+    <div style={box}>
+      <span style={{ fontSize: 13 }}>
+        <strong>Neue Fassung {p.version_nr}</strong>{` ${p.name}`}{data.version_nr ? ` – dieser Auftrag läuft nach ${data.version_nr}.` : ''}
+      </span>
+      <Quiet>Grund: {p.reason}{p.checks_changed ? ' | die Prüfungen sind anders' : ''}</Quiet>
+      <Steady>
+        {p.may_adopt && (
+          <ActionButton icon={Check} label="Übernehmen" tone="primary" height={ACT_H.main} disabled={act.busy}
+            onClick={() => void act.run(() => api.decideVersion(order, { adopt: true }))} />
+        )}
+        <ActionButton icon={GitBranch} label="Bisherige behalten" height={ACT_H.main} disabled={act.busy}
+          onClick={() => setKeeping(!keeping)} />
+      </Steady>
+      {!p.may_adopt && p.adopt_problem && <GateLock sentence={p.adopt_problem} />}
+      {keeping && (
+        <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+          <div style={{ flex: '1 1 260px', minWidth: 0 }}>
+            <Field name="reason" label="Warum die bisherige?" value={reason} onChange={setReason} maxLength={2000} required />
+          </div>
+          <Steady>
+            <ActionButton icon={Check} label="Behalten" tone="primary" height={ACT_H.main} disabled={act.busy || !reason.trim()}
+              onClick={() => void act.run(() => api.decideVersion(order, { adopt: false, reason: reason.trim() }))} />
+          </Steady>
+        </div>
+      )}
+      {act.error && <ErrorText msg={act.error} />}
+    </div>
+  );
+}
+
+/** Die Antworten an einem «erledigt» im Protokoll – Wert, Soll, gut oder nicht, wer; «Berichtigen» mit Grund. */
+export function AnswerLines({ order, answers, onCorrect }: {
+  order: number; answers: Answer[]; onCorrect: (a: Answer) => React.ReactNode;
+}) {
+  if (!answers.length) return null;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 2, paddingLeft: 12 }}>
+      {answers.map((a) => <AnswerLine key={a.id} order={order} a={a} onCorrect={onCorrect} />)}
+    </div>
+  );
+}
+
+function shownValues(a: Answer): string | null {
+  if (a.form === 'photo') return a.document != null ? `Foto ${String(a.document).padStart(9, '0')}` : null;
+  if (!a.values.length) return null;
+  return a.values.map((v) => (v === true ? 'Ja' : v === false ? 'Nein' : String(v))).join(', ');
+}
+
+function AnswerLine({ a, onCorrect }: { order: number; a: Answer; onCorrect: (a: Answer) => React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const verdict = a.good === true ? 'gut' : a.good === false ? 'nicht gut' : null;
+  const line = joined([a.ask, shownValues(a), a.soll ? `Soll ${a.soll}` : null, verdict, a.remote ? 'am Foto' : null,
+    a.tool != null ? `Prüfmittel ${String(a.tool).padStart(9, '0')}` : null, a.second ? 'zweite Person' : null, a.by]);
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', fontSize: 12 }}>
+        <span style={{ color: a.replaced ? 'var(--fg-3)' : a.good === false ? 'var(--danger)' : 'var(--fg-2)',
+          textDecoration: a.replaced ? 'line-through' : undefined }}>{line}</span>
+        {a.may_correct && <button type="button" className="erp-linkbtn" onClick={() => setOpen(!open)}>Berichtigen</button>}
+      </div>
+      {a.reason && <Quiet>Berichtigt: {a.reason}</Quiet>}
+      {open && onCorrect(a)}
+    </div>
+  );
+}

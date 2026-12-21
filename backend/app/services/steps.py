@@ -8,6 +8,10 @@ steht und das Tor T2 «Geld vorher» offen ist.
 
 Gespeichert werden nur Tatsachen (``step_facts``, append-only) unter ``locks.STEP`` je Auftrag – zwei gleichzeitige
 Tipps auf dasselbe Stück ergeben nie zwei «erledigt».
+
+**Prüfen (E11)**: die Antworten auf Prüfpunkte (``check_answers``) und die Abweichungen mit ihren Entscheiden
+(``order_deviations``) liest ``load`` mit; die Handlungen dazu stehen in ``services/checking``. Der Auftrag läuft
+nach seiner **wirksamen Fassung** (``effective``): der beim Anlegen, ausser eine neuere wurde übernommen (R24).
 """
 
 from __future__ import annotations
@@ -18,12 +22,15 @@ from typing import Any, Optional
 from sqlalchemy.orm import Session
 
 from ..core import clock, locks
+from ..domain import competences
 from ..domain import steps as ds
 from ..domain import template as tpl
 from ..domain.errors import Conflict, Invalid, NotFound
-from ..models import Order, OrderPiece, Piece, StepFact, TaskFocus, UserProfile, Version
-from ..schemas.step import (FactOut, HoursOut, PieceUnitOut, OrderStepOut, StepsOut, StepTaskOut,
-                            UnitOut)
+from dataclasses import dataclass
+
+from ..models import CheckAnswer, Order, OrderDeviation, OrderPiece, Piece, StepFact, TaskFocus, UserProfile, Version
+from ..schemas.step import (AnswerOut, DeviationOut, FactOut, HoursOut, PieceUnitOut, PointOut, OrderStepOut, StepsOut,
+                            StepTaskOut, UnitOut, VersionProposalOut)
 from . import objects, people, tasks
 
 #: Der Schlüssel einer Aufgabe an einem Schritt – je Auftrag und Schritt EINE (die Stücke stehen darin).
@@ -34,9 +41,17 @@ def key_of(order: Order, n: int) -> str:
     return KEY.format(order=order.object_id, n=n)
 
 
+def effective(db: Session, order: Order, devs: Optional[list[OrderDeviation]] = None) -> Optional[Version]:
+    """►► **Die Fassung, nach der der Auftrag läuft** (R24) – die beim Anlegen, ausser eine neuere wurde übernommen
+    (Abweichung ``adopt``, die jüngste gilt). ◄◄"""
+    rows = devs if devs is not None else _devs(db, [order.id])[order.id]
+    adopted = [d.version_id for d in rows if d.kind == "adopt"]
+    return db.get(Version, adopted[-1] if adopted else order.version_id)
+
+
 def steps_of(db: Session, order: Order) -> list[dict[str, Any]]:
-    """Die Schritte der Fassung, nach der der Auftrag läuft (R24: fest seit dem Anlegen)."""
-    version = db.get(Version, order.version_id)
+    """Die Schritte der wirksamen Fassung (R24: fest seit dem Anlegen, ausser übernommen)."""
+    version = effective(db, order)
     return tpl.steps(dict(version.content or {})) if version is not None else []
 
 
@@ -48,8 +63,76 @@ def _facts(db: Session, order_ids: list[int]) -> dict[int, list[StepFact]]:
     return out
 
 
+def _answers(db: Session, order_ids: list[int]) -> dict[int, list[CheckAnswer]]:
+    out: dict[int, list[CheckAnswer]] = {i: [] for i in order_ids}
+    if order_ids:
+        for a in db.query(CheckAnswer).filter(CheckAnswer.order_id.in_(order_ids)).order_by(CheckAnswer.id):
+            out[a.order_id].append(a)
+    return out
+
+
+def _devs(db: Session, order_ids: list[int]) -> dict[int, list[OrderDeviation]]:
+    out: dict[int, list[OrderDeviation]] = {i: [] for i in order_ids}
+    if order_ids:
+        for d in (db.query(OrderDeviation).filter(OrderDeviation.order_id.in_(order_ids))
+                  .order_by(OrderDeviation.id)):
+            out[d.order_id].append(d)
+    return out
+
+
 def _as_facts(rows: list[StepFact]) -> list[ds.Fact]:
-    return [ds.Fact(id=f.id, step=f.step, piece=f.piece_id, kind=f.kind, undoes=f.undoes_id) for f in rows]
+    return [ds.Fact(id=f.id, step=f.step, piece=f.piece_id, kind=f.kind, undoes=f.undoes_id, by=f.created_by)
+            for f in rows]
+
+
+def _as_answers(rows: list[CheckAnswer]) -> list[ds.Answer]:
+    return [ds.Answer(id=a.id, fact=a.fact_id, point=a.point, good=a.good, by=a.created_by, corrects=a.corrects_id)
+            for a in rows]
+
+
+def decided(devs: list[OrderDeviation], kind: str) -> dict[int, OrderDeviation]:
+    """Die Entscheide einer Art (``confirm`` · ``bill``) je Abweichung, auf die sie zeigen."""
+    return {d.refers_id: d for d in devs if d.kind == kind and d.refers_id is not None}
+
+
+def dropped(devs: list[OrderDeviation]) -> set[tuple[int, int]]:
+    """Die weggefallenen Prüfpunkte (Schritt, Prüfpunkt) – erst, wenn eine zweite Person bestätigt hat (T8)."""
+    ok = decided(devs, "confirm")
+    return {(d.step, d.point) for d in devs if d.kind == "drop" and d.id in ok}
+
+
+def confirmed_skips(devs: list[OrderDeviation]) -> set[int]:
+    """Die «nicht nötig» (``step_facts.id``), deren Wegfall der Prüfpunkte eine zweite Person bestätigt hat (T8)."""
+    ok = decided(devs, "confirm")
+    return {d.fact_id for d in devs if d.kind == "skip" and d.id in ok and d.fact_id is not None}
+
+
+@dataclass
+class Loaded:
+    """►► Alles, was der Stand eines Auftrags braucht – einmal gelesen. ◄◄"""
+
+    version: Optional[Version]
+    steps: list[dict[str, Any]]
+    prog: ds.Progress
+    facts: list[StepFact]
+    answers: list[CheckAnswer]
+    devs: list[OrderDeviation]
+
+
+def _progress(steps: list[dict[str, Any]], units: list[int], facts: list[StepFact], answers: list[CheckAnswer],
+              devs: list[OrderDeviation]) -> ds.Progress:
+    return ds.progress(steps, units, _as_facts(facts), _as_answers(answers), dropped(devs), confirmed_skips(devs))
+
+
+def load(db: Session, order: Order) -> Loaded:
+    """►►► **Der Stand eines Auftrags** – Fassung, Schritte, Stand je Stück, Tatsachen, Antworten, Abweichungen. ◄◄◄"""
+    devs = _devs(db, [order.id])[order.id]
+    version = effective(db, order, devs)
+    steps = tpl.steps(dict(version.content or {})) if version is not None else []
+    facts = _facts(db, [order.id])[order.id]
+    answers = _answers(db, [order.id])[order.id]
+    prog = _progress(steps, _units(db, [order.id])[order.id], facts, answers, devs)
+    return Loaded(version, steps, prog, facts, answers, devs)
 
 
 def _units(db: Session, order_ids: list[int]) -> dict[int, list[int]]:
@@ -64,14 +147,13 @@ def _units(db: Session, order_ids: list[int]) -> dict[int, list[int]]:
 
 def state(db: Session, order: Order) -> tuple[list[dict[str, Any]], ds.Progress, list[StepFact]]:
     """►► **Der Stand eines Auftrags** – die Schritte, der Stand je Stück, die Tatsachen. ◄◄"""
-    steps = steps_of(db, order)
-    facts = _facts(db, [order.id])[order.id]
-    return steps, ds.progress(len(steps), _units(db, [order.id])[order.id], _as_facts(facts)), facts
+    got = load(db, order)
+    return got.steps, got.prog, got.facts
 
 
 def finished(db: Session, order: Order) -> bool:
-    """R44: jeder Schritt jedes Stücks erledigt oder «nicht nötig» (ohne Schritte: nichts zu tun)."""
-    return state(db, order)[1].finished
+    """R44: jeder Schritt jedes Stücks erledigt (und geprüft) oder «nicht nötig» – oder gesperrt."""
+    return load(db, order).prog.finished
 
 
 # ─── Das Tor T2 und die Rückverfolgung ──────────────────────────────────────────────────────────────
@@ -110,15 +192,18 @@ def _reason(raw: Any) -> Optional[str]:
 # ─── Die Handlungen ─────────────────────────────────────────────────────────────────────────────────
 
 def done(db: Session, actor: UserProfile, order: Order, n: int, piece: Optional[int], *, scanned: bool,
-         reason: Any = None) -> StepFact:
-    """►►► **«‹Schritt› erledigen»** – das eine Verb (R29, ohne Prüfpunkte ein Tipp). ◄◄◄ Je Stück der Reihe nach
-    (R28); am Auftrag ohne Stück einmal. Ohne Scan nachgetragen trägt einen Grund (R10, R57)."""
+         reason: Any = None, answers: Optional[list[Any]] = None) -> StepFact:
+    """►►► **«‹Schritt› erledigen»** – das eine Verb (R29). ◄◄◄ Je Stück der Reihe nach (R28); am Auftrag ohne Stück
+    einmal. Ohne Scan nachgetragen trägt einen Grund (R10, R57). Mit Prüfpunkten (E11) gehören die Antworten «wer es
+    macht» dazu – alle Pflicht (R31); nicht gut ist Nacharbeit oder sperrt das Stück (T4). Wartet davor noch eine
+    Prüfung, geht es trotzdem – als Abweichung «vor der Prüfung gemacht» (R34)."""
+    from . import checking
     locks.xact(db, locks.STEP, order.object_id)
     _work(db, order)
-    steps, prog, _ = state(db, order)
+    got = load(db, order)
     found = _piece(db, piece)
-    why = ds.done_problem(steps, prog, n, found.id if found else None,
-                          objects.obj_nr(found.object_id) if found else "")
+    unit = found.id if found else None
+    why = ds.done_problem(got.steps, got.prog, n, unit, objects.obj_nr(found.object_id) if found else "")
     if why:
         raise Invalid(why[1], field=why[0])
     text = _reason(reason)
@@ -126,32 +211,52 @@ def done(db: Session, actor: UserProfile, order: Order, n: int, piece: Optional[
         missing = ds.scan_problem(_trace(db, found), scanned, text)
         if missing:
             raise Invalid(missing, field="reason")
-    fact = StepFact(order_id=order.id, step=n, piece_id=found.id if found else None, kind=ds.DONE,
+    given = checking.by_point(answers)
+    why = ds.answers_problem(got.steps, n, given, dropped(got.devs), second=False)
+    if why:
+        raise Invalid(why[1], field=why[0])
+    rows = checking.prepare(db, actor, order, got.steps[n - 1], found, given, remote_ok=False)
+    before = ds.early(got.prog, n, unit)
+    fact = StepFact(order_id=order.id, step=n, piece_id=unit, kind=ds.DONE,
                     scanned=bool(scanned and found is not None), reason=text, created_by=actor.id)
     db.add(fact)
     db.flush()
+    checking.write_answers(db, rows, fact)
+    if before:
+        db.add(OrderDeviation(order_id=order.id, kind="early", step=n, piece_id=unit, fact_id=fact.id,
+                              reason=f"vor der Prüfung von Schritt {', '.join(str(m) for m in before)}",
+                              created_by=actor.id))
+        db.flush()
+    checking.block_if_needed(db, actor, order, n, found)
     return fact
 
 
 def skip(db: Session, actor: UserProfile, order: Order, n: int, reason: Any) -> StepFact:
     """►► **«Nicht nötig»** an einem «manchmal»-Schritt (R36) – mit Namen (wer) und Grund, für jedes Stück, das ihn
-    noch nicht erledigt hat; zurücknehmbar wie jede Tatsache. ◄◄"""
+    noch nicht erledigt hat; zurücknehmbar wie jede Tatsache. Fallen damit Prüfpunkte weg, ist das eine Abweichung,
+    die eine zweite Person bestätigt (T8) – bis dahin «wartet auf Bestätigung». ◄◄"""
     locks.xact(db, locks.STEP, order.object_id)
     _work(db, order)
-    steps, prog, _ = state(db, order)
+    got = load(db, order)
     text = _reason(reason)
-    why = ds.skip_problem(steps, prog, n, text)
+    why = ds.skip_problem(got.steps, got.prog, n, text)
     if why:
         raise Invalid(why[1], field=why[0])
     fact = StepFact(order_id=order.id, step=n, kind=ds.SKIPPED, reason=text, created_by=actor.id)
     db.add(fact)
     db.flush()
+    live = [j for j, _ in ds.active_checks(got.steps[n - 1], dropped(got.devs), n)]
+    if live:
+        db.add(OrderDeviation(order_id=order.id, kind="skip", step=n, fact_id=fact.id, reason=text,
+                              created_by=actor.id))
+        db.flush()
     return fact
 
 
 def undo(db: Session, actor: UserProfile, order: Order, fact_id: int, reason: Any = None) -> StepFact:
     """►► **Zurücknehmen** – eine neue Tatsache, die die alte aufhebt (nie gelöscht). Wer es eben selbst tat, ohne
-    Grund (die 5 s «Rückgängig»); sonst mit Grund. Nur, solange danach am selben Stück nichts erledigt ist. ◄◄"""
+    Grund (die 5 s «Rückgängig»); sonst mit Grund. Nur, solange danach am selben Stück nichts erledigt ist; was
+    jemand anderes geprüft hat, wird berichtigt, nicht zurückgenommen. ◄◄"""
     locks.xact(db, locks.STEP, order.object_id)
     steps, prog, facts = state(db, order)
     row = next((f for f in facts if f.id == fact_id), None)
@@ -183,30 +288,92 @@ def _since(order: Order, n: int, units: list[Optional[int]], facts: list[StepFac
     return min(times) if times else order.created_at
 
 
+def _object_ids(db: Session, profile_ids: set[int]) -> dict[int, int]:
+    """``user_profiles.id`` → Objektnummer (für «nie diese Person»)."""
+    if not profile_ids:
+        return {}
+    return {p.id: p.object_id for p in db.query(UserProfile).filter(UserProfile.id.in_(profile_ids))}
+
+
 def _tasks(db: Session) -> list[tasks.Task]:
-    """►► **Je Auftrag und Schritt EINE Aufgabe**, solange ein Stück daran steht (die Stücke stehen am Schritt) –
-    für die Fähigkeiten des Schritts (eine genügt), ab dem Datum, an dem der Schritt dran ist. Ein Auftrag hinter dem
-    Tor T2 hat keine. ◄◄"""
-    from . import offers
-    rows = (db.query(Order, Version).join(Version, Version.id == Order.version_id)
-            .filter(Version.content["steps"].astext.notin_(["[]", "null"])).all())
-    if not rows:
+    """►► **Die Aufgaben am Ablauf** – je Auftrag und Schritt EINE, solange ein Stück daran steht (dran oder
+    Nacharbeit), für die Fähigkeiten des Schritts; dazu (E11) die zweite Prüfung (nie für wer es gemacht hat), die
+    Bestätigung einer Abweichung (nie für wer sie wollte), «verrechnen?» und eine neuere Fassung (Büro). Ein Auftrag
+    hinter dem Tor T2 hat keine. ◄◄"""
+    from sqlalchemy import exists, or_
+    from . import checking, offers
+    with_steps = (db.query(Version.id).filter(Version.id == Order.version_id,
+                                              Version.content["steps"].astext.notin_(["[]", "null"])).exists())
+    with_devs = exists().where(OrderDeviation.order_id == Order.id)
+    orders = db.query(Order).filter(or_(with_steps, with_devs)).all()
+    if not orders:
         return []
-    ids = [o.id for o, _ in rows]
-    facts, units = _facts(db, ids), _units(db, ids)
+    ids = [o.id for o in orders]
+    facts, units, answers, devs = _facts(db, ids), _units(db, ids), _answers(db, ids), _devs(db, ids)
+    who = _object_ids(db, {f.created_by for rows in facts.values() for f in rows if f.created_by}
+                      | {d.created_by for rows in devs.values() for d in rows if d.created_by})
     out: list[tasks.Task] = []
-    for order, version in rows:
-        steps = tpl.steps(dict(version.content or {}))
-        prog = ds.progress(len(steps), units[order.id], _as_facts(facts[order.id]))
-        if not steps or prog.finished or offers.order_lock(db, order):
+    for order in orders:
+        version = effective(db, order, devs[order.id])
+        steps = tpl.steps(dict(version.content or {})) if version is not None else []
+        if not steps and not any(d.kind == "other" for d in devs[order.id]):
             continue
-        for n, step in enumerate(steps, start=1):
-            at = prog.at(n)
-            if at:
-                out.append(tasks.Task(key=key_of(order, n), object_id=order.object_id, part=f"step:{n}",
-                                      competence=tuple(step.get("who") or []) or None,
-                                      since=_since(order, n, at, facts[order.id], prog)))
+        prog = _progress(steps, units[order.id], facts[order.id], answers[order.id], devs[order.id])
+        if prog.finished and not devs[order.id]:
+            continue
+        if offers.order_lock(db, order):
+            continue
+        got = Loaded(version, steps, prog, facts[order.id], answers[order.id], devs[order.id])
+        if steps and not prog.finished:
+            out += _step_tasks(order, got, who)
+        out += _deviation_tasks(db, order, got, who)
+        found = checking.proposal(db, order, got)
+        if found is not None:
+            out.append(tasks.Task(key=f"order-version:{order.object_id}:{found.n}", object_id=order.object_id,
+                                  part="fassung", competence=competences.BUERO, since=found.created_at))
     return out
+
+
+
+def _step_tasks(order: Order, got: Loaded, who: dict[int, int]) -> list[tasks.Task]:
+    out: list[tasks.Task] = []
+    for n, step in enumerate(got.steps, start=1):
+        skills = tuple(step.get("who") or []) or None
+        at = got.prog.at(n)
+        if at:
+            out.append(tasks.Task(key=key_of(order, n), object_id=order.object_id, part=f"step:{n}",
+                                  competence=skills, since=_since(order, n, at, got.facts, got.prog)))
+        waiting = got.prog.checking(n)
+        if waiting:
+            # Nie für wer an JEDEM wartenden Stück selbst Hand anlegte (an einem anderen darf er prüfen).
+            everywhere = set.intersection(*[got.prog.doers.get((u, n), set()) for u in waiting])
+            since = min(f.created_at for f in got.facts if f.id in {got.prog.done[(u, n)] for u in waiting})
+            out.append(tasks.Task(key=check_key_of(order, n), object_id=order.object_id, part=f"step:{n}",
+                                  competence=skills, since=since,
+                                  not_for=tuple(who[i] for i in everywhere if i in who)))
+    return out
+
+
+def _deviation_tasks(db: Session, order: Order, got: Loaded, who: dict[int, int]) -> list[tasks.Task]:
+    from . import checking
+    out: list[tasks.Task] = []
+    billed = decided(got.devs, "bill")
+    for d in got.devs:
+        if checking.open_confirm(got, d):
+            step = got.steps[d.step - 1] if d.step and d.step <= len(got.steps) else {}
+            asked = checking.requester(db, d)
+            out.append(tasks.Task(key=f"deviation:{d.id}", object_id=order.object_id, part=f"step:{d.step}" if d.step else "abweichungen",
+                                  competence=tuple(step.get("who") or []) or None, since=d.created_at,
+                                  not_for=(who[asked],) if asked in who else ()))
+        elif d.kind == "other" and d.money and d.id not in billed:
+            out.append(tasks.Task(key=f"deviation-bill:{d.id}", object_id=order.object_id, part="abweichungen",
+                                  competence=competences.BUERO, since=d.created_at))
+    return out
+
+
+def check_key_of(order: Order, n: int) -> str:
+    """Der Schlüssel der zweiten Prüfung an einem Schritt (T3) – je Auftrag und Schritt EINE."""
+    return f"check:{order.object_id}:{n}"
 
 
 tasks.source(lambda db, staff, now: _tasks(db))
@@ -214,13 +381,9 @@ tasks.source(lambda db, staff, now: _tasks(db))
 
 # ─── Die Ansicht ────────────────────────────────────────────────────────────────────────────────────
 
-def _task_out(db: Session, actor: UserProfile, order: Order, n: int, step: dict[str, Any],
-              holders: dict[str, int], names_of: dict[int, str]) -> StepTaskOut:
-    key = key_of(order, n)
-    holder = holders.get(key)
-    task = tasks.Task(key=key, object_id=order.object_id, part=f"step:{n}",
-                      competence=tuple(step.get("who") or []) or None, since=order.created_at)
-    return StepTaskOut(key=key, holder=holder, holder_name=names_of.get(holder) if holder else None,
+def _task_out(actor: UserProfile, task: tasks.Task, holders: dict[str, int], names_of: dict[int, str]) -> StepTaskOut:
+    holder = holders.get(task.key)
+    return StepTaskOut(key=task.key, holder=holder, holder_name=names_of.get(holder) if holder else None,
                        mine=holder == actor.object_id, offered=holder is None and tasks.may(actor, task))
 
 
@@ -246,6 +409,84 @@ def _facts_out(db: Session, actor: UserProfile, steps: list[dict[str, Any]], pro
     return out
 
 
+def _answers_out(db: Session, actor: UserProfile, got: Loaded) -> list[AnswerOut]:
+    """Die Antworten im Protokoll, die jüngste zuerst – mit Soll, wer, am Foto, Prüfmittel, Berichtigung."""
+    from ..domain import checks as dc
+    from . import checking
+    who = names(db, {a.created_by for a in got.answers if a.created_by})
+    facts = {f.id: f for f in got.facts}
+    live_ids = {a.id for a in got.prog.answers.values()}
+    docs = _object_numbers(db, "documents", {a.document_id for a in got.answers if a.document_id})
+    tools = _object_numbers(db, "pieces", {a.tool_piece_id for a in got.answers if a.tool_piece_id})
+    out: list[AnswerOut] = []
+    for a in reversed(got.answers):
+        fact = facts.get(a.fact_id)
+        step = got.steps[fact.step - 1] if fact and fact.step <= len(got.steps) else {}
+        points = dc.of_step(step)
+        check = points[a.point] if a.point < len(points) else {}
+        second = check.get("by") == "other"
+        current = a.id in live_ids and fact is not None and got.prog.done.get((fact.piece_id, fact.step)) == fact.id
+        may = current and (not second or checking.check_problem(actor, step, got.prog, fact.step,
+                                                                  fact.piece_id) is None)
+        out.append(AnswerOut(
+            id=a.id, fact=a.fact_id, point=a.point, ask=str(check.get("ask") or ""), form=str(check.get("form") or ""),
+            values=list(a.values or []), soll=dc.soll_text(check) if check else None, good=a.good,
+            document=docs.get(a.document_id), image=a.image, remote=a.remote, tool=tools.get(a.tool_piece_id),
+            by=who.get(a.created_by), at=a.created_at, second=second, corrects=a.corrects_id, reason=a.reason,
+            replaced=a.id not in live_ids, may_correct=bool(may)))
+    return out
+
+
+def _object_numbers(db: Session, table: str, ids: set[int]) -> dict[int, int]:
+    from ..models import Document
+    model = Document if table == "documents" else Piece
+    return {r.id: r.object_id for r in db.query(model).filter(model.id.in_(ids))} if ids else {}
+
+
+def _deviations_out(db: Session, actor: UserProfile, got: Loaded, pieces_by_id: dict[int, Piece]) -> list[DeviationOut]:
+    """Die Abweichungen, die jüngste zuerst – mit Bestätigung (T8) und «verrechnen?» (R38)."""
+    from ..domain import policy
+    from ..models import VoucherLine
+    from . import checking
+    shown = [d for d in got.devs if d.kind not in ("confirm", "bill")]
+    confirms, bills = decided(got.devs, "confirm"), decided(got.devs, "bill")
+    who = names(db, {d.created_by for d in got.devs if d.created_by})
+    out: list[DeviationOut] = []
+    for d in reversed(shown):
+        step = got.steps[d.step - 1] if d.step and d.step <= len(got.steps) else {}
+        needs = d.kind in ("drop", "skip")
+        void = d.kind == "skip" and got.prog.skipped.get(d.step) != d.fact_id and d.id not in confirms
+        why = checking.confirm_problem(db, actor, got, d) if needs and not void and d.id not in confirms else None
+        line = db.get(VoucherLine, bills[d.id].voucher_line_id) if d.id in bills else None
+        piece = pieces_by_id.get(d.piece_id) if d.piece_id else None
+        points = step.get("checks") or []
+        out.append(DeviationOut(
+            id=d.id, kind=d.kind, step=d.step, point=d.point, piece=piece.object_id if piece else None,
+            what=str(points[d.point].get("ask")) if d.point is not None and d.point < len(points)
+            else (str(step.get("what")) if step else None),
+            reason=d.reason, money=d.money, by=who.get(d.created_by), at=d.created_at,
+            needs_confirm=needs and not void, confirmed_by=who.get(confirms[d.id].created_by) if d.id in confirms
+            else None, may_confirm=needs and not void and d.id not in confirms and why is None,
+            confirm_problem=why if needs and not void and d.id not in confirms else None,
+            billed=(f"{line.text} | {'Kulanz' if not line.price else 'verrechnet'}" if line else None),
+            may_bill=d.kind == "other" and d.money and d.id not in bills and policy.may(actor, "money.payment"),
+            void=void))
+    return out
+
+
+def _proposal_out(db: Session, actor: UserProfile, order: Order, got: Loaded) -> Optional[VersionProposalOut]:
+    from ..domain import checks as dc
+    from . import checking
+    found = checking.proposal(db, order, got)
+    if found is None:
+        return None
+    why = checking.adopt_problem(got)
+    return VersionProposalOut(version_nr=objects.version_nr(found.thing_object_id, found.n), name=found.name,
+                       reason=found.reason, checks_changed=dc.changed(dict(got.version.content or {}),
+                                                                      dict(found.content or {})),
+                       may_adopt=why is None, adopt_problem=why)
+
+
 def _hours(db: Session, actor: UserProfile, order: Order) -> list[HoursOut]:
     """Stunden je Person an diesem Auftrag (R50) – der Admin sieht alle, jede andere Person nur ihre eigenen."""
     from ..domain import policy
@@ -258,38 +499,80 @@ def _hours(db: Session, actor: UserProfile, order: Order) -> list[HoursOut]:
     return [HoursOut(person=k, name=who.get(k, ""), minutes=v) for k, v in sorted(got.items(), key=lambda x: -x[1])]
 
 
+def _points_out(step: dict[str, Any], n: int, got: Loaded) -> list[PointOut]:
+    from ..domain import checks as dc
+    gone = dropped(got.devs)
+    asked = {(d.step, d.point) for d in got.devs if d.kind == "drop"}
+    return [PointOut(j=j, ask=str(c.get("ask") or ""), form=str(c.get("form") or ""), by=str(c.get("by") or ""),
+                     soll=dc.soll_text(c), unit=c.get("unit"), photo_ok=bool(c.get("photo_ok")),
+                     sample=c.get("sample"), if_bad=c.get("if_bad"), rework_max=c.get("rework_max"),
+                     dropped=(n, j) in gone, drop_waiting=(n, j) in asked and (n, j) not in gone)
+            for j, c in enumerate(dc.of_step(step))]
+
+
+def _unit_out(actor: UserProfile, got: Loaded, n: int, u: Optional[int], rows: dict[int, Piece]) -> UnitOut:
+    from . import checking
+    st = got.prog.state[(u, n)]
+    finding = got.prog.findings.get((u, n))
+    rework = None
+    if st == "rework" and finding is not None:
+        check = (got.steps[n - 1].get("checks") or [])[finding.point]
+        rework = f"Nacharbeit {finding.passes} von {int(check.get('rework_max') or 0)}"
+    why = checking.check_problem(actor, got.steps[n - 1], got.prog, n, u) if st == "check" else None
+    return UnitOut(piece=rows[u].object_id if u is not None else None, state=st, rework=rework,
+                   may_check=st == "check" and why is None, check_problem=str(why) if why else None)
+
+
+def _step_out(actor: UserProfile, order: Order, got: Loaded, n: int, step: dict[str, Any], rows: dict[int, Piece],
+              lock: Optional[str], holders: dict[str, int], names_of: dict[int, str]) -> OrderStepOut:
+    skills = tuple(step.get("who") or []) or None
+    task = check_task = None
+    if not lock and got.prog.at(n):
+        task = _task_out(actor, tasks.Task(key=key_of(order, n), object_id=order.object_id, part=f"step:{n}",
+                                           competence=skills, since=order.created_at), holders, names_of)
+    waiting = got.prog.checking(n)
+    if not lock and waiting:
+        everywhere = set.intersection(*[got.prog.doers.get((u, n), set()) for u in waiting])
+        mine = (actor.object_id,) if actor.id in everywhere else ()
+        check_task = _task_out(actor, tasks.Task(key=check_key_of(order, n), object_id=order.object_id,
+                                                 part=f"step:{n}", competence=skills, since=order.created_at,
+                                                 not_for=mine), holders, names_of)
+    return OrderStepOut(
+        n=n, what=str(step.get("what") or ""), text=step.get("text"), who=list(step.get("who") or []),
+        where=step.get("where"), sometimes=step.get("sometimes"), documents=list(step.get("documents") or []),
+        units=[_unit_out(actor, got, n, u, rows) for u in got.prog.units], task=task, check_task=check_task,
+        may_skip=not lock and ds.skip_problem(got.steps, got.prog, n, "x") is None,
+        checks=_points_out(step, n, got))
+
+
 def view(db: Session, actor: UserProfile, order: Order) -> StepsOut:
-    """►►► **Der Ablauf, wie man ihn sieht** – je Schritt der Stand je Stück und die Aufgabe, das Protokoll (das
-    jüngste zuerst), wie weit, das Schloss von T2 und die Stunden. ◄◄◄"""
+    """►►► **Der Ablauf, wie man ihn sieht** – je Schritt der Stand je Stück, die Prüfpunkte und Aufgaben, das
+    Protokoll mit Antworten und Abweichungen (das jüngste zuerst), wie weit, das Schloss von T2, die Stunden und eine
+    neuere Fassung. ◄◄◄"""
     from . import offers
-    version = db.get(Version, order.version_id)
-    content = dict(version.content or {}) if version is not None else {}
-    steps, prog, facts = state(db, order)
-    unit_ids = [u for u in prog.units if u is not None]
-    rows = piece_rows(db, unit_ids + [f.piece_id for f in facts if f.piece_id])
+    got = load(db, order)
+    content = dict(got.version.content or {}) if got.version is not None else {}
+    unit_ids = [u for u in got.prog.units if u is not None]
+    rows = piece_rows(db, unit_ids + [f.piece_id for f in got.facts if f.piece_id]
+                      + [d.piece_id for d in got.devs if d.piece_id])
     lock = offers.order_lock(db, order)
-    holders = {r.task_key: r.person_object_id for r in db.query(TaskFocus)
-               .filter(TaskFocus.task_key.like(f"step:{order.object_id}:%"))}
+    holders = {r.task_key: r.person_object_id for r in db.query(TaskFocus).filter(
+        TaskFocus.task_key.like(f"step:{order.object_id}:%") | TaskFocus.task_key.like(f"check:{order.object_id}:%"))}
     names_of = {p.object_id: people.name(p) or "" for p in
                 db.query(UserProfile).filter(UserProfile.object_id.in_(set(holders.values())))} if holders else {}
-    out_steps: list[OrderStepOut] = []
-    for n, step in enumerate(steps, start=1):
-        units = [UnitOut(piece=rows[u].object_id if u is not None else None, state=prog.state[(u, n)])
-                 for u in prog.units]
-        task = (_task_out(db, actor, order, n, step, holders, names_of)
-                if prog.at(n) and not lock else None)
-        out_steps.append(OrderStepOut(
-            n=n, what=str(step.get("what") or ""), text=step.get("text"), who=list(step.get("who") or []),
-            where=step.get("where"), sometimes=step.get("sometimes"), documents=list(step.get("documents") or []),
-            units=units, task=task, may_skip=not lock and ds.skip_problem(steps, prog, n, "x") is None))
-    done_n, total = prog.count()
+    out_steps = [_step_out(actor, order, got, n, step, rows, lock, holders, names_of)
+                 for n, step in enumerate(got.steps, start=1)]
+    done_n, total = got.prog.count()
     trace = traces(db, {i: rows[i] for i in unit_ids})
     return StepsOut(
         start=tpl.start_pieces(content), steps=out_steps,
         pieces=[PieceUnitOut(object_id=rows[i].object_id, article=rows[i].article_object_id,
                              version=rows[i].version_n, trace=trace.get(i)) for i in unit_ids],
-        facts=_facts_out(db, actor, steps, prog, facts, rows), finished=bool(steps) and prog.finished,
-        done=done_n, total=total, lock=lock, hours=_hours(db, actor, order))
+        facts=_facts_out(db, actor, got.steps, got.prog, got.facts, rows),
+        finished=bool(got.steps) and got.prog.finished, done=done_n, total=total, lock=lock,
+        hours=_hours(db, actor, order), answers=_answers_out(db, actor, got),
+        deviations=_deviations_out(db, actor, got, rows), proposal=_proposal_out(db, actor, order, got),
+        version_nr=objects.version_nr(got.version.thing_object_id, got.version.n) if got.version else None)
 
 
 # ─── Für die Ansicht ────────────────────────────────────────────────────────────────────────────────

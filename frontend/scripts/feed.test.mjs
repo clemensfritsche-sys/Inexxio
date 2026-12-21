@@ -49,7 +49,7 @@ test('Personen, Firmen, Dokumente, Zeit – je ihre Listen', () => {
   // «Freigeben und senden» legt mit der Mail das Rechnungspapier an (ein Dokument).
   assert.deepEqual(touched('/api/v1/erp/messages'), ['documents', 'people', 'todo']);
   // Neubau E2: eine Vorlage steht auch an ihren Aufträgen (Name, Fassung); ein Auftrag nur an sich.
-  assert.deepEqual(touched(`/api/v1/erp/templates/${oid}/versions`), ['orders', 'templates']);
+  assert.deepEqual(touched(`/api/v1/erp/templates/${oid}/versions`), ['orders', 'templates', 'todo']);  // E11: eine Fassung wartet auf die zweite Person
   assert.deepEqual(touched(`/api/v1/erp/orders/${oid}`), ['orders']);
   assert.deepEqual(touched(`/api/v1/erp/orders/${oid}/lines`), ['orders']);
   assert.deepEqual(touched(`/api/v1/erp/orders/${oid}/invoice`), ['documents', 'orders']);

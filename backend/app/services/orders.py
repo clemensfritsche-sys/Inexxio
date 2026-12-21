@@ -20,7 +20,7 @@ from typing import Any, Optional
 
 from sqlalchemy.orm import Session
 
-from ..domain.errors import Invalid, NotFound
+from ..domain.errors import Conflict, Invalid, NotFound
 from ..models import Order, Template, UserProfile, Version
 from . import lookup, objects, people, sites, templates, versions
 from . import money as beleg
@@ -49,8 +49,15 @@ def version_of(db: Session, order: Order) -> tuple[Version, Template]:
 def _version(db: Session, template_object_id: int, n: Optional[int]) -> tuple[Template, Version]:
     found = templates.get(db, template_object_id)
     version = (versions.by_n(db, found.object_id, n) if n is not None
-               else versions.latest(db, found.object_id))
+               else templates.valid(db, found.object_id))
+    if version is not None and n is not None:
+        why = templates.usable_problem(db, found.object_id, n)
+        if why:
+            raise Conflict(why, code="gate_T9", field="version")
     if version is None:
+        if n is None and versions.latest(db, found.object_id) is not None:
+            raise Invalid(f"Die Vorlage «{templates.name_of(db, found)}» hat noch keine gültige Fassung – die "
+                          "erste wartet auf die zweite Person.", field="template")
         if n is not None:
             raise Invalid(f"«{objects.version_nr(found.object_id, n)}» gibt es nicht.",
                           field="version")

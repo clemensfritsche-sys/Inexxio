@@ -16,7 +16,8 @@ eine zweite Form:
 - ``steps`` – **die Schritte der Reihe nach** (E10a, R28): je Schritt ``what`` (Titel, Pflicht), ``text`` (die
   Anleitung), ``who`` (eine oder mehrere Fähigkeiten, Pflicht – «Wer kann das?»), ``where`` (``here`` bei uns ·
   ``customer`` beim Kunden · ``away`` auswärts), ``sometimes`` (``false`` immer · ``true`` manchmal, Pflichtwahl) und
-  ``documents`` (Unterlagen: Objektnummern von Dokumenten). Prüfpunkte und «Womit» kommen mit E11 und E12.
+  ``documents`` (Unterlagen: Objektnummern von Dokumenten) und ``checks`` (die Prüfpunkte, E11 – ``domain/checks``).
+  «Womit» kommt mit E12.
 
 Rein: keine Datenbank. ``gaps`` nennt die Lücken als Sätze, ``clean`` prüft die Form.
 """
@@ -25,6 +26,7 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
+from . import checks as dc
 from . import competences
 from .errors import Invalid
 from .words import either
@@ -99,7 +101,7 @@ def clean_step(raw: Any, i: int) -> dict[str, Any]:
     at = f"content.steps.{i}"
     if not isinstance(raw, dict):
         raise Invalid(f"Schritt {i + 1} ist ein Objekt.", field=at)
-    unknown = set(raw) - {"what", "text", "who", "where", "sometimes", "documents"}
+    unknown = set(raw) - {"what", "text", "who", "where", "sometimes", "documents", "checks"}
     if unknown:
         raise Invalid(f"Schritt {i + 1}: unbekannter Teil {', '.join(sorted(unknown))}.", field=at)
     who = raw.get("who") or []
@@ -120,7 +122,8 @@ def clean_step(raw: Any, i: int) -> dict[str, Any]:
     return {"what": _text(raw.get("what"), WHAT_MAX, f"{at}.what", "Was"),
             "text": _text(raw.get("text"), TEXT_MAX, f"{at}.text", "Anleitung"),
             "who": skills, "where": _pick(raw.get("where", "here"), WHERE, f"{at}.where"),
-            "sometimes": sometimes, "documents": list(dict.fromkeys(docs))}
+            "sometimes": sometimes, "documents": list(dict.fromkeys(docs)),
+            "checks": dc.clean_checks(raw.get("checks"), f"{at}.checks", f"Schritt {i + 1}")}
 
 
 def clean_steps(raw: Any) -> list[dict[str, Any]]:
@@ -171,6 +174,8 @@ def gap_fields(content: dict[str, Any]) -> list[tuple[str, str]]:
             out.append((f"{at}.who", f"Schritt {n}: «Wer kann das?» fehlt – mindestens eine Fähigkeit."))
         if step.get("sometimes") is None:
             out.append((f"{at}.sometimes", f"Schritt {n}: immer oder manchmal?"))
+        for j, check in enumerate(dc.of_step(step)):
+            out.extend(dc.gap_fields(check, f"{at}.checks.{j}", f"Schritt {n}, Prüfpunkt {j + 1}"))
     return out
 
 
@@ -218,9 +223,17 @@ DESCRIPTION = (
     f"{WHAT_MAX} Zeichen, text = Anleitung bis {TEXT_MAX} Zeichen, who = Liste von Fähigkeiten "
     f"({', '.join(competences.COMPETENCES)}), where ({', '.join(f'{k} = {w}' for k, w in WORDS['where'].items())}), "
     "sometimes (false = immer, true = manchmal – Pflichtwahl ohne Vorbelegung), documents = Liste von "
-    f"Objektnummern von Dokumenten (Unterlagen, höchstens {DOCS_MAX}); höchstens {STEPS_MAX} Schritte). "
-    'Beispiel: {"start": {"pieces": "new"}, "billing": "at_end", "steps": [{"what": "Zuschneiden", "text": "", '
-    '"who": ["Bauen"], "where": "here", "sometimes": false, "documents": []}]}.')
+    f"Objektnummern von Dokumenten (Unterlagen, höchstens {DOCS_MAX}), checks = die Prüfpunkte (höchstens "
+    f"{dc.CHECKS_MAX}), je ask = Frage bis {dc.ASK_MAX} Zeichen, form "
+    f"({', '.join(f'{k} = {w}' for k, w in dc.FORMS.items())}), das Soll freiwillig (ohne Soll nur festhalten): "
+    "bei yesno expect (true = Ja ist gut, false = Nein ist gut), bei number nominal mit minus und plus (Toleranz "
+    "≥ 0, als Text «12.5») und unit (Pflicht bei number), by (doer = wer es macht, other = jemand anderes – "
+    "Pflichtwahl), photo_ok (nur bei other: am Foto prüfen erlaubt, Vorgabe false = nur vor Ort), if_bad (nur mit "
+    f"Soll, Pflicht: rework = nacharbeiten mit rework_max 1–{dc.REWORK_MAX}, block = sperren), sample (nur yesno "
+    f"und number: so viele Werte an einem Los, 1–{dc.SAMPLE_MAX}, Vorgabe 1); höchstens {STEPS_MAX} Schritte). "
+    'Beispiel: {"start": {"pieces": "new"}, "billing": "at_end", "steps": [{"what": "Schweissen", "text": "", '
+    '"who": ["Schweissen"], "where": "here", "sometimes": false, "documents": [], "checks": [{"ask": "Naht i. O.?", '
+    '"form": "yesno", "expect": true, "by": "other", "photo_ok": false, "if_bad": "rework", "rework_max": 2}]}]}.')
 
 #: Der Satz, wenn der Grund fehlt (T1).
 NO_REASON = "Eine Freigabe braucht einen Grund."
@@ -265,3 +278,32 @@ def assert_changed(content: dict[str, Any], name: str, last_content: Optional[di
     why = same_problem(content, name, last_content, last_name, last_n)
     if why:
         raise Invalid(why, field="content")
+
+
+# ─── Tor T9 an der Vorlage (R22: eine geänderte Prüfung bestätigt eine zweite Person) ───────────────
+
+#: Die Zustände einer Fassung der Vorlage – abgeleitet, nie gespeichert.
+VERSION_STATES = {"valid": "gilt", "old": "abgelöst", "waiting": "wartet auf Bestätigung",
+                  "skipped": "nie gültig"}
+
+
+def needs_second(before: Optional[dict[str, Any]], after: dict[str, Any]) -> bool:
+    """►► **Braucht diese Fassung eine zweite Person?** (R22, T9) – sie ändert eine Prüfung gegenüber der vorherigen
+    Fassung (``checks.changed``). Abgeleitet, nie gespeichert. ◄◄"""
+    return dc.changed(before, after)
+
+
+def version_states(nr: str, seen: list[tuple[int, dict[str, Any], bool]]) -> dict[int, str]:
+    """►►► **Welche Fassung gilt** – ``seen`` = (n, Inhalt, bestätigt) je Fassung. Gültig ist die jüngste, die keine
+    zweite Person braucht oder bestätigt ist (dasselbe Tor T9 wie am Artikel, ``article.pending_problem``); jünger
+    und unbestätigt: «wartet»; älter und nie gültig: «nie gültig»; sonst «abgelöst». ◄◄◄"""
+    ordered = sorted(seen, key=lambda s: s[0])
+    counted: list[int] = []
+    prev: Optional[dict[str, Any]] = None
+    for n, content, confirmed in ordered:
+        if gates.check("T9", f"{nr}-{n}", needs_second(prev, content), confirmed) is None:
+            counted.append(n)
+        prev = content
+    current = counted[-1] if counted else None
+    return {n: ("valid" if n == current else "old" if n in counted
+                else "waiting" if current is None or n > current else "skipped") for n, _, _ in ordered}

@@ -93,6 +93,14 @@ class VersionOut(BaseModel):
     released_by: Optional[NamedRef] = Field(None, description="Wer sie freigab.")
     released_at: datetime = Field(description="Wann sie freigegeben wurde (UTC).")
     content: dict[str, Any] = Field(description="Der eingefrorene Inhalt (``domain/template``).")
+    state: str = Field("valid", description=(
+        "Der Zustand (abgeleitet, E11): ``valid`` gilt · ``old`` abgelöst · ``waiting`` wartet auf die zweite Person "
+        "(sie ändert eine Prüfung, T9) · ``skipped`` nie gültig."))
+    second: bool = Field(False, description="Diese Fassung ändert eine Prüfung – eine zweite Person bestätigt (R22).")
+    confirmed_by: Optional[NamedRef] = Field(None, description="Wer sie als zweite Person bestätigte.")
+    may_confirm: bool = Field(False, description="Ich kann sie jetzt als zweite Person bestätigen.")
+    confirm_problem: Optional[str] = Field(None, description=(
+        "Warum ich sie nicht bestätigen kann (nur an einer wartenden Fassung)."))
 
 
 class TemplateOut(BaseModel):

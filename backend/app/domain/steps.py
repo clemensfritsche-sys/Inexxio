@@ -7,12 +7,19 @@ abgeleitet, an EINER Stelle (``progress``):
   erledigt noch «nicht nötig» ist. Ein Auftrag ohne Stück ist EINE Einheit (``None``).
 * **Erledigt** (R29, ohne Prüfpunkte): ein Tipp – je Stück und Schritt genau einmal (``done_problem``).
 * **«Nicht nötig»** (R36) gibt es nur an einem «manchmal»-Schritt, mit Grund, für alle Stücke, die ihn noch nicht
-  erledigt haben (``skip_problem``). Wegfallende Prüfpunkte (zweite Person, T8) kommen mit E11.
+  erledigt haben (``skip_problem``). Fallen dadurch Prüfpunkte weg, gilt es erst, wenn eine zweite Person bestätigt
+  (Tor T8, «wartet auf Bestätigung»).
+* **Prüfpunkte** (E11, ``domain/checks``): «‹Schritt› erledigen» beantwortet die Prüfpunkte «wer es macht»
+  (``answers_problem``); «jemand anderes» beantwortet eine zweite Person – nie, wer den Schritt am Stück erledigte
+  (Tor T3) –, bis dahin «wartet auf Prüfung» und der nächste Schritt «wartet» (R33; erledigen geht trotzdem, als
+  Abweichung «vor der Prüfung gemacht», R34 – ``early``). Nicht gut ist ein Befund (``Finding``): Nacharbeit,
+  höchstens n-mal, danach gesperrt; «sperren» sperrt sofort (Tor T4). Eine Antwort gilt je «erledigt» und
+  Prüfpunkt einmal, berichtigt als neue mit Grund (R30, ``live_answers``).
 * **Zurücknehmen** (``undo_problem``): nur, solange danach am selben Stück nichts erledigt ist; wer es eben selbst
   tat, ohne Grund (die 5 s «Rückgängig» der Oberfläche, am Server ``UNDO_SECONDS``), sonst mit Grund.
 * **Ohne Scan** (R10, R57): ein Stück eines Artikels mit Rückverfolgung «einzeln» oder «Los» wird gescannt; ohne
   Scan nachgetragen braucht einen Grund (``scan_problem``). «Ohne» Rückverfolgung braucht keinen.
-* **Fertig** (R44): jeder Schritt jedes Stücks erledigt oder «nicht nötig».
+* **Fertig** (R44): jeder Schritt jedes Stücks erledigt (und geprüft) oder «nicht nötig» – oder das Stück gesperrt.
 
 Rein: keine Datenbank.
 """
@@ -22,14 +29,25 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Optional
 
+from .errors import Conflict
+
 #: Die Tatsachen.
 DONE, SKIPPED, UNDONE = "done", "skipped", "undone"
-#: Der Stand eines Stücks an einem Schritt (abgeleitet).
-STATES = {"done": "erledigt", "skipped": "nicht nötig", "next": "ist dran", "later": "später"}
+#: Der Stand eines Stücks an einem Schritt (abgeleitet, E11 dazu: wartet auf die Prüfung, Nacharbeit, gesperrt).
+STATES = {"done": "erledigt", "skipped": "nicht nötig", "next": "ist dran", "later": "später",
+          "check": "wartet auf Prüfung", "confirm": "wartet auf Bestätigung", "rework": "Nacharbeit",
+          "blocked": "gesperrt", "wait": "wartet"}
 #: Die Arten einer Tatsache im Protokoll – je ein Wort.
 KINDS = {DONE: "erledigt", SKIPPED: "nicht nötig", UNDONE: "zurückgenommen"}
+#: Die Arten einer Abweichung im Auftrag (E11, ``order_deviations``) – je ein Wort.
+DEVIATIONS = {"early": "vor der Prüfung gemacht", "drop": "Prüfpunkt weggelassen",
+              "skip": "nicht nötig – Prüfpunkte fallen weg", "other": "anders gemacht",
+              "adopt": "neue Fassung übernommen", "keep": "bisherige Fassung behalten"}
 #: So lange nimmt, wer es eben tat, ohne Grund zurück (die Oberfläche zeigt 5 s «Rückgängig»; der Rest ist Netz).
 UNDO_SECONDS = 60
+#: Was einen Schritt hinter sich lässt (für die Reihe) – «wartet auf Prüfung» lässt weiterarbeiten (R34).
+_PASSED = (DONE, SKIPPED)
+_HOLDING = ("check", "confirm")
 
 
 @dataclass(frozen=True)
@@ -41,6 +59,31 @@ class Fact:
     piece: Optional[int]
     kind: str
     undoes: Optional[int] = None
+    #: Wer (``user_profiles.id``).
+    by: Optional[int] = None
+
+
+@dataclass(frozen=True)
+class Answer:
+    """►► Eine Antwort auf einen Prüfpunkt (E11, R30) – an einem «erledigt» (``fact``), je Prüfpunkt (``point``, ab 0).
+    ``good`` = gut · nicht gut · ``None`` (ohne Soll); ``corrects`` = die Antwort, die sie berichtigt. ◄◄"""
+
+    id: int
+    fact: int
+    point: int
+    good: Optional[bool]
+    by: Optional[int] = None
+    corrects: Optional[int] = None
+
+
+@dataclass(frozen=True)
+class Finding:
+    """Ein Befund (R32): Prüfpunkt ``point`` nicht gut im Durchlauf ``passes``; ``left`` = wie oft noch nacharbeiten
+    (0: gesperrt)."""
+
+    point: int
+    passes: int
+    left: int
 
 
 @dataclass
@@ -50,27 +93,45 @@ class Progress:
     steps: int
     units: list[Optional[int]]
     state: dict[tuple[Optional[int], int], str] = field(default_factory=dict)
-    #: Die gültige Tatsache je (Einheit, Schritt) bzw. je Schritt für «nicht nötig» (Einheit ``None``).
+    #: Die gültige (jüngste) «erledigt»-Tatsache je (Einheit, Schritt) bzw. je Schritt für «nicht nötig».
     done: dict[tuple[Optional[int], int], int] = field(default_factory=dict)
     skipped: dict[int, int] = field(default_factory=dict)
+    #: Alle gültigen «erledigt» je (Einheit, Schritt), der Reihe nach – die Durchläufe (Nacharbeit, R32).
+    passes: dict[tuple[Optional[int], int], list[int]] = field(default_factory=dict)
+    #: Der Befund je (Einheit, Schritt), solange er gilt.
+    findings: dict[tuple[Optional[int], int], Finding] = field(default_factory=dict)
+    #: Wer den Schritt an der Einheit erledigt hat (``user_profiles.id``, jeder Durchlauf) – T3.
+    doers: dict[tuple[Optional[int], int], set[int]] = field(default_factory=dict)
+    #: Die gültige Antwort je (Tatsache, Prüfpunkt).
+    answers: dict[tuple[int, int], Answer] = field(default_factory=dict)
 
     def next_of(self, unit: Optional[int]) -> Optional[int]:
-        """Der Schritt, an dem diese Einheit steht – ``None``: sie ist durch."""
-        return next((n for n in range(1, self.steps + 1) if self.state[(unit, n)] == "next"), None)
+        """Der Schritt, an dem diese Einheit steht (dran, Nacharbeit, wartet) – ``None``: sie ist durch oder gesperrt."""
+        return next((n for n in range(1, self.steps + 1) if self.state[(unit, n)] in ("next", "rework", "wait")),
+                    None)
 
     def at(self, n: int) -> list[Optional[int]]:
-        """Die Einheiten, die an Schritt ``n`` stehen."""
-        return [u for u in self.units if self.state.get((u, n)) == "next"]
+        """Die Einheiten, die an Schritt ``n`` zu tun sind (dran oder Nacharbeit) – «wartet» zählt nicht (R33)."""
+        return [u for u in self.units if self.state.get((u, n)) in ("next", "rework")]
+
+    def checking(self, n: int) -> list[Optional[int]]:
+        """Die Einheiten, die an Schritt ``n`` auf die zweite Person warten (T3)."""
+        return [u for u in self.units if self.state.get((u, n)) == "check"]
+
+    def blocked(self, unit: Optional[int]) -> bool:
+        return any(self.state[(unit, n)] == "blocked" for n in range(1, self.steps + 1))
 
     @property
     def finished(self) -> bool:
-        """R44: jeder Schritt jeder Einheit erledigt oder «nicht nötig» (ohne Schritte: nichts zu tun)."""
-        return all(self.next_of(u) is None for u in self.units)
+        """R44: jede Einheit durch – jeder Schritt erledigt (und geprüft) oder «nicht nötig» – oder gesperrt (R41:
+        der Schluss gilt auch für gesperrte)."""
+        return all(self.blocked(u) or all(self.state[(u, n)] in _PASSED for n in range(1, self.steps + 1))
+                   for u in self.units)
 
     def count(self) -> tuple[int, int]:
         """Wie weit – (erledigt oder nicht nötig, alle) über Einheiten × Schritte."""
         total = len(self.units) * self.steps
-        return sum(1 for v in self.state.values() if v in (DONE, SKIPPED)), total
+        return sum(1 for v in self.state.values() if v in _PASSED), total
 
 
 def live(facts: Iterable[Fact]) -> list[Fact]:
@@ -80,27 +141,96 @@ def live(facts: Iterable[Fact]) -> list[Fact]:
     return [f for f in rows if f.kind != UNDONE and f.id not in gone]
 
 
-def progress(steps: int, pieces: list[int], facts: Iterable[Fact]) -> Progress:
-    """►►► **Der Stand** – je Einheit der Reihe nach (R28): erledigt · nicht nötig · ist dran · später. ◄◄◄"""
+def live_answers(answers: Iterable[Answer]) -> dict[tuple[int, int], Answer]:
+    """Die gültige Antwort je (Tatsache, Prüfpunkt) – die jüngste Berichtigung (R30)."""
+    rows = sorted(answers, key=lambda a: a.id)
+    replaced = {a.corrects for a in rows if a.corrects is not None}
+    return {(a.fact, a.point): a for a in rows if a.id not in replaced}
+
+
+def _checks(step: dict[str, Any], dropped: set[tuple[int, int]], n: int) -> list[tuple[int, dict[str, Any]]]:
+    """Die Prüfpunkte eines Schritts, die gelten – ohne die, die als Abweichung wegfielen (R37)."""
+    return [(j, c) for j, c in enumerate(step.get("checks") or [])
+            if isinstance(c, dict) and (n, j) not in dropped]
+
+
+def active_checks(step: dict[str, Any], dropped: set[tuple[int, int]], n: int) -> list[tuple[int, dict[str, Any]]]:
+    """Die Prüfpunkte von Schritt ``n``, die gelten – (Nummer ab 0, Prüfpunkt)."""
+    return _checks(step, dropped, n)
+
+
+def _judged(step: dict[str, Any], n: int, fact: int, passes: int, got: dict[tuple[int, int], Answer],
+            dropped: set[tuple[int, int]]) -> str:
+    """Der Stand eines erledigten Durchlaufs: ``done`` · ``check`` (die zweite Person fehlt) · ``finding:<j>`` ."""
+    waiting = False
+    for j, check in _checks(step, dropped, n):
+        answer = got.get((fact, j))
+        if answer is None:
+            waiting = waiting or check.get("by") == "other"
+            continue
+        if answer.good is False:
+            return f"finding:{j}"
+    return "check" if waiting else DONE
+
+
+def _left(step: dict[str, Any], j: int, passes: int) -> int:
+    """Wie oft noch nacharbeiten nach ``passes`` Durchläufen – 0 bei «sperren» oder am Ende (T4)."""
+    check = (step.get("checks") or [])[j]
+    if check.get("if_bad") != "rework":
+        return 0
+    return max(0, int(check.get("rework_max") or 0) - (passes - 1))
+
+
+def progress(steps: list[dict[str, Any]], pieces: list[int], facts: Iterable[Fact], answers: Iterable[Answer] = (),
+             dropped: Iterable[tuple[int, int]] = (), confirmed: Iterable[int] = ()) -> Progress:
+    """►►► **Der Stand** – je Einheit der Reihe nach (R28): erledigt · nicht nötig · ist dran · später, dazu (E11)
+    wartet auf Prüfung (R33) · wartet auf Bestätigung (T8) · Nacharbeit (R32) · gesperrt (T4) · wartet (der Schritt
+    nach einer offenen Prüfung, R33 – erledigen geht trotzdem, als Abweichung R34). ``dropped`` = die weggefallenen
+    Prüfpunkte (Schritt, Prüfpunkt); ``confirmed`` = die «nicht nötig», die eine zweite Person bestätigt hat. ◄◄◄"""
     units: list[Optional[int]] = list(pieces) if pieces else [None]
-    out = Progress(steps=steps, units=units)
+    out = Progress(steps=len(steps), units=units)
+    drops, ok = set(dropped), set(confirmed)
     for f in live(facts):
         if f.kind == SKIPPED:
             out.skipped[f.step] = f.id
         elif f.kind == DONE:
             out.done[(f.piece, f.step)] = f.id
+            out.passes.setdefault((f.piece, f.step), []).append(f.id)
+            if f.by is not None:
+                out.doers.setdefault((f.piece, f.step), set()).add(f.by)
+    out.answers = live_answers(answers)
     for u in units:
-        reached = False
-        for n in range(1, steps + 1):
-            if (u, n) in out.done:
-                out.state[(u, n)] = DONE
-            elif n in out.skipped:
-                out.state[(u, n)] = SKIPPED
+        reached = waiting = False
+        for n in range(1, len(steps) + 1):
+            base = _base(steps[n - 1], n, u, out, drops, ok)
+            if base in _PASSED or base in _HOLDING:
+                out.state[(u, n)] = base
+                waiting = waiting or base in _HOLDING
+            elif base in ("rework", "blocked"):
+                out.state[(u, n)], reached = base, True
             elif not reached:
-                out.state[(u, n)], reached = "next", True
+                out.state[(u, n)], reached = ("wait" if waiting else "next"), True
             else:
                 out.state[(u, n)] = "later"
     return out
+
+
+def _base(step: dict[str, Any], n: int, u: Optional[int], out: Progress, drops: set[tuple[int, int]],
+          ok: set[int]) -> Optional[str]:
+    """Der Stand aus den Tatsachen allein (ohne die Reihe) – ``None``: noch nichts geschehen."""
+    passes = out.passes.get((u, n), [])
+    if passes:
+        judged = _judged(step, n, passes[-1], len(passes), out.answers, drops)
+        if not judged.startswith("finding:"):
+            return judged
+        j = int(judged.split(":", 1)[1])
+        left = _left(step, j, len(passes))
+        out.findings[(u, n)] = Finding(point=j, passes=len(passes), left=left)
+        return "rework" if left > 0 else "blocked"
+    if n in out.skipped:
+        needs = bool(_checks(step, drops, n))
+        return "confirm" if needs and out.skipped[n] not in ok else SKIPPED
+    return None
 
 
 def _what(steps: list[dict[str, Any]], n: int) -> str:
@@ -109,7 +239,9 @@ def _what(steps: list[dict[str, Any]], n: int) -> str:
 
 def done_problem(steps: list[dict[str, Any]], prog: Progress, n: int, unit: Optional[int],
                  unit_word: str = "") -> Optional[tuple[str, str]]:
-    """►► **Warum Schritt ``n`` an dieser Einheit nicht erledigt werden kann** – (Feld, Satz) oder ``None``. ◄◄"""
+    """►► **Warum Schritt ``n`` an dieser Einheit nicht erledigt werden kann** – (Feld, Satz) oder ``None``. Ein
+    Schritt, der auf eine offene Prüfung davor wartet («wartet»), geht – als Abweichung «vor der Prüfung gemacht»
+    (R34, ``early``). ◄◄"""
     if not 1 <= n <= len(steps):
         return "step", f"Schritt {n} gibt es in dieser Fassung nicht."
     if unit not in prog.units:
@@ -117,13 +249,51 @@ def done_problem(steps: list[dict[str, Any]], prog: Progress, n: int, unit: Opti
             return "piece", "Welches Stück? Der Auftrag hat Stücke – scannen oder wählen."
         return "piece", f"Das Stück {unit_word} ist nicht in diesem Auftrag."
     state = prog.state[(unit, n)]
+    at = f" an {unit_word}" if unit_word else ""
     if state == DONE:
-        return "step", f"«{_what(steps, n)}» ist{' an ' + unit_word if unit_word else ''} schon erledigt."
+        return "step", f"«{_what(steps, n)}» ist{at} schon erledigt."
     if state == SKIPPED:
         return "step", f"«{_what(steps, n)}» ist als «nicht nötig» vermerkt."
+    if state == "check":
+        return "step", f"«{_what(steps, n)}» ist{at} erledigt und wartet auf die Prüfung durch jemand anderes."
+    if state == "confirm":
+        return "step", f"«{_what(steps, n)}» ist «nicht nötig» und wartet auf die Bestätigung einer zweiten Person."
+    if state == "blocked":
+        from . import gates
+        return "step", gates.check("T4", steps, prog, n, unit) or f"Das Stück{at} ist gesperrt."
     if state == "later":
         first = prog.next_of(unit)
+        if first is None:
+            return "step", f"Das Stück{at} ist gesperrt – es geht nicht weiter."
         return "step", f"Zuerst «{_what(steps, first)}» erledigen – die Schritte laufen der Reihe nach."
+    return None
+
+
+def early(prog: Progress, n: int, unit: Optional[int]) -> list[int]:
+    """►► **R34: die offenen Prüfungen davor** – die Schritte vor ``n``, die an dieser Einheit noch auf die zweite
+    Person (oder die Bestätigung) warten. Erledigt man ``n`` trotzdem, ist das die Abweichung «vor der Prüfung
+    gemacht». ◄◄"""
+    return [m for m in range(1, n) if prog.state.get((unit, m)) in _HOLDING]
+
+
+def answers_problem(steps: list[dict[str, Any]], n: int, given: dict[int, Any], dropped: set[tuple[int, int]],
+                    second: bool) -> Optional[tuple[str, str]]:
+    """►► **R29, R31: sind genau die Prüfpunkte beantwortet, die hier dran sind?** – beim Erledigen jeder Prüfpunkt
+    «wer es macht», bei der zweiten Person jeder «jemand anderes» (beide ohne die weggefallenen). ``given`` =
+    Prüfpunkt → Antwort. (Feld, Satz) oder ``None``. ◄◄"""
+    step = steps[n - 1]
+    want = {j for j, c in _checks(step, dropped, n) if (c.get("by") == "other") == second}
+    known = {j for j, _ in _checks(step, dropped, n)}
+    for j in given:
+        if j not in known:
+            return "answers", f"Prüfpunkt {j + 1} gibt es an «{_what(steps, n)}» nicht (oder er fiel weg)."
+        if j not in want:
+            who = "die zweite Person" if not second else "wer den Schritt macht"
+            return "answers", f"Prüfpunkt {j + 1} beantwortet {who}."
+    missing = sorted(want - set(given))
+    if missing:
+        ask = (step.get("checks") or [])[missing[0]].get("ask")
+        return "answers", f"«{ask}» ist noch nicht beantwortet – jeder Prüfpunkt ist Pflicht (R31)."
     return None
 
 
@@ -135,7 +305,7 @@ def skip_problem(steps: list[dict[str, Any]], prog: Progress, n: int, reason: An
         return "step", f"«{_what(steps, n)}» ist immer nötig – «nicht nötig» gibt es nur an einem «manchmal»-Schritt."
     if n in prog.skipped:
         return "step", f"«{_what(steps, n)}» ist schon als «nicht nötig» vermerkt."
-    if all(prog.state[(u, n)] == DONE for u in prog.units):
+    if all(prog.state[(u, n)] in (DONE, "check", "rework", "blocked") for u in prog.units):
         return "step", f"«{_what(steps, n)}» ist schon erledigt."
     if not str(reason or "").strip():
         return "reason", "Warum ist es nicht nötig? Ein Satz genügt."
@@ -145,12 +315,18 @@ def skip_problem(steps: list[dict[str, Any]], prog: Progress, n: int, reason: An
 def undo_problem(steps: list[dict[str, Any]], prog: Progress, fact: Fact) -> Optional[str]:
     """►► **Warum diese Tatsache nicht zurückgenommen werden kann** – oder ``None``. Nur, solange danach an
     denselben Stücken nichts erledigt ist (die Reihe bleibt lückenlos). ◄◄"""
-    if fact.kind == DONE and prog.done.get((fact.piece, fact.step)) != fact.id:
+    if fact.kind == DONE and fact.id not in prog.passes.get((fact.piece, fact.step), []):
         return "Das ist schon zurückgenommen."
     if fact.kind == SKIPPED and prog.skipped.get(fact.step) != fact.id:
         return "Das ist schon zurückgenommen."
     if fact.kind not in (DONE, SKIPPED):
         return "Eine Rücknahme nimmt man nicht zurück."
+    if fact.kind == DONE and prog.done.get((fact.piece, fact.step)) != fact.id:
+        return "Danach kam eine Nacharbeit – zuerst die zurücknehmen."
+    others = {j for j, c in enumerate(steps[fact.step - 1].get("checks") or []) if c.get("by") == "other"} \
+        if 1 <= fact.step <= len(steps) else set()
+    if fact.kind == DONE and any(a.fact == fact.id and a.point in others for a in prog.answers.values()):
+        return "Das hat jemand anderes schon geprüft – eine Antwort berichtigen statt zurücknehmen."
     touched = [fact.piece] if fact.kind == DONE else [u for u in prog.units if (u, fact.step) not in prog.done]
     for u in touched:
         later = [n for n in range(fact.step + 1, prog.steps + 1) if (u, n) in prog.done]
@@ -195,3 +371,47 @@ def assign(blocks: Iterable[tuple[Any, Any]], takes: Iterable[tuple[Any, Optiona
                 cursor, current = at, obj
         out[current] = out.get(current, 0.0) + (b - cursor).total_seconds() / 60
     return out
+
+
+# ─── Die Tore T3, T4, T8 (E11) ──────────────────────────────────────────────────────────────────────
+
+from . import gates  # noqa: E402 – das Gerüst lädt dieses Modul selbst (``gates._MODULES``)
+
+
+def _second(actor: int, excluded: set[int], may: bool, done_by: str) -> Optional[str]:
+    if actor in excluded:
+        return gates.Problem(f"Nie prüft, wer es {done_by} – das bestätigt jemand anderes.", field="answers")
+    if not may:
+        return gates.Problem("Die zweite Prüfung macht, wer eine Fähigkeit des Schritts hat – oder der Admin.",
+                             field="answers")
+    return None
+
+
+@gates.gate("T3", error=Conflict)
+def second_problem(actor: int, doers: set[int], may: bool) -> Optional[str]:
+    """►► **Tor T3 «zweite»** (R33): die zweite Prüfung macht nie, wer den Schritt an diesem Stück erledigte (in
+    irgendeinem Durchlauf), und nur, wer eine Fähigkeit des Schritts hat (Inhaber 21.12.2026) oder der Admin. ◄◄
+    ``actor`` und ``doers`` sind ``user_profiles.id``."""
+    return _second(actor, doers, may, "gemacht hat")
+
+
+@gates.gate("T4", error=Conflict)
+def rework_problem(steps: list[dict[str, Any]], prog: Progress, n: int, unit: Optional[int]) -> Optional[str]:
+    """►► **Tor T4 «nacharbeit»** (R32): nach dem letzten erlaubten Mal (oder bei «sperren» sofort) ist das Stück
+    gesperrt – an diesem Schritt geht nichts mehr. ``None``: es ist nicht gesperrt. ◄◄"""
+    finding = prog.findings.get((unit, n))
+    if finding is None or finding.left > 0:
+        return None
+    check = (steps[n - 1].get("checks") or [])[finding.point]
+    if check.get("if_bad") == "rework":
+        return (f"«{check.get('ask')}» war nach {finding.passes - 1} Nacharbeit"
+                f"{'en' if finding.passes - 1 != 1 else ''} nicht gut – das Stück ist gesperrt.")
+    return f"«{check.get('ask')}» war nicht gut – das Stück ist gesperrt."
+
+
+@gates.gate("T8", error=Conflict)
+def skip_second_problem(actor: int, by: set[int], may: bool) -> Optional[str]:
+    """►► **Tor T8 «manchmal»** (R36, R37): fallen Prüfpunkte weg («nicht nötig» an einem Schritt mit Prüfpunkten,
+    ein Prüfpunkt weg), bestätigt eine zweite Person – nie, wer es wollte; mit einer Fähigkeit des Schritts oder
+    Admin. ◄◄"""
+    return _second(actor, by, may, "wegfallen liess")

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Ban, Check, PenLine, ScanLine, Undo2 } from 'lucide-react';
+import { Ban, Check, PenLine, ScanLine, ShieldCheck, Undo2 } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
@@ -21,14 +21,24 @@ import { ActionButton, ACT_H, Steady } from '@/components/erp/ui/action';
 import { hm } from '@/components/erp/time/time-ui';
 import { useScan } from '@/components/scan/scan-provider';
 import { Field } from '@/components/form/field';
+import { AnswerForm, isLot, PointList, SecondCheck } from './order-checks';
+import { answersOut, pointsFor, type AnswerDraft } from '@/lib/check-answers';
+import { AnswerLines, Deviations, VersionProposal } from './order-deviations';
 import type { OrderStep, OrderSteps as Steps, StepFact } from '@/types';
 
-/** Der Stand eines Stücks an einem Schritt – erledigt grün, dran gelb, sonst grau. */
+type Answer = Steps['answers'][number];
+
+/** Der Stand eines Stücks an einem Schritt – erledigt grün, dran und wartend gelb, gesperrt rot, sonst grau. */
 const UNIT_CFG: Record<keyof typeof STEP_WORDS.state, StatusCfg> = {
   done: { label: STEP_WORDS.state.done, ...TONE.done },
   skipped: { label: STEP_WORDS.state.skipped, ...TONE.closed },
   next: { label: STEP_WORDS.state.next, ...TONE.pending },
   later: { label: STEP_WORDS.state.later, ...TONE.closed },
+  check: { label: STEP_WORDS.state.check, ...TONE.pending },
+  confirm: { label: STEP_WORDS.state.confirm, ...TONE.pending },
+  rework: { label: STEP_WORDS.state.rework, ...TONE.pending },
+  wait: { label: STEP_WORDS.state.wait, ...TONE.closed },
+  blocked: { label: STEP_WORDS.state.blocked, ...TONE.danger },
 };
 
 /**
@@ -50,8 +60,10 @@ export function OrderStepsCard({ order }: { order: number }) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           {data.lock && <GateLock sentence={data.lock} />}
           <Quiet>{data.finished ? 'Fertig – jeder Schritt ist erledigt.' : `${data.done} von ${data.total} erledigt`}</Quiet>
+          {data.proposal && <TodoAt part="fassung" objectId={order}><VersionProposal order={order} data={data} /></TodoAt>}
           {data.steps.map((s) => <StepBlock key={s.n} order={order} step={s} data={data} />)}
-          <Protocol order={order} facts={data.facts} />
+          <TodoAt part="abweichungen" objectId={order}><Deviations order={order} data={data} /></TodoAt>
+          <Protocol order={order} data={data} />
           <Hours data={data} />
         </div>
       )}
@@ -63,6 +75,7 @@ function StepBlock({ order, step, data }: { order: number; step: OrderStep; data
   const meta = joined([step.who.join(', '), step.where ? TEMPLATE_WORDS.where[step.where] : null,
     step.sometimes ? 'manchmal' : null]);
   const open = step.units.filter((u) => u.state === 'next');
+  const [checking, setChecking] = useState<number | null | undefined>(undefined);
   return (
     <TodoAt part={`step:${step.n}`} objectId={order}>
       <div style={{ borderTop: '1px solid var(--border-2)', paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -74,6 +87,11 @@ function StepBlock({ order, step, data }: { order: number; step: OrderStep; data
         {step.task && (
           <Quiet>{step.task.mine ? 'Du hast diesen Schritt.' : step.task.holder_name ? `${step.task.holder_name} hat ihn.` : 'Noch niemand hat ihn genommen.'}</Quiet>
         )}
+        {step.check_task && (
+          <Quiet>{step.check_task.mine ? 'Du prüfst diesen Schritt.' : step.check_task.holder_name
+            ? `${step.check_task.holder_name} prüft ihn.` : 'Wartet auf die zweite Person.'}</Quiet>
+        )}
+        <PointList order={order} step={step} finished={data.finished} />
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {step.units.map((u) => {
             const cfg = lookup(UNIT_CFG, u.state);
@@ -81,35 +99,47 @@ function StepBlock({ order, step, data }: { order: number; step: OrderStep; data
               <span key={u.piece ?? 0} style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
                 {u.piece != null ? <ObjId value={u.piece} /> : <span style={{ fontSize: 12 }}>Auftrag</span>}
                 {cfg && <StatusBadge cfg={cfg} />}
+                {u.rework && <span style={{ fontSize: 12, color: 'var(--fg-3)' }}>{u.rework}</span>}
+                {u.state === 'check' && !data.lock && (u.may_check
+                  ? <ActionButton icon={ShieldCheck} label="Prüfen" onClick={() => setChecking(checking === (u.piece ?? null) ? undefined : (u.piece ?? null))} />
+                  : u.check_problem && <span style={{ fontSize: 12, color: 'var(--fg-3)' }} data-tip={u.check_problem}>prüft jemand anderes</span>)}
               </span>
             );
           })}
         </div>
+        {checking !== undefined && (
+          <SecondCheck order={order} step={step} piece={checking} data={data} onDone={() => setChecking(undefined)} />
+        )}
         {!data.lock && open.length > 0 && <StepActions order={order} step={step} data={data} open={open.map((u) => u.piece ?? null)} />}
       </div>
     </TodoAt>
   );
 }
 
-/** Erledigen (Scan · ohne Scan · am Auftrag ohne Stück) und «Nicht nötig». */
+/** Erledigen (Scan · ohne Scan · am Auftrag ohne Stück) und «Nicht nötig». Hat der Schritt Prüfpunkte «wer es macht»,
+ *  kommt nach der Wahl des Stücks die Eingabe der Antworten (R29–R31) – erledigt wird mit ihnen. */
 function StepActions({ order, step, data, open }: {
   order: number; step: OrderStep; data: Steps; open: (number | null)[];
 }) {
   const scan = useScan();
   const act = useAction('Nicht erledigt.');
-  const [hand, setHand] = useState<number | null | undefined>(undefined);
+  const [pending, setPending] = useState<{ piece: number | null; scanned: boolean } | null>(null);
   const [skip, setSkip] = useState(false);
   const pieces = open.filter((p): p is number => p != null);
-  const done = (piece: number | null, scanned: boolean, reason: string | null = null) => void act.run(async () => {
-    await api.stepDone(order, step.n, { piece, scanned, reason });
-    setHand(undefined);
-  }, (e) => { if (e instanceof ApiError && e.field === 'reason' && piece != null) setHand(piece); });
+  const asks = pointsFor(step, false).length > 0;
+  const done = (piece: number | null, scanned: boolean, reason: string | null = null,
+    drafts: Record<number, AnswerDraft> = {}) => void act.run(async () => {
+    const answers = answersOut(pointsFor(step, false), drafts, isLot(data, piece));
+    await api.stepDone(order, step.n, { piece, scanned, reason, answers });
+    setPending(null);
+  }, (e) => { if (e instanceof ApiError && e.field === 'reason' && piece != null) setPending({ piece, scanned: false }); });
+  const chosen = (piece: number | null, scanned: boolean) => (asks ? setPending({ piece, scanned }) : done(piece, scanned));
   const viaScan = () => scan({
     steps: [{
       label: 'Stück', kind: 'object', restrict: true,
       candidates: pieces.map((p) => ({ objectId: p, label: pieceLabel(p, data) })),
     }],
-    onComplete: (ids, via) => { if (ids[0] != null) done(ids[0], via === 'scan'); },
+    onComplete: (ids, via) => { if (ids[0] != null) chosen(ids[0], via === 'scan'); },
   });
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -118,18 +148,19 @@ function StepActions({ order, step, data, open }: {
           <ActionButton icon={ScanLine} label={`${step.what} erledigen`} tone="primary" height={ACT_H.main}
             disabled={act.busy} onClick={viaScan} />
           <ActionButton icon={PenLine} label="Ohne Scan" height={ACT_H.main} disabled={act.busy}
-            onClick={() => setHand(hand === undefined ? pieces[0] : undefined)} />
+            onClick={() => setPending(pending ? null : { piece: pieces[0], scanned: false })} />
         </> : (
           <ActionButton icon={Check} label={`${step.what} erledigen`} tone="primary" height={ACT_H.main}
-            disabled={act.busy} onClick={() => done(null, false)} />
+            disabled={act.busy} onClick={() => chosen(null, false)} />
         )}
         {step.may_skip && (
           <ActionButton icon={Ban} label="Nicht nötig" height={ACT_H.main} disabled={act.busy} onClick={() => setSkip(!skip)} />
         )}
       </Steady>
-      {hand !== undefined && hand !== null && (
-        <WithoutScan pieces={pieces} data={data} piece={hand} onPiece={setHand} busy={act.busy}
-          onDone={(reason) => done(hand, false, reason)} />
+      {pending && (
+        <DoneForm order={order} step={step} pieces={pieces} data={data} pending={pending} busy={act.busy}
+          onPiece={(piece) => setPending({ piece, scanned: false })}
+          onDone={(reason, drafts) => done(pending.piece, pending.scanned, reason, drafts)} />
       )}
       {skip && <SkipForm order={order} step={step} onDone={() => setSkip(false)} />}
       {act.error && <ErrorText msg={act.error} />}
@@ -142,25 +173,31 @@ function pieceLabel(piece: number, data: Steps): string {
   return p ? `Stück von ${p.article}-${p.version}` : 'Stück';
 }
 
-/** Ohne Scan: welches Stück und warum (R57 – ein Stück mit Rückverfolgung braucht den Grund). */
-function WithoutScan({ pieces, data, piece, onPiece, busy, onDone }: {
-  pieces: number[]; data: Steps; piece: number; onPiece: (p: number) => void; busy: boolean;
-  onDone: (reason: string | null) => void;
+/** Vor dem Erledigen: welches Stück, warum ohne Scan (R57 – mit Rückverfolgung Pflicht) und die Antworten. */
+function DoneForm({ order, step, pieces, data, pending, busy, onPiece, onDone }: {
+  order: number; step: OrderStep; pieces: number[]; data: Steps; pending: { piece: number | null; scanned: boolean };
+  busy: boolean; onPiece: (p: number) => void; onDone: (reason: string | null, drafts: Record<number, AnswerDraft>) => void;
 }) {
   const [reason, setReason] = useState('');
+  const [drafts, setDrafts] = useState<Record<number, AnswerDraft>>({});
+  const { piece, scanned } = pending;
   const trace = data.pieces.find((p) => p.object_id === piece)?.trace;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 12, background: 'var(--bg-2)', borderRadius: 8 }}>
-      {pieces.length > 1 && (
+      {!scanned && pieces.length > 1 && piece != null && (
         <Segmented value={String(piece)} onChange={(v) => onPiece(Number(v))}
           options={pieces.map((p) => ({ value: String(p), label: String(p).padStart(9, '0') }))} />
       )}
-      <Field name="reason" label="Grund" value={reason} onChange={setReason} maxLength={2000}
-        required={trace === 'single' || trace === 'lot'}
-        info="Warum ohne Scan – bei einem Stück mit Rückverfolgung Pflicht, damit nachvollziehbar bleibt, woran gearbeitet wurde." />
+      {!scanned && piece != null && (
+        <Field name="reason" label="Grund" value={reason} onChange={setReason} maxLength={2000}
+          required={trace === 'single' || trace === 'lot'}
+          info="Warum ohne Scan – bei einem Stück mit Rückverfolgung Pflicht, damit nachvollziehbar bleibt, woran gearbeitet wurde." />
+      )}
+      <AnswerForm order={order} points={pointsFor(step, false)} lot={trace === 'lot'} drafts={drafts}
+        onChange={setDrafts} remoteOk={false} />
       <Steady>
         <ActionButton icon={Check} label="Erledigen" tone="primary" height={ACT_H.main} disabled={busy}
-          onClick={() => onDone(reason.trim() || null)} />
+          onClick={() => onDone(reason.trim() || null, drafts)} />
       </Steady>
     </div>
   );
@@ -183,12 +220,19 @@ function SkipForm({ order, step, onDone }: { order: number; step: OrderStep; onD
 }
 
 /** Das Protokoll – wer, wann, woran, mit oder ohne Scan; zurücknehmen gleich danach ohne Grund, sonst mit. */
-function Protocol({ order, facts }: { order: number; facts: StepFact[] }) {
+function Protocol({ order, data }: { order: number; data: Steps }) {
+  const facts = data.facts;
   if (!facts.length) return null;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, borderTop: '1px solid var(--border-2)', paddingTop: 12 }}>
       <span className="ix-micro">Protokoll</span>
-      {[...facts].reverse().map((f) => <FactRow key={f.id} order={order} f={f} />)}
+      {[...facts].reverse().map((f) => (
+        <div key={f.id} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <FactRow order={order} f={f} />
+          <AnswerLines order={order} answers={data.answers.filter((a) => a.fact === f.id)}
+            onCorrect={(a) => <CorrectForm order={order} data={data} f={f} a={a} />} />
+        </div>
+      ))}
     </div>
   );
 }
@@ -228,6 +272,29 @@ function FactRow({ order, f }: { order: number; f: StepFact }) {
           </Steady>
         </div>
       )}
+      {act.error && <ErrorText msg={act.error} />}
+    </div>
+  );
+}
+
+/** **Eine Antwort berichtigen** – dieselbe Eingabe wie beim Erledigen, dazu der Grund; die alte bleibt sichtbar. */
+function CorrectForm({ order, data, f, a }: { order: number; data: Steps; f: StepFact; a: Answer }) {
+  const [drafts, setDrafts] = useState<Record<number, AnswerDraft>>({});
+  const [reason, setReason] = useState('');
+  const act = useAction('Nicht berichtigt.');
+  const step = data.steps.find((s) => s.n === f.step);
+  const point = step?.checks.find((p) => p.j === a.point);
+  if (!point) return null;
+  const lot = isLot(data, f.piece ?? null);
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 12, background: 'var(--bg-2)', borderRadius: 8 }}>
+      <AnswerForm order={order} points={[point]} lot={lot} drafts={drafts} onChange={setDrafts} remoteOk={a.second} />
+      <Field name="reason" label="Warum berichtigen?" value={reason} onChange={setReason} maxLength={2000} required />
+      <Steady>
+        <ActionButton icon={Check} label="Berichtigen" tone="primary" height={ACT_H.main} disabled={act.busy || !reason.trim()}
+          onClick={() => void act.run(() => api.correctAnswer(order, a.id,
+            { answer: answersOut([point], drafts, lot)[0], reason: reason.trim() }))} />
+      </Steady>
       {act.error && <ErrorText msg={act.error} />}
     </div>
   );

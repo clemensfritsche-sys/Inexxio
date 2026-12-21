@@ -37,8 +37,17 @@ export const PIECE_WORDS = {
 
 /** Die Wörter der Schritte (E10a, `domain/steps`): Teil → Wert → Wort. */
 export const STEP_WORDS = {
-  "state": {"done": "erledigt", "skipped": "nicht nötig", "next": "ist dran", "later": "später"},
+  "state": {"done": "erledigt", "skipped": "nicht nötig", "next": "ist dran", "later": "später", "check": "wartet auf Prüfung", "confirm": "wartet auf Bestätigung", "rework": "Nacharbeit", "blocked": "gesperrt", "wait": "wartet"},
   "kind": {"done": "erledigt", "skipped": "nicht nötig", "undone": "zurückgenommen"},
+} as const;
+
+/** Die Wörter der Prüfpunkte (E11, `domain/checks`, `domain/template`): Teil → Wert → Wort. */
+export const CHECK_WORDS = {
+  "form": {"yesno": "Ja/Nein", "number": "Zahl", "text": "Text", "photo": "Foto", "signature": "Unterschrift"},
+  "by": {"doer": "Wer es macht", "other": "Jemand anderes"},
+  "if_bad": {"rework": "Nacharbeiten", "block": "Sperren"},
+  "version": {"valid": "gilt", "old": "abgelöst", "waiting": "wartet auf Bestätigung", "skipped": "nie gültig"},
+  "deviation": {"early": "vor der Prüfung gemacht", "drop": "Prüfpunkt weggelassen", "skip": "nicht nötig – Prüfpunkte fallen weg", "other": "anders gemacht", "adopt": "neue Fassung übernommen", "keep": "bisherige Fassung behalten"},
 } as const;
 
 /** Versandarten einer E-Mail (`communication.DELIVERIES`). */
