@@ -3,10 +3,13 @@
 import { useState, type ReactNode } from 'react';
 import { FilePlus } from 'lucide-react';
 import { api } from '@/lib/api';
-import type { Ref } from '@/lib/mail-draft';
+import { PAPER_WORDS, type InvoiceDraft, type Ref } from '@/lib/mail-draft';
+import { day, daySpan } from '@/lib/when';
+import { formatAmount } from '@/lib/utils';
 import { RefChip } from '@/components/erp/documents';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { DraftSheet } from '@/components/erp/document-draft';
+import { SEP } from '@/lib/words';
 
 /** Eine Zeile der Eingabe – dieselbe Form wie «An», «Cc», «Betreff». */
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -26,7 +29,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 const findDocuments = (recipients: number[]) => (q: string) => api.getDocuments(q, 20)
   .then((rows) => rows
     .filter((d) => !d.lock || recipients.every((r) => d.lock!.includes(r)))
-    .map((d) => ({ object_id: d.object_id, name: `${d.art} · ${d.name}` })));
+    .map((d) => ({ object_id: d.object_id, name: `${d.art}${SEP}${d.name}` })));
 
 /**
  * ►►► **Was eine Mail trägt** (Senden U20): «Betrifft» – die Datensätze, an denen sie im Verlauf
@@ -57,8 +60,43 @@ export function Concerns({ home, about, setAbout }: {
   );
 }
 
+/**
+ * ►►► **Die Zeile «Rechnung» bzw. «Offerte», «Gutschrift», «Storno», die Mahnstufe** – «Rechnung stellen» (Offerte,
+ * Anzahlung, Teil; E5a Gutschrift, Storno, Mahnung) am Auftrag legt sie in die Mail: «Senden» heisst
+ * dann «Freigeben und senden», die Rechnung bekommt ihre Nummer erst damit (die Vorschau zeigt das
+ * Papier ohne Nummer). Das Leistungsdatum steht hier nur als Text – gewählt wird es an EINER Stelle,
+ * am Auftrag («Rechnung stellen»), und reist im Entwurf mit. ✕ nimmt sie heraus – dann ist es eine
+ * gewöhnliche Mail. ◄◄◄
+ */
+function InvoiceRow({ invoice, setInvoice }: {
+  invoice: InvoiceDraft; setInvoice: (v: InvoiceDraft | null) => void;
+}) {
+  const paper = invoice.paper ?? 'invoice';
+  const service = invoice.service_from
+    ? `Leistung ${daySpan(invoice.service_from, invoice.service_to)}`
+    : 'Leistung am Rechnungsdatum';
+  const share = invoice.percent != null ? `${invoice.percent} %` : invoice.amount ? `CHF ${formatAmount(invoice.amount)}` : '';
+  const said = paper === 'offer' ? `gültig bis ${invoice.valid_until ? day(invoice.valid_until) : 'in 30 Tagen'}`
+    : paper === 'deposit' ? `${PAPER_WORDS.deposit} ${share}`
+      : paper === 'partial' ? `${PAPER_WORDS.partial} ${share}${SEP}${service}`
+        : paper === 'credit' ? `zu Rechnung ${invoice.credit?.invoice ?? ''}${SEP}«${invoice.credit?.reason ?? ''}»`
+          : paper === 'cancel' ? `Gutschriften${invoice.cancel?.fee ? ' und Rechnung Stornogebühr' : ''}`
+            : paper === 'reminder' ? `${invoice.word ?? PAPER_WORDS.reminder} zu Rechnung ${invoice.reminder ?? ''}` : service;
+  const label = paper === 'offer' || paper === 'credit' || paper === 'cancel' || paper === 'reminder'
+    ? PAPER_WORDS[paper] : PAPER_WORDS.invoice;
+  return (
+    <Row label={label}>
+      <RefChip objectId={invoice.order.object_id} label={invoice.order.name} onRemove={() => setInvoice(null)} />
+      <span className="ix-tnum" style={{ fontSize: 12, color: 'var(--fg-3)' }}
+        data-tip={`Gewählt am Auftrag unter «${invoice.word ?? PAPER_WORDS[paper]}»`}>
+        {said}
+      </span>
+    </Row>
+  );
+}
+
 export function AttachedRows({ home, about, setAbout, documents, setDocuments,
-  recipients, person }: {
+  recipients, person, invoice, setInvoice }: {
   home: HomeChip | null;
   about: Ref[]; setAbout: (v: Ref[]) => void;
   documents: Ref[]; setDocuments: (v: Ref[]) => void;
@@ -66,6 +104,8 @@ export function AttachedRows({ home, about, setAbout, documents, setDocuments,
   recipients: number[];
   /** Die Person, an der geschrieben wird – dort hängt ein neues Dokument. */
   person: Ref;
+  /** Die Rechnung, die die Mail stellt – `null`: keine. */
+  invoice: InvoiceDraft | null; setInvoice: (v: InvoiceDraft | null) => void;
 }) {
   const [drafting, setDrafting] = useState(false);
   const add = (id: number | null, opt: Ref | null) => {
@@ -76,6 +116,7 @@ export function AttachedRows({ home, about, setAbout, documents, setDocuments,
   return (
     <>
       <Concerns home={home} about={about} setAbout={setAbout} />
+      {invoice && <InvoiceRow invoice={invoice} setInvoice={setInvoice} />}
       <Row label="Dokumente">
         {documents.map((d) => (
           <RefChip key={d.object_id} objectId={d.object_id} label={d.name}
@@ -93,7 +134,7 @@ export function AttachedRows({ home, about, setAbout, documents, setDocuments,
       {drafting && (
         <DraftSheet seed={{ refs: [{ object_id: person.object_id, label: person.name }] }}
           onCancel={() => setDrafting(false)}
-          onFiled={(doc) => { setDrafting(false); add(doc.object_id, { object_id: doc.object_id, name: `${doc.art} · ${doc.name}` }); }} />
+          onFiled={(doc) => { setDrafting(false); add(doc.object_id, { object_id: doc.object_id, name: `${doc.art}${SEP}${doc.name}` }); }} />
       )}
     </>
   );

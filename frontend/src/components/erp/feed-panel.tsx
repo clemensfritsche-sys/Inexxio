@@ -18,9 +18,10 @@ import { when } from '@/lib/when';
 import type { ErpRecordType, Todo, TodoItem } from '@/types';
 import { Skeleton } from './skeleton';
 import { Haltung } from './haltung';
+import { SEP } from '@/lib/words';
 
 /** Was «+» anlegen kann – ein Anlageweg je Sorte (`capture/capture-sheet.CREATE`). */
-export type Creatable = 'person' | 'company' | 'document';
+export type Creatable = 'order' | 'person' | 'company' | 'document' | 'template';
 
 /** Wie viele Zeilen auf einmal gerendert werden; der Rest kommt beim Scrollen. */
 const CHUNK = 50;
@@ -175,7 +176,7 @@ function TypeChips({ typeFilter, onTypeFilter, count }: {
             onClick={() => onTypeFilter(active ? null : t)}
             aria-label={`Nur ${meta.label} zeigen (${count(t)})`}
             aria-pressed={active}
-            data-tip={`${meta.label} · ${count(t)}`}
+            data-tip={`${meta.label}${SEP}${count(t)}`}
             className={cn(
               'h-10 rounded-ds-md flex flex-none items-center justify-center gap-1.5 transition-colors',
               active ? 'px-2.5' : 'min-w-[38px] hover:bg-bg-2',
@@ -202,7 +203,7 @@ function TypeChips({ typeFilter, onTypeFilter, count }: {
 function CaptureButton({ onCapture }: { onCapture: () => void }) {
   const unfiled = useUnfinished();
   const tip = unfiled.count
-    ? `Assistent · ${unfiled.count} zu tun` : 'Assistent – sagen, was ist, oder neu anlegen';
+    ? `Assistent${SEP}${unfiled.count} zu tun` : 'Assistent – sagen, was ist, oder neu anlegen';
   return (
     <div className="absolute left-5 bottom-5 z-20">
       <button

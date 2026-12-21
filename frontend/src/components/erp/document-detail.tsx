@@ -7,6 +7,8 @@ import { Check, Clock, Download, PenLine, ScanLine, Send, Trash2, X } from 'luci
 import { api, assetUrl } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { documentStatus } from '@/lib/record-status';
+import { TONE } from '@/lib/status-tone';
+import { StatusBadge } from '@/components/erp/fields';
 import { when } from '@/lib/when';
 import { Card, RecordPane, DetailBody, DetailHeader, ReadField, TodoAt } from '@/components/erp/detail-frame';
 import { HistoryCard } from '@/components/erp/history';
@@ -27,6 +29,7 @@ import { ObjId, useErpNav } from '@/components/erp/obj-id';
 import { SignaturePad, pngDataUrl } from '@/components/erp/signature-pad';
 import dynamic from 'next/dynamic';
 import { GREETING } from '@/lib/vocab';
+import { SEP } from '@/lib/words';
 
 /** Der Entwurf eines Dokuments – erst beim Ablegen geladen (er liest selbst aus dieser Datei). */
 const DraftSheet = dynamic(() => import('@/components/erp/document-draft').then((m) => m.DraftSheet), { ssr: false });
@@ -145,7 +148,7 @@ export function DocumentDetail({ objectId, onBack }: { objectId: number; onBack:
   const url = doc.file_url ? assetUrl(doc.file_url) : null;
   return (
     <div className="flex-1 flex flex-col min-h-0">
-      <DetailHeader type="document" title={`${doc.art} · ${doc.name}`} objectId={doc.object_id}
+      <DetailHeader type="document" title={`${doc.art}${SEP}${doc.name}`} objectId={doc.object_id}
         status={documentStatus(doc)} onBack={onBack}
         actions={!deleted && (
           <>
@@ -172,7 +175,7 @@ export function DocumentDetail({ objectId, onBack }: { objectId: number; onBack:
                 <Trash2 size={22} style={{ color: 'var(--fg-3)' }} />
                 <div style={{ font: '600 16px var(--font-display)', color: 'var(--fg-1)', marginTop: 6 }}>Inhalt gelöscht</div>
                 <div style={{ fontSize: 13, color: 'var(--fg-3)', marginTop: 4 }}>
-                  {when(doc.deleted_at)}{doc.deleted_by ? ` von ${doc.deleted_by}` : ''} · Grund: «{doc.delete_reason}»
+                  {when(doc.deleted_at)}{doc.deleted_by ? ` von ${doc.deleted_by}` : ''}{SEP}Grund: «{doc.delete_reason}»
                 </div>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 22 }}>
@@ -191,6 +194,12 @@ export function DocumentDetail({ objectId, onBack }: { objectId: number; onBack:
             </Card>
             <Card title="Bezug" jump>
               <ReadField label="Art" value={doc.art} />
+              {/* Was ein Modul über das Dokument sagt (E6-1: «gebucht | Journal 17») – ein Etikett, keine Handlung. */}
+              {doc.stamp && (
+                <span style={{ alignSelf: 'flex-start' }}>
+                  <StatusBadge size={11} cfg={{ label: doc.stamp, ...(doc.stamp.startsWith('gebucht') ? TONE.done : TONE.pending) }} />
+                </span>
+              )}
               <TodoAt part="referenz" objectId={doc.object_id}>
                 <RefEditor count={doc.refs?.length ?? 0}
                   onAdd={(id) => act(() => api.addDocumentRef(doc.object_id, id))}>
@@ -272,7 +281,7 @@ function Signatures({ doc, act }: { doc: Doc; act: (call: () => Promise<Doc>) =>
   const ask = (who: { object_id: number; name: string }) => {
     offerMail({ person: who.object_id, to: [who], subject: doc.name || doc.art,
       body: `${GREETING} ${who.name}\n\nGerne schicke ich Ihnen das Dokument zum Unterschreiben.`, about: [],
-      documents: [{ object_id: doc.object_id, name: `${doc.art} · ${doc.name}` }] });
+      documents: [{ object_id: doc.object_id, name: `${doc.art}${SEP}${doc.name}` }] });
     nav?.(who.object_id);
   };
   return (
@@ -285,7 +294,7 @@ function Signatures({ doc, act }: { doc: Doc; act: (call: () => Promise<Doc>) =>
           return (
             <span key={s.object_id} style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', color: look.color }}>
               <Icon size={14} /> {s.name}
-              {s.at ? ` · ${when(s.at)}` : ''}{look.word ? ` · ${look.word}` : ''}{s.reason ? ` «${s.reason}»` : ''}
+              {s.at ? `${SEP}${when(s.at)}` : ''}{look.word ? `${SEP}${look.word}` : ''}{s.reason ? ` «${s.reason}»` : ''}
               {s.actions.includes('ask') && (
                 <button type="button" className="erp-actbtn" style={{ marginLeft: 'auto' }}
                   data-tip="Eine Mail an diese Person – das Dokument steht schon darin" onClick={() => ask(s)}>
@@ -321,7 +330,7 @@ function Signatures({ doc, act }: { doc: Doc; act: (call: () => Promise<Doc>) =>
       )}
       {scanning && (
         <DraftSheet seed={{ start: 'scan', source: 'scan', art: doc.art, name: `${doc.name} (unterschrieben)`,
-          replaces: doc.object_id, from: `Löst ${doc.art} · ${doc.name} ab – übernimmt seine Referenzen.` }}
+          replaces: doc.object_id, from: `Löst ${doc.art}${SEP}${doc.name} ab – übernimmt seine Referenzen.` }}
           onCancel={() => setScanning(false)}
           onFiled={(d) => { setScanning(false); nav?.(d.object_id); }}
           onOpen={(id) => { setScanning(false); nav?.(id); }} />

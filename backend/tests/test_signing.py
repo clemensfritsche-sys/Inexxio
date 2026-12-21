@@ -195,7 +195,7 @@ def test_a_written_paper_is_true_a4_with_its_head_on_every_page(db):
                             name=f"AV {random.random()}", source="compose", refs=[], actor=staff)
     (link,) = _ask(db, doc, [signer], staff)
     shown = signing.view(db, *link)["html"]
-    assert f"Nr. {doc.object_id} · " in shown and a4.NR_MARK not in shown, "(d)"
+    assert f"Nr. {doc.object_id}{a4.SEP}" in shown and a4.NR_MARK not in shown, "(d)"
     assert ".sheet{zoom:" in html and "min-height:0" not in html, "(e)"
 
 

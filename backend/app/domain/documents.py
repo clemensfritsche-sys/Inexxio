@@ -16,6 +16,7 @@ from typing import Any, Optional
 
 from . import document_states as ds
 from .errors import Invalid
+from .words import joined
 
 #: Woher ein Dokument kam – nur Auskunft. Jede Quelle endet in derselben Freigabe.
 SOURCES: dict[str, str] = {
@@ -25,6 +26,10 @@ SOURCES: dict[str, str] = {
     "mail": "Mail",
     "form": "Kontaktformular",
     "pay": "Lohn",
+    "invoice": "Rechnung",
+    "payment": "Zahlung",
+    "bank": "Bankdatei",
+    "offer": "Offerte",
 }
 
 #: ►►► **Die Pflichtfelder** – eine Referenz, die ihr Datensatz braucht. ◄◄◄ Sie hat auf der
@@ -48,6 +53,25 @@ FIELDS: dict[str, str] = {
     "pay.certificate": "Lohnausweis",
     "pay.year": "Jahresliste des Lohns",
     "company.qst_tariff": "Quellensteuer-Tarifdatei",
+    # Neubau E2: das Rechnungspapier am Auftrag (nie abgelöst, nie gelöscht – R60, R71)
+    "money.invoice": "Rechnung",
+    # Neubau E3: die Quittung einer Vorauszahlung (R65) – eingefroren wie die Rechnung
+    "money.receipt": "Quittung",
+    # Neubau E4: die Offerte am Auftrag – eine neue löst die alte ab, eine angenommene ist eingefroren
+    "money.offer": "Offerte",
+    # Neubau E5a: die Gutschrift zu einer Rechnung und die Mahnung – eingefroren wie die Rechnung (R60);
+    # der Zahlungsbefehl einer Betreibung legt ein Mensch ab (Teil ``money:collect-<Rechnungsnr>``)
+    "money.credit": "Gutschrift",
+    "money.reminder": "Mahnung",
+    "money.collection": "Betreibung",
+    # E5 Runde 2 G: der Ausfuhrnachweis (Veranlagungsverfügung Export) am Auftrag mit Ausfuhr
+    "money.export_proof": "Ausfuhrnachweis",
+    # E6-1: die Lieferantenrechnung am Auftrag bzw. an der Gesellschaft – gesetzt nur durch das Buchen (Teil
+    # ``money:bill-<Journalnr>``), danach eingefroren wie jedes Papier eines Geldereignisses
+    "money.bill": "Lieferantenrechnung",
+    # E6-2: die Veranlagungsverfügung der Einfuhr – gesetzt nur durch das Buchen der Einfuhr (Teil
+    # ``money:import-<Journalnr>``), danach eingefroren
+    "money.import": "Veranlagungsverfügung Einfuhr",
 }
 
 #: Ein Teil ohne eigene Seite: ``time:<id>`` (Absenz) · ``staff:<…>`` (Anstellung und
@@ -58,8 +82,15 @@ FIELDS: dict[str, str] = {
 #: ``pay:<…>`` (Lohn: an der Person ``pay:2027-01``, der Lohnausweis ``pay:2027``, eine Spesenquittung
 #: ``pay:expense-<…>``, an der Gesellschaft die Zahlungsdatei ``pay:2027-01``, die Quellensteuer
 #: ``pay:qst-SG-2027-Q1`` und die Jahreslisten ``pay:2027-ahv`` · ``-suva`` · ``-pk``) ·
-#: ``qst:<Kanton>-<Jahr>`` (Tarifdatei der Quellensteuer an der Gesellschaft).
-PART = re.compile(r"^(time|staff|pay|qst):[0-9A-Za-z\-]{1,48}$")
+#: ``qst:<Kanton>-<Jahr>`` (Tarifdatei der Quellensteuer an der Gesellschaft) ·
+#: ``money:<Art>-<Nummer>`` (E4: eine Anzahlungs- oder Teilrechnung im Feld ``money.invoice`` am Auftrag,
+#: ``money:deposit-100000123`` – die Schlussrechnung steht ohne Teil; je Quittung ``money:receipt-<Nummer>``
+#: im Feld ``money.receipt``; E5a: ``money:credit-<Nummer>`` im Feld ``money.credit``, die Rechnung
+#: «Stornogebühr» ``money:fee-<Nummer>``, die Mahnung ``money:reminder-<Rechnungsnr>-<Stufe>`` im Feld
+#: ``money.reminder``, der Zahlungsbefehl ``money:collect-<Rechnungsnr>`` im Feld ``money.collection``; E6-1: die
+#: Lieferantenrechnung ``money:bill-<Journalnr>`` im Feld ``money.bill``; E6-2: die Einfuhr
+#: ``money:import-<Journalnr>`` im Feld ``money.import``).
+PART = re.compile(r"^(time|staff|pay|qst|money):[0-9A-Za-z\-]{1,48}$")
 
 #: Teile, die nur die Person selbst und der Admin sehen (``services/access``) – an einer
 #: Gesellschaft heisst das: nur der Admin.
@@ -99,7 +130,7 @@ def part_kind(part: str | None) -> str | None:
 
 def title(art: str, name: str) -> str:
     """Der Titel ist immer «Art · Name»."""
-    return f"{art} · {name}" if name else art
+    return joined([art, name])
 
 
 @dataclass(frozen=True)

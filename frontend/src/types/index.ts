@@ -35,7 +35,44 @@ export type CompanyRef = components['schemas']['CompanyRef'];
 export type AddressEntry = components['schemas']['AddressOut'];
 export type AddressInput = components['schemas']['AddressIn'];
 export type NewCompany = components['schemas']['NewCompany'];
-export type ErpRecordType = 'user' | 'organization' | 'document';
+export type ErpRecordType = 'user' | 'organization' | 'document' | 'template' | 'order';
+
+/** **Eine Vorlage** mit ihren Fassungen und dem Schloss «Fassung freigeben» (Neubau E2). */
+export type Template = components['schemas']['TemplateOut'];
+/** Eine freigegebene Fassung einer Vorlage – eingefroren. */
+export type TemplateVersion = components['schemas']['VersionOut'];
+/** **Ein Auftrag** – nach welcher Fassung, für wen, bis wann (Neubau E2). */
+export type Order = components['schemas']['OrderOut'];
+/** **Der Abschnitt «Geld» am Auftrag** – Positionen, Summen, Rechnungen (Neubau E2). */
+export type OrderMoney = components['schemas']['MoneyOut'];
+export type MoneyLine = components['schemas']['LineOut'];
+/** Ein Geldereignis am Beleg (E3) – Rechnung, Zahlung, Ausbuchung, Überzahlung, Gegenbuchung. */
+export type MoneyEvent = components['schemas']['EventOut'];
+/** Eine gestellte Rechnung mit Stand, Gutschrift und Mahnung (E2–E5a). */
+export type IssuedInvoice = components['schemas']['IssuedOut'];
+/** Eine Gutschrift bzw. ein Storno, wie der Dienst sie nimmt (E5a) – auch in der Mail. */
+export type CreditIn = components['schemas']['CreditIn'];
+export type CancelIn = components['schemas']['CancelIn'];
+/** Ein offener Posten einer eigenen Gesellschaft (E3). */
+export type OpenItem = components['schemas']['OpenItemOut'];
+export type BankFileOut = components['schemas']['BankFileOut'];
+export type BankRow = components['schemas']['BankRow'];
+/** Eine Belastung der Bankdatei (E6-3) – zugeordnet nur über die Zahlungsreferenz der Lieferantenrechnung. */
+export type BankDebitRow = components['schemas']['BankDebitRow'];
+/** **Geld geht hinaus** (E6-1): der Teil «Ausgaben» am Auftrag, ein Lieferant an einem Ort, die Vorschau einer
+ *  Lieferantenrechnung, die Ausgaben einer Gesellschaft je Kostenart, offene Lieferantenrechnungen. */
+export type Expenses = components['schemas']['ExpensesOut'];
+export type ExpenseVoucher = components['schemas']['ExpenseVoucherOut'];
+export type OpenBillDoc = components['schemas']['OpenBillDocOut'];
+export type OpenImportDoc = components['schemas']['OpenImportDocOut'];
+export type ImportIn = components['schemas']['CompanyImportIn'];
+export type Landed = components['schemas']['LandedOut'];
+export type BillIn = components['schemas']['CompanyBillIn'];
+export type BillPreview = components['schemas']['BillPreviewOut'];
+export type CompanyExpenses = components['schemas']['CompanyExpensesOut'];
+export type Payable = components['schemas']['PayableOut'];
+/** Ein Monat der Kurse (E5b-1, «Kurse» am Betreiber). */
+export type RateMonth = components['schemas']['RateMonthOut'];
 
 /** **Ein Dokument** – jede freigegebene Datei (`services/documents`). */
 export type DocumentSummary = components['schemas']['DocumentSummary'];

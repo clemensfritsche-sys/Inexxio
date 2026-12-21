@@ -22,6 +22,7 @@ import {
 } from '@/components/erp/document-detail';
 import type { DocumentDetail, DocumentProposal, DocumentTarget } from '@/types';
 import { NOTHING } from '@/lib/when';
+import { SEP } from '@/lib/words';
 
 /** Woher ein Entwurf kommt – derselbe Wortschatz wie `domain/documents.SOURCES`. */
 type DraftSource = 'file' | 'scan' | 'compose' | 'mail' | 'form' | 'capture' | 'voucher';
@@ -165,7 +166,7 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
 
   return (
     <div className="flex-1 flex flex-col min-h-0">
-      <DetailHeader type="document" title={art || name ? `${art || '…'} · ${name || '…'}` : null}
+      <DetailHeader type="document" title={art || name ? `${art || '…'}${SEP}${name || '…'}` : null}
         placeholder="Neues Dokument" objectIdText={NOTHING} objectIdHint="Die Nummer entsteht mit der Freigabe."
         onBack={onCancel}
         actions={<HeaderAction label={busy ? 'Freigeben…' : 'Freigeben'} disabled={!ready} hint={why} onClick={release} />} />
@@ -180,7 +181,7 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
               <FileText size={20} style={{ color: 'var(--accent)' }} />
               <div style={{ flex: 1, minWidth: 'min(100%, 200px)' }}>
                 <div style={{ font: '700 15px var(--font-body)', color: 'var(--fg-1)' }}>Diese Datei gibt es schon</div>
-                <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>{existing.art} · {existing.name}</div>
+                <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>{existing.art}{SEP}{existing.name}</div>
               </div>
               <HeaderAction label="Öffnen" onClick={() => (onOpen ? onOpen(existing.object_id) : onFiled(existing, proposal))} />
             </div>

@@ -65,7 +65,7 @@ def _mark(book: time_book.Book, r: TimeEntry) -> Optional[Mark]:
             n, x = n + 1, book.replaced[x.id]
         times = f" ({n}×)" if n > 1 else ""
         return Mark(kind="changed", label="geändert",
-                    tip=f"Vorher {time_book.clock(old.at)} · geändert von {by}, {at}{times}")
+                    tip=f"Vorher {time_book.clock(old.at)}, geändert von {by}, {at}{times}")
     if r.source == "manual":
         return Mark(kind="added", label="nachgetragen", tip=f"Nachgetragen von {by}, {at}")
     if r.created_by and r.created_by != book.person.id:

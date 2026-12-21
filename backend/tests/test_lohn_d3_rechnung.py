@@ -51,7 +51,7 @@ def test_h1_exit_on_the_tenth():
                           "ded_bvg": D("104.13")}
     check(s, "3458.10", "368.73", "3089.37", "437.12")
     assert employer(s)["bvg"] == D("122.72")
-    assert s["earnings"][1]["note"] == "anteilig Jan–März · 15561.30 ÷ 12"
+    assert s["earnings"][1]["note"] == "anteilig Jan–März | 15561.30 ÷ 12"
 
 
 def test_h1_bug_form_without_the_final_no_thirteenth_in_march():

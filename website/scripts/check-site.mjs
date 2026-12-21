@@ -322,6 +322,17 @@ function checkHeroImages(p, hero) {
   if (video >= 0 && !imgs.length && !/<video\b[^>]*\sposter="/.test(el.slice(video))) fail(p.path, 'Video im Seitenkopf ohne Standbild (poster)');
 }
 
+/**
+ * ►►► R1b: kein Mittelpunkt «·» (Inhaber 21.12.2026) – nebeneinander « | », aufgezählt mit Komma
+ * und «oder». Geprüft wird alles, was ein Mensch oder eine Suchmaschine liest: Text, Attribute
+ * (alt, aria-label, data-tip), JSON-LD und Skripte – nur Kommentare und Stile nicht. Dasselbe
+ * prüfen das Backend (`tests/test_kein_punkt.py`) und die Oberfläche (`scripts/sep.test.mjs`).
+ */
+function checkDot(where, text) {
+  const at = text.indexOf('·');
+  if (at >= 0) fail(where, `Mittelpunkt «·» statt « | » bzw. Komma: «…${text.slice(Math.max(0, at - 30), at + 30)}…»`);
+}
+
 /** Kapitel 8.1/8.2: verbotene Wörter, Ausrufezeichen, Emojis, ß. */
 function checkWords(where, text) {
   const lower = text.toLowerCase();
@@ -333,6 +344,7 @@ function checkWords(where, text) {
   const emoji = /\p{Emoji_Presentation}|\uFE0F/u.exec(text);
   if (emoji) fail(where, `Emoji im Text: «${emoji[0]}»`);
   if (text.includes('ß')) fail(where, '«ß» statt «ss» (Schweizer Rechtschreibung)');
+  checkDot(where, text);
 }
 
 /**
@@ -804,6 +816,7 @@ for (const p of pages) {
   checkUseRefs(p);
   checkJsonLd(p);
   checkWords(p.path, visibleText(p.html));
+  checkDot(p.path, decode(p.html.replace(/<!--[\s\S]*?-->/g, ' ').replace(/<style[\s\S]*?<\/style>/g, ' ')));
   checkLanguage(p);
   checkBrandWord(p);
 }

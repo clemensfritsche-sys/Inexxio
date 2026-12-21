@@ -3,8 +3,8 @@
 **AGB und Datenschutz** sind Pflichtfelder jeder eigenen Gesellschaft (``company.agb`` ·
 ``company.privacy``): je ein Dokument in der einen Ablage, geändert wird durch ein neues
 Dokument im Feld, nie leer. Die Fassung gilt ab ``facts.valid_from`` (sonst ab der
-Freigabe). Jedes Papier eines Belegs hängt **die AGB der stellenden Gesellschaft an**, und
-friert sie mit ein. Die Website zeigt die AGB der Gesellschaft zum Land des Besuchers, den
+Freigabe). **Angehängt werden sie nirgends** (Inhaber 20.12.2026): die Offerte nennt die Fassung
+in einem Satz mit dem Link auf ``/agb`` und hält das Dokument fest (``offers.terms_document_id``). Die Website zeigt die AGB der Gesellschaft zum Land des Besuchers, den
 Datenschutz und das Impressum des Betreibers.
 
 ``app/assets/legal/<art>/<JJJJ-MM-TT>.md`` ist die **Vorlage**: «Aus Vorlage» an der
@@ -155,11 +155,11 @@ def values_of(company: Any) -> dict[str, str]:
     }
 
 
-def sender_line(values: dict[str, str]) -> str:
-    """Der Absender in der Fusszeile – Name, Sitz, MWST-Nummer."""
+def sender_line(values: dict[str, str]) -> list[str]:
+    """Der Absender in der Fusszeile – Name, Sitz, MWST-Nummer; die Vorlage trennt die Teile
+    (``a4.joined``)."""
     place = " ".join(x for x in (values.get("plz"), values.get("ort")) if x)
-    return " · ".join(x for x in (values.get("firma"), values.get("strasse"), place,
-                                  values.get("uid")) if x)
+    return [x for x in (values.get("firma"), values.get("strasse"), place, values.get("uid")) if x]
 
 
 def of_operator(db) -> dict[str, str]:
@@ -271,6 +271,20 @@ def for_visitor(db, kind: str, country: Optional[str]) -> tuple[Optional[Text], 
     if doc.mime == MARKDOWN:
         return text_of(db, owner, kind), None, values_of(owner)
     return None, documents.file_url(db, doc), values
+
+
+def outdated(db, company: Any, kind: str) -> Optional[date]:
+    """►► **Gilt eine neuere Vorlage als die im Pflichtfeld?** – ihr Datum, oder ``None``. ◄◄ Nur für ein
+    Dokument, das selbst aus der Vorlage stammt (``facts.template``); ein eigenes (PDF) wählt der Mensch."""
+    doc = document_of(db, company, kind)
+    found = template(kind)
+    if doc is None or found is None:
+        return None
+    try:
+        had = date.fromisoformat(str((doc.facts or {}).get("template")))
+    except ValueError:
+        return None
+    return found[0] if found[0] > had else None
 
 
 def adopt_templates(db) -> int:

@@ -298,7 +298,8 @@ def test_no_analytics_script_and_no_consent_layer():
     assert csp, "Keine CSP gefunden – der Wächter wäre blind."
     allowed = ("'self'", "'unsafe-inline'", "'unsafe-eval'", "https://*.firebaseapp.com",
                "https://maps.googleapis.com", "https://apis.google.com", "https://www.gstatic.com",
-               "https://js.stripe.com", "https://api.stripe.com", "https://*.a.run.app",
+               "https://js.stripe.com", "https://*.js.stripe.com", "https://api.stripe.com",
+               "https://checkout.stripe.com", "https://*.a.run.app",
                "https://identitytoolkit.googleapis.com", "https://securetoken.googleapis.com",
                "https://places.googleapis.com")
     for policy in csp:

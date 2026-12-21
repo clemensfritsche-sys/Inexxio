@@ -97,9 +97,9 @@ buchbar – und dabei so einfach, dass der Inhaber eine Vorlage ohne Schulung ba
 | Person, Firma, Gesellschaft, Dokument | 9-stellig (bleibt) | bleibt wie heute; Dokument dazu «gültig bis» | Fähigkeit am Tag, fällige Fristen |
 | **Artikel** | 9-stellig | Name, Einheit, Rückverfolgung, sicherheitsrelevant, Betriebsmittel (dazu «aktiviert» der Buchhaltung mit Anschaffungswert, -datum, Beleg), Prüfintervall (Monate, optional «oder x h/km»), Garantiedauer, Mindestbestand | aktuelle Fassung, Bestand je Fassung, Garantie bis |
 | **Artikel-Fassung** | `<Nummer>-<n>` | Spezifikation, Reifegrad (Muster · Serie), austauschbar (Ja/Nein), Grund, wer, zweite Person, gilt ab, Vorfassung «aufbrauchen bis \| gesperrt», Onshape-Abzug als Dokument | Etikett des Fachs |
-| **Vorlage** | 9-stellig | Name, Sparte | aktuelle Fassung |
+| **Vorlage** | 9-stellig | Name (Sparte: weggelassen, Inhaber 19.12.2026 – später prüfen, ob es sie braucht (Auswertung evtl. per KI)) | aktuelle Fassung |
 | **Vorlage-Fassung** | `<Nummer>-<n>` | Start, Schritte, Schluss (eine Datenform mit JSON-Schema), Grund, wer, zweite Person | Vergleich zur Vorfassung |
-| **Auftrag** | 9-stellig | Vorlage-Fassung (Verweis, keine Kopie), Partei, Termine, «gehört zu», Grund (bei gegriffenen gesperrten Stücken), Sparte | Status, Ausgang, Stunden, Kosten, Marge, Prozessbild |
+| **Auftrag** | 9-stellig | Vorlage-Fassung (Verweis, keine Kopie), Partei, Termine, «gehört zu», Grund (bei gegriffenen gesperrten Stücken) – Sparte: weggelassen, Inhaber 19.12.2026 | Status, Ausgang, Stunden, Kosten, Marge, Prozessbild |
 | **Stück** | 9-stellig, **jedes** | Artikel, Inhalt beim Entstehen | Zustand, Ort, Rest, Eigentum, Fassung, Lebenslauf, «steckt in», Einstand |
 | **Beleg** | keine eigene (Abschnitt «Geld» an Auftrag oder Gesellschaft) | Ort (Auftrag \| Gesellschaft + Kostenart), Partei, Richtung, Gesellschaft, Positionen, Eigentumswahl, Preise | Stufe, Saldo, erledigt, Positionen bis zur Zusage |
 | **Geldereignis** | **Journalnummer** je Gesellschaft (im Hintergrund, nie Rechnungsnummer) | Art, Gesellschaft, Gegenpartei, Zahler, Belegdatum, Steuerpunkt, Buchungsperiode, Beträge je Steuercode, Währung + Kurs + Quelle + Stichtag, Dokument (Rechnung/Gutschrift: genau ihr Papier, 1:1), Bezug, bei einer Lieferantenrechnung deren Nummer | Saldo, OP-Liste je Stichtag, MWST-Ziffern |
@@ -380,7 +380,7 @@ gesperrte Stücke greift (mit Grund). «Abweichungsauftrag» gibt es nicht mehr.
 - Ein Abschnitt «Geld» an seinem Ort, kein eigener Datensatz; Stufen Offerte → Zusage → Rechnungen (+ Storno),
   abgeleitet. Positionen bis zur Zusage gerechnet, mit ihr festgeschrieben.
 - Unsere Gesellschaft wählbar, vorgewählt wie heute; die Anschrift entscheidet Steuercode, Währung, Zoll.
-- Bleibt aus dem heutigen Beleg: Vorschau → Freigeben, Papier als Dokument aus einer A4-Vorlage mit AGB, Mail mit Link
+- Bleibt aus dem heutigen Beleg: Vorschau → Freigeben, Papier als Dokument aus einer A4-Vorlage (AGB nur als Satz mit Link in der Offerte, Inhaber 20.12.2026), Mail mit Link
   auf `/dokument`, annehmen/unterschreiben/bezahlen, QR-Rechnung, Stripe, Mahnung 3 Stufen von Hand, «Rest
   ausgleichen», Proforma ins Ausland, Zollwert, Ausfuhrnachweis, Lieferantenrechnung mit Dokument und Abweichungsgrund.
 - **Nummern (E-1, 3.1):** jedes Papier trägt seine Objektnummer, die Rechnung als Rechnungsnummer; anders als heute
@@ -455,7 +455,7 @@ frühere Buchungen). Jetzt im Neubau (≈ 1–2 Wochen): Geldereignis in fester 
 Schluss · Gutschrift · Zahlung · Ausbuchung · Überzahlung · Verrechnung · Lieferantenrechnung · Einfuhr · Lohnlauf ·
 Zahlungsdatei · Spesen) · Steuercode mit Gültigkeit · Journalnummer lückenlos je Gesellschaft · Belegdatum ≠
 Buchungsperiode, Periodensperre · Kurs + Quelle (ESTV-Monatsmittel) + Stichtag · Einstand in CHF am Stück ·
-Beleg an der Gesellschaft · Grund bei Preis 0, Zahler ≠ Partei, Sparte am Auftrag · Merkmal «aktiviert» der
+Beleg an der Gesellschaft · Grund bei Preis 0, Zahler ≠ Partei (Sparte am Auftrag: weggelassen, Inhaber 19.12.2026 – später prüfen, ob es sie braucht (Auswertung evtl. per KI)) · Merkmal «aktiviert» der
 Buchhaltung mit Anschaffungswert, -datum, Beleg · zwei Sätze der Gesellschaft mit Stichtag (**Herstellkostensatz** für Bestand, **Verrechnungssatz** für
 Offerte/Regie) · Buchungsbelege nie löschbar · keine Kontonummer im Kern.
 Später (Etappen E1–E6): Journal-Export + Belegpaket → Kontenplan/Kontierung/Saldenliste → MWST-Abrechnung → camt-Import

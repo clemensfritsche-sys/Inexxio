@@ -12,6 +12,7 @@ import { useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { hm } from './time-ui';
+import { SEP } from '@/lib/words';
 
 const TRIGGER = 0.6;
 
@@ -25,9 +26,9 @@ export function TimeSwipe({ present, since, lastOut, ist, soll, busy, onSwipe }:
   const [dx, setDx] = useState(0);
   // Ohne Soll (kein Arbeitstag, Feiertag) gibt es keinen Fortschritt – die Bahn bleibt grau.
   const pct = soll > 0 ? Math.min(100, Math.round((ist / soll) * 100)) : 0;
-  const figure = soll > 0 ? `${hm(ist)} / ${hm(soll)} h` : `${hm(ist)} h · heute kein Soll`;
+  const figure = soll > 0 ? `${hm(ist)} / ${hm(soll)} h` : `${hm(ist)} h${SEP}heute kein Soll`;
   const tip = `${present ? `Anwesend seit ${since}` : lastOut ? `Gegangen um ${lastOut}` : 'Noch nicht gekommen'}`
-    + (soll > 0 ? ` · heute ${hm(ist)} h von ${hm(soll)} h` : ` · heute ${hm(ist)} h – kein Arbeitstag, kein Soll`);
+    + (soll > 0 ? `${SEP}heute ${hm(ist)} h von ${hm(soll)} h` : `${SEP}heute ${hm(ist)} h – kein Arbeitstag, kein Soll`);
   const dir = present ? -1 : 1;
 
   const down = (e: ReactPointerEvent<HTMLButtonElement>) => {

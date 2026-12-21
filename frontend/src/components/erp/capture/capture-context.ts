@@ -8,7 +8,7 @@ import type { ComposeSeed } from '@/components/erp/compose-chat';
 /** Ein Entwurf, den ein Handgriff öffnet – die Werte vorausgefüllt, `handgriff` wird erledigt,
  *  sobald der Entwurf freigegeben ist. */
 export interface DraftFromHandgriff {
-  kind: 'user' | 'organization' | 'document';
+  kind: 'user' | 'organization' | 'document' | 'template' | 'order';
   /** Die einfachen Werte als Text (Felder des Entwurfs). */
   values: Record<string, string>;
   /** **Der ganze Wertesatz**, wie die KI ihn vorbereitete. */
@@ -24,7 +24,8 @@ export interface DraftFromHandgriff {
 }
 
 /**
- * **Wo das ERP einen Entwurf hat** – überall, wo es «Neu anlegen» gibt (Person, Firma, Dokument): die Anlage-Route der Handlung ist der Schlüssel. Der Entwurf öffnet
+ * **Wo das ERP einen Entwurf hat** – überall, wo es «Neu anlegen» gibt (Person, Firma, Dokument,
+ * Vorlage, Auftrag): die Anlage-Route der Handlung ist der Schlüssel. Der Entwurf öffnet
  * ausgefüllt; mit «Freigeben» ist der Vorschlag erledigt.
  */
 const COMPOSE = '/api/v1/erp/documents/compose';
@@ -32,13 +33,15 @@ const DRAFTS: Record<string, DraftFromHandgriff['kind']> = {
   '/api/v1/erp/records': 'user',
   '/api/v1/admin/companies': 'organization',
   '/api/v1/erp/documents': 'document',
+  '/api/v1/erp/templates': 'template',
+  '/api/v1/erp/orders': 'order',
   // Verfassen speichert nichts – der Vorschlag öffnet den Dokument-Entwurf mit dem Papier.
   [COMPOSE]: 'document',
 };
 
 /** Welche Anlage der Feed zu einem Entwurf öffnet – die eine Zuordnung (ERP und Website-«+»). */
 export const CREATABLE_OF: Record<DraftFromHandgriff['kind'], Creatable> = {
-  user: 'person', organization: 'company', document: 'document',
+  user: 'person', organization: 'company', document: 'document', template: 'template', order: 'order',
 };
 
 /** ►► **Der Entwurf zu einem Vorschlag** – oder `null`, wenn das ERP dafür keinen hat. Die eine

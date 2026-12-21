@@ -1,0 +1,61 @@
+"""►►► **Die Fassung – EINE Stelle** (Zielbild Fassung 9: R3, R19, R21, R23; Bauplan E2). ◄◄◄
+
+Eine Fassung «<Nummer>-<n>» friert den Inhalt **und den Namen** eines Dings ein (heute die Vorlage, ab E8 auch der
+Artikel). ``n`` beginnt bei 1 und ist lückenlos je Ding: vergeben unter der Sperre
+``locks.VERSION`` je Ding (R3), eindeutig in der Datenbank. Eine freigegebene Fassung ändert sich
+nie – die Tabelle ist append-only (``domain/log.APPEND_ONLY``, R19); ändern heisst: die nächste
+Fassung freigeben.
+
+Freigeben darf, wer die Fähigkeit «Konstruieren» hat, und der Admin (R23, ``policy``
+«version.release»); es braucht einen Grund und keine Lücke (Tor T1, ``template.release_problem``).
+"""
+
+from __future__ import annotations
+
+from typing import Any, Optional
+
+from sqlalchemy.orm import Session
+
+from ..core import locks
+from ..domain import policy, template
+from ..models import UserProfile, Version
+
+
+def of(db: Session, thing_object_id: int) -> list[Version]:
+    """Die Fassungen eines Dings, die erste zuerst."""
+    return (db.query(Version).filter(Version.thing_object_id == thing_object_id)
+            .order_by(Version.n).all())
+
+
+def latest(db: Session, thing_object_id: int) -> Optional[Version]:
+    """Die jüngste Fassung eines Dings – oder ``None``, solange keine freigegeben ist."""
+    return (db.query(Version).filter(Version.thing_object_id == thing_object_id)
+            .order_by(Version.n.desc()).first())
+
+
+def by_n(db: Session, thing_object_id: int, n: int) -> Optional[Version]:
+    """Genau die Fassung ``n`` eines Dings – oder ``None``."""
+    return (db.query(Version).filter(Version.thing_object_id == thing_object_id, Version.n == n)
+            .one_or_none())
+
+
+def release(db: Session, actor: UserProfile, thing_object_id: int, content: Any,
+            reason: Any, name: str) -> Version:
+    """►► **Eine Fassung freigeben** – Recht (R23), Form (``template.clean``), Tor T1 (R21), nie ohne
+    Änderung gegenüber der jüngsten (``template.assert_changed``), dann die nächste Nummer je Ding unter
+    Sperre (R3); ``name`` ist der Name, den das Ding mit dieser
+    Fassung trägt. Speichert mit ``flush``, nie ``commit``. ◄◄"""
+    policy.require(actor, "version.release")
+    clean = template.clean(content)
+    template.assert_release(clean, reason)
+    locks.xact(db, locks.VERSION, thing_object_id)
+    last = latest(db, thing_object_id)
+    if last is not None:
+        template.assert_changed(clean, name, dict(last.content), last.name, last.n)
+    top = last.n if last is not None else 0
+    version = Version(thing_object_id=thing_object_id, n=top + 1, name=name, content=clean,
+                      reason=str(reason or "").strip(),
+                      released_by=actor.id)
+    db.add(version)
+    db.flush()
+    return version

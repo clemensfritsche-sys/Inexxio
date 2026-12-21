@@ -6,6 +6,10 @@ sagt sie selbst:
 
 * ``documents`` – Dokumente, die schon da sind. Sie stehen als «Betrifft» an der Mail, die Mail
   bekommt ihren Link und den einen Knopf («… ansehen», ``mail_link``).
+* ``invoice`` – «Freigeben und senden»: die Rechnung eines Auftrags wird mit der Mail gestellt,
+  ihr Papier geht hinaus wie ein Dokument (``invoice_paper``; das Geld meldet sich in ``INVOICE``
+  an, dieses Modul kennt es nicht). **In der Vorschau der Mail** (``PREVIEW``) entsteht nur ein
+  Papier ohne Nummer – nie ein Dokument, nie eine gezogene Nummer.
 
 **Vertraulich** geht nur, wenn alle Empfänger im Schloss stehen (``send_problem`` ↔
 ``assert_send``); die Mail erbt das Schloss. **Um eine Unterschrift gebeten** wird, wer einen
@@ -14,8 +18,9 @@ Unterschriftsblock auf dem Papier hat und die Mail bekommt (``signing.ask``).
 
 from __future__ import annotations
 
+from contextvars import ContextVar
 from dataclasses import replace
-from typing import Optional
+from typing import Any, Callable, Optional
 
 from sqlalchemy.orm import Session
 
@@ -25,6 +30,35 @@ from . import mail_layout as layout
 
 #: Wie viele Dokumente eine Mail höchstens trägt.
 MAX_DOCUMENTS = 20
+
+#: ►► **Nur Vorschau** – gesetzt von ``communication.preview``: was die Mail freigäbe (eine
+#: Rechnung), wird nur gezeigt, nie gestellt; es wird keine Nummer gezogen. ◄◄
+PREVIEW: ContextVar[bool] = ContextVar("mail_preview", default=False)
+
+#: Wer eine Rechnung mit der Mail stellt: ``(db, actor, auftrag, leistung, nur_vorschau) → Papier``
+#: (``services/invoices`` meldet sich an).
+INVOICE: list[Callable[..., Any]] = []
+
+
+def invoice_paper(db: Session, actor: UserProfile, data: Any) -> list[Document]:
+    """►► **Die Papiere der Mail** – gestellt mit der Mail (``MessageIn.invoice``); in der Vorschau
+    Papiere ohne Nummer, die nirgends gespeichert werden. Meist eins; der Storno (E5a) trägt alle seine
+    Papiere (Gutschriften, Rechnung «Stornogebühr») – die Mail heisst wie das erste. ◄◄"""
+    if not INVOICE:
+        raise Invalid("Rechnungen stellt dieses ERP noch nicht.", field="invoice")
+    found = INVOICE[0](db, actor, data.order, data, PREVIEW.get())
+    return list(found) if isinstance(found, (list, tuple)) else [found]
+
+
+def paper_subject(doc: Document) -> str:
+    """►► **Der Betreff einer Mail, die ein Papier stellt** (Inhaber 20.12.2026): das Wort des Papiers
+    und seine Nummer – «Rechnung 100000207», «Offerte 100000210»; nie ein getippter Zusatz. Jede Art einer
+    Rechnung heisst hier «Rechnung» wie auf dem Papier (B2, ``money.paper_title``). In der Vorschau (noch
+    ohne Nummer) nur das Wort. ◄◄"""
+    from ..domain import money
+    from . import objects
+    word = money.paper_title(doc.art)
+    return f"{word} {objects.obj_nr(doc.object_id)}" if doc.object_id else word
 
 
 def _recipients(roles: dict[str, list[int]]) -> list[int]:
@@ -90,6 +124,8 @@ def attach(db: Session, msg: Message, docs: list[Document],
     mail_link.attach(db, msg, token)
     who = _recipients(roles)
     for doc in docs:
+        if doc.id is None:                    # das Papier einer Vorschau: gibt es nicht
+            continue
         if doc.mime == "text/html":
             raw = documents.raw_of(db, doc)
             blocks = set(a4.signers_on(raw.decode("utf-8", "replace"))) if raw else set()
@@ -97,4 +133,5 @@ def attach(db: Session, msg: Message, docs: list[Document],
         documents.add_refs(db, doc, [documents.RefIn(object_id=i)
                                      for i in [*roles.get("to", []), *roles.get("cc", [])]])
     word = docs[0].art if len(docs) == 1 else None
-    return replace(layout.Extra(), action=mail_link.button(token, docs, word))
+    lang = mail_link.language_of(db, roles.get("to", []))
+    return replace(layout.Extra(), action=mail_link.button(token, docs, word, lang))

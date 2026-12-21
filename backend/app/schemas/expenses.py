@@ -1,0 +1,303 @@
+"""Die Lieferantenrechnung, die Einfuhr und die Ausgaben (Neubau E6-1, E6-2, ``services/expenses``)."""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+from typing import Optional
+
+from pydantic import BaseModel, Field
+
+from ..domain import cost_kinds as _ck
+from ..domain import money as _m
+from ..domain.words import either as _either
+from . import money as _money
+from .money import EventOut, OpenSumOut, PartyOut
+
+_KINDS = ", ".join(f"`{k}` ({w})" for k, w in _m.BILL_KINDS.items())
+_CODES = ", ".join(f"`{k}` ({w})" for k, w in _m.PURCHASE_CODES.items() if k not in _m.TAX_ONLY)
+_COST_KINDS = ", ".join(f"`{k}` ({c.word})" for k, c in _ck.KINDS.items() if not c.retired)
+
+
+class BillLineIn(BaseModel):
+    """Eine Position, wie sie auf der Rechnung des Lieferanten steht."""
+
+    kind: str = Field(max_length=10, description=f"Die Art: {_KINDS}. An der Gesellschaft nur `cost`; Ware ist "
+                      "Material für einen Auftrag; Bezugskosten (Fracht, Zoll, Transportversicherung) gehen in den "
+                      "Einstand der Ware desselben Auftrags.")
+    text: str = Field(max_length=500, description="Was es ist, wie auf der Rechnung (höchstens 500 Zeichen).")
+    quantity: str = Field("1", max_length=20, description="Die Menge, nicht 0, höchstens drei Nachkommastellen; "
+                          "leer = 1.")
+    unit: Optional[str] = Field(None, max_length=20, description=f"Die Einheit: {_either(_m.UNITS)}; leer = "
+                                f"{_m.DEFAULT_UNIT}.")
+    price: str = Field(max_length=20, description="Der Preis je Einheit NETTO (ohne MWST) in der Währung der "
+                       "Rechnung («420.00»); negativ für einen Rabatt oder eine Gutschrift des Lieferanten.")
+    tax_code: str = Field(max_length=20, description=f"Der Steuersatz auf der Rechnung: {_CODES}. Ein Lieferant im "
+                          "Ausland stellt keine Schweizer MWST: Ware `none` (die Einfuhrsteuer kommt mit der "
+                          "Veranlagungsverfügung), eine Leistung `acquisition` (Bezugsteuer, abgeleitet, Steuer 0) "
+                          "oder `none`.")
+
+
+class BillTaxIn(BaseModel):
+    """Die MWST eines Satzes, wie sie auf der Rechnung gedruckt ist."""
+
+    code: str = Field(max_length=20, description=f"Der Satz: {_CODES} – zu ihm gibt es eine Position.")
+    tax: str = Field(max_length=20, description="Die MWST dieses Satzes, wie gedruckt («32.00»). Weicht sie um "
+                     "mehr als 0.05 von der gerechneten ab, kommt ein Hinweis – gebucht wird, was gedruckt ist. Zu "
+                     "`none` und `acquisition` nur 0.")
+
+
+class BillIn(BaseModel):
+    """**Eine Lieferantenrechnung buchen** – aus dem abgelegten Papier (Art «Lieferantenrechnung»)."""
+
+    document: Optional[int] = Field(None, description="Die Objektnummer des Dokuments «Lieferantenrechnung» – "
+                                    "abgelegt, nicht gelöscht, noch nicht gebucht. Liegt es erst im Vorschlag "
+                                    "«Dokument ablegen» bereit, dessen Nummer als `{\"$handgriff\": n}`.")
+    party: Optional[int] = Field(None, description="Die Objektnummer des Lieferanten – eine fremde Firma (zuerst "
+                                 "über ihre MWST-Nummer suchen) oder eine Person; nie eine unserer Gesellschaften.")
+    number: str = Field(max_length=60, description="Die Nummer der Rechnung, wie der Lieferant sie druckt "
+                        "(höchstens 60 Zeichen) – je Lieferant nur einmal (sonst 409 `duplicate`).")
+    day: Optional[date] = Field(None, description="Das Datum der Rechnung (Steuerpunkt), nicht in der Zukunft.")
+    due_on: Optional[date] = Field(None, description=f"Fällig am – wie auf der Rechnung; leer = Datum + "
+                                   f"{_m.BILL_DUE_DAYS} Tage.")
+    currency: str = Field(_m.HOME_CURRENCY, max_length=3, description="Die Währung der Rechnung (ISO, z. B. CHF, "
+                          "EUR, USD). In Fremdwährung gilt der Monatskurs des Rechnungsdatums – fehlt er, 409 `rate`.")
+    lines: list[BillLineIn] = Field(default_factory=list, description="Die Positionen (mindestens eine).")
+    taxes: list[BillTaxIn] = Field(default_factory=list, description="Die gedruckte MWST je Satz; ein Satz ohne "
+                                   "Eintrag wird gerechnet.")
+    reason: Optional[str] = Field(None, max_length=_m.REASON_MAX, description="Der Grund – Pflicht, wenn die Summe "
+                                  "unter 0 ist (Gutschrift des Lieferanten: Rücksendung, Preisnachlass).")
+    pay_reference: Optional[str] = Field(None, max_length=40, description="Die Zahlungsreferenz aus dem Zahlteil "
+                                         "der Rechnung: eine QR-Referenz (27 Ziffern, die letzte ist die Prüfziffer, "
+                                         "z. B. «21 00000 00003 13947 14300 09017») oder eine Creditor Reference "
+                                         "(«RF18 5390 0754 7034»); Leerzeichen gleich. Die Prüfziffer wird geprüft. "
+                                         "Über sie findet die Belastung der Bankdatei diese Rechnung; leer = keine "
+                                         "(dann bezahlt man von Hand). Eine Mitteilung wie «Rechnung 4711» ist "
+                                         "keine Referenz.")
+
+
+class CompanyBillIn(BillIn):
+    """**Eine Lieferantenrechnung an der Gesellschaft buchen** – Kosten ohne Auftrag, mit Kostenart."""
+
+    cost_kind: Optional[str] = Field(None, max_length=60, description=f"Wofür das Geld ging: {_COST_KINDS}.")
+
+
+class ImportIn(BaseModel):
+    """**Eine Einfuhr buchen** – aus der Veranlagungsverfügung (Art «Veranlagungsverfügung Einfuhr»): die
+    Einfuhrsteuer, die der Spediteur oder das BAZG belastet."""
+
+    document: Optional[int] = Field(None, description="Die Objektnummer des Dokuments «Veranlagungsverfügung "
+                                    "Einfuhr» – abgelegt, nicht gelöscht, noch nicht gebucht; liegt es erst im "
+                                    "Vorschlag «Dokument ablegen» bereit, dessen Nummer als `{\"$handgriff\": n}`.")
+    party: Optional[int] = Field(None, description="Die Objektnummer dessen, der die Einfuhrsteuer belastet – der "
+                                 "Spediteur (eine fremde Firma) oder das BAZG; nie eine unserer Gesellschaften.")
+    number: str = Field(max_length=60, description="Die Nummer der Veranlagungsverfügung, wie gedruckt (höchstens "
+                        "60 Zeichen) – je Partei nur einmal (sonst 409 `duplicate`).")
+    day: Optional[date] = Field(None, description="Das Datum der Veranlagungsverfügung (Steuerpunkt), nicht in der "
+                                "Zukunft.")
+    due_on: Optional[date] = Field(None, description=f"Fällig am – wie auf der Rechnung des Spediteurs bzw. der ZAZ; "
+                                   f"leer = Datum + {_m.BILL_DUE_DAYS} Tage.")
+    tax: Optional[str] = Field(None, max_length=20, description="Die Einfuhrsteuer in CHF, wie auf der Verfügung "
+                               "(«82.42»), über 0, Rappen genau. Immer in Franken.")
+
+
+class CompanyImportIn(ImportIn):
+    """**Eine Einfuhr an der Gesellschaft buchen** – ohne Auftrag, mit Kostenart."""
+
+    cost_kind: Optional[str] = Field(None, max_length=60, description=f"Wofür die Einfuhr war: {_COST_KINDS}.")
+
+
+class BillRowOut(BaseModel):
+    code: str
+    rate: str
+    word: str
+    net: str
+    tax: str
+    gross: str
+
+
+class BillPreviewOut(BaseModel):
+    """Die Vorschau einer Lieferantenrechnung – nichts gespeichert."""
+
+    rows: list[BillRowOut]
+    net: str
+    tax: str
+    gross: str
+    currency: str
+    hints: list[str] = Field(default_factory=list, description="Hinweise: gedruckte MWST weicht ab, Total weicht "
+                             "vom gelesenen Gesamtbetrag ab.")
+    due_on: date
+    rate_line: Optional[str] = None
+    chf: Optional[str] = Field(None, description="In Fremdwährung: das Total in Franken.")
+    acquisition: Optional[str] = Field(None, description="Mit Bezugsteuer: «Bezugsteuer 8.1 % CHF 178.20, gleich "
+                                       "hoch als Vorsteuer» – abgeleitet, nicht gespeichert.")
+
+
+class BillOut(BaseModel):
+    """Eine gebuchte Lieferantenrechnung (bzw. Einfuhr) am Beleg."""
+
+    id: int
+    kind: str = Field(description="`supplier_invoice` (Lieferantenrechnung) oder `import` (Einfuhr).")
+    word: str
+    acquisition: Optional[str] = Field(None, description="Die abgeleitete Bezugsteuer als Satz, sonst leer.")
+    number: Optional[str] = None
+    pay_reference: Optional[str] = Field(None, description="Die Zahlungsreferenz, wie gezeigt (in Gruppen) – nur an "
+                                         "einer Lieferantenrechnung, sonst leer.")
+    journal_no: int
+    doc_date: date
+    due_on: Optional[date] = None
+    gross: str
+    open: str
+    state: str
+    document_object_id: Optional[int] = None
+    reason: Optional[str] = None
+    rate_line: Optional[str] = None
+
+
+class ExpenseVoucherOut(BaseModel):
+    """Ein Lieferant an einem Ort (Auftrag bzw. Gesellschaft und Kostenart)."""
+
+    voucher: int
+    party: PartyOut
+    cost_kind: Optional[str] = None
+    cost_word: Optional[str] = None
+    currency: str
+    open: str
+    paid: str
+    state: str
+    state_word: str
+    due_on: Optional[date] = None
+    bills: list[BillOut]
+    events: list[EventOut]
+    may_pay: bool = False
+    pay_amount: Optional[str] = None
+    may_write_off: bool = False
+    may_keep: bool = False
+
+
+class BillReadOut(BaseModel):
+    """Was von einem Dokument «Lieferantenrechnung» gelesen ist – die Vorbelegung des Dialogs."""
+
+    reference: Optional[str] = None
+    billed_on: Optional[str] = None
+    due_on: Optional[str] = None
+    amount: Optional[str] = None
+    currency: Optional[str] = None
+    party_uid: Optional[str] = None
+    iban: Optional[str] = None
+    pay_reference: Optional[str] = Field(None, description="Die Zahlungsreferenz (QRR oder RF…), gelesen und mit "
+                                         "geprüfter Prüfziffer – sonst leer.")
+    net_normal: Optional[str] = None
+    tax_normal: Optional[str] = None
+    net_reduced: Optional[str] = None
+    tax_reduced: Optional[str] = None
+    net_lodging: Optional[str] = None
+    tax_lodging: Optional[str] = None
+    net_none: Optional[str] = None
+
+
+class OpenBillDocOut(BaseModel):
+    """Ein Dokument «Lieferantenrechnung», das hier auf das Buchen wartet."""
+
+    object_id: int
+    name: str
+    created_at: datetime
+    read: BillReadOut
+
+
+class ImportReadOut(BaseModel):
+    """Was von einer Veranlagungsverfügung Einfuhr gelesen ist – die Vorbelegung des Dialogs."""
+
+    reference: Optional[str] = None
+    date: Optional[str] = None
+    import_tax: Optional[str] = None
+
+
+class OpenImportDocOut(BaseModel):
+    """Ein Dokument «Veranlagungsverfügung Einfuhr», das hier auf das Buchen wartet."""
+
+    object_id: int
+    name: str
+    created_at: datetime
+    read: ImportReadOut
+
+
+class LandedRowOut(BaseModel):
+    """Der Einstand einer Ware in Franken."""
+
+    line: int
+    text: str
+    quantity: str
+    unit: str
+    party: PartyOut
+    net_chf: str = Field(description="Netto in Franken (Kurs ihrer Rechnung).")
+    share: str = Field(description="Ihr Anteil an den Bezugskosten, nach Wert verteilt.")
+    landed: str = Field(description="Einstand = Netto in Franken + Anteil.")
+
+
+class LandedOut(BaseModel):
+    """Der Einstand je Ware eines Auftrags – abgeleitet, nie gespeichert."""
+
+    rows: list[LandedRowOut] = Field(default_factory=list)
+    costs: str
+    total: str
+    note: Optional[str] = None
+
+
+class ExpensesOut(BaseModel):
+    """Der Teil «Ausgaben» an einem Auftrag."""
+
+    vouchers: list[ExpenseVoucherOut] = Field(default_factory=list)
+    documents: list[OpenBillDocOut] = Field(default_factory=list)
+    imports: list[OpenImportDocOut] = Field(default_factory=list)
+    landed: Optional[LandedOut] = None
+    may_book: bool = False
+
+
+class CostKindOut(BaseModel):
+    kind: str
+    word: str
+    hint: Optional[str] = None
+    vouchers: list[ExpenseVoucherOut]
+
+
+class CompanyExpensesOut(BaseModel):
+    """Der Teil «Ausgaben» an der Gesellschaft – je Kostenart."""
+
+    company: int
+    kinds: list[CostKindOut]
+    documents: list[OpenBillDocOut]
+    imports: list[OpenImportDocOut] = Field(default_factory=list)
+    may_book: bool = False
+
+
+class PayableOut(BaseModel):
+    voucher: int
+    bill: int
+    number: Optional[str] = None
+    place: int
+    party: PartyOut
+    doc_date: date
+    due_on: date
+    overdue: bool
+    open: str
+    currency: str
+    document_object_id: Optional[int] = None
+
+
+class PayablesOut(BaseModel):
+    """Offene Lieferantenrechnungen einer Gesellschaft – fällige zuerst, in Seiten."""
+
+    company: int
+    items: list[PayableOut]
+    sums: list[OpenSumOut]
+    next: Optional[str] = None
+
+
+class OutReverseIn(BaseModel):
+    """**Gegenbuchen** an einem Ausgabe-Beleg – eine falsch erfasste Zahlung, Ausbuchung oder Überzahlung."""
+
+    event: int = Field(description="Die Nummer des Geldereignisses (aus `events`), das aufgehoben wird.")
+    reason: str = Field(min_length=1, max_length=_m.REASON_MAX, description="Was war falsch? (Pflicht)")
+
+
+_money.MoneyOut.model_rebuild(_types_namespace={"ExpensesOut": ExpensesOut})

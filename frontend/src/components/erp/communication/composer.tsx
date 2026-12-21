@@ -13,10 +13,11 @@ import { CHIP, HIT, LIST, People } from '@/components/erp/communication/people';
 import { LockButton, LockPeople } from '@/components/erp/lock';
 import { errorText, useAction } from '@/lib/use-action';
 import { NOTE_OFFERED, takeNote } from '@/lib/note-draft';
-import { MAIL_OFFERED, takeMail, type Ref } from '@/lib/mail-draft';
+import { MAIL_OFFERED, paperBody, takeMail, type InvoiceDraft, type Ref } from '@/lib/mail-draft';
 import { AttachedRows, Concerns } from '@/components/erp/communication/attached';
 import { MailPreview } from '@/components/erp/communication/preview';
 import { GREETING, REPLY_PREFIX } from '@/lib/vocab';
+import { SEP } from '@/lib/words';
 
 // ─── Eingabe ────────────────────────────────────────────────────────────────
 
@@ -120,7 +121,7 @@ function From({ mails, value, onChange, me }: {
   }
   // ►►► Wie der Absender im Verlauf (`author`): «Gesellschaft · Mensch». ◄◄◄
   // Die Adresse des Postfachs steht im Hover, nicht im Chip.
-  const text = (c: MessageChannel) => (c.name ? `${c.name} · ${me.name}` : me.name);
+  const text = (c: MessageChannel) => (c.name ? `${c.name}${SEP}${me.name}` : me.name);
   // Ohne Wahl (die Mail kam in einem Postfach an, das nicht mehr verbunden ist) wählt der
   // Mensch – es wird nie still ein anderes genommen.
   const cur = value;
@@ -327,6 +328,8 @@ type Draft = {
   homeOff: boolean;
   /** Der Gruss am Schluss, wie der Mensch ihn änderte – `null` = der des Postfachs (Entscheid 12). */
   closing: string | null;
+  /** «Rechnung stellen» am Auftrag: die Mail stellt sie – «Freigeben und senden» (`MessageIn.invoice`). */
+  invoice: InvoiceDraft | null;
 };
 
 /** Eine leere Eingabe – an diese Person, ausser intern (dort an niemanden: eine Notiz). */
@@ -335,7 +338,7 @@ function blank(person: Person, mode: Mode = 'email'): Draft {
     mode, incoming: false, to: mode === 'internal' ? [] : [person], cc: [], bcc: [],
     showCc: false, showBcc: false, subject: '', reply: null, mailKey: undefined, body: '',
     later: null, delivery: 'mail', viewers: null, handgriff: undefined,
-    about: [], documents: [], homeOff: false, closing: null,
+    about: [], documents: [], homeOff: false, closing: null, invoice: null,
   };
 }
 
@@ -359,9 +362,10 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   const [draft, setDraft] = useState<Draft>(() => blank(person));
   const patch = (p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p }));
   const { mode, incoming, to, cc, bcc, showCc, showBcc, subject, reply, mailKey, body, later,
-    delivery, viewers, about, documents, homeOff, closing } = draft;
-  /** Die Mail, wie sie hinausginge (`POST /erp/messages/preview`) – gezeigt im Blatt. */
-  const [preview, setPreview] = useState<string | null>(null);
+    delivery, viewers, about, documents, homeOff, closing, invoice } = draft;
+  /** Die Mail, wie sie hinausginge (`POST /erp/messages/preview`) – gezeigt im Blatt; mit einer
+   *  Rechnung (Offerte, Anzahlung, Teil) darunter ihr Papier ohne Nummer. */
+  const [preview, setPreview] = useState<{ html: string; papers: string[] } | null>(null);
   const setTo: Set<Person[]> = (v) => patch({ to: v });
   const setCc: Set<Person[]> = (v) => patch({ cc: v });
   const setBcc: Set<Person[]> = (v) => patch({ bcc: v });
@@ -402,8 +406,9 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     ? (lost ? undefined : mails.find((c) => c.key === (mailKey ?? cameIn)) ?? mails[0])
     : channels.find((c) => c.kind === mode && !c.mail);
   // Eine Antwort trägt den Betreff ihres Anliegens fest – so erledigt sie es. Hat die Mail
-  // keinen, wird er getippt.
-  const fixed = !!reply?.reply_subject;
+  // keinen, wird er getippt. Eine Mail, die ein Papier stellt, heisst wie das Papier («Rechnung
+  // 100000207») – den Betreff setzt der Server mit der Nummer (Inhaber 20.12.2026).
+  const fixed = !!reply?.reply_subject || !!invoice;
   const theSubject = reply?.reply_subject || subject;
 
   // ►►► «Antworten»: fester Betreff, alle Beteiligten – wie «Allen antworten». ◄◄◄ Wer im
@@ -431,7 +436,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
       if (!m) return;
       setEdit(false); setError(null); setOpen(true);
       setDraft({ ...blank(person, 'email'), mailKey: m.channel, to: m.to, subject: m.subject,
-        body: m.body, about: m.about, documents: m.documents });
+        body: m.body, about: m.about, documents: m.documents, invoice: m.invoice ?? null });
     };
     take();
     window.addEventListener(MAIL_OFFERED, take);
@@ -498,7 +503,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   const verb = mode === 'phone' ? 'Anruf festhalten'
     : mode === 'internal' ? (later ? 'Erinnerung setzen' : 'Speichern')
       : later ? 'Später senden'
-        : kind === 'mail' ? 'Senden' : `${DELIVERIES.find((d) => d.key === kind)?.label} senden`;
+        : kind === 'mail' ? (invoice ? 'Freigeben und senden' : 'Senden') : `${DELIVERIES.find((d) => d.key === kind)?.label} senden`;
 
   /** Warum noch nicht gesendet werden kann – dieselben Regeln wie im Dienst, hier nur
    *  früher gesagt: am Knopf, im Hover. ``null`` = vollständig. */
@@ -515,7 +520,11 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
    *  still gesperrt: fehlt noch etwas, sagt ein Klick, was (Befund 13.12.2026: «macht nichts»). */
   const look = async () => {
     if (!channel) return;
-    const shown = await run(async () => (await api.previewMessage(payloadOf(channel.key))).html);
+    const shown = await run(async () => {
+      const mail = await api.previewMessage(payloadOf(channel.key));
+      const papers = carries && invoice ? await paperPreview(invoice) : [];
+      return { html: mail.html, papers };
+    });
     if (shown) setPreview(shown);
   };
   // Leer – die Art bleibt, wie sie gewählt war.
@@ -591,6 +600,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
       ...(carries ? {
         about: [...new Set([...(home ? [person.object_id] : []), ...about.map((r) => r.object_id)])],
         documents: documents.map((d) => d.object_id),
+        invoice: invoice ? { order: invoice.order.object_id, ...paperBody(invoice) } : null,
       } : {}),
       ...(mode === 'email' ? { closing } : {}),
     };
@@ -680,7 +690,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
             {mode === 'phone' ? `mit ${person.name}`
               : to.length ? `an ${to.map((p) => p.name).join(', ')}` : 'Notiz'}
             {cc.length > 0 && `, Cc ${cc.map((p) => p.name).join(', ')}`}
-            {mode === 'email' && channel?.name && ` · von ${channel.name}`}</span>}
+            {mode === 'email' && channel?.name && `${SEP}von ${channel.name}`}</span>}
           {!edit && <button type="button" onClick={() => setEdit(true)}
             style={{ border: 0, background: 'none', padding: 0, font: 'inherit', fontSize: 12,
               color: 'var(--accent)', cursor: 'pointer' }}>ändern</button>}
@@ -702,6 +712,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
       {carries && (
         <AttachedRows home={homeChip} about={about} setAbout={(v) => patch({ about: v })} documents={documents}
           setDocuments={(v) => patch({ documents: v })}
+          invoice={invoice} setInvoice={(v) => patch({ invoice: v })}
           recipients={[...to, ...cc, ...bcc].map((p) => p.object_id)}
           person={{ object_id: person.object_id, name: person.name }} />
       )}
@@ -754,7 +765,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
       </div>
       </fieldset>
     </form>
-    {preview !== null && <MailPreview html={preview} onClose={() => setPreview(null)} />}
+    {preview !== null && <MailPreview html={preview.html} papers={preview.papers} onClose={() => setPreview(null)} />}
     </>
   );
 }
@@ -782,6 +793,20 @@ function Closing({ value, signature, onChange }: {
       )}
     </div>
   );
+}
+
+/** **Die Papiere der Mail ohne Nummer** – Rechnung, Offerte, Anzahlungs- oder Teilrechnung (E4), Gutschrift,
+ *  Mahnung und – beim Storno – alle seine Papiere (E5a). */
+async function paperPreview(i: InvoiceDraft): Promise<string[]> {
+  const { paper, service_from, service_to, valid_until, percent, amount, credit, cancel, reminder } = paperBody(i);
+  const nr = i.order.object_id;
+  if (paper === 'cancel' && cancel) return ((await api.cancelPreview(nr, cancel)).papers ?? []).map((p) => p.html);
+  const one = paper === 'offer' ? api.offerPreview(nr, { valid_until })
+    : paper === 'deposit' || paper === 'partial' ? api.partPreview(nr, paper, { percent, amount, service_from, service_to })
+      : paper === 'credit' && credit ? api.creditPreview(nr, credit)
+        : paper === 'reminder' && reminder ? api.reminderPreview(nr, reminder)
+          : api.invoicePreview(nr, { service_from, service_to });
+  return [(await one).html];
 }
 
 /** Ein Werkzeug in der Leiste der Eingabe – Symbol, Name im Hover. */

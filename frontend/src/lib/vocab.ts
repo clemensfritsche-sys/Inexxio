@@ -6,8 +6,14 @@
 // sie gegen die Typen hier (`Record<ChannelKind, …>`) – fehlt ein Eintrag, baut sie nicht.
 
 /** Die Fähigkeiten – eine Liste (`domain/competences`). */
-export const COMPETENCES = ["Kommunizieren", "Verrechnen", "Bewegen", "Bauen", "Prüfen", "Schweissen", "Elektrik", "Kranprüfung", "Büro", "Lager", "Konstruieren"] as const;
+export const COMPETENCES = ["Büro", "Lager", "Bauen", "Schweissen", "Elektrik", "Konstruieren", "Kranprüfung"] as const;
 export type Competence = (typeof COMPETENCES)[number];
+
+/** Die Wahlen im Inhalt einer Vorlage: Teil → Wert → Wort (`domain/template.WORDS`). */
+export const TEMPLATE_WORDS = {
+  "pieces": {"none": "Ohne Stück"},
+  "billing": {"none": "Keine Rechnung", "at_end": "Rechnung am Schluss", "offer": "Offerte → Schlussrechnung", "deposit": "Offerte → Anzahlung → Schlussrechnung"},
+} as const;
 
 /** Versandarten einer E-Mail (`communication.DELIVERIES`). */
 export const DELIVERY_LABELS = {
@@ -204,6 +210,293 @@ export type MarriedStatus = (typeof MARRIED)[number];
 
 /** Die Lohnwerte des Bundes je Jahr – fest im Code, nur gezeigt: [Schlüssel, Wort, Wert] (`domain/payroll_federal`). */
 export const FEDERAL_RATES: Readonly<Record<string, readonly (readonly [string, string, string])[]>> = {"2026": [["ahv_employee_pct", "AHV/IV/EO Person %", "5.30"], ["ahv_employer_pct", "AHV/IV/EO Firma %", "5.30"], ["alv_employee_pct", "ALV Person %", "1.10"], ["alv_employer_pct", "ALV Firma %", "1.10"], ["alv_ceiling_year", "ALV-Höchstlohn je Jahr", "148200"], ["uvg_ceiling_year", "UVG-Höchstverdienst je Jahr", "148200"], ["allowance_min_wage_month", "Mindestlohn für Familienzulagen je Monat", "630"], ["retiree_allowance_month", "AHV-Freibetrag Rentner je Monat", "1400"], ["low_wage_year", "Geringfügiger Lohn je Jahr", "2500"], ["bvg_entry_threshold_year", "BVG-Eintrittsschwelle je Jahr", "22680"]], "2027": [["ahv_employee_pct", "AHV/IV/EO Person %", "5.30"], ["ahv_employer_pct", "AHV/IV/EO Firma %", "5.30"], ["alv_employee_pct", "ALV Person %", "1.10"], ["alv_employer_pct", "ALV Firma %", "1.10"], ["alv_ceiling_year", "ALV-Höchstlohn je Jahr", "148200"], ["uvg_ceiling_year", "UVG-Höchstverdienst je Jahr", "148200"], ["allowance_min_wage_month", "Mindestlohn für Familienzulagen je Monat", "640"], ["retiree_allowance_month", "AHV-Freibetrag Rentner je Monat", "1400"], ["low_wage_year", "Geringfügiger Lohn je Jahr", "2500"], ["bvg_entry_threshold_year", "BVG-Eintrittsschwelle je Jahr", "23040"]]} as const;
+
+/** Arten einer Position am Beleg (`money.LINE_KINDS`). */
+export const MONEY_LINE_KINDS = {
+  "goods": "Ware",
+  "work": "Arbeit",
+  "service": "Arbeit: nur Planung, Beratung, Schulung",
+} as const;
+export type MoneyLineKind = keyof typeof MONEY_LINE_KINDS;
+
+/** Der Ort der Arbeit an einem Gegenstand (`vat_place.WORK_PLACES`). */
+export const WORK_PLACES = {
+  "workshop": "bei INEXXIO",
+  "site": "beim Kunden",
+} as const;
+export type WorkPlace = keyof typeof WORK_PLACES;
+
+/** «Wo und woran?» – die Frage an eine Arbeit mit Bezug zum Ausland (`vat_place.WHERE`): Ort der Arbeit bzw. `service` → Wort und Hilfe. */
+export const WORK_WHERE = {
+  "workshop": {"label": "bei uns, an einer Maschine oder einem Fahrzeug", "hint": "Service, Reparatur, Prüfung, Umbau bei INEXXIO."},
+  "site": {"label": "beim Kunden, an einer Maschine oder Anlage", "hint": "Service, Reparatur, Prüfung, Montage vor Ort."},
+  "service": {"label": "nur Planung, Beratung, Schulung", "hint": "Engineering, Pläne, Beratung, Schulung – ohne Arbeit an einem Gegenstand."},
+} as const;
+export type WorkWhere = keyof typeof WORK_WHERE;
+
+/** Die Montage im Ausland – Pflichtwahl ohne Vorgabe (`vat_place.ASSEMBLY`). */
+export const ASSEMBLY = {
+  "attach": "nur aufstellen, anschliessen, Probelauf",
+  "install": "eingebaut, angepasst oder Abnahme vor Ort",
+} as const;
+export type Assembly = keyof typeof ASSEMBLY;
+
+/** Die Lieferbedingungen (Incoterms 2020, `incoterms.INCOTERMS`): Kürzel → Name und Satz. */
+export const INCOTERMS = {
+  "EXW": {"label": "Ab Werk", "hint": "Der Käufer holt ab. Ab unserer Rampe trägt er Kosten und Risiko."},
+  "FCA": {"label": "Frei Frachtführer", "hint": "Wir übergeben dem Transporteur des Käufers. Ab der Übergabe trägt er Kosten und Risiko."},
+  "CPT": {"label": "Frachtfrei", "hint": "Wir zahlen den Transport bis zum Zielort – das Risiko geht aber schon bei der Übergabe an den ersten Frachtführer über."},
+  "CIP": {"label": "Frachtfrei versichert", "hint": "Wie CPT, und wir zahlen zusätzlich die Transportversicherung."},
+  "DAP": {"label": "Geliefert benannter Ort", "hint": "Wir liefern bis zum Ort. Abgeladen wird vom Käufer, den Einfuhrzoll zahlt er."},
+  "DPU": {"label": "Geliefert entladen", "hint": "Wie DAP, und wir laden zusätzlich ab."},
+  "DDP": {"label": "Geliefert verzollt", "hint": "Wir tragen alles bis zur Tür – inklusive Einfuhrzoll und Einfuhrsteuer."},
+  "FAS": {"label": "Frei Längsseite Schiff", "hint": "Nur See-/Binnenschiff. Wir stellen die Ware am Kai neben das Schiff."},
+  "FOB": {"label": "Frei an Bord", "hint": "Nur See-/Binnenschiff. Wir bringen die Ware an Bord; ab da trägt der Käufer."},
+  "CFR": {"label": "Kosten und Fracht", "hint": "Nur See-/Binnenschiff. Wir zahlen die Seefracht bis zum Zielhafen – das Risiko geht an Bord über."},
+  "CIF": {"label": "Kosten, Versicherung, Fracht", "hint": "Wie CFR, zusätzlich mit Versicherung."},
+} as const;
+export type Incoterm = keyof typeof INCOTERMS;
+
+/** Die Einheiten einer Position, in dieser Reihenfolge – Zeichen → Wort und UN/ECE-Code (`money.UNITS`); die erste ist der Vorschlag. */
+export const MONEY_UNITS = {
+  "Stk": {"word": "Stück", "code": "H87"},
+  "h": {"word": "Stunde", "code": "HUR"},
+  "m": {"word": "Meter", "code": "MTR"},
+  "m²": {"word": "Quadratmeter", "code": "MTK"},
+  "m³": {"word": "Kubikmeter", "code": "MTQ"},
+  "kg": {"word": "Kilogramm", "code": "KGM"},
+  "l": {"word": "Liter", "code": "LTR"},
+  "km": {"word": "Kilometer", "code": "KMT"},
+  "Pauschal": {"word": "Pauschal", "code": "LS"},
+} as const;
+export type MoneyUnit = keyof typeof MONEY_UNITS;
+
+/** Gründe für Preis 0 (R68, `money.ZERO_REASONS`). */
+export const ZERO_REASONS = {
+  "garantie": "Garantie",
+  "kulanz": "Kulanz",
+  "muster": "Muster",
+  "geschenk": "Geschenk",
+} as const;
+export type ZeroReason = keyof typeof ZERO_REASONS;
+
+/** Rechnungsarten (`money.INVOICE_KINDS`; E4: Schluss-, Anzahlungs- und Teilrechnung). */
+export const INVOICE_KINDS = {
+  "invoice": "Schlussrechnung",
+  "deposit": "Anzahlungsrechnung",
+  "partial": "Teilrechnung",
+  "fee": "Rechnung Stornogebühr",
+} as const;
+export type InvoiceKind = keyof typeof INVOICE_KINDS;
+
+/** Die Steuercodes – Wort und Pflichtsatz auf dem Papier (`money.CODES`; der Satz am Tag sagt der Dienst). */
+export const TAX_CODES = {
+  "normal": {"word": "Normalsatz", "note": null},
+  "reduced": {"word": "Reduziert", "note": null},
+  "lodging": {"word": "Beherbergung", "note": null},
+  "export": {"word": "Export", "note": "Steuerfreie Ausfuhr (Art. 23 Abs. 2 MWSTG)"},
+  "reverse": {"word": "Reverse Charge", "note": "Steuerschuldnerschaft des Leistungsempfängers"},
+  "outside": {"word": "Nicht im Inland steuerbar", "note": "Ort der Dienstleistung im Ausland (MWSTG Art. 8 Abs. 1) – nicht im Inland steuerbar"},
+  "abroad": {"word": "Lieferung im Ausland", "note": "Ort der Lieferung im Ausland (Art. 7 Abs. 1 Bst. a MWSTG) – in der Schweiz nicht steuerbar."},
+  "damages": {"word": "Nicht steuerbar (Schadenersatz)", "note": null},
+} as const;
+export type TaxCode = keyof typeof TAX_CODES;
+
+/** Der Weg einer Zahlung (`money.METHODS`; `online` bucht nur der Zahlungsdienst). */
+export const PAYMENT_METHODS = {
+  "bank": "Überweisung",
+  "cash": "Bar",
+  "card": "Karte am Terminal",
+  "online": "Online mit Karte",
+} as const;
+export type PaymentMethod = keyof typeof PAYMENT_METHODS;
+
+/** Der Zustand eines Belegs (`money.STATES`). */
+export const MONEY_STATES = {
+  "open": "offen",
+  "partial": "teilweise",
+  "settled": "beglichen",
+  "overpaid": "überzahlt",
+} as const;
+export type MoneyState = keyof typeof MONEY_STATES;
+
+/** Die Wörter der Geldereignisse (`money.EVENT_WORDS`). */
+export const MONEY_EVENT_WORDS = {
+  "invoice": "Rechnung",
+  "deposit": "Anzahlungsrechnung",
+  "partial": "Teilrechnung",
+  "fee": "Rechnung Stornogebühr",
+  "payment": "Zahlung",
+  "writeoff": "Ausbuchung",
+  "overpayment": "Überzahlung behalten",
+  "offset": "Gegenbuchung",
+  "credit": "Gutschrift",
+  "refund": "Rückzahlung",
+  "supplier_invoice": "Lieferantenrechnung",
+  "import": "Einfuhr",
+} as const;
+export type MoneyEventKind = keyof typeof MONEY_EVENT_WORDS;
+
+/** Die Stufen eines Belegs (E4, `money.STAGES`, abgeleitet). */
+export const MONEY_STAGES = {
+  "draft": "Entwurf",
+  "offered": "offeriert",
+  "accepted": "zugesagt",
+  "invoiced": "verrechnet",
+  "cancelled": "storniert",
+} as const;
+export type MoneyStage = keyof typeof MONEY_STAGES;
+
+/** Woher der Kurs eines Geldereignisses in Fremdwährung kommt (E5b-1, `money.RATE_SOURCES`) – Quelle → Hover. */
+export const RATE_SOURCES = {
+  "ESTV-Monatsmittel": "ESTV-Monatsmittelkurs, publiziert um den 25. des Vormonats",
+  "Bank": "Der Betrag, den die Bank in Franken gutschrieb oder belastete",
+  "Karte": "Der Betrag in Franken auf dem Beleg des Terminals",
+  "Kasse": "Der Betrag in Franken, den die Kasse bei der Barzahlung festhielt",
+} as const;
+export type RateSource = keyof typeof RATE_SOURCES;
+
+/** In diesen Währungen verkauft das ERP (E5b-1, `money.SALE_CURRENCIES`). */
+export const SALE_CURRENCIES = {
+  "CHF": "CHF",
+  "EUR": "EUR",
+} as const;
+export type SaleCurrency = keyof typeof SALE_CURRENCIES;
+
+/** Die Ursprungsländer, die eine Ware mit Ausfuhr zuerst anbietet (E5b-2, `money.ORIGIN_FIRST`) – jedes andere über «andere …»; ohne Vorbelegung. */
+export const ORIGIN_FIRST = {
+  "CH": "CH",
+  "DE": "DE",
+  "AT": "AT",
+  "IT": "IT",
+  "FR": "FR",
+} as const;
+export type OriginFirst = keyof typeof ORIGIN_FIRST;
+
+/** Was die Zolltarifnummer verlangt (E5b-2, `hs.RULE`) – der Satz im Hover des Feldes. */
+export const HS_RULE = "6 bis 8 Ziffern, mit oder ohne Punkt, z. B. 8306.29";
+
+/** Die drei Formen einer Gutschrift (E5a, `money.CREDIT_MODES`). */
+export const CREDIT_MODES = {
+  "whole": "Ganze Rechnung",
+  "lines": "Je Position",
+  "rates": "Betrag je Satz",
+} as const;
+export type CreditMode = keyof typeof CREDIT_MODES;
+
+/** Der Rechtsgrund der Stornogebühr (E5 Runde 2, `money.FEE_KINDS`): Vergütung mit dem Code der Leistung · Annullierungsentschädigung ohne MWST. */
+export const FEE_KINDS = {
+  "remuneration": "Vergütung erbrachter Leistung",
+  "damages": "Annullierungsentschädigung",
+} as const;
+export type FeeKind = keyof typeof FEE_KINDS;
+
+/** Der Stand einer Rechnung (E5a, `money.INVOICE_STATES`, `money.invoice_state`). */
+export const INVOICE_STATES = {
+  "overdue": "überfällig",
+  "open": "offen",
+  "settled": "beglichen",
+  "credited": "gutgeschrieben",
+} as const;
+export type InvoiceState = keyof typeof INVOICE_STATES;
+
+/** Die Eigentumswahl am Beleg (R15, `money.OWNERSHIP`). */
+export const OWNERSHIP = {
+  "party": "geht an die Partei",
+  "us": "bleibt bei uns",
+} as const;
+export type Ownership = keyof typeof OWNERSHIP;
+
+/** Wie eine Zusage kam (`money.ACCEPT_WAYS`; `link` nur über /dokument). */
+export const ACCEPT_WAYS = {
+  "link": "per Link",
+  "mail": "per Mail",
+  "phone": "am Telefon",
+  "letter": "per Brief",
+  "site": "vor Ort",
+} as const;
+export type AcceptWay = keyof typeof ACCEPT_WAYS;
+
+/** Warum eine Offerte abgelehnt wurde (`money.REJECT_REASONS`, freiwillig). */
+export const REJECT_REASONS = {
+  "price": "Preis",
+  "date": "Termin",
+  "competitor": "anderer Anbieter",
+  "postponed": "verschoben",
+  "other": "anderer Grund",
+} as const;
+export type RejectReason = keyof typeof REJECT_REASONS;
+
+/** Ob sich eine Offerte annehmen lässt (`money.OFFER_STATES`). */
+export const OFFER_STATES = {
+  "open": "Die Offerte lässt sich annehmen.",
+  "accepted": "Die Offerte ist angenommen.",
+  "rejected": "Die Offerte ist abgelehnt.",
+  "superseded": "Die Offerte ist durch eine neuere ersetzt.",
+  "changed": "Die Offerte gilt nicht mehr – die Positionen haben sich seither geändert.",
+  "expired": "Die Offerte ist abgelaufen.",
+  "cancelled": "Der Auftrag ist storniert – die Offerte lässt sich nicht mehr annehmen.",
+} as const;
+export type OfferState = keyof typeof OFFER_STATES;
+
+/** Vorschläge für den Grund einer Ausbuchung (`money.WRITEOFF_REASONS`, frei änderbar). */
+export const WRITEOFF_REASONS = ["Skonto", "Rundung", "Kulanz", "Uneinbringlich"] as const;
+export type WriteoffReason = (typeof WRITEOFF_REASONS)[number];
+
+/** Die Kostenarten an der Gesellschaft (E6-1, `cost_kinds.KINDS`, vorläufig) – Schlüssel → Wort, Hover und ob stillgelegt. */
+export const COST_KINDS = {
+  "material": {"word": "Material und Waren", "hint": "Material und Handelsware, die an keinem Auftrag hängt", "retired": false},
+  "subcontract": {"word": "Fremdarbeiten", "hint": "Arbeiten Dritter für unsere Leistungen (Verzinken, Laser, Prüfstelle)", "retired": false},
+  "rent": {"word": "Miete und Nebenkosten", "hint": "Halle, Büro, Parkplätze, Nebenkosten", "retired": false},
+  "repair": {"word": "Unterhalt und Reparaturen", "hint": "Maschinen, Werkzeug, Einrichtung, Gebäude", "retired": false},
+  "leasing": {"word": "Leasing", "hint": "Leasing von Maschinen und Geräten", "retired": false},
+  "vehicle": {"word": "Fahrzeuge", "hint": "Service, Treibstoff, Abgaben, Leasing der Fahrzeuge", "retired": false},
+  "insurance": {"word": "Versicherungen und Gebühren", "hint": "Sachversicherungen, Haftpflicht, Bewilligungen, Gebühren", "retired": false},
+  "energy": {"word": "Energie und Entsorgung", "hint": "Strom, Gas, Wasser, Entsorgung", "retired": false},
+  "office": {"word": "Büro und Kommunikation", "hint": "Büromaterial, Telefon, Internet, Porto", "retired": false},
+  "it": {"word": "Informatik und Software", "hint": "Software-Abos (Onshape, Google), Hardware unter CHF 1'000", "retired": false},
+  "advice": {"word": "Treuhand und Beratung", "hint": "Treuhand, Prüfung der Jahresrechnung, Recht, Beratung", "retired": false},
+  "marketing": {"word": "Werbung", "hint": "Website, Inserate, Messen, Werbegeschenke", "retired": false},
+  "staff_other": {"word": "Weiterbildung und Personal", "hint": "Kurse, Personalsuche, Arbeitskleider", "retired": false},
+  "asset": {"word": "Anschaffung (Anlage)", "hint": "Maschine, Fahrzeug, Einrichtung ab CHF 1'000 – wird aktiviert", "retired": false},
+  "other": {"word": "Übriges", "hint": "Was in keine Art passt – der Treuhänder ordnet zu", "retired": false},
+} as const;
+export type CostKind = keyof typeof COST_KINDS;
+
+/** Die Steuersätze auf einer Lieferantenrechnung (E6-1, `money.PURCHASE_CODES`). */
+export const PURCHASE_CODES = {
+  "normal": "Normalsatz",
+  "reduced": "Reduziert",
+  "lodging": "Beherbergung",
+  "none": "Ohne MWST",
+  "acquisition": "Bezugsteuer",
+  "import": "Einfuhrsteuer",
+} as const;
+export type PurchaseCode = keyof typeof PURCHASE_CODES;
+
+/** Die Sätze der Inlandcodes je Stichtag (`money.RATES`) – nur zur Anzeige «Normalsatz 8.1 %» am Tag der Lieferantenrechnung; gerechnet wird am Server. */
+export const PURCHASE_RATES = {
+  "2018-01-01": {"normal": "7.7", "reduced": "2.5", "lodging": "3.7"},
+  "2024-01-01": {"normal": "8.1", "reduced": "2.6", "lodging": "3.8"},
+} as const;
+
+/** Die Art einer Position einer Lieferantenrechnung (E6-1, `money.BILL_KINDS`). */
+export const BILL_KINDS = {
+  "goods": "Ware",
+  "cost": "Kosten",
+  "landed": "Bezugskosten",
+} as const;
+export type BillKind = keyof typeof BILL_KINDS;
+
+/** Der Stand einer Lieferantenrechnung bzw. eines Lieferanten (E6-1, `money.EXPENSE_STATES`). */
+export const EXPENSE_STATES = {
+  "due": "fällig",
+  "open": "offen",
+  "paid": "bezahlt",
+  "overpaid": "überzahlt",
+  "credit": "Gutschrift",
+} as const;
+export type ExpenseState = keyof typeof EXPENSE_STATES;
 
 /** Die Rollen – die Rolle ist der Zugang (`policy.ROLES`). */
 export const ROLES = ["admin", "employee", "user"] as const;

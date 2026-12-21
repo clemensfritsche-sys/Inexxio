@@ -205,7 +205,7 @@ def test_g16_unpaid_leave():
     assert amounts(s)["ded_ahv"] == D("273.15")
     check(s, "5153.85", "706.65", "4447.20", "836.70")
     line = next(x for x in s["earnings"] if x["kind"] == "no_pay")
-    assert line["note"] == "unbezahlter Urlaub 12.04.–18.04.2027 · 42:30 h × 36.3801"
+    assert line["note"] == "unbezahlter Urlaub 12.04.–18.04.2027 | 42:30 h × 36.3801"
 
 
 def _no_pay(a: date, b: date):

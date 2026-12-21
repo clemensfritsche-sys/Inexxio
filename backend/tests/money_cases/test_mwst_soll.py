@@ -1,8 +1,9 @@
 """**Das MWST-Soll** (Etappe E0): jeder Fall aus ``mwst_soll.json`` gegen den Kern.
 
-Heute fährt ``alt.rechne`` den alten Beleg-Kern – grün heisst: die Tabelle stimmt mit dem, was
-die alten Tests (``test_voucher_module``, ``test_zahlung_ablauf``) bewiesen. Ab E2 wird nur die
-Zeile ``from tests.money_cases.alt import …`` gegen die Anbindung des neuen Kerns getauscht.
+Seit E2 fährt ``neu.rechne`` den Neubau (``domain/money``): Rechnung und Entgeltsminderung, seit E3
+auch Saldo und Ausgleich (``money.balance``, Skonto je Satz über ``money.allocate``), seit E5a
+Gutschrift, Storno und Mahnung; was noch nicht gebaut ist (Lieferantenrechnung), weiter die Bibliothek
+(``alt.py``). Eine Etappe ändert die Tabelle nur, wo ihr Soll es sagt (E5a: ``mwst_soll.md``).
 
 Ohne Datenbank: reine Funktionen.
 """
@@ -12,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.money_cases.alt import NichtGebaut, rechne
+from tests.money_cases.neu import NichtGebaut, rechne
 
 FAELLE = json.loads((Path(__file__).parent / "mwst_soll.json").read_text("utf-8"))["faelle"]
 

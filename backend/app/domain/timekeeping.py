@@ -162,12 +162,12 @@ HOLIDAYS_DUE_MONTH, HOLIDAYS_URGENT_MONTH = 10, 12
 RULE_FACTS: tuple[tuple[str, str], ...] = (
     ("Arbeitstage", "Mo–Fr (Vorschlag)"),
     ("Höchstens", "45 h pro Woche"),
-    ("Ruhezeit", "11 h · unter 18: 12 h"),
-    ("Pausen", "15 · 30 · 60 min ab 5½ · 7 · 9 h – fehlende abgezogen"),
+    ("Ruhezeit", "11 h, unter 18: 12 h"),
+    ("Pausen", "15, 30 oder 60 min ab 5½, 7 oder 9 h – fehlende abgezogen"),
     ("Nacht", "23–06 Uhr, gesperrt"),
     ("Sonntag", "gesperrt"),
-    ("Mindestferien", "4 Wochen · bis 20: 5"),
-    ("Korrektur", f"Stempel {CORRECTION_DAYS} Tage · Absenzen bis zur Lohnzahlung"),
+    ("Mindestferien", "4 Wochen, bis 20: 5"),
+    ("Korrektur", f"Stempel {CORRECTION_DAYS} Tage, Absenzen bis zur Lohnzahlung"),
 )
 
 #: Die Kantone – der Kanton einer Gesellschaft bestimmt den Vorschlag der Feiertage.

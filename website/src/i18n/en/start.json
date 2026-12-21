@@ -1,7 +1,7 @@
 {
   "{{brand.name}}: Fahrmischer, Krane, Spezialmaschinen": "{{brand.name}}: truck mixers, cranes, special machines",
   "Krane nach Mass und INEXXIO 365, Trommeltausch für Fahrmischer, Spezialmaschinen für den Bau – mit Funktionsgarantie. Aus {{address.home}}.": "Custom cranes and INEXXIO 365, drum replacement for truck mixers, special machines for construction – with a performance guarantee. From {{address.home}}.",
-  "Seit {{history.founded}} · {{address.town}}": "Since {{history.founded}} · {{address.town}}",
+  "Seit {{history.founded}} | {{address.town}}": "Since {{history.founded}} | {{address.town}}",
   "Fahrmischer, Krane und Spezialmaschinen.": "Truck mixers, cranes and special machines.",
   "Mit Funktionsgarantie.": "With a performance guarantee.",
   "Was kein Hersteller liefert, bauen wir.": "What no manufacturer supplies, we build.",

@@ -51,7 +51,17 @@ SECRET_BY_TABLE: dict[str, tuple[str, ...]] = {
 #:    Eine Korrektur ist eine neue Zeile (``replaces_id``); je Tabelle ein Trigger
 #:    (``append_only_sql``), geschrieben bei jedem Start.
 APPEND_ONLY = ("time_entries", "time_contracts", "staff_facts", "pay_rates", "wage_slips",
-               "pay_lines", "pay_akontos")
+               "pay_lines", "pay_akontos",
+               # Neubau E2: Fassung (R19), Geldereignis (R60, L7), Periode (R66)
+               "versions", "money_events", "money_lines", "periods",
+               # Neubau E4: Offerte und Zusage (eine Zusage wird nicht zurückgenommen)
+               "offers", "acceptances",
+               # E5 Runde 2 (D5): die Ablehnung einer Offerte
+               "offer_rejections",
+               # Neubau E5a: Gutschrift je Position, Storno (kein Zurück), Mahnung
+               "credit_lines", "cancellations", "reminders",
+               # Neubau E5b-1: der Kurs je Währung und Monat (eine Korrektur ist eine neue Zeile)
+               "fx_rates")
 
 
 def append_only_sql() -> str:
@@ -109,6 +119,8 @@ def _via(fk: str, table: str, key: str = "id", number: str = "object_id") -> str
 OBJECT: dict[str, str | None] = {
     "addresses": _via("owner_id", "user_profiles"),
     "attachments": None,
+    # Der Kurs gilt für alle Gesellschaften – er hängt an keinem Ding.
+    "fx_rates": None,
     "company_settings": _own("object_id"),
     "company_territories": _via("company_id", "company_settings"),
     "document_refs": _via("document_id", "documents"),
@@ -135,6 +147,43 @@ OBJECT: dict[str, str | None] = {
     "user_profiles": _own("object_id"),
     "webauthn_challenges": _via("user_id", "user_profiles"),
     "webauthn_credentials": _via("user_id", "user_profiles"),
+    # Neubau E2 (Migration 217): Vorlage, Fassung, Auftrag, Beleg, Geldereignis, Periode.
+    "templates": _own("object_id"),
+    "versions": _own("thing_object_id"),
+    "orders": _own("object_id"),
+    # Der Beleg hängt an seinem Ort: am Auftrag, sonst an der Gesellschaft (R58).
+    "vouchers": ("SELECT COALESCE((SELECT object_id FROM orders WHERE id = ($1->>'order_id')::bigint), "
+                 "($1->>'company_object_id')::bigint)"),
+    "voucher_lines": ("SELECT COALESCE(o.object_id, v.company_object_id) FROM vouchers v "
+                      "LEFT JOIN orders o ON o.id = v.order_id WHERE v.id = ($1->>'voucher_id')::bigint"),
+    "money_events": ("SELECT COALESCE((SELECT COALESCE(o.object_id, v.company_object_id) FROM vouchers v "
+                     "LEFT JOIN orders o ON o.id = v.order_id WHERE v.id = ($1->>'voucher_id')::bigint), "
+                     "($1->>'company_object_id')::bigint)"),
+    "money_lines": ("SELECT COALESCE(o.object_id, v.company_object_id, e.company_object_id) "
+                    "FROM money_events e LEFT JOIN vouchers v ON v.id = e.voucher_id "
+                    "LEFT JOIN orders o ON o.id = v.order_id "
+                    "WHERE e.id = ($1->>'money_event_id')::bigint"),
+    "periods": _own("company_object_id"),
+    # Neubau E4 (Migration 219): Offerte und Zusage stehen am Ort ihres Belegs (dem Auftrag).
+    "offers": ("SELECT COALESCE(o.object_id, v.company_object_id) FROM vouchers v "
+               "LEFT JOIN orders o ON o.id = v.order_id WHERE v.id = ($1->>'voucher_id')::bigint"),
+    "acceptances": ("SELECT COALESCE(o.object_id, v.company_object_id) FROM vouchers v "
+                    "LEFT JOIN orders o ON o.id = v.order_id WHERE v.id = ($1->>'voucher_id')::bigint"),
+    # E5 Runde 2 (Migration 224): die Ablehnung einer Offerte – am Ort ihres Belegs.
+    "offer_rejections": ("SELECT COALESCE(o.object_id, v.company_object_id) FROM vouchers v "
+                         "LEFT JOIN orders o ON o.id = v.order_id "
+                         "WHERE v.id = ($1->>'voucher_id')::bigint"),
+    # Neubau E5a (Migration 222): Gutschrift je Position, Storno, Mahnung – am Ort ihres Belegs.
+    "credit_lines": ("SELECT COALESCE(o.object_id, v.company_object_id, e.company_object_id) "
+                     "FROM money_events e LEFT JOIN vouchers v ON v.id = e.voucher_id "
+                     "LEFT JOIN orders o ON o.id = v.order_id "
+                     "WHERE e.id = ($1->>'money_event_id')::bigint"),
+    "cancellations": ("SELECT COALESCE(o.object_id, v.company_object_id) FROM vouchers v "
+                      "LEFT JOIN orders o ON o.id = v.order_id WHERE v.id = ($1->>'voucher_id')::bigint"),
+    "reminders": ("SELECT COALESCE(o.object_id, v.company_object_id, e.company_object_id) "
+                  "FROM money_events e LEFT JOIN vouchers v ON v.id = e.voucher_id "
+                  "LEFT JOIN orders o ON o.id = v.order_id "
+                  "WHERE e.id = ($1->>'money_event_id')::bigint"),
 }
 
 #: ►►► **Die Ereignisse des Assistenten** – die eine Liste. ◄◄◄ Sie stehen nicht im Verlauf
@@ -179,6 +228,21 @@ TABLE_WORDS: dict[str, str] = {
     "pay_akontos": "AHV-Akonto",
     "time_contracts": "Vertrag",
     "time_entries": "Zeiteintrag",
+    "templates": "Vorlage",
+    "versions": "Fassung",
+    "orders": "Auftrag",
+    "vouchers": "Beleg",
+    "voucher_lines": "Position",
+    "money_events": "Geldereignis",
+    "money_lines": "Betrag je Steuercode",
+    "periods": "Periode",
+    "offers": "Offerte",
+    "acceptances": "Zusage",
+    "offer_rejections": "Ablehnung",
+    "credit_lines": "Gutschrift je Position",
+    "cancellations": "Storno",
+    "reminders": "Mahnung",
+    "fx_rates": "Kurs",
     "task_focus": "Aufgabe",
     "user_profiles": "Person",
     "webauthn_challenges": "Passkey-Anfrage",

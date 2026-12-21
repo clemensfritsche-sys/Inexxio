@@ -12,9 +12,10 @@ from typing import Callable, Iterable
 
 from sqlalchemy.orm import Session
 
-from ..models import CompanySettings, Document, UserProfile
-from . import objects, sites
+from ..models import CompanySettings, Document, Order, Template, UserProfile
+from . import lookup, objects, sites, templates
 from .objects import obj_nr
+from ..domain.words import joined
 
 @dataclass(frozen=True)
 class Record:
@@ -29,7 +30,7 @@ class Record:
         word = kind.word if kind else objects.GONE.get(self.type, self.type)
         if not self.name:
             return word
-        return self.name if self.name.startswith(word) else f"{word} · {self.name}"
+        return self.name if self.name.startswith(word) else joined([word, self.name])
 
 
 #: Der Name eines Dokuments hinter dem Schloss.
@@ -43,12 +44,26 @@ _NAMES: dict[str, Callable[[Session, set[int]], dict[int, str]]] = {
                                      db.query(CompanySettings).filter(CompanySettings.object_id.in_(ids))},
     # Ein Dokument mit Schloss (``services/viewers``) nennt hier seinen Namen nicht – ein Name
     # erscheint auch dort, wo niemand nach dem Schloss fragt (Betrifft, Log).
-    "document": lambda db, ids: {d: LOCKED if v is not None else f"{art} · {name}"
+    "document": lambda db, ids: {d: LOCKED if v is not None else joined([art, name])
                                  for d, art, name, v in
                                  db.query(Document.object_id, Document.art, Document.name,
                                           Document.viewers)
                                  .filter(Document.object_id.in_(ids))},
+    "template": lambda db, ids: {t: name or "" for t, name in
+                                 db.query(Template.object_id, templates.NAME)
+                                 .filter(Template.object_id.in_(ids))},
+    "order": lambda db, ids: _orders(db, ids),
 }
+
+
+def _orders(db: Session, ids: set[int]) -> dict[int, str]:
+    """Ein Auftrag heisst wie sein Titel – ohne Titel «für <Person>»."""
+    rows = db.query(Order.object_id, Order.title, Order.party_object_id).filter(
+        Order.object_id.in_(ids)).all()
+    untitled = {p for _, t, p in rows if not t}
+    who = {u.object_id: u.display_name or "" for u in
+           db.query(UserProfile).filter(UserProfile.object_id.in_(untitled))} if untitled else {}
+    return {o: t or (f"für {who[p]}" if who.get(p) else "") for o, t, p in rows}
 
 
 def labels(db: Session, object_ids: Iterable[int]) -> dict[int, Record]:
@@ -71,7 +86,8 @@ SEARCH_LIMIT = 8
 
 def numbers(db: Session, q: str, *, limit: int = SEARCH_LIMIT) -> list[int]:
     """**Ein Datensatz für eine Referenz** – nur die Nummern: Personen und Firmen über ihre
-    eine Suche (``people.search`` · ``sites.search``, nur aktive). Benannt wird über ``labels`` – EINE Regel für den Namen.
+    eine Suche (``people.search`` · ``sites.search``, nur aktive), Aufträge und Vorlagen über
+    Nummer oder Titel bzw. Name (``lookup.matches``). Benannt wird über ``labels`` – EINE Regel für den Namen.
     Ohne Eingabe nichts: eine Referenz wählt man, man blättert sie nicht durch."""
     q = (q or "").strip()
     if not q:
@@ -79,6 +95,9 @@ def numbers(db: Session, q: str, *, limit: int = SEARCH_LIMIT) -> list[int]:
     from . import people
     found = [u.object_id for u in people.search(db, q, limit=limit)]
     found += [c.object_id for c in sites.search(db, q, limit=limit)]
+    for model, name in ((Order, Order.title), (Template, templates.NAME)):
+        found += [n for (n,) in db.query(model.object_id).filter(
+            lookup.matches(q, model.object_id, name)).order_by(model.id.desc()).limit(limit)]
     found = list(dict.fromkeys(found))
     exact = [n for n in found if str(n) == q]
     return (exact + [n for n in found if n not in exact])[: limit * 2]

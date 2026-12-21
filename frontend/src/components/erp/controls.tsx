@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { ElementType, ReactNode } from 'react';
 import { type LucideIcon } from 'lucide-react';
 import { useDialog } from '@/lib/use-dialog';
+import { SEP } from '@/lib/words';
 
 // ►►► **Die Bedienelemente** – die Haut einer Feld-Zelle ohne Beschriftung (`inputClass`), die
 // Beschriftung einer Wahl (`Label`), Schieber (`IconSwitch`), Umschalter (`Segmented`), Dialog
@@ -141,7 +142,7 @@ export function Dialog({ icon: Icon, title, tone = 'var(--warning)', width = 520
 export function Label({ children, missing }: { children: React.ReactNode; missing?: boolean }) {
   return (
     <div className="kt-f-label" style={{ marginBottom: 6 }}>
-      {children}{missing && <em> · fehlt</em>}
+      {children}{missing && <em>{SEP}fehlt</em>}
     </div>
   );
 }
@@ -175,7 +176,8 @@ export function FieldAction({ icon, label, disabled, onClick }: {
  */
 export function Segmented({ value, onChange, options, disabled, tip }: {
   value: string; onChange: (v: string) => void;
-  options: { value: string; label: string; icon?: LucideIcon }[];
+  /** ``tip`` je Knopf: was er bedeutet (Hover). */
+  options: { value: string; label: string; icon?: LucideIcon; tip?: string }[];
   /** Gesperrt – der Wert bleibt sichtbar, der Grund steht in ``tip`` (Hover). */
   disabled?: boolean;
   tip?: string;
@@ -195,6 +197,7 @@ export function Segmented({ value, onChange, options, disabled, tip }: {
               disabled={disabled}
               aria-label={o.label}
               aria-pressed={active}
+              data-tip={o.tip}
               style={{
                 display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
                 gap: 6,

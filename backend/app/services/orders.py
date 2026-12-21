@@ -1,0 +1,152 @@
+"""►►► **Der Auftrag – EINE Stelle** (Zielbild Fassung 9: R24, R46, R52; Bauplan E2). ◄◄◄
+
+Ein Auftrag läuft nach einer **freigegebenen Fassung einer Vorlage**; **Anlegen ist Freigeben**
+(R24): die Fassung, die beim Anlegen galt, bleibt – die Datenbank hält sie fest
+(``trg_orders_version_fixed``), der Dienst bietet nichts an, um sie zu ändern.
+
+* **Für wen**: eine Person – es bestellt immer eine Person, nie eine Firma (``party_object_id``);
+  **für ihre Firma oder privat** (``business``, vorbelegt mit «Firma», wenn sie einer zugeordnet ist).
+* **Welche Gesellschaft ihn führt**: eine unserer offenen (``sites.require_own``); ohne Wahl die
+  Gesellschaft der handelnden Person (``sites.company_of_person``: ihre Firma, sonst der Betreiber).
+* **Termine** (R52): «nicht vor» am Start, «fertig bis» am Schluss – sie gehören dem Auftrag.
+* **Gehört zu** (R46): ein anderer Auftrag; beim Anlegen kann kein Zyklus entstehen (der neue hat
+  noch keine Kinder), geändert wird es danach nicht.
+"""
+
+from __future__ import annotations
+
+from datetime import date
+from typing import Any, Optional
+
+from sqlalchemy.orm import Session
+
+from ..domain.errors import Invalid, NotFound
+from ..models import Order, Template, UserProfile, Version
+from . import lookup, objects, people, sites, templates, versions
+from . import money as beleg
+
+
+def get(db: Session, object_id: int) -> Order:
+    """Der Auftrag zu einer Nummer – sonst ``NotFound``."""
+    found = db.query(Order).filter(Order.object_id == object_id).one_or_none()
+    if found is None:
+        raise NotFound(f"Auftrag «{objects.obj_nr(object_id)}» gibt es nicht.")
+    return found
+
+
+def listing(db: Session, q: str = "", limit: int = 200) -> list[Order]:
+    """Die Aufträge, der jüngste zuerst – mit ``q`` nur, was die Nummer oder den Titel trifft."""
+    return (db.query(Order).filter(lookup.matches(q, Order.object_id, Order.title))
+            .order_by(Order.id.desc()).limit(limit).all())
+
+
+def version_of(db: Session, order: Order) -> tuple[Version, Template]:
+    """Die Fassung, nach der der Auftrag läuft, und ihre Vorlage."""
+    version = db.get(Version, order.version_id)
+    return version, templates.get(db, version.thing_object_id)
+
+
+def _version(db: Session, template_object_id: int, n: Optional[int]) -> tuple[Template, Version]:
+    found = templates.get(db, template_object_id)
+    version = (versions.by_n(db, found.object_id, n) if n is not None
+               else versions.latest(db, found.object_id))
+    if version is None:
+        if n is not None:
+            raise Invalid(f"«{objects.version_nr(found.object_id, n)}» gibt es nicht.",
+                          field="version")
+        raise Invalid(f"Die Vorlage «{templates.name_of(db, found)}» hat noch keine freigegebene "
+                      "Fassung.", field="template")
+    return found, version
+
+
+def _party(db: Session, object_id: int) -> UserProfile:
+    person = people.by_object_id(db, object_id)
+    if person is not None:
+        return person
+    if sites.by_object_id(db, object_id) is not None:
+        raise Invalid(f"«{objects.obj_nr(object_id)}» ist eine Firma – es bestellt immer eine "
+                      "Person (die Firma steht an ihr).", field="party")
+    raise Invalid(f"Person «{objects.obj_nr(object_id)}» gibt es nicht.", field="party")
+
+
+def _company(db: Session, actor: UserProfile, object_id: Optional[int]) -> int:
+    if object_id is not None:
+        try:
+            return sites.require_own(db, object_id).object_id
+        except Invalid as exc:
+            raise Invalid(exc.detail, field="company") from exc
+    found = sites.company_of_person(db, actor.object_id)
+    if found is None:
+        raise Invalid("Es gibt noch keine Gesellschaft, die den Auftrag führen kann.",
+                      field="company")
+    return found.object_id
+
+
+def _dates(not_before: Optional[date], due: Optional[date]) -> None:
+    if not_before is not None and due is not None and due < not_before:
+        raise Invalid("«Fertig bis» liegt vor «nicht vor».", field="due")
+
+
+def _belongs_to(db: Session, object_id: Optional[int]) -> Optional[int]:
+    if object_id is None:
+        return None
+    if db.query(Order.id).filter(Order.object_id == object_id).first() is None:
+        raise Invalid(f"Auftrag «{objects.obj_nr(object_id)}» gibt es nicht.", field="belongs_to")
+    return object_id
+
+
+def _business(party: UserProfile, wanted: Optional[bool]) -> bool:
+    """Für die Firma oder privat – ohne Wahl «Firma», wenn die Person einer zugeordnet ist."""
+    firm = people.is_business(party)
+    if wanted is None:
+        return firm
+    if wanted and not firm:
+        raise Invalid(f"«{people.name(party)}» ist keiner Firma zugeordnet – sie bestellt privat.",
+                      field="business")
+    return bool(wanted)
+
+
+def _text(raw: Any) -> Optional[str]:
+    return (str(raw).strip() or None) if raw is not None else None
+
+
+def create(db: Session, actor: UserProfile, data: dict[str, Any]) -> Order:
+    """►► **Einen Auftrag anlegen = freigeben** (R24): nach der gewählten Fassung (ohne Wahl die
+    jüngste) der Vorlage, für eine Person, geführt von einer unserer Gesellschaften. ◄◄"""
+    found, version = _version(db, data["template"], data.get("version"))
+    party = _party(db, data["party"])
+    company = _company(db, actor, data.get("company"))
+    _dates(data.get("not_before"), data.get("due"))
+    belongs = _belongs_to(db, data.get("belongs_to"))
+    business = _business(party, data.get("business"))
+    order = Order(object_id=objects.next_object_id(db, "order"), version_id=version.id,
+                  party_object_id=party.object_id, company_object_id=company,
+                  title=_text(data.get("title")), business=business,
+                  not_before=data.get("not_before"), due=data.get("due"),
+                  belongs_to=belongs, created_by=actor.id)
+    db.add(order)
+    db.flush()
+    return order
+
+
+#: Was sich an einem Auftrag ändern lässt – die Fassung nie (R24), Partei und Gesellschaft nicht;
+#: «für die Firma · privat» nur bis zum ersten Papier (``money.buyer_problem``).
+EDITABLE = ("title", "not_before", "due", "business")
+
+
+def update(db: Session, order: Order, fields: dict[str, Any]) -> Order:
+    """Titel, Termine und «für die Firma · privat» ändern – nichts sonst (``EDITABLE``)."""
+    unknown = set(fields) - set(EDITABLE)
+    if unknown:
+        raise Invalid(f"Das lässt sich an einem Auftrag nicht ändern: {', '.join(sorted(unknown))}.",
+                      field=sorted(unknown)[0])
+    not_before = fields.get("not_before", order.not_before)
+    due = fields.get("due", order.due)
+    _dates(not_before, due)
+    if "title" in fields:
+        order.title = _text(fields["title"])
+    order.not_before, order.due = not_before, due
+    if fields.get("business") is not None:
+        beleg.set_buyer(db, order, bool(fields["business"]))
+    db.flush()
+    return order

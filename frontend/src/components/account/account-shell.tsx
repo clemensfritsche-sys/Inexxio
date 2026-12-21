@@ -20,6 +20,7 @@ import { SecuritySection } from './sections/security-section';
 import { PaySection, useFormerPay } from './sections/pay-section';
 import { Skeleton } from '@/components/erp/skeleton';
 import { useT, type T } from '@/lib/lang';
+import { SEP } from '@/lib/words';
 
 interface Props {
   profile: UserProfile | null;
@@ -108,7 +109,7 @@ export function AccountShell({ profile, isLoading, onSave }: Props) {
         <Avatar profile={profile} name={name} />
         <p className="kt-meta">
           <span>{profile.email}</span>
-          {number && <> · <span>{t('Benutzernummer')} <b>{number}</b></span></>}
+          {number && <>{SEP}<span>{t('Benutzernummer')} <b>{number}</b></span></>}
         </p>
         {next && (
           <p className="kt-todo">

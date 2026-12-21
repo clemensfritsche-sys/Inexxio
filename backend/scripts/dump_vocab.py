@@ -20,7 +20,9 @@ from typing import Any
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 from app.domain import communication, competences, countries, payroll, payroll_federal, policy  # noqa: E402
+from app.domain import template  # noqa: E402
 from app.domain import staff_facts, timekeeping  # noqa: E402
+from app.domain import cost_kinds, hs, incoterms, money, vat_place  # noqa: E402
 
 OUT = pathlib.Path(__file__).resolve().parents[2] / "frontend" / "src" / "lib" / "vocab.ts"
 
@@ -89,6 +91,8 @@ def build() -> str:
     lines = [HEAD]
     lines += _list("COMPETENCES", "Die Fähigkeiten – eine Liste (`domain/competences`).",
                    list(competences.COMPETENCES), "Competence")
+    lines += _map("TEMPLATE_WORDS", "Die Wahlen im Inhalt einer Vorlage: Teil → Wert → Wort "
+                  "(`domain/template.WORDS`).", template.WORDS)
     lines += _map("DELIVERY_LABELS", "Versandarten einer E-Mail (`communication.DELIVERIES`).",
                   communication.DELIVERIES, "DeliveryKey")
     lines.append("/** Das Wort der Anrede einer Mail (`communication.GREETING`). */")
@@ -127,6 +131,76 @@ def build() -> str:
     lines += _list("CANTONS", "Die Kantone (`timekeeping.CANTONS`): Kürzel und Name.",
                    [{"code": c, "name": n} for c, n in timekeeping.CANTONS], "Canton")
     lines += _staff_facts()
+    lines += _map("MONEY_LINE_KINDS", "Arten einer Position am Beleg (`money.LINE_KINDS`).",
+                  money.LINE_KINDS, "MoneyLineKind")
+    lines += _map("WORK_PLACES", "Der Ort der Arbeit an einem Gegenstand (`vat_place.WORK_PLACES`).",
+                  vat_place.WORK_PLACES, "WorkPlace")
+    lines += _map("WORK_WHERE", f"«{vat_place.WHERE_QUESTION}» – die Frage an eine Arbeit mit Bezug zum Ausland "
+                  "(`vat_place.WHERE`): Ort der Arbeit bzw. `service` → Wort und Hilfe.",
+                  {k: {"label": w, "hint": h} for k, (w, h) in vat_place.WHERE.items()}, "WorkWhere")
+    lines += _map("ASSEMBLY", "Die Montage im Ausland – Pflichtwahl ohne Vorgabe (`vat_place.ASSEMBLY`).",
+                  vat_place.ASSEMBLY, "Assembly")
+    lines += _map("INCOTERMS", "Die Lieferbedingungen (Incoterms 2020, `incoterms.INCOTERMS`): Kürzel → Name und Satz.",
+                  {i.key: {"label": i.label, "hint": i.hint} for i in incoterms.INCOTERMS}, "Incoterm")
+    lines += _map("MONEY_UNITS", "Die Einheiten einer Position, in dieser Reihenfolge – Zeichen → Wort "
+                  "und UN/ECE-Code (`money.UNITS`); die erste ist der Vorschlag.",
+                  {u.sign: {"word": u.word, "code": u.code} for u in money.UNITS.values()}, "MoneyUnit")
+    lines += _map("ZERO_REASONS", "Gründe für Preis 0 (R68, `money.ZERO_REASONS`).",
+                  money.ZERO_REASONS, "ZeroReason")
+    lines += _map("INVOICE_KINDS", "Rechnungsarten (`money.INVOICE_KINDS`; E4: Schluss-, Anzahlungs- und Teilrechnung).",
+                  money.INVOICE_KINDS, "InvoiceKind")
+    lines += _map("TAX_CODES", "Die Steuercodes – Wort und Pflichtsatz auf dem Papier "
+                  "(`money.CODES`; der Satz am Tag sagt der Dienst).",
+                  {c.key: {"word": c.word, "note": c.note} for c in money.CODES.values()},
+                  "TaxCode")
+    lines += _map("PAYMENT_METHODS", "Der Weg einer Zahlung (`money.METHODS`; `online` bucht nur "
+                  "der Zahlungsdienst).", money.METHODS, "PaymentMethod")
+    lines += _map("MONEY_STATES", "Der Zustand eines Belegs (`money.STATES`).", money.STATES,
+                  "MoneyState")
+    lines += _map("MONEY_EVENT_WORDS", "Die Wörter der Geldereignisse (`money.EVENT_WORDS`).",
+                  money.EVENT_WORDS, "MoneyEventKind")
+    lines += _map("MONEY_STAGES", "Die Stufen eines Belegs (E4, `money.STAGES`, abgeleitet).",
+                  money.STAGES, "MoneyStage")
+    lines += _map("RATE_SOURCES", "Woher der Kurs eines Geldereignisses in Fremdwährung kommt (E5b-1, "
+                  "`money.RATE_SOURCES`) – Quelle → Hover.", money.RATE_SOURCES, "RateSource")
+    lines += _map("SALE_CURRENCIES", "In diesen Währungen verkauft das ERP (E5b-1, `money.SALE_CURRENCIES`).",
+                  {c: c for c in money.SALE_CURRENCIES}, "SaleCurrency")
+    lines += _map("ORIGIN_FIRST", "Die Ursprungsländer, die eine Ware mit Ausfuhr zuerst anbietet (E5b-2, "
+                  "`money.ORIGIN_FIRST`) – jedes andere über «andere …»; ohne Vorbelegung.",
+                  {c: c for c in money.ORIGIN_FIRST}, "OriginFirst")
+    lines.append("/** Was die Zolltarifnummer verlangt (E5b-2, `hs.RULE`) – der Satz im Hover des Feldes. */")
+    lines.append(f"export const HS_RULE = {_ts(hs.RULE)};\n")
+    lines += _map("CREDIT_MODES", "Die drei Formen einer Gutschrift (E5a, `money.CREDIT_MODES`).",
+                  money.CREDIT_MODES, "CreditMode")
+    lines += _map("FEE_KINDS", "Der Rechtsgrund der Stornogebühr (E5 Runde 2, `money.FEE_KINDS`): Vergütung mit "
+                  "dem Code der Leistung · Annullierungsentschädigung ohne MWST.", money.FEE_KINDS, "FeeKind")
+    lines += _map("INVOICE_STATES", "Der Stand einer Rechnung (E5a, `money.INVOICE_STATES`, "
+                  "`money.invoice_state`).", money.INVOICE_STATES, "InvoiceState")
+    lines += _map("OWNERSHIP", "Die Eigentumswahl am Beleg (R15, `money.OWNERSHIP`).",
+                  money.OWNERSHIP, "Ownership")
+    lines += _map("ACCEPT_WAYS", "Wie eine Zusage kam (`money.ACCEPT_WAYS`; `link` nur über /dokument).",
+                  money.ACCEPT_WAYS, "AcceptWay")
+    lines += _map("REJECT_REASONS", "Warum eine Offerte abgelehnt wurde (`money.REJECT_REASONS`, freiwillig).",
+                  money.REJECT_REASONS, "RejectReason")
+    lines += _map("OFFER_STATES", "Ob sich eine Offerte annehmen lässt (`money.OFFER_STATES`).",
+                  money.OFFER_STATES, "OfferState")
+    lines += _list("WRITEOFF_REASONS", "Vorschläge für den Grund einer Ausbuchung "
+                   "(`money.WRITEOFF_REASONS`, frei änderbar).", list(money.WRITEOFF_REASONS),
+                   "WriteoffReason")
+    lines += _map("COST_KINDS", "Die Kostenarten an der Gesellschaft (E6-1, `cost_kinds.KINDS`, vorläufig) – "
+                  "Schlüssel → Wort, Hover und ob stillgelegt.",
+                  {k: {"word": c.word, "hint": c.hint, "retired": c.retired} for k, c in cost_kinds.KINDS.items()},
+                  "CostKind")
+    lines += _map("PURCHASE_CODES", "Die Steuersätze auf einer Lieferantenrechnung (E6-1, `money.PURCHASE_CODES`).",
+                  money.PURCHASE_CODES, "PurchaseCode")
+    lines += _map("PURCHASE_RATES", "Die Sätze der Inlandcodes je Stichtag (`money.RATES`) – nur zur Anzeige "
+                  "«Normalsatz 8.1 %» am Tag der Lieferantenrechnung; gerechnet wird am Server.",
+                  {d.isoformat(): {c: f"{r[c].normalize():f}" for c in money.PURCHASE_CODES if c in r}
+                   for d, r in sorted(money.RATES.items())})
+    lines += _map("BILL_KINDS", "Die Art einer Position einer Lieferantenrechnung (E6-1, `money.BILL_KINDS`).",
+                  money.BILL_KINDS, "BillKind")
+    lines += _map("EXPENSE_STATES", "Der Stand einer Lieferantenrechnung bzw. eines Lieferanten (E6-1, "
+                  "`money.EXPENSE_STATES`).", money.EXPENSE_STATES, "ExpenseState")
     lines += _list("ROLES", "Die Rollen – die Rolle ist der Zugang (`policy.ROLES`).",
                    list(policy.ROLES), "Role")
     lines += _list("STAFF_ROLES", "Wer ins ERP darf (`policy.STAFF_ROLES`) – gefragt nur über "

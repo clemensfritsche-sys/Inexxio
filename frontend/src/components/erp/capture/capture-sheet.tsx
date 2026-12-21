@@ -25,6 +25,7 @@ import type { Creatable } from '@/components/erp/feed-panel';
 import type { ErpRecordType, Recording, Talk, TalkFile } from '@/types';
 import { errorText, useAction } from '@/lib/use-action';
 import { useDialog } from '@/lib/use-dialog';
+import { SEP } from '@/lib/words';
 
 /** Der Datensatz, der beim Sagen offen ist – der erste Hinweis für die KI (nur seine Nummer). */
 export interface CaptureHint { objectId: number; label: string }
@@ -34,9 +35,11 @@ export interface PinHost { doc: Document; win: Window; hide: () => void; show: (
 
 /** Neu anlegen – dieselben Wege wie bisher, in den Farben des Feeds. */
 const CREATE: { type: Creatable; record: ErpRecordType; label: string }[] = [
+  { type: 'order', record: 'order', label: 'Auftrag' },
   { type: 'person', record: 'user', label: 'Person' },
   { type: 'company', record: 'organization', label: 'Firma' },
   { type: 'document', record: 'document', label: 'Dokument' },
+  { type: 'template', record: 'template', label: 'Vorlage' },
 ];
 
 /**
@@ -464,7 +467,7 @@ function TalkView({ talk, phase, onBack, onLeave, onChanged }: {
         <MessageSquare size={14} aria-hidden style={{ color: 'var(--fg-3)' }} />
         <span className="ix-micro is-quiet" style={{ flex: 1 }}>
           Gespräch
-          {talk.hint_object_id ? <> · <ObjId value={talk.hint_object_id} /></> : null}
+          {talk.hint_object_id ? <>{SEP}<ObjId value={talk.hint_object_id} /></> : null}
         </span>
       </div>
       {items.map((x) => x.el)}
@@ -522,7 +525,7 @@ function FailedRecording({ recording, onDone }: { recording: Recording; onDone: 
       <p className="erp-capture-problem" style={{ margin: 0 }}>
         <AlertCircle size={15} aria-hidden />{recording.problem || 'Die Aufnahme liess sich nicht abschreiben.'}
       </p>
-      <span style={{ fontSize: 12.5, color: 'var(--fg-3)' }}>{runtime(recording.seconds * 1000)} · {when(recording.at)}</span>
+      <span style={{ fontSize: 12.5, color: 'var(--fg-3)' }}>{runtime(recording.seconds * 1000)}{SEP}{when(recording.at)}</span>
       <div style={{ display: 'flex', gap: 8 }}>
         <button type="button" onClick={onDone} className="erp-actbtn erp-actbtn-neutral" style={{ height: 44, flex: 1 }}>Zurück</button>
         <button type="button" onClick={() => void dismiss()} disabled={busy} className="erp-actbtn erp-actbtn-primary"
@@ -548,7 +551,7 @@ function OpenList({ current, onTalk, onFailed }: {
           className="erp-capture-row erp-capture-row-warn">
           <Mic size={15} style={{ flex: 'none', color: 'var(--danger)' }} />
           <span className="truncate" style={{ flex: 1, minWidth: 0 }}>{recordingWord(r)}</span>
-          <span className="tabular-nums erp-capture-when">{runtime(r.seconds * 1000)} · {when(r.at)}</span>
+          <span className="tabular-nums erp-capture-when">{runtime(r.seconds * 1000)}{SEP}{when(r.at)}</span>
           <ChevronRight size={15} aria-hidden style={{ flex: 'none', color: 'var(--fg-4)' }} />
         </button>
       ))}
@@ -561,7 +564,7 @@ function OpenList({ current, onTalk, onFailed }: {
               {t.messages[0]?.text || 'Gespräch'}
             </span>
             <span className="tabular-nums erp-capture-when">
-              {open ? `${open} Vorschl${open === 1 ? 'ag' : 'äge'} · ` : t.waiting ? 'wartet · ' : ''}{when(t.at)}
+              {open ? `${open} Vorschl${open === 1 ? 'ag' : 'äge'}${SEP}` : t.waiting ? `wartet${SEP}` : ''}{when(t.at)}
             </span>
             <ChevronRight size={15} aria-hidden style={{ flex: 'none', color: 'var(--fg-4)' }} />
           </button>

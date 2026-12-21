@@ -16,6 +16,9 @@ from .ai_memory import AiMemory
 from .recording_chunk import RecordingChunk
 from .task_focus import TaskFocus
 from .site_hit import SiteHit, SiteSalt
+from .process import Order, Template, Version
+from .money import (Acceptance, Cancellation, CreditLine, FxRate, MoneyEvent, MoneyLine, Offer, Period, Rejection, Reminder,
+                    Voucher, VoucherLine)
 
 __all__ = [
     "TimestampMixin", "CompanySettings", "CompanyTerritory", "UserProfile", "Address",
@@ -25,4 +28,6 @@ __all__ = [
     "MailLink", "Message", "MessageParty", "Mailbox", "NewsletterConsent",
     "TimeContract", "TimeEntry", "Holiday", "AiMemory", "RecordingChunk", "TaskFocus",
     "SiteHit", "SiteSalt", "StaffFact", "PayRate", "WageSlip", "PayLine", "PayAkonto",
+    "Template", "Version", "Order", "Voucher", "VoucherLine", "MoneyEvent", "MoneyLine", "Period", "Offer", "Acceptance",
+    "CreditLine", "Cancellation", "Reminder", "Rejection", "FxRate",
 ]

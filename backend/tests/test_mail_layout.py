@@ -74,7 +74,7 @@ def test_a_reply_goes_out_as_it_stands_in_the_history(monkeypatch):
                                      body="Danke, das passt.\n\n\n\nBis bald", created_by=staff.id),
                          {"to": [lea.object_id], "cc": [], "bcc": [], "about": []})
         mime = mb._mime(db, box, msg, None)
-        assert mime["From"].startswith(f"{staff.display_name} · INEXXIO")
+        assert mime["From"].startswith(f"{staff.display_name} | INEXXIO")
         html = mime.get_body(("html",)).get_content()
         assert ">Seilwinde</h1>" in html and staff.display_name in html
         assert words(inner(html)) == words(msg.body)
@@ -90,7 +90,7 @@ def test_a_person_signs_in_the_name_of_the_company_with_a_picture():
     text = layout.text("Offerte", "Hallo", FIRM, layout.Signer("Clemens Fritsche"))
     sign = text.split("Beste Grüsse aus Tuttwil\n\n", 1)[1].split("\n")[:3]
     assert sign == ["Clemens Fritsche", "info@inexxio.com", "+41 52 378 22 47"]
-    assert layout.sender_name(layout.Signer("Clemens Fritsche")) == "Clemens Fritsche · INEXXIO"
+    assert layout.sender_name(layout.Signer("Clemens Fritsche")) == "Clemens Fritsche | INEXXIO"
     assert layout.sender_name(None) == "INEXXIO"
     plain = layout.compose("x", "y", FIRM, layout.Signer("Clemens Fritsche")).html
     assert len(signets(plain)) == 1
@@ -156,13 +156,17 @@ def test_a_typed_closing_is_not_doubled_and_nothing_is_cut():
 
 
 def test_a_light_card_with_a_white_letterhead_that_reads_in_every_mode():
-    """►► **Leicht** (Richtung E, Inhaber 07.12.2026): eine weisse Karte mit 8 px Radius auf hellem
+    """►► **Leicht** (Richtung E, Inhaber 07.12.2026): eine weisse Karte mit 4 px Radius (wie der Kopf
+    der Website, Inhaber 20.12.2026) auf hellem
     Grau und **einer Haarlinie** – im Testmail ohne Linie war die Karte nicht zu sehen. **Der
     Briefkopf ist EIN weisses, deckendes Bild** über die ganze Breite: Gmail kehrt im dunklen Modus
     Farben um, Bilder nicht – so bleiben die Logos lesbar (Bug-Form: schwarze Logos auf dunkel). ◄◄"""
     from PIL import Image
     html = layout.compose("x", "y", FIRM, None).html
     assert f"background:{layout.GROUND}" in html and f"border-radius:{layout.CARD_R}px" in html
+    assert layout.CARD_R == layout.BTN_R == 4, "Ecken wie der Kopf der Website"
+    # Die Bilder oben und unten tragen die Ecke selbst – Gmail schneidet nicht überall ab.
+    assert html.count(layout._EDGE["top"]) == 2 and html.count(layout._EDGE["bottom"]) == 2
     card = html.split('class="ix-card', 1)[1].split(">", 1)[0]
     assert f"border:1px solid {layout.LINE}" in card and "ix-line" in card, "Haarlinie um die Karte"
     im = Image.open(Path(__file__).resolve().parents[2] / "frontend" / "public"
@@ -209,7 +213,7 @@ def test_the_letterhead_carries_the_brand_and_the_former_name():
     darunter. Keine helle und dunkle Fassung mehr, keine Weichen für Outlook im Kopf."""
     html = layout.compose("Danke für Ihre Anfrage", "y", FIRM, None).html
     top = html.split("<h1", 1)[0]
-    img = re.search(r'<td style="padding:0;font-size:0;line-height:0"><a href="([^"]+)"[^>]*><img [^>]*>', top)
+    img = re.search(r'<td style="padding:0;font-size:0;line-height:0;[^"]*"><a href="([^"]+)"[^>]*><img [^>]*>', top)
     assert img and img[1].startswith("http"), "ein Klick führt zur Website"
     assert img and layout.HEAD in img[0] and f'alt="{layout.HEAD_ALT}"' in img[0]
     assert "width:100%" in img[0] and f"max-width:{layout.HEAD_W}px" in img[0]

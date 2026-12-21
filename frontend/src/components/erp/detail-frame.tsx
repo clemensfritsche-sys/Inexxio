@@ -139,7 +139,7 @@ export function RecordPane({ children, label = 'Abschnitte', style }: {
   return (
     <>
       {nav}
-      <div ref={pane} style={{ ...DETAIL_PANE, ...style }}>{children}</div>
+      <div ref={pane} data-record-pane="" style={{ ...DETAIL_PANE, ...style }}>{children}</div>
     </>
   );
 }
@@ -168,6 +168,14 @@ function jumpTo(root: HTMLElement, el: HTMLElement) {
   const top = root.scrollTop + el.getBoundingClientRect().top - root.getBoundingClientRect().top
     - Math.max(0, PAGE_TOP - own);
   root.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+}
+
+/** ►► **Zu einem Abschnitt springen** (`data-todo`) – wie ein Eintrag der Sprungleiste: nur die
+ *  Fläche der Seite bewegt sich (der Hauptknopf «Rechnung stellen» führt so zum Abschnitt «Geld»). ◄◄ */
+export function jumpToPart(part: string): void {
+  const el = document.querySelector<HTMLElement>(`[data-record-pane] [data-todo="${part}"]`);
+  const root = el?.closest<HTMLElement>('[data-record-pane]');
+  if (el && root) jumpTo(root, el);
 }
 
 type JumpMark = { label: string; el: HTMLElement };

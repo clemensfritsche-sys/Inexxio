@@ -19,6 +19,7 @@ import { GeoMap, WORLD } from '@/components/erp/geo-map';
 import { Skeleton } from './skeleton';
 import { errorText, useAction } from '@/lib/use-action';
 import { ErrorText } from '@/components/erp/hints';
+import { SEP } from '@/lib/words';
 
 // Kategoriale Identitäts-Farben (KEINE Ampel): Farbe = «welche Gesellschaft». Drei Stärken
 // je Ton: `dot` (Punkt/Kontur), `land` (Landfläche), `bg` (Chips und Zeilen).
@@ -127,7 +128,7 @@ export function TerritoryMap({ highlight, embedded }: { highlight?: number | nul
             && byCountry[code].company_object_id !== highlight ? 0.35 : 1)}
           stroke={(code) => (selRegion && byCountry[code]?.region === selRegion.code ? 'var(--fg-1)' : undefined)}
           tip={(code) => (byCountry[code]
-            ? `${countryLabel(code, displayNames)} · ${nameOf(byCountry[code].company_object_id)}`
+            ? `${countryLabel(code, displayNames)}${SEP}${nameOf(byCountry[code].company_object_id)}`
             : countryLabel(code, displayNames))}>
           {(unit) => data.regions.map((r) => {
             const at = WORLD.anchors[r.code];
@@ -141,7 +142,7 @@ export function TerritoryMap({ highlight, embedded }: { highlight?: number | nul
                   paintOrder="stroke" style={{ font: `700 ${13 * unit}px var(--font-body)` }}>{r.label}</text>
                 <text x={at[0]} y={at[1] + 14 * unit} fill={ink} stroke="var(--bg-1)" strokeWidth={3 * unit}
                   paintOrder="stroke" style={{ font: `500 ${11 * unit}px var(--font-body)` }}>
-                  {nameOf(r.company_object_id) + (exc ? ` · ${exc} Ausnahme${exc === 1 ? '' : 'n'}` : '')}
+                  {nameOf(r.company_object_id) + (exc ? `${SEP}${exc} Ausnahme${exc === 1 ? '' : 'n'}` : '')}
                 </text>
               </g>
             );

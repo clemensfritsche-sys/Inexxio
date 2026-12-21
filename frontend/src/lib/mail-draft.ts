@@ -3,10 +3,68 @@
  *
  * «Senden» an einem Dokument schreibt nichts selbst: es legt den Entwurf hierher und springt zur
  * Person. Ihre Eingabe (`communication/composer`) nimmt ihn genau einmal – An, Betreff, Text,
- * «Betrifft» und die Dokumente. Gehalten
+ * «Betrifft», die Dokumente und – von «Rechnung stellen», «Offerte stellen» … am Auftrag – das Papier. Gehalten
  * wird er bis dahin im Browser (`sessionStorage`), wie `lib/note-draft`.
  */
+import type { CancelIn, CreditIn } from '@/types';
+
+/** ►► **Die Werte der Offerte – EINE Stelle** für Vorschau, «Ohne Mail stellen» und die Mail (R1 Punkt 4): der
+ *  Rumpf der Route (`OfferIn`) und der Entwurf der Mail entstehen aus denselben Eingaben. ◄◄ */
+export function offerBody(until: string, share: { percent: number | null; amount: string | null }) {
+  const body = { valid_until: until || null, deposit_percent: share.percent, deposit_amount: share.amount };
+  const draft = { paper: 'offer' as const, valid_until: until, percent: share.percent, amount: share.amount };
+  return { body, draft };
+}
+
 export interface Ref { object_id: number; name: string }
+
+/** **Welches Papier eine Mail freigibt** (`InvoiceIn.paper`, E4/E5a) – Rechnung, Offerte, Anzahlungs- oder
+ *  Teilrechnung, Gutschrift, Storno (alle seine Papiere) oder Mahnung. */
+export type PaperKind = 'invoice' | 'offer' | 'deposit' | 'partial' | 'credit' | 'cancel' | 'reminder';
+
+/** Wie das Papier heisst – die Zeile in der Eingabe, der Knopf am Auftrag. Die Mahnung heisst je Stufe
+ *  anders («Zahlungserinnerung» …) – das Wort ihrer Stufe reist im Entwurf mit (`InvoiceDraft.word`). */
+export const PAPER_WORDS: Record<PaperKind, string> = {
+  invoice: 'Rechnung', offer: 'Offerte', deposit: 'Anzahlungsrechnung', partial: 'Teilrechnung',
+  credit: 'Gutschrift', cancel: 'Storno', reminder: 'Mahnung',
+};
+
+/** **Das Papier einer Mail** – «Freigeben und senden» stellt es (`MessageIn.invoice`): der Auftrag,
+ *  welches Papier (ohne Angabe die Rechnung), das Leistungsdatum bzw. der Zeitraum (ISO, leer = das
+ *  Rechnungsdatum); bei der Offerte «gültig bis», bei Anzahlung und Teil der Anteil (Prozent ODER Betrag). */
+export interface InvoiceDraft {
+  order: Ref; service_from: string; service_to: string;
+  paper?: PaperKind;
+  valid_until?: string;
+  percent?: number | null;
+  amount?: string | null;
+  /** E5a: die Gutschrift, der Storno bzw. die Nummer der Rechnung, die gemahnt wird. */
+  credit?: CreditIn | null;
+  cancel?: CancelIn | null;
+  reminder?: string | null;
+  /** Das Wort des Papiers, wenn es nicht `PAPER_WORDS` ist (die Stufe einer Mahnung). */
+  word?: string;
+}
+
+/** Die Papiere, die einen Anteil tragen: die Offerte (ihre Anzahlung), Anzahlungs- und Teilrechnung. */
+const SHARED: PaperKind[] = ['offer', 'deposit', 'partial'];
+
+/** Was der Dienst zu diesem Papier nimmt – dieselben Werte für Vorschau und Freigabe. Der Anteil geht bei
+ *  jedem Papier mit, das einen trägt – auch bei der Offerte (R1 Punkt 4, Befund F2: dort ging er verloren). */
+export function paperBody(d: InvoiceDraft) {
+  const paper = d.paper ?? 'invoice';
+  const shared = SHARED.includes(paper);
+  return {
+    paper,
+    service_from: d.service_from || null, service_to: d.service_to || null,
+    valid_until: paper === 'offer' ? d.valid_until || null : null,
+    percent: shared ? d.percent ?? null : null,
+    amount: shared ? d.amount || null : null,
+    credit: paper === 'credit' ? d.credit ?? null : null,
+    cancel: paper === 'cancel' ? d.cancel ?? null : null,
+    reminder: paper === 'reminder' && d.reminder ? { invoice: d.reminder } : null,
+  };
+}
 
 interface MailDraft {
   /** Die Person, an deren Eingabe der Entwurf geht. */
@@ -17,6 +75,8 @@ interface MailDraft {
   body: string;
   about: Ref[];
   documents: Ref[];
+  /** «Rechnung stellen», «Offerte stellen» … am Auftrag – die Mail stellt das Papier beim Senden. */
+  invoice?: InvoiceDraft;
 }
 
 const KEY = 'ix-mail-draft';

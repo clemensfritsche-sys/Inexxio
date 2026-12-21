@@ -473,10 +473,10 @@ def registration_problem(db: Session, person: UserProfile, part: Optional[str]) 
     if (part or "").endswith("-out"):
         part = part.removesuffix("-out")
         if not part.startswith("staff:suva-"):
-            return f"«{part}-out» ist keine Abmeldung (staff:pk-out · staff:fak-out · staff:suva-<Id>-out)."
+            return f"«{part}-out» ist keine Abmeldung (staff:pk-out, staff:fak-out oder staff:suva-<Id>-out)."
     head, _, rest = (part or "").removeprefix("staff:").partition("-")
     if not (part or "").startswith("staff:") or head not in ("eo", "suva") or not rest.isdigit():
-        return f"«{part}» ist kein Teil einer Anmeldung (staff:eo-<Id> · staff:suva-<Id> · {QST_PART})."
+        return f"«{part}» ist kein Teil einer Anmeldung (staff:eo-<Id>, staff:suva-<Id> oder {QST_PART})."
     book = time_book.load(db, person)
     for a in time_book.absences(book):
         if book.root(a) == int(rest) and REGISTRATIONS.get(a.art or "") == head:

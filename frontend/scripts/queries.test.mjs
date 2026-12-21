@@ -20,6 +20,7 @@ const ALLOWED = new Map([
   ['components/layout/account-sync.tsx · getMe', 'der Anzeige-Cache der Website-Shell, ausserhalb des ERP'],
   ['components/auth/passkey-nudge.tsx · listPasskeys', 'öffentliche Seiten – dort gibt es keinen Query-Client'],
   ['components/beleg/document-page.tsx · getMe', 'öffentliche Seite: gilt der Link der angemeldeten Person? (ihre Unterschrift)'],
+  ['components/beleg/document-page.tsx · payState', 'öffentliche Seite: einmal nach der Rückkehr vom Zahlfeld – wie steht die Bezahlung?'],
   ['components/erp/signature-pad.tsx · mySignature', 'das Unterschriftsfeld steht auch auf der öffentlichen Seite – dort gibt es keinen Query-Client'],
   ['components/beleg/legal-page.tsx · publicLegal', 'öffentliche Seite (AGB, Datenschutz, Impressum)'],
   ['app/(erp)/erp/verbinden/page.tsx · mcpRequest', 'einmal je Aufruf – der signierte Auftrag läuft nach zehn Minuten ab'],

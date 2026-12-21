@@ -710,7 +710,7 @@ def test_claude_drops_only_its_own(db, house):
 
 
 def test_a_proposal_from_a_mail_is_a_task_dated_when_it_came(db, house):
-    """Ein offener Vorschlag aus einer Mail ist eine Aufgabe für jedes Personal («Kommunizieren»)
+    """Ein offener Vorschlag aus einer Mail ist eine Aufgabe für jedes Personal («Büro»)
     mit dem Datum, an dem der älteste dort entstand – nicht «jetzt» (Bug-Form: jeder Vorschlag
     aus einer Mail rutschte bei jedem Lesen ans Ende der Liste)."""
     from app.domain import competences as comp
@@ -728,5 +728,5 @@ def test_a_proposal_from_a_mail_is_a_task_dated_when_it_came(db, house):
     assert len(mine) == 1, "ein Datensatz, eine Aufgabe"
     (t,) = mine
     assert t.key == f"proposal:{firm.object_id}" and t.only is None
-    assert t.competence == comp.KOMMUNIZIEREN
+    assert t.competence == comp.COMMUNICATION
     assert t.since == db.get(Log, first).at

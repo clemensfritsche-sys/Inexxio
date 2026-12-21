@@ -34,6 +34,8 @@ Behauptung ist. Eine neue Währung ist **eine Zeile**.
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
+from .words import SEP
+
 #: ►►► **Die Vorgabe des Hauses** – dieselbe wie am Unternehmen (``company_settings``).
 #:
 #: Sie steht hier als *Rückfall*, nicht als Wahrheit: gefragt wird der **Betreiber**
@@ -77,7 +79,7 @@ def label(code: Any) -> str:
     """Wie sie heisst – tolerant gelesen. Unbekanntes nennt sich selbst."""
     text = str(code or "").strip().upper()
     known = CURRENCIES.get(text)
-    return f"{text} · {known[0]}" if known else (text or DEFAULT)
+    return f"{text}{SEP}{known[0]}" if known else (text or DEFAULT)
 
 
 def minor_units(code: Any) -> int:

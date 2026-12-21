@@ -29,6 +29,7 @@ import { SaveStatusIndicator } from '@/components/form/save-status';
 import type { ErpAdminUpdate, NewsletterState, Todo, UserProfile, UserRole } from '@/types';
 import { qk } from '@/lib/queries';
 import { errorText, useAction } from '@/lib/use-action';
+import { SEP } from '@/lib/words';
 
 // ►►► **Eine Seite aus Abschnitten – dieselben wie im Konto** (`Card` = `.kt-sec`, Felder `form/field`). ◄◄◄
 // Keine Reiter, keine Karten: Verlauf · Zeit · Zahlungen · Person · Adressen · Firma · Mitarbeit ·
@@ -117,7 +118,7 @@ function NewsletterConsent({ person }: { person: number }) {
           <span className="kt-card-tag">«Post von INEXXIO»</span>
           <div className="kt-card-text">
             {on ? 'Angemeldet' : 'Nicht angemeldet'}
-            {state.since && <small>{on ? 'Seit' : 'Abgemeldet am'} {day(state.since)} · {state.source}</small>}
+            {state.since && <small>{on ? 'Seit' : 'Abgemeldet am'} {day(state.since)}{SEP}{state.source}</small>}
           </div>
         </div>
       </div>
@@ -136,7 +137,7 @@ function NewsletterConsent({ person }: { person: number }) {
         <div style={{ display: 'grid', gap: 2, fontSize: 13, color: 'var(--fg-3)' }}>
           {state.history.map((r, i) => (
             <span key={i} className="tabular-nums" data-tip={r.wording ?? undefined}>
-              {day(r.at)} · {r.subscribed ? 'Angemeldet' : 'Abgemeldet'} · {r.source}
+              {day(r.at)}{SEP}{r.subscribed ? 'Angemeldet' : 'Abgemeldet'}{SEP}{r.source}
             </span>
           ))}
         </div>

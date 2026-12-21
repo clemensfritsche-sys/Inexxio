@@ -88,8 +88,37 @@ def _segments(path: str) -> list[str]:
             for seg in path.split("?")[0].strip("/").split("/")]
 
 
+def _enum_routes() -> list[list[str]]:
+    """Ein Pfad-Parameter mit fester Auswahl (``Literal``, im Schema ``enum``) steht im Quelltext auch als
+    Wort da (``…/money/deposit/preview`` für ``…/money/{kind}/preview``) – je Wert ein Pfad."""
+    import itertools
+    import json
+    out = []
+    for path, methods in json.loads((BACKEND / "openapi.json").read_text(encoding="utf-8"))["paths"].items():
+        enums = {p["name"]: p["schema"]["enum"] for op in methods.values() if isinstance(op, dict)
+                 for p in op.get("parameters", []) if p.get("in") == "path" and "enum" in p.get("schema", {})}
+        if not enums:
+            continue
+        segs = path.strip("/").split("/")
+        choices = [enums.get(seg[1:-1], [seg]) if seg.startswith("{") else [seg] for seg in segs]
+        out += [list(c) for c in itertools.product(*choices)]
+    return out
+
+
+def _known(segs: list[str], routes: list[list[str]]) -> bool:
+    return any(len(segs) == len(bs) and all(f == b or (f == PARAM and b.startswith("{"))
+                                            for f, b in zip(segs, bs)) for bs in routes)
+
+
+def test_a_fixed_choice_in_a_path_is_known_only_with_its_values():
+    """Gegenprobe zur Auswahl im Pfad: «deposit» ist ein Wert von ``{kind}``, «other» nicht."""
+    routes = _enum_routes()
+    assert _known(_segments(f"/api/v1/erp/orders/{PARAM}/money/deposit/preview"), routes)
+    assert not _known(_segments(f"/api/v1/erp/orders/{PARAM}/money/other/preview"), routes)
+
+
 def test_every_other_api_path_in_frontend_and_website_exists():
-    routes = [path.strip("/").split("/") for _, path in _backend_routes()]
+    routes = [path.strip("/").split("/") for _, path in _backend_routes()] + _enum_routes()
     sources = [p for d in ("frontend/src", "frontend/scripts", "website/src", "website/scripts")
                for p in (ROOT / d).rglob("*")
                if p.suffix in (".ts", ".tsx", ".mjs", ".js", ".astro") and p.is_file()
@@ -100,9 +129,7 @@ def test_every_other_api_path_in_frontend_and_website_exists():
         for m in ANY_LITERAL.finditer(text):
             segs = _segments(m.group(1))
             found += 1
-            if not any(len(segs) == len(bs) and all(
-                    f == b or (f == PARAM and b.startswith("{")) for f, b in zip(segs, bs))
-                    for bs in routes):
+            if not _known(segs, routes):
                 missing.append(f"{path.relative_to(ROOT)}: {m.group(1)}")
     assert found >= 3, f"Nur {found} Pfade gefunden – der Leser ist blind."
     assert not missing, "Diese Pfade gibt es im Backend nicht:\n  " + "\n  ".join(missing)

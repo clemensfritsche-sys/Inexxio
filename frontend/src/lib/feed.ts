@@ -23,13 +23,13 @@ export const MESSAGES_CHANGED = 'inexxio:messages';
  *  Neuladen der Seite (Testlauf 29.11.2026, B13). */
 export const HANDGRIFF_TAKEN = 'inexxio:handgriff-taken';
 
-const FEED_LISTS = ['people', 'companies', 'documents', 'todo'] as const;
+const FEED_LISTS = ['people', 'companies', 'documents', 'todo', 'templates', 'orders'] as const;
 type FeedList = (typeof FEED_LISTS)[number];
 
 /** Die Bereiche der Detailansichten – je einer ist das erste Glied ihrer Schlüssel. */
 export const DETAILS = ['document', 'documentsOf', 'history', 'senders', 'mailboxes',
   'newsletter', 'access', 'company', 'pins', 'talks', 'recordings', 'time', 'catalog', 'siteStats',
-  'held', 'pay'] as const;
+  'held', 'pay', 'template', 'order'] as const;
 export type Detail = (typeof DETAILS)[number];
 type Area = FeedList | Detail;
 const AREAS: readonly Area[] = [...FEED_LISTS, ...DETAILS];
@@ -66,11 +66,26 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   // Eine Kündigung prüfen (Lohn 3) speichert nichts.
   ['=erp/records/*/staff-facts/notice/preview', []],
   ['=erp/onshape/step', []],
+  // Die Vorschau einer Mail, Rechnung, Offerte, Anzahlungs- oder Teilrechnung, Gutschrift, Mahnung
+  // oder eines Storno zieht keine Nummer
+  // und speichert nichts.
+  ['=erp/messages/preview', []],
+  // Die Vorschau einer Lieferantenrechnung (E6-1) bucht nichts.
+  ['=erp/orders/*/money/bills/preview', []],
+  ['=erp/companies/*/money/bills/preview', []],
+  ['=erp/orders/*/invoice/preview', []],
+  ['=erp/orders/*/money/offer/preview', []],
+  ['=erp/orders/*/money/deposit/preview', []],
+  ['=erp/orders/*/money/partial/preview', []],
+  ['=erp/orders/*/money/credit/preview', []],
+  ['=erp/orders/*/money/cancel/preview', []],
+  ['=erp/orders/*/money/reminder/preview', []],
   ['=auth/me/email-check', []],
   ['auth/passkeys', []],
   ['public', []],
-  // Ein Dokument im Feld des Lohns (Spesenquittung, Anmeldung EO/Suva) ändert dessen Ansicht.
-  ['erp/documents', ['documents', 'todo', 'document', 'documentsOf', 'pay', ...LOGGED]],
+  // Ein Dokument im Feld des Lohns (Spesenquittung, Anmeldung EO/Suva) bzw. des Geldes (Zahlungsbefehl im
+  // Feld «Betreibung») ändert dessen Ansicht.
+  ['erp/documents', ['documents', 'todo', 'document', 'documentsOf', 'pay', 'order', ...LOGGED]],
   ['erp/attachments', ['documents', 'todo', 'document', 'documentsOf', ...LOGGED]],
   // Eine Person kann dabei eine Firma anlegen (`sites.resolve`); fehlende Angaben zählen.
   // Der Zugang einer Person (Passkeys zählen in der Liste der Personen).
@@ -92,9 +107,29 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   // Ein unbekannter Absender wird Person; eine Nachricht von uns schliesst Offenes.
   // «Kein Spam» legt Person und Nachricht an, «Spam» nimmt eine Aufgabe weg.
   ['erp/inquiries', ['held', 'people', 'todo', ...LOGGED]],
-  ['erp/messages', ['people', 'todo', ...LOGGED]],
+  // «Freigeben und senden» stellt mit der Mail die Rechnung eines Auftrags (ein Dokument daran).
+  ['erp/messages', ['people', 'todo', 'order', 'documents', 'documentsOf', ...LOGGED]],
   ['erp/time', ['todo', 'time', 'pay', ...LOGGED]],
   ['erp/tasks', ['todo']],
+  // Neubau E2: eine Vorlage (Name, Fassung) steht auch an ihren Aufträgen; ein Auftrag nur an sich.
+  ['erp/templates', ['templates', 'orders', 'template', 'order', ...LOGGED]],
+  // Rechnung stellen legt das Papier als Dokument am Auftrag an.
+  ['erp/orders/*/invoice', ['orders', 'order', 'documents', 'documentsOf', 'document', ...LOGGED]],
+  // Geld kommt herein (E3): eine Zahlung vor der Rechnung legt eine Quittung an; jede ändert die
+  // offenen Posten der Gesellschaft und «zu tun» (fällig). E4: Offerte, Zusage, Anzahlungs- und
+  // Teilrechnung legen ihr Papier an und ändern das Schloss des Auftrags (`OrderOut.lock`).
+  ['erp/orders/*/money', ['orders', 'order', 'company', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
+  ['erp/money', ['orders', 'order', 'company', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
+  ['erp/orders', ['orders', 'order', ...LOGGED]],
+  // Ein Kurs (E5b-1) nimmt die Aufgabe «Kurs eintragen» weg und gibt Papieren in Fremdwährung den Weg frei.
+  ['erp/rates', ['company', 'orders', 'order', 'todo', ...LOGGED]],
+  // Bücher abschliessen ändert nur die Gesellschaft.
+  ['erp/companies/*/periods', ['company', ...LOGGED]],
+  // Eine Lieferantenrechnung an der Gesellschaft buchen (E6-1): Ausgaben, Dokument eingefroren, Aufgabe weg.
+  ['erp/companies/*/money', ['company', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
+  // Eine Bankdatei prüfen speichert nichts; übernehmen bucht Zahlungen und legt den Bankauszug ab.
+  ['=erp/companies/*/bank-file/preview', []],
+  ['erp/companies/*/bank-file', ['company', 'orders', 'order', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
   ['admin', ['companies', 'todo', 'company', 'documentsOf', ...LOGGED]],
   // Phase 5 · Der Assistent: ein Handgriff kann ALLES ändern, was das ERP kann – er lädt
   // alles nach (wie ein unbekannter Pfad). Sagen, Weglegen, eine Datei ändern nur Gespräche,

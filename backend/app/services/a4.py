@@ -1,11 +1,16 @@
-"""►►► **Die EINE Dokumentvorlage** – Offerte, Auftragsbestätigung, Rechnung, Quittung,
-Stornierung, Gutschrift, Mahnung, die AGB: immer derselbe Aufbau. ◄◄◄
+"""►►► **Die EINE Dokumentvorlage** – Offerte, Rechnung, Quittung, Lohnabrechnung, die
+Rechtstexte, verfasste Papiere: immer derselbe Aufbau. ◄◄◄
 
 A4, Ränder 20 mm, rechte Spalte ab 118 mm. Seite 1: der Dokumenttyp gross und blass oben
-links, das Logo mit Unterzeile (39 mm) oben rechts, darunter links die Anschrift (Fensterkuvert), rechts die
-Fakten. Positionen, Summe, Konditionen inklusive Lieferadresse, der AGB-Satz. **Der Absender
+links, das Logo mit Unterzeile (39 mm) oben rechts, darunter auf der Haarlinie EINE Zeile Nummer | Datum;
+darunter links die Anschrift (Fensterkuvert), rechts die Fakten – **zuoberst fett der rote Faden**
+(``Doc.refs``: «Auftrag 100000206», «Offerte 100000210»), eine feine Linie, dann die übrigen Fakten
+(Inhaber 20.12.2026, B1). Die Art eines Papiers kann als fette erste Zeile über den Positionen stehen
+(``Doc.lead``, B2: «Anzahlung 30 % auf das Total …»). Positionen, Summe, Konditionen. **Der Absender
 steht an EINER Stelle**: in der Fusszeile (Name, Sitz, MWST-Nummer, Seitenzahl). Bei einer
-Rechnung darunter der Schweizer Zahlteil. Die AGB folgen als letzte Seite – dieselbe Vorlage.
+Rechnung darunter der Schweizer Zahlteil. **Die AGB hängen an keinem Papier** (Inhaber 20.12.2026):
+die Offerte nennt sie in einem Satz mit Fassung und Link (``Doc.agb``), sonst steht nichts davon da.
+**Getrennt wird mit einem senkrechten Strich** (``joined``), nie mit einem Punkt.
 
 Wie ``mail_layout.compose`` für Mails: die Daten kommen aus dem Beleg (``voucher_docs``),
 hier steht nur, wie sie auf Papier aussehen. **Das Ergebnis ist eigenständiges HTML** – es
@@ -68,6 +73,12 @@ white-space:nowrap;padding-bottom:4px}
 .lbl{font-size:10.5px;color:var(--fg-3)}
 .num{font-variant-numeric:tabular-nums;white-space:nowrap}
 .fact{font-size:12.5px}
+.ref{font-size:12.5px;font-weight:600;color:var(--fg-1)}
+.refline{grid-column:1/-1;border-top:1px solid var(--line);margin:1px 0}
+.lead{margin:14mm 0 0;font-size:13px;font-weight:600;line-height:1.45}
+.lead+table.pos{margin-top:6mm}
+.lead+.after{margin-top:3mm!important}
+.lead+.sum{margin-top:6mm}
 table.pos{width:100%;border-collapse:collapse;margin-top:14mm}
 table.pos th{padding:0 0 10px;font-weight:600;text-align:left;white-space:nowrap}
 table.pos th.r,table.pos td.r{text-align:right}
@@ -80,23 +91,44 @@ grid-template-columns:1fr auto;gap:6px 24px;padding-top:12px;border-top:1px soli
 .sum .k{color:var(--fg-3)}.sum .v{text-align:right}
 .sum .tot{grid-column:1/-1;display:flex;justify-content:space-between;gap:24px;margin-top:4px;
 font:700 15px var(--body);padding-top:10px;border-top:1.5px solid var(--fg-1)}
-.note{grid-column:1/-1;font-size:11px;color:var(--fg-3)}
+.note{grid-column:1/-1;font-size:11px;color:var(--fg-3);white-space:normal;width:0;min-width:100%}
 .terms{margin-top:12mm;display:grid;gap:16px}
 .terms .v{margin-top:4px;font-size:12.5px}
 .agbline{margin:14px 0 0;font-size:11.5px;color:var(--fg-3)}
+.agbline a{color:var(--fg-2)}
 .after{margin-top:22px;font-size:13px}
 .pays{margin-top:22px;display:grid;grid-template-columns:110px 1fr auto;gap:6px 14px;
 font-size:12.5px}
 .foot{margin-top:auto;padding-top:10mm}
 .foot div{display:flex;justify-content:space-between;gap:16px;padding-top:10px;
 border-top:1px solid var(--line);font-size:9.5px;color:var(--fg-3)}
-.slip{margin:6mm -20mm -12mm;border-top:1px dashed var(--fg-4);display:grid;
-grid-template-columns:62mm 1fr;min-height:105mm;font-size:10.5px}
-.slip .rcpt{padding:20px 18px;border-right:1px dashed var(--fg-4)}
-.slip .pay{padding:20px 18px;display:grid;grid-template-columns:52mm 1fr;gap:16px}
-.slip b{display:block;font-weight:600;margin-top:10px}
-.slip .h{font:700 12px var(--body)}
-.slip .qr svg{width:46mm;height:46mm;display:block;margin-top:14px}
+.slip{position:relative;flex:0 0 auto;height:105mm;margin:6mm -20mm -12mm;
+font-family:Arial,Helvetica,'Liberation Sans',sans-serif;color:#000;
+font-style:normal;font-weight:400;break-inside:avoid;page-break-inside:avoid}
+.slip>*{position:absolute}
+.slip .vl{left:62mm;top:0;bottom:0;border-left:.2mm solid #000}
+.slip .hl{left:0;right:0;top:0;border-top:.2mm solid #000}
+.slip .cut{left:0;right:0;top:-4mm;text-align:center;font-size:7pt;line-height:3.5mm}
+.slip .sc{width:4mm;height:4mm;background:#fff;display:block}
+.slip .sch{left:7mm;top:-2.1mm}.slip .scv{left:60.1mm;top:7mm;transform:rotate(90deg)}
+.slip .rc{left:5mm;top:5mm;width:52mm;height:95mm}
+.slip .pp{left:67mm;top:5mm;width:51mm;height:95mm}
+.slip .pi{left:118mm;top:5mm;width:87mm;height:85mm;overflow:hidden}
+.slip .t{font-size:11pt;font-weight:700;line-height:11pt;height:7mm}
+.slip .rc .inf{height:56mm;overflow:hidden}
+.slip .rc .k{font-size:6pt;font-weight:700;line-height:9pt}
+.slip .rc .v{font-size:8pt;line-height:9pt}
+.slip .rc .gap{margin-top:9pt}
+.slip .pp .k,.slip .pi .k{font-size:8pt;font-weight:700;line-height:11pt}
+.slip .pp .v,.slip .pi .v{font-size:10pt;line-height:11pt}
+.slip .pi .gap{margin-top:11pt}
+.slip .amt{position:absolute;left:0;top:63mm;display:flex}
+.slip .rc .amt div:first-child{width:12mm}.slip .pp .amt div:first-child{width:15mm}
+.slip .acc{position:absolute;right:0;top:77mm;font-size:6pt;font-weight:700;line-height:9pt}
+.slip .qr{position:absolute;left:0;top:12mm;width:46mm;height:46mm;overflow:hidden}
+.slip .qr svg{width:46mm;height:46mm;display:block}
+.slip .qr>div{height:100%;border:.2mm solid #000;font-size:8pt;line-height:11pt}
+.slip .blank{display:block;margin-top:1pt}
 .legal h3{font:600 13px/1.45 var(--body);margin:16px 0 0}
 .legal p,.legal li{margin:4px 0 0;font-size:12px;line-height:1.55;color:var(--fg-2);
 text-align:justify;hyphens:auto;-webkit-hyphens:auto}
@@ -150,15 +182,28 @@ class Payslip:
 
 
 @dataclass
+class Agb:
+    """**Der eine Satz zu den AGB** (nur die Offerte, Inhaber 20.12.2026): welche Fassung gilt und wo
+    man sie liest – die AGB gelten nur, wenn der Kunde sie vor dem Vertrag kennen konnte."""
+    day: str
+    url: str
+
+
+@dataclass
 class Doc:
     """**Ein Dokument** – alles, was auf seinem Papier steht, schon als Text."""
     word: str
     number: str
     to: list[str]
-    #: Was im Feld rechts neben der Anschrift steht – ohne Nummer und Datum (die stehen im Kopf).
+    #: Was im Feld rechts neben der Anschrift steht – ohne Nummer und Datum (die stehen im Kopf); **reiner Text**,
+    #: die Vorlage setzt ihn maskiert ein (``escape``) – wer Angaben baut, maskiert nie selbst.
     facts: list[tuple[str, str]]
     #: Der Tag des Papiers – im Kopf jeder Seite neben der Nummer.
     day: str = ""
+    #: **Der rote Faden** – zuoberst in den Fakten, fett, dann eine feine Linie (B1): der Auftrag und der
+    #: Bezug (Wort, Nummer), z. B. ``[("Auftrag", "100000206"), ("Offerte", "100000210")]``; auf einer
+    #: Folgeseite steht der Auftrag im Kopf neben Nummer und Datum.
+    refs: list[tuple[str, str]] = field(default_factory=list)
     lines: list[Line] = field(default_factory=list)
     currency: str = "CHF"
     #: Netto, je Satz eine Zeile, dazu Pflichtsätze (Export, Reverse Charge).
@@ -166,34 +211,45 @@ class Doc:
     notes: list[str] = field(default_factory=list)
     total: str = ""
     total_label: str = "Total"
+    #: Die Köpfe der Spalten Preis und Betrag – die Proforma-Rechnung zeigt Werte für den Zoll (E5b-2, A4).
+    columns: tuple[str, str] = ("Preis", "Betrag")
+    #: Unter dem Total: was schon bezahlt ist (Vorauszahlung, R65) – Zeilen (Text, Betrag) …
+    received: list[tuple[str, str]] = field(default_factory=list)
+    #: … und was danach noch zu bezahlen ist (leer = keine Zeile).
+    rest: str = ""
     terms: list[tuple[str, str]] = field(default_factory=list)
     #: Was nach den Konditionen steht – Annahme, Zahlungen, Storno, Mahntext (HTML).
     after: str = ""
     payslip: Optional[Payslip] = None
-    #: Absender in der Fusszeile – eine Zeile.
-    sender: str = ""
-    #: Die AGB, die angehängt werden – ``None`` heisst «keine».
-    terms_of: Optional[legal.Text] = None
+    #: Absender in der Fusszeile – eine Zeile; als Liste getrennt mit dem Strich (``joined``).
+    sender: str | list[str] = ""
+    #: Der Satz zu den AGB (nur die Offerte) – ``None`` heisst «keiner».
+    agb: Optional[Agb] = None
     #: Statt der Positionen nur ein Text (Mahnung, Stornierung ohne Rechnung).
     letter: str = ""
+    #: Die Art des Papiers als fette erste Zeile über den Positionen bzw. dem Text (B2) – Text, kein HTML.
+    lead: str = ""
     #: Die Nummer ist die des Dokuments – erst nach dem Ablegen bekannt, eingesetzt beim Zeigen
     #: (``NR_MARK``, ``signing.signed_html``): die Lohnabrechnung.
     numbered: bool = False
 
 
 def render(doc: Doc) -> str:
-    """►►► **Das Dokument als eigenständiges HTML** – Seite 1, dann die AGB auf ihren
-    A4-Seiten. ◄◄◄"""
-    agb = doc.terms_of
-    agb_sheets = _legal_chunks(agb) if agb is not None else []
-    pages = 1 + len(agb_sheets)
-    first = _first_page(doc, pages)
-    rest = "".join(_legal_sheet(agb, chunk, sender=doc.sender, page=2 + i, of=pages)
-                   for i, chunk in enumerate(agb_sheets)) if agb is not None else ""
-    return _html(f"{doc.word} {doc.number}".strip(), first + rest)
+    """►►► **Das Dokument als eigenständiges HTML** – Seite 1, angehängt wird nichts. ◄◄◄ Der
+    Zahlteil steht am Fuss von Seite 1; reicht der Platz dort nicht, auf einer eigenen Seite gleich
+    danach – nie geteilt (``_slip_fits``)."""
+    apart = doc.payslip is not None and not _slip_fits(doc)
+    pages = 1 + apart
+    first = _first_page(doc, pages, slip=not apart)
+    if apart and doc.payslip is not None:
+        thread = [f"{a} {b}" for a, b in doc.refs[:1]]
+        meta = joined([f"Nr. {doc.number}" if doc.number else "", doc.day, *thread])
+        first += (f'<section class="sheet">{_head(doc.word, meta)}'
+                  f'{_foot(doc.sender, 2, pages)}{_slip(doc.payslip)}</section>')
+    return _html(f"{doc.word} {doc.number}".strip(), first)
 
 
-def standalone(text: legal.Text, *, sender: str) -> str:
+def standalone(text: legal.Text, *, sender: str | list[str]) -> str:
     """**Ein Rechtstext für sich** – die Seiten ``/agb``, ``/datenschutz``, ``/impressum``:
     dieselbe Vorlage, dieselben A4-Seiten wie hinter einem Beleg."""
     chunks = _legal_chunks(text)
@@ -215,9 +271,28 @@ def signers_on(html: str) -> list[int]:
     schlägt genau diese Personen vor; eine zweite Liste daneben gibt es nicht."""
     return list(dict.fromkeys(int(x) for x in _SIG_FOUND.findall(html or "")))
 #: ►►► **Wo die Nummer hinkommt** – ein verfasstes Papier entsteht im Entwurf, die Nummer erst mit
-#: der Freigabe. Gezeigt wird die Marke ersetzt durch «Nr. 100000149 · » (``signing.signed_html``);
+#: der Freigabe. Gezeigt wird die Marke ersetzt durch «Nr. 100000149» und den Strich (``numbered``);
 #: die Datei bleibt dieselbe (dieselbe Datei = dasselbe Dokument). ◄◄◄
 NR_MARK = "<!--nr-->"
+
+
+#: ►►► **Der Trenner – EINE Stelle** (Inhaber 20.12.2026): ein senkrechter Strich als Haarlinie, so
+#: hoch wie die Schrift – im Kopf (Nummer | Datum, der rote Faden), in der Fusszeile, über den
+#: Unterschriften und an der Nummer eines verfassten Papiers. Nie ein Punkt «·». ◄◄◄
+#: Die Form steht am Strich selbst (nicht im Stil des Papiers): so trägt ihn auch ein früher
+#: eingefrorenes Papier, in das die Nummer erst beim Zeigen kommt (``signing.signed_html``).
+SEP = ('<span class="sep" aria-hidden="true" style="display:inline-block;width:0;height:.95em;'
+       'border-left:1px solid #A3A5AA;margin:0 .75em;vertical-align:-.14em"></span>')
+
+
+def joined(parts: list[str]) -> str:
+    """Teile nebeneinander, getrennt mit dem Strich – maskiert; was leer ist, fällt weg."""
+    return SEP.join(escape(x) for x in parts if x)
+
+
+def numbered(number: str) -> str:
+    """Was an die Stelle von ``NR_MARK`` kommt: «Nr. 100000149» und der Strich vor dem Datum."""
+    return f"Nr. {escape(number)}{SEP}"
 
 
 @dataclass
@@ -244,7 +319,7 @@ class Writing:
     signers: list[Sign] = field(default_factory=list)
 
 
-def written(w: Writing, *, sender: str, signers: list[Sign]) -> str:
+def written(w: Writing, *, sender: str | list[str], signers: list[Sign]) -> str:
     """►►► **Ein verfasstes Dokument** – Vertrag, Bestätigung, Brief: dieselbe Vorlage, echte
     A4-Seiten, **auf jeder Seite derselbe Kopf** (das Wort, das Logo, Nummer und Datum); am Ende
     je Unterzeichner ein Block: wofür, Datum und Unterschrift auf einer Linie, Name, Funktion. ◄◄◄"""
@@ -262,10 +337,9 @@ def _sign(s: Sign) -> str:
     """Ein Unterschriftsblock (Inhaber 07.12.2026): oben wofür und für welche Firma, darunter EINE
     Linie für Datum und Unterschrift (kein Ort) – die Marke steht auf der Linie; online unterschrieben
     steht dort das Datum in einer Zeile, dann die Unterschrift (``signing.signed_html``)."""
-    head = " · ".join(x for x in (s.party, s.firm) if x)
-    role = f' <span>· {escape(s.function)}</span>' if s.function else ""
+    role = f'{SEP}<span>{escape(s.function)}</span>' if s.function else ""
     # Die Zeile steht in jedem Block, auch leer – so liegen alle Linien auf einer Höhe.
-    return (f'<div><div class="who">{escape(head)}</div>'
+    return (f'<div><div class="who">{joined([s.party, s.firm])}</div>'
             f'<div class="row"><div class="sigline">{SIG_MARK.format(s.object_id)}</div>'
             f'<div class="small">Datum, Unterschrift</div><div class="name">{escape(s.name)}{role}</div></div></div>')
 
@@ -283,9 +357,10 @@ WORD_FITS = 19   # so viele Zeichen passen in dieser Grösse neben das Logo
 
 def _head(word: str, meta: str) -> str:
     """►►► **Der Kopf jeder Seite jedes Papiers** (Inhaber 07.12.2026: der Kopf des verfassten
-    Papiers gilt für alle) – das Wort gross und blass, das Logo rechts, darunter eine Zeile
-    (Nummer · Datum, bei einem Rechtstext «Gültig ab …») auf einer Haarlinie. ◄◄◄ ``meta`` ist
-    fertiges HTML (eine Marke darf darin stehen, ``NR_MARK``)."""
+    Papiers gilt für alle) – das Wort gross und blass, das Logo rechts, darunter auf einer Haarlinie
+    EINE Zeile (Nummer | Datum, bei einem Rechtstext «Gültig ab …»). ◄◄◄ Der rote Faden steht nicht
+    hier, sondern zuoberst in den Fakten (B1, ``_refs``). ``meta`` ist fertiges HTML (eine Marke darf
+    darin stehen, ``NR_MARK``)."""
     # **Eine Grösse für jedes Papier** (56 px – «Auftragsbestätigung», das längste Wort eines
     # Belegs, passt neben das Logo); nur ein längeres Wort eines verfassten Papiers wird im
     # Verhältnis kleiner, nie abgeschnitten.
@@ -296,45 +371,70 @@ def _head(word: str, meta: str) -> str:
             f'<p class="meta num">{meta}</p>')
 
 
+def _refs(refs: Optional[list[tuple[str, str]]], more: bool) -> str:
+    """►► **Der rote Faden in den Fakten** (B1) – je Bezug eine fette Zeile (Wort, Nummer), darunter
+    eine feine Linie, wenn weitere Fakten folgen; leer ohne Bezug. ◄◄"""
+    if not refs:
+        return ""
+    rows = "".join(f'<span class="ref">{escape(a)}</span><span class="ref num">{escape(b)}</span>'
+                   for a, b in refs)
+    return rows + ('<span class="refline"></span>' if more else "")
+
+
 def _nr_day(number: str, day: str) -> str:
-    """Die Zeile im Kopf: «Nr. 100000167-1 · 07.12.2026» – was fehlt, fällt weg."""
-    return " · ".join(x for x in ((f"Nr. {escape(number)}" if number else ""), escape(day)) if x)
+    """Die Zeile im Kopf: «Nr. 100000167-1 | 07.12.2026» – was fehlt, fällt weg."""
+    return joined([f"Nr. {number}" if number else "", day])
 
 
-def _foot(sender: str, page: int, of: int) -> str:
-    return (f'<div class="foot"><div><span>{escape(sender)}</span>'
+def _foot(sender: str | list[str], page: int, of: int) -> str:
+    line = joined(sender) if isinstance(sender, list) else escape(sender)
+    return (f'<div class="foot"><div><span>{line}</span>'
             f'<span>Seite {page} von {of}</span></div></div>')
 
 
-def _first_page(doc: Doc, pages: int) -> str:
-    facts = "".join(f'<span class="lbl">{escape(a)}</span><span class="fact num">{b}</span>'
-                    for a, b in doc.facts)
+def _first_page(doc: Doc, pages: int, *, slip: bool = True) -> str:
+    facts = _refs(doc.refs, bool(doc.facts)) + "".join(
+        f'<span class="lbl">{escape(a)}</span><span class="fact num">{escape(b)}</span>' for a, b in doc.facts)
     to = "<br>".join(escape(x) for x in doc.to if x)
-    body = _letter(doc) if doc.letter else _positions(doc)
+    body = _letter(doc) if doc.letter or (doc.lead and not doc.lines) else _positions(doc)
     terms = ""
     if doc.terms:
         cells = "".join(f'<div><div class="lbl">{escape(a)}</div><div class="v">{escape(b)}'
                         f'</div></div>' for a, b in doc.terms)
         terms = (f'<div class="terms" style="grid-template-columns:repeat({len(doc.terms)},'
                  f'1fr)">{cells}</div>')
-    agbline = (f'<p class="agbline">Es gelten unsere Allgemeinen Geschäftsbedingungen vom '
-               f'{doc.terms_of.day}.</p>' if doc.terms_of is not None else "")
     meta = f"{NR_MARK}{escape(doc.day)}" if doc.numbered else _nr_day(doc.number, doc.day)
     return (f'<section class="sheet">{_head(doc.word, meta)}'
             f'<div class="head"><div class="to">{to}</div><div class="facts">{facts}</div>'
-            f'</div>{body}{terms}{agbline}{doc.after}{_foot(doc.sender, 1, pages)}'
-            f'{_slip(doc.payslip) if doc.payslip else ""}</section>')
+            f'</div>{body}{terms}{doc.after}{_agb_line(doc.agb)}{_foot(doc.sender, 1, pages)}'
+            f'{_slip(doc.payslip) if doc.payslip and slip else ""}</section>')
+
+
+def _agb_line(agb: Optional[Agb]) -> str:
+    """Der eine Satz zu den AGB – mit Fassung und Link (die Adresse steht ausgeschrieben, so liest
+    man sie auch auf Papier)."""
+    if agb is None:
+        return ""
+    shown = re.sub(r"^https?://", "", agb.url)
+    return (f'<p class="agbline">Es gelten unsere Allgemeinen Geschäftsbedingungen (Fassung vom '
+            f'{escape(agb.day)}): <a href="{escape(agb.url)}" target="_blank" rel="noopener">'
+            f'{escape(shown)}</a></p>')
+
+
+def _lead(doc: Doc) -> str:
+    """Die Art als fette erste Zeile (B2) – leer ohne."""
+    return f'<p class="lead">{escape(doc.lead)}</p>' if doc.lead else ""
 
 
 def _letter(doc: Doc) -> str:
-    return f'<div class="after" style="margin-top:14mm">{doc.letter}</div>' + (
-        _sums(doc) if doc.total else "")
+    text = f'<div class="after" style="margin-top:14mm">{doc.letter}</div>' if doc.letter else ""
+    return _lead(doc) + text + (_sums(doc) if doc.total else "")
 
 
 def _positions(doc: Doc) -> str:
     th = (f'<th class="lbl">Pos.</th><th class="lbl">Menge</th><th class="lbl">Bezeichnung'
-          f'</th><th class="lbl r">Preis {escape(doc.currency)}</th>'
-          f'<th class="lbl r">Betrag {escape(doc.currency)}</th>')
+          f'</th><th class="lbl r">{escape(doc.columns[0])} {escape(doc.currency)}</th>'
+          f'<th class="lbl r">{escape(doc.columns[1])} {escape(doc.currency)}</th>')
     rows = "".join(
         f'<tr><td class="num" style="color:var(--fg-3)">{i + 1}</td>'
         f'<td class="num">{escape(ln.qty)}</td>'
@@ -343,7 +443,7 @@ def _positions(doc: Doc) -> str:
         + f'</td><td class="r num">{escape(ln.price)}</td>'
         f'<td class="r num">{escape(ln.amount)}</td></tr>'
         for i, ln in enumerate(doc.lines))
-    return (f'<table class="pos"><thead><tr>{th}</tr></thead><tbody>{rows}</tbody></table>'
+    return (_lead(doc) + f'<table class="pos"><thead><tr>{th}</tr></thead><tbody>{rows}</tbody></table>'
             + _sums(doc))
 
 
@@ -351,26 +451,69 @@ def _sums(doc: Doc) -> str:
     rows = "".join(f'<span class="k">{escape(a)}</span><span class="v num">{escape(b)}</span>'
                    for a, b in doc.sums)
     notes = "".join(f'<span class="note">{escape(n)}</span>' for n in doc.notes)
+    paid = "".join(f'<span class="k">{escape(a)}</span><span class="v num">{escape(b)}</span>'
+                   for a, b in doc.received)
+    rest = (f'<div class="tot"><span>Noch zu bezahlen {escape(doc.currency)}</span>'
+            f'<span>{escape(doc.rest)}</span></div>' if doc.rest else "")
     # Das Total ist EINE Zeile über die ganze Breite – die Linie darüber läuft durch.
     return (f'<div class="sum num">{rows}<div class="tot"><span>{escape(doc.total_label)} '
             f'{escape(doc.currency)}</span><span>{escape(doc.total)}</span></div>'
-            f'{notes}</div>')
+            f'{paid}{rest}{notes}</div>')
+
+
+#: ►►► **Der Schweizer Zahlteil, wie überall in der Schweiz** – die Masse und Schriften der
+#: Implementation Guidelines QR-Rechnung (SIX, Kapitel «Gestaltung») und des Style Guide. ◄◄◄
+#: 210 × 105 mm am Fuss der A4-Seite: links der Empfangsschein (62 mm), rechts der Zahlteil
+#: (148 mm), Ränder 5 mm. Abschnitte (ab Oberkante): Titel 7 mm, dann Angaben 56 mm, Betrag ab
+#: 68 mm, Annahmestelle ab 82 mm; im Zahlteil der Code 46 × 46 mm ab 17 mm, die Angaben ab
+#: 118 mm (87 mm breit). Nur Arial, Helvetica oder Liberation Sans, schwarz, nicht kursiv;
+#: Titel 11 pt fett, Überschriften 8 pt (Empfangsschein 6 pt) fett, Werte 10 pt (8 pt). Als PDF
+#: gibt es keine Perforation – darum Linien mit Schere und «Vor der Einzahlung abzutrennen».
+
+#: Die Schere auf der Trennlinie – gezeichnet, nicht aus einer Schrift (die fehlt sonst still).
+_SCISSORS = ('<svg class="sc {}" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.6" '
+             'stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/>'
+             '<circle cx="6" cy="18" r="3"/><path d="M8.1 8.1 20 20M8.1 15.9 20 4"/></svg>')
+
+
+def _blank(w: float, h: float) -> str:
+    """Das leere Feld mit Eckmarken (Strich 0.75 pt, 3 mm lang) – hier schreibt der Zahlende von Hand."""
+    a, s = 3, 0.13
+    d = (f"M{s} {a}V{s}H{a} M{w - a} {s}H{w - s}V{a} M{w - s} {h - a}V{h - s}H{w - a} "
+         f"M{a} {h - s}H{s}V{h - a}")
+    return (f'<svg class="blank" style="width:{w}mm;height:{h}mm" viewBox="0 0 {w} {h}" '
+            f'aria-hidden="true"><path d="{d}" fill="none" stroke="#000" stroke-width=".26"/></svg>')
+
+
+def _block(head: str, lines: list[str], first: bool = False) -> str:
+    rows = "".join(f'<div class="v">{escape(x)}</div>' for x in lines if x)
+    return f'<div class="k{"" if first else " gap"}">{escape(head)}</div>{rows}'
 
 
 def _slip(p: Payslip) -> str:
-    """Der Zahlteil – Empfangsschein und Zahlteil mit dem Swiss QR Code."""
-    cred = "<br>".join(escape(x) for x in [p.iban, *p.creditor] if x)
-    debt = "<br>".join(escape(x) for x in p.debtor if x)
-    money = (f'<div style="margin-top:14px;display:flex;gap:18px"><div><b>Währung</b>'
-             f'{escape(p.currency)}</div><div><b>Betrag</b>{escape(p.amount)}</div></div>')
-    return (f'<div class="slip"><div class="rcpt"><div class="h">Empfangsschein</div>'
-            f'<b>Konto / Zahlbar an</b><div>{cred}</div><b>Referenz</b>'
-            f'<div>{escape(p.reference)}</div><b>Zahlbar durch</b><div>{debt}</div>{money}</div>'
-            f'<div class="pay"><div><div class="h">Zahlteil</div><div class="qr">{p.qr_svg}'
-            f'</div>{money}</div><div style="margin-top:16px"><b>Konto / Zahlbar an</b>'
-            f'<div>{cred}</div><b>Referenz</b><div>{escape(p.reference)}</div>'
-            f'<b>Zusätzliche Informationen</b><div>{escape(p.info)}</div>'
-            f'<b>Zahlbar durch</b><div>{debt}</div></div></div></div>')
+    """►►► **Der Zahlteil** – Empfangsschein und Zahlteil mit dem Swiss QR Code, in den Wörtern der Guidelines. ◄◄◄
+    Ohne Zahlenden steht «Zahlbar durch (Name/Adresse)» mit leerem Feld (65 × 25 mm, im
+    Empfangsschein 52 × 20 mm)."""
+    cred, ref = [p.iban, *p.creditor], [p.reference] if p.reference else []
+    if p.debtor:
+        debt_r = debt_p = _block("Zahlbar durch", p.debtor)
+    else:
+        debt_r = f'<div class="k gap">Zahlbar durch (Name/Adresse)</div>{_blank(52, 20)}'
+        debt_p = f'<div class="k gap">Zahlbar durch (Name/Adresse)</div>{_blank(65, 25)}'
+    money = (f'<div class="amt"><div><div class="k">Währung</div><div class="v">'
+             f'{escape(p.currency)}</div></div><div><div class="k">Betrag</div>'
+             f'<div class="v">{escape(p.amount)}</div></div></div>')
+    receipt = (f'<div class="rc"><div class="t">Empfangsschein</div><div class="inf">'
+               f'{_block("Konto / Zahlbar an", cred, True)}'
+               f'{_block("Referenz", ref) if ref else ""}{debt_r}</div>{money}'
+               f'<div class="acc">Annahmestelle</div></div>')
+    info = (f'<div class="pi">{_block("Konto / Zahlbar an", cred, True)}'
+            f'{_block("Referenz", ref) if ref else ""}'
+            f'{_block("Zusätzliche Informationen", [p.info]) if p.info else ""}{debt_p}</div>')
+    return (f'<div class="slip"><div class="cut">Vor der Einzahlung abzutrennen</div>'
+            f'<div class="hl"></div><div class="vl"></div>{_SCISSORS.format("sch")}{_SCISSORS.format("scv")}{receipt}'
+            f'<div class="pp"><div class="t">Zahlteil</div><div class="qr">{p.qr_svg}</div>'
+            f'{money}</div>{info}</div>')
 
 
 #: ►►► **Seiten wie auf Papier** – jedes Blatt ist eine A4-Seite, der Druck ergibt genau
@@ -414,6 +557,43 @@ def _height(kind: str, text: str) -> float:
     return gap + _lines(text, size, weight, room) * line
 
 
+#: Seite 1 mit Zahlteil: der Inhalt endet spätestens hier (px ab Oberkante des Blatts) – darunter
+#: Fusszeile (63), Abstand (6 mm) und der Zahlteil (105 mm); im Browser gemessen.
+_SLIP_ROOM = 640
+_HEAD_TOP, _NAME_W = 200, 300     # wo die Anschrift beginnt · Breite der Spalte «Bezeichnung» (knapp)
+
+
+def _plain(html: str) -> str:
+    return re.sub(r"<[^>]+>", " ", re.sub(r"<br\s*/?>|</p>|</div>", "\n", html))
+
+
+def _slip_fits(doc: Doc) -> bool:
+    """**Passt der Zahlteil unter den Inhalt von Seite 1?** – gerechnet wie die Seiten eines
+    Rechtstexts (``_lines``), mit einer Zeile Reserve; im Zweifel eine eigene Seite."""
+    facts = (len(doc.refs) + len(doc.facts)) * 24.5 + (9 if doc.refs and doc.facts else 0)
+    y = _HEAD_TOP + max(len([x for x in doc.to if x]) * 21, facts)
+    if doc.lead:
+        y += 53 + _lines(doc.lead, 13, 600, _TEXT_W) * 18.85 - 30
+    if doc.letter:
+        y += 53 + sum(_lines(t, 13, 400, _TEXT_W) * 18.85 for t in _plain(doc.letter).split("\n"))
+    elif doc.lead and not doc.lines:
+        y += 49                       # die Summe 6 mm unter der Zeile statt der Tabelle
+    else:
+        y += 53 + 26 + sum(23 + _lines(ln.name, 13, 600, _NAME_W) * 18.85
+                           + (_lines(_plain(ln.sub), 11.5, 400, _NAME_W) * 16.7 if ln.sub else 0)
+                           for ln in doc.lines)
+    if doc.total:
+        y += 4 + 12 + (len(doc.sums) + len(doc.received)) * 24.85 + 37.25 + sum(
+            6 + _lines(n, 11, 400, 300) * 16 for n in doc.notes)
+        y += 37.25 if doc.rest else 0
+    y += (45.4 + 40) if doc.terms else 0
+    y += (14 + 2 * 16.7) if doc.agb is not None else 0
+    if doc.after:
+        y += 22 + sum(_lines(t, 13, 400, _TEXT_W) * 18.85
+                      for t in _plain(doc.after).split("\n") if t.strip())
+    return y + 19 <= _SLIP_ROOM
+
+
 def _legal_blocks(text: legal.Text) -> list[list[tuple[str, str]]]:
     """Die Bausteine in Gruppen, die zusammenbleiben: Titel + erster Absatz, dann je Absatz."""
     groups: list[list[tuple[str, str]]] = [[("intro", t)] for t in text.intro]
@@ -451,7 +631,7 @@ def _legal_chunks(text: legal.Text) -> list[list[tuple[str, str]]]:
     return pages
 
 
-def _legal_sheet(text: legal.Text, chunk: list[tuple[str, str]], *, sender: str,
+def _legal_sheet(text: legal.Text, chunk: list[tuple[str, str]], *, sender: str | list[str],
                  page: int, of: int) -> str:
     """Eine A4-Seite eines Rechtstexts oder verfassten Papiers (``Writing``) – der Kopf (``_head``),
     der Text, die Fusszeile."""

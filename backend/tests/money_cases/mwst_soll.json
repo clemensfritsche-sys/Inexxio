@@ -1,5 +1,5 @@
 {
-  "_lies_mich": "MWST-/Geld-Soll (Etappe E0, Bauplan docs/konzept/neubau/bauplan.md). Lesbar: mwst_soll.md. Gefahren von test_mwst_soll.py ueber EINE Funktion rechne(fall) (heute alt.py, ab E2 der neue Kern). Betraege als Text, Geld nie als float. Positionspreise NETTO, Betraege von Lieferantenrechnung und Saldo BRUTTO.",
+  "_lies_mich": "MWST-/Geld-Soll (Etappe E0, Bauplan docs/konzept/neubau/bauplan.md). Lesbar: mwst_soll.md. Gefahren von test_mwst_soll.py ueber EINE Funktion rechne(fall) (seit E2 der neue Kern, neu.py; die aelteren lieferantenrechnung_* noch alt.py, die Lieferantenrechnung wie gedruckt seit E6-1 Art lieferant). Betraege als Text, Geld nie als float. Positionspreise NETTO, Betraege von Lieferantenrechnung und Saldo BRUTTO.",
   "faelle": [
     {
       "id": "inland_gemischt",
@@ -75,7 +75,7 @@
       "soll": {
         "saetze_waehlbar": ["export"],
         "aufteilung": [
-          {"satz": "export", "prozent": "0.00", "netto": "960.00", "steuer": "0.00", "pflichtsatz": "Steuerfreie Ausfuhrlieferung"}
+          {"satz": "export", "prozent": "0.00", "netto": "960.00", "steuer": "0.00", "pflichtsatz": "Steuerfreie Ausfuhr (Art. 23 Abs. 2 MWSTG)"}
         ],
         "summe": {"netto": "960.00", "steuer": "0.00", "brutto": "960.00"},
         "papier": "Rechnung"
@@ -156,6 +156,105 @@
       }
     },
     {
+      "id": "proforma_zollwert",
+      "titel": "Zwei Muster ohne Preis nach DE – Proforma-Rechnung mit Wert fuer Zollzwecke",
+      "art": "zoll",
+      "recht": "T3 Nr. 34; Zollverordnung (Wert fuer Zollzwecke); E5b-2 A4/A5, D6",
+      "eingabe": {
+        "lieferland": "DE",
+        "incoterm": "DAP",
+        "incoterm_ort": "Konstanz",
+        "positionen": [
+          {"text": "Muster", "preis": "0.00", "menge": "2", "zolltarif": "8431.10", "ursprung": "CH", "zollwert": "150.00"}
+        ]
+      },
+      "soll": {
+        "codes": ["export"],
+        "halt": null,
+        "papier": "Proforma-Rechnung",
+        "geldzeilen": [["export", "0.00", "0.00"]],
+        "wert_zoll": "300.00",
+        "zahlteil": false,
+        "ausfuhrnachweis": true
+      }
+    },
+    {
+      "id": "export_ohne_zolltarif",
+      "titel": "Ware nach DE ohne Zolltarifnummer – Halt am Feld",
+      "art": "zoll",
+      "recht": "E5b-2 A2 (Zollanmeldung braucht die Tarifnummer)",
+      "eingabe": {
+        "lieferland": "DE",
+        "incoterm": "DAP",
+        "incoterm_ort": "Konstanz",
+        "positionen": [
+          {"preis": "1000.00", "menge": "1", "ursprung": "CH"}
+        ]
+      },
+      "soll": {
+        "codes": ["export"],
+        "halt": "lines.0.hs_code",
+        "satz": "Position 1 «Ware»: Zolltarifnummer fehlt – 6 bis 8 Ziffern, z. B. 8306.29."
+      }
+    },
+    {
+      "id": "export_ohne_ursprung",
+      "titel": "Ware nach DE mit Zolltarif, ohne Ursprung – Halt am Feld",
+      "art": "zoll",
+      "recht": "E5b-2 A2 (Ursprung ohne Vorbelegung, D7)",
+      "eingabe": {
+        "lieferland": "DE",
+        "incoterm": "DAP",
+        "incoterm_ort": "Konstanz",
+        "positionen": [
+          {"preis": "1000.00", "menge": "1", "zolltarif": "8426.19"}
+        ]
+      },
+      "soll": {
+        "codes": ["export"],
+        "halt": "lines.0.origin",
+        "satz": "Position 1 «Ware»: Ursprung fehlt – das Land, in dem die Ware hergestellt ist (ISO-2, z. B. CH)."
+      }
+    },
+    {
+      "id": "export_ohne_lieferbedingung",
+      "titel": "Ware nach DE, Zollangaben da, ohne Incoterm – Halt am Feld",
+      "art": "zoll",
+      "recht": "E5b-2 A3 (Lieferbedingung mit Ort fuer Spediteur und Zoll)",
+      "eingabe": {
+        "lieferland": "DE",
+        "positionen": [
+          {"preis": "1000.00", "menge": "1", "zolltarif": "8426.19", "ursprung": "CH"}
+        ]
+      },
+      "soll": {
+        "codes": ["export"],
+        "halt": "incoterm",
+        "satz": "Mit Ausfuhr braucht das Papier eine Lieferbedingung mit Ort (z. B. DAP Konstanz) – Spediteur und Zoll lesen sie."
+      }
+    },
+    {
+      "id": "inland_ohne_zollangaben",
+      "titel": "Ware in der Schweiz ohne Zolltarif – keine Frage, kein Halt",
+      "art": "zoll",
+      "recht": "E5b-2 A2 (Zollangaben nur mit Ausfuhr)",
+      "eingabe": {
+        "lieferland": "CH",
+        "positionen": [
+          {"preis": "1000.00", "menge": "1"}
+        ]
+      },
+      "soll": {
+        "codes": ["normal"],
+        "halt": null,
+        "papier": "Rechnung",
+        "geldzeilen": [["normal", "1000.00", "81.00"]],
+        "wert_zoll": null,
+        "zahlteil": true,
+        "ausfuhrnachweis": false
+      }
+    },
+    {
       "id": "fremdwaehrung_eur",
       "titel": "Export in Euro – gerechnet in der Waehrung des Belegs",
       "art": "rechnung",
@@ -168,7 +267,7 @@
       "soll": {
         "saetze_waehlbar": ["export"],
         "aufteilung": [
-          {"satz": "export", "prozent": "0.00", "netto": "899.85", "steuer": "0.00", "pflichtsatz": "Steuerfreie Ausfuhrlieferung"}
+          {"satz": "export", "prozent": "0.00", "netto": "899.85", "steuer": "0.00", "pflichtsatz": "Steuerfreie Ausfuhr (Art. 23 Abs. 2 MWSTG)"}
         ],
         "summe": {"netto": "899.85", "steuer": "0.00", "brutto": "899.85"},
         "papier": "Rechnung"
@@ -351,12 +450,12 @@
         "gutgeschrieben": "1037.76",
         "offen": "-500.00",
         "zustand": "overpaid",
-        "nach_erstattung": {"offen": "0.00", "zustand": "void"}
+        "nach_erstattung": {"offen": "0.00", "zustand": "settled"}
       }
     },
     {
       "id": "gutschrift_rest_je_satz",
-      "titel": "Storno nach einer Teilgutschrift: nur der Rest, je Satz",
+      "titel": "Storno nach einer Teilgutschrift: nur der Rest, je Satz – die fruehere gehoert zum Beleg",
       "art": "gutschrift",
       "recht": "Gutschriften und Storno zusammen nie mehr als die Rechnung, je Satz",
       "eingabe": {
@@ -375,14 +474,14 @@
           {"satz": "reduced", "prozent": "2.60", "netto": "100.00", "steuer": "2.60", "pflichtsatz": null}
         ],
         "gutgeschrieben": "264.75",
-        "offen": "54.05",
-        "zustand": "partial",
-        "nach_erstattung": {"offen": "54.05", "zustand": "partial"}
+        "offen": "0.00",
+        "zustand": "settled",
+        "nach_erstattung": {"offen": "0.00", "zustand": "settled"}
       }
     },
     {
       "id": "gutschrift_nie_unter_null",
-      "titel": "Ein Satz, den Gutschriften schon ganz minderten, bleibt bei null",
+      "titel": "Eine Gutschrift ueber mehr als die Rechnung wird abgewiesen – nie unter null",
       "art": "gutschrift",
       "recht": "Gutschrift nie mehr als die Rechnung",
       "eingabe": {
@@ -393,13 +492,132 @@
       },
       "soll": {
         "rechnung": "102.60",
-        "aufteilung": [
-          {"satz": "reduced", "prozent": "2.60", "netto": "0.00", "steuer": "0.00", "pflichtsatz": null}
+        "abgewiesen": "CHF 150.00 netto zu «Reduziert» ist mehr, als die Rechnung noch hergibt. Gutschreibbar sind noch CHF 100.00 netto zu 2.6 % (102.60 brutto)."
+      }
+    },
+    {
+      "id": "gutschrift_teil_position",
+      "titel": "Gutschrift an einer Position: Menge 1 von 3",
+      "art": "gutschrift_position",
+      "recht": "Berichtigung mit Gutschrift (MWSTG Art. 41), Satz der Rechnung",
+      "eingabe": {
+        "waehrung": "CHF",
+        "positionen": [
+          {"text": "Kran", "preis": "320.00", "menge": 3, "satz": "normal"},
+          {"text": "Seil", "preis": "45.50", "menge": 2, "satz": "reduced"}
         ],
-        "gutgeschrieben": "0.00",
-        "offen": "102.60",
-        "zustand": "open",
-        "nach_erstattung": {"offen": "102.60", "zustand": "open"}
+        "gutschriften": [[{"position": 1, "menge": 1}]]
+      },
+      "soll": {
+        "rechnung": "1131.13",
+        "gutschriften": [
+          {"aufteilung": [
+            {"satz": "normal", "prozent": "8.10", "netto": "320.00", "steuer": "25.92", "pflichtsatz": null}
+          ], "gutgeschrieben": "345.92"}
+        ],
+        "offen": "785.21",
+        "zustand": "partial"
+      }
+    },
+    {
+      "id": "gutschrift_rundung_rest",
+      "titel": "Zwei Gutschriften je ein Stueck: die zweite nimmt den Rundungsrest der Steuer",
+      "art": "gutschrift_position",
+      "recht": "Steuer je Satz nie mehr als die Rechnung; erreicht das Netto den Rest, ist die Steuer genau der Rest",
+      "eingabe": {
+        "waehrung": "CHF",
+        "positionen": [{"text": "Schraube", "preis": "0.55", "menge": 2, "satz": "normal"}],
+        "gutschriften": [[{"position": 1, "menge": 1}], [{"position": 1, "menge": 1}]]
+      },
+      "soll": {
+        "rechnung": "1.19",
+        "gutschriften": [
+          {"aufteilung": [
+            {"satz": "normal", "prozent": "8.10", "netto": "0.55", "steuer": "0.04", "pflichtsatz": null}
+          ], "gutgeschrieben": "0.59"},
+          {"aufteilung": [
+            {"satz": "normal", "prozent": "8.10", "netto": "0.55", "steuer": "0.05", "pflichtsatz": null}
+          ], "gutgeschrieben": "0.60"}
+        ],
+        "offen": "0.00",
+        "zustand": "settled"
+      }
+    },
+    {
+      "id": "gutschrift_nie_mehr",
+      "titel": "Mehr als der Rest einer Position wird abgewiesen, der Satz nennt den Rest",
+      "art": "gutschrift_position",
+      "recht": "Gutschriften zusammen nie mehr als die Rechnung",
+      "eingabe": {
+        "waehrung": "CHF",
+        "positionen": [
+          {"text": "Kran", "preis": "320.00", "menge": 3, "satz": "normal"},
+          {"text": "Seil", "preis": "45.50", "menge": 2, "satz": "reduced"}
+        ],
+        "gutschriften": [[{"position": 1, "menge": 1}], [{"position": 1, "menge": 3}]]
+      },
+      "soll": {
+        "rechnung": "1131.13",
+        "gutschriften": [
+          {"aufteilung": [
+            {"satz": "normal", "prozent": "8.10", "netto": "320.00", "steuer": "25.92", "pflichtsatz": null}
+          ], "gutgeschrieben": "345.92"},
+          {"abgewiesen": "Position 1 «Kran»: gutschreibbar sind noch 2 Stk, 640.00 netto zu 8.1 %."}
+        ],
+        "offen": "785.21",
+        "zustand": "partial"
+      }
+    },
+    {
+      "id": "storno_nach_anzahlung",
+      "titel": "Storno nach bezahlter Anzahlung 30 %, mit Stornogebuehr 500.00",
+      "art": "storno",
+      "recht": "Gutschrift ueber die Anzahlung (MWSTG Art. 41), die Gebuehr ein eigenes Entgelt (Art. 24); zu viel Bezahltes geht zurueck",
+      "eingabe": {
+        "waehrung": "CHF",
+        "positionen": [{"preis": "10000.00", "menge": 1, "satz": "normal"}],
+        "anzahlung_prozent": "30",
+        "geld": [["payment", "3243.00"]],
+        "gebuehr": [{"preis": "500.00", "menge": 1, "satz": "normal"}]
+      },
+      "soll": {
+        "anzahlung": "3243.00",
+        "gutschrift": [
+          {"satz": "normal", "prozent": "8.10", "netto": "3000.00", "steuer": "243.00", "pflichtsatz": null}
+        ],
+        "gebuehr": [
+          {"satz": "normal", "prozent": "8.10", "netto": "500.00", "steuer": "40.50", "pflichtsatz": null}
+        ],
+        "gebuehr_brutto": "540.50",
+        "offen": "-2702.50",
+        "zustand": "overpaid",
+        "nach_rueckzahlung": {"offen": "0.00", "zustand": "settled"}
+      }
+    },
+    {
+      "id": "storno_schadenersatz",
+      "titel": "Storno nach bezahlter Anzahlung 30 %, Stornogebuehr 500.00 als Schadenersatz",
+      "art": "storno",
+      "recht": "Annullierungsentschaedigung nach AGB Ziff. 12.2 ist kein Entgelt (MWSTG Art. 18 Abs. 2 Bst. i, MWST-Info 04 Ziff. 3.8): keine Steuer, keine Zeile MWST, kein Vermerk (Gremium 20.12.2026)",
+      "eingabe": {
+        "waehrung": "CHF",
+        "positionen": [{"preis": "10000.00", "menge": 1, "satz": "normal"}],
+        "anzahlung_prozent": "30",
+        "geld": [["payment", "3243.00"]],
+        "gebuehr": [{"preis": "500.00", "menge": 1, "satz": "damages"}]
+      },
+      "soll": {
+        "anzahlung": "3243.00",
+        "gutschrift": [
+          {"satz": "normal", "prozent": "8.10", "netto": "3000.00", "steuer": "243.00", "pflichtsatz": null}
+        ],
+        "gebuehr": [
+          {"satz": "damages", "prozent": "0.00", "netto": "500.00", "steuer": "0.00", "pflichtsatz": null}
+        ],
+        "gebuehr_brutto": "500.00",
+        "offen": "-2743.00",
+        "zustand": "overpaid",
+        "nach_rueckzahlung": {"offen": "0.00", "zustand": "settled"}
       }
     },
     {
@@ -417,7 +635,7 @@
     },
     {
       "id": "mahnung_zweite_stufe",
-      "titel": "Erinnerung vor 3 Tagen gesendet – die 2. Mahnung erst zehn Tage danach",
+      "titel": "Erinnerung vor 3 Tagen gesendet (Frist in 7 Tagen) – die 2. Mahnung ab dem Tag nach der Frist",
       "art": "mahnung",
       "recht": "wie oben",
       "eingabe": {
@@ -426,7 +644,7 @@
         "geld": [],
         "faellig_vor_tagen": 20, "gemahnt_vor_tagen": [3]
       },
-      "soll": {"zustand": "overdue", "naechste": {"stufe": 2, "wort": "2. Mahnung", "ab_in_tagen": 7}, "betrag_im_satz": "1037.76"}
+      "soll": {"zustand": "overdue", "naechste": {"stufe": 2, "wort": "2. Mahnung", "ab_in_tagen": 8}, "betrag_im_satz": "1037.76"}
     },
     {
       "id": "mahnung_nach_der_letzten",
@@ -466,6 +684,617 @@
         "faellig_vor_tagen": 40, "gemahnt_vor_tagen": []
       },
       "soll": {"zustand": "overdue", "naechste": null, "betrag_im_satz": "1037.76"}
+    },
+    {
+      "id": "ort_ware_inland",
+      "titel": "Ware an eine Lieferadresse in der Schweiz – Inland",
+      "art": "ort_der_leistung",
+      "recht": "MWSTG Art. 7 Abs. 1",
+      "eingabe": {"positionen": [{"art": "goods"}], "lieferland": "CH", "firma": true},
+      "soll": {"codes": [["normal", "reduced", "lodging"]], "halt": null, "registrierung": false, "vermerke": []}
+    },
+    {
+      "id": "ort_ware_liechtenstein",
+      "titel": "Ware nach Liechtenstein – Inland",
+      "art": "ort_der_leistung",
+      "recht": "MWSTG Art. 3 Bst. a (Inland mit LI)",
+      "eingabe": {"positionen": [{"art": "goods"}], "lieferland": "LI", "firma": true},
+      "soll": {"codes": [["normal", "reduced", "lodging"]], "halt": null, "registrierung": false, "vermerke": []}
+    },
+    {
+      "id": "ort_ware_buesingen",
+      "titel": "Ware nach Büsingen (PLZ 78266) – Inland",
+      "art": "ort_der_leistung",
+      "recht": "MWSTG Art. 3 Bst. a (Büsingen)",
+      "eingabe": {"positionen": [{"art": "goods"}], "lieferland": "DE", "lieferplz": "78266", "firma": false},
+      "soll": {"codes": [["normal", "reduced", "lodging"]], "halt": null, "registrierung": false, "vermerke": []}
+    },
+    {
+      "id": "ort_ware_export_dap",
+      "titel": "Ware nach DE, DAP – Ausfuhr, fest",
+      "art": "ort_der_leistung",
+      "recht": "MWSTG Art. 23 Abs. 2 Ziff. 1; Ausfuhrnachweis Pflicht",
+      "eingabe": {"positionen": [{"art": "goods"}], "lieferland": "DE", "lieferplz": "78462", "firma": true, "uid": "DE123456789", "incoterm": "DAP"},
+      "soll": {"codes": [["export"]], "halt": null, "registrierung": false, "vermerke": []}
+    },
+    {
+      "id": "ort_ware_export_privat",
+      "titel": "Ware an eine Privatperson in DE, ohne DDP – Ausfuhr",
+      "art": "ort_der_leistung",
+      "recht": "MWSTG Art. 23 Abs. 2 Ziff. 1",
+      "eingabe": {"positionen": [{"art": "goods"}], "lieferland": "DE", "firma": false},
+      "soll": {"codes": [["export"]], "halt": null, "registrierung": false, "vermerke": []}
+    },
+    {
+      "id": "ort_ware_ddp_de",
+      "titel": "Ware nach DE mit DDP – Halt «Registrierung DE/AT nötig» (DAP statt DDP)",
+      "art": "ort_der_leistung",
+      "recht": "Inhaber H3; INEXXIO wäre Einführerin (EUSt)",
+      "eingabe": {"positionen": [{"art": "goods"}], "lieferland": "DE", "firma": true, "uid": "DE123456789", "incoterm": "DDP"},
+      "soll": {"codes": [["export"]], "halt": "incoterm", "registrierung": true, "vermerke": []}
+    },
+    {
+      "id": "ort_ware_ddp_at",
+      "titel": "Ware nach AT mit DDP – Halt",
+      "art": "ort_der_leistung",
+      "recht": "Inhaber H3",
+      "eingabe": {"positionen": [{"art": "goods"}], "lieferland": "AT", "firma": true, "uid": "ATU12345678", "incoterm": "DDP"},
+      "soll": {"codes": [["export"]], "halt": "incoterm", "registrierung": true, "vermerke": []}
+    },
+    {
+      "id": "ort_ware_ddp_fr",
+      "titel": "Ware nach FR mit DDP – Ausfuhr, kein Halt (nur DE/AT)",
+      "art": "ort_der_leistung",
+      "recht": "Inhaber H3 nennt DE/AT",
+      "eingabe": {"positionen": [{"art": "goods"}], "lieferland": "FR", "firma": true, "incoterm": "DDP"},
+      "soll": {"codes": [["export"]], "halt": null, "registrierung": false, "vermerke": []}
+    },
+    {
+      "id": "ort_arbeit_bei_inexxio_ch",
+      "titel": "Arbeit bei INEXXIO, bleibt in der Schweiz – Inland",
+      "art": "ort_der_leistung",
+      "recht": "MWSTG Art. 7 Abs. 1",
+      "eingabe": {"positionen": [{"art": "work", "ort": "workshop"}], "lieferland": "CH", "firma": true},
+      "soll": {"codes": [["normal", "reduced", "lodging"]], "halt": null, "registrierung": false, "vermerke": []}
+    },
+    {
+      "id": "ort_arbeit_bei_inexxio_ausgefuehrt",
+      "titel": "Arbeit bei INEXXIO, danach direkt ausgeführt – Ausfuhr",
+      "art": "ort_der_leistung",
+      "recht": "MWSTG Art. 23 Abs. 2 Ziff. 1; 48-h-Regel (MWST-Info 04 Ziff. 8.2.2.3)",
+      "eingabe": {"positionen": [{"art": "work", "ort": "workshop"}], "lieferland": "DE", "firma": true, "uid": "DE123456789"},
+      "soll": {"codes": [["export"]], "halt": null, "registrierung": false, "vermerke": []}
+    },
+    {
+      "id": "ort_montage_ch",
+      "titel": "Ware mit Montage beim Kunden in der Schweiz – Inland",
+      "art": "ort_der_leistung",
+      "recht": "MWSTG Art. 7 Abs. 1",
+      "eingabe": {"positionen": [{"art": "goods"}, {"art": "work", "ort": "site"}], "lieferland": "CH", "firma": true},
+      "soll": {"codes": [["normal", "reduced", "lodging"], ["normal", "reduced", "lodging"]], "halt": null, "registrierung": false, "vermerke": []}
+    },
+    {
+      "id": "ort_montage_de_ohne_wahl",
+      "titel": "Ware mit Montage beim Kunden in DE, Montage nicht gewählt – Pflichtwahl",
+      "art": "ort_der_leistung",
+      "recht": "MWST-Info 06 Ziff. 2.3, 3.1, 3.3",
+      "eingabe": {"positionen": [{"art": "goods"}, {"art": "work", "ort": "site"}], "lieferland": "DE", "firma": true, "uid": "DE123456789"},
+      "soll": {"codes": [["export"], ["export"]], "halt": "assembly", "registrierung": false, "vermerke": []}
+    },
+    {
+      "id": "ort_montage_de_aufstellen",
+      "titel": "Montage DE «nur aufstellen, anschliessen, Probelauf» – Ausfuhr für den ganzen Auftrag",
+      "art": "ort_der_leistung",
+      "recht": "MWST-Info 06 Ziff. 3.1",
+      "eingabe": {"positionen": [{"art": "goods"}, {"art": "work", "ort": "site"}], "lieferland": "DE", "firma": true, "uid": "DE123456789", "montage": "attach"},
+      "soll": {"codes": [["export"], ["export"]], "halt": null, "registrierung": false, "vermerke": []}
+    },
+    {
+      "id": "ort_montage_de_einbau_firma",
+      "titel": "Montage DE «eingebaut, angepasst oder Abnahme vor Ort», Unternehmer – Lieferung im Ausland",
+      "art": "ort_der_leistung",
+      "recht": "MWSTG Art. 7 Abs. 1 Bst. a; § 13b UStG",
+      "eingabe": {"positionen": [{"art": "goods"}, {"art": "work", "ort": "site"}], "lieferland": "DE", "firma": true, "uid": "DE123456789", "montage": "install"},
+      "soll": {"codes": [["abroad"], ["abroad"]], "halt": null, "registrierung": false, "vermerke": ["Steuerschuldnerschaft des Leistungsempfängers"]}
+    },
+    {
+      "id": "ort_montage_de_einbau_privat",
+      "titel": "Montage DE mit Einbau, Privatkunde – Halt «Registrierung DE/AT nötig»",
+      "art": "ort_der_leistung",
+      "recht": "Inhaber H3",
+      "eingabe": {"positionen": [{"art": "goods"}, {"art": "work", "ort": "site"}], "lieferland": "DE", "firma": false, "montage": "install"},
+      "soll": {"codes": [["abroad"], ["abroad"]], "halt": "business", "registrierung": true, "vermerke": []}
+    },
+    {
+      "id": "ort_pruefung_vor_ort_de_firma",
+      "titel": "Kranprüfung vor Ort in DE, Unternehmer – Lieferung im Ausland",
+      "art": "ort_der_leistung",
+      "recht": "MWSTG Art. 7 Abs. 1 Bst. a; § 13b UStG",
+      "eingabe": {"positionen": [{"art": "work", "ort": "site"}], "lieferland": "DE", "firma": true, "uid": "DE123456789"},
+      "soll": {"codes": [["abroad"]], "halt": null, "registrierung": false, "vermerke": ["Steuerschuldnerschaft des Leistungsempfängers"]}
+    },
+    {
+      "id": "ort_arbeit_vor_ort_at_privat",
+      "titel": "Arbeit beim Kunden in AT, Privatkunde – Halt",
+      "art": "ort_der_leistung",
+      "recht": "Inhaber H3",
+      "eingabe": {"positionen": [{"art": "work", "ort": "site"}], "lieferland": "AT", "firma": false},
+      "soll": {"codes": [["abroad"]], "halt": "business", "registrierung": true, "vermerke": []}
+    },
+    {
+      "id": "ort_arbeit_vor_ort_at_ohne_uid",
+      "titel": "Arbeit beim Kunden in AT, Unternehmer ohne UID – Halt",
+      "art": "ort_der_leistung",
+      "recht": "§ 11 Abs. 1a UStG AT",
+      "eingabe": {"positionen": [{"art": "work", "ort": "site"}], "lieferland": "AT", "firma": true},
+      "soll": {"codes": [["abroad"]], "halt": "uid", "registrierung": false, "vermerke": ["Steuerschuldnerschaft des Leistungsempfängers"]}
+    },
+    {
+      "id": "ort_arbeit_vor_ort_at_firma",
+      "titel": "Arbeit beim Kunden in AT, Unternehmer mit UID – Lieferung im Ausland",
+      "art": "ort_der_leistung",
+      "recht": "§ 19 Abs. 1 UStG AT",
+      "eingabe": {"positionen": [{"art": "work", "ort": "site"}], "lieferland": "AT", "firma": true, "uid": "ATU12345678"},
+      "soll": {"codes": [["abroad"]], "halt": null, "registrierung": false, "vermerke": ["Steuerschuldnerschaft des Leistungsempfängers"]}
+    },
+    {
+      "id": "ort_dienstleistung_ch",
+      "titel": "Dienstleistung, Empfänger in der Schweiz – Inland",
+      "art": "ort_der_leistung",
+      "recht": "MWSTG Art. 8 Abs. 1",
+      "eingabe": {"positionen": [{"art": "service"}], "lieferland": "DE", "sitzland": "CH", "firma": true},
+      "soll": {"codes": [["normal", "reduced", "lodging"]], "halt": null, "registrierung": false, "vermerke": []}
+    },
+    {
+      "id": "ort_dienstleistung_de_firma",
+      "titel": "Dienstleistung an ein Unternehmen in DE – Reverse Charge",
+      "art": "ort_der_leistung",
+      "recht": "MWSTG Art. 8 Abs. 1",
+      "eingabe": {"positionen": [{"art": "service"}], "lieferland": "DE", "firma": true, "uid": "DE123456789"},
+      "soll": {"codes": [["reverse"]], "halt": null, "registrierung": false, "vermerke": []}
+    },
+    {
+      "id": "ort_dienstleistung_de_privat",
+      "titel": "Dienstleistung an eine Privatperson in DE – nicht im Inland steuerbar",
+      "art": "ort_der_leistung",
+      "recht": "MWSTG Art. 8 Abs. 1",
+      "eingabe": {"positionen": [{"art": "service"}], "lieferland": "DE", "firma": false},
+      "soll": {"codes": [["outside"]], "halt": null, "registrierung": false, "vermerke": []}
+    },
+    {
+      "id": "ort_dienstleistung_at_ohne_uid",
+      "titel": "Dienstleistung an ein Unternehmen in AT ohne UID – Halt",
+      "art": "ort_der_leistung",
+      "recht": "§ 11 Abs. 1a UStG AT",
+      "eingabe": {"positionen": [{"art": "service"}], "lieferland": "AT", "firma": true},
+      "soll": {"codes": [["reverse"]], "halt": "uid", "registrierung": false, "vermerke": []}
+    },
+    {
+      "id": "ort_spesen_folgen_der_hauptleistung",
+      "titel": "Prüfung vor Ort in DE mit Reise als Arbeit beim Kunden – alles Lieferung im Ausland",
+      "art": "ort_der_leistung",
+      "recht": "MWSTG Art. 19 Abs. 4 (Nebenleistung teilt das Los der Hauptleistung)",
+      "eingabe": {"positionen": [{"art": "work", "ort": "site"}, {"art": "work", "ort": "site"}], "lieferland": "DE", "firma": true, "uid": "DE123456789"},
+      "soll": {"codes": [["abroad"], ["abroad"]], "halt": null, "registrierung": false, "vermerke": ["Steuerschuldnerschaft des Leistungsempfängers"]}
+    },
+    {
+      "id": "ort_arbeit_inland_ohne_ort",
+      "titel": "Arbeit ohne Ort, Lieferadresse und Sitz in der Schweiz – Inland, keine Frage",
+      "art": "ort_der_leistung",
+      "recht": "MWSTG Art. 7 Abs. 1, Art. 8 Abs. 1 (im Inland ergeben alle Arbeiten dieselben Codes; R1 Korrekturen)",
+      "eingabe": {"positionen": [{"art": "work"}], "lieferland": "CH", "firma": true},
+      "soll": {"codes": [["normal", "reduced", "lodging"]], "halt": null, "registrierung": false, "vermerke": []}
+    },
+    {
+      "id": "ort_arbeit_ausland_ohne_ort_haelt",
+      "titel": "Arbeit ohne Ort, Lieferadresse in DE – Halt «Wo und woran?» am Feld der Position",
+      "art": "ort_der_leistung",
+      "recht": "MWSTG Art. 7 / Art. 8 (Lieferung oder Dienstleistung entscheidet den Ort; R1 Korrekturen)",
+      "eingabe": {"positionen": [{"art": "work"}], "lieferland": "DE", "firma": true, "uid": "DE123456789"},
+      "soll": {"codes": [["export"]], "halt": "lines.0.work_place", "registrierung": false, "vermerke": []}
+    },
+    {
+      "id": "ort_sitz_ausland_lieferung_ch",
+      "titel": "Firma in DE, Lieferadresse CH: Arbeit Inland, Planung Reverse Charge – die Frage wird gestellt",
+      "art": "ort_der_leistung",
+      "recht": "MWSTG Art. 7 Abs. 1, Art. 8 Abs. 1 (R1 Korrekturen)",
+      "eingabe": {"positionen": [{"art": "work", "ort": "workshop"}, {"art": "service"}, {"art": "work"}], "lieferland": "CH", "sitzland": "DE", "firma": true, "uid": "DE123456789"},
+      "soll": {"codes": [["normal", "reduced", "lodging"], ["reverse"], ["normal", "reduced", "lodging"]], "halt": "lines.2.work_place", "registrierung": false, "vermerke": []}
+    },
+    {
+      "id": "kurs_export_eur",
+      "titel": "Ware nach DE in EUR, 3 × 299.95, Kurs März 0.94000",
+      "art": "kurs",
+      "recht": "Steuerfreie Ausfuhr (MWSTG Art. 23 Abs. 2); Fremdwährung zum ESTV-Monatsmittel umgerechnet (MWSTG Art. 54 Abs. 2, MWST-Info 16) – E5b-1, Bau-Soll e5b-e6 §2",
+      "eingabe": {
+        "vorgang": "rechnung",
+        "waehrung": "EUR",
+        "kurs": "0.94000",
+        "ort": {
+          "lieferland": "DE",
+          "sitzland": "DE",
+          "firma": true
+        },
+        "positionen": [
+          {
+            "menge": 3,
+            "preis": "299.95"
+          }
+        ]
+      },
+      "soll": {
+        "zeilen": [
+          {
+            "satz": "export",
+            "netto": "899.85",
+            "steuer": "0.00",
+            "netto_chf": "845.86",
+            "steuer_chf": "0.00",
+            "pflichtsatz": "Steuerfreie Ausfuhr (Art. 23 Abs. 2 MWSTG)"
+          }
+        ],
+        "papier": [
+          "Kurs 0.94000 CHF/EUR | ESTV-Monatsmittel 03.2027"
+        ]
+      }
+    },
+    {
+      "id": "kurs_eur_mit_mwst",
+      "titel": "Ware in der Schweiz, Beleg in EUR gewählt, 1 × 1000.00 zu 8.1 %, Kurs 0.94000",
+      "art": "kurs",
+      "recht": "Steuer in CHF auf dem Papier (MWSTG Art. 26 Abs. 2 Bst. f, Art. 54 Abs. 2) – E5b-1, Bau-Soll e5b-e6 §2",
+      "eingabe": {
+        "vorgang": "rechnung",
+        "waehrung": "EUR",
+        "kurs": "0.94000",
+        "positionen": [
+          {
+            "menge": 1,
+            "preis": "1000.00",
+            "satz": "normal"
+          }
+        ]
+      },
+      "soll": {
+        "zeilen": [
+          {
+            "satz": "normal",
+            "netto": "1000.00",
+            "steuer": "81.00",
+            "netto_chf": "940.00",
+            "steuer_chf": "76.14",
+            "pflichtsatz": null
+          }
+        ],
+        "papier": [
+          "Kurs 0.94000 CHF/EUR | ESTV-Monatsmittel 03.2027",
+          "MWST 8.1 % in CHF 76.14"
+        ]
+      }
+    },
+    {
+      "id": "kurs_rundung",
+      "titel": "Steuer 12.35 EUR zum Kurs 0.93456 – kaufmännisch gerundet",
+      "art": "kurs",
+      "recht": "12.35 × 0.93456 = 11.541816 → 11.54 (ROUND_HALF_UP) – E5b-1, Bau-Soll e5b-e6 §2",
+      "eingabe": {
+        "vorgang": "betrag",
+        "betrag": "12.35",
+        "kurs": "0.93456"
+      },
+      "soll": {
+        "chf": "11.54"
+      }
+    },
+    {
+      "id": "kurs_gutschrift_rechnung",
+      "titel": "Gutschrift im April (Kurs 0.93000) über 500.00 netto zu einer Rechnung vom März (0.94000)",
+      "art": "kurs",
+      "recht": "Die Entgeltsminderung mindert die Steuer der Rechnung – zu deren Kurs (W4) – E5b-1, Bau-Soll e5b-e6 §2",
+      "eingabe": {
+        "vorgang": "gutschrift",
+        "waehrung": "EUR",
+        "kurs_rechnung": "0.94000",
+        "kurs_gutschrift": "0.93000",
+        "positionen": [
+          {
+            "menge": 1,
+            "preis": "500.00",
+            "satz": "normal"
+          }
+        ]
+      },
+      "soll": {
+        "zeilen": [
+          {
+            "satz": "normal",
+            "netto": "500.00",
+            "steuer": "40.50",
+            "netto_chf": "470.00",
+            "steuer_chf": "38.07",
+            "pflichtsatz": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "kurs_zahlung_bank",
+      "titel": "Rechnung 899.85 EUR, bezahlt 899.85 EUR, gutgeschrieben CHF 838.12",
+      "art": "kurs",
+      "recht": "Die Zahlung zum Betrag der Bank (W6); keine Kursdifferenz – E5b-1, Bau-Soll e5b-e6 §2",
+      "eingabe": {
+        "vorgang": "zahlung",
+        "waehrung": "EUR",
+        "positionen": [
+          {
+            "menge": 1,
+            "preis": "832.42",
+            "satz": "normal"
+          }
+        ],
+        "zahlung": "899.85",
+        "zahlung_chf": "838.12"
+      },
+      "soll": {
+        "rechnung": "899.85",
+        "offen": "0.00",
+        "zustand": "settled",
+        "kurs": "0.931400",
+        "quelle": "Bank",
+        "chf_summe": "838.12"
+      }
+    },
+    {
+      "id": "kurs_fehlt",
+      "titel": "Rechnung in EUR am 3.5.2027, kein Kurs Mai",
+      "art": "kurs",
+      "recht": "Ohne Kurs kein Papier in Fremdwährung (W3a); eine Aufgabe für den Admin – E5b-1, Bau-Soll e5b-e6 §2",
+      "eingabe": {
+        "vorgang": "fehlt",
+        "waehrung": "EUR",
+        "datum": "2027-05-03"
+      },
+      "soll": {
+        "halt": "Kurs EUR Mai 2027 fehlt – der Admin trägt ihn ein (ESTV-Monatsmittel).",
+        "aufgabe": "money-rate:EUR:2027-05"
+      }
+    },
+    {
+      "id": "kurs_anzahlung_schluss",
+      "titel": "CH-Kunde in EUR, 10'000.00 netto; Anzahlung 30 % im Januar (0.95000), Schluss im März (0.94000)",
+      "art": "kurs",
+      "recht": "Jede Rechnung zu ihrem Kurs (W4); Σ Steuer in CHF 763.83 ≠ 810.00 × 0.94 – Treuhänder abnicken (TH7) – E5b-1, Bau-Soll e5b-e6 §2",
+      "eingabe": {
+        "vorgang": "anzahlung_schluss",
+        "waehrung": "EUR",
+        "anzahlung_prozent": "30",
+        "kurs_anzahlung": "0.95000",
+        "kurs_schluss": "0.94000",
+        "positionen": [
+          {
+            "menge": 1,
+            "preis": "10000.00",
+            "satz": "normal"
+          }
+        ]
+      },
+      "soll": {
+        "anzahlung": [
+          {
+            "satz": "normal",
+            "netto": "3000.00",
+            "steuer": "243.00",
+            "netto_chf": "2850.00",
+            "steuer_chf": "230.85",
+            "pflichtsatz": null
+          }
+        ],
+        "schluss": [
+          {
+            "satz": "normal",
+            "netto": "7000.00",
+            "steuer": "567.00",
+            "netto_chf": "6580.00",
+            "steuer_chf": "532.98",
+            "pflichtsatz": null
+          }
+        ],
+        "steuer_chf_summe": "763.83"
+      }
+    },
+    {
+      "id": "kurs_karte_online",
+      "titel": "Rechnung 500.00 EUR, online mit Karte, Kurs März 0.94000",
+      "art": "kurs",
+      "recht": "Der Zahlungsdienst nennt keinen Franken-Betrag – der Monatskurs (W10) – E5b-1, Bau-Soll e5b-e6 §2",
+      "eingabe": {
+        "vorgang": "karte",
+        "waehrung": "EUR",
+        "zahlung": "500.00",
+        "kurs": "0.94000",
+        "datum": "2027-03-12"
+      },
+      "soll": {
+        "kurs": "0.94000",
+        "quelle": "ESTV-Monatsmittel",
+        "chf": "470.00"
+      }
+    },
+    {
+      "id": "kurs_karte_ohne_kurs",
+      "titel": "Wie kurs_karte_online, aber ohne Kurs März – keine Karte",
+      "art": "kurs",
+      "recht": "Ohne Kurs des laufenden Monats kein «Mit Karte bezahlen» (W10) – E5b-1, Bau-Soll e5b-e6 §2",
+      "eingabe": {
+        "vorgang": "karte",
+        "waehrung": "EUR",
+        "zahlung": "500.00",
+        "kurs": null,
+        "datum": "2027-03-12"
+      },
+      "soll": {
+        "karte": "Kurs EUR März 2027 fehlt – der Admin trägt ihn ein (ESTV-Monatsmittel)."
+      }
+    },
+    {
+      "id": "lieferant_inland",
+      "titel": "Verzinkerei, 395.00 Kosten zu 8.1 %, gedruckt 32.00",
+      "art": "lieferant",
+      "recht": "Vorsteuer wie gedruckt (MWSTG Art. 28) – Bau-Soll e5b-e6 §4 (E6-1) L8",
+      "eingabe": {"land": "CH", "positionen": [{"menge": "1", "preis": "395.00", "satz": "normal"}], "steuer": {"normal": "32.00"}},
+      "soll": {"halt": null, "zeilen": [["normal", "395.00", "32.00"]], "hinweise": [], "offen": "427.00"}
+    },
+    {
+      "id": "lieferant_gedruckte_steuer_still",
+      "titel": "Gedruckt 32.05 statt 32.00 – innerhalb der Toleranz, kein Hinweis",
+      "art": "lieferant",
+      "recht": "Bau-Soll e5b-e6 §4 (E6-1) L9 (Toleranz 0.05)",
+      "eingabe": {"land": "CH", "positionen": [{"menge": "1", "preis": "395.00", "satz": "normal"}], "steuer": {"normal": "32.05"}},
+      "soll": {"halt": null, "zeilen": [["normal", "395.00", "32.05"]], "hinweise": [], "offen": "427.05"}
+    },
+    {
+      "id": "lieferant_gedruckte_steuer",
+      "titel": "Gedruckt 32.10 statt 32.00 – Hinweis, gebucht wie gedruckt",
+      "art": "lieferant",
+      "recht": "Bau-Soll e5b-e6 §4 (E6-1) L9",
+      "eingabe": {"land": "CH", "positionen": [{"menge": "1", "preis": "395.00", "satz": "normal"}], "steuer": {"normal": "32.10"}},
+      "soll": {"halt": null, "zeilen": [["normal", "395.00", "32.10"]], "hinweise": ["MWST Normalsatz 8.1 %: gedruckt 32.10, gerechnet 32.00 – weicht um 0.10 ab."], "offen": "427.10"}
+    },
+    {
+      "id": "lieferant_ohne_mwst",
+      "titel": "Lieferant unter der Umsatzgrenze, 300.00 ohne MWST",
+      "art": "lieferant",
+      "recht": "Bau-Soll e5b-e6 §4 (E6-1) L6",
+      "eingabe": {"land": "CH", "positionen": [{"menge": "1", "preis": "300.00", "satz": "none"}]},
+      "soll": {"halt": null, "zeilen": [["none", "300.00", "0.00"]], "hinweise": [], "offen": "300.00"}
+    },
+    {
+      "id": "lieferant_steuer_bei_none",
+      "titel": "Ohne MWST mit gedruckter Steuer 5.00 – abgewiesen am Feld",
+      "art": "lieferant",
+      "recht": "Bau-Soll e5b-e6 §4 (E6-1) L8",
+      "eingabe": {"land": "CH", "positionen": [{"menge": "1", "preis": "300.00", "satz": "none"}], "steuer": {"none": "5.00"}},
+      "soll": {"halt": "taxes.0.tax"}
+    },
+    {
+      "id": "lieferant_ausland_ware_eur",
+      "titel": "Stahl aus DE, 1'000.00 EUR Ware, Kurs März 0.94",
+      "art": "lieferant",
+      "recht": "Lieferant im Ausland stellt keine Schweizer MWST; Monatskurs des Rechnungsdatums (MWSTG Art. 54 Abs. 2) – Bau-Soll e5b-e6 §4 (E6-1) L6, L10",
+      "eingabe": {"land": "DE", "waehrung": "EUR", "kurs": "0.94", "positionen": [{"art": "goods", "menge": "1", "preis": "1000.00", "satz": "none"}]},
+      "soll": {"halt": null, "zeilen": [["none", "1000.00", "0.00"]], "hinweise": [], "offen": "1000.00", "chf": [["940.00", "0.00"]]}
+    },
+    {
+      "id": "lieferant_gutschrift",
+      "titel": "Gutschrift des Lieferanten −100.00 zu 8.1 % mit Grund",
+      "art": "lieferant",
+      "recht": "Bau-Soll e5b-e6 §4 (E6-1) L11",
+      "eingabe": {"land": "CH", "grund": "Rücksendung", "positionen": [{"menge": "1", "preis": "-100.00", "satz": "normal"}]},
+      "soll": {"halt": null, "zeilen": [["normal", "-100.00", "-8.10"]], "hinweise": [], "offen": "-108.10"}
+    },
+    {
+      "id": "lieferant_gutschrift_ohne_grund",
+      "titel": "Gutschrift des Lieferanten ohne Grund – abgewiesen",
+      "art": "lieferant",
+      "recht": "Bau-Soll e5b-e6 §4 (E6-1) L11",
+      "eingabe": {"land": "CH", "positionen": [{"menge": "1", "preis": "-100.00", "satz": "normal"}]},
+      "soll": {"halt": "reason"}
+    },
+    {
+      "id": "lieferant_zahlung_eur_chf",
+      "titel": "1'000.00 EUR bezahlt, die Bank belastet CHF 938.50",
+      "art": "lieferant",
+      "recht": "Die Zahlung zum Betrag der Bank (W6) – Bau-Soll e5b-e6 §4 (E6-1) L14",
+      "eingabe": {"land": "DE", "waehrung": "EUR", "kurs": "0.94", "positionen": [{"art": "goods", "menge": "1", "preis": "1000.00", "satz": "none"}], "zahlung": "1000.00", "zahlung_chf": "938.50"},
+      "soll": {"halt": null, "zeilen": [["none", "1000.00", "0.00"]], "hinweise": [], "offen": "1000.00", "chf": [["940.00", "0.00"]], "zahlung": {"kurs": "0.938500", "chf": "938.50"}}
+    },
+    {
+      "id": "lieferant_skonto",
+      "titel": "1'081.00 zu 8.1 %, bezahlt 1'059.38 (Skonto 2 %)",
+      "art": "lieferant",
+      "recht": "Entgeltsminderung mindert die Vorsteuer (MWSTG Art. 41) – Bau-Soll e5b-e6 §4 (E6-1) L15",
+      "eingabe": {"land": "CH", "positionen": [{"menge": "1", "preis": "1000.00", "satz": "normal"}], "bezahlt": "1059.38"},
+      "soll": {"halt": null, "zeilen": [["normal", "1000.00", "81.00"]], "hinweise": [], "offen": "1081.00", "ausbuchung": [["normal", "20.00", "1.62"]]}
+    },
+    {
+      "id": "einfuhr_hubwerk",
+      "titel": "Hubwerk aus DE: Verfügung mit Einfuhrsteuer 82.42, Spediteur Fracht 120.00 + 9.72 MWST",
+      "art": "einfuhr",
+      "recht": "Einfuhrsteuer als Vorsteuer nur mit der Veranlagungsverfügung auf INEXXIO als Importeurin (MWSTG Art. 28 Abs. 1 lit. c) – Bau-Soll e5b-e6 §4 (E6-2) L12",
+      "eingabe": {"einfuhrsteuer": "82.42", "positionen": [{"art": "landed", "menge": "1", "preis": "120.00", "satz": "normal"}], "steuer": {"normal": "9.72"}},
+      "soll": {"halt": null, "einfuhr": [["import", "0.00", "82.42"]], "offen": "212.14", "vorsteuer": "92.14"}
+    },
+    {
+      "id": "einfuhr_ohne_steuer",
+      "titel": "Verfügung ohne Einfuhrsteuer",
+      "art": "einfuhr",
+      "recht": "Eine Einfuhr ohne Steuer bucht man nicht – Bau-Soll e5b-e6 §4 (E6-2) L12",
+      "eingabe": {"einfuhrsteuer": "0", "positionen": [{"art": "landed", "menge": "1", "preis": "120.00", "satz": "normal"}]},
+      "soll": {"halt": "tax"}
+    },
+    {
+      "id": "einstand_hubwerk",
+      "titel": "Hubwerk 1'000.00 EUR (Kurs 0.94) + Fracht 120.00, Zoll 0",
+      "art": "einstand",
+      "recht": "Einstand = Netto CHF + Bezugskosten; Einfuhrsteuer ist Vorsteuer, nie im Einstand (Industriezoll seit 1.1.2024 aufgehoben) – Bau-Soll e5b-e6 §4 (E6-2) L14",
+      "eingabe": {"waren": [{"preis": "1000.00", "waehrung": "EUR", "kurs": "0.94"}], "bezugskosten": ["120.00", "0.00"]},
+      "soll": {"einstand": ["1060.00"], "summe": "1060.00", "hinweis": null}
+    },
+    {
+      "id": "einstand_verteilt",
+      "titel": "Ware A 600.00, Ware B 400.00, Fracht 50.00",
+      "art": "einstand",
+      "recht": "Bezugskosten nach Wert verteilt – Bau-Soll e5b-e6 §4 (E6-2) L14, D14",
+      "eingabe": {"waren": [{"preis": "600.00"}, {"preis": "400.00"}], "bezugskosten": ["50.00"]},
+      "soll": {"einstand": ["630.00", "420.00"], "summe": "1050.00", "hinweis": null}
+    },
+    {
+      "id": "einstand_drittel",
+      "titel": "3 × Ware je 100.00, Fracht 10.00",
+      "art": "einstand",
+      "recht": "Rest an die grösste, bei Gleichstand an die erste – kein Rappen verloren (I37) – Bau-Soll e5b-e6 §4 (E6-2) L14",
+      "eingabe": {"waren": [{"preis": "100.00"}, {"preis": "100.00"}, {"preis": "100.00"}], "bezugskosten": ["10.00"]},
+      "soll": {"einstand": ["103.34", "103.33", "103.33"], "summe": "310.00", "hinweis": null}
+    },
+    {
+      "id": "einstand_ohne_ware",
+      "titel": "Fracht 80.00 ohne Ware",
+      "art": "einstand",
+      "recht": "Bezugskosten ohne Ware gehen in keinen Einstand – Bau-Soll e5b-e6 §4 (E6-2) L14",
+      "eingabe": {"waren": [], "bezugskosten": ["80.00"]},
+      "soll": {"einstand": [], "summe": "0.00", "hinweis": "Bezugskosten ohne Ware – sie gehen in keinen Einstand."}
+    },
+    {
+      "id": "bezugsteuer_onshape",
+      "titel": "Onshape (US), 2'500.00 USD, Bezugsteuer, Kurs 0.88",
+      "art": "lieferant",
+      "recht": "Bezugsteuer auf Dienstleistungen aus dem Ausland (MWSTG Art. 45), abgeleitet, gleich hoch als Vorsteuer (Art. 28) – Bau-Soll e5b-e6 §4 (E6-2) L6, L13",
+      "eingabe": {"land": "US", "waehrung": "USD", "kurs": "0.88", "positionen": [{"art": "cost", "menge": "1", "preis": "2500.00", "satz": "acquisition"}]},
+      "soll": {"halt": null, "zeilen": [["acquisition", "2500.00", "0.00"]], "hinweise": [], "offen": "2500.00", "chf": [["2200.00", "0.00"]], "bezugsteuer": "178.20"}
+    },
+    {
+      "id": "bezugsteuer_gedruckt",
+      "titel": "Bezugsteuer mit gedruckter Steuer 8.10",
+      "art": "lieferant",
+      "recht": "Die Bezugsteuer wird nie gespeichert – eine Steuer daran ist ein Fehler (I36) – Bau-Soll e5b-e6 §4 (E6-2) L8, L13",
+      "eingabe": {"land": "US", "waehrung": "USD", "kurs": "0.88", "positionen": [{"art": "cost", "menge": "1", "preis": "100.00", "satz": "acquisition"}], "steuer": {"acquisition": "8.10"}},
+      "soll": {"halt": "taxes.0.tax"}
+    },
+    {
+      "id": "bezugskosten_an_gesellschaft",
+      "titel": "Bezugskosten an der Gesellschaft",
+      "art": "lieferant",
+      "recht": "Bezugskosten gehören in den Einstand einer Ware – nur am Auftrag – Bau-Soll e5b-e6 §4 (E6-2) L7",
+      "eingabe": {"land": "CH", "am_auftrag": false, "positionen": [{"art": "landed", "menge": "1", "preis": "50.00", "satz": "normal"}]},
+      "soll": {"halt": "lines.0.kind"}
+    },
+    {
+      "id": "ware_ausland_bezugsteuer",
+      "titel": "Ware aus DE mit Bezugsteuer",
+      "art": "lieferant",
+      "recht": "Ware aus dem Ausland trägt keine Bezugsteuer – die Einfuhrsteuer kommt mit der Verfügung – Bau-Soll e5b-e6 §4 (E6-2) L6",
+      "eingabe": {"land": "DE", "waehrung": "EUR", "kurs": "0.94", "positionen": [{"art": "goods", "menge": "1", "preis": "100.00", "satz": "acquisition"}]},
+      "soll": {"halt": "lines.0.tax_code"}
     }
   ]
 }

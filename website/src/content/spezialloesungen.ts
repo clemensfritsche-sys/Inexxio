@@ -147,7 +147,7 @@ export const specialBackground = t('spezialloesungen', {
  * alles aus den Fotos (heukran-bruecke, heukran-katze, heukran-greifer), nichts dazuerfunden.
  */
 export const specialCase = t('spezialloesungen', {
-  kicker: 'Aus der Praxis · Heukran nach Mass',
+  kicker: 'Aus der Praxis | Heukran nach Mass',
   title: 'Zwei Greifer. Ein Kran.',
   title2: 'Beide Futtergänge in einer Fahrt.',
   caption: 'Schafstall mit Mittelgang – die Kranbrücke reicht über die ganze Breite, je ein Greifer pro Seite.',

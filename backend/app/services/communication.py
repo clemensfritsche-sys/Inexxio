@@ -23,6 +23,7 @@ from sqlalchemy import func, text
 from sqlalchemy.orm import Session
 
 from ..domain import communication as dc
+from ..domain.words import joined
 from ..models import Document, Message, MessageParty, UserProfile
 from ..schemas.communication import ChannelOut, MessageIn, MessageOut, PersonRef
 from ..domain.policy import STAFF_ROLES
@@ -184,29 +185,34 @@ def create(db: Session, data: MessageIn, actor: UserProfile) -> Message:
     _assert_records(db, set(data.about))
     body = (data.body or "").strip()
     subject = dc.subject_line(data.subject)
-    if not subject and (body or not data.about):
+    if not subject and data.invoice is None and (body or not data.about):
         raise Invalid("Eine Nachricht braucht einen Betreff – er ist das "
                                         "Anliegen, zu dem sie gehört.")
     if not dc.channel(data.channel).outside:
         _assert_internal(db, roles)
     if data.delivery != "mail":
-        if data.documents:
+        if data.documents or data.invoice is not None:
             raise Invalid("Dokumente gehen in einer gewöhnlichen Mail hinaus – nicht in einem "
                           f"{dc.DELIVERIES[data.delivery]}.", field="documents")
         return _create_group(db, data, actor, subject, body)
     sender = actor.object_id
     if data.incoming:
         sender, roles = _incoming_call(data, roles, actor)
-    elif (body or data.documents) and dc.is_mail(data.channel) and policy.is_staff(actor):
+    elif (body or data.documents or data.invoice) and dc.is_mail(data.channel) \
+            and policy.is_staff(actor):
         _assert_mail(data, roles)
-    docs = _documents(db, data, actor, roles)
+    docs, papers = _documents(db, data, actor, roles)
+    if papers:                                # die Mail heisst wie ihr (erstes) Papier: «Rechnung 100000207»
+        subject = sending.paper_subject(papers[0])
     msg = Message(sender_object_id=sender, channel=data.channel, subject=subject, body=body,
                   at=_aware(data.at) if data.at else clock.utcnow(), created_by=actor.id,
                   inbound=data.incoming or not policy.is_staff(actor),
                   viewers=lock.clean(db, data.viewers, actor.object_id))
     if docs and msg.viewers is None:
         msg.viewers = sending.lock_of(docs)
-    write(db, msg, {**roles, "about": [*roles["about"], *(d.object_id for d in docs)]})
+    order = [data.invoice.order] if data.invoice is not None else []
+    write(db, msg, {**roles, "about": [*roles["about"], *order,
+                                       *(d.object_id for d in docs if d.object_id is not None)]})
     extra = _closed(sending.attach(db, msg, docs, roles) if docs else None, data)
     _hand_to_mailbox(db, msg, roles, extra=extra)
     return msg
@@ -221,8 +227,12 @@ def preview(db: Session, data: MessageIn, actor: UserProfile) -> str:
     from . import attachments
     sp = db.begin_nested()
     try:
-        with attachments.in_database():       # zurückgerollt: nichts in den Bucket
-            return create(db, data, actor).html or ""
+        token = sending.PREVIEW.set(True)    # eine Rechnung wird nur gezeigt, nie gestellt
+        try:
+            with attachments.in_database():   # zurückgerollt: nichts in den Bucket
+                return create(db, data, actor).html or ""
+        finally:
+            sending.PREVIEW.reset(token)
     finally:
         sp.rollback()
         db.expire_all()
@@ -239,16 +249,21 @@ def _closed(extra: Any, data: MessageIn) -> Any:
 
 
 def _documents(db: Session, data: MessageIn, actor: UserProfile,
-               roles: dict[str, list[int]]) -> list[Document]:
+               roles: dict[str, list[int]]) -> tuple[list[Document], list[Document]]:
     """►► **Was die Mail hinausträgt** (``services/sending``): die gewählten Dokumente. Nur eine
-    E-Mail von uns mit Empfänger trägt Dokumente. ◄◄"""
-    if not data.documents:
-        return []
+    E-Mail von uns mit Empfänger trägt Dokumente – und mit ``invoice`` die Papiere, die sie
+    stellt («Freigeben und senden»; in der Vorschau nur Papiere ohne Nummer). Gibt alle Dokumente und
+    davon die gestellten Papiere zurück. ◄◄"""
+    if not data.documents and data.invoice is None:
+        return [], []
     if not dc.is_mail(data.channel) or data.incoming or not policy.is_staff(actor):
-        raise Invalid("Dokumente gehen in einer E-Mail von uns hinaus.", field="documents")
+        raise Invalid("Dokumente gehen in einer E-Mail von uns hinaus.",
+                      field="documents" if data.documents else "invoice")
     docs = sending.documents_of(db, data.documents, actor)
-    sending.assert_send(db, actor, docs, roles)
-    return docs
+    papers = sending.invoice_paper(db, actor, data.invoice) if data.invoice is not None else []
+    docs += papers
+    sending.assert_send(db, actor, [d for d in docs if d.id is not None], roles)
+    return docs, papers
 
 
 def _assert_group(db: Session, data: MessageIn, actor: UserProfile, body: str) -> list[int]:
@@ -490,7 +505,7 @@ def filed(db: Session, ids: list[int]) -> dict[tuple[int, int], tuple[int, str]]
         "d.art, d.name FROM log l JOIN documents d ON d.object_id = l.object_id "
         "WHERE l.event = :e AND (l.payload ->> 'message')::bigint = ANY(:ids) "
         "AND d.deleted_at IS NULL ORDER BY l.id"), {"e": ORIGIN, "ids": list(ids)})
-    return {(m, i): (oid, " · ".join(x for x in (art, name) if x)) for m, i, oid, art, name in rows}
+    return {(m, i): (oid, joined([art, name])) for m, i, oid, art, name in rows}
 
 
 def failed(db: Session, ids: list[int]) -> set[int]:

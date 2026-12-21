@@ -1,7 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import { Check, Clock, LogIn, X } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Ban, Check, Clock, CreditCard, Handshake, LogIn, X } from 'lucide-react';
 import type { PublicDocument as View, PublicMail as Mail } from '@/types';
 import { api, ApiError, assetUrl } from '@/lib/api';
 import { day } from '@/lib/when';
@@ -13,6 +13,9 @@ import { Paper, StageWord } from './paper';
 import { Consent, NoteBlock } from './consent';
 import css from './beleg.module.css';
 import { errorText, useAction } from '@/lib/use-action';
+import { currentLang, useT } from '@/lib/lang';
+import { formatAmount } from '@/lib/utils';
+import { Field } from '@/components/form/field';
 
 const NO_LINK = { title: 'Diesen Link gibt es nicht.', text: 'Bitte prüfen Sie den Link in unserer Mail.' };
 
@@ -40,6 +43,9 @@ export function DocumentPage() {
   const [token, setToken] = useState<string | null>(null);
   const [mail, setMail] = useState<Mail | null>(null);
   const [failed, setFailed] = useState<{ title: string; text: string } | null>(null);
+  // Zurück vom Zahlfeld (`?bezahlt=<Rechnung>&sitzung=<Kennung>`): der Stand, gelesen – gebucht wird nur
+  // über die Meldung des Dienstes.
+  const [back, setBack] = useState<Back | null>(null);
 
   const load = useCallback(async (t: string) => {
     try {
@@ -54,10 +60,18 @@ export function DocumentPage() {
   }, []);
 
   useEffect(() => {
-    const t = new URLSearchParams(window.location.search).get('t');
+    const params = new URLSearchParams(window.location.search);
+    const t = params.get('t');
     if (!t) { setFailed(NO_LINK); return; }
     setToken(t);
     void load(t);
+    const nr = Number(params.get('bezahlt'));
+    if (!nr) return;
+    const session = params.get('sitzung');
+    // Ohne Kennung: die frühere Bezahlseite kam nur nach dem Bezahlen hierher zurück.
+    if (!session) { setBack({ nr, state: 'pending' }); return; }
+    api.payState(t, nr, session).then(({ state }) => setBack({ nr, state }))
+      .catch(() => setBack({ nr, state: 'unknown' }));
   }, [load]);
 
   useEffect(() => {
@@ -86,16 +100,33 @@ export function DocumentPage() {
         </nav>
       )}
       {mail.login && <LoginBlock token={token} />}
+      {back && <Returned back={back} />}
       {docs.map((d) => (
         <article key={d.object_id} id={`d${d.object_id}`} style={many ? { scrollMarginTop: 140 } : undefined}>
           <section className={css.wrap}>
             {many && <h2 style={{ margin: '48px 0 0', textAlign: 'center', font: '600 24px/1.2 var(--font-display)' }}>{titleOf(d)}</h2>}
             <Signing token={token} view={d} person={mail.person} name={mail.person_name} onMail={setMail} />
+            {(back?.nr !== d.object_id || back.state === 'open') && <PayByCard token={token} view={d} />}
+            <AcceptOffer token={token} view={d} name={mail.person_name} onMail={setMail} />
+            <CreditNote view={d} />
           </section>
           <Body view={d} />
         </article>
       ))}
     </div>
+  );
+}
+
+/**
+ * **Was nach einer Gutschrift noch offen ist** (R1 Punkt 7) – der Satz des Servers (`credits.credit_note`), wie er
+ * ist: er sagt selbst, ob der Zahlteil der Gutschrift gilt; ohne Satz nichts.
+ */
+function CreditNote({ view }: { view: View }) {
+  if (!view.credit_note) return null;
+  return (
+    <p className={css.noteText} role="note" style={{ textAlign: 'center', margin: '32px auto 0', maxWidth: 560 }}>
+      {view.credit_note}
+    </p>
   );
 }
 
@@ -146,6 +177,227 @@ function Signing({ token, view, person, name, onMail }: {
       )}
       {error && <p className={css.err} role="alert">{error}</p>}
     </>
+  );
+}
+
+/** Zurück vom Zahlfeld: welche Rechnung und wie es steht (`unknown`: der Stand liess sich nicht lesen). */
+type Reason = 'price' | 'date' | 'competitor' | 'postponed' | 'other';
+type Back = { nr: number; state: 'paid' | 'pending' | 'open' | 'unknown' };
+
+/** ►► **Nach dem Bezahlen** – der Stand beim Zahlungsdienst, in einem Satz. Gebucht hat hier nichts: das
+ *  tut nur seine Meldung an den Server (Webhook); darum heisst es «wird verbucht». ◄◄ */
+function Returned({ back }: { back: Back }) {
+  const t = useT();
+  const said = {
+    paid: t('Danke – die Zahlung ist eingegangen und wird verbucht.'),
+    pending: t('Danke – die Zahlung wird verbucht, sobald sie bestätigt ist.'),
+    open: t('Die Zahlung ist nicht abgeschlossen.'),
+    unknown: t('Der Stand der Zahlung lässt sich gerade nicht lesen. Bitte laden Sie die Seite in einem Moment neu.'),
+  }[back.state];
+  const done = back.state === 'paid' || back.state === 'pending';
+  return (
+    <section className={css.wrap}>
+      <p className={css.noteText} role="status" style={{ textAlign: 'center', margin: '24px auto 0', display: 'flex',
+        alignItems: 'center', justifyContent: 'center', gap: 8, color: done ? 'var(--success)' : undefined }}>
+        {done && <Check size={18} strokeWidth={2.25} />}{said}
+      </p>
+    </section>
+  );
+}
+
+/** Ein Zahlfeld je Seite – der Dienst erlaubt nur eines; ein neues schliesst das offene (`close`). */
+let openField: { close: () => void } | null = null;
+
+/**
+ * ►► **Mit Karte bezahlen** (E3, eingebettet) – ein Klick holt die Bezahlung vom Server (offener Betrag,
+ * Währung der Rechnung), lädt erst dann Stripe.js und setzt das Zahlfeld **unter den Knopf**: der Kunde
+ * bleibt auf unserer Seite. Nach dem Bezahlen kommt er mit `?bezahlt=…&sitzung=…` zurück (`Returned`);
+ * gebucht wird nur über die Meldung des Dienstes. Ohne `pay` (beglichen, kein Zahlungsdienst) nichts. ◄◄
+ */
+function PayByCard({ token, view }: { token: string; view: View }) {
+  const t = useT();
+  const { busy, error, run } = useAction();
+  const box = useRef<HTMLDivElement>(null);
+  const [shown, setShown] = useState(false);
+  const field = useRef<{ destroy: () => void } | null>(null);
+
+  const close = useCallback(() => {
+    field.current?.destroy();
+    field.current = null;
+    setShown(false);
+  }, []);
+  useEffect(() => () => { field.current?.destroy(); }, []);
+
+  const pay = view.pay;
+  if (!pay) return null;
+  const open = () => run(async () => {
+    openField?.close();
+    const { client_secret: secret, publishable_key: key } = await api.payDocument(token, view.object_id, currentLang());
+    const { loadStripe } = await import('@stripe/stripe-js');
+    const stripe = await loadStripe(key);
+    if (!stripe || !box.current) throw new Error(t('Das Zahlfeld lässt sich gerade nicht laden. Bitte versuchen Sie es in einem Moment erneut.'));
+    const checkout = await stripe.createEmbeddedCheckoutPage({ fetchClientSecret: () => Promise.resolve(secret) });
+    checkout.mount(box.current);
+    field.current = checkout;
+    openField = { close };
+    setShown(true);
+  });
+  return (
+    <>
+      {!shown && (
+        <div className={css.acts}>
+          <button type="button" className={`${css.btn} ${css.main}`} disabled={busy} onClick={() => void open()}>
+            <CreditCard size={18} strokeWidth={2.25} />
+            {t('Mit Karte bezahlen: {betrag}', { betrag: `${pay.currency} ${formatAmount(pay.open)}` })}
+          </button>
+        </div>
+      )}
+      <div ref={box} className={css.checkout} role="region" aria-label={t('Zahlfeld')} />
+      {shown && (
+        <div className={css.acts}>
+          <button type="button" className={`${css.btn} ${css.quiet}`} onClick={close}>{t('Abbrechen')}</button>
+        </div>
+      )}
+      {error && <p className={css.err} role="alert">{error}</p>}
+    </>
+  );
+}
+
+/** Warum sich eine Offerte nicht annehmen lässt – in der Sprache der Seite (der Satz des ERP ist deutsch). */
+function useOfferWhy() {
+  const t = useT();
+  return (o: NonNullable<View['offer']>): string => {
+    if (o.state === 'superseded') {
+      return o.replaced_by
+        ? t('Diese Offerte ist ersetzt durch die Offerte {neu}.', { neu: o.replaced_by })
+        : t('Diese Offerte ist durch eine neuere ersetzt.');
+    }
+    if (o.state === 'expired') return t('Diese Offerte ist am {tag} abgelaufen.', { tag: day(o.valid_until) });
+    return t('Diese Offerte gilt nicht mehr – sie wird neu gestellt.');
+  };
+}
+
+/**
+ * ►► **Offerte annehmen** (E4) – mit dem eigenen Namen: «Mit Ihrem Namen nehmen Sie die Offerte <Nr>
+ * über <Betrag> an». Danach «Angenommen von … am …». Lässt sie sich nicht annehmen (ersetzt,
+ * abgelaufen, verändert), steht der Grund mit dem Telefon. Ohne `offer` (kein Angebot) nichts. ◄◄
+ */
+function AcceptOffer({ token, view, name, onMail }: {
+  token: string; view: View; name: string | null | undefined; onMail: (m: Mail) => void;
+}) {
+  const t = useT();
+  const why = useOfferWhy();
+  const [who, setWho] = useState(name ?? '');
+  const { busy, error, run } = useAction();
+  const o = view.offer;
+  if (!o) return null;
+  const sum = `${o.currency} ${formatAmount(o.gross)}`;
+  if (o.state === 'accepted') {
+    return (
+      <p className={css.noteText} role="status" style={{ textAlign: 'center', margin: '32px auto 0', display: 'flex',
+        alignItems: 'center', justifyContent: 'center', gap: 8, color: 'var(--success)' }}>
+        <Check size={18} strokeWidth={2.25} />
+        {t('Angenommen von {name} am {tag}', { name: o.accepted_by ?? '', tag: day(o.accepted_at) })}
+      </p>
+    );
+  }
+  if (o.state === 'rejected') {
+    return (
+      <p className={css.noteText} role="status" style={{ textAlign: 'center', margin: '32px auto 0', display: 'flex',
+        alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+        <Ban size={18} strokeWidth={2.25} />
+        {t('Abgelehnt von {name} am {tag}', { name: o.rejected_by ?? '', tag: day(o.rejected_at) })}
+      </p>
+    );
+  }
+  if (o.state !== 'open') {
+    return (
+      <>
+        <div className={css.note}>
+          <h2 className={css.noteTitle}>{why(o)}</h2>
+          {o.phone && (
+            <p className={css.noteText}>
+              {t('Bitte rufen Sie uns an:')} <a href={`tel:${o.phone.replace(/\s/g, '')}`} style={{ color: 'inherit' }}>{o.phone}</a>
+            </p>
+          )}
+        </div>
+        {o.may_reject && <RejectOffer token={token} view={view} name={name} onMail={onMail} />}
+      </>
+    );
+  }
+  const accept = () => run(async () => { onMail(await api.acceptDocument(token, view.object_id, who.trim())); });
+  return (
+    <div style={{ maxWidth: 460, margin: '40px auto 0', display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <p className={css.noteText} style={{ textAlign: 'center' }}>
+        {t('Mit Ihrem Namen nehmen Sie die Offerte {nr} über {betrag} an.', { nr: o.number, betrag: sum })}
+        {' '}{t('Gültig bis {tag}.', { tag: day(o.valid_until) })}
+      </p>
+      <Field name="name" label={t('Ihr Name')} value={who} onChange={setWho} maxLength={200} required
+        autoComplete="name" onEnter={() => { if (who.trim()) void accept(); }} />
+      <button type="button" className={`${css.btn} ${css.agree}`} disabled={busy || !who.trim()} onClick={() => void accept()}>
+        <Handshake size={18} strokeWidth={2.25} />{t('Offerte annehmen')}
+      </button>
+      {error && <p className={css.err} role="alert">{error}</p>}
+      {o.may_reject && <RejectOffer token={token} view={view} name={who || name} onMail={onMail} />}
+    </div>
+  );
+}
+
+/** Die Gründe einer Ablehnung in der Sprache der Seite – der Schlüssel kommt vom Server (`reasons`). */
+function useReasonWords(): Record<string, string> {
+  const t = useT();
+  return {
+    price: t('Preis'), date: t('Termin'), competitor: t('Anderer Anbieter'), postponed: t('Verschoben'),
+    other: t('Anderer Grund'),
+  };
+}
+
+/**
+ * ►► **Offerte ablehnen** (D5) – leise unter dem Annehmen, ein Textlink (R1): erst ein Klick öffnet Name, den freiwilligen Grund
+ * und einen Satz dazu. Danach «Abgelehnt von … am …»; bei uns wird daraus eine offene Nachricht. ◄◄
+ */
+function RejectOffer({ token, view, name, onMail }: {
+  token: string; view: View; name: string | null | undefined; onMail: (m: Mail) => void;
+}) {
+  const t = useT();
+  const words = useReasonWords();
+  const [open, setOpen] = useState(false);
+  const [who, setWho] = useState(name ?? '');
+  const [reason, setReason] = useState<string | null>(null);
+  const [note, setNote] = useState('');
+  const { busy, error, run } = useAction();
+  const o = view.offer;
+  if (!o) return null;
+  if (!open) {
+    return (
+      <div style={{ textAlign: 'center', marginTop: 24 }}>
+        <button type="button" className={css.link} onClick={() => setOpen(true)}>{t('Offerte ablehnen')}</button>
+      </div>
+    );
+  }
+  const reject = () => run(async () => {
+    onMail(await api.rejectDocument(token, view.object_id, { name: who.trim(), reason: (reason || null) as Reason | null, note: note.trim() || null }));
+  });
+  return (
+    <div style={{ maxWidth: 460, margin: '24px auto 0', display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <p className={css.noteText} style={{ textAlign: 'center' }}>
+        {t('Schade. Wenn Sie mögen, sagen Sie uns warum – freiwillig.')}
+      </p>
+      <Field name="reject_name" label={t('Ihr Name')} value={who} onChange={setWho} maxLength={200} required autoComplete="name" />
+      <div role="group" aria-label={t('Grund')} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
+        {(o.reasons ?? []).map((k) => (
+          <button key={k} type="button" className={css.pick} aria-pressed={reason === k}
+            onClick={() => setReason(reason === k ? null : k)}>
+            {reason === k && <Check size={16} strokeWidth={2.5} aria-hidden />}{words[k] ?? k}
+          </button>
+        ))}
+      </div>
+      <Field name="reject_note" label={t('Ein Satz dazu (freiwillig)')} value={note} onChange={setNote} maxLength={500} rows={2} />
+      <button type="button" className={`${css.btn} ${css.neutral}`} disabled={busy || !who.trim()} onClick={() => void reject()}>
+        <Ban size={18} strokeWidth={2.25} />{t('Offerte ablehnen')}
+      </button>
+      {error && <p className={css.err} role="alert">{error}</p>}
+    </div>
   );
 }
 

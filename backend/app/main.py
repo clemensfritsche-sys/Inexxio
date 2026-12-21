@@ -21,8 +21,8 @@ from .domain import log as log_domain
 from .routers import (
     access, admin, assistant, attachments, auth, communication, contact, documents, erp, legal,
     health, history, internal, website,
-    mcp, newsletter, onshape, passkey, pay, payments,
-    public_documents, recordings, site_stats, spam, tasks, timekeeping,
+    expenses, mcp, money, newsletter, onshape, orders, passkey, pay, payments,
+    public_documents, recordings, site_stats, spam, tasks, templates, timekeeping,
 )
 from .core import report
 
@@ -221,6 +221,11 @@ _FIELD_LABELS: dict[str, str] = {
 }
 
 
+def _sentence(text: str) -> str:
+    """Ein Satz endet mit einem Punkt – so reihen sich mehrere Abweisungen als Sätze aneinander."""
+    return text if text.endswith((".", "?", "!")) else f"{text}."
+
+
 def _field_path(loc: tuple) -> str:
     """``('body', 'steps', 0, 'name')`` → «Prozessschrittmodule → 1 → Name» – **wo** der
     Fehler steckt; Listen-Indizes ab 1."""
@@ -278,7 +283,7 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
     code = "unknown_field" if any(t == "extra_forbidden" for _loc, t in shape) else "invalid"
     return JSONResponse(
         status_code=422,
-        content={"detail": " · ".join(seen) or "Die Eingaben sind unvollständig.",
+        content={"detail": " ".join(_sentence(s) for s in seen) or "Die Eingaben sind unvollständig.",
                  "code": code, **({"field": next(iter(fields)), "fields": fields}
                                        if fields else {})},
     )
@@ -325,6 +330,10 @@ app.include_router(recordings.router)
 app.include_router(internal.router)
 app.include_router(mcp.router)
 app.include_router(site_stats.router)
+app.include_router(templates.router)
+app.include_router(orders.router)
+app.include_router(expenses.router)          # vor «money»: …/money/bills ist keine Art einer Rechnung
+app.include_router(money.router)
 
 
 @app.get("/")

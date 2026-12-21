@@ -26,6 +26,7 @@ import { QuietButton } from '../time/time-ui';
 import { NO_ERROR, type Rejection, monthChoices, rejection } from './pay-ui';
 import { PaySlips } from './pay-slips';
 import { PayExpenses } from './pay-time';
+import { SEP } from '@/lib/words';
 
 type Art = PayLineIn['art'];
 const ARTS = Object.keys(PAY_LINE_ARTS) as Art[];
@@ -55,8 +56,8 @@ function AddLine({ onAdd, onClose }: {
           options={monthChoices(today().slice(0, 7))} error={err.fields.month ?? null} />
         <SelectField name="art" label="Lohnart" info={INFO.art} value={art} onChange={(v) => setArt(v as Art)}
           options={ARTS.map((a) => ({ value: a, label: PAY_LINE_ARTS[a] }))} error={err.fields.art ?? null} />
-        <Field name="amount" label="Betrag CHF" info={INFO.amount} value={amount} onChange={setAmount}
-          decimals={2} signed required error={err.fields.amount ?? null} />
+        <Field name="amount" label="Betrag" info={INFO.amount} value={amount} onChange={setAmount}
+          decimals={2} currency="CHF" signed required error={err.fields.amount ?? null} />
       </div>
       <Field name="reason" label="Grund" info={INFO.reason} value={reason} onChange={setReason} required
         maxLength={300} error={err.fields.reason ?? null} />
@@ -82,7 +83,7 @@ function VoidLine({ line, onVoid, onClose }: {
   };
   return (
     <div style={{ display: 'grid', gap: 12 }}>
-      <Field name="reason" label={`Zurücknehmen: ${monthTitle(line.month)} · ${line.word}`} required maxLength={300}
+      <Field name="reason" label={`Zurücknehmen: ${monthTitle(line.month)}${SEP}${line.word}`} required maxLength={300}
         info="Warum die Zeile falsch war – sie bleibt stehen, eine Gegenzeile hebt sie auf."
         value={reason} onChange={setReason} error={err.fields.reason ?? null} />
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

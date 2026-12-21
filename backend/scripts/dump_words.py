@@ -42,6 +42,13 @@ def build() -> str:
     lines.append("/** Was trotz eines verbotenen Wortes so heisst (das Feld «Los / Charge-Nr.»). */")
     lines.append(f"export const ALLOWED_PHRASES = {_ts(list(words.ALLOWED))} as const;")
     lines.append("")
+    lines.append("/** Das eine Trennzeichen für Teile nebeneinander (Nummer | Datum, Art | Name) – `words.SEP`. */")
+    lines.append(f"export const SEP = {_ts(words.SEP)};")
+    lines.append("/** Teile nebeneinander, getrennt mit `SEP`; was leer ist, fällt weg (`words.joined`). */")
+    lines.append("export function joined(parts: readonly (string | number | null | undefined | false)[]): string {")
+    lines.append("  return parts.filter(Boolean).map(String).join(SEP);")
+    lines.append("}")
+    lines.append("")
     return "\n".join(lines)
 
 

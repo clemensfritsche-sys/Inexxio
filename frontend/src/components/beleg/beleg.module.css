@@ -38,6 +38,26 @@
 .decline { background: var(--bg-1); color: var(--danger); border: 1.5px solid var(--danger); }
 .main { background: var(--fg-1); color: var(--bg-1); }
 .quiet { background: var(--bg-3); color: var(--fg-1); }
+.neutral { background: var(--bg-1); color: var(--fg-1); border: 1.5px solid var(--border-2); }
+
+/* Eine Wahl unter mehreren (Grund einer Ablehnung): gewählt sichtbar – dunkler Rahmen und ✓ (R1 Punkt 3). */
+.pick {
+  display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; cursor: pointer;
+  border-radius: var(--r-md); border: 1.5px solid var(--border-2); background: var(--bg-1); color: var(--fg-2);
+  font: 600 0.875rem/1 var(--font-body);
+}
+.pick[aria-pressed='true'] { border-color: var(--fg-1); color: var(--fg-1); background: var(--bg-3); }
+
+/* Die leise Handlung unter der lauten (Offerte ablehnen unter Annehmen): ein Textlink, kein Knopf. */
+.link {
+  background: none; border: 0; padding: 0; cursor: pointer; color: var(--fg-3);
+  font: 400 0.875rem/1.4 var(--font-body); text-decoration: underline; text-underline-offset: 3px;
+}
+.link:hover { color: var(--fg-2); }
+
+/* Das Zahlfeld des Zahlungsdienstes (eingebettet, ein iframe von Stripe) – leer nimmt es keinen Platz. */
+.checkout { width: min(100%, 640px); margin: 32px auto 0; }
+.checkout:empty { margin: 0; }
 
 .ask { margin: 0; width: 100%; text-align: center; font-size: 15px; color: var(--fg-2); }
 .err { margin: 16px auto 0; max-width: 560px; text-align: center; font-size: 14px; color: var(--danger); }

@@ -1,8 +1,8 @@
 """**Die eine Tür, durch die der Zahlungsdienst hereinruft.**
 
-Ein Endpunkt, keine Anmeldung, eine Signaturprüfung. Seit E1 gibt es keinen Geldvorgang, den
-eine Rückmeldung buchen könnte (der alte Beleg ist entfernt): ``stripe_pay.handle_webhook``
-prüft die Signatur und meldet ein bekanntes Ereignis als Warnung, ohne zu buchen.
+Ein Endpunkt, keine Anmeldung, eine Signaturprüfung. ``stripe_pay.handle_webhook`` prüft die
+Signatur und bucht eine bezahlte Bezahlseite (``checkout.session.completed``, später bestätigt ``…async_payment_succeeded``) als Zahlung an ihrer
+Rechnung – genau einmal (Neubau E3).
 
 Der Router ist öffentlich – die Grenze zwischen «angemeldetes Personal» und «ein Fremder mit
 einer Signatur» soll man an der Datei sehen.
@@ -41,6 +41,6 @@ async def webhook(
 
 
 def _book(db: Session, raw: bytes, signature: str | None) -> str:
-    """Prüfen und melden – synchron, im Threadpool (nie in der Event-Loop)."""
+    """Prüfen und buchen – synchron, im Threadpool (nie in der Event-Loop)."""
     status = stripe_pay.handle_webhook(db, raw=raw, signature=signature)
     return status

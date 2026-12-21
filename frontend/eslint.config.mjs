@@ -52,8 +52,13 @@ const HOUSE_SYNTAX = [
     selector: "JSXOpeningElement[name.name=/^(input|select|textarea|Input|Select|TextArea|Field|SelectField)$/] > JSXAttribute[name.name='disabled'] > JSXExpressionContainer > Identifier[name='busy']",
     message: '`busy` sperrt Handlungen, nie ein Eingabefeld (disabled nimmt den Fokus).',
   },
+  // Ein Betrag sagt seine Währung IM Feld (`Field currency`, R1 Punkt 6) – nie in der Beschriftung.
+  {
+    selector: "JSXOpeningElement[name.name=/^(Field|Input)$/]:has(JSXAttribute[name.name='decimals']) > JSXAttribute[name.name='label'] :matches(Literal[value=/\\b(CHF|EUR|USD)\\b/], TemplateElement[value.raw=/\\b(CHF|EUR|USD)\\b/], Identifier[name='currency'])",
+    message: 'Die Währung steht im Feld (`currency`), nicht in der Beschriftung – «Betrag», nicht «Betrag (CHF)».',
+  },
 ];
-const BUSY_INPUT = HOUSE_SYNTAX[HOUSE_SYNTAX.length - 1];
+const BUSY_INPUT = HOUSE_SYNTAX.find((r) => r.selector.includes("Identifier[name='busy']"));
 const STAFF_ROLE = HOUSE_SYNTAX.filter((r) => r.selector.startsWith('BinaryExpression'));
 const without = (all, ...drop) => all.filter((r) => !drop.includes(r));
 /**
@@ -84,6 +89,18 @@ const RAW_FIELD_ALLOWED = [
   'src/components/erp/communication/people.tsx',    // Chip-Feld «An» und Schloss: tippen sucht Personen
   'src/components/erp/compose-chat.tsx',            // Eingabe im Chat «Verfassen» (KI)
 ];
+
+/**
+ * ►►► **R82: kein `<select>`** (Zielbild Fassung 9, Teil 7) – bis drei Werte ein Segment, bis
+ * sieben eine Reihe Etiketten, mehr ein Suchblatt. Gilt für die Oberflächen des Neubaus
+ * (Vorlage, Auftrag); auch der Feld-Baustein mit fertiger Liste (`Select`, `SelectField`) ist
+ * dort ein `<select>`. Weitere Verzeichnisse kommen mit ihrer Etappe dazu. ◄◄◄
+ */
+const NO_SELECT = {
+  selector: "JSXOpeningElement[name.name=/^(select|Select|SelectField)$/]",
+  message: 'R82: kein <select> – bis drei Werte ein Segment, bis sieben Etiketten, mehr ein Suchblatt (ObjectSelect).',
+};
+const NEW_CORE_UI = ['src/components/erp/order/**', 'src/components/erp/template/**'];
 
 // Gemeinsame Bausteine wohnen nicht unter «account»: nur das Konto importiert von dort.
 const ACCOUNT_IMPORT = {
@@ -132,6 +149,10 @@ const config = [
   {
     files: RECORD_UI,
     rules: { 'no-restricted-syntax': ['error', ...HOUSE_SYNTAX, RAW_FIELD] },
+  },
+  {
+    files: NEW_CORE_UI,
+    rules: { 'no-restricted-syntax': ['error', ...HOUSE_SYNTAX, RAW_FIELD, NO_SELECT] },
   },
   {
     files: RAW_FIELD_ALLOWED,

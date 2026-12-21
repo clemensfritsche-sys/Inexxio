@@ -49,7 +49,7 @@ export default function ConnectClaude() {
             <ul className="ix-connect-list">
               <li><Eye aria-hidden />Liest, was Sie im ERP sehen.</li>
               <li><FileCheck2 aria-hidden />Bereitet Vorschläge vor – übernehmen tun Sie, am Datensatz.</li>
-              <li><Unplug aria-hidden />Trennen jederzeit unter Konto · Sicherheit.</li>
+              <li><Unplug aria-hidden />Trennen jederzeit im Konto unter «Sicherheit».</li>
             </ul>
             <button type="button" className="ix-submit-btn" disabled={busy} onClick={() => answer(true)}>
               <Check size={18} strokeWidth={2.25} aria-hidden />Erlauben

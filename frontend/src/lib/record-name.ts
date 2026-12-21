@@ -1,4 +1,4 @@
-import type { CompanySettings, UserProfile } from '@/types';
+import type { CompanySettings, Order, UserProfile } from '@/types';
 import { personFullName } from '@/lib/utils';
 
 /**
@@ -22,4 +22,12 @@ export function organizationName(
   c: Pick<CompanySettings, 'company_name'> & { legal_name?: string },
 ): string | null {
   return c.legal_name?.trim() || c.company_name?.trim() || null;
+}
+
+/**
+ * **Ein Auftrag heisst wie sein Titel** – ohne Titel «für <Person>», wie ihn der Server nennt
+ * (`record_labels._orders`); ohne beides `null`.
+ */
+export function orderName(o: Pick<Order, 'title' | 'party'>): string | null {
+  return o.title?.trim() || (o.party.name ? `für ${o.party.name}` : null);
 }

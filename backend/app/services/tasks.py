@@ -3,7 +3,7 @@
 Eine **Aufgabe** ist eine Stelle im ERP, an der jemand etwas tun muss – abgeleitet, nie
 angelegt, nie abgehakt (``collect``). Sie hat einen festen Schlüssel, einen Ort (Datensatz und
 Stelle darin), die Kompetenz, die sie braucht, und ein Datum. **Die Kompetenz folgt dem Ort**
-(§3.1): am Prozessschritt die des Schritts, an einer fremden Person «Kommunizieren», an mir nur
+(§3.1): am Prozessschritt die des Schritts, an einer fremden Person «Büro», an mir nur
 ich, an der eigenen Gesellschaft der Admin.
 
 **Eine Liste, kein Zuteilen** (Inhaber 06.12.2026, ``view``): jede Person sieht jede Aufgabe, die
@@ -84,37 +84,37 @@ def source(fn: Source) -> Source:
 
 def _messages(db: Session) -> list[Task]:
     """Offene Nachrichten (``communication.open_threads``): von aussen → an der fremden Person,
-    «Kommunizieren»; intern an eine Mitarbeiterin → nur sie."""
+    «Büro»; intern an eine Mitarbeiterin → nur sie."""
     from . import communication
     out: list[Task] = []
     for t in communication.open_threads(db):
         locked = "" if t.viewers is None else ":" + _hash(",".join(map(str, t.viewers)))
         out.append(Task(key=f"msg:{t.place}:{_hash(t.topic)}{locked}", object_id=t.place,
                         part="kommunikation", since=t.at,
-                        competence=None if t.only else comp.KOMMUNIZIEREN, only=t.only,
+                        competence=None if t.only else comp.COMMUNICATION, only=t.only,
                         viewers=t.viewers))
     return out
 
 
 def _held(db: Session) -> list[Task]:
     """Aussortierte Anfragen der Website (``services/spam``), über die noch niemand entschied –
-    an der Gesellschaft, die sie bekommen hätte, «Kommunizieren», **je Absender eine**: nichts gerät
+    an der Gesellschaft, die sie bekommen hätte, «Büro», **je Absender eine**: nichts gerät
     in Vergessenheit, und ein Bot füllt «zu tun» nicht."""
     from . import spam
     # Je Absender EINE Aufgabe (ein Bot schickt hunderte); das Datum ist seine älteste offene.
     return [Task(key=f"held:{g[-1].id}", object_id=g[0].company, part="aussortiert",
-                 since=g[-1].at, competence=comp.KOMMUNIZIEREN)
+                 since=g[-1].at, competence=comp.COMMUNICATION)
             for g in spam.by_sender(spam.open_held(db))]
 
 
 def _proposals(db: Session) -> list[Task]:
-    """Offene Vorschläge am Datensatz: aus Mails für jedes Personal («Kommunizieren»), aus dem «+»
+    """Offene Vorschläge am Datensatz: aus Mails für jedes Personal («Büro»), aus dem «+»
     oder aus Claude nur für die Person, die sie vorbereiten liess (privat, ``only``). Datum = der
     älteste offene Vorschlag dort."""
     from . import handgriff
     return [Task(key=f"proposal:{r.object_id}" + (f":{r.only}" if r.only else ""),
                  object_id=r.object_id, part="handgriffe", since=r.since,
-                 competence=None if r.only else comp.KOMMUNIZIEREN, only=r.only)
+                 competence=None if r.only else comp.COMMUNICATION, only=r.only)
             for r in handgriff.open_where(db)]
 
 
@@ -218,7 +218,8 @@ def _unsigned(db: Session, book, today: date) -> list:
 
 
 def _companies(db: Session) -> list[Task]:
-    """An einer eigenen Gesellschaft: fehlende Feiertage und Rechtstexte – nur der Admin."""
+    """An einer eigenen Gesellschaft: fehlende Feiertage, fehlende Rechtstexte und eine neue Fassung der
+    Vorlage – nur der Admin."""
     from . import holidays, legal
     out: list[Task] = []
     today = clock.today()
@@ -233,6 +234,11 @@ def _companies(db: Session) -> list[Task]:
                                 part="dokumente", since=born.get(c.object_id) or clock.utcnow(),
                                 competence=None,
                                 rule="admin"))
+            newer = legal.outdated(db, c, kind)
+            if newer is not None:
+                # Eine neue Fassung der Vorlage gilt (z. B. AGB mit Ziff. 12.2 ab 1.1.2027): «Aus Vorlage».
+                out.append(Task(key=f"legal:{c.object_id}:{kind}:{newer.isoformat()}", object_id=c.object_id,
+                                part="dokumente", since=start_of(newer), competence=None, rule="admin"))
         for found in holidays.holiday_tasks(db, c, today):
             out.append(Task(key=f"holidays:{c.object_id}:{_hash(found.label)}",
                             object_id=c.object_id, part="feiertage",

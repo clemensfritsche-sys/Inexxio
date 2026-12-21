@@ -28,6 +28,7 @@ import { CANTONS, FEDERAL_RATES } from '@/lib/vocab';
 import type { Rates, RatesView, TodoItem } from '@/types';
 import { HR, IconButton, Pill, QuietButton, Sect, hours, parseHm } from '../time/time-ui';
 import { NO_ERROR, type Rejection, YesNo, rejection } from './pay-ui';
+import { SEP } from '@/lib/words';
 
 type AnyKey = (typeof RATE_FIELDS)[number]['key'];
 /** Die Quellensteuer ist eine Liste je Kanton – sie hat ihr eigenes Feld (`QstList`). */
@@ -127,7 +128,7 @@ function qstPayload(q: QstDraft): Record<string, unknown> {
 function qstText(r: Record<string, unknown>): string {
   const parts = [PERIOD_WORD[String(r.period)] ?? String(r.period), `Frist ${r.deadline_days} Tage`];
   if (r.debtor_number) parts.push(`Nr. ${r.debtor_number}`);
-  return parts.join(' · ');
+  return parts.join(SEP);
 }
 
 /** **Die Quellensteuer je Kanton** – eine Zeile je Kanton, mit dem abgerechnet wird. */

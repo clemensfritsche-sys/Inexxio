@@ -40,9 +40,16 @@ Karten:    Google Places (Adress-Suche in jedem Adressfeld); Schlüssel je Umgeb
            Secret Manager (GOOGLE_MAPS_API_KEY), nicht aus der Datenbank
 Infra:     Google Cloud Run (europe-west6) + Firebase Hosting; Cloud Scheduler ruft alle
            5 Minuten den Takt (POST /api/v1/internal/tick, Google-Token, infra/README.md)
-Zahlung:   Stripe – Kern von services/stripe_pay bleibt als Bibliothek; die Bezahlkarte hing
-           am alten Beleg und kommt mit E3. Der Webhook prüft nur die Signatur und bucht nichts
-           (meldet es, core/report; docs/stripe-setup.md)
+Zahlung:   Stripe Embedded Checkout (services/stripe_pay): «Mit Karte bezahlen» auf /dokument
+           einer offenen Rechnung setzt das Zahlfeld auf unsere Seite (Stripe.js erst beim Klick); gebucht wird nur durch den Webhook (checkout.session.completed,
+           signaturgeprüft, genau einmal über payments.record; danach genau eine Zahlungsbestätigung
+           über payments.confirm (dieselbe Stelle wie «Bestätigung senden» im ERP); docs/stripe-setup.md). Schlüssel eingeschränkt (rk_…).
+           «Mit Karte erstatten» im ERP (stripe_pay.card_refund: Refund API, Idempotency-Key je
+           Dialog; money.refund_requested VOR dem Aufruf in eigener, sofort gespeicherter Sitzung, danach
+           money.refund_sent bzw. money.refund_failed; höchstens der Rest DIESER Zahlung,
+           payments.card_left – gebucht nur durch charge.refunded). Bankdatei
+           camt.054/053 (domain/camt, services/bank_file) ordnet Gutschriften über die Referenz zu,
+           Belastungen nur über die Zahlungsreferenz der Lieferantenrechnung (E6-3)
 E-Mail:    Gmail API – je eigener Gesellschaft ein Postfach, Abgleich + Versand.
            OPTIONAL: ohne OAuth-Client wird eine Mail nur erfasst (docs/gmail-setup.md)
 KI:        Claude API (Anthropic SDK) – EINE Tür services/ai.py: Lesen (Haiku 5.5),
@@ -91,9 +98,22 @@ Backend und Frontend (Erreichbarkeit + Exporte ohne Leser).
 
 **Der Kern ist im Neubau** (Prozess, Artikel, Stück, Auftrag, Geld): verbindlich ist das Zielbild
 `docs/konzept/neubau/zielbild-fassung-9.md`, gebaut wird nach `docs/konzept/neubau/bauplan.md`; was davon
-steht, sagen `PROCESS_CORE.md` und `SYSTEM_LOGIC.md`. **Heute gibt es keinen Artikel, keinen Auftrag, keine
-Instanz, keinen Prozess und keinen Beleg** – der Code des alten Kerns ist mit Etappe E1 entfernt, seine
-Tabellen stehen noch (`PENDING_DROP_TABLES`, Drop in E2). Der alte Stand: `docs/history/2026-12-neubau-e1-process-core.md`
+steht, sagen `PROCESS_CORE.md` und `SYSTEM_LOGIC.md`. **Gebaut sind E2 «Rechnung stellen», E3 «Geld kommt herein», E4 «Offerte, Zusage, Anzahlung, Schlussrechnung», E5a «Korrigieren und mahnen», E5b-1 «Währung und Kurs», E5b-2 «Zoll, Proforma, Ausfuhrnachweis», E6-1 «Lieferantenrechnung», E6-2 «Einfuhr, Bezugsteuer, Einstand» und E6-3 «Belastungen aus der Bankdatei»** (E6-3: die Lieferantenrechnung trägt ihre **Zahlungsreferenz** (`money_events.pay_reference`, QR-Referenz oder `RF…`, kompakt; die KI liest sie im Feld «Zahlungsreferenz», der Code prüft die Prüfziffer – EINE Stelle `domain/pay_reference`, Migration 231); die Bankdatei liest auch **Belastungen** (`camt.debits`, `DBIT`) und zeigt sie als eigene Gruppe «Belastungen»: zugeordnet **nur über die Referenz** (`expenses.bills_by_reference`: genau eine Lieferantenrechnung der Gesellschaft, nie über Betrag oder Name), sonst «ohne Zuordnung» mit Satz – bezahlt wird dann von Hand; gebucht über `payments.record` am Ausgabe-Beleg **an genau die Rechnung der Referenz** (`money_events.pays_id`; eine Zahlung von Hand bleibt der Reihe nach angerechnet), Invariante I38; E6-2: **die Einfuhr** ist ein eigenes Geldereignis `import` aus dem Dokument «Veranlagungsverfügung Einfuhr» (Feld `money.import`, Teil `money:import-<Journalnr>`, danach eingefroren) am Beleg dessen, der sie belastet (Spediteur oder BAZG) – EINE Zeile `import`, Netto 0, Steuer = Einfuhrsteuer, immer CHF (`money.import_rows` ↔ `assert_import`, am Beleg in fremder Währung `expenses.import_problem` am Feld `party`; `POST …/money/imports` an Auftrag und Gesellschaft, an der Gesellschaft mit Kostenart; die KI liest Nummer, Datum und Einfuhrsteuer, `reading.IMPORT_FIELDS`); **die Bezugsteuer** (`acquisition`, Leistung aus dem Ausland) wird nie gespeichert – Steuer 0 an der Zeile, gedruckte Steuer abgewiesen, abgeleitet `money.acquisition_tax` und gezeigt «Bezugsteuer 8.1 % CHF 178.20, gleich hoch als Vorsteuer»; Zahlung und Ausbuchung verteilen je Code über `money.held_tax` (ohne Steuer · ganz Steuer · aus dem Brutto); Lieferant im Ausland: Ware nur `none`, sonst `acquisition` oder `none` (`money.purchase_choices`); **Bezugskosten** (`landed`, nur am Auftrag) und **der Einstand je Ware** – Netto in Franken (Kurs ihrer Rechnung) + Anteil der Bezugskosten aller Lieferanten des Auftrags nach Wert, Rest an die grösste, bei Gleichstand an die erste (`money.landed`, gelesen `expenses.landed_of`, abgeleitet, nie gespeichert; die Einfuhrsteuer nie darin); jede Position kennt ihre Rechnung (`voucher_lines.money_event_id`, Migration 230); Invarianten I36 · I37; E6-1: Geld geht hinaus – der Ausgabe-Beleg (`direction = out`) am Auftrag je Lieferant oder an der eigenen Gesellschaft je Lieferant und **Kostenart** (`domain/cost_kinds`, 15 Arten, vorläufig bis zum Treuhänder, generiert als `vocab.COST_KINDS`); eine Lieferantenrechnung entsteht nur aus einem Dokument der Art «Lieferantenrechnung» (die KI liest Nummer, Datum, Fälligkeit, Betrag, MWST je Satz in `facts`, `reading.BILL_FIELDS`), Steuer je Satz **wie gedruckt** (Hinweis über 0.05, `money.bill_rows`), Codes `money.PURCHASE_CODES` (Lieferant im Ausland nur «Ohne MWST»), Positionen Ware · Kosten, eine Gutschrift des Lieferanten mit Minus und Grund, Nummer je Gesellschaft und Lieferant einmal (409 `duplicate`), Journal, Periode, Kurs; das Dokument danach eingefroren im Feld `money.bill`; Aufgaben `money-bill:<Dokument>` (ab Dokumenten vom 1.1.2027) und `money-pay:<Geldereignis>`; Zahlung von Hand, Ausbuchung (Skonto), Gegenbuchung über `services/payments` – nie online, nie vor der Rechnung; Teil «Ausgaben» an Auftrag und Gesellschaft, «Offene Lieferantenrechnungen» – `services/expenses`, `routers/expenses`, Migration 229, Invarianten I34 · I35; E5b-2: Ware mit Code `export` trägt Zolltarifnummer, Ursprung und – bei Preis 0 – den Zollwert je Einheit (`voucher_lines.hs_code` · `origin` · `customs_value`, `money.customs_problem`; Halt nur an Schlussrechnung und Proforma, am Feld `lines.{i}.…`), jedes Papier mit Export verlangt Lieferbedingung und Ort (`vat_place.incoterm_problem`); **die Proforma** ist eine Rechnung über 0 mit Export: Papier «Proforma-Rechnung» mit «Wert für Zollzwecke», ohne Zahlteil und MWST-Summen, Geldzeile `export` 0.00/0.00, Knopf «Proforma stellen»; die Aufgabe `money-export-proof` kommt auch nach ihr, die KI liest Nummer und Datum der Veranlagungsverfügung (Anforderung `money.export_proof:<Auftrag>`), Invariante I28; dazu der Betrag der Bank in CHF höchstens 10 % neben dem Monatskurs (`money.bank_rate_problem` in `payments.chf_problem`, Feld `chf`) und bar mit CHF die Kursquelle «Kasse» – Migration 228; E5b-1: verkauft wird in CHF oder EUR – vorbelegt aus dem Land der Rechnungsanschrift (`money.sale_currency`), änderbar bis zum ersten Papier (`PUT …/money/currency`, `money.currency_change_problem`); jedes Geldereignis in EUR friert seinen Kurs ein (`rate` · `rate_source` · `rate_date`: Monatsmittel der ESTV aus `fx_rates` – nur der Admin trägt ein, im Teil «Kurse» am Betreiber, `GET · POST /erp/rates`; eine Zahlung mit dem Betrag der Bank in CHF, Pflicht bei Überweisung; die Gutschrift mit dem Kurs ihrer Rechnung, die den Rest nimmt mit dem Rest in Franken – `credits.francs`), jede Geldzeile ihre Franken (`net_chf` · `tax_chf`, kaufmännisch über `money.to_chf`), das Papier «Kurs … CHF/EUR | ESTV-Monatsmittel MM.JJJJ» und «MWST 8.1 % in CHF …»; fehlt der Kurs, hält das Papier mit Satz und der Admin hat die Aufgabe `money-rate:<Währung>:<Monat>`; Bankdatei mit `InstdAmt`, Karte online nur mit dem Kurs des Monats, offene Posten je Währung – `services/fx`, Migration 227, Invarianten I29 · I33; E5a: Gutschrift ganz · je Position · je Satz, Storno mit Stornogebühr – **Rechtsgrund Pflicht, ohne Vorbelegung**: Vergütung mit dem Code der Leistung oder Annullierungsentschädigung ohne MWST und ohne Vermerk (`money.fee_problem` ↔ `assert_fee`, `cancellations.fee_kind`; eine Prüfung der AGB gibt es nicht, Inhaber 20.12.2026) –; eine Gutschrift auf eine Rechnung mit Restbetrag (mehr als `money.TOLERANCE`, `credits.carries_slip`) trägt auf ihrem Papier einen QR-Zahlteil über den neuen offenen Betrag mit der Referenz der Rechnung (`credits.paper`, Betrag aus `reminders.open_after_credit`); `credits.credit_note` baut nur den Satz auf `/dokument` der Rechnung – und nur, solange der offene Rest dem Zahlteil der jüngsten Gutschrift entspricht (sonst «Offen sind noch …» ohne Zahlteil, ohne Zahlteil kein Satz) –, Rückzahlung – Karte ausgelöst im ERP mit «Mit Karte erstatten» (`stripe_pay.card_refund`, Obergrenze ohne ausgelöste `payments.card_refundable`, an der Zahlung «Erstattung ausgelöst, wird gebucht»), gebucht nur über den Webhook `charge.refunded`; an einer Vorauszahlung «Quittung senden» (die Mail mit dem Papier, die Quittung mit MWST gibt es nur bei Vorauszahlung); **an jeder Zahlung und Rückzahlung «Bestätigung senden»** – eine Mail ohne MWST über `outbox` (`payments.confirm` ↔ `confirm_problem`, Ereignis `money.confirmed`, `POST /erp/money/events/{id}/confirm`; die Karte bestätigt von selbst); vor jeder Rechnung je Quittung ein Papier «Gutschrift zur Quittung <Nr> vom <Datum>» mit Netto und Steuer je Satz (`payments.refund`, `money_events.credits_id` → die Zahlung, I32) –, Mahnung 1–3 ohne Gebühr und Zins, Lieferstopp als Hinweis; **Ort der Leistung** (E5 Runde 2 G): Positionsart Ware · Arbeit (der Ort «Wo und woran?» nur mit Auslandsbezug, sonst ein Halt mit Satz am Feld, `vat_place.where_problem`; «Dienstleistung» ist keine Wahl der Bedienung mehr, Migration 226), Lieferbedingung und Montage am Beleg (`PUT …/money/abroad`), Codes nach `domain/vat_place`, Halt mit Satz, Aufgaben `money-register` · `money-export-proof` (`services/place`), Quittung mit Pflichtzeile «Für: … gemäss Offerte <Nr> vom <Datum>», AGB-Vorlage `2027-01-01` mit Ziff. 12.2 (ältere Rechtstexte: Admin-Aufgabe, die neue Vorlage zu übernehmen – `legal.outdated`) – `services/credits`, `reminders`, `place`, Migrationen 222 · 223 · 225, Oberfläche im Abschnitt «Geld» des Auftrags – Stand mit Stufenleiste · «Als Nächstes» mit genau einer Handlung, der Rest unter «Weitere» · Papiere und Zahlungen als Zeitlinie · Positionen · Summen · Bedingungen (`order/order-money.tsx`), `docs/konzept/neubau/e5-korrigieren-mahnen-ausland.md`; Offerte mit Zusage oder Ablehnung per Link (oder von Hand, genau eins je Offerte, eine Ablehnung von aussen wird eine offene Nachricht, `offer_rejections`), «gültig bis» mit 14 · 30 · 60 Tagen, die Anzahlung in der Offerte (im Fingerabdruck, vorbelegt in der Anzahlungsrechnung), **die Verrechnung als EINE Frage der Vorlage** (`billing`: keine Rechnung · Rechnung am Schluss · Offerte → Schlussrechnung · Offerte → Anzahlung x % → Schlussrechnung; «Geld vorher» daraus abgeleitet, Tor T2; bei «keine Rechnung» weist T7 jede Rechnung ab – Migration 224), Aufgabe «Schlussrechnung stellen», Anzahlungs-, Teil- und Schlussrechnung mit Abzug je Satz, Eigentumswahl – `services/offers`, `docs/konzept/neubau/e4-offerte-schluss.md`; E3: Zahlung, Ausbuchung je Satz, Überzahlung, Gegenbuchung, Quittung vor der Rechnung, offene Posten, Bankdatei camt.054/053, Karte über Stripe Checkout – `services/payments`, `bank_file`, `docs/konzept/neubau/e3-geld-herein.md`). E2: Vorlage mit
+Fassungen (eine neue nur mit einer Änderung, `template.same_problem` ↔ `assert_changed`; `<Nr>-<n>`, `objects.version_nr` – an der Vorlage selbst nur «Fassung n», sonst überall nur «Nr-n»; **der Name gehört zur Fassung**: frei nur vor der ersten, danach nur mit einer neuen, `templates.name_problem` ↔ `assert_name`, `versions.name`), Auftrag (Anlegen = Freigeben, Fassung fest; **für die Firma oder privat** `orders.business`, vorbelegt «Firma», fest ab dem ersten Papier – `money.buyer_problem` ↔ `assert_buyer`, `billing` liest es), Beleg mit Positionen
+am Auftrag (Einheit aus der festen Liste `domain/money.UNITS` mit UN/ECE-Code, als Knöpfe), Rechnung (Nummer = Objektnummer des Papiers, Geldereignis mit lückenloser Journalnummer je
+Gesellschaft, QR, Mail aus der Eingabe), Perioden («abgeschlossen bis»), Tore `domain/gates` (T1, T7, T13).
+**Die Papiere des Geldes** (Inhaber 20.12.2026, Änderungsakte U24, `services/a4`): über der Haarlinie nur das grosse
+Wort und «Nr. <Nr> | <Datum>»; unter der Linie zuoberst in den Angaben fett **der rote Faden** (`Doc.refs`: «Auftrag
+<Nr>», dazu die angenommene Offerte bzw. bei Quittung und Gutschrift die Rechnung oder Quittung), eine feine Linie,
+dann die übrigen Angaben; eine Folgeseite mit nur dem Zahlteil trägt «Nr. | Datum | Auftrag <Nr>». **Jede Rechnung
+heisst gross «Rechnung»** (auch Anzahlungs-, Teil- und Schlussrechnung), ihre Art steht als fette erste Zeile
+(`Doc.lead`), Betreff «Rechnung <Nr>» (`money.paper_title`); im ERP bleibt die Art. Getrennt
+wird mit einem senkrechten Strich (`a4.SEP` · `joined`), nie mit «·»; **AGB hängen an keinem Papier** – nur die
+Offerte nennt sie in einem Satz mit Fassung und Link auf `/agb` und hält das Dokument fest
+(`offers.terms_document_id`, Migration 221; die Zusage zeigt die Fassung). Name eines Papiers «<Wort> <Nr>
+<Name>», Betreff seiner Mail «<Wort> <Nr>» (`sending.paper_subject`; die Eingabe zeigt keinen Betreff).
+**Es gibt noch keinen Artikel, kein Stück und keine Schritte.** Der alte Kern ist mit E1 (Code) und E2
+(Tabellen, Migration 216) entfernt. Der alte Stand: `docs/history/2026-12-neubau-e1-process-core.md`
 und `…-system-logic.md`; was darin entschieden war: `docs/attic.md` («Der alte Kern»).
 
 - **Das Log** (`log`, Projektakte `docs/konzept/lernende-firma.md` §1): **eine** Tabelle,
@@ -147,8 +167,8 @@ und `…-system-logic.md`; was darin entschieden war: `docs/attic.md` («Der alt
 Im Neubau: der Schritt mit Start und Schluss (Zielbild Teil 5), gebaut ab E2. Die fünf Module des alten
 Kerns (Datenerfassung, Aussondern, Verbrauch, Bewegen, Zahlung), der Arbeitsschritt, die Stichprobe,
 die Kette, die Wiederholung, der Beleg und die Zahlungen-Liste sind entfernt (`docs/attic.md`).
-Bis zur Rechnung aus E2 schreibt eine Rechnung der Treuhänder ausserhalb; das ERP legt sie nur als
-Dokument ab (Bauplan §2). Als Bibliothek bleiben `services/a4.py` (A4-Vorlage), `qrbill`,
+Eine Rechnung stellt seit E2 der Auftrag (`services/invoices`, `PROCESS_CORE.md`), Offerte, Zusage, Anzahlungs-, Teil- und
+Schlussrechnung seit E4 (`services/offers`); Zahlungseingang steht seit E3 (`services/payments`); Gutschrift, Storno, Rückzahlung und Mahnung seit E5a (`services/credits`, `reminders`). Als Bibliothek bleiben `services/a4.py` (A4-Vorlage), `qrbill`,
 `domain/currency`, `domain/incoterms` und der Kern von `stripe_pay`.
 
 ## CRM
@@ -248,12 +268,12 @@ Dokument ab (Bauplan §2). Als Bibliothek bleiben `services/a4.py` (A4-Vorlage),
   Entwurf eines Dokuments (`mailbox.attachment`); ebenso die Fotos des Kontaktformulars. Mit der
   Freigabe merkt sich das Ereignis `document.origin`, aus welcher Mail und welchem Anhang die Datei
   kam (`communication.note_origin`): an der Mail steht dann **das Dokument statt des Anhangs**
-  (Nummer, «Art · Name», ein Klick öffnet es – `communication.filed`).
+  (Nummer, «Art | Name», ein Klick öffnet es – `communication.filed`).
 - **Eine Stelle für jede Mail des Hauses** (`services/outbox.py`): `deliver` (anlegen, bauen, zum
   Versand geben – Dokument, Eingangsbestätigung, Newsletter-Bitte), `build` (auch die
   Antwort aus dem Verlauf), `firm`, `signer`. **Gebaut beim Anlegen, nie beim Versand.**
 - **Eine Mail-Vorlage – wie ein Brief** (`services/mail_layout.py`, `compose`; Inhaber 28.11.2026,
-  **Richtung E «Leicht»** 07.12.2026): eine weisse Karte (8 px) mit Haarlinie auf hellem Grau, kein
+  **Richtung E «Leicht»** 07.12.2026): eine weisse Karte (4 px wie der Kopf der Website, Knopf ebenso) mit Haarlinie auf hellem Grau, kein
   Kasten im Kasten · **Briefkopf = ein weisses Band, randlos** (EIN Bild wie unten: links INEXXIO mit
   «Kranbau · Fahrzeugbau · Service», rechts «ehemals HS Steiner»; 64 px hoch, ein Klick führt zur Website; in jedem Modus lesbar), darunter eine Haarlinie so breit wie der Text · Betreff als Überschrift · **drei Schriftgrössen** (Betreff 20 · alles andere 14 wie eine gewöhnliche Gmail-Mail · Fusszeile 12, `mail_layout.TEXT_SIZE`) · Inhalt und
   «Beste Grüsse aus <Ort der Gesellschaft>» **in derselben Schrift**, gleich darunter (ohne Strich) die **Unterschrift**
@@ -280,7 +300,7 @@ Dokument ab (Bauplan §2). Als Bibliothek bleiben `services/a4.py` (A4-Vorlage),
   `mail_parse.text_and_quote`), an der Mail zugeklappt hinter «···» (mit der Signatur), und die KI liest
   es mit (Vorschläge aus Mails, Verlauf) – bei einer Weiterleitung steht dort die eigentliche Sache;
   eine Grussformel-Erkennung (`domain/communication.is_greeting`). **Ein Unterzeichner**
-  für jede Mail (`mail_layout.as_signer`: der Name). **Die Eingangsbestätigung** grüsst
+  für jede Mail (`mail_layout.as_signer`: der Name; im «Von» «Name | INEXXIO», eine automatische Mail nur «INEXXIO», `sender_name`). **Die Eingangsbestätigung** grüsst
   mit dem Namen aus dem Formular, aber nur, wenn er wie ein Name aussieht (`inquiry.salutation_name`:
   Buchstaben, Bindestrich, Apostroph, höchstens 4 Wörter und 40 Zeichen) – sonst «Guten Tag». **Das Bild der Unterschrift**
   ist **EIN Bild für jede Mail** (`mail_layout.SIGNET`, Inhaber 10.12.2026): das Zeichen von INEXXIO
@@ -413,7 +433,7 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   **Ein Vorschlag hat genau einen Ort, den Datensatz, den er betrifft** – dort wird entschieden; ein offener
   eigener Vorschlag (aus dem «+» oder aus Claude) ist eine Aufgabe nur für die Person (`tasks._proposals`).
 - **Die Stecknadel = Rückmeldung zur Software** (`lib/pin-point.ts`): auf eine Stelle zeigen →
-  «Stelle: ERP · Seite · Datensatz · Herkunft (`data-where-*`) · Element» vor dem Text («ERP» auf
+  «Stelle: ERP | Seite | Datensatz | Herkunft (`data-where-*`) | Element» vor dem Text («ERP» auf
   `/erp`, sonst «Website»); der Hinweis ist die **Betreiber-Gesellschaft** (`is_operator`) – dort
   hängt die Rückmeldung als Notiz. Ältere hingen an den Artikeln «ERP» und «Website»; diese
   Datensätze gibt es seit E1 nicht mehr, die Nachrichten bleiben in der Datenbank.
@@ -716,10 +736,9 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   Rechtstexte (Admin). Der KI-Deckel ab 80 % ist eine gewöhnliche Aufgabe des Admins (`tasks._ai_cap`; einen «Hinweis» daneben gibt es nicht).
   Eine Aufgabe trägt keinen Satz: Schlüssel, Ort (`object_id` + `part` = `data-todo`), Kompetenz,
   Datum.
-- **Kompetenz** (`domain/competences`, elf: Kommunizieren · Verrechnen · Bewegen · Bauen ·
-  Prüfen · Schweissen · Elektrik · Kranprüfung · Büro · Lager · Konstruieren; der Wortschatz der
-  Fähigkeiten `SKILLS`, die alten Schlüssel gelten weiter, `LEGACY`). **Sie folgt dem Ort**: an
-  einer fremden Person Kommunizieren, an mir nur ich, an der eigenen Gesellschaft das Recht Admin.
+- **Kompetenz** (`domain/competences`, sieben Fähigkeiten: Büro · Lager · Bauen · Schweissen ·
+  Elektrik · Konstruieren · Kranprüfung; die alten Wörter bildete Migration 216 ab). **Sie folgt dem
+  Ort**: an einer fremden Person Büro, an mir nur ich, an der eigenen Gesellschaft das Recht Admin.
   Wer was kann: `user_profiles.competences`, nur am Personal, gesetzt vom Admin im Feld
   «Fähigkeiten» der Stammdaten (`components/erp/competences.tsx`; im Code heissen sie Kompetenzen) (dasselbe PATCH); **die letzte Person einer Kompetenz kann sie nicht
   verlieren** (`competences.drop_problem` ↔ `assert_drop`).
@@ -798,6 +817,13 @@ KI-Aufruf) · `components/erp/document-draft.tsx` (jeder Entwurf) ·
 `lib/when.ts` (die einzige Datums-Ausgabe) · `lib/use-autosave.ts`. Zwei Wege für dieselbe
 Sache sind ein Bug, auch wenn beide funktionieren.
 
+**Ein Trennzeichen** (R1b, Inhaber 21.12.2026): Getrennt wird mit « | » (`domain/words.SEP` ·
+`joined`, generiert nach `lib/words.ts`; auf Papier und in der Mail der Strich `a4.SEP` · `a4.joined`),
+aufgezählt mit Komma und «oder» (`words.either`); «·» ist nirgends sichtbar – nicht im ERP, nicht in
+Mails, Papieren, Abweisungen und auf der Website (Wächter `tests/test_kein_punkt.py`,
+`frontend/scripts/sep.test.mjs`, `website/scripts/check-site.mjs`). Kommentare, Docstrings und Texte
+nur für die KI dürfen es tragen.
+
 ### Das Feld erklärt sich – für Mensch und KI
 Eine Regel steht **am Feld** (Länge, Muster, Einheit, Bereich, Beispiel, worauf eine Nummer zeigt –
 `Field(description=…)`, Beschreibungen aus der Fachschicht erzeugt, wo es Listen sind) und gelangt
@@ -864,10 +890,20 @@ Oberfläche und Dienst garantiert dasselbe.
   Registry `objects` (hält auch Nummern entfernter Typen, `objects.TYPES`). Im Neubau ist die
   Rechnungsnummer die Objektnummer des Rechnungspapiers, und ein Strich nach einer Nummer heisst
   Fassung (Zielbild R1, R4; E2).
-- **MWST CH** (`domain/voucher.VAT_RATES`, als Bibliothek; im Neubau Steuercodes mit Gültigkeit, R63, E2): 8.1 % · 2.6 % · 3.8 % · 0 % Export (Ware ins Ausland) ·
-  0 % Reverse Charge (Dienstleistung an eine Firma im Ausland, mit ihrer MWST-Nr.) · 0 % nicht im
-  Inland steuerbar (Dienstleistung an eine Privatperson im Ausland) – je mit Pflichtsatz auf dem Beleg;
-  dazu «Ohne MWST» nur für eine Lieferantenrechnung.
+- **MWST CH** (Steuercodes `domain/money.CODES` aus `domain/voucher.VAT_RATES`, mit Gültigkeit, R63): 8.1 % ·
+  2.6 % · 3.8 % · 0 % Export «Steuerfreie Ausfuhr (Art. 23 Abs. 2 MWSTG)» (Ware ins Ausland, Ausfuhrnachweis
+  im Feld `money.export_proof`, sonst 8.1 % im Hundert – keine Umbuchung) · 0 % `abroad` «Ort der Lieferung im
+  Ausland» (Ziff. 221: Arbeit oder Montage mit Einbau beim Kunden im Ausland; an Unternehmer DE/AT dazu
+  «Steuerschuldnerschaft des Leistungsempfängers» und UID) · 0 % Reverse Charge (Dienstleistung an eine Firma
+  im Ausland) · 0 % nicht im Inland steuerbar (Dienstleistung an eine Privatperson im Ausland) · `damages`
+  ohne MWST und ohne Vermerk (nur die Annullierungsentschädigung) – je mit Pflichtsatz auf dem Papier; in EUR dazu die Steuer in CHF (E5b-1). **Der
+  Code folgt dem Ort der Leistung** (E5 Runde 2 G): EINE reine Funktion `domain/vat_place.decide` aus der Art
+  der Position (Ware · Arbeit an einem Gegenstand mit Ort «bei INEXXIO» · «beim Kunden» – gefragt nur mit Auslandsbezug; Dienstleistung nur noch in alten Positionen),
+  Lieferadresse, Sitz, Firma/privat, UID, Lieferbedingung (Incoterm) und Montage (Pflichtwahl ohne Vorgabe,
+  nur bei Ware mit Arbeit beim Kunden im Ausland); Inland = CH, LI, Büsingen 78266; gewählt wird nur bei mehr
+  als einem Code. Was in DE/AT eine Registrierung verlangte (privat mit Lieferung im Ausland, DDP), hält an
+  (Satz am Feld, Aufgabe `money-register`, Admin); Unternehmer in AT ohne UID ebenso. Die Entscheidungstabelle
+  steht als Fälle im MWST-Soll; dazu «Ohne MWST», «Bezugsteuer» (`acquisition`, Steuer 0, abgeleitet) und «Einfuhrsteuer» (`import`, nur mit der Veranlagungsverfügung) nur im Einkauf.
 
 ## Design System (VERBINDLICH)
 Grundlage ALLER Oberflächen (Website, Konto, ERP, E-Mail, Papiere). Regeln, wie sie gebaut sind:
@@ -1154,10 +1190,11 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   bewegt nur die Fläche, die Überschrift landet 56 px unter der Leiste wie die erste in Ruhe). Ist
   nichts geöffnet, steht dort **unsere Haltung** («Qualität in allem, was wir tun.» als Bühne mit
   Funktioniert · Einfach · Günstig – `components/erp/haltung.tsx`; am Handy oben in der Liste, alle drei auf einmal).
-- **Der Kern im Neubau** (Zielbild Fassung 9, `docs/konzept/neubau/`): E0 Vorarbeiten und E1 «Alter
-  Kern weg» sind gebaut – Artikel, Aufträge, Instanzen, Prozess, Wiederholung, Beleg und Zahlungen-Liste
-  gibt es nicht mehr (alter Stand `docs/history/2026-12-neubau-e1-*.md`, Entscheide `docs/attic.md`);
-  die alten Tabellen fallen in E2 («Rechnung stellen»).
+- **Der Kern im Neubau** (Zielbild Fassung 9, `docs/konzept/neubau/`): E0 Vorarbeiten, E1 «Alter
+  Kern weg», E2 «Rechnung stellen», E3 «Geld kommt herein», E4 «Offerte bis Schlussrechnung», E5a «Korrigieren und mahnen», E5b-1 «Währung und Kurs» (CHF · EUR), E5b-2 «Zoll, Proforma, Ausfuhrnachweis», E6-1 «Lieferantenrechnung», E6-2 «Einfuhr, Bezugsteuer, Einstand» und E6-3 «Belastungen aus der Bankdatei» sind gebaut – Vorlagen und Aufträge im Feed, Offerte mit Zusage per Link, Anzahlung, Teil- und Schlussrechnung, eine Rechnung aus dem
+  Auftrag per Mail mit QR, Journalnummer lückenlos, Perioden; Zahlungen von Hand, aus der Bankdatei und mit
+  Karte, Saldo je Auftrag, offene Posten je Gesellschaft; Lieferantenrechnungen aus dem abgelegten Papier am Auftrag oder an der Gesellschaft mit Kostenart, bezahlt von Hand oder aus der Bankdatei über ihre Zahlungsreferenz; Einfuhr aus der Veranlagungsverfügung, Bezugsteuer abgeleitet, Einstand je Ware (siehe `PROCESS_CORE.md`); der alte Kern ist
+  ganz weg (alter Stand `docs/history/2026-12-neubau-e1-*.md`, Entscheide `docs/attic.md`).
 - **Lohn** im Personendatensatz, im Konto und an der Gesellschaft (siehe «Lohn»): Anstellung,
   Personalangaben, Lohn-Sätze, Arbeitsvertrag; Lohnlauf mit Zahlungsdatei und Quellensteuer; Zeit im
   Lohn; Austritt (Kündigung, Austrittstag, Schlussabrechnung, Aufgaben, Zeugnis) und Jahresende
@@ -1205,7 +1242,7 @@ oben), der alte KI-Assistent (neu gebaut als «Der Assistent»), Versand-Anbindu
 Plausible (ersetzt durch die eigene Statistik). Nie gebaut: Typesense-Suche, Buchhaltung, HR.
 
 **Offen**
-- Der Kern: Etappen E2–E15 nach `docs/konzept/neubau/bauplan.md` (Stand je Regel in `SYSTEM_LOGIC.md`).
+- Der Kern: Etappen E7–E15 nach `docs/konzept/neubau/bauplan.md` (Stand je Regel in `SYSTEM_LOGIC.md`).
 - Newsletter-Versand über einen Dienst (heute Gmail, 20 je Abgleich), Rückläufer;
   Google Workspace, zentrale Gmail-Signatur, persönliche Postfächer – verschoben.
 - Zeiterfassung: Export für die Lohnbuchhaltung, Schichtpläne (`docs/zeiterfassung-spezifikation.md` §12).

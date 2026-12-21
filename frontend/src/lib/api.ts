@@ -1,5 +1,6 @@
 import type { components, paths } from '@/types/api';
 import type { UserProfile } from '@/types';
+import type { Lang } from '@/lib/lang';
 import type {
   PublicKeyCredentialCreationOptionsJSON,
   PublicKeyCredentialRequestOptionsJSON,
@@ -1010,6 +1011,324 @@ class ApiClient {
 
   unsubscribeNewsletter(objectId: number) {
     return this.call('post', '/api/v1/erp/newsletter/{object_id}/unsubscribe', { path: { object_id: objectId } });
+  }
+
+  // ─── Vorlagen und Aufträge (Neubau E2, `routers/templates` · `routers/orders`) ──────
+  /** Der Feed «Vorlage» – die jüngste zuerst, durchsucht auf dem Server (Nummer oder Name). */
+  templates(q = '', req?: Req) {
+    return this.call('get', '/api/v1/erp/templates', { query: { q } }, req);
+  }
+
+  template(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/templates/{object_id}', { path: { object_id: objectId } }, req);
+  }
+
+  /** Eine Vorlage anlegen – noch ohne Fassung. */
+  createTemplate(body: In<'post', '/api/v1/erp/templates'>) {
+    return this.call('post', '/api/v1/erp/templates', { body });
+  }
+
+  /** Der Name – der Inhalt ändert sich nur mit einer neuen Fassung. */
+  updateTemplate(objectId: number, body: In<'patch', '/api/v1/erp/templates/{object_id}'>) {
+    return this.call('patch', '/api/v1/erp/templates/{object_id}', { path: { object_id: objectId }, body });
+  }
+
+  /** **Die nächste Fassung freigeben** – mit Grund und ohne Lücke (Tor T1). */
+  releaseVersion(objectId: number, body: In<'post', '/api/v1/erp/templates/{object_id}/versions'>) {
+    return this.call('post', '/api/v1/erp/templates/{object_id}/versions', { path: { object_id: objectId }, body });
+  }
+
+  /** Der Feed «Auftrag» – der jüngste zuerst, durchsucht auf dem Server (Nummer oder Titel). */
+  orders(q = '', req?: Req) {
+    return this.call('get', '/api/v1/erp/orders', { query: { q } }, req);
+  }
+
+  order(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/orders/{object_id}', { path: { object_id: objectId } }, req);
+  }
+
+  /** Einen Auftrag anlegen – Anlegen ist Freigeben (R24). */
+  createOrder(body: In<'post', '/api/v1/erp/orders'>) {
+    return this.call('post', '/api/v1/erp/orders', { body });
+  }
+
+  /** Titel oder Termine – die Fassung bleibt (R24). */
+  updateOrder(objectId: number, body: In<'patch', '/api/v1/erp/orders/{object_id}'>) {
+    return this.call('patch', '/api/v1/erp/orders/{object_id}', { path: { object_id: objectId }, body });
+  }
+
+  // ─── Geld am Auftrag (Neubau E2, `routers/money`) ───────────────────────────
+  /** Der Abschnitt «Geld»: Positionen, Summen je Satz, gestellte Rechnungen, `may_issue` mit Satz. */
+  orderMoney(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/orders/{object_id}/money', { path: { object_id: objectId } }, req);
+  }
+
+  addOrderLine(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/lines'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/lines', { path: { object_id: objectId }, body });
+  }
+
+  changeOrderLine(objectId: number, lineId: number, body: In<'patch', '/api/v1/erp/orders/{object_id}/lines/{line_id}'>) {
+    return this.call('patch', '/api/v1/erp/orders/{object_id}/lines/{line_id}',
+      { path: { object_id: objectId, line_id: lineId }, body });
+  }
+
+  dropOrderLine(objectId: number, lineId: number) {
+    return this.call('delete', '/api/v1/erp/orders/{object_id}/lines/{line_id}',
+      { path: { object_id: objectId, line_id: lineId } });
+  }
+
+  /** Die Zahlungsfrist des Belegs. */
+  setOrderTerms(objectId: number, body: In<'patch', '/api/v1/erp/orders/{object_id}/money'>) {
+    return this.call('patch', '/api/v1/erp/orders/{object_id}/money', { path: { object_id: objectId }, body });
+  }
+
+  /** Das Rechnungspapier ohne Nummer – nichts gespeichert, keine Nummer gezogen. */
+  invoicePreview(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/invoice/preview'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/invoice/preview', { path: { object_id: objectId }, body });
+  }
+
+  /** Rechnung stellen ohne Mail: Nummer, Papier (Dokument am Auftrag) und Geldereignis in einem Zug. */
+  issueInvoice(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/invoice'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/invoice', { path: { object_id: objectId }, body });
+  }
+
+  // ─── Offerte, Zusage, Anzahlung (Neubau E4) ─────────────────────────────────
+  /** Die Eigentumswahl am Beleg (R15) – Pflicht bei Ware, bis zur Zusage änderbar. */
+  setOwnership(objectId: number, ownership: 'party' | 'us') {
+    return this.call('put', '/api/v1/erp/orders/{object_id}/money/ownership',
+      { path: { object_id: objectId }, body: { ownership } });
+  }
+
+  /** Lieferbedingung und Montage im Ausland (E5 Runde 2, G) – daraus folgt der Steuercode von Ware und Arbeit. */
+  /** **Die Währung des Belegs** (E5b-1) – CHF oder EUR, bis zum ersten Papier; die Preise bleiben Zahlen. */
+  setOrderCurrency(objectId: number, currency: 'CHF' | 'EUR') {
+    return this.call('put', '/api/v1/erp/orders/{object_id}/money/currency', { path: { object_id: objectId }, body: { currency } });
+  }
+
+  /** **Die Kurse** (E5b-1): je Währung im Gebrauch die letzten zwölf Monate und der nächste – nur der Admin. */
+  rates(req?: Req) {
+    return this.call('get', '/api/v1/erp/rates', {}, req);
+  }
+
+  /** **Einen Kurs eintragen** (ESTV-Monatsmittel) – eine Berichtigung ist ein neuer Eintrag, der jüngste gilt. */
+  enterRate(body: In<'post', '/api/v1/erp/rates'>) {
+    return this.call('post', '/api/v1/erp/rates', { body });
+  }
+
+  setAbroad(objectId: number, body: In<'put', '/api/v1/erp/orders/{object_id}/money/abroad'>) {
+    return this.call('put', '/api/v1/erp/orders/{object_id}/money/abroad', { path: { object_id: objectId }, body });
+  }
+
+  /** Das Papier der Offerte ohne Nummer – nichts gespeichert. */
+  offerPreview(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/offer/preview'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/offer/preview', { path: { object_id: objectId }, body });
+  }
+
+  /** Offerte stellen ohne Mail: Nummer und Papier (Dokument am Auftrag); eine frühere wird abgelöst. */
+  issueOffer(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/offer'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/offer', { path: { object_id: objectId }, body });
+  }
+
+  /** Die Zusage von Hand erfassen – wer, wie, optional ein Dokument; genau einmal. */
+  acceptOffer(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/accept'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/accept', { path: { object_id: objectId }, body });
+  }
+
+  /** **Ablehnung erfassen** (D5) – die aktuelle Offerte von Hand, der Grund freiwillig; die Antwort ist der Abschnitt «Geld». */
+  rejectOffer(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/reject'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/reject', { path: { object_id: objectId }, body });
+  }
+
+  /** Das Papier einer Anzahlungs- bzw. Teilrechnung ohne Nummer – nichts gespeichert. */
+  partPreview(objectId: number, kind: 'deposit' | 'partial',
+    body: In<'post', '/api/v1/erp/orders/{object_id}/money/{kind}/preview'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/{kind}/preview',
+      { path: { object_id: objectId, kind }, body });
+  }
+
+  /** Anzahlungs- bzw. Teilrechnung stellen ohne Mail: Nummer, Papier und Geldereignis in einem Zug. */
+  issuePart(objectId: number, kind: 'deposit' | 'partial', body: In<'post', '/api/v1/erp/orders/{object_id}/money/{kind}'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/{kind}', { path: { object_id: objectId, kind }, body });
+  }
+
+  // ─── Geld kommt herein (Neubau E3) ──────────────────────────────────────────
+  /** Eine Zahlung zum Auftrag erfassen – vor der Rechnung eine Vorauszahlung mit Quittung. */
+  recordPayment(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/payments'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/payments', { path: { object_id: objectId }, body });
+  }
+
+  /** Den offenen Rest ausbuchen – je Steuersatz, mit Grund. */
+  writeOff(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/writeoff'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/writeoff', { path: { object_id: objectId }, body });
+  }
+
+  /** Eine Überzahlung behalten – das Zuviel wird Entgelt. */
+  keepOverpayment(objectId: number) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/keep', { path: { object_id: objectId }, body: {} });
+  }
+
+  // ─── Korrigieren und mahnen (Neubau E5a) ────────────────────────────────────
+  /** Das Papier einer Gutschrift ohne Nummer – nichts gespeichert. */
+  creditPreview(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/credit/preview'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/credit/preview', { path: { object_id: objectId }, body });
+  }
+
+  /** Eine Gutschrift freigeben ohne Mail – Nummer, Papier und Geldereignis zu genau einer Rechnung. */
+  issueCredit(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/credit'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/credit', { path: { object_id: objectId }, body });
+  }
+
+  /** Die Papiere eines Storno ohne Nummer – Gutschriften, dann die Stornogebühr; nichts gespeichert. */
+  cancelPreview(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/cancel/preview'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/cancel/preview', { path: { object_id: objectId }, body });
+  }
+
+  /** Den Auftrag stornieren ohne Mail – nicht zurückzunehmen. */
+  cancelOrder(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/cancel'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/cancel', { path: { object_id: objectId }, body });
+  }
+
+  /** Eine Rückzahlung erfassen – nur bei «überzahlt», nie online. */
+  recordRefund(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/refunds'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/refunds', { path: { object_id: objectId }, body });
+  }
+
+  /** «Mit Karte erstatten» (E2) – ausgelöst beim Zahlungsdienst, gebucht erst über seine Meldung. */
+  cardRefund(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/card-refunds'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/card-refunds', { path: { object_id: objectId }, body });
+  }
+
+  /** Das Papier der nächsten Mahnung ohne Nummer – nichts gespeichert. */
+  reminderPreview(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/reminder/preview'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/reminder/preview', { path: { object_id: objectId }, body });
+  }
+
+  /** Die nächste Mahnung stellen ohne Mail – die Stufe ergibt sich. */
+  issueReminder(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/reminder'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/reminder', { path: { object_id: objectId }, body });
+  }
+
+  /** Ein Geldereignis gegenbuchen – genau einmal, mit Grund. */
+  /** «Bestätigung senden» an einer Zahlung oder Rückzahlung – eine Mail ohne Papier; `again` = «Neu senden». */
+  confirmMoney(eventId: number, again: boolean) {
+    return this.call('post', '/api/v1/erp/money/events/{event_id}/confirm', { path: { event_id: eventId }, body: { again } });
+  }
+
+  reverseMoney(eventId: number, reason: string) {
+    return this.call('post', '/api/v1/erp/money/events/{event_id}/reverse', { path: { event_id: eventId }, body: { reason } });
+  }
+
+  // ─── Geld geht hinaus (Neubau E6-1) ─────────────────────────────────────────
+  /** Eine Lieferantenrechnung am Auftrag prüfen – nichts gebucht. */
+  orderBillPreview(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/bills/preview'>, req?: Req) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/bills/preview', { path: { object_id: objectId }, body }, req);
+  }
+
+  /** Eine Lieferantenrechnung am Auftrag buchen – die Antwort ist der ganze Abschnitt «Geld». */
+  orderBillBook(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/bills'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/bills', { path: { object_id: objectId }, body });
+  }
+
+  /** Eine Lieferantenrechnung an einer eigenen Gesellschaft (mit Kostenart) prüfen – nichts gebucht. */
+  companyBillPreview(objectId: number, body: In<'post', '/api/v1/erp/companies/{object_id}/money/bills/preview'>, req?: Req) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/money/bills/preview', { path: { object_id: objectId }, body }, req);
+  }
+
+  /** Eine Lieferantenrechnung an einer eigenen Gesellschaft buchen – die Antwort sind ihre Ausgaben. */
+  companyBillBook(objectId: number, body: In<'post', '/api/v1/erp/companies/{object_id}/money/bills'>) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/money/bills', { path: { object_id: objectId }, body });
+  }
+
+  /** Eine Einfuhr am Auftrag buchen (E6-2) – aus der Veranlagungsverfügung; die Antwort ist der Abschnitt «Geld». */
+  orderImportBook(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/imports'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/imports', { path: { object_id: objectId }, body });
+  }
+
+  /** Eine Einfuhr an einer eigenen Gesellschaft (mit Kostenart) buchen – die Antwort sind ihre Ausgaben. */
+  companyImportBook(objectId: number, body: In<'post', '/api/v1/erp/companies/{object_id}/money/imports'>) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/money/imports', { path: { object_id: objectId }, body });
+  }
+
+  /** Die Ausgaben einer eigenen Gesellschaft je Kostenart. */
+  companyExpenses(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/companies/{object_id}/money/expenses', { path: { object_id: objectId } }, req);
+  }
+
+  /** Offene Lieferantenrechnungen einer eigenen Gesellschaft – die fälligen zuerst, 30 je Seite. */
+  payables(objectId: number, after?: string, req?: Req) {
+    return this.call('get', '/api/v1/erp/companies/{object_id}/payables',
+      { path: { object_id: objectId }, query: { after: after || undefined } }, req);
+  }
+
+  /** Eine Zahlung an einen Lieferanten erfassen. */
+  payOut(voucher: number, body: In<'post', '/api/v1/erp/money/vouchers/{voucher_id}/payments'>) {
+    return this.call('post', '/api/v1/erp/money/vouchers/{voucher_id}/payments', { path: { voucher_id: voucher }, body });
+  }
+
+  /** Den offenen Rest an einen Lieferanten ausbuchen (Skonto) – je Satz, mit Grund. */
+  writeOffOut(voucher: number, body: In<'post', '/api/v1/erp/money/vouchers/{voucher_id}/writeoff'>) {
+    return this.call('post', '/api/v1/erp/money/vouchers/{voucher_id}/writeoff', { path: { voucher_id: voucher }, body });
+  }
+
+  /** Zu viel an einen Lieferanten Bezahltes behalten. */
+  keepOut(voucher: number) {
+    return this.call('post', '/api/v1/erp/money/vouchers/{voucher_id}/keep', { path: { voucher_id: voucher }, body: {} });
+  }
+
+  /** Eine Zahlung oder Ausbuchung an einem Lieferanten gegenbuchen – genau einmal, mit Grund. */
+  reverseOut(voucher: number, event: number, reason: string) {
+    return this.call('post', '/api/v1/erp/money/vouchers/{voucher_id}/reverse', { path: { voucher_id: voucher }, body: { event, reason } });
+  }
+
+  /** Offene Posten einer eigenen Gesellschaft – 30 je Seite, `after` = `next` der vorigen. */
+  openItems(objectId: number, after?: string, req?: Req) {
+    return this.call('get', '/api/v1/erp/companies/{object_id}/open-items',
+      { path: { object_id: objectId }, query: { after: after || undefined } }, req);
+  }
+
+  /** **Eine Bankdatei prüfen** (camt.054/053) – schreibt nichts. */
+  bankFilePreview(objectId: number, file: File) {
+    const form = new FormData();
+    form.append('file', file);
+    return this.upload('/api/v1/erp/companies/{object_id}/bank-file/preview', form, { object_id: objectId });
+  }
+
+  /** **Die zugeordneten Zahlungen einer Bankdatei buchen** – dieselbe Datei; doppelt bucht nichts. */
+  bankFileBook(objectId: number, file: File) {
+    const form = new FormData();
+    form.append('file', file);
+    return this.upload('/api/v1/erp/companies/{object_id}/bank-file', form, { object_id: objectId });
+  }
+
+  /** **Mit Karte bezahlen** (öffentlich, `/dokument`) – das Zahlfeld auf der Seite: Geheimnis der Bezahlung
+   *  und öffentlicher Schlüssel; `lang` = die Sprache der Seite (so spricht das Zahlfeld). */
+  payDocument(token: string, nr: number, lang: Lang) {
+    return this.call('post', '/api/v1/public/document/{token}/{nr}/pay', { path: { token, nr }, body: { lang } });
+  }
+
+  /** **Wie steht die Bezahlung?** (öffentlich, `/dokument`) – nach der Rückkehr; gelesen, nichts gebucht. */
+  payState(token: string, nr: number, session: string) {
+    return this.call('get', '/api/v1/public/document/{token}/{nr}/pay/{session}', { path: { token, nr, session } });
+  }
+
+  /** **Offerte annehmen** (öffentlich, `/dokument`) – mit dem eigenen Namen; die Antwort ist die Seite. */
+  acceptDocument(token: string, nr: number, name: string) {
+    return this.call('post', '/api/v1/public/document/{token}/{nr}/accept', { path: { token, nr }, body: { name } });
+  }
+
+  /** **Offerte ablehnen** (öffentlich, `/dokument`, D5) – Name, Grund freiwillig; die Antwort ist die Seite. */
+  rejectDocument(token: string, nr: number, body: In<'post', '/api/v1/public/document/{token}/{nr}/refuse'>) {
+    return this.call('post', '/api/v1/public/document/{token}/{nr}/refuse', { path: { token, nr }, body });
+  }
+
+  /** Bis wann die Bücher einer eigenen Gesellschaft abgeschlossen sind. */
+  companyPeriod(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/companies/{object_id}/periods', { path: { object_id: objectId } }, req);
+  }
+
+  /** Die Bücher bis zum Ende eines Monats abschliessen – nur vorwärts, nur der Admin. */
+  closePeriod(objectId: number, body: In<'post', '/api/v1/erp/companies/{object_id}/periods'>) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/periods', { path: { object_id: objectId }, body });
   }
 
   // ─── Dokumente (`services/documents`) ───────────────────────────────────────

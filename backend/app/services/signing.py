@@ -74,7 +74,7 @@ def signed_html(html: str, sigs: list[DocumentSignature], number: Optional[int] 
     """►►► **Das Papier mit seinen Unterschriften und seiner Nummer** – abgeleitet, nie
     gespeichert. ◄◄◄"""
     if number is not None:
-        html = html.replace(a4.NR_MARK, f"Nr. {number} · ")
+        html = html.replace(a4.NR_MARK, a4.numbered(str(number)))
     for s in sigs:
         mark = a4.SIG_MARK.format(s.person_object_id)
         if s.signed_at and s.image:

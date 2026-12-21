@@ -11,6 +11,7 @@ import { LockMark, LockPeople } from '@/components/erp/lock';
 import type { Message } from '@/types';
 import { DELIVERIES, ICON_BTN, Person, kindIcon, topicColor } from '@/components/erp/communication/shared';
 import { ErrorText } from '@/components/erp/hints';
+import { SEP } from '@/lib/words';
 
 // ─── Die Blase einer Nachricht ──────────────────────────────────────────────
 // Der Verlauf selbst – in Seiten, mit Dokumenten und Änderungen – ist `components/erp/history.tsx`.
@@ -59,14 +60,14 @@ function linkify(text: string): ReactNode[] {
  *  **Nur bei Externen**: dass ein Mitarbeiter zu uns gehört, ist klar. Nie eine nackte
  *  Adresse: die steht im Hover. */
 function who(p: Person): string {
-  return p.company && !p.staff ? `${p.company} · ${p.name}` : p.name;
+  return p.company && !p.staff ? `${p.company}${SEP}${p.name}` : p.name;
 }
 
 /** Der Absender – über das Postfach einer Gesellschaft «INEXXIO GmbH · Clemens Fritsche»
  *  (in wessen Namen, und wer es geschrieben hat), sonst wie jeder Mensch. */
 function author(m: Message): string {
   const firm = m.ours && m.channel.mail ? m.channel.name : null;
-  return firm ? `${firm} · ${m.sender.name}` : who(m.sender);
+  return firm ? `${firm}${SEP}${m.sender.name}` : who(m.sender);
 }
 
 /** Alles Genaue für den Hover – je Rolle ein Block, je Person Name und darunter ihre
@@ -171,7 +172,7 @@ function Time({ m, state }: { m: Message; state: boolean }) {
   const fg = m.overdue ? 'var(--danger)' : 'var(--warning)';
   const bg = m.overdue ? 'var(--danger-bg)' : 'var(--warning-bg)';
   return (
-    <span className="tabular-nums" aria-label={`${text} · ${stateText(m)}`}
+    <span className="tabular-nums" aria-label={`${text}${SEP}${stateText(m)}`}
       data-tip={`${stateText(m)}\n${whenTitle(m.at)}`}
       style={{ flex: 'none', height: 18, padding: '0 7px', borderRadius: 999, background: bg,
         color: fg, fontWeight: 600, display: 'inline-flex', alignItems: 'center' }}>{text}</span>
@@ -190,7 +191,7 @@ export function Bubble({ m, mirror, named, onReply, onDone }: {
   const bg = !m.channel.outside ? 'var(--bg-3)' : m.ours ? 'var(--accent-soft)' : 'var(--bg-1)';
   // Wer ausser dem einen Empfänger dabei war – das «Cc», kurz; alles Genaue im Hover.
   const group = m.delivery === 'mail' ? null
-    : `${DELIVERIES.find((d) => d.key === m.delivery)?.label ?? m.delivery}${m.recipients > 1 ? ` · an ${m.recipients}` : ''}`;
+    : `${DELIVERIES.find((d) => d.key === m.delivery)?.label ?? m.delivery}${m.recipients > 1 ? `${SEP}an ${m.recipients}` : ''}`;
   const GroupIcon = m.delivery === 'newsletter' ? Newspaper : Megaphone;
   const cc = group ?? (!m.channel.outside ? null
     : m.cc.length ? `Cc ${m.cc.map(who).join(', ')}` : m.to.length > 1 ? `an ${m.to.length}` : null);
@@ -332,7 +333,7 @@ function MailFoot({ m }: { m: Message }) {
         <DraftSheet onCancel={() => setDraft(null)}
           seed={{ files: [draft.file], source: form ? 'form' : 'mail', sender: m.sender.object_id,
                   origin: { message: m.id, index: draft.index }, viewers: m.viewers ?? null,
-                  from: `${form ? 'Aus der Anfrage' : 'Aus der Mail'} von ${m.sender.name} · ${draft.file.name}` }}
+                  from: `${form ? 'Aus der Anfrage' : 'Aus der Mail'} von ${m.sender.name}${SEP}${draft.file.name}` }}
           onOpen={(id) => { setDraft(null); nav?.(id); }}
           onFiled={(doc) => { setDraft(null); nav?.(doc.object_id); }} />
       )}
@@ -371,7 +372,7 @@ export function SendingBubble({ s }: { s: Sending }) {
           fontSize: 11, lineHeight: '16px', color: 'var(--fg-2)', marginTop: 2 }}>
           {s.to && <span className="truncate">an {s.to}</span>}
           <span className="tabular-nums" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flex: 'none' }}>
-            <Clock size={12} />{s.verb} · {s.left} s</span>
+            <Clock size={12} />{s.verb}{SEP}{s.left} s</span>
           <button type="button" onClick={s.undo} style={{ border: 0, background: 'none', padding: 0,
             font: 'inherit', fontSize: 11, fontWeight: 600, color: 'var(--accent)', cursor: 'pointer',
             flex: 'none' }}>Rückgängig</button>

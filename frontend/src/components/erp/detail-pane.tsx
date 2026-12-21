@@ -21,7 +21,14 @@ const UserDetail = dynamic(() => import('@/components/erp/user-detail').then((m)
 const NewCompany = dynamic(() => import('@/components/erp/new-record').then((m) => m.NewCompany), { loading: () => <DetailSkeleton />, ssr: false });
 const NewPerson = dynamic(() => import('@/components/erp/new-record').then((m) => m.NewPerson), { loading: () => <DetailSkeleton />, ssr: false });
 const DocumentDetail = dynamic(() => import('@/components/erp/document-detail').then((m) => m.DocumentDetail), { loading: () => <DetailSkeleton />, ssr: false });
+const TemplateDetail = dynamic(() => import('@/components/erp/template/template-detail').then((m) => m.TemplateDetail), { loading: () => <DetailSkeleton />, ssr: false });
+const NewTemplate = dynamic(() => import('@/components/erp/template/new-template').then((m) => m.NewTemplate), { loading: () => <DetailSkeleton />, ssr: false });
+const OrderDetail = dynamic(() => import('@/components/erp/order/order-detail').then((m) => m.OrderDetail), { loading: () => <DetailSkeleton />, ssr: false });
+const NewOrder = dynamic(() => import('@/components/erp/order/new-order').then((m) => m.NewOrder), { loading: () => <DetailSkeleton />, ssr: false });
 const DocumentDraft = dynamic(() => import('@/components/erp/document-draft').then((m) => m.DocumentDraft), { loading: () => <DetailSkeleton />, ssr: false });
+
+/** Was sich über seine Nummer selbst lädt (nicht über die Zeile des Feeds). */
+const SELF_LOADING: readonly ErpRecordType[] = ['document', 'template', 'order'];
 
 /** Was der Feed nach einer Anlage tut – an EINER Stelle (Feed-Seite). Nach einer Änderung tut
  *  er nichts: die Listen lädt `lib/use-feed` nach (`DATA_CHANGED`). */
@@ -64,7 +71,9 @@ export function DetailPane({ show, creating, sel, activeRow, seeds, isAdmin, me,
   }, []);
   const live = creating ? null : activeRow;
   const row = live && { ...live, key: `${live.key}:${taken}` } as Row;
-  const hasDetail = creating !== null || activeRow !== null || sel?.type === 'document';
+  // Dokument, Vorlage und Auftrag holen sich selbst (über ihre Nummer) – auch ausserhalb der Liste.
+  const byNumber = sel && SELF_LOADING.includes(sel.type) ? sel : null;
+  const hasDetail = creating !== null || activeRow !== null || byNumber !== null;
   return (
     <div id={DETAIL_HOST} className={cn('relative flex-1 overflow-hidden flex-col', show ? 'flex' : 'hidden md:flex')}>
       <ErrorBoundary resetKey={creating ?? (sel ? `${sel.type}-${sel.objectId}` : 'none')} onReset={h.onReset}>
@@ -74,6 +83,14 @@ export function DetailPane({ show, creating, sel, activeRow, seeds, isAdmin, me,
           )}
           {creating === 'company' && (
             <NewCompany key={`new-company-${seeds.no}`} isAdmin={isAdmin} initial={seeds.record} onSaved={(c) => h.onCreated('organization', c.object_id)} onBack={h.onCancelCreate} />
+          )}
+          {creating === 'template' && (
+            <NewTemplate key={`new-template-${seeds.no}`} initial={seeds.record}
+              onSaved={(t) => h.onCreated('template', t.object_id)} onBack={h.onCancelCreate} />
+          )}
+          {creating === 'order' && (
+            <NewOrder key={`new-order-${seeds.no}`} initial={seeds.record}
+              onSaved={(o) => h.onCreated('order', o.object_id)} onBack={h.onCancelCreate} />
           )}
           {creating === 'document' && (
             <DocumentDraft key={`new-document-${seeds.no}`} seed={seeds.draft ?? undefined} onCancel={h.onCancelCreate}
@@ -87,6 +104,14 @@ export function DetailPane({ show, creating, sel, activeRow, seeds, isAdmin, me,
         )}
         {!creating && sel?.type === 'document' && (
           <DocumentDetail key={`d-${sel.objectId}:${taken}`} objectId={sel.objectId} onBack={h.onBack} />
+        )}
+        {!creating && sel?.type === 'template' && (
+          <TemplateDetail key={`t-${sel.objectId}:${taken}`} objectId={sel.objectId}
+            initial={row?.type === 'template' ? row.data : null} onBack={h.onBack} />
+        )}
+        {!creating && sel?.type === 'order' && (
+          <OrderDetail key={`o-${sel.objectId}:${taken}`} objectId={sel.objectId}
+            initial={row?.type === 'order' ? row.data : null} onBack={h.onBack} />
         )}
         {row?.type === 'organization' && (
           <OrganizationDetail key={row.key} record={row.data} isAdmin={isAdmin}

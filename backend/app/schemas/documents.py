@@ -1,6 +1,6 @@
 """Dokumente – was über die API-Grenze geht (``services/documents``)."""
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
@@ -78,6 +78,9 @@ class SignerOut(BaseModel):
 
 
 class DocumentDetail(DocumentSummary):
+    stamp: Optional[str] = Field(None, description="Was ein Modul über das Dokument sagt, ohne Handlung – an einer "
+                                 "Lieferantenrechnung «gebucht | Journal 17» bzw. «noch nicht gebucht – am Auftrag …» "
+                                 "(`documents.STAMPS`).")
     file_url: Optional[str] = None
     filename: Optional[str] = None
     byte_size: int = 0
@@ -247,6 +250,34 @@ class PublicSigner(BaseModel):
     declined_at: Optional[datetime] = None
 
 
+class PublicPay(BaseModel):
+    """Was der Knopf «Mit Karte bezahlen» zeigt."""
+    open: str = Field(description="Was offen ist (Dezimalzahl, Punkt) – der Betrag der Bezahlseite.")
+    currency: str = Field(description="Die Währung (ISO 4217).")
+
+
+class PublicOffer(BaseModel):
+    """Was ``/dokument`` zu einer Offerte zeigt – die Wörter sagt die Seite in ihrer Sprache."""
+    state: str = Field(description="'open' (annehmbar: Knopf «Offerte annehmen»), 'accepted', "
+                       "'rejected' (abgelehnt), 'superseded' (eine neuere gilt), 'changed' (die Positionen "
+                       "sind seither geändert), 'expired' (abgelaufen) oder 'cancelled' (storniert).")
+    number: str = Field(description="Die Nummer der Offerte (Objektnummer ihres Papiers).")
+    gross: str = Field(description="Das Total brutto (Dezimalzahl, Punkt).")
+    currency: str = Field(description="Die Währung (ISO 4217).")
+    valid_until: date = Field(description="Gültig bis.")
+    accepted_by: Optional[str] = Field(None, description="Angenommen von (Name) – nur bei 'accepted'.")
+    accepted_at: Optional[datetime] = Field(None, description="Angenommen am – nur bei 'accepted'.")
+    replaced_by: Optional[str] = Field(None, description="Die neuere Offerte – nur bei 'superseded'.")
+    rejected_by: Optional[str] = Field(None, description="Abgelehnt von (Name) – nur bei 'rejected'.")
+    rejected_at: Optional[datetime] = Field(None, description="Abgelehnt am – nur bei 'rejected'.")
+    may_reject: bool = Field(False, description="«Offerte ablehnen» geht (offen, abgelaufen oder verändert).")
+    reasons: list[str] = Field(default_factory=list, description=(
+        "Die Gründe einer Ablehnung (Schlüssel; die Wörter sagt die Seite in ihrer Sprache)."))
+    phone: Optional[str] = Field(None, description="Das Telefon der Gesellschaft – für «rufen Sie uns an».")
+    why: Optional[str] = Field(None, description="Warum sie sich nicht annehmen lässt (deutsch, der Satz "
+                               "des ERP); leer = annehmbar.")
+
+
 class PublicDocument(BaseModel):
     """Ein Dokument auf der Seite einer Mail."""
     #: Die Nummer des Dokuments – an ihr handelt man (``…/{token}/{nr}/sign``).
@@ -263,7 +294,39 @@ class PublicDocument(BaseModel):
     actions: list[str] = []
     #: Abgelöst: das Dokument, an dem es hängt – hier unterschreibt niemand mehr.
     hangs_at: Optional[int] = None
-    #: Der Vorgang, wenn das Dokument ein Papier eines Belegs ist – sonst leer.
+    pay: Optional[PublicPay] = Field(None, description=(
+        "Online mit Karte bezahlen (`POST …/{token}/{nr}/pay` – das Zahlfeld auf der Seite) – nur bei einer Rechnung, wenn der "
+        "Zahlungsdienst bereit und mehr als 0.05 offen ist; sonst leer (kein Knopf)."))
+    credit_note: Optional[str] = Field(None, description=(
+        "Nur bei einer Rechnung, deren jüngste Gutschrift einen Zahlteil trägt, und mit offenem Rest: stimmt der "
+        "Rest noch mit dem Zahlteil der Gutschrift überein «Offen sind noch CHF x (Gutschrift <Nr> vom …). Bitte mit "
+        "dem Zahlteil der Gutschrift bezahlen …», sonst nur «Offen sind noch CHF x.»; ohne Zahlteil leer "
+        "(``credits.credit_note``)."))
+    offer: Optional[PublicOffer] = Field(None, description=(
+        "Nur bei einer Offerte: ihr Zustand – bei 'open' nimmt man sie mit `POST …/{token}/{nr}/accept` "
+        "(Name Pflicht) an; sonst leer."))
+
+
+class PayIn(BaseModel):
+    """Mit Karte bezahlen – in welcher Sprache das Zahlfeld spricht."""
+    lang: Optional[Literal["de", "fr", "en", "it"]] = Field(None, description=(
+        "Die Sprache der Seite (`de` · `fr` · `en` · `it`; leer = Deutsch) – so spricht das Zahlfeld, und "
+        "dorthin kommt man nach dem Bezahlen zurück."))
+
+
+class PayOut(BaseModel):
+    """Das Zahlfeld auf unserer Seite (Stripe Embedded Checkout) – damit setzt der Browser es ein."""
+    client_secret: str = Field(description="Das Geheimnis dieser einen Bezahlung (Stripe Checkout Session, "
+                                           "`ui_mode` `embedded_page`) – nur für das Zahlfeld im Browser.")
+    publishable_key: str = Field(description="Der öffentliche Schlüssel des Zahlungsdienstes (kein Geheimnis, "
+                                             "steht im Browser jeder Bezahlseite).")
+
+
+class PayStateOut(BaseModel):
+    """Wie die Bezahlung nach der Rückkehr steht – gelesen beim Dienst, nichts gebucht."""
+    state: Literal["paid", "pending", "open"] = Field(description=(
+        "'paid' (abgeschlossen und bezahlt – gebucht wird über die Meldung des Dienstes), 'pending' "
+        "(abgeschlossen, das Geld ist unterwegs), 'open' (nicht abgeschlossen oder abgelaufen)."))
 
 
 class PublicMail(BaseModel):

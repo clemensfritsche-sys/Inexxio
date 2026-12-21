@@ -1,5 +1,6 @@
 import { AlertTriangle, Ban, Briefcase, CheckCircle2, Clock, Shield, Trash2, UserCircle, XCircle } from 'lucide-react';
-import type { CompanySettings, UserProfile } from '@/types';
+import type { CompanySettings, Template, UserProfile } from '@/types';
+import { WORDS } from '@/lib/words';
 import { TONE, type StatusCfg } from '@/lib/status-tone';
 import { DOCUMENT_STATE_CATALOG, type DocumentState } from '@/lib/status-catalog';
 import { STAFF_ROLES, lookup, type Role } from '@/lib/vocab';
@@ -11,6 +12,7 @@ import { STAFF_ROLES, lookup, type Role } from '@/lib/vocab';
  * - **Benutzer** → seine **Rolle** (grün: ein Datensatz in Betrieb ist gültig).
  * - **Unternehmen** → Freigegeben · Inaktiv.
  * - **Dokument** → sein abgeleiteter Zustand, aus dem eigenen Katalog (`DOCUMENT_STATE_CATALOG`).
+ * - **Vorlage** → nur die Ausnahme: noch ohne Fassung (kein Auftrag kann nach ihr laufen).
  */
 
 /**
@@ -68,4 +70,12 @@ const DOCUMENT_CFG: Record<string, StatusCfg> = Object.fromEntries(
  *  bleiben, wenn der Kern neu gebaut wird). Unbekanntes wird rot gemeldet, nicht schöngefärbt. */
 export function documentStatus(d: { status: string }): StatusCfg {
   return DOCUMENT_CFG[d.status] ?? { label: d.status, ...TONE.danger, icon: AlertTriangle };
+}
+
+const NO_VERSION: StatusCfg = { label: `Ohne ${WORDS.version}`, ...TONE.pending, icon: Clock };
+
+/** **Eine Vorlage zeigt nur die Ausnahme** (Zielbild 7.3): ohne Fassung läuft kein Auftrag nach
+ *  ihr – sonst kein Etikett. */
+export function templateStatus(t: Pick<Template, 'versions'>): StatusCfg | null {
+  return t.versions.length ? null : NO_VERSION;
 }
