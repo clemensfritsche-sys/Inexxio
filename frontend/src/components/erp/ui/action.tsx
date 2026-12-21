@@ -22,6 +22,9 @@ export const ACT_H = { row: 26, inline: 30, main: 34, stage: 42 } as const;
  * nur in einer Leiste, die nicht umbricht (`.ix-actions`). **In einer Zeile (`InRow`) klappt er
  * nicht aus**, der Name steht in der Blase. Der `tip` hängt an einer Hülle, weil ein gesperrter
  * Knopf den Zeiger nicht in jedem Browser meldet.
+ *
+ * ►► **Die eine schwarze Handlung trägt ihr Wort** (`tone="primary"`, Inhaber 21.12.2026, B8): Symbol und Name
+ * stehen immer da – auch in einer Zeile und am Handy, wo es kein Zeigen gibt. Alle übrigen bleiben Symbol. ◄◄
  */
 const InRow = createContext(false);
 
@@ -41,6 +44,15 @@ export function ActionButton({
   onClick: () => void;
 }) {
   const steady = useContext(InRow);
+  if (tone === 'primary') {
+    const worded = (
+      <button type="button" disabled={disabled} onClick={onClick} className="erp-actbtn erp-actbtn-primary erp-actbtn-worded"
+        style={{ height }}>
+        <Icon size={13} />{label}
+      </button>
+    );
+    return tip ? <span data-tip={tip} className="inline-flex">{worded}</span> : worded;
+  }
   const button = (
     <button type="button" disabled={disabled} onClick={onClick}
       className={`erp-actbtn erp-actbtn-${tone} erp-actbtn-icon${steady ? '' : ' ix-tuck'}`}
