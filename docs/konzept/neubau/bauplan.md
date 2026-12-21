@@ -323,7 +323,7 @@ und einer Mitarbeiterin ist die zweite Person knapp; der Weg «extern per Link»
 **Abnahme auf Dev:**
 1. Einen echten Artikel aus Onshape anlegen (z. B. Konsole). Rückverfolgung und «sicherheitsrelevant» sind Pflicht
    ohne Vorbelegung. Fassung «-1» freigeben; der STEP-Abzug liegt als Dokument bei.
-2. Zeichnung ändern → Entwurf «-2», Vergleich zur Vorfassung, «austauschbar: Ja», Vorfassung «aufbrauchen bis …».
+2. Zeichnung ändern → Entwurf «-2», Vergleich zur Vorfassung, «austauschbar: Ja», Vorfassung «aufbrauchen» (Tag freiwillig, «spätestens bis …»).
 3. Ist der Artikel sicherheitsrelevant und «austauschbar: Ja», gilt die Fassung erst nach Bestätigung durch die zweite Person
    (T9).
 4. «austauschbar: Nein» → neue Nummer, die alte zeigt «ersetzt durch».
@@ -362,6 +362,9 @@ Ort-Abfrage.
 Fassung), T12.
 **Wächter:** Projektion = Neuberechnung aus dem Log. «Ein Mietgerät beim Kunden ist nie Bestand». Gegenprobe: Filter
 nur auf Status → rot. Kein Stück in zwei laufenden Aufträgen. Kein Suffix-Feld.
+**Nachtrag 21.12.2026 (E8-Korrektur):** «Aufbrauchen» ohne Tag endet, wenn kein Stück der Vorfassung mehr frei bei uns
+ist – dann gilt die neue von selbst (abgeleitet). Am Stück abgeleitet «Gewährleistung bis» und «Garantie bis» ab Lieferung
+bzw. Abnahme (`domain/warranty.legal_until` · `warranty_until`; privat oder Firma, gebraucht, AGB angenommen).
 **Risiken:** «Frei bei uns» trifft Bestand, FIFO und später Verbrauch; diese Gegenprobe ist Pflicht (r13-abo R4).
 Die Leistung der Halter-Kette bei vielen Stücken; Wächter gegen N+1. **Schätzung:** 8–12 AT. **Abhängigkeiten:** E8
 (E6 für Einstand, sonst «ohne Preis»).
@@ -386,6 +389,11 @@ Prozessbild als gerade Linie, Hallen-Bedienung (7.4).
 **Regeln/Tore:** R10 (einzeln/ohne), R28, R29, R36 (ohne Prüfpunkte), R44, R49–R51, R57.
 **Wächter:** Σ zugeordnet ≤ gestempelt (Invariante). R78: kein Knopf in Liste, Feed oder «Jetzt». Gegenprobe:
 «Nehmen» in der Feed-Zeile → rot. Kopf auf 390 × 844 ohne Scrollen.
+**Nachtrag 21.12.2026 (E8-Korrektur):** «Aufbrauchen ab Auftrag» (die Vorfassung gilt bis zu einem gewählten Auftrag).
+Garantie im Auftrag: Preis 0 mit Grund «Garantie» nur innerhalb der Gewährleistung oder Garantie des Stücks, sonst
+«Kulanz»; ein Geschenk über CHF 500 gibt einen Hinweis (Eigenverbrauch); die **Garantieverlängerung** ist ein Artikel,
+dessen Position auf das Stück zeigt und den Steuercode der Hauptleistung erbt – nur CH und LI, sonst ein Halt mit Satz
+(Versicherungsteuer DE/AT); dazu eine Jahresauswertung (garantiepflichtiger Umsatz, Garantiekosten, Abgrenzung).
 **Risiken:** Berührt `time_entries` (append-only, Lohn liest sie). Darum ist die Spalte additiv, die Lohn-Prüfsummen
 bleiben gleich, und kein Release rund um einen Lohnlauf. **Schätzung:** 8–11 AT. **Abhängigkeiten:** E9.
 

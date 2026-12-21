@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Ban, CheckCircle2, Clock, Printer } from 'lucide-react';
+import { Ban, CheckCircle2, Clock, Printer, RefreshCw } from 'lucide-react';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { articleStatus } from '@/lib/record-status';
@@ -21,8 +21,8 @@ import { DetailSkeleton } from '@/components/erp/skeleton';
 import { Field } from '@/components/form/field';
 import { SaveStatusIndicator } from '@/components/form/save-status';
 import { printFrame } from '@/lib/print-paper';
-import { dirtyOf, formOf, NO_CHANGE, type ArticleForm, type ChangeForm } from '@/lib/article-draft';
-import { ArticleContent } from './article-content';
+import { dirtyOf, formOf, NO_CHANGE, type ArticleForm, type ChangeForm, type OnshapeLink } from '@/lib/article-draft';
+import { ArticleContent, OnshapeLinkText, StepOpen } from './article-content';
 import { ArticleRelease, ChangeQuestion } from './article-release';
 import { ArticleBooks } from './article-books';
 import type { Article, ArticleVersion } from '@/types';
@@ -131,7 +131,7 @@ const STATE_CFG: Record<keyof typeof ARTICLE_WORDS.state, StatusCfg> = {
   waiting: { label: ARTICLE_WORDS.state.waiting, ...TONE.pending, icon: Clock },
   use_up: { label: ARTICLE_WORDS.state.use_up, ...TONE.pending, icon: Clock },
   blocked: { label: ARTICLE_WORDS.state.blocked, ...TONE.danger, icon: Ban },
-  skipped: { label: ARTICLE_WORDS.state.skipped, ...TONE.pending, icon: Ban },
+  skipped: { label: ARTICLE_WORDS.state.skipped, ...TONE.closed },
 };
 
 /** Das Etikett 62 × 29 mm drucken – das HTML vom Server in einem unsichtbaren Rahmen, der Druck des Browsers. */
@@ -154,26 +154,32 @@ async function printLabel(article: number, n: number): Promise<void> {
 function Versions({ article, onChanged }: { article: Article; onChanged: (a: Article) => void }) {
   const { busy, error, run } = useAction('Nicht bestätigt.');
   const label = useAction('Etikett nicht gedruckt.');
+  const again = useAction('Nicht nach Onshape geschrieben.');
+  const nav = useErpNav();
   if (!article.versions.length) return <Quiet>Noch keine {WORDS.version} – erst mit ihr ist der Artikel gültig.</Quiet>;
   return (
     <div style={{ display: 'flex', flexDirection: 'column' }}>
       {error && <ErrorText msg={error} />}
       {label.error && <ErrorText msg={label.error} />}
+      {again.error && <ErrorText msg={again.error} />}
       {[...article.versions].reverse().map((v) => (
-        <VersionRow key={v.n} v={v} busy={busy || label.busy}
+        <VersionRow key={v.n} v={v} busy={busy || label.busy || again.busy} onOpen={nav}
           onConfirm={() => void run(async () => onChanged(await api.confirmArticleVersion(article.object_id, v.n)))}
-          onLabel={() => void label.run(() => printLabel(article.object_id, v.n))} />
+          onLabel={() => void label.run(() => printLabel(article.object_id, v.n))}
+          onRewrite={() => void again.run(async () => onChanged(await api.rewriteArticleOnshape(article.object_id, v.n)))} />
       ))}
     </div>
   );
 }
 
-function VersionRow({ v, busy, onConfirm, onLabel }: {
-  v: ArticleVersion; busy: boolean; onConfirm: () => void; onLabel: () => void;
+function VersionRow({ v, busy, onOpen, onConfirm, onLabel, onRewrite }: {
+  v: ArticleVersion; busy: boolean; onOpen: ((id: number) => void) | null;
+  onConfirm: () => void; onLabel: () => void; onRewrite: () => void;
 }) {
   const w = formatWhen(v.released_at);
   const cfg = lookup(STATE_CFG, v.state);
-  const state = cfg && v.state === 'use_up' && v.until ? { ...cfg, label: `${cfg.label} bis ${day(v.until)}` } : cfg;
+  const state = cfg && v.state === 'use_up' && v.until ? { ...cfg, label: `${cfg.label}, spätestens bis ${day(v.until)}` } : cfg;
+  const link = (v.content as { onshape?: OnshapeLink | null }).onshape ?? null;
   const printable = v.state === 'valid' || v.state === 'use_up';
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '10px 0', borderBottom: '1px solid var(--border-1)' }}>
@@ -187,7 +193,17 @@ function VersionRow({ v, busy, onConfirm, onLabel }: {
         <span className="ix-tnum" style={{ flex: 'none', fontSize: 12, color: 'var(--fg-3)' }} data-tip={w.title}>{w.text}</span>
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', fontSize: 12, color: 'var(--fg-3)' }}>
-        {v.step && <span>STEP <ObjId value={v.step.object_id} /></span>}
+        {link && <OnshapeLinkText link={link} />}
+        {v.step && <StepOpen step={v.step.object_id} onOpen={onOpen} />}
+        {v.onshape_note && (
+          <span style={{ color: v.onshape === 'failed' ? 'var(--danger)' : 'var(--fg-3)' }}>{v.onshape_note}</span>
+        )}
+        {v.may_rewrite && (
+          <button type="button" className="erp-actbtn erp-actbtn-neutral" disabled={busy} onClick={onRewrite}
+            data-tip="Die Nummer dieser Fassung jetzt ans Teil in Onshape schreiben.">
+            <RefreshCw size={14} aria-hidden /> Nummer nach Onshape
+          </button>
+        )}
         {v.confirmed_by && <span>bestätigt von {v.confirmed_by.name}</span>}
         {v.state === 'waiting' && (v.may_confirm
           ? <button type="button" className="erp-actbtn erp-actbtn-main" disabled={busy} onClick={onConfirm}>Bestätigen</button>

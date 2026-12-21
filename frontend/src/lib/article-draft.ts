@@ -1,7 +1,7 @@
 /**
  * ►►► **Der Entwurf der nächsten Fassung eines Artikels** (Neubau E8, R9, R20). ◄◄◄
  *
- * Was im Abschnitt «Entwurf» steht – Einheit, Rückverfolgung, Sicherheit, Betriebsmittel, Reifegrad, Spezifikation,
+ * Was im Abschnitt «Entwurf» steht – Einheit, Rückverfolgung, Sicherheit, Betriebsmittel, Reifegrad, Merkmale,
  * Zoll, das Teil in Onshape und sein STEP-Abzug – ist der Inhalt der nächsten Fassung. Die Pflichtwahlen sind
  * **ohne Vorbelegung** (`null` = noch nicht gewählt). **Geändert** heisst: anders als die jüngste Fassung
  * (`article.draft`); dieselbe Frage stellt der Server (`domain/article.same_problem`). Rein, ohne React –
@@ -21,7 +21,8 @@ export interface ArticleForm {
   safety: boolean | null;
   asset: boolean;
   maturity: string | null;
-  spec: string;
+  /** Die Spezifikation als Merkmale – je Merkmal ein Chip. */
+  spec: string[];
   hs_code: string;
   origin: string;
   onshape: OnshapeLink | null;
@@ -33,6 +34,24 @@ export interface ArticleLike { draft: Record<string, unknown> }
 
 const text = (v: unknown): string => (typeof v === 'string' ? v : '');
 const choice = (v: unknown): string | null => (typeof v === 'string' && v ? v : null);
+
+/** Die Merkmale einer Fassung – eine Liste; ein alter Text (vor dem 21.12.2026) an seinen Kommas getrennt, wie der
+ *  Server ihn liest (`domain/article.tags`). */
+export function tagsOf(v: unknown): string[] {
+  if (Array.isArray(v)) return v.map((t) => String(t));
+  return text(v).split(',').map((t) => t.trim()).filter(Boolean);
+}
+
+/** ►► **Ein Merkmal dazu** – getippt und mit Enter oder Komma bestätigt (eingefügter Text mit Kommas gibt mehrere
+ *  Chips, sichtbar). Leeres und ein Merkmal, das schon dasteht (gross/klein egal), kommen nicht doppelt. ◄◄ */
+export function addTags(tags: string[], typed: string): string[] {
+  const out = [...tags];
+  for (const raw of typed.split(',')) {
+    const word = raw.trim();
+    if (word && !out.some((t) => t.toLowerCase() === word.toLowerCase())) out.push(word);
+  }
+  return out;
+}
 
 function linkOf(v: unknown): OnshapeLink | null {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
@@ -52,7 +71,7 @@ export function formOf(a: ArticleLike): ArticleForm {
     safety: typeof d.safety === 'boolean' ? d.safety : null,
     asset: d.asset === true,
     maturity: choice(d.maturity),
-    spec: text(d.spec),
+    spec: tagsOf(d.spec),
     hs_code: text(d.hs_code),
     origin: text(d.origin),
     onshape: linkOf(d.onshape),
@@ -64,7 +83,7 @@ export function formOf(a: ArticleLike): ArticleForm {
 export function contentOf(f: ArticleForm): Record<string, unknown> {
   return {
     unit: f.unit, trace: f.trace, safety: f.safety, asset: f.asset, maturity: f.maturity,
-    spec: f.spec.trim(), hs_code: f.hs_code.trim() || null, origin: f.origin.trim().toUpperCase() || null,
+    spec: f.spec, hs_code: f.hs_code.trim() || null, origin: f.origin.trim().toUpperCase() || null,
     onshape: f.onshape, step: f.step,
   };
 }
@@ -77,14 +96,14 @@ export function dirtyOf(a: ArticleLike, f: ArticleForm): boolean {
 
 /** Der Wechsel zur nächsten Fassung (R20) – ab der zweiten Pflicht, ohne Vorbelegung. */
 export interface ChangeForm {
-  interchangeable: 'yes' | 'no' | 'unsure' | null;
+  interchangeable: 'yes' | 'no' | null;
   previous: 'use_up' | 'blocked' | null;
   until: string;
 }
 
 export const NO_CHANGE: ChangeForm = { interchangeable: null, previous: null, until: '' };
 
-/** Der Wechsel, wie ihn der Server liest: «Vorfassung» und «bis» nur bei Ja. */
+/** Der Wechsel, wie ihn der Server liest: «Vorfassung» und «spätestens bis» nur bei Ja. */
 export function changeOf(c: ChangeForm): {
   interchangeable: ChangeForm['interchangeable']; previous: ChangeForm['previous']; use_up_until: string | null;
 } {

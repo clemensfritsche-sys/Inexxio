@@ -95,7 +95,7 @@ buchbar – und dabei so einfach, dass der Inhaber eine Vorlage ohne Schulung ba
 | Ding | Nummer | Gespeichert (neu gebaut) | Abgeleitet |
 |---|---|---|---|
 | Person, Firma, Gesellschaft, Dokument | 9-stellig (bleibt) | bleibt wie heute; Dokument dazu «gültig bis» | Fähigkeit am Tag, fällige Fristen |
-| **Artikel** | 9-stellig | Name, Einheit, Rückverfolgung, sicherheitsrelevant, Betriebsmittel (dazu «aktiviert» der Buchhaltung mit Anschaffungswert, -datum, Beleg), Prüfintervall (Monate, optional «oder x h/km»), Garantiedauer, Mindestbestand | aktuelle Fassung, Bestand je Fassung, Garantie bis |
+| **Artikel** | 9-stellig | Name, Einheit, Rückverfolgung, sicherheitsrelevant, Betriebsmittel (dazu «aktiviert» der Buchhaltung mit Anschaffungswert, -datum, Beleg), Prüfintervall (Monate, optional «oder x h/km»), Garantiedauer, Mindestbestand | aktuelle Fassung, Bestand je Fassung (Garantie bis und Gewährleistung bis stehen am Stück, ab Lieferung bzw. Abnahme – korrigiert 21.12.2026) |
 | **Artikel-Fassung** | `<Nummer>-<n>` | Spezifikation, Reifegrad (Muster · Serie), austauschbar (Ja/Nein), Grund, wer, zweite Person, gilt ab, Vorfassung «aufbrauchen bis \| gesperrt», Onshape-Abzug als Dokument | Etikett des Fachs |
 | **Vorlage** | 9-stellig | Name (Sparte: weggelassen, Inhaber 19.12.2026 – später prüfen, ob es sie braucht (Auswertung evtl. per KI)) | aktuelle Fassung |
 | **Vorlage-Fassung** | `<Nummer>-<n>` | Start, Schritte, Schluss (eine Datenform mit JSON-Schema), Grund, wer, zweite Person | Vergleich zur Vorfassung |
@@ -628,7 +628,7 @@ Disziplin · **L** Lücke, nicht im Neubau · **A** gehört nicht ins ERP.
 | 47 | Teil ohne Scan verbaut | Nachtrag mit Grund, «ohne Scan» sichtbar | R |
 | 48 | Kran nach 8 Jahren zurück | Start «vom Kunden», ganze Akte | ✓ |
 | 49 | Fremdgerät zur Reparatur | Artikel «Fremdgerät» (Rückverfolgung ohne), Prüfpunkt Text Seriennummer | R |
-| 50 | Reklamation in Garantie | Garantie bis = Verkauf + Dauer am Artikel; Rechnung Preis 0, Grund «Garantie» | R |
+| 50 | Reklamation in Garantie | Garantie bis = Lieferung bzw. Abnahme + Dauer am Artikel (korrigiert 21.12.2026, vorher «Verkauf»); daneben gilt immer die gesetzliche Gewährleistung (`domain/warranty`); Rechnung Preis 0, Grund «Garantie» nur innerhalb einer der beiden Fristen, sonst «Kulanz» | R |
 | 51 | Kulanz halbe Kosten | Teilbetrag mit Grund | ✓ |
 | 52 | Bedienfehler | Befund → Leistungszeile (Pauschale aus der Vorlage des Betriebs) | ✓ |
 | 53 | Hubwerk Garantie beim Lieferanten | Start «aus einem Stück», Rücksendung, Gutschrift; Herkunft nennt Bestellung | ✓ |

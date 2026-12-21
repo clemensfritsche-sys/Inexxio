@@ -15,11 +15,11 @@ import type { Article, ArticleCheck } from '@/types';
 
 const INTERCHANGE_TIP: Record<keyof typeof ARTICLE_WORDS.interchange, string> = {
   yes: 'Das neue Teil passt überall, wo das alte hinging – es bleibt derselbe Artikel, eine neue Fassung.',
-  no: 'Es passt nicht überall – das ergibt einen neuen Artikel mit eigener Nummer; der alte zeigt «ersetzt durch».',
-  unsure: 'Im Zweifel ein neuer Artikel – so kommt nie ein falsches Teil an einen alten Ort.',
+  no: 'Es passt nicht überall – oder Sie sind nicht sicher: ein neuer Artikel mit eigener Nummer, der alte zeigt '
+    + '«ersetzt durch». So kommt nie ein falsches Teil an einen alten Ort.',
 };
 const PREVIOUS_TIP: Record<keyof typeof ARTICLE_WORDS.previous, string> = {
-  use_up: 'Die alte Fassung darf bis zu einem Tag aufgebraucht werden.',
+  use_up: 'Die alte Fassung wird aufgebraucht, bis kein Stück mehr da ist – auf Wunsch spätestens bis zu einem Tag.',
   blocked: 'Die alte Fassung ist ab sofort gesperrt.',
 };
 
@@ -28,7 +28,8 @@ const BAND: React.CSSProperties = { padding: '10px 12px', borderRadius: 'var(--r
   color: 'var(--fg-1)', fontSize: 13 };
 
 /** ►► **Die Frage R20** – ab der zweiten Fassung: «Passt das neue Teil überall, wo das alte hinging?» ohne
- *  Vorbelegung; bei Ja dazu, was mit der Vorfassung geschieht (aufbrauchen bis … · gesperrt). ◄◄ */
+ *  Vorbelegung (im Zweifel Nein); bei Ja dazu, was mit der Vorfassung geschieht (aufbrauchen, auf Wunsch spätestens
+ *  bis … · gesperrt). ◄◄ */
 export function ChangeQuestion({ change, set, at }: {
   change: ChangeForm; set: (c: ChangeForm) => void; at: (field: string) => string | null;
 }) {
@@ -39,6 +40,7 @@ export function ChangeQuestion({ change, set, at }: {
         <Segmented value={change.interchangeable ?? ''} onChange={(v) => set({ ...change, interchangeable: v as ChangeForm['interchangeable'] })}
           options={(Object.keys(ARTICLE_WORDS.interchange) as (keyof typeof ARTICLE_WORDS.interchange)[])
             .map((k) => ({ value: k, label: ARTICLE_WORDS.interchange[k], tip: INTERCHANGE_TIP[k] }))} />
+        <Quiet>Im Zweifel Nein – das gibt einen neuen Artikel.</Quiet>
         {at('interchangeable') && <ErrorText msg={at('interchangeable')!} />}
       </div>
       {change.interchangeable === 'yes' && (
@@ -50,7 +52,8 @@ export function ChangeQuestion({ change, set, at }: {
           {at('previous') && <ErrorText msg={at('previous')!} />}
           {change.previous === 'use_up' && (
             <div style={{ maxWidth: 220, marginTop: 12 }}>
-              <DayField name="use_up_until" label="Aufbrauchen bis" value={change.until} required
+              <DayField name="use_up_until" label="Spätestens bis (freiwillig)" value={change.until}
+                info="Leer: bis kein Stück der alten Fassung mehr da ist. Mit Tag: danach gesperrt."
                 onChange={(until) => set({ ...change, until })} error={at('use_up_until')} />
             </div>
           )}
@@ -91,7 +94,7 @@ function Consequence({ check }: { check: ArticleCheck }) {
  * ►►► **Die nächste Fassung freigeben** – geprüft beim Tippen (`/check`, nichts gespeichert): Vergleich, Lücken am
  * Feld, die Folge (zweite Person, neue Nummer). Nach der ersten Fassung erst bei einer Änderung; der Knopf ist
  * das Schloss mit dem Satz des Servers, solange etwas fehlt (R84). ◄◄◄ `onReleased` bekommt den Artikel, an dem
- * die Fassung steht – bei «Nein»/«Unsicher» ist es der neue.
+ * die Fassung steht – bei «Nein» ist es der neue.
  */
 export function ArticleRelease({ article, form, name, change, dirty, onAt, onReset, onReleased }: {
   article: Article; form: ArticleForm; name: string; change: ChangeForm; dirty: boolean;

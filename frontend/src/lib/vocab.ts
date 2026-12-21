@@ -19,8 +19,8 @@ export const TEMPLATE_WORDS = {
 export const ARTICLE_WORDS = {
   "trace": {"single": "Einzeln", "lot": "Los", "none": "Ohne"},
   "maturity": {"sample": "Muster", "series": "Serie"},
-  "interchange": {"yes": "Ja", "no": "Nein", "unsure": "Unsicher"},
-  "previous": {"use_up": "Aufbrauchen bis …", "blocked": "Gesperrt"},
+  "interchange": {"yes": "Ja", "no": "Nein"},
+  "previous": {"use_up": "Aufbrauchen", "blocked": "Gesperrt"},
   "state": {"valid": "gültig", "waiting": "wartet auf zweite Person", "use_up": "aufbrauchen", "blocked": "gesperrt", "skipped": "nie gültig"},
   "fields": {"unit": "Einheit", "trace": "Rückverfolgung", "safety": "Sicherheitsrelevant", "asset": "Betriebsmittel", "maturity": "Reifegrad", "spec": "Spezifikation", "hs_code": "Zolltarifnummer", "origin": "Ursprung", "onshape": "Onshape", "step": "STEP-Abzug"},
 } as const;

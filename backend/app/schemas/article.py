@@ -26,12 +26,13 @@ CONTENT = (
     "safety (sicherheitsrelevant: true oder false – Pflichtwahl ohne Vorbelegung), "
     "asset (Betriebsmittel: true = wir nutzen oder vermieten es selbst, nie verkauft, nie verbraucht; Vorgabe false), "
     f"maturity (Reifegrad: {_words(art.MATURITY)} – Pflichtwahl ohne Vorbelegung), "
-    f"spec (Spezifikation in Worten, höchstens {art.SPEC_MAX} Zeichen), "
+    f"spec (die Spezifikation als Liste von Merkmalen, je Merkmal ein kurzer Text bis {art.TAG_MAX} Zeichen, höchstens "
+    f"{art.TAGS_MAX}, keines doppelt – z. B. [\"S355\", \"verzinkt\", \"Blech 5 mm\"]; nie ein Text mit Kommas), "
     "hs_code (Zolltarifnummer, 6 bis 8 Ziffern, z. B. 8431.49), origin (Ursprungsland ISO-2, z. B. CH), "
     "onshape (das Teil in Onshape: url, version, part – dazu document, version_name, part_name zum Lesen), "
     "step (Objektnummer des STEP-Abzugs, ein Dokument – Pflicht, sobald onshape steht; «STEP holen» legt ihn an). "
     'Beispiel: {"unit": "Stk", "trace": "single", "safety": true, "asset": false, "maturity": "series", '
-    '"spec": "S355, verzinkt"}.')
+    '"spec": ["S355", "verzinkt"]}.')
 
 
 class ArticleIn(BaseModel):
@@ -46,7 +47,9 @@ class ArticlePatch(BaseModel):
     min_stock: Optional[Decimal] = Field(None, ge=0, max_digits=14, decimal_places=3, description=(
         "Mindestbestand in der Einheit des Artikels (ab 0); leer = keiner."))
     check_months: Optional[int] = Field(None, ge=1, le=240, description="Prüfintervall in Monaten (1–240); leer = keins.")
-    warranty_months: Optional[int] = Field(None, ge=1, le=240, description="Garantiedauer in Monaten (1–240).")
+    warranty_months: Optional[int] = Field(None, ge=1, le=240, description=(
+        "Garantie in Monaten (1–240) – freiwillig, ZUSÄTZLICH zur gesetzlichen Gewährleistung (die gilt immer, "
+        "domain/warranty); gerechnet ab Lieferung bzw. Abnahme. Leer = keine Garantie, nur die Gewährleistung."))
     activated: Optional[bool] = Field(None, description=(
         "Aktiviert in der Buchhaltung (Anlagevermögen) – nur an einem Betriebsmittel."))
     acquisition_value: Optional[Decimal] = Field(None, ge=0, max_digits=14, decimal_places=2, description=(
@@ -56,13 +59,15 @@ class ArticlePatch(BaseModel):
 
 class ChangeIn(BaseModel):
     """Der Wechsel zur nächsten Fassung (ab der zweiten Pflicht, R20)."""
-    interchangeable: Optional[Literal["yes", "no", "unsure"]] = Field(None, description=(
+    interchangeable: Optional[Literal["yes", "no"]] = Field(None, description=(
         "«Passt das neue Teil überall, wo das alte hinging?» – " + _words(art.INTERCHANGE)
-        + ". Ab der zweiten Fassung Pflicht ohne Vorbelegung; no und unsure ergeben einen neuen Artikel, "
-        "yes die nächste Fassung."))
+        + ". Ab der zweiten Fassung Pflicht ohne Vorbelegung; no ergibt einen neuen Artikel, yes die nächste "
+        "Fassung. Im Zweifel no."))
     previous: Optional[Literal["use_up", "blocked"]] = Field(None, description=(
-        "Nur bei yes: was mit der Vorfassung geschieht – use_up = aufbrauchen bis `use_up_until`, blocked = gesperrt."))
-    use_up_until: Optional[date] = Field(None, description="Bei use_up: bis zu diesem Tag (JJJJ-MM-TT, ab heute).")
+        "Nur bei yes: was mit der Vorfassung geschieht – use_up = aufbrauchen (bis kein Stück mehr da ist; mit "
+        "`use_up_until` spätestens bis zu diesem Tag), blocked = gesperrt."))
+    use_up_until: Optional[date] = Field(None, description=(
+        "Bei use_up freiwillig: spätestens bis zu diesem Tag (JJJJ-MM-TT, ab heute); leer = bis kein Stück mehr da ist."))
 
 
 class ArticleVersionIn(ChangeIn):
@@ -99,7 +104,12 @@ class ArticleVersionOut(BaseModel):
     released_at: datetime = Field(description="Wann (UTC).")
     content: dict[str, Any] = Field(description="Der eingefrorene Inhalt, ab der zweiten mit `change`.")
     state: str = Field(description="gültig, wartet, aufbrauchen, gesperrt, nie gültig – " + _words(art.STATES))
-    until: Optional[date] = Field(None, description="Bei aufbrauchen: bis zu diesem Tag.")
+    until: Optional[date] = Field(None, description="Bei aufbrauchen: spätestens bis zu diesem Tag; leer = bis kein Stück mehr da ist.")
+    onshape: Optional[str] = Field(None, description=(
+        "Was mit der Nummer in Onshape geschah: written = geschrieben, failed = nicht geschrieben (Grund in "
+        "`onshape_note`), leer = kein Teil aus Onshape oder noch unterwegs."))
+    onshape_note: Optional[str] = Field(None, description="Der Satz dazu – bei failed der Grund.")
+    may_rewrite: bool = Field(False, description="Kann ich die Nummer noch einmal nach Onshape schreiben?")
     confirmed_by: Optional[NamedRef] = Field(None, description="Die zweite Person, die bestätigte (T9).")
     may_confirm: bool = Field(False, description="Kann ich diese Fassung als zweite Person bestätigen?")
     confirm_problem: Optional[str] = Field(None, description="Warum nicht – nur an einer wartenden Fassung.")

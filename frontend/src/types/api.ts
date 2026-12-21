@@ -3091,6 +3091,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/articles/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Article Tags
+         * @description Merkmale, die Artikel schon tragen – die häufigsten zuerst, damit man sie überall gleich schreibt.
+         */
+        get: operations["article_tags_api_v1_erp_articles_tags_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/articles/{object_id}": {
         parameters: {
             query?: never;
@@ -3172,6 +3192,26 @@ export interface paths {
          * @description Als zweite Person eine wartende Fassung bestätigen (T9) – nie, wer sie freigab; danach gilt sie.
          */
         post: operations["confirm_version_api_v1_erp_articles__object_id__versions__n__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/articles/{object_id}/versions/{n}/onshape": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rewrite Onshape
+         * @description Die Nummer der gültigen Fassung noch einmal ans Teil in Onshape schreiben – wie es ausging, steht an der Fassung.
+         */
+        post: operations["rewrite_onshape_api_v1_erp_articles__object_id__versions__n__onshape_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4476,22 +4516,22 @@ export interface components {
         ArticleCheckIn: {
             /**
              * Interchangeable
-             * @description «Passt das neue Teil überall, wo das alte hinging?» – yes = Ja, no = Nein, unsure = Unsicher. Ab der zweiten Fassung Pflicht ohne Vorbelegung; no und unsure ergeben einen neuen Artikel, yes die nächste Fassung.
+             * @description «Passt das neue Teil überall, wo das alte hinging?» – yes = Ja, no = Nein. Ab der zweiten Fassung Pflicht ohne Vorbelegung; no ergibt einen neuen Artikel, yes die nächste Fassung. Im Zweifel no.
              */
-            interchangeable?: ("yes" | "no" | "unsure") | null;
+            interchangeable?: ("yes" | "no") | null;
             /**
              * Previous
-             * @description Nur bei yes: was mit der Vorfassung geschieht – use_up = aufbrauchen bis `use_up_until`, blocked = gesperrt.
+             * @description Nur bei yes: was mit der Vorfassung geschieht – use_up = aufbrauchen (bis kein Stück mehr da ist; mit `use_up_until` spätestens bis zu diesem Tag), blocked = gesperrt.
              */
             previous?: ("use_up" | "blocked") | null;
             /**
              * Use Up Until
-             * @description Bei use_up: bis zu diesem Tag (JJJJ-MM-TT, ab heute).
+             * @description Bei use_up freiwillig: spätestens bis zu diesem Tag (JJJJ-MM-TT, ab heute); leer = bis kein Stück mehr da ist.
              */
             use_up_until?: string | null;
             /**
              * Content
-             * @description Der Inhalt der Fassung als Objekt mit genau diesen Teilen: unit (Einheit: Stk, h, m, m², m³, kg, l, km, Pauschal; Vorgabe Stk), trace (Rückverfolgung: single = Einzeln, lot = Los, none = Ohne – Pflichtwahl ohne Vorbelegung), safety (sicherheitsrelevant: true oder false – Pflichtwahl ohne Vorbelegung), asset (Betriebsmittel: true = wir nutzen oder vermieten es selbst, nie verkauft, nie verbraucht; Vorgabe false), maturity (Reifegrad: sample = Muster, series = Serie – Pflichtwahl ohne Vorbelegung), spec (Spezifikation in Worten, höchstens 4000 Zeichen), hs_code (Zolltarifnummer, 6 bis 8 Ziffern, z. B. 8431.49), origin (Ursprungsland ISO-2, z. B. CH), onshape (das Teil in Onshape: url, version, part – dazu document, version_name, part_name zum Lesen), step (Objektnummer des STEP-Abzugs, ein Dokument – Pflicht, sobald onshape steht; «STEP holen» legt ihn an). Beispiel: {"unit": "Stk", "trace": "single", "safety": true, "asset": false, "maturity": "series", "spec": "S355, verzinkt"}.
+             * @description Der Inhalt der Fassung als Objekt mit genau diesen Teilen: unit (Einheit: Stk, h, m, m², m³, kg, l, km, Pauschal; Vorgabe Stk), trace (Rückverfolgung: single = Einzeln, lot = Los, none = Ohne – Pflichtwahl ohne Vorbelegung), safety (sicherheitsrelevant: true oder false – Pflichtwahl ohne Vorbelegung), asset (Betriebsmittel: true = wir nutzen oder vermieten es selbst, nie verkauft, nie verbraucht; Vorgabe false), maturity (Reifegrad: sample = Muster, series = Serie – Pflichtwahl ohne Vorbelegung), spec (die Spezifikation als Liste von Merkmalen, je Merkmal ein kurzer Text bis 120 Zeichen, höchstens 40, keines doppelt – z. B. ["S355", "verzinkt", "Blech 5 mm"]; nie ein Text mit Kommas), hs_code (Zolltarifnummer, 6 bis 8 Ziffern, z. B. 8431.49), origin (Ursprungsland ISO-2, z. B. CH), onshape (das Teil in Onshape: url, version, part – dazu document, version_name, part_name zum Lesen), step (Objektnummer des STEP-Abzugs, ein Dokument – Pflicht, sobald onshape steht; «STEP holen» legt ihn an). Beispiel: {"unit": "Stk", "trace": "single", "safety": true, "asset": false, "maturity": "series", "spec": ["S355", "verzinkt"]}.
              */
             content: {
                 [key: string]: unknown;
@@ -4661,7 +4701,7 @@ export interface components {
             check_months?: number | null;
             /**
              * Warranty Months
-             * @description Garantiedauer in Monaten (1–240).
+             * @description Garantie in Monaten (1–240) – freiwillig, ZUSÄTZLICH zur gesetzlichen Gewährleistung (die gilt immer, domain/warranty); gerechnet ab Lieferung bzw. Abnahme. Leer = keine Garantie, nur die Gewährleistung.
              */
             warranty_months?: number | null;
             /**
@@ -4687,22 +4727,22 @@ export interface components {
         ArticleVersionIn: {
             /**
              * Interchangeable
-             * @description «Passt das neue Teil überall, wo das alte hinging?» – yes = Ja, no = Nein, unsure = Unsicher. Ab der zweiten Fassung Pflicht ohne Vorbelegung; no und unsure ergeben einen neuen Artikel, yes die nächste Fassung.
+             * @description «Passt das neue Teil überall, wo das alte hinging?» – yes = Ja, no = Nein. Ab der zweiten Fassung Pflicht ohne Vorbelegung; no ergibt einen neuen Artikel, yes die nächste Fassung. Im Zweifel no.
              */
-            interchangeable?: ("yes" | "no" | "unsure") | null;
+            interchangeable?: ("yes" | "no") | null;
             /**
              * Previous
-             * @description Nur bei yes: was mit der Vorfassung geschieht – use_up = aufbrauchen bis `use_up_until`, blocked = gesperrt.
+             * @description Nur bei yes: was mit der Vorfassung geschieht – use_up = aufbrauchen (bis kein Stück mehr da ist; mit `use_up_until` spätestens bis zu diesem Tag), blocked = gesperrt.
              */
             previous?: ("use_up" | "blocked") | null;
             /**
              * Use Up Until
-             * @description Bei use_up: bis zu diesem Tag (JJJJ-MM-TT, ab heute).
+             * @description Bei use_up freiwillig: spätestens bis zu diesem Tag (JJJJ-MM-TT, ab heute); leer = bis kein Stück mehr da ist.
              */
             use_up_until?: string | null;
             /**
              * Content
-             * @description Der Inhalt der Fassung als Objekt mit genau diesen Teilen: unit (Einheit: Stk, h, m, m², m³, kg, l, km, Pauschal; Vorgabe Stk), trace (Rückverfolgung: single = Einzeln, lot = Los, none = Ohne – Pflichtwahl ohne Vorbelegung), safety (sicherheitsrelevant: true oder false – Pflichtwahl ohne Vorbelegung), asset (Betriebsmittel: true = wir nutzen oder vermieten es selbst, nie verkauft, nie verbraucht; Vorgabe false), maturity (Reifegrad: sample = Muster, series = Serie – Pflichtwahl ohne Vorbelegung), spec (Spezifikation in Worten, höchstens 4000 Zeichen), hs_code (Zolltarifnummer, 6 bis 8 Ziffern, z. B. 8431.49), origin (Ursprungsland ISO-2, z. B. CH), onshape (das Teil in Onshape: url, version, part – dazu document, version_name, part_name zum Lesen), step (Objektnummer des STEP-Abzugs, ein Dokument – Pflicht, sobald onshape steht; «STEP holen» legt ihn an). Beispiel: {"unit": "Stk", "trace": "single", "safety": true, "asset": false, "maturity": "series", "spec": "S355, verzinkt"}.
+             * @description Der Inhalt der Fassung als Objekt mit genau diesen Teilen: unit (Einheit: Stk, h, m, m², m³, kg, l, km, Pauschal; Vorgabe Stk), trace (Rückverfolgung: single = Einzeln, lot = Los, none = Ohne – Pflichtwahl ohne Vorbelegung), safety (sicherheitsrelevant: true oder false – Pflichtwahl ohne Vorbelegung), asset (Betriebsmittel: true = wir nutzen oder vermieten es selbst, nie verkauft, nie verbraucht; Vorgabe false), maturity (Reifegrad: sample = Muster, series = Serie – Pflichtwahl ohne Vorbelegung), spec (die Spezifikation als Liste von Merkmalen, je Merkmal ein kurzer Text bis 120 Zeichen, höchstens 40, keines doppelt – z. B. ["S355", "verzinkt", "Blech 5 mm"]; nie ein Text mit Kommas), hs_code (Zolltarifnummer, 6 bis 8 Ziffern, z. B. 8431.49), origin (Ursprungsland ISO-2, z. B. CH), onshape (das Teil in Onshape: url, version, part – dazu document, version_name, part_name zum Lesen), step (Objektnummer des STEP-Abzugs, ein Dokument – Pflicht, sobald onshape steht; «STEP holen» legt ihn an). Beispiel: {"unit": "Stk", "trace": "single", "safety": true, "asset": false, "maturity": "series", "spec": ["S355", "verzinkt"]}.
              */
             content: {
                 [key: string]: unknown;
@@ -4762,9 +4802,25 @@ export interface components {
             state: string;
             /**
              * Until
-             * @description Bei aufbrauchen: bis zu diesem Tag.
+             * @description Bei aufbrauchen: spätestens bis zu diesem Tag; leer = bis kein Stück mehr da ist.
              */
             until?: string | null;
+            /**
+             * Onshape
+             * @description Was mit der Nummer in Onshape geschah: written = geschrieben, failed = nicht geschrieben (Grund in `onshape_note`), leer = kein Teil aus Onshape oder noch unterwegs.
+             */
+            onshape?: string | null;
+            /**
+             * Onshape Note
+             * @description Der Satz dazu – bei failed der Grund.
+             */
+            onshape_note?: string | null;
+            /**
+             * May Rewrite
+             * @description Kann ich die Nummer noch einmal nach Onshape schreiben?
+             * @default false
+             */
+            may_rewrite: boolean;
             /** @description Die zweite Person, die bestätigte (T9). */
             confirmed_by?: components["schemas"]["NamedRef"] | null;
             /**
@@ -17442,6 +17498,38 @@ export interface operations {
             };
         };
     };
+    article_tags_api_v1_erp_articles_tags_get: {
+        parameters: {
+            query?: {
+                /** @description Ein Teil des Merkmals; leer = die häufigsten. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_article_api_v1_erp_articles__object_id__get: {
         parameters: {
             query?: never;
@@ -17579,6 +17667,38 @@ export interface operations {
         };
     };
     confirm_version_api_v1_erp_articles__object_id__versions__n__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rewrite_onshape_api_v1_erp_articles__object_id__versions__n__onshape_post: {
         parameters: {
             query?: never;
             header?: never;

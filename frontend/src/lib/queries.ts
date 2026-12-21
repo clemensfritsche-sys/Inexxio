@@ -33,6 +33,8 @@ export const qk = {
   order: (id: number) => key('order', id),
   /** Neubau E8: ein Artikel (mit Fassungen, Zustand je Fassung, Schloss). */
   article: (id: number) => key('article', id),
+  /** Die Merkmale, die Artikel schon tragen – Vorschläge beim Tippen. */
+  articleTags: (q: string) => key('article', 'tags', q),
   /** Der Abschnitt «Geld» eines Auftrags – unter dem Auftrag, lädt mit ihm nach. */
   orderMoney: (id: number) => key('order', id, 'money'),
   /** «Bücher abgeschlossen bis» einer eigenen Gesellschaft. */

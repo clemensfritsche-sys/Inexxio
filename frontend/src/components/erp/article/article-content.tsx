@@ -1,15 +1,16 @@
 'use client';
 
 import { useState } from 'react';
-import { Download, Search } from 'lucide-react';
+import { Box, Download, ExternalLink, Search } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAction } from '@/lib/use-action';
 import { ARTICLE_WORDS, HS_RULE, MONEY_UNITS } from '@/lib/vocab';
-import { SEP } from '@/lib/words';
+import { SEP, WORDS } from '@/lib/words';
 import { Label, Segmented } from '@/components/erp/controls';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { SearchSelect } from '@/components/erp/search-select';
-import { ObjId } from '@/components/erp/obj-id';
+import { ObjId, useErpNav } from '@/components/erp/obj-id';
+import { ArticleTags } from './article-tags';
 import { Field } from '@/components/form/field';
 import type { ArticleForm, OnshapeLink } from '@/lib/article-draft';
 
@@ -74,8 +75,7 @@ export function ArticleContent({ articleId, form, set, at, readOnly }: {
       <Pick label={W.asset} value={yn(form.asset)} words={YES_NO} onChange={(v) => set({ asset: v === 'yes' })}
         tips={{ yes: 'Wir nutzen oder vermieten ihn selbst – nie verkauft, nie verbraucht.', no: 'Wir verkaufen oder verbauen ihn.' }}
         readOnly={readOnly} />
-      <Field name="spec" label={W.spec} value={form.spec} onChange={(spec) => set({ spec })} rows={3} maxLength={4000}
-        readOnly={readOnly} placeholder="S355, verzinkt, Blech 5 mm" error={at('content.spec')} />
+      <ArticleTags label={W.spec} value={form.spec} onChange={(spec) => set({ spec })} at={at} readOnly={readOnly} />
       <div style={GRID}>
         <Field name="hs_code" label={W.hs_code} value={form.hs_code} onChange={(hs_code) => set({ hs_code })}
           maxLength={20} info={HS_RULE} placeholder="8431.49" readOnly={readOnly} error={at('content.hs_code')} />
@@ -90,7 +90,8 @@ export function ArticleContent({ articleId, form, set, at, readOnly }: {
 /**
  * ►► **Das Teil in Onshape** – Link einfügen, «Lesen» zeigt Versionen und Teile, gewählt wird ein Teil in einer
  * Version; «STEP holen» legt den STEP-Abzug als Dokument «3D-Modell» an den Artikel und setzt ihn in den Entwurf
- * (Pflicht, sobald das Teil steht – T1). Nach dem Freigeben schreibt das ERP die Nummer ins Teil zurück. ◄◄
+ * (Pflicht, sobald das Teil steht – T1). **Teil und STEP gelten erst mit der nächsten Fassung** – das steht gleich
+ * darunter; nach dem Freigeben schreibt das ERP die Nummer ins Teil zurück (der Stand steht an der Fassung). ◄◄
  */
 function OnshapePart({ articleId, form, set, at, readOnly }: {
   articleId: number; form: ArticleForm; set: (p: Partial<ArticleForm>) => void;
@@ -98,6 +99,7 @@ function OnshapePart({ articleId, form, set, at, readOnly }: {
 }) {
   const [url, setUrl] = useState(form.onshape?.url ?? '');
   const [look, setLook] = useState<Awaited<ReturnType<typeof api.onshapeLook>> | null>(null);
+  const nav = useErpNav();
   const reading = useAction('Onshape nicht gelesen.');
   const fetching = useAction('STEP nicht geholt.');
   const link = form.onshape;
@@ -135,9 +137,9 @@ function OnshapePart({ articleId, form, set, at, readOnly }: {
       )}
       {link && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', fontSize: 13, color: 'var(--fg-2)' }}>
-          <span>{link.part_name ?? link.part}{link.version_name ? `${SEP}${link.version_name}` : ''}</span>
+          <OnshapeLinkText link={link} />
           {form.step != null
-            ? <span>{W.step} <ObjId value={form.step} /></span>
+            ? <StepOpen step={form.step} onOpen={nav} />
             : !readOnly && (
               <button type="button" className="erp-actbtn erp-actbtn-main" disabled={fetching.busy} onClick={step}>
                 <Download size={14} aria-hidden /> STEP holen
@@ -150,9 +152,36 @@ function OnshapePart({ articleId, form, set, at, readOnly }: {
           )}
         </div>
       )}
+      {link && !readOnly && <Quiet>Teil und STEP gelten erst mit der nächsten {WORDS.version} – dann schreibt das ERP
+        die Nummer ins Teil in Onshape.</Quiet>}
       {fetching.error && <ErrorText msg={fetching.error} />}
       {at('content.step') && <ErrorText msg={at('content.step')!} />}
       {!link && !look && <Quiet>Ohne Teil in Onshape – das ist erlaubt.</Quiet>}
     </div>
+  );
+}
+
+/** **Das Teil in Onshape** – Name und Version, ein Klick öffnet es in Onshape (neues Fenster). */
+export function OnshapeLinkText({ link }: { link: OnshapeLink }) {
+  return (
+    <a href={link.url} target="_blank" rel="noopener noreferrer" data-tip="In Onshape öffnen"
+      style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--accent)' }}>
+      {link.part_name ?? link.part}{link.version_name ? `${SEP}${link.version_name}` : ''}
+      <ExternalLink size={12} aria-hidden />
+    </a>
+  );
+}
+
+/** **Der STEP-Abzug** – seine Nummer und «3D ansehen» (öffnet das Dokument mit dem Betrachter). */
+export function StepOpen({ step, onOpen }: { step: number; onOpen: ((id: number) => void) | null }) {
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+      {W.step} <ObjId value={step} />
+      {onOpen && (
+        <button type="button" className="erp-actbtn erp-actbtn-neutral" onClick={() => onOpen(step)}>
+          <Box size={14} aria-hidden /> 3D ansehen
+        </button>
+      )}
+    </span>
   );
 }

@@ -5,7 +5,8 @@ dieselbe Tabelle und Sperre wie die Vorlage). Einen gespeicherten Entwurf gibt e
 freigeben» nimmt ihn im Aufruf entgegen, «Prüfen» (``check``) sagt vorher Lücken, Vergleich und was geschieht.
 
 - **«Passt das neue Teil überall, wo das alte hinging?»** (R20) – ab der zweiten Fassung Pflicht ohne Vorbelegung:
-  «Ja» → die nächste Fassung, die Vorfassung wird aufgebraucht bis zu einem Tag oder gesperrt; «Nein»/«Unsicher» →
+  «Ja» → die nächste Fassung, die Vorfassung wird aufgebraucht (auf Wunsch spätestens bis zu einem Tag) oder gesperrt;
+  «Nein» →
   ein **neuer Artikel** (``replaces_object_id``) mit Fassung -1, der alte zeigt «ersetzt durch» und ändert sich nicht
   mehr.
 - **Die zweite Person** (R22, T9; Inhaber 21.12.2026): ist der Artikel sicherheitsrelevant und «austauschbar: Ja», gilt
@@ -13,7 +14,10 @@ freigeben» nimmt ihn im Aufruf entgegen, «Prüfen» (``check``) sagt vorher L�
   gilt die alte. Immer Pflicht, nicht abschaltbar; extern per Link kommt mit E11.
 - **Onshape** (Inhaber 21.12.2026): der STEP-Abzug eines Teils wird ein Dokument am Artikel (``fetch_step``); mit der
   Freigabe steht er im Feld ``article.step`` (Teil ``article:<n>``) und ist eingefroren. Nach dem Speichern schreibt das
-  ERP die Artikelnummer ans Teil (``onshape.write_number``); scheitert es, steht das im Verlauf – die Freigabe gilt.
+  ERP die Artikelnummer ans Teil (``onshape.write_number``); was geschah, steht an der Fassung (``onshape_states``:
+  geschrieben · nicht geschrieben mit Grund – auch «nicht eingerichtet», nie still), «Noch einmal» an der gültigen
+  (``rewrite``). Die Freigabe gilt in jedem Fall.
+- **Die Merkmale** (``spec``) sind eine Liste; ``tags_in_use`` schlägt vor, was andere Artikel schon tragen.
 - **Wie wir mit ihm umgehen** (Mindestbestand, Prüfintervall, Garantie, aktiviert mit Anschaffungswert, -datum und
   Beleg im Feld ``article.purchase``) ändert sich ohne Fassung (``update``).
 """
@@ -33,8 +37,8 @@ from ..core import clock, outside, report
 from ..domain import article as art
 from ..domain import number
 from ..domain.errors import Conflict, Invalid, NotFound
-from ..models import Article, Document, DocumentRef, UserProfile, Version, VersionConfirmation
-from . import documents, lookup, objects, onshape, versions
+from ..models import Article, Document, DocumentRef, Log, UserProfile, Version, VersionConfirmation
+from . import documents, log, lookup, objects, onshape, versions
 
 NAME_MAX = 200
 STEP_FIELD = "article.step"
@@ -298,20 +302,89 @@ def _after_release(db: Session, found: Article, version: Version, step: Optional
         documents.set_field(db, document_object_id=step.object_id, object_id=found.object_id,
                             part=step_part(version.n), field=STEP_FIELD)
     link = version.content.get("onshape")
-    if link and onshape.configured():
-        nr, url, part = objects.obj_nr(found.object_id), link["url"], link["part"]
-        outside.after(db, lambda: _write_number(found.object_id, nr, url, part))
+    if not link:
+        return
+    nr, n, url, part = objects.obj_nr(found.object_id), version.n, link["url"], link["part"]
+    if not onshape.configured():
+        log.event(db, ONSHAPE_FAILED, found.object_id, {"number": nr, "n": n, "reason": NOT_CONFIGURED})
+        return
+    outside.after(db, lambda: _note(found.object_id, *_write_number(nr, n, url, part)))
 
 
-def _write_number(object_id: int, nr: str, url: str, part: str) -> None:
-    """Die Artikelnummer ans Teil in Onshape – nach dem Speichern; scheitert es, steht es im Verlauf."""
+ONSHAPE_DONE, ONSHAPE_FAILED = "article.onshape", "article.onshape_failed"
+NOT_CONFIGURED = "Onshape ist hier nicht eingerichtet (API-Schlüssel fehlt)."
+
+
+def _write_number(nr: str, n: int, url: str, part: str) -> tuple[str, dict[str, Any]]:
+    """Die Artikelnummer ans Teil in Onshape – das Ereignis, das sagt, wie es ausging (nie eine Ausnahme)."""
     try:
         onshape.write_number(url, part, nr)
-        what, payload = "article.onshape", {"number": nr}
+        return ONSHAPE_DONE, {"number": nr, "n": n}
     except Exception as e:   # noqa: BLE001 – jeder Fehlschlag wird gemeldet, die Freigabe gilt
         report.warn("Onshape: Artikelnummer nicht geschrieben", article=nr, reason=str(e)[:200])
-        what, payload = "article.onshape_failed", {"number": nr, "reason": str(e)[:200]}
-    _note(object_id, what, payload)
+        return ONSHAPE_FAILED, {"number": nr, "n": n, "reason": str(e)[:200]}
+
+
+def onshape_states(db: Session, found: Article) -> dict[int, tuple[str, str]]:
+    """►► **Was mit der Nummer in Onshape geschah** – je Fassung das jüngste Ereignis: (``written`` · ``failed``,
+    Satz). Abgeleitet aus dem Log, nie gespeichert. ◄◄"""
+    rows = (db.query(Log.event, Log.payload).filter(Log.object_id == found.object_id,
+                                                     Log.event.in_((ONSHAPE_DONE, ONSHAPE_FAILED)))
+            .order_by(Log.id).all())
+    out: dict[int, tuple[str, str]] = {}
+    for event, payload in rows:
+        n = (payload or {}).get("n")
+        if not isinstance(n, int):
+            continue
+        out[n] = (("written", f"Nummer {payload.get('number')} steht in Onshape am Teil.") if event == ONSHAPE_DONE
+                  else ("failed", "Nummer nicht in Onshape geschrieben: " + str(payload.get("reason") or "")))
+    return out
+
+
+def rewrite_problem(db: Session, found: Article, n: int, *, version: Optional[Version] = None,
+                    state: Optional[str] = None, sent: Optional[str] = None) -> Optional[str]:
+    """Warum die Nummer der Fassung ``n`` nicht (noch einmal) nach Onshape geht – ``None`` = sie kann.
+    ↔ ``rewrite``. Nur die gültige Fassung: eine ältere schriebe eine überholte Nummer ans Teil. Wer Fassung, Zustand
+    und Onshape-Stand schon gelesen hat (die Ansicht), gibt sie mit."""
+    nr = objects.version_nr(found.object_id, n)
+    version = version or versions.by_n(db, found.object_id, n)
+    if version is None or not version.content.get("onshape"):
+        return f"Fassung {nr} hat kein Teil aus Onshape."
+    if (state or states(db, found).get(n, art.State("")).state) != "valid":
+        return f"Nur die gültige Fassung schreibt ihre Nummer nach Onshape – {nr} gilt nicht."
+    if (sent if sent is not None else onshape_states(db, found).get(n, ("", ""))[0]) == "written":
+        return f"Die Nummer der Fassung {nr} steht schon in Onshape."
+    if not onshape.configured():
+        return NOT_CONFIGURED
+    return None
+
+
+def rewrite(db: Session, actor: UserProfile, found: Article, n: int) -> None:
+    """►► **«Noch einmal nach Onshape»** – die Nummer der gültigen Fassung jetzt ans Teil; das Ereignis sagt, wie
+    es ausging (auch ein Fehlschlag ist eine Antwort, keine Abweisung). ◄◄"""
+    from ..domain import policy
+    policy.require(actor, "version.release")
+    why = rewrite_problem(db, found, n)
+    if why:
+        raise Conflict(why, code="onshape")
+    outside.now("die Nummer nach Onshape schreiben")
+    link = versions.by_n(db, found.object_id, n).content["onshape"]
+    what, payload = _write_number(objects.obj_nr(found.object_id), n, link["url"], link["part"])
+    log.event(db, what, found.object_id, payload)
+
+
+def tags_in_use(db: Session, q: str, limit: int = 30) -> list[str]:
+    """►► **Merkmale, die Artikel schon tragen** – je Merkmal einmal, die häufigsten zuerst, mit ``q`` im Wort.
+    So schreibt man «S355» überall gleich. Gelesen aus der jüngsten Fassung jedes Artikels. ◄◄"""
+    from sqlalchemy import text
+    rows = db.execute(text(
+        "SELECT tag, count(*) AS c FROM ("
+        " SELECT DISTINCT ON (v.thing_object_id) v.content->'spec' AS spec FROM versions v"
+        " JOIN articles a ON a.object_id = v.thing_object_id ORDER BY v.thing_object_id, v.n DESC) last,"
+        " jsonb_array_elements_text(CASE WHEN jsonb_typeof(last.spec) = 'array' THEN last.spec ELSE '[]' END) AS tag"
+        " WHERE tag ILIKE :q GROUP BY tag ORDER BY c DESC, tag LIMIT :limit"),
+        {"q": f"%{q.strip()}%", "limit": limit}).all()
+    return [tag for tag, _ in rows]
 
 
 def _note(object_id: int, what: str, payload: dict[str, Any]) -> None:

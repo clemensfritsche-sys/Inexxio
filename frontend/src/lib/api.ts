@@ -1075,7 +1075,7 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/articles/{object_id}/check', { path: { object_id: objectId }, body }, req);
   }
 
-  /** **Die nächste Fassung freigeben** (T1, R20: Nein oder Unsicher legt einen neuen Artikel an – die Antwort ist er). */
+  /** **Die nächste Fassung freigeben** (T1, R20: Nein legt einen neuen Artikel an – die Antwort ist er). */
   releaseArticleVersion(objectId: number, body: In<'post', '/api/v1/erp/articles/{object_id}/versions'>) {
     return this.call('post', '/api/v1/erp/articles/{object_id}/versions', { path: { object_id: objectId }, body });
   }
@@ -1083,6 +1083,16 @@ class ApiClient {
   /** **Als zweite Person bestätigen** (T9) – nie, wer freigab. */
   confirmArticleVersion(objectId: number, n: number) {
     return this.call('post', '/api/v1/erp/articles/{object_id}/versions/{n}/confirm', { path: { object_id: objectId, n } });
+  }
+
+  /** **Noch einmal nach Onshape** – die Nummer der gültigen Fassung ans Teil; wie es ausging, steht an der Fassung. */
+  rewriteArticleOnshape(objectId: number, n: number) {
+    return this.call('post', '/api/v1/erp/articles/{object_id}/versions/{n}/onshape', { path: { object_id: objectId, n } });
+  }
+
+  /** **Merkmale, die Artikel schon tragen** – die häufigsten zuerst. */
+  articleTags(q: string, req?: Req) {
+    return this.call('get', '/api/v1/erp/articles/tags', { query: { q } }, req);
   }
 
   /** **STEP holen** – das Teil aus Onshape wird ein Dokument «3D-Modell» am Artikel. */

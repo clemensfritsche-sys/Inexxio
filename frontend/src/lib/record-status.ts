@@ -82,7 +82,8 @@ export function templateStatus(t: Pick<Template, 'versions'>): StatusCfg | null 
 }
 
 const WAITING: StatusCfg = { label: 'Wartet auf zweite Person', ...TONE.pending, icon: Clock };
-const REPLACED: StatusCfg = { label: 'Ersetzt', ...TONE.pending, icon: Ban };
+/** Ersetzt ist ein ruhiger Endzustand – grau, ohne Symbol; der Weg zum Nachfolger steht am Datensatz. */
+const REPLACED: StatusCfg = { label: 'Ersetzt', ...TONE.closed };
 
 /** **Ein Artikel zeigt nur die Ausnahme** (E8): ersetzt (R20), eine Fassung wartet auf die zweite Person (T9) oder
  *  es gilt noch keine Fassung – sonst kein Etikett. */

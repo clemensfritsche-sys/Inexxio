@@ -286,6 +286,20 @@ Offen:
   (AGB Ziff. 12 mit Muster-Formular).
 - **Rechtstexte in FR · EN · IT**: siehe «Website in weiteren Sprachen»; massgebend bleibt Deutsch.
 
+## Garantie und Gewährleistung: Fragen an Jurist, Treuhänder, ESTV (21.12.2026, E8-Korrektur, Änderungsakte U30)
+
+Die Regel ist gebaut (`domain/warranty`); offen ist, was nur Fachleute entscheiden:
+- **Jurist:** Gilt für Hallenkrane (mit einem Gebäude fest verbunden) die Frist von 5 Jahren und die Rügefrist von
+  60 Tagen (OR 371 Abs. 2, 210 Abs. 2)? Dann braucht `legal_months` eine Art «Werk am Gebäude». Eine eigene AGB-Ziffer
+  für Garantie und Garantieverlängerung (Inhalt, Ausschlüsse, Übertragbarkeit). Rom I bei Kunden in DE/AT
+  (zwingende Mindestfrist für Private). Werkvertrag mit Privaten: 24 Monate unabdingbar?
+- **Treuhänder:** Garantieverlängerung auf eigenes Ertragskonto mit jährlicher passiver Abgrenzung? Rückstellung
+  pauschal 1 % – im Thurgau (StP 30 Nr. 10 nennt sie nur für das Bauhaupt- und -nebengewerbe) anerkannt, oder nur mit
+  Nachweis aus den Garantiekosten des ERP?
+- **ESTV:** Eine Garantieverlängerung, später getrennt von der Ware verkauft – bleibt sie Nebenleistung (MBI 16
+  Ziff. 2.1) oder wird sie eine eigene Leistung?
+- **Vorerst:** Verlängerung nur in CH und LI (Versicherungsteuer DE/AT, BFH XI R 16/17); gebaut mit E10.
+
 ## Überzeit älter als 12 Monate (ArGV 1 Art. 25 Abs. 2)
 
 Der Arbeitsvertrag verlängert die Frist für den Ausgleich von Überzeit auf 12 Monate; was dann
