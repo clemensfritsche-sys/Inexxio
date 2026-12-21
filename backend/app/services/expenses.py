@@ -419,6 +419,9 @@ def booked_words(db: Session, doc: Document) -> Optional[str]:
     known = booked_event(db, doc)
     if known is not None:
         return f"gebucht{money.SEP}Journal {known.journal_no}"
+    at = documents.hanging_at(db, [doc.id])[doc.id]
+    if at is not None:                                       # abgelöst: gebucht wird das Dokument, an dem es hängt
+        return f"nicht zu buchen – hängt an {objects.obj_nr(at)}"
     where = _home(db, doc.id)
     if where is None:
         return "noch nicht gebucht – zuerst an einen Auftrag oder eine Gesellschaft hängen"
@@ -434,7 +437,9 @@ documents.STAMPS.append(booked_words)
 # ---------------------------------------------------------------------------
 
 #: ►►► **Die Dokumente «Lieferantenrechnung», die in keinem Geldereignis stehen** – je mit ihrem Ort (``home``: die
-#: erste Referenz auf einen Auftrag oder eine unserer Gesellschaften) und ob sie überhaupt irgendwo hängen. ◄◄◄
+#: erste Referenz auf einen Auftrag oder eine unserer Gesellschaften) und ob sie überhaupt irgendwo hängen. Ein
+#: Papier, das an einem anderen Dokument hängt (abgelöst durch einen Scan, ``documents.replace``), wartet nicht –
+#: gebucht wird das neue. ◄◄◄
 _UNBOOKED_SQL = """
 SELECT d.id, d.object_id AS doc, d.name, d.created_at, d.facts, d.viewers,
        (SELECT r.object_id FROM document_refs r
@@ -447,6 +452,8 @@ SELECT d.id, d.object_id AS doc, d.name, d.created_at, d.facts, d.viewers,
  WHERE d.art = :art AND d.deleted_at IS NULL
    AND d.created_at >= CAST(:since AS timestamptz)
    AND NOT EXISTS (SELECT 1 FROM money_events e WHERE e.document_id = d.id)
+   AND NOT EXISTS (SELECT 1 FROM document_refs r JOIN documents n ON n.object_id = r.object_id
+                    WHERE r.document_id = d.id AND r.is_active AND n.deleted_at IS NULL)
  ORDER BY d.created_at, d.id
 """
 
@@ -500,7 +507,10 @@ def bills_of(db: Session, voucher: Voucher, today: Optional[date] = None) -> lis
     lines = payments.lines_by_event(db, events)
     bills = [e for e in events if e.kind == money.SUPPLIER_INVOICE]
     grosses = [payments.gross_of(lines[e.id]) for e in bills]
-    opens = money.open_per_invoice(grosses, payments.balance_of(db, voucher).open)
+    # Eine Gutschrift des Lieferanten (Summe unter 0) ist keine Forderung: sie mindert, wie eine Zahlung, was
+    # der Reihe nach angerechnet ist – offen hat sie nie etwas (sonst summierten die Rechnungen über den Saldo).
+    claims = money.open_per_invoice([max(g, Decimal(0)) for g in grosses], payments.balance_of(db, voucher).open)
+    opens = [o if g > 0 else Decimal(0) for g, o in zip(grosses, claims)]
     papers = {d.id: d.object_id for d in db.query(Document).filter(
         Document.id.in_([e.document_id for e in bills]))} if bills else {}
     code = voucher.currency

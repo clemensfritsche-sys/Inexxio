@@ -7,6 +7,7 @@ import { useAction } from '@/lib/use-action';
 import { day, today } from '@/lib/when';
 import { EXPENSE_STATES, WRITEOFF_REASONS, lookup, type ExpenseState } from '@/lib/vocab';
 import { TONE, type StatusCfg } from '@/lib/status-tone';
+import { formatAmount } from '@/lib/utils';
 import { SEP, joined } from '@/lib/words';
 import { Label, Segmented } from '@/components/erp/controls';
 import { TodoAt } from '@/components/erp/detail-frame';
@@ -25,7 +26,8 @@ import type { ExpenseVoucher, MoneyEvent, OpenBillDoc, Order, OrderMoney as Mone
 /**
  * ►►► **Geld geht hinaus – der Teil «Ausgaben»** (E6-1, Bau-Soll e5b-e6 §4.7). ◄◄◄ Am Auftrag unter den
  * Einnahmen, an der Gesellschaft je Kostenart (`company-expenses`): oben die Papiere «Lieferantenrechnung», die
- * hier auf das Buchen warten (mit «Buchen» und dem Zeichen der Aufgabe), darunter je Lieferant eine Zeile – Name,
+ * hier auf das Buchen warten (mit «Buchen»; das Zeichen der Aufgaben «buchen» und «bezahlen» trägt der ganze Teil,
+ * `TodoAt` beim Aufrufer), darunter je Lieferant eine Zeile – Name,
  * offen, Etikett offen · fällig · bezahlt –, aufklappbar zu seinen Rechnungen, Zahlungen und Handlungen. Der Knopf
  * «Lieferantenrechnung buchen» ist leise: ohne wartendes Papier legt er es zuerst ab (Entwurf). Rot nie.
  */
@@ -55,15 +57,13 @@ export function ExpensePlace({ place, vouchers, documents, mayBook, quiet }: {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       {documents.length > 0 && (
-        <TodoAt part={EXPENSES_PART} objectId={place.objectId}>
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            {documents.map((d) => <WaitingDoc key={d.object_id} doc={d} may={mayBook} onBook={() => setBooking(d)} />)}
-          </div>
-        </TodoAt>
+        <div style={{ display: 'flex', flexDirection: 'column' }}>
+          {documents.map((d) => <WaitingDoc key={d.object_id} doc={d} may={mayBook} onBook={() => setBooking(d)} />)}
+        </div>
       )}
       {vouchers.length > 0 && (
         <div className="erp-tl" style={{ borderTop: '1px solid var(--border-1)' }}>
-          {vouchers.map((v) => <VoucherRow key={v.voucher} v={v} withKind={!place.order} />)}
+          {vouchers.map((v) => <VoucherRow key={v.voucher} v={v} />)}
         </div>
       )}
       {!quiet && !vouchers.length && !documents.length && <Quiet>Noch keine Lieferantenrechnung.</Quiet>}
@@ -92,11 +92,13 @@ export function OrderExpenses({ order, money }: { order: Order; money: Money }) 
   const x = money.expenses;
   if (!x) return null;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <span className="ix-micro is-quiet">Ausgaben</span>
-      <ExpensePlace place={{ objectId: order.object_id, label: joined([`Auftrag ${order.object_id}`, order.title]),
-        order: true }} vouchers={x.vouchers ?? []} documents={x.documents ?? []} mayBook={!!x.may_book} />
-    </div>
+    <TodoAt part={EXPENSES_PART} objectId={order.object_id}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <span className="ix-micro is-quiet">Ausgaben</span>
+        <ExpensePlace place={{ objectId: order.object_id, label: joined([`Auftrag ${order.object_id}`, order.title]),
+          order: true }} vouchers={x.vouchers ?? []} documents={x.documents ?? []} mayBook={!!x.may_book} />
+      </div>
+    </TodoAt>
   );
 }
 
@@ -113,7 +115,7 @@ function WaitingDoc({ doc, may, onBook }: { doc: OpenBillDoc; may: boolean; onBo
             <span style={{ color: 'var(--fg-1)', fontWeight: 600 }}>Noch nicht gebucht</span>
             <DocLink objectId={doc.object_id} label={doc.name} />
           </span>}
-          meta={joined([r.reference ? `Nr. ${r.reference}` : null, r.billed_on ? `vom ${r.billed_on}` : null])}
+          meta={joined([r.reference ? `Nr. ${r.reference}` : null, r.billed_on ? `vom ${day(r.billed_on)}` : null])}
           amount={r.amount ? <Amount value={r.amount} currency={r.currency ?? HOME} /> : null} />
       </div>
       {may && <button type="button" className="erp-actbtn" style={{ height: 30 }} onClick={onBook}>Buchen</button>}
@@ -122,12 +124,12 @@ function WaitingDoc({ doc, may, onBook }: { doc: OpenBillDoc; may: boolean; onBo
 }
 
 /** **Ein Lieferant** – Kopf wie eine Zeile der Zeitlinie, aufklappbar. */
-function VoucherRow({ v, withKind }: { v: ExpenseVoucher; withKind: boolean }) {
+function VoucherRow({ v }: { v: ExpenseVoucher }) {
   return (
     <Row word={v.party.name ?? 'Lieferant'} nr={v.party.object_id} badge={expenseBadge(v.state)}
       date={v.due_on ?? ''} amount={<Amount value={v.open} currency={v.currency} />}
-      meta={joined([withKind ? v.cost_word : null, v.bills.length === 1 ? '1 Rechnung' : `${v.bills.length} Rechnungen`,
-        Number(v.paid) ? `bezahlt ${v.paid}` : null])}>
+      meta={joined([v.bills.length === 1 ? '1 Rechnung' : `${v.bills.length} Rechnungen`,
+        Number(v.paid) ? `bezahlt ${formatAmount(v.paid)}` : null])}>
       <VoucherBody v={v} />
     </Row>
   );

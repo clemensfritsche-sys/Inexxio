@@ -1703,6 +1703,9 @@ def bill_rows(lines: list[dict[str, Any]], taxes: list[dict[str, Any]], currency
         code, tax = t.get("code"), D(str(t.get("tax")))
         if code not in nets:
             raise Invalid(f"Zu «{PURCHASE_CODES.get(code, code)}» gibt es keine Position.", field=f"taxes.{i}.code")
+        if code in printed:
+            raise Invalid(f"Die MWST zu «{PURCHASE_CODES[code]}» steht schon da – je Satz eine Zeile, wie gedruckt.",
+                          field=f"taxes.{i}.code")
         if code == NONE and tax != 0:
             raise Invalid("Ohne MWST hat keine Steuer – sonst ist es ein anderer Satz.", field=f"taxes.{i}.tax")
         if tax != cur.round_to(tax, currency):

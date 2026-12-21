@@ -121,6 +121,18 @@ zuerst allein, E2 erst danach – sonst fehlt die Rückfallrevision ohne Wiederh
 - **TH10 Ausfuhrnachweis**: welche Form genügt (Veranlagungsverfügung Export aus Passar), bis wann, was gilt, wenn er
   fehlt? **E5b-2:** abgelegt im Feld `money.export_proof`, die KI liest «Nummer der Veranlagungsverfügung» und
   «Datum» als Vorschlag; eine Frist oder Umbuchung auf 8.1 % gibt es nicht.
+- **Treuhänder zu E6** (Soll `docs/konzept/neubau/e5b-e6-ausland-ausgaben.md` §9, abnicken): **TH11** Vorsteuer wie
+  gedruckt – **gebaut in E6-1 so** (je Satz eine Zeile, Hinweis ab 0.05 Abweichung, `money.bill_rows`) · **TH14**
+  Kostenarten – **gebaut in E6-1** als feste Liste `domain/cost_kinds.KINDS` (15), Ziffer 400 ↔ 405 offen · **TH16**
+  Lieferanten-Gutschrift – **gebaut in E6-1** als Lieferantenrechnung mit Minus und Grund · **TH17** Skonto als Ausbuchung
+  je Satz (gebaut über die gewöhnliche Ausbuchung am Beleg `out`) · **TH18** Rechnungen von 2026: die Aufgabe «buchen»
+  kommt erst für Papiere ab 1.1.2027 (`expenses.TASKS_FROM`) · TH12 Einfuhrsteuer, TH13 Bezugsteuer, TH15 Einstand kommen
+  mit E6-2.
+- **E6-1 Prüfung (offen):** eine Gutschrift des Lieferanten ohne Rechnung bietet «Zuviel behalten» an, eine Rückzahlung
+  durch den Lieferanten gibt es nicht (Rückzahlung am Beleg `out` gesperrt) · ein Papier «Lieferantenrechnung», das an
+  einem anderen Dokument hängt (Anlage), wird nie Aufgabe · gelesen wird über den Hinweis in `facts`, nicht über eine
+  Anforderung `money.bill:<Ort>` (Soll §4.7) · ein Lieferant ohne Land und ohne UID gilt als Inland · das Etikett der
+  Dokumentseite liest alle wartenden Papiere (Leistung).
 - **Für den Inhaber (E5)**: EUR-Zahlungen auf das CHF-Konto (QR in EUR, die Bank rechnet um) oder ein eigenes
   EUR-Konto? Mahngebühren/Verzugszins bleiben weg, solange die AGB keine vereinbaren.
 

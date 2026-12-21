@@ -10,7 +10,8 @@ import { Quiet } from '@/components/erp/hints';
 import { useErpNav } from '@/components/erp/obj-id';
 import { Skeleton } from '@/components/erp/skeleton';
 import { Amount, LedgerRow } from '@/components/erp/ui/ledger';
-import { ExpensePlace } from '@/components/erp/order/order-expenses';
+import { TodoAt } from '@/components/erp/detail-frame';
+import { EXPENSES_PART, ExpensePlace } from '@/components/erp/order/order-expenses';
 import type { Payable } from '@/types';
 
 /**
@@ -24,17 +25,19 @@ export function CompanyExpenses({ company, name }: { company: number; name: stri
   if (!x) return <Skeleton rows={2} />;
   const place = { objectId: company, label: name, order: false };
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      {x.kinds.map((k) => (
-        <div key={k.kind} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--fg-1)', alignSelf: 'flex-start' }}
-            data-tip={k.hint ?? undefined}>{k.word}</span>
-          <ExpensePlace place={place} vouchers={k.vouchers} documents={[]} mayBook={false} />
-        </div>
-      ))}
-      <ExpensePlace place={place} vouchers={[]} documents={x.documents} mayBook={!!x.may_book}
-        quiet={x.kinds.length > 0} />
-    </div>
+    <TodoAt part={EXPENSES_PART} objectId={company}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        {x.kinds.map((k) => (
+          <div key={k.kind} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--fg-1)', alignSelf: 'flex-start' }}
+              data-tip={k.hint ?? undefined}>{k.word}</span>
+            <ExpensePlace place={place} vouchers={k.vouchers} documents={[]} mayBook={false} />
+          </div>
+        ))}
+        <ExpensePlace place={place} vouchers={[]} documents={x.documents} mayBook={!!x.may_book}
+          quiet={x.kinds.length > 0} />
+      </div>
+    </TodoAt>
   );
 }
 

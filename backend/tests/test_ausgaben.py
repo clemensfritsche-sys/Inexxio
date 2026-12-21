@@ -19,7 +19,7 @@ from app.domain import cost_kinds, money
 from app.domain.errors import Conflict, Invalid
 from app.models import Document, MoneyEvent, MoneyLine, Voucher, VoucherLine
 from app.schemas.expenses import BillIn, BillLineIn, BillTaxIn, CompanyBillIn
-from app.services import documents, expenses, fx, payments, sites, tasks
+from app.services import documents, expenses, fx, objects, payments, sites, tasks
 from tests import invariants
 from tests.factories import house, new_firm, new_person
 from tests.runner import session
@@ -395,3 +395,56 @@ def test_lines_land_at_the_voucher(db, staff):
     lines = db.query(VoucherLine).filter(VoucherLine.voucher_id == event.voucher_id).all()
     assert [(ln.kind, ln.tax_code, ln.price) for ln in lines] == [("cost", "normal", D("395.00"))]
     assert db.query(MoneyEvent).filter(MoneyEvent.voucher_id == event.voucher_id).count() == 1
+
+
+# ---------------------------------------------------------------------------
+# Befunde der Prüfung (E6-1)
+# ---------------------------------------------------------------------------
+
+def test_supplier_credit_lowers_what_is_open_per_bill(db, staff):
+    """Befund 1: eine Gutschrift des Lieferanten mindert das Offene seiner Rechnung – offen je Rechnung und die
+    offenen Lieferantenrechnungen summieren auf den Saldo (900.00), nicht auf die Rechnung allein (1'000.00)."""
+    home = _home(db)
+    order = make_order(db, staff)
+    firm = _supplier(db)
+    plus = [BillLineIn(kind="cost", text="Fremdarbeit", price="1000.00", tax_code="none")]
+    minus = [BillLineIn(kind="cost", text="Rücksendung", price="-100.00", tax_code="none")]
+    event = expenses.book(db, staff, order.object_id, _bill(_paper(db, order.object_id, name="R"), firm.object_id,
+                                                            lines=plus), at_order=True)
+    expenses.book(db, staff, order.object_id, _bill(_paper(db, order.object_id, name="G"), firm.object_id,
+                                                    number="G-1", lines=minus, reason="Rücksendung"), at_order=True)
+    voucher = db.get(Voucher, event.voucher_id)
+    assert payments.balance_of(db, voucher).open == D("900.00")
+    assert [b["open"] for b in expenses.bills_of(db, voucher)] == ["900.00", "0.00"]
+    out = expenses.payables(db, home)
+    assert out["sums"] == [{"currency": "CHF", "open": "900.00", "count": 1}]
+    payments.record(db, staff, voucher, day=DAY, amount=D("400.00"), method="bank")
+    assert [b["open"] for b in expenses.bills_of(db, voucher)] == ["500.00", "0.00"]
+
+
+def test_replaced_bill_is_no_second_task(db, staff):
+    """Befund 2: löst ein Scan ein noch nicht gebuchtes Papier «Lieferantenrechnung» ab, hängt das Original am
+    Scan – es ist keine zweite Aufgabe «buchen» (am Betreiber) und wartet nirgends."""
+    order = make_order(db, staff)
+    old = _paper(db, order.object_id, name="alt")
+    new = _paper(db, order.object_id, name="neu")
+    old.created_at = new.created_at = datetime(2027, 1, 5, tzinfo=timezone.utc)
+    documents.replace(db, new, old.object_id, staff)
+    db.flush()
+    keys = {t.key for t in tasks.collect(db, [staff])}
+    assert f"money-bill:{new.object_id}" in keys
+    assert f"money-bill:{old.object_id}" not in keys
+    assert [d["object_id"] for d in expenses.documents_at(db, _home(db), staff)] == []
+    assert documents.stamp_of(db, old) == f"nicht zu buchen – hängt an {objects.obj_nr(new.object_id)}"
+
+
+def test_a_tax_code_is_printed_once(db, staff):
+    """Befund 3: zweimal dieselbe gedruckte MWST zu einem Satz wird abgewiesen (am Feld der zweiten) – nie still
+    die letzte genommen."""
+    order = make_order(db, staff)
+    firm = _supplier(db)
+    with pytest.raises(Invalid) as err:
+        expenses.preview(db, staff, order.object_id, _bill(_paper(db, order.object_id), firm.object_id,
+                                                           taxes=[("normal", "32.00"), ("normal", "30.00")]),
+                         at_order=True)
+    assert err.value.field == "taxes.1.code"
