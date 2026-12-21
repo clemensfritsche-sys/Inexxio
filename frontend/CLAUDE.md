@@ -369,7 +369,7 @@ eine Antwort, keine Meldung «Nicht geladen» (`lib/use-feed`).
 ## Die allgemeinen Bauteile (`components/erp/ui/`)
 | Bauteil | Was es ist |
 |---|---|
-| `ActionButton` | Ein Knopf ist ein Symbol, beim Zeigen klappt der Name daneben auf (`.ix-tuck`) – in einer eigenen, nicht umbrechenden Zeile (`.ix-actions`). |
+| `ActionButton` | Ein Knopf ist ein Symbol, beim Zeigen klappt der Name daneben auf (`.ix-tuck`) – in einer eigenen, nicht umbrechenden Zeile (`.ix-actions`). **Die eine schwarze Handlung (`tone="primary"`) trägt ihr Wort immer** (`.erp-actbtn-worded`, auch in einer Zeile; Wächter `scripts/action.test.mjs`). |
 | `StageAction` | Die Handlung, die eine Sache weiterbringt (volle Breite, 42 px) – Zeiterfassung. |
 | `LedgerRow` · `RowActions` | Zeilen-Grammatik `[Identifikator] [Meta] … [Aktion] [Datum] [Betrag]`, strikt einreihig; Zeilenaktionen am Ende, im Ruhezustand unsichtbar, auf Touch dauerhaft – und **in einer Zeile klappt kein Name aus** (Blase statt `.ix-tuck`). |
 | `Amount` | EIN Betrag – Zahl, Vorzeichen, Währung, Zustandsfarbe; leer `NOTHING`. |

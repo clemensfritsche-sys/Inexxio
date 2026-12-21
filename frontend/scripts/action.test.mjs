@@ -127,3 +127,24 @@ test('der Wächter erkennt die Bug-Form', () => {
       const go = () => run(() => api.timeView(1));
     }`), []);
 });
+
+// ── B8: die eine schwarze Handlung trägt ihr Wort (Inhaber 21.12.2026) ──────────────────────────
+test('ein schwarzer Knopf zeigt seinen Namen als Text, auch in einer Zeile; die übrigen nur das Symbol', async () => {
+  const { mkdirSync, writeFileSync: write } = await import('node:fs');
+  const { pathToFileURL } = await import('node:url');
+  const out = resolve(here, '../node_modules/.cache/action-test');
+  mkdirSync(out, { recursive: true });
+  const js = ts.transpileModule(readFileSync(resolve(src, 'components/erp/ui/action.tsx'), 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
+  }).outputText;
+  write(resolve(out, 'action.mjs'), js);
+  const { ActionButton, Steady } = await import(pathToFileURL(resolve(out, 'action.mjs')).href);
+  const React = (await import('react')).default;
+  const { renderToStaticMarkup } = (await import('react-dom/server')).default;
+  const Icon = () => React.createElement('svg');
+  const text = (el) => renderToStaticMarkup(el).replace(/<[^>]+>/g, '');
+  const btn = (tone) => React.createElement(ActionButton, { icon: Icon, label: 'Eingang buchen', tone, onClick() {} });
+  assert.equal(text(React.createElement(Steady, null, btn('primary'))), 'Eingang buchen');
+  assert.equal(text(React.createElement(Steady, null, btn('neutral'))), '');   // in der Zeile: nur in der Blase
+  assert.equal(text(btn('primary')), 'Eingang buchen');
+});

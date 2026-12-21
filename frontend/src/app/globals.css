@@ -658,6 +658,8 @@ fieldset:disabled .ix-editable.is-missing {
    der Knopf behielte damit seine Breite und der Name klappte nie aus (#957). */
 .erp-actbtn-icon { width: var(--actbtn-w, 32px); padding: 0; gap: 0; }
 .erp-actbtn:disabled { opacity: .5; cursor: not-allowed; }
+/* Die eine schwarze Handlung mit ihrem Wort (B8) – so niedrig wie die Symbol-Knöpfe daneben. */
+.erp-actbtn-worded { padding: 0 10px; gap: 6px; font-size: 12.5px; }
 
 .erp-actbtn-primary { background: var(--inexxio-black); color: #fff; box-shadow: var(--shadow-sm); }
 .erp-actbtn-primary:not(:disabled):hover { background: var(--gray-800); }

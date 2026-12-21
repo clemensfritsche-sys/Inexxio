@@ -39,7 +39,8 @@ gelesen** – ein Token, das niemand liest, wird gelöscht, nicht gepflegt.
    (`fields.StatusBadge`, Feed und Kopf), in einer Zeile als Punkt + Wort (`fields.StatusDot`); ein
    Fehler ist ein Satz an der Stelle.
 4. **Symbol vor Text** im ERP: Lucide-Symbole, der Name im Hover (`data-tip`). Keine Emoji, kein
-   zweites Icon-Set.
+   zweites Icon-Set. **Ausnahme: die eine schwarze Handlung eines Blocks trägt ihr Wort** (Symbol und Name,
+   `ActionButton tone="primary"`, Inhaber 21.12.2026) – am Handy gibt es kein Hover.
 5. **Ruhig.** Flach, kurze Bewegungen, bei «weniger Bewegung» steht alles.
 6. **Was nicht feststeht, steht nicht da** – keine Platzhalter, keine erfundenen Zahlen.
 
