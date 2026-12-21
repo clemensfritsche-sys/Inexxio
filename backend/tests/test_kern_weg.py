@@ -79,7 +79,9 @@ def test_nothing_of_the_old_core_is_registered():
 
     old = {"voucher.original", "voucher.export", "voucher.doc", "capture.photo", "step.document"}
     assert not old & (set(fields.HANDLERS) | set(dd.FIELDS))
-    assert not reading.REFERENCES and not payroll_exit.HOLDS
+    assert not reading.REFERENCES
+    # E9: der Ort der Stücke meldet sich wieder an – nur der neue (``services/pieces``), kein alter
+    assert all(fn.__module__ == "app.services.pieces" for fn in payroll_exit.HOLDS)
     assert "loop" not in {t.name for t in tick.TASKS}
 
 

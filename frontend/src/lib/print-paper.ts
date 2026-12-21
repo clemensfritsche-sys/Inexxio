@@ -18,3 +18,15 @@ export function printFrame(frame: HTMLIFrameElement): void {
     setTimeout(() => { document.title = before; }, 0);
   }
 }
+
+/** **Ein HTML vom Server drucken** (Etikett eines Artikels oder Stücks): in einem unsichtbaren Rahmen, der Druck
+ *  des Browsers über `printFrame`. */
+export async function printHtml(html: string): Promise<void> {
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0';
+  frame.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(frame);
+  await new Promise<void>((done) => { frame.onload = () => done(); frame.srcdoc = html; });
+  printFrame(frame);
+  setTimeout(() => frame.remove(), 60_000);
+}

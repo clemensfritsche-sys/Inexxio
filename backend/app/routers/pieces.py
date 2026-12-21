@@ -1,0 +1,195 @@
+"""Das Stück – Eingang am Artikel, Ort, Sperre, Verschrotten, im Auftrag (Neubau E9, ``services/pieces``)."""
+
+from decimal import Decimal
+from typing import Optional
+
+from fastapi import APIRouter, Depends
+from fastapi.responses import HTMLResponse
+from sqlalchemy.orm import Session
+
+from ..core.auth import require_employee
+from ..core.database import DB
+from ..domain import piece as dp
+from ..models import Order, Piece, PieceMark, UserProfile
+from ..schemas.common import NamedRef
+from ..schemas.piece import GripIn, MoveIn, OpenLineOut, PieceIn, PieceOut, PieceRow, ReasonIn, StockOut
+from ..services import articles, documents, objects, orders, pieces, record_labels, versions
+
+router = APIRouter(prefix="/api/v1/erp", tags=["pieces"])
+
+
+def _names(db: Session, ids) -> dict[int, NamedRef]:
+    found = record_labels.labels(db, [i for i in ids if i])
+    return {i: NamedRef(object_id=i, name=r.name) for i, r in found.items()}
+
+
+def _units(db: Session, rows: list[Piece]) -> dict[tuple[int, int], str]:
+    keys = {(p.article_object_id, p.version_n) for p in rows}
+    out = {}
+    for a, n in keys:
+        v = versions.by_n(db, a, n)
+        out[(a, n)] = str((v.content or {}).get("unit") or "") if v is not None else ""
+    return out
+
+
+def rows_of(db: Session, rows: list[Piece]) -> list[PieceRow]:
+    """Stücke als Zeilen – alle zusammen gelesen (eine Lesestelle, Einstand je Auftrag einmal)."""
+    seen = pieces.facts_of(db, rows)
+    cost = pieces.costs(db, rows)
+    names = _names(db, {s.holder for s in seen.values()})
+    units = _units(db, rows)
+    return [PieceRow(object_id=p.object_id, version_nr=objects.version_nr(p.article_object_id, p.version_n),
+                     content=p.content, unit=units[(p.article_object_id, p.version_n)], lot=p.lot, origin=p.origin,
+                     state=seen[p.id].state, holder=names.get(seen[p.id].holder), cost=cost[p.id],
+                     created_at=p.created_at)
+            for p in rows]
+
+
+def view(db: Session, found: Piece, viewer: UserProfile) -> PieceOut:
+    """Ein Stück, wie man es sieht – Ort und Kette, Herkunft, Eigentum, Sperre, Schloss «Verschrotten»."""
+    row = rows_of(db, [found])[0]
+    s = pieces.seen(db, found)
+    order = db.get(Order, s.order.order_id) if s.order else None
+    names = _names(db, [h.object_id for h in s.facts.chain] + [found.object_id, found.article_object_id,
+                                                                 found.company_object_id,
+                                                                 found.party_object_id or 0,
+                                                                 order.object_id if order else 0])
+    mark = (db.query(PieceMark).filter(PieceMark.piece_id == found.id)
+            .order_by(PieceMark.id.desc()).first())
+    cert = documents.field_document(db, found.object_id, pieces.CERTIFICATE_FIELD)
+    checker = pieces.checker_of(db, found)
+    paper = pieces.paper_state(db, found, checker.object_id if checker else None)
+    why = pieces.scrap_problem(db, viewer, found)
+    value = row.cost
+    needs_paper = checker is not None and checker.object_id != viewer.object_id \
+        and (value is None or value >= dp.LOSS_LIMIT)
+    v = versions.by_n(db, found.article_object_id, found.version_n)
+    owner = found.company_object_id if dp.owned_by_us(found.origin) else found.party_object_id
+    return PieceOut(
+        **row.model_dump(), name=names[found.object_id].name if found.object_id in names else "",
+        article=names.get(found.article_object_id, NamedRef(object_id=found.article_object_id)),
+        chain=[names.get(h.object_id, NamedRef(object_id=h.object_id)) for h in s.facts.chain],
+        company=names.get(found.company_object_id), party=names.get(found.party_object_id or 0),
+        owner=names.get(owner or 0), order=names.get(order.object_id) if order else None, reason=found.reason,
+        mark_reason=mark.reason if mark is not None and mark.kind in ("blocked", "scrapped") else None,
+        certificate=NamedRef(object_id=cert.object_id, name=cert.name or "") if cert else None,
+        needs_certificate=pieces.trace_needs(dict(v.content or {}))[1] if v is not None else False,
+        line=_line_text(db, found),
+        may_block=s.state not in ("scrapped", "blocked"), may_unblock=s.state == "blocked",
+        may_scrap=why is None, scrap_problem=why,
+        may_paper=needs_paper and s.state != "scrapped" and paper.state in ("none", "declined"),
+        paper=NamedRef(object_id=paper.number) if paper.number else None, paper_state=paper.state)
+
+
+def _line_text(db: Session, found: Piece) -> Optional[str]:
+    if found.voucher_line_id is None:
+        return None
+    line, voucher = pieces.line_place(db, found.voucher_line_id)
+    who = record_labels.labels(db, [voucher.party_object_id]).get(voucher.party_object_id)
+    return f"{line.text} ({who.name if who else ''})"
+
+
+@router.get("/pieces/{object_id}", response_model=PieceOut)
+def get_piece(object_id: int, db: Session = DB, viewer: UserProfile = Depends(require_employee)):
+    """Ein Stück: Artikel und Fassung, Ort mit der Kette der Halter, Herkunft, Einstand, Zustand, Sperre."""
+    return view(db, pieces.get(db, object_id), viewer)
+
+
+@router.get("/articles/{object_id}/pieces", response_model=StockOut)
+def article_stock(object_id: int, db: Session = DB, viewer: UserProfile = Depends(require_employee)):
+    """Der Bestand eines Artikels: «frei bei uns» (R14), je Zustand, die Stücke – und ob Stücke entstehen können."""
+    found = articles.get(db, object_id)
+    rows = pieces.of_article(db, found.object_id)
+    listed = rows_of(db, rows)
+    free = sum((r.content for r in listed if r.state == "free"), Decimal(0))
+    by_state: dict[str, int] = {}
+    for r in listed:
+        by_state[r.state] = by_state.get(r.state, 0) + 1
+    current = articles.valid(db, found)
+    content = dict(current.content or {}) if current else {}
+    lot, cert = pieces.trace_needs(content)
+    return StockOut(free=free, unit=str(content.get("unit") or ""), min_stock=found.min_stock,
+                    below=found.min_stock is not None and found.min_stock > 0 and free < found.min_stock,
+                    by_state=by_state, pieces=listed[:200], may_receive=current is not None,
+                    receive_problem=None if current else "Zuerst eine Fassung freigeben – danach entstehen Stücke.",
+                    needs_lot=lot, needs_certificate=cert)
+
+
+@router.get("/articles/{object_id}/pieces/lines", response_model=list[OpenLineOut])
+def open_lines(object_id: int, party: int, company: Optional[int] = None, db: Session = DB,
+               viewer: UserProfile = Depends(require_employee)):
+    """Die Ware-Zeilen der gebuchten Lieferantenrechnungen dieses Lieferanten, auf denen noch etwas eingehen kann –
+    zur Wahl beim Eingang (daraus der Einstand)."""
+    found = articles.get(db, object_id)
+    return [OpenLineOut(**vars(x)) for x in pieces.open_lines(db, found, company, party)]
+
+
+@router.post("/articles/{object_id}/pieces", response_model=list[PieceRow], status_code=201)
+def receive(object_id: int, body: PieceIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
+    """Stücke eines Artikels entstehen lassen: Eingang vom Lieferanten (Los und Zeugnis nach Rückverfolgung, die
+    Belegzeile für den Einstand), vom Kunden oder gefunden (mit Grund) – je Stück eine Nummer."""
+    made = pieces.receive(db, actor, articles.get(db, object_id), pieces.Incoming(**body.model_dump()))
+    return rows_of(db, made)
+
+
+@router.post("/pieces/{object_id}/move", response_model=PieceOut)
+def move_piece(object_id: int, body: MoveIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
+    """Ein Stück umlagern – an einen Lagerplatz (Stück), zu einer Person oder Firma; ohne Zyklus."""
+    found = pieces.move(db, actor, pieces.get(db, object_id), body.holder, body.scanned)
+    return view(db, found, actor)
+
+
+@router.post("/pieces/{object_id}/block", response_model=PieceOut)
+def block_piece(object_id: int, body: ReasonIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
+    """Ein Stück mit Grund sperren – es zählt nicht mehr als frei."""
+    return view(db, pieces.block(db, actor, pieces.get(db, object_id), body.reason), actor)
+
+
+@router.post("/pieces/{object_id}/unblock", response_model=PieceOut)
+def unblock_piece(object_id: int, body: ReasonIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
+    """Die Sperre eines Stücks mit Grund aufheben."""
+    return view(db, pieces.unblock(db, actor, pieces.get(db, object_id), body.reason), actor)
+
+
+@router.post("/pieces/{object_id}/scrap", response_model=PieceOut)
+def scrap_piece(object_id: int, body: ReasonIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
+    """Ein Stück verschrotten – endgültig; ab CHF 500 oder ohne Preis nur mit dem unterschriebenen Auftrag der zweiten
+    Person (T12)."""
+    return view(db, pieces.scrap(db, actor, pieces.get(db, object_id), body.reason), actor)
+
+
+@router.post("/pieces/{object_id}/scrap/paper", response_model=NamedRef, status_code=201)
+def scrap_paper(object_id: int, body: ReasonIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
+    """Den Auftrag zum Verschrotten für die zweite Person erstellen – ein Papier mit ihrem Unterschriftsblock; um die
+    Unterschrift bittet eine Mail."""
+    doc = pieces.scrap_paper(db, actor, pieces.get(db, object_id), body.reason)
+    return NamedRef(object_id=doc.object_id, name=doc.name or "")
+
+
+@router.get("/pieces/{object_id}/label", response_class=HTMLResponse)
+def piece_label(object_id: int, db: Session = DB, viewer: UserProfile = Depends(require_employee)):
+    """Das Etikett eines Stücks (62 × 29 mm): QR mit der Nummer, Artikel und Los – zum Drucken im Browser."""
+    return HTMLResponse(pieces.label_html(db, pieces.get(db, object_id)))
+
+
+@router.get("/orders/{object_id}/pieces", response_model=list[PieceRow])
+def order_pieces(object_id: int, db: Session = DB, viewer: UserProfile = Depends(require_employee)):
+    """Die Stücke, die in einem Auftrag stecken."""
+    return rows_of(db, pieces.of_order(db, orders.get(db, object_id)))
+
+
+@router.post("/orders/{object_id}/pieces", response_model=list[PieceRow], status_code=201)
+def grip_piece(object_id: int, body: GripIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
+    """Ein Stück in den Auftrag nehmen – in höchstens einem laufenden (R8); ein gesperrtes nur mit Grund (R17)."""
+    order = orders.get(db, object_id)
+    pieces.grip(db, actor, order, pieces.get(db, body.piece), body.reason)
+    return rows_of(db, pieces.of_order(db, order))
+
+
+@router.post("/orders/{object_id}/pieces/{piece}/release", response_model=list[PieceRow])
+def let_go(object_id: int, piece: int, db: Session = DB, actor: UserProfile = Depends(require_employee)):
+    """Ein Stück aus dem Auftrag nehmen."""
+    order = orders.get(db, object_id)
+    pieces.let_go(db, actor, order, pieces.get(db, piece))
+    return rows_of(db, pieces.of_order(db, order))
+

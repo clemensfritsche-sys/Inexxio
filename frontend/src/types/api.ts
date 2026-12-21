@@ -528,7 +528,8 @@ export interface paths {
         };
         /**
          * Resolve Object
-         * @description Typ einer Objektnummer in O(1) auflösen (zentrale Registry, Fallback Scan).
+         * @description Typ einer Objektnummer in O(1) auflösen (zentrale Registry, Fallback Scan) – ein Stück in einem laufenden
+         *     Auftrag nennt dazu den Auftrag, den die Suche öffnet.
          */
         get: operations["resolve_object_api_v1_erp_objects__object_id__get"];
         put?: never;
@@ -3259,6 +3260,238 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/pieces/{object_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Piece
+         * @description Ein Stück: Artikel und Fassung, Ort mit der Kette der Halter, Herkunft, Einstand, Zustand, Sperre.
+         */
+        get: operations["get_piece_api_v1_erp_pieces__object_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/articles/{object_id}/pieces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Article Stock
+         * @description Der Bestand eines Artikels: «frei bei uns» (R14), je Zustand, die Stücke – und ob Stücke entstehen können.
+         */
+        get: operations["article_stock_api_v1_erp_articles__object_id__pieces_get"];
+        put?: never;
+        /**
+         * Receive
+         * @description Stücke eines Artikels entstehen lassen: Eingang vom Lieferanten (Los und Zeugnis nach Rückverfolgung, die
+         *     Belegzeile für den Einstand), vom Kunden oder gefunden (mit Grund) – je Stück eine Nummer.
+         */
+        post: operations["receive_api_v1_erp_articles__object_id__pieces_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/articles/{object_id}/pieces/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open Lines
+         * @description Die Ware-Zeilen der gebuchten Lieferantenrechnungen dieses Lieferanten, auf denen noch etwas eingehen kann –
+         *     zur Wahl beim Eingang (daraus der Einstand).
+         */
+        get: operations["open_lines_api_v1_erp_articles__object_id__pieces_lines_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pieces/{object_id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move Piece
+         * @description Ein Stück umlagern – an einen Lagerplatz (Stück), zu einer Person oder Firma; ohne Zyklus.
+         */
+        post: operations["move_piece_api_v1_erp_pieces__object_id__move_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pieces/{object_id}/block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Block Piece
+         * @description Ein Stück mit Grund sperren – es zählt nicht mehr als frei.
+         */
+        post: operations["block_piece_api_v1_erp_pieces__object_id__block_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pieces/{object_id}/unblock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unblock Piece
+         * @description Die Sperre eines Stücks mit Grund aufheben.
+         */
+        post: operations["unblock_piece_api_v1_erp_pieces__object_id__unblock_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pieces/{object_id}/scrap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Scrap Piece
+         * @description Ein Stück verschrotten – endgültig; ab CHF 500 oder ohne Preis nur mit dem unterschriebenen Auftrag der zweiten
+         *     Person (T12).
+         */
+        post: operations["scrap_piece_api_v1_erp_pieces__object_id__scrap_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pieces/{object_id}/scrap/paper": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Scrap Paper
+         * @description Den Auftrag zum Verschrotten für die zweite Person erstellen – ein Papier mit ihrem Unterschriftsblock; um die
+         *     Unterschrift bittet eine Mail.
+         */
+        post: operations["scrap_paper_api_v1_erp_pieces__object_id__scrap_paper_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pieces/{object_id}/label": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Piece Label
+         * @description Das Etikett eines Stücks (62 × 29 mm): QR mit der Nummer, Artikel und Los – zum Drucken im Browser.
+         */
+        get: operations["piece_label_api_v1_erp_pieces__object_id__label_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/pieces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Order Pieces
+         * @description Die Stücke, die in einem Auftrag stecken.
+         */
+        get: operations["order_pieces_api_v1_erp_orders__object_id__pieces_get"];
+        put?: never;
+        /**
+         * Grip Piece
+         * @description Ein Stück in den Auftrag nehmen – in höchstens einem laufenden (R8); ein gesperrtes nur mit Grund (R17).
+         */
+        post: operations["grip_piece_api_v1_erp_orders__object_id__pieces_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/pieces/{piece}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Let Go
+         * @description Ein Stück aus dem Auftrag nehmen.
+         */
+        post: operations["let_go_api_v1_erp_orders__object_id__pieces__piece__release_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/orders": {
         parameters: {
             query?: never;
@@ -4797,7 +5030,7 @@ export interface components {
             };
             /**
              * State
-             * @description gültig, wartet, aufbrauchen, gesperrt, nie gültig – valid = gültig, waiting = wartet auf zweite Person, use_up = aufbrauchen, blocked = gesperrt, skipped = nie gültig
+             * @description gültig, wartet, aufbrauchen, gesperrt, nie gültig – valid = gültig, waiting = wartet auf zweite Person, use_up = aufbrauchen, used_up = aufgebraucht, blocked = gesperrt, skipped = nie gültig
              */
             state: string;
             /**
@@ -5374,7 +5607,7 @@ export interface components {
             name: string;
             /**
              * Source
-             * @description Woher die Datei kommt: 'file' (Datei), 'scan' (Scan), 'compose' (Verfasst), 'mail' (Mail), 'form' (Kontaktformular), 'pay' (Lohn), 'invoice' (Rechnung), 'payment' (Zahlung), 'bank' (Bankdatei), 'offer' (Offerte), 'onshape' (Onshape).
+             * @description Woher die Datei kommt: 'file' (Datei), 'scan' (Scan), 'compose' (Verfasst), 'mail' (Mail), 'form' (Kontaktformular), 'pay' (Lohn), 'invoice' (Rechnung), 'payment' (Zahlung), 'bank' (Bankdatei), 'offer' (Offerte), 'onshape' (Onshape), 'piece' (Stück).
              * @default file
              */
             source: string;
@@ -7283,6 +7516,19 @@ export interface components {
             /** Client */
             client: string;
         };
+        /** GripIn */
+        GripIn: {
+            /**
+             * Piece
+             * @description Objektnummer (9-stellig) des Stücks.
+             */
+            piece: number;
+            /**
+             * Reason
+             * @description Pflicht, wenn das Stück gesperrt ist – wer es greift, hebt die Sperre damit auf (R17).
+             */
+            reason?: string | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -8837,6 +9083,20 @@ export interface components {
             /** @description E6-1: der Teil «Ausgaben» – je Lieferant der Saldo, Lieferantenrechnungen, die auf das Buchen warten. */
             expenses?: components["schemas"]["ExpensesOut"] | null;
         };
+        /** MoveIn */
+        MoveIn: {
+            /**
+             * Holder
+             * @description Objektnummer (9-stellig) des neuen Orts: ein Stück (Lagerplatz), eine Person oder eine Firma.
+             */
+            holder: number;
+            /**
+             * Scanned
+             * @description Mit Ziel-Scan bestätigt.
+             * @default false
+             */
+            scanned: boolean;
+        };
         /**
          * MySignature
          * @description Meine hinterlegte Unterschrift – ``image`` leer: keine.
@@ -9039,6 +9299,10 @@ export interface components {
             object_id: number;
             /** Object Type */
             object_type: string;
+            /** Opens */
+            opens?: number | null;
+            /** Opens Type */
+            opens_type?: string | null;
         };
         /**
          * OfferIn
@@ -9270,6 +9534,38 @@ export interface components {
             sums?: components["schemas"]["OpenSumOut"][];
             /** Next */
             next?: string | null;
+        };
+        /**
+         * OpenLineOut
+         * @description Eine Ware-Zeile einer gebuchten Lieferantenrechnung, auf der noch etwas eingehen kann.
+         */
+        OpenLineOut: {
+            /**
+             * Id
+             * @description Die Id der Belegzeile – so in ``line`` des Eingangs.
+             */
+            id: number;
+            /**
+             * Bill
+             * @description Die Nummer der Lieferantenrechnung, wie gedruckt.
+             */
+            bill: string;
+            /** Text */
+            text: string;
+            /** Quantity */
+            quantity: string;
+            /** Unit */
+            unit: string;
+            /**
+             * Left
+             * @description Was noch offen ist: in der Einheit des Artikels, sonst in Stücken.
+             */
+            left: string;
+            /**
+             * Same Unit
+             * @description Gleiche Einheit wie der Artikel? Sonst zählt die Zeile Stücke.
+             */
+            same_unit: boolean;
         };
         /** OpenSumOut */
         OpenSumOut: {
@@ -10014,6 +10310,228 @@ export interface components {
             name: string;
         };
         /**
+         * PieceIn
+         * @description Stücke entstehen lassen – am Artikel (Eingang vom Lieferanten, vom Kunden, gefunden).
+         */
+        PieceIn: {
+            /**
+             * Origin
+             * @description Woher – supplier = Vom Lieferanten, customer = Vom Kunden, found = Gefunden
+             * @enum {string}
+             */
+            origin: "supplier" | "customer" | "found";
+            /**
+             * Count
+             * @description Wie viele Stücke – je eines mit eigener Nummer (1 bis 500).
+             * @default 1
+             */
+            count: number;
+            /**
+             * Content
+             * @description Der Inhalt je Stück in der Einheit des Artikels, z. B. «6» bei einer Stange zu 6 m; leer = 1.
+             */
+            content?: string | null;
+            /**
+             * N
+             * @description Die Fassung des Artikels; leer = die gültige (R27).
+             */
+            n?: number | null;
+            /**
+             * Lot
+             * @description «Los / Charge-Nr.» des Lieferanten – Pflicht, wenn der Artikel nach Los verfolgt wird (R12).
+             */
+            lot?: string | null;
+            /**
+             * Company
+             * @description Objektnummer (9-stellig) unserer Gesellschaft, bei der es eingeht; leer = der Betreiber.
+             */
+            company?: number | null;
+            /**
+             * Party
+             * @description Objektnummer (9-stellig) des Lieferanten bzw. Kunden (Person oder Firma) – Pflicht ausser bei «gefunden».
+             */
+            party?: number | null;
+            /**
+             * Line
+             * @description Die Ware-Zeile der Lieferantenrechnung (Id) – daraus der Einstand; leer = «ohne Preis».
+             */
+            line?: number | null;
+            /**
+             * Holder
+             * @description Objektnummer (9-stellig) des Orts: ein Lagerplatz (Stück), eine Person oder Firma; leer = die Gesellschaft.
+             */
+            holder?: number | null;
+            /**
+             * Certificate
+             * @description Objektnummer (9-stellig) des Zeugnisses (Dokument) – Pflicht bei Rückverfolgung Los, und Einzeln mit sicherheitsrelevant.
+             */
+            certificate?: number | null;
+            /**
+             * Reason
+             * @description Bei «gefunden» Pflicht, z. B. «Anfangsbestand».
+             */
+            reason?: string | null;
+        };
+        /**
+         * PieceOut
+         * @description Ein Stück mit Ort, Herkunft, Sperre und dem Schloss «Verschrotten» (T12).
+         */
+        PieceOut: {
+            /**
+             * Object Id
+             * @description Objektnummer (9-stellig) des Stücks.
+             */
+            object_id: number;
+            /**
+             * Version Nr
+             * @description Die Fassung des Artikels, nach der es entstand (R25).
+             */
+            version_nr: string;
+            /** Content */
+            content: string;
+            /** Unit */
+            unit: string;
+            /** Lot */
+            lot?: string | null;
+            /**
+             * Origin
+             * @description supplier = Vom Lieferanten, customer = Vom Kunden, found = Gefunden
+             */
+            origin: string;
+            /**
+             * State
+             * @description free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, elsewhere = bei uns, nicht frei
+             */
+            state: string;
+            /** @description Wo es liegt (der direkte Halter). */
+            holder?: components["schemas"]["NamedRef"] | null;
+            /**
+             * Cost
+             * @description Einstand in CHF; leer = ohne Preis.
+             */
+            cost?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Name */
+            name: string;
+            article: components["schemas"]["NamedRef"];
+            /**
+             * Chain
+             * @description Die Kette der Halter, vom direkten bis zur Person oder Firma.
+             */
+            chain: components["schemas"]["NamedRef"][];
+            company?: components["schemas"]["NamedRef"] | null;
+            /** @description Lieferant bzw. Kunde. */
+            party?: components["schemas"]["NamedRef"] | null;
+            /** @description Wem es gehört (R15): uns bzw. dem Kunden. */
+            owner?: components["schemas"]["NamedRef"] | null;
+            /** @description Der laufende Auftrag, in dem es steckt. */
+            order?: components["schemas"]["NamedRef"] | null;
+            /**
+             * Reason
+             * @description Der Grund des Entstehens (bei «gefunden»).
+             */
+            reason?: string | null;
+            /**
+             * Mark Reason
+             * @description Der Grund der Sperre bzw. des Verschrottens.
+             */
+            mark_reason?: string | null;
+            /** @description Das Zeugnis (Dokument im Feld piece.certificate). */
+            certificate?: components["schemas"]["NamedRef"] | null;
+            /**
+             * Needs Certificate
+             * @default false
+             */
+            needs_certificate: boolean;
+            /**
+             * Line
+             * @description Die Belegzeile, aus der der Einstand kommt.
+             */
+            line?: string | null;
+            /**
+             * May Block
+             * @default false
+             */
+            may_block: boolean;
+            /**
+             * May Unblock
+             * @default false
+             */
+            may_unblock: boolean;
+            /**
+             * May Scrap
+             * @default false
+             */
+            may_scrap: boolean;
+            /**
+             * Scrap Problem
+             * @description Warum (noch) nicht verschrotten – Tor T12.
+             */
+            scrap_problem?: string | null;
+            /**
+             * May Paper
+             * @description Kann ich den Auftrag zum Verschrotten für die zweite Person erstellen?
+             * @default false
+             */
+            may_paper: boolean;
+            /** @description Der jüngste Auftrag zum Verschrotten. */
+            paper?: components["schemas"]["NamedRef"] | null;
+            /**
+             * Paper State
+             * @description none, waiting, signed, declined.
+             * @default none
+             */
+            paper_state: string;
+        };
+        /**
+         * PieceRow
+         * @description Ein Stück in einer Liste.
+         */
+        PieceRow: {
+            /**
+             * Object Id
+             * @description Objektnummer (9-stellig) des Stücks.
+             */
+            object_id: number;
+            /**
+             * Version Nr
+             * @description Die Fassung des Artikels, nach der es entstand (R25).
+             */
+            version_nr: string;
+            /** Content */
+            content: string;
+            /** Unit */
+            unit: string;
+            /** Lot */
+            lot?: string | null;
+            /**
+             * Origin
+             * @description supplier = Vom Lieferanten, customer = Vom Kunden, found = Gefunden
+             */
+            origin: string;
+            /**
+             * State
+             * @description free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, elsewhere = bei uns, nicht frei
+             */
+            state: string;
+            /** @description Wo es liegt (der direkte Halter). */
+            holder?: components["schemas"]["NamedRef"] | null;
+            /**
+             * Cost
+             * @description Einstand in CHF; leer = ohne Preis.
+             */
+            cost?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
          * PinnedOut
          * @description **Auf einen Blick** – offene Vorschläge am Datensatz (zuerst), dann das Wissen, das jetzt
          *     zählt.
@@ -10570,6 +11088,14 @@ export interface components {
             } | null;
             /** Rows */
             rows: components["schemas"]["RatesRowOut"][];
+        };
+        /** ReasonIn */
+        ReasonIn: {
+            /**
+             * Reason
+             * @description Der Grund (Pflicht).
+             */
+            reason: string;
         };
         /**
          * RecordOut
@@ -11520,6 +12046,56 @@ export interface components {
         StepOut: {
             /** @description Das Dokument «3D-Modell» am Artikel – seine Nummer gehört in `step`. */
             document: components["schemas"]["NamedRef"];
+        };
+        /**
+         * StockOut
+         * @description Der Bestand am Artikel: «frei bei uns» (R14) und die Stücke.
+         */
+        StockOut: {
+            /**
+             * Free
+             * @description Frei bei uns – der Inhalt der freien Stücke.
+             */
+            free: string;
+            /** Unit */
+            unit: string;
+            /** Min Stock */
+            min_stock?: string | null;
+            /**
+             * Below
+             * @description Unter dem Mindestbestand – dann ist «Nachbestellen» eine Aufgabe.
+             * @default false
+             */
+            below: boolean;
+            /**
+             * By State
+             * @description Wie viele Stücke je Zustand.
+             */
+            by_state: {
+                [key: string]: number;
+            };
+            /**
+             * Pieces
+             * @description Die Stücke, die jüngsten zuerst (höchstens 200).
+             */
+            pieces: components["schemas"]["PieceRow"][];
+            /**
+             * May Receive
+             * @description Hat der Artikel eine Fassung, nach der Stücke entstehen können?
+             */
+            may_receive: boolean;
+            /** Receive Problem */
+            receive_problem?: string | null;
+            /**
+             * Needs Lot
+             * @default false
+             */
+            needs_lot: boolean;
+            /**
+             * Needs Certificate
+             * @default false
+             */
+            needs_certificate: boolean;
         };
         /**
          * StopIn
@@ -17786,6 +18362,441 @@ export interface operations {
                 };
                 content: {
                     "text/html": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_piece_api_v1_erp_pieces__object_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PieceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    article_stock_api_v1_erp_articles__object_id__pieces_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    receive_api_v1_erp_articles__object_id__pieces_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PieceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PieceRow"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_lines_api_v1_erp_articles__object_id__pieces_lines_get: {
+        parameters: {
+            query: {
+                party: number;
+                company?: number | null;
+            };
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenLineOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_piece_api_v1_erp_pieces__object_id__move_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PieceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    block_piece_api_v1_erp_pieces__object_id__block_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PieceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unblock_piece_api_v1_erp_pieces__object_id__unblock_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PieceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    scrap_piece_api_v1_erp_pieces__object_id__scrap_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PieceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    scrap_paper_api_v1_erp_pieces__object_id__scrap_paper_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NamedRef"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    piece_label_api_v1_erp_pieces__object_id__label_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    order_pieces_api_v1_erp_orders__object_id__pieces_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PieceRow"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    grip_piece_api_v1_erp_orders__object_id__pieces_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GripIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PieceRow"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    let_go_api_v1_erp_orders__object_id__pieces__piece__release_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                piece: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PieceRow"][];
                 };
             };
             /** @description Validation Error */

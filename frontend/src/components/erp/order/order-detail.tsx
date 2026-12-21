@@ -10,6 +10,7 @@ import { day, NOTHING, when } from '@/lib/when';
 import { TEMPLATE_WORDS } from '@/lib/vocab';
 import { Card, DetailBody, DetailHeader, ReadField, RecordPane, jumpToPart } from '@/components/erp/detail-frame';
 import { HistoryCard } from '@/components/erp/history';
+import { OrderPieces } from '@/components/erp/piece/order-pieces';
 import { ObjId } from '@/components/erp/obj-id';
 import { DayField, Field } from '@/components/form/field';
 import { SaveStatusIndicator } from '@/components/form/save-status';
@@ -85,6 +86,7 @@ function OrderPage({ order, onBack }: { order: Order; onBack: () => void }) {
           <Card title="Kunde" jump info="Wer bestellt – immer eine Person; mit Firma: für die Firma oder privat.">
             <Buyer order={order} />
           </Card>
+          <OrderPieces order={id} />
           <OrderMoney order={order} />
           <OrderSpend order={order} />
           <Card title="Stammdaten" jump>

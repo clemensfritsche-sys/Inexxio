@@ -35,7 +35,7 @@ export type CompanyRef = components['schemas']['CompanyRef'];
 export type AddressEntry = components['schemas']['AddressOut'];
 export type AddressInput = components['schemas']['AddressIn'];
 export type NewCompany = components['schemas']['NewCompany'];
-export type ErpRecordType = 'user' | 'organization' | 'document' | 'template' | 'order' | 'article';
+export type ErpRecordType = 'user' | 'organization' | 'document' | 'template' | 'order' | 'article' | 'piece';
 
 /** **Eine Vorlage** mit ihren Fassungen und dem Schloss «Fassung freigeben» (Neubau E2). */
 export type Template = components['schemas']['TemplateOut'];
@@ -45,6 +45,11 @@ export type TemplateVersion = components['schemas']['VersionOut'];
 export type Article = components['schemas']['ArticleOut'];
 /** Eine Fassung eines Artikels – eingefroren, mit Zustand (gültig · wartet · aufbrauchen · gesperrt). */
 export type ArticleVersion = components['schemas']['ArticleVersionOut'];
+/** Neubau E9: ein Stück, eine Zeile davon, der Bestand am Artikel. */
+export type Piece = components['schemas']['PieceOut'];
+export type PieceRow = components['schemas']['PieceRow'];
+export type Stock = components['schemas']['StockOut'];
+export type OpenLine = components['schemas']['OpenLineOut'];
 /** Was «Fassung freigeben» täte – Lücken, Vergleich, neue Nummer, zweite Person (nichts gespeichert). */
 export type ArticleCheck = components['schemas']['ArticleCheckOut'];
 /** **Ein Auftrag** – nach welcher Fassung, für wen, bis wann (Neubau E2). */

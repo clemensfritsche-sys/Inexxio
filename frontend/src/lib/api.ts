@@ -1107,6 +1107,74 @@ class ApiClient {
     return blob.text();
   }
 
+  /** **Der Bestand am Artikel** (E9): «frei bei uns», die Stücke, ob unter dem Mindestbestand. */
+  articleStock(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/articles/{object_id}/pieces', { path: { object_id: objectId } }, req);
+  }
+
+  /** Die Ware-Zeilen der Lieferantenrechnungen eines Lieferanten, auf denen noch etwas eingehen kann (Einstand). */
+  openLines(objectId: number, party: number, company?: number | null) {
+    return this.call('get', '/api/v1/erp/articles/{object_id}/pieces/lines',
+      { path: { object_id: objectId }, query: { party, company: company ?? undefined } });
+  }
+
+  /** **Stücke entstehen lassen** am Artikel – vom Lieferanten, vom Kunden oder gefunden; je Stück eine Nummer. */
+  receivePieces(objectId: number, body: In<'post', '/api/v1/erp/articles/{object_id}/pieces'>) {
+    return this.call('post', '/api/v1/erp/articles/{object_id}/pieces', { path: { object_id: objectId }, body });
+  }
+
+  /** Ein Stück: Ort, Kette, Herkunft, Sperre, das Schloss «Verschrotten» (T12). */
+  piece(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/pieces/{object_id}', { path: { object_id: objectId } }, req);
+  }
+
+  /** **Umlagern** – an einen Lagerplatz, eine Person oder Firma. */
+  movePiece(objectId: number, body: In<'post', '/api/v1/erp/pieces/{object_id}/move'>) {
+    return this.call('post', '/api/v1/erp/pieces/{object_id}/move', { path: { object_id: objectId }, body });
+  }
+
+  /** **Sperren** mit Grund (R17). */
+  blockPiece(objectId: number, reason: string) {
+    return this.call('post', '/api/v1/erp/pieces/{object_id}/block', { path: { object_id: objectId }, body: { reason } });
+  }
+
+  /** **Sperre aufheben** mit Grund. */
+  unblockPiece(objectId: number, reason: string) {
+    return this.call('post', '/api/v1/erp/pieces/{object_id}/unblock', { path: { object_id: objectId }, body: { reason } });
+  }
+
+  /** **Verschrotten** mit Grund – endgültig (R7); ab dem Verlust des Tors T12 erst nach der zweiten Person. */
+  scrapPiece(objectId: number, reason: string) {
+    return this.call('post', '/api/v1/erp/pieces/{object_id}/scrap', { path: { object_id: objectId }, body: { reason } });
+  }
+
+  /** **Auftrag zum Verschrotten** – das Papier, das die zweite Person unterschreibt (T12). */
+  scrapPaper(objectId: number, reason: string) {
+    return this.call('post', '/api/v1/erp/pieces/{object_id}/scrap/paper', { path: { object_id: objectId }, body: { reason } });
+  }
+
+  /** **Das Etikett** eines Stücks (62 × 29 mm, QR mit seiner Nummer) als HTML. */
+  async pieceLabel(objectId: number): Promise<string> {
+    const route: Route<'get'> = '/api/v1/erp/pieces/{object_id}/label';
+    const blob = await this.request<Blob>(fill(route, { path: { object_id: objectId } }), {}, 'blob');
+    return blob.text();
+  }
+
+  /** Die Stücke, die gerade in einem Auftrag stecken. */
+  orderPieces(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/orders/{object_id}/pieces', { path: { object_id: objectId } }, req);
+  }
+
+  /** **Ein Stück greifen** für den Auftrag (R8: nie in zwei laufenden; gesperrt nur mit Grund, R17). */
+  gripPiece(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/pieces'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/pieces', { path: { object_id: objectId }, body });
+  }
+
+  /** **Loslassen** – das Stück ist wieder frei für andere Aufträge. */
+  releasePiece(objectId: number, piece: number) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/pieces/{piece}/release', { path: { object_id: objectId, piece } });
+  }
+
   /** Der Feed «Auftrag» – der jüngste zuerst, durchsucht auf dem Server (Nummer oder Titel). */
   orders(q = '', req?: Req) {
     return this.call('get', '/api/v1/erp/orders', { query: { q } }, req);

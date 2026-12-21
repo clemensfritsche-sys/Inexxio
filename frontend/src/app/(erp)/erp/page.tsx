@@ -105,12 +105,15 @@ export default function ErpPage() {
 
   // Klick/Scan auf eine Objektnummer → Datensatz öffnen. Ist er nicht im geladenen Feed,
   // wird der Typ auf dem Server aufgelöst; was nichts öffnet, sagt warum.
-  async function openByObjectId(objectId: number) {
-    const row = rows.find((r) => r.objectId === objectId);
+  // **Der Scan** öffnet, was die Suche öffnet (Zielbild 7.1.3): ein Stück in einem laufenden Auftrag den Auftrag
+  // (`opens`). Ein Klick auf die Nummer öffnet immer den Datensatz selbst – sonst käme man vom Auftrag nie zum Stück.
+  async function openByObjectId(objectId: number, scanned = false) {
+    const row = scanned ? null : rows.find((r) => r.objectId === objectId);
     if (row) { open(row.type, objectId); return; }
     try {
       const r = await api.resolveObject(objectId);
-      open(r.object_type as ErpRecordType, objectId);
+      if (scanned && r.opens != null && r.opens_type) open(r.opens_type as ErpRecordType, r.opens);
+      else open(r.object_type as ErpRecordType, objectId);
     } catch (e) {
       tell(formatObjectId(objectId), 'Nicht geöffnet')(e);
     }
@@ -155,7 +158,7 @@ export default function ErpPage() {
         exists: (id) => api.resolveObject(id).then(() => true, absentOn404),
         suggest: suggestFromFeed,
       }],
-      onComplete: ([objectId]) => { void openByObjectId(objectId); },
+      onComplete: ([objectId]) => { void openByObjectId(objectId, true); },
     });
   }
 
@@ -236,7 +239,7 @@ export default function ErpPage() {
   };
 
   return (
-    <ErpNavContext.Provider value={openByObjectId}>
+    <ErpNavContext.Provider value={(id: number) => void openByObjectId(id)}>
      <TodoContext.Provider value={todos}>
       <CaptureContext.Provider value={captureActions}>
         {/* 100dvh statt 100vh: auf Mobile zählt die Browser-Leiste mit – sonst rutscht «+»

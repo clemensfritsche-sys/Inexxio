@@ -182,7 +182,9 @@ def states(db: Session, found: Article, rows: Optional[list[Version]] = None) ->
     rows = rows if rows is not None else versions.of(db, found.object_id)
     done = confirmations(db, rows)
     seen = [art.Seen(v.id, v.n, dict(v.content), v.id in done) for v in rows]
-    return art.states(objects.obj_nr(found.object_id), seen, clock.today())
+    from . import pieces
+    return art.states(objects.obj_nr(found.object_id), seen, clock.today(),
+                      pieces.free_by_version(db, found.object_id))
 
 
 def valid(db: Session, found: Article) -> Optional[Version]:

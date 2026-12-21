@@ -1195,7 +1195,7 @@
           "erp"
         ],
         "summary": "Resolve Object",
-        "description": "Typ einer Objektnummer in O(1) auflösen (zentrale Registry, Fallback Scan).",
+        "description": "Typ einer Objektnummer in O(1) auflösen (zentrale Registry, Fallback Scan) – ein Stück in einem laufenden\nAuftrag nennt dazu den Auftrag, den die Suche öffnet.",
         "operationId": "resolve_object_api_v1_erp_objects__object_id__get",
         "security": [
           {
@@ -8848,6 +8848,750 @@
         }
       }
     },
+    "/api/v1/erp/pieces/{object_id}": {
+      "get": {
+        "tags": [
+          "pieces"
+        ],
+        "summary": "Get Piece",
+        "description": "Ein Stück: Artikel und Fassung, Ort mit der Kette der Halter, Herkunft, Einstand, Zustand, Sperre.",
+        "operationId": "get_piece_api_v1_erp_pieces__object_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PieceOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/articles/{object_id}/pieces": {
+      "get": {
+        "tags": [
+          "pieces"
+        ],
+        "summary": "Article Stock",
+        "description": "Der Bestand eines Artikels: «frei bei uns» (R14), je Zustand, die Stücke – und ob Stücke entstehen können.",
+        "operationId": "article_stock_api_v1_erp_articles__object_id__pieces_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "pieces"
+        ],
+        "summary": "Receive",
+        "description": "Stücke eines Artikels entstehen lassen: Eingang vom Lieferanten (Los und Zeugnis nach Rückverfolgung, die\nBelegzeile für den Einstand), vom Kunden oder gefunden (mit Grund) – je Stück eine Nummer.",
+        "operationId": "receive_api_v1_erp_articles__object_id__pieces_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PieceIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PieceRow"
+                  },
+                  "title": "Response Receive Api V1 Erp Articles  Object Id  Pieces Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/articles/{object_id}/pieces/lines": {
+      "get": {
+        "tags": [
+          "pieces"
+        ],
+        "summary": "Open Lines",
+        "description": "Die Ware-Zeilen der gebuchten Lieferantenrechnungen dieses Lieferanten, auf denen noch etwas eingehen kann –\nzur Wahl beim Eingang (daraus der Einstand).",
+        "operationId": "open_lines_api_v1_erp_articles__object_id__pieces_lines_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "party",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Party"
+            }
+          },
+          {
+            "name": "company",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Company"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OpenLineOut"
+                  },
+                  "title": "Response Open Lines Api V1 Erp Articles  Object Id  Pieces Lines Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/pieces/{object_id}/move": {
+      "post": {
+        "tags": [
+          "pieces"
+        ],
+        "summary": "Move Piece",
+        "description": "Ein Stück umlagern – an einen Lagerplatz (Stück), zu einer Person oder Firma; ohne Zyklus.",
+        "operationId": "move_piece_api_v1_erp_pieces__object_id__move_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PieceOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/pieces/{object_id}/block": {
+      "post": {
+        "tags": [
+          "pieces"
+        ],
+        "summary": "Block Piece",
+        "description": "Ein Stück mit Grund sperren – es zählt nicht mehr als frei.",
+        "operationId": "block_piece_api_v1_erp_pieces__object_id__block_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReasonIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PieceOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/pieces/{object_id}/unblock": {
+      "post": {
+        "tags": [
+          "pieces"
+        ],
+        "summary": "Unblock Piece",
+        "description": "Die Sperre eines Stücks mit Grund aufheben.",
+        "operationId": "unblock_piece_api_v1_erp_pieces__object_id__unblock_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReasonIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PieceOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/pieces/{object_id}/scrap": {
+      "post": {
+        "tags": [
+          "pieces"
+        ],
+        "summary": "Scrap Piece",
+        "description": "Ein Stück verschrotten – endgültig; ab CHF 500 oder ohne Preis nur mit dem unterschriebenen Auftrag der zweiten\nPerson (T12).",
+        "operationId": "scrap_piece_api_v1_erp_pieces__object_id__scrap_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReasonIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PieceOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/pieces/{object_id}/scrap/paper": {
+      "post": {
+        "tags": [
+          "pieces"
+        ],
+        "summary": "Scrap Paper",
+        "description": "Den Auftrag zum Verschrotten für die zweite Person erstellen – ein Papier mit ihrem Unterschriftsblock; um die\nUnterschrift bittet eine Mail.",
+        "operationId": "scrap_paper_api_v1_erp_pieces__object_id__scrap_paper_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReasonIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NamedRef"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/pieces/{object_id}/label": {
+      "get": {
+        "tags": [
+          "pieces"
+        ],
+        "summary": "Piece Label",
+        "description": "Das Etikett eines Stücks (62 × 29 mm): QR mit der Nummer, Artikel und Los – zum Drucken im Browser.",
+        "operationId": "piece_label_api_v1_erp_pieces__object_id__label_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/pieces": {
+      "get": {
+        "tags": [
+          "pieces"
+        ],
+        "summary": "Order Pieces",
+        "description": "Die Stücke, die in einem Auftrag stecken.",
+        "operationId": "order_pieces_api_v1_erp_orders__object_id__pieces_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PieceRow"
+                  },
+                  "title": "Response Order Pieces Api V1 Erp Orders  Object Id  Pieces Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "pieces"
+        ],
+        "summary": "Grip Piece",
+        "description": "Ein Stück in den Auftrag nehmen – in höchstens einem laufenden (R8); ein gesperrtes nur mit Grund (R17).",
+        "operationId": "grip_piece_api_v1_erp_orders__object_id__pieces_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GripIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PieceRow"
+                  },
+                  "title": "Response Grip Piece Api V1 Erp Orders  Object Id  Pieces Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/pieces/{piece}/release": {
+      "post": {
+        "tags": [
+          "pieces"
+        ],
+        "summary": "Let Go",
+        "description": "Ein Stück aus dem Auftrag nehmen.",
+        "operationId": "let_go_api_v1_erp_orders__object_id__pieces__piece__release_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "piece",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Piece"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PieceRow"
+                  },
+                  "title": "Response Let Go Api V1 Erp Orders  Object Id  Pieces  Piece  Release Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/orders": {
       "get": {
         "tags": [
@@ -13081,7 +13825,7 @@
           "state": {
             "type": "string",
             "title": "State",
-            "description": "gültig, wartet, aufbrauchen, gesperrt, nie gültig – valid = gültig, waiting = wartet auf zweite Person, use_up = aufbrauchen, blocked = gesperrt, skipped = nie gültig"
+            "description": "gültig, wartet, aufbrauchen, gesperrt, nie gültig – valid = gültig, waiting = wartet auf zweite Person, use_up = aufbrauchen, used_up = aufgebraucht, blocked = gesperrt, skipped = nie gültig"
           },
           "until": {
             "anyOf": [
@@ -14315,7 +15059,7 @@
           "source": {
             "type": "string",
             "title": "Source",
-            "description": "Woher die Datei kommt: 'file' (Datei), 'scan' (Scan), 'compose' (Verfasst), 'mail' (Mail), 'form' (Kontaktformular), 'pay' (Lohn), 'invoice' (Rechnung), 'payment' (Zahlung), 'bank' (Bankdatei), 'offer' (Offerte), 'onshape' (Onshape).",
+            "description": "Woher die Datei kommt: 'file' (Datei), 'scan' (Scan), 'compose' (Verfasst), 'mail' (Mail), 'form' (Kontaktformular), 'pay' (Lohn), 'invoice' (Rechnung), 'payment' (Zahlung), 'bank' (Bankdatei), 'offer' (Offerte), 'onshape' (Onshape), 'piece' (Stück).",
             "default": "file"
           },
           "refs": {
@@ -18583,6 +19327,33 @@
         "title": "GrantOut",
         "description": "Eine offene Verbindung mit Claude – je erlaubtem Client eine (``mcp.grants``)."
       },
+      "GripIn": {
+        "properties": {
+          "piece": {
+            "type": "integer",
+            "title": "Piece",
+            "description": "Objektnummer (9-stellig) des Stücks."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Pflicht, wenn das Stück gesperrt ist – wer es greift, hebt die Sperre damit auf (R17)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "piece"
+        ],
+        "title": "GripIn"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -21670,6 +22441,26 @@
         "title": "MoneyOut",
         "description": "**Der Abschnitt «Geld» am Auftrag.**"
       },
+      "MoveIn": {
+        "properties": {
+          "holder": {
+            "type": "integer",
+            "title": "Holder",
+            "description": "Objektnummer (9-stellig) des neuen Orts: ein Stück (Lagerplatz), eine Person oder eine Firma."
+          },
+          "scanned": {
+            "type": "boolean",
+            "title": "Scanned",
+            "description": "Mit Ziel-Scan bestätigt.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "holder"
+        ],
+        "title": "MoveIn"
+      },
       "MySignature": {
         "properties": {
           "image": {
@@ -22015,6 +22806,28 @@
           "object_type": {
             "type": "string",
             "title": "Object Type"
+          },
+          "opens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opens"
+          },
+          "opens_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opens Type"
           }
         },
         "type": "object",
@@ -22501,6 +23314,54 @@
         ],
         "title": "OpenItemsOut",
         "description": "**Offene Posten** einer eigenen Gesellschaft – die ältesten fälligen zuerst, in Seiten; Summen je Währung."
+      },
+      "OpenLineOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id",
+            "description": "Die Id der Belegzeile – so in ``line`` des Eingangs."
+          },
+          "bill": {
+            "type": "string",
+            "title": "Bill",
+            "description": "Die Nummer der Lieferantenrechnung, wie gedruckt."
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "quantity": {
+            "type": "string",
+            "title": "Quantity"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "left": {
+            "type": "string",
+            "title": "Left",
+            "description": "Was noch offen ist: in der Einheit des Artikels, sonst in Stücken."
+          },
+          "same_unit": {
+            "type": "boolean",
+            "title": "Same Unit",
+            "description": "Gleiche Einheit wie der Artikel? Sonst zählt die Zeile Stücke."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "bill",
+          "text",
+          "quantity",
+          "unit",
+          "left",
+          "same_unit"
+        ],
+        "title": "OpenLineOut",
+        "description": "Eine Ware-Zeile einer gebuchten Lieferantenrechnung, auf der noch etwas eingehen kann."
       },
       "OpenSumOut": {
         "properties": {
@@ -23992,6 +24853,473 @@
         ],
         "title": "PersonRefOut"
       },
+      "PieceIn": {
+        "properties": {
+          "origin": {
+            "type": "string",
+            "enum": [
+              "supplier",
+              "customer",
+              "found"
+            ],
+            "title": "Origin",
+            "description": "Woher – supplier = Vom Lieferanten, customer = Vom Kunden, found = Gefunden"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count",
+            "description": "Wie viele Stücke – je eines mit eigener Nummer (1 bis 500).",
+            "default": 1
+          },
+          "content": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content",
+            "description": "Der Inhalt je Stück in der Einheit des Artikels, z. B. «6» bei einer Stange zu 6 m; leer = 1."
+          },
+          "n": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N",
+            "description": "Die Fassung des Artikels; leer = die gültige (R27)."
+          },
+          "lot": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lot",
+            "description": "«Los / Charge-Nr.» des Lieferanten – Pflicht, wenn der Artikel nach Los verfolgt wird (R12)."
+          },
+          "company": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company",
+            "description": "Objektnummer (9-stellig) unserer Gesellschaft, bei der es eingeht; leer = der Betreiber."
+          },
+          "party": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Party",
+            "description": "Objektnummer (9-stellig) des Lieferanten bzw. Kunden (Person oder Firma) – Pflicht ausser bei «gefunden»."
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line",
+            "description": "Die Ware-Zeile der Lieferantenrechnung (Id) – daraus der Einstand; leer = «ohne Preis»."
+          },
+          "holder": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holder",
+            "description": "Objektnummer (9-stellig) des Orts: ein Lagerplatz (Stück), eine Person oder Firma; leer = die Gesellschaft."
+          },
+          "certificate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Certificate",
+            "description": "Objektnummer (9-stellig) des Zeugnisses (Dokument) – Pflicht bei Rückverfolgung Los, und Einzeln mit sicherheitsrelevant."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Bei «gefunden» Pflicht, z. B. «Anfangsbestand»."
+          }
+        },
+        "type": "object",
+        "required": [
+          "origin"
+        ],
+        "title": "PieceIn",
+        "description": "Stücke entstehen lassen – am Artikel (Eingang vom Lieferanten, vom Kunden, gefunden)."
+      },
+      "PieceOut": {
+        "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id",
+            "description": "Objektnummer (9-stellig) des Stücks."
+          },
+          "version_nr": {
+            "type": "string",
+            "title": "Version Nr",
+            "description": "Die Fassung des Artikels, nach der es entstand (R25)."
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "lot": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lot"
+          },
+          "origin": {
+            "type": "string",
+            "title": "Origin",
+            "description": "supplier = Vom Lieferanten, customer = Vom Kunden, found = Gefunden"
+          },
+          "state": {
+            "type": "string",
+            "title": "State",
+            "description": "free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, elsewhere = bei uns, nicht frei"
+          },
+          "holder": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Wo es liegt (der direkte Halter)."
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost",
+            "description": "Einstand in CHF; leer = ohne Preis."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "article": {
+            "$ref": "#/components/schemas/NamedRef"
+          },
+          "chain": {
+            "items": {
+              "$ref": "#/components/schemas/NamedRef"
+            },
+            "type": "array",
+            "title": "Chain",
+            "description": "Die Kette der Halter, vom direkten bis zur Person oder Firma."
+          },
+          "company": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "party": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Lieferant bzw. Kunde."
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Wem es gehört (R15): uns bzw. dem Kunden."
+          },
+          "order": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Der laufende Auftrag, in dem es steckt."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Der Grund des Entstehens (bei «gefunden»)."
+          },
+          "mark_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mark Reason",
+            "description": "Der Grund der Sperre bzw. des Verschrottens."
+          },
+          "certificate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Das Zeugnis (Dokument im Feld piece.certificate)."
+          },
+          "needs_certificate": {
+            "type": "boolean",
+            "title": "Needs Certificate",
+            "default": false
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line",
+            "description": "Die Belegzeile, aus der der Einstand kommt."
+          },
+          "may_block": {
+            "type": "boolean",
+            "title": "May Block",
+            "default": false
+          },
+          "may_unblock": {
+            "type": "boolean",
+            "title": "May Unblock",
+            "default": false
+          },
+          "may_scrap": {
+            "type": "boolean",
+            "title": "May Scrap",
+            "default": false
+          },
+          "scrap_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scrap Problem",
+            "description": "Warum (noch) nicht verschrotten – Tor T12."
+          },
+          "may_paper": {
+            "type": "boolean",
+            "title": "May Paper",
+            "description": "Kann ich den Auftrag zum Verschrotten für die zweite Person erstellen?",
+            "default": false
+          },
+          "paper": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Der jüngste Auftrag zum Verschrotten."
+          },
+          "paper_state": {
+            "type": "string",
+            "title": "Paper State",
+            "description": "none, waiting, signed, declined.",
+            "default": "none"
+          }
+        },
+        "type": "object",
+        "required": [
+          "object_id",
+          "version_nr",
+          "content",
+          "unit",
+          "origin",
+          "state",
+          "created_at",
+          "name",
+          "article",
+          "chain"
+        ],
+        "title": "PieceOut",
+        "description": "Ein Stück mit Ort, Herkunft, Sperre und dem Schloss «Verschrotten» (T12)."
+      },
+      "PieceRow": {
+        "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id",
+            "description": "Objektnummer (9-stellig) des Stücks."
+          },
+          "version_nr": {
+            "type": "string",
+            "title": "Version Nr",
+            "description": "Die Fassung des Artikels, nach der es entstand (R25)."
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "lot": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lot"
+          },
+          "origin": {
+            "type": "string",
+            "title": "Origin",
+            "description": "supplier = Vom Lieferanten, customer = Vom Kunden, found = Gefunden"
+          },
+          "state": {
+            "type": "string",
+            "title": "State",
+            "description": "free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, elsewhere = bei uns, nicht frei"
+          },
+          "holder": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Wo es liegt (der direkte Halter)."
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost",
+            "description": "Einstand in CHF; leer = ohne Preis."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "object_id",
+          "version_nr",
+          "content",
+          "unit",
+          "origin",
+          "state",
+          "created_at"
+        ],
+        "title": "PieceRow",
+        "description": "Ein Stück in einer Liste."
+      },
       "PinnedOut": {
         "properties": {
           "handgriffe": {
@@ -25159,6 +26487,22 @@
           "rows"
         ],
         "title": "RatesView"
+      },
+      "ReasonIn": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason",
+            "description": "Der Grund (Pflicht)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "ReasonIn"
       },
       "RecordOut": {
         "properties": {
@@ -27789,6 +29133,88 @@
           "document"
         ],
         "title": "StepOut"
+      },
+      "StockOut": {
+        "properties": {
+          "free": {
+            "type": "string",
+            "title": "Free",
+            "description": "Frei bei uns – der Inhalt der freien Stücke."
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "min_stock": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Stock"
+          },
+          "below": {
+            "type": "boolean",
+            "title": "Below",
+            "description": "Unter dem Mindestbestand – dann ist «Nachbestellen» eine Aufgabe.",
+            "default": false
+          },
+          "by_state": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "By State",
+            "description": "Wie viele Stücke je Zustand."
+          },
+          "pieces": {
+            "items": {
+              "$ref": "#/components/schemas/PieceRow"
+            },
+            "type": "array",
+            "title": "Pieces",
+            "description": "Die Stücke, die jüngsten zuerst (höchstens 200)."
+          },
+          "may_receive": {
+            "type": "boolean",
+            "title": "May Receive",
+            "description": "Hat der Artikel eine Fassung, nach der Stücke entstehen können?"
+          },
+          "receive_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Receive Problem"
+          },
+          "needs_lot": {
+            "type": "boolean",
+            "title": "Needs Lot",
+            "default": false
+          },
+          "needs_certificate": {
+            "type": "boolean",
+            "title": "Needs Certificate",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "free",
+          "unit",
+          "by_state",
+          "pieces",
+          "may_receive"
+        ],
+        "title": "StockOut",
+        "description": "Der Bestand am Artikel: «frei bei uns» (R14) und die Stücke."
       },
       "StopIn": {
         "properties": {

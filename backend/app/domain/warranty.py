@@ -27,18 +27,26 @@ LAW_MONTHS = 24
 USED_MONTHS = 12
 #: Gegenüber Firmen nach unseren AGB Ziffer 10 (alle Fassungen bis 2027-01-01) – nur mit angenommenen AGB.
 BUSINESS_TERMS_MONTHS = 12
+#: Länder, in denen gebraucht an Private nicht unter 2 Jahre geht, ausser gesondert vereinbart (Änderungsakte U31:
+#: DE und AT nach EU-Recht – die Verkürzung auf 1 Jahr nur ausdrücklich und gesondert –, LI ebenso).
+USED_FULL_COUNTRIES = ("DE", "AT", "LI")
 
 
-def legal_months(private: bool, used: bool, terms_accepted: bool) -> int:
+def legal_months(private: bool, used: bool, terms_accepted: bool, country: Optional[str] = None,
+                 work: bool = False, used_agreed: bool = False) -> int:
     """►► **Wie lange die Gewährleistung dauert** – in Monaten ab Lieferung bzw. Abnahme. ◄◄
 
     - ohne angenommene AGB → 24, für alle (das Gesetz; verkürzt wird nur durch Vereinbarung);
-    - gebraucht → 12 (Konsumenten nie weniger, OR 210 Abs. 4);
+    - gebraucht → 12 (Konsumenten nie weniger, OR 210 Abs. 4) – **ausser** an Private in DE, AT, LI: 24, wenn die
+      Verkürzung nicht gesondert vereinbart ist (``used_agreed``, U31); «gebraucht» gilt nie bei Arbeit an einer Sache
+      (``work`` – eine Reparatur ist neu geleistet);
     - privat → 24, nie weniger (OR 210 Abs. 4);
     - Firma → 12 (AGB Ziffer 10)."""
     if not terms_accepted:
         return LAW_MONTHS
-    if used:
+    if used and not work:
+        if private and (country or "").upper() in USED_FULL_COUNTRIES and not used_agreed:
+            return LAW_MONTHS
         return USED_MONTHS
     return LAW_MONTHS if private else BUSINESS_TERMS_MONTHS
 
@@ -51,9 +59,10 @@ def add_months(start: date, months: int) -> date:
     return date(year, month, min(start.day, calendar.monthrange(year, month)[1]))
 
 
-def legal_until(delivered: date, private: bool, used: bool, terms_accepted: bool) -> date:
+def legal_until(delivered: date, private: bool, used: bool, terms_accepted: bool, country: Optional[str] = None,
+                work: bool = False, used_agreed: bool = False) -> date:
     """«Gewährleistung bis» – Lieferung bzw. Abnahme plus die Frist (``legal_months``)."""
-    return add_months(delivered, legal_months(private, used, terms_accepted))
+    return add_months(delivered, legal_months(private, used, terms_accepted, country, work, used_agreed))
 
 
 def warranty_until(delivered: date, months: Optional[int], extended: int = 0) -> Optional[date]:

@@ -14,7 +14,7 @@ from app.domain import article as art
 from app.domain import competences, gates
 from app.domain.errors import Conflict, Forbidden, Invalid
 from app.models import DocumentRef
-from app.services import articles, documents, objects, onshape, record_labels
+from app.services import articles, documents, objects, onshape, pieces, record_labels
 from tests.support import after_save
 
 FULL = {"unit": "Stk", "trace": "single", "safety": False, "asset": False, "maturity": "series",
@@ -36,6 +36,11 @@ def second(make_person):
 @pytest.fixture
 def konsole(db, builder):
     return articles.create(db, builder, "Konsole Heckkran")
+
+
+def _in_stock(db, who, found):
+    """Ein Stück der gültigen Fassung frei bei uns – sonst wäre eine Vorfassung «aufbrauchen» sofort aufgebraucht (E9)."""
+    return pieces.receive(db, who, found, pieces.Incoming(origin="found", count=1, reason="Anfangsbestand"))[0]
 
 
 def _yes(days: int = 30) -> art.Change:
@@ -102,6 +107,7 @@ def test_r20_no_gives_a_new_number_and_the_old_shows_replaced_by(db, builder, ko
 def test_use_up_until_then_blocked(db, builder, konsole, monkeypatch):
     """§5.5: die Vorfassung «aufbrauchen bis …», danach gesperrt; «Gesperrt» sofort."""
     articles.release(db, builder, konsole, FULL, "Erste", None, art.Change())
+    _in_stock(db, builder, konsole)
     articles.release(db, builder, konsole, {**FULL, "spec": ["B"]}, "Zweite", None, _yes(10))
     st = articles.states(db, konsole)
     assert st[2].state == "valid" and st[1].state == "use_up"
@@ -115,6 +121,7 @@ def test_t9_safety_and_interchangeable_waits_for_a_second_person(db, builder, se
     """R22 · T9: sicherheitsrelevant + «austauschbar: Ja» → die neue Fassung wartet, bis eine andere Person bestätigt;
     bis dahin gilt die alte. Wer freigab, kann nicht bestätigen."""
     articles.release(db, builder, konsole, SAFE, "Erste", None, art.Change())
+    _in_stock(db, builder, konsole)
     articles.release(db, builder, konsole, {**SAFE, "spec": ["6 mm"]}, "Blech 6 mm", None, _yes())
     st = articles.states(db, konsole)
     assert st[2].state == "waiting" and st[1].state == "valid"
@@ -131,6 +138,7 @@ def test_t9_safety_and_interchangeable_waits_for_a_second_person(db, builder, se
 def test_t9_counterproof_without_the_gate_the_new_version_would_count(db, builder, konsole):
     """Gegenprobe T9: Tor aus → die unbestätigte Fassung gälte sofort."""
     articles.release(db, builder, konsole, SAFE, "Erste", None, art.Change())
+    _in_stock(db, builder, konsole)
     articles.release(db, builder, konsole, {**SAFE, "spec": ["6 mm"]}, "Blech 6 mm", None, _yes())
     with gates.off("T9"):
         assert articles.valid(db, konsole).n == 2
@@ -334,10 +342,13 @@ def test_use_up_without_a_day_lasts_until_the_stock_is_gone(db, builder, konsole
     """Inhaber 21.12.2026: «aufbrauchen» ohne Tag gilt, bis kein Stück der alten Fassung mehr da ist (ab E9) – bis
     dahin ohne Ende; der Tag ist freiwillig «spätestens bis»."""
     articles.release(db, builder, konsole, FULL, "Erste", None, art.Change())
+    old = _in_stock(db, builder, konsole)
     articles.release(db, builder, konsole, {**FULL, "spec": ["B"]}, "Zweite", None, YES)
     monkeypatch.setattr(clock, "today", lambda: clock.utcnow().date() + timedelta(days=4000))
     st = articles.states(db, konsole)[1]
     assert st.state == "use_up" and st.until is None
+    pieces.scrap(db, builder, old, "Rost")                     # das letzte Stück der alten Fassung ist weg
+    assert articles.states(db, konsole)[1].state == "used_up"
 
 
 def test_unsure_is_no_answer_any_more(db, builder, konsole):

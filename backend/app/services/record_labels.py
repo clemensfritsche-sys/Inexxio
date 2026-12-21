@@ -12,7 +12,7 @@ from typing import Callable, Iterable
 
 from sqlalchemy.orm import Session
 
-from ..models import Article, CompanySettings, Document, Order, Template, UserProfile
+from ..models import Article, CompanySettings, Document, Order, Piece, Template, UserProfile
 from . import articles, lookup, objects, sites, templates
 from .objects import obj_nr
 from ..domain.words import joined
@@ -55,7 +55,16 @@ _NAMES: dict[str, Callable[[Session, set[int]], dict[int, str]]] = {
     "order": lambda db, ids: _orders(db, ids),
     "article": lambda db, ids: {a: name or "" for a, name in
                                 db.query(Article.object_id, articles.NAME).filter(Article.object_id.in_(ids))},
+    "piece": lambda db, ids: _pieces(db, ids),
 }
+
+
+def _pieces(db: Session, ids: set[int]) -> dict[int, str]:
+    """Ein Stück heisst wie die Fassung seines Artikels: «<Artikelnr>-<n> <Name>» (R25)."""
+    rows = (db.query(Piece.object_id, Piece.article_object_id, Piece.version_n, articles.NAME)
+            .join(Article, Article.object_id == Piece.article_object_id)
+            .filter(Piece.object_id.in_(ids)).all())
+    return {p: " ".join(x for x in (objects.version_nr(a, n), name or "") if x) for p, a, n, name in rows}
 
 
 def _orders(db: Session, ids: set[int]) -> dict[int, str]:
@@ -100,6 +109,8 @@ def numbers(db: Session, q: str, *, limit: int = SEARCH_LIMIT) -> list[int]:
     for model, name in ((Order, Order.title), (Template, templates.NAME), (Article, articles.NAME)):
         found += [n for (n,) in db.query(model.object_id).filter(
             lookup.matches(q, model.object_id, name)).order_by(model.id.desc()).limit(limit)]
+    if q.isdigit():
+        found += [n for (n,) in db.query(Piece.object_id).filter(Piece.object_id == int(q))]
     found = list(dict.fromkeys(found))
     exact = [n for n in found if str(n) == q]
     return (exact + [n for n in found if n not in exact])[: limit * 2]

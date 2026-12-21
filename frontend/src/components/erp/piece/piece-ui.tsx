@@ -1,0 +1,75 @@
+'use client';
+
+import { Ban, CheckCircle2, Clock } from 'lucide-react';
+import { api } from '@/lib/api';
+import { TONE, type StatusCfg } from '@/lib/status-tone';
+import { PIECE_WORDS, lookup } from '@/lib/vocab';
+import { SEP } from '@/lib/words';
+import { formatWhen } from '@/lib/when';
+import { StatusBadge } from '@/components/erp/fields';
+import { ObjId } from '@/components/erp/obj-id';
+import { Amount } from '@/components/erp/ui/ledger';
+import type { PieceRow } from '@/types';
+
+/**
+ * ►►► **Der Zustand eines Stücks** als Etikett mit Wort (abgeleitet am Server, R14): nur «frei bei uns» zählt zum
+ * Bestand; gesperrt ist rot, im Auftrag wartet, alles andere ist nicht da. ◄◄◄
+ */
+const STATE_CFG: Record<keyof typeof PIECE_WORDS.state, StatusCfg> = {
+  free: { label: PIECE_WORDS.state.free, ...TONE.done, icon: CheckCircle2 },
+  blocked: { label: PIECE_WORDS.state.blocked, ...TONE.danger, icon: Ban },
+  in_order: { label: PIECE_WORDS.state.in_order, ...TONE.pending, icon: Clock },
+  scrapped: { label: PIECE_WORDS.state.scrapped, ...TONE.closed },
+  built_in: { label: PIECE_WORDS.state.built_in, ...TONE.closed },
+  person: { label: PIECE_WORDS.state.person, ...TONE.closed },
+  customer: { label: PIECE_WORDS.state.customer, ...TONE.closed },
+  elsewhere: { label: PIECE_WORDS.state.elsewhere, ...TONE.closed },
+};
+
+export function pieceStatus(state: string): StatusCfg | undefined {
+  return lookup(STATE_CFG, state);
+}
+
+/** **Wo ein Stück hin darf** – ein Lagerplatz (Stück), eine Person oder eine Firma: dieselbe Suche wie jede Referenz. */
+export function findHolder(q: string) {
+  return api.documentTargets(q).then((rows) => rows
+    .filter((r) => r.type === 'user' || r.type === 'organization' || r.type === 'piece')
+    .map((r) => ({ object_id: r.object_id, name: r.label })));
+}
+
+/** **Ein Stück finden** – über seine Nummer (gescannt oder getippt). */
+export function findPiece(q: string) {
+  return api.documentTargets(q).then((rows) => rows
+    .filter((r) => r.type === 'piece').map((r) => ({ object_id: r.object_id, name: r.label })));
+}
+
+/** **Eine Person oder Firma** – Lieferant oder Kunde. */
+export function findParty(q: string) {
+  return api.documentTargets(q).then((rows) => rows
+    .filter((r) => r.type === 'user' || r.type === 'organization')
+    .map((r) => ({ object_id: r.object_id, name: r.label })));
+}
+
+/**
+ * **Ein Stück in einer Liste**: Nummer, Fassung, Zustand, Inhalt, Los, Ort, Einstand – ein Klick auf die Nummer öffnet
+ * es. `actions` steht am Ende (Auftrag: «Loslassen»).
+ */
+export function PieceLine({ p, actions }: { p: PieceRow; actions?: React.ReactNode }) {
+  const cfg = pieceStatus(p.state);
+  const w = formatWhen(p.created_at);
+  const extra = [p.version_nr, `${Number(p.content)} ${p.unit}`, p.lot ? `Los ${p.lot}` : null,
+    p.holder ? p.holder.name : null].filter(Boolean).join(SEP);
+  return (
+    <div className="ix-row" style={{ display: 'flex', alignItems: 'baseline', gap: 12, minWidth: 0, padding: '8px 0',
+      borderBottom: '1px solid var(--border-1)', flexWrap: 'wrap' }}>
+      <ObjId value={p.object_id} />
+      {cfg && <StatusBadge cfg={cfg} />}
+      <span style={{ flex: 1, minWidth: 0, fontSize: 12.5, color: 'var(--fg-3)', overflowWrap: 'anywhere' }}>{extra}</span>
+      {actions}
+      <span className="ix-tnum" style={{ flex: 'none', fontSize: 12, color: 'var(--fg-3)' }} data-tip={w.title}>{w.text}</span>
+      <span style={{ flex: 'none' }} data-tip={p.cost == null ? 'Ohne Belegzeile – kein Einstand.' : 'Einstand je Stück in Franken.'}>
+        <Amount value={p.cost ?? null} currency={p.cost == null ? undefined : 'CHF'} color="var(--fg-2)" />
+      </span>
+    </div>
+  );
+}

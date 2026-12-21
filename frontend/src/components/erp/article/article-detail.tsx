@@ -20,11 +20,12 @@ import { ObjId, useErpNav } from '@/components/erp/obj-id';
 import { DetailSkeleton } from '@/components/erp/skeleton';
 import { Field } from '@/components/form/field';
 import { SaveStatusIndicator } from '@/components/form/save-status';
-import { printFrame } from '@/lib/print-paper';
+import { printHtml } from '@/lib/print-paper';
 import { dirtyOf, formOf, NO_CHANGE, type ArticleForm, type ChangeForm, type OnshapeLink } from '@/lib/article-draft';
 import { ArticleContent, OnshapeLinkText, StepOpen } from './article-content';
 import { ArticleRelease, ChangeQuestion } from './article-release';
 import { ArticleBooks } from './article-books';
+import { ArticleStock } from '@/components/erp/piece/article-stock';
 import type { Article, ArticleVersion } from '@/types';
 
 /**
@@ -104,6 +105,7 @@ function ArticlePage({ article, onBack }: { article: Article; onBack: () => void
           <Card title={`${WORDS.version}en`} jump>
             <Versions article={article} onChanged={put} />
           </Card>
+          <ArticleStock article={article} />
           <ArticleBooks article={article} onChanged={put} />
           <HistoryCard objectId={id} />
         </DetailBody>
@@ -132,18 +134,13 @@ const STATE_CFG: Record<keyof typeof ARTICLE_WORDS.state, StatusCfg> = {
   use_up: { label: ARTICLE_WORDS.state.use_up, ...TONE.pending, icon: Clock },
   blocked: { label: ARTICLE_WORDS.state.blocked, ...TONE.danger, icon: Ban },
   skipped: { label: ARTICLE_WORDS.state.skipped, ...TONE.closed },
+  // E9: «aufbrauchen» ohne freies Stück mehr – fertig.
+  used_up: { label: ARTICLE_WORDS.state.used_up, ...TONE.closed },
 };
 
-/** Das Etikett 62 × 29 mm drucken – das HTML vom Server in einem unsichtbaren Rahmen, der Druck des Browsers. */
+/** Das Etikett 62 × 29 mm drucken – das HTML vom Server, der Druck des Browsers. */
 async function printLabel(article: number, n: number): Promise<void> {
-  const html = await api.articleLabel(article, n);
-  const frame = document.createElement('iframe');
-  frame.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0';
-  frame.setAttribute('aria-hidden', 'true');
-  document.body.appendChild(frame);
-  await new Promise<void>((done) => { frame.onload = () => done(); frame.srcdoc = html; });
-  printFrame(frame);
-  setTimeout(() => frame.remove(), 60_000);
+  await printHtml(await api.articleLabel(article, n));
 }
 
 /**

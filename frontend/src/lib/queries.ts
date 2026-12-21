@@ -35,6 +35,12 @@ export const qk = {
   article: (id: number) => key('article', id),
   /** Die Merkmale, die Artikel schon tragen – Vorschläge beim Tippen. */
   articleTags: (q: string) => key('article', 'tags', q),
+  /** Neubau E9: der Bestand am Artikel (unter dem Artikel, lädt mit ihm nach), ein Stück, die Stücke eines Auftrags. */
+  stock: (article: number) => key('article', article, 'stock'),
+  /** Die offenen Ware-Zeilen eines Lieferanten für den Eingang – unter dem Artikel, ein Eingang lädt sie nach. */
+  openLines: (article: number, party: number | null) => key('article', article, 'lines', party),
+  piece: (id: number) => key('piece', id),
+  orderPieces: (order: number) => key('order', order, 'pieces'),
   /** Der Abschnitt «Geld» eines Auftrags – unter dem Auftrag, lädt mit ihm nach. */
   orderMoney: (id: number) => key('order', id, 'money'),
   /** «Bücher abgeschlossen bis» einer eigenen Gesellschaft. */

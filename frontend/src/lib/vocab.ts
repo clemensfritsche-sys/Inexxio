@@ -21,8 +21,15 @@ export const ARTICLE_WORDS = {
   "maturity": {"sample": "Muster", "series": "Serie"},
   "interchange": {"yes": "Ja", "no": "Nein"},
   "previous": {"use_up": "Aufbrauchen", "blocked": "Gesperrt"},
-  "state": {"valid": "gültig", "waiting": "wartet auf zweite Person", "use_up": "aufbrauchen", "blocked": "gesperrt", "skipped": "nie gültig"},
+  "state": {"valid": "gültig", "waiting": "wartet auf zweite Person", "use_up": "aufbrauchen", "used_up": "aufgebraucht", "blocked": "gesperrt", "skipped": "nie gültig"},
   "fields": {"unit": "Einheit", "trace": "Rückverfolgung", "safety": "Sicherheitsrelevant", "asset": "Betriebsmittel", "maturity": "Reifegrad", "spec": "Spezifikation", "hs_code": "Zolltarifnummer", "origin": "Ursprung", "onshape": "Onshape", "step": "STEP-Abzug"},
+} as const;
+
+/** Die Wörter des Stücks (E9, `domain/piece`): Teil → Wert → Wort. */
+export const PIECE_WORDS = {
+  "origin": {"supplier": "Vom Lieferanten", "customer": "Vom Kunden", "found": "Gefunden"},
+  "state": {"free": "frei bei uns", "scrapped": "verschrottet", "blocked": "gesperrt", "in_order": "im Auftrag", "built_in": "verbaut", "person": "bei einer Person", "customer": "beim Kunden", "elsewhere": "bei uns, nicht frei"},
+  "mark": {"blocked": "Gesperrt", "released": "Sperre aufgehoben", "scrapped": "Verschrottet"},
 } as const;
 
 /** Versandarten einer E-Mail (`communication.DELIVERIES`). */

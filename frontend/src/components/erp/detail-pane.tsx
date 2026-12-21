@@ -27,10 +27,11 @@ const OrderDetail = dynamic(() => import('@/components/erp/order/order-detail').
 const NewOrder = dynamic(() => import('@/components/erp/order/new-order').then((m) => m.NewOrder), { loading: () => <DetailSkeleton />, ssr: false });
 const ArticleDetail = dynamic(() => import('@/components/erp/article/article-detail').then((m) => m.ArticleDetail), { loading: () => <DetailSkeleton />, ssr: false });
 const NewArticle = dynamic(() => import('@/components/erp/article/new-article').then((m) => m.NewArticle), { loading: () => <DetailSkeleton />, ssr: false });
+const PieceDetail = dynamic(() => import('@/components/erp/piece/piece-detail').then((m) => m.PieceDetail), { loading: () => <DetailSkeleton />, ssr: false });
 const DocumentDraft = dynamic(() => import('@/components/erp/document-draft').then((m) => m.DocumentDraft), { loading: () => <DetailSkeleton />, ssr: false });
 
 /** Was sich über seine Nummer selbst lädt (nicht über die Zeile des Feeds). */
-const SELF_LOADING: readonly ErpRecordType[] = ['document', 'template', 'order', 'article'];
+const SELF_LOADING: readonly ErpRecordType[] = ['document', 'template', 'order', 'article', 'piece'];
 
 /** Was der Feed nach einer Anlage tut – an EINER Stelle (Feed-Seite). Nach einer Änderung tut
  *  er nichts: die Listen lädt `lib/use-feed` nach (`DATA_CHANGED`). */
@@ -118,6 +119,9 @@ export function DetailPane({ show, creating, sel, activeRow, seeds, isAdmin, me,
         {!creating && sel?.type === 'article' && (
           <ArticleDetail key={`a-${sel.objectId}:${taken}`} objectId={sel.objectId}
             initial={row?.type === 'article' ? row.data : null} onBack={h.onBack} />
+        )}
+        {!creating && sel?.type === 'piece' && (
+          <PieceDetail key={`p-${sel.objectId}:${taken}`} objectId={sel.objectId} onBack={h.onBack} />
         )}
         {!creating && sel?.type === 'order' && (
           <OrderDetail key={`o-${sel.objectId}:${taken}`} objectId={sel.objectId}

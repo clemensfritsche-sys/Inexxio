@@ -1,3 +1,5 @@
+from typing import Optional
+
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func
 from sqlalchemy.orm import Session, selectinload
@@ -51,6 +53,9 @@ class ObjectResolution(BaseModel):
 
     object_id: int
     object_type: str
+    #: Was die Suche öffnet (Zielbild 7.1.3): ein Stück in einem laufenden Auftrag öffnet den Auftrag.
+    opens: Optional[int] = None
+    opens_type: Optional[str] = None
 
 
 @router.get("/objects/{object_id}", response_model=ObjectResolution)
@@ -59,13 +64,19 @@ def resolve_object(
     db: Session = DB,
     _: UserProfile = Depends(require_employee),
 ):
-    """Typ einer Objektnummer in O(1) auflösen (zentrale Registry, Fallback Scan)."""
+    """Typ einer Objektnummer in O(1) auflösen (zentrale Registry, Fallback Scan) – ein Stück in einem laufenden
+    Auftrag nennt dazu den Auftrag, den die Suche öffnet."""
     otype = resolve_object_type(db, object_id)
     if otype in GONE:
         # Die Nummer bleibt vergeben, ihr Datensatz ist mit dem alten Kern weg (Bauplan E1).
         raise Gone(f"«{obj_nr(object_id)}» gehört zu «{GONE[otype]}» – das lässt sich nicht mehr öffnen.")
     if otype not in TYPES:
         raise NotFound("Objekt nicht gefunden")
+    if otype == "piece":
+        from ..services import pieces
+        order = pieces.running_order(db, object_id)
+        if order is not None:
+            return ObjectResolution(object_id=object_id, object_type=otype, opens=order, opens_type="order")
     return ObjectResolution(object_id=object_id, object_type=otype)
 
 
