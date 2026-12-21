@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, Home, ExternalLink } from 'lucide-react';
+import { ArrowLeft, Hand, Home, ExternalLink } from 'lucide-react';
 import type { StatusTone, StatusCfg } from '@/lib/status-tone';
 import { TYPE_META } from '@/lib/erp-record';
 import type { ErpRecordType, Todo, TodoItem } from '@/types';
@@ -11,6 +11,10 @@ import { formatObjectId } from '@/lib/utils';
 import { webHref } from '@/lib/web-link';
 import { InfoHint } from '@/components/erp/hints';
 import { StatusBadge } from '@/components/erp/fields';
+import { ActionButton } from '@/components/erp/ui/action';
+import { api } from '@/lib/api';
+import { tell } from '@/lib/notice';
+import { useAction } from '@/lib/use-action';
 
 // ►►► **Die Anatomie eines Datensatz-Fensters** – Kopf (`DetailHeader`, `RecordIcon`), Breite
 // (`DetailBody`), Seite (`RecordPane` mit Sprungleiste), Abschnitte (`Card`, `SectionSep`),
@@ -279,8 +283,9 @@ function IconMark({ corner, size, bg, tip, children, list, onClick }: {
 }
 
 /** ►►► **Das rote Zeichen an der Stelle** – dieselbe Form wie am Symbol, nur inline: am
- *  Abschnitt, am Prozessschritt. Ohne Aufgabe steht nichts da; Hover «Zu tun». Genommen wird
- *  eine Aufgabe in der Liste des Feeds. ◄◄◄ */
+ *  Abschnitt, am Schritt. Ohne Aufgabe steht nichts da; Hover «Zu tun». **Genommen wird eine Aufgabe
+ *  hier, am Datensatz** (Zielbild 7.1 Regel 2, R78): ist eine frei und ich kann sie, steht «Nehmen»
+ *  daneben – nie in der Liste des Feeds und nie in «Jetzt». ◄◄◄ */
 export function TodoChip({ items, size = 16 }: { items: TodoItem[]; size?: number }) {
   const n = items.length;
   if (!n) return null;
@@ -292,7 +297,19 @@ export function TodoChip({ items, size = 16 }: { items: TodoItem[]; size?: numbe
     background: 'var(--inexxio-red)', font: `700 ${Math.round(size * 0.66)}px/1 var(--font-body)`,
   };
   const text = orphan ? '!' : n > 9 ? '9+' : n;
-  return <span className="tabular-nums" data-tip={todoTip(items)} aria-label={todoTip(items)} style={style}>{text}</span>;
+  const free = mine ? null : items.find((i) => i.offered) ?? null;
+  const chip = <span className="tabular-nums" data-tip={todoTip(items)} aria-label={todoTip(items)} style={style}>{text}</span>;
+  if (!free) return chip;
+  return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>{chip}<TakeTask taskKey={free.key} /></span>;
+}
+
+/** «Nehmen» – wer nimmt, hat sie; eine neue ersetzt meine bisherige (`tasks.take`). Nur am Datensatz. */
+export function TakeTask({ taskKey, label = 'Nehmen' }: { taskKey: string; label?: string }) {
+  const { busy, run } = useAction();
+  return (
+    <ActionButton icon={Hand} label={label} height={26} disabled={busy}
+      onClick={() => void run(() => api.takeTask(taskKey), tell('Aufgabe', 'Nicht genommen'))} />
+  );
 }
 
 /** ►► **Eine Stelle mit Sprungziel und rotem Zeichen** – für Bauteile, die selbst keinen Kopf

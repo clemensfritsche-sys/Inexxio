@@ -1,9 +1,11 @@
 'use client';
 
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useAction } from '@/lib/use-action';
 import { NOTHING } from '@/lib/when';
+import { qk } from '@/lib/queries';
 import { Card, DETAIL_PANE, DetailBody, DetailHeader, HeaderAction } from '@/components/erp/detail-frame';
 import { Label } from '@/components/erp/controls';
 import { ErrorText } from '@/components/erp/hints';
@@ -27,12 +29,15 @@ const findTemplates = (q: string): Promise<Choice[]> => api.templates(q).then((r
 const findPeople = (q: string): Promise<Choice[]> => api.searchPeople(q)
   .then((rows) => rows.map((p) => ({ object_id: p.object_id, name: p.name ?? '' })));
 
+const findArticles = (q: string): Promise<Choice[]> => api.articles(q)
+  .then((rows) => rows.map((a) => ({ object_id: a.object_id, name: a.name })));
+
 const idOf = (raw: string | undefined): number | null => (Number(raw) > 0 ? Number(raw) : null);
 
 /**
  * ►►► **Einen Auftrag anlegen – Anlegen ist Freigeben** (Zielbild 5.2, R24). ◄◄◄ Bis «Anlegen»
  * lebt der Entwurf im Browser: Vorlage (nur mit Fassung, es gilt die jüngste), Person, Titel,
- * fertig bis. Die Gesellschaft ist die der handelnden Person; alles Weitere am Datensatz.
+ * fertig bis; beginnt die Vorlage mit neuen Stücken (E10a), dazu Artikel und Anzahl. Die Gesellschaft ist die der handelnden Person; alles Weitere am Datensatz.
  * `initial` füllt aus einem Vorschlag vor («Entwurf öffnen»).
  */
 export function NewOrder({ initial, onSaved, onBack }: {
@@ -43,11 +48,21 @@ export function NewOrder({ initial, onSaved, onBack }: {
   const [party, setParty] = useState<number | null>(idOf(initial?.party));
   const [title, setTitle] = useState(initial?.title ?? '');
   const [due, setDue] = useState(initial?.due ?? '');
+  const [article, setArticle] = useState<number | null>(idOf(initial?.article));
+  const [count, setCount] = useState(initial?.count ?? '1');
+  const chosen = useQuery({
+    queryKey: qk.template(template ?? 0), enabled: template != null,
+    queryFn: ({ signal }) => api.template(template!, { signal }), meta: { what: 'Vorlage' },
+  });
+  const start = chosen.data?.draft?.start as { pieces?: string } | undefined;
+  const makes = start?.pieces === 'new';
   const { busy, error, run } = useAction('Anlegen nicht möglich.');
-  const missing = [!template && 'Vorlage', !party && 'Person'].filter(Boolean) as string[];
+  const missing = [!template && 'Vorlage', !party && 'Person', makes && !article && 'Artikel',
+    makes && !(Number(count) >= 1) && 'Anzahl'].filter(Boolean) as string[];
   const create = () => run(async () => {
     if (!template || !party) return;
-    onSaved(await api.createOrder({ template, party, title: title.trim() || null, due: due || null }));
+    onSaved(await api.createOrder({ template, party, title: title.trim() || null, due: due || null,
+      ...(makes ? { article, count: Number(count) } : {}) }));
   });
   return (
     <div className="flex-1 flex flex-col min-h-0">
@@ -75,6 +90,17 @@ export function NewOrder({ initial, onSaved, onBack }: {
               <Field name="title" label="Titel" value={title} onChange={setTitle} maxLength={200}
                 placeholder="Kran Halle 2 prüfen" />
               <DayField name="due" label="Fertig bis" value={due} onChange={setDue} />
+              {makes && (
+                <div>
+                  <Label missing={!article}>Artikel</Label>
+                  <ObjectSelect<Choice> value={article} find={findArticles} required
+                    placeholder="Artikel – Nummer oder Name" onChange={(id) => setArticle(id)} />
+                </div>
+              )}
+              {makes && (
+                <Field name="count" label="Neue Stücke" value={count} onChange={setCount} decimals={0} required
+                  info="So viele Stücke entstehen mit dem Auftrag am Artikel (1–500) – Herkunft «Im Auftrag entstanden»." />
+              )}
             </div>
           </Card>
         </DetailBody>

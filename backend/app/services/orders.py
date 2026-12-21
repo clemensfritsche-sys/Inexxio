@@ -126,7 +126,36 @@ def create(db: Session, actor: UserProfile, data: dict[str, Any]) -> Order:
                   belongs_to=belongs, created_by=actor.id)
     db.add(order)
     db.flush()
+    _start(db, actor, order, version, data)
     return order
+
+
+#: So viele neue Stücke entstehen höchstens mit einem Auftrag (wie ein Eingang, ``pieces``).
+NEW_MAX = 500
+
+
+def _start(db: Session, actor: UserProfile, order: Order, version: Version, data: dict[str, Any]) -> None:
+    """►► **Der Start der Vorlage** (E10a, R25): «Neue Stücke» – sie entstehen mit dem Auftrag am Artikel
+    (Herkunft «Im Auftrag entstanden», ``pieces.receive(made=True)``) und stecken gleich darin; sonst nimmt der
+    Auftrag weder Artikel noch Anzahl. ◄◄"""
+    from ..domain import piece as dp
+    from ..domain import template as tpl
+    from . import articles, pieces
+    article, count = data.get("article"), data.get("count")
+    if tpl.start_pieces(dict(version.content or {})) != "new":
+        if article is not None or count is not None:
+            raise Invalid("Diese Vorlage beginnt nicht mit neuen Stücken – Artikel und Anzahl gibt es hier nicht.",
+                          field="article" if article is not None else "count")
+        return
+    if article is None:
+        raise Invalid("Welcher Artikel? Die Vorlage beginnt mit neuen Stücken.", field="article")
+    if count is None or not 1 <= int(count) <= NEW_MAX:
+        raise Invalid(f"Wie viele Stücke? 1 bis {NEW_MAX}.", field="count")
+    found = articles.get(db, article)
+    made = pieces.receive(db, actor, found, pieces.Incoming(origin=dp.MADE, count=int(count),
+                                                            company=order.company_object_id), made=True)
+    for p in made:
+        pieces.grip(db, actor, order, p)
 
 
 #: Was sich an einem Auftrag ändern lässt – die Fassung nie (R24), Partei und Gesellschaft nicht;

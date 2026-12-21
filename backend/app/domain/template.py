@@ -4,7 +4,8 @@ Eine Vorlage hat Fassungen (``versions``, append-only); der Inhalt einer Fassung
 mit genau diesen Teilen. Was E2 kann, steht hier – jede spätere Etappe fügt eine Wahl hinzu, nie
 eine zweite Form:
 
-- ``start.pieces`` – womit der Auftrag beginnt: ``none`` («ohne Stück»; Stücke kommen mit E4).
+- ``start.pieces`` – womit der Auftrag beginnt (E10a): ``none`` (ohne Stück) · ``new`` (neue Stücke eines Artikels
+  entstehen beim Anlegen) · ``existing`` (vorhandene Stücke – aus dem Lager oder vom Kunden – werden gegriffen).
 - ``billing`` – **die Verrechnung, EINE Frage** (R45, E4; E5 Runde 2, D1): ``none`` (keine Rechnung) ·
   ``at_end`` (Rechnung am Schluss) · ``offer`` (Offerte → Schlussrechnung: die Arbeit beginnt mit der
   Zusage) · ``deposit`` (Offerte → Anzahlung x % → Schlussrechnung) mit ``deposit_percent`` (ganze Zahl
@@ -12,7 +13,10 @@ eine zweite Form:
   (T1). Früher zwei Schalter («Geld vorher» und «Rechnung am Schluss»); Migration 224 hat jede Fassung
   abgebildet – ein widersprüchliches Paar gibt es nicht mehr. ``money_before`` und ``invoices_at_end``
   sind nur noch Lesarten dieser einen Wahl.
-- ``steps`` – die Schritte (kommen mit E3; in E2 leer).
+- ``steps`` – **die Schritte der Reihe nach** (E10a, R28): je Schritt ``what`` (Titel, Pflicht), ``text`` (die
+  Anleitung), ``who`` (eine oder mehrere Fähigkeiten, Pflicht – «Wer kann das?»), ``where`` (``here`` bei uns ·
+  ``customer`` beim Kunden · ``away`` auswärts), ``sometimes`` (``false`` immer · ``true`` manchmal, Pflichtwahl) und
+  ``documents`` (Unterlagen: Objektnummern von Dokumenten). Prüfpunkte und «Womit» kommen mit E11 und E12.
 
 Rein: keine Datenbank. ``gaps`` nennt die Lücken als Sätze, ``clean`` prüft die Form.
 """
@@ -21,10 +25,15 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
+from . import competences
 from .errors import Invalid
 from .words import either
 
-PIECES = ("none",)
+PIECES = ("none", "new", "existing")
+#: Wo ein Schritt geschieht (E10a) – bei uns · beim Kunden · auswärts.
+WHERE = ("here", "customer", "away")
+#: Höchstens so viele Schritte, Zeichen im Titel und in der Anleitung, Unterlagen je Schritt.
+STEPS_MAX, WHAT_MAX, TEXT_MAX, DOCS_MAX = 50, 120, 4000, 20
 #: ►► **Die Verrechnung – die eine Frage** (D1), in der Reihenfolge der Oberfläche. ◄◄
 NONE, AT_END, OFFER, DEPOSIT = "none", "at_end", "offer", "deposit"
 BILLING = (NONE, AT_END, OFFER, DEPOSIT)
@@ -33,7 +42,9 @@ MONEY_BEFORE = {NONE: "nothing", AT_END: "nothing", OFFER: "offer", DEPOSIT: "de
 
 #: Die Wörter der Wahlen – generiert für die Oberfläche (``dump_vocab``).
 WORDS: dict[str, dict[str, str]] = {
-    "pieces": {"none": "Ohne Stück"},
+    "pieces": {"none": "Ohne Stück", "new": "Neue Stücke", "existing": "Vorhandene Stücke"},
+    "where": {"here": "Bei uns", "customer": "Beim Kunden", "away": "Auswärts"},
+    "sometimes": {"false": "Immer", "true": "Manchmal"},
     "billing": {NONE: "Keine Rechnung", AT_END: "Rechnung am Schluss",
                 OFFER: "Offerte → Schlussrechnung", DEPOSIT: "Offerte → Anzahlung → Schlussrechnung"},
 }
@@ -60,14 +71,11 @@ def clean(raw: Any) -> dict[str, Any]:
     if unknown:
         raise Invalid(f"Unbekannter Teil: {', '.join(sorted(unknown))}.", field="content")
     start = raw.get("start") or {}
-    steps = raw.get("steps") or []
-    if steps:
-        raise Invalid("Schritte kommen mit einer späteren Etappe (E3).", field="content.steps")
     choice = _pick(raw.get("billing"), BILLING, "content.billing", nullable=True)
     out = {
         "start": {"pieces": _pick(start.get("pieces", "none"), PIECES, "content.start.pieces")},
         "billing": choice,
-        "steps": [],
+        "steps": clean_steps(raw.get("steps")),
     }
     percent = _percent(raw.get("deposit_percent"))
     if choice == DEPOSIT:
@@ -76,6 +84,65 @@ def clean(raw: Any) -> dict[str, Any]:
         raise Invalid(f"Einen Anteil der Anzahlung gibt es nur bei «{WORDS['billing'][DEPOSIT]}».",
                       field="content.deposit_percent")
     return out
+
+
+def _text(value: Any, limit: int, field: str, what: str) -> str:
+    text = str(value or "").strip()
+    if len(text) > limit:
+        raise Invalid(f"«{what}» hat höchstens {limit} Zeichen.", field=field)
+    return text
+
+
+def clean_step(raw: Any, i: int) -> dict[str, Any]:
+    """►► **Ein Schritt aus einer Eingabe** – genau die bekannten Teile, nie still gekürzt. Was fehlt (Titel, Wer,
+    immer/manchmal), ist eine Lücke (``gaps``), keine Abweisung: der Entwurf darf unfertig sein. ◄◄"""
+    at = f"content.steps.{i}"
+    if not isinstance(raw, dict):
+        raise Invalid(f"Schritt {i + 1} ist ein Objekt.", field=at)
+    unknown = set(raw) - {"what", "text", "who", "where", "sometimes", "documents"}
+    if unknown:
+        raise Invalid(f"Schritt {i + 1}: unbekannter Teil {', '.join(sorted(unknown))}.", field=at)
+    who = raw.get("who") or []
+    if not isinstance(who, list):
+        raise Invalid(f"Schritt {i + 1}: «Wer» ist eine Liste von Fähigkeiten.", field=f"{at}.who")
+    try:
+        skills = competences.clean_list(who)
+    except Invalid as exc:
+        raise Invalid(f"Schritt {i + 1}: {exc.detail}", field=f"{at}.who") from exc
+    sometimes = raw.get("sometimes")
+    if sometimes is not None and not isinstance(sometimes, bool):
+        raise Invalid(f"Schritt {i + 1}: «immer oder manchmal» ist ja oder nein.", field=f"{at}.sometimes")
+    docs = raw.get("documents") or []
+    if (not isinstance(docs, list) or len(docs) > DOCS_MAX
+            or any(isinstance(d, bool) or not isinstance(d, int) for d in docs)):
+        raise Invalid(f"Schritt {i + 1}: Unterlagen sind höchstens {DOCS_MAX} Nummern von Dokumenten.",
+                      field=f"{at}.documents")
+    return {"what": _text(raw.get("what"), WHAT_MAX, f"{at}.what", "Was"),
+            "text": _text(raw.get("text"), TEXT_MAX, f"{at}.text", "Anleitung"),
+            "who": skills, "where": _pick(raw.get("where", "here"), WHERE, f"{at}.where"),
+            "sometimes": sometimes, "documents": list(dict.fromkeys(docs))}
+
+
+def clean_steps(raw: Any) -> list[dict[str, Any]]:
+    """Die Schritte der Reihe nach (R28) – eine Liste, höchstens ``STEPS_MAX``."""
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        raise Invalid("Die Schritte sind eine Liste.", field="content.steps")
+    if len(raw) > STEPS_MAX:
+        raise Invalid(f"Höchstens {STEPS_MAX} Schritte.", field="content.steps")
+    return [clean_step(r, i) for i, r in enumerate(raw)]
+
+
+def steps(content: dict[str, Any]) -> list[dict[str, Any]]:
+    """Die Schritte einer Fassung (eine alte aus E2 hat keine)."""
+    return [s for s in content.get("steps") or [] if isinstance(s, dict)]
+
+
+def start_pieces(content: dict[str, Any]) -> str:
+    """Womit der Auftrag beginnt – ``none`` · ``new`` · ``existing``."""
+    value = (content.get("start") or {}).get("pieces")
+    return value if value in PIECES else "none"
 
 
 def _percent(value: Any) -> Optional[int]:
@@ -88,14 +155,28 @@ def _percent(value: Any) -> Optional[int]:
     return value
 
 
-def gaps(content: dict[str, Any]) -> list[str]:
-    """►► **Die Lücken einer Fassung** – je ein Satz; leer = freigebbar (T1). ◄◄"""
-    out: list[str] = []
+def gap_fields(content: dict[str, Any]) -> list[tuple[str, str]]:
+    """►► **Die Lücken einer Fassung** – je Feld (Pfad) ein Satz; leer = freigebbar (T1). ◄◄"""
+    out: list[tuple[str, str]] = []
     if billing(content) is None:
-        out.append("Die Verrechnung fehlt: " + either(WORDS["billing"].values()) + ".")
+        out.append(("content.billing", "Die Verrechnung fehlt: " + either(WORDS["billing"].values()) + "."))
     if billing(content) == DEPOSIT and deposit_percent(content) is None:
-        out.append(f"Bei «{WORDS['billing'][DEPOSIT]}» fehlt der Anteil der Anzahlung (1–100 %).")
+        out.append(("content.deposit_percent",
+                    f"Bei «{WORDS['billing'][DEPOSIT]}» fehlt der Anteil der Anzahlung (1–100 %)."))
+    for i, step in enumerate(steps(content)):
+        at, n = f"content.steps.{i}", i + 1
+        if not step.get("what"):
+            out.append((f"{at}.what", f"Schritt {n}: «Was» fehlt."))
+        if not step.get("who"):
+            out.append((f"{at}.who", f"Schritt {n}: «Wer kann das?» fehlt – mindestens eine Fähigkeit."))
+        if step.get("sometimes") is None:
+            out.append((f"{at}.sometimes", f"Schritt {n}: immer oder manchmal?"))
     return out
+
+
+def gaps(content: dict[str, Any]) -> list[str]:
+    """Die Lücken als Sätze (``gap_fields`` ohne Feld)."""
+    return [sentence for _, sentence in gap_fields(content)]
 
 
 def billing(content: dict[str, Any]) -> Optional[str]:
@@ -126,14 +207,20 @@ def invoices_at_end(content: dict[str, Any]) -> bool:
 DESCRIPTION = (
     "Der Inhalt der Fassung als Objekt mit genau diesen Teilen: "
     f"start.pieces ({', '.join(f'{k} = {w}' for k, w in WORDS['pieces'].items())}; "
-    "Vorgabe none), "
+    "Vorgabe none – new: neue Stücke eines Artikels entstehen beim Anlegen des Auftrags, existing: vorhandene "
+    "werden im Auftrag gegriffen), "
     f"billing ({', '.join(f'{k} = {w}' for k, w in WORDS['billing'].items())}; "
     "die Verrechnung – Pflichtwahl ohne Vorbelegung, fehlt sie, lässt sich die Fassung nicht "
     "freigeben; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der "
     "bezahlten Anzahlung; bei none gibt es keine Rechnung), deposit_percent (ganze Zahl 1–100, der "
     "Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen; vorbelegt in der "
-    "Offerte), steps (leere Liste – Schritte kommen mit E3). "
-    'Beispiel: {"start": {"pieces": "none"}, "billing": "at_end", "steps": []}.')
+    "Offerte), steps (die Schritte der Reihe nach, je Schritt what = Titel bis "
+    f"{WHAT_MAX} Zeichen, text = Anleitung bis {TEXT_MAX} Zeichen, who = Liste von Fähigkeiten "
+    f"({', '.join(competences.COMPETENCES)}), where ({', '.join(f'{k} = {w}' for k, w in WORDS['where'].items())}), "
+    "sometimes (false = immer, true = manchmal – Pflichtwahl ohne Vorbelegung), documents = Liste von "
+    f"Objektnummern von Dokumenten (Unterlagen, höchstens {DOCS_MAX}); höchstens {STEPS_MAX} Schritte). "
+    'Beispiel: {"start": {"pieces": "new"}, "billing": "at_end", "steps": [{"what": "Zuschneiden", "text": "", '
+    '"who": ["Bauen"], "where": "here", "sometimes": false, "documents": []}]}.')
 
 #: Der Satz, wenn der Grund fehlt (T1).
 NO_REASON = "Eine Freigabe braucht einen Grund."
@@ -148,9 +235,9 @@ from . import gates  # noqa: E402 – das Gerüst lädt dieses Modul selbst (``g
 def release_problem(content: dict[str, Any], reason: Any) -> Optional[str]:
     """►► **Warum diese Fassung nicht freigegeben werden kann** – die erste Lücke, sonst der
     fehlende Grund; ``None`` = frei (Tor T1, R21). ◄◄"""
-    missing = gaps(content)
+    missing = gap_fields(content)
     if missing:
-        return gates.Problem(missing[0], field="content")
+        return gates.Problem(missing[0][1], field=missing[0][0])
     if not str(reason or "").strip():
         return gates.Problem(NO_REASON, field="reason")
     return None

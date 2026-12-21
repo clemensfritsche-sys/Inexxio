@@ -66,6 +66,11 @@ Stand: 09.11.2026
 | U33 | Ein Lagerplatz ist ein Stück (21.12.2026, E9) | Ein Regal, Fach oder Behälter ist ein Stück eines Betriebsmittel-Artikels; ein Stück liegt «in» ihm. Kein eigener Ort-Typ. | erledigt (E9) |
 | U34 | Zweite Person beim Verschrotten wie beim Lohn (21.12.2026, E9) | Dieselbe zweite Person der Gesellschaft wie für die Zahlungsdatei. Hinterlegt: ab CHF 500 Einstand oder ohne Preis nie allein – der «Auftrag zum Verschrotten» mit ihrer Unterschrift. Niemand hinterlegt: allein. | erledigt (E9, T12) |
 | U35 | Mindestbestand als Aufgabe (21.12.2026, E9) | Liegt «frei bei uns» unter dem Mindestbestand, ist «Nachbestellen» eine Aufgabe (Büro) am Artikel. | erledigt (E9) |
+| U36 | E10 in zwei Teilen (21.12.2026) | E10a: Schritte, Aufgaben am Datensatz, Zeit auf der Aufgabe, «Jetzt». E10b später: Garantie im Auftrag, Garantieverlängerung, Jahresauswertung, «aufbrauchen ab Auftrag». | E10a erledigt, E10b offen |
+| U37 | Stunden aus «Nehmen» abgeleitet (21.12.2026, E10a) | Jede gestempelte Minute gehört der Aufgabe, die die Person gerade genommen hatte (bis zum nächsten «Nehmen» oder «Loslassen»). Stempel und Lohn bleiben unberührt; die Summe ist nie mehr als gestempelt. | erledigt (E10a) |
+| U38 | Jede Person auf ihrem eigenen Gerät (21.12.2026, E10a) | Kein gemeinsames Tablet in der Halle; jede Person ist auf ihrem Telefon angemeldet wie heute. | erledigt (E10a) |
+| U39 | «Jetzt» statt der leeren Seite (21.12.2026, E10a) | Ist nichts geöffnet, steht «Jetzt» (meine Aufgabe, die nächsten, meine Aufträge); am Handy oben in der Liste; ohne Aufgabe «Nichts für dich gerade» und die Haltung. «Nehmen» steht nur am Datensatz. | erledigt (E10a) |
+| U40 | Eine Aufgabe je Auftrag und Schritt (21.12.2026, E10a, Vorschlag umgesetzt) | Nicht je Stück: zehn Stücke am selben Schritt sind EINE Aufgabe «Demontieren» am Auftrag, solange noch ein Stück dort steht. | erledigt (E10a) |
 
 ## 3. Vorschläge: Entscheid offen
 

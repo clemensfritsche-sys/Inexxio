@@ -281,7 +281,7 @@ def test_expenses_are_confirmed_once_and_paid_after_net(db, office, clock):  # n
         payroll_time.confirm_expense(db, admin, anna, doc.object_id, payroll_time.ExpenseIn(
             D("86.40"), "travel", date(2027, 1, 18)))
     [event] = db.query(Log).filter(Log.event == "pay.expense_ok").all()
-    assert "86" not in str(event.payload) and event.payload["kind"] == "travel"
+    assert "86.4" not in str(event.payload) and "amount" not in event.payload and event.payload["kind"] == "travel"
     pm = _one(db, admin, company, JAN)
     [exp] = [ln for ln in pm.slip["after_net"] if ln["kind"] == "expenses"]
     assert (exp["amount"], exp["la"]) == ("86.40", "13.1.1")

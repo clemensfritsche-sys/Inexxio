@@ -1175,6 +1175,44 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/orders/{object_id}/pieces/{piece}/release', { path: { object_id: objectId, piece } });
   }
 
+  // ─── Neubau E10a: Schritte, «Jetzt», Stunden (`routers/steps`) ─────────────────────────
+
+  /** Der Ablauf eines Auftrags – je Schritt der Stand je Stück, wer dran ist, das Protokoll, die Stunden. */
+  orderSteps(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/orders/{object_id}/steps', { path: { object_id: objectId } }, req);
+  }
+
+  /** **«‹Schritt› erledigen»** an einem Stück – der Reihe nach; ohne Scan mit Grund (R57). */
+  stepDone(objectId: number, n: number, body: In<'post', '/api/v1/erp/orders/{object_id}/steps/{n}/done'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/steps/{n}/done', { path: { object_id: objectId, n }, body });
+  }
+
+  /** **«Nicht nötig»** an einem «manchmal»-Schritt, mit Grund (R36). */
+  stepSkip(objectId: number, n: number, reason: string) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/steps/{n}/skip', { path: { object_id: objectId, n }, body: { reason } });
+  }
+
+  /** Zurücknehmen – gleich danach ohne Grund, sonst mit Grund. */
+  stepUndo(objectId: number, fact: number, reason: string | null) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/steps/facts/{fact_id}/undo',
+      { path: { object_id: objectId, fact_id: fact }, body: { reason } });
+  }
+
+  /** «Jetzt» – meine Aufgabe, die nächsten drei, meine laufenden Aufträge. */
+  now(req?: Req) {
+    return this.call('get', '/api/v1/erp/now', {}, req);
+  }
+
+  /** Meine Aufgabe loslassen – die Zeit läuft danach auf keine Aufgabe. */
+  letGo() {
+    return this.call('post', '/api/v1/erp/tasks/let-go');
+  }
+
+  /** Stunden einer Person in einem Monat je Auftrag (aus «Nehmen» abgeleitet). */
+  timeOrders(person: number, month: string, req?: Req) {
+    return this.call('get', '/api/v1/erp/time/{object_id}/orders', { path: { object_id: person }, query: { month } }, req);
+  }
+
   /** Der Feed «Auftrag» – der jüngste zuerst, durchsucht auf dem Server (Nummer oder Titel). */
   orders(q = '', req?: Req) {
     return this.call('get', '/api/v1/erp/orders', { query: { q } }, req);

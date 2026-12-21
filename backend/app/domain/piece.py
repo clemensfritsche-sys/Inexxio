@@ -29,6 +29,10 @@ from .errors import Conflict
 
 #: ►► Woher ein Stück kommt – generiert für die Oberfläche (``dump_vocab``). ◄◄
 ORIGINS = {"supplier": "Vom Lieferanten", "customer": "Vom Kunden", "found": "Gefunden"}
+#: ►► Im Auftrag entstanden (E10a, Start «Neue Stücke») – kein Eingang, darum nicht unter ``ORIGINS``. ◄◄
+MADE = "made"
+#: Jede Herkunft mit ihrem Wort – zum Zeigen.
+ORIGIN_WORDS = {**ORIGINS, MADE: "Im Auftrag entstanden"}
 #: Der abgeleitete Zustand eines Stücks.
 STATES = {"free": "frei bei uns", "scrapped": "verschrottet", "blocked": "gesperrt", "in_order": "im Auftrag",
           "built_in": "verbaut", "person": "bei einer Person", "customer": "beim Kunden",

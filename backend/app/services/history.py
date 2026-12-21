@@ -44,10 +44,12 @@ from ..domain.errors import Invalid, NotFound
 #:   Zeilen im Log wären dieselbe Sache ein zweites Mal.
 #: * ``objects`` – die Vergabe einer Nummer: Rauschen (die Zeile des Datensatzes sagt es).
 #: * ``webauthn_challenges`` – je Anmeldung eine Wegwerf-Frage: Rauschen.
+#: * ``task_focus``, ``task_takes`` – wer gerade welche Aufgabe hat: Rauschen; die Stunden zeigt der Auftrag.
 #: ``documents``/``document_refs`` stehen im Log an der Nummer des **Dokuments** (nicht am
 #: Datensatz, an dem es hängt) – dort sind sie seine eigenen Änderungen, keine Doppelung.
 #: Ereignisse (``action = 'event'``) zeigt er – ausser denen der KI (``domain/log.EVENTS_HIDDEN``).
-HIDDEN = frozenset({"messages", "message_parties", "mail_links", "objects", "webauthn_challenges", "task_focus"})
+HIDDEN = frozenset({"messages", "message_parties", "mail_links", "objects", "webauthn_challenges", "task_focus",
+                    "task_takes"})
 _EVENTS = sorted(EVENTS_HIDDEN)
 #: Zeiterfassung, Anstellung und Personalangaben einer Person sieht nur sie selbst und der Admin.
 PRIVATE = frozenset({"time_entries", "time_contracts", "staff_facts", "wage_slips", "pay_lines"})

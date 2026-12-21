@@ -48,7 +48,7 @@ def test_t1_a_gap_is_rejected_and_without_the_gate_it_would_pass(db, builder, re
     Tor aus → die Fassung mit Lücke ginge durch."""
     with pytest.raises(Invalid) as exc:
         templates.release(db, builder, regie, template.empty(), "Erste Fassung")
-    assert exc.value.detail == template.gaps(template.empty())[0] and exc.value.field == "content"
+    assert exc.value.detail == template.gaps(template.empty())[0] and exc.value.field == "content.billing"
     monkeypatch.setattr(gates, "OFF", {"T1"})
     assert templates.release(db, builder, regie, template.empty(), "Erste Fassung").n == 1
 

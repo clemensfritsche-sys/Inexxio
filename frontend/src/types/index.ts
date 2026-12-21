@@ -52,6 +52,12 @@ export type Stock = components['schemas']['StockOut'];
 export type OpenLine = components['schemas']['OpenLineOut'];
 /** Was «Fassung freigeben» täte – Lücken, Vergleich, neue Nummer, zweite Person (nichts gespeichert). */
 export type ArticleCheck = components['schemas']['ArticleCheckOut'];
+/** Neubau E10a: der Ablauf eines Auftrags, ein Schritt, eine Zeile im Protokoll, «Jetzt». */
+export type OrderSteps = components['schemas']['StepsOut'];
+export type OrderStep = components['schemas']['OrderStepOut'];
+export type StepFact = components['schemas']['FactOut'];
+export type NowView = components['schemas']['NowOut'];
+export type NowTask = components['schemas']['NowTaskOut'];
 /** **Ein Auftrag** – nach welcher Fassung, für wen, bis wann (Neubau E2). */
 export type Order = components['schemas']['OrderOut'];
 /** **Der Abschnitt «Geld» am Auftrag** – Positionen, Summen, Rechnungen (Neubau E2). */

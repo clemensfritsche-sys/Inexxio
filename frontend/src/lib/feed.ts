@@ -29,7 +29,7 @@ type FeedList = (typeof FEED_LISTS)[number];
 /** Die Bereiche der Detailansichten – je einer ist das erste Glied ihrer Schlüssel. */
 export const DETAILS = ['document', 'documentsOf', 'history', 'senders', 'mailboxes',
   'newsletter', 'access', 'company', 'pins', 'talks', 'recordings', 'time', 'catalog', 'siteStats',
-  'held', 'pay', 'template', 'order', 'article', 'piece'] as const;
+  'held', 'pay', 'template', 'order', 'article', 'piece', 'now'] as const;
 export type Detail = (typeof DETAILS)[number];
 type Area = FeedList | Detail;
 const AREAS: readonly Area[] = [...FEED_LISTS, ...DETAILS];
@@ -109,8 +109,9 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   ['erp/inquiries', ['held', 'people', 'todo', ...LOGGED]],
   // «Freigeben und senden» stellt mit der Mail die Rechnung eines Auftrags (ein Dokument daran).
   ['erp/messages', ['people', 'todo', 'order', 'documents', 'documentsOf', ...LOGGED]],
-  ['erp/time', ['todo', 'time', 'pay', ...LOGGED]],
-  ['erp/tasks', ['todo']],
+  ['erp/time', ['todo', 'time', 'pay', 'order', 'now', ...LOGGED]],
+  // E10a: Nehmen und Loslassen ändern «Jetzt», wer am Schritt dran ist und die Stunden am Auftrag.
+  ['erp/tasks', ['todo', 'now', 'order', 'time']],
   // Neubau E2: eine Vorlage (Name, Fassung) steht auch an ihren Aufträgen; ein Auftrag nur an sich.
   ['erp/templates', ['templates', 'orders', 'template', 'order', ...LOGGED]],
   // Neubau E8: Prüfen speichert nichts; eine Fassung kann einen neuen Artikel anlegen (R20), «STEP holen» ein
@@ -120,7 +121,9 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   // verschrottet (ein Papier für die zweite Person) und stecken in Aufträgen.
   ['erp/articles/*/pieces', ['article', 'piece', 'order', 'todo', 'documents', 'documentsOf', ...LOGGED]],
   ['erp/pieces', ['article', 'piece', 'order', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
-  ['erp/orders/*/pieces', ['article', 'piece', 'order', 'todo', ...LOGGED]],
+  ['erp/orders/*/pieces', ['article', 'piece', 'order', 'todo', 'now', ...LOGGED]],
+  // Neubau E10a: ein Schritt erledigt, «nicht nötig» oder zurückgenommen – der Ablauf, die Aufgaben, «Jetzt».
+  ['erp/orders/*/steps', ['order', 'todo', 'now', ...LOGGED]],
   ['erp/articles', ['articles', 'article', 'documents', 'documentsOf', ...LOGGED]],
   // Rechnung stellen legt das Papier als Dokument am Auftrag an.
   ['erp/orders/*/invoice', ['orders', 'order', 'documents', 'documentsOf', 'document', ...LOGGED]],

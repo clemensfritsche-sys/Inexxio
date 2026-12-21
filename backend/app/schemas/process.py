@@ -60,6 +60,11 @@ class OrderIn(BaseModel):
     business: Optional[bool] = Field(None, description=(
         "Bestellt die Person für ihre Firma (true) oder privat (false)? Nur mit Firma wählbar; "
         "leer = für die Firma, wenn die Person einer zugeordnet ist, sonst privat."))
+    article: Optional[int] = Field(None, description=(
+        f"{_NR} des Artikels, dessen Stücke mit dem Auftrag entstehen – nur, wenn die Vorlage mit "
+        "«Neue Stücke» beginnt (dort Pflicht)."))
+    count: Optional[int] = Field(None, ge=1, le=500, description=(
+        "Wie viele neue Stücke (1–500) – nur mit «Neue Stücke» am Start der Vorlage (dort Pflicht)."))
 
 
 class OrderPatch(BaseModel):

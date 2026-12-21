@@ -1,0 +1,81 @@
+'use client';
+
+import { useQuery } from '@tanstack/react-query';
+import { ChevronRight, Hand, Undo2 } from 'lucide-react';
+import { api } from '@/lib/api';
+import { qk } from '@/lib/queries';
+import { useAction } from '@/lib/use-action';
+import { joined } from '@/lib/words';
+import { when } from '@/lib/when';
+import { ErrorText, Quiet } from '@/components/erp/hints';
+import { useErpNav } from '@/components/erp/obj-id';
+import { Skeleton } from '@/components/erp/skeleton';
+import { ActionButton, Steady } from '@/components/erp/ui/action';
+import { Haltung } from '@/components/erp/haltung';
+import type { NowTask, NowView } from '@/types';
+
+/**
+ * ►►► **«Jetzt»** (E10a) – was ich gerade tue, was als Nächstes kommt, meine laufenden Aufträge. Statt der
+ * leeren Seite; am Handy oben in der Liste. **Kein «Nehmen» hier** (R78): ein Klick öffnet den Datensatz,
+ * genommen wird dort. «Loslassen» schon – die Zeit läuft danach auf keine Aufgabe. Ohne Aufgabe: die Haltung. ◄◄◄
+ */
+export function Now({ compact = false }: { compact?: boolean }) {
+  const q = useQuery({ queryKey: qk.now(), queryFn: ({ signal }) => api.now({ signal }), meta: { what: 'Jetzt' } });
+  const data = q.data;
+  if (!data) return compact ? null : <div style={{ width: 'min(100%, 560px)' }}><Skeleton lines={4} /></div>;
+  const empty = !data.mine && !data.next.length && !data.orders.length;
+  if (empty) return <Haltung compact={compact} />;
+  return (
+    <div className={compact ? 'erp-now erp-now-mob' : 'erp-now'}>
+      <Mine data={data} />
+      <List title="Als Nächstes" items={data.next} />
+      <List title="Meine Aufträge" items={data.orders} />
+      {!data.mine && !compact && <div style={{ marginTop: 24 }}><Haltung /></div>}
+    </div>
+  );
+}
+
+function Mine({ data }: { data: NowView }) {
+  const act = useAction('Nicht losgelassen.');
+  return (
+    <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <h2 className="erp-now-h">Jetzt</h2>
+      {data.mine ? <>
+        <TaskRow t={data.mine} strong />
+        <Steady>
+          <ActionButton icon={Undo2} label="Loslassen" disabled={act.busy}
+            tip="Die Aufgabe ist wieder frei; deine Zeit läuft danach auf keine Aufgabe."
+            onClick={() => void act.run(() => api.letGo())} />
+        </Steady>
+        {act.error && <ErrorText msg={act.error} />}
+      </> : <Quiet>Nichts für dich gerade. Nimm eine Aufgabe an ihrer Stelle – unten die nächsten.</Quiet>}
+    </section>
+  );
+}
+
+function List({ title, items }: { title: string; items: NowTask[] }) {
+  if (!items.length) return null;
+  return (
+    <section style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 16 }}>
+      <span className="ix-micro">{title}</span>
+      {items.map((t) => <TaskRow key={t.key} t={t} />)}
+    </section>
+  );
+}
+
+/** Eine Zeile: der Datensatz, was zu tun ist, wie weit – ein Klick öffnet ihn (dort «Nehmen»). */
+function TaskRow({ t, strong = false }: { t: NowTask; strong?: boolean }) {
+  const nav = useErpNav();
+  const meta = joined([t.what, t.count, when(t.since)]);
+  return (
+    <button type="button" className="erp-now-row" onClick={() => nav?.(t.object_id)}
+      data-tip={strong ? undefined : 'Öffnen – nehmen kannst du sie dort.'}>
+      {strong ? <Hand size={16} aria-hidden /> : null}
+      <span style={{ minWidth: 0, flex: '1 1 auto' }}>
+        <span className="erp-now-name">{String(t.object_id).padStart(9, '0')} {t.name ?? ''}</span>
+        {meta && <span className="erp-now-meta">{meta}</span>}
+      </span>
+      <ChevronRight size={16} aria-hidden />
+    </button>
+  );
+}

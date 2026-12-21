@@ -1,0 +1,149 @@
+'use client';
+
+import { ArrowDown, ArrowUp, Check, Package, PackageOpen, PackagePlus, Plus, Trash2, type LucideIcon } from 'lucide-react';
+import { COMPETENCES, TEMPLATE_WORDS } from '@/lib/vocab';
+import { Label } from '@/components/erp/controls';
+import { Field } from '@/components/form/field';
+import { ErrorText } from '@/components/erp/hints';
+import { emptyStep, type StepForm } from '@/lib/template-draft';
+
+type Pieces = keyof typeof TEMPLATE_WORDS.pieces;
+type Where = keyof typeof TEMPLATE_WORDS.where;
+
+const PIECES_ORDER: Pieces[] = ['none', 'existing', 'new'];
+const PIECES_ICONS: Record<Pieces, LucideIcon> = { none: Package, existing: PackageOpen, new: PackagePlus };
+const PIECES_TIP: Record<Pieces, string> = {
+  none: 'Der Auftrag läuft ohne Stück – je Schritt ein Tipp am Auftrag.',
+  existing: 'Vorhandene Stücke kommen in den Auftrag (greifen) – je Stück läuft jeder Schritt.',
+  new: 'Beim Anlegen entstehen neue Stücke am gewählten Artikel – je Stück läuft jeder Schritt.',
+};
+const WHERE_ORDER: Where[] = ['here', 'customer', 'away'];
+
+/** **Start** – womit der Auftrag beginnt (R25): drei Knöpfe, keine Auswahlliste. */
+export function StartChoice({ value, onChange, may }: { value: string; onChange: (v: string) => void; may: boolean }) {
+  return (
+    <div>
+      <Label>Start</Label>
+      <div className="erp-choice" role="group" aria-label="Start">
+        {PIECES_ORDER.map((k) => {
+          const Icon = PIECES_ICONS[k];
+          return (
+            <button key={k} type="button" className="erp-choice-tile" aria-pressed={value === k} disabled={!may}
+              onClick={() => onChange(k)} data-tip={PIECES_TIP[k]}>
+              <Icon size={20} aria-hidden /> {TEMPLATE_WORDS.pieces[k]}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** Kleine Wahl als Knöpfe (Ort, immer · manchmal, Fähigkeiten). */
+function Pick({ on, label, onClick, may, tip }: { on: boolean; label: string; onClick: () => void; may: boolean; tip?: string }) {
+  return (
+    <button type="button" aria-pressed={on} disabled={!may} onClick={onClick} data-tip={tip}
+      style={{
+        display: 'inline-flex', alignItems: 'center', gap: 5, height: 26, padding: '0 10px',
+        borderRadius: 'var(--r-md)', font: '600 12px var(--font-body)', cursor: may ? 'pointer' : 'default',
+        background: on ? 'var(--accent-soft)' : 'transparent', color: on ? 'var(--accent)' : 'var(--fg-3)',
+        border: on ? '1px solid transparent' : '1px dashed var(--border-2)',
+      }}>
+      {on && <Check size={12} aria-hidden />}{label}
+    </button>
+  );
+}
+
+/** Ein Schritt: Was · Anleitung · Wer kann das? · Wo · Immer oder manchmal – je Feld der Satz des Servers. */
+function StepEditor({ i, step, count, may, onChange, onMove, onRemove, error }: {
+  i: number; step: StepForm; count: number; may: boolean; onChange: (s: StepForm) => void;
+  onMove: (to: number) => void; onRemove: () => void; error: { field: string | null; msg: string | null };
+}) {
+  const at = `content.steps.${i}`;
+  const msg = (f: string) => (error.field === `${at}.${f}` ? error.msg : null);
+  const toggle = (c: string) => onChange({
+    ...step, who: COMPETENCES.filter((x) => (x === c ? !step.who.includes(x) : step.who.includes(x))),
+  });
+  return (
+    <div style={{ display: 'grid', gap: 10, padding: '12px 0', borderTop: '1px solid var(--border-1)' }} data-where-step={i + 1}>
+      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8 }}>
+        <span className="ix-tnum" style={{ font: '600 13px var(--font-body)', color: 'var(--fg-3)', paddingBottom: 10 }}>{i + 1}</span>
+        <div style={{ flex: 1 }}>
+          <Field name={`${at}.what`} label="Was" value={step.what} onChange={(what) => onChange({ ...step, what })}
+            maxLength={120} required readOnly={!may} error={msg('what')}
+            info="Ein Verb und was – so heisst der Knopf «‹Schritt› erledigen» in der Halle, z. B. «Demontieren»." />
+        </div>
+        {may && (
+          <div style={{ display: 'flex', gap: 4, paddingBottom: 4 }}>
+            <button type="button" className="erp-actbtn erp-actbtn-icon" aria-label="Nach oben" disabled={i === 0} onClick={() => onMove(i - 1)}><ArrowUp size={14} /></button>
+            <button type="button" className="erp-actbtn erp-actbtn-icon" aria-label="Nach unten" disabled={i === count - 1} onClick={() => onMove(i + 1)}><ArrowDown size={14} /></button>
+            <button type="button" className="erp-actbtn erp-actbtn-icon" aria-label="Schritt entfernen" onClick={onRemove}><Trash2 size={14} /></button>
+          </div>
+        )}
+      </div>
+      <Field name={`${at}.text`} label="Anleitung" value={step.text} onChange={(text) => onChange({ ...step, text })}
+        rows={2} maxLength={4000} readOnly={!may} error={msg('text')} />
+      <div>
+        <Label missing={step.who.length === 0}>Wer kann das?</Label>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          {COMPETENCES.map((c) => <Pick key={c} on={step.who.includes(c)} label={c} may={may} onClick={() => toggle(c)} />)}
+        </div>
+        {msg('who') && <ErrorText msg={msg('who')!} />}
+      </div>
+      <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap' }}>
+        <div>
+          <Label>Wo</Label>
+          <div style={{ display: 'flex', gap: 6 }}>
+            {WHERE_ORDER.map((w) => <Pick key={w} on={step.where === w} label={TEMPLATE_WORDS.where[w]} may={may}
+              onClick={() => onChange({ ...step, where: w })} />)}
+          </div>
+        </div>
+        <div>
+          <Label missing={step.sometimes === null}>Immer oder manchmal?</Label>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <Pick on={step.sometimes === false} label={TEMPLATE_WORDS.sometimes.false} may={may}
+              onClick={() => onChange({ ...step, sometimes: false })} tip="Jedes Stück durchläuft diesen Schritt." />
+            <Pick on={step.sometimes === true} label={TEMPLATE_WORDS.sometimes.true} may={may}
+              onClick={() => onChange({ ...step, sometimes: true })} tip="In der Halle gibt es «Nicht nötig» mit Grund." />
+          </div>
+          {msg('sometimes') && <ErrorText msg={msg('sometimes')!} />}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * ►►► **Die Schritte einer Vorlage** (Zielbild 5.2, R28; E10a) – der Reihe nach, je Schritt Was, Anleitung,
+ * Fähigkeiten (eine genügt), Ort und «immer oder manchmal» (Pflicht, ohne Vorbelegung). Die Prüfung macht der
+ * Server beim Freigeben (T1); sein Satz steht am Feld (`content.steps.{i}.…`). ◄◄◄
+ */
+export function StepsEditor({ steps, onChange, may, error }: {
+  steps: StepForm[]; onChange: (s: StepForm[]) => void; may: boolean;
+  error: { field: string | null; msg: string | null };
+}) {
+  const set = (i: number, s: StepForm) => onChange(steps.map((x, j) => (j === i ? s : x)));
+  const move = (from: number, to: number) => {
+    const next = [...steps];
+    const [s] = next.splice(from, 1);
+    next.splice(to, 0, s);
+    onChange(next);
+  };
+  return (
+    <div>
+      <Label>Schritte</Label>
+      {steps.length === 0 && <p style={{ fontSize: 13, color: 'var(--fg-3)', margin: '0 0 8px' }}>
+        Ohne Schritte läuft ein Auftrag von Start bis Schluss.</p>}
+      {steps.map((s, i) => (
+        <StepEditor key={i} i={i} step={s} count={steps.length} may={may} onChange={(x) => set(i, x)}
+          onMove={(to) => move(i, to)} onRemove={() => onChange(steps.filter((_, j) => j !== i))} error={error} />
+      ))}
+      {may && (
+        <button type="button" className="erp-actbtn erp-actbtn-neutral" style={{ marginTop: 8 }}
+          onClick={() => onChange([...steps, emptyStep()])}>
+          <Plus size={14} aria-hidden /> Schritt
+        </button>
+      )}
+    </div>
+  );
+}

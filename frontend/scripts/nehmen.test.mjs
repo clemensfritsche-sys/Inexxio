@@ -1,0 +1,41 @@
+/**
+ * ►►► **«Nehmen» steht nur am Datensatz** (Zielbild R78, E10a). ◄◄◄
+ *
+ * Eine Aufgabe nimmt man dort, wo sie zu tun ist – am roten Zeichen der Stelle (`detail-frame.TodoChip`
+ * → `TakeTask`). Der Feed und «Jetzt» zeigen nur, öffnen den Datensatz; nehmen kann man dort nicht.
+ * Darum ruft genau EINE Datei `api.takeTask` (detail-frame), und `TakeTask` steht nie im Feed oder in «Jetzt».
+ *
+ *     node --test scripts/nehmen.test.mjs
+ */
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { calls, files, jsx, parse } from './lib/source.mjs';
+
+const HOME = 'components/erp/detail-frame.tsx';
+const NEVER = ['components/erp/feed-panel.tsx', 'components/erp/now.tsx'];
+
+/** Wo gegen die Regel genommen wird: Aufrufe von `takeTask` ausserhalb von HOME, `TakeTask` in NEVER. */
+function offenders(name, sf) {
+  const out = [];
+  if (name !== HOME && calls(sf, (s) => s === 'takeTask' || s.endsWith('.takeTask')).length) out.push(`${name}: api.takeTask`);
+  if (NEVER.includes(name) && jsx(sf, 'TakeTask').length) out.push(`${name}: <TakeTask>`);
+  return out;
+}
+
+test('R78: nur der Datensatz nimmt eine Aufgabe', () => {
+  const bad = files('.').filter((f) => /\.tsx?$/.test(f) && !f.startsWith('types/'))
+    .flatMap((f) => offenders(f, parse(f)));
+  assert.deepEqual(bad, []);
+});
+
+test('R78 Gegenprobe: ein «Nehmen» im Feed oder in «Jetzt» schlägt an', () => {
+  const sample = parse('export const X = () => <TakeTask taskKey="a" />; api.takeTask("a");', { text: true });
+  assert.equal(offenders('components/erp/now.tsx', sample).length, 2);
+  assert.equal(offenders('components/erp/feed-panel.tsx', sample).length, 2);
+  assert.equal(offenders(HOME, sample).length, 0);
+});
+
+test('R78: der Datensatz nimmt wirklich (der Wächter sieht den einen Aufruf)', () => {
+  assert.equal(calls(parse(HOME), (s) => s.endsWith('.takeTask')).length, 1);
+});

@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { HANDGRIFF_TAKEN } from '@/lib/feed';
-import { Haltung } from '@/components/erp/haltung';
+import { Now } from '@/components/erp/now';
 import type { Row } from '@/lib/use-feed-lists';
 import { ErpNavContext } from '@/components/erp/obj-id';
 import { ErrorBoundary } from '@/components/erp/error-boundary';
@@ -135,7 +135,7 @@ export function DetailPane({ show, creating, sel, activeRow, seeds, isAdmin, me,
         {!hasDetail && sel && <DetailSkeleton />}
         {!hasDetail && !sel && (
           <div className="flex-1 flex flex-col items-center justify-center bg-bg-2 overflow-y-auto px-8 py-9">
-            <Haltung />
+            <Now />
           </div>
         )}
       </ErrorBoundary>

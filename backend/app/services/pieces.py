@@ -387,16 +387,20 @@ def _incoming_problem(content: dict[str, Any], inc: Incoming) -> Optional[tuple[
     return None
 
 
-def receive(db: Session, actor: UserProfile, found: Article, inc: Incoming) -> list[Piece]:
-    """►►► **Stücke entstehen** – die EINE Schreibstelle (auch für den Start einer Vorlage, E10). ◄◄◄"""
-    if inc.origin not in dp.ORIGINS:
+def receive(db: Session, actor: UserProfile, found: Article, inc: Incoming, *, made: bool = False) -> list[Piece]:
+    """►►► **Stücke entstehen** – die EINE Schreibstelle, auch für den Start einer Vorlage (E10a: ``made`` – im
+    Auftrag entstanden, ohne Partei; nur der Auftrag ruft so, nie ein Eingang). ◄◄◄"""
+    if made and inc.origin == dp.MADE:
+        pass
+    elif inc.origin not in dp.ORIGINS:
         raise Invalid(f"Woher? {', '.join(dp.ORIGINS.values())}.", field="origin")
     count, content = _count(inc.count), _content(inc.content)
     version = _version_for(db, found, inc.n)
     vc = dict(version.content or {})
     operator = sites.find_operator(db) if inc.company is None else None
     firm = sites.require_own(db, inc.company if inc.company is not None else (operator.object_id if operator else None))
-    party = _party(db, inc.party, inc.origin != "found", "Lieferanten" if inc.origin == "supplier" else "Kunden")
+    party = None if made else _party(db, inc.party, inc.origin != "found",
+                                     "Lieferanten" if inc.origin == "supplier" else "Kunden")
     lot = str(inc.lot or "").strip() or None
     if lot is not None and len(lot) > LOT_MAX:
         raise Invalid(f"«Los / Charge-Nr.» hat höchstens {LOT_MAX} Zeichen.", field="lot")
@@ -412,7 +416,7 @@ def receive(db: Session, actor: UserProfile, found: Article, inc: Incoming) -> l
     holder = _target(db, inc.holder) if inc.holder is not None else dp.Holder(firm.object_id, "organization", own=True)
     if inc.certificate is not None:
         documents.by_object_id(db, inc.certificate)
-    made = []
+    out = []
     for oid in objects.next_object_ids(db, count, "piece"):
         p = Piece(object_id=oid, article_object_id=found.object_id, version_n=version.n, content=content, lot=lot,
                   origin=inc.origin, company_object_id=firm.object_id, party_object_id=party,
@@ -423,9 +427,9 @@ def receive(db: Session, actor: UserProfile, found: Article, inc: Incoming) -> l
         if inc.certificate is not None:
             documents.set_field(db, document_object_id=inc.certificate, object_id=oid, part=None,
                                 field=CERTIFICATE_FIELD)
-        made.append(p)
+        out.append(p)
     db.flush()
-    return made
+    return out
 
 
 # ─── Ort (R13) ──────────────────────────────────────────────────────────────────────────────────────

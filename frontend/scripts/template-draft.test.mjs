@@ -27,6 +27,17 @@ test('Name, Verrechnung und Anteil zählen je für sich', () => {
 test('der Anteil zählt nur bei der Anzahlung und geht nur dann mit', () => {
   const t = { name: 'A', draft: { billing: 'offer' } };
   assert.equal(dirtyOf(t, { ...formOf(t), percent: '40' }), false);
-  assert.deepEqual(contentOf(t, { ...formOf(t), percent: '40' }), { billing: 'offer' });
+  assert.deepEqual(contentOf(t, { ...formOf(t), percent: '40' }), { billing: 'offer', start: { pieces: 'none' }, steps: [] });
   assert.deepEqual(contentOf(T, { ...formOf(T), percent: '40' }).deposit_percent, 40);
+});
+
+test('Start und Schritte zählen; Leerraum am Rand eines Schritts nicht (E10a)', () => {
+  const step = { what: 'Demontieren', text: '', who: ['Bauen'], where: 'here', sometimes: false, documents: [] };
+  const t = { name: 'A', draft: { start: { pieces: 'existing' }, billing: 'none', steps: [step] } };
+  assert.equal(dirtyOf(t, formOf(t)), false);
+  assert.equal(dirtyOf(t, { ...formOf(t), start: 'new' }), true);
+  assert.equal(dirtyOf(t, { ...formOf(t), steps: [{ ...step, what: ' Demontieren ' }] }), false);
+  assert.equal(dirtyOf(t, { ...formOf(t), steps: [{ ...step, sometimes: true }] }), true);
+  assert.equal(dirtyOf(t, { ...formOf(t), steps: [] }), true);
+  assert.deepEqual(contentOf(t, { ...formOf(t), steps: [{ ...step, what: ' X ' }] }).steps[0].what, 'X');
 });

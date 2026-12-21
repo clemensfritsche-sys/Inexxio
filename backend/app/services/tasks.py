@@ -43,8 +43,8 @@ class Task:
     object_id: int
     #: Die Stelle im Datensatz (``data-todo``): ein Abschnitt oder ``step:<id>``.
     part: str
-    #: Die nötige Kompetenz – ``None``: keine.
-    competence: Optional[str]
+    #: Die nötige Kompetenz – ``None``: keine; mehrere (ein Schritt, «Wer kann das?»): eine davon genügt.
+    competence: Optional[str | tuple[str, ...]]
     #: Das Datum (§5): seit wann es zu tun ist.
     since: datetime
     #: Nur diese Person (Objektnummer) – die eigene Zeiterfassung, die eigenen Angaben.
@@ -331,7 +331,10 @@ def may(person: UserProfile, task: Task) -> bool:
         return person.object_id == task.only
     if not policy.may(person, task.rule):
         return False
-    return task.competence is None or task.competence in (person.competences or [])
+    if task.competence is None:
+        return True
+    wanted = (task.competence,) if isinstance(task.competence, str) else task.competence
+    return any(c in (person.competences or []) for c in wanted)
 
 
 def _order(tasks: Iterable[Task]) -> list[Task]:
@@ -392,6 +395,27 @@ def take(db: Session, actor: UserProfile, key: str) -> None:
         point.rollback()
         raise taken from None
     point.commit()
+    _took(db, actor, key, task.object_id)
+
+
+def _took(db: Session, actor: UserProfile, key: Optional[str], object_id: Optional[int]) -> None:
+    """►► **Jedes «Nehmen» und «Loslassen» mit Zeitpunkt** (``task_takes``, R50) – daraus sind die Stunden je
+    Aufgabe abgeleitet (``task_time``); die Stempel bleiben unberührt. ◄◄"""
+    from ..models import TaskTake
+    db.add(TaskTake(person_object_id=actor.object_id, task_key=key, object_id=object_id, at=clock.utcnow()))
+    db.flush()
+
+
+def let_go(db: Session, actor: UserProfile) -> None:
+    """►► **Loslassen** – ich bin an keiner Aufgabe mehr; die Zeit läuft auf nichts. ◄◄ Ohne genommene Aufgabe
+    geschieht nichts."""
+    locks.xact(db, locks.TASKS)
+    row = db.get(TaskFocus, actor.object_id)
+    if row is None or row.task_key is None:
+        return
+    row.task_key, row.since = None, clock.utcnow()
+    db.flush()
+    _took(db, actor, None, None)
 
 
 # ─── Was man sieht ─────────────────────────────────────────────────────────────────────

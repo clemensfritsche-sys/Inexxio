@@ -65,7 +65,9 @@ APPEND_ONLY = ("time_entries", "time_contracts", "staff_facts", "pay_rates", "wa
                # Neubau E8: die Bestätigung einer Artikel-Fassung durch die zweite Person (R22, T9)
                "version_confirmations",
                # Neubau E9: das Stück, sein Ort, seine Sperre (R6, R7, R13) – Tatsachen, nie geändert
-               "pieces", "piece_moves", "piece_marks")
+               "pieces", "piece_moves", "piece_marks",
+               # Neubau E10a: was an einem Schritt geschah (R29, R36) und jedes «Nehmen» (R50)
+               "step_facts", "task_takes")
 
 
 def append_only_sql() -> str:
@@ -161,6 +163,9 @@ OBJECT: dict[str, str | None] = {
     "piece_moves": "SELECT object_id FROM pieces WHERE id = ($1->>'piece_id')::bigint",
     "piece_marks": "SELECT object_id FROM pieces WHERE id = ($1->>'piece_id')::bigint",
     "order_pieces": "SELECT object_id FROM pieces WHERE id = ($1->>'piece_id')::bigint",
+    # Neubau E10a (Migration 235): der Schritt steht am Auftrag, das «Nehmen» an der Person.
+    "step_facts": "SELECT object_id FROM orders WHERE id = ($1->>'order_id')::bigint",
+    "task_takes": _own("person_object_id"),
     # Der Beleg hängt an seinem Ort: am Auftrag, sonst an der Gesellschaft (R58).
     "vouchers": ("SELECT COALESCE((SELECT object_id FROM orders WHERE id = ($1->>'order_id')::bigint), "
                  "($1->>'company_object_id')::bigint)"),
@@ -247,6 +252,8 @@ TABLE_WORDS: dict[str, str] = {
     "piece_moves": "Ort eines Stücks",
     "piece_marks": "Sperre eines Stücks",
     "order_pieces": "Stück im Auftrag",
+    "step_facts": "Schritt",
+    "task_takes": "Aufgabe genommen",
     "vouchers": "Beleg",
     "voucher_lines": "Position",
     "money_events": "Geldereignis",

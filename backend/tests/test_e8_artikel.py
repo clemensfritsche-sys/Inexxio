@@ -34,7 +34,7 @@ def second(make_person):
 
 
 @pytest.fixture
-def konsole(db, builder):
+def konsole(db, builder, own_company):
     return articles.create(db, builder, "Konsole Heckkran")
 
 
