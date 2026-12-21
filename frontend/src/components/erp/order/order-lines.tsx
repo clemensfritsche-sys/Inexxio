@@ -13,6 +13,8 @@ import {
 } from '@/lib/vocab';
 import { Label, Segmented } from '@/components/erp/controls';
 import { SearchSelect } from '@/components/erp/search-select';
+import { ObjectSelect } from '@/components/erp/object-select';
+import { findPiece } from '@/components/erp/piece/piece-ui';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { Amount } from '@/components/erp/ui/ledger';
 import { Field } from '@/components/form/field';
@@ -28,6 +30,8 @@ interface LineForm {
   tax_code: string; zero_reason: ZeroReason | '';
   /** Die Zollangaben einer Ware mit Ausfuhr (E5b-2): Zolltarifnummer, Ursprung (ISO-2), Zollwert je Einheit. */
   hs_code: string; origin: string; customs_value: string;
+  /** Die Garantieverlängerung (E10b): das Stück in diesem Auftrag und um wie viele Monate – beides oder keins. */
+  warranty: boolean; warranty_piece: number | null; warranty_months: string;
 }
 
 /** Eine Abweisung des Servers und ihr Feld (`ApiError.field`) – sie steht dort, nicht oben. */
@@ -36,7 +40,7 @@ type Refusal = { field: string | null; msg: string } | null;
 /** Die Einheiten in der Reihenfolge des Servers – die erste («Stk») ist der Vorschlag. */
 const UNITS = Object.keys(MONEY_UNITS) as MoneyUnit[];
 
-const EMPTY: LineForm = { kind: 'work', work_place: '', text: '', quantity: '1', unit: UNITS[0], price: '', tax_code: '', zero_reason: '', hs_code: '', origin: '', customs_value: '' };
+const EMPTY: LineForm = { kind: 'work', work_place: '', text: '', quantity: '1', unit: UNITS[0], price: '', tax_code: '', zero_reason: '', hs_code: '', origin: '', customs_value: '', warranty: false, warranty_piece: null, warranty_months: '' };
 
 const formOf = (l: MoneyLine): LineForm => ({
   kind: lookup(MONEY_LINE_KINDS, l.kind) ? l.kind as MoneyLineKind : 'work', text: l.text,
@@ -44,6 +48,8 @@ const formOf = (l: MoneyLine): LineForm => ({
   quantity: l.quantity, unit: lookup(MONEY_UNITS, l.unit) ? l.unit as MoneyUnit : UNITS[0], price: l.price, tax_code: l.tax_code,
   zero_reason: l.zero_reason && lookup(ZERO_REASONS, l.zero_reason) ? l.zero_reason as ZeroReason : '',
   hs_code: l.hs_code ?? '', origin: l.origin ?? '', customs_value: l.customs_value ?? '',
+  warranty: l.warranty_piece != null, warranty_piece: l.warranty_piece ?? null,
+  warranty_months: l.warranty_months != null ? String(l.warranty_months) : '',
 });
 
 /** Fragt eine Ware nach Zollangaben? Nur mit Ausfuhr – der Code, den der Server einer Ware hier gibt, ist
@@ -74,6 +80,9 @@ function bodyOf(f: LineForm, money: OrderMoney) {
     price: f.price.trim(), tax_code: codes.includes(f.tax_code) ? f.tax_code : null,
     zero_reason: isZero(f.price) && f.zero_reason ? f.zero_reason : null,
     // Leer ("") löscht am Server; an einer Arbeit gehen keine Zollangaben mit.
+    // Die Garantieverlängerung: beides oder nichts (null nimmt sie weg); geprüft wird am Server.
+    warranty_piece: f.warranty ? f.warranty_piece : null,
+    warranty_months: f.warranty && f.warranty_months.trim() ? Number(f.warranty_months.trim()) : null,
     ...(f.kind === 'goods' ? { hs_code: f.hs_code.trim(), origin: f.origin, customs_value: isZero(f.price) ? f.customs_value.trim() : '' }
       : {}),
   };
@@ -139,8 +148,42 @@ function LineFields({ form, set, money, refusal, onEnter }: {
           {at('zero_reason') && <ErrorText msg={at('zero_reason')!} />}
         </div>
       )}
+      <WarrantyFields form={form} set={set} at={at} onEnter={onEnter} />
       {asksCustoms(form, money) && <CustomsFields form={form} set={set} money={money} at={at} onEnter={onEnter} />}
       {refusal && !refusal.field && <ErrorText msg={refusal.msg} />}
+    </div>
+  );
+}
+
+const EXTENSION_TIP = 'Verkauft eine längere Garantie für ein Stück, das in diesem Auftrag steckt und uns gehört – '
+  + 'nur an Kunden in der Schweiz und in Liechtenstein, immer mit 8.1 %. Gilt ab dem Ende der Garantie des Stücks.';
+
+/** **Garantieverlängerung** (E10b) – zugeklappt ein Link; offen das Stück und die Monate. Der Satz des Servers
+ *  steht am Feld (`warranty_piece` · `warranty_months`). */
+function WarrantyFields({ form, set, at, onEnter }: {
+  form: LineForm; set: (p: Partial<LineForm>) => void; at: (f: string) => string | null; onEnter?: () => void;
+}) {
+  if (!form.warranty) {
+    return (
+      <button type="button" className="erp-linkbtn" style={{ alignSelf: 'flex-start' }} data-tip={EXTENSION_TIP}
+        onClick={() => set({ warranty: true })}>Garantieverlängerung</button>
+    );
+  }
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+        <Label>Garantieverlängerung</Label>
+        <button type="button" className="erp-linkbtn" onClick={() => set({ warranty: false, warranty_piece: null, warranty_months: '' })}>
+          entfernen
+        </button>
+      </div>
+      <ObjectSelect label="Für das Stück" value={form.warranty_piece} onChange={(warranty_piece) => set({ warranty_piece })}
+        find={findPiece} kind="object" placeholder="Nummer des Stücks oder scannen" scanLabel="Stück" />
+      {at('warranty_piece') && <ErrorText msg={at('warranty_piece')!} />}
+      <Field name="warranty_months" label="Um Monate" value={form.warranty_months}
+        onChange={(warranty_months) => set({ warranty_months })} decimals={0} required placeholder="24"
+        error={at('warranty_months')} onEnter={onEnter} />
+      <Quiet>{EXTENSION_TIP}</Quiet>
     </div>
   );
 }
@@ -315,12 +358,13 @@ function LineRow({ line: l, currency, rates, onOpen }: {
   line: MoneyLine; currency: string; rates: boolean; onOpen?: () => void;
 }) {
   const zero = l.zero_reason ? `${SEP}${lookup(ZERO_REASONS, l.zero_reason) ?? l.zero_reason}` : '';
+  const extension = l.warranty_piece != null ? `${SEP}Garantie + ${l.warranty_months} Monate${SEP}Stück ${l.warranty_piece}` : '';
   const customs = l.customs ? [l.hs_code && `Zolltarif ${l.hs_code}`, l.origin && `Ursprung ${l.origin}`].filter(Boolean).map((x) => `${SEP}${x}`).join('') : '';
   const body = (
     <>
       <span className="erp-line-text">
         <span style={{ color: 'var(--fg-3)', marginRight: 8 }} className="ix-tnum">{l.pos}</span>{l.text || <Quiet>ohne Bezeichnung</Quiet>}
-        <span className="erp-line-meta ix-tnum">{l.quantity} {l.unit} × {formatAmount(l.price)}{rates ? `${SEP}${l.tax_word}` : ''}{zero}{customs}</span>
+        <span className="erp-line-meta ix-tnum">{l.quantity} {l.unit} × {formatAmount(l.price)}{rates ? `${SEP}${l.tax_word}` : ''}{zero}{extension}{customs}</span>
         {l.problem && <span className="erp-line-problem"><TriangleAlert size={12} aria-hidden /> {l.problem}</span>}
       </span>
       <Amount value={l.net} currency={currency} />

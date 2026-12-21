@@ -68,6 +68,10 @@ class ChangeIn(BaseModel):
         "`use_up_until` spätestens bis zu diesem Tag), blocked = gesperrt."))
     use_up_until: Optional[date] = Field(None, description=(
         "Bei use_up freiwillig: spätestens bis zu diesem Tag (JJJJ-MM-TT, ab heute); leer = bis kein Stück mehr da ist."))
+    use_up_order: Optional[int] = Field(None, ge=100_000_001, le=999_999_999, description=(
+        "Bei use_up freiwillig: die Objektnummer eines laufenden Auftrags – die Vorfassung gilt, bis er fertig ist "
+        "(jeder Schritt jedes Stücks erledigt oder nicht nötig), dann «aufgebraucht». Mit `use_up_until` endet sie, "
+        "was zuerst kommt."))
 
 
 class ArticleVersionIn(ChangeIn):
@@ -105,6 +109,7 @@ class ArticleVersionOut(BaseModel):
     content: dict[str, Any] = Field(description="Der eingefrorene Inhalt, ab der zweiten mit `change`.")
     state: str = Field(description="gültig, wartet, aufbrauchen, gesperrt, nie gültig – " + _words(art.STATES))
     until: Optional[date] = Field(None, description="Bei aufbrauchen: spätestens bis zu diesem Tag; leer = bis kein Stück mehr da ist.")
+    until_order: Optional[int] = Field(None, description="Bei aufbrauchen: bis dieser Auftrag fertig ist (Objektnummer).")
     onshape: Optional[str] = Field(None, description=(
         "Was mit der Nummer in Onshape geschah: written = geschrieben, failed = nicht geschrieben (Grund in "
         "`onshape_note`), leer = kein Teil aus Onshape oder noch unterwegs."))

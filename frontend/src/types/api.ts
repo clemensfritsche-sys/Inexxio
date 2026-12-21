@@ -3621,7 +3621,7 @@ export interface paths {
         };
         /**
          * Time Orders
-         * @description Stunden einer Person in einem Monat je Auftrag (aus «Nehmen» abgeleitet) – nur sie selbst und der Admin.
+         * @description Stunden einer Person in einem Monat oder Jahr je Auftrag (aus «Nehmen» abgeleitet) – nur sie selbst und der Admin.
          */
         get: operations["time_orders_api_v1_erp_time__object_id__orders_get"];
         put?: never;
@@ -4903,6 +4903,11 @@ export interface components {
              */
             use_up_until?: string | null;
             /**
+             * Use Up Order
+             * @description Bei use_up freiwillig: die Objektnummer eines laufenden Auftrags – die Vorfassung gilt, bis er fertig ist (jeder Schritt jedes Stücks erledigt oder nicht nötig), dann «aufgebraucht». Mit `use_up_until` endet sie, was zuerst kommt.
+             */
+            use_up_order?: number | null;
+            /**
              * Content
              * @description Der Inhalt der Fassung als Objekt mit genau diesen Teilen: unit (Einheit: Stk, h, m, m², m³, kg, l, km, Pauschal; Vorgabe Stk), trace (Rückverfolgung: single = Einzeln, lot = Los, none = Ohne – Pflichtwahl ohne Vorbelegung), safety (sicherheitsrelevant: true oder false – Pflichtwahl ohne Vorbelegung), asset (Betriebsmittel: true = wir nutzen oder vermieten es selbst, nie verkauft, nie verbraucht; Vorgabe false), maturity (Reifegrad: sample = Muster, series = Serie – Pflichtwahl ohne Vorbelegung), spec (die Spezifikation als Liste von Merkmalen, je Merkmal ein kurzer Text bis 120 Zeichen, höchstens 40, keines doppelt – z. B. ["S355", "verzinkt", "Blech 5 mm"]; nie ein Text mit Kommas), hs_code (Zolltarifnummer, 6 bis 8 Ziffern, z. B. 8431.49), origin (Ursprungsland ISO-2, z. B. CH), onshape (das Teil in Onshape: url, version, part – dazu document, version_name, part_name zum Lesen), step (Objektnummer des STEP-Abzugs, ein Dokument – Pflicht, sobald onshape steht; «STEP holen» legt ihn an). Beispiel: {"unit": "Stk", "trace": "single", "safety": true, "asset": false, "maturity": "series", "spec": ["S355", "verzinkt"]}.
              */
@@ -5114,6 +5119,11 @@ export interface components {
              */
             use_up_until?: string | null;
             /**
+             * Use Up Order
+             * @description Bei use_up freiwillig: die Objektnummer eines laufenden Auftrags – die Vorfassung gilt, bis er fertig ist (jeder Schritt jedes Stücks erledigt oder nicht nötig), dann «aufgebraucht». Mit `use_up_until` endet sie, was zuerst kommt.
+             */
+            use_up_order?: number | null;
+            /**
              * Content
              * @description Der Inhalt der Fassung als Objekt mit genau diesen Teilen: unit (Einheit: Stk, h, m, m², m³, kg, l, km, Pauschal; Vorgabe Stk), trace (Rückverfolgung: single = Einzeln, lot = Los, none = Ohne – Pflichtwahl ohne Vorbelegung), safety (sicherheitsrelevant: true oder false – Pflichtwahl ohne Vorbelegung), asset (Betriebsmittel: true = wir nutzen oder vermieten es selbst, nie verkauft, nie verbraucht; Vorgabe false), maturity (Reifegrad: sample = Muster, series = Serie – Pflichtwahl ohne Vorbelegung), spec (die Spezifikation als Liste von Merkmalen, je Merkmal ein kurzer Text bis 120 Zeichen, höchstens 40, keines doppelt – z. B. ["S355", "verzinkt", "Blech 5 mm"]; nie ein Text mit Kommas), hs_code (Zolltarifnummer, 6 bis 8 Ziffern, z. B. 8431.49), origin (Ursprungsland ISO-2, z. B. CH), onshape (das Teil in Onshape: url, version, part – dazu document, version_name, part_name zum Lesen), step (Objektnummer des STEP-Abzugs, ein Dokument – Pflicht, sobald onshape steht; «STEP holen» legt ihn an). Beispiel: {"unit": "Stk", "trace": "single", "safety": true, "asset": false, "maturity": "series", "spec": ["S355", "verzinkt"]}.
              */
@@ -5178,6 +5188,11 @@ export interface components {
              * @description Bei aufbrauchen: spätestens bis zu diesem Tag; leer = bis kein Stück mehr da ist.
              */
             until?: string | null;
+            /**
+             * Until Order
+             * @description Bei aufbrauchen: bis dieser Auftrag fertig ist (Objektnummer).
+             */
+            until_order?: number | null;
             /**
              * Onshape
              * @description Was mit der Nummer in Onshape geschah: written = geschrieben, failed = nicht geschrieben (Grund in `onshape_note`), leer = kein Teil aus Onshape oder noch unterwegs.
@@ -8333,6 +8348,16 @@ export interface components {
              * @description Nur an einer Ware mit Ausfuhr und Preis 0: der Wert je Einheit für den Zoll in der Währung des Belegs, zwei Nachkommastellen («150.00»). Leer = keiner; bei Preis 0 Pflicht für das Papier.
              */
             customs_value?: string | null;
+            /**
+             * Warranty Piece
+             * @description E10b, nur bei einer Garantieverlängerung: die Objektnummer des Stücks, dessen Garantie diese Position verlängert – es steckt in diesem Auftrag und gehört uns; zusammen mit `warranty_months`. Nur an Kunden in CH und LI, Steuercode Normalsatz.
+             */
+            warranty_piece?: number | null;
+            /**
+             * Warranty Months
+             * @description E10b, nur bei einer Garantieverlängerung: um wie viele Monate (1–120), zusammen mit `warranty_piece`.
+             */
+            warranty_months?: number | null;
         };
         /**
          * LineLeftOut
@@ -8397,7 +8422,7 @@ export interface components {
             problem?: string | null;
             /**
              * Problem Field
-             * @description Das Feld zum Satz, wo es eines gibt (`hs_code`, `origin`, `customs_value` – E5b-2); sonst leer.
+             * @description Das Feld zum Satz, wo es eines gibt (`hs_code`, `origin`, `customs_value` – E5b-2; `warranty_piece`, `warranty_months`, `tax_code` – E10b); sonst leer.
              */
             problem_field?: string | null;
             /**
@@ -8421,6 +8446,16 @@ export interface components {
              * @description Der Zollwert je Einheit (nur bei Preis 0).
              */
             customs_value?: string | null;
+            /**
+             * Warranty Piece
+             * @description Garantieverlängerung (E10b): das Stück.
+             */
+            warranty_piece?: number | null;
+            /**
+             * Warranty Months
+             * @description Garantieverlängerung (E10b): um wie viele Monate.
+             */
+            warranty_months?: number | null;
         };
         /**
          * LinePatch
@@ -8482,6 +8517,16 @@ export interface components {
              * @description Nur an einer Ware mit Ausfuhr und Preis 0: der Wert je Einheit für den Zoll in der Währung des Belegs, zwei Nachkommastellen («150.00»). Leer = keiner; bei Preis 0 Pflicht für das Papier. Leer ("") löscht.
              */
             customs_value?: string | null;
+            /**
+             * Warranty Piece
+             * @description E10b, nur bei einer Garantieverlängerung: die Objektnummer des Stücks, dessen Garantie diese Position verlängert – es steckt in diesem Auftrag und gehört uns; zusammen mit `warranty_months`. Nur an Kunden in CH und LI, Steuercode Normalsatz. null nimmt die Verlängerung weg.
+             */
+            warranty_piece?: number | null;
+            /**
+             * Warranty Months
+             * @description E10b, nur bei einer Garantieverlängerung: um wie viele Monate (1–120), zusammen mit `warranty_piece`. null nimmt sie weg.
+             */
+            warranty_months?: number | null;
         };
         /**
          * LogRow
@@ -19390,7 +19435,10 @@ export interface operations {
     time_orders_api_v1_erp_time__object_id__orders_get: {
         parameters: {
             query?: {
+                /** @description Ein Monat, JJJJ-MM. */
                 month?: string | null;
+                /** @description Statt des Monats ein ganzes Jahr (JJJJ) – die Jahresauswertung; nie beides. */
+                year?: number | null;
             };
             header?: never;
             path: {

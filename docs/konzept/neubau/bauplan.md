@@ -457,6 +457,10 @@ geht über die guten Stücke.
    Befund und der Schluss hält.
 5. «Verkauf ab Lager» im «+» in einem Zug (Schrauben am Schalter).
 
+**Dazu aus E10b verschoben (Inhaber 21.12.2026, Änderungsakte U41):** das Lieferdatum am Stück, «Garantie bis» (mit
+einer verkauften Verlängerung), der Garantiefall an der Position (Preis 0 «Garantie» → Ursprungs-Stück, Frist geprüft,
+sonst Kulanz), die Verlängerung auch separat und die Jahresauswertung der Garantiefälle.
+
 **Umfang:** `finish` je Stück, Eigentum aus dem Beleg (R15 vollständig), Lieferpositionen aus Stücken, Papiere
 Lieferschein, Prüfprotokoll und Konformitätserklärung (A4, Dokument), «gültig bis» als Angabe eines Dokuments
 (Fähigkeit mit Nachweis), Fassungsprüfung beim Scan, Prüfpunkt verlangt Papier im Schluss (R48; «wesentliche Veränderung?» nur als Prüfpunkt in

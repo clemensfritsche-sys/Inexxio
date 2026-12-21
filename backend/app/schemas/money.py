@@ -45,6 +45,10 @@ _HS_HELP = (f"Nur an einer Ware mit Ausfuhr (Code `export`): die Zolltarifnummer
             "keine; ohne sie hält das Papier (Rechnung, Proforma-Rechnung).")
 _ORIGIN_HELP = ("Nur an einer Ware mit Ausfuhr: das Ursprungsland, wo die Ware hergestellt ist – ISO-2 in "
                 "Grossbuchstaben (CH, DE, AT, IT, FR …). Keine Vorbelegung: ohne Ursprung hält das Papier.")
+_WARRANTY_PIECE_HELP = ("E10b, nur bei einer Garantieverlängerung: die Objektnummer des Stücks, dessen Garantie "
+                        "diese Position verlängert – es steckt in diesem Auftrag und gehört uns; zusammen mit "
+                        "`warranty_months`. Nur an Kunden in CH und LI, Steuercode Normalsatz.")
+_WARRANTY_MONTHS_HELP = "E10b, nur bei einer Garantieverlängerung: um wie viele Monate (1–120), zusammen mit `warranty_piece`."
 _CUSTOMS_HELP = ("Nur an einer Ware mit Ausfuhr und Preis 0: der Wert je Einheit für den Zoll in der Währung des "
                  "Belegs, zwei Nachkommastellen («150.00»). Leer = keiner; bei Preis 0 Pflicht für das Papier.")
 
@@ -68,6 +72,8 @@ class LineIn(BaseModel):
     hs_code: Optional[str] = Field(None, max_length=20, description=_HS_HELP)
     origin: Optional[str] = Field(None, max_length=2, description=_ORIGIN_HELP)
     customs_value: Optional[str] = Field(None, max_length=20, description=_CUSTOMS_HELP)
+    warranty_piece: Optional[int] = Field(None, ge=100_000_001, le=999_999_999, description=_WARRANTY_PIECE_HELP)
+    warranty_months: Optional[int] = Field(None, ge=1, le=120, description=_WARRANTY_MONTHS_HELP)
 
 
 class LinePatch(BaseModel):
@@ -88,6 +94,9 @@ class LinePatch(BaseModel):
     hs_code: Optional[str] = Field(None, max_length=20, description=_HS_HELP + " Leer (\"\") löscht.")
     origin: Optional[str] = Field(None, max_length=2, description=_ORIGIN_HELP + " Leer (\"\") löscht.")
     customs_value: Optional[str] = Field(None, max_length=20, description=_CUSTOMS_HELP + " Leer (\"\") löscht.")
+    warranty_piece: Optional[int] = Field(None, ge=100_000_001, le=999_999_999,
+                                          description=_WARRANTY_PIECE_HELP + " null nimmt die Verlängerung weg.")
+    warranty_months: Optional[int] = Field(None, ge=1, le=120, description=_WARRANTY_MONTHS_HELP + " null nimmt sie weg.")
 
 
 class AbroadIn(BaseModel):
@@ -520,11 +529,13 @@ class LineOut(BaseModel):
     #: Der Satz, der an der Position hält (Preis 0 ohne Grund, Code passt nicht, Zollangaben fehlen) – sonst leer.
     problem: Optional[str] = None
     problem_field: Optional[str] = Field(None, description="Das Feld zum Satz, wo es eines gibt (`hs_code`, "
-                                         "`origin`, `customs_value` – E5b-2); sonst leer.")
+                                         "`origin`, `customs_value` – E5b-2; `warranty_piece`, `warranty_months`, `tax_code` – E10b); sonst leer.")
     customs: bool = Field(False, description="Die Position fragt nach Zollangaben (Ware mit Ausfuhr, `export`).")
     hs_code: Optional[str] = Field(None, description="Die Zolltarifnummer, wie sie auf dem Papier steht (8426.19).")
     origin: Optional[str] = Field(None, description="Das Ursprungsland (ISO-2).")
     customs_value: Optional[str] = Field(None, description="Der Zollwert je Einheit (nur bei Preis 0).")
+    warranty_piece: Optional[int] = Field(None, description="Garantieverlängerung (E10b): das Stück.")
+    warranty_months: Optional[int] = Field(None, description="Garantieverlängerung (E10b): um wie viele Monate.")
 
 
 class SplitOut(BaseModel):

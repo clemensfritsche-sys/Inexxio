@@ -92,6 +92,29 @@ Du brauchst:
    - Erwartet: Oben das Schloss mit dem Satz; im Abschnitt «Schritte» derselbe Satz, **keine** Knöpfe «erledigen», und
      keine Aufgabe am Schritt – erst nach Zusage bzw. Anzahlung.
 
-## Was E10a nicht kann (kommt später)
-Prüfpunkte am Schritt (E11) · Garantie im Auftrag, Jahresauswertung der Stunden, «aufbrauchen ab Auftrag» (E10b) ·
-Dokumente am Schritt auswählen · offline arbeiten (gibt es nie, R57).
+## J. E10b – aufbrauchen, bis ein Auftrag fertig ist
+1. Artikel mit Fassung 1 und einem Stück; einen Auftrag mit zwei Schritten anlegen, das Stück greifen.
+2. Am Artikel Fassung 2 freigeben: «Passt das neue Teil überall?» **Ja** → «Aufbrauchen» → «Bis Auftrag fertig ist»
+   den Auftrag aus 1 wählen.
+   - Erwartet: An Fassung 1 steht «aufbrauchen | bis Auftrag … fertig ist».
+3. Im Auftrag beide Schritte erledigen.
+   - Erwartet: Fassung 1 steht jetzt als «aufgebraucht».
+4. Gegenprobe: dasselbe mit einem Auftrag, der schon fertig ist → beim Freigeben ein Satz am Feld «Auftrag … ist schon
+   fertig».
+
+## K. E10b – Stunden eines Jahres
+1. In der Zeitkarte einer Person mit Stunden auf Aufträgen den Teil «Stunden je Auftrag» öffnen, «Jahr» wählen.
+   - Erwartet: alle Aufträge des Jahres, «ohne Aufgabe» als eigene Zeile, unten «Total gestempelt».
+
+## L. E10b – Garantieverlängerung
+1. Kunde in der Schweiz, Auftrag mit einem Stück (gegriffen). Eine Position «Garantieverlängerung 24 Monate», Preis
+   z. B. 450, darunter «Garantieverlängerung» öffnen, das Stück wählen, 24 Monate.
+   - Erwartet: Steuer 8.1 %, an der Zeile «Garantie + 24 Monate | Stück …»; auf der Rechnung dieselbe Zeile.
+2. Das Stück im Auftrag loslassen.
+   - Erwartet: an der Position der Satz «… vorerst nur zusammen mit dem Stück im selben Auftrag …», die Rechnung hält.
+3. Kunde in Deutschland (auch Büsingen 78266) → derselbe Versuch wird abgewiesen mit dem Satz zur Versicherungsteuer.
+4. Ein Stück des Kunden (Herkunft «vom Kunden») → abgewiesen, es gehört nicht uns.
+
+## Was E10 nicht kann (kommt später)
+Prüfpunkte am Schritt (E11) · die Garantie im Auftrag (Lieferdatum, «Garantie bis», Garantiefall an der Position) und
+die Verlängerung separat (E13) · Dokumente am Schritt auswählen · offline arbeiten (gibt es nie, R57).

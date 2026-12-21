@@ -187,6 +187,8 @@ class Change:
     interchangeable: Optional[str] = None      # yes · no
     previous: Optional[str] = None             # use_up · blocked (nur bei yes)
     use_up_until: Optional[date] = None
+    #: «Bis Auftrag … fertig ist» (E10b, U27): die Objektnummer eines laufenden Auftrags.
+    use_up_order: Optional[int] = None
 
 
 def change_gaps(change: Change, today: date) -> list[tuple[str, str]]:
@@ -200,6 +202,8 @@ def change_gaps(change: Change, today: date) -> list[tuple[str, str]]:
         return [("previous", "Was mit der Vorfassung geschieht, fehlt: aufbrauchen oder gesperrt.")]
     if change.previous == "use_up" and change.use_up_until is not None and change.use_up_until < today:
         return [("use_up_until", "«Spätestens bis» ist schon vorbei – ein Tag ab heute, leer oder «Gesperrt».")]
+    if change.previous != "use_up" and change.use_up_order is not None:
+        return [("use_up_order", "«Bis Auftrag … fertig ist» gibt es nur beim Aufbrauchen.")]
     return []
 
 
@@ -219,7 +223,7 @@ def frozen_change(change: Change, second: bool) -> dict[str, Any]:
     """Der Wechsel, wie er in der Fassung steht (``content['change']``)."""
     return {"interchangeable": change.interchangeable, "previous": change.previous,
             "use_up_until": change.use_up_until.isoformat() if change.use_up_until else None,
-            "second": second}
+            "use_up_order": change.use_up_order, "second": second}
 
 
 def spec_of(content: dict[str, Any]) -> dict[str, Any]:
@@ -292,6 +296,7 @@ class Seen:
 class State:
     state: str                         # valid · waiting · use_up · used_up · blocked · skipped
     until: Optional[date] = None       # bei use_up
+    order: Optional[int] = None        # bei use_up: bis dieser Auftrag fertig ist (E10b)
 
 
 def _second(v: Seen) -> bool:
@@ -303,13 +308,19 @@ def counts(nr: str, v: Seen) -> bool:
     return gates.check("T9", nr, _second(v), v.confirmed) is None
 
 
+def use_up_orders(versions: Iterable[Seen]) -> set[int]:
+    """Die Aufträge, bis zu deren Schluss eine Vorfassung aufgebraucht wird – die Ableitung fragt nur nach ihnen."""
+    return {o for v in versions if (o := (v.content.get("change") or {}).get("use_up_order"))}
+
+
 def states(nr: str, versions: list[Seen], today: date,
-           free: Optional[dict[int, Any]] = None) -> dict[int, State]:
+           free: Optional[dict[int, Any]] = None, finished: Optional[set[int]] = None) -> dict[int, State]:
     """►►► **Der Zustand jeder Fassung** – abgeleitet, nie gespeichert. ◄◄◄ Gültig ist die jüngste, die keine zweite
     Person braucht oder bestätigt ist (T9). Eine ältere gültige trägt, was ihre Nachfolgerin sagt: aufbrauchen bis
     (ohne Tag, bis kein Stück mehr da ist; mit Tag spätestens bis dahin, danach gesperrt) oder gesperrt. «Kein Stück
     mehr da» heisst: kein Stück dieser Fassung ist frei bei uns (``free``: Fassung → Inhalt, E9) – dann
-    «aufgebraucht»; ohne ``free`` weiss die Ableitung nichts über Stücke. Eine, die nie galt, ist «wartet» (jünger als die gültige) oder «nie
+    «aufgebraucht»; ohne ``free`` weiss die Ableitung nichts über Stücke. Mit einem Auftrag (E10b) ebenso
+    «aufgebraucht», sobald er fertig ist (``finished``: die fertigen Aufträge unter ``use_up_orders``). Eine, die nie galt, ist «wartet» (jünger als die gültige) oder «nie
     gültig» (abgelöst, bevor jemand bestätigte)."""
     ordered = sorted(versions, key=lambda v: v.n)
     chain = [v for v in ordered if counts(f"{nr}-{v.n}", v)]
@@ -324,9 +335,11 @@ def states(nr: str, versions: list[Seen], today: date,
             nxt = chain[chain.index(v) + 1]
             ch = nxt.content.get("change") or {}
             until = date.fromisoformat(ch["use_up_until"]) if ch.get("use_up_until") else None
+            order = ch.get("use_up_order")
             if ch.get("previous") == "use_up" and (until is None or until >= today):
                 empty = free is not None and not free.get(v.n)
-                out[v.n] = State("used_up") if empty else State("use_up", until)
+                done = order is not None and order in (finished or set())
+                out[v.n] = State("used_up") if empty or done else State("use_up", until, order)
             else:
                 out[v.n] = State("blocked")
     return out

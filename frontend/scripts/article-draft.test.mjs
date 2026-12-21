@@ -37,13 +37,14 @@ test('leere Texte gehen als nichts, das Land gross', () => {
 });
 
 test('«Vorfassung» und «bis» gehen nur mit «Ja» mit', () => {
-  assert.deepEqual(changeOf({ interchangeable: 'no', previous: 'use_up', until: '2027-03-01' }),
-    { interchangeable: 'no', previous: null, use_up_until: null });
-  assert.deepEqual(changeOf({ interchangeable: 'yes', previous: 'use_up', until: '2027-03-01' }),
-    { interchangeable: 'yes', previous: 'use_up', use_up_until: '2027-03-01' });
-  assert.deepEqual(changeOf({ interchangeable: 'yes', previous: 'blocked', until: '2027-03-01' }),
-    { interchangeable: 'yes', previous: 'blocked', use_up_until: null });
-  assert.deepEqual(changeOf(NO_CHANGE), { interchangeable: null, previous: null, use_up_until: null });
+  assert.deepEqual(changeOf({ interchangeable: 'no', previous: 'use_up', until: '2027-03-01', order: 100000123 }),
+    { interchangeable: 'no', previous: null, use_up_until: null, use_up_order: null });
+  assert.deepEqual(changeOf({ interchangeable: 'yes', previous: 'use_up', until: '2027-03-01', order: 100000123 }),
+    { interchangeable: 'yes', previous: 'use_up', use_up_until: '2027-03-01', use_up_order: 100000123 });
+  assert.deepEqual(changeOf({ interchangeable: 'yes', previous: 'blocked', until: '2027-03-01', order: 100000123 }),
+    { interchangeable: 'yes', previous: 'blocked', use_up_until: null, use_up_order: null });
+  assert.deepEqual(changeOf(NO_CHANGE), { interchangeable: null, previous: null, use_up_until: null,
+    use_up_order: null });
 });
 
 test('Merkmale: Enter oder Komma macht Chips, nichts doppelt, ein alter Text wird Merkmale', () => {

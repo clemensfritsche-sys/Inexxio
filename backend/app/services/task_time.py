@@ -56,6 +56,11 @@ def month(db: Session, person: UserProfile, first: date) -> dict[Optional[int], 
     return minutes(db, person, first, nxt)
 
 
+def year(db: Session, person: UserProfile, y: int) -> dict[Optional[int], int]:
+    """Minuten je Datensatz in einem Kalenderjahr – die Jahresauswertung (R51, E10b)."""
+    return minutes(db, person, date(y, 1, 1), date(y + 1, 1, 1))
+
+
 def of_object(db: Session, object_id: int) -> dict[int, int]:
     """►► **Minuten je Person an einem Datensatz** (``person_object_id`` → Minuten) – nur wer ihn je nahm. ◄◄"""
     ids = {r[0] for r in db.query(TaskTake.person_object_id).filter(TaskTake.object_id == object_id).distinct()}
