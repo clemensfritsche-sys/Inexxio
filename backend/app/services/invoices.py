@@ -609,6 +609,10 @@ def _frozen(db: Session, doc: Document) -> Optional[str]:
     if kind == money.SUPPLIER_INVOICE:
         return (f"Die Lieferantenrechnung {objects.obj_nr(doc.object_id)} ist gebucht – ihr Papier wird nie "
                 f"abgelöst und nie gelöscht; falsch Gebuchtes korrigiert eine Gutschrift des Lieferanten.")
+    if kind == money.IMPORT:
+        return (f"Die Einfuhr aus {objects.obj_nr(doc.object_id)} ist gebucht – ihr Papier wird nie abgelöst und "
+                f"nie gelöscht; eine Einfuhr wird nicht gegengebucht, eine Berichtigung des BAZG bucht das ERP "
+                f"noch nicht – dem Treuhänder melden.")
     if kind == money.CREDIT:
         return (f"Die Gutschrift {objects.obj_nr(doc.object_id)} ist gestellt – ihr Papier wird nie "
                 f"abgelöst und nie gelöscht; falsch gutgeschrieben wird mit einer neuen Rechnung.")

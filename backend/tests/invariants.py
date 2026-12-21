@@ -623,7 +623,8 @@ def i36(db: Session) -> list[str]:
 @_check("I37", "Der Einstand verliert keinen Rappen",
         "E6-2 L14 – je Auftrag mit Ware: Σ Einstand (``expenses.landed_of``) = Σ Netto CHF der Ware + Σ Netto CHF "
         "der Bezugskosten der Lieferantenrechnungen, unabhängig in SQL gerechnet (Netto je Position auf den "
-        "Rappen, × Kurs der Rechnung, kaufmännisch gerundet).")
+        "Rappen, × Kurs der Rechnung, kaufmännisch gerundet); jede Position eines Ausgabe-Belegs zeigt auf eine "
+        "Lieferantenrechnung desselben Belegs.")
 def i37(db: Session) -> list[str]:
     from decimal import Decimal
 
@@ -640,7 +641,16 @@ def i37(db: Session) -> list[str]:
           JOIN money_events e ON e.id = ln.money_event_id
          WHERE ln.kind IN ('goods', 'landed')
          GROUP BY o.object_id HAVING count(*) FILTER (WHERE ln.kind = 'goods') > 0 ORDER BY 1""")).mappings()
-    out = []
+    # Eine Position ohne ihre Lieferantenrechnung fiele still aus dem Einstand – und aus der Summe oben (Befund der
+    # Prüfung E6-2): jede Position eines Ausgabe-Belegs zeigt auf eine Lieferantenrechnung DESSELBEN Belegs.
+    loose = db.execute(text("""
+        SELECT ln.id, ln.voucher_id FROM voucher_lines ln
+          JOIN vouchers v ON v.id = ln.voucher_id AND v.direction = 'out'
+          LEFT JOIN money_events e ON e.id = ln.money_event_id
+         WHERE e.id IS NULL OR e.voucher_id <> ln.voucher_id OR e.kind <> 'supplier_invoice'
+         ORDER BY 1""")).mappings()
+    out = [f"Position {r['id']} (Beleg {r['voucher_id']}): ohne ihre Lieferantenrechnung an diesem Beleg"
+           for r in loose]
     for r in rows:
         got = Decimal(expenses.landed_of(db, r["nr"])["total"])
         if got != Decimal(r["want"]):

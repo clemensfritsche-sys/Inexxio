@@ -72,7 +72,7 @@ export function ExpensePlace({ place, vouchers, documents, imports = [], mayBook
           {vouchers.map((v) => <VoucherRow key={v.voucher} v={v} />)}
         </div>
       )}
-      {!quiet && !vouchers.length && !documents.length && <Quiet>Noch keine Lieferantenrechnung.</Quiet>}
+      {!quiet && !vouchers.length && !documents.length && !imports.length && <Quiet>Noch keine Lieferantenrechnung.</Quiet>}
       {mayBook && (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button type="button" className="erp-actbtn erp-actbtn-neutral"

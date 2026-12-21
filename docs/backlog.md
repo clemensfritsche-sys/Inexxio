@@ -136,6 +136,10 @@ zuerst allein, E2 erst danach – sonst fehlt die Rückfallrevision ohne Wiederh
   es nicht (ein Beleg in EUR mit Geldereignissen weist sie am Feld `party` ab) · `voucher_lines.money_event_id` für
   Altbestand nach der zeitlich nächsten Lieferantenrechnung zurückgefüllt · die Bezugsteuer ist nur abgeleitet und
   noch in keiner Abrechnung (MWST-Abrechnung kommt später) · der Einstand am Stück kommt mit E12 (R72).
+  **Befund der Prüfung E6-2 (Soll-Lücke, Treuhänder):** eine falsch gebuchte Einfuhr lässt sich nicht berichtigen –
+  sie wird nicht gegengebucht (`money.REVERSIBLE`), und L12 verlangt Steuer > 0 (keine Einfuhr mit Minus); das
+  eingefrorene Papier sagt das jetzt (`invoices._frozen`). Vorschlag: eine Berichtigung des BAZG als Einfuhr mit Minus
+  und Grund, wie die Gutschrift des Lieferanten (D18) – braucht eine Änderung an L12 und I36.
 - **E6-1 Prüfung (offen):** eine Gutschrift des Lieferanten ohne Rechnung bietet «Zuviel behalten» an, eine Rückzahlung
   durch den Lieferanten gibt es nicht (Rückzahlung am Beleg `out` gesperrt) · ein Papier «Lieferantenrechnung», das an
   einem anderen Dokument hängt (Anlage), wird nie Aufgabe · gelesen wird über den Hinweis in `facts`, nicht über eine

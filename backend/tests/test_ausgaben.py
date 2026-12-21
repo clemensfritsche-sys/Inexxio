@@ -679,3 +679,36 @@ def test_no_acquisition_on_goods_or_sale(db, staff):
                                                                lines=ware), at_order=True)
         assert err.value.field == "lines.0.tax_code"
 
+
+
+# ---------------------------------------------------------------------------
+# Befunde der Prüfung E6-2
+# ---------------------------------------------------------------------------
+
+def test_frozen_import_promises_no_offset(db, staff):
+    """Das eingefrorene Papier sagt, wie man korrigiert – und verspricht keine Gegenbuchung, die es nicht gibt: eine
+    Einfuhr wird nie gegengebucht (``payments.reverse_problem``). Befund der Prüfung E6-2."""
+    order, carrier, _ = _hubwerk(db, staff)
+    doc = _verfuegung(db, order.object_id)
+    event = expenses.book_import(db, staff, order.object_id, _import(doc, carrier.object_id), at_order=True)
+    said = documents.frozen_problem(db, doc)
+    assert said and "Einfuhr" in said
+    assert payments.reverse_problem(db, event) is not None
+    assert "gegengebucht" not in said.replace("nicht gegengebucht", "")
+
+
+def test_landed_lines_keep_their_bill(db, staff):
+    """I37: jede Position Ware, Kosten oder Bezugskosten eines Ausgabe-Belegs zeigt auf ihre Lieferantenrechnung
+    desselben Belegs – sonst fiele sie still aus dem Einstand (und aus der Gegenrechnung in SQL). Gegenprobe: der
+    Verweis per SQL geleert bzw. auf ein fremdes Ereignis gesetzt → I37 rot. Befund der Prüfung E6-2."""
+    order, carrier, bill = _hubwerk(db, staff)
+    _ok(db, "I37")
+    other = db.query(MoneyEvent).filter(MoneyEvent.kind == money.SUPPLIER_INVOICE,
+                                        MoneyEvent.voucher_id != bill.voucher_id).first()
+    for sql in ("UPDATE voucher_lines SET money_event_id = NULL WHERE voucher_id = :v",
+                "UPDATE voucher_lines SET money_event_id = :other WHERE voucher_id = :v"):
+        db.execute(text("SAVEPOINT g"))
+        db.execute(text(sql), {"v": bill.voucher_id, "other": other.id})
+        _bad(db, "I37")
+        db.execute(text("ROLLBACK TO SAVEPOINT g"))
+    _ok(db, "I37")
