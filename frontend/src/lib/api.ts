@@ -824,6 +824,18 @@ class ApiClient {
       { path: { object_id: company, month } });
   }
 
+  /** Der Zahlungsauftrag des Monats für die zweite Person (E7, Tor T11) – ein Papier, das sie unterschreibt. */
+  payOrder(company: number, month: string) {
+    return this.call('post', '/api/v1/erp/pay/companies/{object_id}/runs/{month}/order',
+      { path: { object_id: company, month } });
+  }
+
+  /** Die zweite Person der Lohnzahlungen setzen – leer: die Zahlungsdatei entsteht allein. */
+  setPayChecker(company: number, person: number | null) {
+    return this.call('put', '/api/v1/erp/pay/companies/{object_id}/checker',
+      { path: { object_id: company }, body: { person } });
+  }
+
   /** Die jüngste Zahlungsdatei des Monats ist ausgeführt. */
   payPaid(company: number, month: string, day: string) {
     return this.call('post', '/api/v1/erp/pay/companies/{object_id}/runs/{month}/paid',

@@ -272,6 +272,8 @@ class RunFileOut(BaseModel):
     paid: Optional[str] = None
     final: bool = Field(False, description="Die Datei enthält Schlussabrechnungen (eigene Datei, "
                                            "ausgeführt am Tag der Datei)")
+    journal_no: Optional[int] = Field(None, description="Die Journalnummer des Geldereignisses «Zahlungsdatei» "
+                                      "(E7; ältere Dateien: leer)")
 
 
 class RunQstOut(BaseModel):
@@ -300,6 +302,22 @@ class RunAkontoOut(BaseModel):
     problem: Optional[str] = None
 
 
+class PersonRefOut(BaseModel):
+    object_id: int
+    name: str
+
+
+class RunOrderOut(BaseModel):
+    """Der jüngste Zahlungsauftrag des Monats für die zweite Person (Tor T11, E7)."""
+    state: str = Field(description="none · waiting · signed · declined · changed (``domain/pay_check.ORDER_STATES``)")
+    document: Optional[int] = Field(None, description="Objektnummer des Papiers «Zahlungsauftrag»")
+
+
+class CheckerIn(BaseModel):
+    person: Optional[int] = Field(None, description="Objektnummer der Person, die jede Zahlungsdatei als zweite "
+                                  "Person freigibt (mit E-Mail); leer: die Datei entsteht allein.")
+
+
 class RunView(BaseModel):
     """Der Lohnlauf eines Monats (nur Admin) – Vorschau, Freigegebenes, Zahlungsdatei."""
     company_object_id: int
@@ -315,6 +333,13 @@ class RunView(BaseModel):
     #: Je Kanton der Sätze im Monat: Tarifdatei, Abrechnung, Grund.
     qst: list[RunQstOut] = []
     akonto: Optional[RunAkontoOut] = None
+    #: E7 (Tor T11): wer Zahlungsdateien als zweite Person freigibt – leer: allein.
+    checker: Optional[PersonRefOut] = None
+    #: Der jüngste Zahlungsauftrag des Monats (nur mit zweiter Person und offener Auszahlung).
+    order: Optional[RunOrderOut] = None
+    file_problem: Optional[str] = Field(None, description="Warum die Zahlungsdatei jetzt nicht entsteht (Tor T11) – "
+                                        "leer: sie entsteht")
+    journal_no: list[int] = Field([], description="Die Journalnummern der Lohnläufe dieses Monats (E7)")
     #: Wessen Anmeldung bei der Quellensteuer heute offen ist.
 
 

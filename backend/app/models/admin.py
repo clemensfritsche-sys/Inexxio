@@ -41,6 +41,9 @@ class CompanySettings(Base):
     # **Funktionswährung** (ISO-3), vorbelegt aus dem Land (``sites.currency_for_country``).
     currency: Mapped[str] = mapped_column(
         String(3), default="CHF", server_default="CHF", nullable=False)
+    #: E7 (Tor T11): **wer eine Zahlungsdatei als zweite Person freigibt** – eine Person, gesetzt nur vom Admin
+    #: (``services/pay_journal.set_checker``). Leer: die Zahlungsdatei entsteht allein.
+    pay_checker_object_id: Mapped[Optional[int]] = mapped_column(BigInteger)
     # Der Name, zugleich das Halter-Label; ohne Vorgabewert.
     company_name: Mapped[str] = mapped_column(String(255))
     legal_form: Mapped[str] = mapped_column(String(50), default="AG")

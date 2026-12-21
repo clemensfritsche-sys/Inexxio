@@ -476,13 +476,14 @@ def _paper(db: Session, actor: UserProfile, person: UserProfile, company: Compan
 
 
 def _write(db: Session, actor: UserProfile, pm: PersonMonth, company: CompanySettings,
-           month: date) -> WageSlip:
+           month: date, event_id: Optional[int] = None) -> WageSlip:
     from . import documents
     old = pm.released
     doc = _paper(db, actor, pm.person, company, month, pm.slip)
     row = WageSlip(person_object_id=pm.person.object_id, company_object_id=company.object_id,
                    month=month, kind=pm.kind, slip=pm.slip, checksum=pm.checksum,
-                   document_id=doc.id, replaces_id=old.id if old else None, created_by=actor.id)
+                   document_id=doc.id, replaces_id=old.id if old else None, created_by=actor.id,
+                   money_event_id=event_id)
     db.add(row)
     db.flush()
     if old is not None and old.document_id is not None:
@@ -522,6 +523,7 @@ def release(db: Session, actor: UserProfile, company: int, month: date,
     if not shown:
         raise Invalid("Niemand zum Freigeben gewählt.", field="people")
     written: list[WageSlip] = []
+    ready: list[PersonMonth] = []
     waiting: list[str] = []
     for oid, checksum in shown.items():
         person = people.by_object_id(db, oid)
@@ -555,12 +557,15 @@ def release(db: Session, actor: UserProfile, company: int, month: date,
         gap = order_problem(db, person, company, month)
         if gap is not None:
             raise Conflict(gap, code="order")
-        written.append(_write(db, actor, pm, firm, month))
+        ready.append(pm)
     if waiting and len(waiting) == len(shown):
         raise Conflict(" ".join(waiting), code="early")
-    if written:
-        from . import log
-        log.event(db, "pay.released", company, {"month": f"{month:%Y-%m}",
+    if ready:
+        from . import log, pay_journal
+        # E7: EIN Geldereignis «Lohnlauf» je Freigabe – ohne Beträge (sie stehen in den Abrechnungen).
+        event = pay_journal.payroll_event(db, actor, company, month)
+        written = [_write(db, actor, pm, firm, month, event.id) for pm in ready]
+        log.event(db, "pay.released", company, {"month": f"{month:%Y-%m}", "journal_no": event.journal_no,
                                                 "slips": [w.id for w in written]})
     return written
 
@@ -642,17 +647,27 @@ def file_part(month: date, n: int) -> str:
     return f"pay:{month:%Y-%m}-{n}"
 
 
-def make_file(db: Session, actor: UserProfile, company: int, month: date):
-    """►►► **Zahlungsdatei erstellen** – pain.001 aus den gültigen Abrechnungen des Monats mit
-    Auszahlung, **die noch in keiner Datei stehen**. ◄◄◄ Eine Abrechnung steht so in genau einer
-    Datei – eine Doppelzahlung ist ausgeschlossen; eine verlorene Datei lädt man als Dokument neu
-    herunter. Ist eine freigegebene Abrechnung heute anders (``changed``) → 409 ``stale``: erst neu
-    freigeben. Je Datei eine neue ``MsgId``, die ``EndToEndId`` bleibt je Person und Monat gleich;
-    das Dokument trägt das Schloss (nur Admin). Committet nicht."""
+@dataclass
+class Pending:
+    """►► **Was eine Zahlungsdatei jetzt zahlen würde** – die gültigen Abrechnungen mit Auszahlung, die noch in
+    keiner Datei stehen, und je eine Zahlung; ``final``: eine Schlussabrechnung (eigene Datei, am Tag der Datei).
+    Der Zahlungsauftrag (T11) und die Datei lesen dieselbe Liste. ◄◄"""
+
+    slips: list[WageSlip]
+    payments: list
+    final: bool
+    execution: date
+
+    @property
+    def slip_ids(self) -> list[int]:
+        return sorted(s.id for s in self.slips)
+
+
+def pending(db: Session, firm: CompanySettings, month: date) -> Pending:
+    """Die Auszahlungen der nächsten Zahlungsdatei des Monats – 409 ``stale``, solange eine freigegebene
+    Abrechnung heute anders rechnet; 422, wenn nichts offen ist; 409 ``halt``, wenn ein Konto fehlt."""
     from ..domain import pain001
-    from . import documents, log, payroll_docs
-    firm = require_company(db, actor, company)
-    locks.xact(db, locks.PAYROLL, company)
+    company = firm.object_id
     filed = pay_slips.filed_slips(db, company, month)
     valid = [s for s in pay_slips.slips(db, company=company, month=month) if s.id not in filed]
     todo = [s for s in valid if Decimal(s.slip["payout"]) > 0]
@@ -664,7 +679,6 @@ def make_file(db: Session, actor: UserProfile, company: int, month: date):
     if not todo:
         raise Invalid("Für diesen Monat ist keine Auszahlung freigegeben, die noch in keiner "
                       "Zahlungsdatei steht.", field="month")
-    debtor = _debtor(firm)
     payments = []
     for s in todo:
         person = people.by_object_id(db, s.person_object_id)
@@ -674,13 +688,32 @@ def make_file(db: Session, actor: UserProfile, company: int, month: date):
             raise Conflict(f"«{person.display_name}»: {why}", code="halt")
         payments.append(pain001.Payment(f"LOHN-{month:%Y-%m}-{person.object_id}", party,
                                         Decimal(s.slip["payout"])))
+    pay = pr.payday(month, pay_slips.holidays_of(db, company, month.year))
+    execution = clock.today() if finals else pr.execution_day(pay)
+    return Pending(slips=todo, payments=payments, final=bool(finals), execution=execution)
+
+
+def make_file(db: Session, actor: UserProfile, company: int, month: date):
+    """►►► **Zahlungsdatei erstellen** – pain.001 aus den gültigen Abrechnungen des Monats mit
+    Auszahlung, **die noch in keiner Datei stehen** (``pending``). ◄◄◄ Eine Abrechnung steht so in genau einer
+    Datei – eine Doppelzahlung ist ausgeschlossen; eine verlorene Datei lädt man als Dokument neu
+    herunter. Ist eine freigegebene Abrechnung heute anders (``changed``) → 409 ``stale``: erst neu
+    freigeben. **Tor T11** (E7): ist an der Gesellschaft eine zweite Person gesetzt, entsteht die Datei nur aus
+    einem Zahlungsauftrag, den sie unterschrieben hat – für genau diese Auszahlungen. Je Datei eine neue
+    ``MsgId``, die ``EndToEndId`` bleibt je Person und Monat gleich; das Dokument trägt das Schloss (nur Admin)
+    und ein Geldereignis «Zahlungsdatei» im Journal. Committet nicht."""
+    from ..domain import pain001
+    from . import documents, log, pay_journal, payroll_docs
+    firm = require_company(db, actor, company)
+    locks.xact(db, locks.PAYROLL, company)
+    todo = pending(db, firm, month)
+    order = pay_journal.require_second(db, actor, firm, month, todo)
+    debtor = _debtor(firm)
     n = len(pay_slips.events(db, company, "pay.file", month)) + 1
     msg_id = f"LOHN-{month:%Y-%m}-{company}-{n}"
     created = clock.utcnow().astimezone(clock.ZONE).replace(microsecond=0)
-    pay = pr.payday(month, pay_slips.holidays_of(db, company, month.year))
-    execution = clock.today() if finals else pr.execution_day(pay)
     raw = pain001.build(msg_id=msg_id, created=created, prefix=f"LOHN-{month:%Y-%m}",
-                        execution=execution, debtor=debtor, payments=payments,
+                        execution=todo.execution, debtor=debtor, payments=todo.payments,
                         remittance=f"Lohn {payroll_docs.month_word(month)}")
     doc, _ = documents.file(db, raw=raw, filename=f"{msg_id}.xml", mime="application/xml",
                             art="Zahlungsdatei", name=f"Lohnzahlungen {payroll_docs.month_word(month)}"
@@ -690,9 +723,11 @@ def make_file(db: Session, actor: UserProfile, company: int, month: date):
     admin_only(db, doc)
     documents.set_field(db, document_object_id=doc.object_id, object_id=company,
                         part=file_part(month, n), field="pay.file")
+    event = pay_journal.file_event(db, actor, company, doc, todo.execution)
     log.event(db, "pay.file", company, {"month": f"{month:%Y-%m}", "n": n, "msg_id": msg_id,
-                                        "slips": [s.id for s in todo], "document": doc.object_id,
-                                        "created": created.isoformat()})
+                                        "slips": [s.id for s in todo.slips], "document": doc.object_id,
+                                        "created": created.isoformat(), "journal_no": event.journal_no,
+                                        **({"order": order} if order else {})})
     return doc, msg_id
 
 

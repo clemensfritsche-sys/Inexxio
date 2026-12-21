@@ -2,6 +2,7 @@
 Gesellschaft. Jede Schreib-Route antwortet mit der neuen Ansicht."""
 
 from decimal import Decimal
+from typing import Optional
 
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
@@ -13,10 +14,10 @@ from ..domain import policy
 from ..domain import staff_facts as sf_domain
 from ..domain.errors import NotFound
 from ..models import UserProfile
-from ..schemas.payroll import (AkontoIn, DocumentOut, ExpenseConfirmIn, NoticeIn, NoticePreviewOut, PaidIn, PayLineIn, PayPaymentsView, PersonPayView, QstReportIn, RatesIn, RatesView, ReleaseIn, RunView,
+from ..schemas.payroll import (AkontoIn, CheckerIn, DocumentOut, PersonRefOut, ExpenseConfirmIn, NoticeIn, NoticePreviewOut, PaidIn, PayLineIn, PayPaymentsView, PersonPayView, QstReportIn, RatesIn, RatesView, ReleaseIn, RunView,
                                CertificateIn, YearListIn, YearPaperOut,
                                StaffFactIn, StaffFactsView, VoidIn)
-from ..services import (leaving, pay_rates, payroll, payroll_exit, payroll_qst, payroll_time, payroll_view,
+from ..services import (leaving, pay_journal, pay_rates, payroll, payroll_exit, payroll_qst, payroll_time, payroll_view,
                         payroll_year, people, sites, staff_facts)
 
 router = APIRouter(prefix="/api/v1/erp", tags=["pay"])
@@ -144,6 +145,23 @@ def make_pay_file(object_id: int, month: str, db: Session = DB,
     """Die Zahlungsdatei (pain.001) eines Monats erstellen – nur mit den Abrechnungen, die noch in keiner Datei stehen; ein Dokument an der Gesellschaft mit Schloss, das man im E-Banking hochlädt (nur Admin)."""
     doc, _ = payroll.make_file(db, actor, object_id, payroll.month_of(month))
     return DocumentOut(object_id=doc.object_id, name=doc.name)
+
+
+@router.post(_RUN + "/order", response_model=DocumentOut, openapi_extra=_PRIVATE)
+def make_pay_order(object_id: int, month: str, db: Session = DB,
+                   actor: UserProfile = Depends(require_admin)):
+    """Den Zahlungsauftrag eines Monats für die zweite Person erstellen – ein Papier mit je Auszahlung Name, Konto und Betrag und einem Block für ihre Unterschrift; die Zahlungsdatei entsteht erst, wenn sie unterschrieben hat (Tor T11, nur Admin)."""
+    doc = pay_journal.make_order(db, actor, object_id, payroll.month_of(month))
+    return DocumentOut(object_id=doc.object_id, name=doc.name)
+
+
+@router.put("/pay/companies/{object_id}/checker", response_model=Optional[PersonRefOut], openapi_extra=_PRIVATE)
+def set_pay_checker(object_id: int, data: CheckerIn, db: Session = DB,
+                    actor: UserProfile = Depends(require_admin)):
+    """Wer an einer eigenen Gesellschaft jede Zahlungsdatei als zweite Person freigibt – leer: die Datei entsteht allein (nur Admin)."""
+    firm = pay_journal.set_checker(db, actor, object_id, data.person)
+    who = pay_journal.checker_of(db, firm)
+    return PersonRefOut(object_id=who.object_id, name=who.display_name or who.email or "") if who else None
 
 
 @router.post(_RUN + "/paid", response_model=RunView, openapi_extra=_PRIVATE)

@@ -83,7 +83,7 @@
 | R66 | In einer gesperrten Periode entsteht kein Geldereignis; ein verspätetes bekommt die nächste offene Periode. | E2 | gebaut in E2 |
 | R67 | Der Zahler darf eine andere Partei sein als der Rechnungsempfänger. | E3 | gebaut in E3 (`payer_object_id`: Person oder Firma, vorbelegt die Partei) |
 | R68 | Preis 0 verlangt einen Grund: Garantie · Kulanz · Muster · Geschenk. | E2 | gebaut in E2 |
-| R69 | Zu zweit, wenn Geld hinausgeht, eine Prüfung wegfällt oder sich ändert, oder ab CHF 500 Wert verloren geht. | E7 · E9 | offen |
+| R69 | Zu zweit, wenn Geld hinausgeht, eine Prüfung wegfällt oder sich ändert, oder ab CHF 500 Wert verloren geht. | E7 · E9 | Teil E7 (Zahlungsdatei der Löhne): **wählbar je Gesellschaft** (Inhaber 21.12.2026) – der Admin hinterlegt eine zweite Person (`company_settings.pay_checker_object_id`, mit E-Mail, auch von aussen, z. B. die Treuhand); hinterlegt = nie allein: zuerst der Zahlungsauftrag (Papier, Feld `pay.order`), unterschrieben von ihr, nur für genau diese Abrechnungen; niemand hinterlegt = allein wie bisher; wer sie ist, macht die Datei nie selbst. Prüfung und Verlust offen bis E9 |
 | R70 | Ein Papier geht nur durch einen Menschen hinaus; die KI bereitet vor und zählt nie als Person. | E2 | gebaut in E2 |
 | R71 | Ein Buchungsbeleg ist nie löschbar; der Datei-Bucket hält ≥ 11 Jahre. | E0 · E2 | Gerüst E0 · E2 (Rechnungspapier nie löschbar) |
 | R72 | Der Einstand in CHF hängt am Stück aus der Belegzeile; fehlt er, heisst es «ohne Preis», nie 0. | E6 · E12 | Gerüst E6 (E6-2: der Einstand je Ware einer Lieferantenrechnung am Auftrag als Ableitung – `money.landed`: Bezugskosten nach Wert verteilt, der Rest an die grösste Ware, auf den Rappen; `expenses.landed_of`, gezeigt unter «Ausgaben»; ohne Ware ein Satz statt einer Zahl; die Einfuhrsteuer zählt nie dazu; Invariante I37 «Einstand = Σ Ware + Σ Bezugskosten in CHF», dazu zeigt jede Position eines Ausgabe-Belegs auf ihre Lieferantenrechnung desselben Belegs); am Stück offen bis E12 |
@@ -114,6 +114,6 @@
 | T8 | `manchmal` | «Nicht nötig» braucht Namen und Grund; fallen Prüfpunkte weg, bestätigt eine zweite Person. | E11 | offen |
 | T9 | `fassung2` | Wer eine Prüfung ändert, braucht eine zweite Person – bis dahin gilt die alte Fassung. | E8 · E11 | offen |
 | T10 | `fassung_scan` | Ein Stück einer gesperrten oder noch nicht gültigen Fassung wird beim Scan abgewiesen. | E13 | offen |
-| T11 | `zahlungsdatei` | Eine Zahlungsdatei geht erst hinaus, wenn eine zweite Person sie freigibt. | E7 | offen |
+| T11 | `zahlungsdatei` | Eine Zahlungsdatei geht erst hinaus, wenn eine zweite Person sie freigibt. | E7 | gebaut in E7 – `domain/pay_check.second_problem` (Tor, `gates.require`, 409 `gate_T11`); offen nur, solange an der Gesellschaft niemand hinterlegt ist (Entscheid des Inhabers, siehe R69) |
 | T12 | `verlust` | Ein Verlust ab CHF 500 bestätigt eine zweite Person. | E9 | offen |
 | T13 | `periode` | In einer abgeschlossenen Periode entsteht nichts mehr. | E2 | gebaut in E2 |
