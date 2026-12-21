@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Loader2, Plus, ScanLine, Search, X } from 'lucide-react';
 import { cn, formatObjectId } from '@/lib/utils';
 import { FILTER_TYPES, TYPE_META } from '@/lib/erp-record';
+import { CLOSE_TIP, typedNumber } from '@/lib/feed';
 import { type Row, rowStatus, rowTitle } from '@/lib/use-feed-lists';
 import { useUnfinished } from '@/lib/assistant';
 import { ERP_HEAD_H, RecordIcon } from '@/components/erp/detail-frame';
@@ -45,6 +46,7 @@ function FeedItem({ row, sel, onClick, todo, after }: {
       )}
       style={sel ? { background: TYPE_META[row.type].bg } : undefined}
       aria-current={sel || undefined}
+      data-tip={sel ? CLOSE_TIP : undefined}
     >
       {/* **Dieselbe Komponente wie im Detail-Kopf** – Symbol, Farbfamilie, Form und Zeichen
           kommen aus EINER Stelle; nur die Grösse unterscheidet sie. */}
@@ -214,7 +216,24 @@ function CaptureButton({ onCapture }: { onCapture: () => void }) {
  * in Häppchen (`CHUNK`); erreicht man das Ende, kommen die nächsten Zeilen und – wo
  * Dokumente dazugehören – die nächste Seite vom Server (`onMore`).
  */
-export function FeedPanel({ show, search, onSearch, typeFilter, onTypeFilter, rows, count, loading,
+/** Keine Zeile: «Keine Treffer» – ist die Suche eine Objektnummer, dazu «<Nr> öffnen» (B14). */
+function Empty({ search, typeFilter, onNumber }: {
+  search: string; typeFilter: ErpRecordType | null; onNumber: (objectId: number) => void;
+}) {
+  const nr = typedNumber(search);
+  return (
+    <div className="p-6 text-center text-sm text-fg-4" style={{ display: 'grid', gap: 8, justifyItems: 'center' }}>
+      {search || typeFilter ? 'Keine Treffer' : 'Keine Datensätze'}
+      {nr != null && (
+        <button type="button" className="text-accent" onClick={() => onNumber(nr)}>
+          {formatObjectId(nr)} öffnen
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function FeedPanel({ show, search, onSearch, typeFilter, onTypeFilter, rows, count, loading, pending, onNumber,
   more, onMore, isSelected, onSelect, todos, mine, offered, selected, onOpen, staff, onScan, onCapture }: {
   /** Schmal ist entweder die Liste oder das Detail zu sehen. */
   show: boolean;
@@ -223,6 +242,10 @@ export function FeedPanel({ show, search, onSearch, typeFilter, onTypeFilter, ro
   rows: Row[];
   count: (t: ErpRecordType) => number;
   loading: boolean;
+  /** Die Suche ist noch unterwegs (entprellt oder beim Server) – dann die graue Form, nie «Keine Treffer». */
+  pending: boolean;
+  /** Eine getippte Objektnummer öffnen, auch wenn keine Zeile sie zeigt. */
+  onNumber: (objectId: number) => void;
   /** Gibt es auf dem Server noch mehr (Dokumente)? */
   more: boolean;
   onMore: () => void;
@@ -280,11 +303,9 @@ export function FeedPanel({ show, search, onSearch, typeFilter, onTypeFilter, ro
       </div>
       <div className="flex-1 overflow-y-auto min-h-0 pb-24">
         {loading && <Skeleton rows={8} label="Datensätze werden geladen" style={{ padding: 16 }} />}
-        {!loading && rows.length === 0 && (
-          <div className="p-6 text-center text-sm text-fg-4">
-            {search || typeFilter ? 'Keine Treffer' : 'Keine Datensätze'}
-          </div>
-        )}
+        {!loading && rows.length === 0 && (pending
+          ? <Skeleton rows={4} label="Suche läuft" style={{ padding: 16 }} />
+          : <Empty search={search} typeFilter={typeFilter} onNumber={onNumber} />)}
         {/* Am Handy steht «Jetzt» oben in der Liste und scrollt mit weg (am Computer füllt es den
             leeren Detailbereich; ohne Aufgabe die Haltung) – nur ohne Suche und Filter. */}
         {!search && !typeFilter && <div className="md:hidden"><Now compact /></div>}

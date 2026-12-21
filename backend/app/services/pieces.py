@@ -178,6 +178,30 @@ def seen(db: Session, found: Piece) -> Seen:
     return facts_of(db, [found])[found.id]
 
 
+#: Wozu ein Stück gesucht wird: im Auftrag greifen · als Ort zum Umlagern (Frage 2 b).
+PURPOSES = {"grip": "greifen", "place": "Ort zum Umlagern"}
+
+#: Höchstens so viele Stücke liest die Suche, bevor sie ordnet – und gibt so viele zurück.
+SEARCH_READ, SEARCH_LIMIT = 200, 16
+
+
+def search(db: Session, q: str, purpose: str) -> list[Seen]:
+    """►►► **Ein Stück suchen, zu einem Zweck** (Frage 2 b, c; B16). ◄◄◄ Dieselbe Treffer-Regel wie jede Referenz
+    (``record_labels.pieces_query``); je Treffer der Zustand. Verschrottete fallen weg – man greift sie nicht und
+    legt nichts hinein. Geordnet: die getippte Nummer genau zuerst, dann beim Greifen die freien bei uns, beim
+    Umlagern die Betriebsmittel (Lagerplätze); sonst das jüngste zuerst."""
+    if purpose not in PURPOSES:
+        raise Invalid(f"«{purpose}» ist kein Zweck. Möglich: {', '.join(PURPOSES)}.", field="for")
+    q = (q or "").strip()
+    if not q:
+        return []
+    rows = record_labels.pieces_query(db, q).order_by(Piece.id.desc()).limit(SEARCH_READ).all()
+    hits = [s for s in facts_of(db, rows).values() if s.state != "scrapped"]
+    first = (lambda s: s.free) if purpose == "grip" else (lambda s: s.facts.asset)
+    hits.sort(key=lambda s: (str(s.piece.object_id) != q, not first(s)))
+    return hits[:SEARCH_LIMIT]
+
+
 def of_article(db: Session, article_object_id: int) -> list[Piece]:
     return (db.query(Piece).filter(Piece.article_object_id == article_object_id)
             .order_by(Piece.id.desc()).all())
@@ -329,7 +353,7 @@ def _check_line(db: Session, inc: Incoming, company: int, unit: str, count: int,
     adds = content * count if same else Decimal(count)
     if taken + adds > line.quantity:
         left = line.quantity - taken
-        raise Invalid(f"Auf dieser Belegzeile sind noch {left:f} {line.unit} offen – nicht mehr.", field="count")
+        raise Invalid(f"Auf dieser Belegzeile sind noch {money.qty_text(left)} {line.unit} offen – nicht mehr.", field="count")
 
 
 @dataclass(frozen=True)

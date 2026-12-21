@@ -294,7 +294,7 @@ def draft(db: Session, actor: Optional[UserProfile], order_nr: int, data: Any) -
 # ---------------------------------------------------------------------------
 
 def _qty(line: money.LineLeft, quantity: Optional[Decimal]) -> str:
-    return f"{quantity.normalize():f} {line.unit}".strip() if quantity is not None else ""
+    return f"{money.qty_text(quantity)} {line.unit}".strip() if quantity is not None else ""
 
 
 def _taxable(code: str) -> bool:
@@ -694,7 +694,7 @@ def view(db: Session, order: Order, voucher: Optional[Voucher], viewer: Optional
         row.update({"credited": cur.money(b.credited, voucher.currency),
                     "credit_left": b.left, "may_credit": why is None, "credit_why": why,
                     "lines_left": [{"line": x.id, "pos": x.pos, "text": x.text, "unit": x.unit,
-                                    "quantity": f"{x.quantity.normalize():f}",
+                                    "quantity": money.qty_text(x.quantity),
                                     "net": cur.money(x.net, voucher.currency)}
                                    for x in lines_left(db, voucher, b) if x.net > 0]})
         if b.event.id in states:

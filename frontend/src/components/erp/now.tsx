@@ -66,7 +66,7 @@ function List({ title, items }: { title: string; items: NowTask[] }) {
 /** Eine Zeile: der Datensatz, was zu tun ist, wie weit – ein Klick öffnet ihn (dort «Nehmen»). */
 function TaskRow({ t, strong = false }: { t: NowTask; strong?: boolean }) {
   const nav = useErpNav();
-  const meta = joined([t.what, t.count, when(t.since)]);
+  const meta = joined([t.what, (t.n ?? 1) > 1 ? `${t.n} Aufgaben` : null, t.count, when(t.since)]);
   return (
     <button type="button" className="erp-now-row" onClick={() => nav?.(t.object_id)}
       data-tip={strong ? undefined : 'Öffnen – nehmen kannst du sie dort.'}>

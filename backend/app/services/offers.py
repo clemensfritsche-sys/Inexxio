@@ -264,7 +264,7 @@ def paper(db: Session, d: Draft, number: Optional[str]) -> str:
     if d.bill.get("uid"):
         facts.append(("Ihre UID", d.bill["uid"]))
     sums, notes = invoices._sums(d)  # type: ignore[arg-type] – dieselben Summen wie die Rechnung
-    lines = [a4.Line(qty=f"{ln.quantity.normalize():f}" + (f" {ln.unit}" if ln.unit else ""),
+    lines = [a4.Line(qty=money.qty_text(ln.quantity) + (f" {ln.unit}" if ln.unit else ""),
                      name=ln.text, sub=a4.joined([money.ZERO_REASONS.get(ln.zero_reason or "", ""),
                                                    *invoices.extension_parts(ln)]),
                      price=cur.shown(ln.price, code),

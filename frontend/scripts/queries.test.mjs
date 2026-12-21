@@ -69,3 +69,19 @@ test('der Wächter erkennt die Bug-Form', () => {
   assert.deepEqual(effectCalls(sf), ['timeView']);
   assert.deepEqual(effectCalls(parse('const run = () => api.timeView(1);', { text: true })), []);
 });
+
+/** Jede Eigenschaft `initialData` in einem Quelltext. */
+function initialData(sf) {
+  const found = [];
+  walk(sf, (n) => {
+    if (ts.isPropertyAssignment(n) && n.name.getText() === 'initialData') found.push(n.getText());
+  });
+  return found;
+}
+
+test('ein Auftrag wird nie aus der Zeile des Feeds vorgefüllt (die Liste ist dünn – B19)', () => {
+  const bad = files().filter((rel) => rel.startsWith('components/erp/order/'))
+    .filter((rel) => initialData(parse(rel)).length > 0);
+  assert.deepEqual(bad, [], `Der Auftrag kommt vom Server, nicht aus der Liste (ohne Firma, ohne Schloss):\n${bad.join('\n')}`);
+  assert.equal(initialData(parse('useQuery({ queryKey: k, initialData: initial });', { text: true })).length, 1);
+});

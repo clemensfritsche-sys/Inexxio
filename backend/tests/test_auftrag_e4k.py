@@ -142,9 +142,24 @@ def test_with_a_firm_the_order_bills_the_firm_or_the_person_as_chosen(db, staff)
     assert bill["business"] is False and "Dorfweg 1" in bill["address"]
     alone = party(db, "Privat", firm=False)
     solo = orders.create(db, staff, {"template": tpl.object_id, "party": alone.object_id})
-    assert solo.business is False and "keiner Firma" in beleg.buyer_problem(db, solo)
+    assert solo.business is False and "keiner fremden Firma" in beleg.buyer_problem(db, solo)
     with pytest.raises(Invalid) as exc:
         orders.update(db, solo, {"business": True})
+    assert exc.value.field == "business"
+
+
+def test_our_own_company_never_orders_its_staff_orders_privately(db, staff):
+    """Wer bei uns angestellt ist (seine Firma ist eine unserer Gesellschaften), bestellt privat:
+    vorbelegt «privat», keine Firma am Auftrag, «Firma» abgewiesen – eine Gesellschaft stellt
+    sich keine Rechnung (Chrome-Befund B11)."""
+    tpl = templates.create(db, staff, "Regie")
+    templates.release(db, staff, tpl, AT_END, "Erste")
+    worker = party(db, "Haus", own=True, role="employee")
+    order = orders.create(db, staff, {"template": tpl.object_id, "party": worker.object_id})
+    assert order.business is False and beleg.firm_of(db, order) is None
+    assert beleg.billing(db, order)["business"] is False
+    with pytest.raises(Invalid) as exc:
+        orders.update(db, order, {"business": True})
     assert exc.value.field == "business"
 
 

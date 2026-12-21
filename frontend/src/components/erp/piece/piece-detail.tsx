@@ -97,6 +97,10 @@ function Facts({ piece }: { piece: Piece }) {
       <ReadField label="Eingang" value={<span data-tip={w.title}>{w.text}</span>} />
       <ReadField label="Einstand" value={piece.cost == null ? 'Ohne Preis' : `CHF ${formatAmount(piece.cost)}`} mono
         autoHint={piece.line ? `Aus der Belegzeile: ${piece.line}` : 'Ohne Belegzeile einer Lieferantenrechnung – kein Einstand.'} />
+      {piece.bill && (
+        <ReadField label="Lieferantenrechnung" value={<span><ObjId value={piece.bill.object_id} /> {piece.bill.name}</span>}
+          autoHint="Das Papier, aus dessen Ware-Zeile das Stück eingegangen ist." />
+      )}
       {piece.order && (
         <ReadField label="Im Auftrag" value={<span><ObjId value={piece.order.object_id} /> {piece.order.name}</span>} />
       )}
@@ -173,7 +177,7 @@ function Marks({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => vo
       {!final && (
         <>
           <Field name="reason" label="Grund" value={reason} onChange={setReason} maxLength={500}
-            info="Pflicht – steht am Stück und im Verlauf." />
+            info="Pflicht – steht am Stück und im Verlauf (dort mit «Änderungen zeigen»)." />
           <Steady>
             <div className="ix-actions" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               {piece.may_block && <ActionButton icon={Ban} label="Sperren" height={ACT_H.inline}

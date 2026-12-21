@@ -13,9 +13,9 @@ type Where = keyof typeof TEMPLATE_WORDS.where;
 const PIECES_ORDER: Pieces[] = ['none', 'existing', 'new'];
 const PIECES_ICONS: Record<Pieces, LucideIcon> = { none: Package, existing: PackageOpen, new: PackagePlus };
 const PIECES_TIP: Record<Pieces, string> = {
-  none: 'Der Auftrag läuft ohne Stück – je Schritt ein Tipp am Auftrag.',
-  existing: 'Vorhandene Stücke kommen in den Auftrag (greifen) – je Stück läuft jeder Schritt.',
-  new: 'Beim Anlegen entstehen neue Stücke am gewählten Artikel – je Stück läuft jeder Schritt.',
+  none: 'Ohne Stück: Arbeit an etwas, das wir nicht führen – etwa Service beim Kunden an seiner Anlage. Je Schritt ein Tipp am Auftrag.',
+  existing: 'Vorhandene Stücke: Reparatur oder Umbau an etwas, das schon da ist. Am Auftrag greift man die Stücke (Nummer oder Scan); je Stück läuft jeder Schritt.',
+  new: 'Neue Stücke: Fertigung – beim Anlegen entstehen die Stücke am gewählten Artikel («im Auftrag entstanden»); je Stück läuft jeder Schritt.',
 };
 const WHERE_ORDER: Where[] = ['here', 'customer', 'away'];
 

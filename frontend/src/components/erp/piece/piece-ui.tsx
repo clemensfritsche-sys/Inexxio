@@ -9,7 +9,7 @@ import { formatWhen } from '@/lib/when';
 import { StatusBadge } from '@/components/erp/fields';
 import { ObjId } from '@/components/erp/obj-id';
 import { Amount } from '@/components/erp/ui/ledger';
-import type { PieceRow } from '@/types';
+import type { PieceHit, PieceRow } from '@/types';
 
 /**
  * ►►► **Der Zustand eines Stücks** als Etikett mit Wort (abgeleitet am Server, R14): nur «frei bei uns» zählt zum
@@ -30,17 +30,27 @@ export function pieceStatus(state: string): StatusCfg | undefined {
   return lookup(STATE_CFG, state);
 }
 
-/** **Wo ein Stück hin darf** – ein Lagerplatz (Stück), eine Person oder eine Firma: dieselbe Suche wie jede Referenz. */
+/**
+ * **Wo ein Stück hin darf** – zuerst Lagerplätze (Stücke eines Betriebsmittels, aus der Suche der Stücke), dann Personen
+ * und Firmen aus der Referenzsuche. Ein Stück, das kein Lagerplatz ist, darf auch Halter sein (eingebaut).
+ */
 export function findHolder(q: string) {
-  return api.documentTargets(q).then((rows) => rows
-    .filter((r) => r.type === 'user' || r.type === 'organization' || r.type === 'piece')
-    .map((r) => ({ object_id: r.object_id, name: r.label })));
+  return Promise.all([api.searchPieces(q, 'place'), api.documentTargets(q)]).then(([places, rows]) => [
+    ...places.map((h) => ({ object_id: h.object_id, name: h.name })),
+    ...rows.filter((r) => r.type === 'user' || r.type === 'organization')
+      .map((r) => ({ object_id: r.object_id, name: r.label })),
+  ]);
 }
 
-/** **Ein Stück finden** – über seine Nummer (gescannt oder getippt). */
+/**
+ * **Ein Stück finden** – über seine Nummer oder Nummer und Name seines Artikels (gescannt oder getippt). Die freien
+ * zuerst; wer nicht frei ist, trägt seinen Zustand im Namen («… | gesperrt», B16) – man sieht es vor dem Klick.
+ */
 export function findPiece(q: string) {
-  return api.documentTargets(q).then((rows) => rows
-    .filter((r) => r.type === 'piece').map((r) => ({ object_id: r.object_id, name: r.label })));
+  return api.searchPieces(q, 'grip').then((rows) => rows.map((h: PieceHit) => {
+    const word = h.state === 'free' ? undefined : lookup(PIECE_WORDS.state, h.state);
+    return { object_id: h.object_id, name: word ? `${h.name}${SEP}${word}` : h.name };
+  }));
 }
 
 /** **Eine Person oder Firma** – Lieferant oder Kunde. */

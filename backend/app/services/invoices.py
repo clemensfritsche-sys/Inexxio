@@ -481,7 +481,7 @@ def paper(db: Session, d: Draft, number: Optional[str]) -> str:
     MWST-Zeilen und ohne Zahlteil. ◄◄◄"""
     company = sites.require_own(db, d.order.company_object_id)
     code = d.voucher.currency
-    lines = [a4.Line(qty=f"{ln.quantity.normalize():f}" + (f" {ln.unit}" if ln.unit else ""),
+    lines = [a4.Line(qty=money.qty_text(ln.quantity) + (f" {ln.unit}" if ln.unit else ""),
                      name=ln.text, sub=customs_sub(ln),
                      price=_shown(money.customs_unit(ln) if d.proforma else ln.price, code),
                      amount=_shown(money.line_net(ln.quantity, money.customs_unit(ln) if d.proforma else ln.price,

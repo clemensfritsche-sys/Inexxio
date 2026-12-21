@@ -3260,6 +3260,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/pieces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Pieces
+         * @description Stücke suchen, zu einem Zweck – je Treffer der Zustand; verschrottete nicht (``pieces.search``).
+         */
+        get: operations["search_pieces_api_v1_erp_pieces_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/pieces/{object_id}": {
         parameters: {
             query?: never;
@@ -9557,6 +9577,11 @@ export interface components {
             what?: string | null;
             /** Count */
             count?: string | null;
+            /**
+             * N
+             * @default 1
+             */
+            n: number;
         };
         /**
          * ObjectResolution
@@ -10032,7 +10057,7 @@ export interface components {
             /** Who */
             who: string[];
             /** Where */
-            where?: string | null;
+            where?: ("here" | "customer" | "away") | null;
             /** Sometimes */
             sometimes?: boolean | null;
             /**
@@ -10628,6 +10653,55 @@ export interface components {
             name: string;
         };
         /**
+         * PieceHit
+         * @description Ein Treffer der Suche der Stücke – mit seinem Namen («Nr-n Name»).
+         */
+        PieceHit: {
+            /**
+             * Object Id
+             * @description Objektnummer (9-stellig) des Stücks.
+             */
+            object_id: number;
+            /**
+             * Version Nr
+             * @description Die Fassung des Artikels, nach der es entstand (R25).
+             */
+            version_nr: string;
+            /** Content */
+            content: string;
+            /** Unit */
+            unit: string;
+            /** Lot */
+            lot?: string | null;
+            /**
+             * Origin
+             * @description supplier = Vom Lieferanten, customer = Vom Kunden, found = Gefunden, made = Im Auftrag entstanden
+             */
+            origin: string;
+            /**
+             * State
+             * @description free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, elsewhere = bei uns, nicht frei
+             */
+            state: string;
+            /** @description Wo es liegt (der direkte Halter). */
+            holder?: components["schemas"]["NamedRef"] | null;
+            /**
+             * Cost
+             * @description Einstand in CHF; leer = ohne Preis.
+             */
+            cost?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Name
+             * @description Der Name des Stücks: die Fassung seines Artikels und deren Name.
+             */
+            name: string;
+        };
+        /**
          * PieceIn
          * @description Stücke entstehen lassen – am Artikel (Eingang vom Lieferanten, vom Kunden, gefunden).
          */
@@ -10770,6 +10844,8 @@ export interface components {
              * @description Die Belegzeile, aus der der Einstand kommt.
              */
             line?: string | null;
+            /** @description Die Lieferantenrechnung dieser Belegzeile: das Dokument, Name «Lieferantenrechnung <Nummer des Lieferanten>». */
+            bill?: components["schemas"]["NamedRef"] | null;
             /**
              * May Block
              * @default false
@@ -18805,6 +18881,40 @@ export interface operations {
                 };
                 content: {
                     "text/html": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_pieces_api_v1_erp_pieces_get: {
+        parameters: {
+            query: {
+                /** @description Nummer des Stücks, Nummer oder Name seines Artikels (Teil). */
+                q?: string;
+                /** @description Wozu: grip = im Auftrag greifen (frei bei uns zuerst) | place = Ort zum Umlagern (Lagerplätze zuerst). */
+                for: "grip" | "place";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PieceHit"][];
                 };
             };
             /** @description Validation Error */

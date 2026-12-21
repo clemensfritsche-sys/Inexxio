@@ -207,3 +207,10 @@ test('die Wächter erkennen ihre Bug-Form', () => {
   assert.equal(unnamed(sample('const a = <button role="tab" />;')).length, 1);
   assert.equal(unnamed(sample('const a = <div role="dialog" aria-label="Scannen" />;')).length, 0);
 });
+
+test('inneres Scrollen im ERP geht nie ans Fenster weiter (B7)', () => {
+  const css = readFileSync(new URL('../src/app/globals.css', import.meta.url), 'utf8');
+  assert.match(css, /\.erp-area, \.erp-area \*[^{]*\{\s*overscroll-behavior: contain;/);
+  const page = readFileSync(new URL('../src/app/(erp)/erp/page.tsx', import.meta.url), 'utf8');
+  assert.match(page, /className="erp-area"/, 'die Fläche des ERP trägt erp-area');
+});

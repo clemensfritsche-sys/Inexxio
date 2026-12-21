@@ -1051,7 +1051,7 @@ def fingerprint(lines: Iterable[dict[str, Any]], ownership: Optional[str], curre
     davon, gilt die Offerte nicht mehr. ◄◄"""
     import hashlib
     import json
-    rows = [[str(ln["kind"]), str(ln["text"]), f"{D(ln['quantity']).normalize():f}",
+    rows = [[str(ln["kind"]), str(ln["text"]), qty_text(ln['quantity']),
              ln.get("unit") or "", f"{D(ln['price']):.2f}", str(ln["tax_code"]),
              ln.get("zero_reason") or ""] for ln in lines]
     body = json.dumps({"lines": rows, "ownership": ownership, "currency": currency,
@@ -1364,7 +1364,9 @@ class LineLeft:
     net: Decimal
 
 
-def _qty(value: Decimal) -> str:
+def qty_text(value: Decimal) -> str:
+    """►► **Eine Menge als Text** – ohne Nullen hinten, nie wissenschaftlich: 2.000 → «2», 100 →
+    «100», 0.50 → «0.5». EINE Form für Papiere, Abweisungen und Antworten (Befund B5). ◄◄"""
     return f"{D(value).normalize():f}"
 
 
@@ -1375,7 +1377,7 @@ def line_credit_problem(left: LineLeft, quantity: Optional[Decimal], net: Option
     Satz nennt den Rest («Position 1 «Kran»: gutschreibbar sind noch 2 Stk, 640.00 netto zu
     8.1 %»). ◄◄◄"""
     head = f"Position {left.pos} «{left.text}»"
-    rest = (f"{head}: gutschreibbar sind noch {_qty(left.quantity)} {left.unit}, "
+    rest = (f"{head}: gutschreibbar sind noch {qty_text(left.quantity)} {left.unit}, "
             f"{cur.shown(left.net, currency)} netto zu {left.rate:.1f} %.")
     if (quantity is None) == (net is None):
         return "lines", f"{head}: entweder eine Menge oder einen Betrag netto – genau eins von beiden."

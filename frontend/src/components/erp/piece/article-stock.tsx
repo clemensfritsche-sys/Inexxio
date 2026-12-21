@@ -133,7 +133,7 @@ function Receive({ article, s, onDone }: { article: number; s: Stock; onDone: ()
             info="Etwa «6» bei einer Stange zu 6 m; leer = 1." />
           {f.origin !== 'found' && (
             <ObjectSelect label={supplier ? 'Lieferant' : 'Kunde'} value={f.party} required
-              onChange={(party) => set({ party, line: '' })} find={findParty} kind="object" />
+              onChange={(party) => set({ party, line: '' })} find={findParty} kind="object" error={at.party} />
           )}
           {supplier && (
             <Field name="lot" label="Los / Charge-Nr." value={f.lot} onChange={(lot) => set({ lot })} maxLength={100}
@@ -141,7 +141,7 @@ function Receive({ article, s, onDone }: { article: number; s: Stock; onDone: ()
           )}
           {supplier && s.needs_certificate && (
             <ObjectSelect label="Zeugnis" value={f.certificate} required onChange={(certificate) => set({ certificate })}
-              find={findDocument} kind="object" placeholder="Das abgelegte Zeugnis – Nummer oder Name" />
+              find={findDocument} kind="object" placeholder="Das abgelegte Zeugnis – Nummer oder Name" error={at.certificate} />
           )}
           {supplier && f.party != null && (
             <LinePick lines={lines.data ?? []} value={f.line} onChange={(line) => set({ line })} error={at.line} />
@@ -151,10 +151,10 @@ function Receive({ article, s, onDone }: { article: number; s: Stock; onDone: ()
               required error={at.reason} info="Etwa «Anfangsbestand» oder «bei der Inventur gefunden»." />
           )}
           <ObjectSelect label="Ort" value={f.holder} onChange={(holder) => set({ holder })} find={findHolder}
-            kind="object" placeholder="Leer = die Gesellschaft" emptyOption="Die Gesellschaft" />
+            kind="object" placeholder="Leer = die Gesellschaft" emptyOption="Die Gesellschaft" error={at.holder} />
         </div>
       )}
-      {(at.party || at.certificate || at.holder || at.n) && <ErrorText msg={at.party || at.certificate || at.holder || at.n} />}
+      {at.n && <ErrorText msg={at.n} />}
       {error && <ErrorText msg={error} />}
       <Steady>
         <div style={{ display: 'flex', gap: 8 }}>

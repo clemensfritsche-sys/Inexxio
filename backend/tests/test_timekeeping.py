@@ -1110,3 +1110,23 @@ def test_a_swipe_key_belongs_to_one_person(world, clock):
     time_entries.swipe(db, lena, lena, "in", "key-same-01")
     time_entries.swipe(db, admin, admin, "in", "key-same-01")
     assert time_book.running(time_book.load(db, admin), uhr.utcnow()) is not None
+
+
+def test_time_without_a_contract_stays_on_the_day_but_never_on_the_account(world):
+    """►► **Ohne Vertrag zählt nichts** (Feedback E10 G, 21.12.2026). ◄◄ Stempel vor dem Eintritt stehen am Tag mit dem
+    Hinweis «Ohne Vertrag – zählt nicht»; das Stundenkonto beginnt mit dem Vertrag – sonst ginge die Zeit als Plus bis
+    in die Schlussabrechnung (125 %). Bug-Form: der Tag vor dem Eintritt zählt voll aufs Konto."""
+    db, co, admin, lena = world
+    _contract(db, admin, lena, date(2026, 10, 19))
+    _day(db, lena, lena, date(2026, 10, 19), [("07:00", "12:00")])
+    first = time_book.load(db, lena).contracts[0]                              # Stichtag berichtigt: erst ab 22.
+    employment.add_contract(db, admin, lena, ContractIn(
+        valid_from=date(2026, 10, 22), weekly_minutes=42 * 60, workdays=[0, 1, 2, 3, 4],
+        monthly_wage=Decimal("6000.00"), function="Schlosserin", replaces_id=first.id,
+        service_from=date(2026, 10, 22)))
+    _day(db, lena, lena, date(2026, 10, 22), [("07:00", "12:00"), ("12:30", "16:00")])
+    led = time_ledger.ledger(time_book.load(db, lena), TODAY, uhr.utcnow())
+    before = led.days[date(2026, 10, 19)]
+    assert before.ist == 5 * 60 and "contract" in before.hints
+    assert led.account == 8 * 60 + 30 - 504                                   # nur der Tag mit Vertrag
+    assert "contract" not in led.days[date(2026, 10, 22)].hints

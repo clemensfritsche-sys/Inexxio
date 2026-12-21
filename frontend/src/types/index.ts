@@ -48,6 +48,7 @@ export type ArticleVersion = components['schemas']['ArticleVersionOut'];
 /** Neubau E9: ein Stück, eine Zeile davon, der Bestand am Artikel. */
 export type Piece = components['schemas']['PieceOut'];
 export type PieceRow = components['schemas']['PieceRow'];
+export type PieceHit = components['schemas']['PieceHit'];
 export type Stock = components['schemas']['StockOut'];
 export type OpenLine = components['schemas']['OpenLineOut'];
 /** Was «Fassung freigeben» täte – Lücken, Vergleich, neue Nummer, zweite Person (nichts gespeichert). */

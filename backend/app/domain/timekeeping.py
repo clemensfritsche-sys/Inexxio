@@ -194,6 +194,7 @@ HINTS: dict[str, tuple[str, str, str]] = {
     "sunday": ("Sonntagsarbeit", "danger", "octagon-alert"),
     "open": ("Stempel fehlt", "warning", "alert-triangle"),
     "proof": ("Nachweis fehlt", "warning", "file-warning"),
+    "contract": ("Ohne Vertrag – zählt nicht", "warning", "alert-triangle"),
 }
 
 # ─── Das Reglement – an der Stelle, an der es gilt ─────────────────────────────────

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { formatObjectId } from '@/lib/utils';
 import { TYPE_META } from '@/lib/erp-record';
 import { absentOn404, api } from '@/lib/api';
@@ -9,6 +9,7 @@ import { ErpNavContext } from '@/components/erp/obj-id';
 import { useScan } from '@/components/scan/scan-provider';
 import type { ScanCandidate } from '@/lib/scan';
 import { tell } from '@/lib/notice';
+import { rowClick } from '@/lib/feed';
 import { type Row, feedMatch, isSearched, rowTitle, toCandidate, useFeedLists } from '@/lib/use-feed-lists';
 import { useMailSync } from '@/lib/use-mail-sync';
 import { TodoContext } from '@/lib/todo';
@@ -66,7 +67,10 @@ export default function ErpPage() {
   const scan = useScan();
 
   useMailSync(staff);
+  /** Wann der offene Datensatz geöffnet wurde – ein zweiter Klick schliesst erst danach (B22). */
+  const openedAt = useRef(0);
   const open = (type: ErpRecordType, objectId: number) => {
+    openedAt.current = Date.now();
     setCreating(null);
     setSel({ type, objectId });
     setMobileView('detail');
@@ -244,13 +248,19 @@ export default function ErpPage() {
       <CaptureContext.Provider value={captureActions}>
         {/* 100dvh statt 100vh: auf Mobile zählt die Browser-Leiste mit – sonst rutscht «+»
             unter die Adressleiste. */}
-        <div style={{ display: 'flex', flexDirection: 'column', height: 'calc(100dvh - var(--site-header-h))' }}>
+        <div className="erp-area" style={{ display: 'flex', flexDirection: 'column', height: 'calc(100dvh - var(--site-header-h))' }}>
           <div className="flex overflow-hidden" style={{ flex: 1, minHeight: 0 }}>
             <FeedPanel show={mobileView === 'list'} search={search} onSearch={setSearch}
               typeFilter={typeFilter} onTypeFilter={setTypeFilter} rows={filtered} count={count}
-              loading={feed.loading} more={more} onMore={loadMore}
+              loading={feed.loading} pending={!!search.trim() && (!current || feed.searching)}
+              onNumber={(nr) => void openByObjectId(nr)} more={more} onMore={loadMore}
               isSelected={(r) => !creating && !!sel && sel.type === r.type && sel.objectId === r.objectId}
-              onSelect={(r) => { if (r.objectId != null) open(r.type, r.objectId); }}
+              onSelect={(r) => {
+                if (r.objectId == null) return;
+                const shown = mobileView === 'detail' && !creating && sel?.type === r.type && sel.objectId === r.objectId;
+                if (rowClick(shown, openedAt.current, Date.now()) === 'close') handlers.onReset();
+                else open(r.type, r.objectId);
+              }}
               todos={todos} mine={mine} offered={offered} selected={creating ? null : sel?.objectId ?? null}
               onOpen={open} staff={staff} onScan={openScanner}
               onCapture={() => setCapture(true)} />

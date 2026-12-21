@@ -70,6 +70,11 @@ class PieceRow(BaseModel):
     created_at: datetime
 
 
+class PieceHit(PieceRow):
+    """Ein Treffer der Suche der Stücke – mit seinem Namen («Nr-n Name»)."""
+    name: str = Field(description="Der Name des Stücks: die Fassung seines Artikels und deren Name.")
+
+
 class PieceOut(PieceRow):
     """Ein Stück mit Ort, Herkunft, Sperre und dem Schloss «Verschrotten» (T12)."""
     name: str
@@ -84,6 +89,8 @@ class PieceOut(PieceRow):
     certificate: Optional[NamedRef] = Field(None, description="Das Zeugnis (Dokument im Feld piece.certificate).")
     needs_certificate: bool = False
     line: Optional[str] = Field(None, description="Die Belegzeile, aus der der Einstand kommt.")
+    bill: Optional[NamedRef] = Field(None, description=(
+        "Die Lieferantenrechnung dieser Belegzeile: das Dokument, Name «Lieferantenrechnung <Nummer des Lieferanten>»."))
     may_block: bool = False
     may_unblock: bool = False
     may_scrap: bool = False

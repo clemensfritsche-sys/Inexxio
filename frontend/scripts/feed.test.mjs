@@ -169,3 +169,21 @@ test('jede Liste des Feeds blättert, bis eine Seite nicht voll ist', () => {
   }
   assert.equal(pages.flat().length, 1000);
 });
+
+test('B22: ein Klick auf die offene Zeile schliesst – erst nach 500 ms, nie im Doppelklick, nie verborgen', async () => {
+  const { rowClick, CLOSE_AFTER_MS } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
+  assert.equal(CLOSE_AFTER_MS, 500);
+  assert.equal(rowClick(true, 1000, 1000 + 499), 'open');    // Doppelklick, oder er lädt noch
+  assert.equal(rowClick(true, 1000, 1000 + 500), 'close');   // schon offen: zurück zu «Jetzt»
+  assert.equal(rowClick(false, 1000, 9000), 'open');         // eine andere Zeile, oder am Handy die Liste
+});
+
+test('B14: eine getippte Objektnummer – neun Ziffern im Kreis, mit oder ohne Trennzeichen', async () => {
+  const { typedNumber } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
+  assert.equal(typedNumber("100'000'248"), 100000248);
+  assert.equal(typedNumber(' 100000248 '), 100000248);
+  assert.equal(typedNumber('100.000.248'), 100000248);
+  assert.equal(typedNumber('100000000'), null);
+  assert.equal(typedNumber('10000024'), null);
+  assert.equal(typedNumber('Schraube 100000248'), null);
+});

@@ -7,7 +7,7 @@ import { api, assetUrl, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
 import { day, parseDay, today } from '@/lib/when';
-import { BILL_KINDS, COST_KINDS, PURCHASE_CODES, PURCHASE_RATES, type BillKind, type PurchaseCode } from '@/lib/vocab';
+import { BILL_KINDS, COST_KINDS, MONEY_UNITS, PURCHASE_CODES, PURCHASE_RATES, type BillKind, type PurchaseCode } from '@/lib/vocab';
 import { SEP } from '@/lib/words';
 import { Label, Segmented } from '@/components/erp/controls';
 import { DocumentPaper } from '@/components/erp/document-detail';
@@ -25,7 +25,9 @@ import type { BillIn, BillPreview, OpenBillDoc } from '@/types';
 export interface BillPlace { objectId: number; label: string; order: boolean }
 
 /** Eine Position, wie getippt. */
-interface LineDraft { kind: string; text: string; quantity: string; price: string; tax_code: string }
+interface LineDraft { kind: string; text: string; quantity: string; unit: string; price: string; tax_code: string }
+/** Die Einheit einer Position – dieselbe feste Liste wie am Verkauf; der Eingang am Artikel liest Menge in ihr. */
+const UNIT_OPTIONS = Object.keys(MONEY_UNITS).map((u) => ({ value: u, label: u }));
 
 /** Die Währungen als Etiketten – CHF zuerst; eine gelesene andere kommt dazu. */
 const CURRENCIES = [HOME, 'EUR', 'USD'];
@@ -43,13 +45,13 @@ const isoOf = (t?: string | null) => (!t ? '' : /^\d{4}-\d{2}-\d{2}$/.test(t) ? 
 function seeded(doc: OpenBillDoc, order: boolean) {
   const r = doc.read as Record<string, string | null | undefined>;
   const lines: LineDraft[] = CODES.filter((c) => r[`net_${c}`])
-    .map((c) => ({ kind: 'cost', text: doc.name, quantity: '1', price: r[`net_${c}`] ?? '', tax_code: c }));
+    .map((c) => ({ kind: 'cost', text: doc.name, quantity: '1', unit: 'Stk', price: r[`net_${c}`] ?? '', tax_code: c }));
   const taxes: Record<string, string> = {};
   for (const c of CODES) if (r[`tax_${c}`]) taxes[c] = r[`tax_${c}`]!;
   return {
     number: r.reference ?? '', day: isoOf(r.billed_on), due: isoOf(r.due_on), currency: r.currency ?? HOME, taxes,
     payRef: r.pay_reference ?? '',
-    lines: lines.length ? lines : [{ kind: order ? 'goods' : 'cost', text: doc.name, quantity: '1', price: '', tax_code: 'normal' }],
+    lines: lines.length ? lines : [{ kind: order ? 'goods' : 'cost', text: doc.name, quantity: '1', unit: 'Stk', price: '', tax_code: 'normal' }],
   };
 }
 
@@ -73,7 +75,7 @@ export function BillSheet({ place, doc, onClose }: { place: BillPlace; doc: Open
     due_on: form.due || null, currency: form.currency, reason: form.reason.trim() || null,
     pay_reference: form.payRef.trim() || null,
     cost_kind: place.order ? null : form.costKind || null,
-    lines: form.lines.map((l) => ({ ...l, kind: place.order ? l.kind : 'cost', unit: null })),
+    lines: form.lines.map((l) => ({ ...l, kind: place.order ? l.kind : 'cost' })),
     taxes: Object.entries(form.taxes).filter(([c, t]) => t.trim() && form.lines.some((l) => l.tax_code === c))
       .map(([code, tax]) => ({ code, tax: tax.trim() })),
   };
@@ -226,6 +228,8 @@ function BillLines({ place, billed, lines, change, refusal }: {
             )}
           </div>
           {(at(i, 'kind') || at(i, 'tax_code')) && <ErrorText msg={(at(i, 'kind') || at(i, 'tax_code'))!} />}
+          <Segmented value={l.unit} onChange={(unit) => set(i, { unit })} options={UNIT_OPTIONS} />
+          {at(i, 'unit') && <ErrorText msg={at(i, 'unit')!} />}
           <Field name={`text-${i}`} label="Text" value={l.text} onChange={(text) => set(i, { text })} maxLength={500}
             required error={at(i, 'text')} />
           <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 2fr)' }}>
@@ -238,7 +242,7 @@ function BillLines({ place, billed, lines, change, refusal }: {
       ))}
       <div>
         <button type="button" className="erp-linkbtn"
-          onClick={() => change([...lines, { kind: place.order ? 'goods' : 'cost', text: '', quantity: '1', price: '',
+          onClick={() => change([...lines, { kind: place.order ? 'goods' : 'cost', text: '', quantity: '1', unit: 'Stk', price: '',
             tax_code: lines[lines.length - 1]?.tax_code ?? 'normal' }])}><Plus size={13} /> Position</button>
       </div>
     </div>
