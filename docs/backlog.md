@@ -289,13 +289,15 @@ Offen:
 ## Garantie und Gewährleistung: Fragen an Jurist, Treuhänder, ESTV (21.12.2026, E8-Korrektur, Änderungsakte U30)
 
 Die Regel ist gebaut (`domain/warranty`); offen ist, was nur Fachleute entscheiden:
-- **Jurist:** Gilt für Hallenkrane (mit einem Gebäude fest verbunden) die Frist von 5 Jahren und die Rügefrist von
-  60 Tagen (OR 371 Abs. 2, 210 Abs. 2)? Dann braucht `legal_months` eine Art «Werk am Gebäude». Eine eigene AGB-Ziffer
+- **Zweite Expertenrunde 21.12.2026** (`docs/history/2026-12-21-garantie-expertenrunde-2.md`, Änderungsakte U31):
+  Hallenkran = bewegliches Werk (Inhaber), Pauschale 1 % gilt nicht (Inhaber). **Fehler der heutigen Regel, mit E9
+  beheben:** gebraucht an Private in DE/AT/LI sind 24 Monate, ausser gesondert vereinbart (`legal_months` braucht das Land).
+- **Jurist:** Bestätigen, dass ein Hallenkran ein bewegliches Werk ist (sonst gelten seit 1.1.2026 zwingend 5 Jahre und
+  60 Tage, auch gegenüber Firmen – AGB Ziff. 10 wäre dort unwirksam). Eine eigene AGB-Ziffer
   für Garantie und Garantieverlängerung (Inhalt, Ausschlüsse, Übertragbarkeit). Rom I bei Kunden in DE/AT
   (zwingende Mindestfrist für Private). Werkvertrag mit Privaten: 24 Monate unabdingbar?
-- **Treuhänder:** Garantieverlängerung auf eigenes Ertragskonto mit jährlicher passiver Abgrenzung? Rückstellung
-  pauschal 1 % – im Thurgau (StP 30 Nr. 10 nennt sie nur für das Bauhaupt- und -nebengewerbe) anerkannt, oder nur mit
-  Nachweis aus den Garantiekosten des ERP?
+- **Treuhänder:** Garantieverlängerung auf eigenes Ertragskonto mit passiver Abgrenzung (Beginn der Auflösung). Die
+  Pauschale 1 % gilt nicht (Inhaber); eine Rückstellung nur aus Erfahrungswerten (StP TG 30 Nr. 9).
 - **ESTV:** Eine Garantieverlängerung, später getrennt von der Ware verkauft – bleibt sie Nebenleistung (MBI 16
   Ziff. 2.1) oder wird sie eine eigene Leistung?
 - **Vorerst:** Verlängerung nur in CH und LI (Versicherungsteuer DE/AT, BFH XI R 16/17); gebaut mit E10.
