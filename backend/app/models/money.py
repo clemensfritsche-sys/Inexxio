@@ -17,6 +17,8 @@
 * ``Period`` – «abgeschlossen bis» je Gesellschaft (R66, T13); **append-only**.
 * E6-1 (Migration 229): der Ausgabe-Beleg (``out``) am Auftrag oder an der Gesellschaft mit Kostenart, die
   Position «Kosten» (``cost``), die Lieferantenrechnung mit Nummer und Fälligkeit (``due_on``).
+* E6-2 (Migration 230): die Position «Bezugskosten» (``landed``), jede Position einer Lieferantenrechnung zeigt auf
+  ihr Geldereignis (``money_event_id``).
 * E5a (Migration 222): die Gutschrift zeigt auf ihre Rechnung (``credits_id``), je Position, was sie
   mindert (``CreditLine``), der Storno eines Belegs (``Cancellation``, genau einer) und die Mahnung
   (``Reminder``, eine je Rechnung und Stufe) – alle **append-only**.
@@ -79,7 +81,9 @@ class VoucherLine(Base, TimestampMixin, SoftDeleteMixin):
     __tablename__ = "voucher_lines"
     __table_args__ = (
         Index("ix_voucher_lines_voucher", "voucher_id"),
-        CheckConstraint("kind IN ('service', 'goods', 'work', 'cost')", name="voucher_lines_kind_check"),
+        CheckConstraint("kind IN ('service', 'goods', 'work', 'cost', 'landed')", name="voucher_lines_kind_check"),
+        # E6-2 (Migration 230): die Position einer Lieferantenrechnung kennt ihr Geldereignis (Kurs je Rechnung).
+        Index("ix_voucher_lines_event", "money_event_id"),
         CheckConstraint("work_place IN ('workshop', 'site')", name="voucher_lines_work_place_check"),
         CheckConstraint("kind = 'work' OR work_place IS NULL", name="ck_voucher_lines_work_place"),
         CheckConstraint("zero_reason IN ('garantie', 'kulanz', 'muster', 'geschenk')",
@@ -112,6 +116,10 @@ class VoucherLine(Base, TimestampMixin, SoftDeleteMixin):
     origin: Mapped[Optional[str]] = mapped_column(String(2))
     #: E5b-2: der Zollwert je Einheit in der Währung des Belegs – gebraucht nur bei Preis 0.
     customs_value: Mapped[Optional[Decimal]] = mapped_column(Numeric(14, 2))
+    #: E6-2: die Lieferantenrechnung, mit der die Position gebucht ist (nur am Beleg ``out``) – ihr Kurs macht die
+    #: Franken der Position (Einstand).
+    money_event_id: Mapped[Optional[int]] = mapped_column(
+        BigInteger, ForeignKey("money_events.id", ondelete="RESTRICT"))
 
 
 class MoneyEvent(Base, TimestampMixin):

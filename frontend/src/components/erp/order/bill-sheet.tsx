@@ -29,7 +29,10 @@ interface LineDraft { kind: string; text: string; quantity: string; price: strin
 
 /** Die Währungen als Etiketten – CHF zuerst; eine gelesene andere kommt dazu. */
 const CURRENCIES = [HOME, 'EUR', 'USD'];
-const CODES = Object.keys(PURCHASE_CODES) as PurchaseCode[];
+/** Die Sätze einer Position – ohne die Einfuhrsteuer (sie kommt nur mit der Veranlagungsverfügung, `ImportSheet`). */
+const CODES: PurchaseCode[] = (Object.keys(PURCHASE_CODES) as PurchaseCode[]).filter((c) => c !== 'import');
+/** Sätze ohne gedruckte Steuer: «Ohne MWST» und die Bezugsteuer (abgeleitet, nie gespeichert). */
+const UNTAXED: PurchaseCode[] = ['none', 'acquisition'];
 const COST_OPTIONS = Object.entries(COST_KINDS).filter(([, c]) => !c.retired)
   .map(([value, c]) => ({ value, label: c.word, name: c.hint }));
 
@@ -52,7 +55,7 @@ function seeded(doc: OpenBillDoc, order: boolean) {
 /**
  * ►►► **«Lieferantenrechnung buchen» – ein Blatt** (E6-1, §4.7). ◄◄◄ Links das Papier, rechts was darauf steht:
  * Lieferant, Nummer, Datum, fällig, Währung, an der Gesellschaft die Kostenart (Suchblatt – 15 Arten), die
- * Positionen (Art Ware · Kosten, der Satz als Etiketten) und die MWST je Satz wie gedruckt – vorbelegt aus dem
+ * Positionen (Art Ware · Kosten · Bezugskosten, der Satz als Etiketten) und die MWST je Satz wie gedruckt – vorbelegt aus dem
  * Gelesenen. «Vorschau» rechnet am Server (Zeilen, Hinweise, Vergleich mit dem gelesenen Betrag), erst danach
  * «Buchen». Jede Abweisung steht an ihrem Feld (`lines.0.tax_code`, `taxes.0.tax`, `number` …).
  */
@@ -121,8 +124,8 @@ export function BillSheet({ place, doc, onClose }: { place: BillPlace; doc: Open
   );
 }
 
-/** Das Papier links – so, wie es abgelegt ist. */
-function DocPreview({ nr }: { nr: number }) {
+/** Das Papier links – so, wie es abgelegt ist (auch im Blatt «Einfuhr buchen»). */
+export function DocPreview({ nr }: { nr: number }) {
   const doc = useQuery({ queryKey: qk.document(nr), queryFn: ({ signal }) => api.getDocument(nr, { signal }),
     meta: { what: 'Dokument' } }).data;
   if (!doc) return <Skeleton block={480} />;
@@ -225,7 +228,7 @@ function BillTaxes({ lines, taxes, currency, change, at }: {
   lines: LineDraft[]; taxes: Record<string, string>; currency: string;
   change: (t: Record<string, string>) => void; at: (f: string) => string | null;
 }) {
-  const used = CODES.filter((c) => c !== 'none' && lines.some((l) => l.tax_code === c));
+  const used = CODES.filter((c) => !UNTAXED.includes(c) && lines.some((l) => l.tax_code === c));
   if (!used.length) return null;
   const sent = Object.keys(taxes).filter((c) => taxes[c].trim() && used.includes(c as PurchaseCode));
   return (
@@ -254,6 +257,7 @@ function BillResult({ shown, read }: { shown: BillPreview; read?: string | null 
         amount={<Amount value={shown.gross} currency={cur} size={15} weight={700} />} />
       {shown.chf && <LedgerRow ident="In Franken" meta={shown.rate_line ?? undefined}
         amount={<Amount value={shown.chf} currency={HOME} />} />}
+      {shown.acquisition && <Quiet>{shown.acquisition}</Quiet>}
       {shown.hints?.map((h) => <Quiet key={h}>{h}</Quiet>)}
       <Quiet>{`Fällig ${day(shown.due_on)}${SEP}gebucht wird, was gedruckt ist.`}</Quiet>
     </div>

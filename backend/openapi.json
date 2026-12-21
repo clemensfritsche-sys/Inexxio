@@ -8518,6 +8518,122 @@
         }
       }
     },
+    "/api/v1/erp/orders/{object_id}/money/imports": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Order Import Book",
+        "description": "Eine Einfuhr am Auftrag buchen – aus der Veranlagungsverfügung: die Einfuhrsteuer in Franken, belastet vom Spediteur oder vom BAZG; das Dokument ist danach eingefroren.",
+        "operationId": "order_import_book_api_v1_erp_orders__object_id__money_imports_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/money/imports": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Company Import Book",
+        "description": "Eine Einfuhr an einer eigenen Gesellschaft buchen – ohne Auftrag, mit Kostenart; aus der Veranlagungsverfügung.",
+        "operationId": "company_import_book_api_v1_erp_companies__object_id__money_imports_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompanyImportIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyExpensesOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/companies/{object_id}/money/expenses": {
       "get": {
         "tags": [
@@ -11976,7 +12092,7 @@
             "type": "string",
             "maxLength": 10,
             "title": "Kind",
-            "description": "Die Art: `goods` (Ware), `cost` (Kosten). An der Gesellschaft nur `cost`; Ware ist Material für einen Auftrag."
+            "description": "Die Art: `goods` (Ware), `cost` (Kosten), `landed` (Bezugskosten). An der Gesellschaft nur `cost`; Ware ist Material für einen Auftrag; Bezugskosten (Fracht, Zoll, Transportversicherung) gehen in den Einstand der Ware desselben Auftrags."
           },
           "text": {
             "type": "string",
@@ -12014,7 +12130,7 @@
             "type": "string",
             "maxLength": 20,
             "title": "Tax Code",
-            "description": "Der Steuersatz auf der Rechnung: `normal` (Normalsatz), `reduced` (Reduziert), `lodging` (Beherbergung), `none` (Ohne MWST). Ein Lieferant im Ausland stellt keine Schweizer MWST – dann nur `none`."
+            "description": "Der Steuersatz auf der Rechnung: `normal` (Normalsatz), `reduced` (Reduziert), `lodging` (Beherbergung), `none` (Ohne MWST), `acquisition` (Bezugsteuer). Ein Lieferant im Ausland stellt keine Schweizer MWST: Ware `none` (die Einfuhrsteuer kommt mit der Veranlagungsverfügung), eine Leistung `acquisition` (Bezugsteuer, abgeleitet, Steuer 0) oder `none`."
           }
         },
         "type": "object",
@@ -12032,6 +12148,27 @@
           "id": {
             "type": "integer",
             "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "`supplier_invoice` (Lieferantenrechnung) oder `import` (Einfuhr)."
+          },
+          "word": {
+            "type": "string",
+            "title": "Word"
+          },
+          "acquisition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acquisition",
+            "description": "Die abgeleitete Bezugsteuer als Satz, sonst leer."
           },
           "number": {
             "anyOf": [
@@ -12114,6 +12251,8 @@
         "type": "object",
         "required": [
           "id",
+          "kind",
+          "word",
           "journal_no",
           "doc_date",
           "gross",
@@ -12121,7 +12260,7 @@
           "state"
         ],
         "title": "BillOut",
-        "description": "Eine gebuchte Lieferantenrechnung am Beleg."
+        "description": "Eine gebuchte Lieferantenrechnung (bzw. Einfuhr) am Beleg."
       },
       "BillPreviewOut": {
         "properties": {
@@ -12183,6 +12322,18 @@
             ],
             "title": "Chf",
             "description": "In Fremdwährung: das Total in Franken."
+          },
+          "acquisition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acquisition",
+            "description": "Mit Bezugsteuer: «Bezugsteuer 8.1 % CHF 178.20, gleich hoch als Vorsteuer» – abgeleitet, nicht gespeichert."
           }
         },
         "type": "object",
@@ -12402,13 +12553,13 @@
             "type": "string",
             "maxLength": 20,
             "title": "Code",
-            "description": "Der Satz: `normal` (Normalsatz), `reduced` (Reduziert), `lodging` (Beherbergung), `none` (Ohne MWST) – zu ihm gibt es eine Position."
+            "description": "Der Satz: `normal` (Normalsatz), `reduced` (Reduziert), `lodging` (Beherbergung), `none` (Ohne MWST), `acquisition` (Bezugsteuer) – zu ihm gibt es eine Position."
           },
           "tax": {
             "type": "string",
             "maxLength": 20,
             "title": "Tax",
-            "description": "Die MWST dieses Satzes, wie gedruckt («32.00»). Weicht sie um mehr als 0.05 von der gerechneten ab, kommt ein Hinweis – gebucht wird, was gedruckt ist. Zu `none` nur 0."
+            "description": "Die MWST dieses Satzes, wie gedruckt («32.00»). Weicht sie um mehr als 0.05 von der gerechneten ab, kommt ein Hinweis – gebucht wird, was gedruckt ist. Zu `none` und `acquisition` nur 0."
           }
         },
         "type": "object",
@@ -13215,6 +13366,13 @@
             "type": "array",
             "title": "Documents"
           },
+          "imports": {
+            "items": {
+              "$ref": "#/components/schemas/OpenImportDocOut"
+            },
+            "type": "array",
+            "title": "Imports"
+          },
           "may_book": {
             "type": "boolean",
             "title": "May Book",
@@ -13229,6 +13387,98 @@
         ],
         "title": "CompanyExpensesOut",
         "description": "Der Teil «Ausgaben» an der Gesellschaft – je Kostenart."
+      },
+      "CompanyImportIn": {
+        "properties": {
+          "document": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document",
+            "description": "Die Objektnummer des Dokuments «Veranlagungsverfügung Einfuhr» – abgelegt, nicht gelöscht, noch nicht gebucht; liegt es erst im Vorschlag «Dokument ablegen» bereit, dessen Nummer als `{\"$handgriff\": n}`."
+          },
+          "party": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Party",
+            "description": "Die Objektnummer dessen, der die Einfuhrsteuer belastet – der Spediteur (eine fremde Firma) oder das BAZG; nie eine unserer Gesellschaften."
+          },
+          "number": {
+            "type": "string",
+            "maxLength": 60,
+            "title": "Number",
+            "description": "Die Nummer der Veranlagungsverfügung, wie gedruckt (höchstens 60 Zeichen) – je Partei nur einmal (sonst 409 `duplicate`)."
+          },
+          "day": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day",
+            "description": "Das Datum der Veranlagungsverfügung (Steuerpunkt), nicht in der Zukunft."
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On",
+            "description": "Fällig am – wie auf der Rechnung des Spediteurs bzw. der ZAZ; leer = Datum + 30 Tage."
+          },
+          "tax": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax",
+            "description": "Die Einfuhrsteuer in CHF, wie auf der Verfügung («82.42»), über 0, Rappen genau. Immer in Franken."
+          },
+          "cost_kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Kind",
+            "description": "Wofür die Einfuhr war: `material` (Material und Waren), `subcontract` (Fremdarbeiten), `rent` (Miete und Nebenkosten), `repair` (Unterhalt und Reparaturen), `leasing` (Leasing), `vehicle` (Fahrzeuge), `insurance` (Versicherungen und Gebühren), `energy` (Energie und Entsorgung), `office` (Büro und Kommunikation), `it` (Informatik und Software), `advice` (Treuhand und Beratung), `marketing` (Werbung), `staff_other` (Weiterbildung und Personal), `asset` (Anschaffung (Anlage)), `other` (Übriges)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "number"
+        ],
+        "title": "CompanyImportIn",
+        "description": "**Eine Einfuhr an der Gesellschaft buchen** – ohne Auftrag, mit Kostenart."
       },
       "CompanyPerson": {
         "properties": {
@@ -16121,6 +16371,23 @@
             "type": "array",
             "title": "Documents"
           },
+          "imports": {
+            "items": {
+              "$ref": "#/components/schemas/OpenImportDocOut"
+            },
+            "type": "array",
+            "title": "Imports"
+          },
+          "landed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LandedOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "may_book": {
             "type": "boolean",
             "title": "May Book",
@@ -17018,6 +17285,125 @@
         "title": "HolidaysIn",
         "description": "Mehrere Feiertage auf einmal übernehmen (der bestätigte Vorschlag)."
       },
+      "ImportIn": {
+        "properties": {
+          "document": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document",
+            "description": "Die Objektnummer des Dokuments «Veranlagungsverfügung Einfuhr» – abgelegt, nicht gelöscht, noch nicht gebucht; liegt es erst im Vorschlag «Dokument ablegen» bereit, dessen Nummer als `{\"$handgriff\": n}`."
+          },
+          "party": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Party",
+            "description": "Die Objektnummer dessen, der die Einfuhrsteuer belastet – der Spediteur (eine fremde Firma) oder das BAZG; nie eine unserer Gesellschaften."
+          },
+          "number": {
+            "type": "string",
+            "maxLength": 60,
+            "title": "Number",
+            "description": "Die Nummer der Veranlagungsverfügung, wie gedruckt (höchstens 60 Zeichen) – je Partei nur einmal (sonst 409 `duplicate`)."
+          },
+          "day": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day",
+            "description": "Das Datum der Veranlagungsverfügung (Steuerpunkt), nicht in der Zukunft."
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On",
+            "description": "Fällig am – wie auf der Rechnung des Spediteurs bzw. der ZAZ; leer = Datum + 30 Tage."
+          },
+          "tax": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax",
+            "description": "Die Einfuhrsteuer in CHF, wie auf der Verfügung («82.42»), über 0, Rappen genau. Immer in Franken."
+          }
+        },
+        "type": "object",
+        "required": [
+          "number"
+        ],
+        "title": "ImportIn",
+        "description": "**Eine Einfuhr buchen** – aus der Veranlagungsverfügung (Art «Veranlagungsverfügung Einfuhr»): die\nEinfuhrsteuer, die der Spediteur oder das BAZG belastet."
+      },
+      "ImportReadOut": {
+        "properties": {
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "import_tax": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Import Tax"
+          }
+        },
+        "type": "object",
+        "title": "ImportReadOut",
+        "description": "Was von einer Veranlagungsverfügung Einfuhr gelesen ist – die Vorbelegung des Dialogs."
+      },
       "InvoiceIn": {
         "properties": {
           "service_from": {
@@ -17408,6 +17794,94 @@
         ],
         "title": "KnowledgeOut",
         "description": "Eine Aussage des Wissens am Datensatz – mit Datum und Quelle."
+      },
+      "LandedOut": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/LandedRowOut"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "costs": {
+            "type": "string",
+            "title": "Costs"
+          },
+          "total": {
+            "type": "string",
+            "title": "Total"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "costs",
+          "total"
+        ],
+        "title": "LandedOut",
+        "description": "Der Einstand je Ware eines Auftrags – abgeleitet, nie gespeichert."
+      },
+      "LandedRowOut": {
+        "properties": {
+          "line": {
+            "type": "integer",
+            "title": "Line"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "quantity": {
+            "type": "string",
+            "title": "Quantity"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "party": {
+            "$ref": "#/components/schemas/PartyOut"
+          },
+          "net_chf": {
+            "type": "string",
+            "title": "Net Chf",
+            "description": "Netto in Franken (Kurs ihrer Rechnung)."
+          },
+          "share": {
+            "type": "string",
+            "title": "Share",
+            "description": "Ihr Anteil an den Bezugskosten, nach Wert verteilt."
+          },
+          "landed": {
+            "type": "string",
+            "title": "Landed",
+            "description": "Einstand = Netto in Franken + Anteil."
+          }
+        },
+        "type": "object",
+        "required": [
+          "line",
+          "text",
+          "quantity",
+          "unit",
+          "party",
+          "net_chf",
+          "share",
+          "landed"
+        ],
+        "title": "LandedRowOut",
+        "description": "Der Einstand einer Ware in Franken."
       },
       "LatestOut": {
         "properties": {
@@ -20144,6 +20618,35 @@
         ],
         "title": "OpenBillDocOut",
         "description": "Ein Dokument «Lieferantenrechnung», das hier auf das Buchen wartet."
+      },
+      "OpenImportDocOut": {
+        "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "read": {
+            "$ref": "#/components/schemas/ImportReadOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "object_id",
+          "name",
+          "created_at",
+          "read"
+        ],
+        "title": "OpenImportDocOut",
+        "description": "Ein Dokument «Veranlagungsverfügung Einfuhr», das hier auf das Buchen wartet."
       },
       "OpenItemOut": {
         "properties": {

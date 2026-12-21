@@ -200,6 +200,29 @@ Einfrieren des Dokuments und die Dublette prüft `tests/test_ausgaben.py` (am Di
 
 Gegenprobe (gemacht): `money.PRINTED_TOLERANCE` auf 0 → `lieferant_gedruckte_steuer_still` rot.
 
+## Einfuhr, Bezugsteuer, Einstand (E6-2) – seit E6-2 im Neubau (Arten `einfuhr` · `einstand` · `lieferant`, `neu._einfuhr` · `_einstand`)
+
+Die Einfuhr ist ein eigenes Geldereignis mit der Veranlagungsverfügung: EINE Zeile `import`, Netto 0, Steuer =
+Einfuhrsteuer, immer CHF (`money.import_rows`). Die Bezugsteuer wird nie gespeichert (Steuer 0 an der Zeile
+`acquisition`), sondern abgeleitet (`money.acquisition_tax`). Der Einstand je Ware ist Netto CHF + Anteil der
+Bezugskosten nach Wert, der Rest an die grösste, bei Gleichstand an die erste (`money.landed`).
+
+| Fall | Eingabe | Erwartet |
+|---|---|---|
+| `einfuhr_hubwerk` | Verfügung 82.42; Spediteur Fracht 120.00 Bezugskosten zu 8.1 %, gedruckt 9.72 | Einfuhr `import` 0.00 / 82.42; Spediteur offen **212.14**; Vorsteuer 92.14 |
+| `einfuhr_ohne_steuer` | Verfügung mit 0 | abgewiesen am Feld `tax` |
+| `einstand_hubwerk` | Hubwerk 1'000.00 EUR (0.94), Fracht 120.00, Zoll 0 | Einstand **1'060.00** – die Einfuhrsteuer nicht darin |
+| `einstand_verteilt` | Ware 600.00 und 400.00, Fracht 50.00 | **630.00** · **420.00** |
+| `einstand_drittel` | 3 × 100.00, Fracht 10.00 | **103.34** · 103.33 · 103.33, Σ 310.00 |
+| `einstand_ohne_ware` | Fracht 80.00, keine Ware | kein Einstand, Satz «Bezugskosten ohne Ware – sie gehen in keinen Einstand.» |
+| `bezugsteuer_onshape` | Onshape (US) 2'500.00 USD `acquisition`, Kurs 0.88 | 2'500.00 / 0.00 USD, CHF 2'200.00 / 0.00; Bezugsteuer abgeleitet **178.20**; offen 2'500.00 |
+| `bezugsteuer_gedruckt` | `acquisition` mit gedruckter Steuer 8.10 | abgewiesen am Feld `taxes.0.tax` |
+| `bezugskosten_an_gesellschaft` | Bezugskosten ohne Auftrag | abgewiesen am Feld `lines.0.kind` |
+| `ware_ausland_bezugsteuer` | Ware aus DE mit `acquisition` | abgewiesen am Feld `lines.0.tax_code` |
+
+Gegenprobe (gemacht): in `money.landed` den Rest nicht an die grösste Ware → `einstand_drittel` rot (103.33 · 103.33 ·
+103.33).
+
 ## Befund 3 – Aufgabe «Ausfuhrnachweis» verschwindet
 
 Export gestellt und bezahlt, Nachweis fehlt → Leiste «proof», `ours`, Aufgabe `pay:<Beleg>`. Nach 121

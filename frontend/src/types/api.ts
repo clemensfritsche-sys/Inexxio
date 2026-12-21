@@ -3155,6 +3155,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/orders/{object_id}/money/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Order Import Book
+         * @description Eine Einfuhr am Auftrag buchen – aus der Veranlagungsverfügung: die Einfuhrsteuer in Franken, belastet vom Spediteur oder vom BAZG; das Dokument ist danach eingefroren.
+         */
+        post: operations["order_import_book_api_v1_erp_orders__object_id__money_imports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/money/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Company Import Book
+         * @description Eine Einfuhr an einer eigenen Gesellschaft buchen – ohne Auftrag, mit Kostenart; aus der Veranlagungsverfügung.
+         */
+        post: operations["company_import_book_api_v1_erp_companies__object_id__money_imports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/companies/{object_id}/money/expenses": {
         parameters: {
             query?: never;
@@ -4437,7 +4477,7 @@ export interface components {
         BillLineIn: {
             /**
              * Kind
-             * @description Die Art: `goods` (Ware), `cost` (Kosten). An der Gesellschaft nur `cost`; Ware ist Material für einen Auftrag.
+             * @description Die Art: `goods` (Ware), `cost` (Kosten), `landed` (Bezugskosten). An der Gesellschaft nur `cost`; Ware ist Material für einen Auftrag; Bezugskosten (Fracht, Zoll, Transportversicherung) gehen in den Einstand der Ware desselben Auftrags.
              */
             kind: string;
             /**
@@ -4463,17 +4503,29 @@ export interface components {
             price: string;
             /**
              * Tax Code
-             * @description Der Steuersatz auf der Rechnung: `normal` (Normalsatz), `reduced` (Reduziert), `lodging` (Beherbergung), `none` (Ohne MWST). Ein Lieferant im Ausland stellt keine Schweizer MWST – dann nur `none`.
+             * @description Der Steuersatz auf der Rechnung: `normal` (Normalsatz), `reduced` (Reduziert), `lodging` (Beherbergung), `none` (Ohne MWST), `acquisition` (Bezugsteuer). Ein Lieferant im Ausland stellt keine Schweizer MWST: Ware `none` (die Einfuhrsteuer kommt mit der Veranlagungsverfügung), eine Leistung `acquisition` (Bezugsteuer, abgeleitet, Steuer 0) oder `none`.
              */
             tax_code: string;
         };
         /**
          * BillOut
-         * @description Eine gebuchte Lieferantenrechnung am Beleg.
+         * @description Eine gebuchte Lieferantenrechnung (bzw. Einfuhr) am Beleg.
          */
         BillOut: {
             /** Id */
             id: number;
+            /**
+             * Kind
+             * @description `supplier_invoice` (Lieferantenrechnung) oder `import` (Einfuhr).
+             */
+            kind: string;
+            /** Word */
+            word: string;
+            /**
+             * Acquisition
+             * @description Die abgeleitete Bezugsteuer als Satz, sonst leer.
+             */
+            acquisition?: string | null;
             /** Number */
             number?: string | null;
             /** Journal No */
@@ -4530,6 +4582,11 @@ export interface components {
              * @description In Fremdwährung: das Total in Franken.
              */
             chf?: string | null;
+            /**
+             * Acquisition
+             * @description Mit Bezugsteuer: «Bezugsteuer 8.1 % CHF 178.20, gleich hoch als Vorsteuer» – abgeleitet, nicht gespeichert.
+             */
+            acquisition?: string | null;
         };
         /**
          * BillReadOut
@@ -4587,12 +4644,12 @@ export interface components {
         BillTaxIn: {
             /**
              * Code
-             * @description Der Satz: `normal` (Normalsatz), `reduced` (Reduziert), `lodging` (Beherbergung), `none` (Ohne MWST) – zu ihm gibt es eine Position.
+             * @description Der Satz: `normal` (Normalsatz), `reduced` (Reduziert), `lodging` (Beherbergung), `none` (Ohne MWST), `acquisition` (Bezugsteuer) – zu ihm gibt es eine Position.
              */
             code: string;
             /**
              * Tax
-             * @description Die MWST dieses Satzes, wie gedruckt («32.00»). Weicht sie um mehr als 0.05 von der gerechneten ab, kommt ein Hinweis – gebucht wird, was gedruckt ist. Zu `none` nur 0.
+             * @description Die MWST dieses Satzes, wie gedruckt («32.00»). Weicht sie um mehr als 0.05 von der gerechneten ab, kommt ein Hinweis – gebucht wird, was gedruckt ist. Zu `none` und `acquisition` nur 0.
              */
             tax: string;
         };
@@ -5035,11 +5092,54 @@ export interface components {
             kinds: components["schemas"]["CostKindOut"][];
             /** Documents */
             documents: components["schemas"]["OpenBillDocOut"][];
+            /** Imports */
+            imports?: components["schemas"]["OpenImportDocOut"][];
             /**
              * May Book
              * @default false
              */
             may_book: boolean;
+        };
+        /**
+         * CompanyImportIn
+         * @description **Eine Einfuhr an der Gesellschaft buchen** – ohne Auftrag, mit Kostenart.
+         */
+        CompanyImportIn: {
+            /**
+             * Document
+             * @description Die Objektnummer des Dokuments «Veranlagungsverfügung Einfuhr» – abgelegt, nicht gelöscht, noch nicht gebucht; liegt es erst im Vorschlag «Dokument ablegen» bereit, dessen Nummer als `{"$handgriff": n}`.
+             */
+            document?: number | null;
+            /**
+             * Party
+             * @description Die Objektnummer dessen, der die Einfuhrsteuer belastet – der Spediteur (eine fremde Firma) oder das BAZG; nie eine unserer Gesellschaften.
+             */
+            party?: number | null;
+            /**
+             * Number
+             * @description Die Nummer der Veranlagungsverfügung, wie gedruckt (höchstens 60 Zeichen) – je Partei nur einmal (sonst 409 `duplicate`).
+             */
+            number: string;
+            /**
+             * Day
+             * @description Das Datum der Veranlagungsverfügung (Steuerpunkt), nicht in der Zukunft.
+             */
+            day?: string | null;
+            /**
+             * Due On
+             * @description Fällig am – wie auf der Rechnung des Spediteurs bzw. der ZAZ; leer = Datum + 30 Tage.
+             */
+            due_on?: string | null;
+            /**
+             * Tax
+             * @description Die Einfuhrsteuer in CHF, wie auf der Verfügung («82.42»), über 0, Rappen genau. Immer in Franken.
+             */
+            tax?: string | null;
+            /**
+             * Cost Kind
+             * @description Wofür die Einfuhr war: `material` (Material und Waren), `subcontract` (Fremdarbeiten), `rent` (Miete und Nebenkosten), `repair` (Unterhalt und Reparaturen), `leasing` (Leasing), `vehicle` (Fahrzeuge), `insurance` (Versicherungen und Gebühren), `energy` (Energie und Entsorgung), `office` (Büro und Kommunikation), `it` (Informatik und Software), `advice` (Treuhand und Beratung), `marketing` (Werbung), `staff_other` (Weiterbildung und Personal), `asset` (Anschaffung (Anlage)), `other` (Übriges).
+             */
+            cost_kind?: string | null;
         };
         /**
          * CompanyPerson
@@ -6286,6 +6386,9 @@ export interface components {
             vouchers?: components["schemas"]["ExpenseVoucherOut"][];
             /** Documents */
             documents?: components["schemas"]["OpenBillDocOut"][];
+            /** Imports */
+            imports?: components["schemas"]["OpenImportDocOut"][];
+            landed?: components["schemas"]["LandedOut"] | null;
             /**
              * May Book
              * @default false
@@ -6708,6 +6811,55 @@ export interface components {
             holidays: components["schemas"]["HolidayIn"][];
         };
         /**
+         * ImportIn
+         * @description **Eine Einfuhr buchen** – aus der Veranlagungsverfügung (Art «Veranlagungsverfügung Einfuhr»): die
+         *     Einfuhrsteuer, die der Spediteur oder das BAZG belastet.
+         */
+        ImportIn: {
+            /**
+             * Document
+             * @description Die Objektnummer des Dokuments «Veranlagungsverfügung Einfuhr» – abgelegt, nicht gelöscht, noch nicht gebucht; liegt es erst im Vorschlag «Dokument ablegen» bereit, dessen Nummer als `{"$handgriff": n}`.
+             */
+            document?: number | null;
+            /**
+             * Party
+             * @description Die Objektnummer dessen, der die Einfuhrsteuer belastet – der Spediteur (eine fremde Firma) oder das BAZG; nie eine unserer Gesellschaften.
+             */
+            party?: number | null;
+            /**
+             * Number
+             * @description Die Nummer der Veranlagungsverfügung, wie gedruckt (höchstens 60 Zeichen) – je Partei nur einmal (sonst 409 `duplicate`).
+             */
+            number: string;
+            /**
+             * Day
+             * @description Das Datum der Veranlagungsverfügung (Steuerpunkt), nicht in der Zukunft.
+             */
+            day?: string | null;
+            /**
+             * Due On
+             * @description Fällig am – wie auf der Rechnung des Spediteurs bzw. der ZAZ; leer = Datum + 30 Tage.
+             */
+            due_on?: string | null;
+            /**
+             * Tax
+             * @description Die Einfuhrsteuer in CHF, wie auf der Verfügung («82.42»), über 0, Rappen genau. Immer in Franken.
+             */
+            tax?: string | null;
+        };
+        /**
+         * ImportReadOut
+         * @description Was von einer Veranlagungsverfügung Einfuhr gelesen ist – die Vorbelegung des Dialogs.
+         */
+        ImportReadOut: {
+            /** Reference */
+            reference?: string | null;
+            /** Date */
+            date?: string | null;
+            /** Import Tax */
+            import_tax?: string | null;
+        };
+        /**
          * InvoiceIn
          * @description **Ein Papier aus dem Geld in einer Mail** – Rechnung, Offerte, Anzahlungs- oder Teilrechnung wird
          *     mit der Mail freigegeben, ihr Papier hängt daran.
@@ -6891,6 +7043,50 @@ export interface components {
             source_message_id?: number | null;
             /** At */
             at?: string | null;
+        };
+        /**
+         * LandedOut
+         * @description Der Einstand je Ware eines Auftrags – abgeleitet, nie gespeichert.
+         */
+        LandedOut: {
+            /** Rows */
+            rows?: components["schemas"]["LandedRowOut"][];
+            /** Costs */
+            costs: string;
+            /** Total */
+            total: string;
+            /** Note */
+            note?: string | null;
+        };
+        /**
+         * LandedRowOut
+         * @description Der Einstand einer Ware in Franken.
+         */
+        LandedRowOut: {
+            /** Line */
+            line: number;
+            /** Text */
+            text: string;
+            /** Quantity */
+            quantity: string;
+            /** Unit */
+            unit: string;
+            party: components["schemas"]["PartyOut"];
+            /**
+             * Net Chf
+             * @description Netto in Franken (Kurs ihrer Rechnung).
+             */
+            net_chf: string;
+            /**
+             * Share
+             * @description Ihr Anteil an den Bezugskosten, nach Wert verteilt.
+             */
+            share: string;
+            /**
+             * Landed
+             * @description Einstand = Netto in Franken + Anteil.
+             */
+            landed: string;
         };
         /** LatestOut */
         LatestOut: {
@@ -8304,6 +8500,22 @@ export interface components {
              */
             created_at: string;
             read: components["schemas"]["BillReadOut"];
+        };
+        /**
+         * OpenImportDocOut
+         * @description Ein Dokument «Veranlagungsverfügung Einfuhr», das hier auf das Buchen wartet.
+         */
+        OpenImportDocOut: {
+            /** Object Id */
+            object_id: number;
+            /** Name */
+            name: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            read: components["schemas"]["ImportReadOut"];
         };
         /** OpenItemOut */
         OpenItemOut: {
@@ -16624,6 +16836,76 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CompanyBillIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyExpensesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    order_import_book_api_v1_erp_orders__object_id__money_imports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    company_import_book_api_v1_erp_companies__object_id__money_imports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanyImportIn"];
             };
         };
         responses: {

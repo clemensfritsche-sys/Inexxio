@@ -34,7 +34,8 @@ export function CompanyExpenses({ company, name }: { company: number; name: stri
             <ExpensePlace place={place} vouchers={k.vouchers} documents={[]} mayBook={false} />
           </div>
         ))}
-        <ExpensePlace place={place} vouchers={[]} documents={x.documents} mayBook={!!x.may_book}
+        <ExpensePlace place={place} vouchers={[]} documents={x.documents} imports={x.imports ?? []}
+          mayBook={!!x.may_book}
           quiet={x.kinds.length > 0} />
       </div>
     </TodoAt>

@@ -1239,6 +1239,16 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/companies/{object_id}/money/bills', { path: { object_id: objectId }, body });
   }
 
+  /** Eine Einfuhr am Auftrag buchen (E6-2) – aus der Veranlagungsverfügung; die Antwort ist der Abschnitt «Geld». */
+  orderImportBook(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/imports'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/imports', { path: { object_id: objectId }, body });
+  }
+
+  /** Eine Einfuhr an einer eigenen Gesellschaft (mit Kostenart) buchen – die Antwort sind ihre Ausgaben. */
+  companyImportBook(objectId: number, body: In<'post', '/api/v1/erp/companies/{object_id}/money/imports'>) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/money/imports', { path: { object_id: objectId }, body });
+  }
+
   /** Die Ausgaben einer eigenen Gesellschaft je Kostenart. */
   companyExpenses(objectId: number, req?: Req) {
     return this.call('get', '/api/v1/erp/companies/{object_id}/money/expenses', { path: { object_id: objectId } }, req);
