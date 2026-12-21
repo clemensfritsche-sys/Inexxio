@@ -57,6 +57,8 @@ export type CancelIn = components['schemas']['CancelIn'];
 export type OpenItem = components['schemas']['OpenItemOut'];
 export type BankFileOut = components['schemas']['BankFileOut'];
 export type BankRow = components['schemas']['BankRow'];
+/** Eine Belastung der Bankdatei (E6-3) – zugeordnet nur über die Zahlungsreferenz der Lieferantenrechnung. */
+export type BankDebitRow = components['schemas']['BankDebitRow'];
 /** **Geld geht hinaus** (E6-1): der Teil «Ausgaben» am Auftrag, ein Lieferant an einem Ort, die Vorschau einer
  *  Lieferantenrechnung, die Ausgaben einer Gesellschaft je Kostenart, offene Lieferantenrechnungen. */
 export type Expenses = components['schemas']['ExpensesOut'];

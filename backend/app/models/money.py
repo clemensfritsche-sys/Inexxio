@@ -167,6 +167,11 @@ class MoneyEvent(Base, TimestampMixin):
                         "supplier_number IS NOT NULL AND due_on IS NOT NULL)", name="ck_money_events_bill"),
         Index("uq_money_events_supplier_number", "company_object_id", "party_object_id", "supplier_number",
               unique=True, postgresql_where=text("kind IN ('supplier_invoice', 'import')")),
+        # E6-3 (Migration 231): die Zahlungsreferenz einer Lieferantenrechnung – nicht eindeutig (zweimal dieselbe
+        # vom Lieferanten: die Bankdatei ordnet dann nicht zu).
+        CheckConstraint("pay_reference IS NULL OR kind = 'supplier_invoice'", name="ck_money_events_pay_reference"),
+        Index("ix_money_events_pay_reference", "company_object_id", "pay_reference",
+              postgresql_where=text("pay_reference IS NOT NULL")),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
@@ -194,6 +199,9 @@ class MoneyEvent(Base, TimestampMixin):
     supplier_number: Mapped[Optional[str]] = mapped_column(String(60))
     #: E6-1: die Fälligkeit einer Lieferantenrechnung (Pflicht dort, Migration 229).
     due_on: Mapped[Optional[date]] = mapped_column(Date)
+    #: E6-3: die Zahlungsreferenz einer Lieferantenrechnung (QRR oder RF…, kompakt – ``domain/pay_reference``);
+    #: über sie findet eine Belastung der Bankdatei ihre Rechnung.
+    pay_reference: Mapped[Optional[str]] = mapped_column(String(35))
     #: Der Weg einer Zahlung (``domain/money.METHODS``) – ``online`` bucht nur der Zahlungsdienst.
     method: Mapped[Optional[str]] = mapped_column(String(10))
     #: Referenz der Bank bzw. Kennung des Zahlungsdienstes – eindeutig je Gesellschaft.

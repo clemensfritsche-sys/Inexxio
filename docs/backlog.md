@@ -131,6 +131,14 @@ zuerst allein, E2 erst danach – sonst fehlt die Rückfallrevision ohne Wiederh
   abgeleitet (Code `acquisition`, 8.1 % auf das Netto in CHF, nie gedruckt; Ware aus dem Ausland nie, nur Kosten und
   Bezugskosten) · **TH15** Einstand – **gebaut in E6-2** als Ableitung je Ware am Auftrag (Bezugskosten nach Wert, Rest an
   die grösste Ware; Einfuhrsteuer nie im Einstand).
+- **E6-3 (offen):** eine Gutschrift des Lieferanten an uns (CRDT mit seiner Referenz) ordnet die Bankdatei nicht
+  zu (Gutschriften suchen nur unsere Rechnungen) – von Hand · eine Belastung bezahlt den Ausgabe-Beleg; angerechnet
+  wird der Reihe nach (älteste Rechnung zuerst, wie beim Verkauf), nicht an der Rechnung der Referenz – trägt ein
+  Lieferant am selben Ort zwei offene Rechnungen, kann die mit der Referenz danach noch als offen erscheinen ·
+  Bankspesen und Zinsen (Belastungen ohne Lieferantenrechnung) bleiben «ohne Zuordnung» bis zu den B-Etappen · eine
+  Sammelbelastung (mehrere Rechnungen in einer Buchung) ordnet nur zu, wenn die Bank je Rechnung ein `TxDtls` mit
+  Referenz liefert · die Referenz einer schon gebuchten Lieferantenrechnung lässt sich nicht nachtragen (das
+  Geldereignis ist unveränderlich – gegenbuchen und neu buchen) · **Treuhänder:** keiner (eine Zahlung wie bisher).
 - **E6-2 Prüfung (offen):** keine Aufgabe für eine abgelegte, nicht gebuchte Veranlagungsverfügung (sie steht nur
   wartend unter «Ausgaben») · keine Vorschau der Einfuhr (gebucht direkt) · die Einfuhr in einer fremden Währung gibt
   es nicht (ein Beleg in EUR mit Geldereignissen weist sie am Feld `party` ab) · `voucher_lines.money_event_id` für

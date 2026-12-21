@@ -15,7 +15,7 @@ Rechnung, I24 Gutschrift 1:1, I25 = I19 mit Gutschrift, Rückzahlung und Gebühr
 gutgeschrieben bzw. ausgebucht, I27 Mahnstufen, I30 Minderungen ≤ gestellt, I31 Rückzahlungen ≤ Zahlungen, I32 Gutschrift zur Quittung; E5b-1: I29 Kurs,
 I33 Franken je Zeile; E5b-2: I28 Ausfuhrnachweis nie still weg; E6-1: I34 ein Ort je Beleg, I35 die
 Lieferantenrechnung (und seit E6-2 die Einfuhr) mit Dokument und eindeutiger Nummer; E6-2: I36 Einfuhr und
-Bezugsteuer, I37 der Einstand verliert keinen Rappen).
+Bezugsteuer, I37 der Einstand verliert keinen Rappen; E6-3: I38 Zahlungsreferenz gültig).
 """
 
 from dataclasses import dataclass, field
@@ -655,4 +655,22 @@ def i37(db: Session) -> list[str]:
         got = Decimal(expenses.landed_of(db, r["nr"])["total"])
         if got != Decimal(r["want"]):
             out.append(f"Auftrag {r['nr']}: Σ Einstand {got} ≠ Σ Ware + Bezugskosten {r['want']}")
+    return out
+
+
+@_check("I38", "Jede Zahlungsreferenz ist gültig, kompakt und nur an einer Lieferantenrechnung",
+        "E6-3 L16 – ``money_events.pay_reference`` ist eine QR-Referenz bzw. Creditor Reference mit stimmender "
+        "Prüfziffer (``domain/pay_reference``), kompakt gespeichert (sonst fände die Belastung sie nie), nur an "
+        "``supplier_invoice``.")
+def i38(db: Session) -> list[str]:
+    from app.domain import pay_reference
+    rows = db.execute(text("SELECT id, kind, pay_reference FROM money_events WHERE pay_reference IS NOT NULL "
+                           "ORDER BY id")).mappings()
+    out = []
+    for r in rows:
+        ref = r["pay_reference"]
+        if r["kind"] != "supplier_invoice":
+            out.append(f"Geldereignis {r['id']} ({r['kind']}): Zahlungsreferenz an keiner Lieferantenrechnung")
+        elif pay_reference.problem(ref) or pay_reference.compact(ref) != ref:
+            out.append(f"Geldereignis {r['id']}: Zahlungsreferenz «{ref}» ungültig oder nicht kompakt")
     return out

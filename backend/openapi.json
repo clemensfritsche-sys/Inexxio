@@ -11815,6 +11815,148 @@
         ],
         "title": "Attachment"
       },
+      "BankBillOut": {
+        "properties": {
+          "number": {
+            "type": "string",
+            "title": "Number",
+            "description": "Die Nummer der Lieferantenrechnung, wie der Lieferant sie druckt."
+          },
+          "place_object_id": {
+            "type": "integer",
+            "title": "Place Object Id",
+            "description": "Wo sie gebucht ist: der Auftrag bzw. die Gesellschaft (Objektnummer)."
+          },
+          "party": {
+            "$ref": "#/components/schemas/PartyOut",
+            "description": "Der Lieferant."
+          },
+          "open": {
+            "type": "string",
+            "title": "Open",
+            "description": "Was von dieser Lieferantenrechnung vor dieser Belastung offen ist, in ihrer Währung (Belastungen davor in derselben Datei abgezogen)."
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "description": "Die Währung der Lieferantenrechnung."
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "place_object_id",
+          "party",
+          "open",
+          "currency"
+        ],
+        "title": "BankBillOut",
+        "description": "Die Lieferantenrechnung, der eine Belastung zugeordnet ist (über ihre Zahlungsreferenz)."
+      },
+      "BankDebitRow": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "Die Referenz der Bank – fest je Belastung; gebucht wird sie als Referenz der Zahlung."
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day",
+            "description": "Valuta, sonst Buchungsdatum."
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount",
+            "description": "Der belastete Betrag (Dezimalzahl, Punkt)."
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "description": "Die Währung des Kontos (ISO 4217), wie in der Datei."
+          },
+          "instructed": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instructed",
+            "description": "Der Betrag in der Währung des Auftrags («1000.00 EUR», InstdAmt) – eine Lieferantenrechnung in EUR wird mit ihm bezahlt, belastet in CHF ist `amount`."
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference",
+            "description": "Die Zahlungsreferenz (QRR oder RF…), wie in der Datei."
+          },
+          "creditor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Creditor",
+            "description": "Der Name des Empfängers aus der Datei."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "matched",
+              "known",
+              "unmatched"
+            ],
+            "title": "State",
+            "description": "'matched' (zugeordnet – wird gebucht) · 'known' (schon erfasst) · 'unmatched' (ohne Zuordnung, Grund in `reason`)."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Warum ohne Zuordnung – ein Satz."
+          },
+          "bill": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BankBillOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Die Lieferantenrechnung mit dieser Zahlungsreferenz, wenn es genau eine gibt."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "day",
+          "amount",
+          "currency",
+          "state"
+        ],
+        "title": "BankDebitRow",
+        "description": "Eine Belastung der Bankdatei (E6-3) und ihre Zuordnung – nur über die Zahlungsreferenz."
+      },
       "BankFileOut": {
         "properties": {
           "rows": {
@@ -11825,10 +11967,18 @@
             "title": "Rows",
             "description": "Die Gutschriften in der Reihenfolge der Datei."
           },
+          "debits": {
+            "items": {
+              "$ref": "#/components/schemas/BankDebitRow"
+            },
+            "type": "array",
+            "title": "Debits",
+            "description": "Die Belastungen in der Reihenfolge der Datei (E6-3)."
+          },
           "booked": {
             "type": "integer",
             "title": "Booked",
-            "description": "Wie viele Gutschriften eben gebucht wurden (Vorschau: 0).",
+            "description": "Wie viele Gutschriften und Belastungen eben gebucht wurden (Vorschau: 0).",
             "default": 0
           },
           "document_object_id": {
@@ -11846,7 +11996,7 @@
         },
         "type": "object",
         "title": "BankFileOut",
-        "description": "**Die Bankdatei** – je Gutschrift eine Zeile; nach «Übernehmen» wie viele gebucht sind und das\nDokument «Bankauszug»."
+        "description": "**Die Bankdatei** – je Gutschrift und je Belastung eine Zeile; nach «Übernehmen» wie viele gebucht sind und\ndas Dokument «Bankauszug»."
       },
       "BankInvoiceOut": {
         "properties": {
@@ -12077,6 +12227,19 @@
             ],
             "title": "Reason",
             "description": "Der Grund – Pflicht, wenn die Summe unter 0 ist (Gutschrift des Lieferanten: Rücksendung, Preisnachlass)."
+          },
+          "pay_reference": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pay Reference",
+            "description": "Die Zahlungsreferenz aus dem Zahlteil der Rechnung: eine QR-Referenz (27 Ziffern, die letzte ist die Prüfziffer, z. B. «21 00000 00003 13947 14300 09017») oder eine Creditor Reference («RF18 5390 0754 7034»); Leerzeichen gleich. Die Prüfziffer wird geprüft. Über sie findet die Belastung der Bankdatei diese Rechnung; leer = keine (dann bezahlt man von Hand). Eine Mitteilung wie «Rechnung 4711» ist keine Referenz."
           }
         },
         "type": "object",
@@ -12180,6 +12343,18 @@
               }
             ],
             "title": "Number"
+          },
+          "pay_reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pay Reference",
+            "description": "Die Zahlungsreferenz, wie gezeigt (in Gruppen) – nur an einer Lieferantenrechnung, sonst leer."
           },
           "journal_no": {
             "type": "integer",
@@ -12426,6 +12601,18 @@
               }
             ],
             "title": "Iban"
+          },
+          "pay_reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pay Reference",
+            "description": "Die Zahlungsreferenz (QRR oder RF…), gelesen und mit geprüfter Prüfziffer – sonst leer."
           },
           "net_normal": {
             "anyOf": [
@@ -13285,6 +13472,19 @@
             ],
             "title": "Reason",
             "description": "Der Grund – Pflicht, wenn die Summe unter 0 ist (Gutschrift des Lieferanten: Rücksendung, Preisnachlass)."
+          },
+          "pay_reference": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pay Reference",
+            "description": "Die Zahlungsreferenz aus dem Zahlteil der Rechnung: eine QR-Referenz (27 Ziffern, die letzte ist die Prüfziffer, z. B. «21 00000 00003 13947 14300 09017») oder eine Creditor Reference («RF18 5390 0754 7034»); Leerzeichen gleich. Die Prüfziffer wird geprüft. Über sie findet die Belastung der Bankdatei diese Rechnung; leer = keine (dann bezahlt man von Hand). Eine Mitteilung wie «Rechnung 4711» ist keine Referenz."
           },
           "cost_kind": {
             "anyOf": [

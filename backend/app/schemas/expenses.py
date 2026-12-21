@@ -66,6 +66,13 @@ class BillIn(BaseModel):
                                    "Eintrag wird gerechnet.")
     reason: Optional[str] = Field(None, max_length=_m.REASON_MAX, description="Der Grund – Pflicht, wenn die Summe "
                                   "unter 0 ist (Gutschrift des Lieferanten: Rücksendung, Preisnachlass).")
+    pay_reference: Optional[str] = Field(None, max_length=40, description="Die Zahlungsreferenz aus dem Zahlteil "
+                                         "der Rechnung: eine QR-Referenz (27 Ziffern, die letzte ist die Prüfziffer, "
+                                         "z. B. «21 00000 00003 13947 14300 09017») oder eine Creditor Reference "
+                                         "(«RF18 5390 0754 7034»); Leerzeichen gleich. Die Prüfziffer wird geprüft. "
+                                         "Über sie findet die Belastung der Bankdatei diese Rechnung; leer = keine "
+                                         "(dann bezahlt man von Hand). Eine Mitteilung wie «Rechnung 4711» ist "
+                                         "keine Referenz.")
 
 
 class CompanyBillIn(BillIn):
@@ -133,6 +140,8 @@ class BillOut(BaseModel):
     word: str
     acquisition: Optional[str] = Field(None, description="Die abgeleitete Bezugsteuer als Satz, sonst leer.")
     number: Optional[str] = None
+    pay_reference: Optional[str] = Field(None, description="Die Zahlungsreferenz, wie gezeigt (in Gruppen) – nur an "
+                                         "einer Lieferantenrechnung, sonst leer.")
     journal_no: int
     doc_date: date
     due_on: Optional[date] = None
@@ -175,6 +184,8 @@ class BillReadOut(BaseModel):
     currency: Optional[str] = None
     party_uid: Optional[str] = None
     iban: Optional[str] = None
+    pay_reference: Optional[str] = Field(None, description="Die Zahlungsreferenz (QRR oder RF…), gelesen und mit "
+                                         "geprüfter Prüfziffer – sonst leer.")
     net_normal: Optional[str] = None
     tax_normal: Optional[str] = None
     net_reduced: Optional[str] = None

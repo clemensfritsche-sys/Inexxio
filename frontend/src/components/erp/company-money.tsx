@@ -12,7 +12,7 @@ import { ErrorText, Quiet } from '@/components/erp/hints';
 import { ObjId, useErpNav } from '@/components/erp/obj-id';
 import { Skeleton } from '@/components/erp/skeleton';
 import { Amount, LedgerRow } from '@/components/erp/ui/ledger';
-import type { BankFileOut, BankRow, OpenItem } from '@/types';
+import type { BankDebitRow, BankFileOut, BankRow, OpenItem } from '@/types';
 import { SEP, joined } from '@/lib/words';
 
 /** Ein kleiner Titel innerhalb des Abschnitts «Geld» – kein Untertitel, nur das Wort. */
@@ -86,7 +86,8 @@ const GROUPS: { state: BankRow['state']; title: string }[] = [
  * ►►► **Bankdatei einlesen** (camt.054 / camt.053, E3). ◄◄◄ Die Datei wählen → die Vorschau des
  * Servers (schreibt nichts): zugeordnet, schon erfasst, ohne Zuordnung (mit Grund) → «<n> Zahlungen
  * übernehmen» bucht die zugeordneten mit derselben Datei; die Datei wird ein Dokument. Eine Zeile ohne
- * Zuordnung bucht man von Hand am richtigen Auftrag («Zahlung erfassen»).
+ * Zuordnung bucht man von Hand am richtigen Auftrag («Zahlung erfassen»). **Belastungen** (E6-3) stehen als
+ * eigene Gruppe darunter – zugeordnet nur über die Zahlungsreferenz der Lieferantenrechnung.
  */
 export function BankFile({ company }: { company: number }) {
   const input = useRef<HTMLInputElement>(null);
@@ -106,7 +107,7 @@ export function BankFile({ company }: { company: number }) {
     const res = await run(() => api.bankFileBook(company, file));
     if (res) { setBooked(res); setView(null); setFile(null); }
   };
-  const matched = (view?.rows ?? []).filter((r) => r.state === 'matched').length ?? 0;
+  const matched = [...(view?.rows ?? []), ...(view?.debits ?? [])].filter((r) => r.state === 'matched').length;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -114,7 +115,7 @@ export function BankFile({ company }: { company: number }) {
         <input ref={input} type="file" accept=".xml,application/xml,text/xml" hidden
           onChange={(e) => void pick(e.target.files?.[0])} />
         <button type="button" className="erp-actbtn" disabled={busy} onClick={() => input.current?.click()}
-          data-tip="camt.054 oder camt.053 aus dem E-Banking – gelesen werden nur Gutschriften">
+          data-tip="camt.054 oder camt.053 aus dem E-Banking – gelesen werden Gutschriften und Belastungen">
           <FileUp size={14} /> Bankdatei einlesen</button>
         {file && <span style={{ fontSize: 12.5, color: 'var(--fg-3)', overflowWrap: 'anywhere' }}>{file.name}</span>}
       </div>
@@ -127,7 +128,7 @@ export function BankFile({ company }: { company: number }) {
       )}
       {view && (
         <>
-          {!view.rows?.length && <Quiet>Die Datei enthält keine Gutschrift.</Quiet>}
+          {!view.rows?.length && !view.debits?.length && <Quiet>Die Datei enthält keine Gutschrift und keine Belastung.</Quiet>}
           {GROUPS.map((g) => {
             const rows = (view.rows ?? []).filter((r) => r.state === g.state);
             if (!rows.length) return null;
@@ -138,6 +139,7 @@ export function BankFile({ company }: { company: number }) {
               </div>
             );
           })}
+          {!!view.debits?.length && <Debits rows={view.debits} />}
           {matched > 0 && (
             <div>
               <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy} onClick={() => void book()}>
@@ -145,6 +147,49 @@ export function BankFile({ company }: { company: number }) {
             </div>
           )}
         </>
+      )}
+    </div>
+  );
+}
+
+/** **Belastungen** (E6-3) – eine eigene Gruppe, darin dieselben Stände wie bei den Gutschriften. */
+function Debits({ rows }: { rows: BankDebitRow[] }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 8, borderTop: '1px solid var(--border-2)' }}>
+      <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--fg-1)' }}
+        data-tip="Was im E-Banking bezahlt wurde – zugeordnet nur über die Zahlungsreferenz der Lieferantenrechnung">
+        Belastungen</span>
+      {GROUPS.map((g) => {
+        const part = rows.filter((r) => r.state === g.state);
+        if (!part.length) return null;
+        return (
+          <div key={g.state} style={{ display: 'flex', flexDirection: 'column' }}>
+            <Part>{g.title}{SEP}{part.length}</Part>
+            {part.map((r) => <DebitLine key={r.key} row={r} />)}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Eine Belastung: die Lieferantenrechnung und ihr Lieferant (zugeordnet) bzw. Empfänger, Referenz und Grund. */
+function DebitLine({ row: r }: { row: BankDebitRow }) {
+  const extra = joined([r.bill ? r.bill.party.name : null, r.instructed ? `bezahlt ${r.instructed}` : null,
+    r.reference ? `Ref. ${r.reference}` : null, r.reason]);
+  return (
+    <div style={{ padding: '8px 0', borderBottom: '1px solid var(--border-1)', display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <LedgerRow
+        ident={r.bill
+          ? <span style={{ color: 'var(--fg-1)', fontWeight: 600 }}>Lieferantenrechnung {r.bill.number}</span>
+          : <span style={{ color: 'var(--fg-1)' }}>{r.creditor ?? 'Unbekannt'}</span>}
+        date={day(r.day)}
+        amount={<Amount value={r.amount} sign="−" currency={r.currency} />} />
+      {(extra || r.bill) && (
+        <span style={{ fontSize: 12, color: r.state === 'unmatched' ? 'var(--warning)' : 'var(--fg-3)', overflowWrap: 'anywhere' }}>
+          {r.bill && <><ObjId value={r.bill.place_object_id} mono={false} style={{ fontSize: 12 }} />{extra && SEP}</>}
+          {extra}
+        </span>
       )}
     </div>
   );

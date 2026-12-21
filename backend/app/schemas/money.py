@@ -843,11 +843,42 @@ class BankRow(BaseModel):
                                                                 "bei dieser Gesellschaft gibt.")
 
 
+class BankBillOut(BaseModel):
+    """Die Lieferantenrechnung, der eine Belastung zugeordnet ist (über ihre Zahlungsreferenz)."""
+    number: str = Field(description="Die Nummer der Lieferantenrechnung, wie der Lieferant sie druckt.")
+    place_object_id: int = Field(description="Wo sie gebucht ist: der Auftrag bzw. die Gesellschaft (Objektnummer).")
+    party: PartyOut = Field(description="Der Lieferant.")
+    open: str = Field(description="Was von dieser Lieferantenrechnung vor dieser Belastung offen ist, in ihrer "
+                                  "Währung (Belastungen davor in derselben Datei abgezogen).")
+    currency: str = Field(description="Die Währung der Lieferantenrechnung.")
+
+
+class BankDebitRow(BaseModel):
+    """Eine Belastung der Bankdatei (E6-3) und ihre Zuordnung – nur über die Zahlungsreferenz."""
+    key: str = Field(description="Die Referenz der Bank – fest je Belastung; gebucht wird sie als Referenz der "
+                                 "Zahlung.")
+    day: date = Field(description="Valuta, sonst Buchungsdatum.")
+    amount: str = Field(description="Der belastete Betrag (Dezimalzahl, Punkt).")
+    currency: str = Field(description="Die Währung des Kontos (ISO 4217), wie in der Datei.")
+    instructed: Optional[str] = Field(None, description="Der Betrag in der Währung des Auftrags («1000.00 EUR», "
+                                      "InstdAmt) – eine Lieferantenrechnung in EUR wird mit ihm bezahlt, belastet "
+                                      "in CHF ist `amount`.")
+    reference: Optional[str] = Field(None, description="Die Zahlungsreferenz (QRR oder RF…), wie in der Datei.")
+    creditor: Optional[str] = Field(None, description="Der Name des Empfängers aus der Datei.")
+    state: BankState = Field(description="'matched' (zugeordnet – wird gebucht) · 'known' (schon erfasst) · "
+                                         "'unmatched' (ohne Zuordnung, Grund in `reason`).")
+    reason: Optional[str] = Field(None, description="Warum ohne Zuordnung – ein Satz.")
+    bill: Optional[BankBillOut] = Field(None, description="Die Lieferantenrechnung mit dieser Zahlungsreferenz, "
+                                                          "wenn es genau eine gibt.")
+
+
 class BankFileOut(BaseModel):
-    """**Die Bankdatei** – je Gutschrift eine Zeile; nach «Übernehmen» wie viele gebucht sind und das
-    Dokument «Bankauszug»."""
+    """**Die Bankdatei** – je Gutschrift und je Belastung eine Zeile; nach «Übernehmen» wie viele gebucht sind und
+    das Dokument «Bankauszug»."""
     rows: list[BankRow] = Field(default_factory=list, description="Die Gutschriften in der Reihenfolge der Datei.")
-    booked: int = Field(0, description="Wie viele Gutschriften eben gebucht wurden (Vorschau: 0).")
+    debits: list[BankDebitRow] = Field(default_factory=list, description="Die Belastungen in der Reihenfolge der "
+                                       "Datei (E6-3).")
+    booked: int = Field(0, description="Wie viele Gutschriften und Belastungen eben gebucht wurden (Vorschau: 0).")
     document_object_id: Optional[int] = Field(None, description="Das Dokument «Bankauszug» an der "
                                                                 "Gesellschaft (Vorschau: leer).")
 

@@ -40,7 +40,7 @@ from ..core.config import payment_service_ready
 from ..domain import communication as dc
 from ..domain import competences as comp
 from ..domain import currency as cur
-from ..domain import gates, money, number, policy
+from ..domain import gates, money, number, pay_reference, policy
 from ..domain import voucher as vo
 from ..domain.errors import Conflict, Forbidden, Invalid, NotFound
 from ..models import Document, MoneyEvent, MoneyLine, Offer, Order, UserProfile, Voucher
@@ -1139,17 +1139,6 @@ def receipts(db: Session, voucher: Optional[Voucher]) -> list[dict[str, Any]]:
 # Der Beleg zu einer Rechnungsnummer (Bankdatei)
 # ---------------------------------------------------------------------------
 
-_QRR_TABLE = (0, 9, 4, 6, 8, 2, 7, 1, 3, 5)
-
-
-def _qrr_ok(digits: str) -> bool:
-    """Die Prüfziffer einer QR-Referenz (Modulo 10 rekursiv)."""
-    carry = 0
-    for c in digits[:-1]:
-        carry = _QRR_TABLE[(carry + int(c)) % 10]
-    return (10 - carry) % 10 == int(digits[-1])
-
-
 def invoice_number_of(value: str) -> Optional[int]:
     """Die Rechnungsnummer (Objektnummer des Papiers) aus dem, was die Bank zurückgibt: die Nummer
     selbst, die Creditor Reference ``RF…`` (geprüft) oder eine QR-Referenz (27 Ziffern, geprüft – die
@@ -1159,8 +1148,8 @@ def invoice_number_of(value: str) -> Optional[int]:
         body = raw[4:]
         if not body or qrbill.reference(body) != raw:
             return None
-    elif raw.isdigit() and len(raw) == 27:
-        if not _qrr_ok(raw):
+    elif pay_reference.is_qrr(raw):
+        if not pay_reference.qrr_ok(raw):
             return None
         body = raw[-10:-1]
     else:
