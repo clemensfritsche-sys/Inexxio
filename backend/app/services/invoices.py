@@ -129,7 +129,7 @@ def issue_problem(db: Session, order: Order, voucher: Optional[Voucher], day: da
     """►► **Warum «Rechnung stellen» nicht geht** – oder ``None`` (R84: der Knopf sagt seinen
     Grund). Eine Rechnung am Schluss je Beleg, Positionen, Tor T7, Hauswährung, Eigentumswahl bei Ware
     (R15), Steuercodes nach Anschrift, Sätze über den Leistungszeitraum, kein Minus, Tor T2 (E4); an einem
-    stornierten Auftrag nichts mehr (E5a, S3). ◄◄"""
+    stornierten Auftrag nichts mehr (E5a, S3); unser Material beim Kunden entschieden (E12, R16). ◄◄"""
     nr = objects.obj_nr(order.object_id)
     gone = beleg.cancelled_problem(db, order, voucher)
     if gone:
@@ -142,6 +142,10 @@ def issue_problem(db: Session, order: Order, voucher: Optional[Voucher], day: da
     gate = gates.check("T7", beleg.content_of(db, order), [beleg.line_dict(ln) for ln in rows])
     if gate:
         return gate
+    from . import uses
+    material = uses.halt_problem(db, order)
+    if material:
+        return material
     customs = money.customs_halt(rows)
     return _common_problem(db, order, voucher, rows, day, service) or (customs[1] if customs else None) or \
         switch_problem(db, voucher, rows, _span(service, day)[1], "Schlussrechnung") or \

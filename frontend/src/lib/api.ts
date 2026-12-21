@@ -1238,6 +1238,17 @@ class ApiClient {
       { path: { object_id: objectId, deviation_id: deviation }, body });
   }
 
+  /** **Eine Entnahme verrechnen bzw. anrechnen** (E12, R16) – eine Position am Auftrag. */
+  useBill(objectId: number, use: number, body: In<'post', '/api/v1/erp/orders/{object_id}/uses/{use_id}/bill'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/uses/{use_id}/bill',
+      { path: { object_id: objectId, use_id: use }, body });
+  }
+
+  /** **Im Preis enthalten** bzw. **beigestellt** – je Entnahme genau einmal (E12). */
+  usesIncluded(objectId: number, uses: number[]) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/uses/included', { path: { object_id: objectId }, body: { uses } });
+  }
+
   /** **Neue Fassung der Vorlage** übernehmen oder die bisherige behalten (R24). */
   decideVersion(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/version'>) {
     return this.call('post', '/api/v1/erp/orders/{object_id}/version', { path: { object_id: objectId }, body });

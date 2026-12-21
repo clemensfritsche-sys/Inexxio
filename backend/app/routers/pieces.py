@@ -14,8 +14,8 @@ from ..core.database import DB
 from ..domain import piece as dp
 from ..models import Document, MoneyEvent, Order, Piece, PieceMark, UserProfile
 from ..schemas.common import NamedRef
-from ..schemas.piece import GripIn, MoveIn, OpenLineOut, PieceHit, PieceIn, PieceOut, PieceRow, ReasonIn, StockOut
-from ..services import articles, documents, objects, orders, pieces, record_labels, versions
+from ..schemas.piece import GripIn, LinkOut, MoveIn, OpenLineOut, PieceHit, PieceIn, PieceOut, PieceRow, ReasonIn, StockOut
+from ..services import articles, documents, objects, orders, pieces, record_labels, uses, versions
 
 router = APIRouter(prefix="/api/v1/erp", tags=["pieces"])
 
@@ -41,7 +41,7 @@ def rows_of(db: Session, rows: list[Piece]) -> list[PieceRow]:
     names = _names(db, {s.holder for s in seen.values()})
     units = _units(db, rows)
     return [PieceRow(object_id=p.object_id, version_nr=objects.version_nr(p.article_object_id, p.version_n),
-                     content=p.content, unit=units[(p.article_object_id, p.version_n)], lot=p.lot, origin=p.origin,
+                     content=p.content, rest=seen[p.id].rest, unit=units[(p.article_object_id, p.version_n)], lot=p.lot, origin=p.origin,
                      state=seen[p.id].state, holder=names.get(seen[p.id].holder), cost=cost[p.id],
                      created_at=p.created_at)
             for p in rows]
@@ -80,7 +80,27 @@ def view(db: Session, found: Piece, viewer: UserProfile) -> PieceOut:
         may_block=s.state not in ("scrapped", "blocked"), may_unblock=s.state == "blocked",
         may_scrap=why is None, scrap_problem=why,
         may_paper=needs_paper and s.state != "scrapped" and paper.state in ("none", "declined"),
-        paper=NamedRef(object_id=paper.number) if paper.number else None, paper_state=paper.state)
+        paper=NamedRef(object_id=paper.number) if paper.number else None, paper_state=paper.state,
+        **_links(db, found))
+
+
+def _links(db: Session, found: Piece) -> dict[str, list[LinkOut]]:
+    """Steckt in · enthält · wo steckt das Los (E12) – dieselben Entnahmen von beiden Seiten."""
+    inside = uses.inside(db, [found.id])
+    contains = uses.contains(db, found)
+    lot = uses.inside(db, [p.id for p in uses.lot_pieces(db, found)]) if found.lot else []
+    every = inside + contains + lot
+    names = _names(db, {x.piece for x in every if x.piece} | {x.order for x in every})
+    sources = db.query(Piece).filter(Piece.id.in_({x.use.piece_id for x in every})).all() if every else []
+    units = _units(db, sources)
+    unit_of = {p.id: units[(p.article_object_id, p.version_n)] for p in sources}
+
+    def out(rows: list[uses.Link]) -> list[LinkOut]:
+        return [LinkOut(piece=names.get(x.piece, NamedRef(object_id=x.piece)) if x.piece else None,
+                        quantity=x.quantity, unit=unit_of.get(x.use.piece_id, ""),
+                        order=names.get(x.order, NamedRef(object_id=x.order)), at=x.use.created_at)
+                for x in rows]
+    return {"inside": out(inside), "contains": out(contains), "lot_inside": out(lot)}
 
 
 def _line_text(db: Session, found: Piece) -> Optional[str]:
@@ -128,7 +148,7 @@ def article_stock(object_id: int, db: Session = DB, viewer: UserProfile = Depend
     found = articles.get(db, object_id)
     rows = pieces.of_article(db, found.object_id)
     listed = rows_of(db, rows)
-    free = sum((r.content for r in listed if r.state == "free"), Decimal(0))
+    free = sum((r.rest for r in listed if r.state == "free"), Decimal(0))
     by_state: dict[str, int] = {}
     for r in listed:
         by_state[r.state] = by_state.get(r.state, 0) + 1

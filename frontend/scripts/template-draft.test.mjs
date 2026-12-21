@@ -10,7 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { load } from './lib/source.mjs';
 
-const { formOf, dirtyOf, contentOf, checkOut, emptyCheck, hasSoll } = await load('lib/template-draft.ts', {});
+const { formOf, dirtyOf, contentOf, checkOut, emptyCheck, hasSoll, useOut } = await load('lib/template-draft.ts', {});
 const T = { name: 'Service', draft: { start: { pieces: 'none' }, billing: 'deposit', deposit_percent: 30 } };
 
 test('unverändert ist nicht geändert – auch mit Leerraum am Namen', () => {
@@ -32,7 +32,7 @@ test('der Anteil zählt nur bei der Anzahlung und geht nur dann mit', () => {
 });
 
 test('Start und Schritte zählen; Leerraum am Rand eines Schritts nicht (E10a)', () => {
-  const step = { what: 'Demontieren', text: '', who: ['Bauen'], where: 'here', sometimes: false, documents: [], checks: [] };
+  const step = { what: 'Demontieren', text: '', who: ['Bauen'], where: 'here', sometimes: false, documents: [], checks: [], uses: [] };
   const t = { name: 'A', draft: { start: { pieces: 'existing' }, billing: 'none', steps: [step] } };
   assert.equal(dirtyOf(t, formOf(t)), false);
   assert.equal(dirtyOf(t, { ...formOf(t), start: 'new' }), true);
@@ -64,4 +64,17 @@ test('Ein Prüfpunkt mehr ist eine Änderung; gelesen wie gespeichert ist keine 
   assert.deepEqual(contentOf(t, formOf(t)).steps[0].checks, [check]);
   const f = formOf(t);
   assert.equal(dirtyOf(t, { ...f, steps: [{ ...f.steps[0], checks: [] }] }), true);
+});
+
+test('«Womit» (E12): leere Menge heisst Betriebsmittel, eine Änderung zählt, Zahlen bleiben Text', () => {
+  assert.deepEqual(useOut({ article: 100000123, quantity: ' 0.4 ' }), { article: 100000123, quantity: '0.4' });
+  assert.deepEqual(useOut({ article: 100000124, quantity: '' }), { article: 100000124, quantity: null });
+  const step = { what: 'Schweissen', text: '', who: ['Schweissen'], where: 'here', sometimes: false, documents: [], checks: [],
+    uses: [{ article: 100000123, quantity: '0.4' }] };
+  const t = { name: 'A', draft: { start: { pieces: 'none' }, billing: 'none', steps: [step] } };
+  assert.equal(formOf(t).steps[0].uses[0].quantity, '0.4');
+  assert.equal(dirtyOf(t, formOf(t)), false);
+  assert.equal(dirtyOf(t, { ...formOf(t), steps: [{ ...formOf(t).steps[0], uses: [] }] }), true);
+  // Gegenprobe: ohne «uses» im Entwurf bleibt die Liste leer, nie undefined.
+  assert.deepEqual(formOf({ name: 'B', draft: { steps: [{ what: 'X' }] } }).steps[0].uses, []);
 });

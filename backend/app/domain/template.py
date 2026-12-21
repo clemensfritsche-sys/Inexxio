@@ -16,8 +16,8 @@ eine zweite Form:
 - ``steps`` – **die Schritte der Reihe nach** (E10a, R28): je Schritt ``what`` (Titel, Pflicht), ``text`` (die
   Anleitung), ``who`` (eine oder mehrere Fähigkeiten, Pflicht – «Wer kann das?»), ``where`` (``here`` bei uns ·
   ``customer`` beim Kunden · ``away`` auswärts), ``sometimes`` (``false`` immer · ``true`` manchmal, Pflichtwahl) und
-  ``documents`` (Unterlagen: Objektnummern von Dokumenten) und ``checks`` (die Prüfpunkte, E11 – ``domain/checks``).
-  «Womit» kommt mit E12.
+  ``documents`` (Unterlagen: Objektnummern von Dokumenten), ``checks`` (die Prüfpunkte, E11 – ``domain/checks``) und
+  ``uses`` («Womit», E12 – ``domain/uses``: Material mit Menge je Stück, ein Betriebsmittel ohne Menge).
 
 Rein: keine Datenbank. ``gaps`` nennt die Lücken als Sätze, ``clean`` prüft die Form.
 """
@@ -27,6 +27,7 @@ from __future__ import annotations
 from typing import Any, Optional
 
 from . import checks as dc
+from . import uses as du
 from . import competences
 from .errors import Invalid
 from .words import either
@@ -101,7 +102,7 @@ def clean_step(raw: Any, i: int) -> dict[str, Any]:
     at = f"content.steps.{i}"
     if not isinstance(raw, dict):
         raise Invalid(f"Schritt {i + 1} ist ein Objekt.", field=at)
-    unknown = set(raw) - {"what", "text", "who", "where", "sometimes", "documents", "checks"}
+    unknown = set(raw) - {"what", "text", "who", "where", "sometimes", "documents", "checks", "uses"}
     if unknown:
         raise Invalid(f"Schritt {i + 1}: unbekannter Teil {', '.join(sorted(unknown))}.", field=at)
     who = raw.get("who") or []
@@ -123,7 +124,8 @@ def clean_step(raw: Any, i: int) -> dict[str, Any]:
             "text": _text(raw.get("text"), TEXT_MAX, f"{at}.text", "Anleitung"),
             "who": skills, "where": _pick(raw.get("where", "here"), WHERE, f"{at}.where"),
             "sometimes": sometimes, "documents": list(dict.fromkeys(docs)),
-            "checks": dc.clean_checks(raw.get("checks"), f"{at}.checks", f"Schritt {i + 1}")}
+            "checks": dc.clean_checks(raw.get("checks"), f"{at}.checks", f"Schritt {i + 1}"),
+            "uses": du.clean_uses(raw.get("uses"), f"{at}.uses", f"Schritt {i + 1}")}
 
 
 def clean_steps(raw: Any) -> list[dict[str, Any]]:
@@ -230,10 +232,13 @@ DESCRIPTION = (
     "≥ 0, als Text «12.5») und unit (Pflicht bei number), by (doer = wer es macht, other = jemand anderes – "
     "Pflichtwahl), photo_ok (nur bei other: am Foto prüfen erlaubt, Vorgabe false = nur vor Ort), if_bad (nur mit "
     f"Soll, Pflicht: rework = nacharbeiten mit rework_max 1–{dc.REWORK_MAX}, block = sperren), sample (nur yesno "
-    f"und number: so viele Werte an einem Los, 1–{dc.SAMPLE_MAX}, Vorgabe 1); höchstens {STEPS_MAX} Schritte). "
+    f"und number: so viele Werte an einem Los, 1–{dc.SAMPLE_MAX}, Vorgabe 1), uses = Womit (höchstens "
+    f"{du.USES_MAX}), je article = Objektnummer eines Artikels und quantity = Menge je Stück in der Einheit "
+    "des Artikels als Text («0.4») – Pflicht bei Material, weglassen bei einem Betriebsmittel (es wird belegt, "
+    f"nie verbraucht); höchstens {STEPS_MAX} Schritte). "
     'Beispiel: {"start": {"pieces": "new"}, "billing": "at_end", "steps": [{"what": "Schweissen", "text": "", '
     '"who": ["Schweissen"], "where": "here", "sometimes": false, "documents": [], "checks": [{"ask": "Naht i. O.?", '
-    '"form": "yesno", "expect": true, "by": "other", "photo_ok": false, "if_bad": "rework", "rework_max": 2}]}]}.')
+    '"form": "yesno", "expect": true, "by": "other", "photo_ok": false, "if_bad": "rework", "rework_max": 2}], "uses": [{"article": 100000123, "quantity": "0.4"}]}]}.')
 
 #: Der Satz, wenn der Grund fehlt (T1).
 NO_REASON = "Eine Freigabe braucht einen Grund."

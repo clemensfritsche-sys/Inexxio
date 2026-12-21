@@ -7,12 +7,16 @@
   abgeleitet (``services/task_time``): gestempelte Blöcke ab diesem Zeitpunkt bis zum nächsten.
 * ``CheckAnswer`` · ``OrderDeviation`` (E11, Migration 237) – die Antworten auf Prüfpunkte und die Abweichungen mit
   ihren Entscheiden.
+* ``StepUse`` (E12, Migration 238) – was ein «erledigt» genommen hat: Material mit Menge, ein Betriebsmittel belegt.
 """
 
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import BigInteger, Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, String, Text
+from decimal import Decimal
+
+from sqlalchemy import (BigInteger, Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, Numeric, String,
+                        Text)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -106,13 +110,19 @@ class OrderDeviation(Base, TimestampMixin):
     («anders gemacht», mit Grund, ``money`` = berührt Geld) · ``adopt`` / ``keep`` (die neue Fassung ``version_id``
     übernehmen bzw. behalten, mit Grund). Entscheide zeigen auf ihre Abweichung (``refers_id``), je Art einmal:
     ``confirm`` (die zweite Person, T8) · ``bill`` (verrechnet oder Kulanz: die Position ``voucher_line_id``, R38).
-    append-only."""
+    Eine Entnahme (E12, ``use_id``) wird ``bill`` (verrechnet, angerechnet) oder ``included`` (im Preis enthalten,
+    beigestellt) – je Entnahme genau einmal. append-only."""
 
     __tablename__ = "order_deviations"
     __table_args__ = (
-        CheckConstraint("kind IN ('early', 'drop', 'skip', 'other', 'adopt', 'keep', 'confirm', 'bill')",
+        CheckConstraint("kind IN ('early', 'drop', 'skip', 'other', 'adopt', 'keep', 'confirm', 'bill', 'included')",
                         name="ck_order_deviations_kind"),
-        CheckConstraint("(kind IN ('confirm', 'bill')) = (refers_id IS NOT NULL)", name="ck_order_deviations_refers"),
+        CheckConstraint(
+            "(kind = 'confirm' AND refers_id IS NOT NULL AND use_id IS NULL) "
+            "OR (kind = 'bill' AND (refers_id IS NULL) <> (use_id IS NULL)) "
+            "OR (kind = 'included' AND use_id IS NOT NULL AND refers_id IS NULL) "
+            "OR (kind NOT IN ('confirm', 'bill', 'included') AND refers_id IS NULL AND use_id IS NULL)",
+            name="ck_order_deviations_refers"),
         CheckConstraint("kind NOT IN ('drop', 'other', 'keep') OR length(btrim(coalesce(reason, ''))) > 0",
                         name="ck_order_deviations_reason"),
         CheckConstraint("(kind = 'bill') = (voucher_line_id IS NOT NULL)", name="ck_order_deviations_bill"),
@@ -122,6 +132,7 @@ class OrderDeviation(Base, TimestampMixin):
               postgresql_where="refers_id IS NOT NULL"),
         Index("uq_order_deviations_version", "order_id", "version_id", unique=True,
               postgresql_where="version_id IS NOT NULL"),
+        Index("uq_order_deviations_use", "use_id", unique=True, postgresql_where="use_id IS NOT NULL"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
@@ -138,4 +149,34 @@ class OrderDeviation(Base, TimestampMixin):
     refers_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey("order_deviations.id", ondelete="RESTRICT"))
     voucher_line_id: Mapped[Optional[int]] = mapped_column(
         BigInteger, ForeignKey("voucher_lines.id", ondelete="RESTRICT"))
+    #: Die Entnahme, über die entschieden ist (E12).
+    use_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey("step_uses.id", ondelete="RESTRICT"))
+    created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
+
+
+class StepUse(Base, TimestampMixin):
+    """►► **Eine Entnahme** (E12, Migration 238; R11, R18, R40) – an genau einem «erledigt» (``fact_id``), je «Womit»
+    des Schritts (``use``, ab 0) und Quellstück: Material mit ``quantity`` (verbraucht – der Rest bleibt im Stück),
+    ein Betriebsmittel ohne Menge (belegt). Material mit Scan, sonst mit Grund. append-only; gilt, solange ihre Tatsache gilt. ◄◄"""
+
+    __tablename__ = "step_uses"
+    __table_args__ = (
+        CheckConstraint("use >= 0", name="ck_step_uses_use"),
+        CheckConstraint("quantity IS NULL OR quantity > 0", name="ck_step_uses_quantity"),
+        CheckConstraint("scanned OR quantity IS NULL OR length(btrim(coalesce(reason, ''))) > 0", name="ck_step_uses_reason"),
+        Index("ix_step_uses_order", "order_id", "id"),
+        Index("ix_step_uses_piece", "piece_id"),
+        Index("ix_step_uses_fact", "fact_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    order_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("orders.id", ondelete="RESTRICT"), nullable=False)
+    fact_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("step_facts.id", ondelete="RESTRICT"), nullable=False)
+    use: Mapped[int] = mapped_column(Integer, nullable=False)
+    #: Das Quellstück – Material, aus dem genommen wurde, bzw. das belegte Betriebsmittel.
+    piece_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("pieces.id", ondelete="RESTRICT"), nullable=False)
+    #: Die Menge in der Einheit des Artikels – leer: ein Betriebsmittel, belegt.
+    quantity: Mapped[Optional[Decimal]] = mapped_column(Numeric(14, 3))
+    scanned: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    reason: Mapped[Optional[str]] = mapped_column(Text)
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
