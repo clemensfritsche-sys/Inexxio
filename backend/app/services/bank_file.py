@@ -178,11 +178,11 @@ def _bill_out(db: Session, voucher: Voucher, bill: MoneyEvent, open_: Decimal) -
 
 
 def _debit_rows(db: Session, company: int, debits: list[camt.Debit]
-                ) -> list[tuple[dict[str, Any], Optional[Voucher]]]:
+                ) -> list[tuple[dict[str, Any], Optional[Voucher], Optional[MoneyEvent]]]:
     """Je Belastung die Zeile – und der Ausgabe-Beleg, wenn sie gebucht werden soll. Was offen ist, ist der Rest
     **dieser** Lieferantenrechnung (``expenses.bills_of``) abzüglich der Belastungen davor in derselben Datei."""
     open_left: dict[int, Decimal] = {}
-    out: list[tuple[dict[str, Any], Optional[Voucher]]] = []
+    out: list[tuple[dict[str, Any], Optional[Voucher], Optional[MoneyEvent]]] = []
     for d in debits:
         known = payments.reference_problem(db, company, d.key) is not None
         bill, why = (None, None) if known else _bill_of(db, company, d)
@@ -207,7 +207,7 @@ def _debit_rows(db: Session, company: int, debits: list[camt.Debit]
         paid = paid_of(d, voucher) if voucher is not None else None
         if state == MATCHED and bill is not None and paid is not None:
             open_left[bill.id] -= paid[0]
-        out.append((row, voucher if state == MATCHED else None))
+        out.append((row, voucher if state == MATCHED else None, bill if state == MATCHED else None))
     return out
 
 
@@ -218,7 +218,7 @@ def preview(db: Session, actor: UserProfile, company: int, raw: bytes) -> dict[s
     credits, debits = camt.both(raw)
     rows = _rows(db, company, credits)
     out = _debit_rows(db, company, debits)
-    return {"rows": [r for r, _ in rows], "debits": [r for r, _ in out], "booked": 0, "document_object_id": None}
+    return {"rows": [r for r, _ in rows], "debits": [r for r, _, _ in out], "booked": 0, "document_object_id": None}
 
 
 def book(db: Session, actor: UserProfile, company: int, raw: bytes,
@@ -235,12 +235,15 @@ def book(db: Session, actor: UserProfile, company: int, raw: bytes,
     rows = _rows(db, company, credits)
     out = _debit_rows(db, company, debits)
     booked = 0
-    for (row, voucher), c in [*zip(rows, credits), *zip(out, debits)]:
+    pairs: list[tuple[Optional[Voucher], Optional[MoneyEvent], camt.Credit | camt.Debit]] = [
+        *((v, None, c) for (_, v), c in zip(rows, credits)), *((v, b, d) for (_, v, b), d in zip(out, debits))]
+    for voucher, bill, c in pairs:
         if voucher is None:
             continue
         amount, chf = paid_of(c, voucher) or (c.amount, None)
+        # Eine Belastung bezahlt die Lieferantenrechnung ihrer Referenz (``pays``) – nicht der Reihe nach die älteste.
         payments.record(db, actor, voucher, day=c.day, amount=amount, method="bank",
-                        reference=c.key, source=payments.BANK_FILE, chf=chf)
+                        reference=c.key, source=payments.BANK_FILE, chf=chf, pays=bill)
         booked += 1
     days = sorted({c.day for c in [*credits, *debits]})
     span = (f"{clock.day(days[0])}–{clock.day(days[-1])}" if len(days) > 1
@@ -250,5 +253,5 @@ def book(db: Session, actor: UserProfile, company: int, raw: bytes,
         name=f"Bankauszug {span}", source="bank", actor=actor,
         refs=[documents.RefIn(object_id=company)], viewers=[actor.object_id],
         facts={"Gutschriften": str(len(credits)), "Belastungen": str(len(debits))})
-    return {"rows": [r for r, _ in rows], "debits": [r for r, _ in out], "booked": booked,
+    return {"rows": [r for r, _ in rows], "debits": [r for r, _, _ in out], "booked": booked,
             "document_object_id": doc.object_id}

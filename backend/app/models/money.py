@@ -172,6 +172,9 @@ class MoneyEvent(Base, TimestampMixin):
         CheckConstraint("pay_reference IS NULL OR kind = 'supplier_invoice'", name="ck_money_events_pay_reference"),
         Index("ix_money_events_pay_reference", "company_object_id", "pay_reference",
               postgresql_where=text("pay_reference IS NOT NULL")),
+        # E6-3, Befund der Prüfung: die Zahlung einer Belastung zeigt auf die Lieferantenrechnung, die sie bezahlt.
+        CheckConstraint("pays_id IS NULL OR kind = 'payment'", name="ck_money_events_pays"),
+        Index("ix_money_events_pays", "pays_id"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
@@ -215,6 +218,10 @@ class MoneyEvent(Base, TimestampMixin):
     #: Die Gutschrift zeigt auf genau eine Rechnung desselben Belegs (E5a, G1); eine Rückzahlung mit
     #: Papier auf die Zahlung, deren Quittung sie korrigiert (Migration 223).
     credits_id: Mapped[Optional[int]] = mapped_column(
+        BigInteger, ForeignKey("money_events.id", ondelete="RESTRICT"))
+    #: E6-3: die Lieferantenrechnung desselben Belegs, die diese Zahlung bezahlt (eine Belastung der Bankdatei mit
+    #: ihrer Referenz) – ihr zuerst angerechnet, der Rest der Reihe nach (``expenses.bills_of``).
+    pays_id: Mapped[Optional[int]] = mapped_column(
         BigInteger, ForeignKey("money_events.id", ondelete="RESTRICT"))
 
 

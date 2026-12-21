@@ -658,7 +658,8 @@ def i37(db: Session) -> list[str]:
     return out
 
 
-@_check("I38", "Jede Zahlungsreferenz ist gültig, kompakt und nur an einer Lieferantenrechnung",
+@_check("I38", "Jede Zahlungsreferenz ist gültig, kompakt und nur an einer Lieferantenrechnung; eine Zahlung "
+        "an eine Lieferantenrechnung zeigt auf eine ihres Belegs",
         "E6-3 L16 – ``money_events.pay_reference`` ist eine QR-Referenz bzw. Creditor Reference mit stimmender "
         "Prüfziffer (``domain/pay_reference``), kompakt gespeichert (sonst fände die Belastung sie nie), nur an "
         "``supplier_invoice``.")
@@ -673,4 +674,9 @@ def i38(db: Session) -> list[str]:
             out.append(f"Geldereignis {r['id']} ({r['kind']}): Zahlungsreferenz an keiner Lieferantenrechnung")
         elif pay_reference.problem(ref) or pay_reference.compact(ref) != ref:
             out.append(f"Geldereignis {r['id']}: Zahlungsreferenz «{ref}» ungültig oder nicht kompakt")
+    # Befund der Prüfung: eine Zahlung, die eine bestimmte Lieferantenrechnung bezahlt, zeigt auf eine ihres Belegs.
+    aimed = db.execute(text("SELECT p.id FROM money_events p LEFT JOIN money_events b ON b.id = p.pays_id "
+                            "WHERE p.pays_id IS NOT NULL AND (b.kind IS DISTINCT FROM 'supplier_invoice' "
+                            "OR b.voucher_id IS DISTINCT FROM p.voucher_id) ORDER BY p.id")).scalars()
+    out += [f"Zahlung {i}: bezahlt keine Lieferantenrechnung ihres Belegs" for i in aimed]
     return out

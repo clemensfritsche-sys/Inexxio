@@ -132,9 +132,13 @@ zuerst allein, E2 erst danach – sonst fehlt die Rückfallrevision ohne Wiederh
   Bezugskosten) · **TH15** Einstand – **gebaut in E6-2** als Ableitung je Ware am Auftrag (Bezugskosten nach Wert, Rest an
   die grösste Ware; Einfuhrsteuer nie im Einstand).
 - **E6-3 (offen):** eine Gutschrift des Lieferanten an uns (CRDT mit seiner Referenz) ordnet die Bankdatei nicht
-  zu (Gutschriften suchen nur unsere Rechnungen) – von Hand · eine Belastung bezahlt den Ausgabe-Beleg; angerechnet
-  wird der Reihe nach (älteste Rechnung zuerst, wie beim Verkauf), nicht an der Rechnung der Referenz – trägt ein
-  Lieferant am selben Ort zwei offene Rechnungen, kann die mit der Referenz danach noch als offen erscheinen ·
+  zu (Gutschriften suchen nur unsere Rechnungen) – von Hand · eine Belastung bezahlt die Rechnung ihrer Referenz
+  (`money_events.pays_id`, Befund der Prüfung) – eine Zahlung **von Hand** bleibt der Reihe nach angerechnet (älteste
+  zuerst); wer von Hand die jüngere zahlt, sieht die ältere bezahlt (eine Wahl der Rechnung im Dialog fehlt) · die
+  Steuer einer Zahlung an eine bestimmte Rechnung verteilt sich wie jede Zahlung nach dem Rest des ganzen Belegs je
+  Code, nicht nach den Codes dieser Rechnung (Treuhänder: zählt das bei vereinbartem Entgelt?) · erfasst jemand eine
+  Zahlung von Hand UND liest danach die Belastung derselben Zahlung ein, bucht die Bankdatei sie ein zweites Mal
+  (Überzahlung am Beleg; die Zahlung von Hand trägt keine Referenz der Bank) ·
   Bankspesen und Zinsen (Belastungen ohne Lieferantenrechnung) bleiben «ohne Zuordnung» bis zu den B-Etappen · eine
   Sammelbelastung (mehrere Rechnungen in einer Buchung) ordnet nur zu, wenn die Bank je Rechnung ein `TxDtls` mit
   Referenz liefert · die Referenz einer schon gebuchten Lieferantenrechnung lässt sich nicht nachtragen (das

@@ -616,7 +616,8 @@ def _bill_tasks(db: Session) -> list[tasks.Task]:
 # ---------------------------------------------------------------------------
 
 def bills_of(db: Session, voucher: Voucher, today: Optional[date] = None) -> list[dict[str, Any]]:
-    """►►► **Die Lieferantenrechnungen und Einfuhren eines Belegs mit ihrem offenen Rest** – angerechnet der Reihe nach,
+    """►►► **Die Lieferantenrechnungen und Einfuhren eines Belegs mit ihrem offenen Rest** – eine Zahlung an eine
+    bestimmte Rechnung (``pays_id``, die Belastung der Bankdatei, E6-3) zuerst dieser, alles andere der Reihe nach,
     die älteste zuerst (``money.open_per_invoice``, wie beim Verkauf); je Rechnung der Stand (``money.EXPENSE_STATES``),
     die Art (``kind`` · ``word``) und bei einer Leistung aus dem Ausland die abgeleitete Bezugsteuer
     (``acquisition``, nie gespeichert – L13). ◄◄◄"""
@@ -627,7 +628,12 @@ def bills_of(db: Session, voucher: Voucher, today: Optional[date] = None) -> lis
     grosses = [payments.gross_of(lines[e.id]) for e in bills]
     # Eine Gutschrift des Lieferanten (Summe unter 0) ist keine Forderung: sie mindert, wie eine Zahlung, was
     # der Reihe nach angerechnet ist – offen hat sie nie etwas (sonst summierten die Rechnungen über den Saldo).
-    claims = money.open_per_invoice([max(g, Decimal(0)) for g in grosses], payments.balance_of(db, voucher).open)
+    # E6-3: eine Zahlung, die eine bestimmte Rechnung bezahlt (``pays_id`` – die Belastung mit ihrer Referenz), geht
+    # zuerst an diese; nur was sie übersteigt, kommt mit dem Rest der Reihe nach an die älteste.
+    aimed = _aimed(events, lines)
+    whole = [max(g, Decimal(0)) for g in grosses]
+    firsts = [min(aimed.get(e.id, Decimal(0)), c) for e, c in zip(bills, whole)]
+    claims = money.open_per_invoice([c - f for c, f in zip(whole, firsts)], payments.balance_of(db, voucher).open)
     opens = [o if g > 0 else Decimal(0) for g, o in zip(grosses, claims)]
     papers = {d.id: d.object_id for d in db.query(Document).filter(
         Document.id.in_([e.document_id for e in bills]))} if bills else {}
@@ -640,6 +646,16 @@ def bills_of(db: Session, voucher: Voucher, today: Optional[date] = None) -> lis
              "document_object_id": papers.get(e.document_id), "reason": e.reason,
              "rate_line": money.rate_line(code, e.rate, e.rate_source, e.rate_date) if e.rate else None}
             for e, g, o in zip(bills, grosses, opens)]
+
+
+def _aimed(events: list[MoneyEvent], lines: dict[int, list[MoneyLine]]) -> dict[int, Decimal]:
+    """Je Lieferantenrechnung, was Zahlungen **an sie** (``pays_id``, E6-3) brutto zahlten – ohne gegengebuchte."""
+    undone = {e.reverses_id for e in events if e.reverses_id is not None}
+    out: dict[int, Decimal] = {}
+    for e in events:
+        if e.kind == money.PAYMENT and e.pays_id is not None and e.id not in undone:
+            out[e.pays_id] = out.get(e.pays_id, Decimal(0)) + payments.gross_of(lines[e.id])
+    return out
 
 
 def _acquisition(lines: list[MoneyLine]) -> Optional[str]:

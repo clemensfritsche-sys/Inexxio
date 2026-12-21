@@ -38,7 +38,7 @@ def compact(value: Any) -> str:
 def qrr_ok(digits: str) -> bool:
     """►► **Die Prüfziffer einer QR-Referenz** (Modulo 10 rekursiv) – ``digits`` nur Ziffern, die letzte ist die
     Prüfziffer. ◄◄"""
-    if not digits.isdigit() or len(digits) < 2:
+    if not (digits.isascii() and digits.isdigit()) or len(digits) < 2:
         return False
     carry = 0
     for c in digits[:-1]:
@@ -48,7 +48,8 @@ def qrr_ok(digits: str) -> bool:
 
 def scor_ok(text: str) -> bool:
     """►► **Die Prüfziffern einer Creditor Reference** (ISO 11649) – «RF», zwei Ziffern, 1–21 Zeichen, modulo 97. ◄◄"""
-    if not (text.startswith("RF") and text[2:4].isdigit() and 5 <= len(text) <= 25 and text.isalnum()):
+    if not (text.isascii() and text.startswith("RF") and text[2:4].isdigit() and 5 <= len(text) <= 25
+            and text.isalnum()):
         return False
     moved = text[4:] + text[:4]
     return int("".join(str(int(c, 36)) for c in moved)) % 97 == 1
@@ -56,7 +57,7 @@ def scor_ok(text: str) -> bool:
 
 def is_qrr(text: str) -> bool:
     """Eine QR-Referenz (kompakt)?"""
-    return text.isdigit() and len(text) == QRR_LENGTH
+    return text.isascii() and text.isdigit() and len(text) == QRR_LENGTH
 
 
 def grouped(value: Optional[str]) -> str:
@@ -77,6 +78,8 @@ def problem(value: Any) -> Optional[str]:
     shown = " ".join(str(value or "").split())
     if not text:
         return "Die Zahlungsreferenz fehlt."
+    if not text.isascii():
+        return (f"«{shown}» ist keine Zahlungsreferenz – sie hat nur Ziffern 0–9 und Buchstaben A–Z (ohne Umlaute).")
     if text.isdigit():
         if len(text) != QRR_LENGTH:
             return (f"«{shown}» hat {len(text)} Ziffern – eine QR-Referenz hat {QRR_LENGTH} (die letzte ist die "
@@ -85,7 +88,7 @@ def problem(value: Any) -> Optional[str]:
             return f"Die Prüfziffer der QR-Referenz «{shown}» stimmt nicht – bitte Ziffer für Ziffer prüfen."
         return None
     if text.startswith("RF"):
-        if not (text[2:4].isdigit() and 5 <= len(text) <= 25 and text.isalnum()):
+        if not (text[2:4].isdigit() and 5 <= len(text) <= 25 and text.isalnum()):  # ASCII oben geprüft
             return (f"«{shown}» ist keine Creditor Reference – sie beginnt mit RF und zwei Prüfziffern, danach "
                     f"1 bis 21 Buchstaben oder Ziffern.")
         if not scor_ok(text):

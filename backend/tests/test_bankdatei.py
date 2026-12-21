@@ -442,3 +442,56 @@ def test_i38_pay_reference_is_valid_and_compact(db, staff):
                {"r": "210000000003139471430009018", "e": event.id})
     db.execute(text("SET LOCAL session_replication_role = DEFAULT"))
     assert not {f.check.key: f for f in invariants.run(db, only={"I38"})}["I38"].ok
+
+
+QRR_C = "000000000000000000000012347"   # QR-Referenz einer zweiten Rechnung desselben Lieferanten (Prüfziffer 7)
+
+
+def test_debit_pays_the_bill_of_its_reference_not_the_oldest(db, staff, company):
+    """►► **Befund der Prüfung (E6-3)**: zwei Lieferantenrechnungen desselben Lieferanten am selben Ort (A älter,
+    B jünger). Im E-Banking wird zuerst B bezahlt, dann A. Die Belastung mit der Referenz von B bezahlt **B** (nicht
+    der Reihe nach A); A bleibt offen und mit der Aufgabe «bezahlen»; die spätere Belastung von A wird zugeordnet und
+    gebucht (vorher: «schon bezahlt» – die echte Zahlung von A blieb liegen). ◄◄"""
+    assert pay_reference.problem(QRR_C) is None
+    order = make_order(db, staff)
+    firm = new_firm(db, "Verzinkerei Rheintal")
+    def bill(number, ref):
+        doc = _paper(db, order.object_id, name=f"Verzinkerei {number}")
+        data = BillIn(document=doc.object_id, party=firm.object_id, number=number, day=clock.today(),
+                      due_on=clock.today(), pay_reference=ref,
+                      lines=[BillLineIn(kind="cost", text="Verzinken", price="395.00", tax_code="normal")])
+        return expenses.book(db, staff, order.object_id, data, at_order=True)
+    a, b = bill("A-1", QRR_C), bill("B-1", QRR_A)
+    voucher = db.get(Voucher, a.voucher_id)
+    first = _camt054(_entry("427.00", [_dbit("427.00", QRR_A, acct_ref="PB")], ind="DBIT", ref="PB"))
+    assert bank_file.book(db, staff, company, first, None)["booked"] == 1
+    opens = {r["number"]: r["open"] for r in expenses.bills_of(db, voucher)}
+    assert opens == {"A-1": "427.00", "B-1": "0.00"}
+    keys = {t.key for t in tasks.collect(db)}
+    assert f"money-pay:{a.id}" in keys and f"money-pay:{b.id}" not in keys
+    second = _camt054(_entry("427.00", [_dbit("427.00", QRR_C, acct_ref="PA")], ind="DBIT", ref="PA"))
+    row = bank_file.preview(db, staff, company, second)["debits"][0]
+    assert row["state"] == "matched" and row["bill"]["number"] == "A-1", row["reason"]
+    assert bank_file.book(db, staff, company, second, None)["booked"] == 1
+    assert {r["number"]: r["open"] for r in expenses.bills_of(db, voucher)} == {"A-1": "0.00", "B-1": "0.00"}
+    # Die Zahlung von B gegengebucht: B ist wieder offen, A bleibt bezahlt (die Zahlung an A zielt auf A).
+    paid_b = db.query(MoneyEvent).filter(MoneyEvent.reference == "PB").one()
+    assert paid_b.pays_id == b.id
+    payments.reverse(db, staff, paid_b.id, reason="Falsch eingelesen")
+    assert {r["number"]: r["open"] for r in expenses.bills_of(db, voucher)} == {"A-1": "0.00", "B-1": "427.00"}
+    assert {f.check.key: f for f in invariants.run(db, only={"I38"})}["I38"].ok
+    # Gegenprobe I38: die Zahlung zeigt (am Dienst vorbei) auf eine Lieferantenrechnung eines anderen Belegs → rot.
+    foreign = _supplier_bill(db, staff, "Laser AG", ref=RF_B)
+    db.execute(text("SET LOCAL session_replication_role = replica"))
+    db.execute(text("UPDATE money_events SET pays_id = :f WHERE id = :p"), {"f": foreign.id, "p": paid_b.id})
+    db.execute(text("SET LOCAL session_replication_role = DEFAULT"))
+    assert not {f.check.key: f for f in invariants.run(db, only={"I38"})}["I38"].ok
+
+
+def test_pay_reference_outside_ascii_is_a_sentence_not_a_crash():
+    """Befund der Prüfung: «²» und «ä» gelten in Python als Ziffer bzw. Buchstabe – vorher ValueError (500) statt
+    eines Satzes am Feld."""
+    for bad in ("²" * 27, "RF18ä", "١٢" * 13 + "١"):
+        with pytest.raises(Invalid) as err:
+            pay_reference.of(bad)
+        assert err.value.field == "pay_reference", bad
