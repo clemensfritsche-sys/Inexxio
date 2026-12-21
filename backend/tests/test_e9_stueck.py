@@ -86,6 +86,17 @@ def test_each_piece_has_its_own_number_and_its_version(db, staff):
     assert name.type == "piece" and name.name.startswith(f"{found.object_id:09d}-1")
 
 
+def test_a_piece_is_found_by_a_part_of_its_number(db, staff):
+    """Umlagern und Greifen wählen ein Stück über die Referenzsuche: ein Teil der Nummer («00250») genügt – wie bei
+    jedem anderen Datensatz (`lookup.matches`); die volle Nummer findet es ebenso. Gegenprobe: eine fremde Zahl nicht."""
+    found = _article(db, staff)
+    piece = _found(db, staff, found)[0]
+    tail = str(piece.object_id)[-5:]
+    assert piece.object_id in record_labels.numbers(db, tail)
+    assert record_labels.numbers(db, str(piece.object_id))[0] == piece.object_id
+    assert piece.object_id not in record_labels.numbers(db, "99999999")
+
+
 def test_no_suffix_field():
     """Wächter: ein Stück trägt keine Nummer mit Strich daneben (R2: eine Nummer ist eine Nummer)."""
     cols = {c.name for c in inspect(Piece).columns}
