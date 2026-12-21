@@ -1,0 +1,336 @@
+"""►►► **Der Artikel und seine Fassung – EINE Form** (Zielbild Fassung 9 §3.1, §5.5; R9, R19–R23; Bauplan E8). ◄◄◄
+
+Ein Artikel ist, was wir bauen, kaufen oder nutzen: eigene Objektnummer, Name – und seine Fassungen
+(``services/versions``, dieselbe Tabelle wie die Vorlage). **Was der Artikel IST, trägt die Fassung**
+(``content``, unten); wie wir mit ihm umgehen (Mindestbestand, Prüfintervall, Garantie, aktiviert in der
+Buchhaltung), steht am Artikel selbst und ändert sich ohne Fassung (``models.Article``).
+
+Der Inhalt einer Fassung – genau diese Teile:
+
+- ``unit`` – die Einheit (``money.UNITS``, Vorgabe Stück).
+- ``trace`` – die **Rückverfolgung** ``single`` · ``lot`` · ``none``: Pflichtwahl ohne Vorbelegung (R9).
+- ``safety`` – **sicherheitsrelevant** ja/nein: Pflichtwahl ohne Vorbelegung (R9).
+- ``asset`` – **Betriebsmittel** («wir nutzen oder vermieten es selbst – nie verkauft, nie verbraucht»).
+- ``maturity`` – der **Reifegrad** ``sample`` (Muster) · ``series`` (Serie): Pflichtwahl ohne Vorbelegung.
+- ``spec`` – die Spezifikation in Worten (frei).
+- ``hs_code`` · ``origin`` – Zolltarifnummer (``domain/hs``) und Ursprung (ISO-2), beide frei.
+- ``onshape`` – woher die Geometrie kommt: Link, Version und Teil in Onshape (frei).
+- ``step`` – die Objektnummer des STEP-Abzugs (ein Dokument; Pflicht, sobald ``onshape`` steht).
+
+Dazu friert jede Fassung ab der zweiten **den Wechsel** ein (``change``, setzt nur der Dienst): «Passt das neue
+Teil überall, wo das alte hinging?» (R20: ``yes`` → nächste Fassung, ``no``/``unsure`` → neue Nummer), was mit der
+Vorfassung geschieht (``use_up`` bis zu einem Tag · ``blocked``) und ob eine zweite Person bestätigen muss (R22,
+T9). Rein: keine Datenbank.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date
+from typing import Any, Iterable, Optional
+
+from . import hs
+from .errors import Invalid
+from . import money  # Modul, nicht Namen: money lädt das Gerüst der Tore, das lädt dieses Modul
+from .words import either
+
+#: ►► Die Wahlen und ihre Wörter – generiert für die Oberfläche (``dump_vocab``). ◄◄
+TRACE = {"single": "Einzeln", "lot": "Los", "none": "Ohne"}
+MATURITY = {"sample": "Muster", "series": "Serie"}
+#: «Passt das neue Teil überall, wo das alte hinging?» (R20) – ohne Vorbelegung.
+INTERCHANGE = {"yes": "Ja", "no": "Nein", "unsure": "Unsicher"}
+#: Was mit der Vorfassung geschieht, wenn die neue gilt.
+PREVIOUS = {"use_up": "Aufbrauchen bis …", "blocked": "Gesperrt"}
+#: Der Zustand einer Fassung (abgeleitet, ``states``).
+STATES = {"valid": "gültig", "waiting": "wartet auf zweite Person", "use_up": "aufbrauchen",
+          "blocked": "gesperrt", "skipped": "nie gültig"}
+
+#: Die Teile des Inhalts in der Reihenfolge der Oberfläche – mit ihrem Wort (Vergleich, Lücken).
+FIELDS: dict[str, str] = {
+    "unit": "Einheit", "trace": "Rückverfolgung", "safety": "Sicherheitsrelevant", "asset": "Betriebsmittel",
+    "maturity": "Reifegrad", "spec": "Spezifikation", "hs_code": "Zolltarifnummer", "origin": "Ursprung",
+    "onshape": "Onshape", "step": "STEP-Abzug",
+}
+SPEC_MAX = 4000
+_ONSHAPE_KEYS = ("url", "version", "part", "document", "version_name", "part_name")
+
+
+def empty() -> dict[str, Any]:
+    """Der Inhalt eines neuen Artikels – die Pflichtwahlen offen (R9)."""
+    return {"unit": money.DEFAULT_UNIT, "trace": None, "safety": None, "asset": False, "maturity": None,
+            "spec": "", "hs_code": None, "origin": None, "onshape": None, "step": None}
+
+
+def _pick(value: Any, allowed: Iterable[str], field: str) -> Optional[str]:
+    if value is None:
+        return None
+    if value not in allowed:
+        raise Invalid(f"«{value}» geht hier nicht. Möglich: {either(allowed)}.", field=field)
+    return value
+
+
+def _flag(value: Any, field: str, nullable: bool) -> Optional[bool]:
+    if value is None and nullable:
+        return None
+    if not isinstance(value, bool):
+        raise Invalid("Hier gilt Ja (true) oder Nein (false).", field=field)
+    return value
+
+
+def _onshape(raw: Any) -> Optional[dict[str, str]]:
+    if raw in (None, {}):
+        return None
+    if not isinstance(raw, dict) or set(raw) - set(_ONSHAPE_KEYS):
+        raise Invalid(f"Onshape ist ein Objekt mit {', '.join(_ONSHAPE_KEYS)}.", field="content.onshape")
+    out = {k: str(raw[k]).strip() for k in _ONSHAPE_KEYS if raw.get(k)}
+    for k, v in out.items():
+        if len(v) > 500:
+            raise Invalid(f"Onshape «{k}» ist zu lang (höchstens 500 Zeichen).", field=f"content.onshape.{k}")
+    for k in ("url", "version", "part"):
+        if not out.get(k):
+            raise Invalid(f"Zu Onshape gehört «{k}» – das Teil in einer Version.", field=f"content.onshape.{k}")
+    return out
+
+
+def clean(raw: Any) -> dict[str, Any]:
+    """►► Der Inhalt aus einer Eingabe – genau die bekannten Teile, sonst abgewiesen (nie still). ◄◄"""
+    if not isinstance(raw, dict):
+        raise Invalid("Der Inhalt eines Artikels ist ein Objekt.", field="content")
+    unknown = set(raw) - set(FIELDS)
+    if unknown:
+        raise Invalid(f"Unbekannter Teil: {', '.join(sorted(unknown))}.", field="content")
+    unit = raw.get("unit") or money.DEFAULT_UNIT
+    if unit not in money.UNITS:
+        raise Invalid(f"«{unit}» ist keine Einheit. Möglich: {either(money.UNITS)}.", field="content.unit")
+    spec = str(raw.get("spec") or "").strip()
+    if len(spec) > SPEC_MAX:
+        raise Invalid(f"Die Spezifikation ist zu lang (höchstens {SPEC_MAX} Zeichen).", field="content.spec")
+    code = str(raw.get("hs_code") or "").strip()
+    if hs.problem(code):
+        raise Invalid(hs.problem(code) or "", field="content.hs_code")
+    origin = str(raw.get("origin") or "").strip().upper() or None
+    from .countries import ISO2
+    if origin is not None and origin not in ISO2:
+        raise Invalid(f"«{origin}» ist kein Land – das Ursprungsland als ISO-2, z. B. CH, DE.", field="content.origin")
+    step = raw.get("step")
+    if step is not None and (isinstance(step, bool) or not isinstance(step, int)):
+        raise Invalid("Der STEP-Abzug ist die Objektnummer eines Dokuments.", field="content.step")
+    return {
+        "unit": unit,
+        "trace": _pick(raw.get("trace"), TRACE, "content.trace"),
+        "safety": _flag(raw.get("safety"), "content.safety", nullable=True),
+        "asset": bool(_flag(raw.get("asset", False), "content.asset", nullable=False)),
+        "maturity": _pick(raw.get("maturity"), MATURITY, "content.maturity"),
+        "spec": spec, "hs_code": hs.tidy(code), "origin": origin,
+        "onshape": _onshape(raw.get("onshape")), "step": step,
+    }
+
+
+def gaps(content: dict[str, Any]) -> list[tuple[str, str]]:
+    """►► **Die Lücken einer Fassung** (``missing_for_release``) – je (Feld, Satz); leer = freigebbar (T1). ◄◄"""
+    out: list[tuple[str, str]] = []
+    if content.get("trace") not in TRACE:
+        out.append(("content.trace", "Die Rückverfolgung fehlt: " + either(TRACE.values()) + "."))
+    if content.get("safety") is None:
+        out.append(("content.safety", "Sicherheitsrelevant fehlt: Ja oder Nein."))
+    if content.get("maturity") not in MATURITY:
+        out.append(("content.maturity", "Der Reifegrad fehlt: " + either(MATURITY.values()) + "."))
+    if content.get("onshape") and not content.get("step"):
+        out.append(("content.step", "Zum Teil aus Onshape fehlt der STEP-Abzug – «STEP holen»."))
+    return out
+
+
+# ─── Der Wechsel zur nächsten Fassung (R20, R22) ───────────────────────────────────────────────────
+
+@dataclass(frozen=True)
+class Change:
+    """Was eine neue Fassung über den Wechsel sagt – eingegeben beim Freigeben."""
+
+    interchangeable: Optional[str] = None      # yes · no · unsure
+    previous: Optional[str] = None             # use_up · blocked (nur bei yes)
+    use_up_until: Optional[date] = None
+
+
+def change_gaps(change: Change, today: date) -> list[tuple[str, str]]:
+    """Die Lücken des Wechsels – nur ab der zweiten Fassung gefragt."""
+    if change.interchangeable not in INTERCHANGE:
+        return [("interchangeable", "«Passt das neue Teil überall, wo das alte hinging?» fehlt: "
+                 + either(INTERCHANGE.values()) + ".")]
+    if change.interchangeable != "yes":
+        return []
+    if change.previous not in PREVIOUS:
+        return [("previous", "Was mit der Vorfassung geschieht, fehlt: aufbrauchen bis zu einem Tag oder gesperrt.")]
+    if change.previous == "use_up" and change.use_up_until is None:
+        return [("use_up_until", "Bis wann wird die Vorfassung aufgebraucht? Der Tag fehlt.")]
+    if change.previous == "use_up" and change.use_up_until is not None and change.use_up_until < today:
+        return [("use_up_until", "Aufbrauchen bis ist schon vorbei – ein Tag ab heute, sonst «Gesperrt».")]
+    return []
+
+
+def needs_new_number(change: Change) -> bool:
+    """«Nein» oder «Unsicher» → eine neue Artikelnummer (R20); «Ja» → die nächste Fassung."""
+    return change.interchangeable in ("no", "unsure")
+
+
+def needs_second(change: Change, safety_before: Optional[bool], safety_now: Optional[bool]) -> bool:
+    """►► **Braucht diese Fassung eine zweite Person?** (R22, T9) – ein sicherheitsrelevanter Artikel «austauschbar:
+    Ja». Sicherheitsrelevant vorher ODER jetzt: wer es mit der Änderung abwählt, kommt so nicht allein durch. ◄◄
+    (Prüfpunkte, der andere Teil von R22, kommen mit E11.)"""
+    return change.interchangeable == "yes" and bool(safety_before or safety_now)
+
+
+def frozen_change(change: Change, second: bool) -> dict[str, Any]:
+    """Der Wechsel, wie er in der Fassung steht (``content['change']``)."""
+    return {"interchangeable": change.interchangeable, "previous": change.previous,
+            "use_up_until": change.use_up_until.isoformat() if change.use_up_until else None,
+            "second": second}
+
+
+def spec_of(content: dict[str, Any]) -> dict[str, Any]:
+    """Der Inhalt ohne den Wechsel – das, was man vergleicht."""
+    return {k: content.get(k) for k in FIELDS}
+
+
+# ─── Vergleich (§5.5: neu · weg · geändert) ───────────────────────────────────────────────────────
+
+def _shown(key: str, value: Any) -> Optional[str]:
+    if value in (None, "", False) and key != "safety":
+        return None
+    if key == "trace":
+        return TRACE.get(value, str(value))
+    if key == "maturity":
+        return MATURITY.get(value, str(value))
+    if key in ("safety", "asset"):
+        return None if value is None else ("Ja" if value else "Nein")
+    if key == "onshape":
+        return " | ".join(x for x in (value.get("document"), value.get("version_name"),
+                                     value.get("part_name") or value.get("part")) if x)
+    return str(value)
+
+
+def diff(before: Optional[dict[str, Any]], after: dict[str, Any]) -> list[dict[str, Any]]:
+    """►► **Was sich gegenüber der Vorfassung ändert** – je Teil Wort, alt, neu und Art (new · gone · changed). ◄◄"""
+    out: list[dict[str, Any]] = []
+    for key, word in FIELDS.items():
+        old = _shown(key, (before or {}).get(key))
+        new = _shown(key, after.get(key))
+        if old == new:
+            continue
+        kind = "new" if old is None else "gone" if new is None else "changed"
+        out.append({"field": key, "word": word, "old": old, "new": new, "kind": kind})
+    return out
+
+
+def same_problem(content: dict[str, Any], name: str, last: Optional[dict[str, Any]], last_name: Optional[str],
+                 last_n: int) -> Optional[str]:
+    """Warum diese Fassung nichts Neues ist – Inhalt und Name gleich wie Fassung ``last_n``. ↔ ``assert_changed``."""
+    if last is None or spec_of(content) != spec_of(last) or name != last_name:
+        return None
+    return f"Nichts geändert – Fassung {last_n} gilt schon so."
+
+
+def assert_changed(content: dict[str, Any], name: str, last: Optional[dict[str, Any]], last_name: Optional[str],
+                   last_n: int) -> None:
+    why = same_problem(content, name, last, last_name, last_n)
+    if why:
+        raise Invalid(why, field="content")
+
+
+# ─── Welche Fassung gilt (R22: bis zur zweiten Person gilt die alte) ───────────────────────────────
+
+@dataclass(frozen=True)
+class Seen:
+    """Eine Fassung, wie die Ableitung sie braucht."""
+
+    id: int
+    n: int
+    content: dict[str, Any]
+    confirmed: bool
+
+
+@dataclass(frozen=True)
+class State:
+    state: str                         # valid · waiting · use_up · blocked · skipped
+    until: Optional[date] = None       # bei use_up
+
+
+def _second(v: Seen) -> bool:
+    return bool((v.content.get("change") or {}).get("second"))
+
+
+def counts(nr: str, v: Seen) -> bool:
+    """Gilt diese Fassung schon – oder wartet sie auf die zweite Person (Tor T9)?"""
+    return gates.check("T9", nr, _second(v), v.confirmed) is None
+
+
+def states(nr: str, versions: list[Seen], today: date) -> dict[int, State]:
+    """►►► **Der Zustand jeder Fassung** – abgeleitet, nie gespeichert. ◄◄◄ Gültig ist die jüngste, die keine zweite
+    Person braucht oder bestätigt ist (T9). Eine ältere gültige trägt, was ihre Nachfolgerin sagt: aufbrauchen bis
+    zu einem Tag (danach gesperrt) oder gesperrt. Eine, die nie galt, ist «wartet» (jünger als die gültige) oder «nie
+    gültig» (abgelöst, bevor jemand bestätigte)."""
+    ordered = sorted(versions, key=lambda v: v.n)
+    chain = [v for v in ordered if counts(f"{nr}-{v.n}", v)]
+    current = chain[-1] if chain else None
+    out: dict[int, State] = {}
+    for v in ordered:
+        if v is current:
+            out[v.n] = State("valid")
+        elif v not in chain:
+            out[v.n] = State("waiting" if current is None or v.n > current.n else "skipped")
+        else:
+            nxt = chain[chain.index(v) + 1]
+            ch = nxt.content.get("change") or {}
+            until = date.fromisoformat(ch["use_up_until"]) if ch.get("use_up_until") else None
+            if ch.get("previous") == "use_up" and until is not None and until >= today:
+                out[v.n] = State("use_up", until)
+            else:
+                out[v.n] = State("blocked")
+    return out
+
+
+# ─── Tor T1 «Freigabe» (R9, R21) und T9 «zweite Person» (R22) ──────────────────────────────────────
+
+from . import gates  # noqa: E402 – das Gerüst lädt dieses Modul selbst (``gates._MODULES``)
+
+NO_REASON = "Eine Freigabe braucht einen Grund."
+
+
+def release_problem(content: dict[str, Any], reason: Any, change: Optional[Change],
+                    today: date) -> Optional[gates.Problem]:
+    """►► **Warum diese Artikel-Fassung nicht freigegeben werden kann** – die erste Lücke des Inhalts, dann des
+    Wechsels, sonst der fehlende Grund; ``None`` = frei. Dasselbe Tor T1 wie bei der Vorlage. ◄◄"""
+    missing = gaps(content) + (change_gaps(change, today) if change is not None else [])
+    if missing:
+        return gates.Problem(missing[0][1], field=missing[0][0])
+    if not str(reason or "").strip():
+        return gates.Problem(NO_REASON, field="reason")
+    return None
+
+
+def assert_release(content: dict[str, Any], reason: Any, change: Optional[Change], today: date) -> None:
+    """Tor T1 für den Artikel – abgewiesen mit Code ``gate_T1`` (die Satz-Funktion der Vorlage ist das Tor; hier
+    läuft dieselbe Abweisung, damit die Oberfläche dasselbe Schloss erkennt)."""
+    if "T1" in gates.OFF:
+        return
+    why = release_problem(content, reason, change, today)
+    if why is not None:
+        raise Invalid(str(why), code="gate_T1", field=why.field)
+
+
+@gates.gate("T9")
+def pending_problem(nr: str, second: bool, confirmed: bool) -> Optional[str]:
+    """►► **Gilt die Fassung ``nr`` noch nicht?** – sie braucht eine zweite Person (R22) und niemand hat bestätigt;
+    bis dahin gilt die alte. ``None`` = sie gilt. ◄◄"""
+    if second and not confirmed:
+        return (f"Fassung {nr} gilt erst, wenn eine zweite Person sie bestätigt – bis dahin gilt die "
+                "vorherige.")
+    return None
+
+
+def confirm_problem(nr: str, state: Optional[str], same_person: bool) -> Optional[str]:
+    """Warum diese Person die Fassung ``nr`` nicht bestätigen kann – ``None`` = sie kann. ↔ ``assert_confirm``."""
+    if state != "waiting":
+        return f"Fassung {nr} wartet auf keine Bestätigung."
+    if same_person:
+        return f"Fassung {nr} bestätigt eine andere Person – nie, wer sie freigegeben hat."
+    return None

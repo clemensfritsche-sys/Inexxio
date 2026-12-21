@@ -61,7 +61,9 @@ APPEND_ONLY = ("time_entries", "time_contracts", "staff_facts", "pay_rates", "wa
                # Neubau E5a: Gutschrift je Position, Storno (kein Zurück), Mahnung
                "credit_lines", "cancellations", "reminders",
                # Neubau E5b-1: der Kurs je Währung und Monat (eine Korrektur ist eine neue Zeile)
-               "fx_rates")
+               "fx_rates",
+               # Neubau E8: die Bestätigung einer Artikel-Fassung durch die zweite Person (R22, T9)
+               "version_confirmations")
 
 
 def append_only_sql() -> str:
@@ -150,6 +152,8 @@ OBJECT: dict[str, str | None] = {
     # Neubau E2 (Migration 217): Vorlage, Fassung, Auftrag, Beleg, Geldereignis, Periode.
     "templates": _own("object_id"),
     "versions": _own("thing_object_id"),
+    "articles": _own("object_id"),
+    "version_confirmations": ("SELECT thing_object_id FROM versions WHERE id = ($1->>'version_id')::bigint"),
     "orders": _own("object_id"),
     # Der Beleg hängt an seinem Ort: am Auftrag, sonst an der Gesellschaft (R58).
     "vouchers": ("SELECT COALESCE((SELECT object_id FROM orders WHERE id = ($1->>'order_id')::bigint), "
@@ -230,6 +234,8 @@ TABLE_WORDS: dict[str, str] = {
     "time_entries": "Zeiteintrag",
     "templates": "Vorlage",
     "versions": "Fassung",
+    "articles": "Artikel",
+    "version_confirmations": "Bestätigung einer Fassung",
     "orders": "Auftrag",
     "vouchers": "Beleg",
     "voucher_lines": "Position",

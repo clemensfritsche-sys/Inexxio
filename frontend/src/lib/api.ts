@@ -1050,6 +1050,53 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/templates/{object_id}/versions', { path: { object_id: objectId }, body });
   }
 
+  // ─── Artikel (Neubau E8, `routers/articles`) ─────────────────────────────────────────────
+  /** Der Feed «Artikel» – der jüngste zuerst, durchsucht auf dem Server (Nummer, «Nr-n» oder Name). */
+  articles(q = '', req?: Req) {
+    return this.call('get', '/api/v1/erp/articles', { query: { q } }, req);
+  }
+
+  article(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/articles/{object_id}', { path: { object_id: objectId } }, req);
+  }
+
+  /** Einen Artikel anlegen – noch ohne Fassung. */
+  createArticle(body: In<'post', '/api/v1/erp/articles'>) {
+    return this.call('post', '/api/v1/erp/articles', { body });
+  }
+
+  /** Was ohne Fassung am Artikel steht: Mindestbestand, Prüfintervall, Garantie, aktiviert – den Namen nur vor der ersten. */
+  updateArticle(objectId: number, body: In<'patch', '/api/v1/erp/articles/{object_id}'>) {
+    return this.call('patch', '/api/v1/erp/articles/{object_id}', { path: { object_id: objectId }, body });
+  }
+
+  /** **Prüfen** – Lücken, Vergleich zur Vorfassung, neue Nummer, zweite Person; nichts gespeichert. */
+  checkArticle(objectId: number, body: In<'post', '/api/v1/erp/articles/{object_id}/check'>, req?: Req) {
+    return this.call('post', '/api/v1/erp/articles/{object_id}/check', { path: { object_id: objectId }, body }, req);
+  }
+
+  /** **Die nächste Fassung freigeben** (T1, R20: Nein oder Unsicher legt einen neuen Artikel an – die Antwort ist er). */
+  releaseArticleVersion(objectId: number, body: In<'post', '/api/v1/erp/articles/{object_id}/versions'>) {
+    return this.call('post', '/api/v1/erp/articles/{object_id}/versions', { path: { object_id: objectId }, body });
+  }
+
+  /** **Als zweite Person bestätigen** (T9) – nie, wer freigab. */
+  confirmArticleVersion(objectId: number, n: number) {
+    return this.call('post', '/api/v1/erp/articles/{object_id}/versions/{n}/confirm', { path: { object_id: objectId, n } });
+  }
+
+  /** **STEP holen** – das Teil aus Onshape wird ein Dokument «3D-Modell» am Artikel. */
+  articleStep(objectId: number, body: In<'post', '/api/v1/erp/articles/{object_id}/step'>) {
+    return this.call('post', '/api/v1/erp/articles/{object_id}/step', { path: { object_id: objectId }, body });
+  }
+
+  /** **Das Etikett** einer Fassung (62 × 29 mm) als HTML – zum Drucken im Browser. */
+  async articleLabel(objectId: number, n: number): Promise<string> {
+    const route: Route<'get'> = '/api/v1/erp/articles/{object_id}/label';
+    const blob = await this.request<Blob>(fill(route, { path: { object_id: objectId }, query: { n } }), {}, 'blob');
+    return blob.text();
+  }
+
   /** Der Feed «Auftrag» – der jüngste zuerst, durchsucht auf dem Server (Nummer oder Titel). */
   orders(q = '', req?: Req) {
     return this.call('get', '/api/v1/erp/orders', { query: { q } }, req);

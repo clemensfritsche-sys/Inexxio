@@ -1,0 +1,204 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Ban, CheckCircle2, Clock, Printer } from 'lucide-react';
+import { api } from '@/lib/api';
+import { qk } from '@/lib/queries';
+import { articleStatus } from '@/lib/record-status';
+import { TONE, type StatusCfg } from '@/lib/status-tone';
+import { useAction } from '@/lib/use-action';
+import { useAutosaveValue } from '@/lib/use-autosave';
+import { formatWhen, day } from '@/lib/when';
+import { ARTICLE_WORDS, lookup } from '@/lib/vocab';
+import { WORDS, SEP } from '@/lib/words';
+import { Card, DetailBody, DetailHeader, RecordPane } from '@/components/erp/detail-frame';
+import { StatusBadge } from '@/components/erp/fields';
+import { HistoryCard } from '@/components/erp/history';
+import { ErrorText, Quiet } from '@/components/erp/hints';
+import { ObjId, useErpNav } from '@/components/erp/obj-id';
+import { DetailSkeleton } from '@/components/erp/skeleton';
+import { Field } from '@/components/form/field';
+import { SaveStatusIndicator } from '@/components/form/save-status';
+import { printFrame } from '@/lib/print-paper';
+import { dirtyOf, formOf, NO_CHANGE, type ArticleForm, type ChangeForm } from '@/lib/article-draft';
+import { ArticleContent } from './article-content';
+import { ArticleRelease, ChangeQuestion } from './article-release';
+import { ArticleBooks } from './article-books';
+import type { Article, ArticleVersion } from '@/types';
+
+/**
+ * ►►► **Ein Artikel** – was wir bauen, kaufen oder nutzen, mit Fassungen (Neubau E8, Zielbild Teil 3). ◄◄◄ Der
+ * Datensatz ist eine Query; die Seite füllt sich einmal. `initial` ist die Zeile des Feeds – dieselbe Form.
+ */
+export function ArticleDetail({ objectId, initial, onBack }: {
+  objectId: number; initial?: Article | null; onBack: () => void;
+}) {
+  const query = useQuery({
+    queryKey: qk.article(objectId),
+    queryFn: ({ signal }) => api.article(objectId, { signal }),
+    initialData: initial ?? undefined,
+    meta: { what: 'Artikel' },
+  });
+  if (!query.data) {
+    return query.error
+      ? <div className="flex-1 flex items-center justify-center text-sm" style={{ color: 'var(--danger)' }}>{query.error.message}</div>
+      : <DetailSkeleton />;
+  }
+  return <ArticlePage key={objectId} article={query.data} onBack={onBack} />;
+}
+
+/** Die Seite: Kopf (Name, Nummer, gültige Fassung), Entwurf, Fassungen, Stammdaten, Verlauf. */
+function ArticlePage({ article, onBack }: { article: Article; onBack: () => void }) {
+  const qc = useQueryClient();
+  const nav = useErpNav();
+  const id = article.object_id;
+  const put = (a: Article) => qc.setQueryData(qk.article(a.object_id), a);
+  const [form, setForm] = useState<ArticleForm>(() => formOf(article));
+  const [change, setChange] = useState<ChangeForm>(NO_CHANGE);
+  const [name, setName] = useState(article.name);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  // ►► **Der Name gehört zur Fassung**: vor der ersten speichert er selbst, danach geht er mit der nächsten. ◄◄
+  const free = !article.rename_problem;
+  const named = useMemo(() => ({ name }), [name]);
+  const { status, errorMsg } = useAutosaveValue(named, async (v) => {
+    if (!free || !v.name.trim() || v.name.trim() === article.name) return;
+    put(await api.updateArticle(id, { name: v.name.trim() }));
+  });
+  const set = (p: Partial<ArticleForm>) => { setForm((f) => ({ ...f, ...p })); setFieldErrors({}); };
+  const at = (f: string) => fieldErrors[f] ?? null;
+  const dirty = dirtyOf(article, form) || (!free && name.trim() !== article.name);
+  const reset = () => { setForm(formOf(article)); setChange(NO_CHANGE); setName(article.name); setFieldErrors({}); };
+  const released = (a: Article) => {
+    put(a);
+    if (a.object_id !== id) { nav?.(a.object_id); return; }
+    setForm(formOf(a)); setChange(NO_CHANGE); setName(a.name);
+  };
+  const readOnly = !article.may_release;
+  return (
+    <div className="flex-1 flex flex-col min-h-0">
+      <DetailHeader type="article" title={(free ? name.trim() : article.name) || null} placeholder="Ohne Name"
+        objectId={id} onBack={onBack} status={articleStatus(article) ?? undefined}
+        right={<SaveStatusIndicator status={status} errorMsg={errorMsg} />}
+        actions={article.version_nr && (
+          <span className="ix-tnum" style={{ fontSize: 13, color: 'var(--fg-3)' }}
+            data-tip={`Die gültige ${WORDS.version}.`} data-tip-pos="bottom">{article.version_nr}</span>
+        )} />
+      <RecordPane>
+        <DetailBody>
+          <Lineage article={article} />
+          <Card title="Entwurf" jump info={`Was in der nächsten ${WORDS.version} steht – es gilt erst mit ihr.`}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+              <div className="kt-grid2">
+                <Field name="name" label="Name" required value={name} onChange={setName} maxLength={200} readOnly={readOnly}
+                  info={`Der Name gehört zur ${WORDS.version} – nach der ersten ändert er sich nur mit der nächsten.`} />
+              </div>
+              <ArticleContent articleId={id} form={form} set={set} at={at} readOnly={readOnly} />
+              {article.versions.length > 0 && dirty && !readOnly && (
+                <ChangeQuestion change={change} set={(c) => { setChange(c); setFieldErrors({}); }} at={at} />
+              )}
+              <ArticleRelease article={article} form={form} name={free ? '' : name} change={change} dirty={dirty}
+                onAt={setFieldErrors} onReset={reset} onReleased={released} />
+            </div>
+          </Card>
+          <Card title={`${WORDS.version}en`} jump>
+            <Versions article={article} onChanged={put} />
+          </Card>
+          <ArticleBooks article={article} onChanged={put} />
+          <HistoryCard objectId={id} />
+        </DetailBody>
+      </RecordPane>
+    </div>
+  );
+}
+
+/** «Ersetzt …» und «ersetzt durch …» (R20) – der Weg zum Vorgänger und Nachfolger. */
+function Lineage({ article }: { article: Article }) {
+  if (!article.replaces && !article.replaced_by) return null;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13, color: 'var(--fg-2)' }}>
+      {article.replaced_by && (
+        <span>Ersetzt durch <ObjId value={article.replaced_by.object_id} /> {article.replaced_by.name}</span>
+      )}
+      {article.replaces && <span>Ersetzt <ObjId value={article.replaces.object_id} /> {article.replaces.name}</span>}
+    </div>
+  );
+}
+
+/** Der Zustand einer Fassung als Etikett mit Wort (abgeleitet am Server). */
+const STATE_CFG: Record<keyof typeof ARTICLE_WORDS.state, StatusCfg> = {
+  valid: { label: ARTICLE_WORDS.state.valid, ...TONE.done, icon: CheckCircle2 },
+  waiting: { label: ARTICLE_WORDS.state.waiting, ...TONE.pending, icon: Clock },
+  use_up: { label: ARTICLE_WORDS.state.use_up, ...TONE.pending, icon: Clock },
+  blocked: { label: ARTICLE_WORDS.state.blocked, ...TONE.danger, icon: Ban },
+  skipped: { label: ARTICLE_WORDS.state.skipped, ...TONE.pending, icon: Ban },
+};
+
+/** Das Etikett 62 × 29 mm drucken – das HTML vom Server in einem unsichtbaren Rahmen, der Druck des Browsers. */
+async function printLabel(article: number, n: number): Promise<void> {
+  const html = await api.articleLabel(article, n);
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0';
+  frame.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(frame);
+  await new Promise<void>((done) => { frame.onload = () => done(); frame.srcdoc = html; });
+  printFrame(frame);
+  setTimeout(() => frame.remove(), 60_000);
+}
+
+/**
+ * **Die Fassungen** – die jüngste zuoberst: «Nr-n», Name, Grund, Zustand (gültig · wartet · aufbrauchen bis … ·
+ * gesperrt), wer, wann, der STEP-Abzug. Eine wartende bestätigt eine zweite Person (T9) – nie, wer freigab; der
+ * Grund steht im Hover. Eingefroren (R19).
+ */
+function Versions({ article, onChanged }: { article: Article; onChanged: (a: Article) => void }) {
+  const { busy, error, run } = useAction('Nicht bestätigt.');
+  const label = useAction('Etikett nicht gedruckt.');
+  if (!article.versions.length) return <Quiet>Noch keine {WORDS.version} – erst mit ihr ist der Artikel gültig.</Quiet>;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column' }}>
+      {error && <ErrorText msg={error} />}
+      {label.error && <ErrorText msg={label.error} />}
+      {[...article.versions].reverse().map((v) => (
+        <VersionRow key={v.n} v={v} busy={busy || label.busy}
+          onConfirm={() => void run(async () => onChanged(await api.confirmArticleVersion(article.object_id, v.n)))}
+          onLabel={() => void label.run(() => printLabel(article.object_id, v.n))} />
+      ))}
+    </div>
+  );
+}
+
+function VersionRow({ v, busy, onConfirm, onLabel }: {
+  v: ArticleVersion; busy: boolean; onConfirm: () => void; onLabel: () => void;
+}) {
+  const w = formatWhen(v.released_at);
+  const cfg = lookup(STATE_CFG, v.state);
+  const state = cfg && v.state === 'use_up' && v.until ? { ...cfg, label: `${cfg.label} bis ${day(v.until)}` } : cfg;
+  const printable = v.state === 'valid' || v.state === 'use_up';
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '10px 0', borderBottom: '1px solid var(--border-1)' }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, minWidth: 0, flexWrap: 'wrap' }}>
+        <span className="ix-tnum" style={{ flex: 'none', fontWeight: 600, fontSize: 13, color: 'var(--fg-1)' }}>{v.version_nr}</span>
+        {state && <StatusBadge cfg={state} />}
+        <span style={{ flex: 1, minWidth: 0, fontSize: 13, color: 'var(--fg-2)', overflowWrap: 'anywhere' }}>
+          <span style={{ color: 'var(--fg-1)' }}>{v.name}</span>{SEP}{v.reason}
+        </span>
+        <span style={{ flex: 'none', fontSize: 12, color: 'var(--fg-3)' }}>{v.released_by?.name}</span>
+        <span className="ix-tnum" style={{ flex: 'none', fontSize: 12, color: 'var(--fg-3)' }} data-tip={w.title}>{w.text}</span>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', fontSize: 12, color: 'var(--fg-3)' }}>
+        {v.step && <span>STEP <ObjId value={v.step.object_id} /></span>}
+        {v.confirmed_by && <span>bestätigt von {v.confirmed_by.name}</span>}
+        {v.state === 'waiting' && (v.may_confirm
+          ? <button type="button" className="erp-actbtn erp-actbtn-main" disabled={busy} onClick={onConfirm}>Bestätigen</button>
+          : v.confirm_problem && <span>{v.confirm_problem}</span>)}
+        {printable && (
+          <button type="button" className="erp-actbtn erp-actbtn-neutral" disabled={busy} onClick={onLabel}
+            data-tip="Etikett 62 × 29 mm mit QR – Druck des Browsers.">
+            <Printer size={14} aria-hidden /> Etikett
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

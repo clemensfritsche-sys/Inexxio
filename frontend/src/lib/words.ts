@@ -18,14 +18,14 @@ export const WORDS = {
   "TORE": "Schloss mit Satz",
   "skill": "Fähigkeit",
   "piece.rental": "Mietvertrag",
-  "asset": "Anlagegut",
+  "asset": "Betriebsmittel",
   "date": "Termin",
   "voucher": "Geld",
 } as const;
 export type WordKey = keyof typeof WORDS;
 
 /** Die alten Wörter, die nie vorkommen (Wächter R83) – als Wortanfang, auch gebeugt. */
-export const NEVER_WORDS = ["Revision", "Instanz", "Einzelinstanz", "Gebinde", "Charge", "Aussondern", "aussondern", "Abweichungsauftrag", "Nichtkonformität", "Vier-Augen", "Kompetenz", "Prüfer", "Mietstück", "Betriebsmittel", "Hilfsmittel"] as const;
+export const NEVER_WORDS = ["Revision", "Instanz", "Einzelinstanz", "Gebinde", "Charge", "Aussondern", "aussondern", "Abweichungsauftrag", "Nichtkonformität", "Vier-Augen", "Kompetenz", "Prüfer", "Mietstück", "Anlagegut", "Hilfsmittel"] as const;
 /** Was trotz eines verbotenen Wortes so heisst (das Feld «Los / Charge-Nr.»). */
 export const ALLOWED_PHRASES = ["Los / Charge-Nr.", "Reverse Charge"] as const;
 

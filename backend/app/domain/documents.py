@@ -30,6 +30,7 @@ SOURCES: dict[str, str] = {
     "payment": "Zahlung",
     "bank": "Bankdatei",
     "offer": "Offerte",
+    "onshape": "Onshape",
 }
 
 #: ►►► **Die Pflichtfelder** – eine Referenz, die ihr Datensatz braucht. ◄◄◄ Sie hat auf der
@@ -74,6 +75,10 @@ FIELDS: dict[str, str] = {
     # E6-2: die Veranlagungsverfügung der Einfuhr – gesetzt nur durch das Buchen der Einfuhr (Teil
     # ``money:import-<Journalnr>``), danach eingefroren
     "money.import": "Veranlagungsverfügung Einfuhr",
+    # E8: der STEP-Abzug aus Onshape je Artikel-Fassung (Teil ``article:<n>``, gesetzt nur durch die Freigabe, danach
+    # eingefroren) und der Beleg der Anschaffung eines aktivierten Betriebsmittels
+    "article.step": "STEP-Abzug einer Fassung",
+    "article.purchase": "Beleg der Anschaffung",
 }
 
 #: Ein Teil ohne eigene Seite: ``time:<id>`` (Absenz) · ``staff:<…>`` (Anstellung und
@@ -92,7 +97,7 @@ FIELDS: dict[str, str] = {
 #: ``money.reminder``, der Zahlungsbefehl ``money:collect-<Rechnungsnr>`` im Feld ``money.collection``; E6-1: die
 #: Lieferantenrechnung ``money:bill-<Journalnr>`` im Feld ``money.bill``; E6-2: die Einfuhr
 #: ``money:import-<Journalnr>`` im Feld ``money.import``).
-PART = re.compile(r"^(time|staff|pay|qst|money):[0-9A-Za-z\-]{1,48}$")
+PART = re.compile(r"^(time|staff|pay|qst|money|article):[0-9A-Za-z\-]{1,48}$")
 
 #: Teile, die nur die Person selbst und der Admin sehen (``services/access``) – an einer
 #: Gesellschaft heisst das: nur der Admin.

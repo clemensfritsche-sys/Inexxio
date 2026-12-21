@@ -35,12 +35,18 @@ export type CompanyRef = components['schemas']['CompanyRef'];
 export type AddressEntry = components['schemas']['AddressOut'];
 export type AddressInput = components['schemas']['AddressIn'];
 export type NewCompany = components['schemas']['NewCompany'];
-export type ErpRecordType = 'user' | 'organization' | 'document' | 'template' | 'order';
+export type ErpRecordType = 'user' | 'organization' | 'document' | 'template' | 'order' | 'article';
 
 /** **Eine Vorlage** mit ihren Fassungen und dem Schloss «Fassung freigeben» (Neubau E2). */
 export type Template = components['schemas']['TemplateOut'];
 /** Eine freigegebene Fassung einer Vorlage – eingefroren. */
 export type TemplateVersion = components['schemas']['VersionOut'];
+/** **Ein Artikel** mit seinen Fassungen (Zustand je Fassung), dem Entwurf und dem Schloss «Freigeben» (Neubau E8). */
+export type Article = components['schemas']['ArticleOut'];
+/** Eine Fassung eines Artikels – eingefroren, mit Zustand (gültig · wartet · aufbrauchen · gesperrt). */
+export type ArticleVersion = components['schemas']['ArticleVersionOut'];
+/** Was «Fassung freigeben» täte – Lücken, Vergleich, neue Nummer, zweite Person (nichts gespeichert). */
+export type ArticleCheck = components['schemas']['ArticleCheckOut'];
 /** **Ein Auftrag** – nach welcher Fassung, für wen, bis wann (Neubau E2). */
 export type Order = components['schemas']['OrderOut'];
 /** **Der Abschnitt «Geld» am Auftrag** – Positionen, Summen, Rechnungen (Neubau E2). */

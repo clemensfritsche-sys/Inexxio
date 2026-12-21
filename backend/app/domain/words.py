@@ -48,7 +48,7 @@ WORDS: tuple[Word, ...] = (
     Word("TORE", "Schloss mit Satz", avoid=("Tor",)),
     Word("skill", "Fähigkeit", never=("Kompetenz", "Prüfer"), avoid=("Modul",)),
     Word("piece.rental", "Mietvertrag", never=("Mietstück",)),
-    Word("asset", "Anlagegut", never=("Betriebsmittel", "Hilfsmittel")),
+    Word("asset", "Betriebsmittel", never=("Anlagegut", "Hilfsmittel")),   # Entscheid Inhaber E-3 (18.12.2026)
     Word("date", "Termin", avoid=("ab | bis am Auftrag",)),
     Word("voucher", "Geld", avoid=("Zahlung als Datensatz", "Modul «Zahlung»")),
 )

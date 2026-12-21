@@ -45,6 +45,15 @@ zuerst allein, E2 erst danach – sonst fehlt die Rückfallrevision ohne Wiederh
 
 ## Offene Befunde
 
+**Aus E8 (21.12.2026):**
+- **Wartende Fassung ablehnen**: Eine Fassung, die auf die zweite Person wartet, lässt sich nicht ablehnen. Heute
+  ersetzt sie eine neue Fassung (die wartende gilt dann nie). Ein «Ablehnen» mit Grund käme mit E11 (Prüfungen).
+- **Prüfintervall «oder x h/km»** (Zielbild §5.5): Gebaut ist nur «alle n Monate». Betriebsstunden und Kilometer
+  kommen mit dem Stück (E9), weil sie am Stück gezählt werden.
+- **Zweite Person von aussen** (R23): Heute nur intern. Per Link kommt sie mit E11.
+- **Onshape-Schlüssel auf Prod**: Er braucht das Recht «Write», sonst steht nach jeder Freigabe
+  `article.onshape_failed` im Verlauf.
+
 **Aus E7 (21.12.2026):**
 - **AGB veraltet ohne Knopf**: Ab 1.1.2027 steht für den Admin die Aufgabe «Rechtstexte – neue Vorlage übernehmen»
   (`legal.outdated`). An der Stelle fehlt der Knopf «Aus Vorlage übernehmen», wenn schon ein Dokument im Feld

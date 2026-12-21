@@ -93,6 +93,16 @@ def svg(text: str) -> str:
     )
 
 
+def plain_svg(text: str) -> str:
+    """Ein gewöhnlicher QR-Code als SVG (ohne Schweizerkreuz) – für Etiketten (E8)."""
+    matrix = [list(row) for row in segno.make(text, error="m", boost_error=False).matrix]
+    n = len(matrix)
+    dots = " ".join(f"M{x} {y}h1v1h-1z" for y, row in enumerate(matrix) for x, on in enumerate(row) if on)
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 {n + 4} {n + 4}" shape-rendering="crispEdges" '
+            f'style="display:block;width:100%;height:100%" role="img" aria-label="{text}">'
+            f'<rect x="-2" y="-2" width="{n + 4}" height="{n + 4}" fill="#fff"/><path d="{dots}" fill="#000"/></svg>')
+
+
 #: Das Schweizerkreuz misst 7 × 7 mm auf einem Code von 46 × 46 mm – ein weisser Rand, darin
 #: das schwarze Quadrat mit dem weissen Kreuz (wie die Fahne: 20 von 32 lang, 6 von 32 breit).
 CROSS_MM, CODE_MM = 7, 46

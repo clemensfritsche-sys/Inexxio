@@ -3067,6 +3067,158 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/articles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Articles
+         * @description Die Artikel, der jüngste zuerst – mit ``q`` nur, was Nummer oder Name trifft.
+         */
+        get: operations["list_articles_api_v1_erp_articles_get"];
+        put?: never;
+        /**
+         * Create Article
+         * @description Einen Artikel anlegen – noch ohne Fassung; die erste gibt «Fassung freigeben» frei.
+         */
+        post: operations["create_article_api_v1_erp_articles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/articles/{object_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Article
+         * @description Ein Artikel mit seinen Fassungen (Zustand je Fassung), dem Entwurf und dem Schloss «Freigeben».
+         */
+        get: operations["get_article_api_v1_erp_articles__object_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Article
+         * @description Was am Artikel ohne Fassung steht ändern: Mindestbestand, Prüfintervall, Garantie, aktiviert – den Namen nur
+         *     vor der ersten Fassung.
+         */
+        patch: operations["update_article_api_v1_erp_articles__object_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/erp/articles/{object_id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Version
+         * @description Einen Entwurf prüfen, ohne zu speichern: Lücken, Vergleich zur Vorfassung, neue Nummer, zweite Person.
+         */
+        post: operations["check_version_api_v1_erp_articles__object_id__check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/articles/{object_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Release Version
+         * @description Die nächste Fassung eines Artikels freigeben – mit Grund und ohne Lücke (T1), ab der zweiten mit «austauschbar?»
+         *     (R20: Nein oder Unsicher legt einen neuen Artikel an, die Antwort ist dann er); nur wer «Konstruieren» kann oder der
+         *     Admin (R23).
+         */
+        post: operations["release_version_api_v1_erp_articles__object_id__versions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/articles/{object_id}/versions/{n}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Version
+         * @description Als zweite Person eine wartende Fassung bestätigen (T9) – nie, wer sie freigab; danach gilt sie.
+         */
+        post: operations["confirm_version_api_v1_erp_articles__object_id__versions__n__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/articles/{object_id}/step": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fetch Step
+         * @description Den STEP-Abzug eines Teils aus Onshape holen – er wird ein Dokument «3D-Modell» am Artikel; seine Nummer gehört
+         *     in den Entwurf (`step`).
+         */
+        post: operations["fetch_step_api_v1_erp_articles__object_id__step_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/articles/{object_id}/label": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Label
+         * @description Das Etikett einer Fassung (62 × 29 mm): QR, gross «Nummer-n» und der Name – zum Drucken im Browser.
+         */
+        get: operations["label_api_v1_erp_articles__object_id__label_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/orders": {
         parameters: {
             query?: never;
@@ -4318,6 +4470,318 @@ export interface components {
             proof_from?: number | null;
         };
         /**
+         * ArticleCheckIn
+         * @description Dasselbe wie das Freigeben – nur geprüft, nichts gespeichert.
+         */
+        ArticleCheckIn: {
+            /**
+             * Interchangeable
+             * @description «Passt das neue Teil überall, wo das alte hinging?» – yes = Ja, no = Nein, unsure = Unsicher. Ab der zweiten Fassung Pflicht ohne Vorbelegung; no und unsure ergeben einen neuen Artikel, yes die nächste Fassung.
+             */
+            interchangeable?: ("yes" | "no" | "unsure") | null;
+            /**
+             * Previous
+             * @description Nur bei yes: was mit der Vorfassung geschieht – use_up = aufbrauchen bis `use_up_until`, blocked = gesperrt.
+             */
+            previous?: ("use_up" | "blocked") | null;
+            /**
+             * Use Up Until
+             * @description Bei use_up: bis zu diesem Tag (JJJJ-MM-TT, ab heute).
+             */
+            use_up_until?: string | null;
+            /**
+             * Content
+             * @description Der Inhalt der Fassung als Objekt mit genau diesen Teilen: unit (Einheit: Stk, h, m, m², m³, kg, l, km, Pauschal; Vorgabe Stk), trace (Rückverfolgung: single = Einzeln, lot = Los, none = Ohne – Pflichtwahl ohne Vorbelegung), safety (sicherheitsrelevant: true oder false – Pflichtwahl ohne Vorbelegung), asset (Betriebsmittel: true = wir nutzen oder vermieten es selbst, nie verkauft, nie verbraucht; Vorgabe false), maturity (Reifegrad: sample = Muster, series = Serie – Pflichtwahl ohne Vorbelegung), spec (Spezifikation in Worten, höchstens 4000 Zeichen), hs_code (Zolltarifnummer, 6 bis 8 Ziffern, z. B. 8431.49), origin (Ursprungsland ISO-2, z. B. CH), onshape (das Teil in Onshape: url, version, part – dazu document, version_name, part_name zum Lesen), step (Objektnummer des STEP-Abzugs, ein Dokument – Pflicht, sobald onshape steht; «STEP holen» legt ihn an). Beispiel: {"unit": "Stk", "trace": "single", "safety": true, "asset": false, "maturity": "series", "spec": "S355, verzinkt"}.
+             */
+            content: {
+                [key: string]: unknown;
+            };
+            /**
+             * Name
+             * @description Der Name, den der Artikel mit dieser Fassung trägt (höchstens 200 Zeichen); leer = der bisherige.
+             */
+            name?: string | null;
+            /**
+             * Reason
+             * @description Der Grund, so weit getippt (darf hier leer sein).
+             * @default
+             */
+            reason: string;
+        };
+        /**
+         * ArticleCheckOut
+         * @description Was «Fassung freigeben» mit diesem Entwurf täte – nichts gespeichert.
+         */
+        ArticleCheckOut: {
+            /**
+             * Gaps
+             * @description Die Lücken (T1), je Feld ein Satz.
+             */
+            gaps: components["schemas"]["GapOut"][];
+            /**
+             * Diff
+             * @description Was sich gegenüber der jüngsten Fassung ändert.
+             */
+            diff: components["schemas"]["DiffOut"][];
+            /**
+             * Asks Change
+             * @description Wird «austauschbar?» gefragt (ab der zweiten Fassung)?
+             */
+            asks_change: boolean;
+            /**
+             * New Number
+             * @description Ergibt der Entwurf einen neuen Artikel (Nein/Unsicher)?
+             */
+            new_number: boolean;
+            /**
+             * Needs Second
+             * @description Gilt die Fassung erst nach einer zweiten Person (T9)?
+             */
+            needs_second: boolean;
+            /**
+             * Problem
+             * @description Der erste Satz, der die Freigabe anhält; leer = frei.
+             */
+            problem?: string | null;
+            /**
+             * Problem Field
+             * @description Das Feld dieses Satzes.
+             */
+            problem_field?: string | null;
+        };
+        /**
+         * ArticleIn
+         * @description Einen Artikel anlegen – noch ohne Fassung.
+         */
+        ArticleIn: {
+            /**
+             * Name
+             * @description Der Name des Artikels, z. B. «Konsole Heckkran» (Pflicht, höchstens 200 Zeichen).
+             */
+            name: string;
+        };
+        /**
+         * ArticleOut
+         * @description Ein Artikel mit seinen Fassungen, dem Entwurf, was ohne Fassung an ihm steht, und dem Schloss «Freigeben».
+         */
+        ArticleOut: {
+            /**
+             * Object Id
+             * @description Objektnummer (9-stellig) des Artikels.
+             */
+            object_id: number;
+            /**
+             * Name
+             * @description Der Name – der seiner jüngsten Fassung, ohne Fassung der des Entwurfs.
+             */
+            name: string;
+            /**
+             * Version Nr
+             * @description Die gültige Fassung, z. B. «100000245-2»; leer = keine.
+             */
+            version_nr?: string | null;
+            /**
+             * Rename Problem
+             * @description Warum sich der Name nicht frei ändern lässt.
+             */
+            rename_problem?: string | null;
+            /**
+             * Versions
+             * @description Die Fassungen, die erste zuerst.
+             */
+            versions: components["schemas"]["ArticleVersionOut"][];
+            /**
+             * Draft
+             * @description Wovon der nächste Entwurf ausgeht.
+             */
+            draft: {
+                [key: string]: unknown;
+            };
+            /**
+             * May Release
+             * @description Darf ich eine Fassung freigeben (R23)?
+             */
+            may_release: boolean;
+            /**
+             * Release Problem
+             * @description Warum nicht – Recht oder «ersetzt durch».
+             */
+            release_problem?: string | null;
+            /** @description Den Artikel, den dieser ersetzt (R20). */
+            replaces?: components["schemas"]["NamedRef"] | null;
+            /** @description «Ersetzt durch» – der Nachfolger. */
+            replaced_by?: components["schemas"]["NamedRef"] | null;
+            /** Min Stock */
+            min_stock?: string | null;
+            /** Check Months */
+            check_months?: number | null;
+            /** Warranty Months */
+            warranty_months?: number | null;
+            /**
+             * Activated
+             * @default false
+             */
+            activated: boolean;
+            /** Acquisition Value */
+            acquisition_value?: string | null;
+            /** Acquisition Date */
+            acquisition_date?: string | null;
+            /**
+             * Asset Problem
+             * @description Warum er nicht aktiviert sein kann (kein Betriebsmittel).
+             */
+            asset_problem?: string | null;
+            /** @description Der Beleg der Anschaffung (Dokument im Feld article.purchase). */
+            purchase?: components["schemas"]["NamedRef"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * ArticlePatch
+         * @description Was am Artikel ohne Fassung steht – was fehlt, bleibt.
+         */
+        ArticlePatch: {
+            /**
+             * Name
+             * @description Der Name des Artikels, z. B. «Konsole Heckkran» (Pflicht, höchstens 200 Zeichen). Nur vor der ersten Fassung – danach ändert ihn nur eine neue Fassung (`name` beim Freigeben).
+             */
+            name?: string | null;
+            /**
+             * Min Stock
+             * @description Mindestbestand in der Einheit des Artikels (ab 0); leer = keiner.
+             */
+            min_stock?: number | string | null;
+            /**
+             * Check Months
+             * @description Prüfintervall in Monaten (1–240); leer = keins.
+             */
+            check_months?: number | null;
+            /**
+             * Warranty Months
+             * @description Garantiedauer in Monaten (1–240).
+             */
+            warranty_months?: number | null;
+            /**
+             * Activated
+             * @description Aktiviert in der Buchhaltung (Anlagevermögen) – nur an einem Betriebsmittel.
+             */
+            activated?: boolean | null;
+            /**
+             * Acquisition Value
+             * @description Anschaffungswert in CHF (ab 0) – nur bei aktiviert.
+             */
+            acquisition_value?: number | string | null;
+            /**
+             * Acquisition Date
+             * @description Anschaffungsdatum (JJJJ-MM-TT).
+             */
+            acquisition_date?: string | null;
+        };
+        /**
+         * ArticleVersionIn
+         * @description Die nächste Fassung eines Artikels freigeben (Tor T1: Grund und keine Lücke).
+         */
+        ArticleVersionIn: {
+            /**
+             * Interchangeable
+             * @description «Passt das neue Teil überall, wo das alte hinging?» – yes = Ja, no = Nein, unsure = Unsicher. Ab der zweiten Fassung Pflicht ohne Vorbelegung; no und unsure ergeben einen neuen Artikel, yes die nächste Fassung.
+             */
+            interchangeable?: ("yes" | "no" | "unsure") | null;
+            /**
+             * Previous
+             * @description Nur bei yes: was mit der Vorfassung geschieht – use_up = aufbrauchen bis `use_up_until`, blocked = gesperrt.
+             */
+            previous?: ("use_up" | "blocked") | null;
+            /**
+             * Use Up Until
+             * @description Bei use_up: bis zu diesem Tag (JJJJ-MM-TT, ab heute).
+             */
+            use_up_until?: string | null;
+            /**
+             * Content
+             * @description Der Inhalt der Fassung als Objekt mit genau diesen Teilen: unit (Einheit: Stk, h, m, m², m³, kg, l, km, Pauschal; Vorgabe Stk), trace (Rückverfolgung: single = Einzeln, lot = Los, none = Ohne – Pflichtwahl ohne Vorbelegung), safety (sicherheitsrelevant: true oder false – Pflichtwahl ohne Vorbelegung), asset (Betriebsmittel: true = wir nutzen oder vermieten es selbst, nie verkauft, nie verbraucht; Vorgabe false), maturity (Reifegrad: sample = Muster, series = Serie – Pflichtwahl ohne Vorbelegung), spec (Spezifikation in Worten, höchstens 4000 Zeichen), hs_code (Zolltarifnummer, 6 bis 8 Ziffern, z. B. 8431.49), origin (Ursprungsland ISO-2, z. B. CH), onshape (das Teil in Onshape: url, version, part – dazu document, version_name, part_name zum Lesen), step (Objektnummer des STEP-Abzugs, ein Dokument – Pflicht, sobald onshape steht; «STEP holen» legt ihn an). Beispiel: {"unit": "Stk", "trace": "single", "safety": true, "asset": false, "maturity": "series", "spec": "S355, verzinkt"}.
+             */
+            content: {
+                [key: string]: unknown;
+            };
+            /**
+             * Name
+             * @description Der Name, den der Artikel mit dieser Fassung trägt (höchstens 200 Zeichen); leer = der bisherige.
+             */
+            name?: string | null;
+            /**
+             * Reason
+             * @description Warum diese Fassung (Pflicht, nicht leer, höchstens 2000 Zeichen), z. B. «Erste Fassung» oder «Blech 6 statt 5 mm».
+             */
+            reason: string;
+        };
+        /** ArticleVersionOut */
+        ArticleVersionOut: {
+            /**
+             * N
+             * @description Die Fassung n (1, 2, …).
+             */
+            n: number;
+            /**
+             * Version Nr
+             * @description Nummer mit Fassung, z. B. «100000245-2» (R4).
+             */
+            version_nr: string;
+            /**
+             * Name
+             * @description Der Name mit dieser Fassung.
+             */
+            name: string;
+            /**
+             * Reason
+             * @description Warum diese Fassung.
+             */
+            reason: string;
+            /** @description Wer freigab. */
+            released_by?: components["schemas"]["NamedRef"] | null;
+            /**
+             * Released At
+             * Format: date-time
+             * @description Wann (UTC).
+             */
+            released_at: string;
+            /**
+             * Content
+             * @description Der eingefrorene Inhalt, ab der zweiten mit `change`.
+             */
+            content: {
+                [key: string]: unknown;
+            };
+            /**
+             * State
+             * @description gültig, wartet, aufbrauchen, gesperrt, nie gültig – valid = gültig, waiting = wartet auf zweite Person, use_up = aufbrauchen, blocked = gesperrt, skipped = nie gültig
+             */
+            state: string;
+            /**
+             * Until
+             * @description Bei aufbrauchen: bis zu diesem Tag.
+             */
+            until?: string | null;
+            /** @description Die zweite Person, die bestätigte (T9). */
+            confirmed_by?: components["schemas"]["NamedRef"] | null;
+            /**
+             * May Confirm
+             * @description Kann ich diese Fassung als zweite Person bestätigen?
+             * @default false
+             */
+            may_confirm: boolean;
+            /**
+             * Confirm Problem
+             * @description Warum nicht – nur an einer wartenden Fassung.
+             */
+            confirm_problem?: string | null;
+            /** @description Der STEP-Abzug dieser Fassung (Dokument). */
+            step?: components["schemas"]["NamedRef"] | null;
+        };
+        /**
          * AskOut
          * @description Welcher Claude-Client verbunden werden will – und wohin er zurückkehrt.
          */
@@ -4854,7 +5318,7 @@ export interface components {
             name: string;
             /**
              * Source
-             * @description Woher die Datei kommt: 'file' (Datei), 'scan' (Scan), 'compose' (Verfasst), 'mail' (Mail), 'form' (Kontaktformular), 'pay' (Lohn), 'invoice' (Rechnung), 'payment' (Zahlung), 'bank' (Bankdatei), 'offer' (Offerte).
+             * @description Woher die Datei kommt: 'file' (Datei), 'scan' (Scan), 'compose' (Verfasst), 'mail' (Mail), 'form' (Kontaktformular), 'pay' (Lohn), 'invoice' (Rechnung), 'payment' (Zahlung), 'bank' (Bankdatei), 'offer' (Offerte), 'onshape' (Onshape).
              * @default file
              */
             source: string;
@@ -5967,6 +6431,25 @@ export interface components {
              */
             reason: string;
         };
+        /** DiffOut */
+        DiffOut: {
+            /** Field */
+            field: string;
+            /**
+             * Word
+             * @description Das Wort des Teils, z. B. «Rückverfolgung».
+             */
+            word: string;
+            /** Old */
+            old?: string | null;
+            /** New */
+            new?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "new" | "gone" | "changed";
+        };
         /** DocumentDetail */
         DocumentDetail: {
             /** Object Id */
@@ -6716,6 +7199,13 @@ export interface components {
              * @default false
              */
             existed: boolean;
+        };
+        /** GapOut */
+        GapOut: {
+            /** Field */
+            field: string;
+            /** Sentence */
+            sentence: string;
         };
         /**
          * GrantOut
@@ -10943,6 +11433,37 @@ export interface components {
              * @default false
              */
             missing_out: boolean;
+        };
+        /**
+         * StepIn
+         * @description Den STEP-Abzug eines Teils aus Onshape holen.
+         */
+        StepIn: {
+            /**
+             * Url
+             * @description Link des Part Studios in Onshape.
+             */
+            url: string;
+            /**
+             * Version
+             * @description Die Version in Onshape (Kennung, 24 Zeichen).
+             */
+            version: string;
+            /**
+             * Part
+             * @description Die Kennung des Teils im Part Studio.
+             */
+            part: string;
+            /**
+             * Name
+             * @description Der Name des Teils – wird der Name des Dokuments.
+             */
+            name?: string | null;
+        };
+        /** StepOut */
+        StepOut: {
+            /** @description Das Dokument «3D-Modell» am Artikel – seine Nummer gehört in `step`. */
+            document: components["schemas"]["NamedRef"];
         };
         /**
          * StopIn
@@ -16839,6 +17360,312 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TemplateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_articles_api_v1_erp_articles_get: {
+        parameters: {
+            query?: {
+                /** @description Nummer oder Name (Teil). */
+                q?: string;
+                /** @description Höchstens so viele. */
+                limit?: number;
+                /** @description Ab dem wievielten. */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_article_api_v1_erp_articles_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArticleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_article_api_v1_erp_articles__object_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_article_api_v1_erp_articles__object_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArticlePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_version_api_v1_erp_articles__object_id__check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArticleCheckIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleCheckOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    release_version_api_v1_erp_articles__object_id__versions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArticleVersionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_version_api_v1_erp_articles__object_id__versions__n__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    fetch_step_api_v1_erp_articles__object_id__step_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StepIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    label_api_v1_erp_articles__object_id__label_get: {
+        parameters: {
+            query?: {
+                /** @description Die Fassung; leer = die gültige. */
+                n?: number | null;
+            };
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
                 };
             };
             /** @description Validation Error */

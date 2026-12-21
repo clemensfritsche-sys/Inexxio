@@ -5,11 +5,11 @@ import { api } from '@/lib/api';
 import { FEED_PAGE, feedKey, nextOffset } from '@/lib/feed';
 import { TYPE_META } from '@/lib/erp-record';
 import { orderName, organizationName, userName } from '@/lib/record-name';
-import { documentStatus, isAdmin, isStaff, organizationStatus, templateStatus, userStatus } from '@/lib/record-status';
+import { articleStatus, documentStatus, isAdmin, isStaff, organizationStatus, templateStatus, userStatus } from '@/lib/record-status';
 import { userDisplayName } from '@/lib/utils';
 import type { ScanCandidate } from '@/lib/scan';
 import type { StatusCfg } from '@/lib/status-tone';
-import type { CompanySettings, DocumentSummary, ErpRecordType, Order, Tasks, Todo, TodoItem, Template, UserProfile } from '@/types';
+import type { Article, CompanySettings, DocumentSummary, ErpRecordType, Order, Tasks, Todo, TodoItem, Template, UserProfile } from '@/types';
 import { SEP } from '@/lib/words';
 
 /**
@@ -48,7 +48,7 @@ export const isPaged = (t: ErpRecordType): t is Paged => (PAGED as readonly stri
 /** **Die Listen, die der Server durchsucht** (`q`): die geblätterten und Vorlagen und Aufträge
  *  (Neubau E2, je höchstens 200 – der Server blättert sie noch nicht). Ihre Zeilen gehören zu
  *  genau einer Suche; der Feed filtert sie nicht noch einmal im Browser. */
-const SEARCHED: readonly ErpRecordType[] = [...PAGED, 'template', 'order'];
+const SEARCHED: readonly ErpRecordType[] = [...PAGED, 'template', 'order', 'article'];
 export const isSearched = (t: ErpRecordType): boolean => SEARCHED.includes(t);
 
 /** Eine Seite kann sich mit der nächsten überschneiden, wenn dazwischen etwas dazukam. */
@@ -75,7 +75,8 @@ export type Row =
   | { type: 'organization'; key: string; objectId: number | null; data: CompanySettings }
   | { type: 'document'; key: string; objectId: number | null; data: DocumentSummary }
   | { type: 'template'; key: string; objectId: number | null; data: Template }
-  | { type: 'order'; key: string; objectId: number | null; data: Order };
+  | { type: 'order'; key: string; objectId: number | null; data: Order }
+  | { type: 'article'; key: string; objectId: number | null; data: Article };
 
 // Der Name eines Datensatzes kommt aus der EINEN Ableitung (`lib/record-name`) – nie steht
 // hier der Typ (den sagt das Symbol). `null` = noch ohne Namen.
@@ -83,6 +84,7 @@ export function rowTitle(row: Row): string | null {
   if (row.type === 'user') return userName(row.data);
   if (row.type === 'organization') return organizationName(row.data);
   if (row.type === 'template') return row.data.name;
+  if (row.type === 'article') return row.data.name;
   if (row.type === 'order') return orderName(row.data);
   return `${row.data.art}${SEP}${row.data.name}`;
 }
@@ -93,6 +95,7 @@ export function rowStatus(row: Row): StatusCfg | null {
   if (row.type === 'user') return userStatus(row.data);
   if (row.type === 'organization') return organizationStatus(row.data);
   if (row.type === 'template') return templateStatus(row.data);
+  if (row.type === 'article') return articleStatus(row.data);
   if (row.type === 'order') return null;
   return documentStatus(row.data);
 }
@@ -124,7 +127,7 @@ export function toCandidate(row: Row): ScanCandidate {
 /** Alle Zeilen, höchste Objektnummer zuerst (Zeilen ohne Nummer stabil ans Ende). */
 function toRows(l: {
   companies: CompanySettings[]; users: UserProfile[]; documents: DocumentSummary[];
-  templates: Template[]; orders: Order[];
+  templates: Template[]; orders: Order[]; articles: Article[];
 }): Row[] {
   return [
     // Jede **Firma** ist ein nummerierter ERP-Datensatz – eigene wie fremde.
@@ -134,6 +137,7 @@ function toRows(l: {
     ...l.users.map((u): Row => ({ type: 'user', key: `u${u.id}`, objectId: u.object_id, data: u })),
     ...l.documents.map((d): Row => ({ type: 'document', key: `d${d.object_id}`, objectId: d.object_id, data: d })),
     ...l.templates.map((t): Row => ({ type: 'template', key: `t${t.object_id}`, objectId: t.object_id, data: t })),
+    ...l.articles.map((a): Row => ({ type: 'article', key: `a${a.object_id}`, objectId: a.object_id, data: a })),
     ...l.orders.map((o): Row => ({ type: 'order', key: `o${o.object_id}`, objectId: o.object_id, data: o })),
   ].sort((x, y) => (y.objectId ?? 0) - (x.objectId ?? 0));
 }
@@ -164,6 +168,11 @@ export function useFeedLists(query: string) {
     queryKey: [...feedKey('orders'), query], queryFn: ({ signal }) => api.orders(query, { signal }),
     enabled: staff, meta: { what: 'Aufträge' },
   });
+  // Neubau E8: Artikel – auf dem Server durchsucht (`q`), die jüngsten 200.
+  const articles = useQuery({
+    queryKey: [...feedKey('articles'), query], queryFn: ({ signal }) => api.articles(query, { signal }),
+    enabled: staff, meta: { what: 'Artikel' },
+  });
   const paged = {
     document: usePaged('documents', query, (at) => api.getDocuments(query, FEED_PAGE, at), 'Dokumente', staff),
   };
@@ -176,7 +185,7 @@ export function useFeedLists(query: string) {
     me: profile?.object_id ? { object_id: profile.object_id, name: userDisplayName(profile) } : null,
     rows: toRows({
       companies: companies.data ?? [], users: users.data ?? [], documents: rowsOf(paged.document.data),
-      templates: templates.data ?? [], orders: orders.data ?? [],
+      templates: templates.data ?? [], orders: orders.data ?? [], articles: articles.data ?? [],
     }),
     todos: todo.data?.marks ?? new Map<number, Todo>(),
     /** **Meine Aufgabe** und **die, die ich nehmen kann** – ohne Filter zuoberst im Feed. */

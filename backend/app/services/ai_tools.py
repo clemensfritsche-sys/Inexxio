@@ -54,6 +54,7 @@ ROUTES: dict[str, str] = {
     "organization": "/api/v1/admin/companies/{}",
     "template": "/api/v1/erp/templates/{}",
     "order": "/api/v1/erp/orders/{}",
+    "article": "/api/v1/erp/articles/{}",
 }
 #: So viel einer Antwort geht an die KI (Zeichen).
 RECORD_MAX = 6000
