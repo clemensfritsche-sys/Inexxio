@@ -28,7 +28,7 @@ const { touchedBy, areaKey, DETAILS, feedKey, DATA_CHANGED, FEED_PAGE, nextOffse
 // Nur die Listen des Feeds (ihr Schlüssel beginnt mit «feed»).
 const touched = (p) => touchedBy(p).filter((a) => areaKey(a)[0] === 'feed').sort();
 /** Die Listen des Feeds – vorher notiert. */
-const FEED_LISTS = ['companies', 'documents', 'orders', 'people', 'templates', 'todo'];
+const FEED_LISTS = ['articles', 'companies', 'documents', 'orders', 'people', 'templates', 'todo'];
 // Beispielwerte für die Pfad-Teile – die Pfade selbst sind echte Routen (test_api_routes).
 const oid = 100000123, step = 4, token = 'abc', month = '2027-01';
 const API = '/api/v1';
@@ -70,6 +70,8 @@ test('Prüfen und Vorschau-Lesen ändern keine Liste', () => {
     '/api/v1/auth/passkeys/register/verify', `/api/v1/public/document/${token}/${oid}/sign`]) {
     assert.deepEqual(touched(p), [], p);
   }
+  // Einen Artikel prüfen (E8) speichert nichts.
+  assert.deepEqual(touched(`/api/v1/erp/articles/${oid}/check`), []);
   // Genau DIESER Pfad – ein Dokument neu lesen lassen ist eine Änderung am Dokument.
   assert.deepEqual(touched(`/api/v1/erp/documents/${oid}/read`), ['documents', 'todo']);
 });

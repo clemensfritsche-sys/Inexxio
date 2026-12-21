@@ -12,7 +12,7 @@ from typing import Any, Iterable
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from ..models import CompanySettings, Document, ObjectRef, Order, Template, UserProfile
+from ..models import Article, CompanySettings, Document, ObjectRef, Order, Template, UserProfile
 
 def obj_nr(object_id: int | None) -> str:
     """9-stellige Objektnummer als Text – die EINE Formatierung (Spiegel des Frontend
@@ -43,6 +43,7 @@ TYPES: dict[str, Kind] = {
     "document": Kind(Document, "Dokument"),
     "template": Kind(Template, "Vorlage"),
     "order": Kind(Order, "Auftrag"),
+    "article": Kind(Article, "Artikel"),
 }
 
 #: ►► **Typen, die es nicht mehr gibt** – ihre Nummern stehen weiter in der Registry, im Log und

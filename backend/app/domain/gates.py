@@ -105,7 +105,7 @@ def off(*keys: str) -> Iterator[None]:
 
 
 #: Die Module, die Tore tragen – geladen, sobald das Gerüst geladen ist.
-_MODULES = ("app.domain.template", "app.domain.money", "app.domain.pay_check")
+_MODULES = ("app.domain.template", "app.domain.money", "app.domain.pay_check", "app.domain.article")
 
 for _name in _MODULES:
     importlib.import_module(_name)

@@ -23,13 +23,13 @@ export const MESSAGES_CHANGED = 'inexxio:messages';
  *  Neuladen der Seite (Testlauf 29.11.2026, B13). */
 export const HANDGRIFF_TAKEN = 'inexxio:handgriff-taken';
 
-const FEED_LISTS = ['people', 'companies', 'documents', 'todo', 'templates', 'orders'] as const;
+const FEED_LISTS = ['people', 'companies', 'documents', 'todo', 'templates', 'orders', 'articles'] as const;
 type FeedList = (typeof FEED_LISTS)[number];
 
 /** Die Bereiche der Detailansichten – je einer ist das erste Glied ihrer Schlüssel. */
 export const DETAILS = ['document', 'documentsOf', 'history', 'senders', 'mailboxes',
   'newsletter', 'access', 'company', 'pins', 'talks', 'recordings', 'time', 'catalog', 'siteStats',
-  'held', 'pay', 'template', 'order'] as const;
+  'held', 'pay', 'template', 'order', 'article'] as const;
 export type Detail = (typeof DETAILS)[number];
 type Area = FeedList | Detail;
 const AREAS: readonly Area[] = [...FEED_LISTS, ...DETAILS];
@@ -113,6 +113,10 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   ['erp/tasks', ['todo']],
   // Neubau E2: eine Vorlage (Name, Fassung) steht auch an ihren Aufträgen; ein Auftrag nur an sich.
   ['erp/templates', ['templates', 'orders', 'template', 'order', ...LOGGED]],
+  // Neubau E8: Prüfen speichert nichts; eine Fassung kann einen neuen Artikel anlegen (R20), «STEP holen» ein
+  // Dokument am Artikel.
+  ['erp/articles/*/check', []],
+  ['erp/articles', ['articles', 'article', 'documents', 'documentsOf', ...LOGGED]],
   // Rechnung stellen legt das Papier als Dokument am Auftrag an.
   ['erp/orders/*/invoice', ['orders', 'order', 'documents', 'documentsOf', 'document', ...LOGGED]],
   // Geld kommt herein (E3): eine Zahlung vor der Rechnung legt eine Quittung an; jede ändert die

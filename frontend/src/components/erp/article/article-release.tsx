@@ -1,0 +1,146 @@
+'use client';
+
+import { useState } from 'react';
+import { ApiError, api } from '@/lib/api';
+import { useAction } from '@/lib/use-action';
+import { useDebouncedQuery } from '@/lib/queries';
+import { ARTICLE_WORDS } from '@/lib/vocab';
+import { WORDS } from '@/lib/words';
+import { Label, Segmented } from '@/components/erp/controls';
+import { ErrorText, Quiet } from '@/components/erp/hints';
+import { GateLock } from '@/components/erp/gate-lock';
+import { DayField, Field } from '@/components/form/field';
+import { changeOf, contentOf, type ArticleForm, type ChangeForm } from '@/lib/article-draft';
+import type { Article, ArticleCheck } from '@/types';
+
+const INTERCHANGE_TIP: Record<keyof typeof ARTICLE_WORDS.interchange, string> = {
+  yes: 'Das neue Teil passt überall, wo das alte hinging – es bleibt derselbe Artikel, eine neue Fassung.',
+  no: 'Es passt nicht überall – das ergibt einen neuen Artikel mit eigener Nummer; der alte zeigt «ersetzt durch».',
+  unsure: 'Im Zweifel ein neuer Artikel – so kommt nie ein falsches Teil an einen alten Ort.',
+};
+const PREVIOUS_TIP: Record<keyof typeof ARTICLE_WORDS.previous, string> = {
+  use_up: 'Die alte Fassung darf bis zu einem Tag aufgebraucht werden.',
+  blocked: 'Die alte Fassung ist ab sofort gesperrt.',
+};
+
+/** Das Band über dem Freigeben: es ist geändert, gilt aber noch nicht. */
+const BAND: React.CSSProperties = { padding: '10px 12px', borderRadius: 'var(--r-md)', background: 'var(--warning-bg)',
+  color: 'var(--fg-1)', fontSize: 13 };
+
+/** ►► **Die Frage R20** – ab der zweiten Fassung: «Passt das neue Teil überall, wo das alte hinging?» ohne
+ *  Vorbelegung; bei Ja dazu, was mit der Vorfassung geschieht (aufbrauchen bis … · gesperrt). ◄◄ */
+export function ChangeQuestion({ change, set, at }: {
+  change: ChangeForm; set: (c: ChangeForm) => void; at: (field: string) => string | null;
+}) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div>
+        <Label missing={!change.interchangeable}>Passt das neue Teil überall, wo das alte hinging?</Label>
+        <Segmented value={change.interchangeable ?? ''} onChange={(v) => set({ ...change, interchangeable: v as ChangeForm['interchangeable'] })}
+          options={(Object.keys(ARTICLE_WORDS.interchange) as (keyof typeof ARTICLE_WORDS.interchange)[])
+            .map((k) => ({ value: k, label: ARTICLE_WORDS.interchange[k], tip: INTERCHANGE_TIP[k] }))} />
+        {at('interchangeable') && <ErrorText msg={at('interchangeable')!} />}
+      </div>
+      {change.interchangeable === 'yes' && (
+        <div>
+          <Label missing={!change.previous}>Die bisherige {WORDS.version}</Label>
+          <Segmented value={change.previous ?? ''} onChange={(v) => set({ ...change, previous: v as ChangeForm['previous'] })}
+            options={(Object.keys(ARTICLE_WORDS.previous) as (keyof typeof ARTICLE_WORDS.previous)[])
+              .map((k) => ({ value: k, label: ARTICLE_WORDS.previous[k], tip: PREVIOUS_TIP[k] }))} />
+          {at('previous') && <ErrorText msg={at('previous')!} />}
+          {change.previous === 'use_up' && (
+            <div style={{ maxWidth: 220, marginTop: 12 }}>
+              <DayField name="use_up_until" label="Aufbrauchen bis" value={change.until} required
+                onChange={(until) => set({ ...change, until })} error={at('use_up_until')} />
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Der Vergleich zur jüngsten Fassung: je Teil alt → neu (vom Server, `/check`). */
+function Diff({ check }: { check: ArticleCheck }) {
+  if (!check.diff.length) return null;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13 }}>
+      <Label>Was sich ändert</Label>
+      {check.diff.map((d) => (
+        <div key={d.field} style={{ color: 'var(--fg-2)', overflowWrap: 'anywhere' }}>
+          <span style={{ color: 'var(--fg-1)', fontWeight: 600 }}>{d.word}</span>{': '}
+          {d.kind === 'new' ? <>neu {d.new}</> : d.kind === 'gone' ? <>weg (war {d.old})</> : <>{d.old} → {d.new}</>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Was die Antwort des Servers sagt – die zweite Person (T9) und die neue Nummer (R20) als Satz. */
+function Consequence({ check }: { check: ArticleCheck }) {
+  if (check.new_number) {
+    return <Quiet>Das ergibt einen neuen Artikel mit eigener Nummer; dieser zeigt danach «ersetzt durch».</Quiet>;
+  }
+  if (check.needs_second) {
+    return <Quiet>Sicherheitsrelevant: die {WORDS.version} gilt erst, wenn eine zweite Person sie bestätigt.</Quiet>;
+  }
+  return null;
+}
+
+/**
+ * ►►► **Die nächste Fassung freigeben** – geprüft beim Tippen (`/check`, nichts gespeichert): Vergleich, Lücken am
+ * Feld, die Folge (zweite Person, neue Nummer). Nach der ersten Fassung erst bei einer Änderung; der Knopf ist
+ * das Schloss mit dem Satz des Servers, solange etwas fehlt (R84). ◄◄◄ `onReleased` bekommt den Artikel, an dem
+ * die Fassung steht – bei «Nein»/«Unsicher» ist es der neue.
+ */
+export function ArticleRelease({ article, form, name, change, dirty, onAt, onReset, onReleased }: {
+  article: Article; form: ArticleForm; name: string; change: ChangeForm; dirty: boolean;
+  onAt: (fields: Record<string, string>) => void; onReset: () => void; onReleased: (a: Article) => void;
+}) {
+  const [reason, setReason] = useState('');
+  const { busy, error, run } = useAction('Nicht freigegeben.');
+  const n = article.versions.length + 1;
+  const first = n === 1;
+  const asks = !first && dirty;
+  const body = { content: contentOf(form), reason, ...(first ? {} : changeOf(change)) };
+  const check = useDebouncedQuery({
+    name: `article-${article.object_id}`, input: !article.may_release || (!first && !dirty) ? null : body,
+    ask: (b, req) => api.checkArticle(article.object_id, b, req), what: 'Prüfung',
+  });
+  if (!article.may_release) return <GateLock sentence={article.release_problem ?? ''} />;
+  if (!asks && !first) return <Quiet>Ändern Sie etwas, dann entsteht {WORDS.version} {n}.</Quiet>;
+  const refused = check.error instanceof ApiError ? check.error : null;
+  const c = check.data;
+  const release = () => void run(async () => {
+    const done = await api.releaseArticleVersion(article.object_id, { ...body, name: name.trim() || null });
+    setReason('');
+    onReleased(done);
+  }, (e) => { if (e instanceof ApiError) onAt({ ...(e.fields ?? {}), ...(e.field ? { [e.field]: e.message } : {}) }); });
+  const halt = refused?.message ?? (c?.problem && c.problem_field !== 'reason' ? c.problem : null);
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {!first && <div style={BAND} role="status">Geändert. Gilt erst, wenn Sie {WORDS.version} {n} freigeben.</div>}
+      {c && <Diff check={c} />}
+      {c && <Consequence check={c} />}
+      <Field name="reason" label="Grund" value={reason} onChange={setReason} rows={2} maxLength={2000} required
+        placeholder={first ? 'Erste Fassung' : 'Was ändert sich und warum?'} />
+      {error && <ErrorText msg={error} />}
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        {halt || !reason.trim()
+          ? <GateLock sentence={halt ?? 'Es fehlt der Grund.'} />
+          : (
+            <button type="button" className="erp-actbtn erp-actbtn-main" disabled={busy || check.isFetching}
+              onClick={release}>
+              {c?.new_number ? 'Neuen Artikel freigeben' : `${WORDS.version} ${n} freigeben`}
+            </button>
+          )}
+        {!first && (
+          <button type="button" className="erp-actbtn erp-actbtn-neutral" disabled={busy}
+            onClick={() => { setReason(''); onReset(); }}>
+            Verwerfen
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

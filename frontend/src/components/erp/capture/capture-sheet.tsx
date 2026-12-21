@@ -40,6 +40,7 @@ const CREATE: { type: Creatable; record: ErpRecordType; label: string }[] = [
   { type: 'company', record: 'organization', label: 'Firma' },
   { type: 'document', record: 'document', label: 'Dokument' },
   { type: 'template', record: 'template', label: 'Vorlage' },
+  { type: 'article', record: 'article', label: 'Artikel' },
 ];
 
 /**

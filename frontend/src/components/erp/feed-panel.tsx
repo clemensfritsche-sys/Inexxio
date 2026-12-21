@@ -21,7 +21,7 @@ import { Haltung } from './haltung';
 import { SEP } from '@/lib/words';
 
 /** Was «+» anlegen kann – ein Anlageweg je Sorte (`capture/capture-sheet.CREATE`). */
-export type Creatable = 'order' | 'person' | 'company' | 'document' | 'template';
+export type Creatable = 'order' | 'person' | 'company' | 'document' | 'template' | 'article';
 
 /** Wie viele Zeilen auf einmal gerendert werden; der Rest kommt beim Scrollen. */
 const CHUNK = 50;

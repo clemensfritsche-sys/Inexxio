@@ -12,8 +12,8 @@ from typing import Callable, Iterable
 
 from sqlalchemy.orm import Session
 
-from ..models import CompanySettings, Document, Order, Template, UserProfile
-from . import lookup, objects, sites, templates
+from ..models import Article, CompanySettings, Document, Order, Template, UserProfile
+from . import articles, lookup, objects, sites, templates
 from .objects import obj_nr
 from ..domain.words import joined
 
@@ -53,6 +53,8 @@ _NAMES: dict[str, Callable[[Session, set[int]], dict[int, str]]] = {
                                  db.query(Template.object_id, templates.NAME)
                                  .filter(Template.object_id.in_(ids))},
     "order": lambda db, ids: _orders(db, ids),
+    "article": lambda db, ids: {a: name or "" for a, name in
+                                db.query(Article.object_id, articles.NAME).filter(Article.object_id.in_(ids))},
 }
 
 
@@ -95,7 +97,7 @@ def numbers(db: Session, q: str, *, limit: int = SEARCH_LIMIT) -> list[int]:
     from . import people
     found = [u.object_id for u in people.search(db, q, limit=limit)]
     found += [c.object_id for c in sites.search(db, q, limit=limit)]
-    for model, name in ((Order, Order.title), (Template, templates.NAME)):
+    for model, name in ((Order, Order.title), (Template, templates.NAME), (Article, articles.NAME)):
         found += [n for (n,) in db.query(model.object_id).filter(
             lookup.matches(q, model.object_id, name)).order_by(model.id.desc()).limit(limit)]
     found = list(dict.fromkeys(found))

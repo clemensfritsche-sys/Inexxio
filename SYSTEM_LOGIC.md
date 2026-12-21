@@ -23,7 +23,7 @@
 | R6 | Am Stück gespeichert sind nur Tatsachen; als Zustand nur «gesperrt» (mit Grund) und «verschrottet». | E9 | offen |
 | R7 | Verschrottet ist endgültig. | E9 | offen |
 | R8 | Ein Stück ist in höchstens einem laufenden Auftrag. | E9 | offen |
-| R9 | Rückverfolgung (einzeln · Los · ohne) und «sicherheitsrelevant» sind am Artikel Pflichtwahl ohne Vorbelegung. | E8 | offen |
+| R9 | Rückverfolgung (einzeln · Los · ohne) und «sicherheitsrelevant» sind am Artikel Pflichtwahl ohne Vorbelegung. | E8 | gebaut in E8 (`domain/article.gaps`, Lücke am Feld `content.trace` · `content.safety`, dazu Reifegrad) |
 | R10 | «einzeln» wird ganz gescannt, «Los» als Stück plus Menge, «ohne» braucht keinen Scan. | E10 | offen |
 | R11 | Eine Menge kleiner als der Inhalt lässt den Rest im Stück; ein gescanntes Stück entsteht nie neu. | E12 | offen |
 | R12 | Der Eingang verlangt Los und Zeugnis nach Rückverfolgung und hält den Einstand fest; ohne Zeugnis nichts in ein sicherheitsrelevantes Produkt. | E9 | offen |
@@ -33,11 +33,11 @@
 | R16 | Verbautes gehört dem Eigentümer des Trägers; ändert sich dadurch Eigentum, entsteht «Verrechnen». | E12 | offen |
 | R17 | Eine Sperre endet, wenn ein Auftrag das Stück greift; wer Gesperrtes, Verbautes oder Verkauftes greift, nennt einen Grund. | E9 | offen |
 | R18 | Ein Betriebsmittel zählt nie als Lager und wird belegt, nie verbraucht. | E9 | offen |
-| R19 | Artikel und Vorlage ändern sich nur durch eine neue Fassung; eine freigegebene Fassung ändert sich nie. | E2 · E8 | gebaut in E2 (Vorlage) |
-| R20 | Bei einer neuen Artikel-Fassung ist «austauschbar?» Pflichtwahl; «Nein»/«unsicher» gibt eine neue Nummer, «Ja» die nächste Fassung. | E8 | offen |
-| R21 | Eine Freigabe braucht einen Grund und keine Lücke. | E2 · E8 | gebaut in E2 (Vorlage) |
-| R22 | Ändert eine Fassung eine Prüfung (oder ist ein sicherheitsrelevanter Artikel «austauschbar: Ja»), gilt sie erst nach einer zweiten Person. | E8 · E11 | offen |
-| R23 | Freigeben darf, wer die Fähigkeit dafür hat; die zweite Person ist eine andere, auch extern per Link. | E2 · E8 | Gerüst E2 (Fähigkeit «Konstruieren» oder Admin; zweite Person offen) |
+| R19 | Artikel und Vorlage ändern sich nur durch eine neue Fassung; eine freigegebene Fassung ändert sich nie. | E2 · E8 | gebaut in E2 (Vorlage) und E8 (Artikel: `versions` append-only, eine neue nur mit einer Änderung, `article.same_problem` ↔ `assert_changed`) |
+| R20 | Bei einer neuen Artikel-Fassung ist «austauschbar?» Pflichtwahl; «Nein»/«unsicher» gibt eine neue Nummer, «Ja» die nächste Fassung. | E8 | gebaut in E8 (`article.change_gaps` · `needs_new_number`; «Ja» fragt die Vorfassung: aufbrauchen bis · gesperrt; der neue Artikel zeigt auf den alten, `articles.replaces_object_id`) |
+| R21 | Eine Freigabe braucht einen Grund und keine Lücke. | E2 · E8 | gebaut in E2 (Vorlage) und E8 (Artikel, `article.release_problem` ↔ `assert_release`) |
+| R22 | Ändert eine Fassung eine Prüfung (oder ist ein sicherheitsrelevanter Artikel «austauschbar: Ja»), gilt sie erst nach einer zweiten Person. | E8 · E11 | Teil E8: sicherheitsrelevant (vorher oder jetzt) und «austauschbar: Ja» → wartet auf die zweite Person (`article.needs_second`); Prüfungen kommen mit E11 |
+| R23 | Freigeben darf, wer die Fähigkeit dafür hat; die zweite Person ist eine andere, auch extern per Link. | E2 · E8 | Teil E8: freigeben und bestätigen mit Fähigkeit «Konstruieren» oder Admin, bestätigen nie, wer freigab (`article.confirm_problem`, Inhaber 21.12.2026: intern, immer); extern per Link offen (E11) |
 | R24 | Ein Auftrag läuft nach der Fassung beim Anlegen; eine neue erreicht ihn nur als vorgeschlagene Abweichung. | E2 · E11 | Gerüst E2 (Fassung fest; Abweichung offen) |
 | R25 | Jedes Stück trägt die Artikel- und Vorlage-Fassung, nach der es entstand; nur «auf -n bringen» ändert sie. | E9 | offen |
 | R26 | Der Scan weist ein Stück einer gesperrten oder noch nicht gültigen Fassung beim Verbauen und Hinausgeben ab. | E13 | offen |
@@ -104,7 +104,7 @@
 
 | Nr | Tor (`TORE`) | Satz | Etappe | Stand |
 |---|---|---|---|---|
-| T1 | `freigabe` | Eine Fassung mit Lücken oder ohne Grund lässt sich nicht freigeben. | E2 · E8 | gebaut in E2 (Vorlage) |
+| T1 | `freigabe` | Eine Fassung mit Lücken oder ohne Grund lässt sich nicht freigeben. | E2 · E8 | gebaut in E2 (Vorlage) und E8 (Artikel, Code `gate_T1`, Feld der ersten Lücke) |
 | T2 | `geld` | Steht im Start «Geld vorher», beginnt die Arbeit erst mit Zusage bzw. Anzahlung. | E4 | gebaut in E4 (`money.work_problem` ↔ `assert_work`, Code `gate_T2`): Schloss oben am Auftrag (`OrderOut.lock`), hält die Schlussrechnung |
 | T3 | `zweite` | Prüft eine zweite Person, wartet das Stück – nie prüft, wer es gemacht hat. | E11 | offen |
 | T4 | `nacharbeit` | Nicht gut → nacharbeiten; nach dem letzten erlaubten Mal ist das Stück gesperrt. | E11 | offen |
@@ -112,7 +112,7 @@
 | T6 | `hinaus` | Hinaus und Papiere nur, wenn alles gut, geprüft, ohne Befund und mit gültigem Nachweis. | E13 | offen |
 | T7 | `rechnung` | Rechnung am Schluss nur über gute Stücke; Preis 0 nur mit Grund; Miete nur Inland, Frist > 0. | E2 · E13 · E15 | Gerüst E2 (Preis 0, Rechnung nur am Schluss) |
 | T8 | `manchmal` | «Nicht nötig» braucht Namen und Grund; fallen Prüfpunkte weg, bestätigt eine zweite Person. | E11 | offen |
-| T9 | `fassung2` | Wer eine Prüfung ändert, braucht eine zweite Person – bis dahin gilt die alte Fassung. | E8 · E11 | offen |
+| T9 | `fassung2` | Wer eine Prüfung ändert, braucht eine zweite Person – bis dahin gilt die alte Fassung. | E8 · E11 | Teil E8: `domain/article.pending_problem` – die wartende Fassung gilt nicht, die vorherige bleibt gültig (`article.states`); Prüfungen mit E11 |
 | T10 | `fassung_scan` | Ein Stück einer gesperrten oder noch nicht gültigen Fassung wird beim Scan abgewiesen. | E13 | offen |
 | T11 | `zahlungsdatei` | Eine Zahlungsdatei geht erst hinaus, wenn eine zweite Person sie freigibt. | E7 | gebaut in E7 – `domain/pay_check.second_problem` (Tor, `gates.require`, 409 `gate_T11`); offen nur, solange an der Gesellschaft niemand hinterlegt ist (Entscheid des Inhabers, siehe R69) |
 | T12 | `verlust` | Ein Verlust ab CHF 500 bestätigt eine zweite Person. | E9 | offen |

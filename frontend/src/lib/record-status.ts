@@ -1,5 +1,5 @@
 import { AlertTriangle, Ban, Briefcase, CheckCircle2, Clock, Shield, Trash2, UserCircle, XCircle } from 'lucide-react';
-import type { CompanySettings, Template, UserProfile } from '@/types';
+import type { Article, CompanySettings, Template, UserProfile } from '@/types';
 import { WORDS } from '@/lib/words';
 import { TONE, type StatusCfg } from '@/lib/status-tone';
 import { DOCUMENT_STATE_CATALOG, type DocumentState } from '@/lib/status-catalog';
@@ -13,6 +13,7 @@ import { STAFF_ROLES, lookup, type Role } from '@/lib/vocab';
  * - **Unternehmen** → Freigegeben · Inaktiv.
  * - **Dokument** → sein abgeleiteter Zustand, aus dem eigenen Katalog (`DOCUMENT_STATE_CATALOG`).
  * - **Vorlage** → nur die Ausnahme: noch ohne Fassung (kein Auftrag kann nach ihr laufen).
+ * - **Artikel** → nur die Ausnahme: ersetzt · eine Fassung wartet auf die zweite Person · ohne gültige Fassung.
  */
 
 /**
@@ -78,4 +79,15 @@ const NO_VERSION: StatusCfg = { label: `Ohne ${WORDS.version}`, ...TONE.pending,
  *  ihr – sonst kein Etikett. */
 export function templateStatus(t: Pick<Template, 'versions'>): StatusCfg | null {
   return t.versions.length ? null : NO_VERSION;
+}
+
+const WAITING: StatusCfg = { label: 'Wartet auf zweite Person', ...TONE.pending, icon: Clock };
+const REPLACED: StatusCfg = { label: 'Ersetzt', ...TONE.pending, icon: Ban };
+
+/** **Ein Artikel zeigt nur die Ausnahme** (E8): ersetzt (R20), eine Fassung wartet auf die zweite Person (T9) oder
+ *  es gilt noch keine Fassung – sonst kein Etikett. */
+export function articleStatus(a: Pick<Article, 'versions' | 'replaced_by' | 'version_nr'>): StatusCfg | null {
+  if (a.replaced_by) return REPLACED;
+  if (a.versions.some((v) => v.state === 'waiting')) return WAITING;
+  return a.version_nr ? null : NO_VERSION;
 }

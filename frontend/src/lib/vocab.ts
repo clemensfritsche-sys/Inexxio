@@ -15,6 +15,16 @@ export const TEMPLATE_WORDS = {
   "billing": {"none": "Keine Rechnung", "at_end": "Rechnung am Schluss", "offer": "Offerte → Schlussrechnung", "deposit": "Offerte → Anzahlung → Schlussrechnung"},
 } as const;
 
+/** Die Wahlen und Wörter des Artikels (E8, `domain/article`): Teil → Wert → Wort. */
+export const ARTICLE_WORDS = {
+  "trace": {"single": "Einzeln", "lot": "Los", "none": "Ohne"},
+  "maturity": {"sample": "Muster", "series": "Serie"},
+  "interchange": {"yes": "Ja", "no": "Nein", "unsure": "Unsicher"},
+  "previous": {"use_up": "Aufbrauchen bis …", "blocked": "Gesperrt"},
+  "state": {"valid": "gültig", "waiting": "wartet auf zweite Person", "use_up": "aufbrauchen", "blocked": "gesperrt", "skipped": "nie gültig"},
+  "fields": {"unit": "Einheit", "trace": "Rückverfolgung", "safety": "Sicherheitsrelevant", "asset": "Betriebsmittel", "maturity": "Reifegrad", "spec": "Spezifikation", "hs_code": "Zolltarifnummer", "origin": "Ursprung", "onshape": "Onshape", "step": "STEP-Abzug"},
+} as const;
+
 /** Versandarten einer E-Mail (`communication.DELIVERIES`). */
 export const DELIVERY_LABELS = {
   "mail": "Mail",

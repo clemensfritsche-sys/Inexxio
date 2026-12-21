@@ -8204,6 +8204,537 @@
         }
       }
     },
+    "/api/v1/erp/articles": {
+      "get": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "List Articles",
+        "description": "Die Artikel, der jüngste zuerst – mit ``q`` nur, was Nummer oder Name trifft.",
+        "operationId": "list_articles_api_v1_erp_articles_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "Nummer oder Name (Teil).",
+              "default": "",
+              "title": "Q"
+            },
+            "description": "Nummer oder Name (Teil)."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "description": "Höchstens so viele.",
+              "default": 100,
+              "title": "Limit"
+            },
+            "description": "Höchstens so viele."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Ab dem wievielten.",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Ab dem wievielten."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ArticleOut"
+                  },
+                  "title": "Response List Articles Api V1 Erp Articles Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "Create Article",
+        "description": "Einen Artikel anlegen – noch ohne Fassung; die erste gibt «Fassung freigeben» frei.",
+        "operationId": "create_article_api_v1_erp_articles_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArticleIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArticleOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/articles/{object_id}": {
+      "get": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "Get Article",
+        "description": "Ein Artikel mit seinen Fassungen (Zustand je Fassung), dem Entwurf und dem Schloss «Freigeben».",
+        "operationId": "get_article_api_v1_erp_articles__object_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArticleOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "Update Article",
+        "description": "Was am Artikel ohne Fassung steht ändern: Mindestbestand, Prüfintervall, Garantie, aktiviert – den Namen nur\nvor der ersten Fassung.",
+        "operationId": "update_article_api_v1_erp_articles__object_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArticlePatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArticleOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/articles/{object_id}/check": {
+      "post": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "Check Version",
+        "description": "Einen Entwurf prüfen, ohne zu speichern: Lücken, Vergleich zur Vorfassung, neue Nummer, zweite Person.",
+        "operationId": "check_version_api_v1_erp_articles__object_id__check_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArticleCheckIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArticleCheckOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-draft": true
+      }
+    },
+    "/api/v1/erp/articles/{object_id}/versions": {
+      "post": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "Release Version",
+        "description": "Die nächste Fassung eines Artikels freigeben – mit Grund und ohne Lücke (T1), ab der zweiten mit «austauschbar?»\n(R20: Nein oder Unsicher legt einen neuen Artikel an, die Antwort ist dann er); nur wer «Konstruieren» kann oder der\nAdmin (R23).",
+        "operationId": "release_version_api_v1_erp_articles__object_id__versions_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArticleVersionIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArticleOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/articles/{object_id}/versions/{n}/confirm": {
+      "post": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "Confirm Version",
+        "description": "Als zweite Person eine wartende Fassung bestätigen (T9) – nie, wer sie freigab; danach gilt sie.",
+        "operationId": "confirm_version_api_v1_erp_articles__object_id__versions__n__confirm_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "n",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "N"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArticleOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/articles/{object_id}/step": {
+      "post": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "Fetch Step",
+        "description": "Den STEP-Abzug eines Teils aus Onshape holen – er wird ein Dokument «3D-Modell» am Artikel; seine Nummer gehört\nin den Entwurf (`step`).",
+        "operationId": "fetch_step_api_v1_erp_articles__object_id__step_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/articles/{object_id}/label": {
+      "get": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "Label",
+        "description": "Das Etikett einer Fassung (62 × 29 mm): QR, gross «Nummer-n» und der Name – zum Drucken im Browser.",
+        "operationId": "label_api_v1_erp_articles__object_id__label_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "n",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Die Fassung; leer = die gültige.",
+              "title": "N"
+            },
+            "description": "Die Fassung; leer = die gültige."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/orders": {
       "get": {
         "tags": [
@@ -11844,6 +12375,669 @@
         ],
         "title": "ArtOut"
       },
+      "ArticleCheckIn": {
+        "properties": {
+          "interchangeable": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "yes",
+                  "no",
+                  "unsure"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interchangeable",
+            "description": "«Passt das neue Teil überall, wo das alte hinging?» – yes = Ja, no = Nein, unsure = Unsicher. Ab der zweiten Fassung Pflicht ohne Vorbelegung; no und unsure ergeben einen neuen Artikel, yes die nächste Fassung."
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "use_up",
+                  "blocked"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous",
+            "description": "Nur bei yes: was mit der Vorfassung geschieht – use_up = aufbrauchen bis `use_up_until`, blocked = gesperrt."
+          },
+          "use_up_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Use Up Until",
+            "description": "Bei use_up: bis zu diesem Tag (JJJJ-MM-TT, ab heute)."
+          },
+          "content": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Content",
+            "description": "Der Inhalt der Fassung als Objekt mit genau diesen Teilen: unit (Einheit: Stk, h, m, m², m³, kg, l, km, Pauschal; Vorgabe Stk), trace (Rückverfolgung: single = Einzeln, lot = Los, none = Ohne – Pflichtwahl ohne Vorbelegung), safety (sicherheitsrelevant: true oder false – Pflichtwahl ohne Vorbelegung), asset (Betriebsmittel: true = wir nutzen oder vermieten es selbst, nie verkauft, nie verbraucht; Vorgabe false), maturity (Reifegrad: sample = Muster, series = Serie – Pflichtwahl ohne Vorbelegung), spec (Spezifikation in Worten, höchstens 4000 Zeichen), hs_code (Zolltarifnummer, 6 bis 8 Ziffern, z. B. 8431.49), origin (Ursprungsland ISO-2, z. B. CH), onshape (das Teil in Onshape: url, version, part – dazu document, version_name, part_name zum Lesen), step (Objektnummer des STEP-Abzugs, ein Dokument – Pflicht, sobald onshape steht; «STEP holen» legt ihn an). Beispiel: {\"unit\": \"Stk\", \"trace\": \"single\", \"safety\": true, \"asset\": false, \"maturity\": \"series\", \"spec\": \"S355, verzinkt\"}."
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Der Name, den der Artikel mit dieser Fassung trägt (höchstens 200 Zeichen); leer = der bisherige."
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Reason",
+            "description": "Der Grund, so weit getippt (darf hier leer sein).",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "content"
+        ],
+        "title": "ArticleCheckIn",
+        "description": "Dasselbe wie das Freigeben – nur geprüft, nichts gespeichert."
+      },
+      "ArticleCheckOut": {
+        "properties": {
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/GapOut"
+            },
+            "type": "array",
+            "title": "Gaps",
+            "description": "Die Lücken (T1), je Feld ein Satz."
+          },
+          "diff": {
+            "items": {
+              "$ref": "#/components/schemas/DiffOut"
+            },
+            "type": "array",
+            "title": "Diff",
+            "description": "Was sich gegenüber der jüngsten Fassung ändert."
+          },
+          "asks_change": {
+            "type": "boolean",
+            "title": "Asks Change",
+            "description": "Wird «austauschbar?» gefragt (ab der zweiten Fassung)?"
+          },
+          "new_number": {
+            "type": "boolean",
+            "title": "New Number",
+            "description": "Ergibt der Entwurf einen neuen Artikel (Nein/Unsicher)?"
+          },
+          "needs_second": {
+            "type": "boolean",
+            "title": "Needs Second",
+            "description": "Gilt die Fassung erst nach einer zweiten Person (T9)?"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "Der erste Satz, der die Freigabe anhält; leer = frei."
+          },
+          "problem_field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem Field",
+            "description": "Das Feld dieses Satzes."
+          }
+        },
+        "type": "object",
+        "required": [
+          "gaps",
+          "diff",
+          "asks_change",
+          "new_number",
+          "needs_second"
+        ],
+        "title": "ArticleCheckOut",
+        "description": "Was «Fassung freigeben» mit diesem Entwurf täte – nichts gespeichert."
+      },
+      "ArticleIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Der Name des Artikels, z. B. «Konsole Heckkran» (Pflicht, höchstens 200 Zeichen)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "ArticleIn",
+        "description": "Einen Artikel anlegen – noch ohne Fassung."
+      },
+      "ArticleOut": {
+        "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id",
+            "description": "Objektnummer (9-stellig) des Artikels."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Der Name – der seiner jüngsten Fassung, ohne Fassung der des Entwurfs."
+          },
+          "version_nr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Nr",
+            "description": "Die gültige Fassung, z. B. «100000245-2»; leer = keine."
+          },
+          "rename_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rename Problem",
+            "description": "Warum sich der Name nicht frei ändern lässt."
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/ArticleVersionOut"
+            },
+            "type": "array",
+            "title": "Versions",
+            "description": "Die Fassungen, die erste zuerst."
+          },
+          "draft": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Draft",
+            "description": "Wovon der nächste Entwurf ausgeht."
+          },
+          "may_release": {
+            "type": "boolean",
+            "title": "May Release",
+            "description": "Darf ich eine Fassung freigeben (R23)?"
+          },
+          "release_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Problem",
+            "description": "Warum nicht – Recht oder «ersetzt durch»."
+          },
+          "replaces": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Den Artikel, den dieser ersetzt (R20)."
+          },
+          "replaced_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "«Ersetzt durch» – der Nachfolger."
+          },
+          "min_stock": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Stock"
+          },
+          "check_months": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check Months"
+          },
+          "warranty_months": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warranty Months"
+          },
+          "activated": {
+            "type": "boolean",
+            "title": "Activated",
+            "default": false
+          },
+          "acquisition_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acquisition Value"
+          },
+          "acquisition_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acquisition Date"
+          },
+          "asset_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Problem",
+            "description": "Warum er nicht aktiviert sein kann (kein Betriebsmittel)."
+          },
+          "purchase": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Der Beleg der Anschaffung (Dokument im Feld article.purchase)."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "object_id",
+          "name",
+          "versions",
+          "draft",
+          "may_release",
+          "created_at"
+        ],
+        "title": "ArticleOut",
+        "description": "Ein Artikel mit seinen Fassungen, dem Entwurf, was ohne Fassung an ihm steht, und dem Schloss «Freigeben»."
+      },
+      "ArticlePatch": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Der Name des Artikels, z. B. «Konsole Heckkran» (Pflicht, höchstens 200 Zeichen). Nur vor der ersten Fassung – danach ändert ihn nur eine neue Fassung (`name` beim Freigeben)."
+          },
+          "min_stock": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Stock",
+            "description": "Mindestbestand in der Einheit des Artikels (ab 0); leer = keiner."
+          },
+          "check_months": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 240.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check Months",
+            "description": "Prüfintervall in Monaten (1–240); leer = keins."
+          },
+          "warranty_months": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 240.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warranty Months",
+            "description": "Garantiedauer in Monaten (1–240)."
+          },
+          "activated": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activated",
+            "description": "Aktiviert in der Buchhaltung (Anlagevermögen) – nur an einem Betriebsmittel."
+          },
+          "acquisition_value": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acquisition Value",
+            "description": "Anschaffungswert in CHF (ab 0) – nur bei aktiviert."
+          },
+          "acquisition_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acquisition Date",
+            "description": "Anschaffungsdatum (JJJJ-MM-TT)."
+          }
+        },
+        "type": "object",
+        "title": "ArticlePatch",
+        "description": "Was am Artikel ohne Fassung steht – was fehlt, bleibt."
+      },
+      "ArticleVersionIn": {
+        "properties": {
+          "interchangeable": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "yes",
+                  "no",
+                  "unsure"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interchangeable",
+            "description": "«Passt das neue Teil überall, wo das alte hinging?» – yes = Ja, no = Nein, unsure = Unsicher. Ab der zweiten Fassung Pflicht ohne Vorbelegung; no und unsure ergeben einen neuen Artikel, yes die nächste Fassung."
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "use_up",
+                  "blocked"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous",
+            "description": "Nur bei yes: was mit der Vorfassung geschieht – use_up = aufbrauchen bis `use_up_until`, blocked = gesperrt."
+          },
+          "use_up_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Use Up Until",
+            "description": "Bei use_up: bis zu diesem Tag (JJJJ-MM-TT, ab heute)."
+          },
+          "content": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Content",
+            "description": "Der Inhalt der Fassung als Objekt mit genau diesen Teilen: unit (Einheit: Stk, h, m, m², m³, kg, l, km, Pauschal; Vorgabe Stk), trace (Rückverfolgung: single = Einzeln, lot = Los, none = Ohne – Pflichtwahl ohne Vorbelegung), safety (sicherheitsrelevant: true oder false – Pflichtwahl ohne Vorbelegung), asset (Betriebsmittel: true = wir nutzen oder vermieten es selbst, nie verkauft, nie verbraucht; Vorgabe false), maturity (Reifegrad: sample = Muster, series = Serie – Pflichtwahl ohne Vorbelegung), spec (Spezifikation in Worten, höchstens 4000 Zeichen), hs_code (Zolltarifnummer, 6 bis 8 Ziffern, z. B. 8431.49), origin (Ursprungsland ISO-2, z. B. CH), onshape (das Teil in Onshape: url, version, part – dazu document, version_name, part_name zum Lesen), step (Objektnummer des STEP-Abzugs, ein Dokument – Pflicht, sobald onshape steht; «STEP holen» legt ihn an). Beispiel: {\"unit\": \"Stk\", \"trace\": \"single\", \"safety\": true, \"asset\": false, \"maturity\": \"series\", \"spec\": \"S355, verzinkt\"}."
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Der Name, den der Artikel mit dieser Fassung trägt (höchstens 200 Zeichen); leer = der bisherige."
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Reason",
+            "description": "Warum diese Fassung (Pflicht, nicht leer, höchstens 2000 Zeichen), z. B. «Erste Fassung» oder «Blech 6 statt 5 mm»."
+          }
+        },
+        "type": "object",
+        "required": [
+          "content",
+          "reason"
+        ],
+        "title": "ArticleVersionIn",
+        "description": "Die nächste Fassung eines Artikels freigeben (Tor T1: Grund und keine Lücke)."
+      },
+      "ArticleVersionOut": {
+        "properties": {
+          "n": {
+            "type": "integer",
+            "title": "N",
+            "description": "Die Fassung n (1, 2, …)."
+          },
+          "version_nr": {
+            "type": "string",
+            "title": "Version Nr",
+            "description": "Nummer mit Fassung, z. B. «100000245-2» (R4)."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Der Name mit dieser Fassung."
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "description": "Warum diese Fassung."
+          },
+          "released_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Wer freigab."
+          },
+          "released_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Released At",
+            "description": "Wann (UTC)."
+          },
+          "content": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Content",
+            "description": "Der eingefrorene Inhalt, ab der zweiten mit `change`."
+          },
+          "state": {
+            "type": "string",
+            "title": "State",
+            "description": "gültig, wartet, aufbrauchen, gesperrt, nie gültig – valid = gültig, waiting = wartet auf zweite Person, use_up = aufbrauchen, blocked = gesperrt, skipped = nie gültig"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until",
+            "description": "Bei aufbrauchen: bis zu diesem Tag."
+          },
+          "confirmed_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Die zweite Person, die bestätigte (T9)."
+          },
+          "may_confirm": {
+            "type": "boolean",
+            "title": "May Confirm",
+            "description": "Kann ich diese Fassung als zweite Person bestätigen?",
+            "default": false
+          },
+          "confirm_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirm Problem",
+            "description": "Warum nicht – nur an einer wartenden Fassung."
+          },
+          "step": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Der STEP-Abzug dieser Fassung (Dokument)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "n",
+          "version_nr",
+          "name",
+          "reason",
+          "released_at",
+          "content",
+          "state"
+        ],
+        "title": "ArticleVersionOut"
+      },
       "AskOut": {
         "properties": {
           "client": {
@@ -12980,7 +14174,7 @@
           "source": {
             "type": "string",
             "title": "Source",
-            "description": "Woher die Datei kommt: 'file' (Datei), 'scan' (Scan), 'compose' (Verfasst), 'mail' (Mail), 'form' (Kontaktformular), 'pay' (Lohn), 'invoice' (Rechnung), 'payment' (Zahlung), 'bank' (Bankdatei), 'offer' (Offerte).",
+            "description": "Woher die Datei kommt: 'file' (Datei), 'scan' (Scan), 'compose' (Verfasst), 'mail' (Mail), 'form' (Kontaktformular), 'pay' (Lohn), 'invoice' (Rechnung), 'payment' (Zahlung), 'bank' (Bankdatei), 'offer' (Offerte), 'onshape' (Onshape).",
             "default": "file"
           },
           "refs": {
@@ -15338,6 +16532,57 @@
         ],
         "title": "DeleteIn"
       },
+      "DiffOut": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "title": "Field"
+          },
+          "word": {
+            "type": "string",
+            "title": "Word",
+            "description": "Das Wort des Teils, z. B. «Rückverfolgung»."
+          },
+          "old": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Old"
+          },
+          "new": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "new",
+              "gone",
+              "changed"
+            ],
+            "title": "Kind"
+          }
+        },
+        "type": "object",
+        "required": [
+          "field",
+          "word",
+          "kind"
+        ],
+        "title": "DiffOut"
+      },
       "DocumentDetail": {
         "properties": {
           "object_id": {
@@ -17147,6 +18392,24 @@
         ],
         "title": "FiledOut",
         "description": "Die Antwort auf «Freigeben»: das Dokument – und ob es dieselbe Datei schon gab."
+      },
+      "GapOut": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "title": "Field"
+          },
+          "sentence": {
+            "type": "string",
+            "title": "Sentence"
+          }
+        },
+        "type": "object",
+        "required": [
+          "field",
+          "sentence"
+        ],
+        "title": "GapOut"
       },
       "GrantOut": {
         "properties": {
@@ -26329,6 +27592,62 @@
           "time"
         ],
         "title": "StampOut"
+      },
+      "StepIn": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Url",
+            "description": "Link des Part Studios in Onshape."
+          },
+          "version": {
+            "type": "string",
+            "maxLength": 24,
+            "title": "Version",
+            "description": "Die Version in Onshape (Kennung, 24 Zeichen)."
+          },
+          "part": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Part",
+            "description": "Die Kennung des Teils im Part Studio."
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 150
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Der Name des Teils – wird der Name des Dokuments."
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "version",
+          "part"
+        ],
+        "title": "StepIn",
+        "description": "Den STEP-Abzug eines Teils aus Onshape holen."
+      },
+      "StepOut": {
+        "properties": {
+          "document": {
+            "$ref": "#/components/schemas/NamedRef",
+            "description": "Das Dokument «3D-Modell» am Artikel – seine Nummer gehört in `step`."
+          }
+        },
+        "type": "object",
+        "required": [
+          "document"
+        ],
+        "title": "StepOut"
       },
       "StopIn": {
         "properties": {

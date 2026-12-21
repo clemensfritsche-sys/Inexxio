@@ -128,15 +128,17 @@ export default function ErpPage() {
       .slice(0, SUGGEST_LIMIT)
       .map(toCandidate);
     // Fällt die Abfrage aus, bleibt der Rest – gemeldet.
-    const [documents, orders, templates] = await Promise.all([
+    const [documents, orders, templates, articles] = await Promise.all([
       api.getDocuments(needle, SUGGEST_LIMIT).catch((e: unknown) => { tell('Dokumente')(e); return []; }),
       api.orders(needle).catch((e: unknown) => { tell('Aufträge')(e); return []; }),
       api.templates(needle).catch((e: unknown) => { tell('Vorlagen')(e); return []; }),
+      api.articles(needle).catch((e: unknown) => { tell('Artikel')(e); return []; }),
     ]);
     const found = [
       ...orders.slice(0, SUGGEST_LIMIT).map((o): Row => ({ type: 'order', key: `o${o.object_id}`, objectId: o.object_id, data: o })),
       ...documents.map((d): Row => ({ type: 'document', key: `d${d.object_id}`, objectId: d.object_id, data: d })),
       ...templates.slice(0, SUGGEST_LIMIT).map((t): Row => ({ type: 'template', key: `t${t.object_id}`, objectId: t.object_id, data: t })),
+      ...articles.slice(0, SUGGEST_LIMIT).map((a): Row => ({ type: 'article', key: `a${a.object_id}`, objectId: a.object_id, data: a })),
     ];
     return [...local, ...found.map(toCandidate)];
   }

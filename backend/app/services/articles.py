@@ -1,0 +1,421 @@
+"""►►► **Der Artikel – EINE Stelle** (Zielbild Fassung 9 §3.1, §5.5; R9, R19–R23; Bauplan E8). ◄◄◄
+
+Ein Artikel entsteht und ändert sich **nur über freigegebene Fassungen** «<Nummer>-<n>» (``services/versions``,
+dieselbe Tabelle und Sperre wie die Vorlage). Einen gespeicherten Entwurf gibt es nicht: er lebt im Browser, «Fassung
+freigeben» nimmt ihn im Aufruf entgegen, «Prüfen» (``check``) sagt vorher Lücken, Vergleich und was geschieht.
+
+- **«Passt das neue Teil überall, wo das alte hinging?»** (R20) – ab der zweiten Fassung Pflicht ohne Vorbelegung:
+  «Ja» → die nächste Fassung, die Vorfassung wird aufgebraucht bis zu einem Tag oder gesperrt; «Nein»/«Unsicher» →
+  ein **neuer Artikel** (``replaces_object_id``) mit Fassung -1, der alte zeigt «ersetzt durch» und ändert sich nicht
+  mehr.
+- **Die zweite Person** (R22, T9; Inhaber 21.12.2026): ist der Artikel sicherheitsrelevant und «austauschbar: Ja», gilt
+  die Fassung erst, wenn eine **andere** Person mit der Fähigkeit zum Freigeben sie bestätigt (``confirm``); bis dahin
+  gilt die alte. Immer Pflicht, nicht abschaltbar; extern per Link kommt mit E11.
+- **Onshape** (Inhaber 21.12.2026): der STEP-Abzug eines Teils wird ein Dokument am Artikel (``fetch_step``); mit der
+  Freigabe steht er im Feld ``article.step`` (Teil ``article:<n>``) und ist eingefroren. Nach dem Speichern schreibt das
+  ERP die Artikelnummer ans Teil (``onshape.write_number``); scheitert es, steht das im Verlauf – die Freigabe gilt.
+- **Wie wir mit ihm umgehen** (Mindestbestand, Prüfintervall, Garantie, aktiviert mit Anschaffungswert, -datum und
+  Beleg im Feld ``article.purchase``) ändert sich ohne Fassung (``update``).
+"""
+
+from __future__ import annotations
+
+import html
+import re
+from dataclasses import dataclass
+from decimal import Decimal
+from typing import Any, Optional
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from ..core import clock, outside, report
+from ..domain import article as art
+from ..domain import number
+from ..domain.errors import Conflict, Invalid, NotFound
+from ..models import Article, Document, DocumentRef, UserProfile, Version, VersionConfirmation
+from . import documents, lookup, objects, onshape, versions
+
+NAME_MAX = 200
+STEP_FIELD = "article.step"
+PURCHASE_FIELD = "article.purchase"
+STEP_ART = "3D-Modell"
+
+#: ►►► **Der Name eines Artikels, als SQL** – der seiner jüngsten Fassung, ohne Fassung der des Entwurfs. ◄◄◄
+NAME = func.coalesce(
+    select(Version.name).where(Version.thing_object_id == Article.object_id)
+    .order_by(Version.n.desc()).limit(1).correlate(Article).scalar_subquery(),
+    Article.name)
+
+_VERSION_NR = re.compile(r"^\s*(\d+)\s*-\s*\d+\s*$")
+
+
+def step_part(n: int) -> str:
+    """Der Teil, unter dem der STEP-Abzug der Fassung ``n`` am Artikel steht."""
+    return f"article:{n}"
+
+
+def _name(raw: Any) -> str:
+    name = str(raw or "").strip()
+    if not name:
+        raise Invalid("Ein Artikel braucht einen Namen.", field="name")
+    if len(name) > NAME_MAX:
+        raise Invalid(f"Der Name ist zu lang (höchstens {NAME_MAX} Zeichen).", field="name")
+    return name
+
+
+def get(db: Session, object_id: int) -> Article:
+    found = db.query(Article).filter(Article.object_id == object_id).one_or_none()
+    if found is None:
+        raise NotFound(f"Artikel «{objects.obj_nr(object_id)}» gibt es nicht.", field="article")
+    return found
+
+
+def name_of(db: Session, found: Article) -> str:
+    last = versions.latest(db, found.object_id)
+    return last.name if last is not None else (found.name or "")
+
+
+def listing(db: Session, q: str = "", limit: int = 200, offset: int = 0) -> list[Article]:
+    """Die Artikel, der jüngste zuerst – mit ``q`` nur, was Nummer oder Name trifft («100000245-2» sucht 100000245)."""
+    hit = _VERSION_NR.match(q or "")
+    return (db.query(Article).filter(lookup.matches(hit.group(1) if hit else q, Article.object_id, NAME))
+            .order_by(Article.id.desc()).offset(offset).limit(limit).all())
+
+
+def create(db: Session, actor: UserProfile, name: Any) -> Article:
+    """Einen Artikel anlegen – noch ohne Fassung (die erste gibt ``release`` frei)."""
+    found = Article(object_id=objects.next_object_id(db, "article"), name=_name(name), created_by=actor.id)
+    db.add(found)
+    db.flush()
+    return found
+
+
+def successor(db: Session, found: Article) -> Optional[Article]:
+    """Der Artikel, der diesen ersetzt («ersetzt durch», R20) – abgeleitet aus dem Nachfolger."""
+    return db.query(Article).filter(Article.replaces_object_id == found.object_id).one_or_none()
+
+
+def name_problem(db: Session, found: Article) -> Optional[str]:
+    """Warum sich der Name nicht einfach so ändert – ab der ersten Fassung nur mit einer neuen. ↔ ``assert_name``."""
+    if versions.latest(db, found.object_id) is None:
+        return None
+    return (f"Der Name des Artikels {objects.obj_nr(found.object_id)} gehört zur Fassung – eine neue Fassung ändert "
+            "ihn.")
+
+
+def assert_name(db: Session, found: Article) -> None:
+    why = name_problem(db, found)
+    if why:
+        raise Invalid(why, field="name")
+
+
+# ─── Was am Artikel ohne Fassung steht ─────────────────────────────────────────────────────────────
+
+def _months(value: Any, field: str) -> Optional[int]:
+    if value in (None, ""):
+        return None
+    if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 240:
+        raise Invalid(f"«{value}» – eine ganze Zahl von 1 bis 240 (Monate).", field=field)
+    return value
+
+
+def _amount(value: Any, field: str) -> Optional[Decimal]:
+    if value in (None, ""):
+        return None
+    try:
+        found = number.decimal(str(value) if isinstance(value, float) else value)
+    except (Invalid, ValueError):
+        found = None
+    if found is None or found < 0:
+        raise Invalid(f"«{value}» – ein Betrag ab 0.", field=field)
+    return found
+
+
+def asset_problem(db: Session, found: Article) -> Optional[str]:
+    """Warum dieser Artikel nicht «aktiviert» sein kann – nur ein Betriebsmittel (Glossar 26). ↔ ``assert_asset``."""
+    last = versions.latest(db, found.object_id)
+    if last is not None and last.content.get("asset"):
+        return None
+    return "Aktiviert wird nur ein Betriebsmittel – das ist eine Angabe der Fassung."
+
+
+def update(db: Session, found: Article, fields: dict[str, Any]) -> Article:
+    """Name (nur vor der ersten Fassung) und was ohne Fassung am Artikel steht."""
+    if "name" in fields:
+        assert_name(db, found)
+        found.name = _name(fields["name"])
+    if "min_stock" in fields:
+        found.min_stock = _amount(fields["min_stock"], "min_stock")
+    for key in ("check_months", "warranty_months"):
+        if key in fields:
+            setattr(found, key, _months(fields[key], key))
+    if fields.get("activated"):
+        why = asset_problem(db, found)
+        if why:
+            raise Invalid(why, field="activated")
+    if "activated" in fields:
+        found.activated = bool(fields["activated"])
+    if "acquisition_value" in fields:
+        found.acquisition_value = _amount(fields["acquisition_value"], "acquisition_value")
+    if "acquisition_date" in fields:
+        found.acquisition_date = fields["acquisition_date"]
+    db.flush()
+    return found
+
+
+# ─── Fassungen und ihr Zustand ─────────────────────────────────────────────────────────────────────
+
+def confirmations(db: Session, rows: list[Version]) -> dict[int, VersionConfirmation]:
+    ids = [v.id for v in rows]
+    if not ids:
+        return {}
+    return {c.version_id: c for c in db.query(VersionConfirmation).filter(VersionConfirmation.version_id.in_(ids))}
+
+
+def states(db: Session, found: Article, rows: Optional[list[Version]] = None) -> dict[int, art.State]:
+    """Der Zustand jeder Fassung (gültig · wartet · aufbrauchen · gesperrt · nie gültig) – abgeleitet."""
+    rows = rows if rows is not None else versions.of(db, found.object_id)
+    done = confirmations(db, rows)
+    seen = [art.Seen(v.id, v.n, dict(v.content), v.id in done) for v in rows]
+    return art.states(objects.obj_nr(found.object_id), seen, clock.today())
+
+
+def valid(db: Session, found: Article) -> Optional[Version]:
+    """Die Fassung, die jetzt gilt – oder ``None`` (noch keine, oder die erste wartet)."""
+    rows = versions.of(db, found.object_id)
+    st = states(db, found, rows)
+    return next((v for v in rows if st[v.n].state == "valid"), None)
+
+
+def draft(db: Session, found: Article) -> dict[str, Any]:
+    """Wovon der nächste Entwurf ausgeht: der Inhalt der jüngsten Fassung, sonst der leere."""
+    last = versions.latest(db, found.object_id)
+    return art.spec_of(dict(last.content)) if last is not None else art.empty()
+
+
+@dataclass(frozen=True)
+class Check:
+    """Was «Fassung freigeben» mit diesem Entwurf täte – gerechnet, nichts gespeichert."""
+
+    gaps: list[tuple[str, str]]
+    diff: list[dict[str, Any]]
+    asks_change: bool              # ab der zweiten Fassung: die Frage R20
+    new_number: bool               # «Nein»/«Unsicher» → neuer Artikel
+    needs_second: bool             # T9
+    problem: Optional[str]
+    problem_field: Optional[str]
+
+
+def replaced_problem(db: Session, found: Article) -> Optional[str]:
+    """Ein ersetzter Artikel ändert sich nicht mehr – der Nachfolger tut es."""
+    nxt = successor(db, found)
+    if nxt is None:
+        return None
+    return (f"Artikel {objects.obj_nr(found.object_id)} ist ersetzt durch {objects.obj_nr(nxt.object_id)} – "
+            "dort geht es weiter.")
+
+
+def check(db: Session, viewer: UserProfile, found: Article, content: Any, reason: Any,
+          change: art.Change) -> Check:
+    """►► **Prüfen vor dem Freigeben** – Lücken, Vergleich zur jüngsten Fassung, die Frage R20, ob eine zweite
+    Person nötig ist, und der erste Satz, der die Freigabe anhält. Dieselben Regeln wie ``release``. ◄◄"""
+    from ..domain import policy
+    clean = art.clean(content)
+    last = versions.latest(db, found.object_id)
+    asks = last is not None
+    ch = change if asks else None
+    gaps = art.gaps(clean) + (art.change_gaps(change, clock.today()) if asks else [])
+    second = asks and not art.needs_new_number(change) and art.needs_second(
+        change, (last.content or {}).get("safety") if last else None, clean.get("safety"))
+    why = (policy.problem(viewer, "version.release") or replaced_problem(db, found))
+    field = None
+    if why is None:
+        found_why = art.release_problem(clean, reason, ch, clock.today())
+        why, field = (str(found_why), found_why.field) if found_why else (None, None)
+    return Check(gaps=gaps, diff=art.diff(art.spec_of(dict(last.content)) if last else None, clean),
+                 asks_change=asks, new_number=asks and art.needs_new_number(change),
+                 needs_second=bool(second), problem=why, problem_field=field)
+
+
+def _step_document(db: Session, content: dict[str, Any]) -> Optional[Document]:
+    nr = content.get("step")
+    if nr is None:
+        return None
+    doc = db.query(Document).filter(Document.object_id == nr, Document.deleted_at.is_(None)).one_or_none()
+    if doc is None:
+        raise Invalid(f"Ein Dokument {objects.obj_nr(nr)} gibt es nicht.", field="content.step")
+    return doc
+
+
+def release(db: Session, actor: UserProfile, found: Article, content: Any, reason: Any, name: Any,
+            change: art.Change) -> tuple[Article, Version]:
+    """►►► **Die nächste Fassung freigeben** – oder, bei «Nein»/«Unsicher», einen neuen Artikel mit Fassung -1. ◄◄◄
+    Tor T1 (Lücken des Inhalts und des Wechsels, Grund), R23 (Recht), R3 (unter Sperre). Gibt den Artikel zurück, an
+    dem die Fassung steht. Committet nicht; Onshape erst nach dem Speichern."""
+    if (why := replaced_problem(db, found)) is not None:
+        raise Conflict(why, code="replaced")
+    clean = art.clean(content)
+    given = _name(str(name or "").strip() or name_of(db, found))
+    today = clock.today()
+    step = _step_document(db, clean)
+    last = versions.latest(db, found.object_id)
+    if last is not None and art.needs_new_number(change):
+        art.assert_release(clean, reason, change, today)
+        return _replace(db, actor, found, clean, reason, given, change, step)
+
+    def build(top: Optional[Version]) -> dict[str, Any]:
+        ch = change if top is not None else None
+        art.assert_release(clean, reason, ch, today)
+        if top is None:
+            return clean
+        art.assert_changed(clean, given, dict(top.content), top.name, top.n)
+        second = art.needs_second(change, (top.content or {}).get("safety"), clean.get("safety"))
+        return {**clean, "change": art.frozen_change(change, second)}
+    version = versions.append(db, actor, found.object_id, given, reason, build)
+    found.name = None
+    _after_release(db, found, version, step)
+    return found, version
+
+
+def _replace(db: Session, actor: UserProfile, old: Article, clean: dict[str, Any], reason: Any, name: str,
+             change: art.Change, step: Optional[Document]) -> tuple[Article, Version]:
+    """«Nicht austauschbar» → ein neuer Artikel, der den alten ersetzt (R20); seine Fassung -1 trägt den Grund."""
+    new = Article(object_id=objects.next_object_id(db, "article"), name=None, created_by=actor.id,
+                  replaces_object_id=old.object_id, min_stock=old.min_stock, check_months=old.check_months,
+                  warranty_months=old.warranty_months)
+    db.add(new)
+    db.flush()
+    frozen = {**clean, "change": art.frozen_change(change, False)}
+    version = versions.append(db, actor, new.object_id, name, reason, lambda top: frozen)
+    _after_release(db, new, version, step)
+    return new, version
+
+
+def _after_release(db: Session, found: Article, version: Version, step: Optional[Document]) -> None:
+    """Der STEP-Abzug ins Feld der Fassung (eingefroren); die Nummer nach dem Speichern ans Teil in Onshape."""
+    if step is not None:
+        documents.set_field(db, document_object_id=step.object_id, object_id=found.object_id,
+                            part=step_part(version.n), field=STEP_FIELD)
+    link = version.content.get("onshape")
+    if link and onshape.configured():
+        nr, url, part = objects.obj_nr(found.object_id), link["url"], link["part"]
+        outside.after(db, lambda: _write_number(found.object_id, nr, url, part))
+
+
+def _write_number(object_id: int, nr: str, url: str, part: str) -> None:
+    """Die Artikelnummer ans Teil in Onshape – nach dem Speichern; scheitert es, steht es im Verlauf."""
+    try:
+        onshape.write_number(url, part, nr)
+        what, payload = "article.onshape", {"number": nr}
+    except Exception as e:   # noqa: BLE001 – jeder Fehlschlag wird gemeldet, die Freigabe gilt
+        report.warn("Onshape: Artikelnummer nicht geschrieben", article=nr, reason=str(e)[:200])
+        what, payload = "article.onshape_failed", {"number": nr, "reason": str(e)[:200]}
+    _note(object_id, what, payload)
+
+
+def _note(object_id: int, what: str, payload: dict[str, Any]) -> None:
+    """Das Ereignis zu Onshape in eigener Sitzung – die Anfrage ist schon gespeichert."""
+    from ..core.actor import system_session
+    from . import log
+    db = system_session()
+    try:
+        log.event(db, what, object_id, payload)
+        db.commit()
+    finally:
+        db.close()
+
+
+def confirm(db: Session, actor: UserProfile, found: Article, n: int) -> Version:
+    """►► **Die zweite Person bestätigt Fassung ``n``** (R22, T9) – nur eine wartende, nie wer sie freigab. ◄◄"""
+    from ..core import locks
+    from ..domain import policy
+    policy.require(actor, "version.release")
+    locks.xact(db, locks.VERSION, found.object_id)
+    version = versions.by_n(db, found.object_id, n)
+    if version is None:
+        raise NotFound(f"Fassung {objects.version_nr(found.object_id, n)} gibt es nicht.")
+    st = states(db, found).get(n)
+    why = art.confirm_problem(objects.version_nr(found.object_id, n), st.state if st else None,
+                              version.released_by == actor.id)
+    if why:
+        raise Conflict(why, code="gate_T9")
+    db.add(VersionConfirmation(version_id=version.id, confirmed_by=actor.id))
+    db.flush()
+    return version
+
+
+# ─── Onshape: der STEP-Abzug wird ein Dokument ─────────────────────────────────────────────────────
+
+def fetch_step(db: Session, actor: UserProfile, found: Article, url: str, version: str, part: str,
+               name: Optional[str]) -> Document:
+    """►► **STEP holen** – die Datei des Teils aus einer Version in Onshape als Dokument «3D-Modell» am Artikel. ◄◄
+    Dieselbe Datei ist dasselbe Dokument (Regel 1). Gilt erst mit der Freigabe als Abzug der Fassung."""
+    from ..domain import step as stepfile
+    outside.now("ein Teil aus Onshape holen")
+    raw = onshape.step(url, version, part)
+    label = str(name or "").strip()[:150] or f"Teil {part}"
+    doc, _ = documents.file(db, raw=raw, filename=f"{label}.step", mime=stepfile.MIME, art=STEP_ART,
+                            name=label, source="onshape", refs=[documents.RefIn(object_id=found.object_id)],
+                            actor=actor)
+    return doc
+
+
+def frozen(db: Session, doc: Document) -> Optional[str]:
+    """Ein STEP-Abzug einer freigegebenen Fassung lässt sich nie ablösen und nie löschen (§5.5)."""
+    hit = db.query(DocumentRef.object_id, DocumentRef.part).filter(
+        DocumentRef.document_id == doc.id, DocumentRef.field == STEP_FIELD, DocumentRef.is_active.is_(True)).first()
+    if hit is None:
+        return None
+    n = (hit.part or "").split(":")[-1]
+    return f"Das ist der STEP-Abzug der Fassung {objects.obj_nr(hit.object_id)}-{n} – er bleibt, wie er ist."
+
+
+documents.FROZEN.append(frozen)
+
+
+# ─── Das Etikett (§5.5): QR, gross «Nr-n», Name – 62 × 29 mm ──────────────────────────────────────
+
+def label_html(db: Session, found: Article, n: Optional[int]) -> str:
+    """►► **Das Etikett einer Fassung** als Seite 62 × 29 mm – gedruckt über den Browser (Etikettendrucker). ◄◄
+    Der QR trägt «<Nummer>-<n>» (die Suche öffnet damit den Artikel); ohne ``n`` die gültige Fassung."""
+    from . import qrbill
+    rows = versions.of(db, found.object_id)
+    if n is None:
+        current = valid(db, found)
+        n = current.n if current is not None else None
+    version = next((v for v in rows if v.n == n), None)
+    if version is None:
+        raise Invalid(f"Artikel {objects.obj_nr(found.object_id)} hat keine Fassung {n or ''} – zuerst freigeben.",
+                      field="n")
+    nr = objects.version_nr(found.object_id, version.n)
+    qr = qrbill.plain_svg(nr)
+    return (
+        '<!DOCTYPE html><html lang="de-CH"><head><meta charset="utf-8"><title>' + html.escape(nr) + '</title>'
+        '<style>@page{size:62mm 29mm;margin:0}html,body{margin:0;padding:0}'
+        'body{width:62mm;height:29mm;display:flex;align-items:center;gap:2mm;padding:1.5mm;box-sizing:border-box;'
+        'font-family:Inter,Arial,sans-serif;color:#000}'
+        '.q{width:26mm;height:26mm;flex:none}.t{min-width:0;flex:1}'
+        '.n{font-weight:700;font-size:13pt;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}'
+        '.m{font-size:7.5pt;line-height:1.2;margin-top:1mm;overflow:hidden;display:-webkit-box;'
+        '-webkit-line-clamp:3;-webkit-box-orient:vertical}</style></head><body>'
+        f'<div class="q">{qr}</div><div class="t"><div class="n">{html.escape(nr)}</div>'
+        f'<div class="m">{html.escape(version.name)}</div></div></body></html>')
+
+
+
+def _purchase(db: Session, actor: UserProfile, doc: Document, object_id: int, part: Optional[str],
+              extra: dict[str, Any]) -> Optional[str]:
+    """Das Pflichtfeld «Beleg der Anschaffung» – nur an einem Artikel, der aktiviert ist."""
+    found = get(db, object_id)
+    if not found.activated:
+        raise Invalid("Einen Beleg der Anschaffung hat nur ein aktivierter Artikel.", field="activated")
+    return None
+
+
+def _register() -> None:
+    from . import fields
+    fields.handler(PURCHASE_FIELD, _purchase)
+
+
+_register()

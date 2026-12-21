@@ -25,10 +25,12 @@ const TemplateDetail = dynamic(() => import('@/components/erp/template/template-
 const NewTemplate = dynamic(() => import('@/components/erp/template/new-template').then((m) => m.NewTemplate), { loading: () => <DetailSkeleton />, ssr: false });
 const OrderDetail = dynamic(() => import('@/components/erp/order/order-detail').then((m) => m.OrderDetail), { loading: () => <DetailSkeleton />, ssr: false });
 const NewOrder = dynamic(() => import('@/components/erp/order/new-order').then((m) => m.NewOrder), { loading: () => <DetailSkeleton />, ssr: false });
+const ArticleDetail = dynamic(() => import('@/components/erp/article/article-detail').then((m) => m.ArticleDetail), { loading: () => <DetailSkeleton />, ssr: false });
+const NewArticle = dynamic(() => import('@/components/erp/article/new-article').then((m) => m.NewArticle), { loading: () => <DetailSkeleton />, ssr: false });
 const DocumentDraft = dynamic(() => import('@/components/erp/document-draft').then((m) => m.DocumentDraft), { loading: () => <DetailSkeleton />, ssr: false });
 
 /** Was sich über seine Nummer selbst lädt (nicht über die Zeile des Feeds). */
-const SELF_LOADING: readonly ErpRecordType[] = ['document', 'template', 'order'];
+const SELF_LOADING: readonly ErpRecordType[] = ['document', 'template', 'order', 'article'];
 
 /** Was der Feed nach einer Anlage tut – an EINER Stelle (Feed-Seite). Nach einer Änderung tut
  *  er nichts: die Listen lädt `lib/use-feed` nach (`DATA_CHANGED`). */
@@ -88,6 +90,10 @@ export function DetailPane({ show, creating, sel, activeRow, seeds, isAdmin, me,
             <NewTemplate key={`new-template-${seeds.no}`} initial={seeds.record}
               onSaved={(t) => h.onCreated('template', t.object_id)} onBack={h.onCancelCreate} />
           )}
+          {creating === 'article' && (
+            <NewArticle key={`new-article-${seeds.no}`} initial={seeds.record}
+              onSaved={(a) => h.onCreated('article', a.object_id)} onBack={h.onCancelCreate} />
+          )}
           {creating === 'order' && (
             <NewOrder key={`new-order-${seeds.no}`} initial={seeds.record}
               onSaved={(o) => h.onCreated('order', o.object_id)} onBack={h.onCancelCreate} />
@@ -108,6 +114,10 @@ export function DetailPane({ show, creating, sel, activeRow, seeds, isAdmin, me,
         {!creating && sel?.type === 'template' && (
           <TemplateDetail key={`t-${sel.objectId}:${taken}`} objectId={sel.objectId}
             initial={row?.type === 'template' ? row.data : null} onBack={h.onBack} />
+        )}
+        {!creating && sel?.type === 'article' && (
+          <ArticleDetail key={`a-${sel.objectId}:${taken}`} objectId={sel.objectId}
+            initial={row?.type === 'article' ? row.data : null} onBack={h.onBack} />
         )}
         {!creating && sel?.type === 'order' && (
           <OrderDetail key={`o-${sel.objectId}:${taken}`} objectId={sel.objectId}

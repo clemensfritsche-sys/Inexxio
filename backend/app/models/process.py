@@ -11,7 +11,9 @@
 from datetime import date
 from typing import Any, Optional
 
-from sqlalchemy import BigInteger, Boolean, CheckConstraint, Date, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from decimal import Decimal
+
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, Date, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -48,6 +50,51 @@ class Version(Base, TimestampMixin):
     reason: Mapped[str] = mapped_column(Text, nullable=False)
     #: Wer freigab (``user_profiles.id``).
     released_by: Mapped[int] = mapped_column(BigInteger, nullable=False)
+
+
+class Article(Base, TimestampMixin):
+    """►► **Der Artikel** (E8, Migration 233) – was er IST, trägt seine Fassung (``versions``, ``domain/article``); hier
+    steht nur, wie wir mit ihm umgehen: ohne Fassung änderbar (Mindestbestand, Prüfintervall, Garantie, aktiviert). ◄◄"""
+
+    __tablename__ = "articles"
+    __table_args__ = (
+        CheckConstraint("replaces_object_id IS NULL OR replaces_object_id <> object_id", name="ck_articles_replaces"),
+        CheckConstraint("min_stock IS NULL OR min_stock >= 0", name="ck_articles_min_stock"),
+        CheckConstraint("check_months IS NULL OR check_months BETWEEN 1 AND 240", name="ck_articles_check_months"),
+        CheckConstraint("warranty_months IS NULL OR warranty_months BETWEEN 1 AND 240",
+                        name="ck_articles_warranty_months"),
+        CheckConstraint("acquisition_value IS NULL OR acquisition_value >= 0", name="ck_articles_acquisition_value"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    object_id: Mapped[int] = mapped_column(BigInteger, unique=True, nullable=False)
+    #: Der Name des Entwurfs – nur bis zur ersten Fassung, danach trägt ihn die Fassung (wie bei der Vorlage).
+    name: Mapped[Optional[str]] = mapped_column(String(200))
+    created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
+    #: Der Artikel, den dieser ersetzt (R20: «austauschbar: Nein» gibt eine neue Nummer) – eine Tatsache beim
+    #: Anlegen; «ersetzt durch» am alten ist daraus abgeleitet. Höchstens ein Nachfolger je Artikel.
+    replaces_object_id: Mapped[Optional[int]] = mapped_column(BigInteger, unique=True)
+    min_stock: Mapped[Optional[Decimal]] = mapped_column(Numeric(14, 3))
+    check_months: Mapped[Optional[int]] = mapped_column(Integer)
+    warranty_months: Mapped[Optional[int]] = mapped_column(Integer)
+    #: «Aktiviert» der Buchhaltung (Anlagevermögen) – nur an einem Betriebsmittel; der Beleg ist ein Dokument im
+    #: Feld ``article.purchase``.
+    activated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    acquisition_value: Mapped[Optional[Decimal]] = mapped_column(Numeric(14, 2))
+    acquisition_date: Mapped[Optional[date]] = mapped_column(Date)
+
+
+class VersionConfirmation(Base, TimestampMixin):
+    """►► **Die zweite Person bestätigt eine Fassung** (R22, T9) – append-only, je Fassung genau einmal; erst danach
+    gilt sie (``domain/article.states``). ◄◄"""
+
+    __tablename__ = "version_confirmations"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    version_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("versions.id", ondelete="RESTRICT"), unique=True, nullable=False)
+    #: Wer bestätigte (``user_profiles.id``) – nie, wer freigab.
+    confirmed_by: Mapped[int] = mapped_column(BigInteger, nullable=False)
 
 
 class Order(Base, TimestampMixin):
