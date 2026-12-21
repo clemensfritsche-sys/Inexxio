@@ -474,6 +474,12 @@ export const PURCHASE_CODES = {
 } as const;
 export type PurchaseCode = keyof typeof PURCHASE_CODES;
 
+/** Die Sätze der Inlandcodes je Stichtag (`money.RATES`) – nur zur Anzeige «Normalsatz 8.1 %» am Tag der Lieferantenrechnung; gerechnet wird am Server. */
+export const PURCHASE_RATES = {
+  "2018-01-01": {"normal": "7.7", "reduced": "2.5", "lodging": "3.7"},
+  "2024-01-01": {"normal": "8.1", "reduced": "2.6", "lodging": "3.8"},
+} as const;
+
 /** Die Art einer Position einer Lieferantenrechnung (E6-1, `money.BILL_KINDS`). */
 export const BILL_KINDS = {
   "goods": "Ware",

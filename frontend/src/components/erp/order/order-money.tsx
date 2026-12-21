@@ -48,7 +48,9 @@ export function useOrderMoney(order: number) {
 export function OrderMoney({ order }: { order: Order }) {
   const money = useOrderMoney(order.object_id);
   return (
-    <Card title={WORDS.voucher} jump anchor={ORDER_MONEY_PART}>
+    <Card title={WORDS.voucher} jump anchor={ORDER_MONEY_PART}
+      info="Was der Kunde uns zahlt: Offerte, Rechnungen, Zahlungen. Was der Auftrag uns kostet, steht unter «Ausgaben».">
+
       {!money ? <Skeleton lines={4} /> : (
         <MoneyFormHost>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
@@ -65,13 +67,29 @@ export function OrderMoney({ order }: { order: Order }) {
               <Totals money={money} />
             </div>
             <Conditions order={order.object_id} money={money} />
-            <OrderExpenses order={order} money={money} />
           </div>
         </MoneyFormHost>
       )}
     </Card>
   );
 }
+
+/**
+ * **Der Abschnitt «Ausgaben»** (E6) – eigener Abschnitt unter «Geld», mit Eintrag in der Sprungleiste: «Geld» ist,
+ * was der Kunde uns zahlt; «Ausgaben» ist, was dieser Auftrag uns kostet (Lieferanten, Einfuhr, Einstand).
+ */
+export function OrderSpend({ order }: { order: Order }) {
+  const money = useOrderMoney(order.object_id);
+  if (money && !money.expenses) return null;
+  return (
+    <Card title="Ausgaben" jump info={SPEND_INFO}>
+      {!money ? <Skeleton lines={2} /> : <OrderExpenses order={order} money={money} />}
+    </Card>
+  );
+}
+
+const SPEND_INFO = 'Was dieser Auftrag uns kostet: Rechnungen der Lieferanten, Einfuhr, Einstand je Ware. '
+  + 'Oben unter «Geld» steht, was der Kunde uns zahlt.';
 
 /** **Summen** – je Steuersatz nur, wenn es mehr als einen gibt; gerechnet vom Server, hier nur gezeigt. */
 function Totals({ money }: { money: Money }) {

@@ -6,8 +6,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, assetUrl, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
-import { day, parseDay } from '@/lib/when';
-import { BILL_KINDS, COST_KINDS, PURCHASE_CODES, type PurchaseCode } from '@/lib/vocab';
+import { day, parseDay, today } from '@/lib/when';
+import { BILL_KINDS, COST_KINDS, PURCHASE_CODES, PURCHASE_RATES, type BillKind, type PurchaseCode } from '@/lib/vocab';
 import { SEP } from '@/lib/words';
 import { Label, Segmented } from '@/components/erp/controls';
 import { DocumentPaper } from '@/components/erp/document-detail';
@@ -104,7 +104,7 @@ export function BillSheet({ place, doc, onClose }: { place: BillPlace; doc: Open
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>
             <h2 style={{ margin: 0, font: '600 20px var(--font-display)', color: 'var(--fg-1)' }}>Lieferantenrechnung buchen</h2>
             <BillHead place={place} form={form} change={change} at={at} uid={doc.read.party_uid} />
-            <BillLines place={place} lines={form.lines} change={(lines) => change({ lines })} refusal={refusal} />
+            <BillLines place={place} billed={form.day} lines={form.lines} change={(lines) => change({ lines })} refusal={refusal} />
             <BillTaxes lines={form.lines} taxes={form.taxes} currency={form.currency} at={at}
               change={(taxes) => change({ taxes })} />
             {(shown && Number(shown.gross) < 0 || refusal?.field === 'reason' || form.reason) && (
@@ -185,13 +185,30 @@ function BillHead({ place, form, change, at, uid }: {
   );
 }
 
-const KIND_OPTIONS = Object.entries(BILL_KINDS).map(([value, label]) => ({ value, label }));
-const CODE_OPTIONS = CODES.map((c) => ({ value: c, label: PURCHASE_CODES[c] }));
+/** Was jede Art einer Position heisst – im Hover am Knopf. */
+const KIND_TIPS: Record<BillKind, string> = {
+  goods: 'Ware, die wir einkaufen und weiterverkaufen oder einbauen – sie bekommt einen Einstand.',
+  cost: 'Was uns direkt kostet und keine Ware ist: Fremdarbeit (Verzinken, Lasern), Material ohne Lager, Dienste.',
+  landed: 'Was es kostet, die Ware dieses Auftrags zu uns zu bringen: Fracht, Zoll, Transportversicherung – '
+    + 'wird auf die Ware verteilt (Einstand).',
+};
+const KIND_OPTIONS = (Object.keys(BILL_KINDS) as BillKind[])
+  .map((value) => ({ value, label: BILL_KINDS[value], tip: KIND_TIPS[value] }));
 
-function BillLines({ place, lines, change, refusal }: {
-  place: BillPlace; lines: LineDraft[]; change: (l: LineDraft[]) => void;
+/** Die Sätze am Tag der Rechnung (ohne Tag: heute) – nur die Anzeige «Normalsatz 8.1 %»; gerechnet wird am Server. */
+function codeOptions(billed: string) {
+  const on = billed || today();
+  const since = Object.keys(PURCHASE_RATES).filter((d) => d <= on).sort();
+  const rates: Partial<Record<string, string>> = since.length
+    ? PURCHASE_RATES[since[since.length - 1] as keyof typeof PURCHASE_RATES] : {};
+  return CODES.map((c) => ({ value: c, label: rates[c] ? `${PURCHASE_CODES[c]} ${rates[c]} %` : PURCHASE_CODES[c] }));
+}
+
+function BillLines({ place, billed, lines, change, refusal }: {
+  place: BillPlace; billed: string; lines: LineDraft[]; change: (l: LineDraft[]) => void;
   refusal: { field: string | null; msg: string } | null;
 }) {
+  const codes = codeOptions(billed);
   const set = (i: number, patch: Partial<LineDraft>) => change(lines.map((l, n) => (n === i ? { ...l, ...patch } : l)));
   const at = (i: number, f: string) => (refusal?.field === `lines.${i}.${f}` ? refusal.msg : null);
   return (
@@ -202,7 +219,7 @@ function BillLines({ place, lines, change, refusal }: {
                               borderTop: '1px solid var(--border-1)' }}>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             {place.order && <Segmented value={l.kind} onChange={(kind) => set(i, { kind })} options={KIND_OPTIONS} />}
-            <Segmented value={l.tax_code} onChange={(tax_code) => set(i, { tax_code })} options={CODE_OPTIONS} />
+            <Segmented value={l.tax_code} onChange={(tax_code) => set(i, { tax_code })} options={codes} />
             {lines.length > 1 && (
               <button type="button" className="erp-idbtn" aria-label="Position entfernen" data-tip="Position entfernen"
                 onClick={() => change(lines.filter((_, n) => n !== i))}><X size={14} /></button>
