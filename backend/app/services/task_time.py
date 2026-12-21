@@ -11,11 +11,11 @@ jede andere Person nur ihre eigenen Stunden.
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta
-from typing import Optional
+from typing import Iterable, Optional
 
 from sqlalchemy.orm import Session
 
-from ..core import clock
+from ..core import clock, reading
 from ..domain import steps as ds
 from ..domain import timekeeping as tk
 from ..models import TaskTake, UserProfile
@@ -50,6 +50,18 @@ def minutes(db: Session, person: UserProfile, start: Optional[date] = None, end:
     return {k: round(v) for k, v in raw.items() if round(v) > 0}
 
 
+def by_month(db: Session, person: UserProfile) -> dict[tuple[date, Optional[int]], float]:
+    """►► **Alle Minuten einer Person je Monat und Datensatz** – ein Durchlauf, je Lesedurchgang einmal: davon leben
+    Arbeitssatz und Kosten (``services/costing``). ◄◄"""
+    def read() -> dict[tuple[date, Optional[int]], float]:
+        out: dict[tuple[date, Optional[int]], float] = {}
+        for at, obj, n in ds.spans(_blocks(time_book.load(db, person), clock.utcnow()), _takes(db, person)):
+            key = (clock.local_day(at).replace(day=1), obj)
+            out[key] = out.get(key, 0.0) + n
+        return out
+    return reading.cached(("task-minutes", person.object_id), read)
+
+
 def month(db: Session, person: UserProfile, first: date) -> dict[Optional[int], int]:
     """Minuten je Datensatz in einem Monat (``first`` = der Erste)."""
     nxt = (first.replace(day=28) + timedelta(days=4)).replace(day=1)
@@ -61,12 +73,14 @@ def year(db: Session, person: UserProfile, y: int) -> dict[Optional[int], int]:
     return minutes(db, person, date(y, 1, 1), date(y + 1, 1, 1))
 
 
-def of_object(db: Session, object_id: int) -> dict[int, int]:
-    """►► **Minuten je Person an einem Datensatz** (``person_object_id`` → Minuten) – nur wer ihn je nahm. ◄◄"""
-    ids = {r[0] for r in db.query(TaskTake.person_object_id).filter(TaskTake.object_id == object_id).distinct()}
+def of_objects(db: Session, nrs: Iterable[int]) -> dict[int, int]:
+    """►► **Minuten je Person an diesen Datensätzen zusammen** (``person_object_id`` → Minuten) – nur wer einen davon
+    je nahm; am Auftrag mit jedem, der zu ihm gehört (R46). ◄◄"""
+    wanted = set(nrs)
+    ids = {r[0] for r in db.query(TaskTake.person_object_id).filter(TaskTake.object_id.in_(wanted)).distinct()}
     out: dict[int, int] = {}
     for person in db.query(UserProfile).filter(UserProfile.object_id.in_(ids)) if ids else []:
-        got = minutes(db, person).get(object_id, 0)
+        got = round(sum(n for (_, obj), n in by_month(db, person).items() if obj in wanted))
         if got:
             out[person.object_id] = got
     return out

@@ -3897,6 +3897,270 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/orders/{object_id}/dates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Dates
+         * @description Die Termine eines Auftrags, je Schritt höchstens einer.
+         */
+        get: operations["read_dates_api_v1_erp_orders__object_id__dates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/steps/{n}/date": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Date
+         * @description Den Termin eines offenen Schritts setzen, ändern oder (ohne Tag) entfernen – er ordnet nur, gesperrt wird nichts.
+         */
+        put: operations["set_date_api_v1_erp_orders__object_id__steps__n__date_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/week": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Week
+         * @description Die Woche: je Tag die geplanten Schritte mit Hinweisen, wer fehlt, was fertig sein soll.
+         */
+        get: operations["read_week_api_v1_erp_week_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/deadlines/{object_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Deadlines
+         * @description Die Fristen an einem Stück, einer Person oder einer Firma – aus den Dokumenten mit «gültig bis».
+         */
+        get: operations["read_deadlines_api_v1_erp_deadlines__object_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/deadlines/{object_id}/drop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Drop Deadline
+         * @description An eine Frist nicht mehr erinnern – mit Grund, nur für dieses «gültig bis».
+         */
+        post: operations["drop_deadline_api_v1_erp_deadlines__object_id__drop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pieces/{object_id}/next-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Next Check
+         * @description Was das Prüfintervall des Artikels als nächstes «gültig bis» vorschlägt.
+         */
+        get: operations["next_check_api_v1_erp_pieces__object_id__next_check_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pieces/{object_id}/inside": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Inside
+         * @description Was laut ERP noch in einem Gerät steckt – daraus wählt man beim Ausbau.
+         */
+        get: operations["read_inside_api_v1_erp_pieces__object_id__inside_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/costs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Costs
+         * @description Was ein Auftrag kostet und was bleibt – mit allen, die zu ihm gehören.
+         */
+        get: operations["read_costs_api_v1_erp_orders__object_id__costs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Result
+         * @description Das Jahr einer eigenen Gesellschaft: Umsatz, Kosten, was bleibt, und die Zeit ohne Auftrag.
+         */
+        get: operations["read_result_api_v1_erp_companies__object_id__result_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Register
+         * @description Das Verzeichnis der Anlagen einer eigenen Gesellschaft an einem Stichtag.
+         */
+        get: operations["read_register_api_v1_erp_companies__object_id__assets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pieces/{object_id}/asset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Asset
+         * @description Die Anlage an einem Betriebsmittel: Anschaffung, Buchwert, Abschreibung, Abgang.
+         */
+        get: operations["read_asset_api_v1_erp_pieces__object_id__asset_get"];
+        put?: never;
+        /**
+         * Enter Asset
+         * @description Eine Anschaffung oder Investition eintragen – mit `replaces` eine berichtigen.
+         */
+        post: operations["enter_asset_api_v1_erp_pieces__object_id__asset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pieces/{object_id}/asset/retire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retire Asset
+         * @description Den Abgang einer Anlage eintragen (verkauft, eingetauscht, verloren) – verschrottet geht sie von selbst ab.
+         */
+        post: operations["retire_asset_api_v1_erp_pieces__object_id__asset_retire_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pieces/{object_id}/asset/{row_id}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Void Asset
+         * @description Einen Eintrag einer Anlage entfernen – mit Grund.
+         */
+        post: operations["void_asset_api_v1_erp_pieces__object_id__asset__row_id__void_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/orders/{object_id}/finish": {
         parameters: {
             query?: never;
@@ -4189,7 +4453,7 @@ export interface paths {
         head?: never;
         /**
          * Update Order
-         * @description Titel, Termine oder «für die Firma · privat» eines Auftrags ändern – die Fassung bleibt (R24).
+         * @description Titel, Termine, «gehört zu» oder «für die Firma · privat» eines Auftrags ändern – die Fassung bleibt (R24).
          */
         patch: operations["update_order_api_v1_erp_orders__object_id__patch"];
         trace?: never;
@@ -5644,24 +5908,20 @@ export interface components {
             min_stock?: string | null;
             /** Check Months */
             check_months?: number | null;
+            /**
+             * Check Meter
+             * @description Prüfintervall am Zähler (Betriebsstunden, Kilometer).
+             */
+            check_meter?: number | null;
+            /** @description Die Vorlage für «Starten» an einer Frist. */
+            deadline_template?: components["schemas"]["NamedRef"] | null;
+            /**
+             * Deadline Lead Days
+             * @description Vorlauf einer Frist in Tagen; leer = 30.
+             */
+            deadline_lead_days?: number | null;
             /** Warranty Months */
             warranty_months?: number | null;
-            /**
-             * Activated
-             * @default false
-             */
-            activated: boolean;
-            /** Acquisition Value */
-            acquisition_value?: string | null;
-            /** Acquisition Date */
-            acquisition_date?: string | null;
-            /**
-             * Asset Problem
-             * @description Warum er nicht aktiviert sein kann (kein Betriebsmittel).
-             */
-            asset_problem?: string | null;
-            /** @description Der Beleg der Anschaffung (Dokument im Feld article.purchase). */
-            purchase?: components["schemas"]["NamedRef"] | null;
             /**
              * Created At
              * Format: date-time
@@ -5689,25 +5949,25 @@ export interface components {
              */
             check_months?: number | null;
             /**
+             * Check Meter
+             * @description Prüfintervall am Zähler (Betriebsstunden, Kilometer; 1–1'000'000) – mit den Monaten gilt das frühere; leer = keins.
+             */
+            check_meter?: number | null;
+            /**
+             * Deadline Template
+             * @description Objektnummer (9-stellig) der Vorlage, mit der «Starten» an einer Frist eines Stücks den Auftrag öffnet; leer = keine.
+             */
+            deadline_template?: number | null;
+            /**
+             * Deadline Lead Days
+             * @description Wie viele Tage vor «gültig bis» sich eine Frist an einem Stück meldet (0–365); leer = 30.
+             */
+            deadline_lead_days?: number | null;
+            /**
              * Warranty Months
              * @description Garantie in Monaten (1–240) – freiwillig, ZUSÄTZLICH zur gesetzlichen Gewährleistung (die gilt immer, domain/warranty); gerechnet ab Lieferung bzw. Abnahme. Leer = keine Garantie, nur die Gewährleistung.
              */
             warranty_months?: number | null;
-            /**
-             * Activated
-             * @description Aktiviert in der Buchhaltung (Anlagevermögen) – nur an einem Betriebsmittel.
-             */
-            activated?: boolean | null;
-            /**
-             * Acquisition Value
-             * @description Anschaffungswert in CHF (ab 0) – nur bei aktiviert.
-             */
-            acquisition_value?: number | string | null;
-            /**
-             * Acquisition Date
-             * @description Anschaffungsdatum (JJJJ-MM-TT).
-             */
-            acquisition_date?: string | null;
         };
         /**
          * ArticleVersionIn
@@ -5857,6 +6117,120 @@ export interface components {
              * @default true
              */
             production: boolean;
+        };
+        /**
+         * AssetIn
+         * @description Eine Anschaffung oder eine spätere Investition an einem Betriebsmittel.
+         */
+        AssetIn: {
+            /**
+             * Asset Class
+             * @description Die Klasse: machine (Maschine, Apparat, höchstens 15 %), trailer (Anhänger, höchstens 15 %), vehicle (Motorfahrzeug, höchstens 20 %), it (Büromaschine, Computer, Software, höchstens 20 %), measuring (Mess- und Prüfgerät, höchstens 20 %), tool (Werkzeug, Gerät, Gerüst, höchstens 22.5 %), furniture (Mobiliar, Einrichtung, höchstens 12.5 %), building (Gewerbebau (ohne Land), höchstens 4 %).
+             */
+            asset_class: string;
+            /**
+             * Day
+             * Format: date
+             * @description In Betrieb ab (JJJJ-MM-TT; der Monat zählt ganz) – mit `opening` der Stichtag, der Erste eines Monats.
+             */
+            day: string;
+            /**
+             * Value
+             * @description Der Anschaffungswert in Franken, netto; leer = der Einstand aus der Lieferantenrechnung des Stücks.
+             */
+            value?: string | null;
+            /**
+             * Rate
+             * @description Prozent vom Anschaffungswert im Jahr; leer = der höchste Satz der Klasse. Ein tieferer braucht einen Grund.
+             */
+            rate?: string | null;
+            /**
+             * Reason
+             * @description Der Grund für einen tieferen Satz.
+             */
+            reason?: string | null;
+            /**
+             * Opening
+             * @description Nur beim Anfangsbestand: der Buchwert am Stichtag aus der letzten Bilanz, in Franken.
+             */
+            opening?: string | null;
+            /**
+             * Replaces
+             * @description Der Eintrag, den dieser berichtigt; leer = ein neuer.
+             */
+            replaces?: number | null;
+        };
+        /**
+         * AssetOut
+         * @description Die Anlage an einem Stück. Nur der Admin.
+         */
+        AssetOut: {
+            /**
+             * Problem
+             * @description Warum dieses Stück keine Anlage sein kann.
+             */
+            problem?: string | null;
+            /**
+             * Proposal
+             * @description Der Einstand aus der Lieferantenrechnung.
+             */
+            proposal?: string | null;
+            /**
+             * Rows
+             * @description Anschaffung und Investitionen, die früheste zuerst.
+             */
+            rows: components["schemas"]["AssetRowOut"][];
+            /** Book Value */
+            book_value?: string | null;
+            /**
+             * Month
+             * @description Abschreibung in diesem Monat.
+             */
+            month?: string | null;
+            /**
+             * Until
+             * @description Der letzte Monat der Abschreibung.
+             */
+            until?: string | null;
+            /**
+             * End
+             * @description Der Tag des Abgangs.
+             */
+            end?: string | null;
+            /**
+             * Out
+             * @description Der Eintrag des Abgangs (leer, wenn verschrottet).
+             */
+            out?: number | null;
+            /** Proceeds */
+            proceeds?: string | null;
+            /**
+             * Result
+             * @description Gewinn oder Verlust beim Abgang.
+             */
+            result?: string | null;
+        };
+        /** AssetRowOut */
+        AssetRowOut: {
+            /** Id */
+            id: number;
+            /** Asset Class */
+            asset_class: string;
+            /** Word */
+            word: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Value */
+            value: string;
+            /** Rate */
+            rate: string;
+            /** Opening */
+            opening?: string | null;
+            /** Reason */
+            reason?: string | null;
         };
         /** Attachment */
         Attachment: {
@@ -7310,6 +7684,75 @@ export interface components {
             /** Vouchers */
             vouchers: components["schemas"]["ExpenseVoucherOut"][];
         };
+        /** CostLine */
+        CostLine: {
+            /** Word */
+            word: string;
+            /** Amount */
+            amount: string;
+        };
+        /**
+         * CostOut
+         * @description Was ein Auftrag kostet – mit allen, die zu ihm gehören; alles in Franken, netto. Nur der Admin.
+         */
+        CostOut: {
+            /** Price */
+            price: string;
+            /** Material */
+            material: string;
+            /**
+             * Outside
+             * @description Fremdleistungen.
+             */
+            outside: string;
+            /**
+             * Labour
+             * @description Stunden × Arbeitssatz.
+             */
+            labour: string;
+            /** Minutes */
+            minutes: number;
+            /**
+             * Left
+             * @description Was bleibt: Preis − Material − Fremdleistung − Arbeit.
+             */
+            left: string;
+            /**
+             * Per Hour
+             * @description Was je Stunde hereinkommt, bevor die Arbeit bezahlt ist.
+             */
+            per_hour?: string | null;
+            /**
+             * Rate
+             * @description Der Arbeitssatz je Stunde.
+             */
+            rate?: string | null;
+            /**
+             * Rate Months
+             * @description Aus wie vielen Monaten er gemessen ist.
+             */
+            rate_months: number;
+            /**
+             * Provisional
+             * @description Weniger als zwölf Monate?
+             */
+            provisional: boolean;
+            /**
+             * Final
+             * @description Abgeschlossen und verrechnet? Vorher ist es ein Zwischenstand.
+             */
+            final: boolean;
+            /**
+             * Orders
+             * @description Wie viele Aufträge darin stecken.
+             */
+            orders: number;
+            /**
+             * Gaps
+             * @description Was keinen Preis hat – es fehlt in den Kosten.
+             */
+            gaps: string[];
+        };
         /**
          * CreditIn
          * @description **Eine Gutschrift** zu genau einer gestellten Rechnung des Auftrags (R60).
@@ -7393,6 +7836,27 @@ export interface components {
              */
             currency: "CHF" | "EUR";
         };
+        /**
+         * DateIn
+         * @description Der Termin eines Schritts – ohne `day` wird er entfernt.
+         */
+        DateIn: {
+            /**
+             * Day
+             * @description Der Tag, an dem der Schritt geplant ist (JJJJ-MM-TT); leer = kein Termin.
+             */
+            day?: string | null;
+            /**
+             * Until
+             * @description Der letzte Tag, wenn es mehrere sind (höchstens 60 Tage); leer = nur `day`.
+             */
+            until?: string | null;
+            /**
+             * People
+             * @description Objektnummern der Personen (Personal), die dafür vorgesehen sind; leer = noch niemand. Nehmen kann die Aufgabe trotzdem jeder, der sie kann.
+             */
+            people?: number[];
+        };
         /** DayOut */
         DayOut: {
             /**
@@ -7456,6 +7920,50 @@ export interface components {
              */
             stamps: components["schemas"]["StampOut"][];
             absence?: components["schemas"]["AbsenceOut"] | null;
+        };
+        /**
+         * DeadlineOut
+         * @description Eine Frist: ein Dokument mit «gültig bis» an einem Stück, einer Person oder einer Firma.
+         */
+        DeadlineOut: {
+            /**
+             * Document
+             * @description Die Objektnummer des Dokuments.
+             */
+            document: number;
+            /** Name */
+            name?: string | null;
+            /** Art */
+            art: string;
+            /**
+             * Until
+             * Format: date
+             * @description Gültig bis.
+             */
+            until: string;
+            /**
+             * Since
+             * Format: date
+             * @description Ab wann sie eine Aufgabe ist.
+             */
+            since: string;
+            /**
+             * State
+             * @description later (noch Zeit), due (fällig), over (abgelaufen), running (ein Auftrag läuft dafür), dropped (nicht mehr erinnern), ended (das Stück gibt es nicht mehr).
+             */
+            state: string;
+            /**
+             * Order
+             * @description Der laufende Auftrag dafür.
+             */
+            order?: number | null;
+            /**
+             * Template
+             * @description Die Vorlage für «Starten» (am Artikel).
+             */
+            template?: number | null;
+            /** Template Name */
+            template_name?: string | null;
         };
         /** DeathPayOut */
         DeathPayOut: {
@@ -7772,6 +8280,19 @@ export interface components {
              * @default
              */
             url: string;
+        };
+        /** DropDeadlineIn */
+        DropDeadlineIn: {
+            /**
+             * Document
+             * @description Die Objektnummer des Dokuments, an das nicht mehr erinnert wird.
+             */
+            document: number;
+            /**
+             * Reason
+             * @description Der Grund.
+             */
+            reason: string;
         };
         /**
          * DropIn
@@ -8987,6 +9508,30 @@ export interface components {
              * @description Die Ids der Entnahmen (``material[].id``).
              */
             uses: number[];
+        };
+        /**
+         * InsideOut
+         * @description Was laut ERP noch in einem Gerät steckt – wählbar beim Ausbau.
+         */
+        InsideOut: {
+            /**
+             * Use
+             * @description Die Entnahme – so in `removals[].use` eines Auftrags.
+             */
+            use: number;
+            piece: components["schemas"]["NamedRef"];
+            /**
+             * Quantity
+             * @description Wie viel noch darin steckt.
+             */
+            quantity: string;
+            /** Unit */
+            unit: string;
+            /**
+             * Whole
+             * @description Steckt das ganze Stück darin? Dann kommt es mit seiner Nummer zurück.
+             */
+            whole: boolean;
         };
         /**
          * InvoiceIn
@@ -10482,6 +11027,34 @@ export interface components {
             history: components["schemas"]["ConsentRow"][];
         };
         /**
+         * NextCheckOut
+         * @description Der Vorschlag für das nächste «gültig bis» eines Stücks.
+         */
+        NextCheckOut: {
+            /**
+             * Until
+             * @description Der Vorschlag; leer = kein Prüfintervall am Artikel.
+             */
+            until?: string | null;
+            /**
+             * By
+             * @description months (Monate) oder meter (Zählerstand).
+             */
+            by?: string | null;
+            /**
+             * At Meter
+             * @description Oder bei diesem Zählerstand.
+             */
+            at_meter?: string | null;
+            /**
+             * Meter
+             * @description Der letzte Zählerstand.
+             */
+            meter?: string | null;
+            /** Meter Day */
+            meter_day?: string | null;
+        };
+        /**
          * NextReminderOut
          * @description Die nächste Mahnstufe einer Rechnung und ab wann.
          */
@@ -10989,6 +11562,21 @@ export interface components {
              * @description Wie viele neue Stücke (1–500) – nur mit «Neue Stücke» am Start der Vorlage (dort Pflicht).
              */
             count?: number | null;
+            /**
+             * Device
+             * @description Objektnummer (9-stellig) des Stücks (Gerät), aus dem ausgebaut wird – nur, wenn die Vorlage mit «Aus einem Stück» beginnt (dort Pflicht).
+             */
+            device?: number | null;
+            /**
+             * Removals
+             * @description Was aus dem Gerät kommt (1–50 Teile) – nur mit «Aus einem Stück» am Start der Vorlage (dort Pflicht).
+             */
+            removals?: components["schemas"]["RemovalIn"][] | null;
+            /**
+             * Deadline
+             * @description Objektnummer (9-stellig) des Dokuments, dessen Frist («gültig bis») dieser Auftrag erledigt – solange er läuft, ruht sie; leer = keine.
+             */
+            deadline?: number | null;
         };
         /**
          * OrderOut
@@ -11057,6 +11645,21 @@ export interface components {
             /** @description Der Auftrag, zu dem er gehört. */
             belongs_to?: components["schemas"]["NamedRef"] | null;
             /**
+             * Parts
+             * @description Die Aufträge, die zu diesem gehören (in der Liste immer leer).
+             */
+            parts?: components["schemas"]["SubOrderOut"][];
+            /** @description Das Dokument, dessen Frist dieser Auftrag erledigt (in der Liste immer leer). */
+            deadline?: components["schemas"]["NamedRef"] | null;
+            /** @description Das Gerät, aus dem ausgebaut wurde (in der Liste immer leer). */
+            device?: components["schemas"]["NamedRef"] | null;
+            /**
+             * Closed
+             * @description Abgeschlossen oder storniert (in der Liste immer false).
+             * @default false
+             */
+            closed: boolean;
+            /**
              * Created At
              * Format: date-time
              * @description Wann angelegt (= freigegeben, UTC).
@@ -11093,6 +11696,11 @@ export interface components {
              * @description Bestellt die Person für ihre Firma (true) oder privat (false)? Nur mit Firma wählbar; änderbar, solange kein Papier (Offerte, Rechnung, Quittung) freigegeben ist.
              */
             business?: boolean | null;
+            /**
+             * Belongs To
+             * @description Objektnummer (9-stellig) des Auftrags, zu dem dieser gehört – jederzeit änderbar, nie im Kreis; null = keiner.
+             */
+            belongs_to?: number | null;
         };
         /** OrderStepOut */
         OrderStepOut: {
@@ -11765,7 +12373,7 @@ export interface components {
             lot?: string | null;
             /**
              * Origin
-             * @description supplier = Vom Lieferanten, customer = Vom Kunden, found = Gefunden, made = Im Auftrag entstanden, split = Abgeteilt
+             * @description supplier = Vom Lieferanten, customer = Vom Kunden, found = Gefunden, made = Im Auftrag entstanden, split = Abgeteilt, removed = Ausgebaut
              */
             origin: string;
             /**
@@ -11819,7 +12427,7 @@ export interface components {
             lot?: string | null;
             /**
              * Origin
-             * @description supplier = Vom Lieferanten, customer = Vom Kunden, found = Gefunden, made = Im Auftrag entstanden, split = Abgeteilt
+             * @description supplier = Vom Lieferanten, customer = Vom Kunden, found = Gefunden, made = Im Auftrag entstanden, split = Abgeteilt, removed = Ausgebaut
              */
             origin: string;
             /**
@@ -11945,6 +12553,18 @@ export interface components {
              * @default []
              */
             lot_inside: components["schemas"]["LinkOut"][];
+            /**
+             * Removed
+             * @description Ausgebaut (E14): was aus diesem Stück herauskam.
+             * @default []
+             */
+            removed: components["schemas"]["LinkOut"][];
+            /**
+             * Removed From
+             * @description Ausgebaut aus (E14): das Gerät, aus dem es kam.
+             * @default []
+             */
+            removed_from: components["schemas"]["LinkOut"][];
         };
         /**
          * PieceRow
@@ -11974,7 +12594,7 @@ export interface components {
             lot?: string | null;
             /**
              * Origin
-             * @description supplier = Vom Lieferanten, customer = Vom Kunden, found = Gefunden, made = Im Auftrag entstanden, split = Abgeteilt
+             * @description supplier = Vom Lieferanten, customer = Vom Kunden, found = Gefunden, made = Im Auftrag entstanden, split = Abgeteilt, removed = Ausgebaut
              */
             origin: string;
             /**
@@ -12796,6 +13416,43 @@ export interface components {
             chf?: string | null;
         };
         /**
+         * RegisterOut
+         * @description Das Verzeichnis der Anlagen an einem Stichtag. Nur der Admin.
+         */
+        RegisterOut: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Rows */
+            rows: components["schemas"]["RegisterRow"][];
+            /** Cost */
+            cost: string;
+            /** Book Value */
+            book_value: string;
+        };
+        /** RegisterRow */
+        RegisterRow: {
+            /** Piece */
+            piece: number;
+            /** Name */
+            name: string;
+            /** Word */
+            word: string;
+            /**
+             * Since
+             * Format: date
+             */
+            since: string;
+            /** Cost */
+            cost: string;
+            /** Depreciated */
+            depreciated: string;
+            /** Book Value */
+            book_value: string;
+        };
+        /**
          * RegistrationOut
          * @description Eine offene Anmeldung – EO (Militär, Vaterschaft), Suva (Unfall) oder Quellensteuer (Beginn
          *     der Pflicht, fällig nach 8 Tagen), nur für den Admin.
@@ -12975,6 +13632,32 @@ export interface components {
             /** Document Object Id */
             document_object_id?: number | null;
         };
+        /**
+         * RemovalIn
+         * @description Ein Teil, das aus dem Gerät kommt – eine Entnahme (`use`) oder ein nie erfasstes Teil (`article`).
+         */
+        RemovalIn: {
+            /**
+             * Use
+             * @description Die Entnahme, die laut ERP im Gerät steckt (`use` aus GET /erp/pieces/{nr}/inside) – oder leer, dann `article`.
+             */
+            use?: number | null;
+            /**
+             * Article
+             * @description Objektnummer (9-stellig) des Artikels eines Teils, das nie erfasst wurde (älteres Gerät) – statt `use`.
+             */
+            article?: number | null;
+            /**
+             * Quantity
+             * @description Wie viel herauskommt, in der Einheit des Artikels; leer = alles, was drinsteckt (bei `article`: 1).
+             */
+            quantity?: number | string | null;
+            /**
+             * Count
+             * @description Wie viele Stücke (1–50) – nur bei `article`; leer = 1.
+             */
+            count?: number | null;
+        };
         /** RequirementOut */
         RequirementOut: {
             /** Key */
@@ -12991,6 +13674,88 @@ export interface components {
             part?: string | null;
             /** Field */
             field: string;
+        };
+        /**
+         * ResultOut
+         * @description Das Jahr der Firma in Franken, netto – ohne Veränderung des Lagers, Zinsen und Steuern. Nur der Admin.
+         */
+        ResultOut: {
+            /** Year */
+            year: number;
+            /** Revenue */
+            revenue: string;
+            /**
+             * Purchases
+             * @description Einkauf für Aufträge.
+             */
+            purchases: string;
+            /**
+             * Wages
+             * @description Lohn mit den Beiträgen der Firma und Spesen.
+             */
+            wages: string;
+            /**
+             * Wage Months
+             * @description Wie viele Monate abgerechnet sind.
+             */
+            wage_months: number;
+            /**
+             * Kinds
+             * @description Je Kostenart, ohne Anschaffungen.
+             */
+            kinds: components["schemas"]["CostLine"][];
+            /** Depreciation */
+            depreciation: string;
+            /**
+             * Retired
+             * @description Buchwert abgegangener Anlagen (der Erlös steht im Umsatz).
+             */
+            retired: string;
+            /**
+             * Bought Assets
+             * @description Anschaffungen – zählen nur über die Abschreibung.
+             */
+            bought_assets: string;
+            /** Result */
+            result: string;
+            /**
+             * Minutes Orders
+             * @description Gestempelte Minuten an Aufträgen.
+             */
+            minutes_orders: number;
+            /**
+             * Minutes Other
+             * @description Gestempelte Minuten ohne Auftrag.
+             */
+            minutes_other: number;
+            /** Rate */
+            rate?: string | null;
+            /** Rate Months */
+            rate_months: number;
+            /** Provisional */
+            provisional: boolean;
+        };
+        /**
+         * RetireIn
+         * @description Der Abgang einer Anlage.
+         */
+        RetireIn: {
+            /**
+             * Day
+             * Format: date
+             * @description Der Tag des Abgangs (JJJJ-MM-TT) – in diesem Monat wird nicht mehr abgeschrieben.
+             */
+            day: string;
+            /**
+             * Proceeds
+             * @description Der Nettoerlös in Franken; 0, wenn nichts hereinkam.
+             */
+            proceeds: string;
+            /**
+             * Replaces
+             * @description Der Abgang, den dieser berichtigt; leer = ein neuer.
+             */
+            replaces?: number | null;
         };
         /**
          * ReverseIn
@@ -13621,6 +14386,30 @@ export interface components {
              */
             missing_out: boolean;
         };
+        /** StepDateOut */
+        StepDateOut: {
+            /**
+             * Step
+             * @description Die Nummer des Schritts (ab 1).
+             */
+            step: number;
+            /**
+             * Day
+             * Format: date
+             * @description Der Tag.
+             */
+            day: string;
+            /**
+             * Until
+             * @description Der letzte Tag.
+             */
+            until?: string | null;
+            /**
+             * People
+             * @description Wer vorgesehen ist.
+             */
+            people?: components["schemas"]["NamedRef"][];
+        };
         /**
          * StepIn
          * @description Den STEP-Abzug eines Teils aus Onshape holen.
@@ -13779,6 +14568,42 @@ export interface components {
              * @description Wie viele Abschnitte (je 5 Minuten, ab 0 gezählt) es gab.
              */
             segments: number;
+        };
+        /**
+         * SubOrderOut
+         * @description Ein Auftrag, der zu diesem gehört – wie weit er ist.
+         */
+        SubOrderOut: {
+            /**
+             * Object Id
+             * @description Objektnummer (9-stellig) des Auftrags.
+             */
+            object_id: number;
+            /**
+             * Title
+             * @description Der Titel.
+             */
+            title?: string | null;
+            /**
+             * Done
+             * @description Erledigte Schritte (über alle Stücke).
+             */
+            done: number;
+            /**
+             * Total
+             * @description Alle Schritte (über alle Stücke); 0 = ohne Schritte.
+             */
+            total: number;
+            /**
+             * Closed
+             * @description Abgeschlossen (oder storniert).
+             */
+            closed: boolean;
+            /**
+             * Due
+             * @description Fertig bis.
+             */
+            due?: string | null;
         };
         /**
          * SwipeIn
@@ -14597,7 +15422,7 @@ export interface components {
         VersionIn: {
             /**
              * Content
-             * @description Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück, new = Neue Stücke, existing = Vorhandene Stücke; Vorgabe none – new: neue Stücke eines Artikels entstehen beim Anlegen des Auftrags, existing: vorhandene werden im Auftrag gegriffen), billing (none = Keine Rechnung, at_end = Rechnung am Schluss, offer = Offerte → Schlussrechnung, deposit = Offerte → Anzahlung → Schlussrechnung; die Verrechnung – Pflichtwahl ohne Vorbelegung, fehlt sie, lässt sich die Fassung nicht freigeben; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der bezahlten Anzahlung; bei none gibt es keine Rechnung), deposit_percent (ganze Zahl 1–100, der Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen; vorbelegt in der Offerte), steps (die Schritte der Reihe nach, je Schritt what = Titel bis 120 Zeichen, text = Anleitung bis 4000 Zeichen, who = Liste von Fähigkeiten (Büro, Lager, Bauen, Schweissen, Elektrik, Konstruieren, Kranprüfung), where (here = Bei uns, customer = Beim Kunden, away = Auswärts), sometimes (false = immer, true = manchmal – Pflichtwahl ohne Vorbelegung), documents = Liste von Objektnummern von Dokumenten (Unterlagen, höchstens 20), checks = die Prüfpunkte (höchstens 20), je ask = Frage bis 120 Zeichen, form (yesno = Ja/Nein, number = Zahl, text = Text, photo = Foto, signature = Unterschrift), das Soll freiwillig (ohne Soll nur festhalten): bei yesno expect (true = Ja ist gut, false = Nein ist gut), bei number nominal mit minus und plus (Toleranz ≥ 0, als Text «12.5») und unit (Pflicht bei number), by (doer = wer es macht, other = jemand anderes – Pflichtwahl), photo_ok (nur bei other: am Foto prüfen erlaubt, Vorgabe false = nur vor Ort), if_bad (nur mit Soll, Pflicht: rework = nacharbeiten mit rework_max 1–9, block = sperren), sample (nur yesno und number: so viele Werte an einem Los, 1–50, Vorgabe 1), uses = Womit (höchstens 20), je article = Objektnummer eines Artikels und quantity = Menge je Stück in der Einheit des Artikels als Text («0.4») – Pflicht bei Material, weglassen bei einem Betriebsmittel (es wird belegt, nie verbraucht); höchstens 50 Schritte), finish = der Schluss: good (stock = Ins Lager, customer = Zum Kunden; Pflichtwahl ohne Vorbelegung, wenn der Start Stücke hat), papers = Liste aus protocol = Prüfprotokoll, conformity = Konformitätserklärung (freiwillig; der Lieferschein gehört zu customer); ein Prüfpunkt Ja/Nein kann paper_if tragen (true/false: fällt die Antwort so aus, verlangt der Schluss die Konformitätserklärung). Beispiel: {"start": {"pieces": "new"}, "billing": "at_end", "steps": [{"what": "Schweissen", "text": "", "who": ["Schweissen"], "where": "here", "sometimes": false, "documents": [], "checks": [{"ask": "Naht i. O.?", "form": "yesno", "expect": true, "by": "other", "photo_ok": false, "if_bad": "rework", "rework_max": 2}], "uses": [{"article": 100000123, "quantity": "0.4"}]}]}.
+             * @description Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück, new = Neue Stücke, existing = Vorhandene Stücke, from = Aus einem Stück; Vorgabe none – new: neue Stücke eines Artikels entstehen beim Anlegen des Auftrags, existing: vorhandene werden im Auftrag gegriffen, from: der Auftrag nennt beim Anlegen das Gerät und was daraus ausgebaut wird), billing (none = Keine Rechnung, at_end = Rechnung am Schluss, offer = Offerte → Schlussrechnung, deposit = Offerte → Anzahlung → Schlussrechnung; die Verrechnung – Pflichtwahl ohne Vorbelegung, fehlt sie, lässt sich die Fassung nicht freigeben; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der bezahlten Anzahlung; bei none gibt es keine Rechnung), deposit_percent (ganze Zahl 1–100, der Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen; vorbelegt in der Offerte), steps (die Schritte der Reihe nach, je Schritt what = Titel bis 120 Zeichen, text = Anleitung bis 4000 Zeichen, who = Liste von Fähigkeiten (Büro, Lager, Bauen, Schweissen, Elektrik, Konstruieren, Kranprüfung), where (here = Bei uns, customer = Beim Kunden, away = Auswärts), sometimes (false = immer, true = manchmal – Pflichtwahl ohne Vorbelegung), documents = Liste von Objektnummern von Dokumenten (Unterlagen, höchstens 20), checks = die Prüfpunkte (höchstens 20), je ask = Frage bis 120 Zeichen, form (yesno = Ja/Nein, number = Zahl, text = Text, photo = Foto, signature = Unterschrift), das Soll freiwillig (ohne Soll nur festhalten): bei yesno expect (true = Ja ist gut, false = Nein ist gut), bei number nominal mit minus und plus (Toleranz ≥ 0, als Text «12.5») und unit (Pflicht bei number), by (doer = wer es macht, other = jemand anderes – Pflichtwahl), photo_ok (nur bei other: am Foto prüfen erlaubt, Vorgabe false = nur vor Ort), if_bad (nur mit Soll, Pflicht: rework = nacharbeiten mit rework_max 1–9, block = sperren), sample (nur yesno und number: so viele Werte an einem Los, 1–50, Vorgabe 1), uses = Womit (höchstens 20), je article = Objektnummer eines Artikels und quantity = Menge je Stück in der Einheit des Artikels als Text («0.4») – Pflicht bei Material, weglassen bei einem Betriebsmittel (es wird belegt, nie verbraucht); höchstens 50 Schritte), finish = der Schluss: good (stock = Ins Lager, customer = Zum Kunden; Pflichtwahl ohne Vorbelegung, wenn der Start Stücke hat), papers = Liste aus protocol = Prüfprotokoll, conformity = Konformitätserklärung (freiwillig; der Lieferschein gehört zu customer); ein Prüfpunkt Ja/Nein kann paper_if tragen (true/false: fällt die Antwort so aus, verlangt der Schluss die Konformitätserklärung), ein Prüfpunkt number kann meter tragen (true: er ist der Zählerstand des Stücks, etwa Betriebsstunden – daraus kommt der Vorschlag für die nächste Prüfung). Beispiel: {"start": {"pieces": "new"}, "billing": "at_end", "steps": [{"what": "Schweissen", "text": "", "who": ["Schweissen"], "where": "here", "sometimes": false, "documents": [], "checks": [{"ask": "Naht i. O.?", "form": "yesno", "expect": true, "by": "other", "photo_ok": false, "if_bad": "rework", "rework_max": 2}], "uses": [{"article": 100000123, "quantity": "0.4"}]}]}.
              */
             content: {
                 [key: string]: unknown;
@@ -14708,16 +15533,85 @@ export interface components {
              */
             viewers: number[] | null;
         };
-        /**
-         * VoidIn
-         * @description Eine Zeile von Hand zurücknehmen (append-only: eine Gegenzeile).
-         */
-        VoidIn: {
+        /** WeekDay */
+        WeekDay: {
             /**
-             * Reason
-             * @description Warum die Zeile falsch war.
+             * Day
+             * Format: date
              */
-            reason: string;
+            day: string;
+            /** Items */
+            items: components["schemas"]["WeekItem"][];
+            /**
+             * Absent
+             * @description Wer fehlt – nie, warum.
+             */
+            absent: string[];
+            /**
+             * Due
+             * @description Aufträge, die an diesem Tag fertig sein sollen.
+             */
+            due: components["schemas"]["NamedRef"][];
+        };
+        /** WeekItem */
+        WeekItem: {
+            /**
+             * Order
+             * @description Die Objektnummer des Auftrags.
+             */
+            order: number;
+            /**
+             * Name
+             * @description Der Name des Auftrags.
+             */
+            name: string;
+            /**
+             * Step
+             * @description Die Nummer des Schritts.
+             */
+            step: number;
+            /**
+             * What
+             * @description Was zu tun ist.
+             */
+            what: string;
+            /**
+             * Who
+             * @description Die Fähigkeiten, von denen eine genügt.
+             */
+            who: string[];
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Until */
+            until?: string | null;
+            /**
+             * Done
+             * @description Ist der Schritt erledigt?
+             */
+            done: boolean;
+            /**
+             * People
+             * @description Wer vorgesehen ist; leer = noch niemand.
+             */
+            people: components["schemas"]["NamedRef"][];
+            /**
+             * Warnings
+             * @description Was nicht aufgeht – nur ein Hinweis, gesperrt wird nichts.
+             */
+            warnings: string[];
+        };
+        /** WeekOut */
+        WeekOut: {
+            /**
+             * Monday
+             * Format: date
+             */
+            monday: string;
+            /** Days */
+            days: components["schemas"]["WeekDay"][];
         };
         /**
          * WriteOffIn
@@ -14878,6 +15772,17 @@ export interface components {
             piece: number;
         };
         /**
+         * VoidIn
+         * @description Eine Zeile von Hand zurücknehmen (append-only: eine Gegenzeile).
+         */
+        app__schemas__payroll__VoidIn: {
+            /**
+             * Reason
+             * @description Warum die Zeile falsch war.
+             */
+            reason: string;
+        };
+        /**
          * PieceIn
          * @description Stücke entstehen lassen – am Artikel (Eingang vom Lieferanten, vom Kunden, gefunden).
          */
@@ -14939,6 +15844,14 @@ export interface components {
              * @description Bei «gefunden» Pflicht, z. B. «Anfangsbestand».
              */
             reason?: string | null;
+        };
+        /** VoidIn */
+        app__schemas__planning__VoidIn: {
+            /**
+             * Reason
+             * @description Der Grund.
+             */
+            reason: string;
         };
         /**
          * TemplateIn
@@ -18942,7 +19855,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["VoidIn"];
+                "application/json": components["schemas"]["app__schemas__payroll__VoidIn"];
             };
         };
         responses: {
@@ -21523,6 +22436,472 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrderHoursOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_dates_api_v1_erp_orders__object_id__dates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepDateOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_date_api_v1_erp_orders__object_id__steps__n__date_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepDateOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_week_api_v1_erp_week_get: {
+        parameters: {
+            query?: {
+                /** @description Ein Tag der Woche; leer = heute. */
+                day?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeekOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_deadlines_api_v1_erp_deadlines__object_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeadlineOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    drop_deadline_api_v1_erp_deadlines__object_id__drop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DropDeadlineIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeadlineOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    next_check_api_v1_erp_pieces__object_id__next_check_get: {
+        parameters: {
+            query?: {
+                /** @description Geprüft am; leer = heute. */
+                day?: string | null;
+            };
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NextCheckOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_inside_api_v1_erp_pieces__object_id__inside_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InsideOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_costs_api_v1_erp_orders__object_id__costs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CostOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_result_api_v1_erp_companies__object_id__result_get: {
+        parameters: {
+            query?: {
+                /** @description Das Jahr; leer = dieses. */
+                year?: number | null;
+            };
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_register_api_v1_erp_companies__object_id__assets_get: {
+        parameters: {
+            query?: {
+                /** @description Der Stichtag; leer = heute. */
+                day?: string | null;
+            };
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_asset_api_v1_erp_pieces__object_id__asset_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enter_asset_api_v1_erp_pieces__object_id__asset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retire_asset_api_v1_erp_pieces__object_id__asset_retire_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RetireIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    void_asset_api_v1_erp_pieces__object_id__asset__row_id__void_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                row_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__schemas__planning__VoidIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetOut"];
                 };
             };
             /** @description Validation Error */

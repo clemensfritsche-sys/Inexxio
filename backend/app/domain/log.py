@@ -43,6 +43,8 @@ SECRET_BY_TABLE: dict[str, tuple[str, ...]] = {
     "wage_slips": ("slip", "checksum"),
     "pay_lines": ("amount", "reason"),
     "pay_akontos": ("amount",),
+    # E14: Kosten sieht nur der Admin.
+    "piece_assets": ("value", "opening"), "asset_bookings": ("depreciation", "retired"),
     # Alles, was nicht reine Zeiterfassung ist (Wochenstunden, Tage, Ferien, Gesellschaft).
     "time_contracts": _payroll.CONTRACT_COLUMNS,
 }
@@ -73,7 +75,9 @@ APPEND_ONLY = ("time_entries", "time_contracts", "staff_facts", "pay_rates", "wa
                # Neubau E12: was ein «erledigt» genommen hat – Material verbraucht, Betriebsmittel belegt (R11, R18)
                "step_uses",
                # Neubau E13: der Schluss je Stück (R41) – Zurücknehmen ist eine neue Zeile
-               "order_finishes")
+               "order_finishes",
+               # Neubau E14: der Termin eines Schritts (R52) und der Ausbau (W15)
+               "step_dates", "piece_removals", "piece_assets", "asset_bookings")
 
 
 def append_only_sql() -> str:
@@ -177,6 +181,10 @@ OBJECT: dict[str, str | None] = {
     "order_deviations": "SELECT object_id FROM orders WHERE id = ($1->>'order_id')::bigint",
     "step_uses": "SELECT object_id FROM orders WHERE id = ($1->>'order_id')::bigint",
     "order_finishes": "SELECT object_id FROM orders WHERE id = ($1->>'order_id')::bigint",
+    "step_dates": "SELECT object_id FROM orders WHERE id = ($1->>'order_id')::bigint",
+    "piece_assets": "SELECT object_id FROM pieces WHERE id = ($1->>'piece_id')::bigint",
+    "asset_bookings": "SELECT object_id FROM pieces WHERE id = ($1->>'piece_id')::bigint",
+    "piece_removals": "SELECT object_id FROM pieces WHERE id = ($1->>'carrier_id')::bigint",
     "voucher_line_pieces": "SELECT object_id FROM pieces WHERE id = ($1->>'piece_id')::bigint",
     # Der Beleg hängt an seinem Ort: am Auftrag, sonst an der Gesellschaft (R58).
     "vouchers": ("SELECT COALESCE((SELECT object_id FROM orders WHERE id = ($1->>'order_id')::bigint), "
@@ -270,6 +278,8 @@ TABLE_WORDS: dict[str, str] = {
     "order_deviations": "Abweichung",
     "step_uses": "Entnahme",
     "order_finishes": "Schluss",
+    "step_dates": "Termin",
+    "piece_removals": "Ausbau", "piece_assets": "Anlage", "asset_bookings": "Abschreibung",
     "voucher_line_pieces": "Stück an einer Position",
     "vouchers": "Beleg",
     "voucher_lines": "Position",

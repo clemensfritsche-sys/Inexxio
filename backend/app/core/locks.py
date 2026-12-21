@@ -32,6 +32,8 @@ JOURNAL = 5055          # Journal einer Gesellschaft: die nächste Journalnummer
 VERSION = 5056          # eine Sache bekommt ihre nächste Fassung (``services/versions``)
 PIECE = 5057            # die Stücke eines Artikels: Eingang gegen die Belegzeile, Ort ohne Zyklus (``services/pieces``)
 STEP = 5058             # die Schritte eines Auftrags: erledigen, «nicht nötig», zurücknehmen der Reihe nach (``services/steps``)
+REMOVAL = 5059          # der Ausbau aus einem Gerät: was noch darin steckt (``services/removals``)
+BELONGS = 5060          # «gehört zu» zwischen Aufträgen, ohne Kreis (``services/orders``)
 # ─── Einzelne Schlüssel (ein Schlüssel; überschneiden sich nie mit den Räumen) ─────────
 STARTUP = 778_899_001   # der Start (``main``): Trigger einer nach dem anderen
 SEAL = 778_899_003      # das Siegel des Logs (im SQL von ``domain/log``)

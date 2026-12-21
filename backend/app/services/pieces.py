@@ -104,24 +104,48 @@ def taken(db: Session, piece_ids: Iterable[int]) -> dict[int, Decimal]:
         "SELECT u.piece_id, u.quantity AS q FROM step_uses u WHERE u.piece_id = ANY(:ids) AND u.quantity IS NOT NULL "
         "AND NOT EXISTS (SELECT 1 FROM step_facts f WHERE f.undoes_id = u.fact_id) "
         # E13: was abgeteilt wurde (Verkauf ab Lager), ist ebenso weg.
-        "UNION ALL SELECT c.parent_id, c.content FROM pieces c WHERE c.parent_id = ANY(:ids)) t GROUP BY piece_id"),
+        "UNION ALL SELECT c.parent_id, c.content FROM pieces c WHERE c.parent_id = ANY(:ids) "
+        # E14: ein ganz verbautes Stück, das wieder ausgebaut ist, ist mit seiner Nummer zurück.
+        "UNION ALL SELECT r.piece_id, -r.quantity FROM piece_removals r WHERE r.piece_id = ANY(:ids) AND r.returned"
+        ") t GROUP BY piece_id"),
         {"ids": ids}).all()
     return {p: Decimal(q) for p, q in rows}
 
 
+def _removed(db: Session, ids: list[int]) -> dict[int, tuple[Any, str]]:
+    """Je ausgebautes Stück (E14), wem es seither gehört – dem, dem das Gerät gehört: (wann, ``us`` · ``party``)."""
+    rows = db.execute(text("SELECT DISTINCT ON (piece_id) piece_id, created_at, ours FROM piece_removals "
+                           "WHERE piece_id = ANY(:ids) ORDER BY piece_id, id DESC"), {"ids": ids}).all()
+    return {p: (at, "us" if ours else "party") for p, at, ours in rows}
+
+
 def sold(db: Session, piece_ids: Iterable[int]) -> dict[int, str]:
-    """►► **R15 aus dem Beleg** (E13): je Stück die Eigentumswahl des jüngsten nicht stornierten Belegs, auf dessen
-    Position es steht (``party`` · ``us``) – eine Abfrage für alle. ◄◄"""
+    """►► **R15 aus den Tatsachen** (E13, E14): je Stück das jüngere von beiden – die Eigentumswahl des jüngsten nicht
+    stornierten Belegs, auf dessen Position es steht, oder sein Ausbau (es folgt dem Gerät) – ``party`` · ``us``. ◄◄"""
     ids = list(set(piece_ids))
     if not ids:
         return {}
     rows = db.execute(text(
-        "SELECT DISTINCT ON (p.piece_id) p.piece_id, v.ownership FROM voucher_line_pieces p "
+        "SELECT DISTINCT ON (p.piece_id) p.piece_id, v.ownership, p.created_at FROM voucher_line_pieces p "
         "JOIN voucher_lines l ON l.id = p.line_id AND l.is_active JOIN vouchers v ON v.id = l.voucher_id "
         "WHERE p.piece_id = ANY(:ids) AND p.is_active AND v.ownership IS NOT NULL "
         "AND NOT EXISTS (SELECT 1 FROM cancellations c WHERE c.voucher_id = v.id) "
         "ORDER BY p.piece_id, p.id DESC"), {"ids": ids}).all()
-    return {p: o for p, o in rows}
+    gone = _removed(db, ids)
+    out = {p: owner for p, (_, owner) in gone.items()}
+    for p, owner, at in rows:
+        if p not in gone or at >= gone[p][0]:
+            out[p] = owner
+    return out
+
+
+def ours(db: Session, pieces: Iterable[Piece], *, sale: bool = False) -> dict[int, bool]:
+    """►► **Gehört es uns – ohne den Verkauf** (Herkunft, nach einem Ausbau das Gerät): darüber laufen Schluss,
+    Verrechnung und Garantie. Mit ``sale`` zählt auch der Beleg (R15). ◄◄"""
+    rows = list(pieces)
+    ids = [p.id for p in rows]
+    owner = sold(db, ids) if sale else {p: o for p, (_, o) in (_removed(db, ids) if ids else {}).items()}
+    return {p.id: dp.owned_by_us(p.origin, owner.get(p.id)) for p in rows}
 
 
 @dataclass
@@ -282,32 +306,46 @@ def line_place(db: Session, line_id: int) -> tuple[VoucherLine, Voucher]:
 def costs(db: Session, pieces: list[Piece]) -> dict[int, Optional[Decimal]]:
     """►► **Der Einstand je Stück** in CHF – aus seiner Belegzeile (Netto in Franken + Anteil Bezugskosten,
     ``expenses.landed_of``), sonst ``None`` («ohne Preis»). Je Auftrag einmal gerechnet. ◄◄"""
-    from . import expenses
     out: dict[int, Optional[Decimal]] = {p.id: None for p in pieces}
     landed: dict[int, dict[int, Decimal]] = {}
     units = {p.article_object_id: _unit(db, p) for p in pieces}
     for p in pieces:
         src = _root(db, p)
-        if src.voucher_line_id is None:
+        if src.voucher_line_id is None or not src.content:
             continue
         line, voucher = line_place(db, src.voucher_line_id)
-        if voucher.order_id is None:
-            continue
-        if voucher.order_id not in landed:
-            order = db.get(Order, voucher.order_id)
-            rows = expenses.landed_of(db, order.object_id)["rows"]
-            landed[voucher.order_id] = {r["line"]: Decimal(str(r["landed"])) for r in rows}
-        out[p.id] = dp.unit_cost(landed[voucher.order_id].get(line.id), line.quantity,
-                                 line.unit == units[p.article_object_id], p.content)
+        key = voucher.order_id or -voucher.id
+        if key not in landed:
+            landed[key] = _landed(db, voucher)
+        whole = dp.unit_cost(landed[key].get(line.id), line.quantity,
+                             line.unit == units[p.article_object_id], src.content)
+        # Ein Teil eines Stücks (abgeteilt, ausgebaut) trägt seinen Anteil am Einstand des Ganzen.
+        out[p.id] = whole if whole is None or src is p else (whole * p.content / src.content).quantize(Decimal("0.01"))
     return out
 
 
+def _landed(db: Session, voucher: Voucher) -> dict[int, Decimal]:
+    """Der Einstand je Zeile Ware: am Auftrag mit dem Anteil an den Bezugskosten, an der Gesellschaft (eine Maschine
+    ohne Auftrag, E14) das Netto in Franken."""
+    from . import expenses
+    if voucher.order_id is None:
+        return {ln.id: chf for _, ln, chf in expenses.priced_lines(db, [voucher])}
+    order = db.get(Order, voucher.order_id)
+    return {r["line"]: Decimal(str(r["landed"])) for r in expenses.landed_of(db, order.object_id)["rows"]}
+
+
 def _root(db: Session, p: Piece) -> Piece:
-    """Das Stück, von dem ein abgeteiltes stammt (E13) – sein Einstand gilt je Inhalt auch für den Teil."""
+    """Das Stück, von dem ein abgeteiltes (E13) oder ausgebautes (E14) stammt – sein Einstand gilt anteilig auch für
+    den Teil."""
     seen: set[int] = set()
-    while p.parent_id is not None and p.id not in seen:
+    while p.id not in seen:
         seen.add(p.id)
-        p = db.get(Piece, p.parent_id)
+        parent = p.parent_id if p.origin != dp.REMOVED else db.execute(text(
+            "SELECT u.piece_id FROM piece_removals r JOIN step_uses u ON u.id = r.use_id "
+            "WHERE r.piece_id = :id AND NOT r.returned ORDER BY r.id LIMIT 1"), {"id": p.id}).scalar()
+        if parent is None:
+            break
+        p = db.get(Piece, parent)
     return p
 
 
@@ -335,7 +373,7 @@ class Incoming:
     reason: Optional[str] = None
 
 
-def _version_for(db: Session, found: Article, n: Optional[int]) -> Version:
+def version_for(db: Session, found: Article, n: Optional[int]) -> Version:
     """R27: ein Stück entsteht nur nach einer freigegebenen Fassung, die gilt oder noch aufgebraucht wird."""
     rows = versions.of(db, found.object_id)
     st = articles.states(db, found, rows)
@@ -470,7 +508,7 @@ def receive(db: Session, actor: UserProfile, found: Article, inc: Incoming, *, m
     elif inc.origin not in dp.ORIGINS:
         raise Invalid(f"Woher? {', '.join(dp.ORIGINS.values())}.", field="origin")
     count, content = _count(inc.count), _content(inc.content)
-    version = _version_for(db, found, inc.n)
+    version = version_for(db, found, inc.n)
     vc = dict(version.content or {})
     operator = sites.find_operator(db) if inc.company is None else None
     firm = sites.require_own(db, inc.company if inc.company is not None else (operator.object_id if operator else None))

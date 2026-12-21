@@ -288,7 +288,7 @@ def _leaving(db: Session, staff: list[UserProfile]) -> list[Task]:
                  competence=None, rule="pay.admin") for d in payroll_exit.due(db, staff)]
 
 
-def _staff(db: Session) -> list[UserProfile]:
+def staff_of(db: Session) -> list[UserProfile]:
     return (db.query(UserProfile).filter(UserProfile.role.in_(policy.STAFF_ROLES),
                                          UserProfile.object_id.isnot(None))
             .order_by(UserProfile.object_id).all())
@@ -299,7 +299,7 @@ def collect(db: Session, staff: Optional[list[UserProfile]] = None) -> list[Task
     gespeichert; als EIN Lesedurchgang (``core/reading``: Zeiterfassung, Personalangaben,
     Abrechnungen je Person einmal). ◄◄"""
     from ..core import reading
-    staff = _staff(db) if staff is None else staff
+    staff = staff_of(db) if staff is None else staff
     now = clock.utcnow()
     with reading.once():
         found = [t for fn in SOURCES for t in fn(db, staff, now)]
@@ -374,7 +374,7 @@ def take(db: Session, actor: UserProfile, key: str) -> None:
     behält sie (409). Unter ``locks.TASKS``; der eindeutige Schlüssel an ``task_focus.task_key``
     macht eine Doppelvergabe auch ohne die Sperre unmöglich."""
     locks.xact(db, locks.TASKS)
-    staff = _staff(db)
+    staff = staff_of(db)
     by_key = {t.key: t for t in collect(db, staff)}
     holders = _holders(db, by_key, staff, free=True)
     task = by_key.get(key)
@@ -410,6 +410,30 @@ def _took(db: Session, actor: UserProfile, key: Optional[str], object_id: Option
     db.flush()
 
 
+def settle(db: Session, object_id: int) -> None:
+    """►►► **Mit der Aufgabe endet ihre Zeit** (E14) – wer an diesem Datensatz eine Aufgabe hatte, die es nicht mehr
+    gibt, ist an keiner mehr. ◄◄◄ Ohne das liefe die gestempelte Zeit auf einem fertigen Auftrag weiter, bis jemand
+    die nächste Aufgabe nimmt. Gerufen, wo eine Aufgabe am Auftrag zu Ende gehen kann; teuer (alle Quellen) ist es
+    nur, wenn hier wirklich jemand eine hat."""
+    from ..models import TaskTake
+    locks.xact(db, locks.TASKS)
+    rows = db.query(TaskFocus).filter(TaskFocus.task_key.isnot(None)).all()
+    here = {t.person_object_id for t in db.query(TaskTake).filter(
+        TaskTake.id.in_(db.query(func.max(TaskTake.id)).filter(
+            TaskTake.person_object_id.in_([r.person_object_id for r in rows])).group_by(TaskTake.person_object_id)),
+        TaskTake.object_id == object_id)} if rows else set()
+    held = [r for r in rows if r.person_object_id in here]
+    if not held:
+        return
+    staff = staff_of(db)
+    live = _holders(db, {t.key: t for t in collect(db, staff)}, staff)
+    for row in held:
+        if row.task_key not in live:
+            row.task_key, row.since = None, clock.utcnow()
+            db.add(TaskTake(person_object_id=row.person_object_id, at=clock.utcnow()))
+    db.flush()
+
+
 def let_go(db: Session, actor: UserProfile) -> None:
     """►► **Loslassen** – ich bin an keiner Aufgabe mehr; die Zeit läuft auf nichts. ◄◄ Ohne genommene Aufgabe
     geschieht nichts."""
@@ -430,7 +454,7 @@ def view(db: Session, actor: UserProfile) -> TasksOut:
     «!» an einer Aufgabe, die niemand im Personal kann. **Liest nur** – keine Sperre, kein
     Schreiben; eine erledigte Zuordnung ist hier nur ausgeblendet (frei gibt sie ``take``)."""
     from . import record_labels
-    staff = _staff(db)
+    staff = staff_of(db)
     tasks = collect(db, staff)
     holders = _holders(db, {t.key: t for t in tasks}, staff)
     admin = policy.may(actor, "overview")

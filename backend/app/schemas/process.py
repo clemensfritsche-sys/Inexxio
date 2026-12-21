@@ -2,6 +2,7 @@
 ``orders``; Neubau E2). Jedes Feld sagt selbst, was es braucht (Leitbild «Das Feld erklärt sich»)."""
 
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Any, Optional
 
 from pydantic import BaseModel, Field
@@ -38,6 +39,18 @@ class VersionIn(BaseModel):
         "oder «Rechnung am Schluss statt keine Rechnung»."))
 
 
+class RemovalIn(BaseModel):
+    """Ein Teil, das aus dem Gerät kommt – eine Entnahme (`use`) oder ein nie erfasstes Teil (`article`)."""
+    use: Optional[int] = Field(None, description=(
+        "Die Entnahme, die laut ERP im Gerät steckt (`use` aus GET /erp/pieces/{nr}/inside) – oder leer, dann `article`."))
+    article: Optional[int] = Field(None, description=(
+        f"{_NR} des Artikels eines Teils, das nie erfasst wurde (älteres Gerät) – statt `use`."))
+    quantity: Optional[Decimal] = Field(None, gt=0, max_digits=14, decimal_places=3, description=(
+        "Wie viel herauskommt, in der Einheit des Artikels; leer = alles, was drinsteckt (bei `article`: 1)."))
+    count: Optional[int] = Field(None, ge=1, le=50, description=(
+        "Wie viele Stücke (1–50) – nur bei `article`; leer = 1."))
+
+
 class OrderIn(BaseModel):
     """Einen Auftrag anlegen – Anlegen ist Freigeben (R24)."""
     template: int = Field(description=f"{_NR} der Vorlage, nach der der Auftrag läuft.")
@@ -65,6 +78,14 @@ class OrderIn(BaseModel):
         "«Neue Stücke» beginnt (dort Pflicht)."))
     count: Optional[int] = Field(None, ge=1, le=500, description=(
         "Wie viele neue Stücke (1–500) – nur mit «Neue Stücke» am Start der Vorlage (dort Pflicht)."))
+    device: Optional[int] = Field(None, description=(
+        f"{_NR} des Stücks (Gerät), aus dem ausgebaut wird – nur, wenn die Vorlage mit «Aus einem Stück» beginnt "
+        "(dort Pflicht)."))
+    removals: Optional[list[RemovalIn]] = Field(None, max_length=50, description=(
+        "Was aus dem Gerät kommt (1–50 Teile) – nur mit «Aus einem Stück» am Start der Vorlage (dort Pflicht)."))
+    deadline: Optional[int] = Field(None, description=(
+        f"{_NR} des Dokuments, dessen Frist («gültig bis») dieser Auftrag erledigt – solange er läuft, ruht sie; "
+        "leer = keine."))
 
 
 class OrderPatch(BaseModel):
@@ -78,6 +99,8 @@ class OrderPatch(BaseModel):
     business: Optional[bool] = Field(None, description=(
         "Bestellt die Person für ihre Firma (true) oder privat (false)? Nur mit Firma wählbar; "
         "änderbar, solange kein Papier (Offerte, Rechnung, Quittung) freigegeben ist."))
+    belongs_to: Optional[int] = Field(None, description=(
+        f"{_NR} des Auftrags, zu dem dieser gehört – jederzeit änderbar, nie im Kreis; null = keiner."))
 
 
 # ─── Heraus ──────────────────────────────────────────────────────────────────────────────
@@ -122,6 +145,16 @@ class TemplateOut(BaseModel):
     created_at: datetime = Field(description="Wann angelegt (UTC).")
 
 
+class SubOrderOut(BaseModel):
+    """Ein Auftrag, der zu diesem gehört – wie weit er ist."""
+    object_id: int = Field(description=f"{_NR} des Auftrags.")
+    title: Optional[str] = Field(None, description="Der Titel.")
+    done: int = Field(description="Erledigte Schritte (über alle Stücke).")
+    total: int = Field(description="Alle Schritte (über alle Stücke); 0 = ohne Schritte.")
+    closed: bool = Field(description="Abgeschlossen (oder storniert).")
+    due: Optional[date] = Field(None, description="Fertig bis.")
+
+
 class OrderOut(BaseModel):
     """Ein Auftrag – nach welcher Fassung, für wen, wer führt ihn, bis wann."""
     object_id: int = Field(description=f"{_NR} des Auftrags.")
@@ -146,6 +179,12 @@ class OrderOut(BaseModel):
     not_before: Optional[date] = Field(None, description="Termin am Start: nicht vor.")
     due: Optional[date] = Field(None, description="Termin am Schluss: fertig bis.")
     belongs_to: Optional[NamedRef] = Field(None, description="Der Auftrag, zu dem er gehört.")
+    parts: list[SubOrderOut] = Field(default_factory=list, description=(
+        "Die Aufträge, die zu diesem gehören (in der Liste immer leer)."))
+    deadline: Optional[NamedRef] = Field(None, description=(
+        "Das Dokument, dessen Frist dieser Auftrag erledigt (in der Liste immer leer)."))
+    device: Optional[NamedRef] = Field(None, description="Das Gerät, aus dem ausgebaut wurde (in der Liste immer leer).")
+    closed: bool = Field(False, description="Abgeschlossen oder storniert (in der Liste immer false).")
     created_at: datetime = Field(description="Wann angelegt (= freigegeben, UTC).")
     lock: Optional[str] = Field(None, description=(
         "Das Schloss oben am Auftrag (T2): warum die Arbeit noch nicht beginnt – «Wartet auf die Zusage.» "

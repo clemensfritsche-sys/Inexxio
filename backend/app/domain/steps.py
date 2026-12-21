@@ -27,7 +27,7 @@ Rein: keine Datenbank.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Iterable, Optional
+from typing import Any, Iterable, Iterator, Optional
 
 from .errors import Conflict
 
@@ -351,26 +351,32 @@ def undo_needs_reason(own: bool, seconds: float) -> bool:
 
 # ─── Die Zeit auf der Aufgabe (R50, Inhaber 21.12.2026: abgeleitet aus «Nehmen») ────────────────────
 
-def assign(blocks: Iterable[tuple[Any, Any]], takes: Iterable[tuple[Any, Optional[int]]]) -> dict[Optional[int], float]:
+def spans(blocks: Iterable[tuple[Any, Any]], takes: Iterable[tuple[Any, Optional[int]]]
+          ) -> Iterator[tuple[Any, Optional[int], float]]:
     """►►► **Wohin die gestempelte Zeit gehört** – rein. ◄◄◄ ``blocks`` = die gestempelten Blöcke (von, bis);
     ``takes`` = je «Nehmen» oder «Loslassen» (Zeitpunkt, Datensatz oder ``None``), aufsteigend. Eine Minute eines
     Blocks gehört zum Datensatz der jüngsten Aufgabe, die davor genommen wurde; sonst ``None`` («ohne Aufgabe»).
-    So ist die Summe aller Datensätze nie mehr als gestempelt – genau gleich (Invariante I39)."""
+    Je Stück Zeit (Beginn des Blocks, Datensatz, Minuten) – beide Listen in einem Durchlauf."""
     marks = sorted(takes, key=lambda t: t[0])
-    out: dict[Optional[int], float] = {}
-    for a, b in blocks:
+    at, current = 0, None
+    for a, b in sorted(blocks):
         if b <= a:
             continue
-        current = None
-        for at, obj in marks:
-            if at <= a:
-                current = obj
+        while at < len(marks) and marks[at][0] <= a:
+            current, at = marks[at][1], at + 1
         cursor = a
-        for at, obj in marks:
-            if a < at < b:
-                out[current] = out.get(current, 0.0) + (at - cursor).total_seconds() / 60
-                cursor, current = at, obj
-        out[current] = out.get(current, 0.0) + (b - cursor).total_seconds() / 60
+        while at < len(marks) and marks[at][0] < b:
+            yield a, current, (marks[at][0] - cursor).total_seconds() / 60
+            cursor, current, at = marks[at][0], marks[at][1], at + 1
+        yield a, current, (b - cursor).total_seconds() / 60
+
+
+def assign(blocks: Iterable[tuple[Any, Any]], takes: Iterable[tuple[Any, Optional[int]]]) -> dict[Optional[int], float]:
+    """►► Die Zeit je Datensatz (``spans``). So ist die Summe aller Datensätze nie mehr als gestempelt – genau gleich
+    (Invariante I39). ◄◄"""
+    out: dict[Optional[int], float] = {}
+    for _, obj, n in spans(blocks, takes):
+        out[obj] = out.get(obj, 0.0) + n
     return out
 
 

@@ -268,34 +268,12 @@ def test_label_shows_nr_dash_n_and_name(db, builder, konsole):
     assert "<svg" in page
 
 
-def test_activated_only_for_an_asset(db, builder, konsole):
-    """Glossar 26: «aktiviert» der Buchhaltung nur an einem Betriebsmittel."""
-    articles.release(db, builder, konsole, FULL, "Erste", None, art.Change())
-    with pytest.raises(Invalid) as exc:
-        articles.update(db, konsole, {"activated": True})
-    assert exc.value.field == "activated"
-    articles.release(db, builder, konsole, {**FULL, "asset": True}, "Wird Betriebsmittel", None, _yes())
-    assert articles.update(db, konsole, {"activated": True, "acquisition_value": "12'500.00"}).activated
-
-
 def test_an_overlong_onshape_value_is_refused_never_cut(db, builder, konsole):
     """Leitbild «nie still kürzen»: ein Teil von Onshape über 500 Zeichen wird abgewiesen, am Feld."""
     link = {"url": "https://cad.onshape.com/" + "x" * 600, "version": "v", "part": "p"}
     with pytest.raises(Invalid) as exc:
         art.clean({**FULL, "onshape": link})
     assert exc.value.field == "content.onshape.url"
-
-
-def test_the_purchase_document_shows_at_the_article(db, builder, konsole):
-    """Der Beleg der Anschaffung (Pflichtfeld ``article.purchase``) steht an der Antwort – nur am aktivierten."""
-    from app.routers.articles import view
-    articles.release(db, builder, konsole, {**FULL, "asset": True}, "Erste", None, art.Change())
-    articles.update(db, konsole, {"activated": True})
-    doc, _ = documents.file(db, raw=b"%PDF-1.4 Beleg", filename="beleg.pdf", mime="application/pdf", art="Rechnung",
-                            name="Beleg", source="file", refs=[], actor=builder)
-    documents.set_field(db, document_object_id=doc.object_id, object_id=konsole.object_id, part=None,
-                        field=articles.PURCHASE_FIELD)
-    assert view(db, konsole, builder).purchase.object_id == doc.object_id
 
 
 def test_the_article_is_a_record_with_a_number(db, builder, konsole):

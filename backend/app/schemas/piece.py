@@ -115,6 +115,8 @@ class PieceOut(PieceRow):
     contains: list[LinkOut] = Field([], description="Enthält (E12): was in dieses Stück verbaut bzw. dabei belegt wurde.")
     lot_inside: list[LinkOut] = Field([], description=(
         "Wo steckt das Los? (E12): wohin aus irgendeinem Stück desselben Loses genommen wurde – nur mit Los."))
+    removed: list[LinkOut] = Field([], description="Ausgebaut (E14): was aus diesem Stück herauskam.")
+    removed_from: list[LinkOut] = Field([], description="Ausgebaut aus (E14): das Gerät, aus dem es kam.")
 
 
 class OpenLineOut(BaseModel):

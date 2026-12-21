@@ -29,7 +29,6 @@ from sqlalchemy.orm import Session
 from ..core import clock, locks
 from ..domain import competences, gates
 from ..domain import finish as dfin
-from ..domain import piece as dp
 from ..domain import steps as ds
 from ..domain import template as tpl
 from ..domain.errors import Conflict, Invalid, NotFound
@@ -98,9 +97,9 @@ def is_blocked(got: Any, seen: pieces.Seen) -> bool:
     return got.prog.blocked(seen.piece.id) or seen.facts.mark == "blocked"
 
 
-def good_target(got: Any, found: Piece) -> str:
+def good_target(got: Any, found: Piece, ours: bool) -> str:
     """Wohin ein gutes Stück geht – die Wahl der Vorlage; vor E13 nach der Herkunft (``tpl.fallback_good``)."""
-    return tpl.fallback_good(_content(got), found.origin == "customer")
+    return tpl.fallback_good(_content(got), not ours)
 
 
 def version_args(db: Session, found: Piece) -> tuple[str, str, bool, Optional[str], Optional[tuple[str, str]]]:
@@ -110,7 +109,7 @@ def version_args(db: Session, found: Piece) -> tuple[str, str, bool, Optional[st
     word = objects.obj_nr(found.object_id)
     nr = objects.version_nr(found.article_object_id, found.version_n)
     article = db.query(Article).filter(Article.object_id == found.article_object_id).one_or_none()
-    if article is None or not dp.owned_by_us(found.origin):
+    if article is None or not pieces.ours(db, [found])[found.id]:
         return word, nr, False, None, None
     states = articles.states(db, article)
     here = states.get(found.version_n)
@@ -168,14 +167,23 @@ def units(db: Session, order: Order, got: Any) -> list[Unit]:
     seen = pieces.facts_of(db, rows)
     live = live_of(db, order)
     found = proofs.findings(db, order, got)
+    ours = pieces.ours(db, rows)
     out: list[Unit] = []
     for p in rows:
         s = seen[p.id]
         blocked = is_blocked(got, s)
-        allowed = dfin.targets(blocked, good_target(got, p), p.origin == "customer")
+        allowed = dfin.targets(blocked, good_target(got, p, ours[p.id]), not ours[p.id])
         why = None if blocked or p.id in live else good_problem(db, order, got, s, allowed[0], found)
         out.append(Unit(s, blocked, live.get(p.id), allowed, why))
     return out
+
+
+def complete(db: Session, order: Order, got: Any) -> bool:
+    """Ist jedes Stück des Auftrags abgeschlossen (R41)? – ohne Schluss in der Fassung zählen nur die Schritte."""
+    if not applies(_content(got)):
+        return True
+    done = live_of(db, order)
+    return all(u is None or u in done for u in got.prog.units)
 
 
 def steps_pieces(db: Session, got: Any) -> list[Piece]:
@@ -224,10 +232,11 @@ def finish(db: Session, actor: UserProfile, order: Order, piece_nr: int, target:
         raise Invalid(missing, field="reason")
     seen = pieces.seen(db, found)
     blocked = is_blocked(got, seen)
-    good = good_target(got, found)
+    ours = pieces.ours(db, [found])[found.id]
+    good = good_target(got, found, ours)
     if target == good:
         gates.require("T5", objects.obj_nr(found.object_id), blocked)
-    allowed = dfin.targets(blocked, good, found.origin == "customer")
+    allowed = dfin.targets(blocked, good, not ours)
     wrong = dfin.target_problem(target, allowed)
     if wrong:
         raise Invalid(wrong, field="target")
@@ -244,6 +253,7 @@ def finish(db: Session, actor: UserProfile, order: Order, piece_nr: int, target:
         pieces.let_go(db, actor, order, found)
     if to is not None and seen.holder != to:
         pieces.move(db, actor, found, to, scanned=bool(scanned))
+    tasks.settle(db, order.object_id)
     return row
 
 
@@ -393,7 +403,8 @@ def unbilled(db: Session, order: Order) -> list[Piece]:
         return []
     rows = db.query(Piece).filter(Piece.id.in_(list(done))).order_by(Piece.id).all()
     placed = on_line(db, [p.id for p in rows])
-    return [p for p in rows if p.origin != "customer" and p.id not in placed and done[p.id].outcome == "good"]
+    ours = pieces.ours(db, rows)
+    return [p for p in rows if ours[p.id] and p.id not in placed and done[p.id].outcome == "good"]
 
 
 def halt_problem(db: Session, order: Order, voucher: Optional[Voucher]) -> Optional[str]:
@@ -497,7 +508,8 @@ def cover(db: Session, found: Piece) -> Cover:
     article = db.query(Article).filter(Article.object_id == found.article_object_id).one_or_none()
     return Cover(last.day,
                  warranty.legal_until(last.day, private=not order.business, used=False, terms_accepted=accepted,
-                                      country=country, work=found.origin == "customer"),
+                                      country=country,
+                                      work=not pieces.ours(db, [found])[found.id]),
                  warranty.warranty_until(last.day, article.warranty_months if article else None,
                                          _extended(db, found)))
 
@@ -585,5 +597,5 @@ def claims(db: Session, company: int, year: int) -> list[Any]:
         out.append(ClaimOut(order=o.object_id, piece=ln.claim_piece_object_id, day=clock.local_day(ln.created_at),
                             label=(f"{objects.version_nr(p.article_object_id, p.version_n)} {art.name if art else ''}"
                                    .strip() if p else ""),
-                            minutes=sum(task_time.of_object(db, o.object_id).values())))
+                            minutes=sum(task_time.of_objects(db, [o.object_id]).values())))
     return out

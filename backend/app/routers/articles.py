@@ -45,7 +45,6 @@ def view(db: Session, found: Article, viewer: UserProfile) -> ArticleOut:
     who = {u.id: NamedRef(object_id=u.object_id, name=u.display_name or "")
            for u in db.query(UserProfile).filter(UserProfile.id.in_(ids))} if ids else {}
     steps = _in_field(db, found, articles.STEP_FIELD)
-    bought = next(iter(_in_field(db, found, articles.PURCHASE_FIELD).values()), None)
     may = policy.may(viewer, "version.release")
     sent = articles.onshape_states(db, found)
     out = []
@@ -74,9 +73,9 @@ def view(db: Session, found: Article, viewer: UserProfile) -> ArticleOut:
         may_release=may and nxt is None,
         release_problem=policy.problem(viewer, "version.release") or articles.replaced_problem(db, found),
         replaces=_ref(db, found.replaces_object_id), replaced_by=_ref(db, nxt.object_id) if nxt else None,
-        min_stock=found.min_stock, check_months=found.check_months, warranty_months=found.warranty_months,
-        activated=found.activated, acquisition_value=found.acquisition_value,
-        acquisition_date=found.acquisition_date, asset_problem=articles.asset_problem(db, found), purchase=bought,
+        min_stock=found.min_stock, check_months=found.check_months, check_meter=found.check_meter,
+        deadline_template=_ref(db, found.deadline_template_id), deadline_lead_days=found.deadline_lead_days,
+        warranty_months=found.warranty_months,
         created_at=found.created_at)
 
 

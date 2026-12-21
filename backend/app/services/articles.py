@@ -18,8 +18,8 @@ freigeben» nimmt ihn im Aufruf entgegen, «Prüfen» (``check``) sagt vorher L�
   geschrieben · nicht geschrieben mit Grund – auch «nicht eingerichtet», nie still), «Noch einmal» an der gültigen
   (``rewrite``). Die Freigabe gilt in jedem Fall.
 - **Die Merkmale** (``spec``) sind eine Liste; ``tags_in_use`` schlägt vor, was andere Artikel schon tragen.
-- **Wie wir mit ihm umgehen** (Mindestbestand, Prüfintervall, Garantie, aktiviert mit Anschaffungswert, -datum und
-  Beleg im Feld ``article.purchase``) ändert sich ohne Fassung (``update``).
+- **Wie wir mit ihm umgehen** (Mindestbestand, Prüfintervall, Fristen, Garantie) ändert sich ohne Fassung
+  (``update``). Was ein Betriebsmittel kostete und wie es abgeschrieben wird, steht am **Stück** (``services/assets``).
 """
 
 from __future__ import annotations
@@ -42,7 +42,6 @@ from . import documents, log, lookup, objects, onshape, versions
 
 NAME_MAX = 200
 STEP_FIELD = "article.step"
-PURCHASE_FIELD = "article.purchase"
 STEP_ART = "3D-Modell"
 
 #: ►►► **Der Name eines Artikels, als SQL** – der seiner jüngsten Fassung, ohne Fassung der des Entwurfs. ◄◄◄
@@ -136,12 +135,22 @@ def _amount(value: Any, field: str) -> Optional[Decimal]:
     return found
 
 
-def asset_problem(db: Session, found: Article) -> Optional[str]:
-    """Warum dieser Artikel nicht «aktiviert» sein kann – nur ein Betriebsmittel (Glossar 26). ↔ ``assert_asset``."""
-    last = versions.latest(db, found.object_id)
-    if last is not None and last.content.get("asset"):
+def _whole(value: Any, field: str, low: int, high: int) -> Optional[int]:
+    if value is None:
         return None
-    return "Aktiviert wird nur ein Betriebsmittel – das ist eine Angabe der Fassung."
+    if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
+        raise Invalid(f"Eine ganze Zahl von {low} bis {high}.", field=field)
+    return value
+
+
+def _template(db: Session, number: Optional[int]) -> Optional[int]:
+    """Die Vorlage für «Starten» – es muss sie geben (ob sie eine gültige Fassung hat, sagt das Anlegen)."""
+    from ..models import Template
+    if number is None:
+        return None
+    if db.query(Template.id).filter(Template.object_id == number).first() is None:
+        raise Invalid(f"Vorlage «{objects.obj_nr(number)}» gibt es nicht.", field="deadline_template")
+    return number
 
 
 def update(db: Session, found: Article, fields: dict[str, Any]) -> Article:
@@ -154,16 +163,12 @@ def update(db: Session, found: Article, fields: dict[str, Any]) -> Article:
     for key in ("check_months", "warranty_months"):
         if key in fields:
             setattr(found, key, _months(fields[key], key))
-    if fields.get("activated"):
-        why = asset_problem(db, found)
-        if why:
-            raise Invalid(why, field="activated")
-    if "activated" in fields:
-        found.activated = bool(fields["activated"])
-    if "acquisition_value" in fields:
-        found.acquisition_value = _amount(fields["acquisition_value"], "acquisition_value")
-    if "acquisition_date" in fields:
-        found.acquisition_date = fields["acquisition_date"]
+    if "check_meter" in fields:
+        found.check_meter = _whole(fields["check_meter"], "check_meter", 1, 1_000_000)
+    if "deadline_lead_days" in fields:
+        found.deadline_lead_days = _whole(fields["deadline_lead_days"], "deadline_lead_days", 0, 365)
+    if "deadline_template" in fields:
+        found.deadline_template_id = _template(db, fields["deadline_template"])
     db.flush()
     return found
 
@@ -324,6 +329,8 @@ def _replace(db: Session, actor: UserProfile, old: Article, clean: dict[str, Any
     """«Nicht austauschbar» → ein neuer Artikel, der den alten ersetzt (R20); seine Fassung -1 trägt den Grund."""
     new = Article(object_id=objects.next_object_id(db, "article"), name=None, created_by=actor.id,
                   replaces_object_id=old.object_id, min_stock=old.min_stock, check_months=old.check_months,
+                  check_meter=old.check_meter, deadline_template_id=old.deadline_template_id,
+                  deadline_lead_days=old.deadline_lead_days,
                   warranty_months=old.warranty_months)
     db.add(new)
     db.flush()
@@ -511,21 +518,3 @@ def label_html(db: Session, found: Article, n: Optional[int]) -> str:
         '-webkit-line-clamp:3;-webkit-box-orient:vertical}</style></head><body>'
         f'<div class="q">{qr}</div><div class="t"><div class="n">{html.escape(nr)}</div>'
         f'<div class="m">{html.escape(version.name)}</div></div></body></html>')
-
-
-
-def _purchase(db: Session, actor: UserProfile, doc: Document, object_id: int, part: Optional[str],
-              extra: dict[str, Any]) -> Optional[str]:
-    """Das Pflichtfeld «Beleg der Anschaffung» – nur an einem Artikel, der aktiviert ist."""
-    found = get(db, object_id)
-    if not found.activated:
-        raise Invalid("Einen Beleg der Anschaffung hat nur ein aktivierter Artikel.", field="activated")
-    return None
-
-
-def _register() -> None:
-    from . import fields
-    fields.handler(PURCHASE_FIELD, _purchase)
-
-
-_register()

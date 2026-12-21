@@ -433,7 +433,6 @@ def extension_problem(db: Session, order: Order, voucher: Optional[Voucher],
     ``None``. Geprüft beim Speichern der Position und vor jedem Papier. ◄◄"""
     if line.warranty_piece_object_id is None:
         return None
-    from ..domain import piece as dp
     from ..models import Piece
     from . import pieces
     nr = objects.obj_nr(line.warranty_piece_object_id)
@@ -449,7 +448,7 @@ def extension_problem(db: Session, order: Order, voucher: Optional[Voucher],
     return warranty.extension_problem(
         months=line.warranty_months, code=line.tax_code,
         piece_here=here,
-        piece_ours=dp.owned_by_us(found.origin),
+        piece_ours=pieces.ours(db, [found])[found.id],
         countries=(address.iso2(bill["country"]) if bill.get("country") else None,
                    address.iso2(bill["delivery_country"]) if bill.get("delivery_country") else None))
 

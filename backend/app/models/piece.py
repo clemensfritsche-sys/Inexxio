@@ -11,7 +11,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Optional
 
-from sqlalchemy import BigInteger, Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text
+from sqlalchemy import UniqueConstraint, text, BigInteger, Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..core.database import Base
@@ -23,7 +23,7 @@ class Piece(Base, TimestampMixin):
     __table_args__ = (
         CheckConstraint("content > 0", name="ck_pieces_content"),
         CheckConstraint("version_n >= 1", name="ck_pieces_version"),
-        CheckConstraint("origin IN ('supplier', 'customer', 'found', 'made', 'split')", name="ck_pieces_origin"),
+        CheckConstraint("origin IN ('supplier', 'customer', 'found', 'made', 'split', 'removed')", name="ck_pieces_origin"),
         CheckConstraint("(origin = 'split') = (parent_id IS NOT NULL)", name="ck_pieces_split"),
         Index("ix_pieces_parent", "parent_id", postgresql_where="parent_id IS NOT NULL"),
         CheckConstraint("origin <> 'found' OR length(btrim(coalesce(reason, ''))) > 0", name="ck_pieces_found_reason"),
@@ -133,3 +133,80 @@ class OrderFinish(Base, TimestampMixin):
     undoes_id: Mapped[Optional[int]] = mapped_column(
         BigInteger, ForeignKey("order_finishes.id", ondelete="RESTRICT"))
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
+
+
+class PieceRemoval(Base, TimestampMixin):
+    """►► **Der Ausbau** (E14, Migration 240; W15, R11, R16): in Auftrag ``order_id`` kam ``piece_id`` aus dem Gerät
+    ``carrier_id`` – aus einer Entnahme (``use_id``, Menge) oder als nie erfasstes Teil. ``returned``: ein ganz
+    verbautes Stück kommt mit seiner Nummer zurück (sein Rest ist wieder da). ``ours``: wem es ab jetzt gehört – es
+    folgt dem Gerät. append-only. ◄◄"""
+
+    __tablename__ = "piece_removals"
+    __table_args__ = (
+        CheckConstraint("quantity > 0", name="ck_piece_removals_quantity"),
+        CheckConstraint("carrier_id <> piece_id", name="ck_piece_removals_self"),
+        CheckConstraint("NOT returned OR use_id IS NOT NULL", name="ck_piece_removals_returned"),
+        Index("ix_piece_removals_order", "order_id"),
+        Index("ix_piece_removals_carrier", "carrier_id"),
+        Index("ix_piece_removals_piece", "piece_id"),
+        Index("ix_piece_removals_use", "use_id", postgresql_where="use_id IS NOT NULL"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    order_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("orders.id", ondelete="RESTRICT"), nullable=False)
+    carrier_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("pieces.id", ondelete="RESTRICT"), nullable=False)
+    piece_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("pieces.id", ondelete="RESTRICT"), nullable=False)
+    use_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey("step_uses.id", ondelete="RESTRICT"))
+    quantity: Mapped[Decimal] = mapped_column(Numeric(14, 3), nullable=False)
+    ours: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    returned: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
+
+
+class PieceAsset(Base, TimestampMixin):
+    """►► **Eine Anlage** (E14): was ein Betriebsmittel kostete und ab wann es abgeschrieben wird (``in``, auch eine
+    spätere Investition), sein Abgang (``out``, ``value`` = Nettoerlös) – append-only; berichtigt wird mit
+    ``replaces_id``, entfernt mit ``void``. Beträge und Buchwert sind abgeleitet (``domain/assets``). ◄◄"""
+
+    __tablename__ = "piece_assets"
+    __table_args__ = (
+        CheckConstraint("kind IN ('in', 'out', 'void')", name="ck_piece_assets_kind"),
+        CheckConstraint("kind <> 'in' OR (asset_class IS NOT NULL AND rate > 0 AND value > 0)",
+                        name="ck_piece_assets_in"),
+        CheckConstraint("kind <> 'void' OR replaces_id IS NOT NULL", name="ck_piece_assets_void"),
+        CheckConstraint("value >= 0 AND (opening IS NULL OR opening BETWEEN 0 AND value)",
+                        name="ck_piece_assets_value"),
+        Index("ix_piece_assets_piece", "piece_id"),
+        Index("uq_piece_assets_replaces", "replaces_id", unique=True, postgresql_where=text("replaces_id IS NOT NULL")),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    piece_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("pieces.id", ondelete="RESTRICT"), nullable=False)
+    kind: Mapped[str] = mapped_column(String(8), nullable=False)
+    asset_class: Mapped[Optional[str]] = mapped_column(String(16))
+    #: In Betrieb ab, Stichtag des Anfangsbestands bzw. Tag des Abgangs.
+    day: Mapped[date] = mapped_column(Date, nullable=False)
+    value: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    #: Prozent vom Anschaffungswert im Jahr.
+    rate: Mapped[Optional[Decimal]] = mapped_column(Numeric(5, 2))
+    #: Buchwert am Stichtag – nur beim Anfangsbestand.
+    opening: Mapped[Optional[Decimal]] = mapped_column(Numeric(14, 2))
+    reason: Mapped[Optional[str]] = mapped_column(Text)
+    replaces_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey("piece_assets.id", ondelete="RESTRICT"))
+    created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
+
+
+class AssetBooking(Base, TimestampMixin):
+    """Was ein Geldereignis «Abschreibung» je Stück gebucht hat – eingefroren, sobald ein Monat abgeschlossen ist."""
+
+    __tablename__ = "asset_bookings"
+    __table_args__ = (UniqueConstraint("money_event_id", "piece_id", name="uq_asset_bookings"),
+                      Index("ix_asset_bookings_piece", "piece_id"))
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    money_event_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("money_events.id", ondelete="RESTRICT"), nullable=False)
+    piece_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("pieces.id", ondelete="RESTRICT"), nullable=False)
+    depreciation: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    #: Der Buchwert, der mit dem Abgang ausgebucht ist.
+    retired: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=0)

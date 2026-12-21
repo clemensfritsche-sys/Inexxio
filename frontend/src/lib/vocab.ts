@@ -11,7 +11,7 @@ export type Competence = (typeof COMPETENCES)[number];
 
 /** Die Wahlen im Inhalt einer Vorlage: Teil → Wert → Wort (`domain/template.WORDS`). */
 export const TEMPLATE_WORDS = {
-  "pieces": {"none": "Ohne Stück", "new": "Neue Stücke", "existing": "Vorhandene Stücke"},
+  "pieces": {"none": "Ohne Stück", "new": "Neue Stücke", "existing": "Vorhandene Stücke", "from": "Aus einem Stück"},
   "where": {"here": "Bei uns", "customer": "Beim Kunden", "away": "Auswärts"},
   "sometimes": {"false": "Immer", "true": "Manchmal"},
   "billing": {"none": "Keine Rechnung", "at_end": "Rechnung am Schluss", "offer": "Offerte → Schlussrechnung", "deposit": "Offerte → Anzahlung → Schlussrechnung"},
@@ -32,7 +32,7 @@ export const ARTICLE_WORDS = {
 /** Die Wörter des Stücks (E9, `domain/piece`): Teil → Wert → Wort. */
 export const PIECE_WORDS = {
   "origin": {"supplier": "Vom Lieferanten", "customer": "Vom Kunden", "found": "Gefunden"},
-  "origin_all": {"supplier": "Vom Lieferanten", "customer": "Vom Kunden", "found": "Gefunden", "made": "Im Auftrag entstanden", "split": "Abgeteilt"},
+  "origin_all": {"supplier": "Vom Lieferanten", "customer": "Vom Kunden", "found": "Gefunden", "made": "Im Auftrag entstanden", "split": "Abgeteilt", "removed": "Ausgebaut"},
   "state": {"free": "frei bei uns", "scrapped": "verschrottet", "blocked": "gesperrt", "in_order": "im Auftrag", "built_in": "verbaut", "person": "bei einer Person", "customer": "beim Kunden", "elsewhere": "bei uns, nicht frei", "used": "aufgebraucht"},
   "mark": {"blocked": "Gesperrt", "released": "Sperre aufgehoben", "scrapped": "Verschrottet"},
 } as const;

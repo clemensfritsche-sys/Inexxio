@@ -10,7 +10,9 @@ Ein Auftrag läuft nach einer **freigegebenen Fassung einer Vorlage**; **Anlegen
   Gesellschaft der handelnden Person (``sites.company_of_person``: ihre Firma, sonst der Betreiber).
 * **Termine** (R52): «nicht vor» am Start, «fertig bis» am Schluss – sie gehören dem Auftrag.
 * **Gehört zu** (R46): ein anderer Auftrag; beim Anlegen kann kein Zyklus entstehen (der neue hat
-  noch keine Kinder), geändert wird es danach nicht.
+  noch keine Kinder); danach jederzeit änderbar (Inhaber 21.12.2026), unter einer Sperre und nie im Kreis
+  (``set_parent``). ``below`` sind alle Aufträge darunter.
+* **Frist** (R54, E14): ein Auftrag, der für ein Dokument mit «gültig bis» gestartet wurde, merkt es sich.
 """
 
 from __future__ import annotations
@@ -20,8 +22,9 @@ from typing import Any, Optional
 
 from sqlalchemy.orm import Session
 
+from ..core import locks
 from ..domain.errors import Conflict, Invalid, NotFound
-from ..models import Order, Template, UserProfile, Version
+from ..models import Document, Order, Template, UserProfile, Version
 from . import lookup, objects, people, sites, templates, versions
 from . import money as beleg
 
@@ -102,6 +105,51 @@ def _belongs_to(db: Session, object_id: Optional[int]) -> Optional[int]:
     return object_id
 
 
+def parents_problem(db: Session, order: Order, parent: int) -> Optional[str]:
+    """►► **Warum dieser Auftrag nicht dazugehören kann** – er selbst oder einer, der schon zu ihm gehört (R46: ohne
+    Kreis); ``None`` = es geht. ◄◄"""
+    if parent == order.object_id:
+        return "Ein Auftrag gehört nicht zu sich selbst."
+    if parent in below(db, order.object_id):
+        return f"{objects.obj_nr(parent)} gehört schon zu diesem Auftrag – im Kreis geht es nicht."
+    return None
+
+
+def set_parent(db: Session, order: Order, parent: Optional[int]) -> None:
+    """«Gehört zu» setzen, ändern oder entfernen – einer nach dem anderen (``locks.BELONGS``)."""
+    locks.xact(db, locks.BELONGS)
+    wanted = _belongs_to(db, parent)
+    why = parents_problem(db, order, wanted) if wanted is not None else None
+    if why:
+        raise Invalid(why, field="belongs_to")
+    order.belongs_to = wanted
+    db.flush()
+
+
+def children(db: Session, object_id: int) -> list[Order]:
+    """Die Aufträge, die direkt zu diesem gehören, der älteste zuerst."""
+    return db.query(Order).filter(Order.belongs_to == object_id).order_by(Order.id).all()
+
+
+def below(db: Session, object_id: int) -> set[int]:
+    """►► **Alle Aufträge darunter** (Nummern, jede Ebene) – Stunden und Kosten rollen darüber auf (R46). ◄◄"""
+    out: set[int] = set()
+    level = {object_id}
+    while level:
+        level = {i for (i,) in db.query(Order.object_id).filter(Order.belongs_to.in_(level))} - out - {object_id}
+        out |= level
+    return out
+
+
+def _deadline(db: Session, number: Optional[int]) -> Optional[int]:
+    if number is None:
+        return None
+    doc = db.query(Document).filter(Document.object_id == number, Document.deleted_at.is_(None)).one_or_none()
+    if doc is None or doc.valid_until is None:
+        raise Invalid(f"«{objects.obj_nr(number)}» ist kein Dokument mit «gültig bis».", field="deadline")
+    return doc.id
+
+
 def _business(party: UserProfile, wanted: Optional[bool]) -> bool:
     """Für die Firma oder privat – ohne Wahl «Firma», wenn die Person einer fremden Firma
     zugeordnet ist (`people.buying_firm`)."""
@@ -131,7 +179,8 @@ def create(db: Session, actor: UserProfile, data: dict[str, Any]) -> Order:
                   party_object_id=party.object_id, company_object_id=company,
                   title=_text(data.get("title")), business=business,
                   not_before=data.get("not_before"), due=data.get("due"),
-                  belongs_to=belongs, created_by=actor.id)
+                  belongs_to=belongs, deadline_document_id=_deadline(db, data.get("deadline")),
+                  created_by=actor.id)
     db.add(order)
     db.flush()
     _start(db, actor, order, version, data)
@@ -148,9 +197,15 @@ def _start(db: Session, actor: UserProfile, order: Order, version: Version, data
     Auftrag weder Artikel noch Anzahl. ◄◄"""
     from ..domain import piece as dp
     from ..domain import template as tpl
-    from . import articles, pieces
+    from . import articles, pieces, removals
     article, count = data.get("article"), data.get("count")
-    if tpl.start_pieces(dict(version.content or {})) != "new":
+    begin = tpl.start_pieces(dict(version.content or {}))
+    if begin == "from":
+        removals.start(db, actor, order, data.get("device"), data.get("removals"))
+    elif data.get("device") is not None or data.get("removals"):
+        raise Invalid("Diese Vorlage beginnt nicht mit «Aus einem Stück» – ein Gerät gibt es hier nicht.",
+                      field="device" if data.get("device") is not None else "removals")
+    if begin != "new":
         if article is not None or count is not None:
             raise Invalid("Diese Vorlage beginnt nicht mit neuen Stücken – Artikel und Anzahl gibt es hier nicht.",
                           field="article" if article is not None else "count")
@@ -166,13 +221,13 @@ def _start(db: Session, actor: UserProfile, order: Order, version: Version, data
         pieces.grip(db, actor, order, p)
 
 
-#: Was sich an einem Auftrag ändern lässt – die Fassung nie (R24), Partei und Gesellschaft nicht;
+#: Was sich an einem Auftrag ändern lässt – die Fassung nie (R24), Partei und Gesellschaft nicht; «gehört zu» jederzeit;
 #: «für die Firma · privat» nur bis zum ersten Papier (``money.buyer_problem``).
-EDITABLE = ("title", "not_before", "due", "business")
+EDITABLE = ("title", "not_before", "due", "business", "belongs_to")
 
 
 def update(db: Session, order: Order, fields: dict[str, Any]) -> Order:
-    """Titel, Termine und «für die Firma · privat» ändern – nichts sonst (``EDITABLE``)."""
+    """Titel, Termine, «gehört zu» und «für die Firma · privat» ändern – nichts sonst (``EDITABLE``)."""
     unknown = set(fields) - set(EDITABLE)
     if unknown:
         raise Invalid(f"Das lässt sich an einem Auftrag nicht ändern: {', '.join(sorted(unknown))}.",
@@ -185,5 +240,7 @@ def update(db: Session, order: Order, fields: dict[str, Any]) -> Order:
     order.not_before, order.due = not_before, due
     if fields.get("business") is not None:
         beleg.set_buyer(db, order, bool(fields["business"]))
+    if "belongs_to" in fields:
+        set_parent(db, order, fields["belongs_to"])
     db.flush()
     return order

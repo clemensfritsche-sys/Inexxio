@@ -47,14 +47,16 @@ class ArticlePatch(BaseModel):
     min_stock: Optional[Decimal] = Field(None, ge=0, max_digits=14, decimal_places=3, description=(
         "Mindestbestand in der Einheit des Artikels (ab 0); leer = keiner."))
     check_months: Optional[int] = Field(None, ge=1, le=240, description="Prüfintervall in Monaten (1–240); leer = keins.")
+    check_meter: Optional[int] = Field(None, ge=1, le=1_000_000, description=(
+        "Prüfintervall am Zähler (Betriebsstunden, Kilometer; 1–1'000'000) – mit den Monaten gilt das frühere; "
+        "leer = keins."))
+    deadline_template: Optional[int] = Field(None, description=(
+        f"{_NR} der Vorlage, mit der «Starten» an einer Frist eines Stücks den Auftrag öffnet; leer = keine."))
+    deadline_lead_days: Optional[int] = Field(None, ge=0, le=365, description=(
+        "Wie viele Tage vor «gültig bis» sich eine Frist an einem Stück meldet (0–365); leer = 30."))
     warranty_months: Optional[int] = Field(None, ge=1, le=240, description=(
         "Garantie in Monaten (1–240) – freiwillig, ZUSÄTZLICH zur gesetzlichen Gewährleistung (die gilt immer, "
         "domain/warranty); gerechnet ab Lieferung bzw. Abnahme. Leer = keine Garantie, nur die Gewährleistung."))
-    activated: Optional[bool] = Field(None, description=(
-        "Aktiviert in der Buchhaltung (Anlagevermögen) – nur an einem Betriebsmittel."))
-    acquisition_value: Optional[Decimal] = Field(None, ge=0, max_digits=14, decimal_places=2, description=(
-        "Anschaffungswert in CHF (ab 0) – nur bei aktiviert."))
-    acquisition_date: Optional[date] = Field(None, description="Anschaffungsdatum (JJJJ-MM-TT).")
 
 
 class ChangeIn(BaseModel):
@@ -135,12 +137,10 @@ class ArticleOut(BaseModel):
     replaced_by: Optional[NamedRef] = Field(None, description="«Ersetzt durch» – der Nachfolger.")
     min_stock: Optional[Decimal] = None
     check_months: Optional[int] = None
+    check_meter: Optional[int] = Field(None, description="Prüfintervall am Zähler (Betriebsstunden, Kilometer).")
+    deadline_template: Optional[NamedRef] = Field(None, description="Die Vorlage für «Starten» an einer Frist.")
+    deadline_lead_days: Optional[int] = Field(None, description="Vorlauf einer Frist in Tagen; leer = 30.")
     warranty_months: Optional[int] = None
-    activated: bool = False
-    acquisition_value: Optional[Decimal] = None
-    acquisition_date: Optional[date] = None
-    asset_problem: Optional[str] = Field(None, description="Warum er nicht aktiviert sein kann (kein Betriebsmittel).")
-    purchase: Optional[NamedRef] = Field(None, description="Der Beleg der Anschaffung (Dokument im Feld article.purchase).")
     created_at: datetime
 
 
