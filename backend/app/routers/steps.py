@@ -12,7 +12,7 @@ from ..core.database import DB
 from ..models import UserProfile
 from ..schemas.step import DoneIn, NowOut, OrderHoursOut, SkipIn, StepsOut, UndoIn
 from ..services import now, orders, people, record_labels, steps, task_time, tasks, time_book
-from ..domain.errors import NotFound
+from ..domain.errors import Invalid, NotFound
 
 router = APIRouter(prefix="/api/v1/erp", tags=["steps"])
 
@@ -62,14 +62,21 @@ def let_go(db: Session = DB, actor: UserProfile = Depends(require_employee)):
 
 
 @router.get("/time/{object_id}/orders", response_model=list[OrderHoursOut])
-def time_orders(object_id: int, month: Optional[str] = Query(None, pattern=r"^\d{4}-\d{2}$"),
+def time_orders(object_id: int,
+                month: Optional[str] = Query(None, pattern=r"^\d{4}-\d{2}$", description="Ein Monat, JJJJ-MM."),
+                year: Optional[int] = Query(None, ge=2000, le=2100, description=(
+                    "Statt des Monats ein ganzes Jahr (JJJJ) – die Jahresauswertung; nie beides.")),
                 db: Session = DB, actor: UserProfile = Depends(require_employee)):
-    """Stunden einer Person in einem Monat je Auftrag (aus «Nehmen» abgeleitet) – nur sie selbst und der Admin."""
+    """Stunden einer Person in einem Monat oder Jahr je Auftrag (aus «Nehmen» abgeleitet) – nur sie selbst und der Admin."""
     person = people.by_object_id(db, object_id)
     if person is None or not time_book.may_see(actor, person):
         raise NotFound("Diese Zeiterfassung gibt es nicht.")
-    first = date.fromisoformat(month + "-01") if month else clock.today().replace(day=1)
-    got = task_time.month(db, person, first)
+    if month and year:
+        raise Invalid("Monat oder Jahr – nicht beides.", field="year")
+    if year:
+        got = task_time.year(db, person, year)
+    else:
+        got = task_time.month(db, person, date.fromisoformat(month + "-01") if month else clock.today().replace(day=1))
     names = record_labels.labels(db, [k for k in got if k is not None])
     rows = [OrderHoursOut(object_id=k, name=names[k].name if k in names else None, minutes=v)
             for k, v in got.items()]

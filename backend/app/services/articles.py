@@ -184,7 +184,39 @@ def states(db: Session, found: Article, rows: Optional[list[Version]] = None) ->
     seen = [art.Seen(v.id, v.n, dict(v.content), v.id in done) for v in rows]
     from . import pieces
     return art.states(objects.obj_nr(found.object_id), seen, clock.today(),
-                      pieces.free_by_version(db, found.object_id))
+                      pieces.free_by_version(db, found.object_id), _finished(db, art.use_up_orders(seen)))
+
+
+def _finished(db: Session, order_ids: set[int]) -> set[int]:
+    """Welche dieser Aufträge fertig sind (R44, abgeleitet aus den Schritten) – nur für «aufbrauchen bis Auftrag»."""
+    if not order_ids:
+        return set()
+    from ..models.process import Order
+    from . import steps
+    return {o.object_id for o in db.query(Order).filter(Order.object_id.in_(order_ids)) if steps.finished(db, o)}
+
+
+def use_up_order_problem(db: Session, change: art.Change) -> Optional[tuple[str, str]]:
+    """►► **Taugt der Auftrag für «aufbrauchen bis Auftrag … fertig ist»?** (E10b, U27) – es gibt ihn, und er ist
+    noch nicht fertig; sonst (Feld, Satz). ◄◄"""
+    if change.use_up_order is None or change.previous != "use_up":
+        return None
+    from ..models.process import Order
+    from . import steps
+    nr = objects.obj_nr(change.use_up_order)
+    order = db.query(Order).filter(Order.object_id == change.use_up_order).one_or_none()
+    if order is None:
+        return "use_up_order", f"Einen Auftrag {nr} gibt es nicht."
+    if steps.finished(db, order):
+        return "use_up_order", (f"Auftrag {nr} ist schon fertig – einen laufenden wählen, oder ohne Auftrag "
+                                "aufbrauchen.")
+    return None
+
+
+def assert_use_up_order(db: Session, change: art.Change) -> None:
+    """Dieselbe Regel als Tor."""
+    if (why := use_up_order_problem(db, change)) is not None:
+        raise Invalid(why[1], field=why[0])
 
 
 def valid(db: Session, found: Article) -> Optional[Version]:
@@ -239,6 +271,8 @@ def check(db: Session, viewer: UserProfile, found: Article, content: Any, reason
     if why is None:
         found_why = art.release_problem(clean, reason, ch, clock.today())
         why, field = (str(found_why), found_why.field) if found_why else (None, None)
+    if why is None and ch is not None and not art.needs_new_number(change):
+        field, why = use_up_order_problem(db, change) or (None, None)
     return Check(gaps=gaps, diff=art.diff(art.spec_of(dict(last.content)) if last else None, clean),
                  asks_change=asks, new_number=asks and art.needs_new_number(change),
                  needs_second=bool(second), problem=why, problem_field=field)
@@ -275,6 +309,7 @@ def release(db: Session, actor: UserProfile, found: Article, content: Any, reaso
         art.assert_release(clean, reason, ch, today)
         if top is None:
             return clean
+        assert_use_up_order(db, change)
         art.assert_changed(clean, given, dict(top.content), top.name, top.n)
         second = art.needs_second(change, (top.content or {}).get("safety"), clean.get("safety"))
         return {**clean, "change": art.frozen_change(change, second)}

@@ -99,18 +99,23 @@ export interface ChangeForm {
   interchangeable: 'yes' | 'no' | null;
   previous: 'use_up' | 'blocked' | null;
   until: string;
+  /** «Bis Auftrag … fertig ist» (E10b): die Objektnummer eines laufenden Auftrags. */
+  order: number | null;
 }
 
-export const NO_CHANGE: ChangeForm = { interchangeable: null, previous: null, until: '' };
+export const NO_CHANGE: ChangeForm = { interchangeable: null, previous: null, until: '', order: null };
 
-/** Der Wechsel, wie ihn der Server liest: «Vorfassung» und «spätestens bis» nur bei Ja. */
+/** Der Wechsel, wie ihn der Server liest: «Vorfassung», «spätestens bis» und «bis Auftrag» nur bei Ja. */
 export function changeOf(c: ChangeForm): {
   interchangeable: ChangeForm['interchangeable']; previous: ChangeForm['previous']; use_up_until: string | null;
+  use_up_order: number | null;
 } {
   const yes = c.interchangeable === 'yes';
+  const useUp = yes && c.previous === 'use_up';
   return {
     interchangeable: c.interchangeable,
     previous: yes ? c.previous : null,
-    use_up_until: yes && c.previous === 'use_up' && c.until ? c.until : null,
+    use_up_until: useUp && c.until ? c.until : null,
+    use_up_order: useUp ? c.order : null,
   };
 }

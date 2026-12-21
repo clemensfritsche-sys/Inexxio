@@ -300,7 +300,16 @@ Die Regel ist gebaut (`domain/warranty`); offen ist, was nur Fachleute entscheid
   Pauschale 1 % gilt nicht (Inhaber); eine Rückstellung nur aus Erfahrungswerten (StP TG 30 Nr. 9).
 - **ESTV:** Eine Garantieverlängerung, später getrennt von der Ware verkauft – bleibt sie Nebenleistung (MBI 16
   Ziff. 2.1) oder wird sie eine eigene Leistung?
-- **Vorerst:** Verlängerung nur in CH und LI (Versicherungsteuer DE/AT, BFH XI R 16/17); gebaut mit E10.
+- **Vorerst:** Verlängerung nur in CH und LI (Versicherungsteuer DE/AT, BFH XI R 16/17); **gebaut mit E10b** (U41).
+- **Expertenrunde zur Garantieverlängerung 21.12.2026** (`docs/history/2026-12-21-garantieverlaengerung-expertenrunde.md`):
+  gebaut mit Normalsatz 8.1 % fest, nur CH und LI (ohne Büsingen), nur mit dem Stück im selben Auftrag. **Offen für
+  verbindliche Antworten:** ESTV (Auskunft nach Art. 69 MWSTG: Nebenleistung bzw. 8.1 % auch später verkauft) ·
+  Aufsichtsrecht (Jurist, FINMA bzw. FMA in LI: keine Bewilligung als Versicherer, BGE 114 Ib 244 – Sicherheit mittel) ·
+  Treuhänder (eigenes Ertragskonto, passive Abgrenzung linear ab Beginn der Verlängerung) · Jurist (Wortlaut der
+  AGB-Ziffer) · Steuerberater DE/AT nur, wenn dort verkauft werden soll.
+- **Mit E13:** die Verlängerung auch später separat verkaufen (dann steht das Lieferdatum fest und das ERP prüft «Garantie
+  läuft noch»), «Garantie bis» am Stück, der Garantiefall an der Position (Preis 0 «Garantie» → Ursprungs-Stück,
+  Frist geprüft, sonst Kulanz) und die Jahresauswertung der Garantiefälle (U31, U41).
 
 ## Überzeit älter als 12 Monate (ArGV 1 Art. 25 Abs. 2)
 

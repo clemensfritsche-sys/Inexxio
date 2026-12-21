@@ -70,3 +70,42 @@ def warranty_until(delivered: date, months: Optional[int], extended: int = 0) ->
     keine (``None``) – dann gilt nur die Gewährleistung."""
     total = (months or 0) + extended
     return add_months(delivered, total) if total > 0 else None
+
+
+# ─── Die Garantieverlängerung (E10b, U30; Expertenrunde 21.12.2026) ─────────────────────────────────────────
+
+#: Wo eine Verlängerung verkauft wird: nur CH und LI. In DE und AT ist eine entgeltliche Garantiezusage des
+#: Verkäufers eine Versicherung (BFH XI R 16/17 vom 14.11.2018, BMF 2021; Versicherungsteuer) – auch bei Reparatur.
+#: Büsingen ist für die MWST Inland, für Versicherung und Aufsicht Deutschland: darum NICHT ``vat_place.inland``.
+EXTENSION_COUNTRIES = ("CH", "LI")
+#: Höchstens zehn Jahre auf einmal.
+EXTENSION_MAX_MONTHS = 120
+#: Der Steuercode: immer der Normalsatz (Nebenleistung der Ware bzw. eigene Leistung im Inland, MBI 16 Ziff. 2.1).
+EXTENSION_CODE = "normal"
+
+
+def extension_problem(*, months: Optional[int], piece_here: bool, piece_ours: bool,
+                      countries: tuple[Optional[str], ...], code: Optional[str]) -> Optional[tuple[str, str]]:
+    """►► **Darf diese Position eine Garantie verlängern?** – (Feld, Satz) oder ``None``. ◄◄
+
+    - die Monate 1–120;
+    - das Stück steckt in diesem Auftrag und gehört uns: vorerst geht die Verlängerung nur zusammen mit dem Stück –
+      ohne Lieferdatum (kommt mit dem Lieferschein) weiss das ERP nicht, ob die Garantie noch läuft;
+    - Sitz und Lieferadresse in CH oder LI (``countries``; unbekannt zählt als CH);
+    - Steuercode Normalsatz."""
+    if months is None or not 1 <= months <= EXTENSION_MAX_MONTHS:
+        return "warranty_months", f"Um wie viele Monate? Eine ganze Zahl von 1 bis {EXTENSION_MAX_MONTHS}."
+    if not piece_here:
+        return "warranty_piece", ("Eine Garantieverlängerung geht vorerst nur zusammen mit dem Stück im selben "
+                                  "Auftrag – solange das ERP die Lieferung nicht kennt, weiss es nicht, ob die "
+                                  "Garantie noch läuft.")
+    if not piece_ours:
+        return "warranty_piece", "Das Stück gehört dem Kunden – verlängert wird nur die Garantie auf unsere Stücke."
+    abroad = next((c for c in countries if (c or "CH").upper() not in EXTENSION_COUNTRIES), None)
+    if abroad:
+        return "warranty_piece", (f"Eine Garantieverlängerung geht vorerst nur an Kunden in der Schweiz und in "
+                                  f"Liechtenstein – in {abroad.upper()} wäre sie eine Versicherung "
+                                  "(Versicherungsteuer).")
+    if code != EXTENSION_CODE:
+        return "tax_code", "Eine Garantieverlängerung trägt den Normalsatz."
+    return None

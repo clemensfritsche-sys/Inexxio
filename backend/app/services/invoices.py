@@ -194,6 +194,7 @@ def _common_problem(db: Session, order: Order, voucher: Voucher, rows: list[Any]
         found = money.line_problem(kind=ln.kind, code=ln.tax_code, price=ln.price, zero_reason=ln.zero_reason,
                                    allowed=beleg.allowed(bill, ln.kind, ln.work_place, voucher=voucher, rows=rows),
                                    work_place=ln.work_place)
+        found = found or beleg.extension_problem(db, order, voucher, ln)
         if found:
             return f"Position {ln.pos} «{ln.text}»: {found[1]}"
     halt = beleg.place_problem(db, order, voucher, bill)
@@ -343,10 +344,19 @@ def _facts(d: Draft) -> list[tuple[str, str]]:
     return facts
 
 
+def extension_parts(ln: Any) -> list[str]:
+    """Eine Garantieverlängerung (E10b) nennt auf dem Papier Stück und Monate: «Garantie + 24 Monate | Stück 1…»
+    (Teile für ``a4.joined``)."""
+    months = getattr(ln, "warranty_months", None)
+    if not months:
+        return []
+    return [f"Garantie + {months} Monate", f"Stück {objects.obj_nr(ln.warranty_piece_object_id)}"]
+
+
 def customs_sub(ln: Any) -> str:
     """►► **Die leise zweite Zeile einer Position** (E5b-2, §3.3): der Grund bei Preis 0 und – an einer Ware mit
     Ausfuhr – «Zolltarif 8426.19 | Ursprung CH»; getrennt mit dem Strich der Vorlage, maskiert (``a4.joined``). ◄◄"""
-    parts = [money.ZERO_REASONS.get(ln.zero_reason or "", "")]
+    parts = [money.ZERO_REASONS.get(ln.zero_reason or "", ""), *extension_parts(ln)]
     if money.needs_customs(ln.kind, ln.tax_code):
         parts += [f"Zolltarif {ln.hs_code}" if ln.hs_code else "", f"Ursprung {ln.origin}" if ln.origin else ""]
     return a4.joined(parts)

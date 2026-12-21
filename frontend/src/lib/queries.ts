@@ -46,7 +46,7 @@ export const qk = {
   /** «Jetzt» (E10a): meine Aufgabe, die nächsten, meine laufenden Aufträge. */
   now: () => key('now'),
   /** Stunden einer Person je Auftrag in einem Monat (E10a, aus «Nehmen» abgeleitet). */
-  timeOrders: (person: number, month: string) => key('time', person, 'orders', month),
+  timeOrders: (person: number, period: string) => key('time', person, 'orders', period),
   /** Der Abschnitt «Geld» eines Auftrags – unter dem Auftrag, lädt mit ihm nach. */
   orderMoney: (id: number) => key('order', id, 'money'),
   /** «Bücher abgeschlossen bis» einer eigenen Gesellschaft. */

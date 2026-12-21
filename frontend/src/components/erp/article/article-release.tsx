@@ -9,6 +9,7 @@ import { WORDS } from '@/lib/words';
 import { Label, Segmented } from '@/components/erp/controls';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { GateLock } from '@/components/erp/gate-lock';
+import { ObjectSelect } from '@/components/erp/object-select';
 import { DayField, Field } from '@/components/form/field';
 import { changeOf, contentOf, type ArticleForm, type ChangeForm } from '@/lib/article-draft';
 import type { Article, ArticleCheck } from '@/types';
@@ -19,9 +20,16 @@ const INTERCHANGE_TIP: Record<keyof typeof ARTICLE_WORDS.interchange, string> = 
     + '«ersetzt durch». So kommt nie ein falsches Teil an einen alten Ort.',
 };
 const PREVIOUS_TIP: Record<keyof typeof ARTICLE_WORDS.previous, string> = {
-  use_up: 'Die alte Fassung wird aufgebraucht, bis kein Stück mehr da ist – auf Wunsch spätestens bis zu einem Tag.',
+  use_up: 'Die alte Fassung wird aufgebraucht, bis kein Stück mehr da ist – auf Wunsch spätestens bis zu einem Tag '
+    + 'oder bis ein laufender Auftrag fertig ist.',
   blocked: 'Die alte Fassung ist ab sofort gesperrt.',
 };
+
+/** **Einen laufenden Auftrag finden** – über Nummer oder Titel, dieselbe Suche wie jede Referenz. */
+function findOrder(q: string) {
+  return api.documentTargets(q).then((rows) => rows
+    .filter((r) => r.type === 'order').map((r) => ({ object_id: r.object_id, name: r.label })));
+}
 
 /** Das Band über dem Freigeben: es ist geändert, gilt aber noch nicht. */
 const BAND: React.CSSProperties = { padding: '10px 12px', borderRadius: 'var(--r-md)', background: 'var(--warning-bg)',
@@ -55,6 +63,15 @@ export function ChangeQuestion({ change, set, at }: {
               <DayField name="use_up_until" label="Spätestens bis (freiwillig)" value={change.until}
                 info="Leer: bis kein Stück der alten Fassung mehr da ist. Mit Tag: danach gesperrt."
                 onChange={(until) => set({ ...change, until })} error={at('use_up_until')} />
+            </div>
+          )}
+          {change.previous === 'use_up' && (
+            <div style={{ maxWidth: 'min(100%, 360px)', marginTop: 12 }}>
+              <ObjectSelect label="Bis Auftrag fertig ist (freiwillig)" value={change.order}
+                onChange={(order) => set({ ...change, order })} find={findOrder} kind="object"
+                placeholder="Nummer oder Titel des Auftrags" scanLabel="Auftrag" />
+              <Quiet>Die alte Fassung gilt, bis dieser Auftrag jeden Schritt erledigt hat – dann ist sie aufgebraucht.</Quiet>
+              {at('use_up_order') && <ErrorText msg={at('use_up_order')!} />}
             </div>
           )}
         </div>

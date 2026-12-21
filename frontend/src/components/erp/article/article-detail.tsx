@@ -175,7 +175,11 @@ function VersionRow({ v, busy, onOpen, onConfirm, onLabel, onRewrite }: {
 }) {
   const w = formatWhen(v.released_at);
   const cfg = lookup(STATE_CFG, v.state);
-  const state = cfg && v.state === 'use_up' && v.until ? { ...cfg, label: `${cfg.label}, spätestens bis ${day(v.until)}` } : cfg;
+  const ends = v.state === 'use_up'
+    ? [v.until ? `spätestens bis ${day(v.until)}` : null, v.until_order ? `bis Auftrag ${v.until_order} fertig ist` : null]
+      .filter(Boolean).join(', ')
+    : '';
+  const state = cfg && ends ? { ...cfg, label: `${cfg.label}, ${ends}` } : cfg;
   const link = (v.content as { onshape?: OnshapeLink | null }).onshape ?? null;
   const printable = v.state === 'valid' || v.state === 'use_up';
   return (

@@ -93,6 +93,12 @@ class VoucherLine(Base, TimestampMixin, SoftDeleteMixin):
         CheckConstraint("customs_value >= 0", name="ck_voucher_lines_customs_value"),
         CheckConstraint("kind = 'goods' OR (hs_code IS NULL AND origin IS NULL AND customs_value IS NULL)",
                         name="ck_voucher_lines_customs_goods"),
+        # E10b (Migration 236): die Garantieverlängerung – Stück und Monate, beide oder keins.
+        CheckConstraint("(warranty_piece_object_id IS NULL) = (warranty_months IS NULL)",
+                        name="ck_voucher_lines_warranty"),
+        CheckConstraint("warranty_months BETWEEN 1 AND 120", name="ck_voucher_lines_warranty_months"),
+        Index("ix_voucher_lines_warranty_piece", "warranty_piece_object_id",
+              postgresql_where="warranty_piece_object_id IS NOT NULL"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
@@ -120,6 +126,10 @@ class VoucherLine(Base, TimestampMixin, SoftDeleteMixin):
     #: Franken der Position (Einstand).
     money_event_id: Mapped[Optional[int]] = mapped_column(
         BigInteger, ForeignKey("money_events.id", ondelete="RESTRICT"))
+    #: E10b: die Garantieverlängerung – das Stück, dessen Garantie diese Position verlängert …
+    warranty_piece_object_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+    #: … und um wie viele Monate (1–120).
+    warranty_months: Mapped[Optional[int]] = mapped_column(Integer)
 
 
 class MoneyEvent(Base, TimestampMixin):

@@ -57,7 +57,7 @@ def view(db: Session, found: Article, viewer: UserProfile) -> ArticleOut:
         conf = done.get(v.id)
         out.append(ArticleVersionOut(
             n=v.n, version_nr=nr, name=v.name, reason=v.reason, released_by=who.get(v.released_by),
-            released_at=v.created_at, content=v.content, state=st[v.n].state, until=st[v.n].until,
+            released_at=v.created_at, content=v.content, state=st[v.n].state, until=st[v.n].until, until_order=st[v.n].order,
             confirmed_by=who.get(conf.confirmed_by) if conf else None,
             may_confirm=waiting and why is None, confirm_problem=why,
             step=steps.get(articles.step_part(v.n)),
@@ -81,7 +81,7 @@ def view(db: Session, found: Article, viewer: UserProfile) -> ArticleOut:
 
 
 def _change(body: ArticleVersionIn) -> art.Change:
-    return art.Change(body.interchangeable, body.previous, body.use_up_until)
+    return art.Change(body.interchangeable, body.previous, body.use_up_until, body.use_up_order)
 
 
 @router.get("/articles", response_model=list[ArticleOut])

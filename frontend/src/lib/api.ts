@@ -1208,9 +1208,10 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/tasks/let-go');
   }
 
-  /** Stunden einer Person in einem Monat je Auftrag (aus «Nehmen» abgeleitet). */
-  timeOrders(person: number, month: string, req?: Req) {
-    return this.call('get', '/api/v1/erp/time/{object_id}/orders', { path: { object_id: person }, query: { month } }, req);
+  /** Stunden einer Person je Auftrag (aus «Nehmen» abgeleitet) – in einem Monat «JJJJ-MM» oder einem Jahr «JJJJ». */
+  timeOrders(person: number, period: string, req?: Req) {
+    const query = period.length === 4 ? { year: Number(period) } : { month: period };
+    return this.call('get', '/api/v1/erp/time/{object_id}/orders', { path: { object_id: person }, query }, req);
   }
 
   /** Der Feed «Auftrag» – der jüngste zuerst, durchsucht auf dem Server (Nummer oder Titel). */

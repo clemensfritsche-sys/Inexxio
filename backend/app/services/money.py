@@ -28,7 +28,7 @@ from typing import Any, Optional
 from sqlalchemy.orm import Session
 
 from ..core import clock, locks
-from ..domain import hs, incoterms, money, number, vat_place
+from ..domain import hs, incoterms, money, number, vat_place, warranty
 from ..domain import voucher as vo
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..models import Cancellation, MoneyEvent, Order, Version, Voucher, VoucherLine
@@ -393,16 +393,54 @@ def _apply(db: Session, order: Order, voucher: Voucher, line: VoucherLine, field
     if "zero_reason" in fields:
         line.zero_reason = fields["zero_reason"]
     _customs(line, fields)
+    _warranty(line, fields)
     others = [ln for ln in lines_of(db, voucher) if ln.id != line.id]
     choices = allowed(billing(db, order), line.kind, line.work_place, voucher=voucher, rows=[*others, line])
     if fields.get("tax_code") is not None:
         line.tax_code = fields["tax_code"]
+    elif line.warranty_months is not None and warranty.EXTENSION_CODE in choices:
+        line.tax_code = warranty.EXTENSION_CODE
     elif not line.tax_code or line.tax_code not in choices:
         line.tax_code = choices[0]
     problem = money.line_problem(kind=line.kind, code=line.tax_code, price=line.price,
-                                 zero_reason=line.zero_reason, allowed=choices, work_place=line.work_place)
+                                 zero_reason=line.zero_reason, allowed=choices,
+                                 work_place=line.work_place) or extension_problem(db, order, voucher, line)
     if problem:
         raise Invalid(problem[1], field=problem[0])
+
+
+def _warranty(line: VoucherLine, fields: dict[str, Any]) -> None:
+    """Stück und Monate einer Garantieverlängerung (E10b) – beide oder keins; leer (``null``) nimmt sie weg."""
+    if "warranty_piece" in fields:
+        line.warranty_piece_object_id = fields["warranty_piece"]
+    if "warranty_months" in fields:
+        line.warranty_months = fields["warranty_months"]
+    if (line.warranty_piece_object_id is None) != (line.warranty_months is None):
+        field = "warranty_months" if line.warranty_months is None else "warranty_piece"
+        raise Invalid("Eine Garantieverlängerung braucht das Stück und die Monate – beides oder keins.", field=field)
+
+
+def extension_problem(db: Session, order: Order, voucher: Optional[Voucher],
+                      line: VoucherLine) -> Optional[tuple[str, str]]:
+    """►► **Darf diese Position die Garantie verlängern?** (E10b) – die Regel ``domain/warranty.extension_problem``
+    mit dem Stück (in diesem Auftrag, uns gehörend) und dem Ort (Sitz und Lieferadresse); (Feld, Satz) oder
+    ``None``. Geprüft beim Speichern der Position und vor jedem Papier. ◄◄"""
+    if line.warranty_piece_object_id is None:
+        return None
+    from ..domain import piece as dp
+    from ..models import Piece
+    from . import pieces
+    nr = objects.obj_nr(line.warranty_piece_object_id)
+    found = db.query(Piece).filter(Piece.object_id == line.warranty_piece_object_id).one_or_none()
+    if found is None:
+        return "warranty_piece", f"Ein Stück {nr} gibt es nicht."
+    bill = billing(db, order)
+    return warranty.extension_problem(
+        months=line.warranty_months, code=line.tax_code,
+        piece_here=pieces.running_order(db, found.object_id) == order.object_id,
+        piece_ours=dp.owned_by_us(found.origin),
+        countries=(address.iso2(bill["country"]) if bill.get("country") else None,
+                   address.iso2(bill["delivery_country"]) if bill.get("delivery_country") else None))
 
 
 #: Die Zollangaben einer Ware (E5b-2) – die Felder der Position.
@@ -656,8 +694,10 @@ def view(db: Session, order_nr: int, viewer: Optional[Any] = None) -> dict[str, 
                                    allowed=allowed(bill, ln.kind, ln.work_place, voucher=voucher, rows=rows),
                                    work_place=ln.work_place)
         customs = money.customs_problem(ln)
+        ext = extension_problem(db, order, voucher, ln)
         problem = (found[1] if found else vat_place.where_problem(ln.kind, ln.work_place, place_of(bill, voucher))
-                   or money.zero_problem(line_dict(ln)) or (customs[1] if customs else None))
+                   or money.zero_problem(line_dict(ln)) or (customs[1] if customs else None)
+                   or (ext[1] if ext else None))
         lines.append({"id": ln.id, "pos": ln.pos, "kind": ln.kind, "work_place": ln.work_place,
                       "text": ln.text, "quantity": f"{ln.quantity.normalize():f}", "unit": ln.unit,
                       "price": f"{ln.price:.2f}", "tax_code": ln.tax_code,
@@ -667,8 +707,10 @@ def view(db: Session, order_nr: int, viewer: Optional[Any] = None) -> dict[str, 
                       "customs": money.needs_customs(ln.kind, ln.tax_code), "hs_code": ln.hs_code,
                       "origin": ln.origin,
                       "customs_value": f"{ln.customs_value:.2f}" if ln.customs_value is not None else None,
+                      "warranty_piece": ln.warranty_piece_object_id, "warranty_months": ln.warranty_months,
                       "problem": problem,
-                      "problem_field": customs[0] if customs and problem == customs[1] else None})
+                      "problem_field": (customs[0] if customs and problem == customs[1]
+                                        else ext[0] if ext and problem == ext[1] else None)})
     split = money.split([(ln.tax_code, money.line_net(ln.quantity, ln.price, currency))
                          for ln in rows if ln.tax_code in money.CODES], currency, today)
     kinds = [(k, None) for k in money.LINE_KINDS] + [(vat_place.WORK, w) for w in vat_place.WORK_PLACES]

@@ -9901,7 +9901,7 @@
           "steps"
         ],
         "summary": "Time Orders",
-        "description": "Stunden einer Person in einem Monat je Auftrag (aus «Nehmen» abgeleitet) – nur sie selbst und der Admin.",
+        "description": "Stunden einer Person in einem Monat oder Jahr je Auftrag (aus «Nehmen» abgeleitet) – nur sie selbst und der Admin.",
         "operationId": "time_orders_api_v1_erp_time__object_id__orders_get",
         "security": [
           {
@@ -9932,8 +9932,30 @@
                   "type": "null"
                 }
               ],
+              "description": "Ein Monat, JJJJ-MM.",
               "title": "Month"
-            }
+            },
+            "description": "Ein Monat, JJJJ-MM."
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2100,
+                  "minimum": 2000
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Statt des Monats ein ganzes Jahr (JJJJ) – die Jahresauswertung; nie beides.",
+              "title": "Year"
+            },
+            "description": "Statt des Monats ein ganzes Jahr (JJJJ) – die Jahresauswertung; nie beides."
           }
         ],
         "responses": {
@@ -13651,6 +13673,20 @@
             "title": "Use Up Until",
             "description": "Bei use_up freiwillig: spätestens bis zu diesem Tag (JJJJ-MM-TT, ab heute); leer = bis kein Stück mehr da ist."
           },
+          "use_up_order": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 999999999.0,
+                "minimum": 100000001.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Use Up Order",
+            "description": "Bei use_up freiwillig: die Objektnummer eines laufenden Auftrags – die Vorfassung gilt, bis er fertig ist (jeder Schritt jedes Stücks erledigt oder nicht nötig), dann «aufgebraucht». Mit `use_up_until` endet sie, was zuerst kommt."
+          },
           "content": {
             "additionalProperties": true,
             "type": "object",
@@ -14115,6 +14151,20 @@
             "title": "Use Up Until",
             "description": "Bei use_up freiwillig: spätestens bis zu diesem Tag (JJJJ-MM-TT, ab heute); leer = bis kein Stück mehr da ist."
           },
+          "use_up_order": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 999999999.0,
+                "minimum": 100000001.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Use Up Order",
+            "description": "Bei use_up freiwillig: die Objektnummer eines laufenden Auftrags – die Vorfassung gilt, bis er fertig ist (jeder Schritt jedes Stücks erledigt oder nicht nötig), dann «aufgebraucht». Mit `use_up_until` endet sie, was zuerst kommt."
+          },
           "content": {
             "additionalProperties": true,
             "type": "object",
@@ -14211,6 +14261,18 @@
             ],
             "title": "Until",
             "description": "Bei aufbrauchen: spätestens bis zu diesem Tag; leer = bis kein Stück mehr da ist."
+          },
+          "until_order": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until Order",
+            "description": "Bei aufbrauchen: bis dieser Auftrag fertig ist (Objektnummer)."
           },
           "onshape": {
             "anyOf": [
@@ -21119,6 +21181,34 @@
             ],
             "title": "Customs Value",
             "description": "Nur an einer Ware mit Ausfuhr und Preis 0: der Wert je Einheit für den Zoll in der Währung des Belegs, zwei Nachkommastellen («150.00»). Leer = keiner; bei Preis 0 Pflicht für das Papier."
+          },
+          "warranty_piece": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 999999999.0,
+                "minimum": 100000001.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warranty Piece",
+            "description": "E10b, nur bei einer Garantieverlängerung: die Objektnummer des Stücks, dessen Garantie diese Position verlängert – es steckt in diesem Auftrag und gehört uns; zusammen mit `warranty_months`. Nur an Kunden in CH und LI, Steuercode Normalsatz."
+          },
+          "warranty_months": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 120.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warranty Months",
+            "description": "E10b, nur bei einer Garantieverlängerung: um wie viele Monate (1–120), zusammen mit `warranty_piece`."
           }
         },
         "type": "object",
@@ -21259,7 +21349,7 @@
               }
             ],
             "title": "Problem Field",
-            "description": "Das Feld zum Satz, wo es eines gibt (`hs_code`, `origin`, `customs_value` – E5b-2); sonst leer."
+            "description": "Das Feld zum Satz, wo es eines gibt (`hs_code`, `origin`, `customs_value` – E5b-2; `warranty_piece`, `warranty_months`, `tax_code` – E10b); sonst leer."
           },
           "customs": {
             "type": "boolean",
@@ -21302,6 +21392,30 @@
             ],
             "title": "Customs Value",
             "description": "Der Zollwert je Einheit (nur bei Preis 0)."
+          },
+          "warranty_piece": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warranty Piece",
+            "description": "Garantieverlängerung (E10b): das Stück."
+          },
+          "warranty_months": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warranty Months",
+            "description": "Garantieverlängerung (E10b): um wie viele Monate."
           }
         },
         "type": "object",
@@ -21476,6 +21590,34 @@
             ],
             "title": "Customs Value",
             "description": "Nur an einer Ware mit Ausfuhr und Preis 0: der Wert je Einheit für den Zoll in der Währung des Belegs, zwei Nachkommastellen («150.00»). Leer = keiner; bei Preis 0 Pflicht für das Papier. Leer (\"\") löscht."
+          },
+          "warranty_piece": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 999999999.0,
+                "minimum": 100000001.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warranty Piece",
+            "description": "E10b, nur bei einer Garantieverlängerung: die Objektnummer des Stücks, dessen Garantie diese Position verlängert – es steckt in diesem Auftrag und gehört uns; zusammen mit `warranty_months`. Nur an Kunden in CH und LI, Steuercode Normalsatz. null nimmt die Verlängerung weg."
+          },
+          "warranty_months": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 120.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warranty Months",
+            "description": "E10b, nur bei einer Garantieverlängerung: um wie viele Monate (1–120), zusammen mit `warranty_piece`. null nimmt sie weg."
           }
         },
         "type": "object",
