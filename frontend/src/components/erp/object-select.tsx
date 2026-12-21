@@ -9,6 +9,7 @@ import { useScan } from '@/components/scan/scan-provider';
 import { LOOKUP_HINT, lookupHint, type ScanKind } from '@/lib/scan';
 import { formatObjectId } from '@/lib/utils';
 import { tell } from '@/lib/notice';
+import { ErrorText } from '@/components/erp/hints';
 
 /** **Die Form, in der ein Datensatz genannt wird** – die der API (`object_id`); ein anders
  *  benanntes Namensfeld reicht der Aufrufer in `find` als `name` durch. */
@@ -34,7 +35,7 @@ interface ObjectOption {
  */
 export function ObjectSelect<T extends ObjectOption>({
   label, value, selected, onChange, find, kind, placeholder, emptyOption, required,
-  scanLabel, disabled,
+  scanLabel, disabled, error,
 }: {
   label?: string;
   /** Objektnummer des gewählten Datensatzes – `null`, solange keiner gewählt ist. */
@@ -54,6 +55,8 @@ export function ObjectSelect<T extends ObjectOption>({
   /** Was der Scanner im Zielrahmen nennt – die **Sorte**, nie eine Nummer. */
   scanLabel?: string;
   disabled?: boolean;
+  /** Der Satz des Servers zu diesem Feld (`ApiError.fields`) – er steht hier, nicht unter dem Formular (B6). */
+  error?: string | null;
 }) {
   const scan = useScan();
   // Die Nummer ohne bekannten Datensatz: einmal über die eigene Suche benennen.
@@ -116,24 +119,27 @@ export function ObjectSelect<T extends ObjectOption>({
   }
 
   return (
-    <SearchSelect
-      label={label}
-      required={required}
-      value={value == null ? '' : String(value)}
-      onChange={pick}
-      options={known ? [row(known)]
-        : value != null ? [{ value: String(value), label: formatObjectId(value) }]
-          : []}
-      search={search}
-      emptyOption={emptyOption}
-      // ►►► **Die Sorte steht GENAU EINMAL** ◄◄◄ – in der Beschriftung, sonst im Platzhalter.
-      placeholder={placeholder ?? (label ? LOOKUP_HINT : lookupHint(scanLabel))}
-      action={{
-        icon: <ScanLine size={15} />,
-        label: 'Scannen',
-        disabled,
-        onClick: openScanner,
-      }}
-    />
+    <div style={{ display: 'grid', gap: 4, minWidth: 0 }}>
+      <SearchSelect
+        label={label}
+        required={required}
+        value={value == null ? '' : String(value)}
+        onChange={pick}
+        options={known ? [row(known)]
+          : value != null ? [{ value: String(value), label: formatObjectId(value) }]
+            : []}
+        search={search}
+        emptyOption={emptyOption}
+        // ►►► **Die Sorte steht GENAU EINMAL** ◄◄◄ – in der Beschriftung, sonst im Platzhalter.
+        placeholder={placeholder ?? (label ? LOOKUP_HINT : lookupHint(scanLabel))}
+        action={{
+          icon: <ScanLine size={15} />,
+          label: 'Scannen',
+          disabled,
+          onClick: openScanner,
+        }}
+      />
+      {error && <ErrorText msg={error} />}
+    </div>
   );
 }

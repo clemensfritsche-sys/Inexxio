@@ -124,8 +124,7 @@ export function DetailPane({ show, creating, sel, activeRow, seeds, isAdmin, me,
           <PieceDetail key={`p-${sel.objectId}:${taken}`} objectId={sel.objectId} onBack={h.onBack} />
         )}
         {!creating && sel?.type === 'order' && (
-          <OrderDetail key={`o-${sel.objectId}:${taken}`} objectId={sel.objectId}
-            initial={row?.type === 'order' ? row.data : null} onBack={h.onBack} />
+          <OrderDetail key={`o-${sel.objectId}:${taken}`} objectId={sel.objectId} onBack={h.onBack} />
         )}
         {row?.type === 'organization' && (
           <OrganizationDetail key={row.key} record={row.data} isAdmin={isAdmin}

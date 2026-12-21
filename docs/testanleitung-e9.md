@@ -3,7 +3,7 @@
 Nur auf https://inexxio-dev.web.app. Du brauchst:
 - **A** (du, Admin);
 - für Teil G eine zweite Person **B** (die «Zweite Person» aus dem Lohnlauf, auch von aussen mit E-Mail);
-- einen Artikel mit gültiger Fassung aus E8 (hier «Schraube M12», Einheit «Stk», Rückverfolgung «Keine»,
+- einen Artikel mit gültiger Fassung aus E8 (hier «Schraube M12», Einheit «Stk», Rückverfolgung «Ohne»,
   Sicherheitsrelevant «Nein», Betriebsmittel «Nein»).
 
 ## A. Gefunden – Anfangsbestand
@@ -40,11 +40,13 @@ Nur auf https://inexxio-dev.web.app. Du brauchst:
 
 ## E. Vom Lieferanten mit Einstand
 1. An einem Auftrag eine Lieferantenrechnung buchen (E6) mit einer Ware-Position «Schraube M12», Menge 10, Einheit
-   «Stk», Preis 6.00.
+   «Stk», Preis 6.00. Das Papier als **echtes PDF oder Scan** ablegen – ein verfasstes Papier liest die KI nicht, dann
+   ist «Lieferantenrechnung buchen» leer (B3).
 2. Am Artikel «Eingang» → «Vom Lieferanten», Lieferant = derselbe.
    - Erwartet: Unter «Belegzeile» die Zeile «Rechnung <Nr> | Schraube M12 | noch 10 Stk».
 3. Die Belegzeile wählen, 8 Stücke → buchen.
-   - Erwartet: 8 Zeilen mit Einstand «CHF 6.00» (mit Bezugskosten am Auftrag etwas mehr).
+   - Erwartet: 8 Zeilen mit Einstand «CHF 6.00» (mit Bezugskosten am Auftrag etwas mehr). Ein Stück öffnen: unter
+     «Stück» steht «Lieferantenrechnung <Nummer des Lieferanten>» mit der Nummer des Dokuments (B4).
 4. Noch einmal 3 Stücke auf dieselbe Zeile.
    - Erwartet: «Auf dieser Belegzeile sind noch 2 Stk offen – nicht mehr.» am Feld «Wie viele Stücke».
 5. Einen Artikel mit Rückverfolgung «Los» nehmen → «Vom Lieferanten» ohne Los.

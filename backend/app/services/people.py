@@ -14,7 +14,7 @@ den Schlüssel **im Namen**.
 import re
 from typing import Any, Optional
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from ..models import CompanySettings, UserProfile
@@ -80,6 +80,13 @@ def is_business(u: Optional[UserProfile]) -> bool:
     ist. Die Firma ist ein eigener Datensatz (CRM Schritt 1); ohne sie ist die Person
     privat."""
     return u is not None and u.company is not None
+
+
+def buying_firm(u: Optional[UserProfile]) -> Optional[Any]:
+    """►► **Für welche Firma bestellt diese Person?** – ihre Firma, aber nie eine unserer eigenen
+    Gesellschaften: wer bei uns angestellt ist und einen Auftrag hat, bestellt privat (eine
+    Gesellschaft stellt sich keine Rechnung). ``None`` = privat. ◄◄"""
+    return u.company if is_business(u) and not u.company.is_own else None
 
 
 def billing_name(u: Optional[UserProfile], *, firm: bool = True) -> list[str]:
@@ -287,8 +294,8 @@ def search(db: Session, q: str = "", *, staff: bool = False,
            limit: int = 20) -> list[UserProfile]:
     """►►► **Welche Person ist gemeint?** – die EINE Personensuche. ◄◄◄
 
-    Nummer, Firma, Vorname, Nachname oder E-Mail (``services/lookup``): wer «Muster»
-    tippt, findet die Personen der Muster AG – in jedem Feld, das nach Personen fragt
+    Nummer, Firma (Name oder Nummer), Vorname, Nachname oder E-Mail (``services/lookup``): wer «Muster»
+    oder die Nummer der Muster AG tippt, findet ihre Personen – in jedem Feld, das nach Personen fragt
     (Gegenpartei, Halter, Empfänger). **Ohne Rollenfilter**; ``staff`` engt auf das
     Personal ein (die Empfänger einer internen Nachricht).
     """
@@ -301,8 +308,9 @@ def search(db: Session, q: str = "", *, staff: bool = False,
     return (
         query
         .filter(UserProfile.object_id.isnot(None),
-                lookup.matches(q, UserProfile.object_id, firm, UserProfile.first_name,
-                               UserProfile.last_name, UserProfile.email))
+                or_(lookup.matches(q, UserProfile.object_id, firm, UserProfile.first_name,
+                                   UserProfile.last_name, UserProfile.email),
+                    lookup.matches(q, UserProfile.company_object_id)))   # die Nummer der Firma (B26)
         .order_by(UserProfile.object_id.desc())
         .limit(limit)
         .all()

@@ -369,3 +369,27 @@ def test_the_view_has_steps_units_and_protocol(db, staff):
     assert seen.facts[0].piece == a.object_id and seen.facts[0].may_undo and not seen.facts[0].undo_needs_reason
     assert (seen.done, seen.total, seen.finished) == (1, 6, False)
     assert db.query(StepFact).count() >= 1
+
+
+def test_the_place_of_a_step_is_one_of_the_template_keys():
+    """Die Antwort nennt den Ort als Schlüssel aus ``domain/template.WHERE`` – die Oberfläche
+    sagt das Wort («Bei uns»), nie «here» (Chrome-Befund B24)."""
+    from typing import get_args
+    from app.domain import template as tpl_domain
+    from app.schemas.step import OrderStepOut
+    keys = get_args(get_args(OrderStepOut.model_fields["where"].annotation)[0])
+    assert set(keys) == set(tpl_domain.WHERE) == set(tpl_domain.WORDS["where"])
+
+
+def test_now_shows_one_row_per_place_so_the_step_is_not_hidden():
+    """B27: drei fehlende Angaben im Lohn derselben Person sind EINE Zeile mit Anzahl – die Aufgabe am Auftrag,
+    später entstanden, bleibt unter den nächsten drei sichtbar. Gegenprobe: ohne Zusammenfassen fiele sie weg."""
+    from datetime import datetime, timezone
+    from app.schemas.tasks import TaskMark
+    from app.services import now as now_service
+    at = lambda h: datetime(2027, 3, 10, h, tzinfo=timezone.utc)  # noqa: E731
+    marks = [TaskMark(key=f"field:5:{k}", object_id=5, part="lohn", since=at(8)) for k in ("ahv", "civil", "iban")]
+    marks += [TaskMark(key="step:7:1", object_id=7, part="step:1", since=at(9))]
+    places = now_service._places(marks)
+    assert [(m.object_id, n) for m, n in places] == [(5, 3), (7, 1)]
+    assert [m.object_id for m in marks[:now_service.NEXT]] == [5, 5, 5]

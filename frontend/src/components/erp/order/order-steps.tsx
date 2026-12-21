@@ -6,7 +6,7 @@ import { Ban, Check, PenLine, ScanLine, Undo2 } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
-import { STEP_WORDS, lookup } from '@/lib/vocab';
+import { STEP_WORDS, TEMPLATE_WORDS, lookup } from '@/lib/vocab';
 import { joined } from '@/lib/words';
 import { formatWhen } from '@/lib/when';
 import { TONE, type StatusCfg } from '@/lib/status-tone';
@@ -32,7 +32,7 @@ const UNIT_CFG: Record<keyof typeof STEP_WORDS.state, StatusCfg> = {
 };
 
 /**
- * ►►► **Die Schritte eines Auftrags** (E10a): je Schritt was, wer, wo, der Stand je Stück und wer dran ist
+ * ►►► **Die Schritte eines Auftrags** (E10a): je Schritt was, wer, wo, der Stand je Stück und wer ihn hat
  * («Nehmen» am Zeichen der Stelle, R49/R78); «‹Schritt› erledigen» mit Scan oder ohne Scan mit Grund (R57),
  * «Nicht nötig» an einem «manchmal»-Schritt (R36), das Protokoll mit «Zurücknehmen» und die Stunden (R50). ◄◄◄
  */
@@ -45,7 +45,7 @@ export function OrderStepsCard({ order }: { order: number }) {
   const data = q.data;
   if (data && !data.steps.length) return null;
   return (
-    <Card title="Schritte" jump info="Was in diesem Auftrag zu tun ist – der Reihe nach, je Stück. Wer einen Schritt nimmt, ist dran; seine Zeit läuft auf diesen Auftrag.">
+    <Card title="Schritte" jump info="Was in diesem Auftrag zu tun ist – der Reihe nach, je Stück. Wer einen Schritt nimmt, hat ihn; seine Zeit läuft auf diesen Auftrag.">
       {!data ? <Skeleton lines={3} /> : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           {data.lock && <GateLock sentence={data.lock} />}
@@ -60,7 +60,8 @@ export function OrderStepsCard({ order }: { order: number }) {
 }
 
 function StepBlock({ order, step, data }: { order: number; step: OrderStep; data: Steps }) {
-  const meta = joined([step.who.join(', '), step.where, step.sometimes ? 'manchmal' : null]);
+  const meta = joined([step.who.join(', '), step.where ? TEMPLATE_WORDS.where[step.where] : null,
+    step.sometimes ? 'manchmal' : null]);
   const open = step.units.filter((u) => u.state === 'next');
   return (
     <TodoAt part={`step:${step.n}`} objectId={order}>
@@ -71,7 +72,7 @@ function StepBlock({ order, step, data }: { order: number; step: OrderStep; data
         </div>
         {step.text && <p style={{ margin: 0, fontSize: 13, color: 'var(--fg-2)', whiteSpace: 'pre-wrap' }}>{step.text}</p>}
         {step.task && (
-          <Quiet>{step.task.mine ? 'Du bist dran.' : step.task.holder_name ? `${step.task.holder_name} ist dran.` : 'Noch niemand ist dran.'}</Quiet>
+          <Quiet>{step.task.mine ? 'Du hast diesen Schritt.' : step.task.holder_name ? `${step.task.holder_name} hat ihn.` : 'Noch niemand hat ihn genommen.'}</Quiet>
         )}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {step.units.map((u) => {

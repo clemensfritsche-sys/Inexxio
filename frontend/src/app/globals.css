@@ -1192,3 +1192,8 @@ html[data-embed] .ix-shell { display: none !important; }
 .ix-row:hover .ix-rowactions,
 .ix-row:focus-within .ix-rowactions { opacity: 1; }
 @media (hover: none) { .ix-rowactions { opacity: 1; } }
+
+/* Inneres Scrollen geht nie ans Fenster weiter (B7): am Ende eines Blatts, einer Liste oder eines Datensatzes
+   bleibt die Seite stehen – sonst schiebt sich der Fuss der Website über die Knöpfe. Wirkt nur an Scrollflächen;
+   die Dialoge liegen am `body` und tragen es ebenso. */
+.erp-area, .erp-area *, [role="dialog"], [role="dialog"] * { overscroll-behavior: contain; }

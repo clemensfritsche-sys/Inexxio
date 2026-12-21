@@ -725,7 +725,7 @@ def landed_of(db: Session, order_object_id: int) -> dict[str, Any]:
     values = money.landed([chf for _, _, chf in goods], costs)
     names = record_labels.labels(db, {v.party_object_id for v, _, _ in goods})
     home = money.HOME_CURRENCY
-    rows = [{"line": ln.id, "text": ln.text, "quantity": f"{ln.quantity:f}", "unit": ln.unit,
+    rows = [{"line": ln.id, "text": ln.text, "quantity": money.qty_text(ln.quantity), "unit": ln.unit,
              "party": {"object_id": v.party_object_id,
                        "name": names[v.party_object_id].name if v.party_object_id in names else None},
              "net_chf": cur.money(chf, home), "share": cur.money(value - chf, home), "landed": cur.money(value, home)}

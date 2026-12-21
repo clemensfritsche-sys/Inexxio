@@ -193,6 +193,8 @@ export function useFeedLists(query: string) {
     offered: todo.data?.offered ?? NO_TASKS,
     // Die Shell erscheint sofort; «Laden…» steht nur, bis die Kern-Listen geantwortet haben.
     loading: users.isPending,
+    /** Fragt eine durchsuchte Liste den Server noch für diese Suche? (B14: dann kein «Keine Treffer».) */
+    searching: [templates, orders, articles, paged.document].some((q) => q.isLoading),
     /** Hat eine gezeigte Liste noch eine Seite? */
     hasMore: (t: ErpRecordType | null) => shown(t).some((q) => q.hasNextPage),
     /** Die nächste Seite jeder gezeigten Liste – ein Fehler meldet sich über die Query (`meta.what`). */

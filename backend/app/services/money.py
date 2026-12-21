@@ -105,7 +105,7 @@ def billed(db: Session, voucher: Optional[Voucher]) -> list[MoneyEvent]:
 def firm_of(db: Session, order: Order) -> Optional[Any]:
     """Die Firma, der die Person des Auftrags zugeordnet ist – ``None``, wenn sie keine hat."""
     u = people.by_object_id(db, order.party_object_id)
-    return u.company if people.is_business(u) else None
+    return people.buying_firm(u)
 
 
 def billing(db: Session, order: Order, business: Optional[bool] = None) -> dict[str, Any]:
@@ -119,7 +119,7 @@ def billing(db: Session, order: Order, business: Optional[bool] = None) -> dict[
     if u is None:
         raise NotFound(f"Eine Person {objects.obj_nr(party)} gibt es nicht.")
     wants = order.business if business is None else business
-    firm = u.company if (wants and people.is_business(u)) else None
+    firm = people.buying_firm(u) if wants else None
     account = address_book.BUSINESS if firm is not None else address_book.PRIVATE
     billed = address_book.pick(db, u.id, None, "billing", account)
     shipped = address_book.pick(db, u.id, None, "delivery", account) or billed
@@ -162,7 +162,7 @@ def buyer_problem(db: Session, order: Order, business: Optional[bool] = None) ->
                 "privat bestellt wird, steht darauf fest.")
     firm = firm_of(db, order)
     if firm is None:
-        return f"Die Person des Auftrags {nr} ist keiner Firma zugeordnet – sie bestellt privat."
+        return f"Die Person des Auftrags {nr} bestellt privat – sie ist keiner fremden Firma zugeordnet."
     if business is None or business == order.business:
         return None
     bill = billing(db, order, business)
@@ -699,7 +699,7 @@ def view(db: Session, order_nr: int, viewer: Optional[Any] = None) -> dict[str, 
                    or money.zero_problem(line_dict(ln)) or (customs[1] if customs else None)
                    or (ext[1] if ext else None))
         lines.append({"id": ln.id, "pos": ln.pos, "kind": ln.kind, "work_place": ln.work_place,
-                      "text": ln.text, "quantity": f"{ln.quantity.normalize():f}", "unit": ln.unit,
+                      "text": ln.text, "quantity": money.qty_text(ln.quantity), "unit": ln.unit,
                       "price": f"{ln.price:.2f}", "tax_code": ln.tax_code,
                       "tax_word": money.CODES[ln.tax_code].word if ln.tax_code in money.CODES
                       else ln.tax_code, "zero_reason": ln.zero_reason,

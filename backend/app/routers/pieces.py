@@ -3,16 +3,18 @@
 from decimal import Decimal
 from typing import Optional
 
-from fastapi import APIRouter, Depends
+from typing import Literal
+
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
 
 from ..core.auth import require_employee
 from ..core.database import DB
 from ..domain import piece as dp
-from ..models import Order, Piece, PieceMark, UserProfile
+from ..models import Document, MoneyEvent, Order, Piece, PieceMark, UserProfile
 from ..schemas.common import NamedRef
-from ..schemas.piece import GripIn, MoveIn, OpenLineOut, PieceIn, PieceOut, PieceRow, ReasonIn, StockOut
+from ..schemas.piece import GripIn, MoveIn, OpenLineOut, PieceHit, PieceIn, PieceOut, PieceRow, ReasonIn, StockOut
 from ..services import articles, documents, objects, orders, pieces, record_labels, versions
 
 router = APIRouter(prefix="/api/v1/erp", tags=["pieces"])
@@ -74,7 +76,7 @@ def view(db: Session, found: Piece, viewer: UserProfile) -> PieceOut:
         mark_reason=mark.reason if mark is not None and mark.kind in ("blocked", "scrapped") else None,
         certificate=NamedRef(object_id=cert.object_id, name=cert.name or "") if cert else None,
         needs_certificate=pieces.trace_needs(dict(v.content or {}))[1] if v is not None else False,
-        line=_line_text(db, found),
+        line=_line_text(db, found), bill=_bill_of(db, found),
         may_block=s.state not in ("scrapped", "blocked"), may_unblock=s.state == "blocked",
         may_scrap=why is None, scrap_problem=why,
         may_paper=needs_paper and s.state != "scrapped" and paper.state in ("none", "declined"),
@@ -87,6 +89,31 @@ def _line_text(db: Session, found: Piece) -> Optional[str]:
     line, voucher = pieces.line_place(db, found.voucher_line_id)
     who = record_labels.labels(db, [voucher.party_object_id]).get(voucher.party_object_id)
     return f"{line.text} ({who.name if who else ''})"
+
+
+def _bill_of(db: Session, found: Piece) -> Optional[NamedRef]:
+    """Die Lieferantenrechnung, aus der das Stück seinen Einstand hat – das Dokument und die Nummer des Lieferanten."""
+    if found.voucher_line_id is None:
+        return None
+    line, _ = pieces.line_place(db, found.voucher_line_id)
+    bill = db.get(MoneyEvent, line.money_event_id) if line.money_event_id else None
+    doc = db.get(Document, bill.document_id) if bill is not None and bill.document_id else None
+    if doc is None:
+        return None
+    return NamedRef(object_id=doc.object_id, name=f"Lieferantenrechnung {bill.supplier_number or ''}".strip())
+
+
+@router.get("/pieces", response_model=list[PieceHit])
+def search_pieces(q: str = Query("", max_length=200, description="Nummer des Stücks, Nummer oder Name seines Artikels (Teil)."),
+                  purpose: Literal["grip", "place"] = Query(..., alias="for", description=(
+                      "Wozu: grip = im Auftrag greifen (frei bei uns zuerst) | place = Ort zum Umlagern "
+                      "(Lagerplätze zuerst).")),
+                  db: Session = DB, _: UserProfile = Depends(require_employee)):
+    """Stücke suchen, zu einem Zweck – je Treffer der Zustand; verschrottete nicht (``pieces.search``)."""
+    found = pieces.search(db, q, purpose)
+    rows = rows_of(db, [s.piece for s in found])
+    names = record_labels.labels(db, [r.object_id for r in rows])
+    return [PieceHit(**r.model_dump(), name=names[r.object_id].name if r.object_id in names else "") for r in rows]
 
 
 @router.get("/pieces/{object_id}", response_model=PieceOut)

@@ -97,6 +97,45 @@ def test_a_piece_is_found_by_a_part_of_its_number(db, staff):
     assert piece.object_id not in record_labels.numbers(db, "99999999")
 
 
+def test_a_piece_is_found_by_its_article_number_or_name(db, staff):
+    """Frage 2 a: «Lagerfach» oder die Nummer des Artikels findet seine Stücke – in jeder Referenz gleich
+    (`record_labels.pieces_query`). Gegenprobe: ein anderer Name nicht."""
+    shelf = _article(db, staff, SHELF, name="Regal A Lagerfach 3")
+    [place] = _found(db, staff, shelf)
+    assert place.object_id in record_labels.numbers(db, "Lagerfach")
+    assert place.object_id in record_labels.numbers(db, str(shelf.object_id)[-5:])
+    assert place.object_id not in record_labels.numbers(db, "Kranbahn")
+
+
+def test_the_piece_search_puts_free_first_shows_the_state_and_drops_scrapped(db, staff):
+    """Frage 2 b, c; B16: beim Greifen die freien zuerst, ein gesperrtes mit seinem Zustand dahinter, ein verschrottetes
+    gar nicht – in der Referenzsuche bleibt es (ein Papier hängt man auch an ein verschrottetes)."""
+    found = _article(db, staff)
+    blocked, free, gone = _found(db, staff, found, count=3)
+    pieces.block(db, staff, blocked, "Riss")
+    pieces.scrap(db, staff, gone, "Rost")
+    hits = pieces.search(db, "Sechskantschraube", "grip")
+    assert [h.piece.object_id for h in hits] == [free.object_id, blocked.object_id]
+    assert [h.state for h in hits] == ["free", "blocked"]
+    assert gone.object_id in record_labels.numbers(db, str(gone.object_id))
+    assert pieces.search(db, str(blocked.object_id), "grip")[0].piece.object_id == blocked.object_id
+
+
+def test_relocating_offers_the_places_first(db, staff):
+    """Frage 2 b: beim Umlagern die Lagerplätze (Stücke eines Betriebsmittels) zuerst; ein Zweck, den es nicht gibt,
+    wird abgewiesen."""
+    shelf = _article(db, staff, SHELF, name="Regal Halle")
+    part = _article(db, staff, name="Regal Halle Schraube")
+    [place] = _found(db, staff, shelf)
+    [screw] = _found(db, staff, part)
+    assert screw.id > place.id   # das Jüngste käme ohne Ordnung zuerst
+    assert pieces.search(db, "Regal Halle", "place")[0].piece.object_id == place.object_id
+    assert pieces.search(db, "Regal Halle", "grip")[0].piece.object_id == screw.object_id
+    with pytest.raises(Invalid) as exc:
+        pieces.search(db, "Regal", "build")
+    assert exc.value.field == "for"
+
+
 def test_no_suffix_field():
     """Wächter: ein Stück trägt keine Nummer mit Strich daneben (R2: eine Nummer ist eine Nummer)."""
     cols = {c.name for c in inspect(Piece).columns}
@@ -162,9 +201,25 @@ def test_cost_comes_from_the_line_and_never_more_than_it_counts(db, staff):
     with pytest.raises(Invalid) as exc:
         pieces.receive(db, staff, found, pieces.Incoming(origin="supplier", party=supplier.object_id, count=3,
                                                          line=line.id))
-    assert exc.value.field == "count"
+    assert exc.value.field == "count" and "noch 2 Stk offen" in exc.value.detail   # nie «2.000» (B5)
     [loose] = _found(db, staff, found)
     assert pieces.costs(db, [loose])[loose.id] is None
+
+
+def test_a_piece_names_the_supplier_invoice_it_came_from(db, staff):
+    """B4: das Stück aus einer Ware-Zeile nennt das Dokument seiner Lieferantenrechnung mit deren Nummer; ein
+    gefundenes nennt keine."""
+    from app.models import Document, MoneyEvent
+    from app.routers.pieces import view
+    found = _article(db, staff)
+    supplier, line = _bill_line(db, staff)
+    [p] = pieces.receive(db, staff, found, pieces.Incoming(origin="supplier", party=supplier.object_id, line=line.id))
+    ev = db.get(MoneyEvent, line.money_event_id)
+    out = view(db, p, staff)
+    assert out.bill is not None and out.bill.object_id == db.get(Document, ev.document_id).object_id
+    assert out.bill.name == f"Lieferantenrechnung {ev.supplier_number}"
+    [loose] = _found(db, staff, found)
+    assert view(db, loose, staff).bill is None
 
 
 def test_open_lines_offer_what_is_left_and_drop_a_full_line(db, staff):
@@ -410,3 +465,10 @@ def test_the_ai_reads_a_piece_through_its_route(db, staff):
     made = _found(db, staff, _article(db, staff))[0]
     shown = ai_tools.record(db, ai_tools.reader(), made.object_id)
     assert "nicht gefunden" not in shown and str(made.object_id) in shown and '"state":"free"' in shown
+
+
+@pytest.mark.parametrize("raw, shown", [("2.000", "2"), ("100", "100"), ("0.50", "0.5"), ("1250.250", "1250.25")])
+def test_a_quantity_has_one_text_form(raw, shown):
+    """EINE Form für eine Menge als Text – ohne Nullen hinten, nie «1E+2» (B5)."""
+    from app.domain import money
+    assert money.qty_text(D(raw)) == shown

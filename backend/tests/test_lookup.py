@@ -70,3 +70,14 @@ def test_the_feed_pages_past_200(db, client):
             break
     assert made <= set(seen), f"{len(made - set(seen))} Dokumente nie geliefert"
     assert len(seen) == len(set(seen)), "eine Seite wiederholt eine andere"
+
+
+def test_the_number_of_a_firm_finds_its_people(db):
+    """B26: wer die Nummer der Firma tippt, findet ihre Personen (es bestellt immer eine Person). Gegenprobe: eine
+    Person ohne diese Firma nicht."""
+    from app.services import people
+    firm = new_firm(db, "Kranbau Gerber")   # ohne Nummer im Namen – sonst fände sie schon der Name
+    inside = new_person(db, company=firm.object_id)
+    outside = new_person(db)
+    found = {u.object_id for u in people.search(db, str(firm.object_id))}
+    assert inside.object_id in found and outside.object_id not in found

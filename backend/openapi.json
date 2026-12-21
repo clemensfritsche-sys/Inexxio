@@ -8848,6 +8848,77 @@
         }
       }
     },
+    "/api/v1/erp/pieces": {
+      "get": {
+        "tags": [
+          "pieces"
+        ],
+        "summary": "Search Pieces",
+        "description": "Stücke suchen, zu einem Zweck – je Treffer der Zustand; verschrottete nicht (``pieces.search``).",
+        "operationId": "search_pieces_api_v1_erp_pieces_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "Nummer des Stücks, Nummer oder Name seines Artikels (Teil).",
+              "default": "",
+              "title": "Q"
+            },
+            "description": "Nummer des Stücks, Nummer oder Name seines Artikels (Teil)."
+          },
+          {
+            "name": "for",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "grip",
+                "place"
+              ],
+              "type": "string",
+              "description": "Wozu: grip = im Auftrag greifen (frei bei uns zuerst) | place = Ort zum Umlagern (Lagerplätze zuerst).",
+              "title": "For"
+            },
+            "description": "Wozu: grip = im Auftrag greifen (frei bei uns zuerst) | place = Ort zum Umlagern (Lagerplätze zuerst)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PieceHit"
+                  },
+                  "title": "Response Search Pieces Api V1 Erp Pieces Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/pieces/{object_id}": {
       "get": {
         "tags": [
@@ -23523,6 +23594,11 @@
               }
             ],
             "title": "Count"
+          },
+          "n": {
+            "type": "integer",
+            "title": "N",
+            "default": 1
           }
         },
         "type": "object",
@@ -24541,7 +24617,12 @@
           "where": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "here",
+                  "customer",
+                  "away"
+                ]
               },
               {
                 "type": "null"
@@ -25743,6 +25824,95 @@
         ],
         "title": "PersonRefOut"
       },
+      "PieceHit": {
+        "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id",
+            "description": "Objektnummer (9-stellig) des Stücks."
+          },
+          "version_nr": {
+            "type": "string",
+            "title": "Version Nr",
+            "description": "Die Fassung des Artikels, nach der es entstand (R25)."
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "lot": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lot"
+          },
+          "origin": {
+            "type": "string",
+            "title": "Origin",
+            "description": "supplier = Vom Lieferanten, customer = Vom Kunden, found = Gefunden, made = Im Auftrag entstanden"
+          },
+          "state": {
+            "type": "string",
+            "title": "State",
+            "description": "free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, elsewhere = bei uns, nicht frei"
+          },
+          "holder": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Wo es liegt (der direkte Halter)."
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost",
+            "description": "Einstand in CHF; leer = ohne Preis."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Der Name des Stücks: die Fassung seines Artikels und deren Name."
+          }
+        },
+        "type": "object",
+        "required": [
+          "object_id",
+          "version_nr",
+          "content",
+          "unit",
+          "origin",
+          "state",
+          "created_at",
+          "name"
+        ],
+        "title": "PieceHit",
+        "description": "Ein Treffer der Suche der Stücke – mit seinem Namen («Nr-n Name»)."
+      },
       "PieceIn": {
         "properties": {
           "origin": {
@@ -26059,6 +26229,17 @@
             ],
             "title": "Line",
             "description": "Die Belegzeile, aus der der Einstand kommt."
+          },
+          "bill": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Die Lieferantenrechnung dieser Belegzeile: das Dokument, Name «Lieferantenrechnung <Nummer des Lieferanten>»."
           },
           "may_block": {
             "type": "boolean",

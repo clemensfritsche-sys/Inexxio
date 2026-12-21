@@ -5,9 +5,9 @@ Nur auf https://inexxio-dev.web.app. **Zuerst E9** nach `docs/testanleitung-e9.m
 
 Du brauchst:
 - **A** (du, Admin) mit einem Vertrag in der Zeiterfassung (sonst gibt es keine Stunden);
-- eine zweite Person **B** im Personal (Mitarbeitende) mit der Fähigkeit «Bauen» und einem Vertrag – am besten auf
+- eine zweite Person **B** im Personal (Mitarbeitende) mit der Fähigkeit «Bauen» (Personendatensatz, Abschnitt «Mitarbeit», Feld «Fähigkeiten») und einem Vertrag – am besten auf
   einem zweiten Gerät oder in einem privaten Fenster angemeldet;
-- den Artikel «Schraube M12» aus E9 (Rückverfolgung «Keine») und einen Artikel mit Rückverfolgung «Einzeln»
+- den Artikel «Schraube M12» aus E9 (Rückverfolgung «Ohne») und einen Artikel mit Rückverfolgung «Einzeln»
   (hier «Seilwinde», Fassung freigegeben).
 
 ## A. Vorlage mit Schritten
@@ -75,8 +75,8 @@ Du brauchst:
 2. Auftrag → Abschnitt «Schritte» → «Stunden».
    - Erwartet: Deine Zeit unter deinem Namen (der Admin sieht alle, B nur die eigene).
 3. Deine Zeitkarte (Personendatensatz → «Zeit»): unter dem Kalender **«Stunden je Auftrag | <Monat>»**.
-   - Erwartet: Der Auftrag mit derselben Zeit; was ohne Aufgabe gestempelt war, steht als «Ohne Aufgabe». Die Summe
-     ist genau die gestempelte Zeit – das Stundenkonto ändert sich dadurch nicht.
+   - Erwartet: Der Auftrag mit derselben Zeit; was ohne Aufgabe gestempelt war, steht als «Ohne Aufgabe». «Total gestempelt»
+     ist die gestempelte Zeit **des gezeigten Monats** (nicht nur von heute) – das Stundenkonto ändert sich dadurch nicht.
 
 ## H. Neue Stücke am Start
 1. Vorlage «Winde bauen»: Start **«Neue Stücke»**, ein Schritt «Montieren» (Bauen) → Fassung 1 freigeben.

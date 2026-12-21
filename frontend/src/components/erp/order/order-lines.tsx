@@ -178,7 +178,7 @@ function WarrantyFields({ form, set, at, onEnter }: {
         </button>
       </div>
       <ObjectSelect label="Für das Stück" value={form.warranty_piece} onChange={(warranty_piece) => set({ warranty_piece })}
-        find={findPiece} kind="object" placeholder="Nummer des Stücks oder scannen" scanLabel="Stück" />
+        find={findPiece} kind="object" placeholder="Nummer, Artikel oder scannen" scanLabel="Stück" />
       {at('warranty_piece') && <ErrorText msg={at('warranty_piece')!} />}
       <Field name="warranty_months" label="Um Monate" value={form.warranty_months}
         onChange={(warranty_months) => set({ warranty_months })} decimals={0} required placeholder="24"

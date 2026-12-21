@@ -1,6 +1,7 @@
 """►►► **«Jetzt»** (Neubau E10a, Zielbild 7.1; Inhaber 21.12.2026: statt der leeren Seite) – was ich gerade tue. ◄◄◄
 
-Meine Aufgabe, die nächsten drei, die ich nehmen kann (früheste zuerst, ``tasks.view``), und die Aufträge, an denen
+Meine Aufgabe, die nächsten drei Stellen, an denen ich etwas nehmen kann (früheste zuerst, ``tasks.view``; je Stelle
+eine Zeile mit Anzahl), und die Aufträge, an denen
 ich in den letzten 30 Tagen war und die noch nicht fertig sind – mit «wie weit». **Kein Knopf** (R78): «Nehmen»
 steht am Datensatz. Liest nur.
 """
@@ -37,10 +38,21 @@ def _step_of(db: Session, mark: TaskMark) -> tuple[Optional[str], Optional[str]]
     return (str(rows[n - 1].get("what") or "") if 0 < n <= len(rows) else None), f"{done}/{total}"
 
 
-def _out(db: Session, mark: TaskMark) -> NowTaskOut:
+def _out(db: Session, mark: TaskMark, n: int = 1) -> NowTaskOut:
     what, count = _step_of(db, mark)
+    if what is None and mark.part.isalpha():
+        what = mark.part[:1].upper() + mark.part[1:]      # die Stelle: «Lohn», «Zeiterfassung»
     return NowTaskOut(key=mark.key, object_id=mark.object_id, part=mark.part, type=mark.type, name=mark.name,
-                      since=mark.since, what=what, count=count)
+                      since=mark.since, what=what, count=count, n=n)
+
+
+def _places(marks: list[TaskMark]) -> list[tuple[TaskMark, int]]:
+    """►► **Eine Stelle, eine Zeile** (B27): Aufgaben am selben Datensatz und Teil sind für den Menschen eine Sache –
+    die früheste vertritt sie, mit ihrer Anzahl. Die Reihenfolge bleibt (früheste zuerst). ◄◄"""
+    groups: dict[tuple[int, str], list[TaskMark]] = {}
+    for m in marks:
+        groups.setdefault((m.object_id, m.part), []).append(m)
+    return [(g[0], len(g)) for g in groups.values()]
 
 
 def _orders(db: Session, actor: UserProfile, skip: set[int]) -> list[NowTaskOut]:
@@ -67,6 +79,6 @@ def view(db: Session, actor: UserProfile) -> NowOut:
     """►► **Was ich jetzt tue** – meine Aufgabe, die nächsten, meine laufenden Aufträge. ◄◄"""
     seen = tasks.view(db, actor)
     mine = _out(db, seen.mine) if seen.mine else None
-    offered = [m for m in seen.visible if m.offered and not m.mine][:NEXT]
+    offered = _places([m for m in seen.visible if m.offered and not m.mine])[:NEXT]
     skip = {mine.object_id} if mine else set()
-    return NowOut(mine=mine, next=[_out(db, m) for m in offered], orders=_orders(db, actor, skip))
+    return NowOut(mine=mine, next=[_out(db, m, n) for m, n in offered], orders=_orders(db, actor, skip))

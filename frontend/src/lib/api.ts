@@ -1112,6 +1112,12 @@ class ApiClient {
     return this.call('get', '/api/v1/erp/articles/{object_id}/pieces', { path: { object_id: objectId } }, req);
   }
 
+  /** **Stücke suchen, zu einem Zweck** – greifen (frei zuerst) oder Ort zum Umlagern (Lagerplätze zuerst); je Treffer der
+   *  Zustand, verschrottete nicht. */
+  searchPieces(q: string, purpose: 'grip' | 'place') {
+    return this.call('get', '/api/v1/erp/pieces', { query: { q, for: purpose } });
+  }
+
   /** Die Ware-Zeilen der Lieferantenrechnungen eines Lieferanten, auf denen noch etwas eingehen kann (Einstand). */
   openLines(objectId: number, party: number, company?: number | null) {
     return this.call('get', '/api/v1/erp/articles/{object_id}/pieces/lines',

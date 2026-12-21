@@ -76,14 +76,17 @@ function ArticlePage({ article, onBack }: { article: Article; onBack: () => void
     setForm(formOf(a)); setChange(NO_CHANGE); setName(a.name);
   };
   const readOnly = !article.may_release;
+  // ►► **Am Ding selbst «Fassung n»**, der Strich nur, wo man sie von aussen nennt (U22) – keine Nummer doppelt. ◄◄
+  const valid = article.versions.find((v) => v.version_nr === article.version_nr);
   return (
     <div className="flex-1 flex flex-col min-h-0">
       <DetailHeader type="article" title={(free ? name.trim() : article.name) || null} placeholder="Ohne Name"
         objectId={id} onBack={onBack} status={articleStatus(article) ?? undefined}
         right={<SaveStatusIndicator status={status} errorMsg={errorMsg} />}
-        actions={article.version_nr && (
+        actions={valid && (
           <span className="ix-tnum" style={{ fontSize: 13, color: 'var(--fg-3)' }}
-            data-tip={`Die gültige ${WORDS.version}.`} data-tip-pos="bottom">{article.version_nr}</span>
+            data-tip={`Die gültige ${WORDS.version} – aussen (Etikett, Bestellung) heisst sie «${valid.version_nr}».`}
+            data-tip-pos="bottom">{`${WORDS.version} ${valid.n}`}</span>
         )} />
       <RecordPane>
         <DetailBody>

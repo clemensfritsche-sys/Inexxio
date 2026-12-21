@@ -34,7 +34,7 @@ export function OrderPieces({ order }: { order: number }) {
     setPiece(null); setReason(''); setNeedsReason(false);
   }, (e) => { if (e instanceof ApiError && e.field === 'reason') setNeedsReason(true); });
   return (
-    <Card title="Stücke" jump info="Was gerade in diesem Auftrag steckt – ein Stück steckt nie in zwei laufenden Aufträgen.">
+    <Card title="Stücke" jump info="Greifen heisst: das Stück gehört jetzt zu diesem Auftrag – es ist nicht mehr frei, steckt nie in zwei laufenden Aufträgen, und die Schritte laufen je Stück. Wer das Etikett scannt, landet hier. Loslassen gibt es wieder frei.">
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {!list.data ? <Skeleton lines={2} />
           : list.data.length ? list.data.map((p) => (
@@ -48,7 +48,7 @@ export function OrderPieces({ order }: { order: number }) {
         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
           <div style={{ flex: '1 1 260px', minWidth: 0 }}>
             <ObjectSelect label="Stück greifen" value={piece} onChange={(id) => { setPiece(id); grip.setError(null); }}
-              find={findPiece} kind="object" placeholder="Nummer des Stücks oder scannen" scanLabel="Stück" />
+              find={findPiece} kind="object" placeholder="Nummer, Artikel oder scannen" scanLabel="Stück" />
           </div>
           <Steady>
             <ActionButton icon={Hand} label="Greifen" tone="primary" height={ACT_H.main}

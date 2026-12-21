@@ -178,6 +178,19 @@ export function touchedBy(path: string): readonly Area[] {
   return AREAS;
 }
 
+/** So lange muss ein Datensatz offen sein, bevor ein Klick auf seine Zeile ihn wieder schliesst (B22) – ein
+ *  Doppelklick oder ein zweiter Klick, während er lädt, schliesst ihn nie. */
+export const CLOSE_AFTER_MS = 500;
+
+/** ►► **Ein Klick auf eine Zeile im Feed**: auf die offene, die schon lange genug offen ist, schliesst sie (dann
+ *  steht «Jetzt» da); sonst öffnet er. `shown` = der Datensatz steht gerade sichtbar daneben. ◄◄ */
+export function rowClick(shown: boolean, openedAt: number, now: number): 'close' | 'open' {
+  return shown && now - openedAt >= CLOSE_AFTER_MS ? 'close' : 'open';
+}
+
+/** Der Satz an der offenen Zeile. */
+export const CLOSE_TIP = 'Nochmals klicken: schliessen';
+
 /** Seitengrösse jeder Liste, die der Server blättert und durchsucht (Dokumente – `search`,
  *  `limit`, `offset`). */
 export const FEED_PAGE = 100;
@@ -189,4 +202,16 @@ export const FEED_PAGE = 100;
  */
 export function nextOffset(last: readonly unknown[], pages: readonly (readonly unknown[])[]): number | undefined {
   return last.length < FEED_PAGE ? undefined : pages.reduce((n, p) => n + p.length, 0);
+}
+
+/**
+ * **Eine getippte Objektnummer** (B14): neun Ziffern im Nummernkreis, Apostroph, Punkt und Leerzeichen
+ * dazwischen erlaubt – sonst `null`. Findet die Suche nichts, bietet der Feed «<Nr> öffnen» an; ob es sie
+ * gibt, sagt der Server beim Öffnen.
+ */
+export function typedNumber(search: string): number | null {
+  const bare = search.trim().replace(/[\s'’.]/g, '');
+  if (!/^\d{9}$/.test(bare)) return null;
+  const n = Number(bare);
+  return n >= 100000001 ? n : null;
 }

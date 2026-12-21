@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, Hand, Home, ExternalLink } from 'lucide-react';
+import { ArrowLeft, Hand, Home, ExternalLink, Undo2 } from 'lucide-react';
 import type { StatusTone, StatusCfg } from '@/lib/status-tone';
 import { TYPE_META } from '@/lib/erp-record';
 import type { ErpRecordType, Todo, TodoItem } from '@/types';
@@ -285,7 +285,8 @@ function IconMark({ corner, size, bg, tip, children, list, onClick }: {
 /** ►►► **Das rote Zeichen an der Stelle** – dieselbe Form wie am Symbol, nur inline: am
  *  Abschnitt, am Schritt. Ohne Aufgabe steht nichts da; Hover «Zu tun». **Genommen wird eine Aufgabe
  *  hier, am Datensatz** (Zielbild 7.1 Regel 2, R78): ist eine frei und ich kann sie, steht «Nehmen»
- *  daneben – nie in der Liste des Feeds und nie in «Jetzt». ◄◄◄ */
+ *  daneben – nie in der Liste des Feeds und nie in «Jetzt». Ist sie meine, steht hier «Loslassen» (B32):
+ *  wo ich nehme, lasse ich los – und in «Jetzt». ◄◄◄ */
 export function TodoChip({ items, size = 16 }: { items: TodoItem[]; size?: number }) {
   const n = items.length;
   if (!n) return null;
@@ -299,8 +300,22 @@ export function TodoChip({ items, size = 16 }: { items: TodoItem[]; size?: numbe
   const text = orphan ? '!' : n > 9 ? '9+' : n;
   const free = mine ? null : items.find((i) => i.offered) ?? null;
   const chip = <span className="tabular-nums" data-tip={todoTip(items)} aria-label={todoTip(items)} style={style}>{text}</span>;
-  if (!free) return chip;
-  return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>{chip}<TakeTask taskKey={free.key} /></span>;
+  if (!free && !mine) return chip;
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+      {chip}{free ? <TakeTask taskKey={free.key} /> : <LetGoTask />}
+    </span>
+  );
+}
+
+/** «Loslassen» – meine Aufgabe ist wieder frei (`tasks.let_go`); hier und in «Jetzt». */
+function LetGoTask() {
+  const { busy, run } = useAction();
+  return (
+    <ActionButton icon={Undo2} label="Loslassen" height={26} disabled={busy}
+      tip="Die Aufgabe ist wieder frei; deine Zeit läuft danach auf keine Aufgabe."
+      onClick={() => void run(() => api.letGo(), tell('Aufgabe', 'Nicht losgelassen'))} />
+  );
 }
 
 /** «Nehmen» – wer nimmt, hat sie; eine neue ersetzt meine bisherige (`tasks.take`). Nur am Datensatz. */

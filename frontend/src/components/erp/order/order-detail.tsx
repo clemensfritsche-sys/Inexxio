@@ -26,15 +26,13 @@ import type { Order } from '@/types';
 /**
  * ►►► **Ein Auftrag** – einmal nach einer Vorlage-Fassung, für eine Person (Zielbild 7.3, E2). ◄◄◄
  * Der Datensatz ist eine Query; die Seite füllt sich einmal (Titel und Termine speichern
- * selbst). `initial` ist die Zeile des Feeds.
+ * selbst). **Nie aus der Zeile des Feeds vorgefüllt**: die Liste ist dünn (ohne Firma, Schloss
+ * von T2, `may_buyer`) – sonst stünde 60 s «Privat» und kein Schloss da (Chrome-Befund B19).
  */
-export function OrderDetail({ objectId, initial, onBack }: {
-  objectId: number; initial?: Order | null; onBack: () => void;
-}) {
+export function OrderDetail({ objectId, onBack }: { objectId: number; onBack: () => void }) {
   const query = useQuery({
     queryKey: qk.order(objectId),
     queryFn: ({ signal }) => api.order(objectId, { signal }),
-    initialData: initial ?? undefined,
     meta: { what: 'Auftrag' },
   });
   if (!query.data) {

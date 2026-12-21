@@ -266,7 +266,12 @@ def ledger(book: Book, until: date, now: Optional[datetime] = None) -> Ledger:
         if closed:
             prev_end = closed[-1].end.at
         week += day.ist
-        if d < today and not day.open and not day.running:
+        # ►► **Ohne Vertrag zählt nichts** (vor dem Eintritt, nach dem Austritt): die Zeit steht am Tag, das Konto
+        # bleibt – sonst ginge sie als Plus bis in die Schlussabrechnung. ◄◄
+        counts = contract_on(book, d) is not None
+        if not counts and (day.ist or day.credit):
+            day.hints.append("contract")
+        if d < today and not day.open and not day.running and counts:
             account += day.saldo
         if d <= today:
             vacation -= day.vacation_used

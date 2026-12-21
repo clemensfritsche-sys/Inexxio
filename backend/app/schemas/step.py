@@ -1,7 +1,7 @@
 """Die Schritte eines Auftrags, «Jetzt» und die Stunden (Neubau E10a, ``services/steps`` · ``now`` · ``task_time``)."""
 
 from datetime import datetime
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -53,7 +53,8 @@ class OrderStepOut(BaseModel):
     what: str
     text: Optional[str] = None
     who: list[str]
-    where: Optional[str] = None
+    #: Ein Schlüssel aus ``domain/template.WHERE`` – das Wort zeigt die Oberfläche (``TEMPLATE_WORDS``).
+    where: Optional[Literal["here", "customer", "away"]] = None
     sometimes: Optional[bool] = None
     documents: list[int] = []
     units: list[UnitOut]
@@ -124,6 +125,8 @@ class NowTaskOut(BaseModel):
     #: Am Schritt: was zu tun ist und wie weit der Auftrag ist.
     what: Optional[str] = None
     count: Optional[str] = None
+    #: So viele Aufgaben stehen an dieser Stelle (dieselbe Zeile, B27).
+    n: int = 1
 
 
 class NowOut(BaseModel):

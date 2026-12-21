@@ -66,8 +66,9 @@ function TemplatePage({ template, onBack }: { template: Template; onBack: () => 
         right={<SaveStatusIndicator status={status} errorMsg={errorMsg} />}
         actions={latest && (
           <span className="ix-tnum" style={{ fontSize: 13, color: 'var(--fg-3)' }}
-            data-tip={`Die jüngste ${WORDS.version} – nach ihr laufen neue Aufträge.`} data-tip-pos="bottom">
-            {latest.version_nr}
+            data-tip={`Die jüngste ${WORDS.version} – nach ihr laufen neue Aufträge; aussen heisst sie «${latest.version_nr}».`}
+            data-tip-pos="bottom">
+            {`${WORDS.version} ${latest.n}`}
           </span>
         )} />
       <RecordPane>

@@ -39,3 +39,18 @@ test('R78 Gegenprobe: ein «Nehmen» im Feed oder in «Jetzt» schlägt an', () 
 test('R78: der Datensatz nimmt wirklich (der Wächter sieht den einen Aufruf)', () => {
   assert.equal(calls(parse(HOME), (s) => s.endsWith('.takeTask')).length, 1);
 });
+
+/** Wo eine Aufgabe losgelassen wird: nur, wo sie genommen wird (der Datensatz), und in «Jetzt» (B32). */
+const LET_GO = [HOME, 'components/erp/now.tsx'];
+
+function letGoOutside(name, sf) {
+  return !LET_GO.includes(name) && calls(sf, (s) => s.endsWith('.letGo')).length ? [`${name}: api.letGo`] : [];
+}
+
+test('B32: «Loslassen» steht, wo «Nehmen» steht, und in «Jetzt» – sonst nirgends', () => {
+  const bad = files('.').filter((f) => /\.tsx?$/.test(f) && !f.startsWith('types/') && f !== 'lib/api.ts')
+    .flatMap((f) => letGoOutside(f, parse(f)));
+  assert.deepEqual(bad, []);
+  assert.equal(calls(parse(HOME), (s) => s.endsWith('.letGo')).length, 1);
+  assert.equal(letGoOutside('components/erp/feed-panel.tsx', parse('api.letGo();', { text: true })).length, 1);
+});

@@ -40,7 +40,7 @@ Ziel: prüfen, ob ein Stück vom Lieferanten seinen Einstand aus der Lieferanten
 nie mehr Stücke hergibt, als sie zählt.
 
 Vorbereiten:
-A1. Einen Artikel suchen oder anlegen: «CT-<Datum> Schraube M12», Einheit «Stk», Rückverfolgung «Keine»,
+A1. Einen Artikel suchen oder anlegen: «CT-<Datum> Schraube M12», Einheit «Stk», Rückverfolgung «Ohne»,
     Sicherheitsrelevant «Nein», Betriebsmittel «Nein», Reifegrad «Serie»; Fassung 1 freigeben (Grund «Test»).
 A2. Einen Lieferanten bestimmen: eine Person ausserhalb des Personals, am besten mit Firma (suchen; sonst neue Person
     «CT-<Datum> Lieferant» mit E-Mail ct-lieferant@example.com anlegen).
@@ -49,7 +49,8 @@ A3. Einen Auftrag öffnen oder anlegen (beliebige Vorlage, Kunde beliebig). Noti
 Lieferantenrechnung:
 E1. Im Auftrag Abschnitt «Ausgaben» → eine Lieferantenrechnung buchen. Sie braucht ein Dokument der Art
     «Lieferantenrechnung». Wenn dort schon ein abgelegtes Papier auf das Buchen wartet: nimm es. Sonst lege eins an
-    über «Neues ablegen» → «Verfassen» (Art «Lieferantenrechnung», Titel «CT Rechnung Schrauben») und gib es frei.
+    über «Neues ablegen» → «Verfassen» (Art «Lieferantenrechnung», Name «CT Rechnung Schrauben») und gib es frei.
+    Ein verfasstes Papier liest die KI nicht – das Buchen ist dann nicht vorbelegt; trag die Werte von Hand ein.
     Geht das nicht, STOPP für E1–E4 und protokolliere genau, woran es scheitert (Wortlaut, Screenshot).
 E2. Buchen: Lieferant = A2, Nummer «CT-<Datum>-1», Datum heute, eine Position Art «Ware», Text «Schraube M12»,
     Menge 10, Einheit «Stk», Preis 6.00, Steuer wie angeboten (8.1 %), MWST wie gedruckt (4.86). Vorschau, dann buchen.
@@ -84,7 +85,7 @@ verstanden hast, und wo dich die Oberfläche in die Irre geführt hat.
 Ziel: Sperren, Greifen eines gesperrten Stücks mit Grund, nie in zwei laufenden Aufträgen, Loslassen.
 
 Vorbereiten:
-A1. Einen Artikel mit Rückverfolgung «Keine» und mindestens 2 freien Stücken nehmen (z. B. «Schraube M12»); sonst
+A1. Einen Artikel mit Rückverfolgung «Ohne» und mindestens 2 freien Stücken nehmen (z. B. «Schraube M12»); sonst
     am Artikel «Eingang» → «Gefunden», 2 Stücke, Grund «Anfangsbestand».
 A2. Zwei laufende Aufträge bestimmen oder anlegen (Vorlage mit Start «Vorhandene Stücke» oder «Ohne Stück»).
     Notiere beide.
@@ -175,8 +176,8 @@ G4. Zeitkarte: «Gehen». Notiere die Uhrzeit.
 G5. Auftrag → Abschnitt «Schritte» → «Stunden».
     Erwartet: meine Zeit unter meinem Namen, etwa 4 Minuten (ganze Minuten).
 G6. Zeitkarte unter dem Kalender «Stunden je Auftrag | <Monat>».
-    Erwartet: der Auftrag mit derselben Zeit; Zeit ohne Aufgabe als «Ohne Aufgabe»; die Summe = die heute gestempelte
-    Zeit. Schalte auf «Jahr» um: dieselben Zeilen fürs ganze Jahr, «Total gestempelt».
+    Erwartet: der Auftrag mit derselben Zeit; Zeit ohne Aufgabe als «Ohne Aufgabe»; «Total gestempelt» = die gestempelte
+    Zeit des ganzen gezeigten Monats (nicht nur von heute). Schalte auf «Jahr» um: dieselben Zeilen fürs ganze Jahr, «Total gestempelt».
 G7. Stundenkonto erneut ablesen. Erwartet: es ändert sich nur durch die gestempelte Arbeitszeit selbst, nicht doppelt
     durch den Auftrag.
 G8. «Loslassen» meiner Aufgabe (unter «Jetzt» oder am Auftrag), damit nichts offen bleibt.

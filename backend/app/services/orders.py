@@ -96,12 +96,13 @@ def _belongs_to(db: Session, object_id: Optional[int]) -> Optional[int]:
 
 
 def _business(party: UserProfile, wanted: Optional[bool]) -> bool:
-    """Für die Firma oder privat – ohne Wahl «Firma», wenn die Person einer zugeordnet ist."""
-    firm = people.is_business(party)
+    """Für die Firma oder privat – ohne Wahl «Firma», wenn die Person einer fremden Firma
+    zugeordnet ist (`people.buying_firm`)."""
+    firm = people.buying_firm(party) is not None
     if wanted is None:
         return firm
     if wanted and not firm:
-        raise Invalid(f"«{people.name(party)}» ist keiner Firma zugeordnet – sie bestellt privat.",
+        raise Invalid(f"«{people.name(party)}» bestellt privat – sie ist keiner fremden Firma zugeordnet.",
                       field="business")
     return bool(wanted)
 

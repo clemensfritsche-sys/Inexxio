@@ -8,12 +8,13 @@ Ein Datensatz, der keine eigene Seite hat, ist hier nicht wählbar.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Callable, Iterable
+from typing import Any, Callable, Iterable
 
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from ..models import Article, CompanySettings, Document, Order, Piece, Template, UserProfile
-from . import articles, lookup, objects, sites, templates
+from . import lookup, objects, sites
 from .objects import obj_nr
 from ..domain.words import joined
 
@@ -36,6 +37,13 @@ class Record:
 #: Der Name eines Dokuments hinter dem Schloss.
 LOCKED = "vertraulich"
 
+def _named(db: Session, ids: set[int], model: type) -> dict[int, str]:
+    """Vorlage und Artikel heissen wie ihre jüngste Fassung (``templates.NAME`` · ``articles.NAME``)."""
+    from . import articles, templates  # spät: articles → documents → record_labels
+    name = templates.NAME if model is Template else articles.NAME
+    return {n: v or "" for n, v in db.query(model.object_id, name).filter(model.object_id.in_(ids))}
+
+
 #: Je Typ: der Name seiner Nummern (eine Abfrage für alle Nummern dieses Typs).
 _NAMES: dict[str, Callable[[Session, set[int]], dict[int, str]]] = {
     "user": lambda db, ids: {u.object_id: u.display_name or u.email or "" for u in
@@ -49,18 +57,16 @@ _NAMES: dict[str, Callable[[Session, set[int]], dict[int, str]]] = {
                                  db.query(Document.object_id, Document.art, Document.name,
                                           Document.viewers)
                                  .filter(Document.object_id.in_(ids))},
-    "template": lambda db, ids: {t: name or "" for t, name in
-                                 db.query(Template.object_id, templates.NAME)
-                                 .filter(Template.object_id.in_(ids))},
+    "template": lambda db, ids: _named(db, ids, Template),
     "order": lambda db, ids: _orders(db, ids),
-    "article": lambda db, ids: {a: name or "" for a, name in
-                                db.query(Article.object_id, articles.NAME).filter(Article.object_id.in_(ids))},
+    "article": lambda db, ids: _named(db, ids, Article),
     "piece": lambda db, ids: _pieces(db, ids),
 }
 
 
 def _pieces(db: Session, ids: set[int]) -> dict[int, str]:
     """Ein Stück heisst wie die Fassung seines Artikels: «<Artikelnr>-<n> <Name>» (R25)."""
+    from . import articles  # spät: articles → documents → record_labels
     rows = (db.query(Piece.object_id, Piece.article_object_id, Piece.version_n, articles.NAME)
             .join(Article, Article.object_id == Piece.article_object_id)
             .filter(Piece.object_id.in_(ids)).all())
@@ -98,8 +104,9 @@ SEARCH_LIMIT = 8
 def numbers(db: Session, q: str, *, limit: int = SEARCH_LIMIT) -> list[int]:
     """**Ein Datensatz für eine Referenz** – nur die Nummern: Personen und Firmen über ihre
     eine Suche (``people.search`` · ``sites.search``, nur aktive), Aufträge und Vorlagen über
-    Nummer oder Titel bzw. Name (``lookup.matches``). Benannt wird über ``labels`` – EINE Regel für den Namen.
+    Nummer oder Titel bzw. Name (``lookup.matches``), Stücke über ``pieces_query``. Benannt wird über ``labels`` – EINE Regel für den Namen.
     Ohne Eingabe nichts: eine Referenz wählt man, man blättert sie nicht durch."""
+    from . import articles, templates  # spät: articles → documents → record_labels
     q = (q or "").strip()
     if not q:
         return []
@@ -109,12 +116,19 @@ def numbers(db: Session, q: str, *, limit: int = SEARCH_LIMIT) -> list[int]:
     for model, name in ((Order, Order.title), (Template, templates.NAME), (Article, articles.NAME)):
         found += [n for (n,) in db.query(model.object_id).filter(
             lookup.matches(q, model.object_id, name)).order_by(model.id.desc()).limit(limit)]
-    if q.isdigit():  # ein Stück über einen Teil seiner Nummer («00250») – wie jede andere Nummer
-        found += [n for (n,) in db.query(Piece.object_id).filter(
-            lookup.matches(q, Piece.object_id)).order_by(Piece.id.desc()).limit(limit)]
+    found += [n for (n,) in pieces_query(db, q, Piece.object_id).order_by(Piece.id.desc()).limit(limit)]
     found = list(dict.fromkeys(found))
     exact = [n for n in found if str(n) == q]
     return (exact + [n for n in found if n not in exact])[: limit * 2]
+
+
+def pieces_query(db: Session, q: str, *cols: Any):
+    """►► **Welche Stücke meint die Eingabe?** – EINE Treffer-Regel für die Referenzsuche (``numbers``) und die
+    Suche der Stücke (``pieces.search``): ein Teil seiner Nummer, der Nummer oder des Namens seines Artikels
+    («Regal», «00249»; Frage 2 a). Verschrottete bleiben hier – ausblenden ist Sache des Zwecks. ◄◄"""
+    from . import articles  # spät: articles → documents → record_labels
+    return (db.query(*(cols or (Piece,))).join(Article, Article.object_id == Piece.article_object_id)
+            .filter(or_(lookup.matches(q, Piece.object_id, articles.NAME), lookup.matches(q, Article.object_id))))
 
 
 def named(db: Session, object_ids: list[int]) -> list[Record]:
