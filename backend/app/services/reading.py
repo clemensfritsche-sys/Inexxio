@@ -162,7 +162,17 @@ def _iban(text: str) -> Optional[str]:
     return None if not raw or iban.problem(raw) else iban.grouped(raw)
 
 
+def _pay_reference(text: str) -> Optional[str]:
+    """Die Zahlungsreferenz in Gruppen (QRR «21 00000 00003 13947 14300 09017», RF in Vierergruppen) – nur mit
+    stimmender Prüfziffer (``domain/pay_reference``); sonst leer. **Die KI liest ab, der Code prüft.**"""
+    from ..domain import pay_reference
+    return None if not text.strip() or pay_reference.problem(text) else pay_reference.grouped(text)
+
+
 _KINDS["currency"] = ("die Währung als ISO-Code, z. B. CHF oder EUR", _currency)
+_KINDS["pay_reference"] = ("die Referenz aus dem Zahlteil, genau wie gedruckt: eine QR-Referenz mit 27 Ziffern "
+                           "(z. B. 21 00000 00003 13947 14300 09017) oder eine Referenz, die mit RF beginnt – "
+                           "keine Mitteilung, keine Rechnungsnummer", _pay_reference)
 _KINDS["iban"] = ("die IBAN aus dem Zahlteil, z. B. CH93 0076 2011 6238 5295 7", _iban)
 
 #: ►► **Die Felder einer Lieferantenrechnung** (E6-1, §4.4) – die KI liest sie in ``facts`` ab, sobald das Blatt die
@@ -170,8 +180,10 @@ _KINDS["iban"] = ("die IBAN aus dem Zahlteil, z. B. CH93 0076 2011 6238 5295 7",
 #: (``bill_read``). Netto und MWST je Satz heissen nach dem Satz von heute, gespeichert unter dem Code. ◄◄
 BILL_FIELDS: tuple[str, ...] = (
     "Rechnungsnummer", "Rechnungsdatum", "Fälligkeit", "Gesamtbetrag", "Währung", "MWST-Nummer", "IBAN",
+    "Zahlungsreferenz",
     "Netto 8.1 %", "MWST 8.1 %", "Netto 2.6 %", "MWST 2.6 %", "Netto 3.8 %", "MWST 3.8 %", "ohne MWST")
-FIELD_KEYS.update({"Währung": "currency", "IBAN": "iban", "Netto 8.1 %": "net_normal", "MWST 8.1 %": "tax_normal",
+FIELD_KEYS.update({"Währung": "currency", "IBAN": "iban", "Zahlungsreferenz": "pay_reference",
+                   "Netto 8.1 %": "net_normal", "MWST 8.1 %": "tax_normal",
                    "Netto 2.6 %": "net_reduced", "MWST 2.6 %": "tax_reduced", "Netto 3.8 %": "net_lodging",
                    "MWST 3.8 %": "tax_lodging", "ohne MWST": "net_none"})
 
@@ -183,6 +195,7 @@ FIELD_KEYS.update({"Datum der Veranlagungsverfügung": "date", "Einfuhrsteuer": 
 
 _KIND_OF = {"billed_on": "day", "due_on": "day", "date": "day", "from": "day", "to": "day",
             "amount": "amount", "import_tax": "amount", "party_uid": "uid", "currency": "currency", "iban": "iban",
+            "pay_reference": "pay_reference",
             **{f"{side}_{code}": "amount" for side in ("net", "tax") for code in ("normal", "reduced", "lodging", "none")}}
 
 

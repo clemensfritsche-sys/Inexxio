@@ -10,22 +10,26 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
+from sqlalchemy import text
 from fastapi.testclient import TestClient
 
 from app.core import clock
 from app.core.actor import act
 from app.core.auth import get_current_user
 from app.core.database import get_db
-from app.domain import camt
+from app.domain import camt, pay_reference
 from app.domain import competences as comp
 from app.domain.errors import Forbidden, Invalid, TooLarge
 from app.main import app
-from app.models import Document, DocumentRef, MoneyEvent
+from app.models import Document, DocumentRef, MoneyEvent, Voucher
+from app.schemas.expenses import BillIn, BillLineIn
 from app.schemas.money import ServiceIn
-from app.services import bank_file, invoices, objects, payments, qrbill, sites
+from app.services import bank_file, expenses, fx, invoices, objects, payments, qrbill, reading, sites, tasks
 from app.services import money as beleg
 from tests.factories import house, new_firm, new_person
+from tests import invariants
 from tests.runner import session
+from tests.test_ausgaben import _paper
 from tests.test_geld import line, make_order
 
 D = Decimal
@@ -262,3 +266,232 @@ def test_routes_take_the_file_as_multipart(db, staff, company, monkeypatch):
     finally:
         app.dependency_overrides.pop(get_db, None)
         app.dependency_overrides.pop(get_current_user, None)
+
+
+# ---------------------------------------------------------------------------
+# E6-3 – Belastungen aus der Bankdatei (Bau-Soll ``e5b-e6-ausland-ausgaben.md`` L16, §6 «E6-3»)
+# ---------------------------------------------------------------------------
+
+QRR_A = "210000000003139471430009017"
+RF_B = "RF18539007547034"
+
+
+def _dbit(amount, ref=None, *, ccy="CHF", acct_ref=None, name="Verzinkerei Rheintal AG", instructed=None):
+    refs = f"<Refs><AcctSvcrRef>{acct_ref}</AcctSvcrRef></Refs>" if acct_ref else ""
+    rmt = (f"<RmtInf><Strd><CdtrRefInf><Ref>{ref}</Ref></CdtrRefInf></Strd></RmtInf>") if ref else ""
+    instd = (f"<AmtDtls><InstdAmt><Amt Ccy=\"{instructed[1]}\">{instructed[0]}</Amt></InstdAmt></AmtDtls>"
+             if instructed else "")
+    return (f"<TxDtls>{refs}<Amt Ccy=\"{ccy}\">{amount}</Amt><CdtDbtInd>DBIT</CdtDbtInd>{instd}"
+            f"<RltdPties><Cdtr><Pty><Nm>{name}</Nm></Pty></Cdtr></RltdPties>{rmt}</TxDtls>")
+
+
+def _supplier_bill(db, staff, name, *, price="395.00", ref=None, number="R-1", currency="CHF", tax_code="normal"):
+    """Eine Lieferantenrechnung am Auftrag (Kosten, gedruckte MWST gerechnet) – das Geldereignis."""
+    order = make_order(db, staff)
+    firm = new_firm(db, name, country="Deutschland" if currency != "CHF" else "Schweiz")
+    doc = _paper(db, order.object_id, name=f"{name} {number}")
+    data = BillIn(document=doc.object_id, party=firm.object_id, number=number, day=clock.today(),
+                  currency=currency, pay_reference=ref,
+                  lines=[BillLineIn(kind="goods" if currency != "CHF" else "cost", text="Verzinken", price=price,
+                                    tax_code=tax_code)])
+    return expenses.book(db, staff, order.object_id, data, at_order=True)
+
+
+def test_debits_are_read_from_dbit_only():
+    """Belastungen (DBIT) mit Empfänger (Cdtr), Referenz, InstdAmt; Gutschriften gehören nicht dazu.
+    Gegenprobe: dieselbe Buchung als CRDT gibt keine Belastung."""
+    raw = _camt054(_entry("427.00", [_dbit("427.00", QRR_A, acct_ref="D-1")], ind="DBIT", ref="E-1"),
+                   _entry("50.00", [_tx("50.00", "X", acct_ref="C-1")], ref="E-2"),
+                   _entry("940.00", [_dbit("940.00", RF_B, instructed=("1000.00", "EUR"))], ind="DBIT", ref="E-3"))
+    rows = camt.debits(raw)
+    assert [(r.key, r.amount, r.reference, r.creditor, r.instructed) for r in rows] == [
+        ("D-1", D("427.00"), QRR_A, "Verzinkerei Rheintal AG", None),
+        ("E-3-1", D("940.00"), RF_B, "Verzinkerei Rheintal AG", (D("1000.00"), "EUR"))]
+    assert [r.key for r in camt.credits(raw)] == ["C-1"]
+    assert camt.debits(_camt054(_entry("10.00", [_tx("10.00")]))) == []
+
+
+def test_pay_reference_is_checked_by_the_code():
+    """QRR (Modulo 10 rekursiv) und RF (modulo 97) – Leerzeichen gleich, kompakt gespeichert; falsche Prüfziffer,
+    falsche Länge, eine Mitteilung: ein Satz am Feld ``pay_reference``."""
+    assert pay_reference.of("21 00000 00003 13947 14300 09017") == QRR_A
+    assert pay_reference.of("rf18 5390 0754 7034") == RF_B
+    assert pay_reference.grouped(QRR_A) == "21 00000 00003 13947 14300 09017"
+    assert pay_reference.of("") is None
+    for bad in ("210000000003139471430009018", "2100000000031394714300090", "RF19539007547034", "Rechnung 4711"):
+        with pytest.raises(Invalid) as err:
+            pay_reference.of(bad)
+        assert err.value.field == "pay_reference", bad
+    # Der Leser des Gelesenen (die KI liest ab, der Code prüft): eine falsche Prüfziffer wird nicht vorbelegt.
+    assert reading.bill_read({"Zahlungsreferenz": "210000000003139471430009017"})["pay_reference"] == \
+        "21 00000 00003 13947 14300 09017"
+    assert "pay_reference" not in reading.bill_read({"Zahlungsreferenz": "210000000003139471430009018"})
+
+
+def test_bill_keeps_its_pay_reference(db, staff):
+    """Gebucht kompakt am Geldereignis, gezeigt in Gruppen; eine falsche wird am Feld abgewiesen; dieselbe Referenz
+    an einer zweiten Rechnung ist ein Hinweis (die Bankdatei ordnet dann keine zu)."""
+    event = _supplier_bill(db, staff, "Verzinkerei Rheintal", ref="21 00000 00003 13947 14300 09017")
+    assert event.pay_reference == QRR_A
+    bill = expenses.bills_of(db, db.get(Voucher, event.voucher_id))[0]
+    assert bill["pay_reference"] == "21 00000 00003 13947 14300 09017"
+    order = make_order(db, staff)
+    firm = new_firm(db, "Laser AG")
+    doc = _paper(db, order.object_id, name="Laser")
+    data = BillIn(document=doc.object_id, party=firm.object_id, number="L-1", day=clock.today(),
+                  pay_reference="210000000003139471430009018",
+                  lines=[BillLineIn(kind="cost", text="Laser", price="100.00", tax_code="normal")])
+    with pytest.raises(Invalid) as err:
+        expenses.preview(db, staff, order.object_id, data, at_order=True)
+    assert err.value.field == "pay_reference"
+    out = expenses.preview(db, staff, order.object_id, data.model_copy(update={"pay_reference": QRR_A}),
+                           at_order=True)
+    assert any("trägt schon eine andere Lieferantenrechnung" in h for h in out["hints"])
+
+
+def test_debit_matched_only_by_reference(db, staff, company):
+    """►► **Wächter L16**: zwei Lieferantenrechnungen über denselben Betrag (427.00) bei zwei Lieferanten – die
+    Belastung mit der Referenz der zweiten trifft die zweite; ohne Referenz bzw. mit unbekannter Referenz bleibt
+    sie «ohne Zuordnung», obwohl der Betrag passt. Gegenprobe (im Rundenbericht): zugeordnet über den Betrag → die
+    erste Rechnung wird getroffen → rot. ◄◄"""
+    a = _supplier_bill(db, staff, "Verzinkerei Rheintal", ref=QRR_A)
+    b = _supplier_bill(db, staff, "Laser AG", ref=RF_B)
+    raw = _camt054(_entry("427.00", [_dbit("427.00", "RF18 5390 0754 7034", acct_ref="B1", name="Laser AG")],
+                          ind="DBIT", ref="B1"),
+                   _entry("427.00", [_dbit("427.00", None, acct_ref="B2")], ind="DBIT", ref="B2"),
+                   _entry("427.00", [_dbit("427.00", qrbill.reference("4711"), acct_ref="B3")], ind="DBIT", ref="B3"))
+    before = db.query(MoneyEvent).count()
+    out = bank_file.preview(db, staff, company, raw)
+    assert db.query(MoneyEvent).count() == before and out["rows"] == []
+    hit, none, unknown = out["debits"]
+    assert hit["state"] == "matched" and hit["bill"]["party"]["object_id"] == b.party_object_id
+    assert hit["bill"]["number"] == "R-1" and hit["bill"]["open"] == "427.00"
+    assert hit["bill"]["party"]["object_id"] != a.party_object_id
+    assert none["state"] == "unmatched" and none["reason"].startswith("Keine Referenz") and none["bill"] is None
+    assert unknown["state"] == "unmatched" and "Keine Lieferantenrechnung" in unknown["reason"]
+
+
+def test_debit_books_through_payments_record_once(db, staff, company):
+    """Abnahme E6-3 (1): gebucht über ``payments.record`` am Ausgabe-Beleg (Weg ``bank``, Referenz der Bank) – die
+    Lieferantenrechnung ist bezahlt, die Aufgabe «bezahlen» weg; dieselbe Datei noch einmal: «schon erfasst».
+    Abnahme (2): eine Belastung ohne Referenz bleibt ohne Zuordnung – von Hand bezahlen geht."""
+    a = _supplier_bill(db, staff, "Verzinkerei Rheintal", ref=QRR_A)
+    other = _supplier_bill(db, staff, "Laser AG", price="100.00", number="L-1")
+    va, vo_ = db.get(Voucher, a.voucher_id), db.get(Voucher, other.voucher_id)
+    raw = _camt054(_entry("427.00", [_dbit("427.00", QRR_A, acct_ref="P1")], ind="DBIT", ref="P1"),
+                   _entry("108.10", [_dbit("108.10", None, acct_ref="P2")], ind="DBIT", ref="P2"))
+    out = bank_file.book(db, staff, company, raw, "belastungen.xml")
+    assert out["booked"] == 1
+    paid = db.query(MoneyEvent).filter(MoneyEvent.reference == "P1").one()
+    assert (paid.kind, paid.method, paid.voucher_id) == ("payment", "bank", va.id)
+    assert payments.balance_of(db, va).open == 0
+    assert not any(t.key == f"money-pay:{a.id}" for t in tasks.collect(db))
+    doc = db.query(Document).filter(Document.object_id == out["document_object_id"]).one()
+    assert doc.facts["Belastungen"] == "2"
+    again = bank_file.book(db, staff, company, raw, "belastungen.xml")
+    assert again["booked"] == 0 and [r["state"] for r in again["debits"]] == ["known", "unmatched"]
+    payments.record(db, staff, vo_, day=clock.today(), amount=D("108.10"), method="bank", reference="P2")
+    assert payments.balance_of(db, vo_).open == 0
+
+
+def test_debit_on_a_paid_bill_or_a_shared_reference_is_not_booked(db, staff, company):
+    """Schon bezahlt (von Hand) → «schon bezahlt»; zweimal in derselben Datei → die zweite «schon bezahlt»;
+    dieselbe Referenz an zwei Rechnungen → «2 Lieferantenrechnungen …» (von Hand)."""
+    a = _supplier_bill(db, staff, "Verzinkerei Rheintal", ref=QRR_A)
+    twice = _camt054(_entry("427.00", [_dbit("427.00", QRR_A, acct_ref="T1")], ind="DBIT", ref="T1"),
+                     _entry("427.00", [_dbit("427.00", QRR_A, acct_ref="T2")], ind="DBIT", ref="T2"))
+    rows = bank_file.preview(db, staff, company, twice)["debits"]
+    assert rows[0]["state"] == "matched" and "schon bezahlt" in rows[1]["reason"]
+    payments.record(db, staff, db.get(Voucher, a.voucher_id), day=clock.today(), amount=D("427.00"), method="bank")
+    rows = bank_file.preview(db, staff, company, twice)["debits"]
+    assert [r["state"] for r in rows] == ["unmatched", "unmatched"] and "schon bezahlt" in rows[0]["reason"]
+    _supplier_bill(db, staff, "Laser AG", ref=RF_B)
+    _supplier_bill(db, staff, "Stanzerei AG", ref=RF_B, number="S-1")
+    shared = _camt054(_entry("427.00", [_dbit("427.00", RF_B, acct_ref="S1")], ind="DBIT", ref="S1"))
+    row = bank_file.preview(db, staff, company, shared)["debits"][0]
+    assert row["state"] == "unmatched" and row["reason"].startswith("2 Lieferantenrechnungen")
+
+
+def test_debit_in_foreign_currency_needs_the_instructed_amount(db, staff, company):
+    """Lieferantenrechnung 1'000 EUR: belastet CHF 938.50 mit InstdAmt 1'000 EUR → gebucht, Kurs «Bank»; ohne
+    InstdAmt → ohne Zuordnung mit Satz; eine andere Gesellschaft findet sie nicht."""
+    fx.enter(db, staff, currency="EUR", month=clock.today().replace(day=1), rate="0.94")
+    bill = _supplier_bill(db, staff, "Stahl GmbH", price="1000.00", ref=RF_B, currency="EUR", tax_code="none")
+    bare = _camt054(_entry("938.50", [_dbit("938.50", RF_B, acct_ref="F0")], ind="DBIT", ref="F0"))
+    row = bank_file.preview(db, staff, company, bare)["debits"][0]
+    assert row["state"] == "unmatched" and "InstdAmt" in row["reason"]
+    other = new_firm(db, "Zweite", "GmbH", own=True)
+    row = bank_file.preview(db, staff, other.object_id, bare)["debits"][0]
+    assert row["state"] == "unmatched" and "Keine Lieferantenrechnung" in row["reason"]
+    raw = _camt054(_entry("938.50", [_dbit("938.50", RF_B, acct_ref="F1", instructed=("1000.00", "EUR"))],
+                          ind="DBIT", ref="F1"))
+    out = bank_file.book(db, staff, company, raw, None)
+    assert out["booked"] == 1 and out["debits"][0]["bill"]["currency"] == "EUR"
+    paid = db.query(MoneyEvent).filter(MoneyEvent.reference == "F1").one()
+    assert (paid.rate, paid.rate_source) == (D("0.938500"), "Bank")
+    assert payments.balance_of(db, db.get(Voucher, bill.voucher_id)).open == 0
+
+
+def test_i38_pay_reference_is_valid_and_compact(db, staff):
+    """I38 über den Bestand; Gegenprobe: eine Referenz mit Leerzeichen bzw. falscher Prüfziffer an der Zeile
+    (am Dienst vorbei) → rot – die Belastung fände sie nie."""
+    event = _supplier_bill(db, staff, "Verzinkerei Rheintal", ref=QRR_A)
+    assert {f.check.key: f for f in invariants.run(db, only={"I38"})}["I38"].ok
+    db.execute(text("SET LOCAL session_replication_role = replica"))      # Geldereignisse sind append-only
+    db.execute(text("UPDATE money_events SET pay_reference = :r WHERE id = :e"),
+               {"r": "210000000003139471430009018", "e": event.id})
+    db.execute(text("SET LOCAL session_replication_role = DEFAULT"))
+    assert not {f.check.key: f for f in invariants.run(db, only={"I38"})}["I38"].ok
+
+
+QRR_C = "000000000000000000000012347"   # QR-Referenz einer zweiten Rechnung desselben Lieferanten (Prüfziffer 7)
+
+
+def test_debit_pays_the_bill_of_its_reference_not_the_oldest(db, staff, company):
+    """►► **Befund der Prüfung (E6-3)**: zwei Lieferantenrechnungen desselben Lieferanten am selben Ort (A älter,
+    B jünger). Im E-Banking wird zuerst B bezahlt, dann A. Die Belastung mit der Referenz von B bezahlt **B** (nicht
+    der Reihe nach A); A bleibt offen und mit der Aufgabe «bezahlen»; die spätere Belastung von A wird zugeordnet und
+    gebucht (vorher: «schon bezahlt» – die echte Zahlung von A blieb liegen). ◄◄"""
+    assert pay_reference.problem(QRR_C) is None
+    order = make_order(db, staff)
+    firm = new_firm(db, "Verzinkerei Rheintal")
+    def bill(number, ref):
+        doc = _paper(db, order.object_id, name=f"Verzinkerei {number}")
+        data = BillIn(document=doc.object_id, party=firm.object_id, number=number, day=clock.today(),
+                      due_on=clock.today(), pay_reference=ref,
+                      lines=[BillLineIn(kind="cost", text="Verzinken", price="395.00", tax_code="normal")])
+        return expenses.book(db, staff, order.object_id, data, at_order=True)
+    a, b = bill("A-1", QRR_C), bill("B-1", QRR_A)
+    voucher = db.get(Voucher, a.voucher_id)
+    first = _camt054(_entry("427.00", [_dbit("427.00", QRR_A, acct_ref="PB")], ind="DBIT", ref="PB"))
+    assert bank_file.book(db, staff, company, first, None)["booked"] == 1
+    opens = {r["number"]: r["open"] for r in expenses.bills_of(db, voucher)}
+    assert opens == {"A-1": "427.00", "B-1": "0.00"}
+    keys = {t.key for t in tasks.collect(db)}
+    assert f"money-pay:{a.id}" in keys and f"money-pay:{b.id}" not in keys
+    second = _camt054(_entry("427.00", [_dbit("427.00", QRR_C, acct_ref="PA")], ind="DBIT", ref="PA"))
+    row = bank_file.preview(db, staff, company, second)["debits"][0]
+    assert row["state"] == "matched" and row["bill"]["number"] == "A-1", row["reason"]
+    assert bank_file.book(db, staff, company, second, None)["booked"] == 1
+    assert {r["number"]: r["open"] for r in expenses.bills_of(db, voucher)} == {"A-1": "0.00", "B-1": "0.00"}
+    # Die Zahlung von B gegengebucht: B ist wieder offen, A bleibt bezahlt (die Zahlung an A zielt auf A).
+    paid_b = db.query(MoneyEvent).filter(MoneyEvent.reference == "PB").one()
+    assert paid_b.pays_id == b.id
+    payments.reverse(db, staff, paid_b.id, reason="Falsch eingelesen")
+    assert {r["number"]: r["open"] for r in expenses.bills_of(db, voucher)} == {"A-1": "0.00", "B-1": "427.00"}
+    assert {f.check.key: f for f in invariants.run(db, only={"I38"})}["I38"].ok
+    # Gegenprobe I38: die Zahlung zeigt (am Dienst vorbei) auf eine Lieferantenrechnung eines anderen Belegs → rot.
+    foreign = _supplier_bill(db, staff, "Laser AG", ref=RF_B)
+    db.execute(text("SET LOCAL session_replication_role = replica"))
+    db.execute(text("UPDATE money_events SET pays_id = :f WHERE id = :p"), {"f": foreign.id, "p": paid_b.id})
+    db.execute(text("SET LOCAL session_replication_role = DEFAULT"))
+    assert not {f.check.key: f for f in invariants.run(db, only={"I38"})}["I38"].ok
+
+
+def test_pay_reference_outside_ascii_is_a_sentence_not_a_crash():
+    """Befund der Prüfung: «²» und «ä» gelten in Python als Ziffer bzw. Buchstabe – vorher ValueError (500) statt
+    eines Satzes am Feld."""
+    for bad in ("²" * 27, "RF18ä", "١٢" * 13 + "١"):
+        with pytest.raises(Invalid) as err:
+            pay_reference.of(bad)
+        assert err.value.field == "pay_reference", bad

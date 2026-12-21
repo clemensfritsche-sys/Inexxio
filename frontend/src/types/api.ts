@@ -4318,9 +4318,92 @@ export interface components {
             document_name?: string | null;
         };
         /**
+         * BankBillOut
+         * @description Die Lieferantenrechnung, der eine Belastung zugeordnet ist (über ihre Zahlungsreferenz).
+         */
+        BankBillOut: {
+            /**
+             * Number
+             * @description Die Nummer der Lieferantenrechnung, wie der Lieferant sie druckt.
+             */
+            number: string;
+            /**
+             * Place Object Id
+             * @description Wo sie gebucht ist: der Auftrag bzw. die Gesellschaft (Objektnummer).
+             */
+            place_object_id: number;
+            /** @description Der Lieferant. */
+            party: components["schemas"]["PartyOut"];
+            /**
+             * Open
+             * @description Was von dieser Lieferantenrechnung vor dieser Belastung offen ist, in ihrer Währung (Belastungen davor in derselben Datei abgezogen).
+             */
+            open: string;
+            /**
+             * Currency
+             * @description Die Währung der Lieferantenrechnung.
+             */
+            currency: string;
+        };
+        /**
+         * BankDebitRow
+         * @description Eine Belastung der Bankdatei (E6-3) und ihre Zuordnung – nur über die Zahlungsreferenz.
+         */
+        BankDebitRow: {
+            /**
+             * Key
+             * @description Die Referenz der Bank – fest je Belastung; gebucht wird sie als Referenz der Zahlung.
+             */
+            key: string;
+            /**
+             * Day
+             * Format: date
+             * @description Valuta, sonst Buchungsdatum.
+             */
+            day: string;
+            /**
+             * Amount
+             * @description Der belastete Betrag (Dezimalzahl, Punkt).
+             */
+            amount: string;
+            /**
+             * Currency
+             * @description Die Währung des Kontos (ISO 4217), wie in der Datei.
+             */
+            currency: string;
+            /**
+             * Instructed
+             * @description Der Betrag in der Währung des Auftrags («1000.00 EUR», InstdAmt) – eine Lieferantenrechnung in EUR wird mit ihm bezahlt, belastet in CHF ist `amount`.
+             */
+            instructed?: string | null;
+            /**
+             * Reference
+             * @description Die Zahlungsreferenz (QRR oder RF…), wie in der Datei.
+             */
+            reference?: string | null;
+            /**
+             * Creditor
+             * @description Der Name des Empfängers aus der Datei.
+             */
+            creditor?: string | null;
+            /**
+             * State
+             * @description 'matched' (zugeordnet – wird gebucht) · 'known' (schon erfasst) · 'unmatched' (ohne Zuordnung, Grund in `reason`).
+             * @enum {string}
+             */
+            state: "matched" | "known" | "unmatched";
+            /**
+             * Reason
+             * @description Warum ohne Zuordnung – ein Satz.
+             */
+            reason?: string | null;
+            /** @description Die Lieferantenrechnung mit dieser Zahlungsreferenz, wenn es genau eine gibt. */
+            bill?: components["schemas"]["BankBillOut"] | null;
+        };
+        /**
          * BankFileOut
-         * @description **Die Bankdatei** – je Gutschrift eine Zeile; nach «Übernehmen» wie viele gebucht sind und das
-         *     Dokument «Bankauszug».
+         * @description **Die Bankdatei** – je Gutschrift und je Belastung eine Zeile; nach «Übernehmen» wie viele gebucht sind und
+         *     das Dokument «Bankauszug».
          */
         BankFileOut: {
             /**
@@ -4329,8 +4412,13 @@ export interface components {
              */
             rows?: components["schemas"]["BankRow"][];
             /**
+             * Debits
+             * @description Die Belastungen in der Reihenfolge der Datei (E6-3).
+             */
+            debits?: components["schemas"]["BankDebitRow"][];
+            /**
              * Booked
-             * @description Wie viele Gutschriften eben gebucht wurden (Vorschau: 0).
+             * @description Wie viele Gutschriften und Belastungen eben gebucht wurden (Vorschau: 0).
              * @default 0
              */
             booked: number;
@@ -4469,6 +4557,11 @@ export interface components {
              * @description Der Grund – Pflicht, wenn die Summe unter 0 ist (Gutschrift des Lieferanten: Rücksendung, Preisnachlass).
              */
             reason?: string | null;
+            /**
+             * Pay Reference
+             * @description Die Zahlungsreferenz aus dem Zahlteil der Rechnung: eine QR-Referenz (27 Ziffern, die letzte ist die Prüfziffer, z. B. «21 00000 00003 13947 14300 09017») oder eine Creditor Reference («RF18 5390 0754 7034»); Leerzeichen gleich. Die Prüfziffer wird geprüft. Über sie findet die Belastung der Bankdatei diese Rechnung; leer = keine (dann bezahlt man von Hand). Eine Mitteilung wie «Rechnung 4711» ist keine Referenz.
+             */
+            pay_reference?: string | null;
         };
         /**
          * BillLineIn
@@ -4528,6 +4621,11 @@ export interface components {
             acquisition?: string | null;
             /** Number */
             number?: string | null;
+            /**
+             * Pay Reference
+             * @description Die Zahlungsreferenz, wie gezeigt (in Gruppen) – nur an einer Lieferantenrechnung, sonst leer.
+             */
+            pay_reference?: string | null;
             /** Journal No */
             journal_no: number;
             /**
@@ -4607,6 +4705,11 @@ export interface components {
             party_uid?: string | null;
             /** Iban */
             iban?: string | null;
+            /**
+             * Pay Reference
+             * @description Die Zahlungsreferenz (QRR oder RF…), gelesen und mit geprüfter Prüfziffer – sonst leer.
+             */
+            pay_reference?: string | null;
             /** Net Normal */
             net_normal?: string | null;
             /** Tax Normal */
@@ -5046,6 +5149,11 @@ export interface components {
              * @description Der Grund – Pflicht, wenn die Summe unter 0 ist (Gutschrift des Lieferanten: Rücksendung, Preisnachlass).
              */
             reason?: string | null;
+            /**
+             * Pay Reference
+             * @description Die Zahlungsreferenz aus dem Zahlteil der Rechnung: eine QR-Referenz (27 Ziffern, die letzte ist die Prüfziffer, z. B. «21 00000 00003 13947 14300 09017») oder eine Creditor Reference («RF18 5390 0754 7034»); Leerzeichen gleich. Die Prüfziffer wird geprüft. Über sie findet die Belastung der Bankdatei diese Rechnung; leer = keine (dann bezahlt man von Hand). Eine Mitteilung wie «Rechnung 4711» ist keine Referenz.
+             */
+            pay_reference?: string | null;
             /**
              * Cost Kind
              * @description Wofür das Geld ging: `material` (Material und Waren), `subcontract` (Fremdarbeiten), `rent` (Miete und Nebenkosten), `repair` (Unterhalt und Reparaturen), `leasing` (Leasing), `vehicle` (Fahrzeuge), `insurance` (Versicherungen und Gebühren), `energy` (Energie und Entsorgung), `office` (Büro und Kommunikation), `it` (Informatik und Software), `advice` (Treuhand und Beratung), `marketing` (Werbung), `staff_other` (Weiterbildung und Personal), `asset` (Anschaffung (Anlage)), `other` (Übriges).

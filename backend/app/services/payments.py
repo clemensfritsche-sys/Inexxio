@@ -40,7 +40,7 @@ from ..core.config import payment_service_ready
 from ..domain import communication as dc
 from ..domain import competences as comp
 from ..domain import currency as cur
-from ..domain import gates, money, number, policy
+from ..domain import gates, money, number, pay_reference, policy
 from ..domain import voucher as vo
 from ..domain.errors import Conflict, Forbidden, Invalid, NotFound
 from ..models import Document, MoneyEvent, MoneyLine, Offer, Order, UserProfile, Voucher
@@ -414,7 +414,8 @@ def _book(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, kind: 
           reference: Optional[str] = None, reason: Optional[str] = None,
           reverses_id: Optional[int] = None, credits_id: Optional[int] = None,
           paper: Optional[Callable[[], Document]] = None, card: Optional[int] = None,
-          rate: Optional[fx.Fx] = None, chf: Optional[list[tuple[Decimal, Decimal]]] = None) -> MoneyEvent:
+          rate: Optional[fx.Fx] = None, chf: Optional[list[tuple[Decimal, Decimal]]] = None,
+          pays_id: Optional[int] = None) -> MoneyEvent:
     """►►► **Ein Geldereignis buchen** – wie ``invoices.release``: Journalnummer unter der Sperre der
     Gesellschaft, die Referenz eindeutig (unter derselben Sperre geprüft), die Periode nach dem
     Datum (geschlossen → die nächste offene, R66), Tor T13; dann das Papier (Quittung), das
@@ -434,7 +435,7 @@ def _book(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, kind: 
                        voucher_id=voucher.id, document_id=doc.id if doc is not None else None,
                        doc_date=day, tax_point=day, period=period, currency=voucher.currency,
                        method=method, reference=reference, reason=reason, reverses_id=reverses_id,
-                       credits_id=credits_id, created_by=actor.id if actor is not None else None,
+                       credits_id=credits_id, pays_id=pays_id, created_by=actor.id if actor is not None else None,
                        rate=rate.rate if rate else None, rate_source=rate.source if rate else None,
                        rate_date=rate.day if rate else None)
     db.add(event)
@@ -450,6 +451,8 @@ def _book(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, kind: 
         payload["reverses"] = reverses_id
     if credits_id is not None:
         payload["credits"] = credits_id
+    if pays_id is not None:
+        payload["pays"] = pays_id                     # die Lieferantenrechnung, die sie bezahlt (E6-3)
     if card is not None:
         payload["payment"] = card                     # die Kartenzahlung, die erstattet ist (``card_refunded``)
     log.event(db, f"money.{kind}", place_of(db, voucher), payload)
@@ -465,7 +468,8 @@ NO_LINES = "Zuerst Positionen erfassen – die Steuer richtet sich nach ihnen."
 
 def record(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day: date,
            amount: Decimal, method: str, payer: Optional[int] = None,
-           reference: Optional[str] = None, source: str = HAND, chf: Optional[Decimal] = None) -> MoneyEvent:
+           reference: Optional[str] = None, source: str = HAND, chf: Optional[Decimal] = None,
+           pays: Optional[MoneyEvent] = None) -> MoneyEvent:
     """►►► **Eine Zahlung erfassen – die EINE Stelle** (von Hand, Bankdatei, Zahlungsdienst). ◄◄◄
 
     ``day`` = Valuta (nicht in der Zukunft), ``amount`` brutto > 0, ``method`` aus ``money.METHODS``
@@ -473,9 +477,13 @@ def record(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day: 
     eindeutig je Gesellschaft (sonst 409 ``reference``). Nach der Rechnung verteilt nach ihren
     Beträgen je Satz; **vor jeder Rechnung eine Vorauszahlung** – verteilt nach den Positionen
     (ohne Positionen abgewiesen), Steuerpunkt = ``day``, Papier «Quittung» (R65). In Fremdwährung ``chf`` = der
-    Betrag in Franken (``chf_problem``, E5b-1 W6) – daraus der Kurs der Zahlung (``pay_rate``)."""
+    Betrag in Franken (``chf_problem``, E5b-1 W6) – daraus der Kurs der Zahlung (``pay_rate``). ``pays`` = die
+    Lieferantenrechnung desselben Belegs, die sie bezahlt (E6-3: die Belastung mit ihrer Referenz) – ihr zuerst
+    angerechnet (``expenses.bills_of``), sonst der Reihe nach."""
     _may(actor, source)
     _voucher_ok(voucher)
+    if pays is not None and (pays.voucher_id != voucher.id or pays.kind != money.SUPPLIER_INVOICE):
+        raise Invalid("Eine Zahlung bezahlt nur eine Lieferantenrechnung ihres eigenen Belegs.", field="pays")
     assert_method(method, source)
     assert_out_payment(db, voucher, method)
     amount = _amount(amount, voucher.currency)
@@ -508,7 +516,8 @@ def record(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day: 
         paper = lambda: _receipt(db, actor, voucher, day=day, method=method, payer=who,  # noqa: E731
                                  rows=rows, rate=rate)
     return _book(db, actor, voucher, kind=money.PAYMENT, day=day, rows=rows, method=method,
-                 payer=who, reference=reference, paper=paper, rate=rate)
+                 payer=who, reference=reference, paper=paper, rate=rate,
+                 pays_id=pays.id if pays is not None else None)
 
 
 def _receipt_halt(db: Session, voucher: Voucher) -> Optional[str]:
@@ -1139,17 +1148,6 @@ def receipts(db: Session, voucher: Optional[Voucher]) -> list[dict[str, Any]]:
 # Der Beleg zu einer Rechnungsnummer (Bankdatei)
 # ---------------------------------------------------------------------------
 
-_QRR_TABLE = (0, 9, 4, 6, 8, 2, 7, 1, 3, 5)
-
-
-def _qrr_ok(digits: str) -> bool:
-    """Die Prüfziffer einer QR-Referenz (Modulo 10 rekursiv)."""
-    carry = 0
-    for c in digits[:-1]:
-        carry = _QRR_TABLE[(carry + int(c)) % 10]
-    return (10 - carry) % 10 == int(digits[-1])
-
-
 def invoice_number_of(value: str) -> Optional[int]:
     """Die Rechnungsnummer (Objektnummer des Papiers) aus dem, was die Bank zurückgibt: die Nummer
     selbst, die Creditor Reference ``RF…`` (geprüft) oder eine QR-Referenz (27 Ziffern, geprüft – die
@@ -1159,8 +1157,8 @@ def invoice_number_of(value: str) -> Optional[int]:
         body = raw[4:]
         if not body or qrbill.reference(body) != raw:
             return None
-    elif raw.isdigit() and len(raw) == 27:
-        if not _qrr_ok(raw):
+    elif pay_reference.is_qrr(raw):
+        if not pay_reference.qrr_ok(raw):
             return None
         body = raw[-10:-1]
     else:

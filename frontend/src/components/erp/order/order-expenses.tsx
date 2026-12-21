@@ -185,7 +185,7 @@ function VoucherBody({ v }: { v: ExpenseVoucher }) {
               {b.document_object_id != null && <ObjId value={b.document_object_id} mono={false} />}
             </span>}
             meta={joined([`Journal ${b.journal_no}`, b.due_on ? `fällig ${day(b.due_on)}` : null,
-              b.reason, b.rate_line, b.acquisition])}
+              b.pay_reference ? `Ref. ${b.pay_reference}` : null, b.reason, b.rate_line, b.acquisition])}
             date={day(b.doc_date)} amount={<Amount value={b.gross} currency={v.currency} />} />
         ))}
         {moves.map((e) => <MoveRow key={e.id} v={v} e={e} />)}

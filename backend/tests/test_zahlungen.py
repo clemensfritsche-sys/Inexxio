@@ -23,7 +23,7 @@ from app.core.auth import get_current_user
 from app.core.database import get_db
 from app.main import app
 from app.domain import competences as comp
-from app.domain import money
+from app.domain import money, pay_reference
 from app.domain.errors import Conflict, Forbidden, Invalid
 from app.models import Document, DocumentRef, MoneyEvent, MoneyLine
 from app.schemas.money import ServiceIn
@@ -439,7 +439,7 @@ def test_the_voucher_is_found_by_number_rf_and_qrr(db, staff):
     assert payments.voucher_by_invoice_number(db, nr).id == v.id
     assert payments.voucher_by_invoice_number(db, " ".join(rf[i:i + 4] for i in range(0, len(rf), 4))).id == v.id
     body = nr.zfill(26)
-    check = next(d for d in "0123456789" if payments._qrr_ok(body + d))
+    check = next(d for d in "0123456789" if pay_reference.qrr_ok(body + d))
     assert payments.voucher_by_invoice_number(db, body + check).id == v.id
     wrong = rf[:2] + ("00" if rf[2:4] != "00" else "01") + rf[4:]
     assert payments.voucher_by_invoice_number(db, wrong) is None        # Prüfziffer falsch

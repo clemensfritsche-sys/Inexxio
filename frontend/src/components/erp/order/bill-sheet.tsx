@@ -48,6 +48,7 @@ function seeded(doc: OpenBillDoc, order: boolean) {
   for (const c of CODES) if (r[`tax_${c}`]) taxes[c] = r[`tax_${c}`]!;
   return {
     number: r.reference ?? '', day: isoOf(r.billed_on), due: isoOf(r.due_on), currency: r.currency ?? HOME, taxes,
+    payRef: r.pay_reference ?? '',
     lines: lines.length ? lines : [{ kind: order ? 'goods' : 'cost', text: doc.name, quantity: '1', price: '', tax_code: 'normal' }],
   };
 }
@@ -70,6 +71,7 @@ export function BillSheet({ place, doc, onClose }: { place: BillPlace; doc: Open
   const body: BillIn = {
     document: doc.object_id, party: form.party, number: form.number.trim(), day: form.day || null,
     due_on: form.due || null, currency: form.currency, reason: form.reason.trim() || null,
+    pay_reference: form.payRef.trim() || null,
     cost_kind: place.order ? null : form.costKind || null,
     lines: form.lines.map((l) => ({ ...l, kind: place.order ? l.kind : 'cost', unit: null })),
     taxes: Object.entries(form.taxes).filter(([c, t]) => t.trim() && form.lines.some((l) => l.tax_code === c))
@@ -109,7 +111,7 @@ export function BillSheet({ place, doc, onClose }: { place: BillPlace; doc: Open
               <Field name="reason" label="Grund" value={form.reason} onChange={(reason) => change({ reason })}
                 maxLength={200} required error={at('reason')} info="Eine Gutschrift des Lieferanten nennt ihren Grund – Rücksendung, Preisnachlass." />
             )}
-            {refusal && !refusal.field?.match(/^(party|number|day|due_on|currency|cost_kind|reason|lines|taxes)/) && <ErrorText msg={refusal.msg} />}
+            {refusal && !refusal.field?.match(/^(party|number|day|due_on|currency|cost_kind|reason|lines|taxes|pay_reference)/) && <ErrorText msg={refusal.msg} />}
             {shown && <BillResult shown={shown} read={doc.read.amount} />}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button type="button" className={`erp-actbtn${shown ? '' : ' erp-actbtn-primary'}`} disabled={busy}
@@ -170,6 +172,9 @@ function BillHead({ place, form, change, at, uid }: {
         <DayField name="due_on" label="Fällig" value={form.due} onChange={(due) => change({ due })} error={at('due_on')}
           info="Wie auf der Rechnung; leer = Datum + 30 Tage." />
       </div>
+      <Field name="pay_reference" label="Zahlungsreferenz" value={form.payRef} onChange={(payRef) => change({ payRef })}
+        maxLength={40} error={at('pay_reference')}
+        info="Aus dem Zahlteil: QR-Referenz (27 Ziffern) oder RF… – über sie findet die Bankdatei die Belastung. Leer = von Hand bezahlen." />
       <div>
         <Label>Währung</Label>
         <Segmented value={form.currency} onChange={(currency) => change({ currency })}

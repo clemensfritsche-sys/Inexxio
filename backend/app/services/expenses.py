@@ -19,6 +19,9 @@ ausgaben.md`` §4, L1–L17; R58, R59). ◄◄◄
   Die Bezugsteuer einer Leistung aus dem Ausland ist abgeleitet (``money.acquisition_tax``), nie gespeichert.
 * Bezahlt, ausgebucht (Skonto), gegengebucht wird über ``services/payments`` – dieselben Stellen wie beim Verkauf
   (``payments.out_payment_problem``).
+* ``bill_by_reference`` – **die Lieferantenrechnung zu einer Zahlungsreferenz** (E6-3, L16): die Bankdatei ordnet
+  eine Belastung nur über sie zu (``services/bank_file``); die Referenz liest die KI ab, der Code prüft sie
+  (``domain/pay_reference``) und speichert sie kompakt am Geldereignis (``pay_reference``).
 * ``place_view`` · ``company_view`` · ``payables`` – was die Oberfläche zeigt; die Aufgaben ``money-bill:<Dokument>``
   (buchen) und ``money-pay:<Geldereignis>`` (bezahlen).
 
@@ -40,7 +43,7 @@ from ..core import clock, locks
 from ..domain import competences as comp
 from ..domain import cost_kinds as ck
 from ..domain import currency as cur
-from ..domain import gates, money, number, policy, uid
+from ..domain import gates, money, number, pay_reference, policy, uid
 from ..domain import voucher as vo
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..models import Document, DocumentRef, MoneyEvent, MoneyLine, Order, UserProfile, Voucher, VoucherLine
@@ -262,6 +265,7 @@ class Bill:
     hints: list[str]
     reason: Optional[str]
     rate: Optional[fx.Fx]
+    pay_reference: Optional[str] = None
 
     @property
     def gross(self) -> Decimal:
@@ -342,9 +346,13 @@ def prepare(db: Session, actor: UserProfile, object_id: int, data: Any, *, at_or
         raise Invalid(f"Die Rechnungen dieses Lieferanten stehen hier in {known.currency} – eine in {code} gehört "
                       f"an einen eigenen Ort (anderer Auftrag, andere Kostenart).", field="currency")
     assert_not_duplicate(db, place.company, party, nr)
+    ref = pay_reference.of(getattr(data, "pay_reference", None))
+    if ref is not None and bills_by_reference(db, place.company, ref):
+        hints.append(f"Die Referenz {pay_reference.grouped(ref)} trägt schon eine andere Lieferantenrechnung – die "
+                     f"Bankdatei ordnet eine Belastung mit ihr keiner von beiden zu (bezahlt wird dann von Hand).")
     rate = fx.freeze(db, code, day)
     return Bill(place=place, party=party, doc=doc, number=nr, day=day, due_on=due, currency=code, cost_kind=kind,
-                lines=lines, rows=rows, hints=hints, reason=reason, rate=rate)
+                lines=lines, rows=rows, hints=hints, reason=reason, rate=rate, pay_reference=ref)
 
 
 # ---------------------------------------------------------------------------
@@ -389,7 +397,8 @@ def book(db: Session, actor: UserProfile, object_id: int, data: Any, *, at_order
     if voucher.currency != bill.currency:                   # angelegt, aber nie gebucht: die Währung folgt
         voucher.currency = bill.currency
     event, jno = _event(db, actor, place, voucher, money.SUPPLIER_INVOICE, doc=bill.doc, party=bill.party,
-                        number=bill.number, day=bill.day, due_on=bill.due_on, reason=bill.reason, rate=bill.rate)
+                        number=bill.number, day=bill.day, due_on=bill.due_on, reason=bill.reason, rate=bill.rate,
+                        pay_reference=bill.pay_reference)
     _money_lines(db, event, bill.rows, bill.rate)
     pos = max((ln.pos for ln in db.query(VoucherLine).filter(VoucherLine.voucher_id == voucher.id)), default=0)
     for i, ln in enumerate(bill.lines, 1):
@@ -425,7 +434,7 @@ def _file(db: Session, doc: Document, place: Place, party: int, part: str, field
 
 def _event(db: Session, actor: UserProfile, place: Place, voucher: Voucher, kind: str, *, doc: Document,
            party: int, number: str, day: date, due_on: date, reason: Optional[str],
-           rate: Optional[fx.Fx]) -> tuple[MoneyEvent, int]:
+           rate: Optional[fx.Fx], pay_reference: Optional[str] = None) -> tuple[MoneyEvent, int]:
     """Das Geldereignis einer Lieferantenrechnung bzw. Einfuhr – Journalnummer, Periode (R66), Tor T13, Kurs."""
     jno = journal.next_number(db, place.company)
     period = periods.booking_period(db, place.company, day)
@@ -434,7 +443,8 @@ def _event(db: Session, actor: UserProfile, place: Place, voucher: Voucher, kind
                        voucher_id=voucher.id, document_id=doc.id, doc_date=day, tax_point=day, period=period,
                        currency=voucher.currency, rate=rate.rate if rate else None,
                        rate_source=rate.source if rate else None, rate_date=rate.day if rate else None,
-                       supplier_number=number, due_on=due_on, reason=reason, created_by=actor.id)
+                       supplier_number=number, due_on=due_on, reason=reason, pay_reference=pay_reference,
+                       created_by=actor.id)
     db.add(event)
     db.flush()
     return event, jno
@@ -606,7 +616,8 @@ def _bill_tasks(db: Session) -> list[tasks.Task]:
 # ---------------------------------------------------------------------------
 
 def bills_of(db: Session, voucher: Voucher, today: Optional[date] = None) -> list[dict[str, Any]]:
-    """►►► **Die Lieferantenrechnungen und Einfuhren eines Belegs mit ihrem offenen Rest** – angerechnet der Reihe nach,
+    """►►► **Die Lieferantenrechnungen und Einfuhren eines Belegs mit ihrem offenen Rest** – eine Zahlung an eine
+    bestimmte Rechnung (``pays_id``, die Belastung der Bankdatei, E6-3) zuerst dieser, alles andere der Reihe nach,
     die älteste zuerst (``money.open_per_invoice``, wie beim Verkauf); je Rechnung der Stand (``money.EXPENSE_STATES``),
     die Art (``kind`` · ``word``) und bei einer Leistung aus dem Ausland die abgeleitete Bezugsteuer
     (``acquisition``, nie gespeichert – L13). ◄◄◄"""
@@ -617,18 +628,34 @@ def bills_of(db: Session, voucher: Voucher, today: Optional[date] = None) -> lis
     grosses = [payments.gross_of(lines[e.id]) for e in bills]
     # Eine Gutschrift des Lieferanten (Summe unter 0) ist keine Forderung: sie mindert, wie eine Zahlung, was
     # der Reihe nach angerechnet ist – offen hat sie nie etwas (sonst summierten die Rechnungen über den Saldo).
-    claims = money.open_per_invoice([max(g, Decimal(0)) for g in grosses], payments.balance_of(db, voucher).open)
+    # E6-3: eine Zahlung, die eine bestimmte Rechnung bezahlt (``pays_id`` – die Belastung mit ihrer Referenz), geht
+    # zuerst an diese; nur was sie übersteigt, kommt mit dem Rest der Reihe nach an die älteste.
+    aimed = _aimed(events, lines)
+    whole = [max(g, Decimal(0)) for g in grosses]
+    firsts = [min(aimed.get(e.id, Decimal(0)), c) for e, c in zip(bills, whole)]
+    claims = money.open_per_invoice([c - f for c, f in zip(whole, firsts)], payments.balance_of(db, voucher).open)
     opens = [o if g > 0 else Decimal(0) for g, o in zip(grosses, claims)]
     papers = {d.id: d.object_id for d in db.query(Document).filter(
         Document.id.in_([e.document_id for e in bills]))} if bills else {}
     code = voucher.currency
     return [{"id": e.id, "kind": e.kind, "word": money.EVENT_WORDS[e.kind], "acquisition": _acquisition(lines[e.id]),
-             "number": e.supplier_number, "journal_no": e.journal_no, "doc_date": e.doc_date,
-             "due_on": e.due_on, "gross": cur.money(g, code), "open": cur.money(max(o, Decimal(0)), code),
+             "number": e.supplier_number, "journal_no": e.journal_no,
+             "pay_reference": pay_reference.grouped(e.pay_reference) if e.pay_reference else None,
+             "doc_date": e.doc_date, "due_on": e.due_on, "gross": cur.money(g, code), "open": cur.money(max(o, Decimal(0)), code),
              "state": money.expense_state(gross=g, open_=o, due_on=e.due_on, today=today),
              "document_object_id": papers.get(e.document_id), "reason": e.reason,
              "rate_line": money.rate_line(code, e.rate, e.rate_source, e.rate_date) if e.rate else None}
             for e, g, o in zip(bills, grosses, opens)]
+
+
+def _aimed(events: list[MoneyEvent], lines: dict[int, list[MoneyLine]]) -> dict[int, Decimal]:
+    """Je Lieferantenrechnung, was Zahlungen **an sie** (``pays_id``, E6-3) brutto zahlten – ohne gegengebuchte."""
+    undone = {e.reverses_id for e in events if e.reverses_id is not None}
+    out: dict[int, Decimal] = {}
+    for e in events:
+        if e.kind == money.PAYMENT and e.pays_id is not None and e.id not in undone:
+            out[e.pays_id] = out.get(e.pays_id, Decimal(0)) + payments.gross_of(lines[e.id])
+    return out
 
 
 def _acquisition(lines: list[MoneyLine]) -> Optional[str]:
@@ -815,6 +842,21 @@ def payables(db: Session, company: int, *, after: Optional[str] = None) -> dict[
 
 
 tasks.source(lambda db, staff, now: _bill_tasks(db) + _pay_tasks(db))
+
+
+def bills_by_reference(db: Session, company: int, reference: Optional[str]) -> list[MoneyEvent]:
+    """►►► **Die Lieferantenrechnungen einer Gesellschaft mit dieser Zahlungsreferenz** (E6-3, L16) – verglichen
+    kompakt (``pay_reference.compact``: Leerzeichen und Gross/klein gleich), ohne gegengebuchte. Die Bankdatei bucht
+    eine Belastung nur, wenn es **genau eine** gibt; die Referenz ist das Einzige, worüber sie zuordnet (nie der
+    Betrag, nie der Name). ◄◄◄"""
+    ref = pay_reference.compact(reference)
+    if not ref:
+        return []
+    reversed_ = db.query(MoneyEvent.reverses_id).filter(MoneyEvent.reverses_id.isnot(None))
+    return (db.query(MoneyEvent).filter(MoneyEvent.company_object_id == company,
+                                        MoneyEvent.kind == money.SUPPLIER_INVOICE,
+                                        MoneyEvent.pay_reference == ref, MoneyEvent.id.notin_(reversed_))
+            .order_by(MoneyEvent.id).all())
 
 
 def event_of(db: Session, voucher: Voucher, event_id: int) -> MoneyEvent:

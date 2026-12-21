@@ -1,8 +1,10 @@
 """►►► **Die Bankdatei lesen – camt.054 und camt.053 (ISO 20022), rein, ohne Datenbank.** ◄◄◄
 (Neubau E3, Soll ``docs/konzept/neubau/e3-geld-herein.md`` «Bankdatei»)
 
-Gelesen werden nur **Gutschriften** (``CdtDbtInd`` = ``CRDT``), gebucht (Status nicht ``PDNG`` ·
-``INFO``) und keine Storno-Buchung (``RvslInd``). Eine Buchung mit mehreren ``TxDtls`` (Sammelgutschrift)
+Gelesen werden **Gutschriften** (``CdtDbtInd`` = ``CRDT``, ``credits``) und – seit E6-3 – **Belastungen**
+(``DBIT``, ``debits``: was wir einem Lieferanten im E-Banking bezahlten), je gebucht (Status nicht ``PDNG`` ·
+``INFO``) und keine Storno-Buchung (``RvslInd``). Beide Seiten lesen dieselben Stellen; verschieden ist nur die
+Gegenpartei (Gutschrift: ``Dbtr``, der Zahler – Belastung: ``Cdtr``, der Empfänger). Eine Buchung mit mehreren ``TxDtls`` (Sammelgutschrift)
 gibt **je ``TxDtls`` eine Zeile**; ohne ``TxDtls`` ist die Buchung selbst die Zeile.
 
 * **Betrag**: ``TxDtls/Amt``, sonst ``TxDtls/AmtDtls/TxAmt/Amt``, sonst (nur eine Zeile in der
@@ -11,7 +13,8 @@ gibt **je ``TxDtls`` eine Zeile**; ohne ``TxDtls`` ist die Buchung selbst die Ze
   EUR auf das CHF-Konto, steht dort der Betrag in EUR (``Credit.instructed``), in ``Amt`` die gutgeschriebenen CHF.
 * **Datum**: ``ValDt/Dt`` (Valuta), sonst ``BookgDt/Dt`` (Buchung); ``DtTm`` gilt mit seinem Tag.
 * **Strukturierte Referenz**: ``RmtInf/Strd/CdtrRefInf/Ref`` (``RF…`` oder QR-Referenz), wie in der Datei.
-* **Zahler**: der Name aus ``RltdPties/Dbtr`` (``Dbtr/Nm`` bis .04, ``Dbtr/Pty/Nm`` ab .08).
+* **Zahler** (Gutschrift) bzw. **Empfänger** (Belastung): der Name aus ``RltdPties/Dbtr`` bzw. ``RltdPties/Cdtr``
+  (``…/Nm`` bis .04, ``…/Pty/Nm`` ab .08).
 * ►► **Die Referenz der Bank** (``key``, wird ``money_events.reference``) – sie macht dieselbe
   Gutschrift beim zweiten Einlesen wiedererkennbar und muss darum je Gutschrift fest sein:
   ``TxDtls/Refs/AcctSvcrRef`` (die Bank kennzeichnet die einzelne Gutschrift), sonst
@@ -61,6 +64,25 @@ class Credit:
     debtor: Optional[str]
     #: Der Betrag, den der Zahler in Auftrag gab, mit seiner Währung (``InstdAmt``) – ``None``: nicht in der Datei.
     instructed: Optional[tuple[Decimal, str]] = None
+
+
+@dataclass(frozen=True)
+class Debit:
+    """Eine Belastung der Bankdatei – eine Zeile (E6-3): wir haben bezahlt. ``reference`` ist die Zahlungsreferenz,
+    die wir der Bank mitgaben (die der Lieferantenrechnung), ``creditor`` der Empfänger; ``instructed`` der Betrag
+    in der Währung des Auftrags (``InstdAmt``), wenn wir in Fremdwährung vom CHF-Konto zahlten."""
+
+    key: str
+    day: date
+    amount: Decimal
+    currency: str
+    reference: Optional[str]
+    creditor: Optional[str]
+    instructed: Optional[tuple[Decimal, str]] = None
+
+
+#: Je Richtung der Buchung: die Gegenpartei in ``RltdPties`` und das Wort für einen Satz.
+SIDES = {"CRDT": ("Dbtr", "Gutschrift"), "DBIT": ("Cdtr", "Belastung")}
 
 
 def _local(tag: object) -> str:
@@ -129,14 +151,15 @@ def _amount(el: Optional[ET.Element]) -> Optional[tuple[Decimal, str]]:
         return None
 
 
-def _debtor(tx: Optional[ET.Element]) -> Optional[str]:
-    dbtr = _child(tx, "RltdPties", "Dbtr")
-    return _text(dbtr, "Nm") or _text(dbtr, "Pty", "Nm")
+def _party(tx: Optional[ET.Element], role: str) -> Optional[str]:
+    """Der Name der Gegenpartei – ``Dbtr`` (wer uns zahlt) bzw. ``Cdtr`` (wem wir zahlen)."""
+    found = _child(tx, "RltdPties", role)
+    return _text(found, "Nm") or _text(found, "Pty", "Nm")
 
 
-def _booked(entry: ET.Element) -> bool:
+def _booked(entry: ET.Element, side: str) -> bool:
     status = _text(entry, "Sts", "Cd") or _text(entry, "Sts")
-    return (_text(entry, "CdtDbtInd") == "CRDT" and status not in NOT_BOOKED
+    return (_text(entry, "CdtDbtInd") == side and status not in NOT_BOOKED
             and (_text(entry, "RvslInd") or "").lower() != "true")
 
 
@@ -152,29 +175,52 @@ def _key(entry: ET.Element, tx: Optional[ET.Element], index: int, facts: tuple[o
     return f"#{digest}-{index}"
 
 
-def _rows_of(entry: ET.Element, place: int) -> Iterator[Credit]:
+def _rows_of(entry: ET.Element, place: int, side: str) -> Iterator[Credit | Debit]:
+    """Je ``TxDtls`` eine Zeile – ``Credit`` (``CRDT``) bzw. ``Debit`` (``DBIT``), dieselben Stellen gelesen."""
+    role, word = SIDES[side]
     txs: list[Optional[ET.Element]] = [
         tx for d in _children(entry, "NtryDtls") for tx in _children(d, "TxDtls")] or [None]
     day = _day(entry)
     if day is None:
-        raise Invalid("Eine Gutschrift der Bankdatei hat kein Datum (ValDt bzw. BookgDt).", field="file")
+        raise Invalid(f"Eine {word} der Bankdatei hat kein Datum (ValDt bzw. BookgDt).", field="file")
     for index, tx in enumerate(txs, start=1):
         found = (_amount(_child(tx, "Amt")) or _amount(_child(tx, "AmtDtls", "TxAmt", "Amt"))
                  or (_amount(_child(entry, "Amt")) if len(txs) == 1 else None))
         if found is None:
-            raise Invalid(f"Eine Gutschrift vom {clock.day(day)} in der Bankdatei hat keinen lesbaren "
+            raise Invalid(f"Eine {word} vom {clock.day(day)} in der Bankdatei hat keinen lesbaren "
                           f"Betrag.", field="file")
         amount, currency = found
         ref = _text(tx, "RmtInf", "Strd", "CdtrRefInf", "Ref")
-        debtor = _debtor(tx)
-        yield Credit(key=_key(entry, tx, index, (place, day, amount, currency, ref, debtor)), day=day,
-                     amount=amount, currency=currency, reference=ref, debtor=debtor,
-                     instructed=_amount(_child(tx, "AmtDtls", "InstdAmt", "Amt")))
+        party = _party(tx, role)
+        key = _key(entry, tx, index, (place, day, amount, currency, ref, party))
+        instructed = _amount(_child(tx, "AmtDtls", "InstdAmt", "Amt"))
+        if side == "DBIT":
+            yield Debit(key=key, day=day, amount=amount, currency=currency, reference=ref, creditor=party,
+                        instructed=instructed)
+        else:
+            yield Credit(key=key, day=day, amount=amount, currency=currency, reference=ref, debtor=party,
+                         instructed=instructed)
+
+
+def _side(root: ET.Element, side: str) -> list[Credit | Debit]:
+    return [row for place, entry in enumerate(_all(root, "Ntry"), start=1) if _booked(entry, side)
+            for row in _rows_of(entry, place, side)]
 
 
 def credits(raw: bytes) -> list[Credit]:
     """►►► **Die Gutschriften einer Bankdatei** – in der Reihenfolge der Datei; Belastungen,
     vorgemerkte und stornierte Buchungen gehören nicht dazu. ◄◄◄"""
+    return [r for r in _side(parse(raw), "CRDT") if isinstance(r, Credit)]
+
+
+def debits(raw: bytes) -> list[Debit]:
+    """►►► **Die Belastungen einer Bankdatei** (E6-3, L16) – in der Reihenfolge der Datei; Gutschriften,
+    vorgemerkte und stornierte Buchungen gehören nicht dazu. ◄◄◄"""
+    return [r for r in _side(parse(raw), "DBIT") if isinstance(r, Debit)]
+
+
+def both(raw: bytes) -> tuple[list[Credit], list[Debit]]:
+    """Gutschriften und Belastungen derselben Datei – einmal gelesen."""
     root = parse(raw)
-    return [row for place, entry in enumerate(_all(root, "Ntry"), start=1) if _booked(entry)
-            for row in _rows_of(entry, place)]
+    return ([r for r in _side(root, "CRDT") if isinstance(r, Credit)],
+            [r for r in _side(root, "DBIT") if isinstance(r, Debit)])
