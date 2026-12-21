@@ -34,3 +34,10 @@ Anlass: sieben Rückmeldungen des Inhabers zum Test von E8 auf Dev.
 - Backend: `test_e8_artikel.py` 35, `test_e8_garantie.py` 7, ganze Suite (siehe PR).
 - Frontend: Typen, ESLint, `npm test`.
 - Nicht auf Dev geprüft: F5 muss mit einer echten Freigabe neu getestet werden (`docs/testanleitung-e8.md` F).
+
+## Zweite Expertenrunde und Entscheid (21.12.2026)
+
+Bericht: `2026-12-21-garantie-expertenrunde-2.md`. Inhaber wählt **Variante C** (nur festhalten, bauen mit E9 · E10):
+Hallenkran = bewegliches Werk; die 1-%-Pauschale gilt nicht. Der Fehler «gebraucht an Private in DE/AT = 12 Monate»
+bleibt bis E9 in `domain/warranty` – unschädlich, weil heute nichts die Regel liest (es gibt noch kein Stück).
+Änderungsakte U31, Bauplan E9 · E10, Backlog.

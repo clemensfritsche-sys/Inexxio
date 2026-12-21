@@ -364,7 +364,9 @@ Fassung), T12.
 nur auf Status → rot. Kein Stück in zwei laufenden Aufträgen. Kein Suffix-Feld.
 **Nachtrag 21.12.2026 (E8-Korrektur):** «Aufbrauchen» ohne Tag endet, wenn kein Stück der Vorfassung mehr frei bei uns
 ist – dann gilt die neue von selbst (abgeleitet). Am Stück abgeleitet «Gewährleistung bis» und «Garantie bis» ab Lieferung
-bzw. Abnahme (`domain/warranty.legal_until` · `warranty_until`; privat oder Firma, gebraucht, AGB angenommen).
+bzw. Abnahme (`domain/warranty.legal_until` · `warranty_until`; privat oder Firma, gebraucht, AGB angenommen) – dazu das
+Land des Kunden: gebraucht an Private in DE/AT/LI 24 Monate, ausser gesondert vereinbart; «gebraucht» nie bei Arbeit an
+einer Sache (Änderungsakte U31).
 **Risiken:** «Frei bei uns» trifft Bestand, FIFO und später Verbrauch; diese Gegenprobe ist Pflicht (r13-abo R4).
 Die Leistung der Halter-Kette bei vielen Stücken; Wächter gegen N+1. **Schätzung:** 8–12 AT. **Abhängigkeiten:** E8
 (E6 für Einstand, sonst «ohne Preis»).
@@ -393,7 +395,9 @@ Prozessbild als gerade Linie, Hallen-Bedienung (7.4).
 Garantie im Auftrag: Preis 0 mit Grund «Garantie» nur innerhalb der Gewährleistung oder Garantie des Stücks, sonst
 «Kulanz»; ein Geschenk über CHF 500 gibt einen Hinweis (Eigenverbrauch); die **Garantieverlängerung** ist ein Artikel,
 dessen Position auf das Stück zeigt und den Steuercode der Hauptleistung erbt – nur CH und LI, sonst ein Halt mit Satz
-(Versicherungsteuer DE/AT); dazu eine Jahresauswertung (garantiepflichtiger Umsatz, Garantiekosten, Abgrenzung).
+(Versicherungsteuer DE/AT); dazu jeder Garantiefall mit Grund (Gewährleistung · Garantie · Verlängerung · Kulanz), Kosten und Ursprungs-Stück
+und eine Jahresauswertung (garantiepflichtiger Umsatz, Garantiekosten, Quote über die Jahre, Abgrenzung) – die
+Grundlage einer Rückstellung aus Erfahrungswerten (keine Pauschale, U31).
 **Risiken:** Berührt `time_entries` (append-only, Lohn liest sie). Darum ist die Spalte additiv, die Lohn-Prüfsummen
 bleiben gleich, und kein Release rund um einen Lohnlauf. **Schätzung:** 8–11 AT. **Abhängigkeiten:** E9.
 
