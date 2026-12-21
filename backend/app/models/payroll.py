@@ -80,6 +80,8 @@ class WageSlip(Base, TimestampMixin):
         # Je Person, Gesellschaft, Monat und Art gibt es nur eine erste Abrechnung.
         Index("uq_wage_slips_root", "person_object_id", "company_object_id", "month", "kind",
               unique=True, postgresql_where=text("replaces_id IS NULL")),
+        # E7 (Migration 232): das Geldereignis «Lohnlauf» der Freigabe.
+        Index("ix_wage_slips_money_event", "money_event_id"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
@@ -98,6 +100,10 @@ class WageSlip(Base, TimestampMixin):
     replaces_id: Mapped[Optional[int]] = mapped_column(
         BigInteger, ForeignKey("wage_slips.id", ondelete="RESTRICT"))
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
+    #: E7: das Geldereignis «Lohnlauf», mit dem diese Abrechnung freigegeben wurde (ältere: leer). Die Beträge
+    #: stehen nur hier, im Journal nie (das Log hält ``slip`` geheim).
+    money_event_id: Mapped[Optional[int]] = mapped_column(
+        BigInteger, ForeignKey("money_events.id", ondelete="RESTRICT"))
 
 
 class PayLine(Base, TimestampMixin):

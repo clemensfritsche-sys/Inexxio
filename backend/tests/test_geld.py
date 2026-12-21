@@ -422,10 +422,11 @@ def _writers(name: str) -> set[str]:
 def test_r59_money_is_written_at_one_place():
     """R59: Geldereignisse und Geldzeilen entstehen nur in ``services/invoices`` (Rechnung),
     ``services/payments`` (Zahlung, Ausgleich, Gegenbuchung – E3) und ``services/expenses``
-    (Lieferantenrechnung – E6-1); Beträge an Positionen nur in ``services/money`` und (Positionen einer
-    Lieferantenrechnung) ``services/expenses``. Gegenprobe: der Sucher findet die Stelle, die es gibt."""
+    (Lieferantenrechnung – E6-1), das Geldereignis des Lohns (ohne Geldzeilen) in ``services/pay_journal`` (E7);
+    Beträge an Positionen nur in ``services/money`` und (Positionen einer Lieferantenrechnung) ``services/expenses``.
+    Gegenprobe: der Sucher findet die Stelle, die es gibt."""
     money_writers = {"services/invoices.py", "services/payments.py", "services/expenses.py"}
-    assert _writers("MoneyEvent") == money_writers
+    assert _writers("MoneyEvent") == money_writers | {"services/pay_journal.py"}
     assert _writers("MoneyLine") == money_writers
     assert _writers("VoucherLine") == {"services/money.py", "services/expenses.py"}
     assert _writers("NoSuchModel") == set()

@@ -2081,6 +2081,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/pay/companies/{object_id}/runs/{month}/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Pay Order
+         * @description Den Zahlungsauftrag eines Monats für die zweite Person erstellen – ein Papier mit je Auszahlung Name, Konto und Betrag und einem Block für ihre Unterschrift; die Zahlungsdatei entsteht erst, wenn sie unterschrieben hat (Tor T11, nur Admin).
+         */
+        post: operations["make_pay_order_api_v1_erp_pay_companies__object_id__runs__month__order_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pay/companies/{object_id}/checker": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Pay Checker
+         * @description Wer an einer eigenen Gesellschaft jede Zahlungsdatei als zweite Person freigibt – leer: die Datei entsteht allein (nur Admin).
+         */
+        put: operations["set_pay_checker_api_v1_erp_pay_companies__object_id__checker_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/pay/companies/{object_id}/runs/{month}/paid": {
         parameters: {
             query?: never;
@@ -5086,6 +5126,14 @@ export interface components {
              * @default []
              */
             signature: string[];
+        };
+        /** CheckerIn */
+        CheckerIn: {
+            /**
+             * Person
+             * @description Objektnummer der Person, die jede Zahlungsdatei als zweite Person freigibt (mit E-Mail); leer: die Datei entsteht allein.
+             */
+            person?: number | null;
         };
         /** CodeOut */
         CodeOut: {
@@ -9412,6 +9460,13 @@ export interface components {
             /** Email */
             email?: string | null;
         };
+        /** PersonRefOut */
+        PersonRefOut: {
+            /** Object Id */
+            object_id: number;
+            /** Name */
+            name: string;
+        };
         /**
          * PinnedOut
          * @description **Auf einen Blick** – offene Vorschläge am Datensatz (zuerst), dann das Wissen, das jetzt
@@ -10356,6 +10411,27 @@ export interface components {
              * @default false
              */
             final: boolean;
+            /**
+             * Journal No
+             * @description Die Journalnummer des Geldereignisses «Zahlungsdatei» (E7; ältere Dateien: leer)
+             */
+            journal_no?: number | null;
+        };
+        /**
+         * RunOrderOut
+         * @description Der jüngste Zahlungsauftrag des Monats für die zweite Person (Tor T11, E7).
+         */
+        RunOrderOut: {
+            /**
+             * State
+             * @description none · waiting · signed · declined · changed (``domain/pay_check.ORDER_STATES``)
+             */
+            state: string;
+            /**
+             * Document
+             * @description Objektnummer des Papiers «Zahlungsauftrag»
+             */
+            document?: number | null;
         };
         /** RunOut */
         RunOut: {
@@ -10452,6 +10528,19 @@ export interface components {
              */
             qst: components["schemas"]["RunQstOut"][];
             akonto?: components["schemas"]["RunAkontoOut"] | null;
+            checker?: components["schemas"]["PersonRefOut"] | null;
+            order?: components["schemas"]["RunOrderOut"] | null;
+            /**
+             * File Problem
+             * @description Warum die Zahlungsdatei jetzt nicht entsteht (Tor T11) – leer: sie entsteht
+             */
+            file_problem?: string | null;
+            /**
+             * Journal No
+             * @description Die Journalnummern der Lohnläufe dieses Monats (E7)
+             * @default []
+             */
+            journal_no: number[];
         };
         /** Section */
         Section: {
@@ -15174,6 +15263,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DocumentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_pay_order_api_v1_erp_pay_companies__object_id__runs__month__order_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_pay_checker_api_v1_erp_pay_companies__object_id__checker_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonRefOut"] | null;
                 };
             };
             /** @description Validation Error */

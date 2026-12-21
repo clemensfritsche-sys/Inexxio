@@ -339,7 +339,8 @@ def confirm_expense(db: Session, actor: UserProfile, person: UserProfile, docume
     why = expense_problem(data, clock.today())
     if why is not None:
         raise why
-    pay_slips.lock_lines(db, person, time_book.company_id(person))
+    company = time_book.company_id(person)
+    pay_slips.lock_lines(db, person, company)
     if doc.id in confirmed(db, person.object_id):
         raise Conflict(f"Die Quittung {document} ist schon bestätigt.", code="confirmed")
     month = _expense_month(db, person, clock.today())
@@ -350,8 +351,12 @@ def confirm_expense(db: Session, actor: UserProfile, person: UserProfile, docume
                   reason=f"{word}, {clock.day(data.day)} (Dokument {document})")
     db.add(row)
     db.flush()
+    # E7: die Spesen im Journal der Gesellschaft – ohne Betrag (er steht in der Zeile, geheim im Log).
+    from . import pay_journal
+    event = pay_journal.expense_event(db, actor, company, person.object_id, doc, data.day)
     log.event(db, "pay.expense_ok", person.object_id, {
-        "document": document, "line": row.id, "kind": data.kind, "month": f"{month:%Y-%m}"})
+        "document": document, "line": row.id, "kind": data.kind, "month": f"{month:%Y-%m}",
+        "journal_no": event.journal_no})
     return row
 
 

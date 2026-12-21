@@ -121,7 +121,10 @@ def test_release_writes_a_slip_a_locked_paper_and_an_event(db, office):
     assert not access.may(new_person(db, "employee"), refs, viewers=doc.viewers)
     assert not access.may(ai_tools.reader(), refs, viewers=doc.viewers)
     [event] = pay_slips.events(db, company.object_id, "pay.released", JAN)
-    assert event.payload == {"month": "2027-01", "slips": [row.id]}
+    from app.models.money import MoneyEvent
+    journal = db.get(MoneyEvent, row.money_event_id)                    # E7: das Geldereignis «Lohnlauf»
+    assert journal.kind == "payroll"
+    assert event.payload == {"month": "2027-01", "journal_no": journal.journal_no, "slips": [row.id]}
 
 
 def test_release_before_the_eighth_and_before_the_takeover_is_rejected(db, office, clock):

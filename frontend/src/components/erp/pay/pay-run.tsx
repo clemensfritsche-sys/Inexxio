@@ -34,6 +34,7 @@ import { PayQst } from './pay-qst';
 import { SlipState } from './pay-slips';
 import { DocLink, FactLine, monthChoices, rejection } from './pay-ui';
 import { TimeBlock } from './pay-time';
+import { PayChecker, PayOrder } from './pay-second';
 import { SEP } from '@/lib/words';
 
 // ─── Die Abrechnung, wie der Server sie rechnet (`domain/payroll.calc`) ─────────────────────
@@ -163,7 +164,7 @@ function Release({ run, company }: { run: PayRunView; company: number }) {
 function FileRow({ f }: { f: PayRunFile }) {
   return (
     <LedgerRow ident={<DocLink nr={f.document} label={`${f.final ? 'Schlussabrechnung' : 'Zahlungsdatei'} ${f.msg_id}`} />}
-      meta={`erstellt ${day(f.created)}`}
+      meta={`erstellt ${day(f.created)}${f.journal_no != null ? `${SEP}Journal ${f.journal_no}` : ''}`}
       date={f.paid ? <Pill tone="done" label="Bezahlt" /> : <Pill tone="pending" label="Offen" />}
       amount={f.paid ? day(f.paid) : ''} />
   );
@@ -187,8 +188,9 @@ function PayFile({ run, company }: { run: PayRunView; company: number }) {
   return (
     <Sect title="Zahlungsdatei" info={`pain.001 zum Hochladen im E-Banking – Ausführung ${day(run.execution)}, Zahltag ${day(run.payday)}.`}>
       {files.length > 0 && <div style={{ display: 'grid', gap: 6 }}>{files.map((x) => <FileRow key={x.msg_id} f={x} />)}</div>}
+      {open && <PayOrder run={run} company={company} />}
       {open && (
-        <div><button type="button" className="erp-actbtn erp-actbtn-neutral" disabled={make.busy}
+        <div><button type="button" className="erp-actbtn erp-actbtn-neutral" disabled={make.busy || !!run.file_problem}
           data-tip={finals ? 'Die Schlussabrechnungen kommen in eine eigene Datei, ausgeführt heute – die übrigen danach.'
             : files.length ? 'Nur die Abrechnungen, die noch in keiner Datei stehen – die bisherigen Dateien bleiben.' : undefined}
           onClick={() => make.run(() => api.payFile(company, run.month), reload)}>
@@ -216,12 +218,16 @@ function PayFile({ run, company }: { run: PayRunView; company: number }) {
 function RunBody({ run, company }: { run: PayRunView; company: number }) {
   return (
     <>
-      <Quiet>Zahltag {day(run.payday)}{SEP}Ausführung {day(run.execution)}</Quiet>
+      <Quiet>Zahltag {day(run.payday)}{SEP}Ausführung {day(run.execution)}
+        {run.journal_no.length > 0 && <>{SEP}Journal {run.journal_no.join(', ')}</>}</Quiet>
       {run.people.length
         ? <div style={{ display: 'grid', gap: 14 }}>{run.people.map((p) => <PersonRun key={p.object_id} p={p} />)}</div>
         : <Quiet>Niemand mit Lohnvertrag in diesem Monat.</Quiet>}
       <Release run={run} company={company} />
       <PayFile run={run} company={company} />
+      <Sect title="Zweite Person" info="Wer jede Zahlungsdatei als zweite Person freigibt – mit der Unterschrift auf dem Zahlungsauftrag. Niemand hinterlegt: die Datei entsteht allein.">
+        <PayChecker run={run} company={company} />
+      </Sect>
       {HR}
       <PayQst company={company} run={run} />
     </>

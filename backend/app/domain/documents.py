@@ -49,6 +49,8 @@ FIELDS: dict[str, str] = {
     "pay.expense": "Spesenquittung",
     "pay.slip": "Lohnabrechnung",
     "pay.file": "Zahlungsdatei der Löhne",
+    # E7 (Tor T11): der Zahlungsauftrag für die zweite Person – mit ihrer Unterschrift entsteht die Datei
+    "pay.order": "Zahlungsauftrag der Löhne",
     "pay.qst": "Quellensteuer-Abrechnung",
     "pay.certificate": "Lohnausweis",
     "pay.year": "Jahresliste des Lohns",

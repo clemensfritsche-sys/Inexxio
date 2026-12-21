@@ -5666,6 +5666,131 @@
         "x-private": true
       }
     },
+    "/api/v1/erp/pay/companies/{object_id}/runs/{month}/order": {
+      "post": {
+        "tags": [
+          "pay"
+        ],
+        "summary": "Make Pay Order",
+        "description": "Den Zahlungsauftrag eines Monats für die zweite Person erstellen – ein Papier mit je Auszahlung Name, Konto und Betrag und einem Block für ihre Unterschrift; die Zahlungsdatei entsteht erst, wenn sie unterschrieben hat (Tor T11, nur Admin).",
+        "operationId": "make_pay_order_api_v1_erp_pay_companies__object_id__runs__month__order_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "month",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Month"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/pay/companies/{object_id}/checker": {
+      "put": {
+        "tags": [
+          "pay"
+        ],
+        "summary": "Set Pay Checker",
+        "description": "Wer an einer eigenen Gesellschaft jede Zahlungsdatei als zweite Person freigibt – leer: die Datei entsteht allein (nur Admin).",
+        "operationId": "set_pay_checker_api_v1_erp_pay_companies__object_id__checker_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckerIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/PersonRefOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Set Pay Checker Api V1 Erp Pay Companies  Object Id  Checker Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
     "/api/v1/erp/pay/companies/{object_id}/runs/{month}/paid": {
       "post": {
         "tags": [
@@ -13344,6 +13469,24 @@
           "outside"
         ],
         "title": "ChannelOut"
+      },
+      "CheckerIn": {
+        "properties": {
+          "person": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person",
+            "description": "Objektnummer der Person, die jede Zahlungsdatei als zweite Person freigibt (mit E-Mail); leer: die Datei entsteht allein."
+          }
+        },
+        "type": "object",
+        "title": "CheckerIn"
       },
       "CodeOut": {
         "properties": {
@@ -22427,6 +22570,24 @@
         "title": "PersonRef",
         "description": "Eine beteiligte Person – Nummer, Name und ob sie zu **uns** gehört."
       },
+      "PersonRefOut": {
+        "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "object_id",
+          "name"
+        ],
+        "title": "PersonRefOut"
+      },
       "PinnedOut": {
         "properties": {
           "handgriffe": {
@@ -24340,6 +24501,18 @@
             "title": "Final",
             "description": "Die Datei enthält Schlussabrechnungen (eigene Datei, ausgeführt am Tag der Datei)",
             "default": false
+          },
+          "journal_no": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Journal No",
+            "description": "Die Journalnummer des Geldereignisses «Zahlungsdatei» (E7; ältere Dateien: leer)"
           }
         },
         "type": "object",
@@ -24349,6 +24522,33 @@
           "created"
         ],
         "title": "RunFileOut"
+      },
+      "RunOrderOut": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "title": "State",
+            "description": "none · waiting · signed · declined · changed (``domain/pay_check.ORDER_STATES``)"
+          },
+          "document": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document",
+            "description": "Objektnummer des Papiers «Zahlungsauftrag»"
+          }
+        },
+        "type": "object",
+        "required": [
+          "state"
+        ],
+        "title": "RunOrderOut",
+        "description": "Der jüngste Zahlungsauftrag des Monats für die zweite Person (Tor T11, E7)."
       },
       "RunOut": {
         "properties": {
@@ -24584,6 +24784,47 @@
                 "type": "null"
               }
             ]
+          },
+          "checker": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "order": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunOrderOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "file_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Problem",
+            "description": "Warum die Zahlungsdatei jetzt nicht entsteht (Tor T11) – leer: sie entsteht"
+          },
+          "journal_no": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Journal No",
+            "description": "Die Journalnummern der Lohnläufe dieses Monats (E7)",
+            "default": []
           }
         },
         "type": "object",
