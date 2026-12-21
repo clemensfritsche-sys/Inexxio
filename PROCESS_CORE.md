@@ -27,7 +27,8 @@
 | E9 · Stück, Ort, Lager | gebaut (Backend und Oberfläche) – **das Stück** mit eigener Nummer (R2), entstanden am Artikel: vom Lieferanten (Los und Zeugnis nach Rückverfolgung, die Ware-Zeile der Lieferantenrechnung → Einstand), vom Kunden (bleibt seins, R15) oder gefunden (mit Grund) – nur nach einer freigegebenen Fassung, die es trägt (R25, R27); **der Ort** als Zeiger auf einen Halter (Lagerplatz = ein Stück eines Betriebsmittels, Person, Firma), ohne Zyklus (R13); «frei bei uns» abgeleitet (R14, R18); sperren · aufheben · verschrotten mit Grund, verschrottet endgültig per Trigger (R6, R7); im Auftrag greifen und loslassen, nie in zwei laufenden (R8, R17); **Verlust ab CHF 500 oder ohne Preis** mit der zweiten Person wie beim Lohn (T12); Aufgabe «Nachbestellen» unter dem Mindestbestand; «aufbrauchen» ohne Tag endet, wenn kein Stück der alten Fassung mehr frei ist; Etikett je Stück; Suche über Nummer oder Artikel (`pieces.search`, frei bzw. Lagerplätze zuerst, ohne verschrottete), am Stück seine Lieferantenrechnung – Migration 234, `services/pieces` |
 | E10 · Schritte, Aufgaben, Zeit | **E10a gebaut** (Backend und Oberfläche) – die Vorlage mit **Start** (ohne Stück · neue Stücke · vorhandene Stücke) und **Schritten** (Was, Text, Wer = Fähigkeiten, Wo, immer · manchmal); am Auftrag je Stück der Reihe nach «‹Schritt› erledigen» mit Scan oder ohne Scan mit Grund, «Nicht nötig» an «manchmal» mit Grund, Zurücknehmen (gleich danach ohne Grund, sonst mit), Protokoll; «fertig» abgeleitet; je Auftrag und Schritt EINE Aufgabe, «Nehmen» nur am Datensatz (R78); die Stunden aus «Nehmen» und den Stempeln (R50, R51); «Jetzt» statt der leeren Seite; neue Stücke am Start des Auftrags (Herkunft «gemacht») – Migration 235. **E10b gebaut**: «aufbrauchen, bis Auftrag N fertig ist», die Stunden je Auftrag für ein ganzes Jahr (R51) und die **Garantieverlängerung** als Position (Stück + Monate, nur CH und LI, immer 8.1 %) – Migration 236. Die Garantie selbst (Lieferdatum, Garantiefall, Daten am Stück) kommt mit E13 |
 | E11 · Prüfen | **gebaut** (Backend und Oberfläche) – Prüfpunkte am Schritt der Vorlage (Frage, Form Ja/Nein · Zahl · Text · Foto · Unterschrift, Soll, wer prüft, wenn nicht gut, Werte am Los); erledigen nur mit den Antworten (R29–R31), Nacharbeit und Sperren (R32, T4), die zweite Person (R33, T3), Foto statt vor Ort (R35), Berichtigen mit Grund (R30); Abweichungen mit Grund und Namen – vor der Prüfung gemacht, weggelassen, nicht nötig, anders gemacht, mit «Verrechnen?» (R34, R36–R38, T8); die Fassung einer Vorlage, die Prüfungen ändert, gilt erst mit der zweiten Person (R22, T9); eine neuere Fassung als Vorschlag am Auftrag (R24) – Migration 237 |
-| E12 – E15 | offen |
+| E12 · Womit | **gebaut** (Backend und Oberfläche) – «Womit» am Schritt der Vorlage (Material mit Menge je Stück, Betriebsmittel ohne Menge); beim «erledigt» die Quellen gescannt (ohne Scan mit Grund, ein vorbelegtes Betriebsmittel ohne), der Rest bleibt im Stück (R11), fehlt Material eine Zeile «gebraucht \| frei \| fehlt» (R39), Vorschlag der ältesten (R40), Betriebsmittel belegt, nie verbraucht (R18); Eigentumswechsel (R16): Rechnung am Schluss hält bis «Verrechnen» oder «Im Preis enthalten», Material des Kunden als Aufgabe «Anrechnen» oder «Beigestellt»; der Wert aus dem Einstand (R72); am Stück «Steckt in», «Enthält», «Wo steckt das Los» – Migration 238 |
+| E13 – E15 | offen |
 
 Die Schritte stehen seit E10a, der Artikel seit E8, das Stück seit E9. Die Regeln und Tore mit ihrem
 Stand: `SYSTEM_LOGIC.md`.
@@ -255,6 +256,31 @@ es machte · **das Prüfmittel freiwillig scannen**. Rundenbericht `docs/history
 einen Auftrag, der noch nicht fertig ist, und hält «fertig» nicht auf; übernommen wird nur vor dem ersten «erledigt» und
 nur der Ablauf, nie das Geld; die zweite Person von aussen (per Link) gibt es nicht; ein Abschnitt «Prüfungen» am Stück
 fehlt (die Antworten stehen im Protokoll des Auftrags); offline geht nichts.
+
+## Was E12 gebaut hat – Womit
+
+Entscheide des Inhabers 21.12.2026: **immer Scan der Quelle** (ohne Scan nur mit Grund) · **fehlt Material: abgewiesen mit
+Zeile** (wirklich vorhandenes zuerst als Eingang «gefunden») · **Verrechnen nach der Expertenrunde** (nur bei «Rechnung am
+Schluss» eine Frage; Kundenmaterial immer eine Aufgabe) · **Ausbau später** (E13/E14). Rundenbericht
+`docs/history/2026-12-21-neubau-e12.md`.
+
+| Teil | Code |
+|---|---|
+| «Womit» in der Vorlage | `content.steps.<i>.uses` = `[{article, quantity}]` (rein `domain/uses.clean_uses`, höchstens 20, jeder Artikel einmal); beim Freigeben prüft `uses.assert_release`: Material mit Menge, Betriebsmittel ohne, nur Artikel mit gültiger Fassung – die Abweisung am Feld `content.steps.<i>.uses.<j>.article|quantity` |
+| Entnahme | Tabelle `step_uses` (append-only, Migration 238): je «erledigt» (`fact_id`), je Eintrag (`use`) und Quellstück die Menge (Material) bzw. leer (Betriebsmittel), gescannt oder Grund (die DB verlangt den Grund nur bei Material); gilt, solange ihre Tatsache gilt (zurückgenommen → das Material ist wieder da). Geschrieben in `steps.done` nach den Antworten (`uses.prepare` prüft vorher, `uses.write` danach) |
+| Quelle | `uses._source_problem`: derselbe Artikel, nicht verschrottet, gesperrt oder aufgebraucht; Material «frei bei uns» oder in diesem Auftrag gegriffen; ein Betriebsmittel ist unseres (nie ein gemietetes); Material über mehrere Stücke der Reihe nach, je bis zu seinem Rest (`domain/uses.allocate`); ein Stück, das nicht gebraucht wird: abgewiesen |
+| Rest | `pieces.taken` (Σ geltende Entnahmen), `Seen.rest`, Zustand `used` «aufgebraucht» (`domain/piece.state`); Bestand und «frei» zählen den Rest |
+| Zeile und Vorschlag | `uses.plans` → `OrderStepOut.uses`: «gebraucht \| frei \| fehlt» (`domain/uses.need_line`), die ältesten zuerst (`uses.suggest`) |
+| Eigentum (R16) | `domain/uses.direction` · `asks`; `uses.to_decide` · `halt_problem` (in `invoices.issue_problem` nach T7) · `bill` (Position Ware über `money.add_line`, Verrechnen > 0, Anrechnen < 0; `POST /erp/orders/{nr}/uses/{id}/bill`) · `include` («Im Preis enthalten» bzw. «Beigestellt», `POST …/uses/included`) – gespeichert in `order_deviations` mit `use_id` (Arten `bill` · `included`, je Entnahme genau einmal); danach kein Zurücknehmen; Aufgabe `material:<Auftrag>` (Büro, Teil `material`) nur für Material des Kunden |
+| Am Stück | `uses.inside` · `contains` · `lot_pieces` → `PieceOut.inside` · `contains` · `lot_inside` |
+| Oberfläche | `template/template-uses` (je Schritt «Womit»: Artikel, Menge je Stück), `order/order-uses` (die Zeile je Schritt, die Quellen beim Erledigen mit Scan, «Weiteres Stück», Grund ohne Scan; die Entnahmen im Protokoll; der Abschnitt «Material» mit «Verrechnen» bzw. «Anrechnen» – vorbelegt mit dem Einstand – und «Im Preis enthalten» bzw. «Beigestellt», «Alle im Preis enthalten»), `piece/piece-detail` (Rest, «Verbaut»), `piece/piece-ui` (Rest in der Zeile); rein `lib/template-draft.useOut` |
+| Tests | `tests/test_e12_womit.py` (je Regel ein Test, je Wächter die Gegenprobe), `frontend/scripts/template-draft.test.mjs` |
+
+**Grenzen in E12:** kein Ausbau (ein verbautes Stück wieder herausnehmen – E13/E14); «am Ort» ist «frei bei uns» oder im
+Auftrag gegriffen, nicht die Halter-Kette bis zum Arbeitsplatz; die Menge gilt je «erledigt», also je Stück (ein Los als
+Ganzes kennt sie nicht); Mehrverbrauch und Verschnitt sind eine Abweichung «Anders gemacht» (E11), eine zweite
+Entnahme am selben «erledigt» gibt es nicht; bei Offerte steckt das Material im Preis, Mehrmaterial ist eine
+Abweichung; offline geht nichts.
 
 ## Was E10b gebaut hat – aufbrauchen bis Auftrag, Jahresstunden, Garantieverlängerung
 

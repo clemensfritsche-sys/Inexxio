@@ -24,6 +24,14 @@ export interface StepForm {
   documents: number[];
   /** Die Prüfpunkte des Schritts (E11, `domain/checks`). */
   checks: CheckForm[];
+  /** Womit der Schritt gemacht wird (E12, `domain/uses`): Material mit Menge, ein Betriebsmittel ohne. */
+  uses: UseForm[];
+}
+
+/** Ein Eintrag «Womit» in der Eingabe: der Artikel (noch keiner = `null`) und die Menge als Text (leer = Betriebsmittel). */
+export interface UseForm {
+  article: number | null;
+  quantity: string;
 }
 
 /** Ein Prüfpunkt in der Eingabe (`domain/checks.clean_check`): Zahlen als Text, Wahlen ohne Vorbelegung (`null`). */
@@ -54,7 +62,7 @@ export interface TemplateForm {
 
 /** Ein neuer, leerer Schritt – nichts vorbelegt ausser «bei uns» (der Ort ist keine Pflichtwahl). */
 export function emptyStep(): StepForm {
-  return { what: '', text: '', who: [], where: 'here', sometimes: null, documents: [], checks: [] };
+  return { what: '', text: '', who: [], where: 'here', sometimes: null, documents: [], checks: [], uses: [] };
 }
 
 /** Ein neuer Prüfpunkt – Form und «wer prüft» sind Pflichtwahlen ohne Vorbelegung. */
@@ -108,12 +116,27 @@ function stepOf(raw: unknown): StepForm {
     sometimes: typeof r.sometimes === 'boolean' ? r.sometimes : null,
     documents: Array.isArray(r.documents) ? r.documents.filter((d): d is number => typeof d === 'number') : [],
     checks: Array.isArray(r.checks) ? r.checks.map(checkOf) : [],
+    uses: Array.isArray(r.uses) ? r.uses.map(useOf) : [],
   };
+}
+
+function useOf(raw: unknown): UseForm {
+  const r = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
+  const q = r.quantity;
+  return { article: typeof r.article === 'number' ? r.article : null,
+    quantity: typeof q === 'string' || typeof q === 'number' ? String(q) : '' };
+}
+
+/** ►► **Ein Eintrag «Womit», wie er freigegeben wird** – leere Menge heisst Betriebsmittel (ohne Menge); ob das zum
+ *  Artikel passt, sagt der Server am Feld. ◄◄ */
+export function useOut(u: UseForm): Record<string, unknown> {
+  const q = u.quantity.trim();
+  return { article: u.article, quantity: q ? q : null };
 }
 
 /** Ein Schritt, wie er freigegeben wird – Text ohne Leerraum am Rand. */
 function stepOut(s: StepForm): Record<string, unknown> {
-  return { ...s, what: s.what.trim(), text: s.text.trim(), checks: s.checks.map(checkOut) };
+  return { ...s, what: s.what.trim(), text: s.text.trim(), checks: s.checks.map(checkOut), uses: s.uses.map(useOut) };
 }
 
 /** Die Eingabe, wie die jüngste Fassung sie hat – der Ausgangspunkt und das Ziel von «Verwerfen». */

@@ -72,8 +72,10 @@ def release(db: Session, actor: UserProfile, thing_object_id: int, content: Any,
     Änderung gegenüber der jüngsten (``template.assert_changed``), dann die nächste Nummer je Ding unter
     Sperre (R3); ``name`` ist der Name, den das Ding mit dieser Fassung trägt. ◄◄"""
     policy.require(actor, "version.release")
+    from . import uses
     clean = template.clean(content)
     template.assert_release(clean, reason)
+    uses.assert_release(db, clean)
 
     def build(last: Optional[Version]) -> dict[str, Any]:
         if last is not None:

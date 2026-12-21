@@ -3564,8 +3564,8 @@ export interface paths {
         put?: never;
         /**
          * Step Done
-         * @description Einen Schritt an einem Stück erledigen – der Reihe nach, mit den Antworten auf seine Prüfpunkte; ohne Scan mit
-         *     Grund (Rückverfolgung).
+         * @description Einen Schritt an einem Stück erledigen – der Reihe nach, mit den Antworten auf seine Prüfpunkte und den
+         *     gescannten Quellen für «Womit»; ohne Scan mit Grund.
          */
         post: operations["step_done_api_v1_erp_orders__object_id__steps__n__done_post"];
         delete?: never;
@@ -3729,6 +3729,47 @@ export interface paths {
          * @description «Verrechnen?» zu «anders gemacht» entscheiden – eine Position am Auftrag, mit Preis verrechnet, 0 als Kulanz.
          */
         post: operations["deviation_bill_api_v1_erp_orders__object_id__deviations__deviation_id__bill_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/uses/{use_id}/bill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use Bill
+         * @description Eine Entnahme mit Eigentumswechsel als Position: unser Material beim Kunden verrechnen, Material des Kunden
+         *     anrechnen (Minus) – genau einmal.
+         */
+        post: operations["use_bill_api_v1_erp_orders__object_id__uses__use_id__bill_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/uses/included": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use Included
+         * @description Entnahmen sind im Preis enthalten (unser Material) bzw. beigestellt (Material des Kunden) – je genau einmal.
+         */
+        post: operations["use_included_api_v1_erp_orders__object_id__uses_included_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7858,6 +7899,42 @@ export interface components {
             undone_by?: string | null;
             /** Undone Reason */
             undone_reason?: string | null;
+            /**
+             * Uses
+             * @default []
+             */
+            uses: components["schemas"]["FactUseOut"][];
+        };
+        /**
+         * FactUseOut
+         * @description Was ein «erledigt» genommen oder belegt hat.
+         */
+        FactUseOut: {
+            /** Id */
+            id: number;
+            /** Use */
+            use: number;
+            /** Piece */
+            piece: number;
+            /** Quantity */
+            quantity?: string | null;
+            /**
+             * Unit
+             * @default
+             */
+            unit: string;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * Scanned
+             * @default false
+             */
+            scanned: boolean;
+            /** Reason */
+            reason?: string | null;
         };
         /**
          * FeeIn
@@ -8351,6 +8428,17 @@ export interface components {
             date?: string | null;
             /** Import Tax */
             import_tax?: string | null;
+        };
+        /**
+         * IncludeIn
+         * @description Entnahmen sind im Preis enthalten (unser Material) bzw. beigestellt (Material des Kunden) – je genau einmal.
+         */
+        IncludeIn: {
+            /**
+             * Uses
+             * @description Die Ids der Entnahmen (``material[].id``).
+             */
+            uses: number[];
         };
         /**
          * InvoiceIn
@@ -8872,6 +8960,29 @@ export interface components {
             warranty_months?: number | null;
         };
         /**
+         * LinkOut
+         * @description Eine Entnahme von einer Seite gesehen (E12): das andere Stück (leer: am Auftrag), Menge, Auftrag.
+         */
+        LinkOut: {
+            piece?: components["schemas"]["NamedRef"] | null;
+            /**
+             * Quantity
+             * @description Die Menge – leer: ein Betriebsmittel, belegt.
+             */
+            quantity?: string | null;
+            /**
+             * Unit
+             * @default
+             */
+            unit: string;
+            order: components["schemas"]["NamedRef"];
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+        };
+        /**
          * LogRow
          * @description Eine Zeile des Logs: eine geänderte Tabellenzeile oder ein Ereignis.
          */
@@ -8970,6 +9081,52 @@ export interface components {
             label: string;
             /** Tip */
             tip: string;
+        };
+        /**
+         * MaterialOut
+         * @description Eine Entnahme, bei der Eigentum wechselt (E12, R16) – mit Entscheid.
+         */
+        MaterialOut: {
+            /** Id */
+            id: number;
+            /** Step */
+            step: number;
+            /** Source */
+            source: number;
+            /** Name */
+            name: string;
+            /** Quantity */
+            quantity: string;
+            /** Unit */
+            unit: string;
+            /**
+             * Carrier
+             * @description Das Stück, in das verbaut wurde – leer: am Auftrag.
+             */
+            carrier?: number | null;
+            /**
+             * Way
+             * @description to_customer = unser Material beim Kunden (verrechnen oder im Preis) | from_customer = Material des Kunden in unserem Stück (anrechnen oder beigestellt).
+             * @enum {string}
+             */
+            way: "to_customer" | "from_customer";
+            /**
+             * Value
+             * @description Der Einstand der Entnahme in CHF (R72) – leer: ohne Preis.
+             */
+            value?: string | null;
+            /** Decision */
+            decision?: ("bill" | "included") | null;
+            /**
+             * Line
+             * @description Die Position, wenn verrechnet bzw. angerechnet.
+             */
+            line?: string | null;
+            /**
+             * May Decide
+             * @default false
+             */
+            may_decide: boolean;
         };
         /**
          * MessageIn
@@ -10402,6 +10559,11 @@ export interface components {
              * @default []
              */
             checks: components["schemas"]["PointOut"][];
+            /**
+             * Uses
+             * @default []
+             */
+            uses: components["schemas"]["UsePlanOut"][];
         };
         /**
          * OtherIn
@@ -11024,6 +11186,11 @@ export interface components {
             version_nr: string;
             /** Content */
             content: string;
+            /**
+             * Rest
+             * @description Der Rest (E12, R11): Inhalt − Σ entnommen.
+             */
+            rest: string;
             /** Unit */
             unit: string;
             /** Lot */
@@ -11035,7 +11202,7 @@ export interface components {
             origin: string;
             /**
              * State
-             * @description free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, elsewhere = bei uns, nicht frei
+             * @description free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, elsewhere = bei uns, nicht frei, used = aufgebraucht
              */
             state: string;
             /** @description Wo es liegt (der direkte Halter). */
@@ -11136,6 +11303,11 @@ export interface components {
             version_nr: string;
             /** Content */
             content: string;
+            /**
+             * Rest
+             * @description Der Rest (E12, R11): Inhalt − Σ entnommen.
+             */
+            rest: string;
             /** Unit */
             unit: string;
             /** Lot */
@@ -11147,7 +11319,7 @@ export interface components {
             origin: string;
             /**
              * State
-             * @description free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, elsewhere = bei uns, nicht frei
+             * @description free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, elsewhere = bei uns, nicht frei, used = aufgebraucht
              */
             state: string;
             /** @description Wo es liegt (der direkte Halter). */
@@ -11235,6 +11407,24 @@ export interface components {
              * @default none
              */
             paper_state: string;
+            /**
+             * Inside
+             * @description Steckt in (E12): wohin aus diesem Stück genommen wurde.
+             * @default []
+             */
+            inside: components["schemas"]["LinkOut"][];
+            /**
+             * Contains
+             * @description Enthält (E12): was in dieses Stück verbaut bzw. dabei belegt wurde.
+             * @default []
+             */
+            contains: components["schemas"]["LinkOut"][];
+            /**
+             * Lot Inside
+             * @description Wo steckt das Los? (E12): wohin aus irgendeinem Stück desselben Loses genommen wurde – nur mit Los.
+             * @default []
+             */
+            lot_inside: components["schemas"]["LinkOut"][];
         };
         /**
          * PieceRow
@@ -11253,6 +11443,11 @@ export interface components {
             version_nr: string;
             /** Content */
             content: string;
+            /**
+             * Rest
+             * @description Der Rest (E12, R11): Inhalt − Σ entnommen.
+             */
+            rest: string;
             /** Unit */
             unit: string;
             /** Lot */
@@ -11264,7 +11459,7 @@ export interface components {
             origin: string;
             /**
              * State
-             * @description free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, elsewhere = bei uns, nicht frei
+             * @description free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, elsewhere = bei uns, nicht frei, used = aufgebraucht
              */
             state: string;
             /** @description Wo es liegt (der direkte Halter). */
@@ -12678,6 +12873,23 @@ export interface components {
                 [key: string]: unknown;
             } | null;
         };
+        /**
+         * SourceOut
+         * @description Ein Stück, aus dem genommen werden kann (bzw. das belegt werden kann) – mit Rest und Ort.
+         */
+        SourceOut: {
+            /** Object Id */
+            object_id: number;
+            /** Rest */
+            rest?: string | null;
+            /** Lot */
+            lot?: string | null;
+            /**
+             * Where
+             * @description Der direkte Halter (Lagerplatz, Person, Firma) als Name.
+             */
+            where?: string | null;
+        };
         /** SplitOut */
         SplitOut: {
             /** Code */
@@ -12921,6 +13133,11 @@ export interface components {
             proposal?: components["schemas"]["VersionProposalOut"] | null;
             /** Version Nr */
             version_nr?: string | null;
+            /**
+             * Material
+             * @default []
+             */
+            material: components["schemas"]["MaterialOut"][];
         };
         /**
          * StockOut
@@ -12929,7 +13146,7 @@ export interface components {
         StockOut: {
             /**
              * Free
-             * @description Frei bei uns – der Inhalt der freien Stücke.
+             * @description Frei bei uns – der Rest der freien Stücke.
              */
             free: string;
             /** Unit */
@@ -13507,6 +13724,101 @@ export interface components {
             /** Url */
             url: string;
         };
+        /**
+         * UseBillIn
+         * @description Eine Entnahme verrechnen (unser Material beim Kunden) oder anrechnen (Material des Kunden bei uns) – eine
+         *     Position am Auftrag (E12, R16).
+         */
+        UseBillIn: {
+            /**
+             * Text
+             * @description Die Bezeichnung der Position (1–500 Zeichen).
+             */
+            text: string;
+            /**
+             * Quantity
+             * @description Die Menge, grösser als 0 – z. B. «0.6».
+             * @default 1
+             */
+            quantity: string;
+            /**
+             * Unit
+             * @description Die Einheit wie an jeder Position; leer = Stück.
+             */
+            unit?: string | null;
+            /**
+             * Price
+             * @description Der Preis je Einheit NETTO in CHF: verrechnen über 0, anrechnen mit Minus («-12.50») – nie 0 (dann «im Preis enthalten» bzw. «beigestellt»).
+             */
+            price: string;
+        };
+        /**
+         * UseIn
+         * @description Womit ein Eintrag «Womit» des Schritts gemacht ist (E12): die gescannten Quellen.
+         */
+        UseIn: {
+            /**
+             * Use
+             * @description Welcher Eintrag «Womit» des Schritts – die Nummer ab 0, in der Reihe der Fassung.
+             */
+            use: number;
+            /**
+             * Pieces
+             * @description 9-stellige Objektnummern der Stücke, aus denen genommen wird (Material, der Reihe nach, jedes höchstens bis zu seinem Rest) bzw. genau eines, das belegt wird (Betriebsmittel).
+             * @default []
+             */
+            pieces: number[];
+            /**
+             * Scanned
+             * @description Die Quellen wurden eben gescannt (true) – sonst braucht Material einen Grund (ein Betriebsmittel nicht).
+             * @default false
+             */
+            scanned: boolean;
+            /**
+             * Reason
+             * @description Warum ohne Scan (höchstens 2000 Zeichen) – nur nötig, wenn nicht gescannt.
+             */
+            reason?: string | null;
+        };
+        /**
+         * UsePlanOut
+         * @description Ein Eintrag «Womit» am Schritt (E12) – Material mit Menge oder ein Betriebsmittel, mit der Zeile (R39).
+         */
+        UsePlanOut: {
+            /** J */
+            j: number;
+            /** Article */
+            article: number;
+            /** Name */
+            name: string;
+            /** Unit */
+            unit: string;
+            /** Asset */
+            asset: boolean;
+            /** Quantity */
+            quantity?: string | null;
+            /**
+             * Free
+             * @description Frei bei uns und in diesem Auftrag – der Rest der möglichen Quellen.
+             */
+            free: string;
+            /**
+             * Line
+             * @description «gebraucht … | frei … | fehlt …» – beim Betriebsmittel, wie viele es gibt.
+             */
+            line: string;
+            /**
+             * Missing
+             * @default false
+             */
+            missing: boolean;
+            /**
+             * Suggest
+             * @description Die Stücke, die der Server vorschlägt: die ältesten zuerst, bis die Menge gedeckt ist (R40) – beim Betriebsmittel die Stücke, die belegt werden können.
+             * @default []
+             */
+            suggest: components["schemas"]["SourceOut"][];
+        };
         /** UserProfileResponse */
         UserProfileResponse: {
             /** Id */
@@ -13694,7 +14006,7 @@ export interface components {
         VersionIn: {
             /**
              * Content
-             * @description Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück, new = Neue Stücke, existing = Vorhandene Stücke; Vorgabe none – new: neue Stücke eines Artikels entstehen beim Anlegen des Auftrags, existing: vorhandene werden im Auftrag gegriffen), billing (none = Keine Rechnung, at_end = Rechnung am Schluss, offer = Offerte → Schlussrechnung, deposit = Offerte → Anzahlung → Schlussrechnung; die Verrechnung – Pflichtwahl ohne Vorbelegung, fehlt sie, lässt sich die Fassung nicht freigeben; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der bezahlten Anzahlung; bei none gibt es keine Rechnung), deposit_percent (ganze Zahl 1–100, der Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen; vorbelegt in der Offerte), steps (die Schritte der Reihe nach, je Schritt what = Titel bis 120 Zeichen, text = Anleitung bis 4000 Zeichen, who = Liste von Fähigkeiten (Büro, Lager, Bauen, Schweissen, Elektrik, Konstruieren, Kranprüfung), where (here = Bei uns, customer = Beim Kunden, away = Auswärts), sometimes (false = immer, true = manchmal – Pflichtwahl ohne Vorbelegung), documents = Liste von Objektnummern von Dokumenten (Unterlagen, höchstens 20), checks = die Prüfpunkte (höchstens 20), je ask = Frage bis 120 Zeichen, form (yesno = Ja/Nein, number = Zahl, text = Text, photo = Foto, signature = Unterschrift), das Soll freiwillig (ohne Soll nur festhalten): bei yesno expect (true = Ja ist gut, false = Nein ist gut), bei number nominal mit minus und plus (Toleranz ≥ 0, als Text «12.5») und unit (Pflicht bei number), by (doer = wer es macht, other = jemand anderes – Pflichtwahl), photo_ok (nur bei other: am Foto prüfen erlaubt, Vorgabe false = nur vor Ort), if_bad (nur mit Soll, Pflicht: rework = nacharbeiten mit rework_max 1–9, block = sperren), sample (nur yesno und number: so viele Werte an einem Los, 1–50, Vorgabe 1); höchstens 50 Schritte). Beispiel: {"start": {"pieces": "new"}, "billing": "at_end", "steps": [{"what": "Schweissen", "text": "", "who": ["Schweissen"], "where": "here", "sometimes": false, "documents": [], "checks": [{"ask": "Naht i. O.?", "form": "yesno", "expect": true, "by": "other", "photo_ok": false, "if_bad": "rework", "rework_max": 2}]}]}.
+             * @description Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück, new = Neue Stücke, existing = Vorhandene Stücke; Vorgabe none – new: neue Stücke eines Artikels entstehen beim Anlegen des Auftrags, existing: vorhandene werden im Auftrag gegriffen), billing (none = Keine Rechnung, at_end = Rechnung am Schluss, offer = Offerte → Schlussrechnung, deposit = Offerte → Anzahlung → Schlussrechnung; die Verrechnung – Pflichtwahl ohne Vorbelegung, fehlt sie, lässt sich die Fassung nicht freigeben; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der bezahlten Anzahlung; bei none gibt es keine Rechnung), deposit_percent (ganze Zahl 1–100, der Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen; vorbelegt in der Offerte), steps (die Schritte der Reihe nach, je Schritt what = Titel bis 120 Zeichen, text = Anleitung bis 4000 Zeichen, who = Liste von Fähigkeiten (Büro, Lager, Bauen, Schweissen, Elektrik, Konstruieren, Kranprüfung), where (here = Bei uns, customer = Beim Kunden, away = Auswärts), sometimes (false = immer, true = manchmal – Pflichtwahl ohne Vorbelegung), documents = Liste von Objektnummern von Dokumenten (Unterlagen, höchstens 20), checks = die Prüfpunkte (höchstens 20), je ask = Frage bis 120 Zeichen, form (yesno = Ja/Nein, number = Zahl, text = Text, photo = Foto, signature = Unterschrift), das Soll freiwillig (ohne Soll nur festhalten): bei yesno expect (true = Ja ist gut, false = Nein ist gut), bei number nominal mit minus und plus (Toleranz ≥ 0, als Text «12.5») und unit (Pflicht bei number), by (doer = wer es macht, other = jemand anderes – Pflichtwahl), photo_ok (nur bei other: am Foto prüfen erlaubt, Vorgabe false = nur vor Ort), if_bad (nur mit Soll, Pflicht: rework = nacharbeiten mit rework_max 1–9, block = sperren), sample (nur yesno und number: so viele Werte an einem Los, 1–50, Vorgabe 1), uses = Womit (höchstens 20), je article = Objektnummer eines Artikels und quantity = Menge je Stück in der Einheit des Artikels als Text («0.4») – Pflicht bei Material, weglassen bei einem Betriebsmittel (es wird belegt, nie verbraucht); höchstens 50 Schritte). Beispiel: {"start": {"pieces": "new"}, "billing": "at_end", "steps": [{"what": "Schweissen", "text": "", "who": ["Schweissen"], "where": "here", "sometimes": false, "documents": [], "checks": [{"ask": "Naht i. O.?", "form": "yesno", "expect": true, "by": "other", "photo_ok": false, "if_bad": "rework", "rework_max": 2}], "uses": [{"article": 100000123, "quantity": "0.4"}]}]}.
              */
             content: {
                 [key: string]: unknown;
@@ -14013,6 +14325,12 @@ export interface components {
          * @description «‹Schritt› erledigen» an einem Stück (oder am Auftrag ohne Stück).
          */
         app__schemas__step__DoneIn: {
+            /**
+             * Uses
+             * @description Womit (E12): je Eintrag «Womit» des Schritts die gescannten Quellen – jeder ist Pflicht. Reicht der Rest nicht, geht «erledigt» nicht (die Zeile «gebraucht | frei | fehlt»).
+             * @default []
+             */
+            uses: components["schemas"]["UseIn"][];
             /**
              * Answers
              * @description Die Antworten auf die Prüfpunkte, die beantwortet, wer den Schritt macht – jeder ist Pflicht (R31).
@@ -20278,6 +20596,77 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["app__schemas__step__BillIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    use_bill_api_v1_erp_orders__object_id__uses__use_id__bill_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                use_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UseBillIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    use_included_api_v1_erp_orders__object_id__uses_included_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IncludeIn"];
             };
         };
         responses: {

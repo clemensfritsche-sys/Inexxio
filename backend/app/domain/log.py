@@ -69,7 +69,9 @@ APPEND_ONLY = ("time_entries", "time_contracts", "staff_facts", "pay_rates", "wa
                # Neubau E10a: was an einem Schritt geschah (R29, R36) und jedes «Nehmen» (R50)
                "step_facts", "task_takes",
                # Neubau E11: die Antworten auf Prüfpunkte (R30) und die Abweichungen mit ihren Entscheiden (R38)
-               "check_answers", "order_deviations")
+               "check_answers", "order_deviations",
+               # Neubau E12: was ein «erledigt» genommen hat – Material verbraucht, Betriebsmittel belegt (R11, R18)
+               "step_uses")
 
 
 def append_only_sql() -> str:
@@ -171,6 +173,7 @@ OBJECT: dict[str, str | None] = {
     # Neubau E11 (Migration 237): Prüfung und Abweichung stehen am Auftrag.
     "check_answers": "SELECT object_id FROM orders WHERE id = ($1->>'order_id')::bigint",
     "order_deviations": "SELECT object_id FROM orders WHERE id = ($1->>'order_id')::bigint",
+    "step_uses": "SELECT object_id FROM orders WHERE id = ($1->>'order_id')::bigint",
     # Der Beleg hängt an seinem Ort: am Auftrag, sonst an der Gesellschaft (R58).
     "vouchers": ("SELECT COALESCE((SELECT object_id FROM orders WHERE id = ($1->>'order_id')::bigint), "
                  "($1->>'company_object_id')::bigint)"),
@@ -261,6 +264,7 @@ TABLE_WORDS: dict[str, str] = {
     "task_takes": "Aufgabe genommen",
     "check_answers": "Prüfung",
     "order_deviations": "Abweichung",
+    "step_uses": "Entnahme",
     "vouchers": "Beleg",
     "voucher_lines": "Position",
     "money_events": "Geldereignis",

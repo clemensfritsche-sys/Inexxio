@@ -28,6 +28,7 @@ from sqlalchemy.orm import Session
 from ..core import clock, locks
 from ..domain import competences as comp
 from ..domain import piece as dp
+from ..domain import uses as du
 from ..domain import gates, policy
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..domain.number import decimal as decimal_of
@@ -92,6 +93,19 @@ def _assets(db: Session, pieces: Iterable[Piece]) -> dict[int, bool]:
     return {p.id: asset.get((p.article_object_id, p.version_n), False) for p in pieces}
 
 
+def taken(db: Session, piece_ids: Iterable[int]) -> dict[int, Decimal]:
+    """►► **Was aus einem Stück entnommen ist** (E12, R11) – Σ der Entnahmen an «erledigt», die gelten (nicht
+    zurückgenommen); eine Abfrage für alle. ◄◄"""
+    ids = list(set(piece_ids))
+    if not ids:
+        return {}
+    rows = db.execute(text(
+        "SELECT u.piece_id, sum(u.quantity) FROM step_uses u WHERE u.piece_id = ANY(:ids) AND u.quantity IS NOT NULL "
+        "AND NOT EXISTS (SELECT 1 FROM step_facts f WHERE f.undoes_id = u.fact_id) GROUP BY u.piece_id"),
+        {"ids": ids}).all()
+    return {p: Decimal(q) for p, q in rows}
+
+
 @dataclass
 class _Node:
     holder: dp.Holder
@@ -150,6 +164,8 @@ class Seen:
     facts: dp.Facts
     holder: Optional[int]
     order: Optional[OrderPiece]
+    #: Der Rest (E12, R11): Inhalt − Σ entnommen.
+    rest: Decimal = Decimal(0)
 
     @property
     def state(self) -> str:
@@ -167,11 +183,16 @@ def facts_of(db: Session, pieces: list[Piece]) -> dict[int, Seen]:
     marks = _latest_marks(db, ids)
     running = _running(db, ids)
     assets = _assets(db, pieces)
+    gone = taken(db, ids)
     nodes = _nodes(db, set(holders.values()))
-    return {p.id: Seen(p, dp.Facts(origin=p.origin, asset=assets.get(p.id, False), mark=marks.get(p.id),
-                                   in_order=p.id in running, chain=_chain(nodes, holders.get(p.id))),
-                       holders.get(p.id), running.get(p.id))
-            for p in pieces}
+    out: dict[int, Seen] = {}
+    for p in pieces:
+        rest = du.rest(p.content, [gone.get(p.id, Decimal(0))])
+        asset = assets.get(p.id, False)
+        out[p.id] = Seen(p, dp.Facts(origin=p.origin, asset=asset, mark=marks.get(p.id), in_order=p.id in running,
+                                     chain=_chain(nodes, holders.get(p.id)), used=not asset and rest <= 0),
+                         holders.get(p.id), running.get(p.id), rest)
+    return out
 
 
 def seen(db: Session, found: Piece) -> Seen:
@@ -208,16 +229,16 @@ def of_article(db: Session, article_object_id: int) -> list[Piece]:
 
 
 def free_by_version(db: Session, article_object_id: int) -> dict[int, Decimal]:
-    """Je Fassung der Inhalt der Stücke «frei bei uns» – für «aufbrauchen» (``domain/article.states``)."""
+    """Je Fassung der Rest der Stücke «frei bei uns» – für «aufbrauchen» (``domain/article.states``)."""
     out: dict[int, Decimal] = defaultdict(Decimal)
     for s in facts_of(db, of_article(db, article_object_id)).values():
         if s.free:
-            out[s.piece.version_n] += s.piece.content
+            out[s.piece.version_n] += s.rest
     return dict(out)
 
 
 def stock(db: Session, article_object_ids: Iterable[int]) -> dict[int, Decimal]:
-    """►► **Bestand = «frei bei uns»** je Artikel – der Inhalt der freien Stücke (R14), für viele Artikel zugleich. ◄◄"""
+    """►► **Bestand = «frei bei uns»** je Artikel – der Rest der freien Stücke (R14, R11), für viele Artikel zugleich. ◄◄"""
     ids = list(set(article_object_ids))
     out: dict[int, Decimal] = {a: Decimal(0) for a in ids}
     if not ids:
@@ -225,7 +246,7 @@ def stock(db: Session, article_object_ids: Iterable[int]) -> dict[int, Decimal]:
     rows = db.query(Piece).filter(Piece.article_object_id.in_(ids)).all()
     for s in facts_of(db, rows).values():
         if s.free:
-            out[s.piece.article_object_id] += s.piece.content
+            out[s.piece.article_object_id] += s.rest
     return out
 
 

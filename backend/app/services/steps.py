@@ -192,12 +192,13 @@ def _reason(raw: Any) -> Optional[str]:
 # ─── Die Handlungen ─────────────────────────────────────────────────────────────────────────────────
 
 def done(db: Session, actor: UserProfile, order: Order, n: int, piece: Optional[int], *, scanned: bool,
-         reason: Any = None, answers: Optional[list[Any]] = None) -> StepFact:
+         reason: Any = None, answers: Optional[list[Any]] = None, used: Optional[list[Any]] = None) -> StepFact:
     """►►► **«‹Schritt› erledigen»** – das eine Verb (R29). ◄◄◄ Je Stück der Reihe nach (R28); am Auftrag ohne Stück
     einmal. Ohne Scan nachgetragen trägt einen Grund (R10, R57). Mit Prüfpunkten (E11) gehören die Antworten «wer es
     macht» dazu – alle Pflicht (R31); nicht gut ist Nacharbeit oder sperrt das Stück (T4). Wartet davor noch eine
-    Prüfung, geht es trotzdem – als Abweichung «vor der Prüfung gemacht» (R34)."""
-    from . import checking
+    Prüfung, geht es trotzdem – als Abweichung «vor der Prüfung gemacht» (R34). Mit «Womit» (E12) die gescannten
+    Quellen: Material wird genommen, ein Betriebsmittel belegt (``services/uses``)."""
+    from . import checking, uses
     locks.xact(db, locks.STEP, order.object_id)
     _work(db, order)
     got = load(db, order)
@@ -216,12 +217,14 @@ def done(db: Session, actor: UserProfile, order: Order, n: int, piece: Optional[
     if why:
         raise Invalid(why[1], field=why[0])
     rows = checking.prepare(db, actor, order, got.steps[n - 1], found, given, remote_ok=False)
+    taken = uses.prepare(db, order, got.steps[n - 1], found, used)
     before = ds.early(got.prog, n, unit)
     fact = StepFact(order_id=order.id, step=n, piece_id=unit, kind=ds.DONE,
                     scanned=bool(scanned and found is not None), reason=text, created_by=actor.id)
     db.add(fact)
     db.flush()
     checking.write_answers(db, rows, fact)
+    uses.write(db, taken, fact, actor)
     if before:
         db.add(OrderDeviation(order_id=order.id, kind="early", step=n, piece_id=unit, fact_id=fact.id,
                               reason=f"vor der Prüfung von Schritt {', '.join(str(m) for m in before)}",
@@ -262,7 +265,8 @@ def undo(db: Session, actor: UserProfile, order: Order, fact_id: int, reason: An
     row = next((f for f in facts if f.id == fact_id), None)
     if row is None:
         raise NotFound("Diesen Eintrag gibt es an diesem Auftrag nicht.")
-    why = ds.undo_problem(steps, prog, _as_facts([row])[0])
+    from . import uses
+    why = ds.undo_problem(steps, prog, _as_facts([row])[0]) or uses.undo_problem(db, row.id)
     if why:
         raise Conflict(why, code="undo")
     text = _reason(reason)
@@ -389,8 +393,10 @@ def _task_out(actor: UserProfile, task: tasks.Task, holders: dict[str, int], nam
 
 def _facts_out(db: Session, actor: UserProfile, steps: list[dict[str, Any]], prog: ds.Progress,
                facts: list[StepFact], pieces_by_id: dict[int, Piece]) -> list[FactOut]:
+    from . import uses
     who = names(db, {f.created_by for f in facts if f.created_by})
     undone = {f.undoes_id: f for f in facts if f.kind == ds.UNDONE}
+    taken = uses.fact_uses(db, [f for f in facts if f.kind == ds.DONE], steps)
     now = clock.utcnow()
     out: list[FactOut] = []
     for f in reversed(facts):
@@ -405,7 +411,8 @@ def _facts_out(db: Session, actor: UserProfile, steps: list[dict[str, Any]], pro
             piece=piece.object_id if piece else None, kind=f.kind, scanned=f.scanned, reason=f.reason,
             by=who.get(f.created_by), mine=own, at=f.created_at, may_undo=not blocked,
             undo_needs_reason=ds.undo_needs_reason(own, (now - f.created_at).total_seconds()),
-            undone_by=who.get(back.created_by) if back else None, undone_reason=back.reason if back else None))
+            undone_by=who.get(back.created_by) if back else None, undone_reason=back.reason if back else None,
+            uses=taken.get(f.id, [])))
     return out
 
 
@@ -448,7 +455,7 @@ def _deviations_out(db: Session, actor: UserProfile, got: Loaded, pieces_by_id: 
     from ..domain import policy
     from ..models import VoucherLine
     from . import checking
-    shown = [d for d in got.devs if d.kind not in ("confirm", "bill")]
+    shown = [d for d in got.devs if d.kind not in ("confirm", "bill", "included")]
     confirms, bills = decided(got.devs, "confirm"), decided(got.devs, "bill")
     who = names(db, {d.created_by for d in got.devs if d.created_by})
     out: list[DeviationOut] = []
@@ -523,7 +530,8 @@ def _unit_out(actor: UserProfile, got: Loaded, n: int, u: Optional[int], rows: d
                    may_check=st == "check" and why is None, check_problem=str(why) if why else None)
 
 
-def _step_out(actor: UserProfile, order: Order, got: Loaded, n: int, step: dict[str, Any], rows: dict[int, Piece],
+def _step_out(db: Session, actor: UserProfile, order: Order, got: Loaded, n: int, step: dict[str, Any],
+              rows: dict[int, Piece],
               lock: Optional[str], holders: dict[str, int], names_of: dict[int, str]) -> OrderStepOut:
     skills = tuple(step.get("who") or []) or None
     task = check_task = None
@@ -537,19 +545,21 @@ def _step_out(actor: UserProfile, order: Order, got: Loaded, n: int, step: dict[
         check_task = _task_out(actor, tasks.Task(key=check_key_of(order, n), object_id=order.object_id,
                                                  part=f"step:{n}", competence=skills, since=order.created_at,
                                                  not_for=mine), holders, names_of)
+    from . import uses
     return OrderStepOut(
         n=n, what=str(step.get("what") or ""), text=step.get("text"), who=list(step.get("who") or []),
         where=step.get("where"), sometimes=step.get("sometimes"), documents=list(step.get("documents") or []),
         units=[_unit_out(actor, got, n, u, rows) for u in got.prog.units], task=task, check_task=check_task,
         may_skip=not lock and ds.skip_problem(got.steps, got.prog, n, "x") is None,
-        checks=_points_out(step, n, got))
+        checks=_points_out(step, n, got),
+        uses=uses.plans(db, order, step, open_step=not lock and bool(got.prog.at(n))))
 
 
 def view(db: Session, actor: UserProfile, order: Order) -> StepsOut:
     """►►► **Der Ablauf, wie man ihn sieht** – je Schritt der Stand je Stück, die Prüfpunkte und Aufgaben, das
     Protokoll mit Antworten und Abweichungen (das jüngste zuerst), wie weit, das Schloss von T2, die Stunden und eine
     neuere Fassung. ◄◄◄"""
-    from . import offers
+    from . import offers, uses
     got = load(db, order)
     content = dict(got.version.content or {}) if got.version is not None else {}
     unit_ids = [u for u in got.prog.units if u is not None]
@@ -560,7 +570,7 @@ def view(db: Session, actor: UserProfile, order: Order) -> StepsOut:
         TaskFocus.task_key.like(f"step:{order.object_id}:%") | TaskFocus.task_key.like(f"check:{order.object_id}:%"))}
     names_of = {p.object_id: people.name(p) or "" for p in
                 db.query(UserProfile).filter(UserProfile.object_id.in_(set(holders.values())))} if holders else {}
-    out_steps = [_step_out(actor, order, got, n, step, rows, lock, holders, names_of)
+    out_steps = [_step_out(db, actor, order, got, n, step, rows, lock, holders, names_of)
                  for n, step in enumerate(got.steps, start=1)]
     done_n, total = got.prog.count()
     trace = traces(db, {i: rows[i] for i in unit_ids})
@@ -572,7 +582,8 @@ def view(db: Session, actor: UserProfile, order: Order) -> StepsOut:
         finished=bool(got.steps) and got.prog.finished, done=done_n, total=total, lock=lock,
         hours=_hours(db, actor, order), answers=_answers_out(db, actor, got),
         deviations=_deviations_out(db, actor, got, rows), proposal=_proposal_out(db, actor, order, got),
-        version_nr=objects.version_nr(got.version.thing_object_id, got.version.n) if got.version else None)
+        version_nr=objects.version_nr(got.version.thing_object_id, got.version.n) if got.version else None,
+        material=uses.material(db, actor, order))
 
 
 # ─── Für die Ansicht ────────────────────────────────────────────────────────────────────────────────

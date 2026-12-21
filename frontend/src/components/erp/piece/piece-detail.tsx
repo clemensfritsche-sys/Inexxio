@@ -66,6 +66,11 @@ function PiecePage({ piece, onBack }: { piece: Piece; onBack: () => void }) {
           <Card title="Ort" jump info="Wo das Stück liegt – der direkte Halter, bis zur Person oder Firma. Ein Lagerplatz ist selbst ein Stück.">
             <Place piece={piece} onChanged={put} />
           </Card>
+          {(piece.inside.length > 0 || piece.contains.length > 0 || piece.lot_inside.length > 0) && (
+            <Card title="Verbaut" jump info="Woraus dieses Stück genommen wurde und was in ihm steckt – aus den erledigten Schritten (E12).">
+              <Links piece={piece} />
+            </Card>
+          )}
           {(piece.may_block || piece.may_unblock || piece.may_scrap || piece.scrap_problem || piece.mark_reason) && (
             <Card title="Sperren und verschrotten" jump>
               <Marks piece={piece} onChanged={put} />
@@ -88,6 +93,10 @@ function Facts({ piece }: { piece: Piece }) {
       <ReadField label="Fassung" value={piece.version_nr} mono
         autoHint="Nach dieser Fassung entstand das Stück – sie bleibt seine (R25)." />
       <ReadField label="Inhalt" value={String(Number(piece.content))} unit={piece.unit} mono />
+      {Number(piece.rest) !== Number(piece.content) && (
+        <ReadField label="Rest" value={String(Number(piece.rest))} unit={piece.unit} mono
+          autoHint="Inhalt weniger, was Schritte daraus genommen haben (E12). Bei 0 ist das Stück aufgebraucht." />
+      )}
       <ReadField label="Los / Charge-Nr." value={piece.lot ?? NOTHING} />
       <ReadField label="Herkunft" value={[origin, piece.reason].filter(Boolean).join(SEP)} />
       <ReadField label={piece.origin === 'customer' ? 'Kunde' : 'Lieferant'}
@@ -202,3 +211,32 @@ function Marks({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => vo
 const PAPER_WORDS: Record<string, string> = {
   none: NOTHING, waiting: 'wartet auf die Unterschrift', signed: 'unterschrieben', declined: 'abgelehnt',
 };
+
+type Link = Piece['inside'][number];
+
+/** **Steckt in · Enthält · Wo steckt das Los** (R11, R72) – je Entnahme das andere Stück (oder der Auftrag), Menge, wann. */
+function Links({ piece }: { piece: Piece }) {
+  const groups: [string, Link[]][] = [['Steckt in', piece.inside], ['Enthält', piece.contains],
+    [`Wo steckt das Los ${piece.lot ?? ''}`.trim(), piece.lot_inside]];
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {groups.filter(([, rows]) => rows.length).map(([title, rows]) => (
+        <div key={title} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <span className="ix-micro">{title}</span>
+          {rows.map((l, k) => {
+            const w = formatWhen(l.at);
+            return (
+              <div key={k} style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', fontSize: 12.5 }}>
+                {l.piece ? <span><ObjId value={l.piece.object_id} /> {l.piece.name}</span> : <span>am Auftrag</span>}
+                <span style={{ color: 'var(--fg-3)' }}>
+                  {[l.quantity != null ? `${Number(l.quantity)} ${l.unit}` : 'belegt', `Auftrag ${String(l.order.object_id).padStart(9, '0')}`].join(SEP)}
+                </span>
+                <span style={{ color: 'var(--fg-3)', fontSize: 11.5 }} data-tip={w.title}>{w.text}</span>
+              </div>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}

@@ -24,6 +24,7 @@ import { Field } from '@/components/form/field';
 import { AnswerForm, isLot, PointList, SecondCheck } from './order-checks';
 import { answersOut, pointsFor, type AnswerDraft } from '@/lib/check-answers';
 import { AnswerLines, Deviations, VersionProposal } from './order-deviations';
+import { FactUses, initialUses, MaterialBlock, UseInputs, UsePlans, usesOut, type UseDraft } from './order-uses';
 import type { OrderStep, OrderSteps as Steps, StepFact } from '@/types';
 
 type Answer = Steps['answers'][number];
@@ -63,6 +64,7 @@ export function OrderStepsCard({ order }: { order: number }) {
           {data.proposal && <TodoAt part="fassung" objectId={order}><VersionProposal order={order} data={data} /></TodoAt>}
           {data.steps.map((s) => <StepBlock key={s.n} order={order} step={s} data={data} />)}
           <TodoAt part="abweichungen" objectId={order}><Deviations order={order} data={data} /></TodoAt>
+          <TodoAt part="material" objectId={order}><MaterialBlock order={order} data={data} /></TodoAt>
           <Protocol order={order} data={data} />
           <Hours data={data} />
         </div>
@@ -91,6 +93,7 @@ function StepBlock({ order, step, data }: { order: number; step: OrderStep; data
           <Quiet>{step.check_task.mine ? 'Du prüfst diesen Schritt.' : step.check_task.holder_name
             ? `${step.check_task.holder_name} prüft ihn.` : 'Wartet auf die zweite Person.'}</Quiet>
         )}
+        <UsePlans step={step} />
         <PointList order={order} step={step} finished={data.finished} />
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {step.units.map((u) => {
@@ -126,11 +129,11 @@ function StepActions({ order, step, data, open }: {
   const [pending, setPending] = useState<{ piece: number | null; scanned: boolean } | null>(null);
   const [skip, setSkip] = useState(false);
   const pieces = open.filter((p): p is number => p != null);
-  const asks = pointsFor(step, false).length > 0;
+  const asks = pointsFor(step, false).length > 0 || step.uses.length > 0;
   const done = (piece: number | null, scanned: boolean, reason: string | null = null,
-    drafts: Record<number, AnswerDraft> = {}) => void act.run(async () => {
+    drafts: Record<number, AnswerDraft> = {}, used: Record<number, UseDraft> = {}) => void act.run(async () => {
     const answers = answersOut(pointsFor(step, false), drafts, isLot(data, piece));
-    await api.stepDone(order, step.n, { piece, scanned, reason, answers });
+    await api.stepDone(order, step.n, { piece, scanned, reason, answers, uses: usesOut(used) });
     setPending(null);
   }, (e) => { if (e instanceof ApiError && e.field === 'reason' && piece != null) setPending({ piece, scanned: false }); });
   const chosen = (piece: number | null, scanned: boolean) => (asks ? setPending({ piece, scanned }) : done(piece, scanned));
@@ -160,7 +163,7 @@ function StepActions({ order, step, data, open }: {
       {pending && (
         <DoneForm order={order} step={step} pieces={pieces} data={data} pending={pending} busy={act.busy}
           onPiece={(piece) => setPending({ piece, scanned: false })}
-          onDone={(reason, drafts) => done(pending.piece, pending.scanned, reason, drafts)} />
+          onDone={(reason, drafts, used) => done(pending.piece, pending.scanned, reason, drafts, used)} />
       )}
       {skip && <SkipForm order={order} step={step} onDone={() => setSkip(false)} />}
       {act.error && <ErrorText msg={act.error} />}
@@ -176,10 +179,12 @@ function pieceLabel(piece: number, data: Steps): string {
 /** Vor dem Erledigen: welches Stück, warum ohne Scan (R57 – mit Rückverfolgung Pflicht) und die Antworten. */
 function DoneForm({ order, step, pieces, data, pending, busy, onPiece, onDone }: {
   order: number; step: OrderStep; pieces: number[]; data: Steps; pending: { piece: number | null; scanned: boolean };
-  busy: boolean; onPiece: (p: number) => void; onDone: (reason: string | null, drafts: Record<number, AnswerDraft>) => void;
+  busy: boolean; onPiece: (p: number) => void;
+  onDone: (reason: string | null, drafts: Record<number, AnswerDraft>, used: Record<number, UseDraft>) => void;
 }) {
   const [reason, setReason] = useState('');
   const [drafts, setDrafts] = useState<Record<number, AnswerDraft>>({});
+  const [used, setUsed] = useState<Record<number, UseDraft>>(() => initialUses(step));
   const { piece, scanned } = pending;
   const trace = data.pieces.find((p) => p.object_id === piece)?.trace;
   return (
@@ -193,11 +198,12 @@ function DoneForm({ order, step, pieces, data, pending, busy, onPiece, onDone }:
           required={trace === 'single' || trace === 'lot'}
           info="Warum ohne Scan – bei einem Stück mit Rückverfolgung Pflicht, damit nachvollziehbar bleibt, woran gearbeitet wurde." />
       )}
+      <UseInputs step={step} drafts={used} onChange={setUsed} />
       <AnswerForm order={order} points={pointsFor(step, false)} lot={trace === 'lot'} drafts={drafts}
         onChange={setDrafts} remoteOk={false} />
       <Steady>
         <ActionButton icon={Check} label="Erledigen" tone="primary" height={ACT_H.main} disabled={busy}
-          onClick={() => onDone(reason.trim() || null, drafts)} />
+          onClick={() => onDone(reason.trim() || null, drafts, used)} />
       </Steady>
     </div>
   );
@@ -229,6 +235,7 @@ function Protocol({ order, data }: { order: number; data: Steps }) {
       {[...facts].reverse().map((f) => (
         <div key={f.id} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
           <FactRow order={order} f={f} />
+          <FactUses f={f} />
           <AnswerLines order={order} answers={data.answers.filter((a) => a.fact === f.id)}
             onCorrect={(a) => <CorrectForm order={order} data={data} f={f} a={a} />} />
         </div>

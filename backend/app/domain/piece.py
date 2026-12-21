@@ -36,7 +36,7 @@ ORIGIN_WORDS = {**ORIGINS, MADE: "Im Auftrag entstanden"}
 #: Der abgeleitete Zustand eines Stücks.
 STATES = {"free": "frei bei uns", "scrapped": "verschrottet", "blocked": "gesperrt", "in_order": "im Auftrag",
           "built_in": "verbaut", "person": "bei einer Person", "customer": "beim Kunden",
-          "elsewhere": "bei uns, nicht frei"}
+          "elsewhere": "bei uns, nicht frei", "used": "aufgebraucht"}
 #: Die Marken (gespeichert, R6): gesperrt · aufgehoben · verschrottet.
 MARKS = {"blocked": "Gesperrt", "released": "Sperre aufgehoben", "scrapped": "Verschrottet"}
 #: Tor T12: ab diesem Wert in CHF verschrottet nur, wer eine zweite Person hat (oder wenn der Preis fehlt).
@@ -65,6 +65,7 @@ class Facts:
     mark: Optional[str]        # die jüngste Marke: blocked · released · scrapped · None
     in_order: bool             # in einem laufenden Auftrag (R8)
     chain: tuple[Holder, ...]  # vom direkten Halter bis zur Person oder Firma
+    used: bool = False         # E12: Material, dessen Rest 0 ist (Inhalt − Σ entnommen, R11)
 
 
 def owned_by_us(origin: str) -> bool:
@@ -91,6 +92,8 @@ def state(f: Facts) -> str:
     """►►► **Der Zustand eines Stücks** – EINE Ableitung (R6: nur gesperrt und verschrottet sind gespeichert). ◄◄◄"""
     if f.mark == "scrapped":
         return "scrapped"
+    if f.used:
+        return "used"
     if f.mark == "blocked":
         return "blocked"
     if f.in_order:

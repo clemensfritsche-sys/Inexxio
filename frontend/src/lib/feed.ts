@@ -125,10 +125,12 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   ['erp/orders/*/pieces', ['article', 'piece', 'order', 'todo', 'now', ...LOGGED]],
   // Neubau E10a: ein Schritt erledigt, «nicht nötig» oder zurückgenommen – der Ablauf, die Aufgaben, «Jetzt».
   // E11: eine Antwort «nicht gut» sperrt das Stück (T4), die zweite Person nimmt die Aufgabe «Prüfen» weg.
-  ['erp/orders/*/steps', ['order', 'piece', 'todo', 'now', ...LOGGED]],
+  ['erp/orders/*/steps', ['order', 'piece', 'article', 'todo', 'now', ...LOGGED]],
   // E11: eine Abweichung ist eine Aufgabe (bestätigen, verrechnen); «Verrechnen» legt eine Position an;
   // eine neue Fassung übernehmen ändert die Schritte des Auftrags.
   ['erp/orders/*/deviations', ['orders', 'order', 'piece', 'todo', 'now', ...LOGGED]],
+  // E12: eine Entnahme verrechnen legt eine Position an; entschieden nimmt sie die Aufgabe «Material» weg.
+  ['erp/orders/*/uses', ['orders', 'order', 'piece', 'todo', 'now', ...LOGGED]],
   ['erp/orders/*/version', ['orders', 'order', 'todo', 'now', ...LOGGED]],
   ['erp/articles', ['articles', 'article', 'documents', 'documentsOf', ...LOGGED]],
   // Rechnung stellen legt das Papier als Dokument am Auftrag an.

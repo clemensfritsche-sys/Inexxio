@@ -9774,7 +9774,7 @@
           "steps"
         ],
         "summary": "Step Done",
-        "description": "Einen Schritt an einem Stück erledigen – der Reihe nach, mit den Antworten auf seine Prüfpunkte; ohne Scan mit\nGrund (Rückverfolgung).",
+        "description": "Einen Schritt an einem Stück erledigen – der Reihe nach, mit den Antworten auf seine Prüfpunkte und den\ngescannten Quellen für «Womit»; ohne Scan mit Grund.",
         "operationId": "step_done_api_v1_erp_orders__object_id__steps__n__done_post",
         "security": [
           {
@@ -10324,6 +10324,131 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/app__schemas__step__BillIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/uses/{use_id}/bill": {
+      "post": {
+        "tags": [
+          "steps"
+        ],
+        "summary": "Use Bill",
+        "description": "Eine Entnahme mit Eigentumswechsel als Position: unser Material beim Kunden verrechnen, Material des Kunden\nanrechnen (Minus) – genau einmal.",
+        "operationId": "use_bill_api_v1_erp_orders__object_id__uses__use_id__bill_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "use_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Use Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UseBillIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/uses/included": {
+      "post": {
+        "tags": [
+          "steps"
+        ],
+        "summary": "Use Included",
+        "description": "Entnahmen sind im Preis enthalten (unser Material) bzw. beigestellt (Material des Kunden) – je genau einmal.",
+        "operationId": "use_included_api_v1_erp_orders__object_id__uses_included_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IncludeIn"
               }
             }
           }
@@ -20318,6 +20443,14 @@
               }
             ],
             "title": "Undone Reason"
+          },
+          "uses": {
+            "items": {
+              "$ref": "#/components/schemas/FactUseOut"
+            },
+            "type": "array",
+            "title": "Uses",
+            "default": []
           }
         },
         "type": "object",
@@ -20331,6 +20464,67 @@
         ],
         "title": "FactOut",
         "description": "Eine Zeile im Protokoll – wer, wann, woran, mit oder ohne Scan, Grund."
+      },
+      "FactUseOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "use": {
+            "type": "integer",
+            "title": "Use"
+          },
+          "piece": {
+            "type": "integer",
+            "title": "Piece"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit",
+            "default": ""
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "default": ""
+          },
+          "scanned": {
+            "type": "boolean",
+            "title": "Scanned",
+            "default": false
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "use",
+          "piece"
+        ],
+        "title": "FactUseOut",
+        "description": "Was ein «erledigt» genommen oder belegt hat."
       },
       "FeeIn": {
         "properties": {
@@ -21405,6 +21599,26 @@
         "type": "object",
         "title": "ImportReadOut",
         "description": "Was von einer Veranlagungsverfügung Einfuhr gelesen ist – die Vorbelegung des Dialogs."
+      },
+      "IncludeIn": {
+        "properties": {
+          "uses": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Uses",
+            "description": "Die Ids der Entnahmen (``material[].id``)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "uses"
+        ],
+        "title": "IncludeIn",
+        "description": "Entnahmen sind im Preis enthalten (unser Material) bzw. beigestellt (Material des Kunden) – je genau einmal."
       },
       "InvoiceIn": {
         "properties": {
@@ -22559,6 +22773,52 @@
         "title": "LinePatch",
         "description": "**Eine Position ändern** – nur, was mitkommt, ändert sich."
       },
+      "LinkOut": {
+        "properties": {
+          "piece": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity",
+            "description": "Die Menge – leer: ein Betriebsmittel, belegt."
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit",
+            "default": ""
+          },
+          "order": {
+            "$ref": "#/components/schemas/NamedRef"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "order",
+          "at"
+        ],
+        "title": "LinkOut",
+        "description": "Eine Entnahme von einer Seite gesehen (E12): das andere Stück (leer: am Auftrag), Menge, Auftrag."
+      },
       "LogRow": {
         "properties": {
           "action": {
@@ -22758,6 +23018,111 @@
         ],
         "title": "Mark",
         "description": "Was an einer Zeile vermerkt ist: «geändert», «nachgetragen», «durch …» – Einzelheiten\nim Hover."
+      },
+      "MaterialOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "step": {
+            "type": "integer",
+            "title": "Step"
+          },
+          "source": {
+            "type": "integer",
+            "title": "Source"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "quantity": {
+            "type": "string",
+            "title": "Quantity"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "carrier": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carrier",
+            "description": "Das Stück, in das verbaut wurde – leer: am Auftrag."
+          },
+          "way": {
+            "type": "string",
+            "enum": [
+              "to_customer",
+              "from_customer"
+            ],
+            "title": "Way",
+            "description": "to_customer = unser Material beim Kunden (verrechnen oder im Preis) | from_customer = Material des Kunden in unserem Stück (anrechnen oder beigestellt)."
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value",
+            "description": "Der Einstand der Entnahme in CHF (R72) – leer: ohne Preis."
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "bill",
+                  "included"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line",
+            "description": "Die Position, wenn verrechnet bzw. angerechnet."
+          },
+          "may_decide": {
+            "type": "boolean",
+            "title": "May Decide",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "step",
+          "source",
+          "name",
+          "quantity",
+          "unit",
+          "way"
+        ],
+        "title": "MaterialOut",
+        "description": "Eine Entnahme, bei der Eigentum wechselt (E12, R16) – mit Entscheid."
       },
       "MessageIn": {
         "properties": {
@@ -25552,6 +25917,14 @@
             "type": "array",
             "title": "Checks",
             "default": []
+          },
+          "uses": {
+            "items": {
+              "$ref": "#/components/schemas/UsePlanOut"
+            },
+            "type": "array",
+            "title": "Uses",
+            "default": []
           }
         },
         "type": "object",
@@ -26771,6 +27144,11 @@
             "type": "string",
             "title": "Content"
           },
+          "rest": {
+            "type": "string",
+            "title": "Rest",
+            "description": "Der Rest (E12, R11): Inhalt − Σ entnommen."
+          },
           "unit": {
             "type": "string",
             "title": "Unit"
@@ -26794,7 +27172,7 @@
           "state": {
             "type": "string",
             "title": "State",
-            "description": "free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, elsewhere = bei uns, nicht frei"
+            "description": "free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, elsewhere = bei uns, nicht frei, used = aufgebraucht"
           },
           "holder": {
             "anyOf": [
@@ -26835,6 +27213,7 @@
           "object_id",
           "version_nr",
           "content",
+          "rest",
           "unit",
           "origin",
           "state",
@@ -26998,6 +27377,11 @@
             "type": "string",
             "title": "Content"
           },
+          "rest": {
+            "type": "string",
+            "title": "Rest",
+            "description": "Der Rest (E12, R11): Inhalt − Σ entnommen."
+          },
           "unit": {
             "type": "string",
             "title": "Unit"
@@ -27021,7 +27405,7 @@
           "state": {
             "type": "string",
             "title": "State",
-            "description": "free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, elsewhere = bei uns, nicht frei"
+            "description": "free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, elsewhere = bei uns, nicht frei, used = aufgebraucht"
           },
           "holder": {
             "anyOf": [
@@ -27221,6 +27605,33 @@
             "title": "Paper State",
             "description": "none, waiting, signed, declined.",
             "default": "none"
+          },
+          "inside": {
+            "items": {
+              "$ref": "#/components/schemas/LinkOut"
+            },
+            "type": "array",
+            "title": "Inside",
+            "description": "Steckt in (E12): wohin aus diesem Stück genommen wurde.",
+            "default": []
+          },
+          "contains": {
+            "items": {
+              "$ref": "#/components/schemas/LinkOut"
+            },
+            "type": "array",
+            "title": "Contains",
+            "description": "Enthält (E12): was in dieses Stück verbaut bzw. dabei belegt wurde.",
+            "default": []
+          },
+          "lot_inside": {
+            "items": {
+              "$ref": "#/components/schemas/LinkOut"
+            },
+            "type": "array",
+            "title": "Lot Inside",
+            "description": "Wo steckt das Los? (E12): wohin aus irgendeinem Stück desselben Loses genommen wurde – nur mit Los.",
+            "default": []
           }
         },
         "type": "object",
@@ -27228,6 +27639,7 @@
           "object_id",
           "version_nr",
           "content",
+          "rest",
           "unit",
           "origin",
           "state",
@@ -27255,6 +27667,11 @@
             "type": "string",
             "title": "Content"
           },
+          "rest": {
+            "type": "string",
+            "title": "Rest",
+            "description": "Der Rest (E12, R11): Inhalt − Σ entnommen."
+          },
           "unit": {
             "type": "string",
             "title": "Unit"
@@ -27278,7 +27695,7 @@
           "state": {
             "type": "string",
             "title": "State",
-            "description": "free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, elsewhere = bei uns, nicht frei"
+            "description": "free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, elsewhere = bei uns, nicht frei, used = aufgebraucht"
           },
           "holder": {
             "anyOf": [
@@ -27314,6 +27731,7 @@
           "object_id",
           "version_nr",
           "content",
+          "rest",
           "unit",
           "origin",
           "state",
@@ -30368,6 +30786,54 @@
         ],
         "title": "SlipOut"
       },
+      "SourceOut": {
+        "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id"
+          },
+          "rest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rest"
+          },
+          "lot": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lot"
+          },
+          "where": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Where",
+            "description": "Der direkte Halter (Lagerplatz, Person, Firma) als Name."
+          }
+        },
+        "type": "object",
+        "required": [
+          "object_id"
+        ],
+        "title": "SourceOut",
+        "description": "Ein Stück, aus dem genommen werden kann (bzw. das belegt werden kann) – mit Rest und Ort."
+      },
       "SplitOut": {
         "properties": {
           "code": {
@@ -31427,6 +31893,14 @@
               }
             ],
             "title": "Version Nr"
+          },
+          "material": {
+            "items": {
+              "$ref": "#/components/schemas/MaterialOut"
+            },
+            "type": "array",
+            "title": "Material",
+            "default": []
           }
         },
         "type": "object",
@@ -31447,7 +31921,7 @@
           "free": {
             "type": "string",
             "title": "Free",
-            "description": "Frei bei uns – der Inhalt der freien Stücke."
+            "description": "Frei bei uns – der Rest der freien Stücke."
           },
           "unit": {
             "type": "string",
@@ -32642,6 +33116,167 @@
         ],
         "title": "UploadResult"
       },
+      "UseBillIn": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Text",
+            "description": "Die Bezeichnung der Position (1–500 Zeichen)."
+          },
+          "quantity": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Quantity",
+            "description": "Die Menge, grösser als 0 – z. B. «0.6».",
+            "default": "1"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit",
+            "description": "Die Einheit wie an jeder Position; leer = Stück."
+          },
+          "price": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Price",
+            "description": "Der Preis je Einheit NETTO in CHF: verrechnen über 0, anrechnen mit Minus («-12.50») – nie 0 (dann «im Preis enthalten» bzw. «beigestellt»)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "price"
+        ],
+        "title": "UseBillIn",
+        "description": "Eine Entnahme verrechnen (unser Material beim Kunden) oder anrechnen (Material des Kunden bei uns) – eine\nPosition am Auftrag (E12, R16)."
+      },
+      "UseIn": {
+        "properties": {
+          "use": {
+            "type": "integer",
+            "maximum": 19.0,
+            "minimum": 0.0,
+            "title": "Use",
+            "description": "Welcher Eintrag «Womit» des Schritts – die Nummer ab 0, in der Reihe der Fassung."
+          },
+          "pieces": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Pieces",
+            "description": "9-stellige Objektnummern der Stücke, aus denen genommen wird (Material, der Reihe nach, jedes höchstens bis zu seinem Rest) bzw. genau eines, das belegt wird (Betriebsmittel).",
+            "default": []
+          },
+          "scanned": {
+            "type": "boolean",
+            "title": "Scanned",
+            "description": "Die Quellen wurden eben gescannt (true) – sonst braucht Material einen Grund (ein Betriebsmittel nicht).",
+            "default": false
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Warum ohne Scan (höchstens 2000 Zeichen) – nur nötig, wenn nicht gescannt."
+          }
+        },
+        "type": "object",
+        "required": [
+          "use"
+        ],
+        "title": "UseIn",
+        "description": "Womit ein Eintrag «Womit» des Schritts gemacht ist (E12): die gescannten Quellen."
+      },
+      "UsePlanOut": {
+        "properties": {
+          "j": {
+            "type": "integer",
+            "title": "J"
+          },
+          "article": {
+            "type": "integer",
+            "title": "Article"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "asset": {
+            "type": "boolean",
+            "title": "Asset"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "free": {
+            "type": "string",
+            "title": "Free",
+            "description": "Frei bei uns und in diesem Auftrag – der Rest der möglichen Quellen."
+          },
+          "line": {
+            "type": "string",
+            "title": "Line",
+            "description": "«gebraucht … | frei … | fehlt …» – beim Betriebsmittel, wie viele es gibt."
+          },
+          "missing": {
+            "type": "boolean",
+            "title": "Missing",
+            "default": false
+          },
+          "suggest": {
+            "items": {
+              "$ref": "#/components/schemas/SourceOut"
+            },
+            "type": "array",
+            "title": "Suggest",
+            "description": "Die Stücke, die der Server vorschlägt: die ältesten zuerst, bis die Menge gedeckt ist (R40) – beim Betriebsmittel die Stücke, die belegt werden können.",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "j",
+          "article",
+          "name",
+          "unit",
+          "asset",
+          "free",
+          "line"
+        ],
+        "title": "UsePlanOut",
+        "description": "Ein Eintrag «Womit» am Schritt (E12) – Material mit Menge oder ein Betriebsmittel, mit der Zeile (R39)."
+      },
       "UserProfileResponse": {
         "properties": {
           "id": {
@@ -33084,7 +33719,7 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Content",
-            "description": "Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück, new = Neue Stücke, existing = Vorhandene Stücke; Vorgabe none – new: neue Stücke eines Artikels entstehen beim Anlegen des Auftrags, existing: vorhandene werden im Auftrag gegriffen), billing (none = Keine Rechnung, at_end = Rechnung am Schluss, offer = Offerte → Schlussrechnung, deposit = Offerte → Anzahlung → Schlussrechnung; die Verrechnung – Pflichtwahl ohne Vorbelegung, fehlt sie, lässt sich die Fassung nicht freigeben; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der bezahlten Anzahlung; bei none gibt es keine Rechnung), deposit_percent (ganze Zahl 1–100, der Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen; vorbelegt in der Offerte), steps (die Schritte der Reihe nach, je Schritt what = Titel bis 120 Zeichen, text = Anleitung bis 4000 Zeichen, who = Liste von Fähigkeiten (Büro, Lager, Bauen, Schweissen, Elektrik, Konstruieren, Kranprüfung), where (here = Bei uns, customer = Beim Kunden, away = Auswärts), sometimes (false = immer, true = manchmal – Pflichtwahl ohne Vorbelegung), documents = Liste von Objektnummern von Dokumenten (Unterlagen, höchstens 20), checks = die Prüfpunkte (höchstens 20), je ask = Frage bis 120 Zeichen, form (yesno = Ja/Nein, number = Zahl, text = Text, photo = Foto, signature = Unterschrift), das Soll freiwillig (ohne Soll nur festhalten): bei yesno expect (true = Ja ist gut, false = Nein ist gut), bei number nominal mit minus und plus (Toleranz ≥ 0, als Text «12.5») und unit (Pflicht bei number), by (doer = wer es macht, other = jemand anderes – Pflichtwahl), photo_ok (nur bei other: am Foto prüfen erlaubt, Vorgabe false = nur vor Ort), if_bad (nur mit Soll, Pflicht: rework = nacharbeiten mit rework_max 1–9, block = sperren), sample (nur yesno und number: so viele Werte an einem Los, 1–50, Vorgabe 1); höchstens 50 Schritte). Beispiel: {\"start\": {\"pieces\": \"new\"}, \"billing\": \"at_end\", \"steps\": [{\"what\": \"Schweissen\", \"text\": \"\", \"who\": [\"Schweissen\"], \"where\": \"here\", \"sometimes\": false, \"documents\": [], \"checks\": [{\"ask\": \"Naht i. O.?\", \"form\": \"yesno\", \"expect\": true, \"by\": \"other\", \"photo_ok\": false, \"if_bad\": \"rework\", \"rework_max\": 2}]}]}."
+            "description": "Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück, new = Neue Stücke, existing = Vorhandene Stücke; Vorgabe none – new: neue Stücke eines Artikels entstehen beim Anlegen des Auftrags, existing: vorhandene werden im Auftrag gegriffen), billing (none = Keine Rechnung, at_end = Rechnung am Schluss, offer = Offerte → Schlussrechnung, deposit = Offerte → Anzahlung → Schlussrechnung; die Verrechnung – Pflichtwahl ohne Vorbelegung, fehlt sie, lässt sich die Fassung nicht freigeben; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der bezahlten Anzahlung; bei none gibt es keine Rechnung), deposit_percent (ganze Zahl 1–100, der Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen; vorbelegt in der Offerte), steps (die Schritte der Reihe nach, je Schritt what = Titel bis 120 Zeichen, text = Anleitung bis 4000 Zeichen, who = Liste von Fähigkeiten (Büro, Lager, Bauen, Schweissen, Elektrik, Konstruieren, Kranprüfung), where (here = Bei uns, customer = Beim Kunden, away = Auswärts), sometimes (false = immer, true = manchmal – Pflichtwahl ohne Vorbelegung), documents = Liste von Objektnummern von Dokumenten (Unterlagen, höchstens 20), checks = die Prüfpunkte (höchstens 20), je ask = Frage bis 120 Zeichen, form (yesno = Ja/Nein, number = Zahl, text = Text, photo = Foto, signature = Unterschrift), das Soll freiwillig (ohne Soll nur festhalten): bei yesno expect (true = Ja ist gut, false = Nein ist gut), bei number nominal mit minus und plus (Toleranz ≥ 0, als Text «12.5») und unit (Pflicht bei number), by (doer = wer es macht, other = jemand anderes – Pflichtwahl), photo_ok (nur bei other: am Foto prüfen erlaubt, Vorgabe false = nur vor Ort), if_bad (nur mit Soll, Pflicht: rework = nacharbeiten mit rework_max 1–9, block = sperren), sample (nur yesno und number: so viele Werte an einem Los, 1–50, Vorgabe 1), uses = Womit (höchstens 20), je article = Objektnummer eines Artikels und quantity = Menge je Stück in der Einheit des Artikels als Text («0.4») – Pflicht bei Material, weglassen bei einem Betriebsmittel (es wird belegt, nie verbraucht); höchstens 50 Schritte). Beispiel: {\"start\": {\"pieces\": \"new\"}, \"billing\": \"at_end\", \"steps\": [{\"what\": \"Schweissen\", \"text\": \"\", \"who\": [\"Schweissen\"], \"where\": \"here\", \"sometimes\": false, \"documents\": [], \"checks\": [{\"ask\": \"Naht i. O.?\", \"form\": \"yesno\", \"expect\": true, \"by\": \"other\", \"photo_ok\": false, \"if_bad\": \"rework\", \"rework_max\": 2}], \"uses\": [{\"article\": 100000123, \"quantity\": \"0.4\"}]}]}."
           },
           "name": {
             "anyOf": [
@@ -33665,6 +34300,16 @@
       },
       "app__schemas__step__DoneIn": {
         "properties": {
+          "uses": {
+            "items": {
+              "$ref": "#/components/schemas/UseIn"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Uses",
+            "description": "Womit (E12): je Eintrag «Womit» des Schritts die gescannten Quellen – jeder ist Pflicht. Reicht der Rest nicht, geht «erledigt» nicht (die Zeile «gebraucht | frei | fehlt»).",
+            "default": []
+          },
           "answers": {
             "items": {
               "$ref": "#/components/schemas/AnswerIn"

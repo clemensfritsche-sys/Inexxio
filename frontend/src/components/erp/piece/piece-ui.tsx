@@ -20,6 +20,7 @@ const STATE_CFG: Record<keyof typeof PIECE_WORDS.state, StatusCfg> = {
   blocked: { label: PIECE_WORDS.state.blocked, ...TONE.danger, icon: Ban },
   in_order: { label: PIECE_WORDS.state.in_order, ...TONE.pending, icon: Clock },
   scrapped: { label: PIECE_WORDS.state.scrapped, ...TONE.closed },
+  used: { label: PIECE_WORDS.state.used, ...TONE.closed },
   built_in: { label: PIECE_WORDS.state.built_in, ...TONE.closed },
   person: { label: PIECE_WORDS.state.person, ...TONE.closed },
   customer: { label: PIECE_WORDS.state.customer, ...TONE.closed },
@@ -67,7 +68,9 @@ export function findParty(q: string) {
 export function PieceLine({ p, actions }: { p: PieceRow; actions?: React.ReactNode }) {
   const cfg = pieceStatus(p.state);
   const w = formatWhen(p.created_at);
-  const extra = [p.version_nr, `${Number(p.content)} ${p.unit}`, p.lot ? `Los ${p.lot}` : null,
+  const amount = Number(p.rest) === Number(p.content) ? `${Number(p.content)} ${p.unit}`
+    : `Rest ${Number(p.rest)} von ${Number(p.content)} ${p.unit}`;
+  const extra = [p.version_nr, amount, p.lot ? `Los ${p.lot}` : null,
     p.holder ? p.holder.name : null].filter(Boolean).join(SEP);
   return (
     <div className="ix-row" style={{ display: 'flex', alignItems: 'baseline', gap: 12, minWidth: 0, padding: '8px 0',

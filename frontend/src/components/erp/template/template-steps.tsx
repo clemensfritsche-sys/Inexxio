@@ -5,6 +5,7 @@ import { CHECK_WORDS, COMPETENCES, TEMPLATE_WORDS } from '@/lib/vocab';
 import { Label } from '@/components/erp/controls';
 import { Field } from '@/components/form/field';
 import { ErrorText } from '@/components/erp/hints';
+import { UsesEditor } from './template-uses';
 import { emptyCheck, emptyStep, hasSoll, type CheckForm, type StepForm } from '@/lib/template-draft';
 
 type Pieces = keyof typeof TEMPLATE_WORDS.pieces;
@@ -109,6 +110,7 @@ function StepEditor({ i, step, count, may, onChange, onMove, onRemove, error }: 
           {msg('sometimes') && <ErrorText msg={msg('sometimes')!} />}
         </div>
       </div>
+      <UsesEditor at={at} uses={step.uses} may={may} error={error} onChange={(uses) => onChange({ ...step, uses })} />
       <ChecksEditor at={at} checks={step.checks} may={may} error={error}
         onChange={(checks) => onChange({ ...step, checks })} />
     </div>

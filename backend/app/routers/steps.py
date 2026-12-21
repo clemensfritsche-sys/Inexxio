@@ -10,9 +10,9 @@ from ..core import clock
 from ..core.auth import require_employee
 from ..core.database import DB
 from ..models import UserProfile
-from ..schemas.step import (BillIn, CheckIn, CorrectIn, DecideIn, DoneIn, DropIn, NowOut, OrderHoursOut, OtherIn,
-                            SkipIn, StepsOut, UndoIn)
-from ..services import checking, now, orders, people, record_labels, steps, task_time, tasks, time_book
+from ..schemas.step import (BillIn, CheckIn, CorrectIn, DecideIn, DoneIn, DropIn, IncludeIn, NowOut, OrderHoursOut,
+                            OtherIn, SkipIn, StepsOut, UndoIn, UseBillIn)
+from ..services import checking, now, uses, orders, people, record_labels, steps, task_time, tasks, time_book
 from ..domain.errors import Invalid, NotFound
 
 router = APIRouter(prefix="/api/v1/erp", tags=["steps"])
@@ -26,10 +26,11 @@ def read_steps(object_id: int, db: Session = DB, actor: UserProfile = Depends(re
 
 @router.post("/orders/{object_id}/steps/{n}/done", response_model=StepsOut)
 def step_done(object_id: int, n: int, body: DoneIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
-    """Einen Schritt an einem Stück erledigen – der Reihe nach, mit den Antworten auf seine Prüfpunkte; ohne Scan mit
-    Grund (Rückverfolgung)."""
+    """Einen Schritt an einem Stück erledigen – der Reihe nach, mit den Antworten auf seine Prüfpunkte und den
+    gescannten Quellen für «Womit»; ohne Scan mit Grund."""
     order = orders.get(db, object_id)
-    steps.done(db, actor, order, n, body.piece, scanned=body.scanned, reason=body.reason, answers=body.answers)
+    steps.done(db, actor, order, n, body.piece, scanned=body.scanned, reason=body.reason, answers=body.answers,
+               used=body.uses)
     return steps.view(db, actor, order)
 
 
@@ -99,6 +100,24 @@ def deviation_bill(object_id: int, deviation_id: int, body: BillIn, db: Session 
     """«Verrechnen?» zu «anders gemacht» entscheiden – eine Position am Auftrag, mit Preis verrechnet, 0 als Kulanz."""
     order = orders.get(db, object_id)
     checking.bill(db, actor, order, deviation_id, body)
+    return steps.view(db, actor, order)
+
+
+@router.post("/orders/{object_id}/uses/{use_id}/bill", response_model=StepsOut)
+def use_bill(object_id: int, use_id: int, body: UseBillIn, db: Session = DB,
+             actor: UserProfile = Depends(require_employee)):
+    """Eine Entnahme mit Eigentumswechsel als Position: unser Material beim Kunden verrechnen, Material des Kunden
+    anrechnen (Minus) – genau einmal."""
+    order = orders.get(db, object_id)
+    uses.bill(db, actor, order, use_id, body)
+    return steps.view(db, actor, order)
+
+
+@router.post("/orders/{object_id}/uses/included", response_model=StepsOut)
+def use_included(object_id: int, body: IncludeIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
+    """Entnahmen sind im Preis enthalten (unser Material) bzw. beigestellt (Material des Kunden) – je genau einmal."""
+    order = orders.get(db, object_id)
+    uses.include(db, actor, order, body.uses)
     return steps.view(db, actor, order)
 
 

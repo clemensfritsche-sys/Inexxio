@@ -61,6 +61,7 @@ class PieceRow(BaseModel):
     object_id: int = Field(description=f"{_NR} des Stücks.")
     version_nr: str = Field(description="Die Fassung des Artikels, nach der es entstand (R25).")
     content: Decimal
+    rest: Decimal = Field(description="Der Rest (E12, R11): Inhalt − Σ entnommen.")
     unit: str
     lot: Optional[str] = None
     origin: str = Field(description=_words(dp.ORIGIN_WORDS))
@@ -73,6 +74,15 @@ class PieceRow(BaseModel):
 class PieceHit(PieceRow):
     """Ein Treffer der Suche der Stücke – mit seinem Namen («Nr-n Name»)."""
     name: str = Field(description="Der Name des Stücks: die Fassung seines Artikels und deren Name.")
+
+
+class LinkOut(BaseModel):
+    """Eine Entnahme von einer Seite gesehen (E12): das andere Stück (leer: am Auftrag), Menge, Auftrag."""
+    piece: Optional[NamedRef] = None
+    quantity: Optional[Decimal] = Field(None, description="Die Menge – leer: ein Betriebsmittel, belegt.")
+    unit: str = ""
+    order: NamedRef
+    at: datetime
 
 
 class PieceOut(PieceRow):
@@ -98,6 +108,10 @@ class PieceOut(PieceRow):
     may_paper: bool = Field(False, description="Kann ich den Auftrag zum Verschrotten für die zweite Person erstellen?")
     paper: Optional[NamedRef] = Field(None, description="Der jüngste Auftrag zum Verschrotten.")
     paper_state: str = Field("none", description="none, waiting, signed, declined.")
+    inside: list[LinkOut] = Field([], description="Steckt in (E12): wohin aus diesem Stück genommen wurde.")
+    contains: list[LinkOut] = Field([], description="Enthält (E12): was in dieses Stück verbaut bzw. dabei belegt wurde.")
+    lot_inside: list[LinkOut] = Field([], description=(
+        "Wo steckt das Los? (E12): wohin aus irgendeinem Stück desselben Loses genommen wurde – nur mit Los."))
 
 
 class OpenLineOut(BaseModel):
@@ -113,7 +127,7 @@ class OpenLineOut(BaseModel):
 
 class StockOut(BaseModel):
     """Der Bestand am Artikel: «frei bei uns» (R14) und die Stücke."""
-    free: Decimal = Field(description="Frei bei uns – der Inhalt der freien Stücke.")
+    free: Decimal = Field(description="Frei bei uns – der Rest der freien Stücke.")
     unit: str
     min_stock: Optional[Decimal] = None
     below: bool = Field(False, description="Unter dem Mindestbestand – dann ist «Nachbestellen» eine Aufgabe.")

@@ -1,6 +1,7 @@
 """Die Schritte eines Auftrags, «Jetzt» und die Stunden (Neubau E10a, ``services/steps`` · ``now`` · ``task_time``)."""
 
 from datetime import datetime
+from decimal import Decimal
 from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field
@@ -27,8 +28,22 @@ class AnswerIn(BaseModel):
         "sicherheitsrelevant ist; dann mit ``document``."))
 
 
+class UseIn(BaseModel):
+    """Womit ein Eintrag «Womit» des Schritts gemacht ist (E12): die gescannten Quellen."""
+    use: int = Field(ge=0, le=19, description="Welcher Eintrag «Womit» des Schritts – die Nummer ab 0, in der Reihe der Fassung.")
+    pieces: list[int] = Field([], max_length=20, description=(
+        f"{_NR}n der Stücke, aus denen genommen wird (Material, der Reihe nach, jedes höchstens bis zu seinem Rest) "
+        "bzw. genau eines, das belegt wird (Betriebsmittel)."))
+    scanned: bool = Field(False, description="Die Quellen wurden eben gescannt (true) – sonst braucht Material einen Grund (ein Betriebsmittel nicht).")
+    reason: Optional[str] = Field(None, max_length=2000, description=(
+        "Warum ohne Scan (höchstens 2000 Zeichen) – nur nötig, wenn nicht gescannt."))
+
+
 class DoneIn(BaseModel):
     """«‹Schritt› erledigen» an einem Stück (oder am Auftrag ohne Stück)."""
+    uses: list[UseIn] = Field([], max_length=20, description=(
+        "Womit (E12): je Eintrag «Womit» des Schritts die gescannten Quellen – jeder ist Pflicht. Reicht der Rest "
+        "nicht, geht «erledigt» nicht (die Zeile «gebraucht | frei | fehlt»)."))
     answers: list[AnswerIn] = Field([], max_length=20, description=(
         "Die Antworten auf die Prüfpunkte, die beantwortet, wer den Schritt macht – jeder ist Pflicht (R31)."))
     piece: Optional[int] = Field(None, description=(
@@ -89,6 +104,22 @@ class BillIn(BaseModel):
     price: str = Field(max_length=20, description=(
         "Der Preis je Einheit NETTO in CHF – «0» heisst Kulanz (die Position steht mit Preis 0 und Grund Kulanz)."))
     kind: Literal["goods", "work"] = Field("work", description="Ware (goods) oder Arbeit (work).")
+
+
+class UseBillIn(BaseModel):
+    """Eine Entnahme verrechnen (unser Material beim Kunden) oder anrechnen (Material des Kunden bei uns) – eine
+    Position am Auftrag (E12, R16)."""
+    text: str = Field(min_length=1, max_length=500, description="Die Bezeichnung der Position (1–500 Zeichen).")
+    quantity: str = Field("1", max_length=20, description="Die Menge, grösser als 0 – z. B. «0.6».")
+    unit: Optional[str] = Field(None, max_length=20, description="Die Einheit wie an jeder Position; leer = Stück.")
+    price: str = Field(max_length=20, description=(
+        "Der Preis je Einheit NETTO in CHF: verrechnen über 0, anrechnen mit Minus («-12.50») – nie 0 (dann «im "
+        "Preis enthalten» bzw. «beigestellt»)."))
+
+
+class IncludeIn(BaseModel):
+    """Entnahmen sind im Preis enthalten (unser Material) bzw. beigestellt (Material des Kunden) – je genau einmal."""
+    uses: list[int] = Field(min_length=1, max_length=200, description="Die Ids der Entnahmen (``material[].id``).")
 
 
 class DecideIn(BaseModel):
@@ -200,6 +231,42 @@ class StepTaskOut(BaseModel):
     offered: bool = False
 
 
+class SourceOut(BaseModel):
+    """Ein Stück, aus dem genommen werden kann (bzw. das belegt werden kann) – mit Rest und Ort."""
+    object_id: int
+    rest: Optional[Decimal] = None
+    lot: Optional[str] = None
+    where: Optional[str] = Field(None, description="Der direkte Halter (Lagerplatz, Person, Firma) als Name.")
+
+
+class UsePlanOut(BaseModel):
+    """Ein Eintrag «Womit» am Schritt (E12) – Material mit Menge oder ein Betriebsmittel, mit der Zeile (R39)."""
+    j: int
+    article: int
+    name: str
+    unit: str
+    asset: bool
+    quantity: Optional[Decimal] = None
+    free: Decimal = Field(description="Frei bei uns und in diesem Auftrag – der Rest der möglichen Quellen.")
+    line: str = Field(description="«gebraucht … | frei … | fehlt …» – beim Betriebsmittel, wie viele es gibt.")
+    missing: bool = False
+    suggest: list[SourceOut] = Field([], description=(
+        "Die Stücke, die der Server vorschlägt: die ältesten zuerst, bis die Menge gedeckt ist (R40) – beim "
+        "Betriebsmittel die Stücke, die belegt werden können."))
+
+
+class FactUseOut(BaseModel):
+    """Was ein «erledigt» genommen oder belegt hat."""
+    id: int
+    use: int
+    piece: int
+    quantity: Optional[Decimal] = None
+    unit: str = ""
+    name: str = ""
+    scanned: bool = False
+    reason: Optional[str] = None
+
+
 class OrderStepOut(BaseModel):
     n: int
     what: str
@@ -217,6 +284,8 @@ class OrderStepOut(BaseModel):
     may_skip: bool = False
     #: Die Prüfpunkte (E11).
     checks: list[PointOut] = []
+    #: Womit (E12).
+    uses: list[UsePlanOut] = []
 
 
 class FactOut(BaseModel):
@@ -238,6 +307,8 @@ class FactOut(BaseModel):
     #: Zurückgenommen von wem und warum (nur an der aufgehobenen Tatsache).
     undone_by: Optional[str] = None
     undone_reason: Optional[str] = None
+    #: Womit (E12): die Entnahmen dieses «erledigt».
+    uses: list[FactUseOut] = []
 
 
 class PieceUnitOut(BaseModel):
@@ -252,6 +323,24 @@ class HoursOut(BaseModel):
     person: int
     name: str
     minutes: int
+
+
+class MaterialOut(BaseModel):
+    """Eine Entnahme, bei der Eigentum wechselt (E12, R16) – mit Entscheid."""
+    id: int
+    step: int
+    source: int
+    name: str
+    quantity: Decimal
+    unit: str
+    carrier: Optional[int] = Field(None, description="Das Stück, in das verbaut wurde – leer: am Auftrag.")
+    way: Literal["to_customer", "from_customer"] = Field(description=(
+        "to_customer = unser Material beim Kunden (verrechnen oder im Preis) | from_customer = Material des Kunden "
+        "in unserem Stück (anrechnen oder beigestellt)."))
+    value: Optional[Decimal] = Field(None, description="Der Einstand der Entnahme in CHF (R72) – leer: ohne Preis.")
+    decision: Optional[Literal["bill", "included"]] = None
+    line: Optional[str] = Field(None, description="Die Position, wenn verrechnet bzw. angerechnet.")
+    may_decide: bool = False
 
 
 class StepsOut(BaseModel):
@@ -276,6 +365,8 @@ class StepsOut(BaseModel):
     proposal: Optional[VersionProposalOut] = None
     #: Die Fassung, nach der der Auftrag läuft («Nr-n»).
     version_nr: Optional[str] = None
+    #: Die Entnahmen mit Eigentumswechsel, über die entschieden wird (E12, R16) – die jüngste zuerst.
+    material: list[MaterialOut] = []
 
 
 class NowTaskOut(BaseModel):
