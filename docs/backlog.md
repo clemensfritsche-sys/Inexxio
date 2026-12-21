@@ -126,8 +126,16 @@ zuerst allein, E2 erst danach – sonst fehlt die Rückfallrevision ohne Wiederh
   Kostenarten – **gebaut in E6-1** als feste Liste `domain/cost_kinds.KINDS` (15), Ziffer 400 ↔ 405 offen · **TH16**
   Lieferanten-Gutschrift – **gebaut in E6-1** als Lieferantenrechnung mit Minus und Grund · **TH17** Skonto als Ausbuchung
   je Satz (gebaut über die gewöhnliche Ausbuchung am Beleg `out`) · **TH18** Rechnungen von 2026: die Aufgabe «buchen»
-  kommt erst für Papiere ab 1.1.2027 (`expenses.TASKS_FROM`) · TH12 Einfuhrsteuer, TH13 Bezugsteuer, TH15 Einstand kommen
-  mit E6-2.
+  kommt erst für Papiere ab 1.1.2027 (`expenses.TASKS_FROM`) · **TH12** Einfuhrsteuer – **gebaut in E6-2** als Geldereignis «Einfuhr» aus der Veranlagungsverfügung
+  (eine Zeile Code `import`, Netto 0, CHF, am Beleg der belastenden Partei) · **TH13** Bezugsteuer – **gebaut in E6-2**
+  abgeleitet (Code `acquisition`, 8.1 % auf das Netto in CHF, nie gedruckt; Ware aus dem Ausland nie, nur Kosten und
+  Bezugskosten) · **TH15** Einstand – **gebaut in E6-2** als Ableitung je Ware am Auftrag (Bezugskosten nach Wert, Rest an
+  die grösste Ware; Einfuhrsteuer nie im Einstand).
+- **E6-2 Prüfung (offen):** keine Aufgabe für eine abgelegte, nicht gebuchte Veranlagungsverfügung (sie steht nur
+  wartend unter «Ausgaben») · keine Vorschau der Einfuhr (gebucht direkt) · die Einfuhr in einer fremden Währung gibt
+  es nicht (ein Beleg in EUR mit Geldereignissen weist sie am Feld `party` ab) · `voucher_lines.money_event_id` für
+  Altbestand nach der zeitlich nächsten Lieferantenrechnung zurückgefüllt · die Bezugsteuer ist nur abgeleitet und
+  noch in keiner Abrechnung (MWST-Abrechnung kommt später) · der Einstand am Stück kommt mit E12 (R72).
 - **E6-1 Prüfung (offen):** eine Gutschrift des Lieferanten ohne Rechnung bietet «Zuviel behalten» an, eine Rückzahlung
   durch den Lieferanten gibt es nicht (Rückzahlung am Beleg `out` gesperrt) · ein Papier «Lieferantenrechnung», das an
   einem anderen Dokument hängt (Anlage), wird nie Aufgabe · gelesen wird über den Hinweis in `facts`, nicht über eine

@@ -385,13 +385,13 @@ def _lieferant(e: dict) -> dict:
     from datetime import date
     code = e.get("waehrung", "CHF")
     day = date(2027, 3, 10)
-    choices = money.purchase_choices(e.get("land", "CH"))
     lines = [{"kind": p.get("art", "cost"), "text": "x", "unit": money.DEFAULT_UNIT, "quantity": Decimal(p["menge"]),
               "price": Decimal(p["preis"]), "tax_code": p["satz"]} for p in e["positionen"]]
     taxes = [{"code": c, "tax": Decimal(t)} for c, t in e.get("steuer", {}).items()]
     try:
         for i, ln in enumerate(lines):
-            money.assert_bill_line(ln, at_order=True, choices=choices, at=f"lines.{i}.")
+            money.assert_bill_line(ln, at_order=e.get("am_auftrag", True), supplier_country=e.get("land", "CH"),
+                                   at=f"lines.{i}.")
         rows, hints = money.bill_rows(lines, taxes, code, day)
         gross = sum((Decimal(r["gross"]) for r in rows), Decimal(0))
         money.assert_reason(money.SUPPLIER_INVOICE, e.get("grund"), minus=gross < 0)
@@ -402,6 +402,10 @@ def _lieferant(e: dict) -> dict:
     if "kurs" in e:
         out["chf"] = [[cur.money(n, "CHF"), cur.money(t, "CHF")]
                       for n, t in money.chf_rows(rows, Decimal(e["kurs"]))]
+    taken = [(r, n) for r, (n, _) in zip(rows, money.chf_rows(rows, Decimal(e["kurs"]) if "kurs" in e else None))
+             if r["code"] == money.ACQUISITION]
+    if taken:
+        out["bezugsteuer"] = cur.money(money.acquisition_tax(taken[0][1], Decimal(taken[0][0]["rate"])), "CHF")
     if "zahlung_chf" in e:
         rate = money.bank_rate(Decimal(e["zahlung_chf"]), Decimal(e["zahlung"]))
         paid = money.allocate(Decimal(e["zahlung"]), {r["code"]: Decimal(r["gross"]) for r in rows}, code, day,
@@ -416,12 +420,39 @@ def _lieferant(e: dict) -> dict:
     return out
 
 
+def _einfuhr(e: dict) -> dict:
+    """E6-2, L12: die Einfuhr (eine Zeile ``import``) und die Rechnung des Spediteurs am selben Beleg."""
+    from datetime import date
+    day = date(2027, 3, 10)
+    try:
+        imp = money.import_rows(Decimal(e["einfuhrsteuer"]) if e.get("einfuhrsteuer") else None, day)
+    except Invalid as err:
+        return {"halt": err.field}
+    spediteur = _lieferant({**e, "land": "CH"})
+    if spediteur["halt"]:
+        return spediteur
+    offen = Decimal(spediteur["offen"]) + Decimal(imp[0]["gross"])
+    vorsteuer = sum((Decimal(t) for _, _, t in spediteur["zeilen"]), Decimal(0)) + Decimal(imp[0]["tax"])
+    return {"halt": None, "einfuhr": [[r["code"], r["net"], r["tax"]] for r in imp],
+            "offen": cur.money(offen, "CHF"), "vorsteuer": cur.money(vorsteuer, "CHF")}
+
+
+def _einstand(e: dict) -> dict:
+    """E6-2, L14: der Einstand je Ware in Franken – Netto × Kurs plus Anteil Bezugskosten nach Wert."""
+    goods = [money.to_chf(money.line_net(Decimal(w.get("menge", "1")), Decimal(w["preis"]), w.get("waehrung", "CHF")),
+                          Decimal(w["kurs"]) if "kurs" in w else None) for w in e["waren"]]
+    costs = sum((money.to_chf(Decimal(c), None) for c in e.get("bezugskosten", [])), Decimal(0))
+    values = money.landed(goods, costs)
+    return {"einstand": [cur.money(v, "CHF") for v in values], "summe": cur.money(sum(values, Decimal(0)), "CHF"),
+            "hinweis": money.LANDED_WITHOUT_GOODS if costs and not goods else None}
+
+
 def rechne(fall: dict) -> dict:
     """Ein Fall der Tabelle → das Ergebnis, in der Form von ``fall["soll"]``."""
     neu = {"rechnung": _rechnung, "entgeltsminderung": _entgeltsminderung, "saldo": _saldo,
            "gutschrift": _gutschrift, "gutschrift_position": _gutschrift_position, "storno": _storno,
            "mahnung": _mahnung, "ort_der_leistung": _ort, "kurs": _kurs, "zoll": _zoll,
-           "lieferant": _lieferant}
+           "lieferant": _lieferant, "einfuhr": _einfuhr, "einstand": _einstand}
     if fall["art"] in neu:
         return neu[fall["art"]](fall["eingabe"])
     return alt.rechne(fall)

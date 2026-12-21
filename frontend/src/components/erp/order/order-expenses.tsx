@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Banknote, FilePlus2, ReceiptText, Undo2, XCircle } from 'lucide-react';
+import { Banknote, FilePlus2, Landmark, ReceiptText, Undo2, XCircle } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAction } from '@/lib/use-action';
 import { day, today } from '@/lib/when';
@@ -18,10 +18,11 @@ import { ObjId } from '@/components/erp/obj-id';
 import { Amount, LedgerRow } from '@/components/erp/ui/ledger';
 import { DayField, Field } from '@/components/form/field';
 import { BillSheet, type BillPlace } from './bill-sheet';
+import { IMPORT_ART, ImportSheet, LandedTable } from './import-sheet';
 import { BackButton } from './order-offer';
 import { HAND_METHODS, HOME, chfInfo, refusalOf, type Refusal } from './order-payments';
 import { Row } from './order-timeline';
-import type { ExpenseVoucher, MoneyEvent, OpenBillDoc, Order, OrderMoney as Money } from '@/types';
+import type { ExpenseVoucher, MoneyEvent, OpenBillDoc, OpenImportDoc, Order, OrderMoney as Money } from '@/types';
 
 /**
  * ►►► **Geld geht hinaus – der Teil «Ausgaben»** (E6-1, Bau-Soll e5b-e6 §4.7). ◄◄◄ Am Auftrag unter den
@@ -29,7 +30,9 @@ import type { ExpenseVoucher, MoneyEvent, OpenBillDoc, Order, OrderMoney as Mone
  * hier auf das Buchen warten (mit «Buchen»; das Zeichen der Aufgaben «buchen» und «bezahlen» trägt der ganze Teil,
  * `TodoAt` beim Aufrufer), darunter je Lieferant eine Zeile – Name,
  * offen, Etikett offen · fällig · bezahlt –, aufklappbar zu seinen Rechnungen, Zahlungen und Handlungen. Der Knopf
- * «Lieferantenrechnung buchen» ist leise: ohne wartendes Papier legt er es zuerst ab (Entwurf). Rot nie.
+ * «Lieferantenrechnung buchen» ist leise: ohne wartendes Papier legt er es zuerst ab (Entwurf). Rot nie. E6-2: die
+ * Veranlagungsverfügungen, die warten, stehen ebenso da (mit «Buchen» → `ImportSheet`), daneben der leise Knopf
+ * «Einfuhr buchen»; am Auftrag darunter der Einstand je Ware (`LandedTable`).
  */
 
 /** Die Stelle der Aufgaben «buchen» und «bezahlen» (`services/expenses.PART`). */
@@ -47,18 +50,21 @@ export function expenseBadge(state: string): StatusCfg | null {
 }
 
 /** **Der Teil «Ausgaben» an einem Ort** – wartende Papiere, Lieferanten, der leise Knopf. */
-export function ExpensePlace({ place, vouchers, documents, mayBook, quiet }: {
-  place: BillPlace; vouchers: ExpenseVoucher[]; documents: OpenBillDoc[]; mayBook: boolean;
+export function ExpensePlace({ place, vouchers, documents, imports = [], mayBook, quiet }: {
+  place: BillPlace; vouchers: ExpenseVoucher[]; documents: OpenBillDoc[]; imports?: OpenImportDoc[];
+  mayBook: boolean;
   /** Stehen die Lieferanten schon anderswo (je Kostenart), sagt der leere Teil nichts. */
   quiet?: boolean;
 }) {
   const [booking, setBooking] = useState<OpenBillDoc | null>(null);
-  const [filing, setFiling] = useState(false);
+  const [importing, setImporting] = useState<OpenImportDoc | null>(null);
+  const [filing, setFiling] = useState<string | null>(null);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      {documents.length > 0 && (
+      {documents.length + imports.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column' }}>
           {documents.map((d) => <WaitingDoc key={d.object_id} doc={d} may={mayBook} onBook={() => setBooking(d)} />)}
+          {imports.map((d) => <WaitingImport key={d.object_id} doc={d} may={mayBook} onBook={() => setImporting(d)} />)}
         </div>
       )}
       {vouchers.length > 0 && (
@@ -68,18 +74,23 @@ export function ExpensePlace({ place, vouchers, documents, mayBook, quiet }: {
       )}
       {!quiet && !vouchers.length && !documents.length && <Quiet>Noch keine Lieferantenrechnung.</Quiet>}
       {mayBook && (
-        <div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button type="button" className="erp-actbtn erp-actbtn-neutral"
             data-tip="Aus dem abgelegten Papier – liegt es noch nicht ab, zuerst ablegen"
-            onClick={() => (documents.length ? setBooking(documents[0]) : setFiling(true))}>
+            onClick={() => (documents.length ? setBooking(documents[0]) : setFiling('Lieferantenrechnung'))}>
             <ReceiptText size={14} /> Lieferantenrechnung buchen</button>
+          <button type="button" className="erp-actbtn erp-actbtn-neutral"
+            data-tip="Die Einfuhrsteuer aus der Veranlagungsverfügung – liegt sie noch nicht ab, zuerst ablegen"
+            onClick={() => (imports.length ? setImporting(imports[0]) : setFiling(IMPORT_ART))}>
+            <Landmark size={14} /> Einfuhr buchen</button>
         </div>
       )}
       {filing && (
-        <DraftSheet seed={{ art: 'Lieferantenrechnung', refs: [{ object_id: place.objectId, label: place.label }] }}
-          onCancel={() => setFiling(false)} onFiled={() => setFiling(false)} />
+        <DraftSheet seed={{ art: filing, refs: [{ object_id: place.objectId, label: place.label }] }}
+          onCancel={() => setFiling(null)} onFiled={() => setFiling(null)} />
       )}
       {booking && <BillSheet place={place} doc={booking} onClose={() => setBooking(null)} />}
+      {importing && <ImportSheet place={place} doc={importing} onClose={() => setImporting(null)} />}
     </div>
   );
 }
@@ -96,7 +107,9 @@ export function OrderExpenses({ order, money }: { order: Order; money: Money }) 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <span className="ix-micro is-quiet">Ausgaben</span>
         <ExpensePlace place={{ objectId: order.object_id, label: joined([`Auftrag ${order.object_id}`, order.title]),
-          order: true }} vouchers={x.vouchers ?? []} documents={x.documents ?? []} mayBook={!!x.may_book} />
+          order: true }} vouchers={x.vouchers ?? []} documents={x.documents ?? []} imports={x.imports ?? []}
+          mayBook={!!x.may_book} />
+        {x.landed && <LandedTable landed={x.landed} />}
       </div>
     </TodoAt>
   );
@@ -123,6 +136,27 @@ function WaitingDoc({ doc, may, onBook }: { doc: OpenBillDoc; may: boolean; onBo
   );
 }
 
+/** Eine Veranlagungsverfügung, die auf das Buchen wartet – Nummer, Datum und Einfuhrsteuer, wie gelesen. */
+function WaitingImport({ doc, may, onBook }: { doc: OpenImportDoc; may: boolean; onBook: () => void }) {
+  const r = doc.read;
+  return (
+    <div style={{ padding: '8px 0', borderBottom: '1px solid var(--border-1)', display: 'flex', gap: 12,
+                  alignItems: 'center', flexWrap: 'wrap' }}>
+      <div style={{ flex: '1 1 240px', minWidth: 0 }}>
+        <LedgerRow
+          ident={<span style={{ display: 'inline-flex', gap: 6, alignItems: 'baseline', minWidth: 0 }}>
+            <Landmark size={13} style={{ color: 'var(--fg-3)', flex: 'none', alignSelf: 'center' }} />
+            <span style={{ color: 'var(--fg-1)', fontWeight: 600 }}>Einfuhr nicht gebucht</span>
+            <DocLink objectId={doc.object_id} label={doc.name} />
+          </span>}
+          meta={joined([r.reference ? `Nr. ${r.reference}` : null, r.date ? `vom ${day(r.date)}` : null])}
+          amount={r.import_tax ? <Amount value={r.import_tax} currency={HOME} /> : null} />
+      </div>
+      {may && <button type="button" className="erp-actbtn" style={{ height: 30 }} onClick={onBook}>Buchen</button>}
+    </div>
+  );
+}
+
 /** **Ein Lieferant** – Kopf wie eine Zeile der Zeitlinie, aufklappbar. */
 function VoucherRow({ v }: { v: ExpenseVoucher }) {
   return (
@@ -140,18 +174,18 @@ type Open = 'pay' | 'off' | null;
 function VoucherBody({ v }: { v: ExpenseVoucher }) {
   const [open, setOpen] = useState<Open>(null);
   const keep = useAction('Nicht gebucht.');
-  const moves = v.events.filter((e) => e.kind !== 'supplier_invoice' && e.reverses == null);
+  const moves = v.events.filter((e) => !['supplier_invoice', 'import'].includes(e.kind) && e.reverses == null);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ display: 'flex', flexDirection: 'column' }}>
         {v.bills.map((b) => (
           <LedgerRow key={b.id}
             ident={<span style={{ display: 'inline-flex', gap: 6, alignItems: 'baseline' }}>
-              Rechnung {b.number}
+              {b.kind === 'import' ? 'Einfuhr' : 'Rechnung'} {b.number}
               {b.document_object_id != null && <ObjId value={b.document_object_id} mono={false} />}
             </span>}
             meta={joined([`Journal ${b.journal_no}`, b.due_on ? `fällig ${day(b.due_on)}` : null,
-              b.reason, b.rate_line])}
+              b.reason, b.rate_line, b.acquisition])}
             date={day(b.doc_date)} amount={<Amount value={b.gross} currency={v.currency} />} />
         ))}
         {moves.map((e) => <MoveRow key={e.id} v={v} e={e} />)}

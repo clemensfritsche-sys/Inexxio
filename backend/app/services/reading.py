@@ -93,7 +93,9 @@ def _prompt(reqs: list[Requirement], arts: list[str], hint: Optional[str] = None
              "Nummern, Lose).",
              "- facts: die wichtigsten Angaben (höchstens 30) als Bezeichnung und Wert. Ist es die Rechnung eines "
              "Lieferanten an uns (art «Lieferantenrechnung»), nimm dazu genau diese Bezeichnungen, soweit sie auf "
-             "dem Blatt stehen – " + "; ".join(f"«{f}»: {_help(f)}" for f in BILL_FIELDS) + ".",
+             "dem Blatt stehen – " + "; ".join(f"«{f}»: {_help(f)}" for f in BILL_FIELDS) + ". Ist es eine "
+             "Veranlagungsverfügung der Einfuhr an uns als Importeurin (art «Veranlagungsverfügung Einfuhr»), "
+             "nimm diese Bezeichnungen – " + "; ".join(f"«{f}»: {_help(f)}" for f in IMPORT_FIELDS) + ".",
              "- requirement und values: Passt das Dokument zu einer dieser offenen Anforderungen, "
              "gib ihre Nummer an und lies jedes ihrer Felder ab, wie es dort beschrieben ist (label "
              "= der Name des Feldes). Sonst null und leere values."]
@@ -173,8 +175,14 @@ FIELD_KEYS.update({"Währung": "currency", "IBAN": "iban", "Netto 8.1 %": "net_n
                    "Netto 2.6 %": "net_reduced", "MWST 2.6 %": "tax_reduced", "Netto 3.8 %": "net_lodging",
                    "MWST 3.8 %": "tax_lodging", "ohne MWST": "net_none"})
 
+#: ►► **Die Felder einer Veranlagungsverfügung Einfuhr** (E6-2, §4.7) – Nummer, Datum und die Einfuhrsteuer
+#: (der Betrag «Mehrwertsteuer» der Verfügung); in der Form des Dialogs «Einfuhr buchen» (``import_read``). ◄◄
+IMPORT_FIELDS: tuple[str, ...] = ("Nummer der Veranlagungsverfügung", "Datum der Veranlagungsverfügung",
+                                  "Einfuhrsteuer")
+FIELD_KEYS.update({"Datum der Veranlagungsverfügung": "date", "Einfuhrsteuer": "import_tax"})
+
 _KIND_OF = {"billed_on": "day", "due_on": "day", "date": "day", "from": "day", "to": "day",
-            "amount": "amount", "party_uid": "uid", "currency": "currency", "iban": "iban",
+            "amount": "amount", "import_tax": "amount", "party_uid": "uid", "currency": "currency", "iban": "iban",
             **{f"{side}_{code}": "amount" for side in ("net", "tax") for code in ("normal", "reduced", "lodging", "none")}}
 
 
@@ -182,6 +190,12 @@ def bill_read(facts: dict) -> dict[str, str]:
     """►► **Was von einer Lieferantenrechnung gelesen ist** – aus den Angaben des Dokuments (``facts``) die Felder
     ``BILL_FIELDS``, je durch ihren Leser (``clean``); was er nicht versteht, fehlt. ◄◄"""
     return clean({k: str(v) for k, v in (facts or {}).items() if k in BILL_FIELDS})
+
+
+def import_read(facts: dict) -> dict[str, str]:
+    """►► **Was von einer Veranlagungsverfügung Einfuhr gelesen ist** – ``IMPORT_FIELDS`` durch ihre Leser
+    (``reference`` · ``date`` · ``import_tax``); was der Leser nicht versteht, fehlt. ◄◄"""
+    return clean({k: str(v) for k, v in (facts or {}).items() if k in IMPORT_FIELDS})
 
 
 def _help(label: str) -> str:

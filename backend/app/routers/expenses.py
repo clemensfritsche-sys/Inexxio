@@ -1,4 +1,4 @@
-"""Geld geht hinaus (Neubau E6-1) – die Lieferantenrechnung am Auftrag und an der Gesellschaft, die Ausgaben je
+"""Geld geht hinaus (Neubau E6-1, E6-2) – die Lieferantenrechnung und die Einfuhr am Auftrag und an der Gesellschaft, die Ausgaben je
 Kostenart, offene Lieferantenrechnungen und Zahlung, Ausbuchung und Gegenbuchung an einem Ausgabe-Beleg
 (``services/expenses`` · ``payments``).
 
@@ -13,8 +13,8 @@ from ..core import clock
 from ..core.auth import require_employee
 from ..core.database import DB
 from ..models import UserProfile
-from ..schemas.expenses import (BillIn, BillPreviewOut, CompanyBillIn, CompanyExpensesOut, ExpenseVoucherOut,
-                                OutReverseIn, PayablesOut)
+from ..schemas.expenses import (BillIn, BillPreviewOut, CompanyBillIn, CompanyExpensesOut, CompanyImportIn,
+                                ExpenseVoucherOut, ImportIn, OutReverseIn, PayablesOut)
 from ..schemas.money import KeepIn, MoneyOut, PaymentIn, WriteOffIn
 from ..services import expenses, money, payments
 
@@ -50,6 +50,22 @@ def company_bill_book(object_id: int, data: CompanyBillIn, db: Session = DB,
                       user: UserProfile = Depends(require_employee)):
     """Eine Lieferantenrechnung an einer eigenen Gesellschaft buchen – Kosten ohne Auftrag, mit Kostenart."""
     expenses.book(db, user, object_id, data, at_order=False)
+    return expenses.company_view(db, object_id, user)
+
+
+@router.post("/orders/{object_id}/money/imports", response_model=MoneyOut)
+def order_import_book(object_id: int, data: ImportIn, db: Session = DB,
+                      user: UserProfile = Depends(require_employee)):
+    """Eine Einfuhr am Auftrag buchen – aus der Veranlagungsverfügung: die Einfuhrsteuer in Franken, belastet vom Spediteur oder vom BAZG; das Dokument ist danach eingefroren."""
+    expenses.book_import(db, user, object_id, data, at_order=True)
+    return money.view(db, object_id, user)
+
+
+@router.post("/companies/{object_id}/money/imports", response_model=CompanyExpensesOut)
+def company_import_book(object_id: int, data: CompanyImportIn, db: Session = DB,
+                        user: UserProfile = Depends(require_employee)):
+    """Eine Einfuhr an einer eigenen Gesellschaft buchen – ohne Auftrag, mit Kostenart; aus der Veranlagungsverfügung."""
+    expenses.book_import(db, user, object_id, data, at_order=False)
     return expenses.company_view(db, object_id, user)
 
 

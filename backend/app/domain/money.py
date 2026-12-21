@@ -33,6 +33,10 @@ sie als Argument.
   lodging, none – ``purchase_choices`` nach dem Sitz des Lieferanten, ``purchase_code_problem`` ↔
   ``assert_purchase_code``), die Positionsarten ``BILL_KINDS`` (Ware · Kosten, ``bill_line_problem`` ↔
   ``assert_bill_line``) und die Zeilen je Satz **wie gedruckt** (``bill_rows``, Hinweis ``printed_tax_hint``).
+* **E6-2 «Einfuhr, Bezugsteuer, Einstand»** (unten): die Einfuhr ``import_rows`` (eine Zeile ``import``, Netto 0,
+  ``import_problem``), die Bezugsteuer abgeleitet ``acquisition_tax`` (gespeichert 0, ``UNTAXED``), wie viel eines
+  Bruttos Steuer ist ``held_tax`` (Zahlung und Ausbuchung je Code), die Bezugskosten ``LANDED`` und der Einstand je
+  Ware ``landed`` (nach Wert, Rest an die grösste).
 * **E3 «Geld kommt herein»**: ``balance`` – Saldo und Zustand aus den Ereignissen (``Entry``,
   Vorzeichen ``SIGN``, Toleranz 0.05), EINE Funktion; ``allocate`` – einen Betrag (brutto) anteilig
   auf die Steuercodes verteilen, Steuer aus dem Brutto heraus (``tax_in``), auf den Rappen genau
@@ -538,16 +542,20 @@ CREDIT, REFUND = "credit", "refund"
 #: E6-1: die Rechnung eines Lieferanten an uns (``money_events.kind``) – sie fordert wie eine Rechnung, nur
 #: schulden **wir** (am Beleg ``out``); eine Gutschrift des Lieferanten ist dieselbe Art mit Minus.
 SUPPLIER_INVOICE = "supplier_invoice"
-#: ►► **Was fordert** – jede Rechnungsart unseres Verkaufs und die Lieferantenrechnung (E6-1). Am Beleg ``in``
-#: schuldet uns die Partei, am Beleg ``out`` schulden wir; der Saldo rechnet in beiden gleich (``balance``). ◄◄
-CLAIM_KINDS: tuple[str, ...] = (*INVOICE_KINDS, SUPPLIER_INVOICE)
+#: E6-2: die **Einfuhr** – die Einfuhrsteuer aus der Veranlagungsverfügung, belastet vom Spediteur oder vom BAZG
+#: (``money_events.kind``); eine Zeile mit dem Code ``import`` (derselbe Schlüssel), Netto 0, Steuer = Betrag.
+IMPORT = "import"
+#: ►► **Was fordert** – jede Rechnungsart unseres Verkaufs, die Lieferantenrechnung (E6-1) und die Einfuhr (E6-2).
+#: Am Beleg ``in`` schuldet uns die Partei, am Beleg ``out`` schulden wir; der Saldo rechnet in beiden gleich
+#: (``balance``). ◄◄
+CLAIM_KINDS: tuple[str, ...] = (*INVOICE_KINDS, SUPPLIER_INVOICE, IMPORT)
 
 #: ►► **Wie ein Geldereignis den Saldo bewegt** (+ schuldet uns mehr, − weniger). ◄◄ Eine Gegenbuchung
 #: trägt die Zeilen ihres Originals mit umgekehrtem Vorzeichen und zählt mit dem Vorzeichen des
 #: Originals – so hebt sie es genau auf. Eine Gutschrift mindert wie eine Zahlung (Zeilen positiv), eine
 #: Rückzahlung erhöht wie eine Rechnung (E5a, G8 · Z1).
 SIGN: dict[str, int] = {INVOICE: 1, DEPOSIT: 1, PARTIAL: 1, FEE: 1, OVERPAYMENT: 1, REFUND: 1,
-                        PAYMENT: -1, WRITEOFF: -1, CREDIT: -1, SUPPLIER_INVOICE: 1}
+                        PAYMENT: -1, WRITEOFF: -1, CREDIT: -1, SUPPLIER_INVOICE: 1, IMPORT: 1}
 
 #: ►► **Was mit Minus dasteht** (Zeitlinie am Auftrag): eine Gutschrift mindert die Forderung, eine
 #: Rückzahlung geht hinaus. ◄◄ Nur die Anzeige – der Saldo rechnet mit ``SIGN``.
@@ -563,7 +571,7 @@ EVENT_WORDS: dict[str, str] = {INVOICE: "Rechnung", DEPOSIT: "Anzahlungsrechnung
                                PAYMENT: "Zahlung", WRITEOFF: "Ausbuchung",
                                OVERPAYMENT: "Überzahlung behalten", OFFSET: "Gegenbuchung",
                                CREDIT: "Gutschrift", REFUND: "Rückzahlung",
-                               SUPPLIER_INVOICE: "Lieferantenrechnung"}
+                               SUPPLIER_INVOICE: "Lieferantenrechnung", IMPORT: "Einfuhr"}
 
 #: ►► **Der Weg einer Zahlung** (``money_events.method``). ◄◄ ``online`` bucht nur der Zahlungsdienst.
 ONLINE = "online"
@@ -677,8 +685,9 @@ def allocate(amount: Decimal, weights: dict[str, Decimal], currency: str, day: d
              rates: Optional[dict[str, Decimal]] = None) -> list[dict[str, str]]:
     """►►► **Einen Betrag (brutto) auf die Steuercodes verteilen** – anteilig nach den Brutto-Beträgen
     je Code (``weights``), je Code auf die kleinste Einheit gerundet; **die Differenz geht an den
-    grössten Code**, Σ stimmt genau. Steuer je Code aus dem Brutto heraus (``tax_in``), der Satz aus
-    ``rates`` (eingefroren an der Rechnung) oder am Tag ``day`` (``rate_of``). ◄◄◄
+    grössten Code**, Σ stimmt genau. Steuer je Code aus dem Brutto heraus (``held_tax``: ``tax_in``; die
+    Bezugsteuer und «ohne MWST» haben keine, die Einfuhr ist ganz Steuer), der Satz aus ``rates`` (eingefroren
+    an der Rechnung) oder am Tag ``day`` (``rate_of``). ◄◄◄
 
     Zeilen wie ``split`` (``code, rate, word, note, net, tax``) plus ``gross``, höchster Satz zuerst."""
     amount = cur.round_to(D(amount), currency)
@@ -697,9 +706,9 @@ def allocate(amount: Decimal, weights: dict[str, Decimal], currency: str, day: d
         if gross == 0:                       # ein Satz ohne Anteil bekommt keine Zeile
             continue
         rate = D(rates[code]) if rates and code in rates else rate_of(code, day)
-        tax = tax_in(gross, rate, currency)
+        tax = held_tax(code, gross, rate, currency)
         rows.append({"code": code, "rate": f"{rate:.2f}", "word": CODES[code].word if code in CODES
-                     else code, "note": CODES[code].note if code in CODES else None,
+                     else PURCHASE_CODES.get(code, code), "note": CODES[code].note if code in CODES else None,
                      "net": cur.money(gross - tax, currency), "tax": cur.money(tax, currency),
                      "gross": cur.money(gross, currency)})
     return sorted(rows, key=lambda r: (-D(r["rate"]), order.index(r["code"]) if r["code"] in order
@@ -1598,33 +1607,69 @@ def storno_lead(*, credits: int, fee: bool) -> str:
 # ---------------------------------------------------------------------------
 
 #: ►►► **Die Steuercodes des Einkaufs** – was auf dem Papier eines Lieferanten stehen kann (B31): die drei Sätze
-#: des Inlands und «Ohne MWST» (ein Lieferant unter der Umsatzgrenze, einer im Ausland). Wörter aus der
-#: Bibliothek (``voucher.VAT_RATES``). Ein Lieferant im Ausland stellt in E6-1 nur ``none`` – Einfuhr- und
-#: Bezugsteuer kommen mit E6-2. ◄◄◄
+#: des Inlands und «Ohne MWST» (ein Lieferant unter der Umsatzgrenze, Ware aus dem Ausland); seit E6-2 die
+#: **Bezugsteuer** (Dienstleistung aus dem Ausland, D13 – gespeichert mit Steuer 0, die Steuer ist abgeleitet:
+#: ``acquisition_tax``) und die **Einfuhrsteuer** (nur an der Einfuhr, D12 – Netto 0, die Zeile ist ganz Steuer).
+#: Wörter der Inlandsätze aus der Bibliothek (``voucher.VAT_RATES``). ◄◄◄
 NONE = vo.NONE_VAT
-PURCHASE_CODES: dict[str, str] = {v.key: v.label for v in vo.VAT_RATES if v.key in (*vo.DOMESTIC_VAT, NONE)}
+ACQUISITION = "acquisition"
+PURCHASE_CODES: dict[str, str] = {v.key: v.label for v in vo.VAT_RATES if v.key in (*vo.DOMESTIC_VAT, NONE)} | {
+    ACQUISITION: "Bezugsteuer", IMPORT: "Einfuhrsteuer"}
+#: Codes, deren Zeile keine Steuer trägt (gespeichert 0.00): «Ohne MWST» und die Bezugsteuer (sie schuldet nicht
+#: der Lieferant, sie ist abgeleitet – D13).
+UNTAXED: tuple[str, ...] = (NONE, ACQUISITION)
+#: Codes, deren Zeile ganz Steuer ist (Netto 0.00): die Einfuhrsteuer.
+TAX_ONLY: tuple[str, ...] = (IMPORT,)
+#: Der Satz der abgeleiteten Steuern (Bezugsteuer, Einfuhrsteuer): der Normalsatz am Tag (nur Auskunft).
+_NORMAL = "normal"
+
+
+def held_tax(code: str, gross: Decimal, rate: Decimal, currency: str) -> Decimal:
+    """►► **Wie viel eines Bruttos Steuer ist** – EINE Stelle für Zahlung, Ausbuchung und Überzahlung je Code:
+    ohne Steuer (``UNTAXED``) nichts, ganz Steuer (``TAX_ONLY``) alles, sonst aus dem Brutto heraus (``tax_in``). ◄◄"""
+    if code in UNTAXED:
+        return cur.round_to(D(0), currency)
+    if code in TAX_ONLY:
+        return cur.round_to(D(gross), currency)
+    return tax_in(gross, rate, currency)
+
+
+def acquisition_tax(net_chf: Decimal, rate: Decimal) -> Decimal:
+    """►►► **Die Bezugsteuer – abgeleitet, nie gespeichert** (L13, D13): Netto in Franken × Satz, kaufmännisch auf
+    den Rappen (Ziffer 383) – gleich hoch als Vorsteuer (Ziffer 405). ◄◄◄"""
+    return tax_on(D(net_chf), D(rate), HOME_CURRENCY)
+
 
 #: ►► **Was eine Position einer Lieferantenrechnung ist** (``voucher_lines.kind``): Ware (Material für den
-#: Auftrag) · Kosten (alles andere – Fremdarbeit, Miete, Versicherung …). An der Gesellschaft nur Kosten. ◄◄
+#: Auftrag) · Kosten (alles andere – Fremdarbeit, Miete, Versicherung …) · Bezugskosten (E6-2). An der
+#: Gesellschaft nur Kosten. ◄◄
 COST = "cost"
-BILL_KINDS: dict[str, str] = {GOODS: "Ware", COST: "Kosten"}
+#: E6-2: **Bezugskosten** – Fracht, Zoll, Transportversicherung; nur am Auftrag, sie gehen in den Einstand der Ware.
+LANDED = "landed"
+BILL_KINDS: dict[str, str] = {GOODS: "Ware", COST: "Kosten", LANDED: "Bezugskosten"}
 
 #: Ab wann eine gedruckte Steuer als «weicht ab» gilt (über der Toleranz, L9).
 PRINTED_TOLERANCE = TOLERANCE
 
 
 def purchase_rate(code: str, day: date) -> Decimal:
-    """►► **Der Satz eines Einkaufscodes am Tag** – «Ohne MWST» 0, sonst der Satz des Verkaufs (``rate_of``). ◄◄"""
+    """►► **Der Satz eines Einkaufscodes am Tag** – «Ohne MWST» 0, Bezug- und Einfuhrsteuer der Normalsatz (D12,
+    D13 – nur Auskunft, die Zeile trägt die Steuer nicht bzw. ganz), sonst der Satz des Verkaufs (``rate_of``). ◄◄"""
     if code == NONE:
         return D("0.00")
+    if code in (ACQUISITION, IMPORT):
+        return rate_of(_NORMAL, day)
     return rate_of(code, day)
 
 
 def purchase_choices(supplier_country: Optional[str], kind: str = COST) -> tuple[str, ...]:
-    """►► **Welche Codes an einer Position des Lieferanten wählbar sind** (L6) – entscheidet **sein** Sitz:
-    im Inland normal · reduced · lodging · none, im Ausland nur none (E6-1). ``kind`` (Ware · Kosten) zählt erst
-    mit E6-2 (Einfuhr, Bezugsteuer). ◄◄"""
-    return vo.purchase_vat_choices(supplier_country)
+    """►► **Welche Codes an einer Position des Lieferanten wählbar sind** (L6) – entscheidet **sein** Sitz und die
+    Art: im Inland normal · reduced · lodging · none; im Ausland Ware nur none (die Einfuhrsteuer kommt mit der
+    Veranlagungsverfügung), Kosten und Bezugskosten die Bezugsteuer oder none (eine steuerfreie Leistung, z. B.
+    die Fracht über die Grenze). Die Einfuhrsteuer ist nie wählbar – sie ist die Einfuhr (``import_rows``). ◄◄"""
+    if not vo.abroad(supplier_country):
+        return vo.purchase_vat_choices(supplier_country)
+    return (NONE,) if kind == GOODS else (ACQUISITION, NONE)
 
 
 def purchase_code_problem(code: Any, choices: Iterable[str]) -> Optional[str]:
@@ -1632,10 +1677,17 @@ def purchase_code_problem(code: Any, choices: Iterable[str]) -> Optional[str]:
     allowed = tuple(choices)
     if code not in PURCHASE_CODES:
         return f"«{code}» ist kein Steuercode einer Lieferantenrechnung. Möglich: {either(PURCHASE_CODES)}."
-    if code not in allowed:
-        return (f"«{PURCHASE_CODES[code]}» steht auf der Rechnung dieses Lieferanten nicht – ein Lieferant im "
-                f"Ausland stellt keine Schweizer MWST (möglich: {either([PURCHASE_CODES[c] for c in allowed])}).")
-    return None
+    if code in allowed:
+        return None
+    possible = either([PURCHASE_CODES[c] for c in allowed])
+    if code == IMPORT:
+        return (f"Die Einfuhrsteuer bucht «Einfuhr buchen» aus der Veranlagungsverfügung – nie als Position "
+                f"(möglich: {possible}).")
+    if code == ACQUISITION:
+        return (f"Bezugsteuer gilt für eine Leistung eines Lieferanten im Ausland – nicht für Ware (sie kommt über "
+                f"die Einfuhr) und nicht im Inland (möglich: {possible}).")
+    return (f"«{PURCHASE_CODES[code]}» steht auf der Rechnung dieses Lieferanten nicht – ein Lieferant im "
+            f"Ausland stellt keine Schweizer MWST (möglich: {possible}).")
 
 
 def assert_purchase_code(code: Any, choices: Iterable[str], field: str = "tax_code") -> str:
@@ -1646,16 +1698,18 @@ def assert_purchase_code(code: Any, choices: Iterable[str], field: str = "tax_co
     return str(code)
 
 
-def bill_line_problem(line: dict[str, Any], *, at_order: bool, choices: Iterable[str]
+def bill_line_problem(line: dict[str, Any], *, at_order: bool, supplier_country: Optional[str]
                       ) -> Optional[tuple[str, str]]:
     """►► **Was an einer Position einer Lieferantenrechnung nicht passt** – (Feld, Satz) oder ``None`` (L7): Art
-    Ware oder Kosten (an der Gesellschaft nur Kosten), ein Text, Menge ≠ 0, eine Einheit der Liste, ein Code des
-    Einkaufs. Der Preis netto darf negativ sein (Rabatt, Gutschrift des Lieferanten). ◄◄"""
+    Ware, Kosten oder Bezugskosten (an der Gesellschaft nur Kosten), ein Text, Menge ≠ 0, eine Einheit der Liste,
+    ein Code des Einkaufs, wählbar nach Sitz des Lieferanten und Art (``purchase_choices``). Der Preis netto darf
+    negativ sein (Rabatt, Gutschrift des Lieferanten). ◄◄"""
     kind = line.get("kind")
     if kind not in BILL_KINDS:
         return "kind", f"«{kind}» ist keine Art einer Position. Möglich: {either(BILL_KINDS.values())}."
     if not at_order and kind != COST:
-        return "kind", "An der Gesellschaft ist jede Position «Kosten» – Ware gehört an einen Auftrag."
+        return "kind", ("An der Gesellschaft ist jede Position «Kosten» – Ware und Bezugskosten gehören an einen "
+                        "Auftrag.")
     if not str(line.get("text") or "").strip():
         return "text", "Was ist es? Eine Position braucht ihren Text, wie auf der Rechnung."
     if D(str(line.get("quantity"))) == 0:
@@ -1663,15 +1717,16 @@ def bill_line_problem(line: dict[str, Any], *, at_order: bool, choices: Iterable
     why = unit_problem(line.get("unit"))
     if why:
         return "unit", why
-    why = purchase_code_problem(line.get("tax_code"), choices)
+    why = purchase_code_problem(line.get("tax_code"), purchase_choices(supplier_country, kind))
     if why:
         return "tax_code", why
     return None
 
 
-def assert_bill_line(line: dict[str, Any], *, at_order: bool, choices: Iterable[str], at: str = "") -> None:
+def assert_bill_line(line: dict[str, Any], *, at_order: bool, supplier_country: Optional[str],
+                     at: str = "") -> None:
     """Dieselbe Regel als Tor – am Feld ``<at><Feld>`` (``lines.0.tax_code``)."""
-    found = bill_line_problem(line, at_order=at_order, choices=choices)
+    found = bill_line_problem(line, at_order=at_order, supplier_country=supplier_country)
     if found:
         raise Invalid(found[1], field=f"{at}{found[0]}")
 
@@ -1691,8 +1746,8 @@ def bill_rows(lines: list[dict[str, Any]], taxes: list[dict[str, Any]], currency
     """►►► **Die Zeilen je Satz einer Lieferantenrechnung – wie gedruckt** (L8, L9). ◄◄◄
 
     Netto je Code = Σ Menge × Preis der Positionen; die Steuer je Code ist die gedruckte (``taxes``: ``code``,
-    ``tax``), sonst gerechnet (``tax_on``). «Ohne MWST» hat keine Steuer (sonst abgewiesen am Feld
-    ``taxes.<i>.tax``); eine Steuer zu einem Code ohne Position am Feld ``taxes.<i>.code``. Zurück die Zeilen
+    ``tax``), sonst gerechnet (``tax_on``). «Ohne MWST» und die Bezugsteuer haben keine Steuer (sonst abgewiesen
+    am Feld ``taxes.<i>.tax``; die Bezugsteuer trägt den Normalsatz als Auskunft, ``acquisition_tax``); eine Steuer zu einem Code ohne Position am Feld ``taxes.<i>.code``. Zurück die Zeilen
     wie ``split`` (Text) und die Hinweise (``printed_tax_hint``)."""
     nets: dict[str, Decimal] = {}
     for ln in lines:
@@ -1708,6 +1763,9 @@ def bill_rows(lines: list[dict[str, Any]], taxes: list[dict[str, Any]], currency
                           field=f"taxes.{i}.code")
         if code == NONE and tax != 0:
             raise Invalid("Ohne MWST hat keine Steuer – sonst ist es ein anderer Satz.", field=f"taxes.{i}.tax")
+        if code == ACQUISITION and tax != 0:
+            raise Invalid("Die Bezugsteuer steht nicht auf der Rechnung – das ERP leitet sie ab (Netto in Franken × "
+                          "Satz); hier nur 0.", field=f"taxes.{i}.tax")
         if tax != cur.round_to(tax, currency):
             raise Invalid(f"«{tax}» hat mehr Nachkommastellen, als {currency} kennt.", field=f"taxes.{i}.tax")
         printed[code] = tax
@@ -1715,7 +1773,7 @@ def bill_rows(lines: list[dict[str, Any]], taxes: list[dict[str, Any]], currency
     order = list(PURCHASE_CODES)
     for code, net in sorted(nets.items(), key=lambda x: order.index(x[0])):
         rate = purchase_rate(code, day)
-        computed = tax_on(net, rate, currency)
+        computed = D(0) if code in UNTAXED else tax_on(net, rate, currency)
         tax = printed.get(code, computed)
         if net == 0 and tax == 0:
             continue
@@ -1748,3 +1806,67 @@ def expense_state(*, gross: Decimal, open_: Decimal, due_on: Optional[date], tod
     if due_on is not None and today > due_on:
         return "due"
     return "open"
+
+
+# ---------------------------------------------------------------------------
+# E6-2 «Einfuhr, Bezugsteuer, Einstand» (Bau-Soll ``e5b-e6-ausland-ausgaben.md`` §4, L12–L14, D12–D14)
+# ---------------------------------------------------------------------------
+
+def import_problem(tax: Optional[Decimal]) -> Optional[str]:
+    """►► **Warum das keine Einfuhrsteuer ist** – oder ``None`` (L12): ein Betrag in Franken über 0, auf den Rappen,
+    wie auf der Veranlagungsverfügung. ◄◄"""
+    if tax is None:
+        return "Die Einfuhrsteuer fehlt – der Betrag «Mehrwertsteuer» auf der Veranlagungsverfügung, in Franken."
+    if D(tax) <= 0:
+        return "Die Einfuhrsteuer ist grösser als 0 – eine Verfügung ohne Steuer bucht man nicht."
+    if D(tax) != cur.round_to(D(tax), HOME_CURRENCY):
+        return f"«{tax}» hat mehr als zwei Nachkommastellen – die Verfügung nennt Franken und Rappen."
+    return None
+
+
+def assert_import(tax: Optional[Decimal]) -> Decimal:
+    """Dieselbe Regel als Tor, am Feld ``tax``."""
+    why = import_problem(tax)
+    if why:
+        raise Invalid(why, field="tax")
+    return D(tax)
+
+
+def import_rows(tax: Decimal, day: date) -> list[dict[str, str]]:
+    """►►► **Die eine Zeile der Einfuhr** (D12): Code ``import``, Netto 0.00, Steuer = Betrag der Verfügung, Satz =
+    Normalsatz am Tag (nur Auskunft – die Bemessungsgrundlage steht auf dem Dokument). Immer in Franken. ◄◄◄"""
+    amount = cur.money(assert_import(tax), HOME_CURRENCY)
+    return [{"code": IMPORT, "rate": f"{purchase_rate(IMPORT, day):.2f}", "word": PURCHASE_CODES[IMPORT],
+             "note": None, "net": "0.00", "tax": amount, "gross": amount}]
+
+
+#: Was eine Einstand-Zeile ohne Ware sagt (L14).
+LANDED_WITHOUT_GOODS = "Bezugskosten ohne Ware – sie gehen in keinen Einstand."
+
+
+def landed(goods: list[Decimal], costs: Decimal) -> list[Decimal]:
+    """►►► **Der Einstand je Ware in Franken – rein** (L14, D14): je Ware ihr Netto in Franken plus ihr Anteil an den
+    Bezugskosten (``costs``, Netto in Franken), verteilt **nach Wert**, auf den Rappen gerundet; der Rest geht an
+    die grösste Ware, bei Gleichstand an die erste – Σ Einstand = Σ Ware + Bezugskosten, kein Rappen geht verloren
+    (I37). Eine Ware mit Wert ≤ 0 (Rabatt) trägt keinen Anteil; hat keine Ware einen Wert, trägt die erste alles.
+    Ohne Ware: leer. ◄◄◄"""
+    if not goods:
+        return []
+    values = [D(g) for g in goods]
+    weights = [max(v, D(0)) for v in values]
+    total = sum(weights, D(0))
+    costs = D(costs)
+    if total == 0:
+        shares = [costs if i == 0 else D(0) for i in range(len(values))]
+    else:
+        shares = [cur.round_to(costs * w / total, HOME_CURRENCY) for w in weights]
+        top = max(range(len(weights)), key=lambda i: (weights[i], -i))
+        shares[top] += costs - sum(shares, D(0))
+    return [cur.round_to(v + s, HOME_CURRENCY) for v, s in zip(values, shares)]
+
+
+def acquisition_words(net_chf: Decimal, rate: Decimal) -> str:
+    """►► **Die Bezugsteuer als Satz** (Abnahme E6-2): «Bezugsteuer 8.1 % CHF 178.20, gleich hoch als Vorsteuer» –
+    abgeleitet aus dem Netto in Franken (``acquisition_tax``). ◄◄"""
+    return (f"Bezugsteuer {D(rate):.1f} % {HOME_CURRENCY} {cur.shown(acquisition_tax(net_chf, rate), HOME_CURRENCY)}, "
+            f"gleich hoch als Vorsteuer")

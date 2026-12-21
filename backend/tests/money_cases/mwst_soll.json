@@ -1215,6 +1215,86 @@
       "recht": "Entgeltsminderung mindert die Vorsteuer (MWSTG Art. 41) – Bau-Soll e5b-e6 §4 (E6-1) L15",
       "eingabe": {"land": "CH", "positionen": [{"menge": "1", "preis": "1000.00", "satz": "normal"}], "bezahlt": "1059.38"},
       "soll": {"halt": null, "zeilen": [["normal", "1000.00", "81.00"]], "hinweise": [], "offen": "1081.00", "ausbuchung": [["normal", "20.00", "1.62"]]}
+    },
+    {
+      "id": "einfuhr_hubwerk",
+      "titel": "Hubwerk aus DE: Verfügung mit Einfuhrsteuer 82.42, Spediteur Fracht 120.00 + 9.72 MWST",
+      "art": "einfuhr",
+      "recht": "Einfuhrsteuer als Vorsteuer nur mit der Veranlagungsverfügung auf INEXXIO als Importeurin (MWSTG Art. 28 Abs. 1 lit. c) – Bau-Soll e5b-e6 §4 (E6-2) L12",
+      "eingabe": {"einfuhrsteuer": "82.42", "positionen": [{"art": "landed", "menge": "1", "preis": "120.00", "satz": "normal"}], "steuer": {"normal": "9.72"}},
+      "soll": {"halt": null, "einfuhr": [["import", "0.00", "82.42"]], "offen": "212.14", "vorsteuer": "92.14"}
+    },
+    {
+      "id": "einfuhr_ohne_steuer",
+      "titel": "Verfügung ohne Einfuhrsteuer",
+      "art": "einfuhr",
+      "recht": "Eine Einfuhr ohne Steuer bucht man nicht – Bau-Soll e5b-e6 §4 (E6-2) L12",
+      "eingabe": {"einfuhrsteuer": "0", "positionen": [{"art": "landed", "menge": "1", "preis": "120.00", "satz": "normal"}]},
+      "soll": {"halt": "tax"}
+    },
+    {
+      "id": "einstand_hubwerk",
+      "titel": "Hubwerk 1'000.00 EUR (Kurs 0.94) + Fracht 120.00, Zoll 0",
+      "art": "einstand",
+      "recht": "Einstand = Netto CHF + Bezugskosten; Einfuhrsteuer ist Vorsteuer, nie im Einstand (Industriezoll seit 1.1.2024 aufgehoben) – Bau-Soll e5b-e6 §4 (E6-2) L14",
+      "eingabe": {"waren": [{"preis": "1000.00", "waehrung": "EUR", "kurs": "0.94"}], "bezugskosten": ["120.00", "0.00"]},
+      "soll": {"einstand": ["1060.00"], "summe": "1060.00", "hinweis": null}
+    },
+    {
+      "id": "einstand_verteilt",
+      "titel": "Ware A 600.00, Ware B 400.00, Fracht 50.00",
+      "art": "einstand",
+      "recht": "Bezugskosten nach Wert verteilt – Bau-Soll e5b-e6 §4 (E6-2) L14, D14",
+      "eingabe": {"waren": [{"preis": "600.00"}, {"preis": "400.00"}], "bezugskosten": ["50.00"]},
+      "soll": {"einstand": ["630.00", "420.00"], "summe": "1050.00", "hinweis": null}
+    },
+    {
+      "id": "einstand_drittel",
+      "titel": "3 × Ware je 100.00, Fracht 10.00",
+      "art": "einstand",
+      "recht": "Rest an die grösste, bei Gleichstand an die erste – kein Rappen verloren (I37) – Bau-Soll e5b-e6 §4 (E6-2) L14",
+      "eingabe": {"waren": [{"preis": "100.00"}, {"preis": "100.00"}, {"preis": "100.00"}], "bezugskosten": ["10.00"]},
+      "soll": {"einstand": ["103.34", "103.33", "103.33"], "summe": "310.00", "hinweis": null}
+    },
+    {
+      "id": "einstand_ohne_ware",
+      "titel": "Fracht 80.00 ohne Ware",
+      "art": "einstand",
+      "recht": "Bezugskosten ohne Ware gehen in keinen Einstand – Bau-Soll e5b-e6 §4 (E6-2) L14",
+      "eingabe": {"waren": [], "bezugskosten": ["80.00"]},
+      "soll": {"einstand": [], "summe": "0.00", "hinweis": "Bezugskosten ohne Ware – sie gehen in keinen Einstand."}
+    },
+    {
+      "id": "bezugsteuer_onshape",
+      "titel": "Onshape (US), 2'500.00 USD, Bezugsteuer, Kurs 0.88",
+      "art": "lieferant",
+      "recht": "Bezugsteuer auf Dienstleistungen aus dem Ausland (MWSTG Art. 45), abgeleitet, gleich hoch als Vorsteuer (Art. 28) – Bau-Soll e5b-e6 §4 (E6-2) L6, L13",
+      "eingabe": {"land": "US", "waehrung": "USD", "kurs": "0.88", "positionen": [{"art": "cost", "menge": "1", "preis": "2500.00", "satz": "acquisition"}]},
+      "soll": {"halt": null, "zeilen": [["acquisition", "2500.00", "0.00"]], "hinweise": [], "offen": "2500.00", "chf": [["2200.00", "0.00"]], "bezugsteuer": "178.20"}
+    },
+    {
+      "id": "bezugsteuer_gedruckt",
+      "titel": "Bezugsteuer mit gedruckter Steuer 8.10",
+      "art": "lieferant",
+      "recht": "Die Bezugsteuer wird nie gespeichert – eine Steuer daran ist ein Fehler (I36) – Bau-Soll e5b-e6 §4 (E6-2) L8, L13",
+      "eingabe": {"land": "US", "waehrung": "USD", "kurs": "0.88", "positionen": [{"art": "cost", "menge": "1", "preis": "100.00", "satz": "acquisition"}], "steuer": {"acquisition": "8.10"}},
+      "soll": {"halt": "taxes.0.tax"}
+    },
+    {
+      "id": "bezugskosten_an_gesellschaft",
+      "titel": "Bezugskosten an der Gesellschaft",
+      "art": "lieferant",
+      "recht": "Bezugskosten gehören in den Einstand einer Ware – nur am Auftrag – Bau-Soll e5b-e6 §4 (E6-2) L7",
+      "eingabe": {"land": "CH", "am_auftrag": false, "positionen": [{"art": "landed", "menge": "1", "preis": "50.00", "satz": "normal"}]},
+      "soll": {"halt": "lines.0.kind"}
+    },
+    {
+      "id": "ware_ausland_bezugsteuer",
+      "titel": "Ware aus DE mit Bezugsteuer",
+      "art": "lieferant",
+      "recht": "Ware aus dem Ausland trägt keine Bezugsteuer – die Einfuhrsteuer kommt mit der Verfügung – Bau-Soll e5b-e6 §4 (E6-2) L6",
+      "eingabe": {"land": "DE", "waehrung": "EUR", "kurs": "0.94", "positionen": [{"art": "goods", "menge": "1", "preis": "100.00", "satz": "acquisition"}]},
+      "soll": {"halt": "lines.0.tax_code"}
     }
   ]
 }

@@ -333,6 +333,7 @@ export const MONEY_EVENT_WORDS = {
   "credit": "Gutschrift",
   "refund": "Rückzahlung",
   "supplier_invoice": "Lieferantenrechnung",
+  "import": "Einfuhr",
 } as const;
 export type MoneyEventKind = keyof typeof MONEY_EVENT_WORDS;
 
@@ -468,6 +469,8 @@ export const PURCHASE_CODES = {
   "reduced": "Reduziert",
   "lodging": "Beherbergung",
   "none": "Ohne MWST",
+  "acquisition": "Bezugsteuer",
+  "import": "Einfuhrsteuer",
 } as const;
 export type PurchaseCode = keyof typeof PURCHASE_CODES;
 
@@ -475,6 +478,7 @@ export type PurchaseCode = keyof typeof PURCHASE_CODES;
 export const BILL_KINDS = {
   "goods": "Ware",
   "cost": "Kosten",
+  "landed": "Bezugskosten",
 } as const;
 export type BillKind = keyof typeof BILL_KINDS;
 

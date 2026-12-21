@@ -1,5 +1,6 @@
-"""►►► **Geld geht hinaus – die Lieferantenrechnung (E6-1)** – Bau-Soll ``docs/konzept/neubau/e5b-e6-ausland-
-ausgaben.md`` §4 (L1–L17) und §6 (Runde E6-1), R58 · R59, Invarianten I34 · I35 (· I19). ◄◄◄
+"""►►► **Geld geht hinaus – die Lieferantenrechnung (E6-1), Einfuhr, Bezugsteuer und Einstand (E6-2)** – Bau-Soll
+``docs/konzept/neubau/e5b-e6-ausland-ausgaben.md`` §4 (L1–L17) und §6 (Runden E6-1, E6-2), R58 · R59, Invarianten
+I34 · I35 · I36 · I37 (· I19). ◄◄◄
 
 Je Regel ein Test und eine Gegenprobe: ein Wächter, der nie anschlägt, ist von einem kaputten nicht zu
 unterscheiden. Die Zahlen sind die des MWST-Solls («Lieferantenrechnung (E6)»)."""
@@ -18,7 +19,7 @@ from app.core.actor import act
 from app.domain import cost_kinds, money
 from app.domain.errors import Conflict, Invalid
 from app.models import Document, MoneyEvent, MoneyLine, Voucher, VoucherLine
-from app.schemas.expenses import BillIn, BillLineIn, BillTaxIn, CompanyBillIn
+from app.schemas.expenses import BillIn, BillLineIn, BillTaxIn, CompanyBillIn, CompanyImportIn, ImportIn
 from app.services import documents, expenses, fx, objects, payments, sites, tasks
 from tests import invariants
 from tests.factories import house, new_firm, new_person
@@ -448,3 +449,233 @@ def test_a_tax_code_is_printed_once(db, staff):
                                                            taxes=[("normal", "32.00"), ("normal", "30.00")]),
                          at_order=True)
     assert err.value.field == "taxes.1.code"
+
+
+# ---------------------------------------------------------------------------
+# E6-2 – Einfuhr, Bezugsteuer, Einstand
+# ---------------------------------------------------------------------------
+
+def _verfuegung(db, place: int, name: str = "Verfügung") -> Document:
+    return _paper(db, place, art=expenses.IMPORT_ART, name=name)
+
+
+def _import(doc, party, *, number="22DEIM0001", tax="82.42", cost_kind=None, day=DAY):
+    data = dict(document=doc.object_id, party=party, number=number, day=day, tax=tax)
+    return CompanyImportIn(**data, cost_kind=cost_kind) if cost_kind else ImportIn(**data)
+
+
+def _hubwerk(db, staff):
+    """Der Fall der Abnahme: Hubwerk aus DE (EUR, Ware), Spediteur (Fracht als Bezugskosten), Einfuhr."""
+    order = make_order(db, staff)
+    fx.enter(db, staff, currency="EUR", month=DAY.replace(day=1), rate="0.94")
+    maker = _supplier(db, "Hubwerk GmbH", form="GmbH", country="Deutschland")
+    carrier = _supplier(db, "Spedition Rhein")
+    ware = BillLineIn(kind="goods", text="Hubwerk 2 t", price="1000.00", tax_code="none")
+    expenses.book(db, staff, order.object_id, _bill(_paper(db, order.object_id, name="H"), maker.object_id,
+                                                    lines=[ware], currency="EUR"), at_order=True)
+    fracht = BillLineIn(kind="landed", text="Fracht Stuttgart–Neftenbach", price="120.00", tax_code="normal")
+    bill = expenses.book(db, staff, order.object_id, _bill(_paper(db, order.object_id, name="S"), carrier.object_id,
+                                                           number="SP-7", lines=[fracht],
+                                                           taxes=[("normal", "9.72")]), at_order=True)
+    return order, carrier, bill
+
+
+def test_einfuhr_hubwerk(db, staff):
+    """Einfuhr: EINE Zeile ``import`` 0.00 / 82.42 in CHF am Beleg des Spediteurs; er ist offen 120.00 + 9.72 +
+    82.42 = 212.14; die Verfügung danach eingefroren im Feld ``money.import``; I19 · I35 · I36."""
+    order, carrier, bill = _hubwerk(db, staff)
+    doc = _verfuegung(db, order.object_id)
+    assert documents.stamp_of(db, doc).startswith("noch nicht gebucht – am Auftrag")
+    event = expenses.book_import(db, staff, order.object_id, _import(doc, carrier.object_id), at_order=True)
+    assert event.kind == money.IMPORT and event.currency == "CHF" and event.voucher_id == bill.voucher_id
+    rows = [(ln.tax_code, ln.net, ln.tax) for ln in db.query(MoneyLine).filter(MoneyLine.money_event_id == event.id)]
+    assert rows == [("import", D("0.00"), D("82.42"))]
+    voucher = db.get(Voucher, event.voucher_id)
+    assert payments.balance_of(db, voucher).open == D("212.14")
+    assert documents.frozen_problem(db, doc)
+    assert documents.stamp_of(db, doc) == f"gebucht{money.SEP}Journal {event.journal_no}"
+    view = expenses.voucher_view(db, voucher, staff)
+    assert [(b["kind"], b["gross"]) for b in view["bills"]] == [("supplier_invoice", "129.72"), ("import", "82.42")]
+    _ok(db, "I19", "I35", "I36")
+
+
+def test_einfuhr_payment_keeps_tax_as_tax(db, staff):
+    """Eine Zahlung über alles verteilt je Code: die Einfuhr bleibt ganz Steuer (Netto 0), nie aufgeteilt nach dem
+    Normalsatz – ``money.held_tax``."""
+    order, carrier, _ = _hubwerk(db, staff)
+    event = expenses.book_import(db, staff, order.object_id,
+                                 _import(_verfuegung(db, order.object_id), carrier.object_id), at_order=True)
+    voucher = db.get(Voucher, event.voucher_id)
+    paid = payments.record(db, staff, voucher, day=DAY, amount=D("212.14"), method="bank")
+    rows = {ln.tax_code: (ln.net, ln.tax) for ln in db.query(MoneyLine).filter(MoneyLine.money_event_id == paid.id)}
+    assert rows["import"] == (D("0.00"), D("82.42"))
+    assert payments.balance_of(db, voucher).open == 0
+    _ok(db, "I19", "I36")
+
+
+def test_einfuhr_rules_at_their_field(db, staff):
+    """Nur aus einer Veranlagungsverfügung (Feld ``document``), Steuer über 0 (Feld ``tax``), die Nummer je Partei
+    einmal (409 ``duplicate``), an einem Beleg in fremder Währung nie (Feld ``party``)."""
+    order, carrier, _ = _hubwerk(db, staff)
+    with pytest.raises(Invalid) as err:
+        expenses.book_import(db, staff, order.object_id, _import(_paper(db, order.object_id, name="X"),
+                                                                 carrier.object_id), at_order=True)
+    assert err.value.field == "document"
+    doc = _verfuegung(db, order.object_id)
+    for tax in ("0", None):
+        with pytest.raises(Invalid) as err:
+            expenses.book_import(db, staff, order.object_id, _import(doc, carrier.object_id, tax=tax), at_order=True)
+        assert err.value.field == "tax"
+    maker = db.query(Voucher).filter(Voucher.currency == "EUR").one()
+    with pytest.raises(Invalid) as err:
+        expenses.book_import(db, staff, order.object_id, _import(doc, maker.party_object_id), at_order=True)
+    assert err.value.field == "party"
+    expenses.book_import(db, staff, order.object_id, _import(doc, carrier.object_id), at_order=True)
+    with pytest.raises(Conflict) as err:
+        expenses.book_import(db, staff, order.object_id, _import(_verfuegung(db, order.object_id, "B"),
+                                                                 carrier.object_id), at_order=True)
+    assert err.value.code == "duplicate" and "Veranlagungsverfügung" in str(err.value)
+
+
+def test_einfuhr_at_company_needs_cost_kind(db, staff):
+    home = _home(db)
+    carrier = _supplier(db, "Spedition Rhein")
+    doc = _verfuegung(db, home)
+    with pytest.raises(Invalid) as err:
+        expenses.book_import(db, staff, home, ImportIn(document=doc.object_id, party=carrier.object_id,
+                                                       number="IM-1", day=DAY, tax="10.00"), at_order=False)
+    assert err.value.field == "cost_kind"
+    kind = next(k for k, c in cost_kinds.KINDS.items() if not c.retired)
+    expenses.book_import(db, staff, home, _import(doc, carrier.object_id, cost_kind=kind, tax="10.00"),
+                         at_order=False)
+    _ok(db, "I19", "I34", "I35", "I36")
+
+
+def test_einstand_hubwerk(db, staff):
+    """Einstand Hubwerk = 1'000 EUR × 0.94 + Fracht 120.00 = CHF 1'060.00; die Einfuhrsteuer nicht darin (I37)."""
+    order, carrier, _ = _hubwerk(db, staff)
+    expenses.book_import(db, staff, order.object_id, _import(_verfuegung(db, order.object_id), carrier.object_id),
+                         at_order=True)
+    landed = expenses.landed_of(db, order.object_id)
+    assert [(r["text"], r["net_chf"], r["share"], r["landed"]) for r in landed["rows"]] == [
+        ("Hubwerk 2 t", "940.00", "120.00", "1060.00")]
+    assert landed["total"] == "1060.00" and landed["note"] is None
+    assert expenses.place_view(db, order.object_id, staff, at_order=True)["landed"]["total"] == "1060.00"
+    _ok(db, "I36", "I37")
+
+
+def test_landed_cost_sums_exactly(db, staff):
+    """I37: drei Waren je 100.00 und Fracht 10.00 – 103.34 · 103.33 · 103.33, Σ 310.00 über zwei Lieferanten.
+    Gegenprobe: ohne den Rest an die grösste Ware (``money.landed``) verliert der Einstand einen Rappen → I37 rot."""
+    order = make_order(db, staff)
+    maker = _supplier(db, "Teile AG", form="AG")
+    carrier = _supplier(db, "Spedition Rhein")
+    ware = [BillLineIn(kind="goods", text=f"Teil {i}", price="100.00", tax_code="normal") for i in (1, 2, 3)]
+    expenses.book(db, staff, order.object_id, _bill(_paper(db, order.object_id, name="T"), maker.object_id,
+                                                    lines=ware), at_order=True)
+    fracht = [BillLineIn(kind="landed", text="Fracht", price="10.00", tax_code="normal")]
+    expenses.book(db, staff, order.object_id, _bill(_paper(db, order.object_id, name="F"), carrier.object_id,
+                                                    number="F-1", lines=fracht), at_order=True)
+    assert [r["landed"] for r in expenses.landed_of(db, order.object_id)["rows"]] == ["103.34", "103.33", "103.33"]
+    _ok(db, "I37")
+    real = money.landed
+
+    def lossy(goods, costs):
+        total = sum(goods, D(0))
+        return [g + (D(costs) * g / total).quantize(D("0.01")) for g in goods]
+
+    try:
+        money.landed = lossy
+        _bad(db, "I37")
+    finally:
+        money.landed = real
+    _ok(db, "I37")
+
+
+def test_landed_without_goods_says_so(db, staff):
+    order = make_order(db, staff)
+    carrier = _supplier(db, "Spedition Rhein")
+    fracht = [BillLineIn(kind="landed", text="Fracht", price="80.00", tax_code="normal")]
+    expenses.book(db, staff, order.object_id, _bill(_paper(db, order.object_id), carrier.object_id, lines=fracht),
+                  at_order=True)
+    landed = expenses.landed_of(db, order.object_id)
+    assert landed["rows"] == [] and landed["note"] == money.LANDED_WITHOUT_GOODS
+
+
+def test_landed_only_at_an_order(db, staff):
+    """Bezugskosten an der Gesellschaft: abgewiesen am Feld ``lines.0.kind``."""
+    home = _home(db)
+    carrier = _supplier(db, "Spedition Rhein")
+    kind = next(k for k, c in cost_kinds.KINDS.items() if not c.retired)
+    fracht = [BillLineIn(kind="landed", text="Fracht", price="80.00", tax_code="normal")]
+    with pytest.raises(Invalid) as err:
+        expenses.preview(db, staff, home, _bill(_paper(db, home), carrier.object_id, lines=fracht, cost_kind=kind),
+                         at_order=False)
+    assert err.value.field == "lines.0.kind"
+
+
+def test_bezugsteuer_onshape(db, staff):
+    """Onshape (US) 2'500 USD mit Bezugsteuer: gespeichert 2'500.00 / 0.00, CHF 2'200.00 / 0.00, offen 2'500.00 USD;
+    angezeigt «Bezugsteuer 8.1 % CHF 178.20, gleich hoch als Vorsteuer» – abgeleitet, nie gespeichert (I36)."""
+    home = _home(db)
+    onshape = _supplier(db, "Onshape Inc", form=None, country="USA")
+    fx.enter(db, staff, currency="USD", month=DAY.replace(day=1), rate="0.88")
+    kind = next(k for k, c in cost_kinds.KINDS.items() if not c.retired)
+    line = [BillLineIn(kind="cost", text="Onshape Professional 2027", price="2500.00", tax_code="acquisition")]
+    preview = expenses.preview(db, staff, home, _bill(_paper(db, home), onshape.object_id, lines=line,
+                                                      currency="USD", cost_kind=kind), at_order=False)
+    sentence = "Bezugsteuer 8.1 % CHF 178.20, gleich hoch als Vorsteuer"
+    assert preview["acquisition"] == sentence and preview["tax"] == "0.00"
+    event = expenses.book(db, staff, home, _bill(_paper(db, home, name="O"), onshape.object_id, lines=line,
+                                                 currency="USD", cost_kind=kind), at_order=False)
+    rows = [(ln.tax_code, ln.net, ln.tax, ln.net_chf, ln.tax_chf)
+            for ln in db.query(MoneyLine).filter(MoneyLine.money_event_id == event.id)]
+    assert rows == [("acquisition", D("2500.00"), D("0.00"), D("2200.00"), D("0.00"))]
+    voucher = db.get(Voucher, event.voucher_id)
+    assert payments.balance_of(db, voucher).open == D("2500.00")
+    assert expenses.bills_of(db, voucher)[0]["acquisition"] == sentence
+    _ok(db, "I19", "I33", "I36")
+
+
+def test_acquisition_tax_is_derived(db, staff):
+    """I36: die Bezugsteuer steht nie als Zahl an der Zeile. Gegenprobe: eine gespeicherte Bezugsteuer (8.1 %) per
+    SQL → I36 rot (sie stünde als Schuld im Saldo); eine Einfuhr mit Netto → rot; Bezugskosten an der Gesellschaft →
+    rot."""
+    order, carrier, bill = _hubwerk(db, staff)
+    event = expenses.book_import(db, staff, order.object_id,
+                                 _import(_verfuegung(db, order.object_id), carrier.object_id), at_order=True)
+    home = _home(db)
+    onshape = _supplier(db, "Onshape Inc", form=None, country="USA")
+    kind = next(k for k, c in cost_kinds.KINDS.items() if not c.retired)
+    line = [BillLineIn(kind="cost", text="Onshape", price="100.00", tax_code="acquisition")]
+    taken = expenses.book(db, staff, home, _bill(_paper(db, home, name="O"), onshape.object_id, lines=line,
+                                                 cost_kind=kind), at_order=False)
+    _ok(db, "I36")
+    for sql in ("UPDATE money_lines SET tax = 8.10, tax_chf = 8.10 WHERE money_event_id = :taken",
+                "UPDATE money_lines SET net = 1.00, net_chf = 1.00 WHERE money_event_id = :event",
+                "UPDATE voucher_lines SET kind = 'landed' WHERE voucher_id = :company"):
+        db.execute(text("SAVEPOINT g"))
+        db.execute(text("SET LOCAL session_replication_role = replica"))     # Geldzeilen sind append-only
+        db.execute(text(sql), {"taken": taken.id, "event": event.id, "company": taken.voucher_id})
+        _bad(db, "I36")
+        db.execute(text("ROLLBACK TO SAVEPOINT g"))
+    _ok(db, "I36")
+
+
+def test_no_acquisition_on_goods_or_sale(db, staff):
+    """Ware aus dem Ausland trägt keine Bezugsteuer (die Einfuhrsteuer kommt mit der Verfügung); ``acquisition`` und
+    ``import`` sind keine Codes des Verkaufs; ``import`` nie an einer Position."""
+    from app.services import money as beleg
+    from tests.test_geld import line
+    order = make_order(db, staff)
+    for code in ("acquisition", "import"):
+        with pytest.raises(Invalid):
+            beleg.add_line(db, order.object_id, line(tax_code=code))
+    maker = _supplier(db, "Hubwerk GmbH", form="GmbH", country="Deutschland")
+    for code in ("acquisition", "import"):
+        ware = [BillLineIn(kind="goods", text="Hubwerk", price="1.00", tax_code=code)]
+        with pytest.raises(Invalid) as err:
+            expenses.preview(db, staff, order.object_id, _bill(_paper(db, order.object_id), maker.object_id,
+                                                               lines=ware), at_order=True)
+        assert err.value.field == "lines.0.tax_code"
+
