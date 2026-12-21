@@ -45,6 +45,13 @@ zuerst allein, E2 erst danach – sonst fehlt die Rückfallrevision ohne Wiederh
 
 ## Offene Befunde
 
+**Aus E7 (21.12.2026):**
+- **AGB veraltet ohne Knopf**: Ab 1.1.2027 steht für den Admin die Aufgabe «Rechtstexte – neue Vorlage übernehmen»
+  (`legal.outdated`). An der Stelle fehlt der Knopf «Aus Vorlage übernehmen», wenn schon ein Dokument im Feld
+  `company.agb` hängt. Heute hilft nur das neue Papier (verfasst) im Feld ablegen.
+- **Die Bitte um die Unterschrift des Zahlungsauftrags** sendet der Admin von Hand («Anfragen» am Papier). Eine Mail
+  von selbst gäbe es nur mit einem Entscheid zu R70.
+
 **Aus E2 (19.12.2026):**
 - **Postfach einer Rechnung**: «Rechnung stellen» öffnet die Eingabe an der Partei; steht sie bei mehreren
   Gesellschaften mit Postfach, wählt die Eingabe das erste – nicht das der Gesellschaft des Auftrags. Heute mit
