@@ -18,6 +18,10 @@ eine zweite Form:
   ``customer`` beim Kunden · ``away`` auswärts), ``sometimes`` (``false`` immer · ``true`` manchmal, Pflichtwahl) und
   ``documents`` (Unterlagen: Objektnummern von Dokumenten), ``checks`` (die Prüfpunkte, E11 – ``domain/checks``) und
   ``uses`` («Womit», E12 – ``domain/uses``: Material mit Menge je Stück, ein Betriebsmittel ohne Menge).
+- ``finish`` – **der Schluss** (E13, R41–R48): ``good`` wohin die guten Stücke gehen (``stock`` ins Lager ·
+  ``customer`` zum Kunden; Pflichtwahl ohne Vorbelegung, nur wenn der Start Stücke hat) und ``papers`` (freiwillig:
+  ``protocol`` Prüfprotokoll · ``conformity`` Konformitätserklärung). Der Lieferschein gehört zu «zum Kunden». Eine
+  Fassung ohne ``finish`` (vor E13) schliesst ab wie ``fallback_good``.
 
 Rein: keine Datenbank. ``gaps`` nennt die Lücken als Sätze, ``clean`` prüft die Form.
 """
@@ -43,6 +47,10 @@ BILLING = (NONE, AT_END, OFFER, DEPOSIT)
 #: Was die Wahl für «Geld vor der Arbeit» heisst (T2) – eine Lesart, keine zweite Angabe.
 MONEY_BEFORE = {NONE: "nothing", AT_END: "nothing", OFFER: "offer", DEPOSIT: "deposit"}
 
+#: Der Schluss (E13): wohin die guten Stücke gehen · welche Papiere die Vorlage verlangt.
+GOOD = ("stock", "customer")
+PAPERS = ("protocol", "conformity")
+
 #: Die Wörter der Wahlen – generiert für die Oberfläche (``dump_vocab``).
 WORDS: dict[str, dict[str, str]] = {
     "pieces": {"none": "Ohne Stück", "new": "Neue Stücke", "existing": "Vorhandene Stücke"},
@@ -50,12 +58,14 @@ WORDS: dict[str, dict[str, str]] = {
     "sometimes": {"false": "Immer", "true": "Manchmal"},
     "billing": {NONE: "Keine Rechnung", AT_END: "Rechnung am Schluss",
                 OFFER: "Offerte → Schlussrechnung", DEPOSIT: "Offerte → Anzahlung → Schlussrechnung"},
+    "good": {"stock": "Ins Lager", "customer": "Zum Kunden"},
+    "papers": {"protocol": "Prüfprotokoll", "conformity": "Konformitätserklärung"},
 }
 
 
 def empty() -> dict[str, Any]:
     """Der Inhalt einer neuen Vorlage – mit der offenen Pflichtwahl «Verrechnung»."""
-    return {"start": {"pieces": "none"}, "billing": None, "steps": []}
+    return {"start": {"pieces": "none"}, "billing": None, "steps": [], "finish": {"good": None, "papers": []}}
 
 
 def _pick(value: Any, allowed: tuple[str, ...], field: str, nullable: bool = False) -> Any:
@@ -70,7 +80,7 @@ def clean(raw: Any) -> dict[str, Any]:
     """Der Inhalt aus einer Eingabe – genau die bekannten Teile, sonst abgewiesen (nie still)."""
     if not isinstance(raw, dict):
         raise Invalid("Der Inhalt einer Vorlage ist ein Objekt.", field="content")
-    unknown = set(raw) - {"start", "billing", "deposit_percent", "steps"}
+    unknown = set(raw) - {"start", "billing", "deposit_percent", "steps", "finish"}
     if unknown:
         raise Invalid(f"Unbekannter Teil: {', '.join(sorted(unknown))}.", field="content")
     start = raw.get("start") or {}
@@ -80,6 +90,7 @@ def clean(raw: Any) -> dict[str, Any]:
         "billing": choice,
         "steps": clean_steps(raw.get("steps")),
     }
+    out["finish"] = clean_finish(raw.get("finish"))
     percent = _percent(raw.get("deposit_percent"))
     if choice == DEPOSIT:
         out["deposit_percent"] = percent
@@ -87,6 +98,22 @@ def clean(raw: Any) -> dict[str, Any]:
         raise Invalid(f"Einen Anteil der Anzahlung gibt es nur bei «{WORDS['billing'][DEPOSIT]}».",
                       field="content.deposit_percent")
     return out
+
+
+def clean_finish(raw: Any) -> dict[str, Any]:
+    """►► **Der Schluss aus einer Eingabe** (E13) – ``good`` und ``papers``, sonst abgewiesen. ◄◄"""
+    if raw is None:
+        return {"good": None, "papers": []}
+    if not isinstance(raw, dict):
+        raise Invalid("Der Schluss ist ein Objekt.", field="content.finish")
+    unknown = set(raw) - {"good", "papers"}
+    if unknown:
+        raise Invalid(f"Schluss: unbekannter Teil {', '.join(sorted(unknown))}.", field="content.finish")
+    papers = raw.get("papers") or []
+    if not isinstance(papers, list) or any(p not in PAPERS for p in papers):
+        raise Invalid(f"Schluss: Papiere sind eine Liste aus {', '.join(PAPERS)}.", field="content.finish.papers")
+    return {"good": _pick(raw.get("good"), GOOD, "content.finish.good", nullable=True),
+            "papers": [p for p in PAPERS if p in papers]}
 
 
 def _text(value: Any, limit: int, field: str, what: str) -> str:
@@ -168,6 +195,9 @@ def gap_fields(content: dict[str, Any]) -> list[tuple[str, str]]:
     if billing(content) == DEPOSIT and deposit_percent(content) is None:
         out.append(("content.deposit_percent",
                     f"Bei «{WORDS['billing'][DEPOSIT]}» fehlt der Anteil der Anzahlung (1–100 %)."))
+    if start_pieces(content) != "none" and finish_good(content) is None:
+        out.append(("content.finish.good", "Der Schluss fehlt: wohin gehen die guten Stücke – "
+                    + either(WORDS["good"].values()) + "?"))
     for i, step in enumerate(steps(content)):
         at, n = f"content.steps.{i}", i + 1
         if not step.get("what"):
@@ -204,6 +234,23 @@ def deposit_percent(content: dict[str, Any]) -> Optional[int]:
     return value if billing(content) == DEPOSIT and isinstance(value, int) else None
 
 
+def finish_good(content: dict[str, Any]) -> Optional[str]:
+    """Wohin die guten Stücke am Schluss gehen (E13) – ``None``: noch nicht gewählt."""
+    value = (content.get("finish") or {}).get("good")
+    return value if value in GOOD else None
+
+
+def fallback_good(content: dict[str, Any], from_customer: bool) -> str:
+    """►► **Wohin ein gutes Stück geht** – die Wahl der Vorlage; eine Fassung ohne Schluss (vor E13): ein Stück des
+    Kunden zu ihm zurück, sonst ins Lager. ◄◄"""
+    return finish_good(content) or ("customer" if from_customer else "stock")
+
+
+def finish_papers(content: dict[str, Any]) -> list[str]:
+    """Welche Papiere der Schluss der Vorlage verlangt (ohne den Lieferschein)."""
+    return [p for p in (content.get("finish") or {}).get("papers") or [] if p in PAPERS]
+
+
 def invoices_at_end(content: dict[str, Any]) -> bool:
     """Stellt der Auftrag Rechnungen (Schluss, Anzahlung, Teil – R44, T7)? Jede Wahl ausser «keine
     Rechnung»."""
@@ -235,7 +282,12 @@ DESCRIPTION = (
     f"und number: so viele Werte an einem Los, 1–{dc.SAMPLE_MAX}, Vorgabe 1), uses = Womit (höchstens "
     f"{du.USES_MAX}), je article = Objektnummer eines Artikels und quantity = Menge je Stück in der Einheit "
     "des Artikels als Text («0.4») – Pflicht bei Material, weglassen bei einem Betriebsmittel (es wird belegt, "
-    f"nie verbraucht); höchstens {STEPS_MAX} Schritte). "
+    f"nie verbraucht); höchstens {STEPS_MAX} Schritte), finish = der Schluss: good "
+    f"({', '.join(f'{k} = {w}' for k, w in WORDS['good'].items())}; Pflichtwahl ohne Vorbelegung, wenn der Start "
+    "Stücke hat), papers = Liste aus "
+    f"{', '.join(f'{k} = {w}' for k, w in WORDS['papers'].items())} (freiwillig; der Lieferschein gehört zu "
+    "customer); ein Prüfpunkt Ja/Nein kann paper_if tragen (true/false: fällt die Antwort so aus, verlangt der "
+    "Schluss die Konformitätserklärung). "
     'Beispiel: {"start": {"pieces": "new"}, "billing": "at_end", "steps": [{"what": "Schweissen", "text": "", '
     '"who": ["Schweissen"], "where": "here", "sometimes": false, "documents": [], "checks": [{"ask": "Naht i. O.?", '
     '"form": "yesno", "expect": true, "by": "other", "photo_ok": false, "if_bad": "rework", "rework_max": 2}], "uses": [{"article": 100000123, "quantity": "0.4"}]}]}.')

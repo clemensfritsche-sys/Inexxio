@@ -1,0 +1,589 @@
+"""►►► **Der Schluss eines Auftrags – EINE Stelle** (Neubau E13; Zielbild R15, R26, R27, R41–R48, R62; Tore T5,
+T6, T7, T10). ◄◄◄
+
+Ein Auftrag mit Stücken endet je Stück mit «Abschliessen» (``finish``): gut dorthin, wo die Vorlage es will
+(``content.finish.good``: ins Lager · zum Kunden), gesperrt bleibt es bei uns oder geht – nur ein Stück des Kunden –
+zu ihm zurück (R41). Gespeichert wird nur die Tatsache (``order_finishes``, append-only) unter ``locks.STEP`` je
+Auftrag; das Stück verlässt den Auftrag (``pieces.let_go``) und wechselt den Halter (``pieces.move``).
+Zurücknehmen (``undo``) ist eine neue Zeile – nur, solange das Stück auf keiner Position, keinem Lieferschein steht
+und keine Schlussrechnung gestellt ist.
+
+Die Tore: **T5** (ein gesperrtes Stück geht nie als gut hinaus), **T6** (offen: ein Schritt, eine Prüfung, ein
+Befund ohne Nachweis, ein Vorschlag einer neueren Fassung, beim Kunden ein Papier), **T10** (Fassung gesperrt – nur
+unsere Stücke zum Kunden, beim Greifen und beim Verbauen), **T7** am Schluss der Rechnung (``halt_problem``).
+
+**Die Position trägt Stücke** (S3, ``voucher_line_pieces``): ``assign`` · ``remove``, geprüft von
+``domain/finish.line_piece_problem``. **Der Schluss setzt nie Eigentum** – das liest ``pieces.sold`` aus dem Beleg.
+Die Papiere (Lieferschein, Prüfprotokoll, Konformitätserklärung) stehen in ``services/finish_papers``.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
+from typing import Any, Iterable, Optional
+
+from sqlalchemy.orm import Session
+
+from ..core import clock, locks
+from ..domain import competences, gates
+from ..domain import finish as dfin
+from ..domain import piece as dp
+from ..domain import steps as ds
+from ..domain import template as tpl
+from ..domain.errors import Conflict, Invalid, NotFound
+from ..models import (Article, Order, OrderFinish, OrderPiece, Piece, PieceMove, UserProfile, Voucher, VoucherLine,
+                      VoucherLinePiece)
+from . import objects, pieces, record_labels, tasks
+
+#: Die Aufgabe «Abschliessen» – je Auftrag EINE, solange ein Stück durch (oder gesperrt) und nicht abgeschlossen ist.
+KEY = "finish:{order}"
+PART = "schluss"
+
+
+# ─── Lesen ──────────────────────────────────────────────────────────────────────────────────────────
+
+def _rows(db: Session, order_ids: list[int]) -> dict[int, list[OrderFinish]]:
+    out: dict[int, list[OrderFinish]] = {i: [] for i in order_ids}
+    if order_ids:
+        for r in db.query(OrderFinish).filter(OrderFinish.order_id.in_(order_ids)).order_by(OrderFinish.id):
+            out[r.order_id].append(r)
+    return out
+
+
+def _as_rows(rows: Iterable[OrderFinish]) -> list[dfin.Row]:
+    return [dfin.Row(r.id, r.piece_id, r.outcome, r.target, r.day, r.undoes_id, r.created_by) for r in rows]
+
+
+def live_of(db: Session, order: Order) -> dict[Optional[int], dfin.Done]:
+    """►► **Der gültige Schluss je Stück** (``pieces.id``) dieses Auftrags. ◄◄"""
+    return dfin.live(_as_rows(_rows(db, [order.id])[order.id]))
+
+
+def delivered(db: Session, piece_ids: Iterable[int]) -> dict[int, date]:
+    """►► **Das Lieferdatum je Stück** – der Tag des jüngsten gültigen Schlusses «zum Kunden» (in irgendeinem
+    Auftrag). Davon zählen Gewährleistung und Garantie (``domain/warranty``). ◄◄"""
+    ids = list(set(piece_ids))
+    if not ids:
+        return {}
+    rows = db.query(OrderFinish).filter(OrderFinish.piece_id.in_(ids)).order_by(OrderFinish.id).all()
+    gone = {r.undoes_id for r in rows if r.outcome == "undone"}
+    out: dict[int, date] = {}
+    for r in rows:
+        if r.outcome == "good" and r.target == "customer" and r.id not in gone:
+            out[r.piece_id] = r.day
+    return out
+
+
+def finished_customer(db: Session, order: Order) -> dict[int, dfin.Done]:
+    """Die Stücke, die in diesem Auftrag gut zum Kunden abgeschlossen sind."""
+    return {p: d for p, d in live_of(db, order).items()
+            if p is not None and d.outcome == "good" and d.target == "customer"}
+
+
+def applies(content: dict[str, Any]) -> bool:
+    """Hat der Auftrag einen Schluss je Stück? Nur mit Stücken (Start ``new`` · ``existing``)."""
+    return tpl.start_pieces(content) != "none"
+
+
+# ─── Was ein Stück am Schluss darf ──────────────────────────────────────────────────────────────────
+
+def _content(got: Any) -> dict[str, Any]:
+    return dict(got.version.content or {}) if got.version is not None else {}
+
+
+def is_blocked(got: Any, seen: pieces.Seen) -> bool:
+    """Gesperrt – eine Prüfung sperrte es (T4) oder es trägt die Marke «gesperrt»."""
+    return got.prog.blocked(seen.piece.id) or seen.facts.mark == "blocked"
+
+
+def good_target(got: Any, found: Piece) -> str:
+    """Wohin ein gutes Stück geht – die Wahl der Vorlage; vor E13 nach der Herkunft (``tpl.fallback_good``)."""
+    return tpl.fallback_good(_content(got), found.origin == "customer")
+
+
+def version_args(db: Session, found: Piece) -> tuple[str, str, bool, Optional[str], Optional[tuple[str, str]]]:
+    """►► Was Tor T10 liest – ist die Fassung des Stücks gesperrt, welche gilt, und wo liegt ein freies Stück von
+    ihr. Ein Stück des Kunden fragt das Tor nie (seine Reparatur ist erlaubt). ◄◄"""
+    from . import articles
+    word = objects.obj_nr(found.object_id)
+    nr = objects.version_nr(found.article_object_id, found.version_n)
+    article = db.query(Article).filter(Article.object_id == found.article_object_id).one_or_none()
+    if article is None or not dp.owned_by_us(found.origin):
+        return word, nr, False, None, None
+    states = articles.states(db, article)
+    here = states.get(found.version_n)
+    if here is None or here.state != "blocked":
+        return word, nr, False, None, None
+    valid = next((n for n, s in sorted(states.items()) if s.state == "valid"), None)
+    if valid is None:
+        return word, nr, True, None, None
+    rows = db.query(Piece).filter(Piece.article_object_id == found.article_object_id, Piece.version_n == valid)
+    free = next((s for s in pieces.facts_of(db, rows.order_by(Piece.id).all()).values() if s.free), None)
+    where = None
+    if free is not None and free.holder is not None:
+        label = record_labels.labels(db, [free.holder]).get(free.holder)
+        where = (objects.obj_nr(free.piece.object_id), label.name if label else objects.obj_nr(free.holder))
+    return word, nr, True, objects.version_nr(found.article_object_id, valid), where
+
+
+def require_version(db: Session, found: Piece) -> None:
+    """Tor T10 als Abweisung – beim Greifen, Verbauen und beim Schluss zum Kunden."""
+    gates.require("T10", *version_args(db, found))
+
+
+def good_problem(db: Session, order: Order, got: Any, seen: pieces.Seen, target: str,
+                 found_proofs: Optional[list[Any]] = None) -> Optional[str]:
+    """►► **Warum dieses Stück (noch) nicht gut hinausgeht** – T6 (Schritte, Prüfung, Befund, Vorschlag, beim Kunden
+    die Papiere) und beim Kunden T10; ``None``: es geht. ◄◄"""
+    from . import checking, finish_papers, proofs, steps
+    found = proofs.findings(db, order, got) if found_proofs is None else found_proofs
+    names = steps.names(db, {f.by for f in found})
+    papers = finish_papers.papers_problem(db, order, got, seen.piece) if target == "customer" else None
+    why = gates.check("T6", got.steps, got.prog, seen.piece.id, proof=proofs.unit_problem(found, seen.piece.id, names),
+                      proposal=checking.proposal(db, order, got) is not None, papers=papers)
+    if why or target != "customer":
+        return why
+    return gates.check("T10", *version_args(db, seen.piece))
+
+
+@dataclass(frozen=True)
+class Unit:
+    """Ein Stück am Schluss, wie es jetzt dasteht."""
+
+    seen: pieces.Seen
+    blocked: bool
+    done: Optional[dfin.Done]
+    targets: list[str]
+    problem: Optional[str]
+
+
+def units(db: Session, order: Order, got: Any) -> list[Unit]:
+    """►► **Jedes Stück am Schluss** – gesperrt, abgeschlossen, wohin es kann und warum (noch) nicht. ◄◄"""
+    from . import proofs
+    if not applies(_content(got)):
+        return []
+    rows = steps_pieces(db, got)
+    seen = pieces.facts_of(db, rows)
+    live = live_of(db, order)
+    found = proofs.findings(db, order, got)
+    out: list[Unit] = []
+    for p in rows:
+        s = seen[p.id]
+        blocked = is_blocked(got, s)
+        allowed = dfin.targets(blocked, good_target(got, p), p.origin == "customer")
+        why = None if blocked or p.id in live else good_problem(db, order, got, s, allowed[0], found)
+        out.append(Unit(s, blocked, live.get(p.id), allowed, why))
+    return out
+
+
+def steps_pieces(db: Session, got: Any) -> list[Piece]:
+    """Die Stücke des Ablaufs in ihrer Reihenfolge (die Einheiten von ``steps.load``)."""
+    ids = [u for u in got.prog.units if u is not None]
+    by_id = {p.id: p for p in db.query(Piece).filter(Piece.id.in_(ids))} if ids else {}
+    return [by_id[i] for i in ids if i in by_id]
+
+
+# ─── Abschliessen und zurücknehmen ──────────────────────────────────────────────────────────────────
+
+def _reason(raw: Any) -> Optional[str]:
+    text = str(raw or "").strip()
+    if len(text) > 500:
+        raise Invalid("Der Grund hat höchstens 500 Zeichen.", field="reason")
+    return text or None
+
+
+def _holder(order: Order, target: str, holder: Optional[int]) -> Optional[int]:
+    """Wohin das Stück kommt: zum Kunden die Person des Auftrags; ins Lager ein Lagerplatz (sonst die Gesellschaft);
+    «bleibt» nirgendwohin."""
+    if target in ("customer", "back"):
+        return order.party_object_id
+    if target == "stock":
+        return holder or order.company_object_id
+    return None
+
+
+def finish(db: Session, actor: UserProfile, order: Order, piece_nr: int, target: str, *, holder: Optional[int] = None,
+           scanned: bool = False, reason: Any = None) -> OrderFinish:
+    """►►► **«Abschliessen»** – ein Stück verlässt den Auftrag: gut dorthin, wo die Vorlage es will, gesperrt bleibt
+    es oder geht (vom Kunden) zurück. Ohne Scan mit Grund bei Rückverfolgung (R57). Tore T5, T6, T10. ◄◄◄"""
+    from . import steps
+    locks.xact(db, locks.STEP, order.object_id)
+    got = steps.load(db, order)
+    if not applies(_content(got)):
+        raise Conflict("Dieser Auftrag hat keine Stücke – er hat keinen Schluss je Stück.", code="finish")
+    found = steps._piece(db, piece_nr)
+    if found is None or found.id not in got.prog.units:
+        raise Invalid(f"Das Stück {objects.obj_nr(piece_nr)} gehört nicht zu diesem Auftrag.", field="piece")
+    if found.id in live_of(db, order):
+        raise Conflict(f"Das Stück {objects.obj_nr(piece_nr)} ist schon abgeschlossen.", code="finish", field="piece")
+    text = _reason(reason)
+    missing = ds.scan_problem(steps._trace(db, found), scanned, text)
+    if missing:
+        raise Invalid(missing, field="reason")
+    seen = pieces.seen(db, found)
+    blocked = is_blocked(got, seen)
+    good = good_target(got, found)
+    if target == good:
+        gates.require("T5", objects.obj_nr(found.object_id), blocked)
+    allowed = dfin.targets(blocked, good, found.origin == "customer")
+    wrong = dfin.target_problem(target, allowed)
+    if wrong:
+        raise Invalid(wrong, field="target")
+    if not blocked:
+        why = good_problem(db, order, got, seen, target)
+        if why:
+            raise Conflict(why, code="gate_T10" if why.startswith("Dieses Stück (") else "gate_T6", field="piece")
+    to = _holder(order, target, holder)
+    row = OrderFinish(order_id=order.id, piece_id=found.id, outcome="blocked" if blocked else "good", target=target,
+                      holder_object_id=to, day=clock.today(), scanned=bool(scanned), reason=text, created_by=actor.id)
+    db.add(row)
+    db.flush()
+    if seen.order is not None and seen.order.order_id == order.id:
+        pieces.let_go(db, actor, order, found)
+    if to is not None and seen.holder != to:
+        pieces.move(db, actor, found, to, scanned=bool(scanned))
+    return row
+
+
+def undo_problem(db: Session, order: Order, row: OrderFinish) -> Optional[str]:
+    """►► **Warum dieser Schluss nicht mehr zurückgenommen wird** – das Stück steht auf einer Position, einem
+    Lieferschein, oder die Schlussrechnung ist gestellt. ◄◄"""
+    from . import finish_papers, money
+    word = objects.obj_nr(db.get(Piece, row.piece_id).object_id) if row.piece_id else ""
+    if on_line(db, [row.piece_id]).get(row.piece_id):
+        return f"Das Stück {word} steht auf einer Position – zuerst dort wegnehmen."
+    if row.piece_id in finish_papers.on_delivery(db, order):
+        return f"Das Stück {word} steht auf einem Lieferschein – der Schluss gilt."
+    if money.issued(db, money.voucher_of(db, order)):
+        return "Die Schlussrechnung ist gestellt – der Schluss gilt."
+    return None
+
+
+def undo(db: Session, actor: UserProfile, order: Order, finish_id: int, reason: Any) -> OrderFinish:
+    """►► **Schluss zurücknehmen** – mit Grund; das Stück kommt an seinen vorigen Halter und wieder in den Auftrag.
+    ◄◄"""
+    locks.xact(db, locks.STEP, order.object_id)
+    row = db.get(OrderFinish, finish_id)
+    live = live_of(db, order)
+    if row is None or row.order_id != order.id or live.get(row.piece_id) is None or live[row.piece_id].id != row.id:
+        raise NotFound("Diesen Schluss gibt es an diesem Auftrag nicht (mehr).", field="finish")
+    text = _reason(reason)
+    if text is None:
+        raise Invalid("Warum zurücknehmen? Ein Satz genügt.", field="reason")
+    why = undo_problem(db, order, row)
+    if why:
+        raise Conflict(why, code="finish")
+    back = OrderFinish(order_id=order.id, piece_id=row.piece_id, outcome="undone", target=row.target,
+                       day=clock.today(), reason=text, undoes_id=row.id, created_by=actor.id)
+    db.add(back)
+    db.flush()
+    found = db.get(Piece, row.piece_id)
+    before = (db.query(PieceMove.holder_object_id).filter(PieceMove.piece_id == found.id,
+                                                          PieceMove.created_at < row.created_at)
+              .order_by(PieceMove.id.desc()).first())
+    seen = pieces.seen(db, found)
+    if before is not None and seen.holder != before[0]:
+        pieces.move(db, actor, found, before[0])
+    pieces.grip(db, actor, order, found, reason=f"Schluss zurückgenommen: {text}", check_version=False)
+    return back
+
+
+# ─── Die Position trägt Stücke (S3, R62) ────────────────────────────────────────────────────────────
+
+def on_line(db: Session, piece_ids: Iterable[Optional[int]],
+            except_line: Optional[int] = None) -> dict[int, tuple[VoucherLine, Voucher]]:
+    """Je Stück die Position (aktiv, Beleg nicht storniert), auf der es steht."""
+    from ..models import Cancellation
+    ids = [i for i in set(piece_ids) if i is not None]
+    if not ids:
+        return {}
+    rows = (db.query(VoucherLinePiece.piece_id, VoucherLine, Voucher)
+            .join(VoucherLine, VoucherLine.id == VoucherLinePiece.line_id)
+            .join(Voucher, Voucher.id == VoucherLine.voucher_id)
+            .filter(VoucherLinePiece.piece_id.in_(ids), VoucherLinePiece.is_active.is_(True),
+                    VoucherLine.is_active.is_(True),
+                    ~db.query(Cancellation.id).filter(Cancellation.voucher_id == Voucher.id).exists()).all())
+    return {p: (ln, v) for p, ln, v in rows if ln.id != except_line}
+
+
+def line_pieces(db: Session, line_ids: Iterable[int]) -> dict[int, list[Piece]]:
+    """Die Stücke je Position (aktiv), in der Reihenfolge der Zuordnung."""
+    ids = list(set(line_ids))
+    out: dict[int, list[Piece]] = {i: [] for i in ids}
+    if ids:
+        rows = (db.query(VoucherLinePiece.line_id, Piece).join(Piece, Piece.id == VoucherLinePiece.piece_id)
+                .filter(VoucherLinePiece.line_id.in_(ids), VoucherLinePiece.is_active.is_(True))
+                .order_by(VoucherLinePiece.id).all())
+        for line_id, p in rows:
+            out[line_id].append(p)
+    return out
+
+
+def _amount(db: Session, line: VoucherLine, found: Piece) -> Decimal:
+    """Was ein Stück von der Menge der Position braucht: in derselben Einheit sein Inhalt, sonst eins."""
+    return Decimal(found.content) if pieces._unit(db, found) == line.unit else Decimal(1)
+
+
+def _where(db: Session, line: VoucherLine, voucher: Voucher) -> str:
+    place = db.query(Order.object_id).filter(Order.id == voucher.order_id).scalar() if voucher.order_id else None
+    return f"Position {line.pos}" + (f" im Auftrag {objects.obj_nr(place)}" if place else "")
+
+
+def _sample(db: Session, found: Piece) -> bool:
+    from . import versions
+    v = versions.by_n(db, found.article_object_id, found.version_n)
+    return bool(v is not None and (v.content or {}).get("maturity") == "sample")
+
+
+def assign(db: Session, actor: UserProfile, order: Order, line_id: int, piece_nr: int) -> VoucherLinePiece:
+    """►►► **Ein Stück auf eine Position** (S3) – gut zum Kunden abgeschlossen in diesem Auftrag, nie gesperrt (T5),
+    höchstens auf einer Position, ein Muster nur gratis (R27), die Menge reicht; bis zur Schlussrechnung. ◄◄◄"""
+    from . import money
+    money.lock(db, order)
+    voucher, line = money._line(db, order, line_id)
+    money.assert_not_cancelled(db, order, voucher)
+    if money.issued(db, voucher):
+        raise Conflict("Die Schlussrechnung ist gestellt – die Stücke der Positionen stehen fest.", code="issued")
+    found = db.query(Piece).filter(Piece.object_id == piece_nr).one_or_none()
+    if found is None:
+        raise Invalid(f"Ein Stück {objects.obj_nr(piece_nr)} gibt es nicht.", field="piece")
+    done = finished_customer(db, order).get(found.id)
+    other = on_line(db, [found.id], except_line=line.id).get(found.id)
+    here = line_pieces(db, [line.id])[line.id]
+    if any(p.id == found.id for p in here):
+        raise Conflict(f"Das Stück {objects.obj_nr(piece_nr)} steht schon auf dieser Position.", code="line_piece",
+                       field="piece")
+    used = sum((_amount(db, line, p) for p in here), Decimal(0))
+    why = dfin.line_piece_problem(
+        word=objects.obj_nr(piece_nr), finished_here=done is not None, to_customer=done is not None,
+        blocked=pieces.seen(db, found).facts.mark == "blocked" or (done is not None and done.outcome != "good"),
+        on_other=_where(db, *other) if other else None, sample=_sample(db, found), line_price=line.price,
+        zero_reason=line.zero_reason, room=line.quantity - used, amount=_amount(db, line, found))
+    if why:
+        raise Conflict(why, code="gate_T5" if "gesperrt" in why else "line_piece", field="piece")
+    row = VoucherLinePiece(line_id=line.id, piece_id=found.id, created_by=actor.id)
+    db.add(row)
+    db.flush()
+    return row
+
+
+def remove(db: Session, actor: UserProfile, order: Order, line_id: int, piece_nr: int) -> None:
+    """Ein Stück von einer Position nehmen – bis zur Schlussrechnung."""
+    from . import money
+    money.lock(db, order)
+    voucher, line = money._line(db, order, line_id)
+    if money.issued(db, voucher):
+        raise Conflict("Die Schlussrechnung ist gestellt – die Stücke der Positionen stehen fest.", code="issued")
+    row = (db.query(VoucherLinePiece).join(Piece, Piece.id == VoucherLinePiece.piece_id)
+           .filter(VoucherLinePiece.line_id == line.id, Piece.object_id == piece_nr,
+                   VoucherLinePiece.is_active.is_(True)).one_or_none())
+    if row is None:
+        raise NotFound(f"Das Stück {objects.obj_nr(piece_nr)} steht nicht auf dieser Position.", field="piece")
+    row.is_active = False
+    db.flush()
+
+
+def unbilled(db: Session, order: Order) -> list[Piece]:
+    """►► **Gut zum Kunden geliefert, unser, auf keiner Position** – der Vorschlag für die Positionen (S3) und der
+    Halt T7 bei «Eigentum geht an die Partei». ◄◄"""
+    done = finished_customer(db, order)
+    if not done:
+        return []
+    rows = db.query(Piece).filter(Piece.id.in_(list(done))).order_by(Piece.id).all()
+    placed = on_line(db, [p.id for p in rows])
+    return [p for p in rows if p.origin != "customer" and p.id not in placed and done[p.id].outcome == "good"]
+
+
+def halt_problem(db: Session, order: Order, voucher: Optional[Voucher]) -> Optional[str]:
+    """►► **Tor T7 am Schluss** (E13) – vor der Schlussrechnung: jedes Stück des Auftrags ist abgeschlossen; und geht
+    das Eigentum an die Partei, steht jedes gelieferte Stück von uns auf einer Position. ◄◄"""
+    from . import steps
+    got = steps.load(db, order)
+    if not applies(_content(got)):
+        return None
+    live = live_of(db, order)
+    for p in steps_pieces(db, got):
+        if p.id not in live:
+            return f"Das Stück {objects.obj_nr(p.object_id)} ist nicht abgeschlossen – zuerst «Abschliessen»."
+    if voucher is not None and voucher.ownership == "party":
+        left = unbilled(db, order)
+        if left:
+            return (f"Das Stück {objects.obj_nr(left[0].object_id)} ist geliefert und geht an die Partei – es steht "
+                    "auf keiner Position.")
+    return None
+
+
+# ─── Die Aufgabe ────────────────────────────────────────────────────────────────────────────────────
+
+def _tasks(db: Session) -> list[tasks.Task]:
+    """►► **«Abschliessen»** (Lager) – je Auftrag EINE, solange ein Stück durch ist (oder gesperrt) und keinen Schluss
+    hat. ◄◄"""
+    from . import offers, steps
+    open_ids = {o for (o,) in db.query(OrderPiece.order_id).filter(OrderPiece.released_at.is_(None)).distinct()}
+    out: list[tasks.Task] = []
+    for order in db.query(Order).filter(Order.id.in_(open_ids)).all() if open_ids else []:
+        got = steps.load(db, order)
+        if not applies(_content(got)) or offers.order_lock(db, order):
+            continue
+        live = live_of(db, order)
+        ready = [u for u in got.prog.units if u is not None and u not in live and
+                 (got.prog.blocked(u) or dfin.open_step(got.steps, got.prog, u) is None)]
+        if ready:
+            since = max((f.created_at for f in got.facts), default=order.created_at)
+            out.append(tasks.Task(key=KEY.format(order=order.object_id), object_id=order.object_id, part=PART,
+                                  competence=competences.LAGER, since=since))
+        out += _proof_tasks(db, order, got)
+    return out
+
+
+def _proof_tasks(db: Session, order: Order, got: Any) -> list[tasks.Task]:
+    """R47: je Befund ohne Nachweis eine Aufgabe «bestätigen» – für die Fähigkeiten des Schritts, nie für wer es
+    machte."""
+    from . import proofs, steps
+    found = proofs.findings(db, order, got)
+    who = steps._object_ids(db, {f.by for f in found})
+    facts = {f.id: f for f in got.facts}
+    return [tasks.Task(key=f"proof:{order.object_id}:{f.fact}", object_id=order.object_id, part=f"step:{f.step}",
+                       competence=tuple(got.steps[f.step - 1].get("who") or []) or None,
+                       since=facts[f.fact].created_at if f.fact in facts else order.created_at,
+                       not_for=(who[f.by],) if f.by in who else ())
+            for f in found]
+
+
+tasks.source(lambda db, staff, now: _tasks(db))
+
+
+# ─── Garantie und Gewährleistung am Stück (E13, U41) ────────────────────────────────────────────────
+
+@dataclass(frozen=True)
+class Cover:
+    """Was ein geliefertes Stück deckt: Lieferdatum, «Gewährleistung bis», «Garantie bis» (ohne Garantie leer)."""
+
+    delivered: Optional[date] = None
+    legal_until: Optional[date] = None
+    warranty_until: Optional[date] = None
+
+    @property
+    def until(self) -> Optional[date]:
+        """Bis wann irgendetwas deckt – das spätere der beiden."""
+        return max((d for d in (self.legal_until, self.warranty_until) if d is not None), default=None)
+
+
+def _extended(db: Session, found: Piece) -> int:
+    """Die verkauften Verlängerungen eines Stücks in Monaten (Positionen auf nicht stornierten Belegen)."""
+    from ..models import Cancellation
+    rows = (db.query(VoucherLine.warranty_months).join(Voucher, Voucher.id == VoucherLine.voucher_id)
+            .filter(VoucherLine.warranty_piece_object_id == found.object_id, VoucherLine.is_active.is_(True),
+                    ~db.query(Cancellation.id).filter(Cancellation.voucher_id == Voucher.id).exists()).all())
+    return sum(m or 0 for (m,) in rows)
+
+
+def cover(db: Session, found: Piece) -> Cover:
+    """►► **Garantie und Gewährleistung eines Stücks** – ab dem Lieferdatum (der Schluss «zum Kunden»), nach
+    ``domain/warranty``: privat oder Firma aus dem Auftrag der Lieferung, die AGB gelten mit einer angenommenen
+    Offerte, die Garantie des Artikels plus jede Verlängerung. Nie geliefert: leer. ◄◄"""
+    from ..domain import warranty
+    from . import money, offers
+    row = (db.query(OrderFinish).filter(OrderFinish.piece_id == found.id).order_by(OrderFinish.id.desc()).all())
+    gone = {r.undoes_id for r in row if r.outcome == "undone"}
+    last = next((r for r in row if r.outcome == "good" and r.target == "customer" and r.id not in gone), None)
+    if last is None:
+        return Cover()
+    order = db.get(Order, last.order_id)
+    accepted = offers.acceptance_of(db, money.voucher_of(db, order)) is not None
+    country = (money.billing(db, order).get("country") or None)
+    article = db.query(Article).filter(Article.object_id == found.article_object_id).one_or_none()
+    return Cover(last.day,
+                 warranty.legal_until(last.day, private=not order.business, used=False, terms_accepted=accepted,
+                                      country=country, work=found.origin == "customer"),
+                 warranty.warranty_until(last.day, article.warranty_months if article else None,
+                                         _extended(db, found)))
+
+
+def claim_problem(db: Session, line: VoucherLine, day: date) -> Optional[tuple[str, str]]:
+    """►► **Ein Garantiefall an einer Position** – Preis 0, Grund «Garantie», das Stück geliefert und noch gedeckt
+    (``domain/finish.claim_problem``); (Feld, Satz) oder ``None``. Geprüft beim Speichern der Position. ◄◄"""
+    if line.claim_piece_object_id is None:
+        return None
+    found = db.query(Piece).filter(Piece.object_id == line.claim_piece_object_id).one_or_none()
+    if found is None:
+        return "claim_piece", f"Ein Stück {objects.obj_nr(line.claim_piece_object_id)} gibt es nicht."
+    c = cover(db, found)
+    return dfin.claim_problem(price=line.price, zero_reason=line.zero_reason,
+                              word=objects.obj_nr(found.object_id), delivered=c.delivered is not None,
+                              covered_until=c.until, day=day)
+
+
+# ─── Die Ansicht ────────────────────────────────────────────────────────────────────────────────────
+
+def view(db: Session, actor: UserProfile, order: Order) -> Any:
+    """►► **Der Schluss eines Auftrags** – je Stück Stand, Ziele, warum nicht, die KE; die Papiere; die Befunde. ◄◄"""
+    from ..schemas.finish import FindingOut, FinishOut, FinishPaperOut, FinishUnitOut
+    from . import finish_papers as fp
+    from . import proofs, steps
+    got = steps.load(db, order)
+    content = _content(got)
+    if not applies(content):
+        return FinishOut(applies=False, papers=[], units=[], deliveries=[], protocols=[], delivery_due=[],
+                         findings=[], unbilled=[])
+    rows = units(db, order, got)
+    labels = record_labels.labels(db, {u.seen.piece.article_object_id for u in rows})
+    who = steps.names(db, {u.done.by for u in rows if u.done and u.done.by})
+    nr = {p.id: p.object_id for p in steps_pieces(db, got)}
+    out: list[FinishUnitOut] = []
+    for u in rows:
+        p = u.seen.piece
+        ke = fp.conformity_of(db, p)
+        art = labels.get(p.article_object_id)
+        row = db.get(OrderFinish, u.done.id) if u.done else None
+        out.append(FinishUnitOut(
+            piece=p.object_id, origin=p.origin, blocked=u.blocked, targets=u.targets, problem=u.problem,
+            label=f"{objects.version_nr(p.article_object_id, p.version_n)} {art.name if art else ''}".strip(),
+            trace=steps._trace(db, p), finish=u.done.id if u.done else None, target=u.done.target if u.done else None,
+            day=u.done.day if u.done else None, by=who.get(u.done.by) if u.done else None,
+            undo_problem=undo_problem(db, order, row) if row else None, conformity=ke.state, conformity_doc=ke.number,
+            conformity_needed=fp.needs_conformity(got, p),
+            conformity_problem=fp.conformity_problem(db, order, got, p) if ke.state not in ("waiting", "signed")
+            else None))
+    paper = lambda r: FinishPaperOut(number=r.doc.object_id, n=r.n, pieces=[nr.get(i, i) for i in r.pieces])  # noqa: E731
+    found = proofs.findings(db, order, got)
+    names = steps.names(db, {f.by for f in found})
+    through = fp._through(db, order, got)
+    return FinishOut(
+        applies=True, good=tpl.finish_good(content), papers=tpl.finish_papers(content), units=out,
+        deliveries=[paper(r) for r in fp.papers_of(db, order.object_id, fp.DELIVERY_FIELD)],
+        protocols=[paper(r) for r in fp.papers_of(db, order.object_id, fp.PROTOCOL_FIELD)],
+        delivery_due=[p.object_id for p in fp.delivery_due(db, order)],
+        protocol_problem=None if through else "Kein Stück ist durch jeden Schritt.",
+        findings=[FindingOut(fact=f.fact, step=f.step, what=f.what, piece=nr.get(f.piece) if f.piece else None,
+                             by=names.get(f.by, "")) for f in found],
+        unbilled=[p.object_id for p in unbilled(db, order)])
+
+
+def claims(db: Session, company: int, year: int) -> list[Any]:
+    """►► **Die Garantiefälle eines Jahres** an einer eigenen Gesellschaft – je Position mit Stück und Grund
+    «Garantie» auf einem nicht stornierten Beleg: Auftrag, Stück, Artikel, Tag, Minuten des Auftrags. ◄◄"""
+    from ..models import Cancellation
+    from ..schemas.finish import ClaimOut
+    from . import task_time
+    rows = (db.query(VoucherLine, Order).join(Voucher, Voucher.id == VoucherLine.voucher_id)
+            .join(Order, Order.id == Voucher.order_id)
+            .filter(Voucher.company_object_id == company, VoucherLine.is_active.is_(True),
+                    VoucherLine.claim_piece_object_id.isnot(None),
+                    ~db.query(Cancellation.id).filter(Cancellation.voucher_id == Voucher.id).exists())
+            .order_by(VoucherLine.id).all())
+    hits = [(ln, o) for ln, o in rows if clock.local_day(ln.created_at).year == year]
+    found = {p.object_id: p for p in db.query(Piece).filter(
+        Piece.object_id.in_({ln.claim_piece_object_id for ln, _ in hits}))} if hits else {}
+    labels = record_labels.labels(db, {p.article_object_id for p in found.values()})
+    out = []
+    for ln, o in hits:
+        p = found.get(ln.claim_piece_object_id)
+        art = labels.get(p.article_object_id) if p else None
+        out.append(ClaimOut(order=o.object_id, piece=ln.claim_piece_object_id, day=clock.local_day(ln.created_at),
+                            label=(f"{objects.version_nr(p.article_object_id, p.version_n)} {art.name if art else ''}"
+                                   .strip() if p else ""),
+                            minutes=sum(task_time.of_object(db, o.object_id).values())))
+    return out

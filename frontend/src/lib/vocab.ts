@@ -15,6 +15,8 @@ export const TEMPLATE_WORDS = {
   "where": {"here": "Bei uns", "customer": "Beim Kunden", "away": "Auswärts"},
   "sometimes": {"false": "Immer", "true": "Manchmal"},
   "billing": {"none": "Keine Rechnung", "at_end": "Rechnung am Schluss", "offer": "Offerte → Schlussrechnung", "deposit": "Offerte → Anzahlung → Schlussrechnung"},
+  "good": {"stock": "Ins Lager", "customer": "Zum Kunden"},
+  "papers": {"protocol": "Prüfprotokoll", "conformity": "Konformitätserklärung"},
 } as const;
 
 /** Die Wahlen und Wörter des Artikels (E8, `domain/article`): Teil → Wert → Wort. */
@@ -24,13 +26,13 @@ export const ARTICLE_WORDS = {
   "interchange": {"yes": "Ja", "no": "Nein"},
   "previous": {"use_up": "Aufbrauchen", "blocked": "Gesperrt"},
   "state": {"valid": "gültig", "waiting": "wartet auf zweite Person", "use_up": "aufbrauchen", "used_up": "aufgebraucht", "blocked": "gesperrt", "skipped": "nie gültig"},
-  "fields": {"unit": "Einheit", "trace": "Rückverfolgung", "safety": "Sicherheitsrelevant", "asset": "Betriebsmittel", "maturity": "Reifegrad", "spec": "Spezifikation", "hs_code": "Zolltarifnummer", "origin": "Ursprung", "onshape": "Onshape", "step": "STEP-Abzug"},
+  "fields": {"unit": "Einheit", "trace": "Rückverfolgung", "safety": "Sicherheitsrelevant", "asset": "Betriebsmittel", "maturity": "Reifegrad", "spec": "Spezifikation", "hs_code": "Zolltarifnummer", "origin": "Ursprung", "onshape": "Onshape", "step": "STEP-Abzug", "conformity": "Konformität"},
 } as const;
 
 /** Die Wörter des Stücks (E9, `domain/piece`): Teil → Wert → Wort. */
 export const PIECE_WORDS = {
   "origin": {"supplier": "Vom Lieferanten", "customer": "Vom Kunden", "found": "Gefunden"},
-  "origin_all": {"supplier": "Vom Lieferanten", "customer": "Vom Kunden", "found": "Gefunden", "made": "Im Auftrag entstanden"},
+  "origin_all": {"supplier": "Vom Lieferanten", "customer": "Vom Kunden", "found": "Gefunden", "made": "Im Auftrag entstanden", "split": "Abgeteilt"},
   "state": {"free": "frei bei uns", "scrapped": "verschrottet", "blocked": "gesperrt", "in_order": "im Auftrag", "built_in": "verbaut", "person": "bei einer Person", "customer": "beim Kunden", "elsewhere": "bei uns, nicht frei", "used": "aufgebraucht"},
   "mark": {"blocked": "Gesperrt", "released": "Sperre aufgehoben", "scrapped": "Verschrottet"},
 } as const;
@@ -47,7 +49,7 @@ export const CHECK_WORDS = {
   "by": {"doer": "Wer es macht", "other": "Jemand anderes"},
   "if_bad": {"rework": "Nacharbeiten", "block": "Sperren"},
   "version": {"valid": "gilt", "old": "abgelöst", "waiting": "wartet auf Bestätigung", "skipped": "nie gültig"},
-  "deviation": {"early": "vor der Prüfung gemacht", "drop": "Prüfpunkt weggelassen", "skip": "nicht nötig – Prüfpunkte fallen weg", "other": "anders gemacht", "adopt": "neue Fassung übernommen", "keep": "bisherige Fassung behalten"},
+  "deviation": {"early": "vor der Prüfung gemacht", "drop": "Prüfpunkt weggelassen", "skip": "nicht nötig – Prüfpunkte fallen weg", "other": "anders gemacht", "adopt": "neue Fassung übernommen", "keep": "bisherige Fassung behalten", "proof": "ohne Nachweis gemacht – geprüft"},
 } as const;
 
 /** Versandarten einer E-Mail (`communication.DELIVERIES`). */

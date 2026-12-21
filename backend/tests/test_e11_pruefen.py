@@ -31,7 +31,7 @@ MEASURE = {"ask": "Spaltmass", "form": "number", "nominal": "2", "minus": "0.5",
 
 
 def flow(first_checks=(YES,), second_checks=(), sometimes=False):
-    return tpl.clean({"billing": "none", "start": {"pieces": "existing"}, "steps": [
+    return tpl.clean({"billing": "none", "start": {"pieces": "existing"}, "finish": {"good": "stock"}, "steps": [
         {"what": "Schweissen", "who": ["Schweissen"], "where": "here", "sometimes": sometimes,
          "checks": list(first_checks)},
         {"what": "Malen", "who": ["Bauen"], "where": "here", "sometimes": False, "checks": list(second_checks)},
@@ -189,7 +189,7 @@ def test_t3_needs_a_skill_of_the_step(db, staff, welder, painter):
 def test_the_check_task_is_never_offered_to_the_doer(db, staff, welder):
     order, (a,) = _order(db, staff, flow(first_checks=(MEASURE,)))
     steps.done(db, welder, order, 1, a.object_id, scanned=True)
-    task = next(t for t in steps._tasks(db) if t.key == f"check:{order.object_id}:1")
+    task = next(t for t in steps._tasks(db, []) if t.key == f"check:{order.object_id}:1")
     assert not tasks.may(welder, task) and tasks.may(staff, task)
 
 
@@ -264,14 +264,14 @@ def test_r37_a_dropped_point_falls_away_only_once_confirmed(db, staff, welder):
 def test_r38_other_with_money_is_billed_or_kulanz(db, staff):
     order, _ = _order(db, staff, flow())
     dev = checking.other(db, staff, order, 1, None, "Zusätzliche Verstärkung", True)
-    assert any(t.key == f"deviation-bill:{dev.id}" for t in steps._tasks(db))
+    assert any(t.key == f"deviation-bill:{dev.id}" for t in steps._tasks(db, []))
     checking.bill(db, staff, order, dev.id, BillIn(text="Verstärkung", price="0"))
     bill = next(d for d in steps.load(db, order).devs if d.kind == "bill")
     line = db.get(VoucherLine, bill.voucher_line_id)
     assert line.price == 0 and line.zero_reason == "kulanz"
     with pytest.raises(Conflict):
         checking.bill(db, staff, order, dev.id, BillIn(text="Nochmals", price="50"))
-    assert not any(t.key == f"deviation-bill:{dev.id}" for t in steps._tasks(db))
+    assert not any(t.key == f"deviation-bill:{dev.id}" for t in steps._tasks(db, []))
 
 
 # ── T9 an der Vorlage (R22) und die neuere Fassung im Auftrag (R24) ────────────────────────────────

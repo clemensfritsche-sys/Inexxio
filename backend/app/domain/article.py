@@ -17,6 +17,8 @@ Der Inhalt einer Fassung – genau diese Teile:
 - ``hs_code`` · ``origin`` – Zolltarifnummer (``domain/hs``) und Ursprung (ISO-2), beide frei.
 - ``onshape`` – woher die Geometrie kommt: Link, Version und Teil in Onshape (frei).
 - ``step`` – die Objektnummer des STEP-Abzugs (ein Dokument; Pflicht, sobald ``onshape`` steht).
+- ``conformity`` – die **Konformität** (E13, R48): Richtlinien und Normen als Liste, je eine Zeile; leer = keine
+  Konformitätserklärung möglich.
 
 Dazu friert jede Fassung ab der zweiten **den Wechsel** ein (``change``, setzt nur der Dienst): «Passt das neue
 Teil überall, wo das alte hinging?» (R20: ``yes`` → nächste Fassung, ``no`` → neue Nummer – im Zweifel Nein), was mit
@@ -53,18 +55,21 @@ STATES = {"valid": "gültig", "waiting": "wartet auf zweite Person", "use_up": "
 FIELDS: dict[str, str] = {
     "unit": "Einheit", "trace": "Rückverfolgung", "safety": "Sicherheitsrelevant", "asset": "Betriebsmittel",
     "maturity": "Reifegrad", "spec": "Spezifikation", "hs_code": "Zolltarifnummer", "origin": "Ursprung",
-    "onshape": "Onshape", "step": "STEP-Abzug",
+    "onshape": "Onshape", "step": "STEP-Abzug", "conformity": "Konformität",
 }
 #: Höchstens so viele Merkmale, je höchstens so lang – länger wird abgewiesen, nie gekürzt.
 TAGS_MAX = 40
 TAG_MAX = 120
+#: Die Konformität (E13): höchstens so viele Zeilen, je höchstens so lang.
+CONFORMITY_MAX, CONFORMITY_LINE_MAX = 20, 200
 _ONSHAPE_KEYS = ("url", "version", "part", "document", "version_name", "part_name")
 
 
 def empty() -> dict[str, Any]:
     """Der Inhalt eines neuen Artikels – die Pflichtwahlen offen (R9)."""
     return {"unit": money.DEFAULT_UNIT, "trace": None, "safety": None, "asset": False, "maturity": None,
-            "spec": [], "hs_code": None, "origin": None, "onshape": None, "step": None}
+            "spec": [], "hs_code": None, "origin": None, "onshape": None, "step": None,
+            "conformity": []}
 
 
 def _pick(value: Any, allowed: Iterable[str], field: str) -> Optional[str]:
@@ -127,32 +132,42 @@ def clean(raw: Any) -> dict[str, Any]:
         "maturity": _pick(raw.get("maturity"), MATURITY, "content.maturity"),
         "spec": spec, "hs_code": hs.tidy(code), "origin": origin,
         "onshape": _onshape(raw.get("onshape")), "step": step,
+        "conformity": clean_lines(raw.get("conformity"), "content.conformity", "Konformität", CONFORMITY_MAX,
+                                  CONFORMITY_LINE_MAX),
     }
 
 
 def clean_tags(raw: Any) -> list[str]:
     """►► **Die Merkmale aus einer Eingabe** – eine Liste kurzer Texte; leer, doppelt, zu lang oder zu viele wird
     abgewiesen am Feld des Merkmals (``content.spec.<i>``), nie still geändert. ◄◄"""
+    if raw not in (None, "") and not isinstance(raw, list):
+        raise Invalid('Die Spezifikation ist eine Liste von Merkmalen, je Merkmal eines – z. B. ["S355", '
+                      '"verzinkt"].', field="content.spec")
+    return clean_lines(raw, "content.spec", "Merkmal", TAGS_MAX, TAG_MAX)
+
+
+def clean_lines(raw: Any, at: str, word: str, most: int, longest: int) -> list[str]:
+    """Eine Liste kurzer Zeilen (Merkmale, Konformität) – leer, doppelt, zu lang oder zu viele wird abgewiesen am
+    Feld der Zeile (``<at>.<i>``), nie still geändert."""
     if raw in (None, ""):
         return []
     if not isinstance(raw, list):
-        raise Invalid('Die Spezifikation ist eine Liste von Merkmalen, je Merkmal eines – z. B. ["S355", '
-                      '"verzinkt"].', field="content.spec")
-    if len(raw) > TAGS_MAX:
-        raise Invalid(f"Höchstens {TAGS_MAX} Merkmale.", field="content.spec")
+        raise Invalid(f"«{word}» ist eine Liste, je Zeile eine Angabe.", field=at)
+    if len(raw) > most:
+        raise Invalid(f"Höchstens {most} Zeilen «{word}».", field=at)
     out: list[str] = []
     seen: set[str] = set()
-    for i, tag in enumerate(raw):
-        word = str(tag if tag is not None else "").strip()
-        field = f"content.spec.{i}"
-        if not word:
-            raise Invalid("Ein Merkmal ist leer.", field=field)
-        if len(word) > TAG_MAX:
-            raise Invalid(f"Das Merkmal «{word[:30]}…» ist zu lang (höchstens {TAG_MAX} Zeichen).", field=field)
-        if word.casefold() in seen:
-            raise Invalid(f"Das Merkmal «{word}» steht schon da.", field=field)
-        seen.add(word.casefold())
-        out.append(word)
+    for i, item in enumerate(raw):
+        text = str(item if item is not None else "").strip()
+        field = f"{at}.{i}"
+        if not text:
+            raise Invalid(f"Eine Zeile «{word}» ist leer.", field=field)
+        if len(text) > longest:
+            raise Invalid(f"«{text[:30]}…» ist zu lang (höchstens {longest} Zeichen).", field=field)
+        if text.casefold() in seen:
+            raise Invalid(f"«{text}» steht schon da.", field=field)
+        seen.add(text.casefold())
+        out.append(text)
     return out
 
 
@@ -230,6 +245,7 @@ def spec_of(content: dict[str, Any]) -> dict[str, Any]:
     """Der Inhalt ohne den Wechsel – das, was man vergleicht (die Merkmale immer als Liste)."""
     out = {k: content.get(k) for k in FIELDS}
     out["spec"] = tags(out.get("spec"))
+    out["conformity"] = list(out.get("conformity") or [])
     return out
 
 
@@ -249,6 +265,8 @@ def _shown(key: str, value: Any) -> Optional[str]:
                                      value.get("part_name") or value.get("part")) if x)
     if key == "spec":
         return " | ".join(tags(value))
+    if key == "conformity":
+        return " | ".join(str(x) for x in value)
     return str(value)
 
 

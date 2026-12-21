@@ -99,6 +99,9 @@ class VoucherLine(Base, TimestampMixin, SoftDeleteMixin):
         CheckConstraint("warranty_months BETWEEN 1 AND 120", name="ck_voucher_lines_warranty_months"),
         Index("ix_voucher_lines_warranty_piece", "warranty_piece_object_id",
               postgresql_where="warranty_piece_object_id IS NOT NULL"),
+        # E13 (Migration 239): der Garantiefall zeigt auf das Ursprungs-Stück.
+        Index("ix_voucher_lines_claim_piece", "claim_piece_object_id",
+              postgresql_where="claim_piece_object_id IS NOT NULL"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
@@ -130,6 +133,25 @@ class VoucherLine(Base, TimestampMixin, SoftDeleteMixin):
     warranty_piece_object_id: Mapped[Optional[int]] = mapped_column(BigInteger)
     #: … und um wie viele Monate (1–120).
     warranty_months: Mapped[Optional[int]] = mapped_column(Integer)
+    #: E13: der Garantiefall – das Ursprungs-Stück einer Position mit Preis 0 und Grund «Garantie».
+    claim_piece_object_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+
+
+class VoucherLinePiece(Base, TimestampMixin, SoftDeleteMixin):
+    """►► **Ein Stück an einer Position** (E13, Migration 239; R62, T5): nur gut zum Kunden geliefert, nie
+    gesperrt; wieder weg nur bis zur Schlussrechnung. ◄◄"""
+
+    __tablename__ = "voucher_line_pieces"
+    __table_args__ = (
+        Index("uq_voucher_line_pieces", "line_id", "piece_id", unique=True, postgresql_where="is_active"),
+        Index("ix_voucher_line_pieces_piece", "piece_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    line_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("voucher_lines.id", ondelete="RESTRICT"),
+                                         nullable=False)
+    piece_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("pieces.id", ondelete="RESTRICT"), nullable=False)
+    created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
 
 
 class MoneyEvent(Base, TimestampMixin):

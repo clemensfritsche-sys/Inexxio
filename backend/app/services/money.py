@@ -405,6 +405,12 @@ def _apply(db: Session, order: Order, voucher: Voucher, line: VoucherLine, field
     problem = money.line_problem(kind=line.kind, code=line.tax_code, price=line.price,
                                  zero_reason=line.zero_reason, allowed=choices,
                                  work_place=line.work_place) or extension_problem(db, order, voucher, line)
+    if problem is None:
+        from . import finish
+        if "claim_piece" in fields:
+            line.claim_piece_object_id = fields["claim_piece"]
+        problem = finish.claim_problem(db, line, clock.local_day(line.created_at) if line.created_at
+                                       else clock.today())
     if problem:
         raise Invalid(problem[1], field=problem[0])
 
@@ -423,7 +429,7 @@ def _warranty(line: VoucherLine, fields: dict[str, Any]) -> None:
 def extension_problem(db: Session, order: Order, voucher: Optional[Voucher],
                       line: VoucherLine) -> Optional[tuple[str, str]]:
     """►► **Darf diese Position die Garantie verlängern?** (E10b) – die Regel ``domain/warranty.extension_problem``
-    mit dem Stück (in diesem Auftrag, uns gehörend) und dem Ort (Sitz und Lieferadresse); (Feld, Satz) oder
+    mit dem Stück (in diesem Auftrag, uns gehörend – oder, E13, geliefert und noch gedeckt) und dem Ort (Sitz und Lieferadresse); (Feld, Satz) oder
     ``None``. Geprüft beim Speichern der Position und vor jedem Papier. ◄◄"""
     if line.warranty_piece_object_id is None:
         return None
@@ -435,9 +441,14 @@ def extension_problem(db: Session, order: Order, voucher: Optional[Voucher],
     if found is None:
         return "warranty_piece", f"Ein Stück {nr} gibt es nicht."
     bill = billing(db, order)
+    from . import finish
+    here = pieces.running_order(db, found.object_id) == order.object_id or found.id in finish.live_of(db, order)
+    if not here:
+        until = finish.cover(db, found).until
+        here = until is not None and until >= clock.today()
     return warranty.extension_problem(
         months=line.warranty_months, code=line.tax_code,
-        piece_here=pieces.running_order(db, found.object_id) == order.object_id,
+        piece_here=here,
         piece_ours=dp.owned_by_us(found.origin),
         countries=(address.iso2(bill["country"]) if bill.get("country") else None,
                    address.iso2(bill["delivery_country"]) if bill.get("delivery_country") else None))
@@ -708,9 +719,13 @@ def view(db: Session, order_nr: int, viewer: Optional[Any] = None) -> dict[str, 
                       "origin": ln.origin,
                       "customs_value": f"{ln.customs_value:.2f}" if ln.customs_value is not None else None,
                       "warranty_piece": ln.warranty_piece_object_id, "warranty_months": ln.warranty_months,
-                      "problem": problem,
+                      "claim_piece": ln.claim_piece_object_id, "problem": problem,
                       "problem_field": (customs[0] if customs and problem == customs[1]
                                         else ext[0] if ext and problem == ext[1] else None)})
+    from . import finish
+    held = finish.line_pieces(db, [ln.id for ln in rows])
+    for out in lines:
+        out["pieces"] = [p.object_id for p in held.get(out["id"], [])]
     split = money.split([(ln.tax_code, money.line_net(ln.quantity, ln.price, currency))
                          for ln in rows if ln.tax_code in money.CODES], currency, today)
     kinds = [(k, None) for k in money.LINE_KINDS] + [(vat_place.WORK, w) for w in vat_place.WORK_PLACES]

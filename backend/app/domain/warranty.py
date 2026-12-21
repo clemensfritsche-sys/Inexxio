@@ -89,16 +89,15 @@ def extension_problem(*, months: Optional[int], piece_here: bool, piece_ours: bo
     """►► **Darf diese Position eine Garantie verlängern?** – (Feld, Satz) oder ``None``. ◄◄
 
     - die Monate 1–120;
-    - das Stück steckt in diesem Auftrag und gehört uns: vorerst geht die Verlängerung nur zusammen mit dem Stück –
-      ohne Lieferdatum (kommt mit dem Lieferschein) weiss das ERP nicht, ob die Garantie noch läuft;
+    - das Stück steckt in diesem Auftrag (oder ist dort abgeschlossen) – oder es ist geliefert und Garantie bzw.
+      Gewährleistung laufen noch (E13, ``piece_here``) – und gehört uns;
     - Sitz und Lieferadresse in CH oder LI (``countries``; unbekannt zählt als CH);
     - Steuercode Normalsatz."""
     if months is None or not 1 <= months <= EXTENSION_MAX_MONTHS:
         return "warranty_months", f"Um wie viele Monate? Eine ganze Zahl von 1 bis {EXTENSION_MAX_MONTHS}."
     if not piece_here:
-        return "warranty_piece", ("Eine Garantieverlängerung geht vorerst nur zusammen mit dem Stück im selben "
-                                  "Auftrag – solange das ERP die Lieferung nicht kennt, weiss es nicht, ob die "
-                                  "Garantie noch läuft.")
+        return "warranty_piece", ("Eine Garantieverlängerung braucht das Stück im selben Auftrag – oder ein "
+                                  "geliefertes, dessen Garantie oder Gewährleistung noch läuft.")
     if not piece_ours:
         return "warranty_piece", "Das Stück gehört dem Kunden – verlängert wird nur die Garantie auf unsere Stücke."
     abroad = next((c for c in countries if (c or "CH").upper() not in EXTENSION_COUNTRIES), None)

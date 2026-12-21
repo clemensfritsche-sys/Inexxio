@@ -1,6 +1,7 @@
 from typing import Optional
 
 from sqlalchemy import JSON, BigInteger, Boolean, Index, Integer, String, Text, text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..core.database import Base
@@ -44,6 +45,11 @@ class CompanySettings(Base):
     #: E7 (Tor T11): **wer eine Zahlungsdatei als zweite Person freigibt** – eine Person, gesetzt nur vom Admin
     #: (``services/pay_journal.set_checker``). Leer: die Zahlungsdatei entsteht allein.
     pay_checker_object_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+    #: E13 (R47): **die Fähigkeiten mit Nachweis** – je Eintrag ``{"skill": …, "art": …}``: die Fähigkeit gilt nur an
+    #: Tagen, an denen ein Dokument dieser Art mit «gültig bis» an der Person hängt. Leer: jede gilt immer.
+    proof_skills: Mapped[Optional[list]] = mapped_column(JSONB)
+    #: E13 (R43): **wer die Konformitätserklärung unterschreibt** – eine Person, gesetzt nur vom Admin; leer: der Admin.
+    conformity_signer_object_id: Mapped[Optional[int]] = mapped_column(BigInteger)
     # Der Name, zugleich das Halter-Label; ohne Vorgabewert.
     company_name: Mapped[str] = mapped_column(String(255))
     legal_form: Mapped[str] = mapped_column(String(50), default="AG")

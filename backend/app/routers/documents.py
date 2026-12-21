@@ -20,6 +20,7 @@ from ..schemas.documents import (
     TemplateIn, ComposeIn, ComposeOut, ViewerOut, ModelOut, ModelDim, PageOut,
 )
 from ..schemas.communication import ViewersIn
+from ..schemas.finish import ValidUntilIn
 from ..services import log
 from ..services import (access, ai, communication, composing, a4, documents as docs, fields, legal,
                         people, reading, record_labels, signing, sites)
@@ -111,7 +112,7 @@ def detail(db: Session, doc: Document, viewer: Optional[UserProfile] = None) -> 
         viewers=None if doc.viewers is None else [
             ViewerOut(object_id=i, name=n) for i, n in lock.names(db, doc.viewers)],
         may_lock=viewer is not None and lock.change_problem(db, viewer, doc.created_by) is None,
-        stamp=docs.stamp_of(db, doc),
+        stamp=docs.stamp_of(db, doc), valid_until=doc.valid_until,
     )
 
 
@@ -349,6 +350,18 @@ def set_viewers(object_id: int, data: ViewersIn, db: Session = DB,
     freigegeben hat, und der Admin (``services/viewers``)."""
     doc = docs.readable(db, object_id, user)
     lock.change(db, doc, data.viewers, user)
+    db.flush()
+    return detail(db, doc, user)
+
+
+@router.post("/{object_id}/valid-until", response_model=DocumentDetail)
+def set_valid_until(object_id: int, data: ValidUntilIn, db: Session = DB,
+                    user: UserProfile = Depends(require_employee)):
+    """**«Gültig bis» setzen** – etwa am Nachweis einer Fähigkeit (Schweisszeugnis); leer = ohne Ende."""
+    doc = docs.readable(db, object_id, user)
+    if doc.deleted_at is not None:
+        raise Conflict("Das Dokument ist gelöscht.", code="deleted")
+    doc.valid_until = data.valid_until
     db.flush()
     return detail(db, doc, user)
 

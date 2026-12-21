@@ -49,6 +49,8 @@ _WARRANTY_PIECE_HELP = ("E10b, nur bei einer Garantieverlängerung: die Objektnu
                         "diese Position verlängert – es steckt in diesem Auftrag und gehört uns; zusammen mit "
                         "`warranty_months`. Nur an Kunden in CH und LI, Steuercode Normalsatz.")
 _WARRANTY_MONTHS_HELP = "E10b, nur bei einer Garantieverlängerung: um wie viele Monate (1–120), zusammen mit `warranty_piece`."
+_CLAIM_HELP = ("E13, nur bei einem Garantiefall (Preis 0, Grund «Garantie»): die Nummer des gelieferten Stücks, das "
+               "die Garantie oder Gewährleistung deckt – am Tag der Position muss sie noch laufen, sonst «Kulanz».")
 _CUSTOMS_HELP = ("Nur an einer Ware mit Ausfuhr und Preis 0: der Wert je Einheit für den Zoll in der Währung des "
                  "Belegs, zwei Nachkommastellen («150.00»). Leer = keiner; bei Preis 0 Pflicht für das Papier.")
 
@@ -74,6 +76,7 @@ class LineIn(BaseModel):
     customs_value: Optional[str] = Field(None, max_length=20, description=_CUSTOMS_HELP)
     warranty_piece: Optional[int] = Field(None, ge=100_000_001, le=999_999_999, description=_WARRANTY_PIECE_HELP)
     warranty_months: Optional[int] = Field(None, ge=1, le=120, description=_WARRANTY_MONTHS_HELP)
+    claim_piece: Optional[int] = Field(None, ge=100_000_001, le=999_999_999, description=_CLAIM_HELP)
 
 
 class LinePatch(BaseModel):
@@ -97,6 +100,8 @@ class LinePatch(BaseModel):
     warranty_piece: Optional[int] = Field(None, ge=100_000_001, le=999_999_999,
                                           description=_WARRANTY_PIECE_HELP + " null nimmt die Verlängerung weg.")
     warranty_months: Optional[int] = Field(None, ge=1, le=120, description=_WARRANTY_MONTHS_HELP + " null nimmt sie weg.")
+    claim_piece: Optional[int] = Field(None, ge=100_000_001, le=999_999_999,
+                                       description=_CLAIM_HELP + " null nimmt das Stück weg.")
 
 
 class AbroadIn(BaseModel):
@@ -536,6 +541,10 @@ class LineOut(BaseModel):
     customs_value: Optional[str] = Field(None, description="Der Zollwert je Einheit (nur bei Preis 0).")
     warranty_piece: Optional[int] = Field(None, description="Garantieverlängerung (E10b): das Stück.")
     warranty_months: Optional[int] = Field(None, description="Garantieverlängerung (E10b): um wie viele Monate.")
+    claim_piece: Optional[int] = Field(None, description="Garantiefall (E13): das gelieferte Stück, das die Position "
+                                       "deckt.")
+    pieces: list[int] = Field(default_factory=list, description="Die Stücke auf dieser Position (E13, S3) – ihre "
+                              "Nummern.")
 
 
 class SplitOut(BaseModel):

@@ -32,7 +32,7 @@ FLOW = [
     {"what": "Strahlen", "who": ["Bauen"], "where": "away", "sometimes": True},
     {"what": "Prüfen", "who": ["Kranprüfung", "Elektrik"], "where": "here", "sometimes": False},
 ]
-PLAIN = {"billing": "none", "start": {"pieces": "existing"}, "steps": FLOW}
+PLAIN = {"billing": "none", "start": {"pieces": "existing"}, "steps": FLOW, "finish": {"good": "stock"}}
 
 
 @pytest.fixture

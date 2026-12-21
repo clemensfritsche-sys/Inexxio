@@ -63,7 +63,7 @@ def _article(db, staff, content, name):
 
 
 def _flow(womit, billing="none"):
-    return tpl.clean({"billing": billing, "start": {"pieces": "existing"}, "steps": [
+    return tpl.clean({"billing": billing, "start": {"pieces": "existing"}, "finish": {"good": "stock"}, "steps": [
         {"what": "Zuschneiden", "who": ["Bauen"], "where": "here", "sometimes": False, "uses": womit}]})
 
 

@@ -14,7 +14,7 @@ from ..core.database import DB
 from ..domain import piece as dp
 from ..models import Document, MoneyEvent, Order, Piece, PieceMark, UserProfile
 from ..schemas.common import NamedRef
-from ..schemas.piece import GripIn, LinkOut, MoveIn, OpenLineOut, PieceHit, PieceIn, PieceOut, PieceRow, ReasonIn, StockOut
+from ..schemas.piece import GripIn, LinkOut, MoveIn, OpenLineOut, PieceHit, PieceIn, PieceOut, PieceRow, ReasonIn, SplitIn, StockOut
 from ..services import articles, documents, objects, orders, pieces, record_labels, uses, versions
 
 router = APIRouter(prefix="/api/v1/erp", tags=["pieces"])
@@ -52,7 +52,7 @@ def view(db: Session, found: Piece, viewer: UserProfile) -> PieceOut:
     row = rows_of(db, [found])[0]
     s = pieces.seen(db, found)
     order = db.get(Order, s.order.order_id) if s.order else None
-    names = _names(db, [h.object_id for h in s.facts.chain] + [found.object_id, found.article_object_id,
+    names = _names(db, [h.object_id for h in s.facts.chain] + [found.object_id, found.article_object_id, *_parties(db, found),
                                                                  found.company_object_id,
                                                                  found.party_object_id or 0,
                                                                  order.object_id if order else 0])
@@ -66,7 +66,11 @@ def view(db: Session, found: Piece, viewer: UserProfile) -> PieceOut:
     needs_paper = checker is not None and checker.object_id != viewer.object_id \
         and (value is None or value >= dp.LOSS_LIMIT)
     v = versions.by_n(db, found.article_object_id, found.version_n)
-    owner = found.company_object_id if dp.owned_by_us(found.origin) else found.party_object_id
+    from ..services import finish
+    sold = finish.on_line(db, [found.id]).get(found.id)
+    owner = (found.company_object_id if dp.owned_by_us(found.origin, s.facts.sold)
+             else sold[1].party_object_id if s.facts.sold == "party" and sold else found.party_object_id)
+    cover = finish.cover(db, found)
     return PieceOut(
         **row.model_dump(), name=names[found.object_id].name if found.object_id in names else "",
         article=names.get(found.article_object_id, NamedRef(object_id=found.article_object_id)),
@@ -81,7 +85,15 @@ def view(db: Session, found: Piece, viewer: UserProfile) -> PieceOut:
         may_scrap=why is None, scrap_problem=why,
         may_paper=needs_paper and s.state != "scrapped" and paper.state in ("none", "declined"),
         paper=NamedRef(object_id=paper.number) if paper.number else None, paper_state=paper.state,
+        delivered=cover.delivered, legal_until=cover.legal_until, warranty_until=cover.warranty_until,
         **_links(db, found))
+
+
+def _parties(db: Session, found: Piece) -> list[int]:
+    """Die Partei des Belegs, auf dem das Stück steht (E13) – ihr gehört es, wenn das Eigentum an sie geht."""
+    from ..services import finish
+    sold = finish.on_line(db, [found.id]).get(found.id)
+    return [sold[1].party_object_id] if sold else []
 
 
 def _links(db: Session, found: Piece) -> dict[str, list[LinkOut]]:
@@ -190,6 +202,12 @@ def move_piece(object_id: int, body: MoveIn, db: Session = DB, actor: UserProfil
 def block_piece(object_id: int, body: ReasonIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
     """Ein Stück mit Grund sperren – es zählt nicht mehr als frei."""
     return view(db, pieces.block(db, actor, pieces.get(db, object_id), body.reason), actor)
+
+
+@router.post("/pieces/{object_id}/split", response_model=PieceOut)
+def split_piece(object_id: int, body: SplitIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
+    """Einen Teil eines freien Stücks abteilen – ein neues Stück am selben Ort; der Rest bleibt im Stück."""
+    return view(db, pieces.split(db, actor, pieces.get(db, object_id), body.quantity), actor)
 
 
 @router.post("/pieces/{object_id}/unblock", response_model=PieceOut)

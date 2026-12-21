@@ -7,11 +7,11 @@
 * ``OrderPiece`` – ein Stück in einem Auftrag, in höchstens einem laufenden (R8).
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Optional
 
-from sqlalchemy import BigInteger, Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, Numeric, String, Text
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..core.database import Base
@@ -23,7 +23,9 @@ class Piece(Base, TimestampMixin):
     __table_args__ = (
         CheckConstraint("content > 0", name="ck_pieces_content"),
         CheckConstraint("version_n >= 1", name="ck_pieces_version"),
-        CheckConstraint("origin IN ('supplier', 'customer', 'found', 'made')", name="ck_pieces_origin"),
+        CheckConstraint("origin IN ('supplier', 'customer', 'found', 'made', 'split')", name="ck_pieces_origin"),
+        CheckConstraint("(origin = 'split') = (parent_id IS NOT NULL)", name="ck_pieces_split"),
+        Index("ix_pieces_parent", "parent_id", postgresql_where="parent_id IS NOT NULL"),
         CheckConstraint("origin <> 'found' OR length(btrim(coalesce(reason, ''))) > 0", name="ck_pieces_found_reason"),
         CheckConstraint("origin <> 'customer' OR party_object_id IS NOT NULL", name="ck_pieces_customer_party"),
         Index("ix_pieces_article", "article_object_id"),
@@ -49,6 +51,8 @@ class Piece(Base, TimestampMixin):
     voucher_line_id: Mapped[Optional[int]] = mapped_column(
         BigInteger, ForeignKey("voucher_lines.id", ondelete="RESTRICT"))
     reason: Mapped[Optional[str]] = mapped_column(Text)
+    #: E13: ein Teil eines anderen Stücks (Herkunft ``split``, R11) – der Rest bleibt im Mutterstück.
+    parent_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey("pieces.id", ondelete="RESTRICT"))
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
 
 
@@ -98,3 +102,34 @@ class OrderPiece(Base, TimestampMixin):
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
     released_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     released_by: Mapped[Optional[int]] = mapped_column(BigInteger)
+
+
+class OrderFinish(Base, TimestampMixin):
+    """►► **Der Schluss je Stück** (E13, Migration 239; R41, T5, T6): ``good`` → ``stock`` (ins Lager) · ``customer``
+    (zum Kunden – ``day`` ist das Lieferdatum); ``blocked`` → ``stay`` (bleibt) · ``back`` (zurück zum Kunden). Ohne
+    Stück (``piece_id`` leer) gilt die Zeile für den Auftrag. Zurücknehmen ist eine neue Zeile ``undone``
+    (``undoes_id``). append-only. ◄◄"""
+
+    __tablename__ = "order_finishes"
+    __table_args__ = (
+        CheckConstraint("outcome IN ('good', 'blocked', 'undone')", name="ck_order_finishes_outcome"),
+        CheckConstraint("target IN ('stock', 'customer', 'stay', 'back', 'none')", name="ck_order_finishes_target"),
+        CheckConstraint("(outcome = 'undone') = (undoes_id IS NOT NULL)", name="ck_order_finishes_undo"),
+        Index("ix_order_finishes_order", "order_id", "id"),
+        Index("ix_order_finishes_piece", "piece_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    order_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("orders.id", ondelete="RESTRICT"), nullable=False)
+    piece_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey("pieces.id", ondelete="RESTRICT"))
+    outcome: Mapped[str] = mapped_column(String(10), nullable=False)
+    target: Mapped[str] = mapped_column(String(10), nullable=False)
+    #: Wohin es ging (Lagerplatz, Person des Auftrags) – leer bei «bleibt».
+    holder_object_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+    #: Der Tag des Schlusses – bei «zum Kunden» das Lieferdatum.
+    day: Mapped[date] = mapped_column(Date, nullable=False)
+    scanned: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    reason: Mapped[Optional[str]] = mapped_column(Text)
+    undoes_id: Mapped[Optional[int]] = mapped_column(
+        BigInteger, ForeignKey("order_finishes.id", ondelete="RESTRICT"))
+    created_by: Mapped[Optional[int]] = mapped_column(BigInteger)

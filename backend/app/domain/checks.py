@@ -15,6 +15,8 @@ Ein Schritt einer Vorlage trägt seine Prüfpunkte (``content.steps.<i>.checks``
   Stück gesperrt) · ``block`` (sofort sperren) – R32, Tor T4.
 * ``sample`` – bei einem Los (Rückverfolgung «Los»): so viele Werte (Inhaber 21.12.2026, offener Punkt 1:
   «n Werte je Prüfpunkt»); einer nicht gut = der Prüfpunkt nicht gut. Nur Ja/Nein und Zahl; Vorgabe 1.
+* ``paper_if`` – nur Ja/Nein (E13, R48): fällt die Antwort so aus (``true`` · ``false``), verlangt der Schluss für
+  dieses Stück die Konformitätserklärung («Wesentliche Veränderung?» Ja → KE).
 
 Hier stehen die Form (``clean_checks``), die Lücken (``gap_fields``), wie viele Werte (``values_needed``), die
 Beurteilung (``judge``) und was eine Fassung an Prüfungen ändert (``changed``, R22/T9). Keine Datenbank.
@@ -37,7 +39,7 @@ BY: dict[str, str] = {"doer": "Wer es macht", "other": "Jemand anderes"}
 IF_BAD: dict[str, str] = {"rework": "Nacharbeiten", "block": "Sperren"}
 #: Die Teile eines Prüfpunkts – nichts anderes wird angenommen (nie still verworfen).
 KEYS = frozenset({"ask", "form", "expect", "nominal", "minus", "plus", "unit", "by", "photo_ok", "if_bad",
-                  "rework_max", "sample"})
+                  "rework_max", "sample", "paper_if"})
 #: Grenzen: Prüfpunkte je Schritt, Zeichen der Frage und der Einheit, Nacharbeiten, Werte einer Stichprobe,
 #: Zeichen eines Texts als Antwort.
 CHECKS_MAX, ASK_MAX, UNIT_MAX, REWORK_MAX, SAMPLE_MAX, TEXT_MAX = 20, 120, 20, 9, 50, 500
@@ -111,9 +113,15 @@ def clean_check(raw: Any, at: str, label: str) -> dict[str, Any]:
     photo_ok = raw.get("photo_ok", False)
     if not isinstance(photo_ok, bool) or (photo_ok and by != "other"):
         raise Invalid(f"{label}: «am Foto erlaubt» gibt es nur, wenn jemand anderes prüft.", field=f"{at}.photo_ok")
+    paper_if = raw.get("paper_if")
+    if paper_if is not None and (not isinstance(paper_if, bool) or form != "yesno"):
+        raise Invalid(f"{label}: «verlangt die Konformitätserklärung» gibt es nur bei Ja/Nein.",
+                      field=f"{at}.paper_if")
     out: dict[str, Any] = {"ask": ask, "form": form, "by": by, "photo_ok": photo_ok}
     if form == "yesno":
         out["expect"] = expect
+        if paper_if is not None:
+            out["paper_if"] = paper_if
     if form == "number":
         out.update(nominal=nominal, minus=minus, plus=plus, unit=unit)
     return _bad_part(raw, out, at, label)

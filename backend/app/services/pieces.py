@@ -100,10 +100,28 @@ def taken(db: Session, piece_ids: Iterable[int]) -> dict[int, Decimal]:
     if not ids:
         return {}
     rows = db.execute(text(
-        "SELECT u.piece_id, sum(u.quantity) FROM step_uses u WHERE u.piece_id = ANY(:ids) AND u.quantity IS NOT NULL "
-        "AND NOT EXISTS (SELECT 1 FROM step_facts f WHERE f.undoes_id = u.fact_id) GROUP BY u.piece_id"),
+        "SELECT piece_id, sum(q) FROM ("
+        "SELECT u.piece_id, u.quantity AS q FROM step_uses u WHERE u.piece_id = ANY(:ids) AND u.quantity IS NOT NULL "
+        "AND NOT EXISTS (SELECT 1 FROM step_facts f WHERE f.undoes_id = u.fact_id) "
+        # E13: was abgeteilt wurde (Verkauf ab Lager), ist ebenso weg.
+        "UNION ALL SELECT c.parent_id, c.content FROM pieces c WHERE c.parent_id = ANY(:ids)) t GROUP BY piece_id"),
         {"ids": ids}).all()
     return {p: Decimal(q) for p, q in rows}
+
+
+def sold(db: Session, piece_ids: Iterable[int]) -> dict[int, str]:
+    """►► **R15 aus dem Beleg** (E13): je Stück die Eigentumswahl des jüngsten nicht stornierten Belegs, auf dessen
+    Position es steht (``party`` · ``us``) – eine Abfrage für alle. ◄◄"""
+    ids = list(set(piece_ids))
+    if not ids:
+        return {}
+    rows = db.execute(text(
+        "SELECT DISTINCT ON (p.piece_id) p.piece_id, v.ownership FROM voucher_line_pieces p "
+        "JOIN voucher_lines l ON l.id = p.line_id AND l.is_active JOIN vouchers v ON v.id = l.voucher_id "
+        "WHERE p.piece_id = ANY(:ids) AND p.is_active AND v.ownership IS NOT NULL "
+        "AND NOT EXISTS (SELECT 1 FROM cancellations c WHERE c.voucher_id = v.id) "
+        "ORDER BY p.piece_id, p.id DESC"), {"ids": ids}).all()
+    return {p: o for p, o in rows}
 
 
 @dataclass
@@ -184,13 +202,15 @@ def facts_of(db: Session, pieces: list[Piece]) -> dict[int, Seen]:
     running = _running(db, ids)
     assets = _assets(db, pieces)
     gone = taken(db, ids)
+    owner = sold(db, ids)
     nodes = _nodes(db, set(holders.values()))
     out: dict[int, Seen] = {}
     for p in pieces:
         rest = du.rest(p.content, [gone.get(p.id, Decimal(0))])
         asset = assets.get(p.id, False)
         out[p.id] = Seen(p, dp.Facts(origin=p.origin, asset=asset, mark=marks.get(p.id), in_order=p.id in running,
-                                     chain=_chain(nodes, holders.get(p.id)), used=not asset and rest <= 0),
+                                     chain=_chain(nodes, holders.get(p.id)), used=not asset and rest <= 0,
+                                     sold=owner.get(p.id)),
                          holders.get(p.id), running.get(p.id), rest)
     return out
 
@@ -267,9 +287,10 @@ def costs(db: Session, pieces: list[Piece]) -> dict[int, Optional[Decimal]]:
     landed: dict[int, dict[int, Decimal]] = {}
     units = {p.article_object_id: _unit(db, p) for p in pieces}
     for p in pieces:
-        if p.voucher_line_id is None:
+        src = _root(db, p)
+        if src.voucher_line_id is None:
             continue
-        line, voucher = line_place(db, p.voucher_line_id)
+        line, voucher = line_place(db, src.voucher_line_id)
         if voucher.order_id is None:
             continue
         if voucher.order_id not in landed:
@@ -279,6 +300,15 @@ def costs(db: Session, pieces: list[Piece]) -> dict[int, Optional[Decimal]]:
         out[p.id] = dp.unit_cost(landed[voucher.order_id].get(line.id), line.quantity,
                                  line.unit == units[p.article_object_id], p.content)
     return out
+
+
+def _root(db: Session, p: Piece) -> Piece:
+    """Das Stück, von dem ein abgeteiltes stammt (E13) – sein Einstand gilt je Inhalt auch für den Teil."""
+    seen: set[int] = set()
+    while p.parent_id is not None and p.id not in seen:
+        seen.add(p.id)
+        p = db.get(Piece, p.parent_id)
+    return p
 
 
 def _unit(db: Session, p: Piece) -> str:
@@ -477,6 +507,34 @@ def receive(db: Session, actor: UserProfile, found: Article, inc: Incoming, *, m
     return out
 
 
+def split(db: Session, actor: UserProfile, found: Piece, quantity: Any) -> Piece:
+    """►► **Abteilen** (E13, R11) – ein Teil des Rests wird ein eigenes Stück (Herkunft «Abgeteilt», ``parent_id``)
+    am selben Ort, mit derselben Fassung und demselben Los; der Rest bleibt im Stück (``taken`` zählt den Teil). So
+    geht ein Teil einer Stange in einen Auftrag, etwa zum Verkauf ab Lager. Nur ein freies Stück bei uns. ◄◄"""
+    locks.xact(db, locks.PIECE, found.article_object_id)
+    _scrapped(db, found)
+    s = seen(db, found)
+    if not s.free:
+        raise Conflict(f"Das Stück {objects.obj_nr(found.object_id)} ist nicht frei bei uns – abgeteilt wird nur "
+                       "ein freies.", code="split", field="piece")
+    try:
+        amount = _content(quantity if quantity not in (None, "") else "0")
+    except Invalid as e:
+        raise Invalid(str(e.detail).replace("Der Inhalt je Stück", "Die Menge"), field="quantity") from None
+    if amount >= s.rest:
+        raise Invalid(f"Abgeteilt wird weniger als der Rest ({s.rest.normalize():f} {_unit(db, found)}).",
+                      field="quantity")
+    child = Piece(object_id=objects.next_object_id(db, "piece"), article_object_id=found.article_object_id,
+                  version_n=found.version_n, content=amount, lot=found.lot, origin=dp.SPLIT,
+                  company_object_id=found.company_object_id, party_object_id=found.party_object_id,
+                  parent_id=found.id, reason=f"Abgeteilt von {objects.obj_nr(found.object_id)}", created_by=actor.id)
+    db.add(child)
+    db.flush()
+    db.add(PieceMove(piece_id=child.id, holder_object_id=s.holder, scanned=False, created_by=actor.id))
+    db.flush()
+    return child
+
+
 # ─── Ort (R13) ──────────────────────────────────────────────────────────────────────────────────────
 
 def _target(db: Session, object_id: int) -> dp.Holder:
@@ -650,11 +708,16 @@ def _paper_html(db: Session, found: Piece, checker: UserProfile, why: str, n: in
 
 # ─── Im Auftrag (R8, R17) ───────────────────────────────────────────────────────────────────────────
 
-def grip(db: Session, actor: UserProfile, order: Order, found: Piece, reason: Any = None) -> OrderPiece:
+def grip(db: Session, actor: UserProfile, order: Order, found: Piece, reason: Any = None, *,
+         check_version: bool = True) -> OrderPiece:
     """►► **Ein Stück in einen Auftrag nehmen** – in höchstens einem laufenden (R8); ein gesperrtes nur mit Grund,
-    und das hebt die Sperre auf (R17). ◄◄"""
+    und das hebt die Sperre auf (R17); ein Stück von uns einer gesperrten Fassung nie (T10, E13 – ausser der Schluss
+    wird zurückgenommen, ``check_version``). ◄◄"""
     locks.xact(db, locks.PIECE, found.article_object_id)
     _scrapped(db, found)
+    if check_version:
+        from . import finish
+        finish.require_version(db, found)
     running = _running(db, [found.id]).get(found.id)
     if running is not None:
         other = db.get(Order, running.order_id)
