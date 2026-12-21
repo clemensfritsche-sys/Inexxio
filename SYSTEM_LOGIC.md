@@ -24,7 +24,7 @@
 | R7 | Verschrottet ist endgültig. | E9 | gebaut in E9 – Trigger `piece_final` weist jede Zeile nach «verschrottet» ab (Ort, Marke, Auftrag), Gegenprobe im Test |
 | R8 | Ein Stück ist in höchstens einem laufenden Auftrag. | E9 | gebaut in E9 – Index `uq_order_pieces_running` (ein laufender je Stück) und `pieces.grip` mit 409 `running`; Gegenprobe: die Datenbank allein weist ab |
 | R9 | Rückverfolgung (einzeln · Los · ohne) und «sicherheitsrelevant» sind am Artikel Pflichtwahl ohne Vorbelegung. | E8 | gebaut in E8 (`domain/article.gaps`, Lücke am Feld `content.trace` · `content.safety`, dazu Reifegrad) |
-| R10 | «einzeln» wird ganz gescannt, «Los» als Stück plus Menge, «ohne» braucht keinen Scan. | E10 | offen |
+| R10 | «einzeln» wird ganz gescannt, «Los» als Stück plus Menge, «ohne» braucht keinen Scan. | E10 | Teil E10a – «‹Schritt› erledigen» je Stück mit Scan; ohne Scan braucht ein Stück mit Rückverfolgung «einzeln» oder «Los» einen Grund, «ohne» nicht (`domain/steps.scan_problem`); die Menge eines Loses mit E13 |
 | R11 | Eine Menge kleiner als der Inhalt lässt den Rest im Stück; ein gescanntes Stück entsteht nie neu. | E12 | offen |
 | R12 | Der Eingang verlangt Los und Zeugnis nach Rückverfolgung und hält den Einstand fest; ohne Zeugnis nichts in ein sicherheitsrelevantes Produkt. | E9 | Teil E9 – der Eingang vom Lieferanten verlangt Los bei Rückverfolgung «Los» und ein Zeugnis bei «Los» oder «Einzeln» mit sicherheitsrelevant (`pieces.trace_needs`, am Feld `lot` · `certificate`, Pflichtfeld `piece.certificate`), der Einstand aus der Ware-Zeile (`line`); «nichts in ein sicherheitsrelevantes Produkt» offen bis E10/E11 (Schritte) |
 | R13 | Ort ist ein Zeiger auf genau einen Halter (Stück, Person, Firma), ohne Zyklen; jedes Stück ausser verschrottetem hat einen Ort. | E9 | gebaut in E9 – der Ort ist der jüngste Halter (`piece_moves`): ein Stück (Lagerplatz), eine Person oder Firma; ohne Zyklus (`domain/piece.move_problem` ↔ `assert_move`, am Feld `holder`); ohne Angabe die Gesellschaft |
@@ -39,18 +39,18 @@
 | R22 | Ändert eine Fassung eine Prüfung (oder ist ein sicherheitsrelevanter Artikel «austauschbar: Ja»), gilt sie erst nach einer zweiten Person. | E8 · E11 | Teil E8: sicherheitsrelevant (vorher oder jetzt) und «austauschbar: Ja» → wartet auf die zweite Person (`article.needs_second`); Prüfungen kommen mit E11 |
 | R23 | Freigeben darf, wer die Fähigkeit dafür hat; die zweite Person ist eine andere, auch extern per Link. | E2 · E8 | Teil E8: freigeben und bestätigen mit Fähigkeit «Konstruieren» oder Admin, bestätigen nie, wer freigab (`article.confirm_problem`, Inhaber 21.12.2026: intern, immer); extern per Link offen (E11) |
 | R24 | Ein Auftrag läuft nach der Fassung beim Anlegen; eine neue erreicht ihn nur als vorgeschlagene Abweichung. | E2 · E11 | Gerüst E2 (Fassung fest; Abweichung offen) |
-| R25 | Jedes Stück trägt die Artikel- und Vorlage-Fassung, nach der es entstand; nur «auf -n bringen» ändert sie. | E9 | Teil E9 – jedes Stück trägt die Artikel-Fassung `version_n`, nach der es entstand (nie geändert); die Vorlage-Fassung und «auf -n bringen» mit E10 |
+| R25 | Jedes Stück trägt die Artikel- und Vorlage-Fassung, nach der es entstand; nur «auf -n bringen» ändert sie. | E9 | Teil E9 – jedes Stück trägt die Artikel-Fassung `version_n`, nach der es entstand (nie geändert); E10a: neue Stücke am Start eines Auftrags (Herkunft «gemacht») – ihre Vorlage-Fassung ist die des Auftrags (fest, R24); «auf -n bringen» offen |
 | R26 | Der Scan weist ein Stück einer gesperrten oder noch nicht gültigen Fassung beim Verbauen und Hinausgeben ab. | E13 | offen |
 | R27 | «Entstehen neu» braucht eine freigegebene Artikel-Fassung; ein Muster wird nie verkauft. | E9 · E13 | gebaut in E9 – ohne freigegebene Fassung entsteht kein Stück (`pieces._version_for`, am Feld `n`); Muster mit E13 |
-| R28 | Eine Vorlage ist Start · Schritte · Schluss; die Schritte laufen der Reihe nach, je Stück. | E2 | Gerüst E2 (Start und Schluss; Schritte offen) |
-| R29 | Ein Schritt ist erledigt, wenn alle Prüfpunkte beantwortet sind; ein Verb «‹Schritt› erledigen», ein Endpunkt. | E10 | offen |
+| R28 | Eine Vorlage ist Start · Schritte · Schluss; die Schritte laufen der Reihe nach, je Stück. | E2 · E10 | gebaut in E10a – Start ohne Stück · neue Stücke · vorhandene Stücke, Schritte mit Was, Text, Wer (Fähigkeiten), Wo, immer · manchmal (`domain/template`); je Stück der Reihe nach (`domain/steps.done_problem`, 409 `order`), Stand abgeleitet aus `step_facts` (append-only, Migration 235) |
+| R29 | Ein Schritt ist erledigt, wenn alle Prüfpunkte beantwortet sind; ein Verb «‹Schritt› erledigen», ein Endpunkt. | E10 · E11 | Teil E10a – ein Verb, ein Endpunkt `POST …/steps/{n}/done`; Prüfpunkte mit E11 |
 | R30 | Je Auftrag, Schritt, Stück, Prüfpunkt und Durchlauf gilt genau eine Antwort; Berichtigen mit Grund. | E11 | offen |
 | R31 | Jeder Prüfpunkt ist Pflicht für jedes Stück; ohne Soll kann er nie «nicht gut» sein. | E11 | offen |
 | R32 | Nicht gut ist ein Befund: nacharbeiten höchstens n-mal, danach gesperrt; «sperren» sperrt sofort. | E11 | offen |
 | R33 | Prüft «jemand anderes», bestätigt eine Person, die den Schritt am Stück nicht erledigt hat; bis dahin wartet das Stück. | E11 | offen |
 | R34 | Wer einen wartenden Schritt trotzdem erledigt, wird nicht abgewiesen: Abweichung mit Namen, der Schluss hält das Stück. | E11 | offen |
 | R35 | Prüfen am Foto ist erlaubt, ausser bei sicherheitsrelevanten Artikeln und «nur vor Ort»; vermerkt. | E11 | offen |
-| R36 | «Nicht nötig» an einem «manchmal»-Schritt mit Namen und Grund; fallen Prüfpunkte weg, bestätigt eine zweite Person. | E10 · E11 | offen |
+| R36 | «Nicht nötig» an einem «manchmal»-Schritt mit Namen und Grund; fallen Prüfpunkte weg, bestätigt eine zweite Person. | E10 · E11 | Teil E10a – «Nicht nötig» nur an «manchmal», mit Grund, für alle Stücke, die ihn noch nicht erledigt haben (`domain/steps.skip_problem`); die zweite Person mit E11 (T8) |
 | R37 | Ein Prüfpunkt fällt nur als Abweichung mit Grund und zweiter Person weg. | E11 | offen |
 | R38 | Jede Abweichung hat Grund und Namen; berührt sie Geld, fragt das System «verrechnen?». | E11 | offen |
 | R39 | Ein Schritt wartet auf sein Material ohne Zustand; fehlendes Material ist eine Zeile. | E12 | offen |
@@ -58,20 +58,20 @@
 | R41 | Der Schluss gilt für jedes Stück: gute → Lager oder Kunde, gesperrte → bleiben oder zurück. | E13 | offen |
 | R42 | Hinaus und Papiere nur für Stücke mit allen Prüfpunkten gut, ohne offene Prüfung oder Befund, mit gültiger Fähigkeit. | E13 | offen |
 | R43 | Die Konformitätserklärung nur für gute Stücke, unterschrieben von einer bevollmächtigten Person, nie von der KI. | E13 | offen |
-| R44 | Der Ausgang ist abgeleitet; ein Auftrag ohne Stück ist erfüllt, wenn jeder Schritt erledigt oder «nicht nötig» ist. | E2 | offen |
+| R44 | Der Ausgang ist abgeleitet; ein Auftrag ohne Stück ist erfüllt, wenn jeder Schritt erledigt oder «nicht nötig» ist. | E2 · E10 | Teil E10a – «fertig» abgeleitet (`domain/steps.Progress.finished`, `services/steps.finished`), auch mit Stücken; der Ausgang je Stück mit E11/E13 |
 | R45 | Steht im Start «Geld vorher», beginnt die Arbeit erst mit Zusage bzw. bezahlter Anzahlung. | E4 | gebaut in E4 (`money_before`, seit Migration 224 abgeleitet aus der Verrechnung `billing` der Fassung, Offerte, Zusage per Link und von Hand, Anzahlungsrechnung; Tor T2) – die Arbeit hinter dem Schloss kommt mit E10 |
 | R46 | «Gehört zu» zeigt auf höchstens einen Auftrag, ohne Zyklus; Stunden, Kosten, Fortschritt rechnen hoch. | E14 | offen |
 | R47 | Eine Fähigkeit «mit Nachweis» gilt nur an Tagen mit gültigem Nachweis-Dokument. | E13 | offen |
 | R48 | Ein Prüfpunkt kann ein Papier im Schluss verlangen; welche, steht in der Vorlage des Betriebs. | E13 | offen |
-| R49 | Aufgaben sind abgeleitet; eine Person, eine genommene Aufgabe; genommen am Datensatz. | E10 | offen |
-| R50 | Gestempelte Zeit gehört der genommenen Aufgabe; Zuordnen ändert nie die Arbeitszeit. | E10 | offen |
-| R51 | Stunden je Person und Auftrag sind auswertbar – für die Person und den Admin. | E10 | offen |
+| R49 | Aufgaben sind abgeleitet; eine Person, eine genommene Aufgabe; genommen am Datensatz. | E10 | gebaut in E10a – je Auftrag und Schritt EINE Aufgabe `step:<Auftrag>:<n>`, solange ein Stück dort steht und T2 offen ist, Fähigkeit: eine der Liste «Wer» genügt; «Nehmen» am Zeichen der Stelle (`TakeTask`) |
+| R50 | Gestempelte Zeit gehört der genommenen Aufgabe; Zuordnen ändert nie die Arbeitszeit. | E10 | gebaut in E10a – jedes «Nehmen» und «Loslassen» mit Zeitpunkt (`task_takes`), jede gestempelte Minute gehört dem jüngsten davor (`domain/steps.assign`), die Stempel bleiben unberührt; Summe = gestempelt (I39, Test) |
+| R51 | Stunden je Person und Auftrag sind auswertbar – für die Person und den Admin. | E10 | gebaut in E10a – am Auftrag (der Admin alle, sonst die eigenen) und in der Zeitkarte je Monat (`GET /erp/time/{nr}/orders`, selbst · Admin); die Jahresauswertung mit E10b |
 | R52 | Ein Termin liegt am Start, an einem Schritt oder am Schluss und gehört dem Auftrag, nie der Vorlage. | E2 · E14 | Gerüst E2 (Termine am Auftrag) |
 | R53 | Ein Schritt mit Termin belegt Personen und Betriebsmittel; Konflikte warnen, sperren nie. | E14 | offen |
 | R54 | Eine Frist ist «gültig bis» an einem Dokument; fällig wird eine Aufgabe «Starten», nie still ein Auftrag. | E14 | offen |
 | R55 | Ein Prüfintervall am Artikel füllt «gültig bis» nur vor (Datum oder Betriebsstunden, das frühere). | E14 | offen |
 | R56 | «Nicht mehr erinnern» an einer Frist ist eine Tatsache mit Grund. | E14 | offen |
-| R57 | Kein Offline-Arbeiten; Nachgetragenes trägt Grund und «ohne Scan». | E10 | offen |
+| R57 | Kein Offline-Arbeiten; Nachgetragenes trägt Grund und «ohne Scan». | E10 | gebaut in E10a – jede Tatsache trägt `scanned`, ohne Scan an einem rückverfolgten Stück mit Grund; Zurücknehmen gleich danach (60 s) ohne Grund, sonst mit Grund, nie gelöscht |
 | R58 | Ein Beleg hat genau eine Partei und Richtung und hängt an einem Auftrag oder einer eigenen Gesellschaft (mit Kostenart). | E2 · E6 | Gerüst E2 (Beleg am Auftrag); gebaut in E6 (E6-1: der Ausgabe-Beleg `out` je Auftrag und Lieferant bzw. je Gesellschaft, Lieferant und Kostenart aus `domain/cost_kinds`; ein Beleg `in` nur am Auftrag – Checks `ck_vouchers_one_place` · `ck_vouchers_in_order`, Index `uq_vouchers_company_party_kind`, Migration 229; Invarianten I34 «ein Ort je Beleg» und I35 «jede Lieferantenrechnung mit ihrem Dokument im Feld `money.bill` und einer Nummer, eindeutig je Gesellschaft und Lieferant»; E6-2: die Einfuhr steht am Beleg der belastenden Partei – Spediteur oder Zollverwaltung –, Dokument im Feld `money.import`, I35 auch für sie; Bezugskosten nur am Auftrag, I36; E6-3: eine Belastung der Bankdatei bucht am Ausgabe-Beleg der Lieferantenrechnung, deren Zahlungsreferenz sie nennt – nur über die Referenz, und bezahlt genau diese Rechnung (`pays_id`), Migration 231, I38) |
 | R59 | Geld ändert nur der Beleg. | E2 | gebaut in E2; E3: Geldereignisse schreiben nur `services/invoices` und `services/payments` (Wächter `test_geld.test_r59…`); E6-1: dazu `services/expenses` (die Lieferantenrechnung) – Geldereignisse und -zeilen nur in diesen drei, Positionen nur in `services/money` (Verkauf) und `services/expenses` (Einkauf) |
 | R60 | Eine gestellte Rechnung ändert sich nie; Korrektur nur durch Storno bzw. Gutschrift mit Nummer und Datum des Originals. | E2 · E5 | gebaut in E5a (`services/credits`: Gutschrift je Rechnung – ganz, je Position, Betrag je Satz – höchstens der Rest je Satz und je Position, Invarianten I23 · I24 · I30 (eine Ausbuchung mindert wie eine Gutschrift); Papier «Gutschrift» mit «Auftrag | Rechnung <Nr>» und «Rechnung vom», eingefroren wie die Rechnung; Storno als feste Handlung mit Gutschriften und optionaler Stornogebühr mit Pflicht-Rechtsgrund Entgelt · Schadenersatz, I26) |
@@ -92,7 +92,7 @@
 | R75 | Ein Lieferstopp ist eine Aufgabe ab der 2. Mahnung, nie selbsttätig; Miete ab der 3. «Gerät zurückholen?». | E15 | Gerüst E5a: nur der Hinweis an jedem anderen offenen Auftrag der Partei ab der 2. Mahnung (`reminders.hint`, `MoneyOut.delivery_hint`); die Aufgabe kommt mit E15 |
 | R76 | «Kündigen zum <Datum>» lässt die Kette bis dahin laufen; «sofort» = heute. | E15 | offen |
 | R77 | Der Kern kennt keine Kontonummer; Buchungen entstehen später aus Geldereignissen. | E2 | gebaut in E2 |
-| R78 | Eine Handlung steht nur an ihrem Datensatz; Liste, Feed und «Jetzt» haben keinen Knopf. | E2 | offen |
+| R78 | Eine Handlung steht nur an ihrem Datensatz; Liste, Feed und «Jetzt» haben keinen Knopf. | E2 · E10 | gebaut in E10a für «Nehmen» – nur am Datensatz (`detail-frame.TakeTask`), Feed und «Jetzt» öffnen nur; Wächter `frontend/scripts/nehmen.test.mjs` mit Gegenprobe |
 | R79 | Ein Datensatz hat höchstens einen roten Hauptknopf; fehlt er, sagt eine Zeile, wer dran ist. | E2 | Gerüst E2 (Auftrag) |
 | R80 | Ein Etikett zeigt einen Zustand und handelt nie. | E2 | offen |
 | R81 | Die Suche findet und öffnet; das «+» legt an und spricht. | E2 | offen |

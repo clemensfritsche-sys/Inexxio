@@ -4,12 +4,13 @@ import { useState } from 'react';
 import { CircleSlash, HandCoins, Handshake, ReceiptSwissFranc, type LucideIcon } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { useAction } from '@/lib/use-action';
-import { TEMPLATE_WORDS, lookup } from '@/lib/vocab';
+import { TEMPLATE_WORDS } from '@/lib/vocab';
 import { WORDS } from '@/lib/words';
 import { Label } from '@/components/erp/controls';
 import { Field } from '@/components/form/field';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { GateLock } from '@/components/erp/gate-lock';
+import { StartChoice, StepsEditor } from '@/components/erp/template/template-steps';
 import { contentOf, dirtyOf, formOf, type TemplateForm } from '@/lib/template-draft';
 import type { Template } from '@/types';
 
@@ -28,28 +29,12 @@ const BILLING_TIP: Record<Billing, string> = {
   deposit: 'Zuerst die Offerte – die Arbeit beginnt, wenn die Anzahlung bezahlt ist; am Schluss die Schlussrechnung.',
 };
 
-/** Ein Teil des Inhalts (`draft`), wie ihn der Server schickt – ein Objekt oder nichts. */
-function part(content: Template['draft'], key: string): Record<string, unknown> {
-  const v = content[key];
-  return v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {};
-}
-
-/** Ein Wert als Etikett – heute die einzige Wahl, darum keine Auswahl (R82). */
-function Chip({ children }: { children: React.ReactNode }) {
-  return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', height: 28, padding: '0 10px',
-      borderRadius: 'var(--r-md)', background: 'var(--bg-2)', color: 'var(--fg-2)', fontSize: 13, fontWeight: 600 }}>
-      {children}
-    </span>
-  );
-}
-
 /**
  * ►►► **Der Ablauf einer Vorlage – der Entwurf der nächsten Fassung** (Zielbild 5.1, E2; D1; R1 Punkt 1). ◄◄◄
  *
- * Zuoberst der **Name** (er gehört zur Fassung), dann Start (heute eine Wahl, Etikett), die **Verrechnung** als
- * EINE Pflichtfrage mit vier Knöpfen, nichts vorbelegt (mit dem Anteil der Anzahlung in Prozent), Schritte
- * später. Darunter das Freigeben – **nur bei einer Änderung** (`lib/template-draft.dirtyOf`); vor der ersten
+ * Zuoberst der **Name** (er gehört zur Fassung), dann der **Start** (ohne Stück · vorhandene · neue Stücke), die
+ * **Verrechnung** als EINE Pflichtfrage mit vier Knöpfen, nichts vorbelegt (mit dem Anteil der Anzahlung in
+ * Prozent), die **Schritte** (E10a, `template-steps`). Darunter das Freigeben – **nur bei einer Änderung** (`lib/template-draft.dirtyOf`); vor der ersten
  * Fassung immer, der Name speichert dort selbst (`onName`). Darf ich nicht, steht das Schloss mit dem Satz des
  * Servers (R84).
  */
@@ -57,8 +42,7 @@ export function TemplateFlow({ template, form, setForm, onName, onReleased }: {
   template: Template; form: TemplateForm; setForm: (f: TemplateForm) => void;
   onName?: React.ReactNode; onReleased: (t: Template) => void;
 }) {
-  const start = part(template.draft, 'start');
-  const pieces = lookup(TEMPLATE_WORDS.pieces, String(start.pieces ?? 'none'));
+  const [error, setError] = useState<{ field: string | null; msg: string | null }>({ field: null, msg: null });
   const may = template.may_release;
   const billing = form.billing && (BILLING_ORDER as string[]).includes(form.billing) ? form.billing as Billing : null;
   return (
@@ -69,12 +53,7 @@ export function TemplateFlow({ template, form, setForm, onName, onReleased }: {
             required readOnly={!may} info={`Der Name gehört zur ${WORDS.version} – er ändert sich nur mit ihr.`} />
         )}
       </div>
-      <div>
-        <Label>Start</Label>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          {pieces && <Chip>{pieces}</Chip>}
-        </div>
-      </div>
+      <StartChoice value={form.start} onChange={(start) => setForm({ ...form, start })} may={may} />
       <div>
         <Label missing={!billing}>Verrechnung</Label>
         <div className="erp-choice" role="group" aria-label="Verrechnung">
@@ -96,12 +75,9 @@ export function TemplateFlow({ template, form, setForm, onName, onReleased }: {
           </div>
         )}
       </div>
-      <div>
-        <Label>Schritte</Label>
-        <Quiet>Schritte kommen mit der nächsten Etappe – heute läuft ein Auftrag von Start bis Schluss.</Quiet>
-      </div>
+      <StepsEditor steps={form.steps} onChange={(steps) => setForm({ ...form, steps })} may={may} error={error} />
       <Release template={template} form={form} billing={billing} onReset={() => setForm(formOf(template))}
-        onReleased={onReleased} />
+        onReleased={onReleased} onError={setError} />
     </div>
   );
 }
@@ -116,9 +92,9 @@ const BAND: React.CSSProperties = { padding: '10px 12px', borderRadius: 'var(--r
  * «Verwerfen» (zurück auf die jüngste Fassung). Darf ich nicht, oder fehlt die Verrechnung, steht das Schloss mit
  * genau dem Satz des Servers – kein toter Knopf. Eine Abweisung steht an ihrem Feld.
  */
-function Release({ template, form, billing, onReset, onReleased }: {
+function Release({ template, form, billing, onReset, onReleased, onError }: {
   template: Template; form: TemplateForm; billing: Billing | null; onReset: () => void;
-  onReleased: (t: Template) => void;
+  onReleased: (t: Template) => void; onError: (e: { field: string | null; msg: string | null }) => void;
 }) {
   const [reason, setReason] = useState('');
   const [field, setField] = useState<string | null>(null);
@@ -131,10 +107,14 @@ function Release({ template, form, billing, onReset, onReleased }: {
   }
   if (!billing) return <GateLock sentence={template.gaps[0] ?? template.release_problem ?? ''} />;
   const release = async () => {
-    setField(null);
+    setField(null); onError({ field: null, msg: null });
     const content = contentOf(template, { ...form, billing }) as Template['draft'];
     const done = await run(() => api.releaseVersion(template.object_id, { content, reason, name: first ? null : form.name.trim() || null }),
-      (e) => setField(e instanceof ApiError ? e.field ?? null : null));
+      (e) => {
+        const f = e instanceof ApiError ? e.field ?? null : null;
+        setField(f);
+        if (f?.startsWith('content.steps.')) onError({ field: f, msg: e instanceof ApiError ? e.message : null });
+      });
     if (done) { setReason(''); onReleased(done); }
   };
   return (
@@ -143,7 +123,7 @@ function Release({ template, form, billing, onReset, onReleased }: {
       <Field name="reason" label="Grund" value={reason} onChange={setReason} rows={2} maxLength={2000}
         placeholder={first ? 'Erste Fassung' : 'Was ändert sich und warum?'}
         error={field === 'reason' ? error : null} />
-      {error && field !== 'reason' && <ErrorText msg={field === 'content.deposit_percent' ? `Anzahlung: ${error}` : error} />}
+      {error && field !== 'reason' && !field?.startsWith('content.steps.') && <ErrorText msg={field === 'content.deposit_percent' ? `Anzahlung: ${error}` : error} />}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button type="button" className="erp-actbtn erp-actbtn-main" disabled={busy}
           onClick={() => void release()}>

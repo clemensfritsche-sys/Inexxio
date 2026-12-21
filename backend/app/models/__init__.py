@@ -18,6 +18,7 @@ from .task_focus import TaskFocus
 from .site_hit import SiteHit, SiteSalt
 from .process import Article, Order, Template, Version, VersionConfirmation
 from .piece import OrderPiece, Piece, PieceMark, PieceMove
+from .step import StepFact, TaskTake
 from .money import (Acceptance, Cancellation, CreditLine, FxRate, MoneyEvent, MoneyLine, Offer, Period, Rejection, Reminder,
                     Voucher, VoucherLine)
 
@@ -30,5 +31,5 @@ __all__ = [
     "TimeContract", "TimeEntry", "Holiday", "AiMemory", "RecordingChunk", "TaskFocus",
     "SiteHit", "SiteSalt", "StaffFact", "PayRate", "WageSlip", "PayLine", "PayAkonto",
     "Template", "Version", "Article", "VersionConfirmation", "Order", "Voucher", "VoucherLine", "MoneyEvent", "MoneyLine", "Period", "Offer", "Acceptance",
-    "CreditLine", "Cancellation", "Reminder", "Rejection", "FxRate", "Piece", "PieceMove", "PieceMark", "OrderPiece",
+    "CreditLine", "Cancellation", "Reminder", "Rejection", "FxRate", "Piece", "PieceMove", "PieceMark", "OrderPiece", "StepFact", "TaskTake",
 ]

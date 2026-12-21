@@ -11,7 +11,9 @@ export type Competence = (typeof COMPETENCES)[number];
 
 /** Die Wahlen im Inhalt einer Vorlage: Teil → Wert → Wort (`domain/template.WORDS`). */
 export const TEMPLATE_WORDS = {
-  "pieces": {"none": "Ohne Stück"},
+  "pieces": {"none": "Ohne Stück", "new": "Neue Stücke", "existing": "Vorhandene Stücke"},
+  "where": {"here": "Bei uns", "customer": "Beim Kunden", "away": "Auswärts"},
+  "sometimes": {"false": "Immer", "true": "Manchmal"},
   "billing": {"none": "Keine Rechnung", "at_end": "Rechnung am Schluss", "offer": "Offerte → Schlussrechnung", "deposit": "Offerte → Anzahlung → Schlussrechnung"},
 } as const;
 
@@ -28,8 +30,15 @@ export const ARTICLE_WORDS = {
 /** Die Wörter des Stücks (E9, `domain/piece`): Teil → Wert → Wort. */
 export const PIECE_WORDS = {
   "origin": {"supplier": "Vom Lieferanten", "customer": "Vom Kunden", "found": "Gefunden"},
+  "origin_all": {"supplier": "Vom Lieferanten", "customer": "Vom Kunden", "found": "Gefunden", "made": "Im Auftrag entstanden"},
   "state": {"free": "frei bei uns", "scrapped": "verschrottet", "blocked": "gesperrt", "in_order": "im Auftrag", "built_in": "verbaut", "person": "bei einer Person", "customer": "beim Kunden", "elsewhere": "bei uns, nicht frei"},
   "mark": {"blocked": "Gesperrt", "released": "Sperre aufgehoben", "scrapped": "Verschrottet"},
+} as const;
+
+/** Die Wörter der Schritte (E10a, `domain/steps`): Teil → Wert → Wort. */
+export const STEP_WORDS = {
+  "state": {"done": "erledigt", "skipped": "nicht nötig", "next": "ist dran", "later": "später"},
+  "kind": {"done": "erledigt", "skipped": "nicht nötig", "undone": "zurückgenommen"},
 } as const;
 
 /** Versandarten einer E-Mail (`communication.DELIVERIES`). */

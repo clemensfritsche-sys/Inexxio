@@ -80,7 +80,7 @@ function PiecePage({ piece, onBack }: { piece: Piece; onBack: () => void }) {
 
 /** Was es ist und woher – nur gelesen; das Zeugnis als Dokument im Feld `piece.certificate`. */
 function Facts({ piece }: { piece: Piece }) {
-  const origin = lookup(PIECE_WORDS.origin, piece.origin) ?? piece.origin;
+  const origin = lookup(PIECE_WORDS.origin_all, piece.origin) ?? piece.origin;
   const w = formatWhen(piece.created_at);
   return (
     <div className="kt-grid2">

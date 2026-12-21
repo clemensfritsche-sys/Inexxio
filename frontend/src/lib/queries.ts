@@ -41,6 +41,12 @@ export const qk = {
   openLines: (article: number, party: number | null) => key('article', article, 'lines', party),
   piece: (id: number) => key('piece', id),
   orderPieces: (order: number) => key('order', order, 'pieces'),
+  /** Der Ablauf eines Auftrags (E10a): Schritte, wer dran ist, Protokoll, Stunden. */
+  orderSteps: (order: number) => key('order', order, 'steps'),
+  /** «Jetzt» (E10a): meine Aufgabe, die nächsten, meine laufenden Aufträge. */
+  now: () => key('now'),
+  /** Stunden einer Person je Auftrag in einem Monat (E10a, aus «Nehmen» abgeleitet). */
+  timeOrders: (person: number, month: string) => key('time', person, 'orders', month),
   /** Der Abschnitt «Geld» eines Auftrags – unter dem Auftrag, lädt mit ihm nach. */
   orderMoney: (id: number) => key('order', id, 'money'),
   /** «Bücher abgeschlossen bis» einer eigenen Gesellschaft. */

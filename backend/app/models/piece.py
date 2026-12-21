@@ -23,7 +23,7 @@ class Piece(Base, TimestampMixin):
     __table_args__ = (
         CheckConstraint("content > 0", name="ck_pieces_content"),
         CheckConstraint("version_n >= 1", name="ck_pieces_version"),
-        CheckConstraint("origin IN ('supplier', 'customer', 'found')", name="ck_pieces_origin"),
+        CheckConstraint("origin IN ('supplier', 'customer', 'found', 'made')", name="ck_pieces_origin"),
         CheckConstraint("origin <> 'found' OR length(btrim(coalesce(reason, ''))) > 0", name="ck_pieces_found_reason"),
         CheckConstraint("origin <> 'customer' OR party_object_id IS NOT NULL", name="ck_pieces_customer_party"),
         Index("ix_pieces_article", "article_object_id"),

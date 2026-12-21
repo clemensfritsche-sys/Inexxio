@@ -63,7 +63,7 @@ class PieceRow(BaseModel):
     content: Decimal
     unit: str
     lot: Optional[str] = None
-    origin: str = Field(description=_words(dp.ORIGINS))
+    origin: str = Field(description=_words(dp.ORIGIN_WORDS))
     state: str = Field(description=_words(dp.STATES))
     holder: Optional[NamedRef] = Field(None, description="Wo es liegt (der direkte Halter).")
     cost: Optional[Decimal] = Field(None, description="Einstand in CHF; leer = ohne Preis.")

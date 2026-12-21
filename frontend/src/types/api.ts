@@ -3492,6 +3492,146 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/orders/{object_id}/steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Steps
+         * @description Der Ablauf eines Auftrags: je Schritt der Stand je Stück, wer dran ist, das Protokoll, die Stunden.
+         */
+        get: operations["read_steps_api_v1_erp_orders__object_id__steps_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/steps/{n}/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Step Done
+         * @description Einen Schritt an einem Stück erledigen – der Reihe nach; ohne Scan mit Grund (Rückverfolgung).
+         */
+        post: operations["step_done_api_v1_erp_orders__object_id__steps__n__done_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/steps/{n}/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Step Skip
+         * @description Einen «manchmal»-Schritt als «nicht nötig» vermerken – mit Grund, für alle Stücke, die ihn noch nicht haben.
+         */
+        post: operations["step_skip_api_v1_erp_orders__object_id__steps__n__skip_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/steps/facts/{fact_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Step Undo
+         * @description Ein «erledigt» oder «nicht nötig» zurücknehmen – gleich danach ohne Grund, sonst mit Grund.
+         */
+        post: operations["step_undo_api_v1_erp_orders__object_id__steps_facts__fact_id__undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Now
+         * @description «Jetzt»: meine Aufgabe, die nächsten drei, die ich nehmen kann, meine laufenden Aufträge.
+         */
+        get: operations["read_now_api_v1_erp_now_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/tasks/let-go": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Let Go
+         * @description Meine Aufgabe loslassen – die gestempelte Zeit läuft danach auf keine Aufgabe.
+         */
+        post: operations["let_go_api_v1_erp_tasks_let_go_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/time/{object_id}/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Time Orders
+         * @description Stunden einer Person in einem Monat je Auftrag (aus «Nehmen» abgeleitet) – nur sie selbst und der Admin.
+         */
+        get: operations["time_orders_api_v1_erp_time__object_id__orders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/orders": {
         parameters: {
             query?: never;
@@ -6912,14 +7052,6 @@ export interface components {
             lock?: number[] | null;
         };
         /**
-         * DoneIn
-         * @description Im Entwurf erledigt (freigegeben) – was dabei entstand.
-         */
-        DoneIn: {
-            /** Result */
-            result?: number | null;
-        };
-        /**
          * DoorOut
          * @description Die direkte Adresse des Dienstes für das Gespräch live – leer: dieselbe wie sonst.
          */
@@ -7322,6 +7454,52 @@ export interface components {
              * @default false
              */
             may_book: boolean;
+        };
+        /**
+         * FactOut
+         * @description Eine Zeile im Protokoll – wer, wann, woran, mit oder ohne Scan, Grund.
+         */
+        FactOut: {
+            /** Id */
+            id: number;
+            /** Step */
+            step: number;
+            /** What */
+            what: string;
+            /** Piece */
+            piece?: number | null;
+            /** Kind */
+            kind: string;
+            /** Scanned */
+            scanned: boolean;
+            /** Reason */
+            reason?: string | null;
+            /** By */
+            by?: string | null;
+            /**
+             * Mine
+             * @default false
+             */
+            mine: boolean;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * May Undo
+             * @default false
+             */
+            may_undo: boolean;
+            /**
+             * Undo Needs Reason
+             * @default true
+             */
+            undo_needs_reason: boolean;
+            /** Undone By */
+            undone_by?: string | null;
+            /** Undone Reason */
+            undone_reason?: string | null;
         };
         /**
          * FeeIn
@@ -7757,6 +7935,15 @@ export interface components {
              * @description Die Feiertage, die übernommen werden.
              */
             holidays: components["schemas"]["HolidayIn"][];
+        };
+        /** HoursOut */
+        HoursOut: {
+            /** Person */
+            person: number;
+            /** Name */
+            name: string;
+            /** Minutes */
+            minutes: number;
         };
         /**
          * ImportIn
@@ -9291,6 +9478,42 @@ export interface components {
             source: string;
         };
         /**
+         * NowOut
+         * @description ►►► **«Jetzt»** – meine Aufgabe, die nächsten drei, die ich nehmen kann, meine laufenden Aufträge. ◄◄◄
+         */
+        NowOut: {
+            mine?: components["schemas"]["NowTaskOut"] | null;
+            /** Next */
+            next: components["schemas"]["NowTaskOut"][];
+            /** Orders */
+            orders: components["schemas"]["NowTaskOut"][];
+        };
+        /**
+         * NowTaskOut
+         * @description Eine Aufgabe in «Jetzt» – kein Knopf: «Nehmen» steht am Datensatz (R78).
+         */
+        NowTaskOut: {
+            /** Key */
+            key: string;
+            /** Object Id */
+            object_id: number;
+            /** Part */
+            part: string;
+            /** Type */
+            type?: string | null;
+            /** Name */
+            name?: string | null;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /** What */
+            what?: string | null;
+            /** Count */
+            count?: string | null;
+        };
+        /**
          * ObjectResolution
          * @description Auflösung einer universellen Objektnummer auf ihren Typ (für Scan/Quer-Refs).
          */
@@ -9577,6 +9800,18 @@ export interface components {
             count: number;
         };
         /**
+         * OrderHoursOut
+         * @description Stunden einer Person in einem Monat je Auftrag – ``object_id`` leer: ohne Aufgabe.
+         */
+        OrderHoursOut: {
+            /** Object Id */
+            object_id?: number | null;
+            /** Name */
+            name?: string | null;
+            /** Minutes */
+            minutes: number;
+        };
+        /**
          * OrderIn
          * @description Einen Auftrag anlegen – Anlegen ist Freigeben (R24).
          */
@@ -9626,6 +9861,16 @@ export interface components {
              * @description Bestellt die Person für ihre Firma (true) oder privat (false)? Nur mit Firma wählbar; leer = für die Firma, wenn die Person einer zugeordnet ist, sonst privat.
              */
             business?: boolean | null;
+            /**
+             * Article
+             * @description Objektnummer (9-stellig) des Artikels, dessen Stücke mit dem Auftrag entstehen – nur, wenn die Vorlage mit «Neue Stücke» beginnt (dort Pflicht).
+             */
+            article?: number | null;
+            /**
+             * Count
+             * @description Wie viele neue Stücke (1–500) – nur mit «Neue Stücke» am Start der Vorlage (dort Pflicht).
+             */
+            count?: number | null;
         };
         /**
          * OrderOut
@@ -9730,6 +9975,34 @@ export interface components {
              * @description Bestellt die Person für ihre Firma (true) oder privat (false)? Nur mit Firma wählbar; änderbar, solange kein Papier (Offerte, Rechnung, Quittung) freigegeben ist.
              */
             business?: boolean | null;
+        };
+        /** OrderStepOut */
+        OrderStepOut: {
+            /** N */
+            n: number;
+            /** What */
+            what: string;
+            /** Text */
+            text?: string | null;
+            /** Who */
+            who: string[];
+            /** Where */
+            where?: string | null;
+            /** Sometimes */
+            sometimes?: boolean | null;
+            /**
+             * Documents
+             * @default []
+             */
+            documents: number[];
+            /** Units */
+            units: components["schemas"]["UnitOut"][];
+            task?: components["schemas"]["StepTaskOut"] | null;
+            /**
+             * May Skip
+             * @default false
+             */
+            may_skip: boolean;
         };
         /**
          * OutReverseIn
@@ -10395,7 +10668,7 @@ export interface components {
             lot?: string | null;
             /**
              * Origin
-             * @description supplier = Vom Lieferanten, customer = Vom Kunden, found = Gefunden
+             * @description supplier = Vom Lieferanten, customer = Vom Kunden, found = Gefunden, made = Im Auftrag entstanden
              */
             origin: string;
             /**
@@ -10510,7 +10783,7 @@ export interface components {
             lot?: string | null;
             /**
              * Origin
-             * @description supplier = Vom Lieferanten, customer = Vom Kunden, found = Gefunden
+             * @description supplier = Vom Lieferanten, customer = Vom Kunden, found = Gefunden, made = Im Auftrag entstanden
              */
             origin: string;
             /**
@@ -10530,6 +10803,20 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /**
+         * PieceUnitOut
+         * @description Ein Stück im Auftrag – mit Rückverfolgung (``single`` · ``lot`` · ``none``) für «ohne Scan».
+         */
+        PieceUnitOut: {
+            /** Object Id */
+            object_id: number;
+            /** Article */
+            article: number;
+            /** Version */
+            version: number;
+            /** Trace */
+            trace?: string | null;
         };
         /**
          * PinnedOut
@@ -11830,6 +12117,17 @@ export interface components {
             /** Mails */
             mails: number;
         };
+        /**
+         * SkipIn
+         * @description «Nicht nötig» an einem «manchmal»-Schritt – für alle Stücke, die ihn noch nicht erledigt haben.
+         */
+        SkipIn: {
+            /**
+             * Reason
+             * @description Warum der Schritt nicht nötig ist (höchstens 2000 Zeichen), z. B. «Kein Rost am Träger».
+             */
+            reason: string;
+        };
         /** SlipOut */
         SlipOut: {
             /** Id */
@@ -12046,6 +12344,55 @@ export interface components {
         StepOut: {
             /** @description Das Dokument «3D-Modell» am Artikel – seine Nummer gehört in `step`. */
             document: components["schemas"]["NamedRef"];
+        };
+        /**
+         * StepTaskOut
+         * @description Die Aufgabe an einem Schritt – wer dran ist.
+         */
+        StepTaskOut: {
+            /** Key */
+            key: string;
+            /** Holder */
+            holder?: number | null;
+            /** Holder Name */
+            holder_name?: string | null;
+            /**
+             * Mine
+             * @default false
+             */
+            mine: boolean;
+            /**
+             * Offered
+             * @default false
+             */
+            offered: boolean;
+        };
+        /**
+         * StepsOut
+         * @description ►►► **Der Ablauf eines Auftrags** – je Schritt der Stand je Stück, die Aufgabe, das Protokoll, die Stunden. ◄◄◄
+         */
+        StepsOut: {
+            /** Start */
+            start: string;
+            /** Steps */
+            steps: components["schemas"]["OrderStepOut"][];
+            /** Pieces */
+            pieces: components["schemas"]["PieceUnitOut"][];
+            /** Facts */
+            facts: components["schemas"]["FactOut"][];
+            /** Finished */
+            finished: boolean;
+            /** Done */
+            done: number;
+            /** Total */
+            total: number;
+            /** Lock */
+            lock?: string | null;
+            /**
+             * Hours
+             * @default []
+             */
+            hours: components["schemas"]["HoursOut"][];
         };
         /**
          * StockOut
@@ -12595,6 +12942,27 @@ export interface components {
              */
             text: string;
         };
+        /**
+         * UndoIn
+         * @description Eine Tatsache zurücknehmen – wer es eben selbst tat, ohne Grund; sonst mit Grund.
+         */
+        UndoIn: {
+            /**
+             * Reason
+             * @description Warum zurücknehmen (höchstens 2000 Zeichen) – leer nur gleich nach dem eigenen Tipp.
+             */
+            reason?: string | null;
+        };
+        /**
+         * UnitOut
+         * @description Ein Stück am Schritt – ``piece`` leer: der Auftrag ohne Stück.
+         */
+        UnitOut: {
+            /** Piece */
+            piece?: number | null;
+            /** State */
+            state: string;
+        };
         /** UploadResult */
         UploadResult: {
             /** Id */
@@ -12789,7 +13157,7 @@ export interface components {
         VersionIn: {
             /**
              * Content
-             * @description Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück; Vorgabe none), billing (none = Keine Rechnung, at_end = Rechnung am Schluss, offer = Offerte → Schlussrechnung, deposit = Offerte → Anzahlung → Schlussrechnung; die Verrechnung – Pflichtwahl ohne Vorbelegung, fehlt sie, lässt sich die Fassung nicht freigeben; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der bezahlten Anzahlung; bei none gibt es keine Rechnung), deposit_percent (ganze Zahl 1–100, der Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen; vorbelegt in der Offerte), steps (leere Liste – Schritte kommen mit E3). Beispiel: {"start": {"pieces": "none"}, "billing": "at_end", "steps": []}.
+             * @description Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück, new = Neue Stücke, existing = Vorhandene Stücke; Vorgabe none – new: neue Stücke eines Artikels entstehen beim Anlegen des Auftrags, existing: vorhandene werden im Auftrag gegriffen), billing (none = Keine Rechnung, at_end = Rechnung am Schluss, offer = Offerte → Schlussrechnung, deposit = Offerte → Anzahlung → Schlussrechnung; die Verrechnung – Pflichtwahl ohne Vorbelegung, fehlt sie, lässt sich die Fassung nicht freigeben; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der bezahlten Anzahlung; bei none gibt es keine Rechnung), deposit_percent (ganze Zahl 1–100, der Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen; vorbelegt in der Offerte), steps (die Schritte der Reihe nach, je Schritt what = Titel bis 120 Zeichen, text = Anleitung bis 4000 Zeichen, who = Liste von Fähigkeiten (Büro, Lager, Bauen, Schweissen, Elektrik, Konstruieren, Kranprüfung), where (here = Bei uns, customer = Beim Kunden, away = Auswärts), sometimes (false = immer, true = manchmal – Pflichtwahl ohne Vorbelegung), documents = Liste von Objektnummern von Dokumenten (Unterlagen, höchstens 20); höchstens 50 Schritte). Beispiel: {"start": {"pieces": "new"}, "billing": "at_end", "steps": [{"what": "Zuschneiden", "text": "", "who": ["Bauen"], "where": "here", "sometimes": false, "documents": []}]}.
              */
             content: {
                 [key: string]: unknown;
@@ -12935,6 +13303,14 @@ export interface components {
             current: boolean;
         };
         /**
+         * DoneIn
+         * @description Im Entwurf erledigt (freigegeben) – was dabei entstand.
+         */
+        app__schemas__assistant__DoneIn: {
+            /** Result */
+            result?: number | null;
+        };
+        /**
          * TemplateIn
          * @description «Aus Vorlage»: welche Gesellschaft, welcher Rechtstext (``agb`` · ``datenschutz``).
          */
@@ -12960,6 +13336,28 @@ export interface components {
              * @description Der Name der Vorlage, z. B. «Service Regie» (Pflicht, höchstens 200 Zeichen).
              */
             name: string;
+        };
+        /**
+         * DoneIn
+         * @description «‹Schritt› erledigen» an einem Stück (oder am Auftrag ohne Stück).
+         */
+        app__schemas__step__DoneIn: {
+            /**
+             * Piece
+             * @description 9-stellige Objektnummer des Stücks, an dem der Schritt erledigt ist – leer nur an einem Auftrag ohne Stücke.
+             */
+            piece?: number | null;
+            /**
+             * Scanned
+             * @description Das Stück wurde eben gescannt (true). Ohne Scan nachgetragen braucht ein Stück mit Rückverfolgung «einzeln» oder «Los» einen Grund.
+             * @default false
+             */
+            scanned: boolean;
+            /**
+             * Reason
+             * @description Warum ohne Scan (höchstens 2000 Zeichen) – nur nötig, wenn nicht gescannt.
+             */
+            reason?: string | null;
         };
     };
     responses: never;
@@ -17426,7 +17824,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DoneIn"];
+                "application/json": components["schemas"]["app__schemas__assistant__DoneIn"];
             };
         };
         responses: {
@@ -18797,6 +19195,218 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PieceRow"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_steps_api_v1_erp_orders__object_id__steps_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    step_done_api_v1_erp_orders__object_id__steps__n__done_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__schemas__step__DoneIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    step_skip_api_v1_erp_orders__object_id__steps__n__skip_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkipIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    step_undo_api_v1_erp_orders__object_id__steps_facts__fact_id__undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                fact_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UndoIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_now_api_v1_erp_now_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NowOut"];
+                };
+            };
+        };
+    };
+    let_go_api_v1_erp_tasks_let_go_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NowOut"];
+                };
+            };
+        };
+    };
+    time_orders_api_v1_erp_time__object_id__orders_get: {
+        parameters: {
+            query?: {
+                month?: string | null;
+            };
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderHoursOut"][];
                 };
             };
             /** @description Validation Error */

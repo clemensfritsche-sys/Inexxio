@@ -7330,7 +7330,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DoneIn"
+                "$ref": "#/components/schemas/app__schemas__assistant__DoneIn"
               }
             }
           }
@@ -9575,6 +9575,378 @@
                     "$ref": "#/components/schemas/PieceRow"
                   },
                   "title": "Response Let Go Api V1 Erp Orders  Object Id  Pieces  Piece  Release Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/steps": {
+      "get": {
+        "tags": [
+          "steps"
+        ],
+        "summary": "Read Steps",
+        "description": "Der Ablauf eines Auftrags: je Schritt der Stand je Stück, wer dran ist, das Protokoll, die Stunden.",
+        "operationId": "read_steps_api_v1_erp_orders__object_id__steps_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/steps/{n}/done": {
+      "post": {
+        "tags": [
+          "steps"
+        ],
+        "summary": "Step Done",
+        "description": "Einen Schritt an einem Stück erledigen – der Reihe nach; ohne Scan mit Grund (Rückverfolgung).",
+        "operationId": "step_done_api_v1_erp_orders__object_id__steps__n__done_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "n",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "N"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__schemas__step__DoneIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/steps/{n}/skip": {
+      "post": {
+        "tags": [
+          "steps"
+        ],
+        "summary": "Step Skip",
+        "description": "Einen «manchmal»-Schritt als «nicht nötig» vermerken – mit Grund, für alle Stücke, die ihn noch nicht haben.",
+        "operationId": "step_skip_api_v1_erp_orders__object_id__steps__n__skip_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "n",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "N"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkipIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/steps/facts/{fact_id}/undo": {
+      "post": {
+        "tags": [
+          "steps"
+        ],
+        "summary": "Step Undo",
+        "description": "Ein «erledigt» oder «nicht nötig» zurücknehmen – gleich danach ohne Grund, sonst mit Grund.",
+        "operationId": "step_undo_api_v1_erp_orders__object_id__steps_facts__fact_id__undo_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "fact_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Fact Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UndoIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/now": {
+      "get": {
+        "tags": [
+          "steps"
+        ],
+        "summary": "Read Now",
+        "description": "«Jetzt»: meine Aufgabe, die nächsten drei, die ich nehmen kann, meine laufenden Aufträge.",
+        "operationId": "read_now_api_v1_erp_now_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NowOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/erp/tasks/let-go": {
+      "post": {
+        "tags": [
+          "steps"
+        ],
+        "summary": "Let Go",
+        "description": "Meine Aufgabe loslassen – die gestempelte Zeit läuft danach auf keine Aufgabe.",
+        "operationId": "let_go_api_v1_erp_tasks_let_go_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NowOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/erp/time/{object_id}/orders": {
+      "get": {
+        "tags": [
+          "steps"
+        ],
+        "summary": "Time Orders",
+        "description": "Stunden einer Person in einem Monat je Auftrag (aus «Nehmen» abgeleitet) – nur sie selbst und der Admin.",
+        "operationId": "time_orders_api_v1_erp_time__object_id__orders_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Month"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrderHoursOut"
+                  },
+                  "title": "Response Time Orders Api V1 Erp Time  Object Id  Orders Get"
                 }
               }
             }
@@ -17959,24 +18331,6 @@
         "title": "DocumentSummary",
         "description": "Eine Zeile im Feed bzw. eine Kachel unten im Datensatz."
       },
-      "DoneIn": {
-        "properties": {
-          "result": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Result"
-          }
-        },
-        "type": "object",
-        "title": "DoneIn",
-        "description": "Im Entwurf erledigt (freigegeben) – was dabei entstand."
-      },
       "DoorOut": {
         "properties": {
           "url": {
@@ -18870,6 +19224,116 @@
         "type": "object",
         "title": "ExpensesOut",
         "description": "Der Teil «Ausgaben» an einem Auftrag."
+      },
+      "FactOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "step": {
+            "type": "integer",
+            "title": "Step"
+          },
+          "what": {
+            "type": "string",
+            "title": "What"
+          },
+          "piece": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Piece"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "scanned": {
+            "type": "boolean",
+            "title": "Scanned"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By"
+          },
+          "mine": {
+            "type": "boolean",
+            "title": "Mine",
+            "default": false
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "may_undo": {
+            "type": "boolean",
+            "title": "May Undo",
+            "default": false
+          },
+          "undo_needs_reason": {
+            "type": "boolean",
+            "title": "Undo Needs Reason",
+            "default": true
+          },
+          "undone_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undone By"
+          },
+          "undone_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undone Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "step",
+          "what",
+          "kind",
+          "scanned",
+          "at"
+        ],
+        "title": "FactOut",
+        "description": "Eine Zeile im Protokoll – wer, wann, woran, mit oder ohne Scan, Grund."
       },
       "FeeIn": {
         "properties": {
@@ -19802,6 +20266,29 @@
         ],
         "title": "HolidaysIn",
         "description": "Mehrere Feiertage auf einmal übernehmen (der bestätigte Vorschlag)."
+      },
+      "HoursOut": {
+        "properties": {
+          "person": {
+            "type": "integer",
+            "title": "Person"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "minutes": {
+            "type": "integer",
+            "title": "Minutes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "person",
+          "name",
+          "minutes"
+        ],
+        "title": "HoursOut"
       },
       "ImportIn": {
         "properties": {
@@ -22797,6 +23284,115 @@
         ],
         "title": "NoticeStepOut"
       },
+      "NowOut": {
+        "properties": {
+          "mine": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NowTaskOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "next": {
+            "items": {
+              "$ref": "#/components/schemas/NowTaskOut"
+            },
+            "type": "array",
+            "title": "Next"
+          },
+          "orders": {
+            "items": {
+              "$ref": "#/components/schemas/NowTaskOut"
+            },
+            "type": "array",
+            "title": "Orders"
+          }
+        },
+        "type": "object",
+        "required": [
+          "next",
+          "orders"
+        ],
+        "title": "NowOut",
+        "description": "►►► **«Jetzt»** – meine Aufgabe, die nächsten drei, die ich nehmen kann, meine laufenden Aufträge. ◄◄◄"
+      },
+      "NowTaskOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id"
+          },
+          "part": {
+            "type": "string",
+            "title": "Part"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Since"
+          },
+          "what": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "What"
+          },
+          "count": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "object_id",
+          "part",
+          "since"
+        ],
+        "title": "NowTaskOut",
+        "description": "Eine Aufgabe in «Jetzt» – kein Knopf: «Nehmen» steht am Datensatz (R78)."
+      },
       "ObjectResolution": {
         "properties": {
           "object_id": {
@@ -23386,6 +23982,42 @@
         ],
         "title": "OpenSumOut"
       },
+      "OrderHoursOut": {
+        "properties": {
+          "object_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Object Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "minutes": {
+            "type": "integer",
+            "title": "Minutes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "minutes"
+        ],
+        "title": "OrderHoursOut",
+        "description": "Stunden einer Person in einem Monat je Auftrag – ``object_id`` leer: ohne Aufgabe."
+      },
       "OrderIn": {
         "properties": {
           "template": {
@@ -23485,6 +24117,32 @@
             ],
             "title": "Business",
             "description": "Bestellt die Person für ihre Firma (true) oder privat (false)? Nur mit Firma wählbar; leer = für die Firma, wenn die Person einer zugeordnet ist, sonst privat."
+          },
+          "article": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Article",
+            "description": "Objektnummer (9-stellig) des Artikels, dessen Stücke mit dem Auftrag entstehen – nur, wenn die Vorlage mit «Neue Stücke» beginnt (dort Pflicht)."
+          },
+          "count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 500.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count",
+            "description": "Wie viele neue Stücke (1–500) – nur mit «Neue Stücke» am Start der Vorlage (dort Pflicht)."
           }
         },
         "type": "object",
@@ -23709,6 +24367,96 @@
         "type": "object",
         "title": "OrderPatch",
         "description": "Titel, Termine oder «für die Firma · privat» ändern; die Fassung ändert sich nie (R24)."
+      },
+      "OrderStepOut": {
+        "properties": {
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "what": {
+            "type": "string",
+            "title": "What"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "who": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Who"
+          },
+          "where": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Where"
+          },
+          "sometimes": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sometimes"
+          },
+          "documents": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Documents",
+            "default": []
+          },
+          "units": {
+            "items": {
+              "$ref": "#/components/schemas/UnitOut"
+            },
+            "type": "array",
+            "title": "Units"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StepTaskOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "may_skip": {
+            "type": "boolean",
+            "title": "May Skip",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "n",
+          "what",
+          "who",
+          "units"
+        ],
+        "title": "OrderStepOut"
       },
       "OutReverseIn": {
         "properties": {
@@ -25025,7 +25773,7 @@
           "origin": {
             "type": "string",
             "title": "Origin",
-            "description": "supplier = Vom Lieferanten, customer = Vom Kunden, found = Gefunden"
+            "description": "supplier = Vom Lieferanten, customer = Vom Kunden, found = Gefunden, made = Im Auftrag entstanden"
           },
           "state": {
             "type": "string",
@@ -25271,7 +26019,7 @@
           "origin": {
             "type": "string",
             "title": "Origin",
-            "description": "supplier = Vom Lieferanten, customer = Vom Kunden, found = Gefunden"
+            "description": "supplier = Vom Lieferanten, customer = Vom Kunden, found = Gefunden, made = Im Auftrag entstanden"
           },
           "state": {
             "type": "string",
@@ -25319,6 +26067,41 @@
         ],
         "title": "PieceRow",
         "description": "Ein Stück in einer Liste."
+      },
+      "PieceUnitOut": {
+        "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id"
+          },
+          "article": {
+            "type": "integer",
+            "title": "Article"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "trace": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trace"
+          }
+        },
+        "type": "object",
+        "required": [
+          "object_id",
+          "article",
+          "version"
+        ],
+        "title": "PieceUnitOut",
+        "description": "Ein Stück im Auftrag – mit Rückverfolgung (``single`` · ``lot`` · ``none``) für «ohne Scan»."
       },
       "PinnedOut": {
         "properties": {
@@ -28122,6 +28905,23 @@
         ],
         "title": "SiteTotals"
       },
+      "SkipIn": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Reason",
+            "description": "Warum der Schritt nicht nötig ist (höchstens 2000 Zeichen), z. B. «Kein Rost am Träger»."
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "SkipIn",
+        "description": "«Nicht nötig» an einem «manchmal»-Schritt – für alle Stücke, die ihn noch nicht erledigt haben."
+      },
       "SlipOut": {
         "properties": {
           "id": {
@@ -29133,6 +29933,124 @@
           "document"
         ],
         "title": "StepOut"
+      },
+      "StepTaskOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "holder": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holder"
+          },
+          "holder_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holder Name"
+          },
+          "mine": {
+            "type": "boolean",
+            "title": "Mine",
+            "default": false
+          },
+          "offered": {
+            "type": "boolean",
+            "title": "Offered",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "title": "StepTaskOut",
+        "description": "Die Aufgabe an einem Schritt – wer dran ist."
+      },
+      "StepsOut": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "title": "Start"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/OrderStepOut"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
+          "pieces": {
+            "items": {
+              "$ref": "#/components/schemas/PieceUnitOut"
+            },
+            "type": "array",
+            "title": "Pieces"
+          },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/FactOut"
+            },
+            "type": "array",
+            "title": "Facts"
+          },
+          "finished": {
+            "type": "boolean",
+            "title": "Finished"
+          },
+          "done": {
+            "type": "integer",
+            "title": "Done"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "lock": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lock"
+          },
+          "hours": {
+            "items": {
+              "$ref": "#/components/schemas/HoursOut"
+            },
+            "type": "array",
+            "title": "Hours",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "steps",
+          "pieces",
+          "facts",
+          "finished",
+          "done",
+          "total"
+        ],
+        "title": "StepsOut",
+        "description": "►►► **Der Ablauf eines Auftrags** – je Schritt der Stand je Stück, die Aufgabe, das Protokoll, die Stunden. ◄◄◄"
       },
       "StockOut": {
         "properties": {
@@ -30244,6 +31162,51 @@
         ],
         "title": "TurnIn"
       },
+      "UndoIn": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Warum zurücknehmen (höchstens 2000 Zeichen) – leer nur gleich nach dem eigenen Tipp."
+          }
+        },
+        "type": "object",
+        "title": "UndoIn",
+        "description": "Eine Tatsache zurücknehmen – wer es eben selbst tat, ohne Grund; sonst mit Grund."
+      },
+      "UnitOut": {
+        "properties": {
+          "piece": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Piece"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          }
+        },
+        "type": "object",
+        "required": [
+          "state"
+        ],
+        "title": "UnitOut",
+        "description": "Ein Stück am Schritt – ``piece`` leer: der Auftrag ohne Stück."
+      },
       "UploadResult": {
         "properties": {
           "id": {
@@ -30704,7 +31667,7 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Content",
-            "description": "Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück; Vorgabe none), billing (none = Keine Rechnung, at_end = Rechnung am Schluss, offer = Offerte → Schlussrechnung, deposit = Offerte → Anzahlung → Schlussrechnung; die Verrechnung – Pflichtwahl ohne Vorbelegung, fehlt sie, lässt sich die Fassung nicht freigeben; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der bezahlten Anzahlung; bei none gibt es keine Rechnung), deposit_percent (ganze Zahl 1–100, der Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen; vorbelegt in der Offerte), steps (leere Liste – Schritte kommen mit E3). Beispiel: {\"start\": {\"pieces\": \"none\"}, \"billing\": \"at_end\", \"steps\": []}."
+            "description": "Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück, new = Neue Stücke, existing = Vorhandene Stücke; Vorgabe none – new: neue Stücke eines Artikels entstehen beim Anlegen des Auftrags, existing: vorhandene werden im Auftrag gegriffen), billing (none = Keine Rechnung, at_end = Rechnung am Schluss, offer = Offerte → Schlussrechnung, deposit = Offerte → Anzahlung → Schlussrechnung; die Verrechnung – Pflichtwahl ohne Vorbelegung, fehlt sie, lässt sich die Fassung nicht freigeben; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der bezahlten Anzahlung; bei none gibt es keine Rechnung), deposit_percent (ganze Zahl 1–100, der Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen; vorbelegt in der Offerte), steps (die Schritte der Reihe nach, je Schritt what = Titel bis 120 Zeichen, text = Anleitung bis 4000 Zeichen, who = Liste von Fähigkeiten (Büro, Lager, Bauen, Schweissen, Elektrik, Konstruieren, Kranprüfung), where (here = Bei uns, customer = Beim Kunden, away = Auswärts), sometimes (false = immer, true = manchmal – Pflichtwahl ohne Vorbelegung), documents = Liste von Objektnummern von Dokumenten (Unterlagen, höchstens 20); höchstens 50 Schritte). Beispiel: {\"start\": {\"pieces\": \"new\"}, \"billing\": \"at_end\", \"steps\": [{\"what\": \"Zuschneiden\", \"text\": \"\", \"who\": [\"Bauen\"], \"where\": \"here\", \"sometimes\": false, \"documents\": []}]}."
           },
           "name": {
             "anyOf": [
@@ -30972,6 +31935,24 @@
         "title": "YearPaperOut",
         "description": "►► **Lohnausweis oder Jahresliste, wie sie jetzt wären** (nur Admin) – die Rechnung,\ndie Prüfsumme für die Freigabe, warum es (noch) nicht geht, das zuletzt freigegebene Papier. ◄◄"
       },
+      "app__schemas__assistant__DoneIn": {
+        "properties": {
+          "result": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          }
+        },
+        "type": "object",
+        "title": "DoneIn",
+        "description": "Im Entwurf erledigt (freigegeben) – was dabei entstand."
+      },
       "app__schemas__documents__TemplateIn": {
         "properties": {
           "company": {
@@ -31009,6 +31990,44 @@
         ],
         "title": "TemplateIn",
         "description": "Eine Vorlage anlegen – noch ohne Fassung."
+      },
+      "app__schemas__step__DoneIn": {
+        "properties": {
+          "piece": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Piece",
+            "description": "9-stellige Objektnummer des Stücks, an dem der Schritt erledigt ist – leer nur an einem Auftrag ohne Stücke."
+          },
+          "scanned": {
+            "type": "boolean",
+            "title": "Scanned",
+            "description": "Das Stück wurde eben gescannt (true). Ohne Scan nachgetragen braucht ein Stück mit Rückverfolgung «einzeln» oder «Los» einen Grund.",
+            "default": false
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Warum ohne Scan (höchstens 2000 Zeichen) – nur nötig, wenn nicht gescannt."
+          }
+        },
+        "type": "object",
+        "title": "DoneIn",
+        "description": "«‹Schritt› erledigen» an einem Stück (oder am Auftrag ohne Stück)."
       }
     },
     "securitySchemes": {
