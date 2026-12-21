@@ -1218,6 +1218,58 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/money/events/{event_id}/reverse', { path: { event_id: eventId }, body: { reason } });
   }
 
+  // ─── Geld geht hinaus (Neubau E6-1) ─────────────────────────────────────────
+  /** Eine Lieferantenrechnung am Auftrag prüfen – nichts gebucht. */
+  orderBillPreview(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/bills/preview'>, req?: Req) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/bills/preview', { path: { object_id: objectId }, body }, req);
+  }
+
+  /** Eine Lieferantenrechnung am Auftrag buchen – die Antwort ist der ganze Abschnitt «Geld». */
+  orderBillBook(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/bills'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/bills', { path: { object_id: objectId }, body });
+  }
+
+  /** Eine Lieferantenrechnung an einer eigenen Gesellschaft (mit Kostenart) prüfen – nichts gebucht. */
+  companyBillPreview(objectId: number, body: In<'post', '/api/v1/erp/companies/{object_id}/money/bills/preview'>, req?: Req) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/money/bills/preview', { path: { object_id: objectId }, body }, req);
+  }
+
+  /** Eine Lieferantenrechnung an einer eigenen Gesellschaft buchen – die Antwort sind ihre Ausgaben. */
+  companyBillBook(objectId: number, body: In<'post', '/api/v1/erp/companies/{object_id}/money/bills'>) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/money/bills', { path: { object_id: objectId }, body });
+  }
+
+  /** Die Ausgaben einer eigenen Gesellschaft je Kostenart. */
+  companyExpenses(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/companies/{object_id}/money/expenses', { path: { object_id: objectId } }, req);
+  }
+
+  /** Offene Lieferantenrechnungen einer eigenen Gesellschaft – die fälligen zuerst, 30 je Seite. */
+  payables(objectId: number, after?: string, req?: Req) {
+    return this.call('get', '/api/v1/erp/companies/{object_id}/payables',
+      { path: { object_id: objectId }, query: { after: after || undefined } }, req);
+  }
+
+  /** Eine Zahlung an einen Lieferanten erfassen. */
+  payOut(voucher: number, body: In<'post', '/api/v1/erp/money/vouchers/{voucher_id}/payments'>) {
+    return this.call('post', '/api/v1/erp/money/vouchers/{voucher_id}/payments', { path: { voucher_id: voucher }, body });
+  }
+
+  /** Den offenen Rest an einen Lieferanten ausbuchen (Skonto) – je Satz, mit Grund. */
+  writeOffOut(voucher: number, body: In<'post', '/api/v1/erp/money/vouchers/{voucher_id}/writeoff'>) {
+    return this.call('post', '/api/v1/erp/money/vouchers/{voucher_id}/writeoff', { path: { voucher_id: voucher }, body });
+  }
+
+  /** Zu viel an einen Lieferanten Bezahltes behalten. */
+  keepOut(voucher: number) {
+    return this.call('post', '/api/v1/erp/money/vouchers/{voucher_id}/keep', { path: { voucher_id: voucher }, body: {} });
+  }
+
+  /** Eine Zahlung oder Ausbuchung an einem Lieferanten gegenbuchen – genau einmal, mit Grund. */
+  reverseOut(voucher: number, event: number, reason: string) {
+    return this.call('post', '/api/v1/erp/money/vouchers/{voucher_id}/reverse', { path: { voucher_id: voucher }, body: { event, reason } });
+  }
+
   /** Offene Posten einer eigenen Gesellschaft – 30 je Seite, `after` = `next` der vorigen. */
   openItems(objectId: number, after?: string, req?: Req) {
     return this.call('get', '/api/v1/erp/companies/{object_id}/open-items',

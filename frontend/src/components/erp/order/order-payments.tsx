@@ -23,8 +23,8 @@ import type { MoneyEvent, Order, OrderMoney as Money } from '@/types';
  */
 
 /** Eine Abweisung des Servers und ihr Feld – sie steht dort, nicht oben. */
-type Refusal = { field: string | null; msg: string } | null;
-const refusalOf = (e: unknown): Refusal =>
+export type Refusal = { field: string | null; msg: string } | null;
+export const refusalOf = (e: unknown): Refusal =>
   ({ field: e instanceof ApiError ? e.field ?? null : null, msg: e instanceof Error ? e.message : 'Nicht gebucht.' });
 
 /** **Gegenbuchen** – mit Grund; die Gegenbuchung hebt die Zeile auf, nichts wird gelöscht. */
@@ -129,21 +129,21 @@ export function useKeep(order: number) {
 }
 
 /** Wer bezahlt hat – eine Person oder eine Firma (dieselbe Suche wie überall). */
-interface Choice { object_id: number; name: string }
-const findPayers = (q: string): Promise<Choice[]> => Promise.all([api.searchPeople(q), api.searchCompanies(q)])
+export interface Choice { object_id: number; name: string }
+export const findPayers = (q: string): Promise<Choice[]> => Promise.all([api.searchPeople(q), api.searchCompanies(q)])
   .then(([people, firms]) => [
     ...people.map((p) => ({ object_id: p.object_id, name: p.name ?? '' })),
     ...firms.map((f) => ({ object_id: f.object_id, name: f.legal_name })),
   ]);
 
 /** Die Hauswährung – in ihr fragt kein Formular nach Franken. */
-const HOME = 'CHF';
+export const HOME = 'CHF';
 
 /**
  * **Was das Feld «in CHF» braucht** (E5b-1, W6): bei einer Überweisung der Betrag der Bank (Pflicht, er steht auf
  * dem Auszug), bar oder mit Karte am Terminal freiwillig – leer gilt der Monatskurs.
  */
-function chfInfo(method: string, way: 'in' | 'out'): string {
+export function chfInfo(method: string, way: 'in' | 'out'): string {
   if (method === 'bank') return way === 'in' ? 'Was die Bank in Franken gutschrieb – er steht auf dem Auszug.'
     : 'Was die Bank in Franken belastete – er steht auf dem Auszug.';
   if (method === 'card') return 'Der Betrag in Franken auf dem Beleg des Terminals; leer = Monatskurs.';
@@ -151,7 +151,7 @@ function chfInfo(method: string, way: 'in' | 'out'): string {
 }
 
 /** Die Wege, die von Hand gehen – online bucht nur der Zahlungsdienst selbst. */
-const HAND_METHODS = Object.entries(PAYMENT_METHODS)
+export const HAND_METHODS = Object.entries(PAYMENT_METHODS)
   .filter(([k]) => k !== 'online').map(([value, label]) => ({ value, label }));
 
 /**

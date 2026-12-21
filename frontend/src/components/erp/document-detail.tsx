@@ -7,6 +7,8 @@ import { Check, Clock, Download, PenLine, ScanLine, Send, Trash2, X } from 'luci
 import { api, assetUrl } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { documentStatus } from '@/lib/record-status';
+import { TONE } from '@/lib/status-tone';
+import { StatusBadge } from '@/components/erp/fields';
 import { when } from '@/lib/when';
 import { Card, RecordPane, DetailBody, DetailHeader, ReadField, TodoAt } from '@/components/erp/detail-frame';
 import { HistoryCard } from '@/components/erp/history';
@@ -192,6 +194,12 @@ export function DocumentDetail({ objectId, onBack }: { objectId: number; onBack:
             </Card>
             <Card title="Bezug" jump>
               <ReadField label="Art" value={doc.art} />
+              {/* Was ein Modul über das Dokument sagt (E6-1: «gebucht | Journal 17») – ein Etikett, keine Handlung. */}
+              {doc.stamp && (
+                <span style={{ alignSelf: 'flex-start' }}>
+                  <StatusBadge size={11} cfg={{ label: doc.stamp, ...(doc.stamp.startsWith('gebucht') ? TONE.done : TONE.pending) }} />
+                </span>
+              )}
               <TodoAt part="referenz" objectId={doc.object_id}>
                 <RefEditor count={doc.refs?.length ?? 0}
                   onAdd={(id) => act(() => api.addDocumentRef(doc.object_id, id))}>

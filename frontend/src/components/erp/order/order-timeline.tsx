@@ -75,7 +75,7 @@ export function Timeline({ order, money }: { order: Order; money: Money }) {
 }
 
 /** **Eine Zeile** – Kopf (Wort, Nummer, Etikett · Datum, Betrag), darunter auf Klick, was dazu gehört. */
-function Row({ word, nr, badge, date, amount, meta, struck, children }: {
+export function Row({ word, nr, badge, date, amount, meta, struck, children }: {
   word: ReactNode; nr?: number | null; badge?: StatusCfg | null; date: string; amount?: ReactNode;
   meta?: ReactNode; struck?: boolean; children?: ReactNode;
 }) {

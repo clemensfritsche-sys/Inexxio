@@ -44,8 +44,8 @@ from . import reading, record_labels, sites, tasks
 ART = "Lieferantenrechnung"
 #: Das Pflichtfeld am Ort (Auftrag bzw. Gesellschaft), in das das Dokument mit dem Buchen kommt.
 FIELD = "money.bill"
-#: Die Stelle am Ort (``data-todo``) – der Abschnitt «Geld».
-PART = payments.PART
+#: Die Stelle am Ort (``data-todo``) – der Teil «Ausgaben» im Abschnitt «Geld» (Auftrag bzw. Gesellschaft).
+PART = "ausgaben"
 #: Ab wann ein Dokument «Lieferantenrechnung» eine Aufgabe «buchen» wird (§8: ab 1.1.2027).
 TASKS_FROM = date(2027, 1, 1)
 #: «bezahlen» erscheint so viele Tage vor der Fälligkeit.

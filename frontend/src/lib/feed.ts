@@ -70,6 +70,9 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   // oder eines Storno zieht keine Nummer
   // und speichert nichts.
   ['=erp/messages/preview', []],
+  // Die Vorschau einer Lieferantenrechnung (E6-1) bucht nichts.
+  ['=erp/orders/*/money/bills/preview', []],
+  ['=erp/companies/*/money/bills/preview', []],
   ['=erp/orders/*/invoice/preview', []],
   ['=erp/orders/*/money/offer/preview', []],
   ['=erp/orders/*/money/deposit/preview', []],
@@ -122,6 +125,8 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   ['erp/rates', ['company', 'orders', 'order', 'todo', ...LOGGED]],
   // Bücher abschliessen ändert nur die Gesellschaft.
   ['erp/companies/*/periods', ['company', ...LOGGED]],
+  // Eine Lieferantenrechnung an der Gesellschaft buchen (E6-1): Ausgaben, Dokument eingefroren, Aufgabe weg.
+  ['erp/companies/*/money', ['company', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
   // Eine Bankdatei prüfen speichert nichts; übernehmen bucht Zahlungen und legt den Bankauszug ab.
   ['=erp/companies/*/bank-file/preview', []],
   ['erp/companies/*/bank-file', ['company', 'orders', 'order', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
