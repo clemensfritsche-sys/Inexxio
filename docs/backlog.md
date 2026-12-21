@@ -143,6 +143,13 @@ zuerst allein, E2 erst danach – sonst fehlt die Rückfallrevision ohne Wiederh
   Sammelbelastung (mehrere Rechnungen in einer Buchung) ordnet nur zu, wenn die Bank je Rechnung ein `TxDtls` mit
   Referenz liefert · die Referenz einer schon gebuchten Lieferantenrechnung lässt sich nicht nachtragen (das
   Geldereignis ist unveränderlich – gegenbuchen und neu buchen) · **Treuhänder:** keiner (eine Zahlung wie bisher).
+- **Proforma unter einer Vorlage mit Anzahlung (Sackgasse, gefunden im Test 21.12.2026, Auftrag 100000233 auf Dev):**
+  Vorlage «Offerte → Anzahlung → Schlussrechnung», Offerte über 0.00 (Muster) angenommen → die Anzahlung lässt sich
+  nicht stellen («ganze Total schon gestellt», `invoices` billable ≤ 0), und «Proforma stellen» wartet auf sie
+  (`domain/money.py` «Wartet auf die Anzahlung», fragt nicht, ob es etwas anzuzahlen gibt). Ausweg heute: Storno, neu
+  mit einer Vorlage ohne Anzahlung. **Einschätzung Expertenrunde:** selten – entsteht nur bei falsch gewählter Vorlage
+  (ein Muster oder Gratis-Ersatzteil läuft als eigener Auftrag mit einfacher Vorlage); kein Hindernis für den Start.
+  Verbessern, wenn `money` wieder angefasst wird: bei Total 0 entfällt die Anzahlung (eine Stelle, mit Gegentest).
 - **E6-2 Prüfung (offen):** keine Aufgabe für eine abgelegte, nicht gebuchte Veranlagungsverfügung (sie steht nur
   wartend unter «Ausgaben») · keine Vorschau der Einfuhr (gebucht direkt) · die Einfuhr in einer fremden Währung gibt
   es nicht (ein Beleg in EUR mit Geldereignissen weist sie am Feld `party` ab) · `voucher_lines.money_event_id` für
