@@ -82,6 +82,9 @@ export function ArticleContent({ articleId, form, set, at, readOnly }: {
         <Field name="origin" label={W.origin} value={form.origin} onChange={(origin) => set({ origin })} maxLength={2}
           info="Das Ursprungsland als ISO-2, z. B. CH, DE." placeholder="CH" readOnly={readOnly} error={at('content.origin')} />
       </div>
+      <Field name="conformity" label={W.conformity} value={form.conformity} onChange={(conformity) => set({ conformity })}
+        rows={3} readOnly={readOnly} placeholder="Maschinenrichtlinie 2006/42/EG" error={at('content.conformity')}
+        info="Die Richtlinien und Normen, denen ein Stück dieser Fassung entspricht – je Zeile eine. Leer: keine Konformitätserklärung." />
       <OnshapePart articleId={articleId} form={form} set={set} at={at} readOnly={readOnly} />
     </div>
   );

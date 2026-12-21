@@ -1,0 +1,230 @@
+'use client';
+
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Check, FileText, PenLine, ScanLine, ShieldCheck, Undo2 } from 'lucide-react';
+import { api, ApiError } from '@/lib/api';
+import { qk } from '@/lib/queries';
+import { useAction } from '@/lib/use-action';
+import { FINISH_WORDS, TEMPLATE_WORDS, lookup } from '@/lib/vocab';
+import { joined } from '@/lib/words';
+import { day } from '@/lib/when';
+import { TONE, type StatusCfg } from '@/lib/status-tone';
+import { Card, TodoAt } from '@/components/erp/detail-frame';
+import { StatusBadge } from '@/components/erp/fields';
+import { Segmented } from '@/components/erp/controls';
+import { ErrorText, Quiet } from '@/components/erp/hints';
+import { ObjId } from '@/components/erp/obj-id';
+import { Skeleton } from '@/components/erp/skeleton';
+import { ActionButton, ACT_H, Steady } from '@/components/erp/ui/action';
+import { useScan } from '@/components/scan/scan-provider';
+import { Field } from '@/components/form/field';
+import type { FinishUnit, OrderFinish } from '@/types';
+
+const KE_CFG: Record<FinishUnit['conformity'], StatusCfg> = {
+  none: { label: 'KE fehlt', ...TONE.pending },
+  waiting: { label: 'KE wartet auf Unterschrift', ...TONE.pending },
+  signed: { label: 'KE unterschrieben', ...TONE.done },
+  declined: { label: 'KE abgelehnt', ...TONE.danger },
+};
+
+/**
+ * ►►► **Der Schluss** (E13, R41–R48): je Stück «Abschliessen» – gut dorthin, wo die Vorlage es will, gesperrt bleibt
+ * es (vom Kunden: zurück zu ihm); der Satz des Servers, warum es noch nicht hinausgeht (T5, T6, T10); die Papiere
+ * Lieferschein, Prüfprotokoll und Konformitätserklärung; die Befunde ohne Nachweis (R47) mit «Bestätigen». ◄◄◄
+ */
+export function OrderFinishCard({ order }: { order: number }) {
+  const q = useQuery({
+    queryKey: qk.orderFinish(order),
+    queryFn: ({ signal }) => api.orderFinish(order, { signal }),
+    meta: { what: 'Schluss' },
+  });
+  const data = q.data;
+  if (data && !data.applies) return null;
+  const good = data?.good && data.good in TEMPLATE_WORDS.good
+    ? TEMPLATE_WORDS.good[data.good as keyof typeof TEMPLATE_WORDS.good] : null;
+  return (
+    <Card title="Schluss" jump info="Wie jedes Stück den Auftrag verlässt: gut dorthin, wo die Vorlage es will – gesperrt bleibt es bei uns oder geht zum Kunden zurück. Erst wenn jedes Stück abgeschlossen ist, geht die Schlussrechnung.">
+      {!data ? <Skeleton lines={3} /> : (
+        <TodoAt part="schluss" objectId={order}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {good && <Quiet>Gute Stücke gehen «{good}».</Quiet>}
+            {data.units.map((u) => <UnitRow key={u.piece} order={order} u={u} />)}
+            <Findings order={order} data={data} />
+            <Papers order={order} data={data} />
+          </div>
+        </TodoAt>
+      )}
+    </Card>
+  );
+}
+
+function targetWord(t: string | null | undefined): string | undefined {
+  return t ? lookup(FINISH_WORDS.target, t) : undefined;
+}
+
+function UnitRow({ order, u }: { order: number; u: FinishUnit }) {
+  const done = u.finish != null;
+  return (
+    <div style={{ borderTop: '1px solid var(--border-2)', paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+        <ObjId value={u.piece} />
+        <span style={{ fontSize: 13 }}>{u.label}</span>
+        {u.blocked && <StatusBadge cfg={{ label: 'gesperrt', ...TONE.danger }} />}
+        {done && <StatusBadge cfg={{ label: joined([targetWord(u.target), u.day ? day(u.day) : null]), ...TONE.done }} />}
+        {(u.conformity_needed || u.conformity !== 'none') && <StatusBadge cfg={KE_CFG[u.conformity]} />}
+        {u.conformity_doc != null && <ObjId value={u.conformity_doc} />}
+      </div>
+      {done ? <Undo order={order} u={u} /> : <Finish order={order} u={u} />}
+      {!done && u.conformity_needed && u.conformity !== 'signed' && u.conformity !== 'waiting' && (
+        <Conformity order={order} u={u} />
+      )}
+    </div>
+  );
+}
+
+/** «Abschliessen» – mit Scan, oder ohne Scan mit Grund (Pflicht bei Rückverfolgung). */
+function Finish({ order, u }: { order: number; u: FinishUnit }) {
+  const scan = useScan();
+  const act = useAction('Nicht abgeschlossen.');
+  const [target, setTarget] = useState(u.targets[0] ?? '');
+  const [asking, setAsking] = useState(false);
+  const [reason, setReason] = useState('');
+  const go = (scanned: boolean) => void act.run(async () => {
+    await api.finishPiece(order, { piece: u.piece, target: target as Parameters<typeof api.finishPiece>[1]['target'], scanned, reason: reason.trim() || null });
+    setAsking(false);
+  }, (e) => { if (e instanceof ApiError && e.field === 'reason') setAsking(true); });
+  const viaScan = () => scan({
+    steps: [{ label: 'Stück', kind: 'object', expected: u.piece }],
+    onComplete: (ids, via) => { if (ids[0] === u.piece) go(via === 'scan'); },
+  });
+  const held = !u.blocked && u.problem;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      {u.targets.length > 1 && (
+        <Segmented value={target} onChange={setTarget}
+          options={u.targets.map((t) => ({ value: t, label: targetWord(t) ?? t }))} />
+      )}
+      {held && <Quiet>{u.problem}</Quiet>}
+      {!held && (
+        <Steady>
+          <ActionButton icon={ScanLine} label={`Abschliessen: ${targetWord(target) ?? ''}`} tone="primary"
+            height={ACT_H.main} disabled={act.busy} onClick={viaScan} />
+          <ActionButton icon={PenLine} label="Ohne Scan" height={ACT_H.main} disabled={act.busy} onClick={() => setAsking(!asking)} />
+        </Steady>
+      )}
+      {asking && !held && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 12, background: 'var(--bg-2)', borderRadius: 8 }}>
+          <Field name="reason" label="Grund" value={reason} onChange={setReason} maxLength={500}
+            required={u.trace === 'single' || u.trace === 'lot'}
+            info="Warum ohne Scan – bei einem Stück mit Rückverfolgung Pflicht." />
+          <Steady>
+            <ActionButton icon={Check} label="Abschliessen" tone="primary" height={ACT_H.main} disabled={act.busy}
+              onClick={() => go(false)} />
+          </Steady>
+        </div>
+      )}
+      {act.error && <ErrorText msg={act.error} />}
+    </div>
+  );
+}
+
+function Undo({ order, u }: { order: number; u: FinishUnit }) {
+  const act = useAction('Nicht zurückgenommen.');
+  const [asking, setAsking] = useState(false);
+  const [reason, setReason] = useState('');
+  if (u.undo_problem) return <Quiet>{u.undo_problem}</Quiet>;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <Steady>
+        <ActionButton icon={Undo2} label="Zurücknehmen" disabled={act.busy} onClick={() => setAsking(!asking)} />
+      </Steady>
+      {asking && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 12, background: 'var(--bg-2)', borderRadius: 8 }}>
+          <Field name="reason" label="Warum zurücknehmen?" value={reason} onChange={setReason} maxLength={500} required />
+          <Steady>
+            <ActionButton icon={Undo2} label="Zurücknehmen" tone="primary" height={ACT_H.main}
+              disabled={act.busy || !reason.trim()}
+              onClick={() => void act.run(async () => { await api.undoFinish(order, u.finish ?? 0, reason.trim()); })} />
+          </Steady>
+        </div>
+      )}
+      {act.error && <ErrorText msg={act.error} />}
+    </div>
+  );
+}
+
+function Conformity({ order, u }: { order: number; u: FinishUnit }) {
+  const act = useAction('Nicht erstellt.');
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <Steady>
+        <ActionButton icon={FileText} label="Konformitätserklärung erstellen" disabled={act.busy || !!u.conformity_problem}
+          tip={u.conformity_problem ?? undefined}
+          onClick={() => void act.run(async () => { await api.makeConformity(order, u.piece); })} />
+      </Steady>
+      {act.error && <ErrorText msg={act.error} />}
+    </div>
+  );
+}
+
+/** Befunde ohne Nachweis (R47) – bestätigen mit Grund, nie wer es machte. */
+function Findings({ order, data }: { order: number; data: OrderFinish }) {
+  if (!data.findings.length) return null;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, borderTop: '1px solid var(--border-2)', paddingTop: 10 }}>
+      <span className="ix-micro">Ohne Nachweis gemacht</span>
+      {data.findings.map((f) => <Finding key={`${f.fact}-${f.by}`} order={order} f={f} />)}
+    </div>
+  );
+}
+
+function Finding({ order, f }: { order: number; f: OrderFinish['findings'][number] }) {
+  const act = useAction('Nicht bestätigt.');
+  const [reason, setReason] = useState('');
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <span style={{ fontSize: 13 }}>{joined([`${f.step}. ${f.what}`, f.piece != null ? String(f.piece).padStart(9, '0') : null, f.by])}</span>
+      <Field name="reason" label="Warum es trotzdem gut ist" value={reason} onChange={setReason} maxLength={500} />
+      <Steady>
+        <ActionButton icon={ShieldCheck} label="Bestätigen" disabled={act.busy || !reason.trim()}
+          onClick={() => void act.run(async () => { await api.confirmProof(order, f.fact, reason.trim()); })} />
+      </Steady>
+      {act.error && <ErrorText msg={act.error} />}
+    </div>
+  );
+}
+
+/** Lieferschein (immer zum Kunden) und Prüfprotokoll (wenn die Vorlage es wählt). */
+function Papers({ order, data }: { order: number; data: OrderFinish }) {
+  const act = useAction('Nicht erstellt.');
+  const protocol = data.papers.includes('protocol');
+  if (!data.deliveries.length && !data.delivery_due.length && !protocol) return null;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, borderTop: '1px solid var(--border-2)', paddingTop: 10 }}>
+      <span className="ix-micro">Papiere</span>
+      {data.deliveries.map((p) => (
+        <span key={p.number} style={{ display: 'inline-flex', gap: 8, fontSize: 13 }}>
+          <ObjId value={p.number} /> Lieferschein {p.n} | {p.pieces.length} Stück
+        </span>
+      ))}
+      {data.protocols.map((p) => (
+        <span key={p.number} style={{ display: 'inline-flex', gap: 8, fontSize: 13 }}>
+          <ObjId value={p.number} /> Prüfprotokoll {p.n} | {p.pieces.length} Stück
+        </span>
+      ))}
+      <Steady>
+        {data.delivery_due.length > 0 && (
+          <ActionButton icon={FileText} label="Lieferschein erstellen" disabled={act.busy}
+            onClick={() => void act.run(async () => { await api.finishPaper(order, 'delivery'); })} />
+        )}
+        {protocol && (
+          <ActionButton icon={FileText} label="Prüfprotokoll erstellen" disabled={act.busy || !!data.protocol_problem}
+            tip={data.protocol_problem ?? undefined}
+            onClick={() => void act.run(async () => { await api.finishPaper(order, 'protocol'); })} />
+        )}
+      </Steady>
+      {act.error && <ErrorText msg={act.error} />}
+    </div>
+  );
+}

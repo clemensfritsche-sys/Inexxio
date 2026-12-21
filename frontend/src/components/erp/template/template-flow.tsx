@@ -10,7 +10,7 @@ import { Label } from '@/components/erp/controls';
 import { Field } from '@/components/form/field';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { GateLock } from '@/components/erp/gate-lock';
-import { StartChoice, StepsEditor } from '@/components/erp/template/template-steps';
+import { FinishChoice, StartChoice, StepsEditor } from '@/components/erp/template/template-steps';
 import { contentOf, dirtyOf, formOf, type TemplateForm } from '@/lib/template-draft';
 import type { Template } from '@/types';
 
@@ -76,6 +76,9 @@ export function TemplateFlow({ template, form, setForm, onName, onReleased }: {
         )}
       </div>
       <StepsEditor steps={form.steps} onChange={(steps) => setForm({ ...form, steps })} may={may} error={error} />
+      <FinishChoice good={form.good} papers={form.papers} start={form.start} may={may}
+        error={error.field?.startsWith('content.finish') ? error.msg : null}
+        onChange={(good, papers) => setForm({ ...form, good, papers })} />
       <Release template={template} form={form} billing={billing} onReset={() => setForm(formOf(template))}
         onReleased={onReleased} onError={setError} />
     </div>

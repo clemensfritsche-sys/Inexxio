@@ -37,6 +37,11 @@ export const PIECE_WORDS = {
   "mark": {"blocked": "Gesperrt", "released": "Sperre aufgehoben", "scrapped": "Verschrottet"},
 } as const;
 
+/** Die Wörter des Schlusses (E13, `domain/finish`): Teil → Wert → Wort. */
+export const FINISH_WORDS = {
+  "target": {"stock": "Ins Lager", "customer": "Zum Kunden", "stay": "Bleibt bei uns", "back": "Zurück zum Kunden"},
+} as const;
+
 /** Die Wörter der Schritte (E10a, `domain/steps`): Teil → Wert → Wort. */
 export const STEP_WORDS = {
   "state": {"done": "erledigt", "skipped": "nicht nötig", "next": "ist dran", "later": "später", "check": "wartet auf Prüfung", "confirm": "wartet auf Bestätigung", "rework": "Nacharbeit", "blocked": "gesperrt", "wait": "wartet"},

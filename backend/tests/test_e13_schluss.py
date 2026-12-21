@@ -268,6 +268,7 @@ def test_r48_protocol_and_signed_conformity_before_the_piece_goes_to_the_custome
     who = party(db, "Kunde")
     (p,) = pieces.receive(db, staff, console, pieces.Incoming(origin="found", count=1, reason="Bestand"))
     order = make_order(db, staff, content=_flow(papers=("protocol", "conformity")), customer=who)
+    finish_papers.set_signer(db, staff, order.company_object_id, staff.object_id)
     pieces.grip(db, staff, order, p)
     _done(db, staff, order, p)
     with pytest.raises(Conflict) as e:

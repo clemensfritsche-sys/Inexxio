@@ -19,6 +19,7 @@ import { GateLock } from '@/components/erp/gate-lock';
 import { ORDER_MONEY_PART, OrderMoney, OrderSpend, useOrderMoney } from './order-money';
 import { Buyer } from './order-buyer';
 import { OrderStepsCard } from './order-steps';
+import { OrderFinishCard } from './order-finish';
 import { useOfferPaper } from './order-paper';
 import { openMoneyForm } from './order-form';
 import type { Order } from '@/types';
@@ -87,6 +88,7 @@ function OrderPage({ order, onBack }: { order: Order; onBack: () => void }) {
           </Card>
           <OrderPieces order={id} />
           <OrderStepsCard order={id} />
+          <OrderFinishCard order={id} />
           <OrderMoney order={order} />
           <OrderSpend order={order} />
           <Card title="Stammdaten" jump>

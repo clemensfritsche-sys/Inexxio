@@ -131,6 +131,11 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   ['erp/orders/*/deviations', ['orders', 'order', 'piece', 'todo', 'now', ...LOGGED]],
   // E12: eine Entnahme verrechnen legt eine Position an; entschieden nimmt sie die Aufgabe «Material» weg.
   ['erp/orders/*/uses', ['orders', 'order', 'piece', 'todo', 'now', ...LOGGED]],
+  // Der Schluss (E13): Stücke gehen hinaus, Papiere entstehen, Positionen tragen Stücke.
+  ['erp/orders/*/finish', ['orders', 'order', 'piece', 'article', 'todo', 'now', 'documents', 'documentsOf', 'document', ...LOGGED]],
+  ['erp/companies/*/finish', ['company', 'todo', 'order', ...LOGGED]],
+  ['erp/orders/*/proofs', ['order', 'todo', 'now', ...LOGGED]],
+  ['erp/orders/*/lines/*/pieces', ['order', 'piece', ...LOGGED]],
   ['erp/orders/*/version', ['orders', 'order', 'todo', 'now', ...LOGGED]],
   ['erp/articles', ['articles', 'article', 'documents', 'documentsOf', ...LOGGED]],
   // Rechnung stellen legt das Papier als Dokument am Auftrag an.

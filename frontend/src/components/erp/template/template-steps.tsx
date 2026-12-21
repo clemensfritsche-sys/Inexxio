@@ -40,6 +40,40 @@ export function StartChoice({ value, onChange, may }: { value: string; onChange:
   );
 }
 
+const GOOD_ORDER = ['stock', 'customer'] as const;
+const GOOD_TIP: Record<(typeof GOOD_ORDER)[number], string> = {
+  stock: 'Ins Lager: gute Stücke gehen an einen Lagerplatz der Gesellschaft – etwa Fertigung auf Lager.',
+  customer: 'Zum Kunden: gute Stücke gehen an den Kunden; geliefert ist, was abgeschlossen ist (Lieferschein).',
+};
+const PAPER_ORDER = ['protocol', 'conformity'] as const;
+
+/** **Schluss** (E13, R41, R48) – wohin gute Stücke gehen (Pflichtwahl ohne Vorbelegung) und welche Papiere der Kunde
+ *  bekommt; nur mit Stücken. */
+export function FinishChoice({ good, papers, onChange, may, start, error }: {
+  good: string | null; papers: string[]; start: string; may: boolean; error?: string | null;
+  onChange: (good: string | null, papers: string[]) => void;
+}) {
+  if (start === 'none') return null;
+  const toggle = (p: string) => onChange(good, papers.includes(p) ? papers.filter((x) => x !== p) : [...papers, p]);
+  return (
+    <div style={{ display: 'grid', gap: 8 }}>
+      <Label missing={!good}>Schluss</Label>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        {GOOD_ORDER.map((k) => <Pick key={k} on={good === k} label={TEMPLATE_WORDS.good[k]} may={may}
+          onClick={() => onChange(k, papers)} tip={GOOD_TIP[k]} />)}
+      </div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <span style={{ fontSize: 12, color: 'var(--fg-3)' }}>Papiere</span>
+        {PAPER_ORDER.map((k) => <Pick key={k} on={papers.includes(k)} label={TEMPLATE_WORDS.papers[k]} may={may}
+          onClick={() => toggle(k)}
+          tip={k === 'conformity' ? 'Je Stück, unterschrieben von der bevollmächtigten Person – die Richtlinien stehen am Artikel.'
+            : 'Ein Protokoll der Prüfpunkte je Stück – erstellt, wenn jedes Stück durch ist.'} />)}
+      </div>
+      {error && <ErrorText msg={error} />}
+    </div>
+  );
+}
+
 /** Kleine Wahl als Knöpfe (Ort, immer · manchmal, Fähigkeiten). */
 function Pick({ on, label, onClick, may, tip }: { on: boolean; label: string; onClick: () => void; may: boolean; tip?: string }) {
   return (
@@ -168,13 +202,20 @@ function CheckEditor({ c, base, may, msg, onChange, onRemove }: {
       </div>
       <Row label="Antwort" missing={!c.form}>
         {FORM_ORDER.map((f) => <Pick key={f} on={c.form === f} label={CHECK_WORDS.form[f]} may={may}
-          onClick={() => set({ form: f, expect: null, nominal: '', minus: '', plus: '', unit: '', if_bad: null, sample: '' })} />)}
+          onClick={() => set({ form: f, expect: null, nominal: '', minus: '', plus: '', unit: '', if_bad: null, sample: '', paper_if: null })} />)}
       </Row>
       {c.form === 'yesno' && (
         <Row label="Gut ist">
           <Pick on={c.expect === true} label="Ja" may={may} onClick={() => set({ expect: c.expect === true ? null : true })} />
           <Pick on={c.expect === false} label="Nein" may={may} onClick={() => set({ expect: c.expect === false ? null : false })}
             tip="Ohne Wahl wird nur festgehalten, nie «nicht gut»." />
+        </Row>
+      )}
+      {c.form === 'yesno' && (
+        <Row label="Konformitätserklärung, wenn">
+          <Pick on={c.paper_if === true} label="Ja" may={may} onClick={() => set({ paper_if: c.paper_if === true ? null : true })}
+            tip="Fällt die Antwort so aus, verlangt der Schluss die unterschriebene Konformitätserklärung des Stücks." />
+          <Pick on={c.paper_if === false} label="Nein" may={may} onClick={() => set({ paper_if: c.paper_if === false ? null : false })} />
         </Row>
       )}
       {c.form === 'number' && <NumberSoll c={c} base={base} may={may} msg={msg} set={set} />}

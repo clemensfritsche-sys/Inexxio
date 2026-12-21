@@ -8466,10 +8466,10 @@ export interface components {
             piece: number;
             /**
              * Target
-             * @description Wohin: `stock` «Ins Lager», `customer` «Zum Kunden», `stay` «Bleibt bei uns», `back` «Zurück zum Kunden», `none` «Ohne Stück». Ein gutes Stück geht dorthin, wo die Vorlage es will; ein gesperrtes bleibt oder geht (nur ein Stück des Kunden) zu ihm zurück.
+             * @description Wohin: `stock` «Ins Lager», `customer` «Zum Kunden», `stay` «Bleibt bei uns», `back` «Zurück zum Kunden». Ein gutes Stück geht dorthin, wo die Vorlage es will; ein gesperrtes bleibt oder geht (nur ein Stück des Kunden) zu ihm zurück.
              * @enum {string}
              */
-            target: "stock" | "customer" | "stay" | "back" | "none";
+            target: "stock" | "customer" | "stay" | "back";
             /**
              * Holder
              * @description Nur «ins Lager»: 9-stellige Objektnummer des Lagerplatzes (ein Stück) – leer = die Gesellschaft des Auftrags.

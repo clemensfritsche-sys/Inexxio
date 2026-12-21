@@ -127,10 +127,3 @@ class ClaimOut(BaseModel):
     label: str
     day: date
     minutes: int = Field(description="Die Minuten des Auftrags.")
-
-
-class CoverOut(BaseModel):
-    """Garantie und Gewährleistung eines Stücks."""
-    delivered: Optional[date] = Field(None, description="Geliefert am (Schluss «zum Kunden»).")
-    legal_until: Optional[date] = Field(None, description="Gewährleistung bis.")
-    warranty_until: Optional[date] = Field(None, description="Garantie bis (mit Verlängerungen) – leer: keine.")

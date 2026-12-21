@@ -48,6 +48,8 @@ export interface CheckForm {
   if_bad: string | null;
   rework_max: string;
   sample: string;
+  /** Nur Ja/Nein (E13, R48): fällt die Antwort so aus, verlangt der Schluss die Konformitätserklärung. */
+  paper_if: boolean | null;
 }
 
 /** Die Eingabe: alles als Text bzw. die gewählte Verrechnung (`null` = noch keine). */
@@ -58,6 +60,9 @@ export interface TemplateForm {
   billing: string | null;
   percent: string;
   steps: StepForm[];
+  /** Der Schluss (E13): wohin gute Stücke gehen (`stock` · `customer`, `null` = noch nicht gewählt) und welche Papiere. */
+  good: string | null;
+  papers: string[];
 }
 
 /** Ein neuer, leerer Schritt – nichts vorbelegt ausser «bei uns» (der Ort ist keine Pflichtwahl). */
@@ -68,7 +73,7 @@ export function emptyStep(): StepForm {
 /** Ein neuer Prüfpunkt – Form und «wer prüft» sind Pflichtwahlen ohne Vorbelegung. */
 export function emptyCheck(): CheckForm {
   return { ask: '', form: null, expect: null, nominal: '', minus: '', plus: '', unit: '', by: null, photo_ok: false,
-    if_bad: null, rework_max: '', sample: '' };
+    if_bad: null, rework_max: '', sample: '', paper_if: null };
 }
 
 const text = (v: unknown) => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '');
@@ -81,6 +86,7 @@ function checkOf(raw: unknown): CheckForm {
     nominal: text(r.nominal), minus: text(r.minus), plus: text(r.plus), unit: text(r.unit), by: pick(r.by),
     photo_ok: r.photo_ok === true, if_bad: pick(r.if_bad), rework_max: text(r.rework_max),
     sample: typeof r.sample === 'number' && r.sample > 1 ? String(r.sample) : '',
+    paper_if: typeof r.paper_if === 'boolean' ? r.paper_if : null,
   };
 }
 
@@ -96,7 +102,10 @@ const whole = (v: string) => (v.trim() ? Number(v.trim()) : null);
  *  bietet die Eingabe gar nicht an (der Server weist Überzähliges ab, er kürzt nie). ◄◄ */
 export function checkOut(c: CheckForm): Record<string, unknown> {
   const out: Record<string, unknown> = { ask: c.ask.trim(), form: c.form, by: c.by, photo_ok: c.by === 'other' && c.photo_ok };
-  if (c.form === 'yesno') out.expect = c.expect;
+  if (c.form === 'yesno') {
+    out.expect = c.expect;
+    if (c.paper_if !== null) out.paper_if = c.paper_if;
+  }
   if (c.form === 'number') Object.assign(out, { nominal: num(c.nominal), minus: num(c.minus), plus: num(c.plus), unit: c.unit.trim() });
   if (hasSoll(c)) {
     out.if_bad = c.if_bad;
@@ -148,7 +157,13 @@ export function formOf(t: TemplateLike): TemplateForm {
     name: t.name, start: typeof start === 'string' ? start : 'none', billing: typeof b === 'string' ? b : null,
     percent: typeof p === 'number' ? String(p) : '',
     steps: Array.isArray(t.draft.steps) ? t.draft.steps.map(stepOf) : [],
+    ...finishOf(t.draft.finish),
   };
+}
+
+function finishOf(raw: unknown): { good: string | null; papers: string[] } {
+  const r = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
+  return { good: pick(r.good), papers: Array.isArray(r.papers) ? r.papers.filter((x): x is string => typeof x === 'string') : [] };
 }
 
 /** Der Inhalt, der freigegeben wird: der Anteil nur bei der Anzahlung (sonst weist der Dienst ihn ab). */
@@ -156,6 +171,9 @@ export function contentOf(t: TemplateLike, form: TemplateForm): Record<string, u
   const content: Record<string, unknown> = {
     ...t.draft, start: { pieces: form.start }, billing: form.billing, steps: form.steps.map(stepOut),
   };
+  // Der Schluss gibt es nur mit Stücken (E13): ohne Stück geht er nicht mit.
+  if (form.start === 'none') delete content.finish;
+  else content.finish = { good: form.good, papers: form.papers };
   if (form.billing === 'deposit') content.deposit_percent = form.percent.trim() ? Number(form.percent) : null;
   else delete content.deposit_percent;
   return content;
@@ -168,6 +186,7 @@ export function dirtyOf(t: TemplateLike, form: TemplateForm): boolean {
   const now = formOf(t);
   if (form.name.trim() !== now.name.trim()) return true;
   if (form.billing !== now.billing || form.start !== now.start) return true;
+  if (form.good !== now.good || form.papers.join() !== now.papers.join()) return true;
   if (JSON.stringify(form.steps.map(stepOut)) !== JSON.stringify(now.steps.map(stepOut))) return true;
   return form.billing === 'deposit' && form.percent.trim() !== now.percent;
 }

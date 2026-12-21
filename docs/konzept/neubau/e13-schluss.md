@@ -114,12 +114,14 @@ zum Kunden ohne Beleg bleibt unser»).
 
 ## Verkauf ab Lager
 
-`POST /erp/orders/counter` in EINEM Zug: Person, Gesellschaft, Zeilen (Stück, bei einem Stück mit Inhalt die
-Menge, Preis). Legt den Auftrag nach der festen Vorlage «Verkauf ab Lager» an (Start vorhandene Stücke, keine
-Schritte, Schluss «zum Kunden», Rechnung am Schluss; die Vorlage entsteht beim ersten Gebrauch aus dem Code, wie die
-Rechtstexte), greift die Stücke, schliesst sie ab und legt die Positionen mit den Stücken an. Eine Menge kleiner als
-der Rest teilt das Stück: ein neues Stück (`origin = split`, `parent_id`) mit der Menge, der Rest bleibt
-(`pieces.taken` zählt die Teile). Die Rechnung stellt danach die gewöhnliche Handlung.
+**Gebaut anders als zuerst geplant** (21.12.2026): kein eigener Weg `POST /erp/orders/counter` und keine Vorlage,
+die der Code anlegt (das System legt nie etwas von selbst an). Der Verkauf ab Lager ist ein gewöhnlicher Auftrag
+nach einer **Vorlage, die der Betrieb selbst freigibt** – «Verkauf ab Lager»: Start vorhandene Stücke, keine
+Schritte, Schluss «zum Kunden», Rechnung am Schluss. Dazu eine allgemeine Handlung am Stück: **«Abteilen»**
+(`pieces.split`, `POST /erp/pieces/{nr}/split`): eine Menge kleiner als der Rest eines freien Stücks wird ein neues
+Stück (`origin = split`, `parent_id`, gleicher Artikel, gleiche Fassung, gleiches Los, gleicher Ort, Einstand über
+die Ware-Zeile der Wurzel); der Rest bleibt (`pieces.taken` zählt die Teile). Danach: Auftrag anlegen, Stück
+greifen, abschliessen, Position mit dem Stück, Rechnung – je die gewöhnliche Handlung.
 
 ## Wächter
 

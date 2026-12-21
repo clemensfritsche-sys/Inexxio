@@ -26,11 +26,9 @@ from . import gates
 from . import steps as ds
 from .errors import Conflict
 
-#: Wie ein Stück den Auftrag verlässt.
-OUTCOMES = {"good": "gut", "blocked": "gesperrt", "undone": "zurückgenommen"}
 #: Wohin – je ein Wort (generiert für die Oberfläche).
 TARGETS = {"stock": "Ins Lager", "customer": "Zum Kunden", "stay": "Bleibt bei uns",
-           "back": "Zurück zum Kunden", "none": "Ohne Stück"}
+           "back": "Zurück zum Kunden"}
 
 
 @dataclass(frozen=True)

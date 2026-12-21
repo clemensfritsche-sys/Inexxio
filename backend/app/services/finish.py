@@ -445,7 +445,7 @@ def _proof_tasks(db: Session, order: Order, got: Any) -> list[tasks.Task]:
     found = proofs.findings(db, order, got)
     who = steps._object_ids(db, {f.by for f in found})
     facts = {f.id: f for f in got.facts}
-    return [tasks.Task(key=f"proof:{order.object_id}:{f.fact}", object_id=order.object_id, part=f"step:{f.step}",
+    return [tasks.Task(key=f"proof:{order.object_id}:{f.fact}", object_id=order.object_id, part=PART,
                        competence=tuple(got.steps[f.step - 1].get("who") or []) or None,
                        since=facts[f.fact].created_at if f.fact in facts else order.created_at,
                        not_for=(who[f.by],) if f.by in who else ())

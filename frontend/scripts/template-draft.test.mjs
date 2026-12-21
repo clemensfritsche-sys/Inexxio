@@ -31,6 +31,15 @@ test('der Anteil zählt nur bei der Anzahlung und geht nur dann mit', () => {
   assert.deepEqual(contentOf(T, { ...formOf(T), percent: '40' }).deposit_percent, 40);
 });
 
+test('der Schluss geht nur mit Stücken mit und zählt als Änderung (E13)', () => {
+  const t = { name: 'A', draft: { start: { pieces: 'new' }, billing: 'none', steps: [], finish: { good: 'stock', papers: [] } } };
+  assert.equal(dirtyOf(t, formOf(t)), false);
+  assert.equal(dirtyOf(t, { ...formOf(t), good: 'customer' }), true);
+  assert.equal(dirtyOf(t, { ...formOf(t), papers: ['protocol'] }), true);
+  assert.deepEqual(contentOf(t, { ...formOf(t), papers: ['conformity'] }).finish, { good: 'stock', papers: ['conformity'] });
+  assert.equal('finish' in contentOf(t, { ...formOf(t), start: 'none' }), false);
+});
+
 test('Start und Schritte zählen; Leerraum am Rand eines Schritts nicht (E10a)', () => {
   const step = { what: 'Demontieren', text: '', who: ['Bauen'], where: 'here', sometimes: false, documents: [], checks: [], uses: [] };
   const t = { name: 'A', draft: { start: { pieces: 'existing' }, billing: 'none', steps: [step] } };
