@@ -16,7 +16,7 @@ from app.domain import deadline as dd
 from app.domain import planning as dp
 from app.domain import template as tpl
 from app.domain.errors import Conflict, Invalid
-from app.models import StepUse, TaskTake
+from app.models import StepUse, TaskTake, Version
 from app.services import (articles, deadlines, documents, orders, pieces, planning, removals, steps, tasks, time_book,
                           uses)
 from tests.factories import new_person, party
@@ -303,6 +303,22 @@ def test_the_start_from_a_piece_wants_device_and_parts(db, staff, bar):  # noqa:
 
 # ── Mit der Aufgabe endet ihre Zeit ─────────────────────────────────────────────────────────────────
 
+def test_an_order_grips_its_piece_at_the_start(db, staff, bar):  # noqa: F811
+    """«Starten» an der Frist eines Stücks: der Auftrag hat es gleich – ganz oder gar nicht."""
+    ready = make_order(db, staff, content=_flow([]))
+    nr = db.get(Version, ready.version_id).thing_object_id
+    data = {"template": nr, "party": staff.object_id, "piece": bar[1].object_id}
+    order = orders.create(db, staff, data)
+    assert steps.load(db, order).prog.units == [bar[1].id]
+    with pytest.raises(Conflict) as e:
+        orders.create(db, staff, data)
+    assert e.value.field == "piece"
+    free = db.get(Version, make_order(db, staff).version_id).thing_object_id
+    with pytest.raises(Invalid) as e:
+        orders.create(db, staff, {**data, "template": free})
+    assert e.value.field == "piece"
+
+
 def test_the_time_ends_with_the_task(db, staff, worker):  # noqa: F811
     """Ohne ``settle`` liefe die Zeit am fertigen Auftrag weiter, bis jemand die nächste Aufgabe nimmt."""
     order, made = _order(db, staff, [], count=2)
@@ -320,3 +336,11 @@ def test_spans_split_a_block_at_each_take():
     at = lambda h: datetime(2027, 3, 10, h, tzinfo=timezone.utc)  # noqa: E731
     got = list(ds.spans([(at(7), at(12))], [(at(8), 1), (at(10), None)]))
     assert [(o, n) for _, o, n in got] == [(None, 60), (1, 120), (None, 120)]
+
+
+def test_the_article_names_its_deadline_template(db, staff):  # noqa: F811
+    """Die Vorlage für «Starten» heisst am Artikel wie sie selbst – nicht leer."""
+    from app.routers.articles import _template_ref
+    order = make_order(db, staff)
+    nr = db.get(Version, order.version_id).thing_object_id
+    assert _template_ref(db, nr).name == "Service Regie" and _template_ref(db, None) is None

@@ -205,6 +205,11 @@ def _start(db: Session, actor: UserProfile, order: Order, version: Version, data
     elif data.get("device") is not None or data.get("removals"):
         raise Invalid("Diese Vorlage beginnt nicht mit «Aus einem Stück» – ein Gerät gibt es hier nicht.",
                       field="device" if data.get("device") is not None else "removals")
+    if data.get("piece") is not None:
+        if begin != "existing":
+            raise Invalid("Diese Vorlage beginnt nicht mit vorhandenen Stücken – ein Stück greift sie nicht.",
+                          field="piece")
+        pieces.grip(db, actor, order, pieces.get(db, data["piece"]))
     if begin != "new":
         if article is not None or count is not None:
             raise Invalid("Diese Vorlage beginnt nicht mit neuen Stücken – Artikel und Anzahl gibt es hier nicht.",

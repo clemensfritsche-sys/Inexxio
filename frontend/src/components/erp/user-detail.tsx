@@ -10,6 +10,7 @@ import { NOTHING, day, today, when } from '@/lib/when';
 import { ROLE_CFG, isStaff, userStatus } from '@/lib/record-status';
 import { ROLES, lookup } from '@/lib/vocab';
 import { api } from '@/lib/api';
+import { Deadlines } from '@/components/erp/deadlines';
 import { Card, RecordPane, DetailBody, DetailHeader, ReadField, TodoAt, TodoChip } from '@/components/erp/detail-frame';
 import { DocumentTiles } from '@/components/erp/documents';
 import { TimeCard } from '@/components/erp/time/time-card';
@@ -340,6 +341,7 @@ export function UserDetail({ record, isAdmin, onBack, me, todo }: {
             <PayCard person={id} me={me?.object_id} todo={sectionItems(todo, 'lohn')} />
           )}
           <ProfileForm key={id} record={record} isAdmin={isAdmin} todo={todo} />
+          {id != null && <Deadlines objectId={id} start={{ party: String(id) }} />}
           <DocumentTiles objectId={id} />
         </DetailBody>
       </RecordPane>

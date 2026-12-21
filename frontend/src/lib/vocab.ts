@@ -540,6 +540,22 @@ export const EXPENSE_STATES = {
 } as const;
 export type ExpenseState = keyof typeof EXPENSE_STATES;
 
+/** Die Klassen der Anlagen (E14, `assets.CLASSES`): Wort und höchster Satz in Prozent vom Anschaffungswert im Jahr (die Hälfte des Merkblatts A der ESTV). */
+export const ASSET_CLASSES = {
+  "machine": {"word": "Maschine, Apparat", "rate": "15"},
+  "trailer": {"word": "Anhänger", "rate": "15"},
+  "vehicle": {"word": "Motorfahrzeug", "rate": "20"},
+  "it": {"word": "Büromaschine, Computer, Software", "rate": "20"},
+  "measuring": {"word": "Mess- und Prüfgerät", "rate": "20"},
+  "tool": {"word": "Werkzeug, Gerät, Gerüst", "rate": "22.5"},
+  "furniture": {"word": "Mobiliar, Einrichtung", "rate": "12.5"},
+  "building": {"word": "Gewerbebau (ohne Land)", "rate": "4"},
+} as const;
+export type AssetClass = keyof typeof ASSET_CLASSES;
+
+/** Ab diesem Nettowert (CHF) ist ein Betriebsmittel eine Anlage (`assets.LIMIT`). */
+export const ASSET_LIMIT = 1000;
+
 /** Die Rollen – die Rolle ist der Zugang (`policy.ROLES`). */
 export const ROLES = ["admin", "employee", "user"] as const;
 export type Role = (typeof ROLES)[number];

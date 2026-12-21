@@ -48,11 +48,14 @@ test('Personen, Firmen, Dokumente, Zeit – je ihre Listen', () => {
   assert.deepEqual(touched(`/api/v1/admin/companies/${oid}`), ['companies', 'todo']);
   // «Freigeben und senden» legt mit der Mail das Rechnungspapier an (ein Dokument).
   assert.deepEqual(touched('/api/v1/erp/messages'), ['documents', 'people', 'todo']);
-  // Neubau E2: eine Vorlage steht auch an ihren Aufträgen (Name, Fassung); ein Auftrag nur an sich.
+  // Neubau E2: eine Vorlage steht auch an ihren Aufträgen (Name, Fassung). E14: ein Auftrag bringt Aufgaben, greift Stücke und lässt eine Frist ruhen.
   assert.deepEqual(touched(`/api/v1/erp/templates/${oid}/versions`), ['orders', 'templates', 'todo']);  // E11: eine Fassung wartet auf die zweite Person
-  assert.deepEqual(touched(`/api/v1/erp/orders/${oid}`), ['orders']);
-  assert.deepEqual(touched(`/api/v1/erp/orders/${oid}/lines`), ['orders']);
+  assert.deepEqual(touched(`/api/v1/erp/orders/${oid}`), ['orders', 'todo']);
+  assert.deepEqual(touched(`/api/v1/erp/orders/${oid}/lines`), ['orders', 'todo']);
   assert.deepEqual(touched(`/api/v1/erp/orders/${oid}/invoice`), ['documents', 'orders']);
+  // E14: eine Anlage ändert keine Liste, «nicht mehr erinnern» nimmt eine Aufgabe weg.
+  assert.deepEqual(touched(`/api/v1/erp/pieces/${oid}/asset/retire`), []);
+  assert.deepEqual(touched(`/api/v1/erp/deadlines/${oid}/drop`), ['todo']);
   // E4: Offerte, Zusage, Anzahlung legen Papiere an und ändern das Schloss oben am Auftrag.
   // E5a: Gutschrift, Storno, Rückzahlung und Mahnung ebenso.
   for (const p of ['offer', 'accept', 'deposit', 'partial', 'ownership', 'credit', 'cancel', 'refunds', 'reminder']) {

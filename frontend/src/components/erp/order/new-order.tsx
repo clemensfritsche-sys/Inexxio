@@ -6,11 +6,15 @@ import { api } from '@/lib/api';
 import { useAction } from '@/lib/use-action';
 import { NOTHING } from '@/lib/when';
 import { qk } from '@/lib/queries';
+import { formatObjectId } from '@/lib/utils';
 import { Card, DETAIL_PANE, DetailBody, DetailHeader, HeaderAction } from '@/components/erp/detail-frame';
 import { Label } from '@/components/erp/controls';
-import { ErrorText } from '@/components/erp/hints';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { DayField, Field } from '@/components/form/field';
+import { ErrorText, Quiet } from '@/components/erp/hints';
+import { findPiece } from '@/components/erp/piece/piece-ui';
+import { NO_REMOVALS, removalsOut } from '@/lib/removal-draft';
+import { Removals } from './new-order-removals';
 import type { Order } from '@/types';
 
 /** Ein Datensatz zur Wahl – die Form, die `ObjectSelect` kennt. */
@@ -37,7 +41,8 @@ const idOf = (raw: string | undefined): number | null => (Number(raw) > 0 ? Numb
 /**
  * ►►► **Einen Auftrag anlegen – Anlegen ist Freigeben** (Zielbild 5.2, R24). ◄◄◄ Bis «Anlegen»
  * lebt der Entwurf im Browser: Vorlage (nur mit Fassung, es gilt die jüngste), Person, Titel,
- * fertig bis; beginnt die Vorlage mit neuen Stücken (E10a), dazu Artikel und Anzahl. Die Gesellschaft ist die der handelnden Person; alles Weitere am Datensatz.
+ * fertig bis; beginnt die Vorlage mit neuen Stücken (E10a), dazu Artikel und Anzahl; mit «Aus einem Stück» (E14)
+ * das Gerät und was herauskommt; mit vorhandenen gleich eines, wer mag. «Starten» an einer Frist füllt vor (`deadline`). Die Gesellschaft ist die der handelnden Person; alles Weitere am Datensatz.
  * `initial` füllt aus einem Vorschlag vor («Entwurf öffnen»).
  */
 export function NewOrder({ initial, onSaved, onBack }: {
@@ -50,19 +55,27 @@ export function NewOrder({ initial, onSaved, onBack }: {
   const [due, setDue] = useState(initial?.due ?? '');
   const [article, setArticle] = useState<number | null>(idOf(initial?.article));
   const [count, setCount] = useState(initial?.count ?? '1');
+  /** Das vorhandene Stück bzw. das Gerät – dieselbe Nummer, die Vorlage sagt, was sie damit tut. */
+  const [piece, setPiece] = useState<number | null>(idOf(initial?.piece) ?? idOf(initial?.device));
+  const [out, setOut] = useState(NO_REMOVALS);
+  const deadline = idOf(initial?.deadline);
   const chosen = useQuery({
     queryKey: qk.template(template ?? 0), enabled: template != null,
     queryFn: ({ signal }) => api.template(template!, { signal }), meta: { what: 'Vorlage' },
   });
   const start = chosen.data?.draft?.start as { pieces?: string } | undefined;
   const makes = start?.pieces === 'new';
+  const takes = start?.pieces === 'existing';
+  const from = start?.pieces === 'from';
+  const removals = removalsOut(out);
   const { busy, error, run } = useAction('Anlegen nicht möglich.');
   const missing = [!template && 'Vorlage', !party && 'Person', makes && !article && 'Artikel',
-    makes && !(Number(count) >= 1) && 'Anzahl'].filter(Boolean) as string[];
+    makes && !(Number(count) >= 1) && 'Anzahl', from && !piece && 'Gerät', from && !removals.length && 'was ausgebaut wird'].filter(Boolean) as string[];
   const create = () => run(async () => {
     if (!template || !party) return;
     onSaved(await api.createOrder({ template, party, title: title.trim() || null, due: due || null,
-      ...(makes ? { article, count: Number(count) } : {}) }));
+      ...(makes ? { article, count: Number(count) } : {}), ...(takes && piece ? { piece } : {}),
+      ...(from ? { device: piece, removals } : {}), ...(deadline ? { deadline } : {}) }));
   });
   return (
     <div className="flex-1 flex flex-col min-h-0">
@@ -75,6 +88,7 @@ export function NewOrder({ initial, onSaved, onBack }: {
       <div style={DETAIL_PANE}>
         <DetailBody>
           {error && <ErrorText msg={error} />}
+          {deadline && <Quiet>Für die Frist aus dem Dokument {formatObjectId(deadline)} – solange der Auftrag läuft, ruht sie.</Quiet>}
           <Card title="Auftrag">
             <div className="kt-grid2">
               <div>
@@ -101,7 +115,16 @@ export function NewOrder({ initial, onSaved, onBack }: {
                 <Field name="count" label="Neue Stücke" value={count} onChange={setCount} decimals={0} required
                   info="So viele Stücke entstehen mit dem Auftrag am Artikel (1–500) – Herkunft «Im Auftrag entstanden»." />
               )}
+              {(takes || from) && (
+                <div>
+                  <Label missing={from && !piece}>{from ? 'Gerät' : 'Stück'}</Label>
+                  <ObjectSelect<Choice> value={piece} find={findPiece} kind="object" scanLabel="Stück" required={from}
+                    placeholder="Stück – Nummer oder Name" emptyOption={from ? undefined : 'Später am Auftrag greifen'}
+                    onChange={(id) => { setPiece(id); setOut(NO_REMOVALS); }} />
+                </div>
+              )}
             </div>
+            {from && piece && <Removals device={piece} draft={out} onChange={setOut} findArticles={findArticles} />}
           </Card>
         </DetailBody>
       </div>

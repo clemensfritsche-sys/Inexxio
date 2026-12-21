@@ -14,7 +14,7 @@ from ..models import Article, Document, DocumentRef, UserProfile
 from ..schemas.article import (ArticleCheckIn, ArticleCheckOut, ArticleIn, ArticleOut, ArticlePatch,
                                ArticleVersionIn, ArticleVersionOut, DiffOut, GapOut, StepIn, StepOut)
 from ..schemas.common import NamedRef
-from ..services import articles, versions
+from ..services import articles, record_labels, versions
 from ..services.objects import version_nr
 
 router = APIRouter(prefix="/api/v1/erp", tags=["articles"])
@@ -25,6 +25,12 @@ def _ref(db: Session, object_id: Optional[int]) -> Optional[NamedRef]:
         return None
     found = db.query(Article).filter(Article.object_id == object_id).one_or_none()
     return NamedRef(object_id=object_id, name=articles.name_of(db, found) if found else "")
+
+
+def _template_ref(db: Session, object_id: Optional[int]) -> Optional[NamedRef]:
+    if object_id is None:
+        return None
+    return NamedRef(object_id=object_id, name=record_labels.labels(db, [object_id])[object_id].name)
 
 
 def _in_field(db: Session, found: Article, field: str) -> dict[Optional[str], NamedRef]:
@@ -74,7 +80,7 @@ def view(db: Session, found: Article, viewer: UserProfile) -> ArticleOut:
         release_problem=policy.problem(viewer, "version.release") or articles.replaced_problem(db, found),
         replaces=_ref(db, found.replaces_object_id), replaced_by=_ref(db, nxt.object_id) if nxt else None,
         min_stock=found.min_stock, check_months=found.check_months, check_meter=found.check_meter,
-        deadline_template=_ref(db, found.deadline_template_id), deadline_lead_days=found.deadline_lead_days,
+        deadline_template=_template_ref(db, found.deadline_template_id), deadline_lead_days=found.deadline_lead_days,
         warranty_months=found.warranty_months,
         created_at=found.created_at)
 

@@ -14,6 +14,8 @@ import { DocumentTiles } from '@/components/erp/documents';
 import { LegalTexts } from '@/components/erp/legal-texts';
 import { CompanyBooks } from '@/components/erp/company-books';
 import { CompanyFinish } from '@/components/erp/company-finish';
+import { CompanyYear } from '@/components/erp/company-year';
+import { Deadlines } from '@/components/erp/deadlines';
 import { CompanyTime } from '@/components/erp/time/company-time';
 import { PayRates } from '@/components/erp/pay/pay-rates';
 import { PayPayments, PayRun } from '@/components/erp/pay/pay-run';
@@ -414,6 +416,9 @@ export function OrganizationDetail({ record, isAdmin, onBack, todo }: {
         {own && record.object_id != null && <CompanyBooks company={record.object_id} name={organizationName(record) ?? `Gesellschaft ${record.object_id}`} isAdmin={isAdmin} operator={isOperator} />}
         {/* ►►► **Schluss** (E13) – Nachweise der Fähigkeiten, wer die Konformitätserklärung unterschreibt, Garantiefälle. */}
         {own && record.object_id != null && <CompanyFinish company={record.object_id} isAdmin={isAdmin} />}
+        {/* ►►► **Das Jahr und die Anlagen** (E14) – nur der Admin. */}
+        {own && isAdmin && record.object_id != null && <CompanyYear company={record.object_id} />}
+        {record.object_id != null && <Deadlines objectId={record.object_id} />}
         <DocumentTiles objectId={record.object_id} />
         {/* Die Statistik der Website steht am Betreiber – er betreibt sie; sie fragt erst,
             wenn man zu ihr hinunterscrollt. */}

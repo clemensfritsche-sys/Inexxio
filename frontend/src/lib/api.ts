@@ -1204,6 +1204,75 @@ class ApiClient {
       { path: { object_id: objectId, fact_id: fact }, body: { reason } });
   }
 
+  // ─── Neubau E14: Termine, Woche, Fristen, Kosten, Anlagen (`routers/planning`) ─────────
+  /** Die Termine eines Auftrags – je Schritt höchstens einer. */
+  orderDates(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/orders/{object_id}/dates', { path: { object_id: objectId } }, req);
+  }
+
+  /** Den Termin eines Schritts setzen; ohne Tag entfernen. Er ordnet nur, gesperrt wird nichts (R52). */
+  setStepDate(objectId: number, n: number, body: In<'put', '/api/v1/erp/orders/{object_id}/steps/{n}/date'>) {
+    return this.call('put', '/api/v1/erp/orders/{object_id}/steps/{n}/date', { path: { object_id: objectId, n }, body });
+  }
+
+  /** **Die Woche** (R53) – Geplantes mit Hinweisen, wer fehlt, was fertig sein soll. */
+  week(day: string | null, req?: Req) {
+    return this.call('get', '/api/v1/erp/week', { query: { day } }, req);
+  }
+
+  /** Die Fristen an einem Stück, einer Person oder einer Firma (R54). */
+  deadlines(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/deadlines/{object_id}', { path: { object_id: objectId } }, req);
+  }
+
+  /** **«Nicht mehr erinnern»** – mit Grund, nur für dieses «gültig bis». */
+  dropDeadline(objectId: number, document: number, reason: string) {
+    return this.call('post', '/api/v1/erp/deadlines/{object_id}/drop', { path: { object_id: objectId }, body: { document, reason } });
+  }
+
+  /** Der Vorschlag für das nächste «gültig bis» eines Stücks (R55). */
+  nextCheck(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/pieces/{object_id}/next-check', { path: { object_id: objectId } }, req);
+  }
+
+  /** Was laut ERP noch in einem Gerät steckt – wählbar beim Ausbau. */
+  pieceInside(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/pieces/{object_id}/inside', { path: { object_id: objectId } }, req);
+  }
+
+  /** Was ein Auftrag kostet (R72) – nur der Admin. */
+  orderCosts(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/orders/{object_id}/costs', { path: { object_id: objectId } }, req);
+  }
+
+  /** Das Jahr einer eigenen Gesellschaft – nur der Admin. */
+  companyResult(objectId: number, year: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/companies/{object_id}/result', { path: { object_id: objectId }, query: { year } }, req);
+  }
+
+  /** Das Verzeichnis der Anlagen an einem Stichtag – nur der Admin. */
+  companyAssets(objectId: number, day: string | null, req?: Req) {
+    return this.call('get', '/api/v1/erp/companies/{object_id}/assets', { path: { object_id: objectId }, query: { day } }, req);
+  }
+
+  /** Die Anlage an einem Stück: Einträge, Buchwert, Abgang – nur der Admin. */
+  pieceAsset(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/pieces/{object_id}/asset', { path: { object_id: objectId } }, req);
+  }
+
+  enterAsset(objectId: number, body: In<'post', '/api/v1/erp/pieces/{object_id}/asset'>) {
+    return this.call('post', '/api/v1/erp/pieces/{object_id}/asset', { path: { object_id: objectId }, body });
+  }
+
+  retireAsset(objectId: number, body: In<'post', '/api/v1/erp/pieces/{object_id}/asset/retire'>) {
+    return this.call('post', '/api/v1/erp/pieces/{object_id}/asset/retire', { path: { object_id: objectId }, body });
+  }
+
+  voidAsset(objectId: number, row: number, reason: string) {
+    return this.call('post', '/api/v1/erp/pieces/{object_id}/asset/{row_id}/void',
+      { path: { object_id: objectId, row_id: row }, body: { reason } });
+  }
+
   // ─── Neubau E13: der Schluss (`routers/finish`) ───────────────────────────────────────
   /** Der Schluss eines Auftrags – je Stück wohin, die Papiere, die Befunde ohne Nachweis. */
   orderFinish(objectId: number, req?: Req) {

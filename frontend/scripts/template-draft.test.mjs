@@ -61,6 +61,8 @@ test('Prüfpunkte: nur die Teile ihrer Form, «wenn nicht gut» nur mit Soll (E1
   const nr = { ...emptyCheck(), ask: 'Bohrung', form: 'number', by: 'doer', photo_ok: true, nominal: '12', plus: '0.1', unit: 'mm' };
   assert.deepEqual(checkOut(nr), { ask: 'Bohrung', form: 'number', by: 'doer', photo_ok: false, nominal: '12', minus: null,
     plus: '0.1', unit: 'mm', if_bad: null, sample: 1 });
+  assert.equal(checkOut({ ...nr, meter: true }).meter, true);                    // E14: der Zählerstand, nur an einer Zahl
+  assert.equal('meter' in checkOut({ ...nr, form: 'text', meter: true }), false);
   assert.deepEqual(checkOut({ ...emptyCheck(), ask: 'Bild', form: 'photo', by: 'doer' }),
     { ask: 'Bild', form: 'photo', by: 'doer', photo_ok: false });
 });

@@ -78,6 +78,9 @@ class OrderIn(BaseModel):
         "«Neue Stücke» beginnt (dort Pflicht)."))
     count: Optional[int] = Field(None, ge=1, le=500, description=(
         "Wie viele neue Stücke (1–500) – nur mit «Neue Stücke» am Start der Vorlage (dort Pflicht)."))
+    piece: Optional[int] = Field(None, description=(
+        f"{_NR} eines vorhandenen Stücks, das der Auftrag gleich greift – nur, wenn die Vorlage mit «Vorhandene "
+        "Stücke» beginnt; leer = später am Auftrag greifen."))
     device: Optional[int] = Field(None, description=(
         f"{_NR} des Stücks (Gerät), aus dem ausgebaut wird – nur, wenn die Vorlage mit «Aus einem Stück» beginnt "
         "(dort Pflicht)."))

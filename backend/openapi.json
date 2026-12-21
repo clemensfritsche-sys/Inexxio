@@ -28493,6 +28493,18 @@
             "title": "Count",
             "description": "Wie viele neue Stücke (1–500) – nur mit «Neue Stücke» am Start der Vorlage (dort Pflicht)."
           },
+          "piece": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Piece",
+            "description": "Objektnummer (9-stellig) eines vorhandenen Stücks, das der Auftrag gleich greift – nur, wenn die Vorlage mit «Vorhandene Stücke» beginnt; leer = später am Auftrag greifen."
+          },
           "device": {
             "anyOf": [
               {

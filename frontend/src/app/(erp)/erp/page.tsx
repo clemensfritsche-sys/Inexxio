@@ -220,7 +220,10 @@ export default function ErpPage() {
     setSeeds((s) => ({ ...s, handgriff: null }));
     api.handgriffDone(id, objectId ?? null).catch(tell(`Handgriff ${id}`, 'Nicht als erledigt vermerkt'));
   };
-  const captureActions: CaptureActions = { openDraft: (d) => void openDraft(d) };
+  const captureActions: CaptureActions = {
+    openDraft: (d) => void openDraft(d),
+    startOrder: (values) => startCreate('order', { record: values }),
+  };
   const select = (s: { type: ErpRecordType; objectId: number | null }) => {
     setCreating(null);
     // Wer den Entwurf eines Handgriffs verlässt, lässt ihn offen – eine spätere Anlage erledigt

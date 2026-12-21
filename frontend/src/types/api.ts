@@ -11563,6 +11563,11 @@ export interface components {
              */
             count?: number | null;
             /**
+             * Piece
+             * @description Objektnummer (9-stellig) eines vorhandenen Stücks, das der Auftrag gleich greift – nur, wenn die Vorlage mit «Vorhandene Stücke» beginnt; leer = später am Auftrag greifen.
+             */
+            piece?: number | null;
+            /**
              * Device
              * @description Objektnummer (9-stellig) des Stücks (Gerät), aus dem ausgebaut wird – nur, wenn die Vorlage mit «Aus einem Stück» beginnt (dort Pflicht).
              */
