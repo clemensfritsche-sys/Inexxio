@@ -26,7 +26,8 @@
 | E8 · Artikel mit Fassung | gebaut (Backend und Oberfläche) – der Artikel mit Fassungen `<Nr>-<n>` (dieselbe Tabelle `versions` wie die Vorlage): Rückverfolgung, sicherheitsrelevant und Reifegrad Pflichtwahl ohne Vorbelegung (R9), Einheit, Spezifikation, Zoll, Betriebsmittel; Freigabe mit Grund und ohne Lücke (T1); «Passt das neue Teil überall?» (R20: Ja → nächste Fassung mit «aufbrauchen» (Tag freiwillig) oder «gesperrt», Nein → neuer Artikel, der den alten ersetzt); **die zweite Person** (T9, R22 Teil): sicherheitsrelevant und «Ja» → wartet, bis eine andere interne Person mit «Konstruieren» oder der Admin bestätigt, bis dahin gilt die vorherige; Onshape: Teil wählen, «STEP holen» (Abzug eingefroren je Fassung), nach dem Speichern die Nummer zurück ans Teil; Etikett 62 × 29 mm mit QR – Migration 233, `services/articles` |
 | E9 · Stück, Ort, Lager | gebaut (Backend und Oberfläche) – **das Stück** mit eigener Nummer (R2), entstanden am Artikel: vom Lieferanten (Los und Zeugnis nach Rückverfolgung, die Ware-Zeile der Lieferantenrechnung → Einstand), vom Kunden (bleibt seins, R15) oder gefunden (mit Grund) – nur nach einer freigegebenen Fassung, die es trägt (R25, R27); **der Ort** als Zeiger auf einen Halter (Lagerplatz = ein Stück eines Betriebsmittels, Person, Firma), ohne Zyklus (R13); «frei bei uns» abgeleitet (R14, R18); sperren · aufheben · verschrotten mit Grund, verschrottet endgültig per Trigger (R6, R7); im Auftrag greifen und loslassen, nie in zwei laufenden (R8, R17); **Verlust ab CHF 500 oder ohne Preis** mit der zweiten Person wie beim Lohn (T12); Aufgabe «Nachbestellen» unter dem Mindestbestand; «aufbrauchen» ohne Tag endet, wenn kein Stück der alten Fassung mehr frei ist; Etikett je Stück; Suche über Nummer oder Artikel (`pieces.search`, frei bzw. Lagerplätze zuerst, ohne verschrottete), am Stück seine Lieferantenrechnung – Migration 234, `services/pieces` |
 | E10 · Schritte, Aufgaben, Zeit | **E10a gebaut** (Backend und Oberfläche) – die Vorlage mit **Start** (ohne Stück · neue Stücke · vorhandene Stücke) und **Schritten** (Was, Text, Wer = Fähigkeiten, Wo, immer · manchmal); am Auftrag je Stück der Reihe nach «‹Schritt› erledigen» mit Scan oder ohne Scan mit Grund, «Nicht nötig» an «manchmal» mit Grund, Zurücknehmen (gleich danach ohne Grund, sonst mit), Protokoll; «fertig» abgeleitet; je Auftrag und Schritt EINE Aufgabe, «Nehmen» nur am Datensatz (R78); die Stunden aus «Nehmen» und den Stempeln (R50, R51); «Jetzt» statt der leeren Seite; neue Stücke am Start des Auftrags (Herkunft «gemacht») – Migration 235. **E10b gebaut**: «aufbrauchen, bis Auftrag N fertig ist», die Stunden je Auftrag für ein ganzes Jahr (R51) und die **Garantieverlängerung** als Position (Stück + Monate, nur CH und LI, immer 8.1 %) – Migration 236. Die Garantie selbst (Lieferdatum, Garantiefall, Daten am Stück) kommt mit E13 |
-| E11 – E15 | offen |
+| E11 · Prüfen | **gebaut** (Backend und Oberfläche) – Prüfpunkte am Schritt der Vorlage (Frage, Form Ja/Nein · Zahl · Text · Foto · Unterschrift, Soll, wer prüft, wenn nicht gut, Werte am Los); erledigen nur mit den Antworten (R29–R31), Nacharbeit und Sperren (R32, T4), die zweite Person (R33, T3), Foto statt vor Ort (R35), Berichtigen mit Grund (R30); Abweichungen mit Grund und Namen – vor der Prüfung gemacht, weggelassen, nicht nötig, anders gemacht, mit «Verrechnen?» (R34, R36–R38, T8); die Fassung einer Vorlage, die Prüfungen ändert, gilt erst mit der zweiten Person (R22, T9); eine neuere Fassung als Vorschlag am Auftrag (R24) – Migration 237 |
+| E12 – E15 | offen |
 
 Die Schritte stehen seit E10a, der Artikel seit E8, das Stück seit E9. Die Regeln und Tore mit ihrem
 Stand: `SYSTEM_LOGIC.md`.
@@ -230,6 +231,30 @@ Auftrag und Schritt, nicht je Stück** – sonst zehn gleiche Aufgaben für zehn
 **Grenzen in E10a:** keine Prüfpunkte (E11), kein «auf -n bringen» (R25), Dokumente am Schritt nur im Inhalt (keine
 Auswahl in der Oberfläche), keine Garantie im Auftrag, keine Jahresauswertung der Stunden (E10b); offline geht nichts
 (R57 – ohne Netz kein Schritt).
+
+## Was E11 gebaut hat – Prüfen
+
+Entscheide des Inhabers 21.12.2026: **alles auf einmal** (T8, Wegfall eines Prüfpunkts, T9 an der Vorlage, der
+Vorschlag einer neuen Fassung und «Verrechnen?») · **am Los n Werte je Prüfpunkt** (die Stichprobe; einer nicht gut =
+der Prüfpunkt nicht gut) · **die zweite Person hat eine Fähigkeit aus «Wer» des Schritts** (oder ist der Admin), nie wer
+es machte · **das Prüfmittel freiwillig scannen**. Rundenbericht `docs/history/2026-12-21-neubau-e11.md`.
+
+| Teil | Code |
+|---|---|
+| Prüfpunkt | rein `domain/checks` (`clean_check` – nur die Teile der Form, nie still verworfen –, `gap_fields` (T1), `values_needed`, `clean_values`, `judge`, `soll_text`, `remote_problem`, `changed`); am Schritt `content.steps.<i>.checks` (`domain/template.clean_step`) |
+| Antworten | Tabelle `check_answers` (append-only, Migration 237): je «erledigt» die Antworten, Werte als JSON, gut · nicht gut · ohne Soll, Foto als Dokument, Unterschrift als Bild, am Foto, Prüfmittel (ein Stück), Berichtigung `corrects_id` mit Grund; geprüft **vor** dem «erledigt» (`checking.prepare`), geschrieben danach (`write_answers`) |
+| Stand | `domain/steps.progress` mit Antworten und Abweichungen: `check` (wartet auf die zweite Person), `rework` («Nacharbeit k von n»), `blocked`, `confirm` (nicht nötig wartet), `wait`; `answers_problem`, `early`, Tore `second_problem` (T3), `rework_problem` (T4), `skip_second_problem` (T8) |
+| Zweite Person | `checking.second` (`POST …/steps/{n}/check`), `skilled`, `check_problem`; Aufgabe `check:<Auftrag>:<n>` (Teil `step:<n>`), nie für wer die wartenden Stücke machte (`tasks.Task.not_for`) |
+| Abweichungen | Tabelle `order_deviations` (append-only): `early` · `drop` · `skip` · `other` · `adopt` · `keep`, Bestätigung `confirm`, Verrechnung `bill` als eigene Zeile; `checking.drop` · `confirm` (T8) · `other` · `bill` (`money.add_line`, Preis 0 = Kulanz); Aufgaben `deviation:<Id>` (Fähigkeit des Schritts, nie wer verlangte) und `deviation-bill:<Id>` (Büro, Teil `abweichungen`) |
+| Fassung der Vorlage (T9) | `domain/template.version_states` (gilt · abgelöst · wartet · nie gültig), `services/templates.states` · `valid` · `usable_problem` · `confirm` (`POST /erp/templates/{nr}/versions/{n}/confirm`, Tabelle `version_confirmations` wie am Artikel); Aufgabe `template-confirm:<Vorlage>:<n>` (Konstruieren, nie wer freigab); ein neuer Auftrag läuft nach der gültigen Fassung, eine wartende: 409 `gate_T9` |
+| Vorschlag (R24) | `checking.proposal` · `adopt_problem` · `decide` (`POST /erp/orders/{nr}/version`): übernehmen nur vor dem ersten «erledigt» (nur die Schritte, nie das Geld), sonst behalten mit Grund; Aufgabe `order-version:<Auftrag>:<n>` (Büro, Teil `fassung`); `steps.effective` liest die übernommene Fassung |
+| Oberfläche | `template/template-steps` (Prüfpunkte je Schritt), `template/template-detail` (Zustand je Fassung, «Bestätigen»), `order/order-steps` (Antworten beim Erledigen, «Prüfen» an der wartenden Einheit, Antworten im Protokoll mit «Berichtigen»), `order/order-checks` (Eingabe je Form, Foto als Dokument, Unterschrift, Prüfmittel, «Weglassen»), `order/order-deviations` (Abweichungen, «Anders gemacht», «Verrechnen?», der Vorschlag); rein `lib/check-answers` · `lib/template-draft` |
+| Tests | `tests/test_e11_pruefen.py` (je Regel ein Test, je Tor die Gegenprobe mit `gates.off`, die Ansicht), `frontend/scripts/check-answers.test.mjs`, `template-draft.test.mjs` |
+
+**Grenzen in E11:** am Artikel gibt es noch keine Aufgabe «Bestätigen» (die Vorlage hat sie); ein Vorschlag erreicht nur
+einen Auftrag, der noch nicht fertig ist, und hält «fertig» nicht auf; übernommen wird nur vor dem ersten «erledigt» und
+nur der Ablauf, nie das Geld; die zweite Person von aussen (per Link) gibt es nicht; ein Abschnitt «Prüfungen» am Stück
+fehlt (die Antworten stehen im Protokoll des Auftrags); offline geht nichts.
 
 ## Was E10b gebaut hat – aufbrauchen bis Auftrag, Jahresstunden, Garantieverlängerung
 

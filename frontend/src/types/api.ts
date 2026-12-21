@@ -3068,6 +3068,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/templates/{object_id}/versions/{n}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Version
+         * @description Eine Fassung, die eine Prüfung ändert, als zweite Person bestätigen (T9) – nie, wer sie freigab; erst dann gilt
+         *     sie für neue Aufträge.
+         */
+        post: operations["confirm_version_api_v1_erp_templates__object_id__versions__n__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/articles": {
         parameters: {
             query?: never;
@@ -3543,7 +3564,8 @@ export interface paths {
         put?: never;
         /**
          * Step Done
-         * @description Einen Schritt an einem Stück erledigen – der Reihe nach; ohne Scan mit Grund (Rückverfolgung).
+         * @description Einen Schritt an einem Stück erledigen – der Reihe nach, mit den Antworten auf seine Prüfpunkte; ohne Scan mit
+         *     Grund (Rückverfolgung).
          */
         post: operations["step_done_api_v1_erp_orders__object_id__steps__n__done_post"];
         delete?: never;
@@ -3586,6 +3608,148 @@ export interface paths {
          * @description Ein «erledigt» oder «nicht nötig» zurücknehmen – gleich danach ohne Grund, sonst mit Grund.
          */
         post: operations["step_undo_api_v1_erp_orders__object_id__steps_facts__fact_id__undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/steps/{n}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Step Check
+         * @description Die zweite Prüfung an einem Stück (T3) – nie, wer den Schritt dort gemacht hat; mit einer Fähigkeit des Schritts
+         *     oder als Admin.
+         */
+        post: operations["step_check_api_v1_erp_orders__object_id__steps__n__check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/steps/answers/{answer_id}/correct": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer Correct
+         * @description Eine Antwort auf einen Prüfpunkt berichtigen – mit Grund; die alte bleibt im Protokoll sichtbar.
+         */
+        post: operations["answer_correct_api_v1_erp_orders__object_id__steps_answers__answer_id__correct_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/steps/{n}/drop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Drop
+         * @description Einen Prüfpunkt für diesen Auftrag weglassen – mit Grund; er fällt erst weg, wenn eine zweite Person bestätigt.
+         */
+        post: operations["check_drop_api_v1_erp_orders__object_id__steps__n__drop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/deviations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deviation Other
+         * @description «Anders gemacht» festhalten – mit Grund; berührt es Geld, folgt «verrechnen?».
+         */
+        post: operations["deviation_other_api_v1_erp_orders__object_id__deviations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/deviations/{deviation_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deviation Confirm
+         * @description Eine Abweichung als zweite Person bestätigen (T8) – ein Prüfpunkt fällt weg bzw. «nicht nötig» gilt.
+         */
+        post: operations["deviation_confirm_api_v1_erp_orders__object_id__deviations__deviation_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/deviations/{deviation_id}/bill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deviation Bill
+         * @description «Verrechnen?» zu «anders gemacht» entscheiden – eine Position am Auftrag, mit Preis verrechnet, 0 als Kulanz.
+         */
+        post: operations["deviation_bill_api_v1_erp_orders__object_id__deviations__deviation_id__bill_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Order Version
+         * @description Eine neuere Fassung der Vorlage übernehmen (nur, solange nichts erledigt ist) oder die bisherige behalten (mit
+         *     Grund).
+         */
+        post: operations["order_version_api_v1_erp_orders__object_id__version_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4868,6 +5032,103 @@ export interface components {
              */
             amount: string;
         };
+        /**
+         * AnswerIn
+         * @description Die Antwort auf einen Prüfpunkt (E11, R29–R31).
+         */
+        AnswerIn: {
+            /**
+             * Point
+             * @description Welcher Prüfpunkt des Schritts – die Nummer ab 0, in der Reihe der Fassung.
+             */
+            point: number;
+            /**
+             * Values
+             * @description Die Werte: «Ja/Nein» true oder false; «Zahl» eine Zahl (Punkt oder Komma); «Text» ein Satz (höchstens 500 Zeichen); «Unterschrift» der Name, wer unterschreibt. An einem Stück mit Rückverfolgung «Los» so viele Werte, wie die Stichprobe des Prüfpunkts verlangt. «Foto»: keine Werte, das Foto ist ``document``.
+             * @default []
+             */
+            values: unknown[];
+            /**
+             * Document
+             * @description 9-stellige Objektnummer des Fotos (ein Dokument): bei «Foto» die Antwort selbst; am Foto geprüft (``remote``) das Bild, an dem geprüft wurde.
+             */
+            document?: number | null;
+            /**
+             * Image
+             * @description Nur bei «Unterschrift»: der Schlüssel der gezeichneten Unterschrift aus ``POST /erp/attachments``.
+             */
+            image?: string | null;
+            /**
+             * Tool
+             * @description Freiwillig: 9-stellige Objektnummer des Prüfmittels (ein Stück, z. B. der Messschieber) – steht im Protokoll.
+             */
+            tool?: number | null;
+            /**
+             * Remote
+             * @description Am Foto geprüft statt vor Ort (R35) – nur, wenn der Prüfpunkt es erlaubt und der Artikel nicht sicherheitsrelevant ist; dann mit ``document``.
+             * @default false
+             */
+            remote: boolean;
+        };
+        /**
+         * AnswerOut
+         * @description Eine Antwort im Protokoll – Wert, Soll, gut, wer, am Foto, Prüfmittel, Berichtigung.
+         */
+        AnswerOut: {
+            /** Id */
+            id: number;
+            /** Fact */
+            fact: number;
+            /** Point */
+            point: number;
+            /** Ask */
+            ask: string;
+            /** Form */
+            form: string;
+            /** Values */
+            values: unknown[];
+            /** Soll */
+            soll?: string | null;
+            /** Good */
+            good?: boolean | null;
+            /** Document */
+            document?: number | null;
+            /** Image */
+            image?: string | null;
+            /**
+             * Remote
+             * @default false
+             */
+            remote: boolean;
+            /** Tool */
+            tool?: number | null;
+            /** By */
+            by?: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Second
+             * @default false
+             */
+            second: boolean;
+            /** Corrects */
+            corrects?: number | null;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Replaced
+             * @default false
+             */
+            replaced: boolean;
+            /**
+             * May Correct
+             * @default false
+             */
+            may_correct: boolean;
+        };
         /** ApproveIn */
         ApproveIn: {
             /** R */
@@ -5475,63 +5736,6 @@ export interface components {
             invoice?: components["schemas"]["BankInvoiceOut"] | null;
         };
         /**
-         * BillIn
-         * @description **Eine Lieferantenrechnung buchen** – aus dem abgelegten Papier (Art «Lieferantenrechnung»).
-         */
-        BillIn: {
-            /**
-             * Document
-             * @description Die Objektnummer des Dokuments «Lieferantenrechnung» – abgelegt, nicht gelöscht, noch nicht gebucht. Liegt es erst im Vorschlag «Dokument ablegen» bereit, dessen Nummer als `{"$handgriff": n}`.
-             */
-            document?: number | null;
-            /**
-             * Party
-             * @description Die Objektnummer des Lieferanten – eine fremde Firma (zuerst über ihre MWST-Nummer suchen) oder eine Person; nie eine unserer Gesellschaften.
-             */
-            party?: number | null;
-            /**
-             * Number
-             * @description Die Nummer der Rechnung, wie der Lieferant sie druckt (höchstens 60 Zeichen) – je Lieferant nur einmal (sonst 409 `duplicate`).
-             */
-            number: string;
-            /**
-             * Day
-             * @description Das Datum der Rechnung (Steuerpunkt), nicht in der Zukunft.
-             */
-            day?: string | null;
-            /**
-             * Due On
-             * @description Fällig am – wie auf der Rechnung; leer = Datum + 30 Tage.
-             */
-            due_on?: string | null;
-            /**
-             * Currency
-             * @description Die Währung der Rechnung (ISO, z. B. CHF, EUR, USD). In Fremdwährung gilt der Monatskurs des Rechnungsdatums – fehlt er, 409 `rate`.
-             * @default CHF
-             */
-            currency: string;
-            /**
-             * Lines
-             * @description Die Positionen (mindestens eine).
-             */
-            lines?: components["schemas"]["BillLineIn"][];
-            /**
-             * Taxes
-             * @description Die gedruckte MWST je Satz; ein Satz ohne Eintrag wird gerechnet.
-             */
-            taxes?: components["schemas"]["BillTaxIn"][];
-            /**
-             * Reason
-             * @description Der Grund – Pflicht, wenn die Summe unter 0 ist (Gutschrift des Lieferanten: Rücksendung, Preisnachlass).
-             */
-            reason?: string | null;
-            /**
-             * Pay Reference
-             * @description Die Zahlungsreferenz aus dem Zahlteil der Rechnung: eine QR-Referenz (27 Ziffern, die letzte ist die Prüfziffer, z. B. «21 00000 00003 13947 14300 09017») oder eine Creditor Reference («RF18 5390 0754 7034»); Leerzeichen gleich. Die Prüfziffer wird geprüft. Über sie findet die Belastung der Bankdatei diese Rechnung; leer = keine (dann bezahlt man von Hand). Eine Mitteilung wie «Rechnung 4711» ist keine Referenz.
-             */
-            pay_reference?: string | null;
-        };
-        /**
          * BillLineIn
          * @description Eine Position, wie sie auf der Rechnung des Lieferanten steht.
          */
@@ -6054,6 +6258,22 @@ export interface components {
              * @default []
              */
             signature: string[];
+        };
+        /**
+         * CheckIn
+         * @description Die zweite Prüfung an einem Stück (T3) – nie, wer den Schritt dort gemacht hat.
+         */
+        CheckIn: {
+            /**
+             * Piece
+             * @description 9-stellige Objektnummer des Stücks – leer nur an einem Auftrag ohne Stücke.
+             */
+            piece?: number | null;
+            /**
+             * Answers
+             * @description Die Antworten auf die Prüfpunkte «jemand anderes» dieses Schritts – jeder ist Pflicht.
+             */
+            answers: components["schemas"]["AnswerIn"][];
         };
         /** CheckerIn */
         CheckerIn: {
@@ -6699,6 +6919,19 @@ export interface components {
             /** Closing Vacation */
             closing_vacation?: number | null;
         };
+        /**
+         * CorrectIn
+         * @description Eine Antwort berichtigen (R30) – eine neue Antwort mit Grund, die alte bleibt sichtbar.
+         */
+        CorrectIn: {
+            /** @description Die richtige Antwort (derselbe Prüfpunkt). */
+            answer: components["schemas"]["AnswerIn"];
+            /**
+             * Reason
+             * @description Warum berichtigt (höchstens 2000 Zeichen).
+             */
+            reason: string;
+        };
         /** CostKindOut */
         CostKindOut: {
             /** Kind */
@@ -6882,6 +7115,22 @@ export interface components {
              */
             art: string;
         };
+        /**
+         * DecideIn
+         * @description Eine neuere Fassung der Vorlage übernehmen oder beim Auftrag die bisherige behalten (R24).
+         */
+        DecideIn: {
+            /**
+             * Adopt
+             * @description true = die neue Fassung übernehmen (nur, solange am Auftrag nichts erledigt ist); false = die bisherige behalten, mit Grund.
+             */
+            adopt: boolean;
+            /**
+             * Reason
+             * @description Warum (höchstens 2000 Zeichen) – Pflicht beim Behalten.
+             */
+            reason?: string | null;
+        };
         /** DeclineIn */
         DeclineIn: {
             /** Reason */
@@ -6894,6 +7143,64 @@ export interface components {
              * @description Warum gelöscht wird – Pflicht, steht im Log.
              */
             reason: string;
+        };
+        /**
+         * DeviationOut
+         * @description Eine Abweichung im Auftrag mit ihren Entscheiden (E11).
+         */
+        DeviationOut: {
+            /** Id */
+            id: number;
+            /** Kind */
+            kind: string;
+            /** Step */
+            step?: number | null;
+            /** Point */
+            point?: number | null;
+            /** Piece */
+            piece?: number | null;
+            /** What */
+            what?: string | null;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Money
+             * @default false
+             */
+            money: boolean;
+            /** By */
+            by?: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Needs Confirm
+             * @default false
+             */
+            needs_confirm: boolean;
+            /** Confirmed By */
+            confirmed_by?: string | null;
+            /**
+             * May Confirm
+             * @default false
+             */
+            may_confirm: boolean;
+            /** Confirm Problem */
+            confirm_problem?: string | null;
+            /** Billed */
+            billed?: string | null;
+            /**
+             * May Bill
+             * @default false
+             */
+            may_bill: boolean;
+            /**
+             * Void
+             * @default false
+             */
+            void: boolean;
         };
         /** DiffOut */
         DiffOut: {
@@ -7096,6 +7403,22 @@ export interface components {
              * @default
              */
             url: string;
+        };
+        /**
+         * DropIn
+         * @description Einen Prüfpunkt für diesen Auftrag weglassen (R37) – gilt erst, wenn eine zweite Person bestätigt (T8).
+         */
+        DropIn: {
+            /**
+             * Point
+             * @description Welcher Prüfpunkt des Schritts – die Nummer ab 0.
+             */
+            point: number;
+            /**
+             * Reason
+             * @description Warum er wegfällt (höchstens 2000 Zeichen).
+             */
+            reason: string;
         };
         /**
          * EmailCheck
@@ -10068,11 +10391,43 @@ export interface components {
             /** Units */
             units: components["schemas"]["UnitOut"][];
             task?: components["schemas"]["StepTaskOut"] | null;
+            check_task?: components["schemas"]["StepTaskOut"] | null;
             /**
              * May Skip
              * @default false
              */
             may_skip: boolean;
+            /**
+             * Checks
+             * @default []
+             */
+            checks: components["schemas"]["PointOut"][];
+        };
+        /**
+         * OtherIn
+         * @description «Anders gemacht» (R38) – eine Abweichung mit Grund; berührt sie Geld, fragt das System «verrechnen?».
+         */
+        OtherIn: {
+            /**
+             * Step
+             * @description Welcher Schritt (ab 1) – leer: der Auftrag als Ganzes.
+             */
+            step?: number | null;
+            /**
+             * Piece
+             * @description 9-stellige Objektnummer des Stücks – leer: alle bzw. ohne Stück.
+             */
+            piece?: number | null;
+            /**
+             * Reason
+             * @description Was anders war (höchstens 2000 Zeichen), z. B. «Zusätzliche Verstärkung eingeschweisst».
+             */
+            reason: string;
+            /**
+             * Money
+             * @description Berührt es Geld (mehr Arbeit, mehr Material)? Dann folgt «verrechnen?».
+             */
+            money: boolean;
         };
         /**
          * OutReverseIn
@@ -10963,6 +11318,45 @@ export interface components {
             mark: number;
             /** Problem */
             problem?: string | null;
+        };
+        /**
+         * PointOut
+         * @description Ein Prüfpunkt, wie er am Schritt gilt.
+         */
+        PointOut: {
+            /** J */
+            j: number;
+            /** Ask */
+            ask: string;
+            /** Form */
+            form: string;
+            /** By */
+            by: string;
+            /** Soll */
+            soll?: string | null;
+            /** Unit */
+            unit?: string | null;
+            /**
+             * Photo Ok
+             * @default false
+             */
+            photo_ok: boolean;
+            /** Sample */
+            sample?: number | null;
+            /** If Bad */
+            if_bad?: string | null;
+            /** Rework Max */
+            rework_max?: number | null;
+            /**
+             * Dropped
+             * @default false
+             */
+            dropped: boolean;
+            /**
+             * Drop Waiting
+             * @default false
+             */
+            drop_waiting: boolean;
         };
         /**
          * ProposalOut
@@ -12514,6 +12908,19 @@ export interface components {
              * @default []
              */
             hours: components["schemas"]["HoursOut"][];
+            /**
+             * Answers
+             * @default []
+             */
+            answers: components["schemas"]["AnswerOut"][];
+            /**
+             * Deviations
+             * @default []
+             */
+            deviations: components["schemas"]["DeviationOut"][];
+            proposal?: components["schemas"]["VersionProposalOut"] | null;
+            /** Version Nr */
+            version_nr?: string | null;
         };
         /**
          * StockOut
@@ -13083,6 +13490,15 @@ export interface components {
             piece?: number | null;
             /** State */
             state: string;
+            /** Rework */
+            rework?: string | null;
+            /**
+             * May Check
+             * @default false
+             */
+            may_check: boolean;
+            /** Check Problem */
+            check_problem?: string | null;
         };
         /** UploadResult */
         UploadResult: {
@@ -13278,7 +13694,7 @@ export interface components {
         VersionIn: {
             /**
              * Content
-             * @description Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück, new = Neue Stücke, existing = Vorhandene Stücke; Vorgabe none – new: neue Stücke eines Artikels entstehen beim Anlegen des Auftrags, existing: vorhandene werden im Auftrag gegriffen), billing (none = Keine Rechnung, at_end = Rechnung am Schluss, offer = Offerte → Schlussrechnung, deposit = Offerte → Anzahlung → Schlussrechnung; die Verrechnung – Pflichtwahl ohne Vorbelegung, fehlt sie, lässt sich die Fassung nicht freigeben; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der bezahlten Anzahlung; bei none gibt es keine Rechnung), deposit_percent (ganze Zahl 1–100, der Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen; vorbelegt in der Offerte), steps (die Schritte der Reihe nach, je Schritt what = Titel bis 120 Zeichen, text = Anleitung bis 4000 Zeichen, who = Liste von Fähigkeiten (Büro, Lager, Bauen, Schweissen, Elektrik, Konstruieren, Kranprüfung), where (here = Bei uns, customer = Beim Kunden, away = Auswärts), sometimes (false = immer, true = manchmal – Pflichtwahl ohne Vorbelegung), documents = Liste von Objektnummern von Dokumenten (Unterlagen, höchstens 20); höchstens 50 Schritte). Beispiel: {"start": {"pieces": "new"}, "billing": "at_end", "steps": [{"what": "Zuschneiden", "text": "", "who": ["Bauen"], "where": "here", "sometimes": false, "documents": []}]}.
+             * @description Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück, new = Neue Stücke, existing = Vorhandene Stücke; Vorgabe none – new: neue Stücke eines Artikels entstehen beim Anlegen des Auftrags, existing: vorhandene werden im Auftrag gegriffen), billing (none = Keine Rechnung, at_end = Rechnung am Schluss, offer = Offerte → Schlussrechnung, deposit = Offerte → Anzahlung → Schlussrechnung; die Verrechnung – Pflichtwahl ohne Vorbelegung, fehlt sie, lässt sich die Fassung nicht freigeben; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der bezahlten Anzahlung; bei none gibt es keine Rechnung), deposit_percent (ganze Zahl 1–100, der Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen; vorbelegt in der Offerte), steps (die Schritte der Reihe nach, je Schritt what = Titel bis 120 Zeichen, text = Anleitung bis 4000 Zeichen, who = Liste von Fähigkeiten (Büro, Lager, Bauen, Schweissen, Elektrik, Konstruieren, Kranprüfung), where (here = Bei uns, customer = Beim Kunden, away = Auswärts), sometimes (false = immer, true = manchmal – Pflichtwahl ohne Vorbelegung), documents = Liste von Objektnummern von Dokumenten (Unterlagen, höchstens 20), checks = die Prüfpunkte (höchstens 20), je ask = Frage bis 120 Zeichen, form (yesno = Ja/Nein, number = Zahl, text = Text, photo = Foto, signature = Unterschrift), das Soll freiwillig (ohne Soll nur festhalten): bei yesno expect (true = Ja ist gut, false = Nein ist gut), bei number nominal mit minus und plus (Toleranz ≥ 0, als Text «12.5») und unit (Pflicht bei number), by (doer = wer es macht, other = jemand anderes – Pflichtwahl), photo_ok (nur bei other: am Foto prüfen erlaubt, Vorgabe false = nur vor Ort), if_bad (nur mit Soll, Pflicht: rework = nacharbeiten mit rework_max 1–9, block = sperren), sample (nur yesno und number: so viele Werte an einem Los, 1–50, Vorgabe 1); höchstens 50 Schritte). Beispiel: {"start": {"pieces": "new"}, "billing": "at_end", "steps": [{"what": "Schweissen", "text": "", "who": ["Schweissen"], "where": "here", "sometimes": false, "documents": [], "checks": [{"ask": "Naht i. O.?", "form": "yesno", "expect": true, "by": "other", "photo_ok": false, "if_bad": "rework", "rework_max": 2}]}]}.
              */
             content: {
                 [key: string]: unknown;
@@ -13334,6 +13750,49 @@ export interface components {
             content: {
                 [key: string]: unknown;
             };
+            /**
+             * State
+             * @description Der Zustand (abgeleitet, E11): ``valid`` gilt · ``old`` abgelöst · ``waiting`` wartet auf die zweite Person (sie ändert eine Prüfung, T9) · ``skipped`` nie gültig.
+             * @default valid
+             */
+            state: string;
+            /**
+             * Second
+             * @description Diese Fassung ändert eine Prüfung – eine zweite Person bestätigt (R22).
+             * @default false
+             */
+            second: boolean;
+            /** @description Wer sie als zweite Person bestätigte. */
+            confirmed_by?: components["schemas"]["NamedRef"] | null;
+            /**
+             * May Confirm
+             * @description Ich kann sie jetzt als zweite Person bestätigen.
+             * @default false
+             */
+            may_confirm: boolean;
+            /**
+             * Confirm Problem
+             * @description Warum ich sie nicht bestätigen kann (nur an einer wartenden Fassung).
+             */
+            confirm_problem?: string | null;
+        };
+        /**
+         * VersionProposalOut
+         * @description Eine neuere gültige Fassung der Vorlage (R24) – übernehmen oder behalten.
+         */
+        VersionProposalOut: {
+            /** Version Nr */
+            version_nr: string;
+            /** Name */
+            name: string;
+            /** Reason */
+            reason: string;
+            /** Checks Changed */
+            checks_changed: boolean;
+            /** May Adopt */
+            may_adopt: boolean;
+            /** Adopt Problem */
+            adopt_problem?: string | null;
         };
         /**
          * ViewersIn
@@ -13448,6 +13907,63 @@ export interface components {
             kind: string;
         };
         /**
+         * BillIn
+         * @description **Eine Lieferantenrechnung buchen** – aus dem abgelegten Papier (Art «Lieferantenrechnung»).
+         */
+        app__schemas__expenses__BillIn: {
+            /**
+             * Document
+             * @description Die Objektnummer des Dokuments «Lieferantenrechnung» – abgelegt, nicht gelöscht, noch nicht gebucht. Liegt es erst im Vorschlag «Dokument ablegen» bereit, dessen Nummer als `{"$handgriff": n}`.
+             */
+            document?: number | null;
+            /**
+             * Party
+             * @description Die Objektnummer des Lieferanten – eine fremde Firma (zuerst über ihre MWST-Nummer suchen) oder eine Person; nie eine unserer Gesellschaften.
+             */
+            party?: number | null;
+            /**
+             * Number
+             * @description Die Nummer der Rechnung, wie der Lieferant sie druckt (höchstens 60 Zeichen) – je Lieferant nur einmal (sonst 409 `duplicate`).
+             */
+            number: string;
+            /**
+             * Day
+             * @description Das Datum der Rechnung (Steuerpunkt), nicht in der Zukunft.
+             */
+            day?: string | null;
+            /**
+             * Due On
+             * @description Fällig am – wie auf der Rechnung; leer = Datum + 30 Tage.
+             */
+            due_on?: string | null;
+            /**
+             * Currency
+             * @description Die Währung der Rechnung (ISO, z. B. CHF, EUR, USD). In Fremdwährung gilt der Monatskurs des Rechnungsdatums – fehlt er, 409 `rate`.
+             * @default CHF
+             */
+            currency: string;
+            /**
+             * Lines
+             * @description Die Positionen (mindestens eine).
+             */
+            lines?: components["schemas"]["BillLineIn"][];
+            /**
+             * Taxes
+             * @description Die gedruckte MWST je Satz; ein Satz ohne Eintrag wird gerechnet.
+             */
+            taxes?: components["schemas"]["BillTaxIn"][];
+            /**
+             * Reason
+             * @description Der Grund – Pflicht, wenn die Summe unter 0 ist (Gutschrift des Lieferanten: Rücksendung, Preisnachlass).
+             */
+            reason?: string | null;
+            /**
+             * Pay Reference
+             * @description Die Zahlungsreferenz aus dem Zahlteil der Rechnung: eine QR-Referenz (27 Ziffern, die letzte ist die Prüfziffer, z. B. «21 00000 00003 13947 14300 09017») oder eine Creditor Reference («RF18 5390 0754 7034»); Leerzeichen gleich. Die Prüfziffer wird geprüft. Über sie findet die Belastung der Bankdatei diese Rechnung; leer = keine (dann bezahlt man von Hand). Eine Mitteilung wie «Rechnung 4711» ist keine Referenz.
+             */
+            pay_reference?: string | null;
+        };
+        /**
          * TemplateIn
          * @description Eine Vorlage anlegen – noch ohne Fassung.
          */
@@ -13459,10 +13975,50 @@ export interface components {
             name: string;
         };
         /**
+         * BillIn
+         * @description «Verrechnen?» zu einer Abweichung (R38) – eine Position am Auftrag: mit Preis verrechnet, 0 als Kulanz.
+         */
+        app__schemas__step__BillIn: {
+            /**
+             * Text
+             * @description Die Bezeichnung der Position (1–500 Zeichen).
+             */
+            text: string;
+            /**
+             * Quantity
+             * @description Die Menge, grösser als 0 – z. B. «2.5».
+             * @default 1
+             */
+            quantity: string;
+            /**
+             * Unit
+             * @description Die Einheit wie an jeder Position; leer = Stück.
+             */
+            unit?: string | null;
+            /**
+             * Price
+             * @description Der Preis je Einheit NETTO in CHF – «0» heisst Kulanz (die Position steht mit Preis 0 und Grund Kulanz).
+             */
+            price: string;
+            /**
+             * Kind
+             * @description Ware (goods) oder Arbeit (work).
+             * @default work
+             * @enum {string}
+             */
+            kind: "goods" | "work";
+        };
+        /**
          * DoneIn
          * @description «‹Schritt› erledigen» an einem Stück (oder am Auftrag ohne Stück).
          */
         app__schemas__step__DoneIn: {
+            /**
+             * Answers
+             * @description Die Antworten auf die Prüfpunkte, die beantwortet, wer den Schritt macht – jeder ist Pflicht (R31).
+             * @default []
+             */
+            answers: components["schemas"]["AnswerIn"][];
             /**
              * Piece
              * @description 9-stellige Objektnummer des Stücks, an dem der Schritt erledigt ist – leer nur an einem Auftrag ohne Stücke.
@@ -18524,6 +19080,38 @@ export interface operations {
             };
         };
     };
+    confirm_version_api_v1_erp_templates__object_id__versions__n__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_articles_api_v1_erp_articles_get: {
         parameters: {
             query?: {
@@ -19502,6 +20090,252 @@ export interface operations {
             };
         };
     };
+    step_check_api_v1_erp_orders__object_id__steps__n__check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_correct_api_v1_erp_orders__object_id__steps_answers__answer_id__correct_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                answer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_drop_api_v1_erp_orders__object_id__steps__n__drop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DropIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deviation_other_api_v1_erp_orders__object_id__deviations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OtherIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deviation_confirm_api_v1_erp_orders__object_id__deviations__deviation_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                deviation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deviation_bill_api_v1_erp_orders__object_id__deviations__deviation_id__bill_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                deviation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__schemas__step__BillIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    order_version_api_v1_erp_orders__object_id__version_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_now_api_v1_erp_now_get: {
         parameters: {
             query?: never;
@@ -19720,7 +20554,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["BillIn"];
+                "application/json": components["schemas"]["app__schemas__expenses__BillIn"];
             };
         };
         responses: {
@@ -19755,7 +20589,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["BillIn"];
+                "application/json": components["schemas"]["app__schemas__expenses__BillIn"];
             };
         };
         responses: {

@@ -10,7 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { load } from './lib/source.mjs';
 
-const { formOf, dirtyOf, contentOf } = await load('lib/template-draft.ts', {});
+const { formOf, dirtyOf, contentOf, checkOut, emptyCheck, hasSoll } = await load('lib/template-draft.ts', {});
 const T = { name: 'Service', draft: { start: { pieces: 'none' }, billing: 'deposit', deposit_percent: 30 } };
 
 test('unverändert ist nicht geändert – auch mit Leerraum am Namen', () => {
@@ -32,7 +32,7 @@ test('der Anteil zählt nur bei der Anzahlung und geht nur dann mit', () => {
 });
 
 test('Start und Schritte zählen; Leerraum am Rand eines Schritts nicht (E10a)', () => {
-  const step = { what: 'Demontieren', text: '', who: ['Bauen'], where: 'here', sometimes: false, documents: [] };
+  const step = { what: 'Demontieren', text: '', who: ['Bauen'], where: 'here', sometimes: false, documents: [], checks: [] };
   const t = { name: 'A', draft: { start: { pieces: 'existing' }, billing: 'none', steps: [step] } };
   assert.equal(dirtyOf(t, formOf(t)), false);
   assert.equal(dirtyOf(t, { ...formOf(t), start: 'new' }), true);
@@ -40,4 +40,28 @@ test('Start und Schritte zählen; Leerraum am Rand eines Schritts nicht (E10a)',
   assert.equal(dirtyOf(t, { ...formOf(t), steps: [{ ...step, sometimes: true }] }), true);
   assert.equal(dirtyOf(t, { ...formOf(t), steps: [] }), true);
   assert.deepEqual(contentOf(t, { ...formOf(t), steps: [{ ...step, what: ' X ' }] }).steps[0].what, 'X');
+});
+
+test('Prüfpunkte: nur die Teile ihrer Form, «wenn nicht gut» nur mit Soll (E11)', () => {
+  const yes = { ...emptyCheck(), ask: ' Naht i. O.? ', form: 'yesno', by: 'other', photo_ok: true, if_bad: 'block', unit: 'mm' };
+  assert.deepEqual(checkOut(yes), { ask: 'Naht i. O.?', form: 'yesno', by: 'other', photo_ok: true, expect: null, sample: 1 });
+  assert.equal(hasSoll(yes), false);
+  const soll = { ...yes, expect: true, if_bad: 'rework', rework_max: '2', sample: '5' };
+  assert.deepEqual(checkOut(soll), { ask: 'Naht i. O.?', form: 'yesno', by: 'other', photo_ok: true, expect: true,
+    if_bad: 'rework', rework_max: 2, sample: 5 });
+  const nr = { ...emptyCheck(), ask: 'Bohrung', form: 'number', by: 'doer', photo_ok: true, nominal: '12', plus: '0.1', unit: 'mm' };
+  assert.deepEqual(checkOut(nr), { ask: 'Bohrung', form: 'number', by: 'doer', photo_ok: false, nominal: '12', minus: null,
+    plus: '0.1', unit: 'mm', if_bad: null, sample: 1 });
+  assert.deepEqual(checkOut({ ...emptyCheck(), ask: 'Bild', form: 'photo', by: 'doer' }),
+    { ask: 'Bild', form: 'photo', by: 'doer', photo_ok: false });
+});
+
+test('Ein Prüfpunkt mehr ist eine Änderung; gelesen wie gespeichert ist keine (E11)', () => {
+  const check = { ask: 'Naht', form: 'yesno', by: 'doer', photo_ok: false, expect: true, if_bad: 'block', sample: 1 };
+  const step = { what: 'Schweissen', text: '', who: ['Schweissen'], where: 'here', sometimes: false, documents: [], checks: [check] };
+  const t = { name: 'A', draft: { start: { pieces: 'new' }, billing: 'none', steps: [step] } };
+  assert.equal(dirtyOf(t, formOf(t)), false);
+  assert.deepEqual(contentOf(t, formOf(t)).steps[0].checks, [check]);
+  const f = formOf(t);
+  assert.equal(dirtyOf(t, { ...f, steps: [{ ...f.steps[0], checks: [] }] }), true);
 });

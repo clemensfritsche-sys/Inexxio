@@ -8,9 +8,15 @@ import { templateStatus } from '@/lib/record-status';
 import { useAutosaveValue } from '@/lib/use-autosave';
 import { formatWhen } from '@/lib/when';
 import { WORDS, SEP } from '@/lib/words';
-import { Card, DetailBody, DetailHeader, RecordPane } from '@/components/erp/detail-frame';
+import { Card, DetailBody, DetailHeader, RecordPane, TodoAt } from '@/components/erp/detail-frame';
 import { HistoryCard } from '@/components/erp/history';
-import { Quiet } from '@/components/erp/hints';
+import { ErrorText, Quiet } from '@/components/erp/hints';
+import { StatusBadge } from '@/components/erp/fields';
+import { ActionButton } from '@/components/erp/ui/action';
+import { useAction } from '@/lib/use-action';
+import { CHECK_WORDS, lookup } from '@/lib/vocab';
+import { TONE } from '@/lib/status-tone';
+import { ShieldCheck } from 'lucide-react';
 import { Field } from '@/components/form/field';
 import { SaveStatusIndicator } from '@/components/form/save-status';
 import { DetailSkeleton } from '@/components/erp/skeleton';
@@ -79,7 +85,7 @@ function TemplatePage({ template, onBack }: { template: Template; onBack: () => 
                 onChange={(n) => setForm({ ...form, name: n })} /> : undefined} />
           </Card>
           <Card title={`${WORDS.version}en`} jump>
-            <Versions versions={template.versions} />
+            <TodoAt part="fassungen" objectId={id}><Versions objectId={id} versions={template.versions} /></TodoAt>
           </Card>
           <HistoryCard objectId={id} />
         </DetailBody>
@@ -88,8 +94,27 @@ function TemplatePage({ template, onBack }: { template: Template; onBack: () => 
   );
 }
 
+/** Der Zustand einer Fassung (T9): gilt · abgelöst · wartet auf Bestätigung · nie gültig; «Bestätigen» als zweite
+ *  Person – nie, wer freigab; sonst der Satz des Servers. */
+function VersionState({ objectId, v }: { objectId: number; v: TemplateVersion }) {
+  const act = useAction('Nicht bestätigt.');
+  const word = lookup(CHECK_WORDS.version, v.state);
+  const tone = v.state === 'valid' ? TONE.done : v.state === 'waiting' ? TONE.pending : TONE.closed;
+  return (
+    <span style={{ flex: 'none', display: 'inline-flex', gap: 8, alignItems: 'center', fontSize: 12, color: 'var(--fg-3)' }}>
+      {word && <StatusBadge cfg={{ label: word, ...tone }} />}
+      {v.confirmed_by && <span>bestätigt von {v.confirmed_by.name}</span>}
+      {v.state === 'waiting' && (v.may_confirm
+        ? <ActionButton icon={ShieldCheck} label="Bestätigen" tone="primary" disabled={act.busy}
+            onClick={() => void act.run(() => api.confirmTemplateVersion(objectId, v.n))} />
+        : v.confirm_problem && <span data-tip={v.confirm_problem}>wartet auf die zweite Person</span>)}
+      {act.error && <ErrorText msg={act.error} />}
+    </span>
+  );
+}
+
 /** **Die Fassungen** – die jüngste zuoberst: «Fassung n» (an der Vorlage nur die Zahl), ihr Name, Grund, wer, wann. Eingefroren (R19). */
-function Versions({ versions }: { versions: TemplateVersion[] }) {
+function Versions({ objectId, versions }: { objectId: number; versions: TemplateVersion[] }) {
   if (!versions.length) return <Quiet>Noch keine {WORDS.version} – erst mit ihr kann ein Auftrag nach dieser Vorlage laufen.</Quiet>;
   return (
     <div style={{ display: 'flex', flexDirection: 'column' }}>
@@ -106,6 +131,7 @@ function Versions({ versions }: { versions: TemplateVersion[] }) {
             </span>
             <span style={{ flex: 'none', fontSize: 12, color: 'var(--fg-3)' }}>{v.released_by?.name}</span>
             <span className="ix-tnum" style={{ flex: 'none', fontSize: 12, color: 'var(--fg-3)' }} data-tip={w.title}>{w.text}</span>
+            <VersionState objectId={objectId} v={v} />
           </div>
         );
       })}

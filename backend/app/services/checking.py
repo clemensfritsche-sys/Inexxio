@@ -1,0 +1,356 @@
+"""►►► **Prüfen im Auftrag – EINE Stelle** (Neubau E11; R29–R38, Tore T3, T4, T8; R24). ◄◄◄
+
+Der Stand bleibt in ``services/steps`` (``load``); hier stehen die Handlungen rund um die Prüfpunkte:
+
+* **Antworten** (``write_answers``) – je «erledigt» und Prüfpunkt genau eine (R30), Werte in der Form des Prüfpunkts,
+  bei einem Los die Stichprobe (``checks.values_needed``), gut oder nicht gut nach dem Soll (``checks.judge``), das
+  Foto ein Dokument, die Unterschrift Name und Bild, das Prüfmittel freiwillig.
+* **Die zweite Prüfung** (``second``) – nie, wer den Schritt am Stück gemacht hat; nur mit einer Fähigkeit des
+  Schritts oder Admin (Tor T3). Am Foto nur, wo es der Prüfpunkt erlaubt und der Artikel nicht sicherheitsrelevant
+  ist (R35).
+* **Berichtigen** (``correct``) – eine neue Antwort mit Grund, die alte bleibt sichtbar (R30).
+* **Nicht gut** – Nacharbeit (ein neues «erledigt» am selben Schritt), nach dem letzten erlaubten Mal oder bei
+  «sperren» sofort ist das Stück gesperrt (``block_if_needed``, Tor T4).
+* **Abweichungen** (``order_deviations``): «vor der Prüfung gemacht» (von selbst), ein Prüfpunkt weg (``drop``) und
+  «nicht nötig» mit Prüfpunkten bestätigt eine zweite Person (``confirm``, Tor T8); «anders gemacht» (``other``) mit
+  «verrechnen?» (``bill``: eine Position – mit Preis verrechnet, 0 als Kulanz).
+* **Eine neuere Fassung** (``proposal`` · ``decide``, R24): übernehmen, solange am Auftrag nichts getan ist, sonst
+  die bisherige behalten mit Grund.
+
+Gespeichert wird unter ``locks.STEP`` je Auftrag; append-only.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Optional
+
+from sqlalchemy.orm import Session
+
+from ..core import locks
+from ..domain import checks as dc
+from ..domain import gates, policy
+from ..domain import steps as ds
+from ..domain.errors import Conflict, Invalid, NotFound
+from ..models import CheckAnswer, Order, OrderDeviation, Piece, StepFact, UserProfile, Version
+from . import objects, steps
+
+
+def by_point(answers: Optional[list[Any]]) -> dict[int, Any]:
+    """Die Antworten je Prüfpunkt – zweimal derselbe ist abgewiesen."""
+    out: dict[int, Any] = {}
+    for a in answers or []:
+        if a.point in out:
+            raise Invalid(f"Prüfpunkt {a.point + 1} ist zweimal beantwortet.", field="answers")
+        out[a.point] = a
+    return out
+
+
+def _article_content(db: Session, piece: Optional[Piece]) -> dict[str, Any]:
+    from . import versions
+    if piece is None:
+        return {}
+    v = versions.by_n(db, piece.article_object_id, piece.version_n)
+    return dict(v.content or {}) if v is not None else {}
+
+
+def _answer(db: Session, actor: UserProfile, order: Order, check: dict[str, Any], fact: Optional[StepFact],
+            piece: Optional[Piece], a: Any, *, remote_ok: bool, label: str) -> CheckAnswer:
+    """Eine Antwort aus der Eingabe – geprüft, beurteilt, noch nicht gespeichert (ohne ``fact``: das «erledigt»
+    entsteht erst danach – geprüft wird vorher, nie ein halbes «erledigt»)."""
+    from . import documents, pieces
+    content = _article_content(db, piece)
+    need = dc.values_needed(check, content.get("trace") == "lot")
+    values = dc.clean_values(check, a.values, need, label)
+    doc_id = None
+    if a.document is not None:
+        doc_id = documents.by_object_id(db, a.document).id
+    if check.get("form") == "photo" and doc_id is None:
+        raise Invalid(f"{label}: das Foto fehlt.", field="answers")
+    image = str(a.image or "").strip() or None
+    if check.get("form") == "signature" and image is None:
+        raise Invalid(f"{label}: die Unterschrift fehlt.", field="answers")
+    if check.get("form") != "signature" and image is not None:
+        raise Invalid(f"{label}: eine gezeichnete Unterschrift gehört nur zu «Unterschrift».", field="answers")
+    if a.remote:
+        why = dc.remote_problem(check, bool(content.get("safety"))) if remote_ok else (
+            f"{label}: am Foto prüft nur die zweite Person.")
+        if why:
+            raise Invalid(why, field="answers")
+        if doc_id is None:
+            raise Invalid(f"{label}: am Foto geprüft – welches Foto? (``document``)", field="answers")
+    tool = pieces.get(db, a.tool).id if a.tool is not None else None
+    good = dc.judge(check, values) if check.get("form") in dc.MEASURED else None
+    return CheckAnswer(order_id=order.id, fact_id=fact.id if fact else None, point=a.point, values=values, good=good,
+                       document_id=doc_id, image=image, remote=bool(a.remote), tool_piece_id=tool,
+                       created_by=actor.id)
+
+
+def prepare(db: Session, actor: UserProfile, order: Order, step: dict[str, Any], piece: Optional[Piece],
+            given: dict[int, Any], *, remote_ok: bool) -> list[CheckAnswer]:
+    """►► **Die Antworten prüfen und beurteilen** (R29–R31) – noch ohne «erledigt», nichts gespeichert. ◄◄"""
+    points = dc.of_step(step)
+    return [_answer(db, actor, order, points[j], None, piece, a, remote_ok=remote_ok, label=f"«{points[j].get('ask')}»")
+            for j, a in sorted(given.items())]
+
+
+def write_answers(db: Session, rows: list[CheckAnswer], fact: StepFact) -> list[CheckAnswer]:
+    """Die geprüften Antworten an ihr «erledigt» hängen und speichern."""
+    for row in rows:
+        row.fact_id = fact.id
+        db.add(row)
+    db.flush()
+    return rows
+
+
+def block_if_needed(db: Session, actor: UserProfile, order: Order, n: int, piece: Optional[Piece]) -> None:
+    """►► **Tor T4**: ist das Stück an Schritt ``n`` jetzt gesperrt (nicht gut, keine Nacharbeit mehr), wird es
+    gesperrt – mit dem Satz des Tors als Grund (R32). Schon gesperrt: nichts. ◄◄"""
+    if piece is None:
+        return
+    got = steps.load(db, order)
+    if got.prog.state.get((piece.id, n)) != "blocked":
+        return
+    from . import pieces
+    why = gates.check("T4", got.steps, got.prog, n, piece.id)
+    if why is None:
+        return
+    try:
+        pieces.block(db, actor, piece, f"Auftrag {objects.obj_nr(order.object_id)}: {why}")
+    except Conflict as exc:
+        if exc.code != "mark":
+            raise
+
+
+# ─── Wer darf die zweite Person sein ────────────────────────────────────────────────────────────────
+
+def skilled(actor: UserProfile, step: dict[str, Any]) -> bool:
+    """Eine Fähigkeit des Schritts (eine genügt) – oder der Admin; ohne «Wer» jedes Personal."""
+    who = set(step.get("who") or [])
+    return policy.is_admin(actor) or not who or bool(who & set(actor.competences or []))
+
+
+def check_problem(actor: UserProfile, step: dict[str, Any], prog: ds.Progress, n: int,
+                  unit: Optional[int]) -> Optional[str]:
+    """Warum ``actor`` die zweite Prüfung an dieser Einheit nicht machen kann (T3) – ``None`` = er kann."""
+    return gates.check("T3", actor.id, prog.doers.get((unit, n), set()), skilled(actor, step))
+
+
+def second(db: Session, actor: UserProfile, order: Order, n: int, piece: Optional[int],
+           answers: list[Any]) -> list[CheckAnswer]:
+    """►►► **Die zweite Prüfung** (R33, Tor T3) – an einem Stück, das an Schritt ``n`` auf sie wartet. ◄◄◄"""
+    locks.xact(db, locks.STEP, order.object_id)
+    steps._work(db, order)
+    got = steps.load(db, order)
+    if not 1 <= n <= len(got.steps):
+        raise Invalid(f"Schritt {n} gibt es in dieser Fassung nicht.", field="step")
+    found = steps._piece(db, piece)
+    unit = found.id if found else None
+    if got.prog.state.get((unit, n)) != "check":
+        raise Conflict(f"«{got.steps[n - 1].get('what')}» wartet hier auf keine Prüfung.", code="check")
+    gates.require("T3", actor.id, got.prog.doers.get((unit, n), set()), skilled(actor, got.steps[n - 1]))
+    given = by_point(answers)
+    why = ds.answers_problem(got.steps, n, given, steps.dropped(got.devs), second=True)
+    if why:
+        raise Invalid(why[1], field=why[0])
+    fact = db.get(StepFact, got.prog.done[(unit, n)])
+    rows = write_answers(db, prepare(db, actor, order, got.steps[n - 1], found, given, remote_ok=True), fact)
+    block_if_needed(db, actor, order, n, found)
+    return rows
+
+
+def correct(db: Session, actor: UserProfile, order: Order, answer_id: int, answer: Any, reason: Any) -> CheckAnswer:
+    """►► **Eine Antwort berichtigen** (R30) – nur die gültige, mit Grund; einen Prüfpunkt «jemand anderes» berichtigt
+    nie, wer den Schritt gemacht hat (T3). Wird sie nicht gut, gilt der Befund wie sonst (Nacharbeit, T4). ◄◄"""
+    locks.xact(db, locks.STEP, order.object_id)
+    steps._work(db, order)
+    got = steps.load(db, order)
+    old = next((a for a in got.answers if a.id == answer_id), None)
+    if old is None:
+        raise NotFound("Diese Antwort gibt es an diesem Auftrag nicht.")
+    live = got.prog.answers.get((old.fact_id, old.point))
+    if live is None or live.id != old.id:
+        raise Conflict("Diese Antwort ist schon berichtigt – die jüngste berichtigen.", code="correct")
+    fact = db.get(StepFact, old.fact_id)
+    if fact.id != got.prog.done.get((fact.piece_id, fact.step)):
+        raise Conflict("Danach kam eine Nacharbeit – diese Antwort gilt nicht mehr.", code="correct")
+    if answer.point != old.point:
+        raise Invalid("Eine Berichtigung gilt demselben Prüfpunkt.", field="answer")
+    text = steps._reason(reason)
+    if text is None:
+        raise Invalid("Warum berichtigen? Ein Satz genügt.", field="reason")
+    step = got.steps[fact.step - 1]
+    check = dc.of_step(step)[old.point]
+    if check.get("by") == "other":
+        gates.require("T3", actor.id, got.prog.doers.get((fact.piece_id, fact.step), set()), skilled(actor, step))
+    piece = db.get(Piece, fact.piece_id) if fact.piece_id else None
+    row = _answer(db, actor, order, check, fact, piece, answer, remote_ok=check.get("by") == "other",
+                  label=f"«{check.get('ask')}»")
+    row.corrects_id, row.reason = old.id, text
+    db.add(row)
+    db.flush()
+    block_if_needed(db, actor, order, fact.step, piece)
+    return row
+
+
+# ─── Abweichungen ───────────────────────────────────────────────────────────────────────────────────
+
+def drop(db: Session, actor: UserProfile, order: Order, n: int, point: int, reason: Any) -> OrderDeviation:
+    """►► **Einen Prüfpunkt für diesen Auftrag weglassen** (R37) – mit Grund; er fällt erst weg, wenn eine zweite
+    Person bestätigt (T8). ◄◄"""
+    locks.xact(db, locks.STEP, order.object_id)
+    steps._work(db, order)
+    got = steps.load(db, order)
+    if not 1 <= n <= len(got.steps):
+        raise Invalid(f"Schritt {n} gibt es in dieser Fassung nicht.", field="step")
+    points = dc.of_step(got.steps[n - 1])
+    if not 0 <= point < len(points):
+        raise Invalid(f"Prüfpunkt {point + 1} gibt es an diesem Schritt nicht.", field="point")
+    if any(d.kind == "drop" and d.step == n and d.point == point for d in got.devs):
+        raise Conflict(f"«{points[point].get('ask')}» ist schon zum Weglassen vorgemerkt.", code="drop")
+    text = steps._reason(reason)
+    if text is None:
+        raise Invalid("Warum fällt der Prüfpunkt weg? Ein Satz genügt.", field="reason")
+    row = OrderDeviation(order_id=order.id, kind="drop", step=n, point=point, reason=text, created_by=actor.id)
+    db.add(row)
+    db.flush()
+    return row
+
+
+def requester(db: Session, dev: OrderDeviation) -> Optional[int]:
+    """Wer den Wegfall wollte (``user_profiles.id``) – bei «nicht nötig» wer es vermerkte."""
+    if dev.kind == "skip" and dev.fact_id:
+        fact = db.get(StepFact, dev.fact_id)
+        return fact.created_by if fact else dev.created_by
+    return dev.created_by
+
+
+def open_confirm(got: steps.Loaded, dev: OrderDeviation) -> bool:
+    """Wartet diese Abweichung auf die zweite Person? (``drop``, ``skip`` an einem gültigen «nicht nötig»)."""
+    if dev.kind not in ("drop", "skip") or dev.id in steps.decided(got.devs, "confirm"):
+        return False
+    return dev.kind == "drop" or got.prog.skipped.get(dev.step) == dev.fact_id
+
+
+def confirm_problem(db: Session, actor: UserProfile, got: steps.Loaded, dev: OrderDeviation) -> Optional[str]:
+    """Warum ``actor`` diese Abweichung nicht bestätigen kann (T8) – ``None`` = er kann."""
+    if not open_confirm(got, dev):
+        return "Diese Abweichung wartet auf keine Bestätigung."
+    step = got.steps[dev.step - 1] if dev.step and dev.step <= len(got.steps) else {}
+    by = {x for x in (requester(db, dev),) if x is not None}
+    return gates.check("T8", actor.id, by, skilled(actor, step))
+
+
+def confirm(db: Session, actor: UserProfile, order: Order, dev_id: int) -> OrderDeviation:
+    """►► **Als zweite Person bestätigen** (T8) – ein Prüfpunkt fällt weg bzw. «nicht nötig» gilt; genau einmal. ◄◄"""
+    locks.xact(db, locks.STEP, order.object_id)
+    got = steps.load(db, order)
+    dev = _dev(got, dev_id)
+    if not open_confirm(got, dev):
+        raise Conflict("Diese Abweichung wartet auf keine Bestätigung.", code="confirm")
+    step = got.steps[dev.step - 1] if dev.step and dev.step <= len(got.steps) else {}
+    gates.require("T8", actor.id, {x for x in (requester(db, dev),) if x is not None}, skilled(actor, step))
+    row = OrderDeviation(order_id=order.id, kind="confirm", refers_id=dev.id, created_by=actor.id)
+    db.add(row)
+    db.flush()
+    return row
+
+
+def _dev(got: steps.Loaded, dev_id: int) -> OrderDeviation:
+    dev = next((d for d in got.devs if d.id == dev_id), None)
+    if dev is None:
+        raise NotFound("Diese Abweichung gibt es an diesem Auftrag nicht.")
+    return dev
+
+
+def other(db: Session, actor: UserProfile, order: Order, n: Optional[int], piece: Optional[int], reason: Any,
+          money: bool) -> OrderDeviation:
+    """►► **«Anders gemacht»** (R38) – eine Abweichung mit Grund; berührt sie Geld, folgt «verrechnen?». ◄◄"""
+    locks.xact(db, locks.STEP, order.object_id)
+    got = steps.load(db, order)
+    if n is not None and not 1 <= n <= len(got.steps):
+        raise Invalid(f"Schritt {n} gibt es in dieser Fassung nicht.", field="step")
+    found = steps._piece(db, piece)
+    text = steps._reason(reason)
+    if text is None:
+        raise Invalid("Was war anders? Ein Satz genügt.", field="reason")
+    row = OrderDeviation(order_id=order.id, kind="other", step=n, piece_id=found.id if found else None,
+                         reason=text, money=bool(money), created_by=actor.id)
+    db.add(row)
+    db.flush()
+    return row
+
+
+def bill(db: Session, actor: UserProfile, order: Order, dev_id: int, data: Any) -> OrderDeviation:
+    """►► **«Verrechnen?»** (R38) – eine Position am Auftrag (``money.add_line``, dieselbe Stelle wie jede Position):
+    mit Preis verrechnet, mit 0 als Kulanz; genau einmal je Abweichung. ◄◄"""
+    from ..domain.number import decimal as parse_decimal
+    from ..schemas.money import LineIn
+    from . import money
+    policy.require(actor, "money.payment")
+    locks.xact(db, locks.STEP, order.object_id)
+    got = steps.load(db, order)
+    dev = _dev(got, dev_id)
+    if dev.kind != "other" or not dev.money:
+        raise Conflict("«Verrechnen?» gibt es nur an «anders gemacht», das Geld berührt.", code="bill")
+    if dev.id in steps.decided(got.devs, "bill"):
+        raise Conflict("Diese Abweichung ist schon entschieden.", code="bill")
+    try:
+        price = parse_decimal(data.price)
+    except ValueError as exc:
+        raise Invalid(str(exc), field="price") from exc
+    if price is None or price < 0:
+        raise Invalid("Ein Preis von 0 oder mehr – 0 heisst Kulanz.", field="price")
+    line = money.add_line(db, order.object_id, LineIn(
+        kind=data.kind, text=data.text, quantity=data.quantity, unit=data.unit, price=data.price,
+        zero_reason="kulanz" if price == 0 else None))
+    row = OrderDeviation(order_id=order.id, kind="bill", refers_id=dev.id, voucher_line_id=line.id,
+                         created_by=actor.id)
+    db.add(row)
+    db.flush()
+    return row
+
+
+# ─── Eine neuere Fassung der Vorlage (R24) ──────────────────────────────────────────────────────────
+
+def proposal(db: Session, order: Order, got: steps.Loaded) -> Optional[Version]:
+    """►► **Gibt es eine neuere gültige Fassung?** – die gültige Fassung der Vorlage, jünger als die, nach der der
+    Auftrag läuft, und noch nicht entschieden. Nur, solange der Auftrag nicht fertig ist. ◄◄"""
+    from . import templates
+    if got.version is None or (got.steps and got.prog.finished):
+        return None
+    current = templates.valid(db, got.version.thing_object_id)
+    if current is None or current.n <= got.version.n:
+        return None
+    if any(d.version_id == current.id for d in got.devs if d.kind in ("adopt", "keep")):
+        return None
+    return current
+
+
+def adopt_problem(got: steps.Loaded) -> Optional[str]:
+    """Warum die neue Fassung nicht übernommen werden kann – am Auftrag ist schon etwas erledigt."""
+    if ds.live(steps._as_facts(got.facts)):
+        return ("Am Auftrag ist schon etwas erledigt – die neue Fassung lässt sich nicht mehr übernehmen. Behalten "
+                "Sie die bisherige (mit Grund).")
+    return None
+
+
+def decide(db: Session, actor: UserProfile, order: Order, adopt: bool, reason: Any) -> OrderDeviation:
+    """►► **Neue Fassung übernehmen oder bisherige behalten** (R24) – die Schritte laufen ab dann nach der
+    übernommenen; das Geld bleibt, wie es ist. ◄◄"""
+    locks.xact(db, locks.STEP, order.object_id)
+    got = steps.load(db, order)
+    found = proposal(db, order, got)
+    if found is None:
+        raise Conflict("Es gibt keine neuere Fassung zu entscheiden.", code="proposal")
+    text = steps._reason(reason)
+    if adopt:
+        why = adopt_problem(got)
+        if why:
+            raise Conflict(why, code="adopt")
+    elif text is None:
+        raise Invalid("Warum die bisherige Fassung behalten? Ein Satz genügt.", field="reason")
+    row = OrderDeviation(order_id=order.id, kind="adopt" if adopt else "keep", version_id=found.id, reason=text,
+                         created_by=actor.id)
+    db.add(row)
+    db.flush()
+    return row

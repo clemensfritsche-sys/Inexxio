@@ -113,7 +113,8 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   // E10a: Nehmen und Loslassen ändern «Jetzt», wer am Schritt dran ist und die Stunden am Auftrag.
   ['erp/tasks', ['todo', 'now', 'order', 'time']],
   // Neubau E2: eine Vorlage (Name, Fassung) steht auch an ihren Aufträgen; ein Auftrag nur an sich.
-  ['erp/templates', ['templates', 'orders', 'template', 'order', ...LOGGED]],
+  // E11: eine Fassung wartet auf die zweite Person (Aufgabe) – «Bestätigen» nimmt sie weg.
+  ['erp/templates', ['templates', 'orders', 'template', 'order', 'todo', ...LOGGED]],
   // Neubau E8: Prüfen speichert nichts; eine Fassung kann einen neuen Artikel anlegen (R20), «STEP holen» ein
   // Dokument am Artikel.
   ['erp/articles/*/check', []],
@@ -123,7 +124,12 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   ['erp/pieces', ['article', 'piece', 'order', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
   ['erp/orders/*/pieces', ['article', 'piece', 'order', 'todo', 'now', ...LOGGED]],
   // Neubau E10a: ein Schritt erledigt, «nicht nötig» oder zurückgenommen – der Ablauf, die Aufgaben, «Jetzt».
-  ['erp/orders/*/steps', ['order', 'todo', 'now', ...LOGGED]],
+  // E11: eine Antwort «nicht gut» sperrt das Stück (T4), die zweite Person nimmt die Aufgabe «Prüfen» weg.
+  ['erp/orders/*/steps', ['order', 'piece', 'todo', 'now', ...LOGGED]],
+  // E11: eine Abweichung ist eine Aufgabe (bestätigen, verrechnen); «Verrechnen» legt eine Position an;
+  // eine neue Fassung übernehmen ändert die Schritte des Auftrags.
+  ['erp/orders/*/deviations', ['orders', 'order', 'piece', 'todo', 'now', ...LOGGED]],
+  ['erp/orders/*/version', ['orders', 'order', 'todo', 'now', ...LOGGED]],
   ['erp/articles', ['articles', 'article', 'documents', 'documentsOf', ...LOGGED]],
   // Rechnung stellen legt das Papier als Dokument am Auftrag an.
   ['erp/orders/*/invoice', ['orders', 'order', 'documents', 'documentsOf', 'document', ...LOGGED]],

@@ -1204,6 +1204,50 @@ class ApiClient {
       { path: { object_id: objectId, fact_id: fact }, body: { reason } });
   }
 
+  // ─── Neubau E11: Prüfen, Abweichungen, neue Fassung (`routers/steps`) ─────────────────
+  /** **Als zweite Person prüfen** (R33, T3) – die Prüfpunkte «jemand anderes» an einem Stück. */
+  stepCheck(objectId: number, n: number, body: In<'post', '/api/v1/erp/orders/{object_id}/steps/{n}/check'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/steps/{n}/check', { path: { object_id: objectId, n }, body });
+  }
+
+  /** **Eine Antwort berichtigen** – mit Grund, die alte bleibt im Protokoll. */
+  correctAnswer(objectId: number, answer: number, body: In<'post', '/api/v1/erp/orders/{object_id}/steps/answers/{answer_id}/correct'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/steps/answers/{answer_id}/correct',
+      { path: { object_id: objectId, answer_id: answer }, body });
+  }
+
+  /** **Einen Prüfpunkt weglassen** (R37) – mit Grund, gilt erst mit der Bestätigung (T8). */
+  dropCheck(objectId: number, n: number, body: In<'post', '/api/v1/erp/orders/{object_id}/steps/{n}/drop'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/steps/{n}/drop', { path: { object_id: objectId, n }, body });
+  }
+
+  /** **Anders gemacht** (R38) – eine Abweichung mit Grund, mit Geld oder ohne. */
+  addDeviation(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/deviations'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/deviations', { path: { object_id: objectId }, body });
+  }
+
+  /** **Eine Abweichung bestätigen** (T8) – nie, wer sie verlangte. */
+  confirmDeviation(objectId: number, deviation: number) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/deviations/{deviation_id}/confirm',
+      { path: { object_id: objectId, deviation_id: deviation } });
+  }
+
+  /** **Verrechnen?** – eine Position am Auftrag, Preis 0 = Kulanz. */
+  billDeviation(objectId: number, deviation: number, body: In<'post', '/api/v1/erp/orders/{object_id}/deviations/{deviation_id}/bill'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/deviations/{deviation_id}/bill',
+      { path: { object_id: objectId, deviation_id: deviation }, body });
+  }
+
+  /** **Neue Fassung der Vorlage** übernehmen oder die bisherige behalten (R24). */
+  decideVersion(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/version'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/version', { path: { object_id: objectId }, body });
+  }
+
+  /** **Fassung einer Vorlage bestätigen** als zweite Person (T9) – nie, wer freigab. */
+  confirmTemplateVersion(objectId: number, n: number) {
+    return this.call('post', '/api/v1/erp/templates/{object_id}/versions/{n}/confirm', { path: { object_id: objectId, n } });
+  }
+
   /** «Jetzt» – meine Aufgabe, die nächsten drei, meine laufenden Aufträge. */
   now(req?: Req) {
     return this.call('get', '/api/v1/erp/now', {}, req);

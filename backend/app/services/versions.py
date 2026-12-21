@@ -55,6 +55,17 @@ def append(db: Session, actor: UserProfile, thing_object_id: int, name: str, rea
     return version
 
 
+def cleaned(content: Any) -> dict[str, Any]:
+    """Der Inhalt einer alten Fassung in der heutigen Form (``template.clean``: eine Fassung vor E11 hat keine
+    Prüfpunkte, die heutige Form trägt ``checks: []``) – nur zum Vergleichen; lässt er sich nicht mehr lesen, wie
+    er ist."""
+    from ..domain.errors import Invalid
+    try:
+        return template.clean(dict(content or {}))
+    except Invalid:
+        return dict(content or {})
+
+
 def release(db: Session, actor: UserProfile, thing_object_id: int, content: Any,
             reason: Any, name: str) -> Version:
     """►► **Eine Fassung einer Vorlage freigeben** – Recht (R23), Form (``template.clean``), Tor T1 (R21), nie ohne
@@ -66,6 +77,6 @@ def release(db: Session, actor: UserProfile, thing_object_id: int, content: Any,
 
     def build(last: Optional[Version]) -> dict[str, Any]:
         if last is not None:
-            template.assert_changed(clean, name, dict(last.content), last.name, last.n)
+            template.assert_changed(clean, name, cleaned(last.content), last.name, last.n)
         return clean
     return append(db, actor, thing_object_id, name, reason, build)
