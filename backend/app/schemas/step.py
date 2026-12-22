@@ -385,6 +385,8 @@ class NowTaskOut(BaseModel):
     type: Optional[str] = None
     name: Optional[str] = None
     since: datetime
+    #: Warum sie an diesem Platz steht – ein Satz für den Hover (``domain/task_order``).
+    why: str = ""
     #: Am Schritt: was zu tun ist und wie weit der Auftrag ist.
     what: Optional[str] = None
     count: Optional[str] = None

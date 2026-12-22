@@ -1,8 +1,7 @@
 """►►► **«Jetzt»** (Neubau E10a, Zielbild 7.1; Inhaber 21.12.2026: statt der leeren Seite) – was ich gerade tue. ◄◄◄
 
-Meine Aufgabe, die nächsten drei Stellen, an denen ich etwas nehmen kann (**zuerst die Schritte, deren Termin mich
-nennt** – eine Zusage verschwindet nie hinter Älterem –, dann das früheste Datum, ``tasks.view``; je Stelle eine Zeile
-mit Anzahl), und die Aufträge, an denen ich in den letzten 30 Tagen war und die noch nicht fertig sind – mit «wie
+Meine Aufgabe, die nächsten drei Stellen, an denen ich etwas nehmen kann (**heute nötig zuerst**: dieselbe
+Reihenfolge wie im Feed, ``domain/task_order`` – hier wird nie sortiert; je Stelle eine Zeile mit Anzahl), und die Aufträge, an denen ich in den letzten 30 Tagen war und die noch nicht fertig sind – mit «wie
 weit», ohne die, die oben schon stehen. **Kein Knopf** (R78): «Nehmen»
 steht am Datensatz. Liest nur.
 """
@@ -61,7 +60,7 @@ def _out(db: Session, mark: TaskMark, n: int = 1, at: Optional[StepDate] = None)
     elif what is None and mark.part.isalpha():
         what = mark.part[:1].upper() + mark.part[1:]      # die Stelle: «Lohn», «Zeiterfassung»
     return NowTaskOut(key=mark.key, object_id=mark.object_id, part=mark.part, type=mark.type, name=mark.name,
-                      since=mark.since, what=what, count=count, n=n,
+                      since=mark.since, why=mark.why, what=what, count=count, n=n,
                       day=at.day if at else None, until=at.until if at else None)
 
 
@@ -77,7 +76,7 @@ def _dates(db: Session, marks: list[TaskMark]) -> dict[str, StepDate]:
 
 def _places(marks: list[TaskMark]) -> list[tuple[TaskMark, int]]:
     """►► **Eine Stelle, eine Zeile** (B27): Aufgaben am selben Datensatz und Teil sind für den Menschen eine Sache –
-    die früheste vertritt sie, mit ihrer Anzahl. Die Reihenfolge bleibt (früheste zuerst). ◄◄"""
+    die erste vertritt sie, mit ihrer Anzahl. Die Reihenfolge bleibt. ◄◄"""
     groups: dict[tuple[int, str], list[TaskMark]] = {}
     for m in marks:
         groups.setdefault((m.object_id, m.part), []).append(m)
@@ -122,8 +121,6 @@ def both(db: Session, actor: UserProfile) -> TasksOut:
 def _now(db: Session, actor: UserProfile, seen: TasksOut) -> NowOut:
     free = [m for m in seen.visible if m.offered and not m.mine]
     dates = _dates(db, free + ([seen.mine] if seen.mine else []))
-    # Stabil sortiert: wessen Termin mich nennt, zuerst; sonst bleibt das früheste Datum vorn.
-    free.sort(key=lambda m: not (m.key in dates and actor.object_id in dates[m.key].people))
     offered = _places(free)[:NEXT]
     mine = _out(db, seen.mine, at=dates.get(seen.mine.key)) if seen.mine else None
     skip = {m.object_id for m, _ in offered} | ({mine.object_id} if mine else set())

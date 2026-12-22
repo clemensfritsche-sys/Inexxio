@@ -73,7 +73,7 @@ function TaskRow({ t, strong = false }: { t: NowTask; strong?: boolean }) {
     t.day ? planned(t.day, t.until) : sinceDay(t.since)]);
   return (
     <button type="button" className="erp-now-row" onClick={() => nav?.(t.object_id, t.part)}
-      data-tip={strong ? undefined : 'Öffnen – nehmen kannst du sie dort.'}>
+      data-tip={strong ? undefined : t.why || undefined}>
       {strong ? <Hand size={16} aria-hidden /> : null}
       <span style={{ minWidth: 0, flex: '1 1 auto' }}>
         <span className="erp-now-name">{String(t.object_id).padStart(9, '0')} {t.name ?? ''}</span>

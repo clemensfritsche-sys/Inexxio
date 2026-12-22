@@ -142,10 +142,7 @@ def _start_day(db: Session, c: Chain, on: date, version: Version) -> tuple[date,
     if c.plan.rent or (not rows and tpl.start_pieces(content) == "none"):
         return on, 0, False
     floor = max((d for d in (c.plan.first, *dl.slots(c.plan, on)) if d < on), default=c.plan.first)
-    article = None
-    if tpl.start_pieces(content) == "new":
-        article = next((p.article_object_id for p in pieces.of_order(db, c.root) if p.origin == "made"), None)
-    run = dl.usual(leadtime.runs(db, template=version.thing_object_id, article=article))
+    run = leadtime.usual(db, c.root, version)
     if run is None:
         return floor, None, False
     cal, who = leadtime.calendar(db, c.root.company_object_id), leadtime.needs(rows)

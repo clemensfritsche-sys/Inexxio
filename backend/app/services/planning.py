@@ -20,6 +20,7 @@ from ..domain import planning as dp
 from ..domain import policy
 from ..domain import template as tpl
 from ..domain.errors import Conflict, Invalid
+from ..domain.task_order import Timing
 from ..models import Order, StepDate, UserProfile
 from . import objects, people, proofs, record_labels, steps, tasks, time_book
 
@@ -40,7 +41,7 @@ def dates_of(db: Session, order_ids: Iterable[int]) -> dict[int, dict[int, StepD
 
 def since_of(order: Order, n: int, natural: datetime, at: Optional[StepDate]) -> datetime:
     """►► **Das Datum einer Aufgabe** – der Termin des Schritts, sonst seit wann sie zu tun ist, nie vor «nicht vor»
-    des Auftrags. Nur für die Reihenfolge; genommen wird sie jederzeit. ◄◄"""
+    des Auftrags. Gezeigt als «seit» und «ab»; wo sie in der Liste steht, sagt ``domain/task_order``. ◄◄"""
     if at is not None and at.day is not None:
         return tasks.start_of(at.day)
     if order.not_before is not None:
@@ -190,7 +191,8 @@ def _tasks(db: Session) -> list[tasks.Task]:
     for o in late:
         if not closed(db, o):
             out.append(tasks.Task(key=DUE_KEY.format(order=o.object_id), object_id=o.object_id, part=DUE_PART,
-                                  competence=competences.BUERO, since=tasks.start_of(o.due)))
+                                  competence=competences.BUERO, since=tasks.start_of(o.due),
+                                  timing=Timing(due=o.due, start=o.due)))
     return out
 
 

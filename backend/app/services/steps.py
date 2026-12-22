@@ -404,7 +404,7 @@ def _tasks(db: Session, staff: list[UserProfile]) -> list[tasks.Task]:
 
 def _step_tasks(db: Session, order: Order, got: Loaded, who: dict[int, int],
                 staff: list[UserProfile], dates: Optional[dict[int, StepDate]] = None) -> list[tasks.Task]:
-    from . import planning, proofs
+    from . import leadtime, planning, proofs
     out: list[tasks.Task] = []
     planned = dates or {}
     for n, step in enumerate(got.steps, start=1):
@@ -415,6 +415,7 @@ def _step_tasks(db: Session, order: Order, got: Loaded, who: dict[int, int],
             out.append(tasks.Task(key=key_of(order, n), object_id=order.object_id, part=f"step:{n}",
                                   competence=skills, since=planning.since_of(order, n, _since(order, n, at, got.facts, got.prog),
                                                           planned.get(n)),
+                                  timing=leadtime.timing(db, order, got, planned.get(n)),
                                   not_for=proofs.unfit(db, order, skills or (), staff)))
         waiting = got.prog.checking(n)
         if waiting:

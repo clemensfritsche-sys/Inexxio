@@ -29,7 +29,7 @@ from sqlalchemy.orm import Session
 from ..core import clock, locks, report
 from ..core.database import SessionLocal
 from ..domain import competences as comp
-from ..domain import policy
+from ..domain import policy, task_order
 from ..domain.errors import Conflict, Forbidden, Invalid, NotFound
 from ..models import CompanySettings, ObjectRef, TaskFocus, TimeContract, UserProfile
 from ..schemas.tasks import TaskMark, TasksOut
@@ -57,6 +57,8 @@ class Task:
     not_for: tuple[int, ...] = ()
     #: Die zweite Person (T3, T8, T9, Nachweis): der Admin kann es auch ohne die Fähigkeit – wie am Schritt selbst.
     second: bool = False
+    #: Was der Auftrag über die Zeit sagt (Termin, «Fertig bis») – nur für die Reihenfolge (``domain/task_order``).
+    timing: Optional[task_order.Timing] = None
 
 
 def start_of(d: date) -> datetime:
@@ -353,9 +355,15 @@ def may(person: UserProfile, task: Task) -> bool:
     return comp.able(person.competences, task.competence, admin=task.second and policy.is_admin(person))
 
 
-def _order(tasks: Iterable[Task]) -> list[Task]:
-    """Das Arztpraxis-Modell: das früheste Datum zuerst (gleich alt: nach Schlüssel)."""
-    return sorted(tasks, key=lambda t: (t.since, t.key))
+def place_of(task: Task, me: Optional[int]) -> task_order.Place:
+    """Der Platz einer Aufgabe für diese Person, mit dem Satz dazu (``domain/task_order``)."""
+    return task_order.place(task.timing, clock.local_day(task.since), me, clock.today(), second=task.second)
+
+
+def _order(tasks: Iterable[Task], me: Optional[int]) -> list[tuple[Task, task_order.Place]]:
+    """►► **Heute nötig zuerst** – die EINE Reihenfolge für Feed und «Jetzt» (gleich: das ältere, dann der Schlüssel). ◄◄"""
+    placed = [(t, place_of(t, me)) for t in tasks]
+    return sorted(placed, key=lambda x: (x[1].group, x[1].day, x[0].since, x[0].key))
 
 
 # ─── Wer woran ist ─────────────────────────────────────────────────────────────────────
@@ -486,7 +494,7 @@ def let_go(db: Session, actor: UserProfile) -> None:
 
 def view(db: Session, actor: UserProfile) -> TasksOut:
     """►►► **Was diese Person sieht** ◄◄◄ – ihre Aufgabe, dazu jede, die sie nehmen kann (frei,
-    sie darf und kann), das früheste Datum zuerst; beim Admin jede, mit wem sie hat; bei allen das
+    sie darf und kann), was heute nötig ist zuerst (``_order``); beim Admin jede, mit wem sie hat; bei allen das
     «!» an einer Aufgabe, die niemand im Personal kann. **Liest nur** – keine Sperre, kein
     Schreiben; eine erledigte Zuordnung ist hier nur ausgeblendet (frei gibt sie ``settle``)."""
     from . import record_labels
@@ -494,21 +502,21 @@ def view(db: Session, actor: UserProfile) -> TasksOut:
     tasks = collect(db, staff)
     holders = _holders(db, {t.key: t for t in tasks}, staff)
     admin = policy.may(actor, "overview")
-    shown: list[tuple[Task, bool, bool, bool, Optional[int]]] = []
-    for t in _order(tasks):
+    shown: list[tuple[Task, str, bool, bool, bool, Optional[int]]] = []
+    for t, at in _order(tasks, actor.object_id):
         holder = holders.get(t.key)
         mine = holder == actor.object_id
         offered = holder is None and may(actor, t)
         orphan = (holder is None and t.only is None and t.viewers is None
                   and not any(may(p, t) for p in staff))
         if mine or offered or orphan or admin:
-            shown.append((t, mine, offered, orphan, holder if admin else None))
+            shown.append((t, at.why, mine, offered, orphan, holder if admin else None))
     names = record_labels.labels(db, {t.object_id for t, *_ in shown}
                                  | {h for *_, h in shown if h is not None})
     out: list[TaskMark] = []
-    for t, mine, offered, orphan, holder in shown:
+    for t, why, mine, offered, orphan, holder in shown:
         record = names.get(t.object_id)
-        out.append(TaskMark(key=t.key, object_id=t.object_id, part=t.part, since=t.since,
+        out.append(TaskMark(key=t.key, object_id=t.object_id, part=t.part, since=t.since, why=why,
                             type=record.type if record else None,
                             name=record.name if record else None,
                             mine=mine, offered=offered, orphan=orphan, holder=holder,

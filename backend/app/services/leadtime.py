@@ -26,8 +26,10 @@ from ..core import clock, reading
 from ..domain import loop as dl
 from ..domain import piece as dp
 from ..domain import policy
-from ..models import Holiday, Log, Order, OrderPiece, Piece, UserProfile, Version
-from . import finish, planning, steps, time_book
+from ..domain import template as tpl
+from ..domain.task_order import Timing
+from ..models import Holiday, Log, Order, OrderPiece, Piece, StepDate, UserProfile, Version
+from . import finish, pieces, planning, steps, time_book
 from . import money as beleg
 
 #: Das Ereignis «Bestellt» am Artikel (Menge) – die Lieferzeit lernt daraus.
@@ -96,6 +98,28 @@ def runs(db: Session, *, template: Optional[int] = None, article: Optional[int] 
     return reading.cached(("leadtime.runs", template, article), lambda: _runs(db, template, article))
 
 
+def usual(db: Session, order: Order, version: Version) -> Optional[int]:
+    """►► **Wie viele Arbeitstage ein solcher Auftrag üblicherweise dauert** (``domain/loop.usual``) – aus den letzten
+    Läufen der Vorlage, bei neuen Stücken nur jenen mit demselben Artikel. Ohne Lauf ``None``. ◄◄"""
+    article = None
+    if tpl.start_pieces(dict(version.content or {})) == "new":
+        article = next((p.article_object_id for p in pieces.of_order(db, order) if p.origin == dp.MADE), None)
+    return dl.usual(runs(db, template=version.thing_object_id, article=article))
+
+
+def timing(db: Session, order: Order, got: steps.Loaded, at: Optional[StepDate]) -> Timing:
+    """►►► **Was ein offener Schritt über die Zeit sagt** – sein Termin, sonst «Fertig bis» und der letzte Tag, an dem
+    der Auftrag dafür beginnen muss (``domain/task_order``). ◄◄◄ Ohne «Fertig bis» wird nichts gerechnet."""
+    if at is not None and at.day is not None:
+        return Timing(term=at.day, people=tuple(at.people), due=order.due)
+    if order.due is None or order.due <= clock.today():
+        return Timing(due=order.due, start=order.due)
+    run = usual(db, order, got.version) if got.version is not None else None
+    cal, who = calendar(db, order.company_object_id), needs(got.steps)
+    start = dl.before(order.due, run or 1, lambda d: cal.works(d, who), clock.today() - timedelta(days=1))
+    return Timing(due=order.due, start=start, run=run)
+
+
 def _runs(db: Session, template: Optional[int], article: Optional[int]) -> list[int]:
     q = db.query(Order).filter(Order.loop_to.is_(None))
     if template is not None:
@@ -104,7 +128,9 @@ def _runs(db: Session, template: Optional[int], article: Optional[int]) -> list[
         q = q.filter(db.query(OrderPiece.id).join(Piece, Piece.id == OrderPiece.piece_id).filter(
             OrderPiece.order_id == Order.id, Piece.article_object_id == article, Piece.origin == dp.MADE).exists())
     found: list[tuple[date, int]] = []
-    for o in q.order_by(Order.id.desc()).limit(LOOK_BACK):
+    past = q.order_by(Order.id.desc()).limit(LOOK_BACK).all()
+    beleg.expect(past)
+    for o in past:
         if beleg.cancellation_of(db, beleg.voucher_of(db, o)) is not None or not planning.closed(db, o):
             continue
         got = steps.load(db, o)

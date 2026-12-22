@@ -66,8 +66,9 @@ def test_anyone_who_can_takes_a_task_planned_for_another(db, staff, worker):  # 
     assert tasks.view(db, worker)
 
 
-def test_now_shows_the_step_whose_date_names_me_first(db, staff, worker):  # noqa: F811
-    """Klickprüfung H1: das Zugeteilte verschwand hinter älteren, fremden Aufgaben – und der Auftrag stand zweimal da."""
+def test_now_shows_the_step_whose_date_names_me_first(db, staff, worker, monkeypatch):  # noqa: F811
+    """Klickprüfung H1: das Zugeteilte verschwand hinter älteren, fremden Aufgaben – und der Auftrag stand zweimal da.
+    Seit «Heute nötig zuerst» (22.12.2026) steht es an seinem Tag zuoberst, vorher in der Woche."""
     older = [_order(db, staff, [], count=1)[0] for _ in range(4)]
     mine, _ = _order(db, staff, [], count=1)
     planning.set_date(db, staff, older[0], 1, day=DAY - timedelta(days=5), people_nrs=[staff.object_id])
@@ -75,8 +76,11 @@ def test_now_shows_the_step_whose_date_names_me_first(db, staff, worker):  # noq
                       people_nrs=[worker.object_id])
     tasks.take(db, worker, steps.key_of(mine, 1))
     tasks.let_go(db, worker)
+    assert mine.object_id not in [t.object_id for t in now.view(db, worker).next]
+    monkeypatch.setattr(clock, "today", lambda: DAY + timedelta(days=9))
     seen = now.view(db, worker)
     first = seen.next[0]
+    assert first.why == "Dein Termin: heute"
     assert (first.key, first.day, first.until) == (steps.key_of(mine, 1), DAY + timedelta(days=9), DAY + timedelta(days=10))
     assert len(seen.next) == now.NEXT and seen.next[1].key != first.key
     assert mine.object_id not in [o.object_id for o in seen.orders]

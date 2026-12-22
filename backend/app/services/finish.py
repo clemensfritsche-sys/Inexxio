@@ -32,6 +32,7 @@ from ..domain import finish as dfin
 from ..domain import steps as ds
 from ..domain import template as tpl
 from ..domain.errors import Conflict, Invalid, NotFound
+from ..domain.task_order import Timing
 from ..models import (Article, Order, OrderFinish, OrderPiece, Piece, PieceMove, UserProfile, Voucher, VoucherLine,
                       VoucherLinePiece)
 from . import objects, pieces, record_labels, tasks
@@ -451,7 +452,8 @@ def _tasks(db: Session, staff: list) -> list[tasks.Task]:
         if ready:
             since = max((f.created_at for f in got.facts), default=order.created_at)
             out.append(tasks.Task(key=KEY.format(order=order.object_id), object_id=order.object_id, part=PART,
-                                  competence=competences.LAGER, since=since))
+                                  competence=competences.LAGER, since=since,
+                                  timing=Timing(due=order.due, start=order.due)))
         out += _proof_tasks(db, order, got, staff)
     return out
 

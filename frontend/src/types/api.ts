@@ -11642,6 +11642,11 @@ export interface components {
              * Format: date-time
              */
             since: string;
+            /**
+             * Why
+             * @default
+             */
+            why: string;
             /** What */
             what?: string | null;
             /** Count */
@@ -15273,6 +15278,11 @@ export interface components {
              * Format: date-time
              */
             since: string;
+            /**
+             * Why
+             * @default
+             */
+            why: string;
             /** Type */
             type?: string | null;
             /** Name */
@@ -15313,8 +15323,8 @@ export interface components {
         };
         /**
          * TasksOut
-         * @description ►►► **Was eine Person sieht** – ihre Aufgabe und jede, die sie nehmen kann, das früheste
-         *     Datum zuerst; beim Admin alle (mit wem sie hat), bei allen die, die niemand kann. ◄◄◄
+         * @description ►►► **Was eine Person sieht** – ihre Aufgabe und jede, die sie nehmen kann, was heute
+         *     nötig ist zuerst; beim Admin alle (mit wem sie hat), bei allen die, die niemand kann. ◄◄◄
          */
         TasksOut: {
             mine?: components["schemas"]["TaskMark"] | null;
