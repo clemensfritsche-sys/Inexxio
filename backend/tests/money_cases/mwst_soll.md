@@ -33,9 +33,12 @@ Soll: `docs/konzept/neubau/mwst-ort-und-codes.md`, Inhaber H3. Je Position die A
 Gegenstand mit **Ort der Arbeit** · Dienstleistung = «nur Planung, Beratung, Schulung»); im Inland (Lieferadresse
 **und** Sitz) ist eine Arbeit ohne Ort richtig, mit Bezug zum Ausland hält sie, bis «Wo und woran?» beantwortet ist
 (R1 Korrekturen, Inhaber 20.12.2026); Spesen, Reise und Transport bekommen die Art der
-Hauptleistung. Inland = CH, LI und Büsingen (DE 78266). Die Montage («nur aufstellen, anschliessen,
-Probelauf» · «eingebaut, angepasst oder Abnahme vor Ort») ist eine **Pflichtwahl ohne Vorgabe**, sobald der
-Auftrag Ware und Arbeit beim Kunden im Ausland hat; sie gilt für alle Waren und Arbeiten des Auftrags. Eine
+Hauptleistung. Inland = CH, LI und Büsingen (DE 78266). Die Montage ist **eine Frage ohne Vorgabe**, sobald Ware ins
+Ausland geht; die Antwort gilt für alle Waren und Arbeiten des Auftrags (22.12.2026, UStAE 3.12 Abs. 4):
+«bei uns fertig gebaut und gelaufen, dort nur aufgestellt» (`attach`) → `export` · «erst beim Kunden zusammengebaut,
+nicht fest verbunden» (`build`) → `abroad`, in DE/AT ein **Halt** (Montagelieferung: der Kunde schuldet die Steuer
+nicht) · «fest mit Boden, Gebäude oder Gerät des Kunden verbunden» (`install`) → `abroad`. Mit Arbeit beim Kunden ist
+sie Pflicht; ohne solche Arbeit gibt es dazu «nur geliefert» (`deliver`), und ohne Antwort gilt genau das. Eine
 Registrierung in DE/AT ist nicht geplant: was sie verlangte, hält an (Aufgabe `money-register`, nur Admin).
 Codes: Inland `normal/reduced/lodging` (wählbar; an einer Ware dazu `rent` «Vermietung», Normalsatz, E15) · `export` (0 %, «Steuerfreie Ausfuhr (Art. 23 Abs. 2
 MWSTG)», Ausfuhrnachweis Pflicht – ohne ihn 8.1 % im Hundert, keine Umbuchung) · `abroad` (0 %, «Ort der
@@ -60,6 +63,13 @@ Unternehmen in DE/AT dazu «Steuerschuldnerschaft des Leistungsempfängers» und
 | `ort_montage_de_aufstellen` | Ware + Arbeit (beim Kunden) | DE | Firma DE123456789 | aufstellen | export · export | – | – | MWST-Info 06 Ziff. 3.1 |
 | `ort_montage_de_einbau_firma` | Ware + Arbeit (beim Kunden) | DE | Firma DE123456789 | Einbau | abroad · abroad | – | «Steuerschuldnerschaft des Leistungsempfängers» | MWSTG Art. 7 Abs. 1 Bst. a; § 13b UStG |
 | `ort_montage_de_einbau_privat` | Ware + Arbeit (beim Kunden) | DE | privat | Einbau | abroad · abroad | **Halt** `business` + Aufgabe `money-register` | – | Inhaber H3 |
+| `ort_montage_de_bau_firma` | Ware + Arbeit (beim Kunden) | DE | Firma DE123456789 | Zusammenbau dort | abroad · abroad | **Halt** `assembly` + Aufgabe `money-register` | «Steuerschuldnerschaft des Leistungsempfängers» | UStAE 3.12 Abs. 4 Satz 5, 6 |
+| `ort_montage_at_bau_firma` | Ware + Arbeit (beim Kunden) | AT | Firma ATU12345678 | Zusammenbau dort | abroad · abroad | **Halt** `assembly` + Aufgabe `money-register` | «Steuerschuldnerschaft des Leistungsempfängers» | § 3 Abs. 7, § 19 Abs. 1 UStG AT |
+| `ort_montage_fr_bau_firma` | Ware + Arbeit (beim Kunden) | FR | Firma ohne UID | Zusammenbau dort | abroad · abroad | – | – | MWSTG Art. 7 Abs. 1 Bst. a |
+| `ort_montage_de_nur_geliefert_mit_arbeit` | Ware + Arbeit (beim Kunden) | DE | Firma DE123456789 | nur geliefert | export · export | **Halt** `assembly` | – | widerspricht sich |
+| `ort_ware_de_nur_geliefert` | Ware | DE | Firma DE123456789 | nur geliefert | export | – | – | MWSTG Art. 23 Abs. 2 Ziff. 1 |
+| `ort_ware_de_montage_im_preis_einbau` | Ware (Montage im Preis) | DE | Firma DE123456789 | Einbau | abroad | – | «Steuerschuldnerschaft des Leistungsempfängers» | UStAE 3.12 Abs. 4 Satz 6; § 13b UStG |
+| `ort_ware_de_montage_im_preis_bau` | Ware (Montage im Preis) | DE | Firma DE123456789 | Zusammenbau dort | abroad | **Halt** `assembly` + Aufgabe `money-register` | «Steuerschuldnerschaft des Leistungsempfängers» | UStAE 3.12 Abs. 4 Satz 5, 6 |
 | `ort_pruefung_vor_ort_de_firma` | Arbeit (beim Kunden) | DE | Firma DE123456789 | – | abroad | – | «Steuerschuldnerschaft des Leistungsempfängers» | MWSTG Art. 7 Abs. 1 Bst. a; § 13b UStG |
 | `ort_arbeit_vor_ort_at_privat` | Arbeit (beim Kunden) | AT | privat | – | abroad | **Halt** `business` + Aufgabe `money-register` | – | Inhaber H3 |
 | `ort_arbeit_vor_ort_at_ohne_uid` | Arbeit (beim Kunden) | AT | Firma ohne UID | – | abroad | **Halt** `uid` | «Steuerschuldnerschaft des Leistungsempfängers» | § 11 Abs. 1a UStG AT |

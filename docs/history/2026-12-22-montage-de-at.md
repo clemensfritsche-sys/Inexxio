@@ -166,6 +166,8 @@ Aufwand ist grob geschätzt, für die Umsetzung mit Tests.
 | 7 **fehlt** | `hints` | Arbeit vor Ort: A1, ZKO 3 (AT), Zoll und Handwerkskammer (DE) | ein Hinweis je Land | sehr klein |
 | 8 Rand | Z. 73 `REGISTER_COUNTRIES` | Nur DE und AT. Privat oder DDP in Frankreich oder Italien hält nicht an | Vorschlag: in jedem anderen Land bei `abroad` und DDP ein Halt «zuerst prüfen». Recht dort nicht geprüft | sehr klein, Entscheid des Inhabers |
 
+**Umgesetzt am 22.12.2026:** Nr. 1 bis 7 (Migration 248). Bei Nr. 3 steht statt eines Hinweises dieselbe Frage «Montieren wir dort?» da, mit «nur geliefert»; kein Papier wartet darauf. Offen ist Nr. 8.
+
 **Stimmt:** Halt bei Privat mit `abroad`, Halt bei DDP, Pflicht der UID in AT, Satz «Steuerschuldnerschaft …», Arbeit beim Kunden ohne Ware = `abroad`, Arbeit bei uns = `export` mit Nachweis.
 
 **Vorschlag:** 1 bis 3 vor der ersten Montage im Ausland, 4 bis 7 in derselben Runde als kurze Hinweise. Keine Registrierung und kein ausländischer Steuersatz im ERP.

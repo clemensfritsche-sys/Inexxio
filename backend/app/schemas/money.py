@@ -25,7 +25,7 @@ _UNITS = ", ".join(f"«{u.sign}» ({u.word})" for u in _m.UNITS.values())
 ZeroReason = Literal["garantie", "kulanz", "muster", "geschenk"]
 LineKind = Literal["goods", "work", "service"]
 WorkPlace = Literal["workshop", "site"]
-Assembly = Literal["attach", "install"]
+Assembly = Literal["deliver", "attach", "build", "install"]
 _PLACES = ", ".join(f"'{k}' ({w})" for k, w in _vp.WORK_PLACES.items())
 _ASSEMBLY = ", ".join(f"'{k}' ({w})" for k, w in _vp.ASSEMBLY.items())
 _INCOTERMS = ", ".join(f"'{t.key}' ({t.label})" for t in _inco.INCOTERMS)
@@ -115,8 +115,9 @@ class AbroadIn(BaseModel):
         "Der benannte Ort der Lieferbedingung («Konstanz», «Rorschach»), höchstens 100 Zeichen; nur mit "
         "`incoterm`, mit Ausfuhr Pflicht."))
     assembly: Optional[Assembly] = Field(None, description=(
-        f"Nur wenn der Auftrag Ware hat und Arbeit beim Kunden im Ausland – die Montage: {_ASSEMBLY}; leer = "
-        "noch nicht gewählt (dann geht kein Papier). Gilt für alle Waren und Arbeiten des Auftrags."))
+        f"Nur mit Ware ins Ausland – montieren wir dort: {_ASSEMBLY}. Mit einer Arbeit beim Kunden Pflicht (leer oder "
+        "`deliver` hält jedes Papier); ohne solche Arbeit heisst leer «nur geliefert» – steckt die Montage im "
+        "Warenpreis, hier sagen. `build` hält in DE/AT jedes Papier. Gilt für alle Waren und Arbeiten des Auftrags."))
 
 
 class TermsIn(BaseModel):
@@ -697,12 +698,16 @@ class MoneyOut(BaseModel):
                                          "der Satz, solange sie oder ihr Ort fehlt; sonst leer.")
     incoterm_field: Optional[str] = Field(None, description="Das Feld zum Satz: `incoterm` oder `incoterm_place`.")
     assembly: Optional[str] = Field(None, description=f"Die Montage im Ausland: {_ASSEMBLY}.")
+    assembly_choices: list[str] = Field(default_factory=list, description="Die Antworten auf «Montieren wir dort?» "
+                                        "(Schlüssel der Montage); leer: die Frage gibt es nicht (keine Ware ins "
+                                        "Ausland). Ohne Antwort und ohne Arbeit beim Kunden gilt «nur geliefert».")
     needs_assembly: bool = Field(False, description="Die Wahl der Montage gilt (Ware und Arbeit beim Kunden "
                                  "im Ausland) – ohne sie geht kein Papier.")
     abroad: bool = Field(False, description="Lieferadresse oder Sitz liegen ausserhalb des Inlands (CH, LI, "
                          "Büsingen) – dann zeigt der Abschnitt die Lieferbedingung, und eine Arbeit fragt «Wo und woran?».")
     place_hints: list[str] = Field(default_factory=list, description="Was zum Ort der Leistung zu wissen ist "
-                                   "(Ausfuhrnachweis, EXW, 48-h-Regel, Unternehmerbescheinigung).")
+                                   "(Ausfuhrnachweis, EXW, 48-h-Regel, Unternehmerbescheinigung, fester Einbau, "
+                                   "Meldungen vor der Fahrt).")
     place_halt: Optional[str] = Field(None, description="Warum kein Papier geht (Montage wählen, Registrierung "
                                       "DE/AT nötig, UID in AT) – sonst leer.")
     export_proof_open: bool = Field(False, description="Eine Rechnung mit Ausfuhr ist gestellt, der "

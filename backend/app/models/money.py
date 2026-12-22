@@ -45,7 +45,7 @@ class Voucher(Base, TimestampMixin):
         CheckConstraint("ownership IN ('party', 'us')", name="vouchers_ownership_check"),
         CheckConstraint("incoterm IN ('EXW', 'FCA', 'CPT', 'CIP', 'DAP', 'DPU', 'DDP', 'FAS', 'FOB', 'CFR', "
                         "'CIF')", name="vouchers_incoterm_check"),
-        CheckConstraint("assembly IN ('attach', 'install')", name="vouchers_assembly_check"),
+        CheckConstraint("assembly IN ('deliver', 'attach', 'build', 'install')", name="vouchers_assembly_check"),
         Index("uq_vouchers_order_party", "order_id", "party_object_id", "direction", unique=True,
               postgresql_where=text("order_id IS NOT NULL")),
         # E6-1 (Migration 229): eine Einnahme hängt immer am Auftrag; an der Gesellschaft je Lieferant und
@@ -72,8 +72,8 @@ class Voucher(Base, TimestampMixin):
     #: Die Lieferbedingung (Incoterms 2020, ``domain/incoterms``) mit benanntem Ort – leer erlaubt (G, 225).
     incoterm: Mapped[Optional[str]] = mapped_column(String(3))
     incoterm_place: Mapped[Optional[str]] = mapped_column(String(100))
-    #: Die Montage ausserhalb der Schweiz (``domain/vat_place.ASSEMBLY``): ``attach`` · ``install``; leer =
-    #: nicht gewählt.
+    #: Die Montage ausserhalb der Schweiz (``domain/vat_place.ASSEMBLY``): ``deliver`` · ``attach`` ·
+    #: ``build`` · ``install``; leer = nicht gewählt.
     assembly: Mapped[Optional[str]] = mapped_column(String(10))
 
 
