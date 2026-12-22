@@ -1368,7 +1368,7 @@ oben), der alte KI-Assistent (neu gebaut als «Der Assistent»), Versand-Anbindu
 Plausible (ersetzt durch die eigene Statistik). Nie gebaut: Typesense-Suche, HR.
 
 **Offen**
-- Der Kern: die Buchhaltung nach `docs/konzept/buchhaltung-plan.md` und `buchhaltung-start.md` (Weg entschieden: das ERP führt, ein Treuhänder prüft; MWST vierteljährlich) (Stand je Regel in `SYSTEM_LOGIC.md`); die Konformitätserklärung ist gesperrt (`domain/template.CONFORMITY_OFF`: keine Vorlage kann sie verlangen), bis eine Fachstelle Inhalt und Form geprüft hat (Maschinenverordnung, EN 1090) – bis dahin ausserhalb erstellen.
+- Der Kern: die Buchhaltung nach `docs/konzept/buchhaltung-plan.md` und `buchhaltung-start.md` (Weg entschieden: das ERP führt, ein Treuhänder prüft; MWST vierteljährlich) (Stand je Regel in `SYSTEM_LOGIC.md`); die Konformitätserklärung ist gesperrt (`domain/template.CONFORMITY_OFF`: keine Vorlage kann sie verlangen), bis der Vorschlag `docs/konzept/konformitaet.md` entschieden und gebaut ist – bis dahin ausserhalb erstellen.
 - Newsletter-Versand über einen Dienst (heute Gmail, 20 je Abgleich), Rückläufer;
   Google Workspace, zentrale Gmail-Signatur, persönliche Postfächer – verschoben.
 - Zeiterfassung: Export für die Lohnbuchhaltung, Schichtpläne (`docs/zeiterfassung-spezifikation.md` §12).

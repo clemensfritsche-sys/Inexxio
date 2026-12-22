@@ -39,6 +39,7 @@ gehört hierher, bis er behoben ist.
 | Buchhaltung: Vorjahr neben dem Stand am Bildschirm | zweites Geschäftsjahr |
 | Buchhaltung: eine Anlage, am Auftrag gekauft und umgebucht, bleibt in der MWST in Ziffer 400 statt 405 (Betrag gleich) | der erste Fall |
 | Buchhaltung: Zins oder Busse in einer Zahlung an die ESTV bleibt auf 222 stehen; Kaution von Kunden (eigenes Konto); Gewinnausschüttung (Konten und Verrechnungssteuer) | der erste Fall |
+| Jahresabschluss: Steuersatz Kanton Thurgau (Sitz der Gesellschaft; heute kennt `domain/year.TAX_RATE` nur SG) | vor dem ersten Abschluss (Anfang 2028) |
 | Jahresabschluss: Unfall und unbezahlter Urlaub im Dezember als Vorschlag; andere Kantone für die Steuer | der erste Fall |
 | Jahresrechnung lässt sich am Dokument auch am Bildschirm unterschreiben (gilt nicht, es braucht den Scan) | wenn es jemanden verwirrt |
 | `TRUNCATE` auf append-only-Tabellen ausser dem Log ist in der Datenbank nicht gesperrt (nur mit direktem Zugriff) | nächste Runde an der Datenbank |
@@ -53,8 +54,7 @@ gehört hierher, bis er behoben ist.
   Steuerberatung in DE und AT nur, wenn dort verkauft wird.
 - **Jurist:** Hallenkran als bewegliches Werk (sonst gelten seit 1.1.2026 zwingend 5 Jahre und 60 Tage);
   Werkvertrag mit Privaten in DE und AT (zwingende Mindestfrist).
-- **Fachstelle:** Konformitätserklärung (Maschinenverordnung ab 20.1.2027, EN 1090) – bis dahin gesperrt (`domain/template.CONFORMITY_OFF`).
-  Es fehlen: Funktion oder Typ, Ort, Funktion der unterschreibenden Person, Person für die technischen Unterlagen, Verfahren, Ausgabe der Normen.
+- **Konformitätserklärung:** gesperrt (`domain/template.CONFORMITY_OFF`), Vorschlag `docs/konzept/konformitaet.md`, wartet auf den Entscheid des Inhabers.
 
 ## Ausserhalb des Codes
 - Stripe, Dev und Prod: am Endpunkt die Ereignisse `charge.dispute.created` und `charge.dispute.closed`
