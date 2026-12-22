@@ -28,7 +28,7 @@ from typing import Any, Optional
 from sqlalchemy.orm import Session
 
 from ..core import clock, locks
-from ..domain import hs, incoterms, money, number, vat_place, warranty
+from ..domain import hs, incoterms, money, number, policy, vat_place, warranty
 from ..domain import voucher as vo
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..models import Cancellation, MoneyEvent, Order, Version, Voucher, VoucherLine
@@ -133,6 +133,7 @@ def billing(db: Session, order: Order, business: Optional[bool] = None) -> dict[
         "country": billed.country if billed is not None else None,
         "delivery_country": shipped.country if shipped is not None else None,
         "delivery_zip": shipped.zip if shipped is not None else None,
+        "delivery_address": address_book.lines(shipped),
         "business": firm is not None,
         "uid": sites.uid_of(firm),
     }
@@ -204,8 +205,9 @@ HOME_LINES = ("CH", "Schweiz")
 
 def addressee(bill: dict[str, Any]) -> list[str]:
     """►► **Die Anschrift der Partei, wie sie auf dem Papier steht** – EINE Stelle für Offerte,
-    Rechnungen und Quittung (und den Fingerabdruck der Offerte). ◄◄"""
-    return [x for x in (*bill.get("lines", []), *(bill.get("address") or [])[1:])
+    Rechnungen und Quittung (und den Fingerabdruck der Offerte): die Namen, dann jede Zeile der Anschrift –
+    Strasse, PLZ und Ort (``address.lines`` nennt keinen Namen). ◄◄"""
+    return [x for x in (*bill.get("lines", []), *(bill.get("address") or []))
             if x and x not in HOME_LINES]
 
 
@@ -732,7 +734,8 @@ def view(db: Session, order_nr: int, viewer: Optional[Any] = None) -> dict[str, 
                                         "rate": f"{money.rate_of(c, today):.2f}", "note": money.CODES[c].note}
                                        for c in allowed(bill, k, w, voucher=voucher, rows=rows)]
              for k, w in kinds}
-    why = invoices.issue_problem(db, order, voucher, today)
+    who = policy.problem(viewer, "money.issue")      # wer es tut – erst, wenn sonst nichts fehlt
+    why = invoices.issue_problem(db, order, voucher, today) or who
     from . import credits, expenses, offers
     return {"order": order.object_id, "company": order.company_object_id,
             "party": order.party_object_id, "currency": currency, **currency_view(db, voucher, currency, today),
@@ -744,7 +747,7 @@ def view(db: Session, order_nr: int, viewer: Optional[Any] = None) -> dict[str, 
             "pay_word": money.pay_word(bool(billed(db, voucher))),
             "may_edit": edit_problem(db, order, voucher) is None, "may_issue": why is None,
             "why": why, **payments.view(db, voucher, viewer),
-            **offers.view(db, order, voucher, viewer, may_issue=why is None),
+            **offers.view(db, order, voucher, viewer),
             **credits.view(db, order, voucher, viewer),
             "expenses": expenses.place_view(db, order.object_id, viewer, at_order=True)}
 

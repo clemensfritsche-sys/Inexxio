@@ -87,7 +87,8 @@ class Cost:
     outside: Decimal = Decimal(0)
     labour: Decimal = Decimal(0)
     minutes: int = 0
-    gaps: list[str] = field(default_factory=list)
+    #: Je Lücke die Zeile, der sie fehlt (``price`` · ``material`` · ``labour``), und was fehlt.
+    gaps: list[tuple[str, str]] = field(default_factory=list)
 
     @property
     def total(self) -> Decimal:

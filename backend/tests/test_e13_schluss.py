@@ -6,6 +6,8 @@ unterscheiden."""
 from __future__ import annotations
 
 from datetime import date
+from html import escape
+from types import SimpleNamespace
 from decimal import Decimal
 
 import pytest
@@ -17,7 +19,9 @@ from app.domain import finish as dfin
 from app.domain import gates
 from app.domain import template as tpl
 from app.domain.errors import Conflict, Invalid
-from app.services import articles, finish, finish_papers, objects, proofs, signing, invoices, pieces, steps
+from app.models import Attachment
+from app.schemas.money import ServiceIn
+from app.services import articles, attachments, finish, finish_papers, objects, proofs, signing, invoices, pieces, steps
 from app.services import money as beleg
 from tests.factories import house, new_person, party
 from tests.runner import session
@@ -199,6 +203,7 @@ def test_t7_with_ownership_to_the_party_every_delivered_piece_is_on_a_line(db, s
     assert "auf keiner Position" in finish.halt_problem(db, order, voucher)
     finish.assign(db, staff, order, ware.id, p.object_id)
     assert finish.halt_problem(db, order, voucher) is None
+    assert f"Stück {p.object_id}" in invoices.preview(db, order.object_id, ServiceIn())["html"]
 
 
 def test_an_order_without_pieces_has_no_finish():
@@ -319,3 +324,19 @@ def test_the_delivery_note_lists_the_delivered_pieces_once(db, staff):
     assert doc.art == finish_papers.DELIVERY_ART
     assert finish_papers.delivery_due(db, order) == []
     assert finish_papers.on_delivery(db, order) == {p.id, q.id}
+    # Bug-Form (Klickprüfung 22.12.2026): der Lieferschein nannte nur «An <Name>.» – der Fahrer sah keine Anschrift.
+    paper = db.get(Attachment, doc.file_id)
+    html = attachments.bytes_of(paper).decode()
+    for part in beleg.billing(db, order)["delivery_address"]:
+        assert escape(part) in html
+
+
+def test_an_invoice_line_names_its_pieces():
+    """R62: die Rechnung sagt je Position, welche Stücke sie verrechnet – höchstens fünf, der Rest steht auf dem
+    Lieferschein. Bug-Form: nur Text und Menge."""
+    ln = SimpleNamespace(zero_reason=None, tax_code="normal", hs_code=None, origin=None, warranty_months=None,
+                         piece_object_id=None, kind="goods")
+    held = [SimpleNamespace(object_id=100000001 + i) for i in range(7)]
+    assert invoices.customs_sub(ln, held[:2]) == "Stück 100000001, 100000002"
+    assert invoices.customs_sub(ln, held).endswith("100000005 und 2 weitere (Lieferschein)")
+    assert invoices.customs_sub(ln) == ""

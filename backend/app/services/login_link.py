@@ -12,6 +12,8 @@ Firebase (``frontend/src/lib/firebase.sendMagicLink``). Angelegt wird nichts: ke
 Person – die Person entsteht wie immer bei der ersten Anmeldung (``core/auth``).
 """
 
+import re
+
 from firebase_admin import auth as firebase_auth
 from sqlalchemy.orm import Session
 
@@ -38,6 +40,21 @@ WORDS = {
            "lead": "Buongiorno\n\nCon questo pulsante accede subito.",
            "button": "Accedi"},
 }
+
+
+#: ►► **Der Anmelde-Code in einem Text** – ``oobCode=…``, auch in eine andere Adresse eingepackt (``%3D``). Wer ihn
+#: hat, meldet sich an; er steht darum in keinem Verlauf (Migration 242 nahm ihn aus dem Bestand). ◄◄
+_CODE = re.compile(r"(oobCode(=|%3D|%253D))[A-Za-z0-9_-]+", re.I)
+
+
+def carries_code(text: str) -> bool:
+    """Trägt dieser Text einen Anmelde-Code?"""
+    return _CODE.search(text) is not None
+
+
+def without_code(text: str) -> str:
+    """Derselbe Text, an der Stelle des Codes ``[entfernt]``."""
+    return _CODE.sub(r"\1[entfernt]", text)
 
 
 def continue_url(lang: str = "de") -> str:
