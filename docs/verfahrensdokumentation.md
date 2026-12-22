@@ -158,6 +158,12 @@ Beispiel und unterschreibt. Ändert sich der Plan, wird er neu vorgelegt.
 die auf dem Vormonat aufbaut. Die Datenbank weist jede Änderung ab. Vor jedem neuen Monat rechnet das ERP die alten nach; weicht
 etwas ab, hält es an. Was später dazukommt, steht im nächsten Monat.
 
+**Jahr abschliessen:** Sind alle Monate festgeschrieben und die MWST des Jahres freigegeben, geht der Admin eine Liste durch: Lager,
+angefangene Aufträge, Rechnungen über Neujahr, Ferien, Rückstellungen, Steuern. Das ERP rechnet vor, wo es kann; ein anderer Betrag
+braucht einen Grund. Diese Buchungen stehen neben den Monaten und ändern sie nicht. Danach entstehen Jahresrechnung und Inventar als
+Papier. Mit der Unterschrift von Hand ist das Jahr gesperrt. Bis zur Genehmigung durch die Gesellschafterversammlung lässt es sich mit
+Grund neu öffnen, danach nicht mehr; Fehler gehören dann ins nächste Jahr.
+
 ## 7 Aufbewahrung und Schutz
 
 - **Papiere aus dem ERP** sind nach der Freigabe eingefroren. **Papiere von aussen** (Lieferant, Zoll) werden so
@@ -180,8 +186,8 @@ nachsehen und hier mit Datum eintragen); frühere Versionen der Dateien im Speic
 ## 8 Einsicht für Treuhänder und Behörden
 
 Belege lassen sich im ERP öffnen, herunterladen und drucken, auch nach Jahren. **Noch nicht:** ein eigener Zugang nur
-zum Lesen und ein Paket «alle Belege eines Jahres». Bis dahin zeigt eine Person der Firma die Unterlagen oder gibt sie
-als Datei heraus. Die Buchhaltung eines Jahres gibt es als Tabellen: alle Buchungen mit Soll und Haben, Salden, Kontenplan, Prüfsummen.
+zum Lesen. Bis dahin zeigt eine Person der Firma die Unterlagen oder gibt sie
+als Datei heraus. Die Buchhaltung eines Jahres gibt es als Tabellen: alle Buchungen mit Soll und Haben, Salden, Kontenplan, Jahresabschluss, offene Rechnungen, Anlagen, Prüfsummen, dazu jeden Beleg.
 
 ## 9 Änderungen am Programm
 
@@ -200,3 +206,4 @@ Freigabe des Inhabers.
 |---|---|---|
 | 1 | 22.12.2026 | erste Fassung |
 | 2 | 22.12.2026 | Buchungen, Umbuchung, Kontenplan gegenlesen, Monate festschreiben (Ziff. 6 und 8) |
+| 3 | 22.12.2026 | Jahresabschluss, Jahresrechnung, Inventar (Ziff. 6 und 8) |

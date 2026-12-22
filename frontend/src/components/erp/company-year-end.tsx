@@ -7,7 +7,7 @@ import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
 import { saveFile } from '@/lib/save-file';
-import { day, dayWritten, today } from '@/lib/when';
+import { day, dayWritten } from '@/lib/when';
 import { formatAmount } from '@/lib/utils';
 import { joined } from '@/lib/words';
 import { YEAR_ROWS, type YearRow } from '@/lib/vocab';
@@ -77,8 +77,8 @@ function Opened({ y, year, company }: Part) {
           <YearNotesPart y={y} year={year} company={company} locked={locked} />
         </Line>
       </div>
-      <Result y={y} />
-      <PaperPart y={y} year={year} company={company} />
+      <Result y={y} open={!!next} />
+      <PaperPart y={y} year={year} company={company} ready={!next && !y.halts.length} />
     </>
   );
 }
@@ -167,7 +167,7 @@ function Counting({ year, company }: { year: number; company: number }) {
 function Decide({ card: c, year, company }: { card: YearCard; year: number; company: number }) {
   const cutoff = c.item === 'cutoff';
   const [own, setOwn] = useState(false);
-  const [amount, setAmount] = useState(c.item !== 'rate' && c.proposal == null ? c.amount ?? '0.00' : c.amount ?? '');
+  const [amount, setAmount] = useState(c.amount ?? '');
   const [reason, setReason] = useState(c.reason ?? '');
   const [bad, setBad] = useState<Rejection>(NO_ERROR);
   const { busy, run } = useAction('Nicht gespeichert.');
@@ -237,7 +237,9 @@ function Rows({ card: c, y, year, company, locked }: Part & { card: YearCard; lo
 }
 
 function RowForm({ y, year, company, from, free, onDone }: Part & { from: YearSource | null; free: boolean; onDone: () => void }) {
-  const [f, setF] = useState({ kind: (free ? 'free' : from?.kind ?? 'late') as Kind, amount: from?.amount ?? '', reason: from?.text.slice(0, 200) ?? '',
+  // Bei «schon bezahlt» und «schon verrechnet» gehört nur ein Teil ins neue Jahr – den sagt der Mensch, nicht die ganze Rechnung.
+  const part = from?.kind === 'prepaid' || from?.kind === 'ahead';
+  const [f, setF] = useState({ kind: (free ? 'free' : from?.kind ?? 'late') as Kind, amount: part ? '' : from?.amount ?? '', reason: from?.text.slice(0, 200) ?? '',
     account: from?.account != null ? String(from.account) : '', credit: '', debit: '', back: false });
   const [bad, setBad] = useState<Rejection>(NO_ERROR);
   const { busy, run } = useAction('Nicht gespeichert.');
@@ -266,6 +268,7 @@ function RowForm({ y, year, company, from, free, onDone }: Part & { from: YearSo
         <YesNo label="Am 1. Januar zurück" value={f.back} onChange={set('back')} info="Ja bei einer Abgrenzung, die im neuen Jahr wieder aufgeht. Eine Rückstellung bleibt: Nein." />
       </>}
       <Field name="amount" label={f.kind === 'prepaid' || f.kind === 'ahead' ? 'Davon gilt fürs neue Jahr, ohne MWST' : 'Betrag ohne MWST'}
+        info={part && from?.amount ? `Die ganze Rechnung ist CHF ${minus(from.amount)}.` : undefined}
         value={f.amount} onChange={set('amount')} decimals={2} currency="CHF" required error={at('amount')} />
       <Field name="reason" label="Was ist es genau" value={f.reason} onChange={set('reason')} required maxLength={200} error={at('reason')} />
       <div style={line}>
@@ -279,13 +282,13 @@ function RowForm({ y, year, company, from, free, onDone }: Part & { from: YearSo
 
 // ─── Ergebnis, Papier, Genehmigung ──────────────────────────────────────────────────────────────────
 
-function Result({ y }: { y: YearEnd }) {
+function Result({ y, open }: { y: YearEnd; open: boolean }) {
   if (y.profit == null || y.own == null) return null;
   const loss = Number(y.profit) < 0;
   return (
     <div style={stack(6)}>
       <span style={{ fontSize: 14 }}>
-        {loss ? 'Verlust' : 'Gewinn'} nach Steuern <strong className="ix-tnum">CHF {minus(String(Math.abs(Number(y.profit))))}</strong>, eigenes Geld{' '}
+        {loss ? 'Verlust' : 'Gewinn'} {open ? 'bisher' : 'nach Steuern'} <strong className="ix-tnum">CHF {minus(String(Math.abs(Number(y.profit))))}</strong>, eigenes Geld{' '}
         <strong className="ix-tnum">CHF {minus(y.own)}</strong></span>
       {y.capital_loss && <ErrorText msg="Mehr als die Hälfte des Kapitals ist weg. Vor der Genehmigung prüft ein zugelassener Revisor die Jahresrechnung – jetzt mit dem Treuhänder reden (OR 725a)." />}
       {y.vat_check && <span style={{ fontSize: 13, color: 'var(--warning)' }}>
@@ -294,7 +297,7 @@ function Result({ y }: { y: YearEnd }) {
   );
 }
 
-function PaperPart({ y, year, company }: Part) {
+function PaperPart({ y, year, company, ready }: Part & { ready: boolean }) {
   const make = useAction('Nicht erstellt.');
   const p = y.paper;
   if (!p) return null;
@@ -315,7 +318,7 @@ function PaperPart({ y, year, company }: Part) {
       </div>}
       {word && <span style={{ fontSize: 13, color: p.state === 'changed' ? 'var(--warning)' : 'var(--fg-2)' }}>{word}</span>}
       {p.state === 'waiting' && papers}
-      {!y.halts.length && p.state !== 'waiting' && <div><button type="button" className="erp-actbtn erp-actbtn-primary" disabled={make.busy}
+      {ready && p.state !== 'waiting' && <div><button type="button" className="erp-actbtn erp-actbtn-primary" disabled={make.busy}
         onClick={() => void make.run(() => api.makeYearPaper(company, year))}><FilePen size={15} />Jahresrechnung {year} erstellen</button></div>}
       {make.error && <ErrorText msg={make.error} />}
     </div>
@@ -323,7 +326,7 @@ function PaperPart({ y, year, company }: Part) {
 }
 
 function Approve({ y, year, company }: Part) {
-  const [on, setOn] = useState(today());
+  const [on, setOn] = useState('');
   const [review, setReview] = useState<DocumentOption | null>(null);
   const [bad, setBad] = useState<Rejection>(NO_ERROR);
   const { busy, run } = useAction('Nicht gespeichert.');

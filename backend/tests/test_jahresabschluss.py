@@ -122,7 +122,7 @@ def card(seen, item):
 def test_the_whole_way_from_open_to_approved(db, staff, year, on):
     seen = view(db, staff, year)
     assert (seen.year, seen.paper.state, seen.profit) == (2027, "none", D("17000.00"))
-    assert len(seen.halts) == len(dy.NEEDED) + 1 and "Lager" in seen.halts[0]
+    assert seen.halts == [] and len(year_close.Year(db, year, 2027).halts) == len(dy.NEEDED) + 1
     with pytest.raises(Conflict, match="noch offen"):
         year_close.make_paper(db, staff, year.object_id, 2027)
     decide(db, staff, year, stock="500", warranty="300")
@@ -266,7 +266,7 @@ def test_the_second_year_waits_for_the_first(db, staff, year, on):
     """Pflichttest 6."""
     on(date(2029, 1, 10))
     quarters(db, staff, year, 2028)
-    assert any("Zuerst ist 2027 fertig" in h for h in view(db, staff, year, 2028).halts)
+    assert any("Jahresrechnung 2027 unterschreiben" in h for h in view(db, staff, year, 2028).halts)
     decide(db, staff, year)
     signed(db, staff, year)
     assert not any("2027" in h for h in view(db, staff, year, 2028).halts)
@@ -344,7 +344,7 @@ def test_a_changed_proposal_opens_the_card_again(db, staff, year):
     assert view(db, staff, year).halts == []
     year_close.add_row(db, staff, year.object_id, 2027, kind="late", amount="1000", reason="Fremdarbeit", account=502)
     seen = view(db, staff, year)
-    assert card(seen, dy.TAX).state == "again" and any("rechnet heute anders" in h for h in seen.halts)
+    assert card(seen, dy.TAX).state == "again" and any("rechnet heute anders" in h for h in year_close.Year(db, year, 2027).halts)
 
 
 def test_a_printed_paper_is_out_of_date_after_a_change(db, staff, year):

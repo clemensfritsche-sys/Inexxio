@@ -35,7 +35,7 @@ gehört hierher, bis er behoben ist.
 
 | Buchhaltung: Verkauf einer Anlage (heute Erlös auf 401, Umbuchen auf 841), Zins in einer Darlehensrate teilen | der erste Fall |
 | Buchhaltung: Strafgebühr einer Kartenanfechtung, Skonto beim Spediteur (mindert heute auch die Einfuhrsteuer), Bezugsprovision der Quellensteuer, Bezugsteuer auf Kartengebühren | der erste Fall |
-| Buchhaltung: Vorjahr neben dem Stand; offene EUR-Posten am Jahresende bewerten; Lager, Ferien, 13., Steuern | Etappe 4 (Abschluss 2027) |
+| Buchhaltung: Vorjahr neben dem Stand am Bildschirm | zweites Geschäftsjahr |
 | Buchhaltung: eine Anlage, am Auftrag gekauft und umgebucht, bleibt in der MWST in Ziffer 400 statt 405 (Betrag gleich) | der erste Fall |
 | Buchhaltung: ändert der Kontenplan, rechnet die Gegenbuchung eines alten Eintrags mit dem neuen Konto (Umbuchen gleicht aus) | der erste Fall |
 

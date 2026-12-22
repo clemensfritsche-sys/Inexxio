@@ -351,18 +351,23 @@ class Year:
         return self.paper.state in FIXED or any(y > self.year and p.state in FIXED for y, (p, _) in self.papers.items())
 
     @cached_property
-    def halts(self) -> list[str]:
-        """►►► **Was vor der Jahresrechnung noch fehlt** – je ein Satz. ◄◄◄"""
+    def before(self) -> list[str]:
+        """Was ausserhalb der Liste noch fehlt: das Jahr vorbei, die Monate festgeschrieben, das Vorjahr fertig, die MWST freigegeben."""
         out = []
         if self.end >= clock.today():
             out.append(f"Das Geschäftsjahr läuft noch bis {clock.day(self.end)}.")
         if self.book.last is None or self.book.last < self.month:
             upto = clock.day(end_of(self.book.last)) if self.book.last else "noch gar nicht"
             out.append(f"Zuerst alle Monate bis Dezember {self.year} abschliessen und festschreiben (heute: {upto}).")
-        before = self.year - 1
-        if before in self.years and (before not in self.papers or self.papers[before][0].state not in FIXED):
-            out.append(f"Zuerst ist {before} fertig: unterschrieben.")
-        out += self._vat_missing()
+        past = self.year - 1
+        if past in self.years and (past not in self.papers or self.papers[past][0].state not in FIXED):
+            out.append(f"Zuerst die Jahresrechnung {past} unterschreiben.")
+        return out + self._vat_missing()
+
+    @cached_property
+    def halts(self) -> list[str]:
+        """►►► **Was vor der Jahresrechnung noch fehlt** – je ein Satz: ``before`` und jeder offene Punkt der Liste. ◄◄◄"""
+        out = [*self.before]
         needed = [*dy.NEEDED, *([dy.RATE] if self.needs_rate else [])]
         for key, item in dy.ITEMS.items():
             state = self.state_of(key) if key in needed else "done"
@@ -706,7 +711,7 @@ def view(db: Session, actor: UserProfile, object_id: int, year: Optional[int] = 
         return {"year": y.year, "years": y.years[::-1], "end": y.end, "over": y.end < clock.today(),
                 "first": y.year == y.years[0], "first_start": company.first_year_start, "first_end": company.first_year_end,
                 "due": date(y.year + 1, 6, 30), "cards": [_card(y, k) for k in keys],
-                "halts": [] if y.locked else y.halts, "profit": y.profit,
+                "halts": [] if y.locked else y.before, "profit": y.profit,
                 "own": y.equity, "tax": y.result.get(ac.INCOME_TAX, ZERO), "capital_loss": y.capital_loss,
                 "reserve": dy.reserve_of(y.profit, y.saldo), "notes": y.notes or None, "loans": loans,
                 "notes_done": notes_problem(y.notes) is None,

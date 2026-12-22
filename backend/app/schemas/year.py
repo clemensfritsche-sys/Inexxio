@@ -101,7 +101,7 @@ class YearOut(BaseModel):
     first_end: Optional[date] = None
     due: Optional[date] = Field(None, description="Bis dann genehmigt die Gesellschafterversammlung die Jahresrechnung.")
     cards: list[YearCardOut]
-    halts: list[str] = Field(description="Was vor dem Drucken noch fehlt.")
+    halts: list[str] = Field(description="Was ausser der Liste noch fehlt, bevor sich die Jahresrechnung erstellen lässt.")
     profit: Optional[Decimal] = None
     own: Optional[Decimal] = None
     tax: Optional[Decimal] = None

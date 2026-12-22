@@ -277,7 +277,7 @@ QUESTIONS: dict[str, Question] = {
     "special": Question("Gab es etwas Einmaliges oder aus Vorjahren?", "Einmaliges und Periodenfremdes"),
     "reserves": Question("Wurden stille Reserven aufgelöst (sagt der Treuhänder)?", "Aufgelöste stille Reserven"),
     "after": Question("Ist seit dem Jahresende etwas Wichtiges geschehen?", "Wesentliche Ereignisse nach dem Bilanzstichtag"),
-    "doubt": Question("Ist unsicher, ob es die Firma in zwölf Monaten noch gibt?", "Fortführung der Firma"),
+    "doubt": Question("Ist unsicher, ob es die Firma in zwölf Monaten noch gibt?", "Unsicherheit über die Fortführung der Firma"),
 }
 #: Vollzeitstellen im Jahresdurchschnitt (OR 959c Abs. 2 Ziff. 2).
 STAFF: dict[str, str] = {"10": "nicht über 10", "50": "über 10, nicht über 50", "250": "über 50, nicht über 250"}

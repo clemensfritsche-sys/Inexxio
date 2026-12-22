@@ -44083,7 +44083,7 @@
             },
             "type": "array",
             "title": "Halts",
-            "description": "Was vor dem Drucken noch fehlt."
+            "description": "Was ausser der Liste noch fehlt, bevor sich die Jahresrechnung erstellen lässt."
           },
           "profit": {
             "anyOf": [

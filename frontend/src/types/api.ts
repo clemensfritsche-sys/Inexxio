@@ -18472,7 +18472,7 @@ export interface components {
             cards: components["schemas"]["YearCardOut"][];
             /**
              * Halts
-             * @description Was vor dem Drucken noch fehlt.
+             * @description Was ausser der Liste noch fehlt, bevor sich die Jahresrechnung erstellen lässt.
              */
             halts: string[];
             /** Profit */
