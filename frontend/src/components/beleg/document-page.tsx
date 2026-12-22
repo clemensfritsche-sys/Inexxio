@@ -370,7 +370,6 @@ function Withdraw({ token, view, onMail }: { token: string; view: View; onMail: 
   if (w.at) {
     return (
       <div className={css.note} role="status">
-        <h2 className={css.noteTitle}>{t('Vertrag widerrufen')}</h2>
         <p className={css.noteText}>
           {t('Der Widerruf von {name} ist eingegangen: {zeit}.', { name: w.by ?? '', zeit: whenTitle(w.at) ?? '' })}
           {w.mail_to && <>{' '}{t('Die Bestätigung geht an {adresse}.', { adresse: w.mail_to })}</>}
