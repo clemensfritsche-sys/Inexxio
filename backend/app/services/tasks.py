@@ -524,9 +524,11 @@ def _note_write(session: Session, _ctx: object) -> None:
 @event.listens_for(SessionLocal, "before_commit")
 def _before_save(session: Session) -> None:
     """Vor dem Speichern einer Transaktion, die etwas schrieb (nie am Sicherungspunkt). Scheitert das Aufräumen, gilt
-    die Handlung trotzdem – gemeldet, der nächste Schreibvorgang holt es nach."""
+    die Handlung trotzdem – gemeldet, der nächste Schreibvorgang holt es nach. Zuerst schreibt die Handlung selbst:
+    ihr eigener Fehler (eine Nummer doppelt) kommt so unverändert an, nie als «nicht aufgeräumt»."""
     if session.in_nested_transaction() or not (session.info.get(_WROTE) or session.new or session.dirty):
         return
+    session.flush()
     try:
         with session.begin_nested():
             settle(session)
