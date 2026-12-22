@@ -778,12 +778,16 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   verlieren** (`competences.drop_problem` ↔ `assert_drop`).
 - **Eine Liste, kein Zuteilen** (Inhaber 06.12.2026, `tasks.view`): jedes Personal sieht **jede
   Aufgabe, die es darf und kann** (Recht und Kompetenz, `tasks.may`; Eigenes nur die Person, Admin-
-  Rechtliches nur der Admin), **das früheste Datum zuerst** (Arztpraxis-Modell). **Wer eine nimmt,
-  hat sie** («Nehmen», `POST /erp/tasks/{key}/take`, `tasks.take`): **eine Person, eine Aufgabe;
-  eine Aufgabe, eine Person** (`task_focus`: eine Zeile je Person, `task_key` eindeutig) – eine
-  neue ersetzt die bisherige, eine genommene wird anderen nicht mehr angeboten (409, wer zu spät
+  Rechtliches nur der Admin), **was heute nötig ist, zuerst** (EINE Reihenfolge `domain/task_order` für
+  Feed und «Jetzt», mit Grund im Hover; fehlt die Dauer, zählt das Datum). **Wer eine nimmt,
+  hat sie** («Nehmen», `POST /erp/tasks/{key}/take`, `tasks.take`): **eine Person, eine Aufgabe**
+  (`task_focus`). An einem Schritt (`step:…`) dürfen mehrere sein («Mitmachen», auch ohne die Fähigkeit; allein nehmen nicht),
+  an jeder anderen Aufgabe eine Person (Teilindex, Migration 249). Wer mitmachte, prüft den Schritt nicht. «Erledigt» ohne
+  Aufgabe nimmt den Schritt mit (`tasks.along`, nur eingestempelt). **Zuordnen** (`POST /erp/time/{nr}/work`): nur die Person
+  selbst, 7 Tage, nur gestempelte Zeit, `task_takes.until` append-only; der Lohn bleibt unberührt, die Kosten folgen. Eine
+  neue Aufgabe ersetzt die bisherige, eine genommene wird anderen nicht mehr angeboten (409, wer zu spät
   kommt), eine erledigte zählt nicht mehr (`tasks._holders`: beim Lesen nur ausgeblendet,
-  freigegeben beim nächsten «Nehmen»). **Lesen schreibt nichts** (`tasks.view`: keine Sperre).
+  aufgeräumt an EINER Stelle beim Speichern, `tasks.settle`). **Lesen schreibt nichts** (`tasks.view`: keine Sperre).
   Sicher bei Gleichzeitigkeit: «Nehmen» unter `locks.TASKS`, dazu der eindeutige Schlüssel (ein Savepoint macht aus
   ihm 409). Keine Anwesenheit, kein Abgeben, nichts im Takt.
 - **Was man sieht** (`GET /erp/tasks`): zuoberst im Feed (ohne Filter und Suche) **EINE
@@ -793,6 +797,8 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   **rote Zeichen** am Symbol und an der Stelle (`TodoChip`, `TodoAt`) –
   Hover «Zu tun». Der Admin sieht jede Aufgabe, dazu wer sie genommen hat (im Hover); alle sehen
   «!», wo **niemand im Personal** sie kann (keine Kompetenz).
+- **Kein Auftrag verstummt** (`services/order_next`, `unsent`): EINE Aufgabe am Geld aus der Stufe der Verrechnung (`money-next`), «gestellt, aber
+  nicht gesendet» am Papier, «Konformitätserklärung unterschreiben» für die Person des Blocks.
 - **Aufgaben am Kern** (E10a): je Auftrag und Schritt eine (`step:<Auftrag>:<n>`, Fähigkeit aus «Wer», Teil `step:<n>`); E11 dazu «Prüfen» (`check:<Auftrag>:<n>`), eine Abweichung bestätigen (`deviation:<Id>`), «Verrechnen?» (`deviation-bill:<Id>`, Büro), eine neuere Fassung (`order-version:…`, Büro) und eine Fassung der Vorlage bestätigen (`template-confirm:…`, Konstruieren); E12 Material des Kunden anrechnen oder beigestellt (`material:<Auftrag>`, Büro, Teil `material`); E13 «Abschliessen» (`finish:<Auftrag>`, Lager, Teil `schluss`) und ein Befund ohne Nachweis (`proof:<Auftrag>:<Tatsache>`); E14 «Fertig bis» vorbei (`order-due:<Auftrag>`, Büro) und eine Frist (`deadline:<Dokument>:<Ding>`, Büro); E15 «Ware fehlt» (`article-supply:<Artikel>`) und an der Wurzel `loop-missed` · `loop-stop` · `loop-return` (alle Büro); endet eine genommene Aufgabe, endet ihre Zeit (`tasks.settle`) – eine Aufgabe kann Personen ausnehmen (`tasks.Task.not_for`: nie, wer es machte oder verlangte); «Nehmen» steht nur am Datensatz, am roten Zeichen der Stelle (R78) – der Feed und «Jetzt» öffnen nur. Die alten Aufgaben am Kern (Zahlung, Wiederholung, das Datum am Auftrag) sind mit E1 entfernt; sie
   kommen, wo der Neubau sie braucht.
 

@@ -25,9 +25,8 @@ Tor T2). ◄◄◄
   Auftrag bleibt.
 * ``public`` – was ``/dokument`` zu einer Offerte zeigt (annehmbar oder warum nicht, mit Telefon).
 * ``view`` – der Teil «Offerte, Zusage, Anzahlung, Stufe, T2» im Abschnitt «Geld».
-* Aufgabe ``offer-due:<Beleg>`` – «Offerte nachfassen»: gültig bis vorbei, keine Zusage, nicht abgelehnt.
-* Aufgabe ``final-due:<Beleg>`` – «Schlussrechnung stellen» (D2): «Fertig bis» vorbei, Zusage oder
-  Anzahlung da, keine Schlussrechnung.
+* ``stage`` – die Stufe der Verrechnung: was als Nächstes zu stellen ist. Dieselbe Funktion für den Hauptknopf
+  (``view``) und die Aufgabe ``money-next`` (``services/order_next``).
 """
 
 from __future__ import annotations
@@ -37,17 +36,15 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any, Optional
 
-from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from ..core import clock, locks
-from ..domain import competences as comp
+from ..core import clock, locks, reading
 from ..domain import currency as cur
 from ..domain import money, policy
 from ..domain import template as tpl
 from ..domain.errors import Conflict, Forbidden, Invalid
 from ..models import Acceptance, Document, Message, Offer, Order, Rejection, UserProfile, Voucher
-from . import a4, documents, legal, log, objects, people, record_labels, sites, tasks
+from . import a4, documents, legal, log, objects, people, record_labels, sites
 from . import money as beleg
 
 #: Die Art des Dokuments und das Pflichtfeld am Auftrag.
@@ -65,7 +62,12 @@ def offers_of(db: Session, voucher: Optional[Voucher]) -> list[Offer]:
     """Die Offerten eines Belegs, jüngste zuerst – die erste gilt."""
     if voucher is None:
         return []
-    return db.query(Offer).filter(Offer.voucher_id == voucher.id).order_by(Offer.id.desc()).all()
+    def many(ids: list[int]) -> dict[int, list[Offer]]:
+        rows = db.query(Offer).filter(Offer.voucher_id.in_(ids)).order_by(Offer.id.desc()).all()
+        reading.expect("offer", (o.id for o in rows))
+        return reading.grouped(rows, "voucher_id")
+
+    return list(reading.one("voucher", "offers", voucher.id, many) or [])
 
 
 def current(db: Session, voucher: Optional[Voucher]) -> Optional[Offer]:
@@ -78,7 +80,8 @@ def acceptance_of(db: Session, voucher: Optional[Voucher]) -> Optional[Acceptanc
     """Die Zusage eines Belegs – höchstens eine."""
     if voucher is None:
         return None
-    return db.query(Acceptance).filter(Acceptance.voucher_id == voucher.id).first()
+    return reading.one("voucher", "accepted", voucher.id, lambda ids: {
+        a.voucher_id: a for a in db.query(Acceptance).filter(Acceptance.voucher_id.in_(ids))})
 
 
 def agreed(db: Session, voucher: Optional[Voucher]) -> bool:
@@ -91,7 +94,7 @@ def agreed(db: Session, voucher: Optional[Voucher]) -> bool:
     order = db.get(Order, voucher.order_id)
     if order is None or order.loop_order_id is None:
         return False
-    root = db.get(Order, order.loop_order_id)
+    root = reading.cached(("order", order.loop_order_id), lambda: db.get(Order, order.loop_order_id))
     return acceptance_of(db, beleg.voucher_of(db, root)) is not None
 
 
@@ -104,7 +107,8 @@ def number_of(db: Session, offer_id: int) -> Optional[str]:
 
 def rejection_of(db: Session, offer: Offer) -> Optional[Rejection]:
     """Die Ablehnung einer Offerte – höchstens eine."""
-    return db.query(Rejection).filter(Rejection.offer_id == offer.id).first()
+    return reading.one("offer", "rejected", offer.id, lambda ids: {
+        r.offer_id: r for r in db.query(Rejection).filter(Rejection.offer_id.in_(ids))})
 
 
 def deposit_pair(offer: Offer) -> tuple[Optional[int], Optional[Decimal]]:
@@ -695,66 +699,6 @@ def public(db: Session, doc: Document, login: Optional[UserProfile] = None) -> O
 
 
 # ---------------------------------------------------------------------------
-# Die Aufgabe «Offerte nachfassen» – EINE Abfrage über alle Belege
-# ---------------------------------------------------------------------------
-
-_DUE_SQL = text("""
-SELECT o.voucher_id, o.valid_until, ord.object_id AS order_nr
-  FROM offers o
-  JOIN vouchers v ON v.id = o.voucher_id
-  JOIN orders ord ON ord.id = v.order_id
- WHERE o.id = (SELECT max(id) FROM offers x WHERE x.voucher_id = o.voucher_id)
-   AND o.valid_until < :today
-   AND NOT EXISTS (SELECT 1 FROM acceptances a WHERE a.voucher_id = o.voucher_id)
-   AND NOT EXISTS (SELECT 1 FROM offer_rejections r WHERE r.offer_id = o.id)
-   AND NOT EXISTS (SELECT 1 FROM money_events e WHERE e.voucher_id = o.voucher_id
-                    AND e.kind IN ({kinds}))
-   AND NOT EXISTS (SELECT 1 FROM cancellations c WHERE c.voucher_id = o.voucher_id)
-""".replace("{kinds}", ", ".join(f"'{k}'" for k in money.INVOICE_KINDS)))
-
-
-def _due_tasks(db: Session) -> list[tasks.Task]:
-    """Aufgabe: die jüngste Offerte ist abgelaufen, ohne Zusage, nicht abgelehnt (D5: «nachfassen» entfällt
-    – die Ablehnung ist eine offene Nachricht) und ohne Rechnung – am Auftrag, Abschnitt «Geld», «Büro»,
-    Datum = gültig bis."""
-    return [tasks.Task(key=f"offer-due:{r['voucher_id']}", object_id=r["order_nr"], part=PART,
-                       competence=comp.BUERO, since=tasks.start_of(r["valid_until"]))
-            for r in db.execute(_DUE_SQL, {"today": clock.today()}).mappings()]
-
-
-tasks.source(lambda db, staff, now: _due_tasks(db))
-
-
-#: ►► **«Schlussrechnung stellen» ist fällig** (D2) – «Fertig bis» des Auftrags ist vorbei, es gibt die
-#: Zusage oder eine Anzahlungsrechnung, aber keine Schlussrechnung, und der Auftrag ist nicht storniert. Ein Auftrag aus
-#: einer Wiederholung braucht keine eigene Zusage; eine Mietperiode ist ab ihrem ersten Tag dran (E15). ◄◄
-_FINAL_SQL = text("""
-SELECT v.id AS voucher_id, COALESCE(ord.due, ord.loop_on - 1) AS due, ord.object_id AS order_nr
-  FROM orders ord
-  JOIN vouchers v ON v.order_id = ord.id AND v.party_object_id = ord.party_object_id AND v.direction = 'in'
- WHERE (ord.due < :today OR (ord.loop_to IS NOT NULL AND ord.loop_on <= :today))
-   AND (ord.loop_order_id IS NOT NULL
-        OR EXISTS (SELECT 1 FROM acceptances a WHERE a.voucher_id = v.id)
-        OR EXISTS (SELECT 1 FROM money_events d WHERE d.voucher_id = v.id AND d.kind = :deposit))
-   AND NOT EXISTS (SELECT 1 FROM money_events e WHERE e.voucher_id = v.id AND e.kind = :final)
-   AND NOT EXISTS (SELECT 1 FROM cancellations c WHERE c.voucher_id = v.id)
-""")
-
-
-def _final_tasks(db: Session) -> list[tasks.Task]:
-    """Aufgabe «Schlussrechnung stellen» – am Auftrag, Abschnitt «Geld», «Büro», Datum = der Tag nach
-    «Fertig bis»."""
-    rows = db.execute(_FINAL_SQL, {"today": clock.today(), "deposit": money.DEPOSIT,
-                                   "final": money.INVOICE}).mappings()
-    return [tasks.Task(key=f"final-due:{r['voucher_id']}", object_id=r["order_nr"], part=PART,
-                       competence=comp.BUERO, since=tasks.start_of(r["due"] + timedelta(days=1)))
-            for r in rows]
-
-
-tasks.source(lambda db, staff, now: _final_tasks(db))
-
-
-# ---------------------------------------------------------------------------
 # Was der Abschnitt «Geld» zeigt (E4)
 # ---------------------------------------------------------------------------
 
@@ -816,7 +760,7 @@ def _acceptance_out(db: Session, voucher: Optional[Voucher]) -> Optional[dict[st
 
 def view(db: Session, order: Order, voucher: Optional[Voucher], viewer: Optional[UserProfile]) -> dict[str, Any]:
     """►► **Offerte, Zusage, Anzahlung, Stufe, Eigentum und T2** – für den Abschnitt «Geld». ◄◄"""
-    from . import invoices
+    from . import invoices, order_next
     today = clock.today()
     content = beleg.content_of(db, order)
     final = bool(beleg.issued(db, voucher))
@@ -831,15 +775,14 @@ def view(db: Session, order: Order, voucher: Optional[Voucher], viewer: Optional
                   else (accept_problem(db, latest)[1] if latest is not None else "Es gibt keine Offerte."))
     why_dep = invoices.part_problem(db, order, voucher, money.DEPOSIT, today) or who
     why_part = invoices.part_problem(db, order, voucher, money.PARTIAL, today) or who
-    has_deposit = any(e.kind == money.DEPOSIT for e in beleg.billed(db, voucher))
     rows = beleg.lines_of(db, voucher)
     choice = tpl.billing(content)
     why_reject = reject_problem(db, latest)[1] if latest is not None and reject_problem(db, latest) \
         else (None if latest is not None else "Es gibt keine Offerte.")
-    nxt = None if beleg.cancellation_of(db, voucher) is not None else _next(
-        choice=choice, accepted=work["accepted"], has_deposit=has_deposit or work["deposited"], final=final,
-        may_offer=missing is None, offer_open=why_accept is None)
     gone = beleg.cancellation_of(db, voucher)
+    nxt = None if gone is not None else stage_of(db, order, voucher)
+    if nxt == "offer" and missing is not None:
+        nxt = None                                   # der Knopf ginge nicht – sein Satz steht statt dessen da
     dep_percent, dep_amount = deposit_of(db, order, voucher)
     return {"stage": money.stage(final=final, accepted=work["accepted"],
                                  offer_valid=offer_valid(db, voucher), cancelled=gone is not None),
@@ -859,22 +802,42 @@ def view(db: Session, order: Order, voucher: Optional[Voucher], viewer: Optional
             "may_partial": why_part is None, "why_partial": why_part,
             "billable": cur.money(max(invoices.billable(db, voucher), Decimal(0)),
                                   voucher.currency if voucher is not None else money.HOME_CURRENCY),
-            "next": nxt}
+            "next": nxt, "waits": order_next.standing(db, order).waits if nxt == "invoice" else None}
 
 
-def _next(*, choice: Optional[str], accepted: bool, has_deposit: bool, final: bool, may_offer: bool,
-          offer_open: bool) -> Optional[str]:
-    """Der eine Hauptknopf je Stufe: Offerte stellen → (wartet auf die Zusage: Zusage erfassen) →
-    Anzahlungsrechnung (bei ``deposit``) → Rechnung stellen. Bei «keine Rechnung» keiner (T7, D1)."""
+def stage_of(db: Session, order: Order, voucher: Optional[Voucher]) -> Optional[str]:
+    """``stage`` für diesen Auftrag – gelesen von «Als Nächstes» und der Aufgabe (``order_next``)."""
+    from . import withdrawal
+    events = beleg.billed(db, voucher)
+    return stage(choice=tpl.billing(beleg.content_of(db, order)), accepted=agreed(db, voucher),
+                 has_deposit=any(e.kind == money.DEPOSIT for e in events),
+                 final=any(e.kind == money.INVOICE for e in events), offer=standing_of(db, voucher),
+                 free=beleg.free(db, voucher), gratis=beleg.gratis(db, voucher),
+                 withdrawn=withdrawal.of(db, acceptance_of(db, voucher)) is not None)
+
+
+def stage(*, choice: Optional[str], accepted: bool, has_deposit: bool, final: bool, offer: Optional[str],
+          free: bool = False, gratis: bool = False, withdrawn: bool = False) -> Optional[str]:
+    """►►► **Die Stufe der Verrechnung** – EINE Funktion für Knopf und Aufgabe: Offerte stellen → (wartet auf die
+    Zusage) → Anzahlungsrechnung (bei ``deposit``) → Rechnung stellen. ◄◄◄ Bei «keine Rechnung» keine (T7, D1).
+    ``offer``: wie die jüngste Offerte dasteht (``standing_of``) – ``None``: es gibt keine. Hat die Kundschaft
+    widerrufen, ist nur noch der Storno dran, auch nach der Rechnung. Ist alles gratis, gibt es nichts anzuzahlen und
+    (ausser für den Zoll) nichts zu verrechnen."""
+    if withdrawn:
+        return "cancel"
     if final or choice in (None, tpl.NONE):
         return None
-    if choice in (tpl.OFFER, tpl.DEPOSIT) and not accepted:
-        if offer_open:
-            return "accept"
-        return "offer" if may_offer else None
-    if choice == tpl.DEPOSIT and not has_deposit:
+    if not accepted and (choice in (tpl.OFFER, tpl.DEPOSIT) or offer == "open"):
+        return "accept" if offer == "open" else "offer"
+    if choice == tpl.DEPOSIT and not has_deposit and not free:
         return "deposit"
-    return "invoice"
+    return None if gratis else "invoice"
+
+
+def standing_of(db: Session, voucher: Optional[Voucher]) -> Optional[str]:
+    """Wie die jüngste Offerte dasteht (``state_of``) – ``None``: es gibt keine."""
+    found = current(db, voucher)
+    return state_of(db, found, voucher) if found is not None else None
 
 
 def order_lock(db: Session, order: Order) -> Optional[str]:

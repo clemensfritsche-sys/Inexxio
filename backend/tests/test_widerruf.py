@@ -184,3 +184,27 @@ def test_every_language_has_its_words():
         assert not any("·" in w or "ß" in w for w in words.values())
     for text_ in dw.RECEIPT.values():
         assert all(f"{{{k}}}" in text_ for k in ("name", "day", "time", "statement"))
+
+
+def test_after_the_withdrawal_only_the_cancellation_is_next(db, staff, http):  # noqa: F811
+    """«Als Nächstes» und die Aufgabe bieten keine Rechnung mehr an, sondern den Storno – auch wenn die Rechnung schon
+    gestellt ist. Gegenprobe: vor dem Widerruf ist die Rechnung dran. Nach dem Storno ist nichts mehr zu tun."""
+    from app.schemas.money import ServiceIn
+    from app.services import fx, invoices, tasks
+    fx.enter(db, staff, currency="EUR", month=clock.today().replace(day=1), rate="0.94")
+
+    def said(order):
+        keys = [t.key.rsplit(":", 1)[1] for t in tasks.collect(db) if t.key.startswith(f"money-next:{order.object_id}:")]
+        return beleg.view(db, order.object_id, staff)["next"], keys
+
+    order, _, base, nr = _deal(db, staff, http)
+    billed, _, base2, nr2 = _deal(db, staff, http)
+    assert said(order) == ("invoice", ["invoice"])
+    invoices.release(db, staff, billed.object_id, ServiceIn())
+    assert said(billed) == (None, [])
+    for b, n in ((base, nr), (base2, nr2)):
+        assert http.post(f"{b}/{n}/withdraw", json={"name": "Anna Muster"}).status_code == 200
+    db.expire_all()
+    assert said(order) == said(billed) == ("cancel", ["cancel"])
+    credits.cancel(db, staff, order.object_id, CancelIn(reason="Widerruf"))
+    assert said(order) == (None, [])

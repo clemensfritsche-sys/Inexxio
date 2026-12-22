@@ -100,6 +100,15 @@ def gone(db: Session, found: Piece, held: Optional[Hold]) -> bool:
         gates.check("T4", got.steps, got.prog, n, found.id) for n in range(1, len(got.steps) + 1))
 
 
+def waits(db: Session, found: Piece) -> Optional[str]:
+    """►► **Wartet das Stück nur noch auf die zweite Person?** – der Satz dazu, sonst ``None``. ◄◄ Dieselbe Bedingung
+    wie die Aufgabe: solange gilt am Auftrag die Sperre als das Nächste, nicht «Abschliessen»."""
+    held = hold(db, found) if safety(db, found) else None
+    if not gone(db, found, held):
+        return None
+    return f"{note(db, found, held)}. Die Sperre hebt eine zweite Person auf, am Stück {objects.obj_nr(found.object_id)}."
+
+
 def note(db: Session, found: Piece, held: Optional[Hold]) -> Optional[str]:
     """Was die zweite Person wissen muss: wer berichtigt oder zurückgenommen hat, und warum."""
     if not gone(db, found, held):
@@ -123,9 +132,9 @@ def _tasks(db: Session, staff: list, now: Any) -> list[tasks.Task]:
         "ORDER BY piece_id, id DESC) m WHERE kind = 'blocked' AND reason LIKE 'Auftrag %'"))]
     out: list[tasks.Task] = []
     for found in db.query(Piece).filter(Piece.id.in_(ids)).order_by(Piece.id) if ids else ():
-        held = hold(db, found) if safety(db, found) else None
-        if not gone(db, found, held):
+        if waits(db, found) is None:
             continue
+        held = hold(db, found)
         never = db.query(UserProfile.object_id).filter(UserProfile.id.in_(held.involved)).all() if held.involved else []
         out.append(tasks.Task(key=KEY.format(piece=found.object_id), object_id=found.object_id, part=PART,
                               competence=held.skills or None, since=held.mark.created_at, second=True,

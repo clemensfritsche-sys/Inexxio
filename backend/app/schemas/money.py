@@ -816,7 +816,9 @@ class MoneyOut(BaseModel):
     billable: str = Field("0.00", description="Was Anzahlung und Teilrechnungen noch stellen dürfen: "
                           "Total − frühere (brutto).")
     next: Optional[str] = Field(None, description="Der Hauptknopf: 'offer' · 'accept' · 'deposit' · "
-                                "'invoice'; leer = keiner.")
+                                "'invoice' · 'cancel' (die Kundschaft hat widerrufen); leer = keiner.")
+    waits: Optional[str] = Field(None, description="Worauf die Rechnung wartet, z. B. «Die Rechnung ist ab dem "
+                                 "1.5.2027 dran.» – leer: sie ist dran oder die Arbeit läuft noch.")
     expenses: Optional["ExpensesOut"] = Field(None, description="E6-1: der Teil «Ausgaben» – je Lieferant der Saldo, "
                                               "Lieferantenrechnungen, die auf das Buchen warten.")
 

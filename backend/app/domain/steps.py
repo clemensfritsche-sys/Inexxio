@@ -26,7 +26,9 @@ Rein: keine Datenbank.
 
 from __future__ import annotations
 
+from bisect import bisect_left
 from dataclasses import dataclass, field
+from datetime import timedelta
 from typing import Any, Iterable, Iterator, Optional
 
 from .errors import Conflict
@@ -376,33 +378,80 @@ def undo_needs_reason(own: bool, seconds: float) -> bool:
     return not (own and 0 <= seconds <= UNDO_SECONDS)
 
 
+# ─── Mitmachen (Inhaber 22.12.2026) ─────────────────────────────────────────────────────────────────
+
+#: Kürzer am Schritt zählt nicht als mitgemacht – ein Fehlgriff nimmt niemandem das Prüfen (wie das Zurücknehmen ohne Grund).
+JOINED = timedelta(seconds=60)
+
+
+def with_helpers(prog: Progress, facts: Iterable[tuple[int, Any]], holds: Iterable[tuple[int, int, Any, Any]]) -> None:
+    """►►► **Wer am Schritt war, hat ihn mitgemacht** – und prüft ihn nie als zweite Person (T3). ◄◄◄ Sonst prüfte, wer
+    den Träger mit eingehoben hat, die eigene Arbeit; «erledigt» tippt ja nur einer. ``facts`` = (Tatsache, Zeitpunkt),
+    ``holds`` = (Schritt, ``user_profiles.id``, von, bis). Es zählt an jedem Stück, dessen «erledigt» nach dem Beginn
+    kam – was vorher fertig war, darf die Person prüfen. Rein; ergänzt ``prog.doers``."""
+    at = dict(facts)
+    rows = [h for h in holds if h[3] - h[2] >= JOINED]
+    for (unit, n), done in prog.passes.items():
+        joined = {by for step, by, start, _ in rows if step == n and any(at[f] > start for f in done if f in at)}
+        if joined:
+            prog.doers.setdefault((unit, n), set()).update(joined)
+
+
 # ─── Die Zeit auf der Aufgabe (R50, Inhaber 21.12.2026: abgeleitet aus «Nehmen») ────────────────────
 
-def spans(blocks: Iterable[tuple[Any, Any]], takes: Iterable[tuple[Any, Optional[int]]]
-          ) -> Iterator[tuple[Any, Optional[int], float]]:
+def stretches(blocks: Iterable[tuple[Any, Any]], takes: Iterable[tuple[Any, Optional[int]]],
+              fixes: Iterable[tuple[Any, Any, Optional[int]]] = ()) -> Iterator[tuple[Any, Any, Any, Optional[int]]]:
     """►►► **Wohin die gestempelte Zeit gehört** – rein. ◄◄◄ ``blocks`` = die gestempelten Blöcke (von, bis);
-    ``takes`` = je «Nehmen» oder «Loslassen» (Zeitpunkt, Datensatz oder ``None``), aufsteigend. Eine Minute eines
-    Blocks gehört zum Datensatz der jüngsten Aufgabe, die davor genommen wurde; sonst ``None`` («ohne Aufgabe»).
-    Je Stück Zeit (Beginn des Blocks, Datensatz, Minuten) – beide Listen in einem Durchlauf."""
+    ``takes`` = je «Nehmen» oder «Loslassen» (Zeitpunkt, Datensatz oder ``None``), aufsteigend; ``fixes`` = die
+    zugeordneten Spannen (von, bis, Datensatz) in der Folge, in der sie eingetragen wurden – sie gehen vor, die jüngste
+    zuerst. Eine Minute eines Blocks gehört zum Datensatz der jüngsten Aufgabe, die davor genommen wurde; sonst ``None``
+    («ohne Auftrag»). Je Stück Zeit (Beginn des Blocks, von, bis, Datensatz)."""
     marks = sorted(takes, key=lambda t: t[0])
+    order = list(enumerate(fixes))
+    order.sort(key=lambda f: f[1][0])
+    longest = max((f[1] - f[0] for _, f in order), default=None)
+    starts = [f[0] for _, f in order]
     at, current = 0, None
     for a, b in sorted(blocks):
         if b <= a:
             continue
         while at < len(marks) and marks[at][0] <= a:
             current, at = marks[at][1], at + 1
-        cursor = a
+        cuts = [(a, current)]
         while at < len(marks) and marks[at][0] < b:
-            yield a, current, (marks[at][0] - cursor).total_seconds() / 60
-            cursor, current, at = marks[at][0], marks[at][1], at + 1
-        yield a, current, (b - cursor).total_seconds() / 60
+            current, at = marks[at][1], at + 1
+            cuts.append((marks[at - 1][0], current))
+        near = ([order[k] for k in range(bisect_left(starts, a - longest), bisect_left(starts, b))]
+                if longest is not None else [])
+        ends = [c[0] for c in cuts[1:]] + [b]
+        for (start, obj), end in zip(cuts, ends):
+            for x, y, found in _overlaid(start, end, obj, near):
+                yield a, x, y, found
 
 
-def assign(blocks: Iterable[tuple[Any, Any]], takes: Iterable[tuple[Any, Optional[int]]]) -> dict[Optional[int], float]:
+def _overlaid(start: Any, end: Any, obj: Optional[int], fixes: list[tuple[int, tuple[Any, Any, Optional[int]]]]
+              ) -> Iterator[tuple[Any, Any, Optional[int]]]:
+    """Ein Stück Zeit mit den Zuordnungen darüber – je Teil gilt die jüngste, die ihn deckt."""
+    hit = [f for f in fixes if f[1][0] < end and f[1][1] > start]
+    edges = sorted({start, end} | {t for _, f in hit for t in f[:2] if start < t < end})
+    for x, y in zip(edges, edges[1:]):
+        over = max((f for f in hit if f[1][0] <= x and f[1][1] >= y), key=lambda f: f[0], default=None)
+        yield x, y, over[1][2] if over else obj
+
+
+def spans(blocks: Iterable[tuple[Any, Any]], takes: Iterable[tuple[Any, Optional[int]]],
+          fixes: Iterable[tuple[Any, Any, Optional[int]]] = ()) -> Iterator[tuple[Any, Optional[int], float]]:
+    """Je Stück Zeit (Beginn des Blocks, Datensatz, Minuten) – ``stretches``."""
+    for a, x, y, obj in stretches(blocks, takes, fixes):
+        yield a, obj, (y - x).total_seconds() / 60
+
+
+def assign(blocks: Iterable[tuple[Any, Any]], takes: Iterable[tuple[Any, Optional[int]]],
+           fixes: Iterable[tuple[Any, Any, Optional[int]]] = ()) -> dict[Optional[int], float]:
     """►► Die Zeit je Datensatz (``spans``). So ist die Summe aller Datensätze nie mehr als gestempelt – genau gleich
     (Invariante I39). ◄◄"""
     out: dict[Optional[int], float] = {}
-    for _, obj, n in spans(blocks, takes):
+    for _, obj, n in spans(blocks, takes, fixes):
         out[obj] = out.get(obj, 0.0) + n
     return out
 
@@ -432,7 +481,7 @@ def second_problem(actor: int, doers: set[int], may: bool, skills: Iterable[str]
     """►► **Tor T3 «zweite»** (R33): die zweite Prüfung macht nie, wer den Schritt an diesem Stück erledigte (in
     irgendeinem Durchlauf), und nur, wer eine Fähigkeit des Schritts hat (Inhaber 21.12.2026) oder der Admin. ◄◄
     ``actor`` und ``doers`` sind ``user_profiles.id``; ``skills`` nennt der Satz."""
-    return _second(actor, doers, may, "gemacht hat", skills)
+    return _second(actor, doers, may, "gemacht oder mitgemacht hat", skills)
 
 
 @gates.gate("T4", error=Conflict)

@@ -32,7 +32,8 @@ from app.models import (Acceptance, Document, MailLink, Message, MoneyEvent, Mon
                         UserProfile)
 from app.schemas.communication import MessageIn
 from app.schemas.money import AcceptIn, CancelIn, LinePatch, PartIn, ServiceIn
-from app.services import communication, credits, invoices, mail_link, offers, payments, reminders, tasks, visitor
+from app.services import (communication, credits, invoices, mail_link, offers, order_next, payments, reminders, tasks,
+                          visitor)
 from app.services import money as beleg
 from tests import invariants
 from tests.factories import house, new_person
@@ -250,9 +251,9 @@ def test_an_expired_offer_is_a_task_and_can_not_be_accepted(db, staff, monkeypat
     annehmen geht nicht mehr. Gegenproben: am letzten Tag keine Aufgabe; mit Zusage keine."""
     order = _order(db, staff, before="offer")
     offer, doc = offers.release(db, staff, order.object_id, clock.today() + timedelta(days=3))
-    key = f"offer-due:{offer.voucher_id}"
+    key = f"money-next:{order.object_id}:offer"
     monkeypatch.setattr(clock, "today", lambda: offer.valid_until)
-    assert key not in {t.key for t in offers._due_tasks(db)}
+    assert key not in {t.key for t in order_next._tasks(db)}
     assert offers.state_of(db, offer) == "open"
     monkeypatch.setattr(clock, "today", lambda: offer.valid_until + timedelta(days=1))
     [task] = [t for t in tasks.collect(db) if t.key == key]
@@ -264,7 +265,7 @@ def test_an_expired_offer_is_a_task_and_can_not_be_accepted(db, staff, monkeypat
     monkeypatch.setattr(clock, "today", lambda: offer.valid_until)
     _accept(db, staff, order)
     monkeypatch.setattr(clock, "today", lambda: offer.valid_until + timedelta(days=1))
-    assert key not in {t.key for t in offers._due_tasks(db)}
+    assert key not in {t.key for t in order_next._tasks(db)}
 
 
 # ---------------------------------------------------------------------------
@@ -389,7 +390,8 @@ def test_t2_free_work_never_waits_for_a_deposit(db, staff):
     offers.release(db, staff, order.object_id, None)
     _accept(db, staff, order)
     assert offers.order_lock(db, order) is None
-    assert beleg.view(db, order.object_id, staff)["next"] == "invoice"
+    # Nichts zu verrechnen: weder Knopf noch Aufgabe – derselbe Satz wie der Zustand (``money.gratis``).
+    assert beleg.view(db, order.object_id, staff)["next"] is None
     paid = _order(db, staff, line(quantity="1", price="0", zero_reason="garantie"), line(price="10.00"),
                   before="deposit", percent=30)
     offers.release(db, staff, paid.object_id, None)

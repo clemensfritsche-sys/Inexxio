@@ -9,7 +9,7 @@ from typing import Any, Optional
 
 from sqlalchemy.orm import Session
 
-from ..core import clock, locks
+from ..core import clock, locks, reading
 from ..domain import communication as dc
 from ..domain import money
 from ..domain import withdrawal as dw
@@ -22,7 +22,11 @@ from . import money as beleg
 
 def of(db: Session, yes: Optional[Acceptance]) -> Optional[Withdrawal]:
     """Der Widerruf zu einer Zusage – oder ``None``."""
-    return db.query(Withdrawal).filter(Withdrawal.acceptance_id == yes.id).first() if yes is not None else None
+    if yes is None:
+        return None
+    rows = reading.one("voucher", "withdrawals", yes.voucher_id, lambda ids: reading.grouped(
+        db.query(Withdrawal).filter(Withdrawal.voucher_id.in_(ids)), "voucher_id")) or []
+    return next((w for w in rows if w.acceptance_id == yes.id), None)
 
 
 def _sent(db: Session, order: Order) -> Optional[date]:

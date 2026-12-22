@@ -114,7 +114,8 @@ def rent_period(db: Session, order: Order) -> Optional[tuple[date, date]]:
 def words(db: Session, order: Order) -> Optional[str]:
     """►► **Wie die Wiederholung auf der Offerte steht** – so, wie sie vereinbart wurde: die Zusage trägt die ganze
     Kette. Eine spätere Kündigung ändert die Offerte nicht. ◄◄"""
-    row = db.query(OrderLoop).filter(OrderLoop.order_id == order.id).order_by(OrderLoop.id).first()
+    row = next(iter(reading.one("order", "loops", order.id, lambda ids: reading.grouped(
+        db.query(OrderLoop).filter(OrderLoop.order_id.in_(ids)).order_by(OrderLoop.id), "order_id")) or []), None)
     if row is None:
         return None
     end = f"bis {clock.day(row.until)}" if row.until else "bis auf Widerruf"
@@ -141,10 +142,7 @@ def _start_day(db: Session, c: Chain, on: date, version: Version) -> tuple[date,
     if c.plan.rent or (not rows and tpl.start_pieces(content) == "none"):
         return on, 0, False
     floor = max((d for d in (c.plan.first, *dl.slots(c.plan, on)) if d < on), default=c.plan.first)
-    article = None
-    if tpl.start_pieces(content) == "new":
-        article = next((p.article_object_id for p in pieces.of_order(db, c.root) if p.origin == "made"), None)
-    run = dl.usual(leadtime.runs(db, template=version.thing_object_id, article=article))
+    run = leadtime.usual(db, c.root, version)
     if run is None:
         return floor, None, False
     cal, who = leadtime.calendar(db, c.root.company_object_id), leadtime.needs(rows)

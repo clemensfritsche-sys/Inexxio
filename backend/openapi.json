@@ -2675,6 +2675,54 @@
         }
       }
     },
+    "/api/v1/erp/documents/{object_id}/handed": {
+      "post": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Hand Over",
+        "description": "**«Von Hand übergeben»** – eine Offerte oder Rechnung, die ohne Mail zur Partei kam (gedruckt, per Post); danach\nist «Senden» keine Aufgabe mehr. Nur wer Papiere des Geldes stellt («Büro» oder der Admin).",
+        "operationId": "hand_over_api_v1_erp_documents__object_id__handed_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/documents/{object_id}/valid-until": {
       "post": {
         "tags": [
@@ -4903,6 +4951,82 @@
         "x-private": true
       }
     },
+    "/api/v1/erp/time/{object_id}/work": {
+      "post": {
+        "tags": [
+          "timekeeping"
+        ],
+        "summary": "Assign Work",
+        "description": "Zeit zuordnen: von, bis, Auftrag – nur die eigene, gestempelte Zeit der letzten 7 Tage; Stempel und Lohn bleiben.",
+        "operationId": "assign_work_api_v1_erp_time__object_id__work_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Month"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimeView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
     "/api/v1/erp/time/{object_id}/contracts": {
       "post": {
         "tags": [
@@ -6884,7 +7008,7 @@
           "tasks"
         ],
         "summary": "Read Tasks",
-        "description": "Meine Aufgabe und jede, die ich nehmen kann – das früheste Datum zuerst (``tasks.view``).",
+        "description": "Meine Aufgabe und jede, die ich nehmen kann – das früheste Datum zuerst (``tasks.view``) –, und «Jetzt»: meine\nAufgabe, die nächsten drei Stellen, meine laufenden Aufträge (``now``).",
         "operationId": "read_tasks_api_v1_erp_tasks_get",
         "responses": {
           "200": {
@@ -6951,6 +7075,33 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/erp/tasks/let-go": {
+      "post": {
+        "tags": [
+          "tasks"
+        ],
+        "summary": "Let Go",
+        "description": "Meine Aufgabe loslassen – die gestempelte Zeit läuft danach auf keine Aufgabe.",
+        "operationId": "let_go_api_v1_erp_tasks_let_go_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TasksOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/api/v1/erp/inquiries/held": {
@@ -10861,60 +11012,6 @@
             }
           }
         }
-      }
-    },
-    "/api/v1/erp/now": {
-      "get": {
-        "tags": [
-          "steps"
-        ],
-        "summary": "Read Now",
-        "description": "«Jetzt»: meine Aufgabe, die nächsten drei, die ich nehmen kann, meine laufenden Aufträge.",
-        "operationId": "read_now_api_v1_erp_now_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NowOut"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
-      }
-    },
-    "/api/v1/erp/tasks/let-go": {
-      "post": {
-        "tags": [
-          "steps"
-        ],
-        "summary": "Let Go",
-        "description": "Meine Aufgabe loslassen – die gestempelte Zeit läuft danach auf keine Aufgabe.",
-        "operationId": "let_go_api_v1_erp_tasks_let_go_post",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NowOut"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
       }
     },
     "/api/v1/erp/time/{object_id}/orders": {
@@ -21636,6 +21733,19 @@
                 "type": "null"
               }
             ]
+          },
+          "work": {
+            "items": {
+              "$ref": "#/components/schemas/WorkOut"
+            },
+            "type": "array",
+            "title": "Work",
+            "default": []
+          },
+          "may_assign": {
+            "type": "boolean",
+            "title": "May Assign",
+            "default": false
           }
         },
         "type": "object",
@@ -22300,6 +22410,16 @@
             "type": "boolean",
             "title": "May Lock",
             "default": false
+          },
+          "unsent_to": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "valid_until": {
             "anyOf": [
@@ -24016,6 +24136,16 @@
             "title": "May Lock",
             "default": false
           },
+          "unsent_to": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "valid_until": {
             "anyOf": [
               {
@@ -24385,6 +24515,18 @@
             ],
             "title": "Problem",
             "description": "Warum es (noch) nicht gut hinausgeht (T6, T10) – sonst leer."
+          },
+          "hold": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hold",
+            "description": "Der Befund gilt nicht mehr, und die Sperre wartet auf die zweite Person (`piece_release.waits`) – zuerst sie, dann abschliessen. Sonst leer."
           },
           "trace": {
             "anyOf": [
@@ -28482,7 +28624,19 @@
               }
             ],
             "title": "Next",
-            "description": "Der Hauptknopf: 'offer' · 'accept' · 'deposit' · 'invoice'; leer = keiner."
+            "description": "Der Hauptknopf: 'offer' · 'accept' · 'deposit' · 'invoice' · 'cancel' (die Kundschaft hat widerrufen); leer = keiner."
+          },
+          "waits": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waits",
+            "description": "Worauf die Rechnung wartet, z. B. «Die Rechnung ist ab dem 1.5.2027 dran.» – leer: sie ist dran oder die Arbeit läuft noch."
           },
           "expenses": {
             "anyOf": [
@@ -29006,6 +29160,11 @@
             "type": "string",
             "format": "date-time",
             "title": "Since"
+          },
+          "why": {
+            "type": "string",
+            "title": "Why",
+            "default": ""
           },
           "what": {
             "anyOf": [
@@ -36782,27 +36941,21 @@
             "type": "string",
             "title": "Key"
           },
-          "holder": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Holder"
+          "holders": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Holders",
+            "default": []
           },
-          "holder_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Holder Name"
+          "holder_names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Holder Names",
+            "default": []
           },
           "mine": {
             "type": "boolean",
@@ -36813,6 +36966,22 @@
             "type": "boolean",
             "title": "Offered",
             "default": false
+          },
+          "join": {
+            "type": "boolean",
+            "title": "Join",
+            "default": false
+          },
+          "join_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Join Note"
           }
         },
         "type": "object",
@@ -37397,6 +37566,11 @@
             "format": "date-time",
             "title": "Since"
           },
+          "why": {
+            "type": "string",
+            "title": "Why",
+            "default": ""
+          },
           "type": {
             "anyOf": [
               {
@@ -37434,27 +37608,21 @@
             "title": "Orphan",
             "default": false
           },
-          "holder": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Holder"
+          "holders": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Holders",
+            "default": []
           },
-          "holder_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Holder Name"
+          "holder_names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Holder Names",
+            "default": []
           }
         },
         "type": "object",
@@ -37514,6 +37682,16 @@
             },
             "type": "array",
             "title": "Visible"
+          },
+          "now": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NowOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -37521,7 +37699,7 @@
           "visible"
         ],
         "title": "TasksOut",
-        "description": "►►► **Was eine Person sieht** – ihre Aufgabe und jede, die sie nehmen kann, das früheste\nDatum zuerst; beim Admin alle (mit wem sie hat), bei allen die, die niemand kann. ◄◄◄"
+        "description": "►►► **Was eine Person sieht** – ihre Aufgabe und jede, die sie nehmen kann, was heute\nnötig ist zuerst; beim Admin alle (mit wem sie hat), bei allen die, die niemand kann. ◄◄◄"
       },
       "TemplateOut": {
         "properties": {
@@ -39288,6 +39466,107 @@
         ],
         "title": "WithdrawLinkIn",
         "description": "**Einen online geschlossenen Vertrag widerrufen** – «Widerruf bestätigen»."
+      },
+      "WorkIn": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day",
+            "description": "Der Tag, JJJJ-MM-TT – der Tag des «Kommens», höchstens 7 Tage zurück."
+          },
+          "start": {
+            "type": "string",
+            "maxLength": 5,
+            "title": "Start",
+            "description": "Von, eine Uhrzeit wie «09:10» – in der gestempelten Zeit des Tages."
+          },
+          "end": {
+            "type": "string",
+            "maxLength": 5,
+            "title": "End",
+            "description": "Bis, eine Uhrzeit wie «11:00» – in der gestempelten Zeit des Tages."
+          },
+          "order": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 999999999.0,
+                "minimum": 100000001.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order",
+            "description": "Objektnummer des Auftrags, an dem die Person war; leer = ohne Auftrag."
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "start",
+          "end"
+        ],
+        "title": "WorkIn",
+        "description": "►► **Zeit zuordnen** – eine Spanne der eigenen, gestempelten Zeit zu einem Auftrag (``task_time.assign``). ◄◄"
+      },
+      "WorkOut": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "title": "End"
+          },
+          "object_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Object Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "minutes": {
+            "type": "integer",
+            "title": "Minutes"
+          },
+          "guess": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guess"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "minutes"
+        ],
+        "title": "WorkOut",
+        "description": "Ein Stück der gestempelten Zeit und woran die Person war – ``object_id`` leer: ohne Auftrag."
       },
       "WriteOffIn": {
         "properties": {

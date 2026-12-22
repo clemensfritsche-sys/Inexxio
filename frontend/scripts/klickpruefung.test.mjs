@@ -15,7 +15,7 @@ const React = (await import('react')).default;
 const { renderToStaticMarkup } = (await import('react-dom/server')).default;
 const stubs = {
   '@tanstack/react-query': `
-    export const useQuery = ({ queryKey }) => ({ data: globalThis.answers[queryKey[0]] });
+    export const useQuery = ({ queryKey, select = (x) => x }) => { const got = globalThis.answers[queryKey[0]]; return { data: got && select(got) }; };
     export const useQueryClient = () => ({ setQueryData() {}, invalidateQueries() {} });`,
   '@/lib/api': 'export const api = {}; export class ApiError extends Error {}',
   '@/lib/queries': 'export const qk = new Proxy({}, { get: (_t, k) => () => [k] });',
@@ -137,9 +137,9 @@ test('«Jetzt» ohne Aufgabe: steht unten eine, sagt der Satz es – nie «Nicht
   const { Now } = await load('components/erp/now.tsx', { ...stubs,
     '@/components/erp/week': 'export const hasContent = () => false; export const useWeek = () => ({}); export const Week = () => null;' });
   const t = { key: 'a', object_id: 1, name: 'Rahmen', what: 'Schweissen', n: 1 };
-  globalThis.answers = { now: { mine: null, next: [t], orders: [] } };
+  globalThis.answers = { feed: { now: { mine: null, next: [t], orders: [] } } };
   assert.match(text(Now, {}), /noch keine Aufgabe genommen – tippe unten eine an/);
-  globalThis.answers = { now: { mine: null, next: [], orders: [t] } };
+  globalThis.answers = { feed: { now: { mine: null, next: [], orders: [t] } } };
   assert.match(text(Now, {}), /Nichts für dich gerade\./);
 });
 
@@ -170,7 +170,7 @@ test('Berichtigen sagt vorher, was mit der Sperre geschieht – sicherheitsrelev
     './order-uses': 'export const FactUses = () => null; export const MaterialBlock = () => null; export const UseInputs = () => null; export const UsePlans = () => null;',
     './order-dates': 'export const StepTermin = () => null; export const useOrderDates = () => [];',
     '@/components/scan/scan-provider': 'export const useScan = () => null;',
-    '@/components/erp/detail-frame': 'export const Card = null; export const TodoAt = null; export const TodoChip = null; export const useFold = null;',
+    '@/components/erp/detail-frame': 'export const Card = null; export const TakeTask = null; export const TodoAt = null; export const TodoChip = null; export const useFold = null;',
   });
   const data = (stays) => ({ steps: [{ n: 1, checks: [{ j: 0 }], units: [{ piece: 7, state: 'blocked' }] }], pieces: [{ object_id: 7, release_problem: stays }] });
   const props = { order: 1, f: { step: 1, piece: 7 }, a: { point: 0, good: false }, onDone() {} };

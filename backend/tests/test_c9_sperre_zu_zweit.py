@@ -131,3 +131,17 @@ def test_without_safety_one_person_with_a_reason_is_enough(db, staff):
     pieces.block(db, staff, a, "Kratzer")
     pieces.unblock(db, staff, a, "Poliert")
     assert _mark(db, a) == "released"
+
+
+def test_a_waiting_release_comes_before_the_finish(db, staff, welder):
+    """Wartet die Sperre nur noch auf die zweite Person, bietet der Auftrag nicht «Abschliessen: Bleibt bei uns» als das
+    Nächste an, sondern nennt die Sperre. Gegenprobe: gilt der Befund, ist der Schluss dran."""
+    order, a, _ = _blocked(db, staff)
+    todo = lambda: {t.key for t in tasks.collect(db)}  # noqa: E731
+    unit = lambda: finish.view(db, staff, order).units[0]  # noqa: E731
+    assert finish.KEY.format(order=order.object_id) in todo() and unit().hold is None
+    _correct(db, staff, order)
+    assert finish.KEY.format(order=order.object_id) not in todo() and KEY.format(a.object_id) in todo()
+    assert "Vertippt" in unit().hold and "zweite Person" in unit().hold
+    pieces.unblock(db, welder, a, "Nachgemessen")
+    assert unit().hold is None

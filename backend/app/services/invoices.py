@@ -37,7 +37,7 @@ from typing import Any, Callable, Optional, Sequence
 
 from sqlalchemy.orm import Session
 
-from ..core import clock
+from ..core import clock, reading
 from ..domain import currency as cur
 from ..domain import gates, incoterms, money, policy, vat_place
 from ..domain import voucher as vo
@@ -45,7 +45,7 @@ from ..domain import template as tpl
 from ..domain.errors import Conflict, Invalid
 from ..models import Document, MoneyEvent, MoneyLine, Order, UserProfile, Voucher
 from ..schemas.money import ServiceIn
-from . import a4, address, documents, fx, journal, log, objects, periods, qrbill, sending, sites, tasks
+from . import a4, address, documents, fx, journal, log, objects, periods, qrbill, sending, sites
 from . import money as beleg
 
 #: Was auf dem Papier statt der Nummer steht, solange es eine Vorschau ist.
@@ -628,7 +628,6 @@ def _issue(db: Session, actor: Optional[UserProfile], order: Order, voucher: Vou
     if credits is not None:
         payload["credits"] = credits.id
     log.event(db, f"money.{kind}", order.object_id, payload)
-    tasks.settle(db, order.object_id)
     return event, doc
 
 
@@ -640,8 +639,9 @@ def part_of(kind: str, number: str) -> Optional[str]:
 
 def issued_out(db: Session, event: MoneyEvent) -> dict[str, Any]:
     """Eine gestellte Rechnung, wie der Abschnitt sie zeigt – aus dem Geldereignis."""
-    doc = db.get(Document, event.document_id) if event.document_id else None
-    rows = db.query(MoneyLine).filter(MoneyLine.money_event_id == event.id).all()
+    doc = reading.one("document", "row", event.document_id, lambda ids: {
+        d.id: d for d in db.query(Document).filter(Document.id.in_(ids))}) if event.document_id else None
+    rows = beleg.event_lines(db, [event.id])[event.id]
     gross = sum((ln.net + ln.tax for ln in rows), Decimal(0))
     word = (doc.art if doc is not None and event.kind == money.INVOICE
             else money.EVENT_WORDS.get(event.kind, "Rechnung"))

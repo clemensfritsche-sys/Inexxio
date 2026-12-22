@@ -70,8 +70,10 @@ Rechnung** (Satz am Feld). Änderbar bis zur Zusage, danach eingefroren. Sie ste
   `rejected` · `accepted`). Von aussen wird daraus eine **offene Nachricht an uns** (Betreff «Offerte <Nr>», im
   Postfach der Gesellschaft, = Aufgabe), von Hand eine Notiz; Ereignis `money.rejected`. Der Auftrag bleibt –
   nie still storniert; eine neue Offerte ist möglich.
-- **Aufgabe «Schlussrechnung stellen»** (`final-due:<Beleg>`): «Fertig bis» vorbei, Zusage oder
-  Anzahlungsrechnung da, keine Schlussrechnung → am Auftrag, Teil «Geld», Büro, Datum = Tag nach «Fertig bis».
+- **Aufgabe am Geld** (`money-next:<Auftrag>:<offer|deposit|invoice>`, Runde A 22.12.2026, `services/order_next`):
+  dieselbe Stufe wie der Hauptknopf (`offers.stage`) – Offerte stellen oder nachfassen, Anzahlungsrechnung stellen,
+  Rechnung stellen (Arbeit fertig und abgeschlossen; ohne Arbeit nach «Fertig bis», sonst sofort) → Teil «Geld», Büro.
+  Ersetzt `offer-due` und `final-due`.
 
 ## Zusage
 

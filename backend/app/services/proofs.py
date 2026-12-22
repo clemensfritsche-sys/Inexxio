@@ -22,7 +22,7 @@ from typing import Any, Iterable, Optional
 
 from sqlalchemy.orm import Session
 
-from ..core import clock
+from ..core import clock, reading
 from ..domain import competences as comp
 from ..domain import policy
 from ..domain.errors import Conflict, Invalid, NotFound
@@ -116,7 +116,8 @@ def valid_skills(person: UserProfile, rules: dict[str, str], proofs: list[Proof]
 
 
 def _firm(db: Session, order: Order) -> Optional[CompanySettings]:
-    return sites.by_object_id(db, order.company_object_id)
+    nr = order.company_object_id
+    return reading.cached(("firm", nr), lambda: sites.by_object_id(db, nr))
 
 
 def unfit(db: Session, order: Order, skills: tuple[str, ...], staff: list[UserProfile]) -> tuple[int, ...]:
@@ -126,7 +127,9 @@ def unfit(db: Session, order: Order, skills: tuple[str, ...], staff: list[UserPr
     if not rules or not any(s in rules for s in skills):
         return ()
     today = clock.today()
-    proofs = proofs_of(db, [p.object_id for p in staff], rules.values())
+    arts = tuple(sorted(set(rules.values())))
+    ids = tuple(p.object_id for p in staff)
+    proofs = reading.cached(("proofs", ids, arts), lambda: proofs_of(db, ids, arts))
     return tuple(p.object_id for p in staff
                  if set(p.competences or []) & set(skills)
                  and not valid_skills(p, rules, proofs[p.object_id], today) & set(skills))
@@ -157,7 +160,10 @@ def findings(db: Session, order: Order, got: Any) -> list[Finding]:
     live = {f.id: f for f in got.facts if f.id in {x.id for x in ds.live(svc._as_facts(got.facts))}}
     acts: list[tuple[int, int, Any]] = [(f.id, f.created_by, f.created_at) for f in live.values() if f.kind == ds.DONE]
     acts += [(a.fact_id, a.created_by, a.created_at) for a in got.answers if a.fact_id in live]
-    people = {p.id: p for p in db.query(UserProfile).filter(UserProfile.id.in_({b for _, b, _ in acts if b}))}
+    by = {b for _, b, _ in acts if b}
+    reading.expect("user", by)
+    people = {i: p for i in by if (p := reading.one("user", "row", i, lambda ids: {
+        u.id: u for u in db.query(UserProfile).filter(UserProfile.id.in_(ids))}))}
     proofs = proofs_of(db, [p.object_id for p in people.values()], every.values())
     out: list[Finding] = []
     for fact_id, by, at in acts:

@@ -10,9 +10,9 @@ from ..core import clock
 from ..core.auth import require_employee
 from ..core.database import DB
 from ..models import UserProfile
-from ..schemas.step import (BillIn, CheckIn, CorrectIn, DecideIn, DoneIn, DropIn, IncludeIn, NowOut, OrderHoursOut,
+from ..schemas.step import (BillIn, CheckIn, CorrectIn, DecideIn, DoneIn, DropIn, IncludeIn, OrderHoursOut,
                             OtherIn, SkipIn, StepsOut, UndoIn, UseBillIn, WithdrawIn)
-from ..services import checking, now, uses, orders, people, record_labels, steps, task_time, tasks, time_book
+from ..services import checking, uses, orders, people, record_labels, steps, task_time, time_book
 from ..domain.errors import Invalid, NotFound
 
 router = APIRouter(prefix="/api/v1/erp", tags=["steps"])
@@ -137,19 +137,6 @@ def order_version(object_id: int, body: DecideIn, db: Session = DB, actor: UserP
     order = orders.get(db, object_id)
     checking.decide(db, actor, order, body.adopt, body.reason)
     return steps.view(db, actor, order)
-
-
-@router.get("/now", response_model=NowOut)
-def read_now(db: Session = DB, actor: UserProfile = Depends(require_employee)):
-    """«Jetzt»: meine Aufgabe, die nächsten drei, die ich nehmen kann, meine laufenden Aufträge."""
-    return now.view(db, actor)
-
-
-@router.post("/tasks/let-go", response_model=NowOut)
-def let_go(db: Session = DB, actor: UserProfile = Depends(require_employee)):
-    """Meine Aufgabe loslassen – die gestempelte Zeit läuft danach auf keine Aufgabe."""
-    tasks.let_go(db, actor)
-    return now.view(db, actor)
 
 
 @router.get("/time/{object_id}/orders", response_model=list[OrderHoursOut])

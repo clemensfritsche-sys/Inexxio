@@ -5,6 +5,8 @@ from typing import Optional
 
 from pydantic import BaseModel
 
+from .step import NowOut
+
 
 class TaskMark(BaseModel):
     """►► **Eine Aufgabe, wie man sie sieht** – kein Satz: was zu tun ist, zeigt die Stelle. ◄◄"""
@@ -15,6 +17,8 @@ class TaskMark(BaseModel):
     part: str
     #: Ihr Datum (Arztpraxis-Modell): seit wann zu tun, am Auftrag sein Datum.
     since: datetime
+    #: Warum sie an diesem Platz steht – ein Satz für den Hover («Fertig bis morgen»; ``domain/task_order``).
+    why: str = ""
     #: Die Art des Datensatzes (``objects.TYPES``) – für das Symbol in der Liste.
     type: Optional[str] = None
     #: Der Name des Datensatzes (``record_labels``; den Typ sagt das Symbol).
@@ -25,14 +29,16 @@ class TaskMark(BaseModel):
     offered: bool = False
     #: Niemand im Personal kann sie (Recht und Kompetenz) – das «!» für alle.
     orphan: bool = False
-    #: Wer sie hat (Objektnummer) – nur für den Admin.
-    holder: Optional[int] = None
-    #: Sein Name – nur für den Admin.
-    holder_name: Optional[str] = None
+    #: Wer sie hat (Objektnummern; an einem Schritt auch mehrere) – nur für den Admin.
+    holders: list[int] = []
+    #: Ihre Namen – nur für den Admin.
+    holder_names: list[str] = []
 
 
 class TasksOut(BaseModel):
-    """►►► **Was eine Person sieht** – ihre Aufgabe und jede, die sie nehmen kann, das früheste
-    Datum zuerst; beim Admin alle (mit wem sie hat), bei allen die, die niemand kann. ◄◄◄"""
+    """►►► **Was eine Person sieht** – ihre Aufgabe und jede, die sie nehmen kann, was heute
+    nötig ist zuerst; beim Admin alle (mit wem sie hat), bei allen die, die niemand kann. ◄◄◄"""
     mine: Optional[TaskMark] = None
     visible: list[TaskMark]
+    #: «Jetzt» (E10a) – aus derselben Rechnung, darum in derselben Antwort (nie eine zweite Anfrage).
+    now: Optional[NowOut] = None

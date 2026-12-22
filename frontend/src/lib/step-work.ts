@@ -52,6 +52,14 @@ export function stepState(step: Pick<OrderStep, 'units'>): string {
   return [...count].map(([word, n]) => `${n} ${word.replace(/^ist /, '')}`).join(', ');
 }
 
+/** Wer an einem Schritt dran ist – ein Satz («Du bist dran, mit Lea Kern.»). */
+export function crewText(task: Pick<NonNullable<OrderStep['task']>, 'mine' | 'holder_names'>): string {
+  const names = task.holder_names;
+  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} und ${names[names.length - 1]}` : names[0];
+  if (task.mine) return list ? `Du bist dran, mit ${list}.` : 'Du bist dran.';
+  return list ? `${list} ${names.length > 1 ? 'sind' : 'ist'} dran.` : 'Noch niemand hat ihn genommen.';
+}
+
 /** Ist an diesem Schritt jetzt etwas zu tun? Dann steht er offen, sonst als Zeile. Was nur vor einer Prüfung ginge
  *  (R34, `early`), ist nicht dran: es bleibt möglich, drängt sich aber nicht auf. */
 export function stepActive(step: Pick<OrderStep, 'units'>): boolean {

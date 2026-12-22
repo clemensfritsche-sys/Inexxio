@@ -16,15 +16,15 @@ from typing import Any, Callable, Optional
 
 from sqlalchemy.orm import Session
 
-from ..core import locks
+from ..core import locks, reading
 from ..domain import policy, template
 from ..models import UserProfile, Version
 
 
 def of(db: Session, thing_object_id: int) -> list[Version]:
     """Die Fassungen eines Dings, die erste zuerst."""
-    return (db.query(Version).filter(Version.thing_object_id == thing_object_id)
-            .order_by(Version.n).all())
+    return list(reading.one("thing", "versions", thing_object_id, lambda ids: reading.grouped(
+        db.query(Version).filter(Version.thing_object_id.in_(ids)).order_by(Version.n), "thing_object_id")) or [])
 
 
 def latest(db: Session, thing_object_id: int) -> Optional[Version]:

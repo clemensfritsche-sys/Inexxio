@@ -5,7 +5,7 @@ die Wörter stehen in ``domain/order_states``."""
 from __future__ import annotations
 
 from decimal import Decimal
-from typing import Iterable, Optional
+from typing import Any, Iterable, Optional
 
 from sqlalchemy.orm import Session
 
@@ -38,7 +38,8 @@ def of(db: Session, orders: Iterable[Order]) -> dict[int, Optional[str]]:
         v, got = mine[o.id], loaded[o.id]
         billed = v is not None and v.id in final
         if not got.steps and got.prog.units == [None]:
-            done = billed
+            # Weder Arbeit noch Rechnung: es gibt nichts, worauf er wartete.
+            done = billed or (tpl.billing(_content(got)) == tpl.NONE and not finish.applies(finish.content_of(got)))
         else:
             # Beginnt er mit Stücken und steckt noch keines darin, hat er nicht begonnen – «alle fertig» wäre leer wahr.
             done = bool(got.prog.units) and got.prog.finished and ended[o.id]
@@ -53,10 +54,8 @@ def _to_bill(db: Session, got: steps.Loaded, voucher: Optional[Voucher]) -> bool
     """Fehlt die Schlussrechnung? Nicht bei «Keine Rechnung» – und nicht, wenn alles gratis war (Positionen mit
     Total 0, ohne Ausfuhr: die Proforma bleibt nötig). Ohne eine Position ist noch nichts erfasst – dann ja."""
     from . import money as beleg
-    content = dict(got.version.content or {}) if got.version is not None else {}
-    if tpl.billing(content) == tpl.NONE:
-        return False
-    rows = beleg.lines_of(db, voucher)
-    if not rows or any(r.tax_code == vo.EXPORT_VAT for r in rows):
-        return True
-    return not beleg.free(db, voucher)
+    return tpl.billing(_content(got)) != tpl.NONE and not beleg.gratis(db, voucher)
+
+
+def _content(got: steps.Loaded) -> dict[str, Any]:
+    return dict(got.version.content or {}) if got.version is not None else {}

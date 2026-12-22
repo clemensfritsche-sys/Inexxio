@@ -1062,6 +1062,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/documents/{object_id}/handed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hand Over
+         * @description **«Von Hand übergeben»** – eine Offerte oder Rechnung, die ohne Mail zur Partei kam (gedruckt, per Post); danach
+         *     ist «Senden» keine Aufgabe mehr. Nur wer Papiere des Geldes stellt («Büro» oder der Admin).
+         */
+        post: operations["hand_over_api_v1_erp_documents__object_id__handed_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/documents/{object_id}/valid-until": {
         parameters: {
             query?: never;
@@ -1875,6 +1896,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/time/{object_id}/work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assign Work
+         * @description Zeit zuordnen: von, bis, Auftrag – nur die eigene, gestempelte Zeit der letzten 7 Tage; Stempel und Lohn bleiben.
+         */
+        post: operations["assign_work_api_v1_erp_time__object_id__work_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/time/{object_id}/contracts": {
         parameters: {
             query?: never;
@@ -2496,7 +2537,8 @@ export interface paths {
         };
         /**
          * Read Tasks
-         * @description Meine Aufgabe und jede, die ich nehmen kann – das früheste Datum zuerst (``tasks.view``).
+         * @description Meine Aufgabe und jede, die ich nehmen kann – das früheste Datum zuerst (``tasks.view``) –, und «Jetzt»: meine
+         *     Aufgabe, die nächsten drei Stellen, meine laufenden Aufträge (``now``).
          */
         get: operations["read_tasks_api_v1_erp_tasks_get"];
         put?: never;
@@ -2521,6 +2563,26 @@ export interface paths {
          * @description Eine Aufgabe nehmen – sie ersetzt meine bisherige; hat sie schon jemand, 409.
          */
         post: operations["take_task_api_v1_erp_tasks__key__take_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/tasks/let-go": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Let Go
+         * @description Meine Aufgabe loslassen – die gestempelte Zeit läuft danach auf keine Aufgabe.
+         */
+        post: operations["let_go_api_v1_erp_tasks_let_go_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3892,46 +3954,6 @@ export interface paths {
          *     Grund).
          */
         post: operations["order_version_api_v1_erp_orders__object_id__version_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/erp/now": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read Now
-         * @description «Jetzt»: meine Aufgabe, die nächsten drei, die ich nehmen kann, meine laufenden Aufträge.
-         */
-        get: operations["read_now_api_v1_erp_now_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/erp/tasks/let-go": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Let Go
-         * @description Meine Aufgabe loslassen – die gestempelte Zeit läuft danach auf keine Aufgabe.
-         */
-        post: operations["let_go_api_v1_erp_tasks_let_go_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8201,6 +8223,16 @@ export interface components {
              */
             stamps: components["schemas"]["StampOut"][];
             absence?: components["schemas"]["AbsenceOut"] | null;
+            /**
+             * Work
+             * @default []
+             */
+            work: components["schemas"]["WorkOut"][];
+            /**
+             * May Assign
+             * @default false
+             */
+            may_assign: boolean;
         };
         /**
          * DeadlineOut
@@ -8473,6 +8505,7 @@ export interface components {
              * @default false
              */
             may_lock: boolean;
+            unsent_to?: components["schemas"]["NamedRef"] | null;
             /** Valid Until */
             valid_until?: string | null;
         };
@@ -9204,6 +9237,7 @@ export interface components {
              * @default false
              */
             may_lock: boolean;
+            unsent_to?: components["schemas"]["NamedRef"] | null;
             /** Valid Until */
             valid_until?: string | null;
             /**
@@ -9409,6 +9443,11 @@ export interface components {
              * @description Warum es (noch) nicht gut hinausgeht (T6, T10) – sonst leer.
              */
             problem?: string | null;
+            /**
+             * Hold
+             * @description Der Befund gilt nicht mehr, und die Sperre wartet auf die zweite Person (`piece_release.waits`) – zuerst sie, dann abschliessen. Sonst leer.
+             */
+            hold?: string | null;
             /**
              * Trace
              * @description Die Rückverfolgung (`single` · `lot`): ohne Scan mit Grund.
@@ -11496,9 +11535,14 @@ export interface components {
             billable: string;
             /**
              * Next
-             * @description Der Hauptknopf: 'offer' · 'accept' · 'deposit' · 'invoice'; leer = keiner.
+             * @description Der Hauptknopf: 'offer' · 'accept' · 'deposit' · 'invoice' · 'cancel' (die Kundschaft hat widerrufen); leer = keiner.
              */
             next?: string | null;
+            /**
+             * Waits
+             * @description Worauf die Rechnung wartet, z. B. «Die Rechnung ist ab dem 1.5.2027 dran.» – leer: sie ist dran oder die Arbeit läuft noch.
+             */
+            waits?: string | null;
             /** @description E6-1: der Teil «Ausgaben» – je Lieferant der Saldo, Lieferantenrechnungen, die auf das Buchen warten. */
             expenses?: components["schemas"]["ExpensesOut"] | null;
         };
@@ -11768,6 +11812,11 @@ export interface components {
              * Format: date-time
              */
             since: string;
+            /**
+             * Why
+             * @default
+             */
+            why: string;
             /** What */
             what?: string | null;
             /** Count */
@@ -15192,10 +15241,16 @@ export interface components {
         StepTaskOut: {
             /** Key */
             key: string;
-            /** Holder */
-            holder?: number | null;
-            /** Holder Name */
-            holder_name?: string | null;
+            /**
+             * Holders
+             * @default []
+             */
+            holders: number[];
+            /**
+             * Holder Names
+             * @default []
+             */
+            holder_names: string[];
             /**
              * Mine
              * @default false
@@ -15206,6 +15261,13 @@ export interface components {
              * @default false
              */
             offered: boolean;
+            /**
+             * Join
+             * @default false
+             */
+            join: boolean;
+            /** Join Note */
+            join_note?: string | null;
         };
         /**
          * StepsOut
@@ -15507,6 +15569,11 @@ export interface components {
              * Format: date-time
              */
             since: string;
+            /**
+             * Why
+             * @default
+             */
+            why: string;
             /** Type */
             type?: string | null;
             /** Name */
@@ -15526,10 +15593,16 @@ export interface components {
              * @default false
              */
             orphan: boolean;
-            /** Holder */
-            holder?: number | null;
-            /** Holder Name */
-            holder_name?: string | null;
+            /**
+             * Holders
+             * @default []
+             */
+            holders: number[];
+            /**
+             * Holder Names
+             * @default []
+             */
+            holder_names: string[];
         };
         /** TaskOut */
         TaskOut: {
@@ -15547,13 +15620,14 @@ export interface components {
         };
         /**
          * TasksOut
-         * @description ►►► **Was eine Person sieht** – ihre Aufgabe und jede, die sie nehmen kann, das früheste
-         *     Datum zuerst; beim Admin alle (mit wem sie hat), bei allen die, die niemand kann. ◄◄◄
+         * @description ►►► **Was eine Person sieht** – ihre Aufgabe und jede, die sie nehmen kann, was heute
+         *     nötig ist zuerst; beim Admin alle (mit wem sie hat), bei allen die, die niemand kann. ◄◄◄
          */
         TasksOut: {
             mine?: components["schemas"]["TaskMark"] | null;
             /** Visible */
             visible: components["schemas"]["TaskMark"][];
+            now?: components["schemas"]["NowOut"] | null;
         };
         /**
          * TemplateOut
@@ -16424,6 +16498,51 @@ export interface components {
              * @description Die Sprache der Seite – die der Erklärung und der Bestätigung; leer = Deutsch.
              */
             lang?: ("de" | "fr" | "en" | "it") | null;
+        };
+        /**
+         * WorkIn
+         * @description ►► **Zeit zuordnen** – eine Spanne der eigenen, gestempelten Zeit zu einem Auftrag (``task_time.assign``). ◄◄
+         */
+        WorkIn: {
+            /**
+             * Day
+             * Format: date
+             * @description Der Tag, JJJJ-MM-TT – der Tag des «Kommens», höchstens 7 Tage zurück.
+             */
+            day: string;
+            /**
+             * Start
+             * @description Von, eine Uhrzeit wie «09:10» – in der gestempelten Zeit des Tages.
+             */
+            start: string;
+            /**
+             * End
+             * @description Bis, eine Uhrzeit wie «11:00» – in der gestempelten Zeit des Tages.
+             */
+            end: string;
+            /**
+             * Order
+             * @description Objektnummer des Auftrags, an dem die Person war; leer = ohne Auftrag.
+             */
+            order?: number | null;
+        };
+        /**
+         * WorkOut
+         * @description Ein Stück der gestempelten Zeit und woran die Person war – ``object_id`` leer: ohne Auftrag.
+         */
+        WorkOut: {
+            /** Start */
+            start: string;
+            /** End */
+            end: string;
+            /** Object Id */
+            object_id?: number | null;
+            /** Name */
+            name?: string | null;
+            /** Minutes */
+            minutes: number;
+            /** Guess */
+            guess?: number | null;
         };
         /**
          * WriteOffIn
@@ -18508,6 +18627,37 @@ export interface operations {
             };
         };
     };
+    hand_over_api_v1_erp_documents__object_id__handed_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     set_valid_until_api_v1_erp_documents__object_id__valid_until_post: {
         parameters: {
             query?: never;
@@ -19806,6 +19956,43 @@ export interface operations {
             };
         };
     };
+    assign_work_api_v1_erp_time__object_id__work_post: {
+        parameters: {
+            query?: {
+                month?: string | null;
+            };
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     add_contract_api_v1_erp_time__object_id__contracts_post: {
         parameters: {
             query?: {
@@ -20947,6 +21134,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    let_go_api_v1_erp_tasks_let_go_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TasksOut"];
                 };
             };
         };
@@ -23290,46 +23497,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    read_now_api_v1_erp_now_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NowOut"];
-                };
-            };
-        };
-    };
-    let_go_api_v1_erp_tasks_let_go_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NowOut"];
                 };
             };
         };

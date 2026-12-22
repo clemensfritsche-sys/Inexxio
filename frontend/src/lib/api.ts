@@ -569,7 +569,7 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/messages/preview', { body });
   }
 
-  /** Meine Aufgabe und jede, die ich nehmen kann – die Liste im Feed und die roten Zeichen. */
+  /** Meine Aufgabe und jede, die ich nehmen kann – die Liste im Feed, die roten Zeichen und «Jetzt» (`now`). */
   tasks() {
     return this.call('get', '/api/v1/erp/tasks');
   }
@@ -754,6 +754,12 @@ class ApiClient {
   timeSwipe(person: number, direction: 'in' | 'out', key: string, month?: string) {
     return this.call('post', '/api/v1/erp/time/{object_id}/swipe',
       { path: { object_id: person }, query: { month: month || undefined }, body: { direction, key } });
+  }
+
+  /** Zeit einem Auftrag zuordnen (`task_time.assign`) – nur die eigene, gestempelte, 7 Tage. */
+  assignWork(person: number, body: In<'post', '/api/v1/erp/time/{object_id}/work'>, month?: string) {
+    return this.call('post', '/api/v1/erp/time/{object_id}/work',
+      { path: { object_id: person }, query: { month: month || undefined }, body });
   }
 
   timeEntry(person: number, body: In<'post', '/api/v1/erp/time/{object_id}/entries'>, month?: string) {
@@ -1390,6 +1396,11 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/pieces/{object_id}/split', { path: { object_id: objectId }, body: { quantity } });
   }
 
+  /** Eine Offerte oder Rechnung kam ohne Mail zur Partei – gedruckt oder per Post. */
+  handOver(objectId: number) {
+    return this.call('post', '/api/v1/erp/documents/{object_id}/handed', { path: { object_id: objectId } });
+  }
+
   /** «Gültig bis» eines Dokuments (ein Nachweis, R47). */
   setValidUntil(objectId: number, validUntil: string | null) {
     return this.call('post', '/api/v1/erp/documents/{object_id}/valid-until',
@@ -1455,11 +1466,6 @@ class ApiClient {
   /** **Fassung einer Vorlage bestätigen** als zweite Person (T9) – nie, wer freigab. */
   confirmTemplateVersion(objectId: number, n: number) {
     return this.call('post', '/api/v1/erp/templates/{object_id}/versions/{n}/confirm', { path: { object_id: objectId, n } });
-  }
-
-  /** «Jetzt» – meine Aufgabe, die nächsten drei, meine laufenden Aufträge. */
-  now(req?: Req) {
-    return this.call('get', '/api/v1/erp/now', {}, req);
   }
 
   /** Meine Aufgabe loslassen – die Zeit läuft danach auf keine Aufgabe. */

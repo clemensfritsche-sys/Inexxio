@@ -9,8 +9,7 @@ ich, an der eigenen Gesellschaft der Admin.
 **Eine Liste, kein Zuteilen** (Inhaber 06.12.2026, ``view``): jede Person sieht jede Aufgabe, die
 sie darf und kann, das früheste Datum zuerst (das Arztpraxis-Modell, §5). **Wer eine nimmt, hat
 sie** (``take``): eine Person hat höchstens eine, eine Aufgabe höchstens eine Person
-(``task_focus``, zwei eindeutige Schlüssel); eine erledigte zählt nicht mehr (``_holders``: beim Lesen
-ausgeblendet, freigegeben beim nächsten Nehmen).
+(``task_focus``, zwei eindeutige Schlüssel); eine erledigte zählt nicht mehr (``_holders``) und endet mit dem Speichern, das sie erledigte (``settle``).
 
 Gespeichert wird nur ``task_focus`` (wer woran ist) und ``user_profiles.competences`` (wer was
 kann); das Log schreibt die Datenbank selbst.
@@ -23,13 +22,14 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Callable, Iterable, Optional
 
-from sqlalchemy import any_, func
+from sqlalchemy import any_, event, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from ..core import clock, locks
+from ..core import clock, locks, report
+from ..core.database import SessionLocal
 from ..domain import competences as comp
-from ..domain import policy
+from ..domain import policy, task_order
 from ..domain.errors import Conflict, Forbidden, Invalid, NotFound
 from ..models import CompanySettings, ObjectRef, TaskFocus, TimeContract, UserProfile
 from ..schemas.tasks import TaskMark, TasksOut
@@ -57,6 +57,14 @@ class Task:
     not_for: tuple[int, ...] = ()
     #: Die zweite Person (T3, T8, T9, Nachweis): der Admin kann es auch ohne die Fähigkeit – wie am Schritt selbst.
     second: bool = False
+    #: Was der Auftrag über die Zeit sagt (Termin, «Fertig bis») – nur für die Reihenfolge (``domain/task_order``).
+    timing: Optional[task_order.Timing] = None
+
+    @property
+    def shared(self) -> bool:
+        """►► **Mitmachen** (Inhaber 22.12.2026): am Schritt eines Auftrags dürfen mehrere zugleich sein. ◄◄ Jede andere
+        Aufgabe hat eine Person (dieselbe Grenze zieht der eindeutige Index an ``task_focus``)."""
+        return self.key.startswith("step:")
 
 
 def start_of(d: date) -> datetime:
@@ -78,6 +86,15 @@ Source = Callable[[Session, list[UserProfile], datetime], list[Task]]
 #: der bleibenden Teile stehen unten in dieser Datei; der Neubau meldet seine ebenso an. So kommt
 #: und geht ein Teil, ohne dass diese Datei es merkt (Bauplan E0/E1). Reihenfolge = Anmeldung; ein Schlüssel zählt einmal (der erste).
 SOURCES: list[Source] = []
+
+#: Welche Arten (``kind_of``) eine Quelle schon lieferte – gemerkt beim Rechnen, damit ``settle`` zuerst nur die
+#: Quellen der genommenen Aufgaben fragt. Fehlt eine Art, fragt er alle: nur eine Abkürzung, nie eine Aussage.
+KINDS: dict[Source, set[str]] = {}
+
+
+def kind_of(key: str) -> str:
+    """Die Art einer Aufgabe – der Schlüssel bis zum ersten «:»."""
+    return key.split(":", 1)[0]
 
 
 def source(fn: Source) -> Source:
@@ -304,7 +321,11 @@ def collect(db: Session, staff: Optional[list[UserProfile]] = None) -> list[Task
     staff = staff_of(db) if staff is None else staff
     now = clock.utcnow()
     with reading.once():
-        found = [t for fn in SOURCES for t in fn(db, staff, now)]
+        found = []
+        for fn in SOURCES:
+            got = fn(db, staff, now)
+            KINDS.setdefault(fn, set()).update(kind_of(t.key) for t in got)
+            found += got
     unique: dict[str, Task] = {}
     for t in found:
         unique.setdefault(t.key, t)
@@ -340,65 +361,117 @@ def may(person: UserProfile, task: Task) -> bool:
     return comp.able(person.competences, task.competence, admin=task.second and policy.is_admin(person))
 
 
-def _order(tasks: Iterable[Task]) -> list[Task]:
-    """Das Arztpraxis-Modell: das früheste Datum zuerst (gleich alt: nach Schlüssel)."""
-    return sorted(tasks, key=lambda t: (t.since, t.key))
+def place_of(task: Task, me: Optional[int]) -> task_order.Place:
+    """Der Platz einer Aufgabe für diese Person, mit dem Satz dazu (``domain/task_order``)."""
+    return task_order.place(task.timing, clock.local_day(task.since), me, clock.today(), second=task.second)
+
+
+def _order(tasks: Iterable[Task], me: Optional[int]) -> list[tuple[Task, task_order.Place]]:
+    """►► **Heute nötig zuerst** – die EINE Reihenfolge für Feed und «Jetzt» (gleich: das ältere, dann der Schlüssel). ◄◄"""
+    placed = [(t, place_of(t, me)) for t in tasks]
+    return sorted(placed, key=lambda x: (x[1].group, x[1].day, x[0].since, x[0].key))
 
 
 # ─── Wer woran ist ─────────────────────────────────────────────────────────────────────
 
-def _holders(db: Session, by_key: dict[str, Task], staff: list[UserProfile], *,
-             free: bool = False) -> dict[str, int]:
-    """►► **Wer welche Aufgabe hat** – was sich selbst erledigt hat, zählt nicht: die Aufgabe
-    gibt es nicht mehr (erledigt), oder die Person darf oder kann sie nicht mehr. Beim Lesen
-    (``view``) wird das nur ausgeblendet; freigegeben (geschrieben) wird es nur mit ``free``, in
-    ``take`` unter ``locks.TASKS`` (der Aufrufer hält sie). ◄◄"""
+def _holders(db: Session, by_key: dict[str, Task], staff: list[UserProfile]) -> dict[str, list[int]]:
+    """►► **Wer welche Aufgabe hat** (wer zuerst kam, zuerst) – was sich selbst erledigt hat, zählt nicht: die Aufgabe
+    gibt es nicht mehr (erledigt), oder die Person darf oder kann sie nicht mehr. An einem Schritt zählt, wer
+    mitmacht, auch ohne die Fähigkeit – und bleibt dabei, wenn die Fachperson geht. Hier nur
+    ausgeblendet; freigegeben wird es in ``settle``. ◄◄"""
     people = {p.object_id: p for p in staff}
-    out: dict[str, int] = {}
-    for row in db.query(TaskFocus).filter(TaskFocus.task_key.isnot(None)).all():
+    out: dict[str, list[int]] = {}
+    for row in (db.query(TaskFocus).filter(TaskFocus.task_key.isnot(None))
+                .order_by(TaskFocus.since, TaskFocus.person_object_id)):
         task, person = by_key.get(row.task_key), people.get(row.person_object_id)
-        if task is None or person is None or not may(person, task):
-            if free:
-                row.task_key, row.since = None, clock.utcnow()
+        if task is None or person is None or not (may(person, task) or (task.shared and policy.may(person, task.rule))):
             continue
-        out[row.task_key] = row.person_object_id
-    if free:
-        db.flush()
+        out.setdefault(row.task_key, []).append(row.person_object_id)
     return out
 
 
+def in_charge(db: Session, task: Task, holders: Iterable[int], people: dict[int, UserProfile]) -> list[int]:
+    """►► **Wer die Aufgabe trägt** – wer sie hat und kann. ◄◄ An einem Schritt nicht, wer heute abwesend ist (Ferien,
+    krank): sonst sähe die Aufgabe niemand mehr. Trägt sie niemand, ist sie frei; wer nur hilft, trägt nicht."""
+    able = [h for h in holders if h in people and may(people[h], task)]
+    return [h for h in able if not _away(db, people[h])] if task.shared else able
+
+
+def _away(db: Session, person: UserProfile) -> bool:
+    """Heute den ganzen Tag abwesend – aus der Zeiterfassung (``time_book.absence_on``)."""
+    from . import time_book
+    found = time_book.absence_on(time_book.load(db, person), clock.today())
+    return found is not None and found.minutes is None
+
+
+def stand(db: Session, actor: UserProfile, task: Task, holders: list[int],
+          people: dict[int, UserProfile]) -> tuple[bool, bool]:
+    """►► **«Nehmen» oder «Mitmachen»** – (frei und ich kann sie, jemand trägt sie und ich darf dazu). ◄◄ Mitmachen darf
+    jedes Personal, auch ohne die Fähigkeit (der Lehrling) – allein nehmen nicht."""
+    if actor.object_id in holders:
+        return False, False
+    if not holders:
+        return may(actor, task), False
+    carried = bool(in_charge(db, task, holders, people))
+    return (not carried and may(actor, task),
+            carried and task.shared and policy.may(actor, task.rule))
+
+
 def take(db: Session, actor: UserProfile, key: str) -> None:
-    """►►► **Nehmen** – wer eine Aufgabe nimmt, hat sie. ◄◄◄ Eine Person hat höchstens eine:
-    eine neue ersetzt die bisherige. Eine Aufgabe hat höchstens eine Person – wer sie schon hat,
-    behält sie (409). Unter ``locks.TASKS``; der eindeutige Schlüssel an ``task_focus.task_key``
+    """►►► **Nehmen** – wer eine Aufgabe nimmt, hat sie. ◄◄◄ Eine Person hat höchstens eine: eine neue ersetzt die
+    bisherige. Eine Aufgabe hat höchstens eine Person – wer sie schon hat, behält sie (409); nur am Schritt eines
+    Auftrags macht man mit (``stand``). Unter ``locks.TASKS``; der eindeutige Schlüssel an ``task_focus.task_key``
     macht eine Doppelvergabe auch ohne die Sperre unmöglich."""
     locks.xact(db, locks.TASKS)
+    settle(db)
     staff = staff_of(db)
     by_key = {t.key: t for t in collect(db, staff)}
-    holders = _holders(db, by_key, staff, free=True)
     task = by_key.get(key)
     if task is None or (task.viewers is not None and actor.object_id not in task.viewers):
         raise NotFound("Diese Aufgabe gibt es nicht mehr – sie ist erledigt.")
-    if not may(actor, task):
-        raise Forbidden("Diese Aufgabe können Sie nicht nehmen – es fehlt das Recht oder die "
-                        "Fähigkeit.")
-    holder = holders.get(key)
+    _give(db, actor, task, _holders(db, by_key, staff).get(key, []), {p.object_id: p for p in staff})
+
+
+def along(db: Session, actor: UserProfile, task: Task) -> None:
+    """►► **Mitnehmen** – wer «erledigt» tippt und an keiner Aufgabe ist, ist ab jetzt an dieser (Inhaber 22.12.2026). ◄◄
+    Nur eingestempelt (sonst gibt es keine Zeit) und nur, wenn die Person sie nehmen oder mitmachen dürfte; sonst
+    geschieht nichts – nie eine Abweisung, «erledigt» gilt in jedem Fall."""
+    from . import task_time
+    row = db.get(TaskFocus, actor.object_id)
+    if (row is not None and row.task_key) or not task_time.running(db, actor):
+        return
+    locks.xact(db, locks.TASKS)
+    people = {p.object_id: p for p in staff_of(db)}
+    holders = _holders(db, {task.key: task}, list(people.values())).get(task.key, [])
+    if any(stand(db, actor, task, holders, people)):
+        _give(db, actor, task, holders, people)
+
+
+def _give(db: Session, actor: UserProfile, task: Task, holders: list[int], people: dict[int, UserProfile]) -> None:
+    """Die Zeile schreiben – oder mit einem Satz abweisen."""
+    if actor.object_id in holders:
+        return
+    free, join = stand(db, actor, task, holders, people)
     taken = Conflict("Diese Aufgabe hat schon jemand anderes genommen.", code="task_taken")
-    if holder is not None and holder != actor.object_id:
-        raise taken
+    if not (free or join):
+        if holders and not task.shared and may(actor, task):
+            raise taken
+        raise Forbidden("Diesen Schritt können Sie nicht allein nehmen – mitmachen geht, sobald ihn jemand mit der "
+                        "Fähigkeit hat." if task.shared and policy.may(actor, task.rule) else
+                        "Diese Aufgabe können Sie nicht nehmen – es fehlt das Recht oder die Fähigkeit.")
     point = db.begin_nested()
     try:
         row = db.get(TaskFocus, actor.object_id)
         if row is None:
             row = TaskFocus(person_object_id=actor.object_id)
             db.add(row)
-        row.task_key, row.since = key, clock.utcnow()
+        row.task_key, row.since = task.key, clock.utcnow()
         db.flush()
     except IntegrityError:          # der eindeutige Schlüssel: jemand war schneller
         point.rollback()
         raise taken from None
     point.commit()
-    _took(db, actor, key, task.object_id)
+    _took(db, actor, task.key, task.object_id)
 
 
 def _took(db: Session, actor: UserProfile, key: Optional[str], object_id: Optional[int]) -> None:
@@ -409,28 +482,59 @@ def _took(db: Session, actor: UserProfile, key: Optional[str], object_id: Option
     db.flush()
 
 
-def settle(db: Session, object_id: int) -> None:
-    """►►► **Mit der Aufgabe endet ihre Zeit** (E14) – wer an diesem Datensatz eine Aufgabe hatte, die es nicht mehr
-    gibt, ist an keiner mehr. ◄◄◄ Ohne das liefe die gestempelte Zeit auf einem fertigen Auftrag weiter, bis jemand
-    die nächste Aufgabe nimmt. Gerufen, wo eine Aufgabe am Auftrag zu Ende gehen kann; teuer (alle Quellen) ist es
-    nur, wenn hier wirklich jemand eine hat."""
-    from ..models import TaskTake
-    locks.xact(db, locks.TASKS)
-    rows = db.query(TaskFocus).filter(TaskFocus.task_key.isnot(None)).all()
-    here = {t.person_object_id for t in db.query(TaskTake).filter(
-        TaskTake.id.in_(db.query(func.max(TaskTake.id)).filter(
-            TaskTake.person_object_id.in_([r.person_object_id for r in rows])).group_by(TaskTake.person_object_id)),
-        TaskTake.object_id == object_id)} if rows else set()
-    held = [r for r in rows if r.person_object_id in here]
+def settle(db: Session) -> None:
+    """►►► **Mit der Aufgabe endet ihre Zeit** (E14, Runde A) – wer eine Aufgabe hat, die es nicht mehr gibt, ist an
+    keiner mehr. ◄◄◄ Ohne das liefe die gestempelte Zeit auf einem fertigen Auftrag weiter, bis jemand die nächste
+    nimmt. Gerufen an EINER Stelle: vor jedem Speichern, das etwas schrieb (``_before_save``) – so zählt es für jede
+    Aufgabe (auch die beantwortete Nachricht, die Zahlung aus der Bankdatei), und das Ende ist der Augenblick, in dem
+    sie erledigt wurde. Zuerst nur die Quellen der genommenen Aufgaben; alle erst, wenn eine wirklich fehlt."""
+    from ..core import reading
+    held = db.query(TaskFocus).filter(TaskFocus.task_key.isnot(None)).all()
     if not held:
         return
-    staff = staff_of(db)
+    staff, now = staff_of(db), clock.utcnow()
+    known = [fn for fn in SOURCES if any(kind_of(r.task_key) in KINDS.get(fn, ()) for r in held)]
+    with reading.once():
+        near = {t.key: t for fn in known for t in fn(db, staff, now)}
+    if sum(map(len, _holders(db, near, staff).values())) == len(held):
+        return
+    locks.xact(db, locks.TASKS)
     live = _holders(db, {t.key: t for t in collect(db, staff)}, staff)
-    for row in held:
-        if row.task_key not in live:
-            row.task_key, row.since = None, clock.utcnow()
-            db.add(TaskTake(person_object_id=row.person_object_id, at=clock.utcnow()))
+    for row in db.query(TaskFocus).filter(TaskFocus.task_key.isnot(None)).populate_existing().all():
+        if row.person_object_id not in live.get(row.task_key, ()):
+            _end(db, row)
     db.flush()
+
+
+def _end(db: Session, row: TaskFocus) -> None:
+    """Die genommene Aufgabe ist weg – die Zeit läuft ab jetzt auf keine (eine Zeile in ``task_takes``)."""
+    from ..models import TaskTake
+    row.task_key, row.since = None, clock.utcnow()
+    db.add(TaskTake(person_object_id=row.person_object_id, at=clock.utcnow()))
+
+
+_WROTE = "tasks_wrote"
+
+
+@event.listens_for(SessionLocal, "after_flush")
+def _note_write(session: Session, _ctx: object) -> None:
+    session.info[_WROTE] = True
+
+
+@event.listens_for(SessionLocal, "before_commit")
+def _before_save(session: Session) -> None:
+    """Vor dem Speichern einer Transaktion, die etwas schrieb (nie am Sicherungspunkt). Scheitert das Aufräumen, gilt
+    die Handlung trotzdem – gemeldet, der nächste Schreibvorgang holt es nach. Zuerst schreibt die Handlung selbst:
+    ihr eigener Fehler (eine Nummer doppelt) kommt so unverändert an, nie als «nicht aufgeräumt»."""
+    if session.in_nested_transaction() or not (session.info.get(_WROTE) or session.new or session.dirty):
+        return
+    session.flush()
+    try:
+        with session.begin_nested():
+            settle(session)
+    except Exception as exc:        # noqa: BLE001 – Aufräumen hält nie eine Handlung auf
+        report.error("Genommene Aufgabe nicht aufgeräumt", error=repr(exc))
+    session.info.pop(_WROTE, None)
 
 
 def let_go(db: Session, actor: UserProfile) -> None:
@@ -449,33 +553,33 @@ def let_go(db: Session, actor: UserProfile) -> None:
 
 def view(db: Session, actor: UserProfile) -> TasksOut:
     """►►► **Was diese Person sieht** ◄◄◄ – ihre Aufgabe, dazu jede, die sie nehmen kann (frei,
-    sie darf und kann), das früheste Datum zuerst; beim Admin jede, mit wem sie hat; bei allen das
+    sie darf und kann), was heute nötig ist zuerst (``_order``); beim Admin jede, mit wem sie hat; bei allen das
     «!» an einer Aufgabe, die niemand im Personal kann. **Liest nur** – keine Sperre, kein
-    Schreiben; eine erledigte Zuordnung ist hier nur ausgeblendet (frei gibt sie ``take``)."""
+    Schreiben; eine erledigte Zuordnung ist hier nur ausgeblendet (frei gibt sie ``settle``)."""
     from . import record_labels
     staff = staff_of(db)
     tasks = collect(db, staff)
     holders = _holders(db, {t.key: t for t in tasks}, staff)
+    people = {p.object_id: p for p in staff}
     admin = policy.may(actor, "overview")
-    shown: list[tuple[Task, bool, bool, bool, Optional[int]]] = []
-    for t in _order(tasks):
-        holder = holders.get(t.key)
-        mine = holder == actor.object_id
-        offered = holder is None and may(actor, t)
-        orphan = (holder is None and t.only is None and t.viewers is None
+    shown: list[tuple[Task, str, bool, bool, bool, list[int]]] = []
+    for t, at in _order(tasks, actor.object_id):
+        has = holders.get(t.key, [])
+        mine = actor.object_id in has
+        offered, _ = stand(db, actor, t, has, people)
+        orphan = (not has and t.only is None and t.viewers is None
                   and not any(may(p, t) for p in staff))
         if mine or offered or orphan or admin:
-            shown.append((t, mine, offered, orphan, holder if admin else None))
-    names = record_labels.labels(db, {t.object_id for t, *_ in shown}
-                                 | {h for *_, h in shown if h is not None})
+            shown.append((t, at.why, mine, offered, orphan, has if admin else []))
+    names = record_labels.labels(db, {t.object_id for t, *_ in shown} | {h for *_, has in shown for h in has})
     out: list[TaskMark] = []
-    for t, mine, offered, orphan, holder in shown:
+    for t, why, mine, offered, orphan, has in shown:
         record = names.get(t.object_id)
-        out.append(TaskMark(key=t.key, object_id=t.object_id, part=t.part, since=t.since,
+        out.append(TaskMark(key=t.key, object_id=t.object_id, part=t.part, since=t.since, why=why,
                             type=record.type if record else None,
                             name=record.name if record else None,
-                            mine=mine, offered=offered, orphan=orphan, holder=holder,
-                            holder_name=names[holder].name if holder in names else None))
+                            mine=mine, offered=offered, orphan=orphan, holders=has,
+                            holder_names=[names[h].name or "" for h in has if h in names]))
     return TasksOut(mine=next((m for m in out if m.mine), None), visible=out)
 
 

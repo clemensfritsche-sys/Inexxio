@@ -12,9 +12,9 @@ from ..domain import policy
 from ..models import UserProfile
 from ..schemas.timekeeping import (
     CompanyTimeView, ContractIn, EntryIn, EntryPreview, HolidayOut, HolidaysIn, SwipeIn, TimeRulesIn,
-    TimeView,
+    TimeView, WorkIn,
 )
-from ..services import employment, holidays, people, time_book, time_entries, time_view
+from ..services import employment, holidays, people, task_time, time_book, time_entries, time_view
 from ..domain.errors import Forbidden, NotFound
 
 router = APIRouter(prefix="/api/v1/erp", tags=["timekeeping"])
@@ -72,6 +72,15 @@ def preview_entry(object_id: int, data: EntryIn, db: Session = DB,
     schreiben (Arbeitstage, Stunden, Ersetzt, Ferien danach, Nachweis, Grund)."""
     person = _person(db, actor, object_id)
     return EntryPreview(**time_entries.preview(db, actor, person, data))
+
+
+@router.post("/time/{object_id}/work", response_model=TimeView, openapi_extra=policy.PRIVATE_ROUTE)
+def assign_work(object_id: int, data: WorkIn, month: Optional[str] = MONTH,
+                db: Session = DB, actor: UserProfile = Depends(require_employee)):
+    """Zeit zuordnen: von, bis, Auftrag – nur die eigene, gestempelte Zeit der letzten 7 Tage; Stempel und Lohn bleiben."""
+    person = _person(db, actor, object_id)
+    task_time.assign(db, actor, person, data.day, data.start, data.end, data.order)
+    return _done(db, actor, person, month)
 
 
 @router.post("/time/{object_id}/contracts", response_model=TimeView, openapi_extra=policy.PRIVATE_ROUTE)

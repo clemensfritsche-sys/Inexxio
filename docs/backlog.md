@@ -32,6 +32,8 @@ gehört hierher, bis er behoben ist.
 | TOTP für Admins | ein Admin ohne Passkey |
 
 ## Fachfragen
+- **Arbeitsrecht oder Datenschutz:** Information «Stunden je Auftrag» (`docs/personalinfo-stunden-je-auftrag.md`) samt
+  Aufbewahrung, bevor sie verteilt wird.
 - **Treuhänder und ESTV** (TH1 bis TH18): Antworten der Expertenrunde vom 22.12.2026. Die Kostenarten
   (TH14, `domain/cost_kinds`) sind bis zum Entscheid vorläufig.
 - **Garantieverlängerung** (U41, `docs/history/2026-12-21-garantieverlaengerung-expertenrunde.md`): ESTV, ob sie

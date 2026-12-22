@@ -175,6 +175,7 @@ function Flow({ order }: { order: Order }) {
 /** Was der Hauptknopf je Stufe sagt (`MoneyOut.next`). */
 const MAIN_WORD = {
   offer: 'Offerte stellen', accept: 'Zusage erfassen', deposit: 'Anzahlungsrechnung stellen', invoice: 'Rechnung stellen',
+  cancel: 'Auftrag stornieren',
 } as const;
 
 /**
@@ -195,7 +196,7 @@ function MainButton({ order }: { order: Order }) {
     : key === 'deposit' && money.may_deposit && (money.deposit_percent != null || money.deposit_amount != null)
       ? () => offer({ paper: 'deposit', percent: money.deposit_percent ?? null, amount: money.deposit_amount ?? null }) : null;
   const may = key === 'invoice' ? money.may_issue : key === 'offer' ? money.may_offer
-    : key === 'deposit' ? money.may_deposit : money.may_accept;
+    : key === 'deposit' ? money.may_deposit : key === 'cancel' ? money.may_cancel : money.may_accept;
   if (!may) return null;
   return (
     <button type="button" className="erp-actbtn erp-actbtn-main" style={{ height: 34 }}

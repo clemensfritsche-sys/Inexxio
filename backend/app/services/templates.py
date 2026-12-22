@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from ..domain import template as tpl
 from ..domain.errors import Conflict, Invalid, NotFound
+from ..core import reading
 from ..models import Template, UserProfile, Version, VersionConfirmation
 from . import lookup, objects, versions
 
@@ -136,10 +137,19 @@ def confirmed_ids(db: Session, version_ids: list[int]) -> dict[int, int]:
             db.query(VersionConfirmation).filter(VersionConfirmation.version_id.in_(version_ids))}
 
 
+def _confirmed_of(db: Session, ids: list[int]) -> dict[Any, set[int]]:
+    """Je Vorlage die bestätigten Fassungen (``versions.id``) – eine Abfrage."""
+    out: dict[Any, set[int]] = {}
+    for nr, v in db.query(Version.thing_object_id, Version.id).join(
+            VersionConfirmation, VersionConfirmation.version_id == Version.id).filter(Version.thing_object_id.in_(ids)):
+        out.setdefault(nr, set()).add(v)
+    return out
+
+
 def states(db: Session, object_id: int) -> dict[int, str]:
     """►► **Der Zustand jeder Fassung einer Vorlage** – abgeleitet (``template.version_states``). ◄◄"""
     rows = versions.of(db, object_id)
-    ok = confirmed_ids(db, [v.id for v in rows])
+    ok = reading.one("thing", "confirmed", object_id, lambda ids: _confirmed_of(db, ids)) or set()
     return tpl.version_states(objects.obj_nr(object_id),
                               [(v.n, versions.cleaned(v.content), v.id in ok) for v in rows])
 
@@ -159,7 +169,7 @@ def valid(db: Session, object_id: int) -> Optional[Version]:
     """►► **Die Fassung, die gilt** – die jüngste ohne offene zweite Person (T9); ``None`` ohne gültige. ◄◄"""
     got = states(db, object_id)
     n = next((k for k, s in got.items() if s == "valid"), None)
-    return versions.by_n(db, object_id, n) if n is not None else None
+    return next((v for v in versions.of(db, object_id) if v.n == n), None)
 
 
 def usable_problem(db: Session, object_id: int, n: int) -> Optional[str]:

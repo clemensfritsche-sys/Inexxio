@@ -19,6 +19,7 @@ from ..core import clock, locks
 from ..domain import planning as dp
 from ..domain import policy
 from ..domain.errors import Conflict, Invalid
+from ..domain.task_order import Timing
 from ..models import Order, StepDate, UserProfile
 from . import objects, people, proofs, record_labels, steps, tasks, time_book
 
@@ -39,7 +40,7 @@ def dates_of(db: Session, order_ids: Iterable[int]) -> dict[int, dict[int, StepD
 
 def since_of(order: Order, n: int, natural: datetime, at: Optional[StepDate]) -> datetime:
     """►► **Das Datum einer Aufgabe** – der Termin des Schritts, sonst seit wann sie zu tun ist, nie vor «nicht vor»
-    des Auftrags. Nur für die Reihenfolge; genommen wird sie jederzeit. ◄◄"""
+    des Auftrags. Gezeigt als «seit» und «ab»; wo sie in der Liste steht, sagt ``domain/task_order``. ◄◄"""
     if at is not None and at.day is not None:
         return tasks.start_of(at.day)
     if order.not_before is not None:
@@ -182,11 +183,17 @@ def week(db: Session, day: Optional[date] = None) -> dict[str, Any]:
 def _tasks(db: Session) -> list[tasks.Task]:
     """►► **«Fertig bis» ist vorbei** und der Auftrag nicht abgeschlossen – je Auftrag EINE Aufgabe des Büros. ◄◄"""
     from ..domain import competences
+    from . import money as beleg
     out = []
-    for o in db.query(Order).filter(Order.due.isnot(None), Order.due < clock.today()):
-        if not closed(db, o):
+    late = db.query(Order).filter(Order.due.isnot(None), Order.due < clock.today()).all()
+    beleg.expect(late)
+    from . import order_status
+    states = order_status.of(db, late)
+    for o in late:
+        if states[o.id] is None:
             out.append(tasks.Task(key=DUE_KEY.format(order=o.object_id), object_id=o.object_id, part=DUE_PART,
-                                  competence=competences.BUERO, since=tasks.start_of(o.due)))
+                                  competence=competences.BUERO, since=tasks.start_of(o.due),
+                                  timing=Timing(due=o.due, start=o.due)))
     return out
 
 

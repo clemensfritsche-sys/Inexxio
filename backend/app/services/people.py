@@ -15,7 +15,7 @@ import re
 from typing import Any, Optional
 
 from sqlalchemy import func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from ..models import CompanySettings, UserProfile
 from . import lookup, sites
@@ -270,8 +270,16 @@ def by_object_id(db: Session, object_id: Optional[int]) -> Optional[UserProfile]
     if object_id is None:
         return None
     from ..core import reading
-    return reading.cached(("person", object_id), lambda: db.query(UserProfile).filter(
-        UserProfile.object_id == object_id).first())
+
+    def many(ids: list[int]) -> dict[int, UserProfile]:
+        q = db.query(UserProfile).filter(UserProfile.object_id.in_(ids))
+        if len(ids) > 1:
+            q = q.options(selectinload(UserProfile.company))
+        rows = {u.object_id: u for u in q}
+        reading.expect("user", (u.id for u in rows.values()))
+        return rows
+
+    return reading.one("person", "row", object_id, many)
 
 
 def get(db: Session, object_id: int) -> UserProfile:
