@@ -75,7 +75,7 @@
 | W3a | Fehlt der Kurs des Monats, hält **jedes Geldereignis in Fremdwährung**: «Kurs EUR März 2027 fehlt – der Admin trägt ihn ein (ESTV-Monatsmittel).» | `fx.rate_problem(db, currency, day)` ↔ `fx.assert_rate`; gelesen in `invoices._common_problem`, `credits`, `payments.record`, `expenses.bill_problem` |
 | W4 | Eingefroren mit dem Geldereignis: `rate`, `rate_source` («ESTV-Monatsmittel» · «Bank» · «Karte»), `rate_date` (Monatserster bzw. Valuta). Gutschrift: Kurs der Rechnung. Bei CHF alles leer. | `invoices._issue`, `payments._book`, `expenses._book` – EINE Hilfe `fx.freeze(...)` |
 | W5 | Je Geldzeile `net_chf`, `tax_chf` = `money.to_chf(Betrag, Kurs)` (kaufmännisch auf 0.01, EINE Stelle). Bank-Kurs: die Zeilen summieren genau auf den CHF-Betrag (`money.spread_chf`, Rest an die grösste). | `domain/money.to_chf`, `chf_rows`, `spread_chf`, `bank_rate(chf, amount)` |
-| W6 | Zahlung in Fremdwährung wie D4. | `payments.record(..., chf=…)`, `payments.chf_problem` ↔ `assert_chf` |
+| W6 | Zahlung in Fremdwährung wie D4. Ausnahme (22.12.2026, MWSTV 45): eine Vorauszahlung mit Schweizer MWST rechnet zum Monatskurs der ESTV, ihre Gutschrift zum Kurs der Quittung (`money.official_rate`). | `payments.record(..., chf=…)`, `payments.chf_problem` ↔ `assert_chf` |
 | W7 | QR in CHF oder EUR auf die eine IBAN (heute schon). | unverändert |
 | W8 | Offene Posten zeigen die Währung je Zeile, Summen je Währung, nie gemischt. | `payments.open_items` |
 | W9 | Bankdatei: eine Gutschrift auf dem CHF-Konto für eine EUR-Rechnung nimmt den EUR-Betrag aus `AmtDtls/InstdAmt` (Ccy EUR) und den CHF-Betrag aus `Amt`; fehlt `InstdAmt`, bleibt sie «ohne Zuordnung» mit Satz. | `camt.Credit.instructed`, `bank_file._unmatched_why` |
@@ -139,7 +139,7 @@ EINE Abfrage, kein Altersfilter.
 | `kurs_gutschrift_rechnung` | Rechnung März (0.94000), Gutschrift April (Kurs April 0.93000) über 500.00 netto (8.1) | 500.00 / 40.50 EUR; CHF **470.00 / 38.07** (Kurs der Rechnung) |
 | `kurs_zahlung_bank` | Rechnung 899.85 EUR; Zahlung 899.85 EUR, gutgeschrieben CHF 838.12 | Saldo 0.00 EUR / beglichen; Kurs der Zahlung 0.931400, Quelle «Bank»; Σ CHF der Zeilen 838.12; keine Kursdifferenz |
 | `kurs_fehlt` | Rechnung EUR mit Datum 3.5.2027, kein Kurs Mai | **Halt** «Kurs EUR Mai 2027 fehlt …», Aufgabe `money-rate:EUR:2027-05` |
-| `kurs_anzahlung_schluss` | CH-Kunde in EUR, 10'000.00 netto (8.1); Anzahlung 30 % im Januar (0.95000), Schluss im März (0.94000) | Anzahlung 3'000.00/243.00 EUR = CHF 2'850.00/230.85; Schluss 7'000.00/567.00 EUR = CHF 6'580.00/532.98; Σ CHF-Steuer **763.83** (≠ 810.00 × 0.94 = 761.40 – jede Rechnung zu ihrem Kurs; **Treuhänder abnicken** TH7) |
+| `kurs_anzahlung_schluss` | CH-Kunde in EUR, 10'000.00 netto (8.1); Anzahlung 30 % im Januar (0.95000), Schluss im März (0.94000) | Anzahlung 3'000.00/243.00 EUR = CHF 2'850.00/230.85; Schluss 7'000.00/567.00 EUR = CHF 6'580.00/532.98; Σ CHF-Steuer **763.83** (≠ 810.00 × 0.94 = 761.40 – jede Rechnung zu ihrem Kurs; bestätigt TH7, MWSTV 45) |
 | `kurs_karte_online` | Rechnung 500.00 EUR, Karte online, Kurs März 0.94000 | Zahlung 500.00 EUR, Kurs 0.94000 «ESTV-Monatsmittel»; ohne Kurs des Monats kein «Mit Karte bezahlen» |
 
 ### 2.8 Wächter (je mit Gegenprobe)

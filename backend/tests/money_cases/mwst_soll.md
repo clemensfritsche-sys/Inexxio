@@ -144,6 +144,9 @@ dem Tag nach «Zahlbar bis».
 Verkauft wird in CHF oder EUR (die Währung aus dem Land der Rechnungsanschrift, änderbar bis zum ersten Papier).
 Jedes Geldereignis in EUR trägt seinen Kurs (Monatsmittel der ESTV, bei einer Zahlung der Betrag der Bank), jede
 Zeile ihre Franken (`net_chf` · `tax_chf`, kaufmännisch gerundet). Eine Gutschrift nimmt den Kurs ihrer Rechnung.
+**Wo mit dem Geld die Steuer entsteht** (Vorauszahlung vor der Rechnung mit Steuer, MWSTG 40 Abs. 1 Bst. c), gilt der
+Kurs der ESTV, nie der der Bank (MWSTV 45 Abs. 1, 3, 5); ihre Gutschrift nimmt den Kurs der Quittung (MWST-Info 07
+Ziff. 1.3.2.2). Der Betrag der Bank bleibt im Ereignis (`chf`), die Differenz ist eine Kursdifferenz.
 Fehlt der Kurs des Monats, hält das Papier mit Satz, und der Admin hat die Aufgabe `money-rate:<Währung>:<Monat>`.
 Gefahren rein über `neu.py` (Art `kurs`); die Wege am Auftrag (Aufgabe Ausfuhrnachweis, Halt, Bankdatei, Karte)
 prüft `tests/test_kurs.py`.
@@ -156,7 +159,9 @@ prüft `tests/test_kurs.py`.
 | `kurs_gutschrift_rechnung` | Rechnung März (0.94000), Gutschrift April (0.93000) über 500.00 netto (8.1) | 500.00 / 40.50 EUR; CHF **470.00 / 38.07** (Kurs der Rechnung) |
 | `kurs_zahlung_bank` | Rechnung 899.85 EUR; Zahlung 899.85 EUR, gutgeschrieben CHF 838.12 | offen 0.00 / beglichen; Kurs 0.931400 «Bank»; Σ CHF der Zeilen 838.12; keine Kursdifferenz |
 | `kurs_fehlt` | Rechnung EUR am 3.5.2027, kein Kurs Mai | **Halt** «Kurs EUR Mai 2027 fehlt – der Admin trägt ihn ein (ESTV-Monatsmittel).», Aufgabe `money-rate:EUR:2027-05` |
-| `kurs_anzahlung_schluss` | CH-Kunde in EUR, 10'000.00 netto (8.1); Anzahlung 30 % im Januar (0.95000), Schluss im März (0.94000) | Anzahlung 3'000.00 / 243.00 EUR = CHF 2'850.00 / 230.85; Schluss 7'000.00 / 567.00 EUR = CHF 6'580.00 / 532.98; Σ CHF-Steuer **763.83** (≠ 810.00 × 0.94 = 761.40 – **Treuhänder abnicken**, TH7) |
+| `kurs_anzahlung_schluss` | CH-Kunde in EUR, 10'000.00 netto (8.1); Anzahlung 30 % im Januar (0.95000), Schluss im März (0.94000) | Anzahlung 3'000.00 / 243.00 EUR = CHF 2'850.00 / 230.85; Schluss 7'000.00 / 567.00 EUR = CHF 6'580.00 / 532.98; Σ CHF-Steuer **763.83** (≠ 810.00 × 0.94 = 761.40 – bestätigt, TH7: jede Rechnung zum Kurs ihres Tages, MWSTV 45) |
+| `kurs_vorauszahlung_steuer` | CH-Kunde, 1'000.00 netto (8.1) in EUR; 1'081.00 EUR vor der Rechnung im März (0.94000), Bank CHF 1'006.41; zurück im April (0.93000) 317.00, dann 764.00 | Quittung Kurs 0.94000 «ESTV-Monatsmittel», CHF **940.00 / 76.14** (nicht der Bankkurs 0.931000: 931.00 / 75.41); Bankbetrag 1'006.41 im Ereignis; Gutschriften zur Quittung mit **ihrem** Kurs: 275.66 / 22.33, der Rest 664.34 / 53.81 – zusammen genau 940.00 / 76.14 |
+| `kurs_vorauszahlung_ausfuhr` | dasselbe als Ausfuhr (0 %), 1'000.00 EUR, Bank CHF 931.00 | keine Steuer, also der Betrag der Bank: Kurs 0.931000 «Bank», CHF 931.00 / 0.00 |
 | `kurs_karte_online` | Rechnung 500.00 EUR, Karte online, Kurs März 0.94000 | Kurs 0.94000 «ESTV-Monatsmittel», CHF 470.00 |
 | `kurs_karte_ohne_kurs` | wie oben, ohne Kurs März | kein «Mit Karte bezahlen»: der Satz «Kurs EUR März 2027 fehlt …» |
 

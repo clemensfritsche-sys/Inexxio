@@ -259,7 +259,8 @@ class RefundIn(BaseModel):
     chf: Optional[str] = Field(None, max_length=20, description="Nur in Fremdwährung (EUR): der Betrag, den die "
                                "Bank in CHF gutschrieb bzw. belastete («838.12») – Pflicht bei einer Überweisung, bei "
                                "bar und Karte am Terminal, wenn bekannt (sonst gilt der Monatskurs); daraus der Kurs der "
-                               "Zahlung (CHF ÷ Betrag, Quelle «Bank» bzw. «Karte»). In CHF leer.")
+                               "Rückzahlung (CHF ÷ Betrag, Quelle «Bank» bzw. «Karte») – geht eine Vorauszahlung mit "
+                               "Schweizer MWST zurück, gilt der Kurs ihrer Quittung. In CHF leer.")
 
 
 class CardRefundIn(BaseModel):
@@ -408,7 +409,8 @@ class PaymentIn(BaseModel):
     chf: Optional[str] = Field(None, max_length=20, description="Nur in Fremdwährung (EUR): der Betrag, den die "
                                "Bank in CHF gutschrieb bzw. belastete («838.12») – Pflicht bei einer Überweisung, bei "
                                "bar und Karte am Terminal, wenn bekannt (sonst gilt der Monatskurs); daraus der Kurs der "
-                               "Zahlung (CHF ÷ Betrag, Quelle «Bank» bzw. «Karte»). In CHF leer.")
+                               "Zahlung (CHF ÷ Betrag, Quelle «Bank» bzw. «Karte») – eine Vorauszahlung mit Schweizer "
+                               "MWST rechnet immer mit dem Monatskurs der ESTV, der Betrag bleibt festgehalten. In CHF leer.")
 
 
 class WriteOffIn(BaseModel):

@@ -329,13 +329,14 @@ def assert_chf(db: Session, voucher: Voucher, method: str, source: str, chf: Opt
 
 
 def pay_rate(db: Session, voucher: Voucher, *, method: str, day: date, amount: Decimal,
-             chf: Optional[Decimal]) -> Optional[fx.Fx]:
+             chf: Optional[Decimal], official: bool = False) -> Optional[fx.Fx]:
     """►► **Der Kurs einer Zahlung** (W6, D4) – in CHF keiner; mit Franken-Betrag CHF ÷ Betrag (Quelle «Bank» bzw.
     «Karte»), die Zeilen summieren genau auf ihn; online der Monatskurs der Valuta – fehlt er (Monatswechsel), der
-    jüngste frühere mit Meldung, nie verloren; sonst der Monatskurs (fehlt er: der Halt). ◄◄"""
+    jüngste frühere mit Meldung, nie verloren; sonst der Monatskurs (fehlt er: der Halt). Mit ``official``
+    (``money.official_rate``: eine Vorauszahlung mit Steuer) zählt der Franken-Betrag nicht als Kurs. ◄◄"""
     if voucher.currency == money.HOME_CURRENCY:
         return None
-    if chf is not None:
+    if chf is not None and not official:
         return fx.given(amount, chf, CHF_SOURCE.get(method, money.BANK), day)
     if method == money.ONLINE and fx.rate_problem(db, voucher.currency, day):
         before = fx.latest_before(db, voucher.currency, day)
@@ -415,13 +416,15 @@ def _book(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, kind: 
           reverses_id: Optional[int] = None, credits_id: Optional[int] = None,
           paper: Optional[Callable[[], Document]] = None, card: Optional[int] = None,
           rate: Optional[fx.Fx] = None, chf: Optional[list[tuple[Decimal, Decimal]]] = None,
-          pays_id: Optional[int] = None) -> MoneyEvent:
+          pays_id: Optional[int] = None, bank_chf: Optional[Decimal] = None) -> MoneyEvent:
     """►►► **Ein Geldereignis buchen** – wie ``invoices.release``: Journalnummer unter der Sperre der
     Gesellschaft, die Referenz eindeutig (unter derselben Sperre geprüft), die Periode nach dem
     Datum (geschlossen → die nächste offene, R66), Tor T13; dann das Papier (Quittung), das
     Ereignis und je Steuercode eine Zeile mit ihren Franken. In Fremdwährung der Kurs ``rate`` (E5b-1, W4) –
     ohne ihn der Monatskurs des Tages (``fx.freeze``: Ausbuchung, Überzahlung, Rückzahlung ohne Betrag in CHF);
-    ``chf`` = die Franken je Zeile, wo sie feststehen (die Gegenbuchung: die des Originals, umgekehrt). ◄◄◄"""
+    ``chf`` = die Franken je Zeile, wo sie feststehen (die Gegenbuchung: die des Originals, umgekehrt).
+    ``bank_chf`` = der Franken-Betrag der Bank, wo er nicht der Kurs ist (Vorauszahlung mit Steuer): er steht im
+    Ereignis im Log (``chf``) – die Differenz ist eine Kursdifferenz. ◄◄◄"""
     if rate is None and voucher.currency != money.HOME_CURRENCY:
         rate = fx.freeze(db, voucher.currency, day)
     company = voucher.company_object_id
@@ -453,6 +456,8 @@ def _book(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, kind: 
         payload["credits"] = credits_id
     if pays_id is not None:
         payload["pays"] = pays_id                     # die Lieferantenrechnung, die sie bezahlt (E6-3)
+    if bank_chf is not None:
+        payload["chf"] = f"{bank_chf:.2f}"            # was die Bank gutschrieb bzw. belastete
     if card is not None:
         payload["payment"] = card                     # die Kartenzahlung, die erstattet ist (``card_refunded``)
     log.event(db, f"money.{kind}", place_of(db, voucher), payload)
@@ -477,7 +482,8 @@ def record(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day: 
     eindeutig je Gesellschaft (sonst 409 ``reference``). Nach der Rechnung verteilt nach ihren
     Beträgen je Satz; **vor jeder Rechnung eine Vorauszahlung** – verteilt nach den Positionen
     (ohne Positionen abgewiesen), Steuerpunkt = ``day``, Papier «Quittung» (R65). In Fremdwährung ``chf`` = der
-    Betrag in Franken (``chf_problem``, E5b-1 W6) – daraus der Kurs der Zahlung (``pay_rate``). ``pays`` = die
+    Betrag in Franken (``chf_problem``, E5b-1 W6) – daraus der Kurs der Zahlung (``pay_rate``), ausser sie ist eine
+    Vorauszahlung mit Steuer: dort der Kurs der ESTV (``money.official_rate``). ``pays`` = die
     Lieferantenrechnung desselben Belegs, die sie bezahlt (E6-3: die Belastung mit ihrer Referenz) – ihr zuerst
     angerechnet (``expenses.bills_of``), sonst der Reihe nach."""
     _may(actor, source)
@@ -489,7 +495,6 @@ def record(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day: 
     amount = _amount(amount, voucher.currency)
     day = _day(day)
     assert_chf(db, voucher, method, source, chf, amount=amount, day=day)
-    rate = pay_rate(db, voucher, method=method, day=day, amount=amount, chf=chf)
     reference = _reference(reference)
     who = _payer(db, voucher, payer)
     # Dieselbe Sperre wie Storno und Rechnung: «storniert?» und die Buchung in einem Zug (S3).
@@ -512,12 +517,14 @@ def record(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day: 
     except ValueError:
         raise Invalid(f"Am Auftrag {objects.obj_nr(place_of(db, voucher))} ist nichts zu bezahlen – "
                       f"die Rechnung ist über 0.", field="amount") from None
+    official = money.official_rate(rows, prepaid=not _invoiced(events))
+    rate = pay_rate(db, voucher, method=method, day=day, amount=amount, chf=chf, official=official)
     if not _invoiced(events):
         paper = lambda: _receipt(db, actor, voucher, day=day, method=method, payer=who,  # noqa: E731
                                  rows=rows, rate=rate)
     return _book(db, actor, voucher, kind=money.PAYMENT, day=day, rows=rows, method=method,
                  payer=who, reference=reference, paper=paper, rate=rate,
-                 pays_id=pays.id if pays is not None else None)
+                 pays_id=pays.id if pays is not None else None, bank_chf=chf if official else None)
 
 
 def _receipt_halt(db: Session, voucher: Voucher) -> Optional[str]:
@@ -880,17 +887,8 @@ def refund(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day: 
     events = events_of(db, voucher)
     first: Optional[MoneyEvent] = None
     if not _invoiced(events):
-        # A2: vor jeder Rechnung korrigiert die Rückzahlung eine Quittung – je Quittung ihr Papier.
-        for receipt, rows in _receipt_portions(db, voucher, amount, day):
-            portion = sum((Decimal(r["net"]) + Decimal(r["tax"]) for r in rows), Decimal(0))
-            rate = pay_rate(db, voucher, method=method, day=day, amount=portion,
-                            chf=share(portion, last=portion >= amount))
-            event = _book(db, actor, voucher, kind=money.REFUND, day=day, rows=rows, method=method,
-                          payer=who, reference=reference if first is None else None, credits_id=receipt.id,
-                          paper=lambda r=receipt, rr=rows, f=rate: _receipt_credit(
-                              db, actor, voucher, r, day=day, method=method, rows=rr, rate=f), rate=rate)
-            first = first or event
-            amount -= portion
+        first, amount = _refund_receipts(db, actor, voucher, day=day, amount=amount, method=method, who=who,
+                                         reference=reference, share=share)
         if amount <= 0 and first is not None:
             return first
         events = events_of(db, voucher)
@@ -907,6 +905,48 @@ def refund(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day: 
                   rate=pay_rate(db, voucher, method=method, day=day, amount=amount,
                                 chf=share(amount, last=True)))
     return first or event
+
+
+def _refund_receipts(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day: date, amount: Decimal,
+                     method: str, who: int, reference: Optional[str], share: Callable[..., Optional[Decimal]]
+                     ) -> tuple[Optional[MoneyEvent], Decimal]:
+    """►► A2: vor jeder Rechnung korrigiert die Rückzahlung eine Quittung – je Quittung ihr Papier; zurück kommen das
+    erste Ereignis und was danach übrig ist. **Trug die Quittung Steuer, gilt ihr Kurs** (``money.official_rate``;
+    MWST-Info 07 Ziff. 1.3.2.2), der Rest auch in Franken (``_receipt_francs``); was die Bank belastete, steht im
+    Ereignis. Ohne Steuer der Kurs der Rückzahlung (``pay_rate``). ◄◄"""
+    first: Optional[MoneyEvent] = None
+    for receipt, rows in _receipt_portions(db, voucher, amount, day):
+        portion = sum((Decimal(r["net"]) + Decimal(r["tax"]) for r in rows), Decimal(0))
+        bank = share(portion, last=portion >= amount)
+        official = receipt.rate is not None and money.official_rate(rows, prepaid=True)
+        rate = (fx.of_event(receipt) if official
+                else pay_rate(db, voucher, method=method, day=day, amount=portion, chf=bank))
+        chf = _receipt_francs(db, receipt, rows, rate) if official else fx.chf_lines(rate, rows)
+        event = _book(db, actor, voucher, kind=money.REFUND, day=day, rows=rows, method=method,
+                      payer=who, reference=reference if first is None else None, credits_id=receipt.id,
+                      paper=lambda r=receipt, rr=rows, f=rate, c=chf: _receipt_credit(
+                          db, actor, voucher, r, day=day, method=method, rows=rr, rate=f, chf=c),
+                      rate=rate, chf=chf, bank_chf=bank if official else None)
+        first = first or event
+        amount -= portion
+    return first, amount
+
+
+def _receipt_francs(db: Session, receipt: MoneyEvent, rows: list[dict[str, str]],
+                    rate: Optional[fx.Fx]) -> list[tuple[Decimal, Decimal]]:
+    """Die Franken je Zeile einer Rückzahlung zum Kurs ihrer Quittung; wer den Rest eines Codes nimmt, nimmt ihn auch
+    in Franken (``money.rest_chf``) – ausser eine frühere Rückzahlung rechnete noch zu einem anderen Kurs."""
+    base = fx.chf_lines(rate, rows)
+    back = db.query(MoneyEvent).filter(MoneyEvent.credits_id == receipt.id, MoneyEvent.kind == money.REFUND).all()
+    if any(b.rate != receipt.rate for b in back):
+        return base
+    left: dict[str, tuple[Decimal, ...]] = {}
+    for event_id, lines in _lines_by_event(db, [receipt, *back]).items():
+        sign = 1 if event_id == receipt.id else -1
+        for ln in lines:
+            left[ln.tax_code] = tuple(a + sign * b for a, b in zip(
+                left.get(ln.tax_code, (Decimal(0),) * 4), (ln.net, ln.tax, ln.net_chf, ln.tax_chf)))
+    return money.rest_chf(rows, base, left)
 
 
 def _chf_share(total: Decimal, chf: Optional[Decimal]) -> Callable[..., Optional[Decimal]]:
@@ -1075,7 +1115,8 @@ RECEIPT_CREDIT_FIELD = "money.credit"
 
 
 def _receipt_credit(db: Session, actor: Optional[UserProfile], voucher: Voucher, receipt: MoneyEvent, *,
-                    day: date, method: str, rows: list[dict[str, str]], rate: Optional[fx.Fx] = None) -> Document:
+                    day: date, method: str, rows: list[dict[str, str]], rate: Optional[fx.Fx] = None,
+                    chf: Optional[list[tuple[Decimal, Decimal]]] = None) -> Document:
     """►► **«Gutschrift zur Quittung <Nr> vom <Datum>»** (A2) – das Papier einer Rückzahlung, die eine
     Vorauszahlung mit Quittung korrigiert: Netto und Steuer je Satz (anteilig wie die Quittung), Faden
     «Auftrag | Quittung», Dokument am Auftrag (Feld ``money.credit``, Teil ``money:credit-<Nr>``) und an
@@ -1097,7 +1138,7 @@ def _receipt_credit(db: Session, actor: Optional[UserProfile], voucher: Voucher,
         (f"MWST {r['word']} {Decimal(r['rate']):.1f} % auf {cur.shown(Decimal(r['net']), code)}",
          cur.shown(Decimal(r["tax"]), code)) for r in taxed] if taxed else []
     notes = list(dict.fromkeys(r["note"] for r in rows if r.get("note")))
-    notes += invoices.rate_notes(voucher, rate, rows)
+    notes += invoices.rate_notes(voucher, rate, rows, chf)
     lines = [a4.Line(qty="", name=f"Rückzahlung zu Satz {r['word']}"
                      + (f" {Decimal(r['rate']):.1f} %" if Decimal(r["rate"]) != 0 else ""), sub="",
                      price="", amount=cur.shown(Decimal(r["net"]), code)) for r in rows]

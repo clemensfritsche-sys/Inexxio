@@ -334,6 +334,26 @@ def spread_chf(rows: list[dict[str, Any]], chf: Decimal, rate: Decimal) -> list[
     return [(a, b) for a, b in out]
 
 
+def official_rate(rows: Iterable[dict[str, Any]], *, prepaid: bool) -> bool:
+    """►►► **Rechnet dieses Geld die Steuer zum Kurs der ESTV?** (MWSTV 45 Abs. 1, 3 und 5) ◄◄◄ – ja, wo mit ihm die
+    Steuer entsteht: eine Vorauszahlung vor der Rechnung (``prepaid``, MWSTG 40 Abs. 1 Bst. c) mit einem Satz über 0,
+    und die Rückzahlung, die sie korrigiert. Der Franken-Betrag der Bank ist dafür kein Kurs – er bleibt als Tatsache
+    im Ereignis. Nach der Rechnung (die Steuer steht schon fest) und ohne Steuer (Ausfuhr) gilt der Betrag der Bank."""
+    return prepaid and any(D(r["rate"]) != 0 for r in rows)
+
+
+def rest_chf(rows: Iterable[dict[str, Any]], base: Iterable[tuple[Decimal, Decimal]],
+             left: dict[str, tuple[Decimal, Decimal, Decimal, Decimal]]) -> list[tuple[Decimal, Decimal]]:
+    """►► **Wer den Rest nimmt, nimmt ihn auch in Franken** – je Zeile ``base``; ist sie genau, was von ihrem Code
+    noch steht (``left`` = Netto, Steuer, beides in Franken), der Rest in Franken: so heben sich Papier und Korrekturen
+    in CHF genau auf. ◄◄"""
+    out = []
+    for row, pair in zip(rows, base):
+        rest = left.get(row["code"])
+        out.append(rest[2:] if rest is not None and (D(row["net"]), D(row["tax"])) == rest[:2] else pair)
+    return out
+
+
 def bank_rate(chf: Decimal, amount: Decimal) -> Decimal:
     """Der Kurs einer Zahlung mit Franken-Betrag der Bank: CHF ÷ Betrag, auf sechs Stellen."""
     return (D(chf) / D(amount)).quantize(D(1).scaleb(-RATE_PLACES), rounding=ROUND_HALF_UP)
