@@ -21,7 +21,7 @@ from app.domain import template as tpl
 from app.domain.errors import Conflict, Invalid
 from app.models import Attachment
 from app.schemas.money import ServiceIn
-from app.services import articles, attachments, finish, finish_papers, objects, proofs, signing, invoices, pieces, steps
+from app.services import articles, attachments, finish, finish_papers, objects, proofs, signing, invoices, pieces, steps, tasks
 from app.services import money as beleg
 from tests.factories import house, new_person, party
 from tests.runner import session
@@ -225,6 +225,13 @@ def test_r47_without_proof_no_task_and_a_finding_holds_the_finish(db, staff):
     got = steps.load(db, order)
     found = proofs.findings(db, order, got)
     assert [f.by for f in found] == [worker.id]
+    # Die Aufgabe «bestätigen» bekommt nur, wer es auch kann: ein Kollege ohne Nachweis nicht, der Admin immer.
+    mate = new_person(db, "employee", first_name="Moritz", last_name="Kollege")
+    mate.competences, staff.competences = ["Bauen"], ["Lager"]
+    [task] = [t for t in finish._tasks(db, [worker, mate, staff]) if t.key.startswith("proof:")]
+    assert [tasks.may(w, task) for w in (worker, mate, staff)] == [False, False, True]
+    with pytest.raises(Conflict):
+        proofs.confirm(db, mate, order, found[0].fact, "ich auch nicht")
     with pytest.raises(Conflict) as e:
         finish.finish(db, staff, order, p.object_id, "customer", scanned=True)
     assert e.value.code == "gate_T6" and "Nachweis" in e.value.detail

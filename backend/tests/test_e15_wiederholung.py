@@ -235,11 +235,21 @@ def test_after_a_halt_only_the_oldest_missed_delivery_comes_by_itself(db, staff,
     assert _tick(db)["orders"] == 0
     assert f"loop-missed:{c.root.object_id}" in _keys(db, "loop-")
     assert loops.view(db, o)["missed"] == 2
-    loops.skip(db, staff, o, "Kunde wollte nicht")
+    assert loops.view(db, o)["later"] == [date(2027, 6, 1), date(2027, 7, 1)]
+    loops.skip(db, staff, o, date(2027, 5, 1), "Kunde wollte nicht")
+    assert loops.next_of(db, c).on == date(2027, 6, 1)
+    # Bug-Form (Chrome-Test 21.12.2026): zweimal «Auslassen» traf still auch den nächsten Termin.
+    with pytest.raises(Conflict, match="01.05.2027 ist nicht mehr offen – der nächste ist 01.06.2027"):
+        loops.skip(db, staff, o, date(2027, 5, 1), "Kunde wollte nicht")
     assert loops.next_of(db, c).on == date(2027, 6, 1)
     _born(db, loops.create_next(db, staff, o), today.day)
     assert _keys(db, "loop-") == {}
     assert loops.next_of(db, c).on == date(2027, 7, 1) and _tick(db)["orders"] == 1  # wieder von selbst
+
+
+def test_what_comes_after_the_next_date_ends_with_the_chain(db, staff):  # noqa: F811
+    c = _chain(db, staff, until=date(2027, 9, 30))
+    assert loops.view(db, c.root)["later"] == [date(2027, 9, 1)]
 
 
 def test_r76_ending_keeps_what_exists_and_needs_a_reason(db, staff, today):  # noqa: F811

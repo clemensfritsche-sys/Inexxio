@@ -24,9 +24,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Optional
+from typing import Optional, Sequence
 
-from . import gates
+from . import gates, words
 from .errors import Conflict
 
 #: ►► Woher ein Stück kommt – generiert für die Oberfläche (``dump_vocab``). ◄◄
@@ -147,6 +147,27 @@ def mark_problem(current: Optional[str], kind: str) -> Optional[str]:
     if kind == "released" and current != "blocked":
         return "Das Stück ist nicht gesperrt."
     return None
+
+
+def release_problem(safety: bool, involved: bool, able: bool, others: Sequence[str],
+                    skills: Sequence[str] = ()) -> Optional[str]:
+    """►►► **Warum diese Person die Sperre nicht aufhebt** – oder ``None`` (Inhaber 22.12.2026). ◄◄◄ Sicherheitsrelevant:
+    nur eine zweite Person (``able`` = ``competences.able``), nie wer gesperrt oder geprüft hat (``involved``); sonst
+    genügt eine mit Grund. Der Satz nennt, wer es darf (``others``) – und ist es niemand, was fehlt."""
+    if not safety or (able and not involved):
+        return None
+    head = "Sicherheitsrelevant: Die Sperre hebt eine zweite Person auf, nie wer gesperrt oder geprüft hat."
+    if others:
+        return f"{head} Das kann {words.either(others)}."
+    need = f" mit der Fähigkeit {words.either(skills)}" if skills else ""
+    return (f"{head} Im Moment kann das niemand – es braucht eine weitere Person im Personal{need} (gibt der Admin). "
+            "Bis dahin bleibt das Stück gesperrt.")
+
+
+def assert_release(why: Optional[str], field: str) -> None:
+    """Zweite Form: weist mit dem Satz von ``release_problem`` ab."""
+    if why is not None:
+        raise Conflict(why, code="second_person", field=field)
 
 
 def unit_cost(landed: Optional[Decimal], line_quantity: Decimal, same_unit: bool, content: Decimal) -> Optional[Decimal]:

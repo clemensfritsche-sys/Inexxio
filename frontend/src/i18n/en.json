@@ -109,6 +109,7 @@
   "Adress-Suche nicht verfügbar (Google «Places API» nicht freigeschaltet) – bitte manuell erfassen.": "Address search unavailable (Google «Places API» not enabled) – please enter it manually.",
   "Strasse und Hausnummer": "Street and number",
   "Adresszusatz": "Address line 2",
+  "Noch nicht gespeichert – es fehlt: {was}": "Not saved yet – missing: {was}",
   "PLZ": "Postcode",
   "Ort": "Town",
   "Region": "Region",

@@ -10401,6 +10401,73 @@
         }
       }
     },
+    "/api/v1/erp/orders/{object_id}/deviations/{deviation_id}/withdraw": {
+      "post": {
+        "tags": [
+          "steps"
+        ],
+        "summary": "Deviation Withdraw",
+        "description": "Das Weglassen eines Prüfpunkts zurückziehen (wer es verlangte) oder ablehnen (die zweite Person), mit Grund.",
+        "operationId": "deviation_withdraw_api_v1_erp_orders__object_id__deviations__deviation_id__withdraw_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "deviation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Deviation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WithdrawIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/orders/{object_id}/deviations/{deviation_id}/bill": {
       "post": {
         "tags": [
@@ -11810,7 +11877,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/LoopReasonIn"
+                "$ref": "#/components/schemas/LoopSkipIn"
               }
             }
           }
@@ -21653,6 +21720,33 @@
             "type": "boolean",
             "title": "Void",
             "default": false
+          },
+          "may_withdraw": {
+            "type": "boolean",
+            "title": "May Withdraw",
+            "default": false
+          },
+          "withdrawn_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withdrawn By"
+          },
+          "withdrawn_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withdrawn Reason"
           }
         },
         "type": "object",
@@ -26495,6 +26589,15 @@
             ],
             "description": "Der nächste Auftrag; leer = keiner mehr."
           },
+          "later": {
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "type": "array",
+            "title": "Later",
+            "description": "Die Termine nach dem nächsten (höchstens zwei)."
+          },
           "missed": {
             "type": "integer",
             "title": "Missed",
@@ -26629,6 +26732,30 @@
           "state"
         ],
         "title": "LoopRowOut"
+      },
+      "LoopSkipIn": {
+        "properties": {
+          "on": {
+            "type": "string",
+            "format": "date",
+            "title": "On",
+            "description": "Der Termin, der ausfällt: der nächste (`next.on`) – sonst abgewiesen."
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason",
+            "description": "Der Grund – steht im Verlauf."
+          }
+        },
+        "type": "object",
+        "required": [
+          "on",
+          "reason"
+        ],
+        "title": "LoopSkipIn",
+        "description": "**Einen Termin auslassen** – immer den nächsten."
       },
       "MailPreview": {
         "properties": {
@@ -31527,6 +31654,30 @@
             "title": "May Unblock",
             "default": false
           },
+          "unblock_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unblock Problem",
+            "description": "Warum ich die Sperre nicht aufhebe: sicherheitsrelevant – das macht die zweite Person, der Satz nennt sie."
+          },
+          "release_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Note",
+            "description": "Der Befund hinter der Sperre gilt nicht mehr (berichtigt oder zurückgenommen) – von wem und warum."
+          },
           "may_scrap": {
             "type": "boolean",
             "title": "May Scrap",
@@ -31749,6 +31900,22 @@
               }
             ],
             "title": "Trace"
+          },
+          "release_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Problem"
+          },
+          "release_waits": {
+            "type": "boolean",
+            "title": "Release Waits",
+            "default": false
           }
         },
         "type": "object",
@@ -31905,6 +32072,39 @@
             "type": "boolean",
             "title": "Drop Waiting",
             "default": false
+          },
+          "expect": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expect"
+          },
+          "low": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low"
+          },
+          "high": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High"
           }
         },
         "type": "object",
@@ -37580,6 +37780,11 @@
             ],
             "title": "Rework"
           },
+          "passes": {
+            "type": "integer",
+            "title": "Passes",
+            "default": 0
+          },
           "may_do": {
             "type": "boolean",
             "title": "May Do",
@@ -38604,6 +38809,23 @@
           "days"
         ],
         "title": "WeekOut"
+      },
+      "WithdrawIn": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Reason",
+            "description": "Warum der Prüfpunkt doch bleibt (höchstens 2000 Zeichen)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "WithdrawIn",
+        "description": "Ein verlangtes Weglassen zurückziehen (wer es verlangte) bzw. ablehnen (die zweite Person)."
       },
       "WriteOffIn": {
         "properties": {

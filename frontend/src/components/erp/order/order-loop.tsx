@@ -158,9 +158,10 @@ function Running({ order, d }: { order: number; d: Loop }) {
             <Worded icon={Plus} label={d.next.missed && !d.rent ? 'Nachliefern' : 'Jetzt anlegen'} main={d.next.missed}
               disabled={act.busy} onClick={() => void act.go(() => api.nextLoop(order))} />
           )}
-          {d.next && !d.rent && <Worded icon={SkipForward} label="Termin auslassen" onClick={() => setAsk('skip')} />}
+          {d.next && !d.rent && <Worded icon={SkipForward} label={`${day(d.next.on)} auslassen`} onClick={() => setAsk('skip')} />}
           {d.stop != null && <Worded icon={Check} label={d.rent ? 'Gerät bleibt' : 'Weiter liefern'} onClick={() => setAsk('keep')} />}
-          {!d.ended && (!d.rent || Boolean(d.ends?.length)) && <Worded icon={CalendarX2} label="Kündigen" onClick={() => setAsk('end')} />}
+          {!d.ended && (d.rent ? Boolean(d.ends?.length) : d.next != null) && <Worded icon={CalendarX2}
+            label={d.until && !d.rent ? 'Früher kündigen' : 'Kündigen'} onClick={() => setAsk('end')} />}
         </Bar>
       )}
       {ask && <Reason order={order} d={d} ask={ask} onDone={() => setAsk(null)} />}
@@ -180,6 +181,7 @@ function Notices({ d }: { d: Loop }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13 }}>
       {loud.map((s) => <span key={s} style={{ color: 'var(--warning)' }}>{s}</span>)}
       {d.next && <span style={{ color: d.next.missed || d.next.waiting ? 'var(--warning)' : 'var(--fg-2)' }}>{d.next.sentence}</span>}
+      {d.next && Boolean(d.later?.length) && <Quiet>Danach {(d.later ?? []).map((x) => day(x)).join(', ')}{d.until ? '' : ' …'}</Quiet>}
       {!d.next && <Quiet>{d.ended ? 'Beendet.' : 'Kein weiterer Termin.'}</Quiet>}
     </div>
   );
@@ -190,11 +192,13 @@ function Reason({ order, d, ask, onDone }: { order: number; d: Loop; ask: Exclud
   const act = useLoopAct(order, 'Nicht gespeichert.');
   const [reason, setReason] = useState('');
   const [on, setOn] = useState('');
+  // Der Termin, der beim Öffnen da stand – kam inzwischen jemand zuvor, weist der Server ab, statt den nächsten zu treffen.
+  const [skipped] = useState(d.next?.on ?? '');
   const word = ask === 'end' ? 'Kündigen' : ask === 'skip' ? 'Auslassen' : d.rent ? 'Gerät bleibt' : 'Weiter liefern';
   const save = async () => {
     const text = reason.trim();
     if (await act.go(() => (ask === 'end' ? api.endLoop(order, on, text)
-      : ask === 'skip' ? api.skipLoop(order, text) : api.keepLoop(order, text)))) onDone();
+      : ask === 'skip' ? api.skipLoop(order, skipped, text) : api.keepLoop(order, text)))) onDone();
   };
   return (
     <div style={{ ...COLUMN, padding: 12, border: '1px solid var(--border-1)', borderRadius: 8 }}>
@@ -210,6 +214,8 @@ function Reason({ order, d, ask, onDone }: { order: number; d: Loop; ask: Exclud
             info="Der letzte Tag. Was schon angelegt ist, bleibt." />
         </div>
       ))}
+      {ask === 'skip' && <span style={{ fontSize: 13 }}>Die Lieferung vom {day(skipped)} fällt aus{d.later?.length ? `, die nächste ist am ${day(d.later[0])}` : ', eine weitere gibt es nicht'}.</span>}
+      {ask === 'skip' && act.at.on && <ErrorText msg={act.at.on} />}
       <Field name="reason" label="Grund" value={reason} onChange={setReason} maxLength={500} required error={act.at.reason} />
       <Bar>
         <ActionButton icon={Check} label={word} tone="primary" height={ACT_H.main}

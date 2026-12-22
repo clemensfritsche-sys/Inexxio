@@ -109,6 +109,7 @@
   "Adress-Suche nicht verfügbar (Google «Places API» nicht freigeschaltet) – bitte manuell erfassen.": "Recherche d'adresse indisponible (Google «Places API» non activée) – veuillez saisir manuellement.",
   "Strasse und Hausnummer": "Rue et numéro",
   "Adresszusatz": "Complément d'adresse",
+  "Noch nicht gespeichert – es fehlt: {was}": "Pas encore enregistré – il manque: {was}",
   "PLZ": "NPA",
   "Ort": "Localité",
   "Region": "Région",

@@ -15,7 +15,7 @@ from ..domain import piece as dp
 from ..models import Document, MoneyEvent, Order, Piece, PieceMark, PieceRemoval, UserProfile
 from ..schemas.common import NamedRef
 from ..schemas.piece import GripIn, LinkOut, MoveIn, OpenLineOut, PieceHit, PieceIn, PieceOut, PieceRow, ReasonIn, SplitIn, StockOut
-from ..services import articles, documents, loops, objects, orders, pieces, record_labels, removals, uses, versions
+from ..services import articles, documents, loops, objects, orders, piece_release, pieces, record_labels, removals, uses, versions
 
 router = APIRouter(prefix="/api/v1/erp", tags=["pieces"])
 
@@ -59,6 +59,8 @@ def view(db: Session, found: Piece, viewer: UserProfile) -> PieceOut:
                                                                  order.object_id if order else 0])
     mark = (db.query(PieceMark).filter(PieceMark.piece_id == found.id)
             .order_by(PieceMark.id.desc()).first())
+    held = piece_release.hold(db, found)
+    stays = piece_release.problem(db, viewer, found, held)
     cert = documents.field_document(db, found.object_id, pieces.CERTIFICATE_FIELD)
     checker = pieces.checker_of(db, found)
     paper = pieces.paper_state(db, found, checker.object_id if checker else None)
@@ -83,7 +85,8 @@ def view(db: Session, found: Piece, viewer: UserProfile) -> PieceOut:
         certificate=NamedRef(object_id=cert.object_id, name=cert.name or "") if cert else None,
         needs_certificate=pieces.trace_needs(dict(v.content or {}))[1] if v is not None else False,
         line=_line_text(db, found), bill=_bill_of(db, found),
-        may_block=s.state not in ("scrapped", "blocked"), may_unblock=s.state == "blocked",
+        may_block=s.state not in ("scrapped", "blocked"), may_unblock=s.state == "blocked" and stays is None,
+        unblock_problem=stays if s.state == "blocked" else None, release_note=piece_release.note(db, found, held),
         may_scrap=why is None, scrap_problem=why,
         may_paper=needs_paper and s.state != "scrapped" and paper.state in ("none", "declined"),
         paper=NamedRef(object_id=paper.number) if paper.number else None, paper_state=paper.state,

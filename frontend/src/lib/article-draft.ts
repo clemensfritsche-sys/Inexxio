@@ -1,7 +1,7 @@
 /**
  * ►►► **Der Entwurf der nächsten Fassung eines Artikels** (Neubau E8, R9, R20). ◄◄◄
  *
- * Was im Abschnitt «Entwurf» steht – Einheit, Rückverfolgung, Sicherheit, Betriebsmittel, Reifegrad, Merkmale,
+ * Was im Abschnitt «Inhalt» steht – Einheit, Rückverfolgung, Sicherheit, Betriebsmittel, Reifegrad, Merkmale,
  * Zoll, das Teil in Onshape und sein STEP-Abzug – ist der Inhalt der nächsten Fassung. Die Pflichtwahlen sind
  * **ohne Vorbelegung** (`null` = noch nicht gewählt). **Geändert** heisst: anders als die jüngste Fassung
  * (`article.draft`); dieselbe Frage stellt der Server (`domain/article.same_problem`). Rein, ohne React –

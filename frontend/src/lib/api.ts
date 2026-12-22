@@ -8,6 +8,7 @@ import type {
   AuthenticationResponseJSON,
 } from '@simplewebauthn/browser';
 import { DATA_CHANGED } from '@/lib/feed';
+import { outlives } from '@/lib/leaving';
 
 /** Ein Fehler der API – mit **Status** und dem rohen `detail`; `message` ist der lesbare Text. */
 /** **Eine Abweisung des Servers** – überall dieselbe Form (`domain/errors`): der Satz
@@ -200,7 +201,8 @@ class ApiClient {
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       let response: Response;
       try {
-        response = await fetch(`${API_BASE}${path}`, { ...options, headers });
+        response = await fetch(`${API_BASE}${path}`,
+          { ...options, headers, ...(outlives(method, options.body) && { keepalive: true }) });
       } catch (e) {
         if (aborted(options)) throw e;
         lastError = offline();
@@ -1237,8 +1239,8 @@ class ApiClient {
   }
 
   /** Den nächsten Termin auslassen, mit Grund. */
-  skipLoop(objectId: number, reason: string) {
-    return this.call('post', '/api/v1/erp/orders/{object_id}/loop/skip', { path: { object_id: objectId }, body: { reason } });
+  skipLoop(objectId: number, on: string, reason: string) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/loop/skip', { path: { object_id: objectId }, body: { on, reason } });
   }
 
   /** **Kündigen zum** (R76). */
@@ -1404,6 +1406,12 @@ class ApiClient {
   /** **Einen Prüfpunkt weglassen** (R37) – mit Grund, gilt erst mit der Bestätigung (T8). */
   dropCheck(objectId: number, n: number, body: In<'post', '/api/v1/erp/orders/{object_id}/steps/{n}/drop'>) {
     return this.call('post', '/api/v1/erp/orders/{object_id}/steps/{n}/drop', { path: { object_id: objectId, n }, body });
+  }
+
+  /** Ein verlangtes Weglassen **zurückziehen** bzw. ablehnen – mit Grund. */
+  withdrawDeviation(objectId: number, deviation: number, reason: string) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/deviations/{deviation_id}/withdraw',
+      { path: { object_id: objectId, deviation_id: deviation }, body: { reason } });
   }
 
   /** **Anders gemacht** (R38) – eine Abweichung mit Grund, mit Geld oder ohne. */

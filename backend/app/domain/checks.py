@@ -245,6 +245,14 @@ def clean_values(check: dict[str, Any], raw: Any, need: int, label: str) -> list
     return out
 
 
+def bounds(check: dict[str, Any]) -> Optional[tuple[Decimal, Decimal]]:
+    """Die Grenzen einer Zahl aus Nennmass und Toleranz – ``None`` ohne."""
+    if check.get("form") != "number" or check.get("nominal") is None:
+        return None
+    nominal = Decimal(check["nominal"])
+    return nominal - Decimal(check.get("minus") or 0), nominal + Decimal(check.get("plus") or 0)
+
+
 def judge(check: dict[str, Any], values: list[Any]) -> Optional[bool]:
     """►►► **Gut oder nicht gut** – ``None`` ohne Soll (festgehalten, R31); bei einer Stichprobe ist ein Wert
     ausserhalb genug für «nicht gut». ◄◄◄"""
@@ -252,9 +260,7 @@ def judge(check: dict[str, Any], values: list[Any]) -> Optional[bool]:
         return None
     if check["form"] == "yesno":
         return all(v is check["expect"] for v in values)
-    nominal = Decimal(check["nominal"])
-    low = nominal - Decimal(check.get("minus") or 0)
-    high = nominal + Decimal(check.get("plus") or 0)
+    low, high = bounds(check)
     return all(low <= Decimal(v) <= high for v in values)
 
 

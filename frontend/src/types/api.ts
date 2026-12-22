@@ -3755,6 +3755,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/orders/{object_id}/deviations/{deviation_id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deviation Withdraw
+         * @description Das Weglassen eines Prüfpunkts zurückziehen (wer es verlangte) oder ablehnen (die zweite Person), mit Grund.
+         */
+        post: operations["deviation_withdraw_api_v1_erp_orders__object_id__deviations__deviation_id__withdraw_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/orders/{object_id}/deviations/{deviation_id}/bill": {
         parameters: {
             query?: never;
@@ -8258,6 +8278,15 @@ export interface components {
              * @default false
              */
             void: boolean;
+            /**
+             * May Withdraw
+             * @default false
+             */
+            may_withdraw: boolean;
+            /** Withdrawn By */
+            withdrawn_by?: string | null;
+            /** Withdrawn Reason */
+            withdrawn_reason?: string | null;
         };
         /** DiffOut */
         DiffOut: {
@@ -10475,6 +10504,11 @@ export interface components {
             /** @description Der nächste Auftrag; leer = keiner mehr. */
             next?: components["schemas"]["LoopNextOut"] | null;
             /**
+             * Later
+             * @description Die Termine nach dem nächsten (höchstens zwei).
+             */
+            later?: string[];
+            /**
              * Missed
              * @description Wie viele verpasste Termine auf eine Entscheidung warten.
              * @default 0
@@ -10546,6 +10580,23 @@ export interface components {
              * @description Warum ausgelassen.
              */
             reason?: string | null;
+        };
+        /**
+         * LoopSkipIn
+         * @description **Einen Termin auslassen** – immer den nächsten.
+         */
+        LoopSkipIn: {
+            /**
+             * On
+             * Format: date
+             * @description Der Termin, der ausfällt: der nächste (`next.on`) – sonst abgewiesen.
+             */
+            on: string;
+            /**
+             * Reason
+             * @description Der Grund – steht im Verlauf.
+             */
+            reason: string;
         };
         /**
          * MailPreview
@@ -13012,6 +13063,16 @@ export interface components {
              */
             may_unblock: boolean;
             /**
+             * Unblock Problem
+             * @description Warum ich die Sperre nicht aufhebe: sicherheitsrelevant – das macht die zweite Person, der Satz nennt sie.
+             */
+            unblock_problem?: string | null;
+            /**
+             * Release Note
+             * @description Der Befund hinter der Sperre gilt nicht mehr (berichtigt oder zurückgenommen) – von wem und warum.
+             */
+            release_note?: string | null;
+            /**
              * May Scrap
              * @default false
              */
@@ -13134,6 +13195,13 @@ export interface components {
             version: number;
             /** Trace */
             trace?: string | null;
+            /** Release Problem */
+            release_problem?: string | null;
+            /**
+             * Release Waits
+             * @default false
+             */
+            release_waits: boolean;
         };
         /**
          * PinnedOut
@@ -13198,6 +13266,12 @@ export interface components {
              * @default false
              */
             drop_waiting: boolean;
+            /** Expect */
+            expect?: boolean | null;
+            /** Low */
+            low?: string | null;
+            /** High */
+            high?: string | null;
         };
         /**
          * ProofConfirmIn
@@ -15649,6 +15723,11 @@ export interface components {
             /** Rework */
             rework?: string | null;
             /**
+             * Passes
+             * @default 0
+             */
+            passes: number;
+            /**
              * May Do
              * @default false
              */
@@ -16153,6 +16232,17 @@ export interface components {
             monday: string;
             /** Days */
             days: components["schemas"]["WeekDay"][];
+        };
+        /**
+         * WithdrawIn
+         * @description Ein verlangtes Weglassen zurückziehen (wer es verlangte) bzw. ablehnen (die zweite Person).
+         */
+        WithdrawIn: {
+            /**
+             * Reason
+             * @description Warum der Prüfpunkt doch bleibt (höchstens 2000 Zeichen).
+             */
+            reason: string;
         };
         /**
          * WriteOffIn
@@ -22772,6 +22862,42 @@ export interface operations {
             };
         };
     };
+    deviation_withdraw_api_v1_erp_orders__object_id__deviations__deviation_id__withdraw_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                deviation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithdrawIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     deviation_bill_api_v1_erp_orders__object_id__deviations__deviation_id__bill_post: {
         parameters: {
             query?: never;
@@ -23564,7 +23690,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["LoopReasonIn"];
+                "application/json": components["schemas"]["LoopSkipIn"];
             };
         };
         responses: {

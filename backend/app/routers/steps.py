@@ -11,7 +11,7 @@ from ..core.auth import require_employee
 from ..core.database import DB
 from ..models import UserProfile
 from ..schemas.step import (BillIn, CheckIn, CorrectIn, DecideIn, DoneIn, DropIn, IncludeIn, NowOut, OrderHoursOut,
-                            OtherIn, SkipIn, StepsOut, UndoIn, UseBillIn)
+                            OtherIn, SkipIn, StepsOut, UndoIn, UseBillIn, WithdrawIn)
 from ..services import checking, now, uses, orders, people, record_labels, steps, task_time, tasks, time_book
 from ..domain.errors import Invalid, NotFound
 
@@ -91,6 +91,15 @@ def deviation_confirm(object_id: int, deviation_id: int, db: Session = DB,
     """Eine Abweichung als zweite Person bestätigen (T8) – ein Prüfpunkt fällt weg bzw. «nicht nötig» gilt."""
     order = orders.get(db, object_id)
     checking.confirm(db, actor, order, deviation_id)
+    return steps.view(db, actor, order)
+
+
+@router.post("/orders/{object_id}/deviations/{deviation_id}/withdraw", response_model=StepsOut)
+def deviation_withdraw(object_id: int, deviation_id: int, body: WithdrawIn, db: Session = DB,
+                       actor: UserProfile = Depends(require_employee)):
+    """Das Weglassen eines Prüfpunkts zurückziehen (wer es verlangte) oder ablehnen (die zweite Person), mit Grund."""
+    order = orders.get(db, object_id)
+    checking.withdraw(db, actor, order, deviation_id, body.reason)
     return steps.view(db, actor, order)
 
 

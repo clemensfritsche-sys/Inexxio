@@ -193,6 +193,26 @@ def test_the_check_task_is_never_offered_to_the_doer(db, staff, welder):
     assert not tasks.may(welder, task) and tasks.may(staff, task)
 
 
+def test_two_people_the_admin_without_the_skill_checks_and_is_asked_to(db, staff, welder, painter):
+    """**Vier Augen bei zwei Leuten** (Runde A): prüfen darf der Admin immer (T3) – also bekommt er die Aufgabe auch
+    ohne die Fähigkeit. Vorher war sie niemandem angeboten («!») und blieb liegen. Die Arbeit selbst: nie ohne."""
+    staff.competences = ["Büro"]
+    order, (a,) = _order(db, staff, flow(first_checks=(MEASURE,)))
+    [work] = [t for t in steps._tasks(db, []) if t.key == f"step:{order.object_id}:1"]
+    assert not tasks.may(staff, work) and tasks.may(welder, work)
+    steps.done(db, welder, order, 1, a.object_id, scanned=True)
+    key = f"check:{order.object_id}:1"
+    mark = next(m for m in tasks.view(db, staff).visible if m.key == key)
+    assert mark.offered and not mark.orphan
+    # Dieselbe Regel für Aufgabe und Tor – für jede Person: angeboten genau dann, wenn sie prüfen darf.
+    task = next(t for t in steps._tasks(db, []) if t.key == key)
+    got = steps.load(db, order)
+    for who in (staff, welder, painter):
+        assert tasks.may(who, task) == (checking.check_problem(who, got.steps[0], got.prog, 1, a.id) is None)
+    tasks.take(db, staff, key)
+    checking.second(db, staff, order, 1, a.object_id, [ok(0, "2.2")])
+
+
 def test_r34_done_before_the_check_is_a_deviation(db, staff, welder, painter):
     order, (a,) = _order(db, staff, flow(first_checks=(MEASURE,)))
     steps.done(db, welder, order, 1, a.object_id, scanned=True)
@@ -257,6 +277,51 @@ def test_r37_a_dropped_point_falls_away_only_once_confirmed(db, staff, welder):
     checking.confirm(db, staff, order, dev.id)
     steps.done(db, welder, order, 1, a.object_id, scanned=True)
     assert _state(db, order, a, 1) == "done"
+
+
+def _open(db, dev):
+    return f"deviation:{dev.id}" in {t.key for t in steps._tasks(db, [])}
+
+
+def test_a_wanted_drop_can_be_taken_back(db, staff, welder, painter):
+    """Bug-Form (Chrome-Test 21.12.2026): aus Versehen verlangt – die Aufgabe blieb für immer, Bestätigen war der
+    einzige Ausweg. Wer es verlangte, zieht es zurück; wer bestätigen dürfte, lehnt es ab; sonst niemand."""
+    order, (a,) = _order(db, staff, flow())
+    dev = checking.drop(db, welder, order, 1, 0, "Verklickt")
+    assert _open(db, dev)
+    with pytest.raises(Conflict, match="Schweissen"):
+        checking.withdraw(db, painter, order, dev.id, "Will ich nicht")
+    with pytest.raises(Invalid) as e:
+        checking.withdraw(db, welder, order, dev.id, " ")
+    assert e.value.field == "reason"
+    checking.withdraw(db, welder, order, dev.id, "Verklickt")
+    assert not _open(db, dev)
+    out = steps.view(db, staff, order)
+    [shown] = [d for d in out.deviations if d.kind == "drop"]
+    assert shown.withdrawn_reason == "Verklickt" and not shown.may_confirm and not shown.may_withdraw
+    assert not out.steps[0].checks[0].drop_waiting and not out.steps[0].checks[0].dropped
+    with pytest.raises(Conflict):
+        checking.confirm(db, staff, order, dev.id)                         # nie nachträglich bestätigt
+    with pytest.raises(Conflict):
+        checking.withdraw(db, welder, order, dev.id, "Nochmals")
+    with pytest.raises(Invalid):
+        steps.done(db, welder, order, 1, a.object_id, scanned=True)        # der Prüfpunkt gilt
+    again = checking.drop(db, welder, order, 1, 0, "Kunde verzichtet")     # neu verlangen geht
+    checking.withdraw(db, staff, order, again.id, "Abgelehnt, wird gebraucht")
+    last = checking.drop(db, welder, order, 1, 0, "Kunde verzichtet schriftlich")
+    checking.confirm(db, staff, order, last.id)
+    with pytest.raises(Conflict, match="schon entschieden"):
+        checking.withdraw(db, welder, order, last.id, "Doch nicht")
+
+
+def test_the_view_says_what_a_bad_answer_means(db, staff):
+    order, (a,) = _order(db, staff, flow((YES, {**MEASURE, "by": "doer"})))
+    out = steps.view(db, staff, order)
+    yes, num = out.steps[0].checks
+    assert (yes.expect, yes.low) == (True, None) and (num.expect, num.low, num.high) == (None, "1.5", "2.5")
+    assert out.steps[0].units[0].passes == 0
+    steps.done(db, staff, order, 1, a.object_id, scanned=True, answers=[ok(0, False), ok(1, "2")])
+    assert steps.view(db, staff, order).steps[0].units[0].passes == 1
 
 
 # ── «Anders gemacht» und «verrechnen?» (R38) ────────────────────────────────────────────────────────

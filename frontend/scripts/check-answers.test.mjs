@@ -10,7 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { load } from './lib/source.mjs';
 
-const { answersOut, pointsFor, valuesNeeded } = await load('lib/check-answers.ts', {});
+const { answersOut, consequence, pointsFor, valuesNeeded } = await load('lib/check-answers.ts', {});
 const YES = { j: 0, form: 'yesno', by: 'doer', sample: 3, dropped: false };
 const NUM = { j: 1, form: 'number', by: 'other', sample: 2, dropped: false };
 const PHOTO = { j: 2, form: 'photo', by: 'doer', sample: null, dropped: false };
@@ -36,6 +36,20 @@ test('Werte genau in der verlangten Zahl – ein fehlender bleibt leer, der Serv
   const [num] = answersOut([NUM], { 1: { values: [' 12.1 ', '12', '13'], document: null, image: null, tool: null, remote: true } }, true);
   assert.deepEqual(num.values, ['12.1', '12']);
   assert.equal(num.remote, true);
+});
+
+test('was ein «nicht gut» auslöst, steht vor dem Erledigen da – der letzte Durchlauf sperrt (T4, R32)', () => {
+  const yes = { ...YES, expect: true, if_bad: 'rework', rework_max: 2 };
+  assert.equal(consequence(yes, ['ja'], 1), null);
+  assert.equal(consequence(yes, [], 1), null);
+  assert.equal(consequence(yes, ['nein'], 1), 'Nicht gut – danach Nacharbeit 1 von 2.');
+  assert.equal(consequence(yes, ['ja', 'nein'], 2), 'Nicht gut – danach Nacharbeit 2 von 2.');
+  assert.equal(consequence(yes, ['nein'], 3), 'Nicht gut – danach ist das Stück gesperrt.');
+  assert.equal(consequence({ ...yes, if_bad: 'block' }, ['nein'], 1, 'der Auftrag'), 'Nicht gut – danach ist der Auftrag gesperrt.');
+  assert.equal(consequence({ ...YES, expect: null }, ['nein'], 1), null, 'ohne Soll wird nur festgehalten');
+  const num = { ...NUM, low: '1.5', high: '2.5', if_bad: 'block' };
+  assert.deepEqual(['1.5', '2,5', '2', 'zwei', ''].map((v) => consequence(num, [v], 1)), [null, null, null, null, null]);
+  assert.match(consequence(num, ['2', '2,51'], 1), /gesperrt/);
 });
 
 test('Foto ohne Wert, das Bild nur bei der Unterschrift', () => {

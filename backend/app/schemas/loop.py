@@ -28,6 +28,13 @@ class LoopReasonIn(BaseModel):
     reason: str = _WHY
 
 
+class LoopSkipIn(BaseModel):
+    """**Einen Termin auslassen** – immer den nächsten."""
+
+    on: date = Field(description="Der Termin, der ausfällt: der nächste (`next.on`) – sonst abgewiesen.")
+    reason: str = _WHY
+
+
 class LoopEndIn(BaseModel):
     """**Kündigen zum** – was schon angelegt ist, bleibt."""
 
@@ -71,6 +78,7 @@ class LoopOut(BaseModel):
     ended: bool = Field(False, description="Ist sie zu Ende?")
     ends: list[date] = Field(default_factory=list, description="Die nächsten möglichen Enden einer Miete.")
     next: Optional[LoopNextOut] = Field(None, description="Der nächste Auftrag; leer = keiner mehr.")
+    later: list[date] = Field(default_factory=list, description="Die Termine nach dem nächsten (höchstens zwei).")
     missed: int = Field(0, description="Wie viele verpasste Termine auf eine Entscheidung warten.")
     rows: list[LoopRowOut] = Field(default_factory=list, description="Die Termine, der jüngste zuerst.")
     devices: list[LoopDeviceOut] = Field(default_factory=list, description="Was gerade beim Mieter ist.")
