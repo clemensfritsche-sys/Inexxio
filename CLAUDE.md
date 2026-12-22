@@ -137,7 +137,7 @@ und `…-system-logic.md`; was darin entschieden war: `docs/attic.md` («Der alt
   Referenz zeigt – **auch an einem anderen Dokument** (die abgelöste Fassung am neuen, die Anlage
   an ihrem Vertrag; nie an sich selbst), ein **Pflichtfeld** (`domain/documents.FIELDS`) ist änderbar, nie leer,
   gelöscht wird nur, was nirgends hängt; die Angaben (`facts`) sind ein JSON-Objekt bis 64 KB
-  (`domain/documents.clean_facts`). Zustand abgeleitet: Freigegeben · Unterschrift
+  (`domain/documents.clean_facts`). Zustand abgeleitet: Freigegeben · Unterschrift offen · Unterschrift
   angefragt · Abgelehnt · Gelöscht. **Senden ist eine Mail an der Person** (`services/sending`, Änderungsakte U20): die Dokumente
   stehen als «Betrifft» an ihr, vertraulich nur, wenn jeder Empfänger im Schloss steht (`send_problem` ↔
   `assert_send`), die Mail erbt das Schloss. **Um eine Unterschrift gebeten wird, wer einen Block auf dem
@@ -169,6 +169,13 @@ und `…-system-logic.md`; was darin entschieden war: `docs/attic.md` («Der alt
 Im Neubau: der Schritt mit Start und Schluss (Zielbild Teil 5), gebaut ab E2. Die fünf Module des alten
 Kerns (Datenerfassung, Aussondern, Verbrauch, Bewegen, Zahlung), der Arbeitsschritt, die Stichprobe,
 die Kette, die Wiederholung, der Beleg und die Zahlungen-Liste sind entfernt (`docs/attic.md`).
+**Papiere, die Geld fordern oder mindern** (Offerte, jede Rechnung samt Proforma, Gutschrift, Storno, Mahnung) stellt nur
+«Büro» oder der Admin (`policy` `money.issue`, Inhaber 22.12.2026); sehen und Positionen erfassen darf jedes Personal.
+**Der Ablauf kennt den Schluss und die Sperre von Hand** (`Progress.ended` · `barred`): beide halten den Auftrag nie auf; wo
+erledigt werden kann, sagt der Server je Stück (`UnitOut.may_do`, auch Nacharbeit); fällt der Befund einer Prüfung weg, fällt
+ihre Sperre (`checking.lift_if_gone`). Eine Nachweis-Regel gilt ab dem Moment, in dem sie eingetragen wird (`since`). **Der Entwurf
+einer Fassung** (Vorlage, Artikel) bleibt im Browser bis «Freigeben» oder «Verwerfen» (`lib/version-draft`); kam inzwischen eine
+Fassung dazu, heisst er veraltet. Eine Offerte von vor dem 22.12.2026 gilt mit dem alten Fingerabdruck weiter (`offers.same`).
 Eine Rechnung stellt seit E2 der Auftrag (`services/invoices`, `PROCESS_CORE.md`), Offerte, Zusage, Anzahlungs-, Teil- und
 Schlussrechnung seit E4 (`services/offers`); Zahlungseingang steht seit E3 (`services/payments`); Gutschrift, Storno, Rückzahlung und Mahnung seit E5a (`services/credits`, `reminders`). Als Bibliothek bleiben `services/a4.py` (A4-Vorlage), `qrbill`,
 `domain/currency`, `domain/incoterms` und der Kern von `stripe_pay`.
@@ -264,6 +271,7 @@ Schlussrechnung seit E4 (`services/offers`); Zahlungseingang steht seit E3 (`ser
   Gesellschaft**: automatische Mails (Bestätigung, Newsletter-Bitte) und was direkt
   in Gmail hinausging, haben die Gesellschaft als Absenderin, nicht den Admin des Postfachs. Ist
   das Postfach einer Mail getrennt, wählt die Antwort ihres von Hand – nie still ein anderes.
+  **Eine eigene Mail mit Anmelde-Code holt der Abgleich nie herein** (`login_link.carries_code`, Migration 242).
   **Nie verloren**: dasselbe Postfach neu verbunden macht weiter, wo es aufhörte; ist Gmails Stand zu
   alt, kommen alle Mails seit dem letzten Abgleich (seitenweise). Erledigt im ERP =
   gelesen in Gmail. **Ein Anhang** bleibt in Gmail, bis ihn jemand öffnet – dann geht er in den
@@ -1198,7 +1206,10 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   Seiten); Notiz an jedem Datensatz (ohne eigene Eingabe ausser an der Person).
 - **ERP-Feed** (Master-Detail, eine Route `/erp`): Benutzer · Unternehmen · Dokumente; Objektnummer und Kamera-Scan an jedem Datensatz. **Jeder
   Datensatz ist EINE Seite** (keine Reiter, mittig die Sprungleiste, `detail-frame.RecordPane`; ein zweiter Klick auf die gewählte Zeile schliesst ihn wieder – `feed.rowClick`; findet die Suche nichts und ist sie eine Objektnummer, bietet der Feed «<Nr> öffnen» an, solange sie läuft, steht die graue Form; ein Sprung
-  bewegt nur die Fläche, die Überschrift landet 56 px unter der Leiste wie die erste in Ruhe). Ist
+  bewegt nur die Fläche, die Überschrift landet 56 px unter der Leiste wie die erste in Ruhe). **Der Auftrag beginnt mit der
+  Arbeit** (`lib/order-sections`: Schritte, Stücke, Schluss, Geld, Ausgaben, Kosten, dann Nachschlagen; ist jeder Schritt
+  fertig, rücken Schluss bzw. Geld nach oben; einmal beim Öffnen bestimmt); am Handy steht nur dieser Abschnitt offen, die
+  übrigen sind eine Zeile mit Stand. Eine Seite für alle, keine eigene Oberfläche für die Halle. Ist
   nichts geöffnet, steht dort **«Jetzt»** (meine Aufgabe, die nächsten – je Stelle EINE Zeile mit der Zahl ihrer Aufgaben –, meine Aufträge, die Woche – `components/erp/now.tsx`, E10a;
   am Handy oben in der Liste); ohne Aufgabe **unsere Haltung** («Qualität in allem, was wir tun.» als Bühne mit
   Funktioniert · Einfach · Günstig – `components/erp/haltung.tsx`).
