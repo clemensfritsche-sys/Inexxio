@@ -193,6 +193,26 @@ def test_the_check_task_is_never_offered_to_the_doer(db, staff, welder):
     assert not tasks.may(welder, task) and tasks.may(staff, task)
 
 
+def test_two_people_the_admin_without_the_skill_checks_and_is_asked_to(db, staff, welder, painter):
+    """**Vier Augen bei zwei Leuten** (Runde A): prüfen darf der Admin immer (T3) – also bekommt er die Aufgabe auch
+    ohne die Fähigkeit. Vorher war sie niemandem angeboten («!») und blieb liegen. Die Arbeit selbst: nie ohne."""
+    staff.competences = ["Büro"]
+    order, (a,) = _order(db, staff, flow(first_checks=(MEASURE,)))
+    [work] = [t for t in steps._tasks(db, []) if t.key == f"step:{order.object_id}:1"]
+    assert not tasks.may(staff, work) and tasks.may(welder, work)
+    steps.done(db, welder, order, 1, a.object_id, scanned=True)
+    key = f"check:{order.object_id}:1"
+    mark = next(m for m in tasks.view(db, staff).visible if m.key == key)
+    assert mark.offered and not mark.orphan
+    # Dieselbe Regel für Aufgabe und Tor – für jede Person: angeboten genau dann, wenn sie prüfen darf.
+    task = next(t for t in steps._tasks(db, []) if t.key == key)
+    got = steps.load(db, order)
+    for who in (staff, welder, painter):
+        assert tasks.may(who, task) == (checking.check_problem(who, got.steps[0], got.prog, 1, a.id) is None)
+    tasks.take(db, staff, key)
+    checking.second(db, staff, order, 1, a.object_id, [ok(0, "2.2")])
+
+
 def test_r34_done_before_the_check_is_a_deviation(db, staff, welder, painter):
     order, (a,) = _order(db, staff, flow(first_checks=(MEASURE,)))
     steps.done(db, welder, order, 1, a.object_id, scanned=True)

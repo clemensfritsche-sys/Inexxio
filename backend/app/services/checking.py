@@ -28,6 +28,7 @@ from sqlalchemy.orm import Session
 
 from ..core import locks
 from ..domain import checks as dc
+from ..domain import competences as comp
 from ..domain import gates, policy
 from ..domain import steps as ds
 from ..domain.errors import Conflict, Invalid, NotFound
@@ -142,9 +143,8 @@ def lift_if_gone(db: Session, actor: UserProfile, order: Order, before: Any, n: 
 # ─── Wer darf die zweite Person sein ────────────────────────────────────────────────────────────────
 
 def skilled(actor: UserProfile, step: dict[str, Any]) -> bool:
-    """Eine Fähigkeit des Schritts (eine genügt) – oder der Admin; ohne «Wer» jedes Personal."""
-    who = set(step.get("who") or [])
-    return policy.is_admin(actor) or not who or bool(who & set(actor.competences or []))
+    """Eine Fähigkeit des Schritts (eine genügt) – oder der Admin; ohne «Wer» jedes Personal (``competences.able``)."""
+    return comp.able(actor.competences, step.get("who"), admin=policy.is_admin(actor))
 
 
 def check_problem(actor: UserProfile, step: dict[str, Any], prog: ds.Progress, n: int,

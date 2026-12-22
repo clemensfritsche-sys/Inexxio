@@ -218,7 +218,7 @@ def _confirm_tasks(db: Session) -> list:
     ids = {v.released_by for v in waiting if v.released_by}
     who = {p.id: p.object_id for p in db.query(Person).filter(Person.id.in_(ids))} if ids else {}
     return [tasks.Task(key=f"template-confirm:{v.thing_object_id}:{v.n}", object_id=v.thing_object_id,
-                       part="fassungen", competence=competences.KONSTRUIEREN, since=v.created_at,
+                       part="fassungen", competence=competences.KONSTRUIEREN, since=v.created_at, second=True,
                        not_for=(who[v.released_by],) if v.released_by in who else ()) for v in waiting]
 
 

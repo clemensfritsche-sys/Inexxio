@@ -403,7 +403,7 @@ def _step_tasks(db: Session, order: Order, got: Loaded, who: dict[int, int],
             everywhere = set.intersection(*[got.prog.doers.get((u, n), set()) for u in waiting])
             since = min(f.created_at for f in got.facts if f.id in {got.prog.done[(u, n)] for u in waiting})
             out.append(tasks.Task(key=check_key_of(order, n), object_id=order.object_id, part=f"step:{n}",
-                                  competence=skills, since=since,
+                                  competence=skills, since=since, second=True,
                                   not_for=tuple(who[i] for i in everywhere if i in who)))
     return out
 
@@ -417,7 +417,7 @@ def _deviation_tasks(db: Session, order: Order, got: Loaded, who: dict[int, int]
             step = got.steps[d.step - 1] if d.step and d.step <= len(got.steps) else {}
             asked = checking.requester(db, d)
             out.append(tasks.Task(key=f"deviation:{d.id}", object_id=order.object_id, part=f"step:{d.step}" if d.step else "abweichungen",
-                                  competence=tuple(step.get("who") or []) or None, since=d.created_at,
+                                  competence=tuple(step.get("who") or []) or None, since=d.created_at, second=True,
                                   not_for=(who[asked],) if asked in who else ()))
         elif d.kind == "other" and d.money and d.id not in billed:
             out.append(tasks.Task(key=f"deviation-bill:{d.id}", object_id=order.object_id, part="abweichungen",
@@ -609,7 +609,7 @@ def _step_out(db: Session, actor: UserProfile, order: Order, got: Loaded, n: int
         mine = (actor.object_id,) if actor.id in everywhere else ()
         check_task = _task_out(actor, tasks.Task(key=check_key_of(order, n), object_id=order.object_id,
                                                  part=f"step:{n}", competence=skills, since=order.created_at,
-                                                 not_for=mine), holders, names_of)
+                                                 second=True, not_for=mine), holders, names_of)
     from . import uses
     return OrderStepOut(
         n=n, what=str(step.get("what") or ""), text=step.get("text"), who=list(step.get("who") or []),
