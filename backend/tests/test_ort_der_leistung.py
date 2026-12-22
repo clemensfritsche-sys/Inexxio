@@ -184,12 +184,13 @@ def test_buesingen_and_liechtenstein_are_inland(db, staff):
 
 def test_assembly_abroad_is_a_choice_without_default_for_the_whole_order(db, staff):
     """Ware und Montage beim Kunden in DE: ohne Wahl hält jedes Papier an (Satz der Pflichtwahl), die Ansicht
-    zeigt die Wahl. «nur aufstellen» → Ausfuhr für alle; «eingebaut» → Lieferung im Ausland für alle, auf dem
+    zeigt die Wahl (ohne «nur geliefert»). «dort nur aufgestellt» → Ausfuhr für alle; «fest verbunden» → Lieferung im Ausland für alle, auf dem
     Papier «Steuerschuldnerschaft des Leistungsempfängers». Gegenprobe: in CH gibt es keine Wahl."""
     order = _order(db, staff, lines=[_goods(), _site()])
     beleg.set_ownership(db, order.object_id, "party")
     view = beleg.view(db, order.object_id, staff)
     assert view["needs_assembly"] and view["place_halt"] == vat_place.NEED_ASSEMBLY and not view["may_issue"]
+    assert view["assembly_choices"] == ["attach", "build", "install"]
     with pytest.raises(Invalid) as e:
         offers.preview(db, order.object_id, None)
     assert "Montage im Ausland" in e.value.detail
@@ -201,6 +202,69 @@ def test_assembly_abroad_is_a_choice_without_default_for_the_whole_order(db, sta
     assert vat_place.NOTE_SHIFT in html and "Art. 7 Abs. 1 Bst. a MWSTG" in html and "DAP Konstanz" in html
     home = _order(db, staff, "CH", "9450", lines=[_goods(), _site()])
     assert not beleg.view(db, home.object_id, staff)["needs_assembly"]
+
+
+def _mount(db, order, answer: str) -> None:
+    beleg.set_abroad(db, order.object_id, incoterm="DAP", incoterm_place="Konstanz", assembly=answer)
+
+
+def test_built_at_the_customer_halts_in_germany_and_says_what_works(db, staff):
+    """Erst beim Kunden zusammengebaut, nicht fest verbunden: in DE kein Papier, auch an eine Firma; der Satz nennt
+    den Weg, der Admin hat die Aufgabe. «dort nur aufgestellt» löst es."""
+    order = _order(db, staff, lines=[_goods(), _site()])
+    beleg.set_ownership(db, order.object_id, "party")
+    _mount(db, order, "build")
+    view = beleg.view(db, order.object_id, staff)
+    assert view["place_halt"] == vat_place.REGISTER_BUILD.format(country="DE") and not view["may_issue"]
+    assert "bei uns fertig bauen und probelaufen" in view["place_halt"]
+    with pytest.raises(Invalid) as e:
+        invoices.release(db, staff, order.object_id, ServiceIn())
+    assert e.value.field == "assembly"
+    key = f"money-register:{beleg.voucher_of(db, order).id}"
+    assert _tasks(db, key)
+    _mount(db, order, "attach")
+    assert beleg.view(db, order.object_id, staff)["place_halt"] is None and not _tasks(db, key)
+
+
+def test_assembly_inside_the_goods_price_is_asked_but_never_holds(db, staff):
+    """Nur Ware nach DE: dieselbe Frage mit «nur geliefert» steht da, aber kein Papier wartet darauf (Postversand).
+    Steckt die Montage im Preis, sagt es die Antwort – ohne eigene Position. In CH gibt es keine Frage."""
+    order = _order(db, staff, lines=[_goods()])
+    beleg.set_ownership(db, order.object_id, "party")
+    _dap(db, order)
+    view = beleg.view(db, order.object_id, staff)
+    assert view["assembly_choices"] == ["deliver", "attach", "build", "install"]
+    assert not view["needs_assembly"] and view["may_issue"] and _codes(db, order) == ["export"]
+    assert not set(vat_place.HINT_TRAVEL.values()) & set(view["place_hints"])
+    _mount(db, order, "deliver")
+    assert _codes(db, order) == ["export"] and beleg.view(db, order.object_id, staff)["may_issue"]
+    _mount(db, order, "install")
+    assert _codes(db, order) == ["abroad"]
+    assert vat_place.NOTE_SHIFT in invoices.preview(db, order.object_id, ServiceIn())["html"]
+    _mount(db, order, "build")
+    assert beleg.view(db, order.object_id, staff)["place_halt"] == vat_place.REGISTER_BUILD.format(country="DE")
+    home = _order(db, staff, "CH", "9450", lines=[_goods()])
+    assert beleg.view(db, home.object_id, staff)["assembly_choices"] == []
+
+
+def test_a_fixed_installation_names_what_to_clear_first():
+    """Fester Einbau in DE/AT: kein Halt, aber je Land eine Zeile (Bauabzug bzw. eigene Rechnung und UID, Landwirt)
+    und eine für die Meldungen vor der Fahrt. Gegenprobe: nur aufgestellt nennt nur die Fahrt, nur geliefert nichts,
+    ein anderes Land ebenso nichts davon."""
+    rows = [("goods", None)]
+
+    def of(country: str, answer: str, code: str) -> list[str]:
+        p = vat_place.Place(delivery_country=country, business=True, uid="X", assembly=answer)
+        return [h for h in vat_place.hints([code], p, rows)
+                if h in (*vat_place.HINT_INSTALL.values(), *vat_place.HINT_TRAVEL.values())]
+    de, at = vat_place.HINT_INSTALL["DE"], vat_place.HINT_INSTALL["AT"]
+    assert "15 % Bauabzug" in de and "Freistellungsbescheinigung" in de and "Landwirt" in de
+    assert "eigene Rechnung" in at and "UID" in at and "Landwirt" in at and "Bauabzug" not in at
+    assert "A1" in vat_place.HINT_TRAVEL["AT"] and "ZKO" in vat_place.HINT_TRAVEL["AT"]
+    assert of("DE", "install", "abroad") == [de, vat_place.HINT_TRAVEL["DE"]]
+    assert of("AT", "install", "abroad") == [at, vat_place.HINT_TRAVEL["AT"]]
+    assert of("DE", "attach", "export") == [vat_place.HINT_TRAVEL["DE"]]
+    assert of("DE", "deliver", "export") == [] and of("FR", "install", "abroad") == []
 
 
 def test_a_wrong_assembly_or_incoterm_is_refused_at_its_field(db, staff):

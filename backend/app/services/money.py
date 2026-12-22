@@ -646,6 +646,7 @@ def abroad_view(db: Session, order: Order, voucher: Optional[Voucher], bill: dic
     return {"incoterm": voucher.incoterm if voucher is not None else None,
             "incoterm_place": voucher.incoterm_place if voucher is not None else None,
             "assembly": voucher.assembly if voucher is not None else None,
+            "assembly_choices": list(vat_place.assembly_choices(place, kinds)),
             "needs_assembly": vat_place.needs_assembly(place, kinds),
             "abroad": vat_place.foreign(place),
             "place_hints": vat_place.hints(codes, place, kinds),

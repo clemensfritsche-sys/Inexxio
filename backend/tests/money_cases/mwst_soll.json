@@ -783,17 +783,17 @@
     },
     {
       "id": "ort_montage_de_aufstellen",
-      "titel": "Montage DE «nur aufstellen, anschliessen, Probelauf» – Ausfuhr für den ganzen Auftrag",
+      "titel": "Montage DE «bei uns fertig gebaut und gelaufen, dort nur aufgestellt» – Ausfuhr für den ganzen Auftrag",
       "art": "ort_der_leistung",
-      "recht": "MWST-Info 06 Ziff. 3.1",
+      "recht": "MWST-Info 06 Ziff. 3.1; UStAE 3.12 Abs. 4 Satz 7 bis 9",
       "eingabe": {"positionen": [{"art": "goods"}, {"art": "work", "ort": "site"}], "lieferland": "DE", "firma": true, "uid": "DE123456789", "montage": "attach"},
       "soll": {"codes": [["export"], ["export"]], "halt": null, "registrierung": false, "vermerke": []}
     },
     {
       "id": "ort_montage_de_einbau_firma",
-      "titel": "Montage DE «eingebaut, angepasst oder Abnahme vor Ort», Unternehmer – Lieferung im Ausland",
+      "titel": "Montage DE «fest mit Boden, Gebäude oder Gerät des Kunden verbunden», Unternehmer – Lieferung im Ausland",
       "art": "ort_der_leistung",
-      "recht": "MWSTG Art. 7 Abs. 1 Bst. a; § 13b UStG",
+      "recht": "MWSTG Art. 7 Abs. 1 Bst. a; § 3 Abs. 4, § 13b Abs. 2 Nr. 1 UStG",
       "eingabe": {"positionen": [{"art": "goods"}, {"art": "work", "ort": "site"}], "lieferland": "DE", "firma": true, "uid": "DE123456789", "montage": "install"},
       "soll": {"codes": [["abroad"], ["abroad"]], "halt": null, "registrierung": false, "vermerke": ["Steuerschuldnerschaft des Leistungsempfängers"]}
     },
@@ -804,6 +804,62 @@
       "recht": "Inhaber H3",
       "eingabe": {"positionen": [{"art": "goods"}, {"art": "work", "ort": "site"}], "lieferland": "DE", "firma": false, "montage": "install"},
       "soll": {"codes": [["abroad"], ["abroad"]], "halt": "business", "registrierung": true, "vermerke": []}
+    },
+    {
+      "id": "ort_montage_de_bau_firma",
+      "titel": "Montage DE «erst beim Kunden zusammengebaut, nicht fest verbunden», Unternehmer – Montagelieferung, Halt",
+      "art": "ort_der_leistung",
+      "recht": "UStAE 3.12 Abs. 4 Satz 5 und 6; § 13b Abs. 2 Nr. 1 UStG nennt sie nicht",
+      "eingabe": {"positionen": [{"art": "goods"}, {"art": "work", "ort": "site"}], "lieferland": "DE", "firma": true, "uid": "DE123456789", "montage": "build"},
+      "soll": {"codes": [["abroad"], ["abroad"]], "halt": "assembly", "registrierung": true, "vermerke": ["Steuerschuldnerschaft des Leistungsempfängers"]}
+    },
+    {
+      "id": "ort_montage_at_bau_firma",
+      "titel": "Montage AT «erst beim Kunden zusammengebaut», Unternehmer mit UID – Halt",
+      "art": "ort_der_leistung",
+      "recht": "§ 3 Abs. 7, § 19 Abs. 1 UStG AT",
+      "eingabe": {"positionen": [{"art": "goods"}, {"art": "work", "ort": "site"}], "lieferland": "AT", "firma": true, "uid": "ATU12345678", "montage": "build"},
+      "soll": {"codes": [["abroad"], ["abroad"]], "halt": "assembly", "registrierung": true, "vermerke": ["Steuerschuldnerschaft des Leistungsempfängers"]}
+    },
+    {
+      "id": "ort_montage_fr_bau_firma",
+      "titel": "Montage FR «erst beim Kunden zusammengebaut» – kein Halt (nur DE/AT)",
+      "art": "ort_der_leistung",
+      "recht": "MWSTG Art. 7 Abs. 1 Bst. a",
+      "eingabe": {"positionen": [{"art": "goods"}, {"art": "work", "ort": "site"}], "lieferland": "FR", "firma": true, "montage": "build"},
+      "soll": {"codes": [["abroad"], ["abroad"]], "halt": null, "registrierung": false, "vermerke": []}
+    },
+    {
+      "id": "ort_montage_de_nur_geliefert_mit_arbeit",
+      "titel": "«nur geliefert» mit einer Arbeit beim Kunden – widerspricht sich, die Wahl gilt als offen",
+      "art": "ort_der_leistung",
+      "recht": "MWST-Info 06 Ziff. 3.1",
+      "eingabe": {"positionen": [{"art": "goods"}, {"art": "work", "ort": "site"}], "lieferland": "DE", "firma": true, "uid": "DE123456789", "montage": "deliver"},
+      "soll": {"codes": [["export"], ["export"]], "halt": "assembly", "registrierung": false, "vermerke": []}
+    },
+    {
+      "id": "ort_ware_de_nur_geliefert",
+      "titel": "Ware DE ohne Arbeit, «nur geliefert» – Ausfuhr wie ohne Antwort",
+      "art": "ort_der_leistung",
+      "recht": "MWSTG Art. 23 Abs. 2 Ziff. 1",
+      "eingabe": {"positionen": [{"art": "goods"}], "lieferland": "DE", "firma": true, "uid": "DE123456789", "montage": "deliver"},
+      "soll": {"codes": [["export"]], "halt": null, "registrierung": false, "vermerke": []}
+    },
+    {
+      "id": "ort_ware_de_montage_im_preis_einbau",
+      "titel": "Ware DE, Montage im Preis, fest verbunden – Lieferung im Ausland ohne eigene Position",
+      "art": "ort_der_leistung",
+      "recht": "MWSTG Art. 7 Abs. 1 Bst. a; UStAE 3.12 Abs. 4 Satz 6 (ob einzeln berechnet, ist egal); § 13b UStG",
+      "eingabe": {"positionen": [{"art": "goods"}], "lieferland": "DE", "firma": true, "uid": "DE123456789", "montage": "install"},
+      "soll": {"codes": [["abroad"]], "halt": null, "registrierung": false, "vermerke": ["Steuerschuldnerschaft des Leistungsempfängers"]}
+    },
+    {
+      "id": "ort_ware_de_montage_im_preis_bau",
+      "titel": "Ware DE, Montage im Preis, erst dort zusammengebaut – Halt",
+      "art": "ort_der_leistung",
+      "recht": "UStAE 3.12 Abs. 4 Satz 5 und 6",
+      "eingabe": {"positionen": [{"art": "goods"}], "lieferland": "DE", "firma": true, "uid": "DE123456789", "montage": "build"},
+      "soll": {"codes": [["abroad"]], "halt": "assembly", "registrierung": true, "vermerke": ["Steuerschuldnerschaft des Leistungsempfängers"]}
     },
     {
       "id": "ort_pruefung_vor_ort_de_firma",

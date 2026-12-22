@@ -5539,9 +5539,9 @@ export interface components {
             incoterm_place?: string | null;
             /**
              * Assembly
-             * @description Nur wenn der Auftrag Ware hat und Arbeit beim Kunden im Ausland – die Montage: 'attach' (nur aufstellen, anschliessen, Probelauf), 'install' (eingebaut, angepasst oder Abnahme vor Ort); leer = noch nicht gewählt (dann geht kein Papier). Gilt für alle Waren und Arbeiten des Auftrags.
+             * @description Nur mit Ware ins Ausland – montieren wir dort: 'deliver' (nur geliefert), 'attach' (bei uns fertig gebaut und gelaufen, dort nur aufgestellt), 'build' (erst beim Kunden zusammengebaut, nicht fest verbunden), 'install' (fest mit Boden, Gebäude oder Gerät des Kunden verbunden). Mit einer Arbeit beim Kunden Pflicht (leer oder `deliver` hält jedes Papier); ohne solche Arbeit heisst leer «nur geliefert» – steckt die Montage im Warenpreis, hier sagen. `build` hält in DE/AT jedes Papier. Gilt für alle Waren und Arbeiten des Auftrags.
              */
-            assembly?: ("attach" | "install") | null;
+            assembly?: ("deliver" | "attach" | "build" | "install") | null;
         };
         /** AbsenceOut */
         AbsenceOut: {
@@ -11030,9 +11030,14 @@ export interface components {
             incoterm_field?: string | null;
             /**
              * Assembly
-             * @description Die Montage im Ausland: 'attach' (nur aufstellen, anschliessen, Probelauf), 'install' (eingebaut, angepasst oder Abnahme vor Ort).
+             * @description Die Montage im Ausland: 'deliver' (nur geliefert), 'attach' (bei uns fertig gebaut und gelaufen, dort nur aufgestellt), 'build' (erst beim Kunden zusammengebaut, nicht fest verbunden), 'install' (fest mit Boden, Gebäude oder Gerät des Kunden verbunden).
              */
             assembly?: string | null;
+            /**
+             * Assembly Choices
+             * @description Die Antworten auf «Montieren wir dort?» (Schlüssel der Montage); leer: die Frage gibt es nicht (keine Ware ins Ausland). Ohne Antwort und ohne Arbeit beim Kunden gilt «nur geliefert».
+             */
+            assembly_choices?: string[];
             /**
              * Needs Assembly
              * @description Die Wahl der Montage gilt (Ware und Arbeit beim Kunden im Ausland) – ohne sie geht kein Papier.
@@ -11047,7 +11052,7 @@ export interface components {
             abroad: boolean;
             /**
              * Place Hints
-             * @description Was zum Ort der Leistung zu wissen ist (Ausfuhrnachweis, EXW, 48-h-Regel, Unternehmerbescheinigung).
+             * @description Was zum Ort der Leistung zu wissen ist (Ausfuhrnachweis, EXW, 48-h-Regel, Unternehmerbescheinigung, fester Einbau, Meldungen vor der Fahrt).
              */
             place_hints?: string[];
             /**

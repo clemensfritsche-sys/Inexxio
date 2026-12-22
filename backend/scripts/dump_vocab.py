@@ -154,7 +154,7 @@ def build() -> str:
     lines += _map("WORK_WHERE", f"«{vat_place.WHERE_QUESTION}» – die Frage an eine Arbeit mit Bezug zum Ausland "
                   "(`vat_place.WHERE`): Ort der Arbeit bzw. `service` → Wort und Hilfe.",
                   {k: {"label": w, "hint": h} for k, (w, h) in vat_place.WHERE.items()}, "WorkWhere")
-    lines += _map("ASSEMBLY", "Die Montage im Ausland – Pflichtwahl ohne Vorgabe (`vat_place.ASSEMBLY`).",
+    lines += _map("ASSEMBLY", "«Montieren wir dort?» – ohne Vorgabe (`vat_place.ASSEMBLY`; welche gelten: `assembly_choices`).",
                   vat_place.ASSEMBLY, "Assembly")
     lines += _map("INCOTERMS", "Die Lieferbedingungen (Incoterms 2020, `incoterms.INCOTERMS`): Kürzel → Name und Satz.",
                   {i.key: {"label": i.label, "hint": i.hint} for i in incoterms.INCOTERMS}, "Incoterm")
