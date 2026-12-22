@@ -176,7 +176,7 @@ G4. Zeitkarte: «Gehen». Notiere die Uhrzeit.
 G5. Auftrag → Abschnitt «Schritte» → «Stunden».
     Erwartet: meine Zeit unter meinem Namen, etwa 4 Minuten (ganze Minuten).
 G6. Zeitkarte unter dem Kalender «Stunden je Auftrag | <Monat>».
-    Erwartet: der Auftrag mit derselben Zeit; Zeit ohne Aufgabe als «Ohne Aufgabe»; «Total gestempelt» = die gestempelte
+    Erwartet: der Auftrag mit derselben Zeit; Zeit ohne Aufgabe als «Ohne Auftrag»; «Total gestempelt» = die gestempelte
     Zeit des ganzen gezeigten Monats (nicht nur von heute). Schalte auf «Jahr» um: dieselben Zeilen fürs ganze Jahr, «Total gestempelt».
 G7. Stundenkonto erneut ablesen. Erwartet: es ändert sich nur durch die gestempelte Arbeitszeit selbst, nicht doppelt
     durch den Auftrag.

@@ -25,7 +25,7 @@ export function DayWork({ person, month, d, onAssigned }: {
   const [edit, setEdit] = useState<string | null>(null);
   if (!d.work.length) return null;
   return (
-    <div style={{ display: 'grid', gap: 8 }}>
+    <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'minmax(0, 1fr)', minWidth: 0 }}>
       <span className="ix-micro" style={{ display: 'inline-flex', gap: 5, alignItems: 'center' }}>
         Aufträge
         <InfoHint text="Woran du in der gestempelten Zeit warst. «Nehmen» am Auftrag trägt es von selbst ein; stimmt etwas nicht, ordnest du es hier bis 7 Tage danach zu. Am Lohn ändert es nichts." />
@@ -75,8 +75,10 @@ function AssignForm({ w, save, onClose }: {
           <ObjectSelect label="Auftrag" value={order} onChange={(id) => setOrder(id)} find={findOrders} kind="object"
             placeholder="Nummer oder Name" scanLabel="Auftrag" emptyOption={w.object_id != null ? 'ohne Auftrag' : undefined} />
         </div>
-        <ActionButton icon={Check} label="Zuordnen" tone="primary" disabled={!ready || act.busy} onClick={submit} />
-        <ActionButton icon={X} label="Abbrechen" onClick={onClose} />
+        <span style={{ display: 'inline-flex', gap: 8 }}>
+          <ActionButton icon={Check} label="Zuordnen" tone="primary" disabled={!ready || act.busy} onClick={submit} />
+          <ActionButton icon={X} label="Abbrechen" onClick={onClose} />
+        </span>
       </div>
       {act.error && <ErrorText msg={act.error} />}
     </div>
