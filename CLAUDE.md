@@ -53,7 +53,7 @@ Zahlung:   Stripe Embedded Checkout (services/stripe_pay): «Mit Karte bezahlen�
 E-Mail:    Gmail API – je eigener Gesellschaft ein Postfach, Abgleich + Versand.
            OPTIONAL: ohne OAuth-Client wird eine Mail nur erfasst (docs/gmail-setup.md)
 KI:        Claude API (Anthropic SDK) – EINE Tür services/ai.py: Lesen (Haiku 5.5),
-           Verfassen, Gespräch, Folgen (Sonnet 5.5, mit Werkzeugen), «Auf einen Blick» und Spam-Prüfung (Haiku 5.5), Deckel
+           Verfassen, Gespräch (Sonnet 5.5, mit Werkzeugen), «Auf einen Blick» und Spam-Prüfung (Haiku 5.5), Deckel
            10 CHF je Tag, jeder Aufruf im Log (Kosten, Dauer); im Gespräch Websuche und Lesen
            von Seiten (Werkzeuge des Anbieters, je Suche 1 Rappen unter dem Deckel). Abschreiben: Gemini über
            Vertex AI; Bedeutungs-Zahlen: Vertex AI + pgvector. OPTIONAL: ohne ANTHROPIC_API_KEY
@@ -329,7 +329,7 @@ Schlussrechnung seit E4 (`services/offers`); Zahlungseingang steht seit E3 (`ser
   type=cite` …, `mail_parse.QUOTE_CLASSES` · `QUOTE_STOPS`), sonst an ihren Mustern im Text
   (`mail_parse._QUOTE`) – und **behält sie**: das Zitat steht in `messages.quote` (Migration 193,
   `mail_parse.text_and_quote`), an der Mail zugeklappt hinter «···» (mit der Signatur), und die KI liest
-  es mit (Vorschläge aus Mails, Verlauf) – bei einer Weiterleitung steht dort die eigentliche Sache;
+  es mit (im Verlauf) – bei einer Weiterleitung steht dort die eigentliche Sache;
   eine Grussformel-Erkennung (`domain/communication.is_greeting`). **Ein Unterzeichner**
   für jede Mail (`mail_layout.as_signer`: der Name; im «Von» «Name | INEXXIO», eine automatische Mail nur «INEXXIO», `sender_name`). **Die Eingangsbestätigung** grüsst
   mit dem Namen aus dem Formular, aber nur, wenn er wie ein Name aussieht (`inquiry.salutation_name`:
@@ -384,12 +384,12 @@ Schlussrechnung seit E4 (`services/offers`); Zahlungseingang steht seit E3 (`ser
 Cloud Scheduler ruft alle 5 Minuten, Tag und Nacht, `POST /api/v1/internal/tick` – was nicht
 von einem offenen Browser abhängen darf. **Die Aufgaben stehen an einer Stelle**
 (`services/tick.TASKS`): Siegel des Logs · Website-Statistik aufräumen (`site`: Schlüssel des Vortags weg) · fällige Wiederholungen anlegen (`loop`, E15) · Mails holen und senden · Aufnahmen
-(`voice`) · die KI (Gespräche nachholen, auf die sie nicht antwortete, Vorschläge aus Mails,
+(`voice`) · die KI (Gespräche nachholen, auf die sie nicht antwortete,
 jede Seite gescannter PDF abschreiben (`services/pages`), Bedeutungs-Zahlen für «im Wissen suchen»; alles unter 50 s, `ai.until`) · Prüfsummen der Dateien (`files`, `services/file_check`, jede einmal im Monat; verändert oder weg → Fehlermeldung). Je Aufgabe eigene Sitzung
 (das System, `job`), Advisory-Lock (läuft sie anderswo: übersprungen), Zeitgrenze, ein
 Fehlschlag hält die übrigen nicht auf (Antwort 500 → Alarm); **ein kaputter Eintrag auch nicht**:
 jede Schleife über Einträge läuft durch `tick.each` (je Eintrag gespeichert, eine Ausnahme wird
-gemeldet und gezählt – `mail.follow_failed` · `talk.failed` · `tick.item_failed` –, nach drei
+gemeldet und gezählt – `talk.failed` · `tick.item_failed` –, nach drei
 Versuchen gibt der Eintrag auf, statt jeden Lauf vorne zu stehen). Getanes steht im Log
 (`tick.<name>`), Leerlauf nicht. Anmeldung: Google-Token (OIDC) des Dienstkontos `inexxio-tick@`, geprüft
 in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingerichtet im Deploy
@@ -397,15 +397,16 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
 
 ## Der Assistent (Bauplan-Phase 5 – nicht der Phasenplan unten –, Projektakte `docs/konzept/lernende-firma.md`, Bauplan `docs/konzept/phase5-bauplan.md`)
 
-- **Zwei Dinge: Gespräch und Vorschlag.** Im «+» sagt die Person, was ist (Text, Sprache, Foto,
-  Datei, Stecknadel); die KI redet mit und bereitet **Vorschläge** vor (im Code: Handgriff) – alles,
-  was das ERP kann. **Die KI führt nie aus.** Im Gespräch hat ein Vorschlag nur **Öffnen** (zum
-  Entwurf, überall, wo es «Neu anlegen» gibt, sonst zum Datensatz – dort scrollt die Karte in «Auf
-  einen Blick» ins Bild und leuchtet kurz) und **✕**; der Entwurf bekommt
-  den **ganzen** Wertesatz (`lib/proposal-draft`), was er nicht darstellen kann, nennt er oben; entschieden wird
-  **am Datensatz** in «Auf einen Blick»: was sich ändert (`feld: alt → neu`, wie es jetzt ist,
-  `handgriff.changes_of`) und **Übernehmen** – je Vorschlag einzeln, kein «Alles übernehmen».
-  **Wissen** ist das Ergebnis: Notizen und Dokumente am richtigen Datensatz.
+- **Zwei Dinge: Gespräch und Vorschlag** (Variante B «Die Maske ist der Vorschlag», Inhaber 22.12.2026, U52). Im «+»
+  sagt die Person, was ist (Text, Sprache, Foto, Datei, Stecknadel); die KI findet alles, was die Person sehen darf, redet
+  mit und bereitet **Vorschläge** vor (im Code: Handgriff). **Die KI führt nie aus, und sie schlägt nur vor, was der Mensch
+  ganz sieht.** Wo entschieden wird, sagt EINE Regel (`handgriff.opens`): `take` – die Karte am Datensatz mit
+  «Übernehmen» · `draft` – die Maske bzw. die Mail-Eingabe öffnet ausgefüllt (jede E-Mail, jedes «Neu anlegen») · `form` –
+  das Formular mit Vorschau (Offerte, Rechnung, Gutschrift, Fassung, alles mit Prüfsumme); `run` weist `draft` bei Mail und
+  Dokument und jedes `form` ab (409 `in_draft`). **Die Karte zeigt jeden Wert in Worten** (`services/proposal_view`:
+  `values`, Datensätze mit Nummer und Name, alt → neu, wie es jetzt ist; `mail`; `missing` und `missing_fields` = was
+  fehlt). Hat sich ein betroffenes Feld seit dem Vorschlag geändert, weist «Übernehmen» ab (409 `stale`).
+  Was eine Maske nicht übernimmt, nennt sie oben. **Wissen** ist das Ergebnis: Notizen und Dokumente am richtigen Datensatz.
 - **Ein Vorschlag ist die echte Route** (`services/handgriff.py`): Methode, Pfad, Werte; übernommen
   im selben Prozess über ASGI, **mit den Rechten der Person** (`core/auth.ACTING`) und denselben
   Prüfungen – kein zweiter Weg. Welche Handlungen es gibt, **folgt aus den Routen**
@@ -413,7 +414,9 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   Person nimmt –, nimmt JSON; mit Datei → nur von Hand; nichts aus
   `routers/assistant`; ein Vorschlag, der auf andere wartet, probt mit der ganzen Kette davor;
   was die KI weiss und ein Feld hat, gehört gleich hinein, mit Quelle in der Zeile – so sagt es
-  «vorbereiten» selbst, für «+», Mails und Claude) – **keine Liste, keine Regel, nur Rechte**. Die KI bekommt sie als
+  «vorbereiten» selbst, für «+» und Claude) – **keine Liste, nur Rechte**. Nie ein Vorschlag
+  ist, was selbst nichts tut oder die Hand braucht (Vorschau, Upload, Postfach verbinden, Geld auf eine Karte zurück –
+  `handgriff._proposable`). Ein Feld oder ein Filter, den es nicht gibt, wird abgewiesen, mit den richtigen Namen (`unknown_field`). Die KI bekommt sie als
   **Katalog** (`ai_tools.catalog`, aus den Routen erzeugt, nie gepflegt) im zwischengespeicherten
   Auftrag, die Felder einer Handlung schlägt sie nach (`handlung`) – **jedes Feld sagt dort selbst,
   was es braucht** (siehe Leitbild «Das Feld erklärt sich»), keine Regel nur für die KI. **Lesen** ebenso: `abrufen` ruft
@@ -421,8 +424,8 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   hinter einem Sicherungspunkt, verworfen; den offenen Datensatz bekommt sie gleich mit der Nachricht.
 - **Vorbereiten = Probelauf** in eigener Sitzung, dann verworfen (Regel 1: nach aussen erst nach
   dem Speichern, `core/outside`); was nicht geht, wird keine Karte, die KI erfährt den Satz der
-  Route. **Fehlen nur Werte** (400/422, `handgriff.incomplete`), wird es trotzdem ein Vorschlag –
-  ergänzt wird im Entwurf; «Übernehmen» sagt sonst den Satz der Route. Was die Person nicht darf,
+  Route. **Fehlen nur Werte** (400/422, `handgriff.incomplete`) und gibt es eine Maske, wird es trotzdem
+  ein Vorschlag, die Karte sagt, was fehlt; ohne Maske fragt die KI danach. Was die Person nicht darf,
   wird nie eine Karte. **Übernehmen genau einmal** (`handgriff.done`, eindeutiger Index
   `ix_log_handgriff_done`), ganz oder gar nicht. **Aufeinander aufbauen:** `{"$handgriff": n}` in
   den Werten (im Pfad `{$handgriff:n}`), der Vorschlag wartet, das ERP setzt die Nummer ein; ein
@@ -494,14 +497,10 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   eindeutiger Index); der Client lädt mit einem Befehl hoch (`PUT /api/v1/mcp/upload/{link}`, ≤ 30 MB), die
   Datei liegt im Korb wie aus dem «+», mit ihrem Schlüssel bereitet Claude das Dokument vor. Claude.ai im
   Browser braucht dafür die Domain in der erlaubten Netzwerkliste seiner Code-Ausführung.
-- **Vorschläge aus Mails** (`services/follow.py`): jede neue Mail von aussen (offen, keine
-  Massenpost) liest die KI im Takt – **auch die erste eines neuen Absenders**, dann mit dem Satz,
-  dass die Person eben aus der Mail entstand (Telefon, Funktion, Firma aus der Signatur), und bereitet Vorschläge am Datensatz vor – **gelesen wird nur Offenes** (den Vorschlag sieht
-  jedes Personal), der Probelauf läuft als die Person, die das Postfach verbunden hat; sie stehen in «Auf einen Blick» und zählen dort in «zu tun» – wer ihn
-  öffnet, entscheidet. Ein Fehlschlag zählt (`mail.follow_failed`), nach dem dritten gilt die Mail
-  als geprüft.
+- **Aus Mails bereitet die KI nichts vor** (aus seit 22.12.2026, `docs/attic.md`): der Vorschlag lief mit den Rechten dessen,
+  dem das Postfach gehört, aus dem Text eines Fremden. Alte offene legt der Takt weg (`handgriff.drop_from_mail`).
 - **Auf einen Blick** (`services/pins.py`, `components/erp/pinned.tsx`) unten im Verlauf: offene
-  Vorschläge (aus Mails für jedes Personal, aus Gesprächen nur die eigenen), dann **das Wissen, das
+  eigene Vorschläge, dann **das Wissen, das
   jetzt zählt** (höchstens drei Aussagen mit Datum und Quelle) – **nur auf Bedarf**: erst der Knopf
   «Anzeigen» fragt die KI (`pins.refresh`), und auch dann nur, wenn sich am Datensatz etwas geändert
   hat (die Marke ist die jüngste Log-Id an ihm, `pins._mark`; Ereignisse des Assistenten und das
@@ -515,16 +514,16 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   Werkzeuge bekommen diese Person ausdrücklich (`ai_tools.tools_for(db, person)` ·
   `erp_tools(db, person, home=…, source=…)` – Lesen, Abrufen, Probelauf, Weglegen aus EINER Stelle),
   mit ihren Rechten und ihrem Schloss: im «+» wem das Gespräch gehört (auch wenn der Admin
-  hineinschreibt), in Claude die angemeldete Person. Was jedes Personal sieht – der Vorschlag aus einer Mail
-  (`erp_tools(…, sees=reader())`, Probelauf als wer das Postfach verbunden hat), das Wissen in «Auf
+  hineinschreibt), in Claude die angemeldete Person. Was jedes Personal sieht – das Wissen in «Auf
   einen Blick» und der Index des Wissens – liest als `ai_tools.reader` (Rolle `employee`, ohne eigene Nummer: nur Offenes); ein
   Werkzeug ohne Person ebenso, nie «alles». Wächter `test_schloss` (`…reads_exactly_as_its_person`,
   `…every_door_binds…`). **Einen Datensatz liest sie über die Route, die ihn einem
   Menschen zeigt** (`ai_tools.ROUTES` → `handgriff.look`): dieselben Felder, dieselben Rechte; ein
   Dokument dazu mit seinem gelesenen Text (nach `access`). Eine Tür: `services/ai.py` (`converse` mit Werkzeugen,
-  Aufgaben `talk` · `follow` · `pin` · `read` · `compose`, je Zug ein `ai.call` mit Kosten und Dauer
+  Aufgaben `talk` · `pin` · `read` · `compose`, je Zug ein `ai.call` mit Kosten und Dauer
   `ms`; Anleitung und Werkzeuge im Zwischenspeicher des Anbieters, `cache_control`; `ai.until` hält
-  jede Anfrage über das Hosting unter 60 s). Der Auftrag steht wörtlich in `backend/app/assets/ai/auftrag.md`.
+  jede Anfrage über das Hosting unter 60 s). Ist der Anbieter überlastet, versucht das Gespräch es zweimal neu; die Antwort ist,
+  was die KI zuletzt sagt; ein gekürztes Ergebnis und eine abgebrochene Antwort sagen es. Der Auftrag steht wörtlich in `backend/app/assets/ai/auftrag.md`.
   Fällt die KI aus, bleibt das Gespräch Text; der Takt antwortet nach (`talk.catch_up`).
 - **Deckel in Franken** (`AI_DAILY_CAP_CHF`, 10 je Schweizer Tag, Preise in `ai.PRICES`); ab 80 %
   eine Aufgabe für den Admin am Betreiber (`tasks._ai_cap`, Schlüssel `ai-cap:<Betreiber>`).
@@ -649,7 +648,7 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   mit Lohn angestellt ist.
 - **Schloss**: Lohn sehen nur die Person und der Admin (`policy` `pay.see` · `pay.admin`); Dokumente der
   Anstellung (`staff.*`) tragen das Schloss der Person; private Routen tragen `policy.PRIVATE_ROUTE` –
-  nie aus einer Mail vorbereitet, nie im Wissen; geheime Spalten im Log `domain/log.SECRET_BY_TABLE`,
+  nie im Wissen; geheime Spalten im Log `domain/log.SECRET_BY_TABLE`,
   append-only aus EINER Liste `domain/log.APPEND_ONLY`. Die KI liest, was die Person sieht (`reader` nichts).
 - **Arbeitsvertrag**: verfasst im gewöhnlichen Dokument-Entwurf mit den Fakten der Anstellung
   (`compose` `contract`, Regeln `assets/ai/arbeitsvertrag.md`); **unterschrieben erst, wenn das von
@@ -875,7 +874,7 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   angelegt, nie abgehakt (`services/tasks.collect` über die Quellen in `tasks.SOURCES` – jeder Bereich
   meldet sich an; ebenso `fields.HANDLERS` und `requirements.SOURCES`): offene Nachrichten
   (`communication.open_threads`) · aussortierte Anfragen der Website (`spam.open_held`, an der
-  Gesellschaft) · Vorschläge aus Mails · ein Dokument ohne Referenz (nur wer es freigab, `tasks._unfiled`; eine abgelöste Fassung hängt man ans neue Dokument) · eigene Zeiterfassung und Pflichtangaben (nur die Person) · Feiertage und
+  Gesellschaft) · eigene Vorschläge der KI · ein Dokument ohne Referenz (nur wer es freigab, `tasks._unfiled`; eine abgelöste Fassung hängt man ans neue Dokument) · eigene Zeiterfassung und Pflichtangaben (nur die Person) · Feiertage und
   Rechtstexte (Admin). Der KI-Deckel ab 80 % ist eine gewöhnliche Aufgabe des Admins (`tasks._ai_cap`; einen «Hinweis» daneben gibt es nicht).
   Eine Aufgabe trägt keinen Satz: Schlüssel, Ort (`object_id` + `part` = `data-todo`), Kompetenz,
   Datum.
@@ -1378,8 +1377,7 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
 - **Der Assistent** (Bauplan-Phasen 3–5): das «+» als Gespräch wie bei Claude (Schreiben, Aufnehmen im
   Feld, Foto, Datei, Stecknadel; auch auf der Website für Personal); die Antwort live, Wort für
   Wort, als Markdown; Diktieren ins Feld mit Auto-Stopp nach 30 s Stille; die KI bereitet Vorschläge vor – alles, was das ERP kann, mit Probelauf; im Gespräch nur
-  «Öffnen», übernommen nur von der Person am Datensatz, genau einmal; Vorschläge aus Mails am
-  Datensatz; «Auf einen Blick» mit dem Wissen, das jetzt zählt (auf Bedarf); im Wissen
+  «Öffnen», übernommen nur von der Person am Datensatz, genau einmal; «Auf einen Blick» mit dem Wissen, das jetzt zählt (auf Bedarf); im Wissen
   suchen nach Bedeutung; Deckel in Franken (siehe «Der Assistent»); Rückmeldungen zur Software
   als Notiz an der Betreiber-Gesellschaft («ERP» bzw. «Website» in der Zeile «Stelle»); **Claude über MCP** (lesen, vorbereiten) für
   jeden Claude-Client der Person.

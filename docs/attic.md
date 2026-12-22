@@ -16,6 +16,19 @@ steckt – damit ein Wiederaufbau bei der Entscheidung anfängt und nicht bei de
 > **Entscheidungsprotokoll** wertvoll, nicht als Vorlage: die Fragen sind dieselben, die
 > Antworten müssen neu gegeben werden.
 
+## Vorschläge aus Mails (22.12.2026)
+
+`services/follow.py`, Aufgabe `follow` in `services/ai.py`; letzte Fassung: Commit `c96434d3`. Die KI las im Takt jede neue Mail
+von aussen und bereitete Vorschläge am Datensatz vor, sichtbar für jedes Personal.
+
+**Warum weg:** geprobt wurde mit den Rechten dessen, dem das Postfach gehört (Admin), aus dem Text eines Fremden. Wer eine Mail
+schreibt, konnte so einen Vorschlag für fremde Datensätze auslösen, und wer ihn übernahm, sah nicht alle Werte.
+
+**Zurück nur so:** eine feste Liste – nur Telefon, Name, Sprache, Firma und Anschrift des Absenders selbst und eine Notiz ohne
+Empfänger –, geprobt mit den Rechten, die jedes Personal hat, die Mail als Quelle an der Karte. Die Ereignisse `mail.followed` ·
+`mail.follow_failed` · `follow.start` bleiben im Log und stehen nicht im Verlauf. Mit weg ist `memory.as_prompt` («richte dich
+nach früheren Entscheiden»): ein alter Fall übersteuerte, was der Datensatz heute sagt.
+
 ## Die Handels-Module «Beschaffen» und «Verkauf» (September 2026)
 
 `domain/{procurement,money}.py` · `services/{purchase,invoices,payments}.py` ·
