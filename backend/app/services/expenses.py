@@ -23,7 +23,7 @@ ausgaben.md`` §4, L1–L17; R58, R59). ◄◄◄
   eine Belastung nur über sie zu (``services/bank_file``); die Referenz liest die KI ab, der Code prüft sie
   (``domain/pay_reference``) und speichert sie kompakt am Geldereignis (``pay_reference``).
 * ``place_view`` · ``company_view`` · ``payables`` – was die Oberfläche zeigt; die Aufgaben ``money-bill:<Dokument>``
-  (buchen) und ``money-pay:<Geldereignis>`` (bezahlen).
+  · ``money-import:<Dokument>`` (buchen) und ``money-pay:<Geldereignis>`` (bezahlen).
 
 **Geldereignisse schreiben nur ``services/invoices``, ``services/payments`` und dieses Modul; Positionen nur
 ``services/money`` und dieses Modul** (R59).
@@ -605,10 +605,12 @@ def documents_at(db: Session, place: int, viewer: Optional[UserProfile], art: st
 
 
 def _bill_tasks(db: Session) -> list[tasks.Task]:
-    """Aufgabe «buchen» (``money-bill:<Dokument>``): ein Dokument «Lieferantenrechnung» ab 1.1.2027, in keinem
-    Geldereignis – am Ort (Auftrag bzw. Gesellschaft), «Büro», Datum = Anlage; ohne Altersfilter."""
-    return [tasks.Task(key=f"money-bill:{r['doc']}", object_id=r["home"], part=PART, competence=comp.BUERO,
-                       since=r["created_at"], viewers=r["viewers"]) for r in _unbooked(db, TASKS_FROM)]
+    """Aufgabe «buchen» (``money-bill:<Dokument>`` · ``money-import:<Dokument>``): ein Dokument «Lieferantenrechnung»
+    bzw. «Veranlagungsverfügung Einfuhr» ab 1.1.2027, in keinem Geldereignis – am Ort (Auftrag bzw. Gesellschaft),
+    «Büro», Datum = Anlage; ohne Altersfilter. Eine vergessene Verfügung ist verlorene Vorsteuer."""
+    return [tasks.Task(key=f"{key}:{r['doc']}", object_id=r["home"], part=PART, competence=comp.BUERO,
+                       since=r["created_at"], viewers=r["viewers"])
+            for key, art in (("money-bill", ART), ("money-import", IMPORT_ART)) for r in _unbooked(db, TASKS_FROM, art)]
 
 
 # ---------------------------------------------------------------------------

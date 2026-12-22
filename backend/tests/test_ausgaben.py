@@ -712,3 +712,20 @@ def test_landed_lines_keep_their_bill(db, staff):
         _bad(db, "I37")
         db.execute(text("ROLLBACK TO SAVEPOINT g"))
     _ok(db, "I37")
+
+
+def test_a_filed_import_assessment_is_a_task_until_booked(db, staff):
+    """►► Eine abgelegte Veranlagungsverfügung ist eine Aufgabe «buchen», bis die Einfuhr gebucht ist. ◄◄ Bug-Form:
+    sie blieb still liegen, die Vorsteuer fehlte. Gegenprobe: ein Papier von vor dem 1.1.2027 ist keine."""
+    order = make_order(db, staff)
+    carrier = _supplier(db, "Spedition Säntis")
+    old, doc = _verfuegung(db, order.object_id, "alt"), _verfuegung(db, order.object_id, "neu")
+    old.created_at = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    doc.created_at = datetime(2027, 1, 5, tzinfo=timezone.utc)
+    db.flush()
+    found = {t.key: t for t in tasks.collect(db, [staff])}
+    key = f"money-import:{doc.object_id}"
+    assert found[key].object_id == order.object_id and found[key].part == expenses.PART
+    assert f"money-import:{old.object_id}" not in found
+    expenses.book_import(db, staff, order.object_id, _import(doc, carrier.object_id), at_order=True)
+    assert key not in {t.key for t in tasks.collect(db, [staff])}
