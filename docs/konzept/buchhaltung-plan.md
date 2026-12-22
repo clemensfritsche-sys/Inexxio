@@ -1,6 +1,6 @@
 # Buchhaltung – Plan zum Entscheiden (22.12.2026)
 
-> Status: **Vorschlag**, noch nichts gebaut. Wo Treuhand-Antworten nötig waren, gilt
+> Status: **Weg entschieden**, noch nichts gebaut. Die Entscheide unten gehen dem Kalender und den Varianten weiter hinten vor. Wo Treuhand-Antworten nötig waren, gilt
 > `docs/history/2026-12-22-treuhand-antworten.md`; sie gehen diesem Plan vor.
 
 ## Eine Seite für den Inhaber
@@ -19,9 +19,9 @@ könnt ihr aufhören und habt etwas Fertiges.
 
 | Stufe | Was du danach kannst | Bis wann |
 |---|---|---|
-| **1 MWST und Übergabe** | Die MWST-Datei herunterladen, bei der ESTV hochladen, fertig. Dem Treuhänder ein Paket mit allen Belegen geben. | Ende April 2027 (erste Abrechnung fällig **31.5.2027**) |
-| **2 Bank stimmt** | Sehen, dass im ERP genau so viel Geld steht wie auf dem Konto. Jede Zahlung hat eine Erklärung. | Sommer 2027 |
-| **3 Bilanz jeden Tag** | Gewinn und Eigenkapital jederzeit sehen. Monat abschliessen, danach ändert niemand mehr etwas. | Herbst 2027 |
+| **1 MWST und Übergabe** | Die MWST-Datei herunterladen, bei der ESTV hochladen, fertig. Dem Treuhänder ein Paket mit allen Belegen geben. | zuerst (erste Abrechnung fällig **31.5.2027**) |
+| **2 Bank stimmt** | Sehen, dass im ERP genau so viel Geld steht wie auf dem Konto. Jede Zahlung hat eine Erklärung. | gleich danach |
+| **3 Bilanz jeden Tag** | Gewinn und Eigenkapital jederzeit sehen. Monat abschliessen, danach ändert niemand mehr etwas. | Ziel: vor dem 31.5.2027 |
 | **4 Jahresabschluss** | Eine Mappe mit allem für den Abschluss 2027. Der Treuhänder prüft, du unterschreibst. | Januar 2028 |
 
 **Warum das für euch wichtig ist:** Fällt das Eigenkapital unter die Hälfte des Stammkapitals, muss der
@@ -29,15 +29,24 @@ Geschäftsführer handeln, und die Jahresrechnung muss geprüft werden (OR 725a)
 Folgejahr.
 
 **Was dagegen spricht (ehrlich):** Für eine Firma dieser Grösse würde ein Programm für CHF 179 im Jahr genügen. Wer selbst
-baut, trägt Fehler selbst. Darum: ein Jahr lang rechnet ein zweites System mit, und der Abschluss 2027 wird geprüft.
+baut, trägt Fehler selbst. Darum: das erste Quartal wird ausserhalb nachgerechnet, und der Abschluss 2027 wird geprüft.
 
-**Fünf Entscheide** (Einzelheiten in §8):
-0. *Vor allem anderen, ohne Code:* Wurde beim Kauf des Betriebs MWST verrechnet oder das Meldeverfahren angewendet, und wie teilt sich der Kaufpreis auf? Das wirkt schon auf die erste Abrechnung (Treuhand-Antworten, Teil 3 C).
-1. Weg: ERP führt, Treuhänder prüft? → **Ja, empfohlen**
-2. MWST: alle drei Monate oder einmal im Jahr? → **alle drei Monate**. Achtung, Frist: 60 Tage ab dem Brief mit der MWST-Nummer
-3. Wer rechnet 2027 zur Kontrolle mit? → **der Treuhänder mit seinem Programm**, sonst Banana (CHF 179)
-4. Lieferanten aus dem ERP bezahlen? → **später**, das E-Banking genügt vorerst
-5. Wer sieht die Buchhaltung? → **nur Admin**, der Treuhänder bekommt ein Paket, kein Login
+**Entschieden (Inhaber, 22.12.2026):**
+1. **Das ERP führt die Bücher, ein Treuhänder prüft den Abschluss.**
+2. **MWST alle drei Monate, effektiv.** Kein Antrag nötig.
+3. **Kein zweites System führt parallel.** Stattdessen wird das ERP früher fertig als Herbst 2027: Die Stufen 1 bis 3 kommen
+   direkt nacheinander, Ziel **vor der ersten MWST-Abrechnung (31.5.2027)**. Das geht, weil die Konten aus den
+   Geldereignissen abgeleitet werden: Ist die Übersetzung da, entsteht das Hauptbuch rückwirkend ab dem ersten Tag.
+   Bis dann liegt alles lückenlos im Journal, aber noch nicht auf Konten.
+   *Was bleibt:* einmal nachrechnen, nicht dauernd: Q1 (MWST und Salden) wird vor dem Einreichen mit einer Rechnung ausserhalb
+   des ERP verglichen. Stopp-Regel: Ist Stufe 3 Ende April nicht fertig oder stimmt der Vergleich nicht, geht das Journal in
+   ein gekauftes Programm.
+
+**Noch offen, Vorgabe bis zum Widerspruch:** Lieferanten aus dem ERP bezahlen: später. Einblick: nur Admin, der Treuhänder
+bekommt ein Paket.
+
+**Vor allem anderen, ohne Code:** Wurde beim Kauf des Betriebs MWST verrechnet oder das Meldeverfahren angewendet, und wie teilt
+sich der Kaufpreis auf? Das wirkt auf die erste Abrechnung (Treuhand-Antworten, Teil 3 C).
 
 **Was wir von dir brauchen, bevor gebaut wird:** ein Treuhänder, der Ja sagt | sein Kontenplan | das Geschäftsjahr aus den
 Statuten | wie der Kaufpreis der Übernahme aufgeteilt ist | ein Kontoauszug der UBS als Datei (camt.053). Liste in §7.
