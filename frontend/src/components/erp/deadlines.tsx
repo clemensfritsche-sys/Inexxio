@@ -53,8 +53,8 @@ export function Deadlines({ objectId, start = {}, piece = false }: {
           {rows.map((d) => <Row key={d.document} d={d} thing={objectId} start={start} />)}
           {next.data?.until && (
             <Quiet>
-              Heute geprüft, gilt bis {day(next.data.until)}
-              {next.data.at_meter != null ? ` oder bis Zählerstand ${Number(next.data.at_meter)}` : ''} – aus dem Prüfintervall des Artikels.
+              Würde heute geprüft: gültig bis {day(next.data.until)}
+              {next.data.at_meter != null ? ` oder bis Zählerstand ${Number(next.data.at_meter)}` : ''} (Prüfintervall des Artikels).
             </Quiet>
           )}
         </div>

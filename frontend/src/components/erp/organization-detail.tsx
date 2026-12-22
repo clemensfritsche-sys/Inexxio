@@ -295,8 +295,8 @@ export function OrganizationDetail({ record, isAdmin, onBack, todo }: {
         <DetailBody>
         {record.object_id != null && <CompanyHistory company={record.object_id} own={own} />}
         <fieldset disabled={!canEdit} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
-          {/* ── 1. Allgemeine Angaben ────────────────────────────────────────── */}
-          <Card title="Allgemeine Angaben" right={saveIndicator} jump="Firma">
+          {/* ── 1. Firma ─────────────────────────────────────────────────────── */}
+          <Card title="Firma" right={saveIndicator} jump>
             <CompanyIdentity country={form.country} isAdmin={isAdmin} ownBusy={opBusy} onEnter={saveNow}
               name={form.company_name} onName={str('company_name')}
               legalForm={form.legal_form} onLegalForm={str('legal_form')}

@@ -39,10 +39,11 @@ def rows_of(db: Session, rows: list[Piece]) -> list[PieceRow]:
     seen = pieces.facts_of(db, rows)
     cost = pieces.costs(db, rows)
     names = _names(db, {s.holder for s in seen.values()})
-    units = _units(db, rows)
+    units, locked = _units(db, rows), pieces.version_locked(db, rows)
     return [PieceRow(object_id=p.object_id, version_nr=objects.version_nr(p.article_object_id, p.version_n),
                      content=p.content, rest=seen[p.id].rest, unit=units[(p.article_object_id, p.version_n)], lot=p.lot, origin=p.origin,
                      state=seen[p.id].state, holder=names.get(seen[p.id].holder), cost=cost[p.id],
+                     version_locked=p.id in locked,
                      created_at=p.created_at)
             for p in rows]
 
@@ -186,7 +187,7 @@ def article_stock(object_id: int, db: Session = DB, viewer: UserProfile = Depend
     found = articles.get(db, object_id)
     rows = pieces.of_article(db, found.object_id)
     listed = rows_of(db, rows)
-    free = sum((r.rest for r in listed if r.state == "free"), Decimal(0))
+    free = sum((r.rest for r in listed if r.state == "free" and not r.version_locked), Decimal(0))
     by_state: dict[str, int] = {}
     for r in listed:
         by_state[r.state] = by_state.get(r.state, 0) + 1

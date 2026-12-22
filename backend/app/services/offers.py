@@ -113,20 +113,34 @@ def deposit_pair(offer: Offer) -> tuple[Optional[int], Optional[Decimal]]:
 
 
 def fingerprint_of(db: Session, voucher: Voucher,
-                   deposit: Optional[tuple[Optional[int], Optional[Decimal]]] = None) -> str:
+                   deposit: Optional[tuple[Optional[int], Optional[Decimal]]] = None, *, before: bool = False) -> str:
     """Der Fingerabdruck des Belegs, wie er jetzt ist: Positionen, Eigentumswahl, Zahlungsfrist, die
     Anschrift der Partei, wie sie aufs Papier kommt (``money.addressee``), und die Steuercodes mit ihrem
-    Satz von heute – dazu die Anzahlung der Offerte (``deposit``, D4) und die Wiederholung (E15)."""
+    Satz von heute – dazu die Anzahlung der Offerte (``deposit``, D4) und die Wiederholung (E15). ``before`` ist
+    die Form bis zum 22.12.2026: ihr fehlte wie dem Papier die erste Zeile der Anschrift (``same``)."""
     from . import loops, payments
     rows = beleg.lines_of(db, voucher)
     bill = beleg.billing_of(db, voucher)
+    to = beleg.addressee({**bill, "address": bill["address"][1:]}) if before else [WHOLE, *beleg.addressee(bill)]
     return money.fingerprint(
         ({"kind": ln.kind, "text": ln.text, "quantity": ln.quantity, "unit": ln.unit,
           "price": ln.price, "tax_code": ln.tax_code, "zero_reason": ln.zero_reason} for ln in rows),
         voucher.ownership, voucher.currency, due_days=voucher.due_days,
-        to=[*beleg.addressee(bill), bill.get("uid") or ""],
+        to=[*to, bill.get("uid") or ""],
         codes=payments.positions(db, voucher, clock.today()), deposit=deposit,
         loop=loops.words(db, db.get(Order, voucher.order_id)) if voucher.order_id is not None else None)
+
+
+#: Die Marke der neuen Form im Fingerabdruck: so ist ein neuer nie gleich einem alten.
+WHOLE = "ganze Anschrift"
+
+
+def same(db: Session, offer: Offer, voucher: Voucher) -> bool:
+    """►► **Ist der Beleg noch, wie ihn die Offerte zeigt?** – auch für eine Offerte, die vor der Korrektur der
+    Anschrift hinausging: sie gilt weiter, solange sich an dem, was auf ihr steht, nichts änderte. ◄◄"""
+    pair = deposit_pair(offer)
+    return offer.fingerprint == fingerprint_of(db, voucher, pair) \
+        or offer.fingerprint == fingerprint_of(db, voucher, pair, before=True)
 
 
 def state_of(db: Session, offer: Offer, voucher: Optional[Voucher] = None) -> str:
@@ -138,7 +152,7 @@ def state_of(db: Session, offer: Offer, voucher: Optional[Voucher] = None) -> st
     return money.offer_state(accepted=yes is not None and yes.offer_id == offer.id,
                              rejected=rejection_of(db, offer) is not None,
                              current=latest is not None and latest.id == offer.id and yes is None,
-                             same=offer.fingerprint == fingerprint_of(db, voucher, deposit_pair(offer)),
+                             same=same(db, offer, voucher),
                              valid_until=offer.valid_until, today=clock.today(),
                              cancelled=beleg.cancellation_of(db, voucher) is not None)
 
@@ -330,6 +344,7 @@ def release(db: Session, actor: UserProfile, order_nr: int, valid_until: Optiona
     Partei), die Zeile ``offers`` mit Fingerabdruck; eine frühere Offerte wird abgelöst
     (``documents.replace``: sie hängt an der neuen). Keine Buchung. Geprüft unter der Sperre des
     Belegs (``money.lock``): eine Offerte nach der anderen, nie neben einer Zusage. ◄◄◄"""
+    policy.require(actor, "money.issue")
     beleg.lock(db, beleg.order_of(db, order_nr))
     d = _draft(db, order_nr, valid_until, deposit_percent=deposit_percent, deposit_amount=deposit_amount)
     before = current(db, d.voucher)
@@ -768,8 +783,7 @@ def _acceptance_out(db: Session, voucher: Optional[Voucher]) -> Optional[dict[st
             "document_object_id": doc.object_id if doc is not None else None}
 
 
-def view(db: Session, order: Order, voucher: Optional[Voucher], viewer: Optional[UserProfile],
-         *, may_issue: bool) -> dict[str, Any]:
+def view(db: Session, order: Order, voucher: Optional[Voucher], viewer: Optional[UserProfile]) -> dict[str, Any]:
     """►► **Offerte, Zusage, Anzahlung, Stufe, Eigentum und T2** – für den Abschnitt «Geld». ◄◄"""
     from . import invoices
     today = clock.today()
@@ -777,13 +791,15 @@ def view(db: Session, order: Order, voucher: Optional[Voucher], viewer: Optional
     final = bool(beleg.issued(db, voucher))
     work = invoices.work_state(db, voucher)
     gate = money.work_problem(content, **work)
-    why_offer = offer_problem(db, order, voucher)
+    who = policy.problem(viewer, "money.issue")      # wer es tut – erst, wenn sonst nichts fehlt
+    missing = offer_problem(db, order, voucher)
+    why_offer = missing or who
     latest = current(db, voucher)
     hand = viewer is not None and policy.may(viewer, "money.payment")
     why_accept = (None if latest is not None and accept_problem(db, latest) is None
                   else (accept_problem(db, latest)[1] if latest is not None else "Es gibt keine Offerte."))
-    why_dep = invoices.part_problem(db, order, voucher, money.DEPOSIT, today)
-    why_part = invoices.part_problem(db, order, voucher, money.PARTIAL, today)
+    why_dep = invoices.part_problem(db, order, voucher, money.DEPOSIT, today) or who
+    why_part = invoices.part_problem(db, order, voucher, money.PARTIAL, today) or who
     has_deposit = any(e.kind == money.DEPOSIT for e in beleg.billed(db, voucher))
     rows = beleg.lines_of(db, voucher)
     choice = tpl.billing(content)
@@ -791,7 +807,7 @@ def view(db: Session, order: Order, voucher: Optional[Voucher], viewer: Optional
         else (None if latest is not None else "Es gibt keine Offerte.")
     nxt = None if beleg.cancellation_of(db, voucher) is not None else _next(
         choice=choice, accepted=work["accepted"], has_deposit=has_deposit, final=final,
-        may_offer=why_offer is None, offer_open=why_accept is None)
+        may_offer=missing is None, offer_open=why_accept is None)
     gone = beleg.cancellation_of(db, voucher)
     dep_percent, dep_amount = deposit_of(db, order, voucher)
     return {"stage": money.stage(final=final, accepted=work["accepted"],

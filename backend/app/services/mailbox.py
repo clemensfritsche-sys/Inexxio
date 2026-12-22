@@ -45,6 +45,7 @@ from ..models import Mailbox, Message, MessageParty, UserProfile
 from .people import by_object_id, ensure, normalize_email
 from ..domain.errors import Conflict, Forbidden, Invalid, NotFound, Unavailable
 from ..domain import policy
+from . import login_link
 from .mail_parse import MAX_BODY, NEVER, Bounce, _attachments, _bulk, _parts, bounce, text_and_quote
 from ..core import report
 from ..core import clock
@@ -568,6 +569,10 @@ def ingest(db: Session, mb: Mailbox, raw: dict[str, Any],
         return False
     if not inbound and _sent_by_us(db, mb.channel, raw.get("id")):
         return False        # das ERP hat sie geschickt (``SENT``) – sie steht schon da oder soll nicht
+    text, quote = text_and_quote(payload)
+    if not inbound and login_link.carries_code(text):
+        return False        # ein Anmeldelink, dessen Notiz ``SENT`` fehlt: er meldet jeden an, der ihn liest
+    text, quote = login_link.without_code(text), login_link.without_code(quote)
     sender = (ensure(db, sender_addr, name).object_id if inbound
               else ours.get(sender_addr) or dc.company_of(mb.channel))
     roles: dict[str, list[int]] = {"to": [], "cc": [], "bcc": [], "about": []}
@@ -576,7 +581,6 @@ def ingest(db: Session, mb: Mailbox, raw: dict[str, Any],
             addr = normalize_email(addr)
             if addr and "@" in addr and addr not in ours:
                 roles[role].append(ensure(db, addr, n).object_id)
-    text, quote = text_and_quote(payload)
     msg = Message(
         sender_object_id=sender, channel=mb.channel,
         subject=dc.subject_line(head.get("subject")) or dc.NO_SUBJECT,

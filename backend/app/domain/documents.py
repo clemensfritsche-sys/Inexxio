@@ -162,15 +162,20 @@ class Facts:
     #: Hängt es an einem anderen Dokument (abgelöst durch einen Scan, Anlage)? Dann wartet es
     #: auf niemanden mehr – offene Bitten zählen nicht.
     hangs: bool = False
+    #: Blöcke auf dem Papier, um die noch niemand gebeten wurde.
+    open: int = 0
 
 
 def status(f: Facts) -> str:
     """►►► **Der Zustand – abgeleitet, nie gespeichert.** ◄◄◄ Freigegeben ist ein Dokument erst,
-    wenn alle verlangten Unterschriften da sind (Regel 7)."""
+    wenn alle verlangten Unterschriften da sind (Regel 7) – verlangt ist auch ein Block auf dem Papier, um den noch
+    niemand gebeten wurde."""
     if f.deleted:
         return ds.GELOESCHT
     if f.declined:
         return ds.ABGELEHNT
     if f.signed < f.requested and not f.hangs:
         return ds.UNTERSCHRIFT_ANGEFRAGT
+    if f.open and not f.hangs:
+        return ds.UNTERSCHRIFT_OFFEN
     return ds.FREIGEGEBEN

@@ -9,6 +9,7 @@
  */
 import { createContext, useContext } from 'react';
 import type { Todo, TodoItem } from '@/types';
+import { jumpToPart } from '@/lib/jump';
 import { SEP } from '@/lib/words';
 
 /** Etwas, das die Aufgaben ändern kann, ist geschehen – der Feed lädt sie neu. */
@@ -44,6 +45,5 @@ export function todoTip(items: TodoItem[]): string {
 /** Zur Stelle springen – zuerst meine Aufgabe; steht eine nicht auf der Seite, die nächste. */
 export function jumpToTodo(items: TodoItem[]): void {
   const sorted = [...items].sort((a, b) => Number(!!b.mine) - Number(!!a.mine));
-  const el = sorted.map((i) => document.querySelector(`[data-todo="${i.part}"]`)).find(Boolean);
-  el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  jumpToPart(...sorted.map((i) => i.part));
 }

@@ -26,7 +26,7 @@ from sqlalchemy.orm import Session
 from ..core import clock
 from ..domain import competences as comp
 from ..domain import currency as cur
-from ..domain import money
+from ..domain import money, policy
 from ..domain import voucher as vo
 from ..domain.errors import Invalid, NotFound
 from ..models import Document, DocumentRef, MoneyEvent, MoneyLine, Order, Reminder, UserProfile, Voucher
@@ -239,6 +239,8 @@ def release(db: Session, actor: Optional[UserProfile], order_nr: int, data: Any)
     """►►► **Mahnung stellen** – Nummer, Papier (Feld ``money.reminder``, Teil
     ``money:reminder-<Rechnungsnr>-<Stufe>``), Zeile ``reminders`` mit offenem Betrag und Frist; kein
     Geldereignis. Geprüft unter der Sperre des Belegs; dieselbe Stufe zweimal hält die Datenbank ab. ◄◄◄"""
+    if actor is not None:
+        policy.require(actor, "money.issue")
     beleg.lock(db, beleg.order_of(db, order_nr))
     r = draft(db, order_nr, data)
     nr = objects.next_object_id(db, "document")
@@ -294,7 +296,7 @@ def collect_part(s: InvoiceState) -> str:
     return f"money:collect-{s.number}"
 
 
-def out(db: Session, s: InvoiceState, voucher: Voucher, today: date, *, allowed: bool = False
+def out(db: Session, s: InvoiceState, voucher: Voucher, today: date, viewer: Optional[UserProfile] = None
         ) -> dict[str, Any]:
     """Je Rechnung: ihr Stand (``money.invoice_state``), offen, gestellte Mahnungen, die nächste Stufe und ob
     sie geht (``may_remind`` / ``remind_why``), und ob der Zahlungsbefehl abzulegen ist (``may_collect`` mit
@@ -302,10 +304,10 @@ def out(db: Session, s: InvoiceState, voucher: Voucher, today: date, *, allowed:
     nxt = s.next
     docs = {d.id: d.object_id for d in db.query(Document).filter(
         Document.id.in_([r.document_id for r in s.sent]))} if s.sent else {}
-    why = s.problem(today)
+    why = s.problem(today) or policy.problem(viewer, "money.issue")
     overdue = s.owed and today > s.due
     collect = False
-    if allowed and money.collect_due(owed=s.owed, sent=s.fristen, today=today):
+    if policy.may(viewer, "money.payment") and money.collect_due(owed=s.owed, sent=s.fristen, today=today):
         order = _orders(db, [voucher]).get(voucher.id)
         collect = order is not None and (order, collect_part(s)) not in _filed(db, [order])
     return {"open": cur.money(s.open, voucher.currency), "due": s.due,

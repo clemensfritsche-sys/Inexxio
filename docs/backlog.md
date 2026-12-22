@@ -45,6 +45,23 @@ zuerst allein, E2 erst danach – sonst fehlt die Rückfallrevision ohne Wiederh
 
 ## Offene Befunde
 
+**Aus der Klickprüfung (22.12.2026):**
+- **Dokument-Links stehen im Klartext im Verlauf**: Jedes Personal kann den Link einer gesendeten Mail öffnen. Wer dabei
+  nicht angemeldet ist, handelt als die Empfängerin (`mail_link.acting`, ausser bei Vertraulichem) – eine Zusage oder
+  Unterschrift hiesse dann «vom Kunden» und wäre es nicht. Vorschlag: Im Verlauf steht der Knopf ohne Adresse und
+  öffnet das Dokument im ERP; aussen bleibt alles, wie es ist. Zu entscheiden: ob auch der gespeicherte Text der Mail
+  den Link verliert (heute steht dort Wort für Wort, was hinausging).
+- **Die Unterschrift der Konformitätserklärung hat keine Aufgabe** (N5): Wer sie unterschreibt (die hinterlegte Person,
+  sonst der Admin), erfährt es nicht vom ERP – nur das Lager sieht «Abschliessen» und dort den Satz, auf wen gewartet
+  wird. Eine Aufgabe an genau diese Person, solange ihr Block offen ist, wäre rund eine Stunde Arbeit.
+
+- **«Erledigen» nimmt den Schritt nicht mit** (H2): Wer einen Schritt erledigt, ohne ihn vorher zu nehmen, hat danach keine
+  Zeit auf dem Auftrag – die Stunden folgen dem «Nehmen» (R50). Vorschlag: Das erste «erledigt» an einem Schritt, den
+  niemand hat, nimmt ihn für die Person, die es macht. Dagegen spricht: Sie verliert damit still ihre bisherige Aufgabe, und
+  gezählt würde erst ab dem Ende der Arbeit. Zu entscheiden, nachdem jemand in der Halle zugeschaut hat.
+- **Der Auftrag am Handy, Variante B** (H15): eine eigene Ansicht nur mit dem aktuellen Schritt. Zurückgestellt, bis wir in
+  der Halle zugeschaut haben, wie Variante A (Ordnung und Zuklappen) genügt.
+
 **Aus E8 (21.12.2026):**
 - **Wartende Fassung ablehnen**: Eine Fassung, die auf die zweite Person wartet, lässt sich nicht ablehnen. Heute
   ersetzt sie eine neue Fassung (die wartende gilt dann nie). Ein «Ablehnen» mit Grund käme mit E11 (Prüfungen).

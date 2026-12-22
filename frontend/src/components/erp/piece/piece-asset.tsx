@@ -2,11 +2,12 @@
 
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, LogOut, PenLine, Plus, Trash2 } from 'lucide-react';
+import { Check, LogOut, PenLine, Plus, Trash2, X } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
 import { ASSET_CLASSES, ASSET_LIMIT, lookup } from '@/lib/vocab';
+import { formatAmount } from '@/lib/utils';
 import { joined } from '@/lib/words';
 import { day, monthTitle, today } from '@/lib/when';
 import { Card } from '@/components/erp/detail-frame';
@@ -41,8 +42,8 @@ export function PieceAssetCard({ piece }: { piece: number }) {
         {!a.rows.length && <Quiet>Keine Anlage – der Kauf ist Aufwand.</Quiet>}
         {a.rows.map((r) => (
           <div key={r.id} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 13 }}>
-            <span>{joined([r.word, `${Number(r.rate)} % im Jahr`, `seit ${day(r.day)}`, `CHF ${r.value}`,
-              r.opening != null ? `Buchwert am Stichtag CHF ${r.opening}` : null, r.reason])}</span>
+            <span>{joined([r.word, `${Number(r.rate)} % im Jahr`, `seit ${day(r.day)}`, `CHF ${formatAmount(r.value)}`,
+              r.opening != null ? `Buchwert am Stichtag CHF ${formatAmount(r.opening)}` : null, r.reason])}</span>
             <Steady>
               <ActionButton icon={PenLine} label="Berichtigen" onClick={() => setOpen({ kind: 'enter', row: r })} />
               <ActionButton icon={Trash2} label="Entfernen" onClick={() => setOpen({ kind: 'void', id: r.id })} />
@@ -51,12 +52,13 @@ export function PieceAssetCard({ piece }: { piece: number }) {
         ))}
         {a.rows.length > 0 && <Values a={a} />}
         <Steady>
-          {!a.problem && a.end == null && <ActionButton icon={Plus} label={a.rows.length ? 'Investition eintragen' : 'Als Anlage eintragen'}
+          {!open && !a.problem && a.end == null && <ActionButton icon={Plus} label={a.rows.length ? 'Investition eintragen' : 'Als Anlage eintragen'}
             tip={a.rows.length ? 'Nur, was den Wert erhöht oder die Nutzung verlängert. Eine Reparatur ist Aufwand.' : undefined}
             onClick={() => setOpen({ kind: 'enter', row: null })} />}
-          {a.rows.length > 0 && a.end == null && <ActionButton icon={LogOut} label="Abgang eintragen"
+          {!open && a.rows.length > 0 && a.end == null && <ActionButton icon={LogOut} label="Abgang eintragen"
             tip="Verkauft oder weggegeben. Verschrotten bucht den Abgang selbst." onClick={() => setOpen({ kind: 'retire' })} />}
-          {a.out != null && <ActionButton icon={Trash2} label="Abgang entfernen" onClick={() => setOpen({ kind: 'void', id: a.out! })} />}
+          {open && <ActionButton icon={X} label="Schliessen" worded onClick={close} />}
+          {!open && a.out != null && <ActionButton icon={Trash2} label="Abgang entfernen" onClick={() => setOpen({ kind: 'void', id: a.out! })} />}
         </Steady>
         {open?.kind === 'enter' && <EnterForm key={open.row?.id ?? 0} piece={piece} a={a} row={open.row} onDone={close} />}
         {open?.kind === 'retire' && <RetireForm piece={piece} onDone={close} />}

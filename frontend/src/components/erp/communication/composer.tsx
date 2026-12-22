@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowDownUp, Check, ChevronDown, Clock, Eye, Lock, Mail, Reply, Send, X } from 'lucide-react';
+import { jumpTo } from '@/lib/jump';
 import meta from '@/lib/site-meta.json';
 import { api } from '@/lib/api';
 import { useOutside } from '@/lib/use-outside';
@@ -469,7 +470,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     });
     if (target.quiet) return;     // vorbelegt beim Öffnen – kein Sprung, kein Fokus
     textRef.current?.focus();
-    textRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    jumpTo(textRef.current, 'nearest');
   }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Eine neue Nachricht statt einer Antwort – freier Betreff, Empfänger von vorn. */

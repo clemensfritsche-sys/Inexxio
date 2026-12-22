@@ -8,11 +8,15 @@ ist (nur, was auch draussen ankam). Jede Prüfung nennt ihre Bug-Form.
 
 import base64
 import email
+import importlib.util
 import time
+from pathlib import Path
 
 import pytest
 from datetime import datetime, timezone
 from types import SimpleNamespace
+
+from sqlalchemy import text
 
 from app.domain import communication as dc
 from app.models import Message, UserProfile
@@ -345,3 +349,59 @@ def test_the_quote_is_kept_not_lost():
     text, quote = text_and_quote(_mime(plain, ""))
     assert text == "Gerne, bis Freitag." and "Passt Freitag?" in quote
     assert text_and_quote(_mime("Nur Text", "")) == ("Nur Text", "")
+
+
+def test_an_own_mail_with_a_login_code_never_comes_in(world):
+    """Bug-Form (Klickprüfung 22.12.2026): fehlte die Notiz ``mail.sent``, holte der Abgleich die eigene Mail mit dem
+    Anmeldelink aus «Gesendet» herein – der Code stand im Verlauf. Gegenprobe: dieselbe Mail ohne Code kommt."""
+    db, _staff, box = world
+    link = "https://example.org/__/auth/action?mode=signIn&oobCode=PLATZHALTER"
+    mail = _gmail(f"Inexxio <{COMPANY}>", to="kunde@example.org", subject="Anmelden", body=link, labels=("SENT",))
+    assert not mb.ingest(db, box, mail)
+    assert db.query(Message).filter(Message.gmail_id == mail["id"]).count() == 0
+    plain = _gmail(f"Inexxio <{COMPANY}>", to="kunde@example.org", subject="Anmelden", body="Hallo", labels=("SENT",))
+    assert mb.ingest(db, box, plain)
+    # Von aussen (jemand antwortet auf seinen Anmeldelink) kommt sie – ohne den Code.
+    lea = _person(db)
+    asked = _gmail(f"Lea <{lea.email}>", to=COMPANY, body=f"Geht nicht: {link}")
+    assert mb.ingest(db, box, asked)
+    assert _row(db, asked).body.endswith("oobCode=[entfernt]")
+
+
+def test_migration_242_takes_the_code_out_of_messages_and_log(world):
+    """Der Code geht aus Text, HTML und Log (auch aus der Zeile, die die Migration selbst schreibt), der Rest des
+    Verlaufs bleibt, die Schwärzung steht im Log; ein zweiter Lauf findet nichts. Gegenprobe: ``log_redact`` nähme
+    auch die Nachricht daneben mit."""
+    db, staff, box = world
+    lea = _person(db)
+    sql = _migration_242().SQL
+    db.execute(text(sql))                                   # ohne Treffer (frische Produktion)
+    link = "https://example.org/a?mode=signIn&oobCode=PLATZHALTER&x=1"
+    told = comm.create(db, MessageIn(channel=CH, to=[lea.object_id], subject="Anmelden", body=f"Hier: {link}"), staff)
+    told.html = f'<a href="https://l.example.org/?q=oobCode%3DPLATZHALTER">{link}</a>'
+    beside = comm.create(db, MessageIn(channel=CH, to=[lea.object_id], subject="Kran", body="Text daneben"), staff)
+    db.flush()
+    leaks = text("SELECT count(*) FROM log WHERE changes::text LIKE '%PLATZHALTER%'")
+    redacted = text("SELECT count(*) FROM log WHERE event = 'log.redacted'")
+    assert db.execute(leaks).scalar() > 0
+    had = db.execute(redacted).scalar()
+    db.execute(text(sql))
+    db.refresh(told)
+    assert told.body == "Hier: https://example.org/a?mode=signIn&oobCode=[entfernt]&x=1"
+    assert "PLATZHALTER" not in told.html
+    assert db.execute(leaks).scalar() == 0
+    done = db.execute(redacted).scalar()
+    assert done > had
+    assert db.execute(text("SELECT count(*) FROM log WHERE changes::text LIKE '%Text daneben%'")).scalar() > 0
+    assert beside.body == "Text daneben"
+    db.execute(text(sql))
+    assert db.execute(redacted).scalar() == done, "ein zweiter Lauf findet nichts"
+    assert db.execute(text("SELECT current_setting('inexxio.redacting', true)")).scalar() == "off"
+
+
+def _migration_242():
+    path = Path(__file__).resolve().parents[1] / "alembic" / "versions" / "242_anmeldecode_weg.py"
+    spec = importlib.util.spec_from_file_location("m242", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod

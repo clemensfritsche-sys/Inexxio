@@ -24,12 +24,13 @@ export const ACT_H = { row: 26, inline: 30, main: 34, stage: 42 } as const;
  * Knopf den Zeiger nicht in jedem Browser meldet.
  *
  * ►► **Die eine schwarze Handlung trägt ihr Wort** (`tone="primary"`, Inhaber 21.12.2026, B8): Symbol und Name
- * stehen immer da – auch in einer Zeile und am Handy, wo es kein Zeigen gibt. Alle übrigen bleiben Symbol. ◄◄
+ * stehen immer da – auch in einer Zeile und am Handy, wo es kein Zeigen gibt. Alle übrigen bleiben Symbol, ausser
+ * ihr Symbol allein liesse raten (`worded`). ◄◄
  */
 const InRow = createContext(false);
 
 export function ActionButton({
-  icon: Icon, label, tone = 'neutral', height = ACT_H.row, square, tip, disabled, onClick,
+  icon: Icon, label, tone = 'neutral', height = ACT_H.row, square, worded, tip, disabled, onClick,
 }: {
   icon: LucideIcon;
   /** Was der Knopf tut – das Wort, das beim Zeigen daneben aufklappt, und das `aria-label`. */
@@ -38,20 +39,22 @@ export function ActionButton({
   height?: number;
   /** **Ein Quadrat** – über `--actbtn-w`, weil ein Inline-`width` das Ausklappen verhinderte. */
   square?: boolean;
+  /** Das Wort steht immer da – wo man es am Handy sonst raten müsste («Nehmen», «Ohne Scan», «Sperren»). */
+  worded?: boolean;
   /** Ein **Grund**, keine zweite Beschriftung – als Blase an der Hülle. */
   tip?: string;
   disabled?: boolean;
   onClick: () => void;
 }) {
   const steady = useContext(InRow);
-  if (tone === 'primary') {
-    const worded = (
-      <button type="button" disabled={disabled} onClick={onClick} className="erp-actbtn erp-actbtn-primary erp-actbtn-worded"
+  if (tone === 'primary' || worded) {
+    const button = (
+      <button type="button" disabled={disabled} onClick={onClick} className={`erp-actbtn erp-actbtn-${tone} erp-actbtn-worded`}
         style={{ height }}>
         <Icon size={13} />{label}
       </button>
     );
-    return tip ? <span data-tip={tip} className="inline-flex">{worded}</span> : worded;
+    return tip ? <span data-tip={tip} className="inline-flex">{button}</span> : button;
   }
   const button = (
     <button type="button" disabled={disabled} onClick={onClick}

@@ -38,7 +38,7 @@ export function StepTermin({ order, n, date, open }: { order: number; n: number;
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 13, color: 'var(--fg-2)' }}>
         {date && <span className="ix-tnum">Termin {joined([daySpan(date.day, date.until), (date.people ?? []).map((p) => p.name).join(', ')])}</span>}
-        {open && <ActionButton icon={CalendarDays} label={date ? 'Termin ändern' : 'Termin setzen'} onClick={() => setEdit(!edit)} />}
+        {open && <ActionButton icon={edit ? X : CalendarDays} worded label={edit ? 'Schliessen' : date ? 'Termin ändern' : 'Termin setzen'} onClick={() => setEdit(!edit)} />}
       </div>
       {edit && <DateForm order={order} n={n} date={date} onDone={() => setEdit(false)} />}
     </div>

@@ -2,12 +2,13 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Check, FileText, PenLine, ScanLine, ShieldCheck, Undo2 } from 'lucide-react';
+import { Check, FileText, PenLine, ScanLine, ShieldCheck, Undo2, X } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
 import { FINISH_WORDS, TEMPLATE_WORDS, lookup } from '@/lib/vocab';
 import { joined } from '@/lib/words';
+import { finishTarget, finishText } from '@/lib/step-work';
 import { day } from '@/lib/when';
 import { TONE, type StatusCfg } from '@/lib/status-tone';
 import { Card, TodoAt } from '@/components/erp/detail-frame';
@@ -28,23 +29,29 @@ const KE_CFG: Record<FinishUnit['conformity'], StatusCfg> = {
   declined: { label: 'KE abgelehnt', ...TONE.danger },
 };
 
+/** Der Schluss als Query – derselbe Schlüssel für den Abschnitt und die Reihenfolge der Seite. */
+export function useOrderFinish(order: number) {
+  return useQuery({
+    queryKey: qk.orderFinish(order),
+    queryFn: ({ signal }) => api.orderFinish(order, { signal }),
+    meta: { what: 'Schluss' },
+  });
+}
+
 /**
  * ►►► **Der Schluss** (E13, R41–R48): je Stück «Abschliessen» – gut dorthin, wo die Vorlage es will, gesperrt bleibt
  * es (vom Kunden: zurück zu ihm); der Satz des Servers, warum es noch nicht hinausgeht (T5, T6, T10); die Papiere
  * Lieferschein, Prüfprotokoll und Konformitätserklärung; die Befunde ohne Nachweis (R47) mit «Bestätigen». ◄◄◄
  */
 export function OrderFinishCard({ order }: { order: number }) {
-  const q = useQuery({
-    queryKey: qk.orderFinish(order),
-    queryFn: ({ signal }) => api.orderFinish(order, { signal }),
-    meta: { what: 'Schluss' },
-  });
+  const q = useOrderFinish(order);
   const data = q.data;
   if (data && !data.applies) return null;
   const good = data?.good && data.good in TEMPLATE_WORDS.good
     ? TEMPLATE_WORDS.good[data.good as keyof typeof TEMPLATE_WORDS.good] : null;
   return (
-    <Card title="Schluss" jump info="Wie jedes Stück den Auftrag verlässt: gut dorthin, wo die Vorlage es will – gesperrt bleibt es bei uns oder geht zum Kunden zurück. Erst wenn jedes Stück abgeschlossen ist, geht die Schlussrechnung.">
+    <Card title="Schluss" jump fold={{ line: data ? finishText(data.units) : 'wird geladen', parts: ['schluss'] }}
+      info="Wie jedes Stück den Auftrag verlässt: gut dorthin, wo die Vorlage es will – gesperrt bleibt es bei uns oder geht zum Kunden zurück. Erst wenn jedes Stück abgeschlossen ist, geht die Schlussrechnung.">
       {!data ? <Skeleton lines={3} /> : (
         <TodoAt part="schluss" objectId={order}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -76,7 +83,7 @@ function UnitRow({ order, u }: { order: number; u: FinishUnit }) {
         {u.conformity_doc != null && <ObjId value={u.conformity_doc} />}
       </div>
       {done ? <Undo order={order} u={u} /> : <Finish order={order} u={u} />}
-      {!done && u.conformity_needed && u.conformity !== 'signed' && u.conformity !== 'waiting' && (
+      {!done && u.conformity_needed && !u.conformity_problem && (
         <Conformity order={order} u={u} />
       )}
     </div>
@@ -87,7 +94,8 @@ function UnitRow({ order, u }: { order: number; u: FinishUnit }) {
 function Finish({ order, u }: { order: number; u: FinishUnit }) {
   const scan = useScan();
   const act = useAction('Nicht abgeschlossen.');
-  const [target, setTarget] = useState(u.targets[0] ?? '');
+  const [picked, setPicked] = useState<string | null>(null);
+  const target = finishTarget(u.targets, picked);
   const [asking, setAsking] = useState(false);
   const [reason, setReason] = useState('');
   const go = (scanned: boolean) => void act.run(async () => {
@@ -102,7 +110,7 @@ function Finish({ order, u }: { order: number; u: FinishUnit }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       {u.targets.length > 1 && (
-        <Segmented value={target} onChange={setTarget}
+        <Segmented value={target} onChange={setPicked}
           options={u.targets.map((t) => ({ value: t, label: targetWord(t) ?? t }))} />
       )}
       {held && <Quiet>{u.problem}</Quiet>}
@@ -110,14 +118,14 @@ function Finish({ order, u }: { order: number; u: FinishUnit }) {
         <Steady>
           <ActionButton icon={ScanLine} label={`Abschliessen: ${targetWord(target) ?? ''}`} tone="primary"
             height={ACT_H.main} disabled={act.busy} onClick={viaScan} />
-          <ActionButton icon={PenLine} label="Ohne Scan" height={ACT_H.main} disabled={act.busy} onClick={() => setAsking(!asking)} />
+          <ActionButton icon={asking ? X : PenLine} label={asking ? 'Schliessen' : 'Ohne Scan'} worded height={ACT_H.main} disabled={act.busy} onClick={() => setAsking(!asking)} />
         </Steady>
       )}
       {asking && !held && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 12, background: 'var(--bg-2)', borderRadius: 8 }}>
-          <Field name="reason" label="Grund" value={reason} onChange={setReason} maxLength={500}
+        <div className="erp-box">
+          <Field name="reason" label="Warum ohne Scan?" value={reason} onChange={setReason} maxLength={500}
             required={u.trace === 'single' || u.trace === 'lot'}
-            info="Warum ohne Scan – bei einem Stück mit Rückverfolgung Pflicht." />
+            info="Pflicht bei einem Stück mit Rückverfolgung." />
           <Steady>
             <ActionButton icon={Check} label="Abschliessen" tone="primary" height={ACT_H.main} disabled={act.busy}
               onClick={() => go(false)} />
@@ -137,10 +145,10 @@ function Undo({ order, u }: { order: number; u: FinishUnit }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <Steady>
-        <ActionButton icon={Undo2} label="Zurücknehmen" disabled={act.busy} onClick={() => setAsking(!asking)} />
+        <ActionButton icon={asking ? X : Undo2} label={asking ? 'Schliessen' : 'Zurücknehmen'} worded disabled={act.busy} onClick={() => setAsking(!asking)} />
       </Steady>
       {asking && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 12, background: 'var(--bg-2)', borderRadius: 8 }}>
+        <div className="erp-box">
           <Field name="reason" label="Warum zurücknehmen?" value={reason} onChange={setReason} maxLength={500} required />
           <Steady>
             <ActionButton icon={Undo2} label="Zurücknehmen" tone="primary" height={ACT_H.main}
@@ -154,14 +162,19 @@ function Undo({ order, u }: { order: number; u: FinishUnit }) {
   );
 }
 
+/** Ein Papier erstellen – mit sichtbarem Wort: am Blatt-Symbol allein ist nicht zu sehen, welches. */
+const WORDED = 'erp-actbtn erp-actbtn-worded erp-actbtn-neutral';
+
+/** Steht nur da, wenn sie jetzt erstellt werden kann; was vorher fehlt, sagt der Satz des Schlusses. */
 function Conformity({ order, u }: { order: number; u: FinishUnit }) {
   const act = useAction('Nicht erstellt.');
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <Steady>
-        <ActionButton icon={FileText} label="Konformitätserklärung erstellen" disabled={act.busy || !!u.conformity_problem}
-          tip={u.conformity_problem ?? undefined}
-          onClick={() => void act.run(async () => { await api.makeConformity(order, u.piece); })} />
+        <button type="button" className={WORDED} disabled={act.busy}
+          onClick={() => void act.run(async () => { await api.makeConformity(order, u.piece); })}>
+          <FileText size={15} aria-hidden /> Konformitätserklärung erstellen
+        </button>
       </Steady>
       {act.error && <ErrorText msg={act.error} />}
     </div>
@@ -215,15 +228,19 @@ function Papers({ order, data }: { order: number; data: OrderFinish }) {
       ))}
       <Steady>
         {data.delivery_due.length > 0 && (
-          <ActionButton icon={FileText} label="Lieferschein erstellen" disabled={act.busy}
-            onClick={() => void act.run(async () => { await api.finishPaper(order, 'delivery'); })} />
+          <button type="button" className={WORDED} disabled={act.busy}
+            onClick={() => void act.run(async () => { await api.finishPaper(order, 'delivery'); })}>
+            <FileText size={15} aria-hidden /> Lieferschein erstellen
+          </button>
         )}
-        {protocol && (
-          <ActionButton icon={FileText} label="Prüfprotokoll erstellen" disabled={act.busy || !!data.protocol_problem}
-            tip={data.protocol_problem ?? undefined}
-            onClick={() => void act.run(async () => { await api.finishPaper(order, 'protocol'); })} />
+        {protocol && !data.protocol_problem && (
+          <button type="button" className={WORDED} disabled={act.busy}
+            onClick={() => void act.run(async () => { await api.finishPaper(order, 'protocol'); })}>
+            <FileText size={15} aria-hidden /> Prüfprotokoll erstellen
+          </button>
         )}
       </Steady>
+      {protocol && data.protocol_problem && <Quiet>{data.protocol_problem}</Quiet>}
       {act.error && <ErrorText msg={act.error} />}
     </div>
   );

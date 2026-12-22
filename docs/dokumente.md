@@ -32,7 +32,8 @@ Absenz, Bild der Datenerfassung, Anhang einer Mail, Foto aus dem Kontaktformular
    `capture.photo` · `company.agb` · `company.privacy` (`domain/documents.FIELDS`), je mit
    seinem Auslöser in `services/fields.HANDLERS` – in derselben Transaktion wie die Freigabe.
 7. **Gültig ist erst, was alle unterschrieben haben.** Zustand (abgeleitet): Freigegeben ·
-   Unterschrift angefragt · Abgelehnt (endgültig) · Gelöscht. **Um eine Unterschrift gebeten wird
+   Unterschrift offen (ein Block auf dem Papier, um den noch niemand gebeten wurde; die Personen der
+   Blöcke stehen seit Dezember 2026 in den Angaben, `facts.signers`) · Unterschrift angefragt · Abgelehnt (endgültig) · Gelöscht. **Um eine Unterschrift gebeten wird
    nur mit «Senden»** (nie bei der Freigabe) – und nur, wer eine E-Mail hat (`signing.recipient`,
    dieselbe Prüfung wie der Link).
 8. **Gelöscht wird nur, was nirgends hängt** – mit Grund; Datei und Gelesenes sind weg, der

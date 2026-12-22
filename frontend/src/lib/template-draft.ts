@@ -8,6 +8,8 @@
  * ohne Änderung weist er ab. Rein, ohne React – getestet in `scripts/template-draft.test.mjs`.
  */
 
+import { joined } from './words';
+
 /** Was die Vorlage dazu braucht – die Form der Antwort (`Template`), nur die gelesenen Teile. */
 export interface TemplateLike {
   name: string;
@@ -96,6 +98,17 @@ function checkOf(raw: unknown): CheckForm {
 /** Hat der Prüfpunkt ein Soll? (dieselbe Frage wie `domain/checks.has_soll`) – erst dann «wenn nicht gut». */
 export function hasSoll(c: CheckForm): boolean {
   return (c.form === 'yesno' && c.expect !== null) || (c.form === 'number' && c.nominal.trim() !== '');
+}
+
+/** **Was an einem Prüfpunkt vom Normalfall abweicht** – die Zeile neben «Mehr»; leer = nichts. */
+export function checkExtras(c: CheckForm): string {
+  const n = Number(c.sample);
+  return joined([
+    c.by === 'other' && c.photo_ok ? 'auch am Foto' : null,
+    c.form === 'number' && c.meter ? 'Zählerstand' : null,
+    c.form === 'yesno' && c.paper_if !== null ? `Konformitätserklärung bei ${c.paper_if ? 'Ja' : 'Nein'}` : null,
+    (c.form === 'yesno' || c.form === 'number') && n > 1 ? `${n} Stück je Los` : null,
+  ]);
 }
 
 const num = (v: string) => (v.trim() ? v.trim() : null);
@@ -195,4 +208,16 @@ export function dirtyOf(t: TemplateLike, form: TemplateForm): boolean {
   if (form.good !== now.good || form.papers.join() !== now.papers.join()) return true;
   if (JSON.stringify(form.steps.map(stepOut)) !== JSON.stringify(now.steps.map(stepOut))) return true;
   return form.billing === 'deposit' && form.percent.trim() !== now.percent;
+}
+
+/**
+ * **Welche Fassung gilt, und welche noch wartet** (T9) – die jüngste ist nicht immer die gültige: ändert sie eine
+ * Prüfung, wartet sie auf eine zweite Person, und so lange laufen neue Aufträge nach der bisherigen.
+ */
+export function versionsText(versions: readonly { n: number; state?: string | null }[]): string {
+  const valid = versions.find((v) => v.state === 'valid');
+  const waiting = versions.find((v) => v.state === 'waiting');
+  return [valid ? `Fassung ${valid.n} gilt.` : null,
+    waiting ? `Fassung ${waiting.n} wartet auf die Bestätigung einer anderen Person mit «Konstruieren».` : null,
+  ].filter(Boolean).join(' ');
 }

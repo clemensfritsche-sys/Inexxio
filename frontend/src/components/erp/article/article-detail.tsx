@@ -21,7 +21,9 @@ import { DetailSkeleton } from '@/components/erp/skeleton';
 import { Field } from '@/components/form/field';
 import { SaveStatusIndicator } from '@/components/form/save-status';
 import { printHtml } from '@/lib/print-paper';
-import { dirtyOf, formOf, NO_CHANGE, type ArticleForm, type ChangeForm, type OnshapeLink } from '@/lib/article-draft';
+import { contentOf, dirtyOf, formOf, NO_CHANGE, type ArticleForm, type ChangeForm, type OnshapeLink } from '@/lib/article-draft';
+import { useVersionDraft } from '@/lib/use-version-draft';
+import { DraftBadge } from '@/components/erp/version-draft-note';
 import { ArticleContent, OnshapeLinkText, StepOpen } from './article-content';
 import { ArticleRelease, ChangeQuestion } from './article-release';
 import { ArticleBooks } from './article-books';
@@ -49,31 +51,43 @@ export function ArticleDetail({ objectId, initial, onBack }: {
   return <ArticlePage key={objectId} article={query.data} onBack={onBack} />;
 }
 
-/** Die Seite: Kopf (Name, Nummer, gültige Fassung), Entwurf, Fassungen, Stammdaten, Verlauf. */
+/** Was am Entwurf eines Artikels eingegeben ist: Inhalt, Wechsel, Name. */
+interface Draft { form: ArticleForm; change: ChangeForm; name: string }
+
+/** Die Seite: Kopf (Name, Nummer, gültige Fassung); sobald eine Fassung gilt, zuerst der **Bestand** – danach fragt man
+ *  täglich, geändert wird selten –, dann Entwurf, Fassungen, Stammdaten, Verlauf. */
 function ArticlePage({ article, onBack }: { article: Article; onBack: () => void }) {
   const qc = useQueryClient();
   const nav = useErpNav();
   const id = article.object_id;
   const put = (a: Article) => qc.setQueryData(qk.article(a.object_id), a);
-  const [form, setForm] = useState<ArticleForm>(() => formOf(article));
-  const [change, setChange] = useState<ChangeForm>(NO_CHANGE);
-  const [name, setName] = useState(article.name);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   // ►► **Der Name gehört zur Fassung**: vor der ersten speichert er selbst, danach geht er mit der nächsten. ◄◄
   const free = !article.rename_problem;
+  const count = article.versions.length;
+  // Der Entwurf der nächsten Fassung – bleibt bis zum Freigeben oder Verwerfen im Browser.
+  const start = (a: Article): Draft => ({ form: formOf(a), change: NO_CHANGE, name: a.name });
+  const draft = useVersionDraft<Draft>(id, count, {
+    fresh: () => start(article),
+    read: (d) => ({ form: formOf({ draft: d.content }), change: { ...NO_CHANGE, ...d.change },
+      name: free ? article.name : d.name }),
+    write: (x) => (dirtyOf(article, x.form) || (!free && x.name.trim() !== article.name)
+      ? { name: x.name, content: contentOf(x.form), change: { ...x.change } } : null),
+  });
+  const { form, change, name } = draft.form;
+  const dirty = draft.dirty;
   const named = useMemo(() => ({ name }), [name]);
   const { status, errorMsg } = useAutosaveValue(named, async (v) => {
     if (!free || !v.name.trim() || v.name.trim() === article.name) return;
     put(await api.updateArticle(id, { name: v.name.trim() }));
   });
-  const set = (p: Partial<ArticleForm>) => { setForm((f) => ({ ...f, ...p })); setFieldErrors({}); };
+  const set = (p: Partial<ArticleForm>) => { draft.setForm((x) => ({ ...x, form: { ...x.form, ...p } })); setFieldErrors({}); };
   const at = (f: string) => fieldErrors[f] ?? null;
-  const dirty = dirtyOf(article, form) || (!free && name.trim() !== article.name);
-  const reset = () => { setForm(formOf(article)); setChange(NO_CHANGE); setName(article.name); setFieldErrors({}); };
+  const reset = () => { draft.reset(); setFieldErrors({}); };
   const released = (a: Article) => {
     put(a);
-    if (a.object_id !== id) { nav?.(a.object_id); return; }
-    setForm(formOf(a)); setChange(NO_CHANGE); setName(a.name);
+    if (a.object_id !== id) { draft.reset(); nav?.(a.object_id); return; }
+    draft.reset(start(a), a.versions.length);
   };
   const readOnly = !article.may_release;
   // ►► **Am Ding selbst «Fassung n»**, der Strich nur, wo man sie von aussen nennt (U22) – keine Nummer doppelt. ◄◄
@@ -91,24 +105,26 @@ function ArticlePage({ article, onBack }: { article: Article; onBack: () => void
       <RecordPane>
         <DetailBody>
           <Lineage article={article} />
-          <Card title="Entwurf" jump info={`Was in der nächsten ${WORDS.version} steht – es gilt erst mit ihr.`}>
+          {valid && <ArticleStock article={article} />}
+          <Card title="Entwurf" jump info={`Was in der nächsten ${WORDS.version} steht – es gilt erst mit ihr.`}
+            right={dirty && <DraftBadge base={draft.base} latest={count} />}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
               <div className="kt-grid2">
-                <Field name="name" label="Name" required value={name} onChange={setName} maxLength={200} readOnly={readOnly}
+                <Field name="name" label="Name" required value={name} onChange={(n) => draft.setForm((x) => ({ ...x, name: n }))} maxLength={200} readOnly={readOnly}
                   info={`Der Name gehört zur ${WORDS.version} – nach der ersten ändert er sich nur mit der nächsten.`} />
               </div>
               <ArticleContent articleId={id} form={form} set={set} at={at} readOnly={readOnly} />
               {article.versions.length > 0 && dirty && !readOnly && (
-                <ChangeQuestion change={change} set={(c) => { setChange(c); setFieldErrors({}); }} at={at} />
+                <ChangeQuestion change={change} set={(c) => { draft.setForm((x) => ({ ...x, change: c })); setFieldErrors({}); }} at={at} />
               )}
-              <ArticleRelease article={article} form={form} name={free ? '' : name} change={change} dirty={dirty}
+              <ArticleRelease article={article} form={form} name={free ? '' : name} change={change} dirty={dirty} base={draft.base}
                 onAt={setFieldErrors} onReset={reset} onReleased={released} />
             </div>
           </Card>
           <Card title={`${WORDS.version}en`} jump>
             <Versions article={article} onChanged={put} />
           </Card>
-          <ArticleStock article={article} />
+          {!valid && <ArticleStock article={article} />}
           <ArticleBooks article={article} onChanged={put} />
           <HistoryCard objectId={id} />
         </DetailBody>
@@ -190,7 +206,7 @@ function VersionRow({ v, busy, onOpen, onConfirm, onLabel, onRewrite }: {
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, minWidth: 0, flexWrap: 'wrap' }}>
         <span className="ix-tnum" style={{ flex: 'none', fontWeight: 600, fontSize: 13, color: 'var(--fg-1)' }}>{v.version_nr}</span>
         {state && <StatusBadge cfg={state} />}
-        <span style={{ flex: 1, minWidth: 0, fontSize: 13, color: 'var(--fg-2)', overflowWrap: 'anywhere' }}>
+        <span style={{ flex: '1 1 220px', minWidth: 0, fontSize: 13, color: 'var(--fg-2)', overflowWrap: 'anywhere' }}>
           <span style={{ color: 'var(--fg-1)' }}>{v.name}</span>{SEP}{v.reason}
         </span>
         <span style={{ flex: 'none', fontSize: 12, color: 'var(--fg-3)' }}>{v.released_by?.name}</span>

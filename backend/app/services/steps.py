@@ -128,8 +128,9 @@ class Loaded:
 
 
 def _progress(steps: list[dict[str, Any]], units: list[int], facts: list[StepFact], answers: list[CheckAnswer],
-              devs: list[OrderDeviation]) -> ds.Progress:
-    return ds.progress(steps, units, _as_facts(facts), _as_answers(answers), dropped(devs), confirmed_skips(devs))
+              devs: list[OrderDeviation], ends: tuple[set[int], set[int]]) -> ds.Progress:
+    return ds.progress(steps, units, _as_facts(facts), _as_answers(answers), dropped(devs), confirmed_skips(devs),
+                       ended=ends[0], barred=ends[1])
 
 
 def load(db: Session, order: Order) -> Loaded:
@@ -139,26 +140,35 @@ def load(db: Session, order: Order) -> Loaded:
     steps = _steps_in(order, version)
     facts = _facts(db, [order.id])[order.id]
     answers = _answers(db, [order.id])[order.id]
-    prog = _progress(steps, _units(db, [order.id])[order.id], facts, answers, devs)
+    units, ends = _units(db, [order.id])
+    prog = _progress(steps, units[order.id], facts, answers, devs, ends[order.id])
     return Loaded(version, steps, prog, facts, answers, devs, bare=order.loop_to is not None)
 
 
-def _units(db: Session, order_ids: list[int]) -> dict[int, list[int]]:
+def _units(db: Session, order_ids: list[int]) -> tuple[dict[int, list[int]], dict[int, tuple[set[int], set[int]]]]:
     """Die Stücke je Auftrag (``pieces.id``) – die gerade darin stecken und (E13) die mit einem gültigen Schluss in
-    ihm (sie liessen den Auftrag beim «Abschliessen» los) –, in der Reihenfolge, in der sie kamen."""
+    ihm (sie liessen den Auftrag beim «Abschliessen» los) –, in der Reihenfolge, in der sie kamen. Dazu je Auftrag
+    (abgeschlossen, gesperrt): gesperrt ist, was gesperrt abgeschlossen wurde oder – solange es darin steckt – die
+    Marke «gesperrt» trägt; was danach anderswo mit ihm geschieht, zählt hier nicht."""
     out: dict[int, list[int]] = {i: [] for i in order_ids}
+    ends: dict[int, tuple[set[int], set[int]]] = {i: (set(), set()) for i in order_ids}
     if not order_ids:
-        return out
+        return out, ends
     from sqlalchemy import text
-    closed = {(o, p) for o, p in db.execute(text(
-        "SELECT f.order_id, f.piece_id FROM order_finishes f WHERE f.order_id = ANY(:ids) AND f.piece_id IS NOT NULL "
+    from . import pieces
+    closed = {(o, p): r for o, p, r in db.execute(text(
+        "SELECT f.order_id, f.piece_id, f.outcome FROM order_finishes f WHERE f.order_id = ANY(:ids) AND f.piece_id IS NOT NULL "
         "AND f.outcome <> 'undone' AND NOT EXISTS (SELECT 1 FROM order_finishes u WHERE u.undoes_id = f.id)"),
         {"ids": order_ids}).all()}
     for op in db.query(OrderPiece).filter(OrderPiece.order_id.in_(order_ids)).order_by(OrderPiece.id):
         here = op.released_at is None or (op.order_id, op.piece_id) in closed
         if here and op.piece_id not in out[op.order_id]:
             out[op.order_id].append(op.piece_id)
-    return out
+    marks = pieces._latest_marks(db, [p for o, rows in out.items() for p in rows if (o, p) not in closed])
+    for o, rows in out.items():
+        ends[o][0].update(p for p in rows if (o, p) in closed)
+        ends[o][1].update(p for p in rows if closed.get((o, p), marks.get(p)) == "blocked")
+    return out, ends
 
 
 def state(db: Session, order: Order) -> tuple[list[dict[str, Any]], ds.Progress, list[StepFact]]:
@@ -279,11 +289,12 @@ def undo(db: Session, actor: UserProfile, order: Order, fact_id: int, reason: An
     Grund (die 5 s «Rückgängig»); sonst mit Grund. Nur, solange danach am selben Stück nichts erledigt ist; was
     jemand anderes geprüft hat, wird berichtigt, nicht zurückgenommen. ◄◄"""
     locks.xact(db, locks.STEP, order.object_id)
-    steps, prog, facts = state(db, order)
+    got = load(db, order)
+    steps, prog, facts = got.steps, got.prog, got.facts
     row = next((f for f in facts if f.id == fact_id), None)
     if row is None:
         raise NotFound("Diesen Eintrag gibt es an diesem Auftrag nicht.")
-    from . import removals, uses
+    from . import checking, removals, uses
     why = (ds.undo_problem(steps, prog, _as_facts([row])[0]) or uses.undo_problem(db, row.id)
            or removals.undo_problem(db, row))
     from . import finish
@@ -299,6 +310,8 @@ def undo(db: Session, actor: UserProfile, order: Order, fact_id: int, reason: An
                     reason=text, created_by=actor.id)
     db.add(back)
     db.flush()
+    if row.piece_id is not None:
+        checking.lift_if_gone(db, actor, order, got, row.step, db.get(Piece, row.piece_id), "zurückgenommen")
     return back
 
 
@@ -335,7 +348,8 @@ def _tasks(db: Session, staff: list[UserProfile]) -> list[tasks.Task]:
     if not orders:
         return []
     ids = [o.id for o in orders]
-    facts, units, answers, devs = _facts(db, ids), _units(db, ids), _answers(db, ids), _devs(db, ids)
+    facts, answers, devs = _facts(db, ids), _answers(db, ids), _devs(db, ids)
+    units, ends = _units(db, ids)
     who = _object_ids(db, {f.created_by for rows in facts.values() for f in rows if f.created_by}
                       | {d.created_by for rows in devs.values() for d in rows if d.created_by})
     dates = planning.dates_of(db, ids)
@@ -345,7 +359,8 @@ def _tasks(db: Session, staff: list[UserProfile]) -> list[tasks.Task]:
         steps = _steps_in(order, version)
         if not steps and not any(d.kind == "other" for d in devs[order.id]):
             continue
-        prog = _progress(steps, units[order.id], facts[order.id], answers[order.id], devs[order.id])
+        prog = _progress(steps, units[order.id], facts[order.id], answers[order.id], devs[order.id],
+                         ends[order.id])
         if prog.finished and not devs[order.id]:
             continue
         if offers.order_lock(db, order):
@@ -546,7 +561,8 @@ def _points_out(step: dict[str, Any], n: int, got: Loaded) -> list[PointOut]:
             for j, c in enumerate(dc.of_step(step))]
 
 
-def _unit_out(actor: UserProfile, got: Loaded, n: int, u: Optional[int], rows: dict[int, Piece]) -> UnitOut:
+def _unit_out(actor: UserProfile, got: Loaded, n: int, u: Optional[int], rows: dict[int, Piece],
+              lock: Optional[str]) -> UnitOut:
     from . import checking
     st = got.prog.state[(u, n)]
     finding = got.prog.findings.get((u, n))
@@ -555,7 +571,9 @@ def _unit_out(actor: UserProfile, got: Loaded, n: int, u: Optional[int], rows: d
         check = (got.steps[n - 1].get("checks") or [])[finding.point]
         rework = f"Nacharbeit {finding.passes} von {int(check.get('rework_max') or 0)}"
     why = checking.check_problem(actor, got.steps[n - 1], got.prog, n, u) if st == "check" else None
-    return UnitOut(piece=rows[u].object_id if u is not None else None, state=st, rework=rework,
+    may_do = not lock and ds.done_problem(got.steps, got.prog, n, u) is None
+    return UnitOut(piece=rows[u].object_id if u is not None else None, state=st, rework=rework, may_do=may_do,
+                   early=ds.early_note(got.steps, got.prog, n, u) if may_do else None,
                    may_check=st == "check" and why is None, check_problem=str(why) if why else None)
 
 
@@ -578,10 +596,10 @@ def _step_out(db: Session, actor: UserProfile, order: Order, got: Loaded, n: int
     return OrderStepOut(
         n=n, what=str(step.get("what") or ""), text=step.get("text"), who=list(step.get("who") or []),
         where=step.get("where"), sometimes=step.get("sometimes"), documents=list(step.get("documents") or []),
-        units=[_unit_out(actor, got, n, u, rows) for u in got.prog.units], task=task, check_task=check_task,
+        units=[_unit_out(actor, got, n, u, rows, lock) for u in got.prog.units], task=task, check_task=check_task,
         may_skip=not lock and ds.skip_problem(got.steps, got.prog, n, "x") is None,
         checks=_points_out(step, n, got),
-        uses=uses.plans(db, order, step, open_step=not lock and bool(got.prog.at(n))))
+        uses=uses.plans(db, order, step, 0 if lock else len(got.prog.todo(n))))
 
 
 def view(db: Session, actor: UserProfile, order: Order) -> StepsOut:
@@ -609,6 +627,7 @@ def view(db: Session, actor: UserProfile, order: Order) -> StepsOut:
                              version=rows[i].version_n, trace=trace.get(i)) for i in unit_ids],
         facts=_facts_out(db, actor, got.steps, got.prog, got.facts, rows),
         finished=bool(got.steps) and got.prog.finished, done=done_n, total=total, lock=lock,
+        blocked=sum(1 for u in got.prog.units if got.prog.blocked(u)),
         hours=_hours(db, actor, order), answers=_answers_out(db, actor, got),
         deviations=_deviations_out(db, actor, got, rows), proposal=_proposal_out(db, actor, order, got),
         version_nr=objects.version_nr(got.version.thing_object_id, got.version.n) if got.version else None,

@@ -71,14 +71,14 @@ export function PieceLine({ p, actions }: { p: PieceRow; actions?: React.ReactNo
   const w = formatWhen(p.created_at);
   const amount = Number(p.rest) === Number(p.content) ? `${Number(p.content)} ${p.unit}`
     : `Rest ${Number(p.rest)} von ${Number(p.content)} ${p.unit}`;
-  const extra = [p.version_nr, amount, p.lot ? `Los ${p.lot}` : null,
+  const extra = [p.version_nr, p.origin === 'customer' ? PIECE_WORDS.origin.customer : null, amount, p.lot ? `Los ${p.lot}` : null,
     p.holder ? p.holder.name : null].filter(Boolean).join(SEP);
   return (
     <div className="ix-row" style={{ display: 'flex', alignItems: 'baseline', gap: 12, minWidth: 0, padding: '8px 0',
       borderBottom: '1px solid var(--border-1)', flexWrap: 'wrap' }}>
       <ObjId value={p.object_id} />
       {cfg && <StatusBadge cfg={cfg} />}
-      <span style={{ flex: 1, minWidth: 0, fontSize: 12.5, color: 'var(--fg-3)', overflowWrap: 'anywhere' }}>{extra}</span>
+      <span style={{ flex: '1 1 200px', minWidth: 0, fontSize: 12.5, color: 'var(--fg-3)', overflowWrap: 'anywhere' }}>{extra}</span>
       {actions}
       <span className="ix-tnum" style={{ flex: 'none', fontSize: 12, color: 'var(--fg-3)' }} data-tip={w.title}>{w.text}</span>
       <span style={{ flex: 'none' }} data-tip={p.cost == null ? 'Ohne Belegzeile – kein Einstand.' : 'Einstand je Stück in Franken.'}>

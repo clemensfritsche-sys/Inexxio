@@ -5,6 +5,7 @@ import { Check, Coins, PackageCheck, ScanLine, X } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { useAction } from '@/lib/use-action';
 import { joined } from '@/lib/words';
+import type { UseDraft } from '@/lib/step-work';
 import { useScan } from '@/components/scan/scan-provider';
 import { Field } from '@/components/form/field';
 import { ErrorText, Quiet } from '@/components/erp/hints';
@@ -17,39 +18,18 @@ type Plan = OrderStep['uses'][number];
 type Material = Steps['material'][number];
 type Source = Plan['suggest'][number];
 
-/** Was ein Eintrag «Womit» beim Erledigen mitbringt: die Quellen, gescannt oder nicht, und warum nicht. */
-export interface UseDraft { pieces: number[]; scanned: boolean; reason: string }
-
-const box = { display: 'flex', flexDirection: 'column', gap: 8, padding: 12, background: 'var(--bg-2)', borderRadius: 8 } as const;
 const num = (v: string | number | null | undefined) => (v == null ? '' : String(Number(v)));
 
-/**
- * **Vorbelegt** (E12): ein Betriebsmittel, wenn es genau eines gibt – Material nie, das wird gescannt (Inhaber 21.12.2026).
- */
-export function initialUses(step: OrderStep): Record<number, UseDraft> {
-  const out: Record<number, UseDraft> = {};
-  for (const u of step.uses) {
-    out[u.j] = { pieces: u.asset && u.suggest.length === 1 ? [u.suggest[0].object_id] : [], scanned: false, reason: '' };
-  }
-  return out;
-}
-
-/** Die Entnahmen für `stepDone` – nur Einträge mit Quelle; der Server sagt, was fehlt. */
-export function usesOut(drafts: Record<number, UseDraft>) {
-  return Object.entries(drafts).filter(([, d]) => d.pieces.length).map(([j, d]) => ({
-    use: Number(j), pieces: d.pieces, scanned: d.scanned, reason: d.scanned ? null : d.reason.trim() || null,
-  }));
-}
-
-/** ►► **Womit am Schritt** (R39): je Eintrag Menge, die Zeile «gebraucht | frei | fehlt» und die ältesten Quellen. ◄◄ */
+/** ►► **Womit am Schritt** (R39): je Eintrag die Menge je Stück, für alle offenen zusammen die Zeile «gebraucht | frei | fehlt» und die ältesten Quellen. ◄◄ */
 export function UsePlans({ step }: { step: OrderStep }) {
   if (!step.uses.length) return null;
+  const each = step.units.some((u) => u.piece != null) ? 'je Stück ' : '';
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       <span className="ix-micro">Womit</span>
       {step.uses.map((u) => (
         <div key={u.j} style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', fontSize: 12.5 }}>
-          <span>{u.asset ? u.name : `${num(u.quantity)} ${u.unit} ${u.name}`}</span>
+          <span>{u.asset ? u.name : `${each}${num(u.quantity)} ${u.unit} ${u.name}`}</span>
           <span style={{ color: u.missing ? 'var(--danger)' : 'var(--fg-3)' }}>{u.line}</span>
         </div>
       ))}
@@ -57,7 +37,8 @@ export function UsePlans({ step }: { step: OrderStep }) {
   );
 }
 
-/** ►► **Die Quellen beim Erledigen**: je Eintrag scannen (Material immer) – ohne Scan mit Grund. ◄◄ */
+/** ►► **Die Quellen beim Erledigen**: je Eintrag scannen (Material immer) – ohne Scan mit dem einen Grund
+ *  der Eingabe. ◄◄ */
 export function UseInputs({ step, drafts, onChange }: {
   step: OrderStep; drafts: Record<number, UseDraft>; onChange: (d: Record<number, UseDraft>) => void;
 }) {
@@ -66,7 +47,7 @@ export function UseInputs({ step, drafts, onChange }: {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       {step.uses.map((u) => (
-        <UseInput key={u.j} plan={u} draft={drafts[u.j] ?? { pieces: [], scanned: false, reason: '' }}
+        <UseInput key={u.j} plan={u} draft={drafts[u.j] ?? { pieces: [], scanned: false }}
           onChange={(d) => set(u.j, d)} />
       ))}
     </div>
@@ -80,7 +61,7 @@ function UseInput({ plan, draft, onChange }: { plan: Plan; draft: UseDraft; onCh
     s.lot ? `Los ${s.lot}` : null, s.where]);
   const add = (id: number, scanned: boolean) => onChange({
     pieces: plan.asset ? [id] : draft.pieces.includes(id) ? draft.pieces : [...draft.pieces, id],
-    scanned: plan.asset ? scanned : (draft.pieces.length ? draft.scanned : true) && scanned, reason: draft.reason,
+    scanned: plan.asset ? scanned : (draft.pieces.length ? draft.scanned : true) && scanned,
   });
   const viaScan = () => scan({
     steps: [{
@@ -90,13 +71,9 @@ function UseInput({ plan, draft, onChange }: { plan: Plan; draft: UseDraft; onCh
     }],
     onComplete: (ids, via) => { if (ids[0] != null) add(ids[0], via === 'scan'); },
   });
-  const needsReason = draft.pieces.length > 0 && !draft.scanned && !plan.asset;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', fontSize: 13 }}>
-        <strong style={{ fontWeight: 600 }}>{label}</strong>
-        <span style={{ fontSize: 12, color: plan.missing ? 'var(--danger)' : 'var(--fg-3)' }}>{plan.line}</span>
-      </div>
+      <strong style={{ fontWeight: 600, fontSize: 13 }}>{label}</strong>
       {draft.pieces.map((p) => {
         const s = plan.suggest.find((x) => x.object_id === p);
         return (
@@ -111,13 +88,9 @@ function UseInput({ plan, draft, onChange }: { plan: Plan; draft: UseDraft; onCh
         <Quiet>Vorschlag: {plan.suggest.map((s) => String(s.object_id).padStart(9, '0')).join(', ')}</Quiet>
       )}
       <Steady>
-        <ActionButton icon={ScanLine} label={draft.pieces.length && !plan.asset ? 'Weiteres Stück' : 'Quelle scannen'}
+        <ActionButton icon={ScanLine} label={!draft.pieces.length ? 'Stück wählen' : plan.asset ? 'Anderes Stück' : 'Weiteres Stück'} worded
           onClick={viaScan} />
       </Steady>
-      {needsReason && (
-        <Field name="reason" label="Grund ohne Scan" value={draft.reason} onChange={(v) => onChange({ ...draft, reason: v })}
-          maxLength={2000} required info="Material wird gescannt – ohne Scan nur mit Grund, damit nachvollziehbar bleibt, woraus genommen wurde." />
-      )}
     </div>
   );
 }
@@ -196,7 +169,7 @@ function UseBillForm({ order, m, onDone }: { order: number; m: Material; onDone:
   const act = useAction(toCustomer ? 'Nicht verrechnet.' : 'Nicht angerechnet.');
   const fieldError = (f: string) => (field === f ? act.error : null);
   return (
-    <div style={box}>
+    <div className="erp-box">
       <Field name="text" label="Bezeichnung" value={text} onChange={setText} maxLength={500} required error={fieldError('text')} />
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
         <div style={{ width: 120 }}>

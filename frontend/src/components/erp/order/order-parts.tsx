@@ -41,13 +41,14 @@ export function OrderParts({ order }: { order: Order }) {
   const parts = order.parts ?? [];
   if (!parts.length) return null;
   return (
-    <Card title="Gehört dazu" jump info="Aufträge, die zu diesem gehören – ihre Stunden und Kosten zählen hier mit.">
+    <Card title="Gehört dazu" jump fold={{ line: `${parts.length} ${parts.length === 1 ? 'Auftrag' : 'Aufträge'}` }}
+      info="Aufträge, die zu diesem gehören – ihre Stunden und Kosten zählen hier mit.">
       {parts.map((p) => (
         <div key={p.object_id} style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', fontSize: 13, padding: '6px 0', borderBottom: '1px solid var(--border-1)' }}>
           <ObjId value={p.object_id} />
           <span>{p.title ?? 'Ohne Titel'}</span>
           <span className="ix-tnum" style={{ marginLeft: 'auto', color: 'var(--fg-3)' }}>
-            {joined([p.closed ? 'abgeschlossen' : p.total ? `${p.done} von ${p.total} erledigt` : null, p.due && !p.closed ? `bis ${day(p.due)}` : null])}
+            {joined([p.closed ? 'abgeschlossen' : p.total ? `${p.done} von ${p.total} Arbeitsgängen erledigt` : null, p.due && !p.closed ? `bis ${day(p.due)}` : null])}
           </span>
         </div>
       ))}

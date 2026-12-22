@@ -17,11 +17,12 @@ export interface DocumentStateEntry {
 }
 
 /** Jeder Zustand eines Dokuments als Typ – die Oberfläche tippt ihre Symbole dagegen. */
-export type DocumentState = "freigegeben" | "unterschrift_angefragt" | "abgelehnt" | "geloescht";
+export type DocumentState = "freigegeben" | "unterschrift_offen" | "unterschrift_angefragt" | "abgelehnt" | "geloescht";
 
 /** Der Katalog der Dokumente. Reihenfolge = Anzeige-Reihenfolge. */
 export const DOCUMENT_STATE_CATALOG: readonly DocumentStateEntry[] = [
   { value: "freigegeben", label: "Freigegeben", tone: "done" },
+  { value: "unterschrift_offen", label: "Unterschrift offen", tone: "pending" },
   { value: "unterschrift_angefragt", label: "Unterschrift angefragt", tone: "pending" },
   { value: "abgelehnt", label: "Abgelehnt", tone: "danger" },
   { value: "geloescht", label: "Gelöscht", tone: "danger" },

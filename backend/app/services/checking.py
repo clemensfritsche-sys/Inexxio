@@ -115,10 +115,27 @@ def block_if_needed(db: Session, actor: UserProfile, order: Order, n: int, piece
     if why is None:
         return
     try:
-        pieces.block(db, actor, piece, f"Auftrag {objects.obj_nr(order.object_id)}: {why}")
+        pieces.block(db, actor, piece, _mark_reason(order, why))
     except Conflict as exc:
         if exc.code != "mark":
             raise
+
+
+def _mark_reason(order: Order, why: str) -> str:
+    return f"Auftrag {objects.obj_nr(order.object_id)}: {why}"
+
+
+def lift_if_gone(db: Session, actor: UserProfile, order: Order, before: Any, n: int, piece: Optional[Piece],
+                 reason: str) -> None:
+    """►► **Die Sperre des Tors T4 fällt mit ihrem Befund**: sperrte Schritt ``n`` das Stück (``before`` = der Stand
+    davor) und gilt der Befund nicht mehr (berichtigt, zurückgenommen), ist es wieder frei. ◄◄ Nur die eigene Marke
+    des Tors (derselbe Satz); eine Sperre von Hand bleibt."""
+    from . import pieces
+    why = gates.check("T4", before.steps, before.prog, n, piece.id) if piece is not None else None
+    if why is None or gates.check("T4", before.steps, steps.load(db, order).prog, n, piece.id):
+        return
+    if pieces.mark_reason(db, piece) == _mark_reason(order, why):
+        pieces.unblock(db, actor, piece, f"Auftrag {objects.obj_nr(order.object_id)}: {reason}"[:500])
 
 
 # ─── Wer darf die zweite Person sein ────────────────────────────────────────────────────────────────
@@ -132,7 +149,7 @@ def skilled(actor: UserProfile, step: dict[str, Any]) -> bool:
 def check_problem(actor: UserProfile, step: dict[str, Any], prog: ds.Progress, n: int,
                   unit: Optional[int]) -> Optional[str]:
     """Warum ``actor`` die zweite Prüfung an dieser Einheit nicht machen kann (T3) – ``None`` = er kann."""
-    return gates.check("T3", actor.id, prog.doers.get((unit, n), set()), skilled(actor, step))
+    return gates.check("T3", actor.id, prog.doers.get((unit, n), set()), skilled(actor, step), step.get("who") or ())
 
 
 def second(db: Session, actor: UserProfile, order: Order, n: int, piece: Optional[int],
@@ -147,7 +164,8 @@ def second(db: Session, actor: UserProfile, order: Order, n: int, piece: Optiona
     unit = found.id if found else None
     if got.prog.state.get((unit, n)) != "check":
         raise Conflict(f"«{got.steps[n - 1].get('what')}» wartet hier auf keine Prüfung.", code="check")
-    gates.require("T3", actor.id, got.prog.doers.get((unit, n), set()), skilled(actor, got.steps[n - 1]))
+    step = got.steps[n - 1]
+    gates.require("T3", actor.id, got.prog.doers.get((unit, n), set()), skilled(actor, step), step.get("who") or ())
     given = by_point(answers)
     why = ds.answers_problem(got.steps, n, given, steps.dropped(got.devs), second=True)
     if why:
@@ -182,13 +200,15 @@ def correct(db: Session, actor: UserProfile, order: Order, answer_id: int, answe
     step = got.steps[fact.step - 1]
     check = dc.of_step(step)[old.point]
     if check.get("by") == "other":
-        gates.require("T3", actor.id, got.prog.doers.get((fact.piece_id, fact.step), set()), skilled(actor, step))
+        gates.require("T3", actor.id, got.prog.doers.get((fact.piece_id, fact.step), set()), skilled(actor, step),
+                      step.get("who") or ())
     piece = db.get(Piece, fact.piece_id) if fact.piece_id else None
     row = _answer(db, actor, order, check, fact, piece, answer, remote_ok=check.get("by") == "other",
                   label=f"«{check.get('ask')}»")
     row.corrects_id, row.reason = old.id, text
     db.add(row)
     db.flush()
+    lift_if_gone(db, actor, order, got, fact.step, piece, f"Antwort berichtigt: {text}")
     block_if_needed(db, actor, order, fact.step, piece)
     return row
 
