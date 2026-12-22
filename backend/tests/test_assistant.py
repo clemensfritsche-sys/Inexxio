@@ -487,6 +487,29 @@ def test_the_first_mail_of_a_new_sender_is_read_too(db, house):
     assert "eben erst aus dieser Mail entstanden" in head
 
 
+def test_an_inquiry_of_the_website_is_read_like_a_mail(db, house):
+    """►► Eine Anfrage über das Formular trägt keine Gmail-Nummer – die KI liest sie wie eine Mail. ◄◄ Bug-Form: genau
+    die Anfragen, die am ehesten etwas nach sich ziehen, blieben liegen. Gegenproben: eine alte, eine vertrauliche, eine
+    interne, eine von uns erfasste und eine hinausgehende bleiben draussen."""
+    from app.services import follow, inquiry
+    from tests.factories import new_person
+    boss, staff, firm = house
+    follow.begin(db)
+    inq = inquiry.Inquiry(name="Géraldine Muster", email="geraldine@kundin.example", message="Heukran, 12 m",
+                          phone="")
+    msg = inquiry.record(db, inq, None, firm=firm, files=[])
+    who = new_person(db, "user")
+    base = dict(sender_object_id=who.object_id, channel=msg.channel, subject="x", body="x", inbound=True)
+    old = Message(**base)
+    others = [Message(**base, viewers=[staff.object_id]), Message(**{**base, "channel": "intern"}),
+              Message(**base, created_by=staff.id), Message(**{**base, "inbound": False})]
+    db.add_all([old, *others])
+    db.flush()
+    old.created_at = old.created_at - timedelta(days=8)
+    db.flush()
+    assert follow.due(db, 50) == [msg.id]
+
+
 def test_a_rolled_back_savepoint_keeps_the_mails_of_the_request(db):
     """Nach dem Speichern läuft, was vorher angemeldet war – ein verworfener Sicherungspunkt nimmt
     nur seine eigenen Haken mit (Bug-Form: eine Vorschau im Sicherungspunkt löschte den Versand

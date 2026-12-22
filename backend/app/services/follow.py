@@ -3,7 +3,9 @@
 Die Kundin schreibt, unten in der Signatur steht eine neue Telefonnummer – die KI bereitet einen
 **Handgriff** vor (``ai.converse``, Aufgabe ``follow``, im Takt). Geprüft wird nur, was:
 
-* **von aussen an uns** kam (abgeglichen aus dem Postfach einer eigenen Gesellschaft),
+* **von aussen an uns** kam – aus dem Postfach einer eigenen Gesellschaft, über das Formular der Website oder als
+  Antwort auf eine Offerte (Ablehnung per Link); diese beiden ohne Gmail-Nummer und nur, solange sie jünger als
+  ``FRESH`` sind (sonst käme beim ersten Lauf der ganze Bestand),
 * **von einer Person** – auch die **erste Mail eines neuen Absenders** (der Abgleich legt ihn
   eben erst an, mit Name und E-Mail; Telefon, Firma und Funktion stehen nur in der Signatur –
   genau dort lohnt das Lesen am meisten); Massenpost legt der Abgleich gar nicht erst an,
@@ -30,6 +32,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from ..core import clock
 from ..models import Message, UserProfile
 from . import ai, log, mail_link, people
 from ..domain import policy
@@ -40,6 +43,8 @@ PER_RUN = 5
 TRIES = 3
 #: So knapp vor der Mail angelegt, gilt eine Person als «aus dieser Mail entstanden».
 NEW_WITHIN = timedelta(minutes=1)
+#: So alt darf eine Nachricht ohne Gmail-Nummer (Formular, Offerte) beim Lesen höchstens sein.
+FRESH = timedelta(days=7)
 
 
 class FollowAnswer(BaseModel):
@@ -69,7 +74,8 @@ def begin(db: Session) -> int:
 _CANDIDATES = text("""
 SELECT m.id FROM messages m
   JOIN user_profiles u ON u.object_id = m.sender_object_id
- WHERE m.id > :after AND m.is_active AND m.created_by IS NULL AND m.gmail_id IS NOT NULL
+ WHERE m.id > :after AND m.is_active AND m.created_by IS NULL
+   AND (m.gmail_id IS NOT NULL OR m.created_at >= :fresh)
    AND m.viewers IS NULL
    AND m.channel ~ '^c[0-9]+$' AND NOT m.outgoing
    AND m.inbound
@@ -85,7 +91,8 @@ def due(db: Session, limit: int = PER_RUN) -> list[int]:
     if after is None:
         begin(db)
         return []
-    return [r.id for r in db.execute(_CANDIDATES, {"after": after, "n": limit})]
+    return [r.id for r in db.execute(_CANDIDATES, {"after": after, "n": limit,
+                                                         "fresh": clock.utcnow() - FRESH})]
 
 
 def _owner(db: Session, msg: Message) -> Optional[UserProfile]:
