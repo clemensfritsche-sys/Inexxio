@@ -32,6 +32,7 @@ type Acceptance = NonNullable<Money['acceptance']>;
 type Item =
   | { t: 'offer'; date: string; o: Offer }
   | { t: 'accept'; date: string; yes: Acceptance }
+  | { t: 'withdrawn'; date: string; yes: Acceptance }
   | { t: 'event'; date: string; e: MoneyEvent; undo?: MoneyEvent };
 
 /** Eine Rechnung – Schluss-, Anzahlungs-, Teilrechnung (E4) oder Stornogebühr (E5a). */
@@ -47,6 +48,9 @@ function itemsOf(money: Money): Item[] {
     items.push({ t: 'offer', date: o.doc_date ?? '', o });
   }
   if (money.acceptance) items.push({ t: 'accept', date: money.acceptance.at.slice(0, 10), yes: money.acceptance });
+  if (money.acceptance?.withdrawn_at) {
+    items.push({ t: 'withdrawn', date: money.acceptance.withdrawn_at.slice(0, 10), yes: money.acceptance });
+  }
   for (const e of events) {
     // Die Gegenbuchung steht in der Zeile der Buchung, die sie aufhebt.
     if (e.reverses != null && events.some((x) => x.id === e.reverses)) continue;
@@ -67,6 +71,7 @@ export function Timeline({ order, money }: { order: Order; money: Money }) {
         {items.map((it) => {
           if (it.t === 'offer') return <OfferRow key={`o${it.o.number}`} money={money} o={it.o} />;
           if (it.t === 'accept') return <AcceptRow key="yes" yes={it.yes} />;
+          if (it.t === 'withdrawn') return <WithdrawRow key="withdrawn" yes={it.yes} />;
           return <EventRow key={it.e.id} order={order} money={money} e={it.e} undo={it.undo} />;
         })}
       </div>
@@ -168,6 +173,15 @@ function AcceptRow({ yes }: { yes: Acceptance }) {
         </span>
       )}
     </Row>
+  );
+}
+
+/** **Der Widerruf** einer Privatperson aus der EU (`/dokument`) – was zu tun ist, steht in der offenen Nachricht. */
+function WithdrawRow({ yes }: { yes: Acceptance }) {
+  return (
+    <Row word={<><Undo2 size={13} aria-hidden style={{ display: 'inline', verticalAlign: '-2px', marginRight: 6, color: 'var(--danger)' }} />Widerruf</>}
+      date={yes.withdrawn_at?.slice(0, 10) ?? ''}
+      meta={<>von <strong style={{ color: 'var(--fg-1)' }}>{yes.withdrawn_by}</strong>, was zu tun ist, steht im Verlauf</>} />
   );
 }
 

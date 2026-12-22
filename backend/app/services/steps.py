@@ -46,8 +46,12 @@ def effective(db: Session, order: Order, devs: Optional[list[OrderDeviation]] = 
     (Abweichung ``adopt``, die jüngste gilt). ◄◄"""
     rows = devs if devs is not None else _devs(db, [order.id])[order.id]
     from . import money as beleg
-    adopted = [d.version_id for d in rows if d.kind == "adopt"]
-    return beleg.version_of(db, adopted[-1] if adopted else order.version_id)
+    return beleg.version_of(db, _version_id(order, rows))
+
+
+def _version_id(order: Order, devs: list[OrderDeviation]) -> int:
+    adopted = [d.version_id for d in devs if d.kind == "adopt"]
+    return adopted[-1] if adopted else order.version_id
 
 
 def steps_of(db: Session, order: Order) -> list[dict[str, Any]]:
@@ -98,7 +102,7 @@ def _as_answers(rows: list[CheckAnswer]) -> list[ds.Answer]:
 
 
 def decided(devs: list[OrderDeviation], kind: str) -> dict[int, OrderDeviation]:
-    """Die Entscheide einer Art (``confirm`` · ``bill``) je Abweichung, auf die sie zeigen."""
+    """Die Entscheide einer Art (``confirm`` · ``withdraw`` · ``bill``) je Abweichung, auf die sie zeigen."""
     return {d.refers_id: d for d in devs if d.kind == kind and d.refers_id is not None}
 
 
@@ -106,6 +110,12 @@ def dropped(devs: list[OrderDeviation]) -> set[tuple[int, int]]:
     """Die weggefallenen Prüfpunkte (Schritt, Prüfpunkt) – erst, wenn eine zweite Person bestätigt hat (T8)."""
     ok = decided(devs, "confirm")
     return {(d.step, d.point) for d in devs if d.kind == "drop" and d.id in ok}
+
+
+def asked(devs: list[OrderDeviation]) -> set[tuple[int, int]]:
+    """Die Prüfpunkte, deren Weglassen verlangt und nicht zurückgezogen ist – bestätigt oder noch wartend."""
+    back = decided(devs, "withdraw")
+    return {(d.step, d.point) for d in devs if d.kind == "drop" and d.id not in back}
 
 
 def confirmed_skips(devs: list[OrderDeviation]) -> set[int]:
@@ -139,18 +149,19 @@ def load(db: Session, order: Order) -> Loaded:
     Lesedurchgang (``core/reading``) für alle erwarteten Aufträge zusammen und je Auftrag einmal gerechnet."""
     def many(ids: list[int]) -> dict[Any, Loaded]:
         orders = [order] if ids == [order.id] else db.query(Order).filter(Order.id.in_(ids)).all()
-        return _load_all(db, orders)
+        return load_many(db, orders)
     return reading.one("order", "loaded", order.id, many)
 
 
-def _load_all(db: Session, orders: list[Order]) -> dict[Any, Loaded]:
+def load_many(db: Session, orders: list[Order]) -> dict[Any, Loaded]:
+    """Dasselbe für mehrere (``orders.id`` → Stand) – je Tabelle EINE Abfrage, nie eine je Auftrag."""
     ids = [o.id for o in orders]
     facts, answers, devs = _facts(db, ids), _answers(db, ids), _devs(db, ids)
     units, ends = _units(db, ids)
-    reading.expect("version", {o.version_id for o in orders} | {
-        d.version_id for rows in devs.values() for d in rows if d.kind == "adopt"})
+    runs = {o.id: _version_id(o, devs[o.id]) for o in orders}
+    found = {v.id: v for v in db.query(Version).filter(Version.id.in_(set(runs.values())))} if runs else {}
+    versions = {i: found.get(v) for i, v in runs.items()}
     out: dict[Any, Loaded] = {}
-    versions = {o.id: effective(db, o, devs[o.id]) for o in orders}
     reading.expect("thing", {v.thing_object_id for v in versions.values() if v is not None})
     for o in orders:
         version = versions[o.id]
@@ -525,13 +536,14 @@ def _deviations_out(db: Session, actor: UserProfile, got: Loaded, pieces_by_id: 
     from ..domain import policy
     from ..models import VoucherLine
     from . import checking
-    shown = [d for d in got.devs if d.kind not in ("confirm", "bill", "included")]
-    confirms, bills = decided(got.devs, "confirm"), decided(got.devs, "bill")
+    shown = [d for d in got.devs if d.kind not in ("confirm", "withdraw", "bill", "included")]
+    confirms, bills, backs = (decided(got.devs, k) for k in ("confirm", "bill", "withdraw"))
     who = names(db, {d.created_by for d in got.devs if d.created_by})
     out: list[DeviationOut] = []
     for d in reversed(shown):
         step = got.steps[d.step - 1] if d.step and d.step <= len(got.steps) else {}
-        needs = d.kind in ("drop", "skip")
+        back = backs.get(d.id)
+        needs = d.kind in ("drop", "skip") and back is None
         void = d.kind == "skip" and got.prog.skipped.get(d.step) != d.fact_id and d.id not in confirms
         why = checking.confirm_problem(db, actor, got, d) if needs and not void and d.id not in confirms else None
         line = db.get(VoucherLine, bills[d.id].voucher_line_id) if d.id in bills else None
@@ -547,7 +559,8 @@ def _deviations_out(db: Session, actor: UserProfile, got: Loaded, pieces_by_id: 
             confirm_problem=why if needs and not void and d.id not in confirms else None,
             billed=(f"{line.text} | {'Kulanz' if not line.price else 'verrechnet'}" if line else None),
             may_bill=d.kind == "other" and d.money and d.id not in bills and policy.may(actor, "money.payment"),
-            void=void))
+            void=void, may_withdraw=checking.withdraw_problem(actor, got, d) is None,
+            withdrawn_by=who.get(back.created_by) if back else None, withdrawn_reason=back.reason if back else None))
     return out
 
 
@@ -576,14 +589,23 @@ def _hours(db: Session, actor: UserProfile, order: Order) -> list[HoursOut]:
     return [HoursOut(person=k, name=who.get(k, ""), minutes=v) for k, v in sorted(got.items(), key=lambda x: -x[1])]
 
 
+def _limits(check: dict[str, Any]) -> dict[str, Any]:
+    """Wogegen die Eingabe schon beim Tippen sagt, was ein «nicht gut» heisst – dieselben Grenzen wie ``judge``."""
+    from ..domain import checks as dc
+    low, high = dc.bounds(check) or (None, None)
+    return {"expect": check.get("expect") if check.get("form") == "yesno" else None,
+            "low": None if low is None else str(low), "high": None if high is None else str(high)}
+
+
 def _points_out(step: dict[str, Any], n: int, got: Loaded) -> list[PointOut]:
     from ..domain import checks as dc
     gone = dropped(got.devs)
-    asked = {(d.step, d.point) for d in got.devs if d.kind == "drop"}
+    wanted = asked(got.devs)
     return [PointOut(j=j, ask=str(c.get("ask") or ""), form=str(c.get("form") or ""), by=str(c.get("by") or ""),
                      soll=dc.soll_text(c), unit=c.get("unit"), photo_ok=bool(c.get("photo_ok")),
                      sample=c.get("sample"), if_bad=c.get("if_bad"), rework_max=c.get("rework_max"),
-                     dropped=(n, j) in gone, drop_waiting=(n, j) in asked and (n, j) not in gone)
+                     dropped=(n, j) in gone, drop_waiting=(n, j) in wanted and (n, j) not in gone,
+                     **_limits(c))
             for j, c in enumerate(dc.of_step(step))]
 
 
@@ -599,6 +621,7 @@ def _unit_out(actor: UserProfile, got: Loaded, n: int, u: Optional[int], rows: d
     why = checking.check_problem(actor, got.steps[n - 1], got.prog, n, u) if st == "check" else None
     may_do = not lock and ds.done_problem(got.steps, got.prog, n, u) is None
     return UnitOut(piece=rows[u].object_id if u is not None else None, state=st, rework=rework, may_do=may_do,
+                   passes=len(got.prog.passes.get((u, n), [])),
                    early=ds.early_note(got.steps, got.prog, n, u) if may_do else None,
                    may_check=st == "check" and why is None, check_problem=str(why) if why else None)
 
@@ -650,7 +673,8 @@ def view(db: Session, actor: UserProfile, order: Order) -> StepsOut:
     return StepsOut(
         start=tpl.start_pieces(content), steps=out_steps,
         pieces=[PieceUnitOut(object_id=rows[i].object_id, article=rows[i].article_object_id,
-                             version=rows[i].version_n, trace=trace.get(i)) for i in unit_ids],
+                             version=rows[i].version_n, trace=trace.get(i),
+                             **_release(db, actor, rows[i], i in got.prog.barred)) for i in unit_ids],
         facts=_facts_out(db, actor, got.steps, got.prog, got.facts, rows),
         finished=bool(got.steps) and got.prog.finished, done=done_n, total=total, lock=lock,
         blocked=sum(1 for u in got.prog.units if got.prog.blocked(u)),
@@ -661,6 +685,16 @@ def view(db: Session, actor: UserProfile, order: Order) -> StepsOut:
 
 
 # ─── Für die Ansicht ────────────────────────────────────────────────────────────────────────────────
+
+def _release(db: Session, actor: UserProfile, piece: Piece, barred: bool) -> dict[str, Any]:
+    """Warum ``actor`` die Sperre dieses Stücks nicht aufhebt, und ob nur noch die zweite Person fehlt."""
+    from . import piece_release
+    held = piece_release.hold(db, piece) if barred else None
+    if held is None or not piece_release.safety(db, piece):
+        return {}
+    return {"release_problem": piece_release.problem(db, actor, piece, held),
+            "release_waits": piece_release.gone(db, piece, held)}
+
 
 def names(db: Session, profile_ids: set[int]) -> dict[int, str]:
     """``user_profiles.id`` → Name (wer erledigte)."""

@@ -28,8 +28,8 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Optional
 
-from sqlalchemy import (BigInteger, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, Numeric, String,
-                        Text, UniqueConstraint, text)
+from sqlalchemy import (BigInteger, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, Numeric,
+                        SmallInteger, String, Text, UniqueConstraint, text)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..core.database import Base
@@ -45,7 +45,7 @@ class Voucher(Base, TimestampMixin):
         CheckConstraint("ownership IN ('party', 'us')", name="vouchers_ownership_check"),
         CheckConstraint("incoterm IN ('EXW', 'FCA', 'CPT', 'CIP', 'DAP', 'DPU', 'DDP', 'FAS', 'FOB', 'CFR', "
                         "'CIF')", name="vouchers_incoterm_check"),
-        CheckConstraint("assembly IN ('attach', 'install')", name="vouchers_assembly_check"),
+        CheckConstraint("assembly IN ('deliver', 'attach', 'build', 'install')", name="vouchers_assembly_check"),
         Index("uq_vouchers_order_party", "order_id", "party_object_id", "direction", unique=True,
               postgresql_where=text("order_id IS NOT NULL")),
         # E6-1 (Migration 229): eine Einnahme hängt immer am Auftrag; an der Gesellschaft je Lieferant und
@@ -72,8 +72,8 @@ class Voucher(Base, TimestampMixin):
     #: Die Lieferbedingung (Incoterms 2020, ``domain/incoterms``) mit benanntem Ort – leer erlaubt (G, 225).
     incoterm: Mapped[Optional[str]] = mapped_column(String(3))
     incoterm_place: Mapped[Optional[str]] = mapped_column(String(100))
-    #: Die Montage ausserhalb der Schweiz (``domain/vat_place.ASSEMBLY``): ``attach`` · ``install``; leer =
-    #: nicht gewählt.
+    #: Die Montage ausserhalb der Schweiz (``domain/vat_place.ASSEMBLY``): ``deliver`` · ``attach`` ·
+    #: ``build`` · ``install``; leer = nicht gewählt.
     assembly: Mapped[Optional[str]] = mapped_column(String(10))
 
 
@@ -198,7 +198,7 @@ class MoneyEvent(Base, TimestampMixin):
         CheckConstraint("kind NOT IN ('supplier_invoice', 'import') OR (document_id IS NOT NULL AND "
                         "supplier_number IS NOT NULL AND due_on IS NOT NULL)", name="ck_money_events_bill"),
         Index("uq_money_events_supplier_number", "company_object_id", "party_object_id", "supplier_number",
-              unique=True, postgresql_where=text("kind IN ('supplier_invoice', 'import')")),
+              "booking_no", unique=True, postgresql_where=text("kind IN ('supplier_invoice', 'import')")),
         # E6-3 (Migration 231): die Zahlungsreferenz einer Lieferantenrechnung – nicht eindeutig (zweimal dieselbe
         # vom Lieferanten: die Bankdatei ordnet dann nicht zu).
         CheckConstraint("pay_reference IS NULL OR kind = 'supplier_invoice'", name="ck_money_events_pay_reference"),
@@ -206,6 +206,9 @@ class MoneyEvent(Base, TimestampMixin):
               postgresql_where=text("pay_reference IS NOT NULL")),
         # E6-3, Befund der Prüfung: die Zahlung einer Belastung zeigt auf die Lieferantenrechnung, die sie bezahlt.
         CheckConstraint("pays_id IS NULL OR kind = 'payment'", name="ck_money_events_pays"),
+        # Migration 246: ein Papier steht in genau einem Geldereignis; nur eine gegengebuchte Einfuhr bucht es neu.
+        Index("uq_money_events_document", "document_id", "booking_no", unique=True),
+        CheckConstraint("booking_no = 1 OR (booking_no > 1 AND kind = 'import')", name="ck_money_events_booking_no"),
         Index("ix_money_events_pays", "pays_id"),
     )
 
@@ -218,9 +221,11 @@ class MoneyEvent(Base, TimestampMixin):
     payer_object_id: Mapped[Optional[int]] = mapped_column(BigInteger)
     voucher_id: Mapped[Optional[int]] = mapped_column(
         BigInteger, ForeignKey("vouchers.id", ondelete="RESTRICT"))
-    #: Das Papier (Rechnung, Gutschrift: genau ihres, 1:1 – eindeutig).
-    document_id: Mapped[Optional[int]] = mapped_column(
-        BigInteger, ForeignKey("documents.id", ondelete="RESTRICT"), unique=True)
+    #: Das Papier (Rechnung, Gutschrift: genau ihres, 1:1 – eindeutig; nur eine Einfuhr kann es nach ihrer
+    #: Gegenbuchung ein weiteres Mal buchen, ``booking_no``).
+    document_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey("documents.id", ondelete="RESTRICT"))
+    #: Die wievielte Buchung dieses Papiers bzw. dieser Nummer – 1, nach einer Gegenbuchung 2 … (Migration 246).
+    booking_no: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=1, server_default=text("1"))
     doc_date: Mapped[date] = mapped_column(Date, nullable=False)
     tax_point: Mapped[date] = mapped_column(Date, nullable=False)
     #: Buchungsperiode: der erste Tag des Monats (R66).
@@ -394,6 +399,30 @@ class Rejection(Base, TimestampMixin):
     note: Mapped[Optional[str]] = mapped_column(Text)
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
+
+
+class Withdrawal(Base, TimestampMixin):
+    """Der Widerruf einer Zusage, die über den Link kam (``domain/withdrawal``, Richtlinie 2011/83/EU Art. 11a) –
+    genau einer je Zusage, append-only. Er löst nichts aus: das Büro prüft, storniert und zahlt zurück."""
+    __tablename__ = "withdrawals"
+    __table_args__ = (
+        Index("ix_withdrawals_voucher", "voucher_id"),
+        CheckConstraint("length(btrim(name)) > 0", name="withdrawals_name_check"),
+        CheckConstraint("lang IN ('de', 'fr', 'en', 'it')", name="withdrawals_lang_check"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    voucher_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("vouchers.id", ondelete="RESTRICT"), nullable=False)
+    acceptance_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("acceptances.id", ondelete="RESTRICT"), nullable=False, unique=True)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    person_object_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+    #: Die Erklärung im Wortlaut, in der Sprache der Seite (``lang``).
+    statement: Mapped[str] = mapped_column(Text, nullable=False)
+    lang: Mapped[str] = mapped_column(String(2), nullable=False)
+    #: Der Eingang.
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
 class CreditLine(Base, TimestampMixin):

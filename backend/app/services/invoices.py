@@ -172,13 +172,15 @@ def switch_problem(db: Session, voucher: Voucher, rows: list[Any], tax_day: date
 
 
 def work_state(db: Session, voucher: Optional[Voucher]) -> dict[str, Any]:
-    """Was Tor T2 liest (``money.work_problem``): gibt es die Zusage, die Anzahlung, ist sie bezahlt?"""
+    """Was Tor T2 liest (``money.work_problem``): gibt es die Zusage, die Anzahlung, ist sie bezahlt?
+    Ist alles gratis (Positionen mit Total 0), gibt es nichts anzuzahlen – die Arbeit wartet nur auf die Zusage."""
     from . import offers, payments
     events = beleg.billed(db, voucher)
     deposits = [e for e in events if e.kind == money.DEPOSIT]
     accepted = offers.agreed(db, voucher)
     if not deposits or voucher is None:
-        return {"accepted": accepted, "deposit": None, "deposited": False}
+        return {"accepted": accepted, "deposit": None,
+                "deposited": voucher is not None and beleg.free(db, voucher)}
     b = payments.balance_of(db, voucher)
     total = sum((Decimal(issued_out(db, e)["gross"]) for e in deposits), Decimal(0))
     left = money.deposit_open(total, b.claimed, b.open)
@@ -656,9 +658,11 @@ def issued_out(db: Session, event: MoneyEvent) -> dict[str, Any]:
 def _frozen(db: Session, doc: Document) -> Optional[str]:
     """R60: das Papier eines Geldereignisses (Rechnung, Gutschrift, Quittung) wird nie abgelöst und nie
     gelöscht."""
-    kind = db.query(MoneyEvent.kind).filter(MoneyEvent.document_id == doc.id).scalar()
-    if kind is None:
+    event = (db.query(MoneyEvent).filter(MoneyEvent.document_id == doc.id)
+             .order_by(MoneyEvent.booking_no.desc()).first())
+    if event is None:
         return None
+    kind = event.kind
     if kind == money.REFUND:
         return (f"Die Gutschrift zur Quittung {objects.obj_nr(doc.object_id)} gehört zu einer Rückzahlung – "
                 f"ihr Papier wird nie abgelöst und nie gelöscht.")
@@ -666,9 +670,10 @@ def _frozen(db: Session, doc: Document) -> Optional[str]:
         return (f"Die Lieferantenrechnung {objects.obj_nr(doc.object_id)} ist gebucht – ihr Papier wird nie "
                 f"abgelöst und nie gelöscht; falsch Gebuchtes korrigiert eine Gutschrift des Lieferanten.")
     if kind == money.IMPORT:
-        return (f"Die Einfuhr aus {objects.obj_nr(doc.object_id)} ist gebucht – ihr Papier wird nie abgelöst und "
-                f"nie gelöscht; eine Einfuhr wird nicht gegengebucht, eine Berichtigung des BAZG bucht das ERP "
-                f"noch nicht – dem Treuhänder melden.")
+        undone = db.query(MoneyEvent.id).filter(MoneyEvent.reverses_id == event.id).first() is not None
+        return (f"Die Einfuhr aus {objects.obj_nr(doc.object_id)} ist {'gegengebucht' if undone else 'gebucht'} – ihr "
+                f"Papier wird nie abgelöst und nie gelöscht; falsch Gebuchtes wird gegengebucht und neu gebucht, zu "
+                f"einer Berichtigung des BAZG wird die neue Verfügung abgelegt und gebucht.")
     if kind == money.CREDIT:
         return (f"Die Gutschrift {objects.obj_nr(doc.object_id)} ist gestellt – ihr Papier wird nie "
                 f"abgelöst und nie gelöscht; falsch gutgeschrieben wird mit einer neuen Rechnung.")

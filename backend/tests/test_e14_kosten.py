@@ -209,6 +209,21 @@ def test_material_labour_and_outside_work_make_the_cost(db, staff, bar, monkeypa
     assert got["left"] == D(-361) and got["per_hour"] == D("-40.25") and not got["final"] and got["gaps"] == []
 
 
+def test_work_nobody_clocked_is_a_gap_never_zero(db, staff, monkeypatch):  # noqa: F811
+    """Bug-Form (Chrome-Test 21.12.2026): drei Schritte erledigt, keine Minute gestempelt – «Arbeit 0.00», ohne Hinweis."""
+    order, made = _order(db, staff, [], count=1)
+    _rate(monkeypatch)
+    said = lambda: [g["text"] for g in costing.of_order(db, staff, order.object_id)["gaps"] if g["line"] == "labour"]  # noqa: E731
+    assert said() == [], "noch nichts erledigt: nichts fehlt"
+    fact = steps.done(db, staff, order, 1, made[0].object_id, scanned=True)
+    assert said() == [costing.NO_TIME]
+    steps.undo(db, staff, order, fact.id)
+    assert said() == [], "zurückgenommen ist nicht gearbeitet"
+    steps.done(db, staff, order, 1, made[0].object_id, scanned=True)
+    _worked(db, staff, order, monkeypatch)
+    assert said() == [], "gestempelt ist keine Lücke"
+
+
 def test_what_has_no_price_is_named_never_zero(db, staff, bar, monkeypatch):  # noqa: F811
     found, stange = bar
     order, made = _order(db, staff, [{"article": found.object_id, "quantity": "0.6"}], count=1)
@@ -260,14 +275,14 @@ def test_a_sub_order_rolls_up_and_its_made_piece_is_no_gap(db, staff, monkeypatc
     assert any("anderen Auftrag" in g["text"] for g in costing.of_order(db, staff, sale.object_id)["gaps"])
     orders.set_parent(db, build, sale.object_id)
     got = costing.of_order(db, staff, sale.object_id)
-    assert got["gaps"] == [] and got["orders"] == 2
+    assert not [g for g in got["gaps"] if g["line"] == "material"] and got["orders"] == 2
 
 
 def test_the_customers_own_material_costs_nothing(db, staff, monkeypatch):  # noqa: F811
     order, (p,) = _order(db, staff, [], count=1, origin="customer")
     steps.done(db, staff, order, 1, p.object_id, scanned=True)
     got = costing.of_order(db, staff, order.object_id)
-    assert got["material"] == 0 and got["gaps"] == []
+    assert got["material"] == 0 and not [g for g in got["gaps"] if g["line"] == "material"]
 
 
 # ── Die Firma und das Recht ─────────────────────────────────────────────────────────────────────────

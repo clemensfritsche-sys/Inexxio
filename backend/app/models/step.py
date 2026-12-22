@@ -109,7 +109,7 @@ class OrderDeviation(Base, TimestampMixin):
     Grund) · ``skip`` («nicht nötig» an einem Schritt mit Prüfpunkten – an der Tatsache ``fact_id``) · ``other``
     («anders gemacht», mit Grund, ``money`` = berührt Geld) · ``adopt`` / ``keep`` (die neue Fassung ``version_id``
     übernehmen bzw. behalten, mit Grund). Entscheide zeigen auf ihre Abweichung (``refers_id``), je Art einmal:
-    ``confirm`` (die zweite Person, T8) · ``bill`` (verrechnet oder Kulanz: die Position ``voucher_line_id``, R38).
+    ``confirm`` (die zweite Person, T8) · ``withdraw`` (ein Weglassen zurückgezogen oder abgelehnt, mit Grund) · ``bill`` (verrechnet oder Kulanz: die Position ``voucher_line_id``, R38).
     Eine Entnahme (E12, ``use_id``) wird ``bill`` (verrechnet, angerechnet) oder ``included`` (im Preis enthalten,
     beigestellt) – je Entnahme genau einmal. E13: ``proof`` – «ohne Nachweis gemacht – geprüft» an einem «erledigt»
     (``fact_id``, R47), je Tatsache einmal. append-only."""
@@ -117,16 +117,16 @@ class OrderDeviation(Base, TimestampMixin):
     __tablename__ = "order_deviations"
     __table_args__ = (
         CheckConstraint("kind IN ('early', 'drop', 'skip', 'other', 'adopt', 'keep', 'confirm', 'bill', 'included', "
-                        "'proof')", name="ck_order_deviations_kind"),
+                        "'proof', 'withdraw')", name="ck_order_deviations_kind"),
         CheckConstraint("kind <> 'proof' OR fact_id IS NOT NULL", name="ck_order_deviations_proof"),
         Index("uq_order_deviations_proof", "fact_id", unique=True, postgresql_where="kind = 'proof'"),
         CheckConstraint(
-            "(kind = 'confirm' AND refers_id IS NOT NULL AND use_id IS NULL) "
+            "(kind IN ('confirm', 'withdraw') AND refers_id IS NOT NULL AND use_id IS NULL) "
             "OR (kind = 'bill' AND (refers_id IS NULL) <> (use_id IS NULL)) "
             "OR (kind = 'included' AND use_id IS NOT NULL AND refers_id IS NULL) "
-            "OR (kind NOT IN ('confirm', 'bill', 'included') AND refers_id IS NULL AND use_id IS NULL)",
+            "OR (kind NOT IN ('confirm', 'withdraw', 'bill', 'included') AND refers_id IS NULL AND use_id IS NULL)",
             name="ck_order_deviations_refers"),
-        CheckConstraint("kind NOT IN ('drop', 'other', 'keep') OR length(btrim(coalesce(reason, ''))) > 0",
+        CheckConstraint("kind NOT IN ('drop', 'other', 'keep', 'withdraw') OR length(btrim(coalesce(reason, ''))) > 0",
                         name="ck_order_deviations_reason"),
         CheckConstraint("(kind = 'bill') = (voucher_line_id IS NOT NULL)", name="ck_order_deviations_bill"),
         CheckConstraint("(kind IN ('adopt', 'keep')) = (version_id IS NOT NULL)", name="ck_order_deviations_version"),

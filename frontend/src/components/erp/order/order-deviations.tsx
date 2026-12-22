@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Check, GitBranch, Plus, Receipt, ShieldCheck, X } from 'lucide-react';
+import { Check, GitBranch, ListX, Plus, Receipt, ShieldCheck, Undo2, X } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { useAction } from '@/lib/use-action';
 import { CHECK_WORDS, MONEY_UNITS, lookup, type MoneyUnit } from '@/lib/vocab';
@@ -11,6 +11,7 @@ import { Field } from '@/components/form/field';
 import { Label, Segmented } from '@/components/erp/controls';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { GateLock } from '@/components/erp/gate-lock';
+import { SearchSelect } from '@/components/erp/search-select';
 import { ActionButton, ACT_H, Steady } from '@/components/erp/ui/action';
 import type { OrderSteps as Steps } from '@/types';
 
@@ -20,30 +21,96 @@ type Answer = Steps['answers'][number];
 /**
  * ►►► **Abweichungen** (R34, R37, R38; T8): vor der Prüfung gemacht, Prüfpunkt weggelassen, «nicht nötig» mit
  * Prüfpunkten, anders gemacht – je mit Grund, wer, wann; «Bestätigen» als zweite Person (nie, wer sie verlangte),
- * «Verrechnen?» bei «anders gemacht» mit Geld. «Anders gemacht» meldet man hier. ◄◄◄
+ * «Verrechnen?» bei «anders gemacht» mit Geld. «Anders gemacht» und «Prüfpunkt weglassen» verlangt man hier; ein
+ * verlangtes Weglassen lässt sich zurückziehen bzw. ablehnen, solange es niemand bestätigt hat. ◄◄◄
  */
 export function Deviations({ order, data }: { order: number; data: Steps }) {
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<'other' | 'drop' | null>(null);
   const shown = data.deviations.filter((d) => !d.void);
+  const points = droppable(data);
+  const add = (kind: 'other' | 'drop', label: string) => (
+    <button type="button" className="erp-linkbtn" aria-expanded={adding === kind} onClick={() => setAdding(adding === kind ? null : kind)}>
+      {adding === kind ? <X size={12} aria-hidden /> : <Plus size={12} aria-hidden />} {adding === kind ? 'schliessen' : label}
+    </button>
+  );
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, borderTop: '1px solid var(--border-2)', paddingTop: 12 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <span className="ix-micro" data-tip="Was anders lief als in der Vorlage – nachvollziehbar mit Grund.">Abweichungen</span>
-        {!data.finished && (
-          <button type="button" className="erp-linkbtn" aria-expanded={adding} onClick={() => setAdding(!adding)}>
-            {adding ? <X size={12} aria-hidden /> : <Plus size={12} aria-hidden />} {adding ? 'schliessen' : 'Anders gemacht'}
-          </button>
-        )}
+        {!data.finished && add('other', 'Anders gemacht')}
+        {!data.finished && points.length > 0 && add('drop', 'Prüfpunkt weglassen')}
       </div>
-      {adding && <OtherForm order={order} data={data} onDone={() => setAdding(false)} />}
+      {adding === 'other' && <OtherForm order={order} data={data} onDone={() => setAdding(null)} />}
+      {adding === 'drop' && <DropForm order={order} points={points} onDone={() => setAdding(null)} />}
       {!shown.length && !adding && <Quiet>Keine.</Quiet>}
       {shown.map((d) => <DeviationRow key={d.id} order={order} d={d} data={data} />)}
     </div>
   );
 }
 
+/** Die Prüfpunkte, deren Weglassen sich noch verlangen lässt – weder weggefallen noch schon verlangt. */
+function droppable(data: Steps) {
+  return data.steps.flatMap((s) => s.checks.filter((p) => !p.dropped && !p.drop_waiting)
+    .map((p) => ({ n: s.n, j: p.j, label: joined([`${s.n}. ${s.what}`, p.ask]) })));
+}
+
+/** **Einen Prüfpunkt weglassen** (R37, T8) – welcher, warum; er fällt erst weg, wenn eine zweite Person es bestätigt. */
+function DropForm({ order, points, onDone }: { order: number; points: ReturnType<typeof droppable>; onDone: () => void }) {
+  const [which, setWhich] = useState(points.length === 1 ? '0' : '');
+  const [reason, setReason] = useState('');
+  const act = useAction('Nicht weggelassen.');
+  const p = which === '' ? undefined : points[Number(which)];
+  return (
+    <div className="erp-box">
+      {points.length <= 7 ? (
+        <div role="group" aria-label="Welcher Prüfpunkt?" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <Label missing={!p}>Welcher Prüfpunkt?</Label>
+          {points.map((x, i) => (
+            <button key={x.label + i} type="button" aria-pressed={which === String(i)} className="erp-choice-tile erp-source"
+              onClick={() => setWhich(String(i))}>{x.label}</button>
+          ))}
+        </div>
+      ) : (
+        <SearchSelect label="Welcher Prüfpunkt?" value={which} onChange={setWhich} required placeholder="Prüfpunkt suchen"
+          options={points.map((x, i) => ({ value: String(i), label: x.label }))} />
+      )}
+      <Field name="reason" label="Warum weglassen?" value={reason} onChange={setReason} maxLength={2000} rows={2} required />
+      <Quiet>Bis eine zweite Person es bestätigt, gilt der Prüfpunkt weiter.</Quiet>
+      <Steady>
+        <ActionButton icon={ListX} label="Weglassen verlangen" tone="primary" height={ACT_H.main} disabled={act.busy || !p || !reason.trim()}
+          onClick={() => void act.run(async () => {
+            if (p) await api.dropCheck(order, p.n, { point: p.j, reason: reason.trim() });
+            onDone();
+          })} />
+      </Steady>
+      {act.error && <ErrorText msg={act.error} />}
+    </div>
+  );
+}
+
+/** **Das Weglassen zurücknehmen** – mit Grund: wer es verlangte, zieht es zurück; wer bestätigen dürfte, lehnt es ab. */
+function WithdrawForm({ order, d, word, onDone }: { order: number; d: Deviation; word: string; onDone: () => void }) {
+  const [reason, setReason] = useState('');
+  const act = useAction('Nicht gespeichert.');
+  return (
+    <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+      <div style={{ flex: '1 1 260px', minWidth: 0 }}>
+        <Field name="reason" label="Warum bleibt der Prüfpunkt?" value={reason} onChange={setReason} maxLength={2000} required />
+      </div>
+      <Steady>
+        <ActionButton icon={Undo2} label={word} tone="primary" height={ACT_H.main} disabled={act.busy || !reason.trim()}
+          onClick={() => void act.run(async () => { await api.withdrawDeviation(order, d.id, reason.trim()); onDone(); })} />
+      </Steady>
+      {act.error && <ErrorText msg={act.error} />}
+    </div>
+  );
+}
+
 function DeviationRow({ order, d, data }: { order: number; d: Deviation; data: Steps }) {
   const [billing, setBilling] = useState(false);
+  const [back, setBack] = useState(false);
+  // Wer bestätigen kann, hat es nicht selbst verlangt: er lehnt ab.
+  const backWord = d.may_confirm ? 'Ablehnen' : 'Zurückziehen';
   const act = useAction('Nicht bestätigt.');
   const step = d.step != null ? data.steps.find((s) => s.n === d.step) : null;
   const point = step && d.point != null ? step.checks.find((p) => p.j === d.point) : null;
@@ -53,15 +120,18 @@ function DeviationRow({ order, d, data }: { order: number; d: Deviation; data: S
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', fontSize: 12.5 }}>
-        <span style={{ color: 'var(--fg-2)' }}>{line}</span>
+        <span style={{ color: d.withdrawn_by ? 'var(--fg-3)' : 'var(--fg-2)', textDecoration: d.withdrawn_by ? 'line-through' : undefined }}>{line}</span>
         <span style={{ color: 'var(--fg-3)', fontSize: 11.5 }} data-tip={w.title}>{w.text}</span>
         {d.may_confirm && (
-          <ActionButton icon={ShieldCheck} label="Bestätigen" disabled={act.busy}
+          <ActionButton icon={ShieldCheck} label="Bestätigen" worded disabled={act.busy}
             onClick={() => void act.run(() => api.confirmDeviation(order, d.id))} />
         )}
+        {d.may_withdraw && <ActionButton icon={back ? X : Undo2} label={back ? 'Schliessen' : backWord} worded onClick={() => setBack(!back)} />}
         {d.may_bill && <ActionButton icon={billing ? X : Receipt} label={billing ? 'Schliessen' : 'Verrechnen?'} worded onClick={() => setBilling(!billing)} />}
       </div>
       {d.reason && <Quiet>Grund: {d.reason}</Quiet>}
+      {back && d.may_withdraw && <WithdrawForm order={order} d={d} word={backWord} onDone={() => setBack(false)} />}
+      {d.withdrawn_by && <Quiet>Zurückgenommen von {d.withdrawn_by}{d.withdrawn_reason ? ` – ${d.withdrawn_reason}` : ''}</Quiet>}
       {d.confirmed_by && <Quiet>Bestätigt von {d.confirmed_by}</Quiet>}
       {d.needs_confirm && !d.confirmed_by && !d.may_confirm && d.confirm_problem && <GateLock sentence={d.confirm_problem} />}
       {d.billed && <Quiet>{d.billed}</Quiet>}

@@ -19,10 +19,19 @@ export function openUnits(step: Pick<OrderStep, 'units'>): Unit[] {
 
 /** Wie weit der Ablauf ist, in Worten – ein gesperrtes Stück ist fertig, aber nicht «erledigt» (R41). */
 export function progressText(d: Pick<OrderSteps, 'finished' | 'done' | 'total' | 'blocked' | 'pieces'>): string {
-  if (!d.finished) return `${d.done} von ${d.total} Arbeitsgängen erledigt`;
+  if (!d.finished) return stepsDone(d.done, d.total, d.pieces.length);
   const blocked = d.blocked ?? 0;
   if (!blocked) return 'Fertig – jeder Schritt ist erledigt.';
   return `Fertig – ${d.pieces.length - blocked} gut, ${blocked} gesperrt.`;
+}
+
+/** «1 von 3 Schritten erledigt» – bei mehreren Stücken steht dabei, woraus die Zahl kommt; ohne die Stücke (ein Auftrag,
+ *  der dazu gehört) nur «1 von 9 erledigt». */
+export function stepsDone(done: number, total: number, pieces?: number): string {
+  if (pieces != null && pieces <= 1) return `${done} von ${total} ${total === 1 ? 'Schritt' : 'Schritten'} erledigt`;
+  const each = pieces ? total / pieces : 0;
+  return `${done} von ${total} erledigt${Number.isInteger(each) && each > 0
+    ? ` (${pieces} Stück, je ${each} ${each === 1 ? 'Schritt' : 'Schritte'})` : ''}`;
 }
 
 /** Wie weit der Schluss ist – die Zeile des zugeklappten Abschnitts. */
@@ -50,6 +59,19 @@ export function stepActive(step: Pick<OrderStep, 'units'>): boolean {
 }
 const NOW: readonly string[] = ['next', 'check', 'rework', 'confirm'];
 
+/** ►► **Der eine Schritt, der jetzt dran ist** (Regel «ein schwarzer Knopf», Design-System) – der, den ich genommen habe,
+ *  sonst der erste, an dem etwas zu tun ist. Jeder andere Schritt lässt sich erledigen, nur leiser. ◄◄ */
+export function leadStep(steps: Pick<OrderStep, 'n' | 'units' | 'task'>[]): number | null {
+  const can = steps.filter((s) => openUnits(s).length > 0);
+  return (can.find((s) => s.task?.mine) ?? can.find(stepActive))?.n ?? null;
+}
+
+/** Wie der Knopf eines Schritts heisst – ist nur noch Nacharbeit offen, sagt er das. */
+export function doLabel(step: Pick<OrderStep, 'what' | 'units'>): string {
+  const open = openUnits(step);
+  return open.length > 0 && open.every((u) => u.state === 'rework') ? 'Nacharbeit erledigen' : `${step.what} erledigen`;
+}
+
 /** Wie ein Stück in der Wahl heisst: die Nummer, an einer Nacharbeit mit ihrem Wort. */
 export function unitLabel(u: Unit): string {
   const nr = u.piece != null ? formatObjectId(u.piece) : 'Auftrag';
@@ -69,6 +91,17 @@ export function initialUses(step: Pick<OrderStep, 'uses'>): Record<number, UseDr
     out[u.j] = { pieces: u.asset && u.suggest.length === 1 ? [u.suggest[0].object_id] : [], scanned: false };
   }
   return out;
+}
+
+/** ►► **Braucht dieser Eintrag noch ein Stück?** Ein Betriebsmittel genau eines; Material, bis der Rest der gewählten die
+ *  Menge deckt – der Server weist ein überflüssiges Stück ab. Von einem Stück, dessen Rest hier niemand kennt, weiss es
+ *  erst der Server: dann bleibt die Wahl offen. ◄◄ */
+export function needsMore(plan: OrderStep['uses'][number], draft: UseDraft): boolean {
+  if (!draft.pieces.length) return true;
+  if (plan.asset) return false;
+  const rests = draft.pieces.map((p) => plan.suggest.find((s) => s.object_id === p)?.rest);
+  if (rests.some((r) => r == null)) return true;
+  return rests.reduce<number>((sum, r) => sum + Number(r), 0) < Number(plan.quantity) - 1e-9;
 }
 
 /** Ist Material gewählt, das nicht gescannt wurde? Dann braucht es den Grund (ein Betriebsmittel nie). */

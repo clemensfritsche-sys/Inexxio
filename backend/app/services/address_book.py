@@ -135,6 +135,14 @@ def _owner(db: Session, owner_id: int) -> UserProfile:
     return db.query(UserProfile).filter(UserProfile.id == owner_id).one()
 
 
+def _same(db: Session, owner: UserProfile, new: Address) -> Optional[Address]:
+    """►► **Dieselbe Anschrift gibt es je Konto einmal.** ◄◄ Wiederholt der Browser den Aufruf (die Antwort ging
+    verloren, die Seite ging zu), gilt die bestehende – sonst stünde sie zweimal da."""
+    def key(a: Address) -> tuple[Any, ...]:
+        return tuple((getattr(a, f) or "").casefold() for f in FIELDS if f != "email")
+    return next((a for a in of(db, owner, new.account) if key(a) == key(new)), None)
+
+
 def add(db: Session, owner: UserProfile, data: dict[str, Any]) -> Address:
     """Eine Anschrift hinzufügen. **Die erste eines Kontos wird beides** – Liefer- und
     Rechnungsadresse –, sonst gilt, was ``is_default_*`` sagt. Committet nicht.
@@ -147,6 +155,10 @@ def add(db: Session, owner: UserProfile, data: dict[str, Any]) -> Address:
     a = Address(owner_id=owner.id, account=account, **_clean(data, account))
     a.country = a.country or "CH"
     _assert_complete(a)
+    known = _same(db, owner, a)
+    if known is not None:
+        known.email = a.email or known.email
+        a = known
     db.add(a)
     db.flush()
     for kind, col in KINDS.items():

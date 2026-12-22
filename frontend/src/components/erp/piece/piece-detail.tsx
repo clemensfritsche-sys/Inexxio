@@ -11,10 +11,11 @@ import { PIECE_WORDS, lookup } from '@/lib/vocab';
 import { joined, SEP } from '@/lib/words';
 import { NOTHING, day, formatWhen } from '@/lib/when';
 import { formatAmount } from '@/lib/utils';
-import { Card, DetailBody, DetailHeader, ReadField, RecordPane } from '@/components/erp/detail-frame';
+import { Card, DetailBody, DetailHeader, ReadField, RecordPane, TodoChip } from '@/components/erp/detail-frame';
 import { DocumentField } from '@/components/erp/document-field';
 import { GateLock } from '@/components/erp/gate-lock';
 import { HistoryCard } from '@/components/erp/history';
+import { useTodoAt } from '@/lib/todo';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { ObjId } from '@/components/erp/obj-id';
 import { ObjectSelect } from '@/components/erp/object-select';
@@ -228,13 +229,17 @@ function Marks({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => vo
     onChanged(await api.piece(piece.object_id));
   });
   const final = piece.state === 'scrapped';
+  const todo = useTodoAt('sperre', piece.object_id);
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <div data-todo="sperre" style={{ display: 'flex', flexDirection: 'column', gap: 12, scrollMarginTop: 16 }}>
+      {todo.length > 0 && <div><TodoChip items={todo} size={20} /></div>}
       {piece.mark_reason && (
         <div style={{ fontSize: 13, color: 'var(--fg-2)' }}>
           {final ? 'Verschrottet' : 'Gesperrt'}: {piece.mark_reason}
         </div>
       )}
+      {piece.release_note && <Quiet>{piece.release_note}</Quiet>}
+      {piece.unblock_problem && <GateLock sentence={piece.unblock_problem} />}
       {piece.paper && (
         <div style={{ fontSize: 13, color: 'var(--fg-2)' }}>
           Auftrag zum Verschrotten <ObjId value={piece.paper.object_id} />

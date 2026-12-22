@@ -64,13 +64,13 @@ def name_of(db: Session, found: Template) -> str:
     return last.name if last is not None else (found.name or "")
 
 
-def listing(db: Session, q: str = "", limit: int = 200) -> list[Template]:
+def listing(db: Session, q: str = "", limit: int = 200, offset: int = 0) -> list[Template]:
     """Die Vorlagen, die jüngste zuerst – mit ``q`` nur, was die Nummer oder den Namen trifft
     («100000202-2» sucht die Vorlage 100000202)."""
     hit = _VERSION_NR.match(q or "")
     return (db.query(Template).filter(lookup.matches(hit.group(1) if hit else q,
                                                      Template.object_id, NAME))
-            .order_by(Template.id.desc()).limit(limit).all())
+            .order_by(Template.id.desc()).offset(offset).limit(limit).all())
 
 
 def create(db: Session, actor: UserProfile, name: Any) -> Template:

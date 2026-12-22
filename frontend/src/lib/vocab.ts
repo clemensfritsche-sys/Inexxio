@@ -281,10 +281,12 @@ export const WORK_WHERE = {
 } as const;
 export type WorkWhere = keyof typeof WORK_WHERE;
 
-/** Die Montage im Ausland – Pflichtwahl ohne Vorgabe (`vat_place.ASSEMBLY`). */
+/** «Montieren wir dort?» – ohne Vorgabe (`vat_place.ASSEMBLY`; welche gelten: `assembly_choices`). */
 export const ASSEMBLY = {
-  "attach": "nur aufstellen, anschliessen, Probelauf",
-  "install": "eingebaut, angepasst oder Abnahme vor Ort",
+  "deliver": "nur geliefert",
+  "attach": "bei uns fertig gebaut und gelaufen, dort nur aufgestellt",
+  "build": "erst beim Kunden zusammengebaut, nicht fest verbunden",
+  "install": "fest mit Boden, Gebäude oder Gerät des Kunden verbunden",
 } as const;
 export type Assembly = keyof typeof ASSEMBLY;
 

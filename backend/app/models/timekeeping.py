@@ -26,9 +26,7 @@ class TimeContract(Base, TimestampMixin):
     """Der Vertrag ab Stichtag – zugleich die **Anstellung** des Lohns (Migration 207, Lohn-Bauplan
     §6.1): jeder Vertrag trägt den Lohn (geprüft in ``employment.contract_problem``). Die Anstellung
     endet über die Kündigung am Austrittstag A (``time_book.employment_end``), nie über einen
-    Vertrag. Kündigungsfristen und Überstunden folgen dem Gesetz – keine Spalte (``notice_months`` ·
-    ``probation_notice_days`` · ``no_overtime_surcharge`` · ``exit_kind`` · ``exit_reason`` ·
-    ``arg_group`` warten auf ihren Drop, ``docs/backlog.md``). Je Tag gilt höchstens ein Vertrag –
+    Vertrag. Kündigungsfristen und Überstunden folgen dem Gesetz – keine Spalte. Je Tag gilt höchstens ein Vertrag –
     geprüft unter der Sperre der Person (``employment.contract_problem``); eine **Berichtigung**
     (``replaces_id``) ersetzt einen falsch erfassten, auch am selben Tag – solange sein Stichtag
     nicht abgeschlossen ist (``employment.correction_problem``)."""

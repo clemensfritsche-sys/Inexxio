@@ -5,7 +5,7 @@ Ablauf (Schritte, Prüfung, Schluss, Material …) kennt jeder Teil selbst; hier
 
 * ``money-next:<Auftrag>:<Stufe>`` (Büro, Abschnitt «Geld») – die Stufe der Verrechnung, an der **wir** dran sind:
   Offerte stellen (auch: nachfassen, wenn sie abgelaufen, verändert oder abgelehnt ist) · Anzahlungsrechnung stellen ·
-  Rechnung stellen. Die Stufe sagt ``offers.stage`` – dieselbe Funktion wie der Hauptknopf. Die Rechnung ist dran, sobald
+  Rechnung stellen · nach einem Widerruf der Kundschaft nur noch: stornieren. Die Stufe sagt ``offers.stage`` – dieselbe Funktion wie der Hauptknopf. Die Rechnung ist dran, sobald
   die Arbeit fertig und jedes Stück abgeschlossen ist; ohne Arbeit nach «Fertig bis» (sonst sofort), bei einer
   Wiederholung an ihrem Tag. «Wartet auf die Zusage» und «wartet auf die Zahlung» sind Warten, keine Aufgabe.
 * ``pieces:<Auftrag>`` (Lager, Abschnitt «Stücke») – ein Auftrag ohne Schritte, der mit Stücken beginnt, hat noch
@@ -27,9 +27,8 @@ from sqlalchemy.orm import Session
 from ..core import clock, reading
 from ..domain import competences as comp
 from ..domain import money
-from ..domain import template as tpl
 from ..models import Order, OrderPiece, Voucher
-from . import finish, offers, steps, tasks
+from . import finish, offers, steps, tasks, withdrawal
 from . import money as beleg
 
 KEY, PIECES_KEY, PIECES_PART = "money-next:{order}:{stage}", "pieces:{order}", "stuecke"
@@ -38,7 +37,7 @@ KEY, PIECES_KEY, PIECES_PART = "money-next:{order}:{stage}", "pieces:{order}", "
 @dataclass(frozen=True)
 class Standing:
     """Wie ein Auftrag dasteht: zu Ende · etwas liegt an uns (``stage``: ``offer`` · ``deposit`` · ``invoice`` ·
-    ``pieces``, ab ``since``) · er wartet (``waits``). Alles leer: der Ablauf ist dran und hat seine Aufgaben selbst."""
+    ``cancel`` · ``pieces``, ab ``since``) · er wartet (``waits``). Alles leer: der Ablauf ist dran und hat seine Aufgaben selbst."""
 
     ended: bool = False
     stage: Optional[str] = None
@@ -81,15 +80,6 @@ def _offer_since(db: Session, order: Order, voucher: Optional[Voucher]) -> datet
     return max([last.created_at, *(ln.updated_at for ln in beleg.lines_of(db, voucher))])
 
 
-def _stage(db: Session, order: Order, voucher: Optional[Voucher]) -> Optional[str]:
-    """``offers.stage`` für diesen Auftrag."""
-    events = beleg.billed(db, voucher)
-    return offers.stage(choice=tpl.billing(beleg.content_of(db, order)), accepted=offers.agreed(db, voucher),
-                        has_deposit=any(e.kind == money.DEPOSIT for e in events),
-                        final=any(e.kind == money.INVOICE for e in events),
-                        offer=offers.standing_of(db, voucher))
-
-
 def holds_pieces(db: Session, order: Order) -> bool:
     """Hält der Auftrag noch Stücke fest?"""
     return bool(reading.one("order", "holds", order.id, lambda ids: {o: True for (o,) in db.query(
@@ -103,7 +93,9 @@ def standing(db: Session, order: Order, got: Optional[steps.Loaded] = None) -> S
     if gone is not None:
         return Standing(stage="pieces", since=gone.created_at) if holds_pieces(db, order) else Standing(ended=True)
     got = got or steps.load(db, order)
-    stage = _stage(db, order, voucher)
+    stage = offers.stage_of(db, order, voucher)
+    if stage == "cancel":
+        return Standing(stage=stage, since=withdrawal.of(db, offers.acceptance_of(db, voucher)).at)
     if stage == "offer":
         return Standing(stage=stage, since=_offer_since(db, order, voucher))
     if stage == "accept" and (workless(got) or offers.order_lock(db, order)):
@@ -148,7 +140,8 @@ SELECT o.id FROM orders o
   LEFT JOIN cancellations c ON c.voucher_id = v.id
  WHERE CASE WHEN c.id IS NOT NULL
             THEN EXISTS (SELECT 1 FROM order_pieces p WHERE p.order_id = o.id AND p.released_at IS NULL)
-            ELSE NOT EXISTS (SELECT 1 FROM money_events e WHERE e.voucher_id = v.id AND e.kind = :final) END
+            ELSE NOT EXISTS (SELECT 1 FROM money_events e WHERE e.voucher_id = v.id AND e.kind = :final)
+                 OR EXISTS (SELECT 1 FROM withdrawals w WHERE w.voucher_id = v.id) END
 """)
 
 

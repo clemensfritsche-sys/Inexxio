@@ -23,7 +23,7 @@ export function OrderCosts({ order }: { order: number }) {
   // 0.00 neben einer Lücke ist kein Preis, sondern nichts Gemessenes: «—».
   const shown = (line: string, v: string) => (gap(line) && Number(v) === 0 ? null : v);
   return (
-    <Card title="Kosten" jump fold={{ line: !c ? 'wird geladen' : c.left != null ? `${c.final ? 'Bleibt' : 'Bleibt bisher'} CHF ${formatAmount(c.left)}` : 'unvollständig' }}
+    <Card title="Kosten" jump fold={{ line: !c ? 'wird geladen' : c.left != null ? `${c.gaps.length ? 'Bleibt (unvollständig)' : c.final ? 'Bleibt' : 'Bleibt bisher'} CHF ${formatAmount(c.left)}` : 'unvollständig' }}
       info="Nur für den Admin. In Franken, netto. Der Arbeitssatz sind die echten Lohnkosten geteilt durch die gestempelten Stunden der letzten zwölf Monate; Miete, Büro und Leerlauf stehen an der Gesellschaft.">
       {!c ? <Skeleton lines={4} /> : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxWidth: 480 }}>

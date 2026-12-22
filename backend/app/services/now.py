@@ -29,7 +29,7 @@ RECENT_DAYS = 30
 
 #: Was an einer Stelle zu tun ist, wo der Name der Stelle es nicht sagt – je Art der Aufgabe (und Stufe am Geld).
 WORDS = {"money-next:offer": "Offerte stellen", "money-next:deposit": "Anzahlungsrechnung stellen",
-         "money-next:invoice": "Rechnung stellen", "pieces": "Stücke", "article-stock": "Nachbestellen",
+         "money-next:invoice": "Rechnung stellen", "money-next:cancel": "Stornieren", "pieces": "Stücke", "article-stock": "Nachbestellen",
          "conformity": "Unterschreiben", "money-send": "Senden", "finish": "Abschliessen", "order-due": "Fertig bis vorbei",
          "check": "Prüfen"}
 

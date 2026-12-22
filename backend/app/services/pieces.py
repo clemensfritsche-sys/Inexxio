@@ -667,7 +667,11 @@ def block(db: Session, actor: UserProfile, found: Piece, reason: Any) -> Piece:
 
 
 def unblock(db: Session, actor: UserProfile, found: Piece, reason: Any) -> Piece:
-    return _mark(db, actor, found, "released", reason)
+    """Die Sperre aufheben – mit Grund; bei einem sicherheitsrelevanten Artikel die zweite Person (``piece_release``)."""
+    from . import piece_release
+    piece_release.require(db, actor, found, "reason")
+    _mark(db, actor, found, "released", reason)
+    return found
 
 
 def scrap_part(n: int) -> str:
@@ -780,8 +784,9 @@ def _paper_html(db: Session, found: Piece, checker: UserProfile, why: str, n: in
 def grip(db: Session, actor: UserProfile, order: Order, found: Piece, reason: Any = None, *,
          check_version: bool = True) -> OrderPiece:
     """►► **Ein Stück in einen Auftrag nehmen** – in höchstens einem laufenden (R8); ein gesperrtes nur mit Grund,
-    und das hebt die Sperre auf (R17); ein Stück von uns einer gesperrten Fassung nie (T10, E13 – ausser der Schluss
-    wird zurückgenommen, ``check_version``). ◄◄"""
+    und das hebt die Sperre auf (R17; sicherheitsrelevant nur die zweite Person, ``piece_release``); ein Stück von uns
+    einer gesperrten Fassung nie (T10, E13). ``check_version=False``: es kommt nur zurück (Schluss zurückgenommen,
+    Ausbau) – dann wird die Fassung nicht gefragt, und eine Sperre bleibt, wie sie ist. ◄◄"""
     if order.loop_to is not None:
         raise Conflict("Eine Mietperiode trägt nur Zeitraum und Rechnung – ein Stück greift ein eigener Auftrag, der "
                        "zum Mietvertrag gehört.", code="loop", field="piece")
@@ -796,7 +801,9 @@ def grip(db: Session, actor: UserProfile, order: Order, found: Piece, reason: An
         raise Conflict(f"Das Stück steckt schon im Auftrag {objects.obj_nr(other.object_id)}.", code="running",
                        field="piece")
     why = str(reason or "").strip() or None
-    if _latest_marks(db, [found.id]).get(found.id) == "blocked":
+    if check_version and _latest_marks(db, [found.id]).get(found.id) == "blocked":
+        from . import piece_release
+        piece_release.require(db, actor, found, "piece")
         if why is None:
             raise Invalid("Das Stück ist gesperrt – wer es greift, nennt den Grund.", field="reason")
         db.add(PieceMark(piece_id=found.id, kind="released", created_by=actor.id,

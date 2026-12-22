@@ -30,7 +30,7 @@ GELOESCHT = "geloescht"
 
 @dataclass(frozen=True)
 class State:
-    """Ein Zustand eines Dokuments: Wert, Wort, Ampelton (die drei des Design-Systems)."""
+    """Ein Zustand eines Dokuments: Wert, Wort, Ampelton (die des Design-Systems, ``closed`` = grau)."""
 
     value: str
     label: str
@@ -46,7 +46,7 @@ CATALOG: tuple[State, ...] = (
     State(GELOESCHT, "Gelöscht", "danger"),
 )
 
-_TONES = ("done", "pending", "danger")
+_TONES = ("done", "pending", "danger", "closed")
 
 
 def _check(catalog: tuple[State, ...] = CATALOG) -> None:

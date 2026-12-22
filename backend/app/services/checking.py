@@ -32,6 +32,7 @@ from ..domain import competences as comp
 from ..domain import gates, policy
 from ..domain import steps as ds
 from ..domain.errors import Conflict, Invalid, NotFound
+from ..domain.words import either
 from ..models import CheckAnswer, Order, OrderDeviation, Piece, StepFact, UserProfile, Version
 from . import objects, steps
 
@@ -130,12 +131,13 @@ def lift_if_gone(db: Session, actor: UserProfile, order: Order, before: Any, n: 
                  reason: str) -> None:
     """►► **Die Sperre des Tors T4 fällt mit ihrem Befund**: sperrte Schritt ``n`` das Stück (``before`` = der Stand
     davor) und gilt der Befund nicht mehr (berichtigt, zurückgenommen), ist es wieder frei. ◄◄ Nur die eigene Marke
-    des Tors (derselbe Satz); eine Sperre von Hand bleibt."""
-    from . import pieces
+    des Tors (derselbe Satz); eine Sperre von Hand bleibt. Ist der Artikel sicherheitsrelevant und ``actor`` nicht die
+    zweite Person, bleibt sie auch – dann hat die zweite Person eine Aufgabe (``piece_release``)."""
+    from . import piece_release, pieces
     why = gates.check("T4", before.steps, before.prog, n, piece.id) if piece is not None else None
     if why is None or gates.check("T4", before.steps, steps.load(db, order).prog, n, piece.id):
         return
-    if pieces.mark_reason(db, piece) == _mark_reason(order, why):
+    if pieces.mark_reason(db, piece) == _mark_reason(order, why) and piece_release.problem(db, actor, piece) is None:
         pieces.unblock(db, actor, piece, f"Auftrag {objects.obj_nr(order.object_id)}: {reason}"[:500])
 
 
@@ -225,7 +227,7 @@ def drop(db: Session, actor: UserProfile, order: Order, n: int, point: int, reas
     points = dc.of_step(got.steps[n - 1])
     if not 0 <= point < len(points):
         raise Invalid(f"Prüfpunkt {point + 1} gibt es an diesem Schritt nicht.", field="point")
-    if any(d.kind == "drop" and d.step == n and d.point == point for d in got.devs):
+    if (n, point) in steps.asked(got.devs):
         raise Conflict(f"«{points[point].get('ask')}» ist schon zum Weglassen vorgemerkt.", code="drop")
     text = steps._reason(reason)
     if text is None:
@@ -247,6 +249,8 @@ def requester(db: Session, dev: OrderDeviation) -> Optional[int]:
 def open_confirm(got: steps.Loaded, dev: OrderDeviation) -> bool:
     """Wartet diese Abweichung auf die zweite Person? (``drop``, ``skip`` an einem gültigen «nicht nötig»)."""
     if dev.kind not in ("drop", "skip") or dev.id in steps.decided(got.devs, "confirm"):
+        return False
+    if dev.id in steps.decided(got.devs, "withdraw"):
         return False
     return dev.kind == "drop" or got.prog.skipped.get(dev.step) == dev.fact_id
 
@@ -270,6 +274,37 @@ def confirm(db: Session, actor: UserProfile, order: Order, dev_id: int) -> Order
     step = got.steps[dev.step - 1] if dev.step and dev.step <= len(got.steps) else {}
     gates.require("T8", actor.id, {x for x in (requester(db, dev),) if x is not None}, skilled(actor, step))
     row = OrderDeviation(order_id=order.id, kind="confirm", refers_id=dev.id, created_by=actor.id)
+    db.add(row)
+    db.flush()
+    return row
+
+
+def withdraw_problem(actor: UserProfile, got: steps.Loaded, dev: OrderDeviation) -> Optional[str]:
+    """►► **Warum ``actor`` dieses Weglassen nicht zurücknimmt** – ``None`` = er kann: wer es verlangte, zieht es
+    zurück; wer es bestätigen dürfte, lehnt es ab. Nur, solange es niemand bestätigt hat. ◄◄"""
+    if dev.kind != "drop":
+        return "Zurückziehen lässt sich nur ein verlangtes Weglassen – «nicht nötig» nimmt man im Protokoll zurück."
+    if not open_confirm(got, dev):
+        return "Darüber ist schon entschieden – der Prüfpunkt lässt sich nicht mehr zurückholen."
+    step = got.steps[dev.step - 1] if dev.step and dev.step <= len(got.steps) else {}
+    if dev.created_by != actor.id and not skilled(actor, step):
+        return f"Das kann nur, wer es verlangte, oder jemand mit {either(step.get('who') or ())}."
+    return None
+
+
+def withdraw(db: Session, actor: UserProfile, order: Order, dev_id: int, reason: Any) -> OrderDeviation:
+    """►► **Ein verlangtes Weglassen zurückziehen oder ablehnen** – mit Grund; der Prüfpunkt gilt weiter, die Aufgabe
+    der zweiten Person endet, und er lässt sich später neu verlangen. ◄◄"""
+    locks.xact(db, locks.STEP, order.object_id)
+    got = steps.load(db, order)
+    dev = _dev(got, dev_id)
+    why = withdraw_problem(actor, got, dev)
+    if why:
+        raise Conflict(why, code="withdraw")
+    text = steps._reason(reason)
+    if text is None:
+        raise Invalid("Warum bleibt der Prüfpunkt? Ein Satz genügt.", field="reason")
+    row = OrderDeviation(order_id=order.id, kind="withdraw", refers_id=dev.id, reason=text, created_by=actor.id)
     db.add(row)
     db.flush()
     return row

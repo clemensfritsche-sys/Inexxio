@@ -437,6 +437,20 @@ def test_a_person_comes_with_her_addresses_in_one_go(db, make_person, make_firm)
                                               addresses=[work]), admin)
 
 
+def test_the_same_address_is_never_there_twice(db, make_person):
+    """**Dieselbe Anschrift gibt es je Konto einmal** – der Browser wiederholt einen Aufruf, dessen Antwort er nie
+    sah. Bug-Formen: (a) sie steht zweimal da; (b) eine andere wird verschluckt; (c) sie verliert ihren Titel."""
+    from app.services import address_book
+    u = make_person()
+    home = {"account": "private", "street1": "Weg 1", "zip": "8000", "city": "Zürich", "country": "CH"}
+    first = address_book.add(db, u, home)
+    again = address_book.add(db, u, {**home, "street1": " weg 1 ", "is_default_delivery": True})
+    assert again.id == first.id and len(address_book.of(db, u)) == 1, "(a)"
+    address_book.add(db, u, {**home, "street2": "c/o Muster"})
+    assert len(address_book.of(db, u)) == 2, "(b)"
+    assert address_book.default(db, u.id, "delivery", "private").id == first.id, "(c)"
+
+
 def test_a_foreign_company_never_acts_as_ours():
     """**Belegsteller, Betreiber, Gebiet – nur eigene.** Bug-Form: ein Filter fehlt, und
     die IBAN eines Kunden landet im Einzahlungsschein."""

@@ -45,6 +45,7 @@ def _record(user: UserProfile, passkeys: int = 0,
     resp.may_edit = viewer is not None and policy.may(
         viewer, "person.staff" if policy.is_staff(user) else "person.edit")
     resp.may_access = viewer is not None and policy.may(viewer, "person.access", user.object_id)
+    resp.may_email = viewer is not None and policy.may(viewer, "person.email") and not people.has_login(user)
     return resp
 
 

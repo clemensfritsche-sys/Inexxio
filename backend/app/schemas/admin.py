@@ -175,6 +175,9 @@ class CompanySettingsResponse(BaseModel):
     website: str = ""
     #: Wer zu dieser Firma gehört – abgeleitet aus der Zuordnung an der Person.
     people: list[CompanyPerson] = []
+    #: ►► **Rechtstexte, für die eine neuere Vorlage gilt** (``legal.outdated``): Art → Datum der Vorlage. ◄◄
+    #: Nur an einer eigenen Gesellschaft; der Admin übernimmt sie mit einem Klick.
+    legal_updates: dict[str, date] = {}
 
 
 class TerritoryRegion(BaseModel):
@@ -270,8 +273,6 @@ class UserProfileResponse(BaseModel):
 
     # Preferences
     language: str
-    notification_email: bool
-    notification_inapp: bool
 
     # Auth
     last_login_at: Optional[datetime]
@@ -281,6 +282,8 @@ class UserProfileResponse(BaseModel):
     #: Darf, wer fragt, den Zugang dieser Person sehen und ändern (Passkeys, Verbindungen mit
     #: Claude)? (``domain/policy`` «person.access»: sie selbst und der Admin.)
     may_access: bool = False
+    #: Darf, wer fragt, die E-Mail ändern? (``people.contact_email_problem``: nur der Admin, nur ohne Anmeldekonto.)
+    may_email: bool = False
 
 
 class UserProfileUpdate(BaseModel):
@@ -300,9 +303,6 @@ class UserProfileUpdate(BaseModel):
     #: man an ihrem Datensatz, nicht hier.
     company_object_id: Optional[int] = Field(None, description="Objektnummer der Firma, zu der die Person gehört; leer = Privatperson.")
     new_company: Optional[NewCompany] = Field(None, description="Statt einer Nummer: die Firma nennen – sie wird erkannt oder angelegt.")
-    # ``notification_email``/``notification_inapp`` nimmt keine Seite mehr an: keine Oberfläche
-    # zeigt sie, nichts liest sie – ein Wert, den nur das Konto schreiben konnte und das ERP nie sah
-    # (``docs/history/2026-11-11-erp-master-pruefung.md``). Die Spalten bleiben (Backlog).
 
 
 # Gültige Rollen – EINE Quelle (``PATCH /erp/records/{id}``, ``POST /erp/records``).

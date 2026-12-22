@@ -353,12 +353,16 @@ def create_next(db: Session, actor: UserProfile, order: Order) -> Order:
     return create(db, actor, c, on)
 
 
-def skip(db: Session, actor: UserProfile, order: Order, reason: Any) -> None:
-    """**«Auslassen»** – der nächste Termin fällt aus, mit Grund im Verlauf. Eine Miete läuft durch."""
+def skip(db: Session, actor: UserProfile, order: Order, day: date, reason: Any) -> None:
+    """**«Auslassen»** – der Termin ``day`` fällt aus, mit Grund im Verlauf. Eine Miete läuft durch. ►► Er muss noch
+    der nächste sein ◄◄: hat ihn eben jemand ausgelassen oder angelegt, träfe es sonst still den übernächsten."""
     why = _reason(reason)
     c, on = _slot(db, order)
     if c.plan.rent:
         raise Conflict("Eine Miete läuft durch – einen Monat erlassen heisst: seine Rechnung gutschreiben.", code="loop")
+    if on != day:
+        raise Conflict(f"Der Termin {clock.day(day)} ist nicht mehr offen – der nächste ist {clock.day(on)}.",
+                       code="stale", field="on")
     log.event(db, SKIPPED, c.root.object_id, {"on": on.isoformat(), "reason": why})
     db.flush()
 
@@ -513,6 +517,16 @@ def _rows(db: Session, c: Chain) -> list[dict[str, Any]]:
     return sorted(rows, key=lambda r: r["on"], reverse=True)
 
 
+def _later(c: Chain, on: date, skipped: set[date], count: int = 2) -> list[date]:
+    """Was nach dem nächsten Termin kommt – höchstens zwei, bis zum Ende; damit ist klar, was «auslassen» trifft."""
+    out, day = [], dl.following(c.plan, on)
+    while len(out) < count and (c.plan.until is None or day <= c.plan.until):
+        if day not in skipped:
+            out.append(day)
+        day = dl.following(c.plan, day)
+    return out
+
+
 def view(db: Session, order: Order) -> dict[str, Any]:
     """►►► **Der Abschnitt «Wiederholen»** – an jedem Auftrag der Kette derselbe. ◄◄◄"""
     root = root_of(db, order)
@@ -532,6 +546,7 @@ def view(db: Session, order: Order) -> dict[str, Any]:
         if c.plan.rent else [],
         "next": None if n is None else {"on": n.on, "create_on": n.start, "sentence": sentence(db, c, n),
                                          "missed": _missed(db, c, n), "waiting": bool(n.lacking)},
+        "later": [] if c.plan.rent or n is None else _later(c, n.on, set(_skipped(db, root))),
         "missed": 0 if c.plan.rent or n is None or not _missed(db, c, n) else len(
             [d for d in open_slots(db, c, today) if d < today]),
         "rows": _rows(db, c), "devices": [{"piece": p, "since": d} for p, d in out],

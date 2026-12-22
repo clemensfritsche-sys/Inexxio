@@ -17,7 +17,7 @@ import { LineList } from './order-lines';
 import { OwnershipChoice } from './order-offer';
 import { MoneyNotes } from './order-correct';
 import { MoneyFormHost } from './order-form';
-import { PlaceChoice, PlaceNotes, assemblyMissing, assemblyWord, placeShown, termWord } from './order-place';
+import { PlaceChoice, PlaceNotes, assemblyAsked, assemblyMissing, assemblyWord, placeShown, termWord } from './order-place';
 import { MoneyStand, moneyText } from './order-stand';
 import { CurrencyChoice, RateLine } from './order-currency';
 import { NextStep } from './order-next';
@@ -143,7 +143,7 @@ function Conditions({ order, money }: { order: number; money: Money }) {
     `Zahlungsfrist ${money.due_days === 0 ? 'sofort' : `${money.due_days} Tage`}`,
     owned ? `Eigentum ${chosen ? OWNERSHIP[chosen] : 'nicht gewählt'}` : null,
     shown ? `Lieferbedingung ${termWord(money) ?? 'keine'}` : null,
-    money.needs_assembly ? `Montage ${assemblyWord(money)}` : null,
+    assemblyAsked(money) ? `Montage ${assemblyWord(money)}` : null,
   ]);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -159,7 +159,7 @@ function Conditions({ order, money }: { order: number; money: Money }) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {money.may_edit && <Terms order={order} money={money} />}
           {owned && money.may_own && <OwnershipChoice order={order} money={money} />}
-          {money.may_edit && (shown || money.needs_assembly) && <PlaceChoice order={order} money={money} />}
+          {money.may_edit && shown && <PlaceChoice order={order} money={money} />}
         </div>
       )}
       <PlaceNotes order={order} money={money} />

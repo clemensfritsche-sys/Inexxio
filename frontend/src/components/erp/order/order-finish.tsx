@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Check, FileText, PenLine, ScanLine, ShieldCheck, Undo2, X } from 'lucide-react';
+import { Check, FileText, PenLine, ScanLine, ShieldCheck, Undo2, X, LockOpen } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
@@ -15,7 +15,7 @@ import { Card, TodoAt } from '@/components/erp/detail-frame';
 import { StatusBadge } from '@/components/erp/fields';
 import { Segmented } from '@/components/erp/controls';
 import { ErrorText, Quiet } from '@/components/erp/hints';
-import { ObjId } from '@/components/erp/obj-id';
+import { ObjId, useErpNav } from '@/components/erp/obj-id';
 import { Skeleton } from '@/components/erp/skeleton';
 import { ActionButton, ACT_H, Steady } from '@/components/erp/ui/action';
 import { useScan } from '@/components/scan/scan-provider';
@@ -93,6 +93,7 @@ function UnitRow({ order, u }: { order: number; u: FinishUnit }) {
 /** «Abschliessen» – mit Scan, oder ohne Scan mit Grund (Pflicht bei Rückverfolgung). */
 function Finish({ order, u }: { order: number; u: FinishUnit }) {
   const scan = useScan();
+  const nav = useErpNav();
   const act = useAction('Nicht abgeschlossen.');
   const [picked, setPicked] = useState<string | null>(null);
   const target = finishTarget(u.targets, picked);
@@ -114,9 +115,15 @@ function Finish({ order, u }: { order: number; u: FinishUnit }) {
           options={u.targets.map((t) => ({ value: t, label: targetWord(t) ?? t }))} />
       )}
       {held && <Quiet>{u.problem}</Quiet>}
+      {u.hold && (
+        <Steady>
+          <Quiet>{u.hold}</Quiet>
+          <ActionButton icon={LockOpen} label="Zur Sperre" tone="primary" height={ACT_H.main} onClick={() => nav?.(u.piece, 'sperre')} />
+        </Steady>
+      )}
       {!held && (
         <Steady>
-          <ActionButton icon={ScanLine} label={`Abschliessen: ${targetWord(target) ?? ''}`} tone="primary"
+          <ActionButton icon={ScanLine} label={`Abschliessen: ${targetWord(target) ?? ''}`} tone={u.hold ? undefined : 'primary'} worded
             height={ACT_H.main} disabled={act.busy} onClick={viaScan} />
           <ActionButton icon={asking ? X : PenLine} label={asking ? 'Schliessen' : 'Ohne Scan'} worded height={ACT_H.main} disabled={act.busy} onClick={() => setAsking(!asking)} />
         </Steady>

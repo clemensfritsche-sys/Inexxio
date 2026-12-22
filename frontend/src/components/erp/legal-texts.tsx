@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { useDocumentsOf } from '@/lib/queries';
+import { day } from '@/lib/when';
 import { Card } from '@/components/erp/detail-frame';
 import { Label } from '@/components/erp/controls';
 import { DocumentField } from '@/components/erp/document-field';
@@ -17,12 +18,12 @@ const TEXTS = [
 /**
  * ►►► **AGB und Datenschutz – zwei Pflichtfelder der eigenen Gesellschaft.** ◄◄◄
  *
- * Je ein Dokument (Regel 6: änderbar, nie leer). Jedes Papier eines Belegs hängt die AGB
- * seiner Gesellschaft an; die Website zeigt die AGB der Gesellschaft zum Land des Besuchers,
+ * Je ein Dokument (Regel 6: änderbar, nie leer). Jede Offerte nennt die AGB ihrer Gesellschaft; die Website zeigt die AGB der Gesellschaft zum Land des Besuchers,
  * den Datenschutz des Betreibers. Ist ein Feld leer, bietet die Karte die Vorlage an – ein
- * Mensch entscheidet, angelegt wird nie von selbst. Setzen darf nur der Admin.
+ * Mensch entscheidet, angelegt wird nie von selbst. Gilt eine neuere Vorlage (`updates`, vom Server
+ * `legal.outdated`), steht derselbe Knopf mit ihrem Datum da. Setzen darf nur der Admin.
  */
-export function LegalTexts({ company, isAdmin }: { company: number; isAdmin: boolean }) {
+export function LegalTexts({ company, isAdmin, updates }: { company: number; isAdmin: boolean; updates: Record<string, string> }) {
   // Nachgeladen nach jeder Änderung an Dokumenten (`lib/feed.TOUCHES`) – auch nach «Aus
   // Vorlage» und nach dem Setzen eines Feldes.
   const docs = useDocumentsOf(company).data ?? [];
@@ -35,10 +36,11 @@ export function LegalTexts({ company, isAdmin }: { company: number; isAdmin: boo
 
   return (
     <Card title="Rechtstexte"
-      info="Die AGB stehen auf jedem Papier dieser Gesellschaft und auf der Website ihrer Länder; der Datenschutz des Betreibers gilt für die Website.">
+      info="Jede Offerte dieser Gesellschaft nennt die AGB, die Website zeigt sie in ihren Ländern; der Datenschutz des Betreibers gilt für die Website.">
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         {TEXTS.map((t) => {
           const value = docs.find((d) => (d.fields ?? []).includes(t.field))?.object_id ?? null;
+          const newer = updates[t.kind];
           return (
             <div key={t.kind} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <Label>{t.label}</Label>
@@ -46,11 +48,11 @@ export function LegalTexts({ company, isAdmin }: { company: number; isAdmin: boo
                 target={{ object_id: company, part: null, field: t.field, extra: {}, label: 'Gesellschaft', lock: t.label }}
                 seed={{ art: t.label }}
                 />
-              {!value && isAdmin && (
+              {isAdmin && (!value || newer) && (
                 <button type="button" onClick={() => void fromTemplate(t.kind)}
                   style={{ alignSelf: 'flex-start', background: 'none', border: 'none', padding: 0, cursor: 'pointer',
                            fontSize: 12.5, color: 'var(--accent-ink)' }}>
-                  Aus Vorlage übernehmen
+                  {newer ? `Neue Vorlage vom ${day(newer)} übernehmen` : 'Aus Vorlage übernehmen'}
                 </button>
               )}
             </div>

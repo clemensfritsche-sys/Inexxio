@@ -18,7 +18,6 @@ from sqlalchemy.orm import Session
 from ..core import clock, locks
 from ..domain import planning as dp
 from ..domain import policy
-from ..domain import template as tpl
 from ..domain.errors import Conflict, Invalid
 from ..domain.task_order import Timing
 from ..models import Order, StepDate, UserProfile
@@ -188,8 +187,10 @@ def _tasks(db: Session) -> list[tasks.Task]:
     out = []
     late = db.query(Order).filter(Order.due.isnot(None), Order.due < clock.today()).all()
     beleg.expect(late)
+    from . import order_status
+    states = order_status.of(db, late)
     for o in late:
-        if not closed(db, o):
+        if states[o.id] is None:
             out.append(tasks.Task(key=DUE_KEY.format(order=o.object_id), object_id=o.object_id, part=DUE_PART,
                                   competence=competences.BUERO, since=tasks.start_of(o.due),
                                   timing=Timing(due=o.due, start=o.due)))
@@ -197,20 +198,10 @@ def _tasks(db: Session) -> list[tasks.Task]:
 
 
 def closed(db: Session, order: Order) -> bool:
-    """►► **Ist der Auftrag zu Ende?** – storniert, oder jeder Schritt fertig und jedes Stück abgeschlossen (R41); ein
-    Auftrag ohne Schritte und Stücke ist es, sobald seine Schlussrechnung gestellt ist – bei «keine Rechnung» sofort. ◄◄"""
-    from . import finish
-    from . import money as beleg
-    voucher = beleg.voucher_of(db, order)
-    if beleg.cancellation_of(db, voucher) is not None:
-        return True
-    got = steps.load(db, order)
-    if not got.steps and got.prog.units == [None]:
-        if tpl.billing(beleg.content_of(db, order)) in (None, tpl.NONE) and not finish.applies(finish.content_of(got)):
-            return True                  # weder Arbeit noch Rechnung: es gibt nichts, worauf er wartete
-        return bool(beleg.billed(db, voucher))
-    # Beginnt er mit Stücken und steckt noch keines darin, hat er nicht begonnen – «alle fertig» wäre dann leer wahr.
-    return bool(got.prog.units) and got.prog.finished and finish.complete(db, order, got)
+    """►► **Ist der Auftrag zu Ende?** – er hat einen Zustand (``order_status.of``): storniert, oder die Arbeit ist fertig
+    (R41) – auch wenn Rechnung oder Zahlung noch offen sind. ◄◄"""
+    from . import order_status
+    return order_status.of(db, [order])[order.id] is not None
 
 
 tasks.source(lambda db, staff, now: _tasks(db))

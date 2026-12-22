@@ -37,6 +37,33 @@ import { SEP } from '@/lib/words';
 // Newsletter · Sicherheit · System, getrennt von Haarlinien. Was die Person im Konto sieht, sieht
 // das Personal hier genauso – dazu nur die ERP-Extras (Mitarbeit, System).
 
+/**
+ * ►► **Die E-Mail** ◄◄ – sie ist die Anmeldung, darum speichert sie nie von selbst: gezeigt, und ändern lässt sie der
+ * Server nur den Admin und nur, solange sich die Person noch nie angemeldet hat (`may_email`; danach sie selbst im Konto).
+ */
+function EmailField({ record }: { record: UserProfile }) {
+  const [value, setValue] = useState<string | null>(null);
+  const { busy, error, run } = useAction('Nicht geändert.');
+  if (!record.may_email || value == null) {
+    return <ReadField label="E-Mail" value={<>{record.email}
+      {record.may_email && <button type="button" className="erp-linkbtn" style={{ marginLeft: 8 }}
+        data-tip="Möglich, solange sich diese Person noch nie angemeldet hat" onClick={() => setValue(record.email)}>
+        Ändern</button>}</>} />;
+  }
+  const save = async () => {
+    if (await run(async () => { await api.changeContactEmail(record.object_id as number, value.trim()); return true; })) setValue(null);
+  };
+  return (
+    <Field name="email" label="E-Mail" type="email" value={value} onChange={setValue} error={error || null} required autoFocus
+      onEnter={() => void save()} aside={(
+        <span style={{ display: 'inline-flex', gap: 12 }}>
+          <button type="button" className="erp-linkbtn" disabled={busy || !value.trim() || value.trim() === record.email}
+            onClick={() => void save()}>Speichern</button>
+          <button type="button" className="erp-linkbtn" onClick={() => setValue(null)}>Abbrechen</button>
+        </span>)} />
+  );
+}
+
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 export function userInitials(name: string, email: string): string {
@@ -197,7 +224,7 @@ function ProfileForm({ record, isAdmin, todo, children }: {
             readOnly={ro} placeholder="+41 44 000 00 00" onEnter={saveNow} required={needed('phone')} />
           <DayField name="date_of_birth" label="Geburtsdatum" value={form.date_of_birth} readOnly={ro}
             onChange={(v) => set('date_of_birth', v)} onEnter={saveNow} required={needed('date_of_birth')} max={today()} />
-          <ReadField label="E-Mail" value={record.email} />
+          <EmailField key={record.email} record={record} />
           {/* Gesetzt, wenn die Person uns zum ersten Mal schreibt; automatische Mails folgen ihr. */}
           {ro ? (
             <ReadField label="Sprache" value={LANGUAGES[form.language]} />

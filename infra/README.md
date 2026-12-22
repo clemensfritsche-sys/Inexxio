@@ -117,6 +117,31 @@ gcloud run services update inexxio-backend-dev --region europe-west6 --project i
   --update-labels=rotated=$(date +%s)
 ```
 
+### Belege schützen (einmal je Umgebung – noch nicht ausgeführt)
+
+Belege müssen zehn Jahre unverändert da sein. Der Takt vergleicht darum jede Datei **einmal im Monat** mit ihrer
+Prüfsumme (Aufgabe `files`, `backend/app/services/file_check.py`); eine veränderte oder fehlende Datei kommt als
+Meldung ERROR per Mail (`infra/setup-meldungen.sh`). Damit man sie dann auch **zurückholen** kann, behält der
+Speicher frühere Versionen – das schaltet nur ein Mensch ein, in Cloud Shell:
+
+```bash
+P=inexxio-dev   # bzw. inexxio-prod
+gcloud storage buckets update gs://$P-files --versioning
+gcloud storage buckets describe gs://$P-files --format='value(versioning_enabled)'   # True
+```
+
+**Zurückholen**: Die Meldung nennt die Nummer des Dokuments. Der Link seiner Datei endet mit ihrem Namen im
+Speicher (`/api/v1/attachments/<Name>`).
+
+```bash
+gcloud storage ls --all-versions gs://$P-files/<Name>                       # jede Version mit #<Generation>
+gcloud storage cp gs://$P-files/<Name>#<Generation> gs://$P-files/<Name>    # die gute wieder als aktuelle
+```
+
+Folgen: Auch eine im ERP gelöschte Datei bleibt als frühere Version liegen, bis sie jemand dort entfernt (nötig,
+wenn Personendaten wirklich weg sein müssen). Eine Sperre gegen das Löschen im Speicher selbst (Retention Policy)
+ist nicht eingerichtet: sie würde auch Entwürfe zehn Jahre festhalten.
+
 ## Gmail meldet neue Mails selbst (Push)
 
 **Gmail meldet jede neue Mail eines verbundenen Postfachs an Pub/Sub** (Thema `inexxio-mail`),
@@ -140,7 +165,7 @@ Kosten ≈ 0 (Pub/Sub bis 10 GB im Monat frei; eine Meldung sind wenige hundert 
 **Cloud Scheduler ruft alle 5 Minuten, Tag und Nacht, `POST /api/v1/internal/tick`** am
 Cloud-Run-Dienst (Job `inexxio-tick`, europe-west6, Zeitzone Europe/Zurich). Was er tut, steht an
 einer Stelle, `backend/app/services/tick.py` (`TASKS`): **das Siegel des Logs** (jeder
-abgeschlossene Tag) und **Mails holen und senden** (`mailbox.sync_all` – dasselbe, was das offene
+abgeschlossene Tag), **die Prüfsummen der Dateien** (jede einmal im Monat) und **Mails holen und senden** (`mailbox.sync_all` – dasselbe, was das offene
 ERP alle 30 s tut; ohne Takt ginge eine geplante Mail erst hinaus, wenn jemand das ERP öffnet).
 Jede Aufgabe läuft in eigener Sitzung, einzeln gesperrt (Advisory-Lock: läuft sie anderswo,
 wird sie übersprungen), mit Zeitgrenze (nach 20 s beginnt nichts Neues, Cloud Run bricht nach

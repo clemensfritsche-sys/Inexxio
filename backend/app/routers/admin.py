@@ -15,7 +15,7 @@ from ..schemas.admin import (
     TerritoryMapResponse,
     TerritoryRegion,
 )
-from ..services import sites
+from ..services import legal, sites
 from ..domain import policy
 
 router = APIRouter(prefix="/api/v1/admin", tags=["admin"])
@@ -54,6 +54,8 @@ def _company_responses(db: Session, companies: list) -> list[CompanySettingsResp
         resp.website = sites.website_url() if company.is_own else ""
         resp.legal_name = sites.legal_name(company)
         resp.people = people_of.get(company.object_id, [])
+        if company.is_own:
+            resp.legal_updates = {k: d for k in legal.FIELD_OF if (d := legal.outdated(db, company, k))}
         out.append(resp)
     return out
 

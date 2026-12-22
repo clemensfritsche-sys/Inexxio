@@ -186,10 +186,20 @@ def units(db: Session, order: Order, got: Any) -> list[Unit]:
 
 def complete(db: Session, order: Order, got: Any) -> bool:
     """Ist jedes Stück des Auftrags abgeschlossen (R41)? – ohne Schluss in der Fassung zählen nur die Schritte."""
-    if not applies(content_of(got)):
-        return True
-    done = live_of(db, order)
-    return all(u is None or u in done for u in got.prog.units)
+    return complete_many(db, {order.id: got})[order.id]
+
+
+def complete_many(db: Session, loaded: dict[int, Any]) -> dict[int, bool]:
+    """Dasselbe für mehrere (``orders.id`` → Stand aus ``steps.load_many``) – EINE Abfrage
+    (im Lesedurchgang für alle erwarteten zusammen)."""
+    asked = [i for i, got in loaded.items() if applies(content_of(got))]
+    rows = ({i: reading.one("order", "finishes", i, lambda ids: _rows(db, ids)) for i in asked}
+            if reading.active() else _rows(db, asked))
+    out = dict.fromkeys(loaded, True)
+    for i in asked:
+        done = dfin.live(_as_rows(rows[i]))
+        out[i] = all(u is None or u in done for u in loaded[i].prog.units)
+    return out
 
 
 def steps_pieces(db: Session, got: Any) -> list[Piece]:
@@ -437,7 +447,7 @@ def _tasks(db: Session, staff: list) -> list[tasks.Task]:
     """►► **«Abschliessen»** (Lager) – je Auftrag EINE, solange ein Stück durch ist (oder gesperrt) und keinen Schluss
     hat. ◄◄"""
     from . import money as beleg
-    from . import offers, steps
+    from . import offers, piece_release, steps
     open_ids = {o for (o,) in db.query(OrderPiece.order_id).filter(OrderPiece.released_at.is_(None)).distinct()}
     out: list[tasks.Task] = []
     orders = db.query(Order).filter(Order.id.in_(open_ids)).all() if open_ids else []
@@ -449,6 +459,10 @@ def _tasks(db: Session, staff: list) -> list[tasks.Task]:
         live = live_of(db, order)
         ready = [u for u in got.prog.units if u is not None and u not in live and
                  (got.prog.blocked(u) or dfin.open_step(got.steps, got.prog, u) is None)]
+        barred = [u for u in ready if got.prog.blocked(u)]
+        if barred:                     # wartet eine Sperre nur auf die zweite Person, ist zuerst sie dran (am Stück)
+            waiting = {p.id for p in db.query(Piece).filter(Piece.id.in_(barred)) if piece_release.waits(db, p)}
+            ready = [u for u in ready if u not in waiting]
         if ready:
             since = max((f.created_at for f in got.facts), default=order.created_at)
             out.append(tasks.Task(key=KEY.format(order=order.object_id), object_id=order.object_id, part=PART,
@@ -551,7 +565,7 @@ def view(db: Session, actor: UserProfile, order: Order) -> Any:
     """►► **Der Schluss eines Auftrags** – je Stück Stand, Ziele, warum nicht, die KE; die Papiere; die Befunde. ◄◄"""
     from ..schemas.finish import FindingOut, FinishOut, FinishPaperOut, FinishUnitOut
     from . import finish_papers as fp
-    from . import proofs, steps
+    from . import piece_release, proofs, steps
     got = steps.load(db, order)
     content = content_of(got)
     if not applies(content):
@@ -569,6 +583,7 @@ def view(db: Session, actor: UserProfile, order: Order) -> Any:
         row = db.get(OrderFinish, u.done.id) if u.done else None
         out.append(FinishUnitOut(
             piece=p.object_id, origin=p.origin, blocked=u.blocked, targets=u.targets, problem=u.problem,
+            hold=piece_release.waits(db, p) if u.blocked and not u.done else None,
             label=f"{objects.version_nr(p.article_object_id, p.version_n)} {art.name if art else ''}".strip(),
             trace=steps._trace(db, p), finish=u.done.id if u.done else None, target=u.done.target if u.done else None,
             day=u.done.day if u.done else None, by=who.get(u.done.by) if u.done else None,

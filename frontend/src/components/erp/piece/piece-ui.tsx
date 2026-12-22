@@ -66,7 +66,11 @@ export function findParty(q: string) {
  * **Ein Stück in einer Liste**: Nummer, Fassung, Zustand, Inhalt, Los, Ort, Einstand – ein Klick auf die Nummer öffnet
  * es. `actions` steht am Ende (Auftrag: «Loslassen»).
  */
-export function PieceLine({ p, actions }: { p: PieceRow; actions?: React.ReactNode }) {
+export function PieceLine({ p, actions, quietCost = false }: {
+  p: PieceRow; actions?: React.ReactNode;
+  /** Im Auftrag zählt die Arbeit: ohne Einstand steht dort nichts statt «—» (was fehlt, sagen die Kosten). */
+  quietCost?: boolean;
+}) {
   const cfg = pieceStatus(p.state);
   const w = formatWhen(p.created_at);
   const amount = Number(p.rest) === Number(p.content) ? `${Number(p.content)} ${p.unit}`
@@ -81,9 +85,11 @@ export function PieceLine({ p, actions }: { p: PieceRow; actions?: React.ReactNo
       <span style={{ flex: '1 1 200px', minWidth: 0, fontSize: 12.5, color: 'var(--fg-3)', overflowWrap: 'anywhere' }}>{extra}</span>
       {actions}
       <span className="ix-tnum" style={{ flex: 'none', fontSize: 12, color: 'var(--fg-3)' }} data-tip={w.title}>{w.text}</span>
-      <span style={{ flex: 'none' }} data-tip={p.cost == null ? 'Ohne Belegzeile – kein Einstand.' : 'Einstand je Stück in Franken.'}>
-        <Amount value={p.cost ?? null} currency={p.cost == null ? undefined : 'CHF'} color="var(--fg-2)" />
-      </span>
+      {(p.cost != null || !quietCost) && (
+        <span style={{ flex: 'none' }} data-tip={p.cost == null ? 'Ohne Belegzeile – kein Einstand.' : 'Einstand je Stück in Franken.'}>
+          <Amount value={p.cost ?? null} currency={p.cost == null ? undefined : 'CHF'} color="var(--fg-2)" />
+        </span>
+      )}
     </div>
   );
 }

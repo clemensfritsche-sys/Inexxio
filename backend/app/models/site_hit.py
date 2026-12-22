@@ -28,7 +28,7 @@ class SiteHit(Base, TimestampMixin):
     #: Der Tag in Europe/Zurich.
     day: Mapped[date] = mapped_column(Date, nullable=False)
     #: view · call · mail · route (``site_stats.BEACON_KINDS``) · inquiry (älter auch newsletter)
-    #: (``SERVER_KINDS``). Ältere Zeilen tragen auch leave · lcp · cls · form_* – nicht gelesen.
+    #: (``SERVER_KINDS``).
     kind: Mapped[str] = mapped_column(String(16), nullable=False)
     #: Der Besuch dieses Tages (leer bei Anfrage und Newsletter).
     visitor: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)

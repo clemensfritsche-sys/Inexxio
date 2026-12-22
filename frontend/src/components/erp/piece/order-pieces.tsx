@@ -40,9 +40,9 @@ export function OrderPieces({ order }: { order: number }) {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {!list.data ? <Skeleton lines={2} />
           : list.data.length ? list.data.map((p) => (
-            <PieceLine key={p.object_id} p={p} actions={(
+            <PieceLine key={p.object_id} p={p} quietCost actions={(
               <Steady>
-                <ActionButton icon={Undo2} label="Loslassen" disabled={loose.busy}
+                <ActionButton icon={Undo2} label="Loslassen" worded disabled={loose.busy}
                   onClick={() => void loose.run(() => api.releasePiece(order, p.object_id))} />
               </Steady>
             )} />

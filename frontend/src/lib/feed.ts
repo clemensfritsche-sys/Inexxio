@@ -83,6 +83,10 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   ['=auth/me/email-check', []],
   ['auth/passkeys', []],
   ['public', []],
+  // Ein Dokument, das ein Feld setzt, kann die AGB einer Gesellschaft sein: der Knopf «Neue Vorlage …
+  // übernehmen» (`legal_updates`) steht an ihrem Datensatz.
+  ...(['=erp/documents', '=erp/documents/template', '=erp/documents/*/field'] as const).map((rule) =>
+    [rule, ['companies', 'documents', 'todo', 'document', 'documentsOf', 'pay', 'order', ...LOGGED]] as const),
   // Ein Dokument im Feld des Lohns (Spesenquittung, Anmeldung EO/Suva) bzw. des Geldes (Zahlungsbefehl im
   // Feld «Betreibung») ändert dessen Ansicht.
   ['erp/documents', ['documents', 'todo', 'document', 'documentsOf', 'pay', 'order', ...LOGGED]],

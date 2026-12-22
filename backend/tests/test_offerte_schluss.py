@@ -31,8 +31,9 @@ from app.main import app
 from app.models import (Acceptance, Document, MailLink, Message, MoneyEvent, MoneyLine, Offer,
                         UserProfile)
 from app.schemas.communication import MessageIn
-from app.schemas.money import AcceptIn, LinePatch, PartIn, ServiceIn
-from app.services import communication, invoices, mail_link, offers, order_next, payments, reminders, tasks, visitor
+from app.schemas.money import AcceptIn, CancelIn, LinePatch, PartIn, ServiceIn
+from app.services import (communication, credits, invoices, mail_link, offers, order_next, payments, reminders, tasks,
+                          visitor)
 from app.services import money as beleg
 from tests import invariants
 from tests.factories import house, new_person
@@ -377,7 +378,25 @@ def test_t2_with_deposit_waits_for_the_paid_deposit(db, staff):
     assert "11.33" in offers.order_lock(db, order)
     _pay(db, staff, v, "11.33")
     assert offers.order_lock(db, order) is None
+    # Nichts zu verrechnen: weder Knopf noch Aufgabe – derselbe Satz wie der Zustand (``money.gratis``).
+    assert beleg.view(db, order.object_id, staff)["next"] is None
+
+
+def test_t2_free_work_never_waits_for_a_deposit(db, staff):
+    """►► Ist alles gratis (Garantie), gibt es nichts anzuzahlen: nach der Zusage beginnt die Arbeit. ◄◄ Bug-Form: sie
+    wartete auf eine Anzahlungsrechnung über 0, die niemand stellen kann. Gegenproben: ohne Zusage wartet sie weiter;
+    kommt eine Position mit Preis dazu, ist die Anzahlung wieder nötig."""
+    order = _order(db, staff, line(quantity="1", price="0", zero_reason="garantie"), before="deposit", percent=30)
+    assert offers.order_lock(db, order) == "Wartet auf die Zusage."
+    offers.release(db, staff, order.object_id, None)
+    _accept(db, staff, order)
+    assert offers.order_lock(db, order) is None
     assert beleg.view(db, order.object_id, staff)["next"] == "invoice"
+    paid = _order(db, staff, line(quantity="1", price="0", zero_reason="garantie"), line(price="10.00"),
+                  before="deposit", percent=30)
+    offers.release(db, staff, paid.object_id, None)
+    _accept(db, staff, paid)
+    assert "noch nicht gestellt" in offers.order_lock(db, paid)
 
 
 # ---------------------------------------------------------------------------
@@ -867,8 +886,8 @@ def test_a_receipt_bigger_than_the_deposit_goes_on_to_the_next(db, staff, monkey
 
 def test_a_partial_checks_its_span_and_the_final_refuses_a_rate_switch(db, staff):
     """Eine Teilrechnung über den Satzwechsel 2023/2024 wird abgewiesen (Feld ``service_to``); rechnet eine
-    frühere 7.7 %, die Schlussrechnung 8.1 %, wird die Schlussrechnung abgewiesen («mit dem Treuhänder
-    klären»). Gegenprobe: mit Leistung im selben Satz geht sie."""
+    frühere 7.7 %, die Schlussrechnung 8.1 %, wird die Schlussrechnung abgewiesen, und der Satz sagt, was zu tun
+    ist. Gegenprobe: mit Leistung im selben Satz geht sie."""
     order = _order(db, staff, line(quantity="1", price="1000.00"))
     with pytest.raises(Invalid) as e:
         invoices.part_release(db, staff, order.object_id, "partial", PartIn(
@@ -878,14 +897,28 @@ def test_a_partial_checks_its_span_and_the_final_refuses_a_rate_switch(db, staff
         percent=10, service_from=date(2023, 6, 1), service_to=date(2023, 6, 30)))
     with pytest.raises(Invalid) as e:
         invoices.release(db, staff, order.object_id, ServiceIn())
-    assert "Treuhänder" in e.value.detail and e.value.field == "service_to"
+    assert "Satz am Tag der Leistung" in e.value.detail and e.value.field == "service_to"
     with pytest.raises(Invalid) as e:
         invoices.part_release(db, staff, order.object_id, "partial", PartIn(percent=10))
-    assert "Treuhänder" in e.value.detail
+    assert "stornieren" in e.value.detail
     event, _doc = invoices.release(db, staff, order.object_id, ServiceIn(
         service_from=date(2023, 7, 1), service_to=date(2023, 12, 31)))
     assert {ln.rate for ln in db.query(MoneyLine).filter(MoneyLine.money_event_id == event.id)} \
         == {D("7.70")}
+
+
+def test_the_way_out_of_a_rate_switch_works(db, staff):
+    """Was der Satz verspricht, geht: der Storno schreibt die frühere Rechnung mit ihrem Satz gut, ein neuer Auftrag
+    rechnet mit dem Satz des Leistungstags. Nur gutschreiben genügt nicht – der Auftrag zieht sie weiter ab."""
+    order = _order(db, staff, line(quantity="1", price="1000.00"))
+    part, _doc = invoices.part_release(db, staff, order.object_id, "partial", PartIn(
+        percent=10, service_from=date(2023, 6, 1), service_to=date(2023, 6, 30)))
+    credits.cancel(db, staff, order.object_id, CancelIn(reason="Satzwechsel"))
+    back = db.query(MoneyEvent).filter(MoneyEvent.credits_id == part.id).one()
+    assert {ln.rate for ln in db.query(MoneyLine).filter(MoneyLine.money_event_id == back.id)} == {D("7.70")}
+    event, _doc = invoices.release(db, staff, _order(db, staff, line(quantity="1", price="1000.00")).object_id,
+                                   ServiceIn())
+    assert {ln.rate for ln in db.query(MoneyLine).filter(MoneyLine.money_event_id == event.id)} == {D("8.10")}
 
 
 # ---------------------------------------------------------------------------

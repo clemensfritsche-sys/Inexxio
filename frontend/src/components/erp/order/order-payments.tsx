@@ -144,7 +144,7 @@ export const HOME = 'CHF';
  * dem Auszug), bar oder mit Karte am Terminal freiwillig – leer gilt der Monatskurs.
  */
 export function chfInfo(method: string, way: 'in' | 'out'): string {
-  if (method === 'bank') return way === 'in' ? 'Was die Bank in Franken gutschrieb – er steht auf dem Auszug.'
+  if (method === 'bank') return way === 'in' ? 'Was die Bank in Franken gutschrieb, wie auf dem Auszug. Eine Vorauszahlung mit MWST rechnet zum Kurs der ESTV.'
     : 'Was die Bank in Franken belastete – er steht auf dem Auszug.';
   if (method === 'card') return 'Der Betrag in Franken auf dem Beleg des Terminals; leer = Monatskurs.';
   return 'Freiwillig – leer gilt der Monatskurs.';

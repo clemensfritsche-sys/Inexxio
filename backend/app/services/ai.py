@@ -33,6 +33,7 @@ from sqlalchemy.orm import Session
 
 from ..core import clock, outside
 from ..core.config import get_settings
+from ..domain import door_links
 from ..models import Log, UserProfile
 from . import log
 from ..core import report
@@ -332,7 +333,7 @@ def _use(tools: dict[str, Tool], block: Any) -> dict[str, Any]:
     try:
         if tool is None:
             raise ValueError(f"Unbekanntes Werkzeug {block.name!r}.")
-        text, error = tool.run(dict(block.input or {}))[:TOOL_TEXT], False
+        text, error = door_links.strip(tool.run(dict(block.input or {})))[:TOOL_TEXT], False
     except Exception as exc:                                   # noqa: BLE001
         text, error = f"Fehler: {getattr(exc, 'detail', None) or exc}", True
     return {"type": "tool_result", "tool_use_id": block.id, "content": text, "is_error": error}
@@ -459,6 +460,8 @@ def converse(db: Session, *, task: str, actor: Optional[UserProfile], system: st
         return None
     spec = TASKS[task]
     by_name = {t.name: t for t in tools or []}
+    # Kein Link, der für jemanden handelt, geht zur KI (``domain/door_links``) – hier zuletzt, für jede Aufgabe.
+    content = [{**b, "text": door_links.strip(b["text"])} if b.get("type") == "text" else b for b in content]
     messages: list[dict[str, Any]] = [{"role": "user", "content": content}]
     extra = _options(spec, by_name, schema)
     deadline = _time.monotonic() + _left(spec.timeout)

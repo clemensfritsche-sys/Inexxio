@@ -105,7 +105,7 @@ export function BillSheet({ place, doc, onClose }: { place: BillPlace; doc: Open
           <DocPreview nr={doc.object_id} />
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>
             <h2 style={{ margin: 0, font: '600 20px var(--font-display)', color: 'var(--fg-1)' }}>Lieferantenrechnung buchen</h2>
-            <BillHead place={place} form={form} change={change} at={at} uid={doc.read.party_uid} />
+            <BillHead place={place} form={form} change={change} at={at} uid={doc.read.party_uid} hint={shown?.party_hint} />
             <BillLines place={place} billed={form.day} lines={form.lines} change={(lines) => change({ lines })} refusal={refusal} />
             <BillTaxes lines={form.lines} taxes={form.taxes} currency={form.currency} at={at}
               change={(taxes) => change({ taxes })} />
@@ -143,9 +143,9 @@ export function DocPreview({ nr }: { nr: number }) {
 
 type Form = ReturnType<typeof seeded> & { party: number | null; costKind: string; reason: string };
 
-function BillHead({ place, form, change, at, uid }: {
+function BillHead({ place, form, change, at, uid, hint }: {
   place: BillPlace; form: Form; change: (p: Partial<Form>) => void; at: (f: string) => string | null;
-  uid?: string | null;
+  uid?: string | null; hint?: string | null;
 }) {
   const [party, setParty] = useState<Choice | null>(null);
   const currencies = CURRENCIES.includes(form.currency) ? CURRENCIES : [...CURRENCIES, form.currency];
@@ -158,6 +158,7 @@ function BillHead({ place, form, change, at, uid }: {
           onChange={(id, opt) => { setParty(opt); change({ party: id }); }} />
         {uid && !form.party && <Quiet>Gelesen: MWST-Nummer {uid} – danach suchen.</Quiet>}
         {at('party') && <ErrorText msg={at('party')!} />}
+        {hint && <p style={{ margin: '6px 0 0', fontSize: 12.5, color: 'var(--warning)' }}>{hint}</p>}
       </div>
       {!place.order && (
         <div>

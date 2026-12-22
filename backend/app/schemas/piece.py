@@ -110,6 +110,10 @@ class PieceOut(PieceRow):
         "Die Lieferantenrechnung dieser Belegzeile: das Dokument, Name «Lieferantenrechnung <Nummer des Lieferanten>»."))
     may_block: bool = False
     may_unblock: bool = False
+    unblock_problem: Optional[str] = Field(None, description=(
+        "Warum ich die Sperre nicht aufhebe: sicherheitsrelevant – das macht die zweite Person, der Satz nennt sie."))
+    release_note: Optional[str] = Field(None, description=(
+        "Der Befund hinter der Sperre gilt nicht mehr (berichtigt oder zurückgenommen) – von wem und warum."))
     may_scrap: bool = False
     scrap_problem: Optional[str] = Field(None, description="Warum (noch) nicht verschrotten – Tor T12.")
     may_paper: bool = Field(False, description="Kann ich den Auftrag zum Verschrotten für die zweite Person erstellen?")

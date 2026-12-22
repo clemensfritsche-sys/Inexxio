@@ -51,7 +51,7 @@ function Mine({ data }: { data: NowView }) {
             onClick={() => void act.run(() => api.letGo())} />
         </Steady>
         {act.error && <ErrorText msg={act.error} />}
-      </> : <Quiet>Nichts für dich gerade. Nimm eine Aufgabe an ihrer Stelle – unten die nächsten.</Quiet>}
+      </> : <Quiet>{data.next.length ? 'Du hast noch keine Aufgabe genommen – tippe unten eine an.' : 'Nichts für dich gerade.'}</Quiet>}
     </section>
   );
 }

@@ -29,7 +29,7 @@ from ..domain import policy
 from ..domain import template as tpl
 from ..domain.task_order import Timing
 from ..models import Holiday, Log, Order, OrderPiece, Piece, StepDate, UserProfile, Version
-from . import finish, pieces, planning, steps, time_book
+from . import finish, order_status, pieces, steps, time_book
 from . import money as beleg
 
 #: Das Ereignis «Bestellt» am Artikel (Menge) – die Lieferzeit lernt daraus.
@@ -130,8 +130,9 @@ def _runs(db: Session, template: Optional[int], article: Optional[int]) -> list[
     found: list[tuple[date, int]] = []
     past = q.order_by(Order.id.desc()).limit(LOOK_BACK).all()
     beleg.expect(past)
+    states = order_status.of(db, past)
     for o in past:
-        if beleg.cancellation_of(db, beleg.voucher_of(db, o)) is not None or not planning.closed(db, o):
+        if beleg.cancellation_of(db, beleg.voucher_of(db, o)) is not None or states[o.id] is None:
             continue
         got = steps.load(db, o)
         span = _span(db, o, got) if got.steps else None

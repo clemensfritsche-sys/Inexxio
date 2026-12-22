@@ -29,7 +29,7 @@ import { Skeleton } from '@/components/erp/skeleton';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { todoChanged } from '@/lib/todo';
-import type { StaffFactIn, StaffFactsView, TimeContract, TimeContractIn, TimeView, TodoItem } from '@/types';
+import type { PersonPayView, StaffFactIn, StaffFactsView, TimeContract, TimeContractIn, TimeView, TodoItem } from '@/types';
 import { Contracts } from '../time/time-contracts';
 import { HR, Sect } from '../time/time-ui';
 import { PayCut, PayLeaving } from './pay-leaving';
@@ -56,6 +56,11 @@ export function useFormerPay(person: number | null | undefined, ask: boolean) {
 const INFO = 'Anstellung und Personalangaben für die Lohnabrechnung – sichtbar nur für die Person selbst und '
   + 'die Administration. Was die Person meldet, gilt mit der Bestätigung der Administration.';
 
+/** Steht schon etwas da – eine Abrechnung, eine Zeile, eine Quittung, ein Ausweis oder eine offene Meldung? */
+export function hasPay(v: PersonPayView | undefined): boolean {
+  return !!v && [v.slips, v.lines, v.expenses, v.registrations, v.certificates, v.vacation_cut].some((x) => (x?.length ?? 0) > 0);
+}
+
 export function PayCard({ person, me, todo }: {
   person: number;
   /** Wer gerade arbeitet – unterschreibt den Arbeitsvertrag für die Firma. */
@@ -75,6 +80,13 @@ export function PayCard({ person, me, todo }: {
   });
   const [allFacts, setAllFacts] = useState(false);
   const factsShown = allFacts || !!time.data?.contracts.length || !!facts.data?.facts.length || !!todo?.length;
+  const pay = useQuery({
+    queryKey: qk.paySlips(person),
+    queryFn: ({ signal }) => api.personPay(person, { signal }),
+    meta: { what: 'Lohnabrechnungen' },
+  });
+  // ►► **Vor dem ersten Vertrag** gibt es weder Abrechnung noch Spesen noch Lohnausweis: ein Satz statt leerer Kästen. ◄◄
+  const begun = !!time.data?.contracts.length || !!todo?.length || !!pay.error || hasPay(pay.data);
   const [compose, setCompose] = useState<TimeContract | null>(null);
   const showTime = useCallback((v: TimeView) => qc.setQueryData(qk.time(person), v), [qc, person]);
   const showFacts = useCallback((v: StaffFactsView) => qc.setQueryData(qk.pay(person), v), [qc, person]);
@@ -107,7 +119,7 @@ export function PayCard({ person, me, todo }: {
           <Sect title="Personalangaben">
             {!factsShown ? (
               // Ohne Vertrag braucht der Lohn nichts: eine Zeile statt lauter leerer Angaben.
-              <Quiet>Die Angaben braucht der Lohn erst mit einem Vertrag.{' '}
+              <Quiet>Personalangaben, Abrechnungen, Spesen und Lohnausweis beginnen mit dem ersten Vertrag.{' '}
                 <button type="button" className="erp-linkbtn" onClick={() => setAllFacts(true)}>Schon eintragen</button></Quiet>
             ) : (
               <StaffFacts view={facts.data} docs={{ person }}
@@ -120,9 +132,11 @@ export function PayCard({ person, me, todo }: {
             <PayLeaving person={person} me={me} facts={facts.data} time={time.data} todo={todo ?? []} />
             <PayCut person={person} todo={todo ?? []} onTime={showTime} />
           </>}
-          {HR}
-          <PayLines person={person} admin={facts.data.may_admin} todo={todo} />
-          {facts.data.may_admin && <>
+          {begun && <>
+            {HR}
+            <PayLines person={person} admin={facts.data.may_admin} todo={todo} />
+          </>}
+          {begun && facts.data.may_admin && <>
             {HR}
             <PayCertificate person={person} companies={time.data.employers ?? []} todo={todo ?? []} />
           </>}

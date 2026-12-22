@@ -4,8 +4,9 @@ import { useState } from 'react';
 import { Check, Coins, PackageCheck, ScanLine, X } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { useAction } from '@/lib/use-action';
+import { formatObjectId } from '@/lib/utils';
 import { joined } from '@/lib/words';
-import type { UseDraft } from '@/lib/step-work';
+import { needsMore, type UseDraft } from '@/lib/step-work';
 import { useScan } from '@/components/scan/scan-provider';
 import { Field } from '@/components/form/field';
 import { ErrorText, Quiet } from '@/components/erp/hints';
@@ -63,6 +64,9 @@ function UseInput({ plan, draft, onChange }: { plan: Plan; draft: UseDraft; onCh
     pieces: plan.asset ? [id] : draft.pieces.includes(id) ? draft.pieces : [...draft.pieces, id],
     scanned: plan.asset ? scanned : (draft.pieces.length ? draft.scanned : true) && scanned,
   });
+  // Antippen, was der Server vorschlägt (die ältesten, R40) – solange noch etwas fehlt; reicht es, fragt nichts mehr.
+  const more = needsMore(plan, draft);
+  const offers = plan.suggest.filter((s) => !draft.pieces.includes(s.object_id));
   const viaScan = () => scan({
     steps: [{
       label: plan.name, kind: 'object',
@@ -84,13 +88,20 @@ function UseInput({ plan, draft, onChange }: { plan: Plan; draft: UseDraft; onCh
           </div>
         );
       })}
-      {!draft.pieces.length && plan.suggest.length > 0 && (
-        <Quiet>Vorschlag: {plan.suggest.map((s) => String(s.object_id).padStart(9, '0')).join(', ')}</Quiet>
+      {more && offers.map((s) => (
+        <button key={s.object_id} type="button" className="erp-choice-tile erp-source" onClick={() => add(s.object_id, false)}
+          data-tip={plan.asset ? undefined : 'Nehmen ohne Scan – dann braucht es den Grund.'}>
+          <span className="ix-tnum">{formatObjectId(s.object_id)}</span>
+          <span style={{ color: 'var(--fg-3)' }}>{source(s)}</span>
+        </button>
+      ))}
+      {more && !offers.length && !draft.pieces.length && <Quiet>Keines frei – ist eines da, zuerst am Artikel als Eingang erfassen.</Quiet>}
+      {(more || plan.asset) && (
+        <Steady>
+          <ActionButton icon={ScanLine} worded onClick={viaScan}
+            label={!draft.pieces.length ? `${plan.name} scannen` : plan.asset ? 'Anderes Stück scannen' : 'Weiteres Stück scannen'} />
+        </Steady>
       )}
-      <Steady>
-        <ActionButton icon={ScanLine} label={!draft.pieces.length ? 'Stück wählen' : plan.asset ? 'Anderes Stück' : 'Weiteres Stück'} worded
-          onClick={viaScan} />
-      </Steady>
     </div>
   );
 }
