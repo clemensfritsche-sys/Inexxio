@@ -31,6 +31,7 @@ antwortet mit 404.
 import logging
 import re
 from contextlib import contextmanager
+from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Any, Iterator, Optional
 
@@ -134,6 +135,8 @@ EVENTS = (COMPLETED, SUCCEEDED_LATER)
 #: sich ändert (``succeeded`` erst später).
 REFUNDED = "charge.refunded"
 REFUND_UPDATED = "charge.refund.updated"
+#: Angefochten (Rückbelastung): die Kundschaft holt das Geld über ihre Bank zurück – der Dienst zieht es sofort ab.
+DISPUTES = ("charge.dispute.created", "charge.dispute.closed")
 
 
 def _api():
@@ -390,7 +393,7 @@ def handle_webhook(db: Session, *, raw: bytes, signature: Optional[str]) -> str:
 
     ``checkout.session.completed`` bzw. ``…async_payment_succeeded`` mit ``paid`` bucht die Zahlung (``booked``; schon gebucht:
     ``known``); unbezahlt ``unpaid``; ``charge.refunded`` · ``charge.refund.updated`` buchen die
-    Rückzahlung (E5a; noch nicht gelungen ``pending``); jede andere Meldung ``ignored``."""
+    Rückzahlung (E5a; noch nicht gelungen ``pending``); eine Anfechtung (``DISPUTES``) meldet sich nur (``reported``); jede andere Meldung ``ignored``."""
     stripe = _api()
     secret = get_settings().stripe_webhook_secret
     if not secret:
@@ -410,6 +413,8 @@ def handle_webhook(db: Session, *, raw: bytes, signature: Optional[str]) -> str:
         return _refunded(db, obj)
     if kind == REFUND_UPDATED:
         return _refund(db, obj, obj.get("payment_intent"))
+    if kind in DISPUTES:
+        return _disputed(db, obj, closed=kind == DISPUTES[1])
     if kind not in EVENTS:
         return "ignored"
     session = obj
@@ -502,6 +507,34 @@ def _refunded(db: Session, charge: dict[str, Any]) -> str:
     return results[0] if results else "ignored"
 
 
+def _paid_by(db: Session, intent: Any) -> Optional[MoneyEvent]:
+    """Die gebuchte Kartenzahlung mit der Kennung ``intent`` – oder ``None``."""
+    return (db.query(MoneyEvent).filter(MoneyEvent.reference == str(intent), MoneyEvent.kind == money.PAYMENT,
+                                        MoneyEvent.method == money.ONLINE).first()) if intent else None
+
+
+def _disputed(db: Session, dispute: dict[str, Any], *, closed: bool) -> str:
+    """►► **Eine Kartenzahlung ist angefochten** – gebucht wird nichts (ob das Geld weg bleibt, entscheidet die Bank),
+    aber ein Mensch muss es sofort wissen: Auftrag, Betrag und bis wann der Dienst Belege annimmt; danach, wie es
+    ausging. Verloren heisst: die Zahlung steht im ERP noch, das Geld ist weg. ◄◄"""
+    code = str(dispute.get("currency") or "").upper()
+    paid = _paid_by(db, dispute.get("payment_intent"))
+    voucher = db.get(Voucher, paid.voucher_id) if paid is not None and paid.voucher_id else None
+    where = f"Auftrag {objects.obj_nr(payments.place_of(db, voucher))}" if voucher is not None else "unbekannter Auftrag"
+    what = f"{where}, {code} {cur.money(_amount_of(dispute.get('amount'), code), code)}"
+    if closed:
+        end = {"won": "gewonnen, das Geld bleibt bei uns",
+               "lost": "verloren, das Geld ist weg – im ERP steht die Zahlung noch"}.get(
+                   str(dispute.get("status")), f"beendet ({dispute.get('status')})")
+        report.error(f"Zahlungsdienst: Anfechtung {dispute.get('id')} {end} ({what})")
+        return "reported"
+    due = (dispute.get("evidence_details") or {}).get("due_by")
+    until = f"bis {clock.day(datetime.fromtimestamp(int(due), timezone.utc))} " if due else ""
+    report.error(f"Zahlungsdienst: Kartenzahlung angefochten ({what}) – {until}im Dashboard antworten, sonst ist das "
+                 f"Geld weg (Anfechtung {dispute.get('id')})")
+    return "reported"
+
+
 #: Die Stände einer Erstattung, die heissen: das Geld ging nicht hinaus.
 FAILED = ("failed", "canceled")
 
@@ -526,9 +559,7 @@ def _refund(db: Session, refund: dict[str, Any], intent: Any) -> str:
         return _refund_failed(db, refund) if ref else "pending"
     if refund.get("status") != "succeeded" or not ref:
         return "pending"
-    paid = (db.query(MoneyEvent).filter(MoneyEvent.reference == str(intent or ""),
-                                        MoneyEvent.kind == money.PAYMENT,
-                                        MoneyEvent.method == money.ONLINE).first()) if intent else None
+    paid = _paid_by(db, intent)
     voucher = db.get(Voucher, paid.voucher_id) if paid is not None and paid.voucher_id else None
     if voucher is None or str(refund.get("currency") or "").upper() != voucher.currency:
         report.error(f"Zahlungsdienst: Erstattung {ref} passt zu keiner gebuchten Zahlung – nicht gebucht")
