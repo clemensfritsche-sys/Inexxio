@@ -23,7 +23,7 @@ ausgaben.md`` §4, L1–L17; R58, R59). ◄◄◄
   eine Belastung nur über sie zu (``services/bank_file``); die Referenz liest die KI ab, der Code prüft sie
   (``domain/pay_reference``) und speichert sie kompakt am Geldereignis (``pay_reference``).
 * ``place_view`` · ``company_view`` · ``payables`` – was die Oberfläche zeigt; die Aufgaben ``money-bill:<Dokument>``
-  (buchen) und ``money-pay:<Geldereignis>`` (bezahlen).
+  · ``money-import:<Dokument>`` (buchen) und ``money-pay:<Geldereignis>`` (bezahlen).
 
 **Geldereignisse schreiben nur ``services/invoices``, ``services/payments`` und dieses Modul; Positionen nur
 ``services/money`` und dieses Modul** (R59).
@@ -181,6 +181,17 @@ def supplier_country(db: Session, party: int) -> Optional[str]:
         if found is not None and found.country:
             return address.iso2(found.country)
     return None
+
+
+def country_hint(db: Session, party: int) -> Optional[str]:
+    """►► **Sitz unbekannt** – dann rechnet das ERP wie im Inland (``supplier_country``); das steht als Hinweis am
+    Lieferanten, mit dem, was ihn behebt: an einer Firma die MWST-Nummer (eine fremde Firma trägt keine Anschrift),
+    an einer Person die Rechnungsanschrift. Keine Sperre. ◄◄"""
+    if supplier_country(db, party) is not None:
+        return None
+    what = "die MWST-Nummer" if sites.by_object_id(db, party) is not None else "die Rechnungsanschrift"
+    return (f"Sitz unbekannt: {what} dieses Lieferanten fehlt – gerechnet wird wie im Inland. Sitzt er im Ausland, "
+            f"zuerst {what} am Lieferanten eintragen, sonst fehlt die Bezugsteuer.")
 
 
 def document_of(db: Session, nr: Optional[int]) -> Optional[Document]:
@@ -397,6 +408,7 @@ def _bill_out(db: Session, bill: Bill) -> dict[str, Any]:
     taken = [(r, n) for r, (n, _) in zip(bill.rows, chf) if r["code"] == money.ACQUISITION]
     acquisition = money.acquisition_words(taken[0][1], Decimal(taken[0][0]["rate"])) if taken else None
     return {"rows": bill.rows, **totals, "currency": code, "hints": hints, "due_on": bill.due_on,
+            "party_hint": country_hint(db, bill.party),
             "acquisition": acquisition,
             "rate_line": money.rate_line(code, bill.rate.rate, bill.rate.source, bill.rate.day) if bill.rate else None,
             "chf": cur.money(total, money.HOME_CURRENCY) if bill.rate else None}
@@ -626,10 +638,12 @@ def documents_at(db: Session, place: int, viewer: Optional[UserProfile], art: st
 
 
 def _bill_tasks(db: Session) -> list[tasks.Task]:
-    """Aufgabe «buchen» (``money-bill:<Dokument>``): ein Dokument «Lieferantenrechnung» ab 1.1.2027, in keinem
-    Geldereignis – am Ort (Auftrag bzw. Gesellschaft), «Büro», Datum = Anlage; ohne Altersfilter."""
-    return [tasks.Task(key=f"money-bill:{r['doc']}", object_id=r["home"], part=PART, competence=comp.BUERO,
-                       since=r["created_at"], viewers=r["viewers"]) for r in _unbooked(db, TASKS_FROM)]
+    """Aufgabe «buchen» (``money-bill:<Dokument>`` · ``money-import:<Dokument>``): ein Dokument «Lieferantenrechnung»
+    bzw. «Veranlagungsverfügung Einfuhr» ab 1.1.2027, in keinem Geldereignis – am Ort (Auftrag bzw. Gesellschaft),
+    «Büro», Datum = Anlage; ohne Altersfilter. Eine vergessene Verfügung ist verlorene Vorsteuer."""
+    return [tasks.Task(key=f"{key}:{r['doc']}", object_id=r["home"], part=PART, competence=comp.BUERO,
+                       since=r["created_at"], viewers=r["viewers"])
+            for key, art in (("money-bill", ART), ("money-import", IMPORT_ART)) for r in _unbooked(db, TASKS_FROM, art)]
 
 
 # ---------------------------------------------------------------------------
@@ -668,6 +682,19 @@ def bills_of(db: Session, voucher: Voucher, today: Optional[date] = None) -> lis
              "document_object_id": papers.get(e.document_id), "reason": e.reason,
              "rate_line": money.rate_line(code, e.rate, e.rate_source, e.rate_date) if e.rate else None}
             for e, g, o in zip(bills, grosses, opens)]
+
+
+def open_bill(db: Session, voucher: Voucher, event_id: Optional[int]) -> Optional[MoneyEvent]:
+    """Die Lieferantenrechnung, die eine Zahlung von Hand bezahlt (``pays``) – eine dieses Belegs, noch offen; sonst
+    am Feld ``pays`` abgewiesen. Leer = der Reihe nach."""
+    if event_id is None:
+        return None
+    bill = next((b for b in bills_of(db, voucher) if b["id"] == event_id and b["kind"] == money.SUPPLIER_INVOICE), None)
+    if bill is None:
+        raise Invalid("Diese Lieferantenrechnung gehört nicht zu diesem Lieferanten an diesem Ort.", field="pays")
+    if Decimal(bill["open"]) <= money.TOLERANCE:
+        raise Invalid(f"Lieferantenrechnung {bill['number']} ist schon bezahlt.", field="pays")
+    return db.get(MoneyEvent, event_id)
 
 
 def _aimed(events: list[MoneyEvent], lines: dict[int, list[MoneyLine]]) -> dict[int, Decimal]:

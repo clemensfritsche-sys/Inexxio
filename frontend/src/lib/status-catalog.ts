@@ -1,4 +1,4 @@
-// ⚠ GENERIERT aus backend/app/domain/document_states.py – NICHT EDITIEREN.
+// ⚠ GENERIERT aus backend/app/domain/document_states.py und order_states.py – NICHT EDITIEREN.
 //   Neu erzeugen: cd backend && python -m scripts.dump_statuses
 //
 // **Die Statusliste ist eine Quelle, kein Spiegel.** Was hier steht, steht dort – ein
@@ -6,7 +6,7 @@
 // von selbst hier an.
 
 /** Ampelton eines Zustands. Die konkreten Farbwerte stehen in den Design-Tokens. */
-export type StatusTone = 'done' | 'pending' | 'danger';
+export type StatusTone = 'done' | 'pending' | 'danger' | 'closed';
 
 
 /** Ein Zustand eines Dokuments (abgeleitet, nie gespeichert). */
@@ -26,4 +26,14 @@ export const DOCUMENT_STATE_CATALOG: readonly DocumentStateEntry[] = [
   { value: "unterschrift_angefragt", label: "Unterschrift angefragt", tone: "pending" },
   { value: "abgelehnt", label: "Abgelehnt", tone: "danger" },
   { value: "geloescht", label: "Gelöscht", tone: "danger" },
+];
+
+/** Jeder Zustand eines Auftrags (abgeleitet; läuft er noch, hat er keinen). */
+export type OrderState = "rechnung_offen" | "zahlung_offen" | "abgeschlossen" | "storniert";
+
+export const ORDER_STATE_CATALOG: readonly { value: OrderState; label: string; tone: StatusTone }[] = [
+  { value: "rechnung_offen", label: "Fertig, Rechnung offen", tone: "pending" },
+  { value: "zahlung_offen", label: "Fertig, Zahlung offen", tone: "pending" },
+  { value: "abgeschlossen", label: "Abgeschlossen", tone: "closed" },
+  { value: "storniert", label: "Storniert", tone: "closed" },
 ];

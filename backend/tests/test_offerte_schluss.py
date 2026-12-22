@@ -380,6 +380,23 @@ def test_t2_with_deposit_waits_for_the_paid_deposit(db, staff):
     assert beleg.view(db, order.object_id, staff)["next"] == "invoice"
 
 
+def test_t2_free_work_never_waits_for_a_deposit(db, staff):
+    """►► Ist alles gratis (Garantie), gibt es nichts anzuzahlen: nach der Zusage beginnt die Arbeit. ◄◄ Bug-Form: sie
+    wartete auf eine Anzahlungsrechnung über 0, die niemand stellen kann. Gegenproben: ohne Zusage wartet sie weiter;
+    kommt eine Position mit Preis dazu, ist die Anzahlung wieder nötig."""
+    order = _order(db, staff, line(quantity="1", price="0", zero_reason="garantie"), before="deposit", percent=30)
+    assert offers.order_lock(db, order) == "Wartet auf die Zusage."
+    offers.release(db, staff, order.object_id, None)
+    _accept(db, staff, order)
+    assert offers.order_lock(db, order) is None
+    assert beleg.view(db, order.object_id, staff)["next"] == "invoice"
+    paid = _order(db, staff, line(quantity="1", price="0", zero_reason="garantie"), line(price="10.00"),
+                  before="deposit", percent=30)
+    offers.release(db, staff, paid.object_id, None)
+    _accept(db, staff, paid)
+    assert "noch nicht gestellt" in offers.order_lock(db, paid)
+
+
 # ---------------------------------------------------------------------------
 # Rechnungsarten (R61) und I22
 # ---------------------------------------------------------------------------

@@ -17,7 +17,7 @@ import type { Payable } from '@/types';
 /**
  * ►►► **Ausgaben der Gesellschaft** (E6-1) – Kosten ohne Auftrag, je Kostenart (Wort, Erklärung im Hover) die
  * Lieferanten mit Stand; darüber die Papiere «Lieferantenrechnung», die hier auf das Buchen warten (die Aufgabe
- * `money-bill`), darunter der leise Knopf. Die Kostenart wählt der Dialog. ◄◄◄
+ * `money-bill` und `money-import`), darunter der leise Knopf. Die Kostenart wählt der Dialog. ◄◄◄
  */
 export function CompanyExpenses({ company, name }: { company: number; name: string }) {
   const x = useQuery({ queryKey: qk.expenses(company), queryFn: ({ signal }) => api.companyExpenses(company, { signal }),

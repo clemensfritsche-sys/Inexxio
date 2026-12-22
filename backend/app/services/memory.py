@@ -28,6 +28,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from ..core import clock
+from ..domain import door_links
 from ..models import AiMemory, UserProfile
 from . import ai
 from ..domain.errors import Rejected
@@ -140,7 +141,8 @@ def catch_up(db: Session, deadline: float, limit: int = PER_RUN) -> int:
 
         def step(db: Session, ref: int, kind: str = kind, rows: dict = rows) -> object:
             r = rows[ref]               # ohne Zahlen (Deckel, Vertex aus): im nächsten Lauf
-            return True if remember(db, kind, ref, r.text, r.at, actor=None) else tick.STOP
+            return (True if remember(db, kind, ref, door_links.strip(r.text), r.at, actor=None)
+                    else tick.STOP)
         ran = tick.each(db, list(rows), step, deadline, what=f"memory.{kind}",
                         failed=tick.item_failed(f"memory.{kind}"))
         n += len(ran.done)
@@ -219,7 +221,7 @@ def search(db: Session, query: str, *, actor: Optional[UserProfile],
             if r.distance is not None and r.distance <= FAR]
     where = _where(db, rows)
     seen = _visible(db, where.values())
-    out = [Found(r.kind, r.ref_id, r.text, r.at, float(r.distance), where.get((r.kind, r.ref_id)))
+    out = [Found(r.kind, r.ref_id, door_links.strip(r.text), r.at, float(r.distance), where.get((r.kind, r.ref_id)))
            for r in rows if where.get((r.kind, r.ref_id)) in seen]
     return out[:k]
 

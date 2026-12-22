@@ -6,19 +6,30 @@ hier sie selbst oder der Admin (``policy`` «person.access») – mit **denselbe
 ruft (``routers/passkey``, ``routers/mcp``). Einen Passkey **einrichten** kann nur die Person auf
 ihrem Gerät (``policy.SELF_SERVICE``).
 
+Dazu die **E-Mail eines Kontakts**, der sich noch nie angemeldet hat – nur der Admin (``person.email``,
+``people.change_contact_email``).
+
 Kein Handgriff: Anmeldewege fasst die KI nicht an (``handgriff._routes`` lässt diesen Router aus).
 """
 
 from fastapi import APIRouter, Depends, Response
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from ..core.auth import require_employee
+from ..core.auth import require_admin, require_employee
 from ..core.database import DB
 from ..domain import policy
 from ..models import UserProfile
 from ..schemas.mcp import GrantOut
 from ..schemas.passkey import PasskeyResponse
 from ..services import mcp, passkey, people
+
+
+class ContactEmailIn(BaseModel):
+    """Die neue E-Mail einer Person ohne Anmeldekonto."""
+    email: str = Field(max_length=160, description="Die neue E-Mail-Adresse («name@firma.ch») – frei, bei keiner "
+                       "anderen Person.")
+
 
 router = APIRouter(prefix="/api/v1/erp/records/{object_id}", tags=["erp"])
 
@@ -60,3 +71,12 @@ def revoke_record_grant(object_id: int, grant_id: int, db: Session = DB,
     mcp.revoke(db, person, grant_id)
     db.flush()
     return mcp.grants(db, person)
+
+
+@router.post("/email", status_code=204)
+def change_contact_email(object_id: int, data: ContactEmailIn, db: Session = DB,
+                         viewer: UserProfile = Depends(require_admin)):
+    """Die E-Mail einer Person berichtigen, die sich noch nie angemeldet hat – nur der Admin."""
+    policy.require(viewer, "person.email")
+    people.change_contact_email(db, people.get(db, object_id), data.email)
+    return Response(status_code=204)

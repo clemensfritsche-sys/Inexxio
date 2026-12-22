@@ -180,10 +180,18 @@ def units(db: Session, order: Order, got: Any) -> list[Unit]:
 
 def complete(db: Session, order: Order, got: Any) -> bool:
     """Ist jedes Stück des Auftrags abgeschlossen (R41)? – ohne Schluss in der Fassung zählen nur die Schritte."""
-    if not applies(_content(got)):
-        return True
-    done = live_of(db, order)
-    return all(u is None or u in done for u in got.prog.units)
+    return complete_many(db, {order.id: got})[order.id]
+
+
+def complete_many(db: Session, loaded: dict[int, Any]) -> dict[int, bool]:
+    """Dasselbe für mehrere (``orders.id`` → Stand aus ``steps.load_many``) – EINE Abfrage."""
+    asked = [i for i, got in loaded.items() if applies(_content(got))]
+    rows = _rows(db, asked)
+    out = dict.fromkeys(loaded, True)
+    for i in asked:
+        done = dfin.live(_as_rows(rows[i]))
+        out[i] = all(u is None or u in done for u in loaded[i].prog.units)
+    return out
 
 
 def steps_pieces(db: Session, got: Any) -> list[Piece]:

@@ -396,3 +396,26 @@ def test_a_failed_card_refund_that_was_booked_reports_itself(db, staff, ready, m
     never = {"id": "evt_r4", "object": "event", "type": "charge.refund.updated",
              "data": {"object": _re("re_never", amount=100, status="canceled")}}
     assert _hook(db, never) == "pending" and len(said) == 1
+
+
+def test_a_disputed_card_payment_reports_itself_and_books_nothing(db, staff, ready, monkeypatch):
+    """►► Eine Anfechtung geht als Fehlermeldung hinaus (Auftrag, Betrag, Frist) und bucht nichts. ◄◄ Bug-Form: sie
+    war «ignored», das Geld weg und niemand wusste es. Gegenprobe: eine fremde Zahlung meldet sich auch, ohne Auftrag."""
+    from app.services import objects
+    said: list[str] = []
+    monkeypatch.setattr(stripe_pay.report, "error", lambda msg, **_: said.append(msg))
+    paper, voucher, _ = _sent_invoice(db, staff)
+    _hook(db, _completed(voucher, paper))
+    before = db.query(MoneyEvent).count()
+
+    def event(kind, pi="pi_test_1", **more):
+        return {"id": "evt_d", "object": "event", "type": f"charge.dispute.{kind}", "data": {"object": {
+            "id": "dp_1", "object": "dispute", "amount": 103776, "currency": "chf", "payment_intent": pi, **more}}}
+
+    assert _hook(db, event("created", evidence_details={"due_by": 1799150400})) == "reported"   # 5.1.2027
+    assert objects.obj_nr(payments.place_of(db, voucher)) in said[-1]
+    assert "1037.76" in said[-1].replace("'", "").replace("’", "") and "2027" in said[-1]
+    assert _hook(db, event("closed", status="lost")) == "reported" and "verloren" in said[-1]
+    assert _hook(db, event("closed", status="won")) == "reported" and "gewonnen" in said[-1]
+    assert _hook(db, event("created", pi="pi_fremd")) == "reported" and "unbekannter Auftrag" in said[-1]
+    assert db.query(MoneyEvent).count() == before

@@ -334,5 +334,9 @@
   "Offerte ablehnen": "Decline quotation",
   "Schade. Wenn Sie mögen, sagen Sie uns warum – freiwillig.": "A pity. If you like, tell us why – it is optional.",
   "Grund": "Reason",
-  "Ein Satz dazu (freiwillig)": "A sentence about it (optional)"
+  "Ein Satz dazu (freiwillig)": "A sentence about it (optional)",
+  "Vertrag widerrufen": "Withdraw from contract here",
+  "Der Widerruf von {name} ist eingegangen: {zeit}.": "The withdrawal by {name} has been received: {zeit}.",
+  "Die Bestätigung geht an {adresse}.": "The confirmation goes to {adresse}.",
+  "Widerruf bestätigen": "Confirm withdrawal"
 }

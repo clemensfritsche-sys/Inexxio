@@ -83,6 +83,16 @@ def lines_of(db: Session, voucher: Optional[Voucher]) -> list[VoucherLine]:
             .order_by(VoucherLine.pos, VoucherLine.id).all())
 
 
+def free(db: Session, voucher: Optional[Voucher]) -> bool:
+    """►► **Alles gratis** – es gibt Positionen, und ihr Total ist 0 (Garantie, Kulanz): dann ist nichts anzuzahlen
+    und nichts zu bezahlen. Ohne eine Position ist noch nichts erfasst – ``False``. ◄◄"""
+    from . import payments
+    if voucher is None or not lines_of(db, voucher):
+        return False
+    split = payments.positions(db, voucher, clock.today())
+    return Decimal(money.totals(split, voucher.currency)["gross"]) == 0
+
+
 def issued(db: Session, voucher: Optional[Voucher]) -> list[MoneyEvent]:
     """Die Rechnung am Schluss eines Belegs (Rechnung bzw. Schlussrechnung) – höchstens eine."""
     return [e for e in billed(db, voucher) if e.kind == money.INVOICE]

@@ -376,6 +376,11 @@ class ApiClient {
         { path: { object_id: owner, passkey_id: id } });
   }
 
+  /** Die E-Mail einer Person, die sich noch nie angemeldet hat (nur der Admin, `may_email`). */
+  changeContactEmail(objectId: number, email: string) {
+    return this.call('post', '/api/v1/erp/records/{object_id}/email', { path: { object_id: objectId }, body: { email } });
+  }
+
   /** Die offenen Verbindungen mit Claude (zuletzt benutzt vor höchstens 30 Tagen) – auch im
    *  Konto über den eigenen Datensatz (`policy` «person.access» lässt sie selbst zu). */
   mcpGrants(owner: number) {
@@ -1029,8 +1034,8 @@ class ApiClient {
 
   // ─── Vorlagen und Aufträge (Neubau E2, `routers/templates` · `routers/orders`) ──────
   /** Der Feed «Vorlage» – die jüngste zuerst, durchsucht auf dem Server (Nummer oder Name). */
-  templates(q = '', req?: Req) {
-    return this.call('get', '/api/v1/erp/templates', { query: { q } }, req);
+  templates(q = '', page: { limit?: number; offset?: number } = {}, req?: Req) {
+    return this.call('get', '/api/v1/erp/templates', { query: { q, ...page } }, req);
   }
 
   template(objectId: number, req?: Req) {
@@ -1054,8 +1059,8 @@ class ApiClient {
 
   // ─── Artikel (Neubau E8, `routers/articles`) ─────────────────────────────────────────────
   /** Der Feed «Artikel» – der jüngste zuerst, durchsucht auf dem Server (Nummer, «Nr-n» oder Name). */
-  articles(q = '', req?: Req) {
-    return this.call('get', '/api/v1/erp/articles', { query: { q } }, req);
+  articles(q = '', page: { limit?: number; offset?: number } = {}, req?: Req) {
+    return this.call('get', '/api/v1/erp/articles', { query: { q, ...page } }, req);
   }
 
   article(objectId: number, req?: Req) {
@@ -1469,8 +1474,8 @@ class ApiClient {
   }
 
   /** Der Feed «Auftrag» – der jüngste zuerst, durchsucht auf dem Server (Nummer oder Titel). */
-  orders(q = '', req?: Req) {
-    return this.call('get', '/api/v1/erp/orders', { query: { q } }, req);
+  orders(q = '', page: { limit?: number; offset?: number } = {}, req?: Req) {
+    return this.call('get', '/api/v1/erp/orders', { query: { q, ...page } }, req);
   }
 
   order(objectId: number, req?: Req) {
@@ -1723,10 +1728,12 @@ class ApiClient {
     return this.upload('/api/v1/erp/companies/{object_id}/bank-file/preview', form, { object_id: objectId });
   }
 
-  /** **Die zugeordneten Zahlungen einer Bankdatei buchen** – dieselbe Datei; doppelt bucht nichts. */
-  bankFileBook(objectId: number, file: File) {
+  /** **Die zugeordneten Zahlungen einer Bankdatei buchen** – dieselbe Datei; doppelt bucht nichts.
+   *  `also` = die Zeilen «vielleicht schon erfasst», die trotzdem gebucht werden. */
+  bankFileBook(objectId: number, file: File, also: string[] = []) {
     const form = new FormData();
     form.append('file', file);
+    also.forEach((key) => form.append('also', key));
     return this.upload('/api/v1/erp/companies/{object_id}/bank-file', form, { object_id: objectId });
   }
 
@@ -1751,6 +1758,11 @@ class ApiClient {
     return this.call('post', '/api/v1/public/document/{token}/{nr}/refuse', { path: { token, nr }, body });
   }
 
+  /** **Vertrag widerrufen** (öffentlich, `/dokument`) – «Widerruf bestätigen»; die Antwort ist die Seite. */
+  withdrawDocument(token: string, nr: number, body: In<'post', '/api/v1/public/document/{token}/{nr}/withdraw'>) {
+    return this.call('post', '/api/v1/public/document/{token}/{nr}/withdraw', { path: { token, nr }, body });
+  }
+
   /** Bis wann die Bücher einer eigenen Gesellschaft abgeschlossen sind. */
   companyPeriod(objectId: number, req?: Req) {
     return this.call('get', '/api/v1/erp/companies/{object_id}/periods', { path: { object_id: objectId } }, req);
@@ -1763,8 +1775,8 @@ class ApiClient {
 
   // ─── Dokumente (`services/documents`) ───────────────────────────────────────
   /** Der Feed «Dokument» – seitenweise, durchsucht auf dem Server (wie jede Liste des Feeds). */
-  getDocuments(search = '', limit = 100, offset = 0) {
-    return this.call('get', '/api/v1/erp/documents', { query: { search, limit, offset } });
+  getDocuments(search = '', limit = 100, offset = 0, req?: Req) {
+    return this.call('get', '/api/v1/erp/documents', { query: { search, limit, offset } }, req);
   }
 
   getDocument(objectId: number, req?: Req) {

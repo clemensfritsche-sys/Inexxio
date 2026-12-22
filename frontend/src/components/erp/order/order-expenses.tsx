@@ -17,6 +17,7 @@ import { ErrorText, Quiet } from '@/components/erp/hints';
 import { ObjId } from '@/components/erp/obj-id';
 import { Amount, LedgerRow } from '@/components/erp/ui/ledger';
 import { DayField, Field } from '@/components/form/field';
+import { SearchSelect } from '@/components/erp/search-select';
 import { BillSheet, type BillPlace } from './bill-sheet';
 import { IMPORT_ART, ImportSheet, LandedTable } from './import-sheet';
 import { BackButton } from './order-offer';
@@ -256,7 +257,13 @@ function ReverseOut({ v, e, onDone }: { v: ExpenseVoucher; e: MoneyEvent; onDone
 
 /** **Zahlung an den Lieferanten** – Betrag (vorbelegt: was offen ist), in Fremdwährung was die Bank belastete. */
 function PayOutForm({ v, onDone }: { v: ExpenseVoucher; onDone: () => void }) {
-  const [amount, setAmount] = useState(v.pay_amount ?? '');
+  // Mehrere offene Rechnungen: welche bezahlt wird, wählt der Mensch – vorbelegt die zuerst fällige.
+  const bills = v.bills.filter((b) => b.kind === 'supplier_invoice' && Number(b.open) > 0)
+    .sort((a, b) => (a.due_on ?? '').localeCompare(b.due_on ?? '') || a.id - b.id);
+  const many = v.bills.filter((b) => Number(b.open) > 0).length > 1;
+  const [pays, setPays] = useState(many && bills.length ? String(bills[0].id) : '');
+  const [amount, setAmount] = useState(many && bills.length ? bills[0].open : v.pay_amount ?? '');
+  const choose = (id: string) => { setPays(id); setAmount(bills.find((b) => String(b.id) === id)?.open ?? v.pay_amount ?? ''); };
   const [when, setWhen] = useState(today());
   const [method, setMethod] = useState('bank');
   const [reference, setReference] = useState('');
@@ -268,12 +275,21 @@ function PayOutForm({ v, onDone }: { v: ExpenseVoucher; onDone: () => void }) {
   const save = async () => {
     setRefusal(null);
     const res = await run(() => api.payOut(v.voucher, { amount: amount.trim(), day: when || null, method, payer: null,
-      reference: reference.trim() || null, chf: foreign ? chf.trim() || null : null }), (e) => setRefusal(refusalOf(e)));
+      reference: reference.trim() || null, chf: foreign ? chf.trim() || null : null,
+      pays: pays ? Number(pays) : null }), (e) => setRefusal(refusalOf(e)));
     if (res) onDone();
   };
   const grid = { display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))' } as const;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {many && bills.length > 0 && (
+        <div>
+          <SearchSelect label="Für welche Rechnung?" value={pays} onChange={choose} emptyOption="Alle, die älteste zuerst"
+            options={bills.map((b) => ({ value: String(b.id),
+              label: joined([`Rechnung ${b.number}`, b.due_on ? `fällig ${day(b.due_on)}` : null, `offen ${formatAmount(b.open)}`]) }))} />
+          {at('pays') && <ErrorText msg={at('pays')!} />}
+        </div>
+      )}
       <div style={grid}>
         <Field name="amount" label="Betrag" value={amount} onChange={setAmount} decimals={2} currency={v.currency}
           required error={at('amount')} onEnter={() => void save()} info="Brutto, wie er hinausging – mit Skonto weniger." />
@@ -289,7 +305,7 @@ function PayOutForm({ v, onDone }: { v: ExpenseVoucher; onDone: () => void }) {
       </div>
       <Field name="reference" label="Referenz" value={reference} onChange={setReference} maxLength={80}
         placeholder="Referenz der Bank" error={at('reference')} onEnter={() => void save()} />
-      {refusal && !['amount', 'chf', 'day', 'method', 'reference'].includes(refusal.field ?? '') && <ErrorText msg={refusal.msg} />}
+      {refusal && !['amount', 'chf', 'day', 'method', 'reference', 'pays'].includes(refusal.field ?? '') && <ErrorText msg={refusal.msg} />}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy || !amount.trim()}
           onClick={() => void save()}><Banknote size={14} /> Zahlung buchen</button>

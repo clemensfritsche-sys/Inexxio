@@ -58,9 +58,11 @@ def view(db: Session, found: Template, viewer: UserProfile) -> TemplateOut:
 
 @router.get("/templates", response_model=list[TemplateOut])
 def list_templates(q: str = Query("", max_length=200, description="Nummer oder Name (Teil)."),
+                   limit: int = Query(200, ge=1, le=200, description="Höchstens so viele."),
+                   offset: int = Query(0, ge=0, description="Ab dem wievielten."),
                    db: Session = DB, viewer: UserProfile = Depends(require_employee)):
     """Die Vorlagen, die jüngste zuerst – mit ``q`` nur, was Nummer oder Name trifft."""
-    return [view(db, t, viewer) for t in templates.listing(db, q)]
+    return [view(db, t, viewer) for t in templates.listing(db, q, limit, offset)]
 
 
 @router.post("/templates", response_model=TemplateOut, status_code=201)

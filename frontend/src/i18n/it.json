@@ -334,5 +334,9 @@
   "Offerte ablehnen": "Rifiutare l’offerta",
   "Schade. Wenn Sie mögen, sagen Sie uns warum – freiwillig.": "Peccato. Se vuole, ci dica perché – è facoltativo.",
   "Grund": "Motivo",
-  "Ein Satz dazu (freiwillig)": "Una frase in merito (facoltativo)"
+  "Ein Satz dazu (freiwillig)": "Una frase in merito (facoltativo)",
+  "Vertrag widerrufen": "Recedere dal contratto qui",
+  "Der Widerruf von {name} ist eingegangen: {zeit}.": "Il recesso di {name} è pervenuto: {zeit}.",
+  "Die Bestätigung geht an {adresse}.": "La conferma viene inviata a {adresse}.",
+  "Widerruf bestätigen": "Conferma recesso"
 }

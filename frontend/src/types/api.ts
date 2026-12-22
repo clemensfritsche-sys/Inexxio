@@ -762,6 +762,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/records/{object_id}/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Contact Email
+         * @description Die E-Mail einer Person berichtigen, die sich noch nie angemeldet hat – nur der Admin.
+         */
+        post: operations["change_contact_email_api_v1_erp_records__object_id__email_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/attachments": {
         parameters: {
             query?: never;
@@ -1386,6 +1406,27 @@ export interface paths {
          *     der Zusage (``offers.reject_problem``). Bei uns wird daraus eine offene Nachricht.
          */
         post: operations["reject_api_v1_public_document__token___nr__refuse_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/document/{token}/{nr}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw
+         * @description **Vertrag widerrufen** («Widerruf bestätigen») – mit dem eigenen Namen, genau einmal; der Eingang wird sofort
+         *     per Mail bestätigt (``withdrawal.withdraw``). Gebremst nur je Link: ein Ansturm auf andere Links hält keine Frist auf.
+         */
+        post: operations["withdraw_api_v1_public_document__token___nr__withdraw_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4793,7 +4834,7 @@ export interface paths {
         put?: never;
         /**
          * Out Payment
-         * @description Eine Zahlung an einen Lieferanten erfassen (Betrag brutto, Valuta, Weg, Referenz) – verteilt nach den Sätzen seiner Rechnungen; nie online, nie vor der Lieferantenrechnung.
+         * @description Eine Zahlung an einen Lieferanten erfassen (Betrag brutto, Valuta, Weg, Referenz) – an eine bestimmte seiner Rechnungen oder der Reihe nach, verteilt nach ihren Sätzen; nie online, nie vor der Lieferantenrechnung.
          */
         post: operations["out_payment_api_v1_erp_money_vouchers__voucher_id__payments_post"];
         delete?: never;
@@ -5686,6 +5727,16 @@ export interface components {
              * @description Ab wann diese Fassung der AGB gilt.
              */
             agb_valid_from?: string | null;
+            /**
+             * Withdrawn At
+             * @description Wann die Kundschaft den Vertrag widerrief – leer: nie.
+             */
+            withdrawn_at?: string | null;
+            /**
+             * Withdrawn By
+             * @description Wer widerrief (Name).
+             */
+            withdrawn_by?: string | null;
         };
         /**
          * AddressIn
@@ -6485,13 +6536,13 @@ export interface components {
             creditor?: string | null;
             /**
              * State
-             * @description 'matched' (zugeordnet – wird gebucht) · 'known' (schon erfasst) · 'unmatched' (ohne Zuordnung, Grund in `reason`).
+             * @description 'matched' (zugeordnet – wird gebucht) · 'maybe' (zugeordnet, aber vielleicht schon von Hand erfasst – gebucht nur, wenn gewählt) · 'known' (schon erfasst) · 'unmatched' (ohne Zuordnung, Grund in `reason`).
              * @enum {string}
              */
-            state: "matched" | "known" | "unmatched";
+            state: "matched" | "maybe" | "known" | "unmatched";
             /**
              * Reason
-             * @description Warum ohne Zuordnung – ein Satz.
+             * @description Warum ohne Zuordnung bzw. warum vielleicht schon erfasst – ein Satz.
              */
             reason?: string | null;
             /** @description Die Lieferantenrechnung mit dieser Zahlungsreferenz, wenn es genau eine gibt. */
@@ -6591,13 +6642,13 @@ export interface components {
             debtor?: string | null;
             /**
              * State
-             * @description 'matched' (zugeordnet – wird gebucht) · 'known' (schon erfasst) · 'unmatched' (ohne Zuordnung, Grund in `reason`).
+             * @description 'matched' (zugeordnet – wird gebucht) · 'maybe' (zugeordnet, aber vielleicht schon von Hand erfasst – gebucht nur, wenn gewählt) · 'known' (schon erfasst) · 'unmatched' (ohne Zuordnung, Grund in `reason`).
              * @enum {string}
              */
-            state: "matched" | "known" | "unmatched";
+            state: "matched" | "maybe" | "known" | "unmatched";
             /**
              * Reason
-             * @description Warum ohne Zuordnung – ein Satz.
+             * @description Warum ohne Zuordnung bzw. warum vielleicht schon erfasst – ein Satz.
              */
             reason?: string | null;
             /** @description Die Rechnung der Referenz, wenn es sie bei dieser Gesellschaft gibt. */
@@ -6709,6 +6760,11 @@ export interface components {
              */
             hints?: string[];
             /**
+             * Party Hint
+             * @description Ein Hinweis zum Lieferanten: sein Sitz ist unbekannt (keine MWST-Nummer bzw. Anschrift) – keine Sperre.
+             */
+            party_hint?: string | null;
+            /**
              * Due On
              * Format: date
              */
@@ -6808,6 +6864,11 @@ export interface components {
              * @description Die Bankdatei: camt.054 (Gutschriftsanzeige) oder camt.053 (Kontoauszug) als XML, höchstens 5 MB.
              */
             file: string;
+            /**
+             * Also
+             * @description Die `key` der Zeilen «vielleicht schon erfasst» (`maybe`), die trotzdem gebucht werden; leer = keine davon.
+             */
+            also?: string[];
         };
         /** Body_bank_file_preview_api_v1_erp_companies__object_id__bank_file_preview_post */
         Body_bank_file_preview_api_v1_erp_companies__object_id__bank_file_preview_post: {
@@ -7484,6 +7545,13 @@ export interface components {
              * @default []
              */
             people: components["schemas"]["CompanyPerson"][];
+            /**
+             * Legal Updates
+             * @default {}
+             */
+            legal_updates: {
+                [key: string]: string;
+            };
         };
         /**
          * CompanySettingsUpdate
@@ -7692,6 +7760,17 @@ export interface components {
             at: string;
             /** Wording */
             wording?: string | null;
+        };
+        /**
+         * ContactEmailIn
+         * @description Die neue E-Mail einer Person ohne Anmeldekonto.
+         */
+        ContactEmailIn: {
+            /**
+             * Email
+             * @description Die neue E-Mail-Adresse («name@firma.ch») – frei, bei keiner anderen Person.
+             */
+            email: string;
         };
         /**
          * ContractIn
@@ -12175,11 +12254,10 @@ export interface components {
              */
             rent_to?: string | null;
             /**
-             * Closed
-             * @description Abgeschlossen oder storniert (in der Liste immer false).
-             * @default false
+             * State
+             * @description Der Zustand: 'rechnung_offen' = Fertig, Rechnung offen, 'zahlung_offen' = Fertig, Zahlung offen, 'abgeschlossen' = Abgeschlossen, 'storniert' = Storniert; leer = er läuft noch.
              */
-            closed: boolean;
+            state?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -12731,6 +12809,47 @@ export interface components {
              * @description Nur in Fremdwährung (EUR): der Betrag, den die Bank in CHF gutschrieb bzw. belastete («838.12») – Pflicht bei einer Überweisung, bei bar und Karte am Terminal, wenn bekannt (sonst gilt der Monatskurs); daraus der Kurs der Zahlung (CHF ÷ Betrag, Quelle «Bank» bzw. «Karte») – eine Vorauszahlung mit Schweizer MWST rechnet immer mit dem Monatskurs der ESTV, der Betrag bleibt festgehalten. In CHF leer.
              */
             chf?: string | null;
+        };
+        /**
+         * PaymentOutIn
+         * @description **Eine Zahlung an einen Lieferanten erfassen** – auf Wunsch an eine bestimmte Lieferantenrechnung.
+         */
+        PaymentOutIn: {
+            /**
+             * Amount
+             * @description Der Betrag BRUTTO in der Währung des Auftrags (`currency`), grösser als 0, zwei Nachkommastellen («1037.76», «1'000.00»); vorbelegt ist, was offen ist.
+             */
+            amount: string;
+            /**
+             * Day
+             * @description Valuta – der Tag, an dem das Geld einging, nicht in der Zukunft; leer = heute. Ist seine Periode abgeschlossen, gilt die nächste offene.
+             */
+            day?: string | null;
+            /**
+             * Method
+             * @description Der Weg: 'bank' (Überweisung), 'cash' (Bar), 'card' (Karte am Terminal). Online mit Karte bucht nur der Zahlungsdienst selbst – von Hand abgewiesen.
+             */
+            method: string;
+            /**
+             * Payer
+             * @description Die Objektnummer, wer bezahlt hat – eine Person oder eine Firma; leer = die Partei des Auftrags.
+             */
+            payer?: number | null;
+            /**
+             * Reference
+             * @description Die Referenz der Bank bzw. der Gutschrift (höchstens 80 Zeichen), eindeutig je Gesellschaft; leer = keine.
+             */
+            reference?: string | null;
+            /**
+             * Chf
+             * @description Nur in Fremdwährung (EUR): der Betrag, den die Bank in CHF gutschrieb bzw. belastete («838.12») – Pflicht bei einer Überweisung, bei bar und Karte am Terminal, wenn bekannt (sonst gilt der Monatskurs); daraus der Kurs der Zahlung (CHF ÷ Betrag, Quelle «Bank» bzw. «Karte») – eine Vorauszahlung mit Schweizer MWST rechnet immer mit dem Monatskurs der ESTV, der Betrag bleibt festgehalten. In CHF leer.
+             */
+            chf?: string | null;
+            /**
+             * Pays
+             * @description Die Lieferantenrechnung, die sie bezahlt – ihr `id` aus den `bills` dieses Lieferanten; leer = der Reihe nach, die älteste zuerst.
+             */
+            pays?: number | null;
         };
         /**
          * PeriodIn
@@ -13526,6 +13645,16 @@ export interface components {
              */
             rejected_at?: string | null;
             /**
+             * Staff
+             * @description Angemeldetes Personal handelt hier nicht für die Kundschaft: der Satz statt der Knöpfe; sonst leer.
+             */
+            staff?: string | null;
+            /**
+             * Order
+             * @description Der Auftrag, an dem das Personal es einträgt – nur mit 'staff'.
+             */
+            order?: number | null;
+            /**
              * May Reject
              * @description «Offerte ablehnen» geht (offen, abgelaufen oder verändert).
              * @default false
@@ -13541,6 +13670,8 @@ export interface components {
              * @description Das Telefon der Gesellschaft – für «rufen Sie uns an».
              */
             phone?: string | null;
+            /** @description «Vertrag widerrufen» bzw. der Widerruf – leer, wo es dieses Recht nicht (mehr) gibt. */
+            withdrawal?: components["schemas"]["PublicWithdrawal"] | null;
             /**
              * Why
              * @description Warum sie sich nicht annehmen lässt (deutsch, der Satz des ERP); leer = annehmbar.
@@ -13571,6 +13702,39 @@ export interface components {
             signed_at?: string | null;
             /** Declined At */
             declined_at?: string | null;
+        };
+        /**
+         * PublicWithdrawal
+         * @description Der Widerruf eines online geschlossenen Vertrags (Richtlinie 2011/83/EU Art. 11a).
+         */
+        PublicWithdrawal: {
+            /**
+             * May
+             * @description «Vertrag widerrufen» geht – die Frist läuft.
+             */
+            may: boolean;
+            /**
+             * At
+             * @description Wann der Widerruf einging – leer: keiner.
+             */
+            at?: string | null;
+            /**
+             * By
+             * @description Wer widerrief (Name).
+             */
+            by?: string | null;
+            /**
+             * Statement
+             * @description Die Erklärung im Wortlaut, je Sprache der Seite (de, fr, en, it).
+             */
+            statement: {
+                [key: string]: string;
+            };
+            /**
+             * Mail To
+             * @description Wohin die Bestätigung geht, verdeckt («a…@example.com»); leer: keine Adresse.
+             */
+            mail_to: string;
         };
         /**
          * QstCanton
@@ -15180,10 +15344,10 @@ export interface components {
              */
             total: number;
             /**
-             * Closed
-             * @description Abgeschlossen (oder storniert).
+             * State
+             * @description Der Zustand: 'rechnung_offen' = Fertig, Rechnung offen, 'zahlung_offen' = Fertig, Zahlung offen, 'abgeschlossen' = Abgeschlossen, 'storniert' = Storniert; leer = er läuft noch.
              */
-            closed: boolean;
+            state?: string | null;
             /**
              * Due
              * @description Fertig bis.
@@ -15908,10 +16072,6 @@ export interface components {
             missing_fields: components["schemas"]["MissingField"][];
             /** Language */
             language: string;
-            /** Notification Email */
-            notification_email: boolean;
-            /** Notification Inapp */
-            notification_inapp: boolean;
             /** Last Login At */
             last_login_at: string | null;
             /**
@@ -15924,6 +16084,11 @@ export interface components {
              * @default false
              */
             may_access: boolean;
+            /**
+             * May Email
+             * @default false
+             */
+            may_email: boolean;
         };
         /**
          * UserProfileUpdate
@@ -16243,6 +16408,22 @@ export interface components {
              * @description Warum der Prüfpunkt doch bleibt (höchstens 2000 Zeichen).
              */
             reason: string;
+        };
+        /**
+         * WithdrawLinkIn
+         * @description **Einen online geschlossenen Vertrag widerrufen** – «Widerruf bestätigen».
+         */
+        WithdrawLinkIn: {
+            /**
+             * Name
+             * @description Ihr Name (Pflicht, 1–200 Zeichen).
+             */
+            name: string;
+            /**
+             * Lang
+             * @description Die Sprache der Seite – die der Erklärung und der Bestätigung; leer = Deutsch.
+             */
+            lang?: ("de" | "fr" | "en" | "it") | null;
         };
         /**
          * WriteOffIn
@@ -17852,6 +18033,39 @@ export interface operations {
             };
         };
     };
+    change_contact_email_api_v1_erp_records__object_id__email_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContactEmailIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     upload_attachment_api_v1_erp_attachments_post: {
         parameters: {
             query?: never;
@@ -18848,6 +19062,42 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RejectLinkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicMail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdraw_api_v1_public_document__token___nr__withdraw_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+                nr: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithdrawLinkIn"];
             };
         };
         responses: {
@@ -21481,6 +21731,10 @@ export interface operations {
             query?: {
                 /** @description Nummer oder Name (Teil). */
                 q?: string;
+                /** @description Höchstens so viele. */
+                limit?: number;
+                /** @description Ab dem wievielten. */
+                offset?: number;
             };
             header?: never;
             path?: never;
@@ -24293,6 +24547,10 @@ export interface operations {
             query?: {
                 /** @description Nummer oder Titel (Teil). */
                 q?: string;
+                /** @description Höchstens so viele. */
+                limit?: number;
+                /** @description Ab dem wievielten. */
+                offset?: number;
             };
             header?: never;
             path?: never;
@@ -24704,7 +24962,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PaymentIn"];
+                "application/json": components["schemas"]["PaymentOutIn"];
             };
         };
         responses: {

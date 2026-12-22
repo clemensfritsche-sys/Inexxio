@@ -245,7 +245,7 @@ def test_the_order_answer_names_its_parts(db, staff):  # noqa: F811
     b, _ = _order(db, staff, [], count=2)
     orders.update(db, b, {"belongs_to": a.object_id})
     [part] = view(db, a).parts
-    assert (part.object_id, part.done, part.total, part.closed) == (b.object_id, 0, 2, False)
+    assert (part.object_id, part.done, part.total, part.state) == (b.object_id, 0, 2, None)
 
 
 # ── Ausbau (W15) ────────────────────────────────────────────────────────────────────────────────────

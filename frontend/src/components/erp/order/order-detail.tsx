@@ -7,7 +7,7 @@ import { qk } from '@/lib/queries';
 import { orderName } from '@/lib/record-name';
 import { useAutosaveValue } from '@/lib/use-autosave';
 import { day, dayInText, NOTHING } from '@/lib/when';
-import { TONE } from '@/lib/status-tone';
+import { orderStatus } from '@/lib/record-status';
 import { TEMPLATE_WORDS } from '@/lib/vocab';
 import { jumpToPart } from '@/lib/jump';
 import { orderSections, type OrderSection } from '@/lib/order-sections';
@@ -111,7 +111,7 @@ function OrderPage({ order, isAdmin, todo, onBack }: { order: Order; isAdmin: bo
     <div className="flex-1 flex flex-col min-h-0">
       <DetailHeader type="order" title={orderName({ title: form.title, party: order.party })}
         placeholder="Ohne Titel" objectId={id} todo={todo} onBack={onBack}
-        status={order.closed ? { label: 'Abgeschlossen', ...TONE.closed } : undefined}
+        status={orderStatus(order) ?? undefined}
         actions={<Doors order={order} />}
         right={<>
           <SaveStatusIndicator status={status} errorMsg={errorMsg} />

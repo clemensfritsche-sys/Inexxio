@@ -1941,6 +1941,57 @@
         }
       }
     },
+    "/api/v1/erp/records/{object_id}/email": {
+      "post": {
+        "tags": [
+          "erp"
+        ],
+        "summary": "Change Contact Email",
+        "description": "Die E-Mail einer Person berichtigen, die sich noch nie angemeldet hat – nur der Admin.",
+        "operationId": "change_contact_email_api_v1_erp_records__object_id__email_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactEmailIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/attachments": {
       "post": {
         "tags": [
@@ -3609,6 +3660,73 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/RejectLinkIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicMail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/document/{token}/{nr}/withdraw": {
+      "post": {
+        "tags": [
+          "public"
+        ],
+        "summary": "Withdraw",
+        "description": "**Vertrag widerrufen** («Widerruf bestätigen») – mit dem eigenen Namen, genau einmal; der Eingang wird sofort\nper Mail bestätigt (``withdrawal.withdraw``). Gebremst nur je Link: ein Ansturm auf andere Links hält keine Frist auf.",
+        "operationId": "withdraw_api_v1_public_document__token___nr__withdraw_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Token"
+            }
+          },
+          {
+            "name": "nr",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Nr"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WithdrawLinkIn"
               }
             }
           }
@@ -8025,6 +8143,33 @@
               "title": "Q"
             },
             "description": "Nummer oder Name (Teil)."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "description": "Höchstens so viele.",
+              "default": 200,
+              "title": "Limit"
+            },
+            "description": "Höchstens so viele."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Ab dem wievielten.",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Ab dem wievielten."
           }
         ],
         "responses": {
@@ -12913,6 +13058,33 @@
               "title": "Q"
             },
             "description": "Nummer oder Titel (Teil)."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "description": "Höchstens so viele.",
+              "default": 200,
+              "title": "Limit"
+            },
+            "description": "Höchstens so viele."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Ab dem wievielten.",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Ab dem wievielten."
           }
         ],
         "responses": {
@@ -13560,7 +13732,7 @@
           "money"
         ],
         "summary": "Out Payment",
-        "description": "Eine Zahlung an einen Lieferanten erfassen (Betrag brutto, Valuta, Weg, Referenz) – verteilt nach den Sätzen seiner Rechnungen; nie online, nie vor der Lieferantenrechnung.",
+        "description": "Eine Zahlung an einen Lieferanten erfassen (Betrag brutto, Valuta, Weg, Referenz) – an eine bestimmte seiner Rechnungen oder der Reihe nach, verteilt nach ihren Sätzen; nie online, nie vor der Lieferantenrechnung.",
         "operationId": "out_payment_api_v1_erp_money_vouchers__voucher_id__payments_post",
         "security": [
           {
@@ -13583,7 +13755,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PaymentIn"
+                "$ref": "#/components/schemas/PaymentOutIn"
               }
             }
           }
@@ -16192,6 +16364,31 @@
             ],
             "title": "Agb Valid From",
             "description": "Ab wann diese Fassung der AGB gilt."
+          },
+          "withdrawn_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withdrawn At",
+            "description": "Wann die Kundschaft den Vertrag widerrief – leer: nie."
+          },
+          "withdrawn_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withdrawn By",
+            "description": "Wer widerrief (Name)."
           }
         },
         "type": "object",
@@ -17940,11 +18137,12 @@
             "type": "string",
             "enum": [
               "matched",
+              "maybe",
               "known",
               "unmatched"
             ],
             "title": "State",
-            "description": "'matched' (zugeordnet – wird gebucht) · 'known' (schon erfasst) · 'unmatched' (ohne Zuordnung, Grund in `reason`)."
+            "description": "'matched' (zugeordnet – wird gebucht) · 'maybe' (zugeordnet, aber vielleicht schon von Hand erfasst – gebucht nur, wenn gewählt) · 'known' (schon erfasst) · 'unmatched' (ohne Zuordnung, Grund in `reason`)."
           },
           "reason": {
             "anyOf": [
@@ -17956,7 +18154,7 @@
               }
             ],
             "title": "Reason",
-            "description": "Warum ohne Zuordnung – ein Satz."
+            "description": "Warum ohne Zuordnung bzw. warum vielleicht schon erfasst – ein Satz."
           },
           "bill": {
             "anyOf": [
@@ -18117,11 +18315,12 @@
             "type": "string",
             "enum": [
               "matched",
+              "maybe",
               "known",
               "unmatched"
             ],
             "title": "State",
-            "description": "'matched' (zugeordnet – wird gebucht) · 'known' (schon erfasst) · 'unmatched' (ohne Zuordnung, Grund in `reason`)."
+            "description": "'matched' (zugeordnet – wird gebucht) · 'maybe' (zugeordnet, aber vielleicht schon von Hand erfasst – gebucht nur, wenn gewählt) · 'known' (schon erfasst) · 'unmatched' (ohne Zuordnung, Grund in `reason`)."
           },
           "reason": {
             "anyOf": [
@@ -18133,7 +18332,7 @@
               }
             ],
             "title": "Reason",
-            "description": "Warum ohne Zuordnung – ein Satz."
+            "description": "Warum ohne Zuordnung bzw. warum vielleicht schon erfasst – ein Satz."
           },
           "invoice": {
             "anyOf": [
@@ -18378,6 +18577,18 @@
             "type": "array",
             "title": "Hints",
             "description": "Hinweise: gedruckte MWST weicht ab, Total weicht vom gelesenen Gesamtbetrag ab."
+          },
+          "party_hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Party Hint",
+            "description": "Ein Hinweis zum Lieferanten: sein Sitz ist unbekannt (keine MWST-Nummer bzw. Anschrift) – keine Sperre."
           },
           "due_on": {
             "type": "string",
@@ -18690,6 +18901,14 @@
             "contentMediaType": "application/octet-stream",
             "title": "File",
             "description": "Die Bankdatei: camt.054 (Gutschriftsanzeige) oder camt.053 (Kontoauszug) als XML, höchstens 5 MB."
+          },
+          "also": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Also",
+            "description": "Die `key` der Zeilen «vielleicht schon erfasst» (`maybe`), die trotzdem gebucht werden; leer = keine davon."
           }
         },
         "type": "object",
@@ -19986,6 +20205,15 @@
             "type": "array",
             "title": "People",
             "default": []
+          },
+          "legal_updates": {
+            "additionalProperties": {
+              "type": "string",
+              "format": "date"
+            },
+            "type": "object",
+            "title": "Legal Updates",
+            "default": {}
           }
         },
         "type": "object",
@@ -20459,6 +20687,22 @@
         ],
         "title": "ConsentRow",
         "description": "Eine An- oder Abmeldung – der Nachweis."
+      },
+      "ContactEmailIn": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 160,
+            "title": "Email",
+            "description": "Die neue E-Mail-Adresse («name@firma.ch») – frei, bei keiner anderen Person."
+          }
+        },
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "ContactEmailIn",
+        "description": "Die neue E-Mail einer Person ohne Anmeldekonto."
       },
       "ContractIn": {
         "properties": {
@@ -29841,11 +30085,17 @@
             "title": "Rent To",
             "description": "Nur bei einer Miete: das Ende dieses Zeitraums. Zusammen mit `loop` ist es ein Mietmonat – er hat keine Schritte und keine Stücke, nur die Rechnung."
           },
-          "closed": {
-            "type": "boolean",
-            "title": "Closed",
-            "description": "Abgeschlossen oder storniert (in der Liste immer false).",
-            "default": false
+          "state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State",
+            "description": "Der Zustand: 'rechnung_offen' = Fertig, Rechnung offen, 'zahlung_offen' = Fertig, Zahlung offen, 'abgeschlossen' = Abgeschlossen, 'storniert' = Storniert; leer = er läuft noch."
           },
           "created_at": {
             "type": "string",
@@ -30995,6 +31245,92 @@
         ],
         "title": "PaymentIn",
         "description": "**Eine Zahlung erfassen** – Geld kam zum Beleg des Auftrags herein (E3)."
+      },
+      "PaymentOutIn": {
+        "properties": {
+          "amount": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Amount",
+            "description": "Der Betrag BRUTTO in der Währung des Auftrags (`currency`), grösser als 0, zwei Nachkommastellen («1037.76», «1'000.00»); vorbelegt ist, was offen ist."
+          },
+          "day": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day",
+            "description": "Valuta – der Tag, an dem das Geld einging, nicht in der Zukunft; leer = heute. Ist seine Periode abgeschlossen, gilt die nächste offene."
+          },
+          "method": {
+            "type": "string",
+            "maxLength": 10,
+            "title": "Method",
+            "description": "Der Weg: 'bank' (Überweisung), 'cash' (Bar), 'card' (Karte am Terminal). Online mit Karte bucht nur der Zahlungsdienst selbst – von Hand abgewiesen."
+          },
+          "payer": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payer",
+            "description": "Die Objektnummer, wer bezahlt hat – eine Person oder eine Firma; leer = die Partei des Auftrags."
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference",
+            "description": "Die Referenz der Bank bzw. der Gutschrift (höchstens 80 Zeichen), eindeutig je Gesellschaft; leer = keine."
+          },
+          "chf": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chf",
+            "description": "Nur in Fremdwährung (EUR): der Betrag, den die Bank in CHF gutschrieb bzw. belastete («838.12») – Pflicht bei einer Überweisung, bei bar und Karte am Terminal, wenn bekannt (sonst gilt der Monatskurs); daraus der Kurs der Zahlung (CHF ÷ Betrag, Quelle «Bank» bzw. «Karte») – eine Vorauszahlung mit Schweizer MWST rechnet immer mit dem Monatskurs der ESTV, der Betrag bleibt festgehalten. In CHF leer."
+          },
+          "pays": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pays",
+            "description": "Die Lieferantenrechnung, die sie bezahlt – ihr `id` aus den `bills` dieses Lieferanten; leer = der Reihe nach, die älteste zuerst."
+          }
+        },
+        "type": "object",
+        "required": [
+          "amount",
+          "method"
+        ],
+        "title": "PaymentOutIn",
+        "description": "**Eine Zahlung an einen Lieferanten erfassen** – auf Wunsch an eine bestimmte Lieferantenrechnung."
       },
       "PeriodIn": {
         "properties": {
@@ -32635,6 +32971,30 @@
             "title": "Rejected At",
             "description": "Abgelehnt am – nur bei 'rejected'."
           },
+          "staff": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Staff",
+            "description": "Angemeldetes Personal handelt hier nicht für die Kundschaft: der Satz statt der Knöpfe; sonst leer."
+          },
+          "order": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order",
+            "description": "Der Auftrag, an dem das Personal es einträgt – nur mit 'staff'."
+          },
           "may_reject": {
             "type": "boolean",
             "title": "May Reject",
@@ -32660,6 +33020,17 @@
             ],
             "title": "Phone",
             "description": "Das Telefon der Gesellschaft – für «rufen Sie uns an»."
+          },
+          "withdrawal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicWithdrawal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "«Vertrag widerrufen» bzw. der Widerruf – leer, wo es dieses Recht nicht (mehr) gibt."
           },
           "why": {
             "anyOf": [
@@ -32742,6 +33113,61 @@
           "name"
         ],
         "title": "PublicSigner"
+      },
+      "PublicWithdrawal": {
+        "properties": {
+          "may": {
+            "type": "boolean",
+            "title": "May",
+            "description": "«Vertrag widerrufen» geht – die Frist läuft."
+          },
+          "at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At",
+            "description": "Wann der Widerruf einging – leer: keiner."
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By",
+            "description": "Wer widerrief (Name)."
+          },
+          "statement": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Statement",
+            "description": "Die Erklärung im Wortlaut, je Sprache der Seite (de, fr, en, it)."
+          },
+          "mail_to": {
+            "type": "string",
+            "title": "Mail To",
+            "description": "Wohin die Bestätigung geht, verdeckt («a…@example.com»); leer: keine Adresse."
+          }
+        },
+        "type": "object",
+        "required": [
+          "may",
+          "statement",
+          "mail_to"
+        ],
+        "title": "PublicWithdrawal",
+        "description": "Der Widerruf eines online geschlossenen Vertrags (Richtlinie 2011/83/EU Art. 11a)."
       },
       "QstCanton": {
         "properties": {
@@ -36645,10 +37071,17 @@
             "title": "Total",
             "description": "Alle Schritte (über alle Stücke); 0 = ohne Schritte."
           },
-          "closed": {
-            "type": "boolean",
-            "title": "Closed",
-            "description": "Abgeschlossen (oder storniert)."
+          "state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State",
+            "description": "Der Zustand: 'rechnung_offen' = Fertig, Rechnung offen, 'zahlung_offen' = Fertig, Zahlung offen, 'abgeschlossen' = Abgeschlossen, 'storniert' = Storniert; leer = er läuft noch."
           },
           "due": {
             "anyOf": [
@@ -36668,8 +37101,7 @@
         "required": [
           "object_id",
           "done",
-          "total",
-          "closed"
+          "total"
         ],
         "title": "SubOrderOut",
         "description": "Ein Auftrag, der zu diesem gehört – wie weit er ist."
@@ -38172,14 +38604,6 @@
             "type": "string",
             "title": "Language"
           },
-          "notification_email": {
-            "type": "boolean",
-            "title": "Notification Email"
-          },
-          "notification_inapp": {
-            "type": "boolean",
-            "title": "Notification Inapp"
-          },
           "last_login_at": {
             "anyOf": [
               {
@@ -38201,6 +38625,11 @@
             "type": "boolean",
             "title": "May Access",
             "default": false
+          },
+          "may_email": {
+            "type": "boolean",
+            "title": "May Email",
+            "default": false
           }
         },
         "type": "object",
@@ -38219,8 +38648,6 @@
           "date_of_birth",
           "company_object_id",
           "language",
-          "notification_email",
-          "notification_inapp",
           "last_login_at"
         ],
         "title": "UserProfileResponse"
@@ -38826,6 +39253,41 @@
         ],
         "title": "WithdrawIn",
         "description": "Ein verlangtes Weglassen zurückziehen (wer es verlangte) bzw. ablehnen (die zweite Person)."
+      },
+      "WithdrawLinkIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Ihr Name (Pflicht, 1–200 Zeichen)."
+          },
+          "lang": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "de",
+                  "fr",
+                  "en",
+                  "it"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lang",
+            "description": "Die Sprache der Seite – die der Erklärung und der Bestätigung; leer = Deutsch."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "WithdrawLinkIn",
+        "description": "**Einen online geschlossenen Vertrag widerrufen** – «Widerruf bestätigen»."
       },
       "WriteOffIn": {
         "properties": {

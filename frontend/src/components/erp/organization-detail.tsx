@@ -375,7 +375,7 @@ export function OrganizationDetail({ record, isAdmin, onBack, todo }: {
           </Card>
           {record.object_id != null && (
             <TodoAt part="dokumente" objectId={record.object_id}>
-              <LegalTexts company={record.object_id} isAdmin={isAdmin} />
+              <LegalTexts company={record.object_id} isAdmin={isAdmin} updates={record.legal_updates ?? {}} />
             </TodoAt>
           )}
           </>)}

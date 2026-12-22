@@ -1,10 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Ban, Check, Clock, CreditCard, Handshake, LogIn, X } from 'lucide-react';
+import { Ban, Check, Clock, CreditCard, Handshake, LogIn, Undo2, X } from 'lucide-react';
 import type { PublicDocument as View, PublicMail as Mail } from '@/types';
 import { api, ApiError, assetUrl } from '@/lib/api';
-import { day } from '@/lib/when';
+import { day, whenTitle } from '@/lib/when';
 import meta from '@/lib/site-meta.json';
 import { SignaturePad, pngDataUrl } from '@/components/erp/signature-pad';
 import { onAuthChange } from '@/lib/firebase';
@@ -294,11 +294,14 @@ function AcceptOffer({ token, view, name, onMail }: {
   const sum = `${o.currency} ${formatAmount(o.gross)}`;
   if (o.state === 'accepted') {
     return (
-      <p className={css.noteText} role="status" style={{ textAlign: 'center', margin: '32px auto 0', display: 'flex',
-        alignItems: 'center', justifyContent: 'center', gap: 8, color: 'var(--success)' }}>
-        <Check size={18} strokeWidth={2.25} />
-        {t('Angenommen von {name} am {tag}', { name: o.accepted_by ?? '', tag: day(o.accepted_at) })}
-      </p>
+      <>
+        <p className={css.noteText} role="status" style={{ textAlign: 'center', margin: '32px auto 0', display: 'flex',
+          alignItems: 'center', justifyContent: 'center', gap: 8, color: 'var(--success)' }}>
+          <Check size={18} strokeWidth={2.25} />
+          {t('Angenommen von {name} am {tag}', { name: o.accepted_by ?? '', tag: day(o.accepted_at) })}
+        </p>
+        <Withdraw token={token} view={view} onMail={onMail} />
+      </>
     );
   }
   if (o.state === 'rejected') {
@@ -325,6 +328,15 @@ function AcceptOffer({ token, view, name, onMail }: {
       </>
     );
   }
+  if (o.staff) {
+    // Der Satz kommt vom Server und ist deutsch – ihn liest nur, wer im ERP arbeitet.
+    return (
+      <div className={css.note}>
+        <p className={css.noteText}>{o.staff}</p>
+        <p className={css.noteText}><a href={`/erp?open=${o.order}`} className={css.link}>Auftrag öffnen</a></p>
+      </div>
+    );
+  }
   const accept = () => run(async () => { onMail(await api.acceptDocument(token, view.object_id, who.trim())); });
   return (
     <div style={{ maxWidth: 460, margin: '40px auto 0', display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -339,6 +351,62 @@ function AcceptOffer({ token, view, name, onMail }: {
       </button>
       {error && <p className={css.err} role="alert">{error}</p>}
       {o.may_reject && <RejectOffer token={token} view={view} name={who || name} onMail={onMail} />}
+    </div>
+  );
+}
+
+/**
+ * ►► **«Vertrag widerrufen»** (Richtlinie 2011/83/EU Art. 11a) – solange der Server es sagt (`withdrawal.may`), gut
+ * sichtbar unter der Zusage: Name, die Erklärung im Wortlaut, wohin die Bestätigung geht, dann «Widerruf bestätigen».
+ * Danach, wann er einging. Es gibt keinen Grund anzugeben und nichts, was davon abhält. ◄◄
+ */
+function Withdraw({ token, view, onMail }: { token: string; view: View; onMail: (m: Mail) => void }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const w = view.offer?.withdrawal;
+  const [who, setWho] = useState(view.offer?.accepted_by ?? '');
+  const { busy, error, run } = useAction();
+  if (!w) return null;
+  if (w.at) {
+    return (
+      <div className={css.note} role="status">
+        <p className={css.noteText}>
+          {t('Der Widerruf von {name} ist eingegangen: {zeit}.', { name: w.by ?? '', zeit: whenTitle(w.at) ?? '' })}
+          {w.mail_to && <>{' '}{t('Die Bestätigung geht an {adresse}.', { adresse: w.mail_to })}</>}
+        </p>
+      </div>
+    );
+  }
+  if (!open) {
+    return (
+      <div className={css.acts}>
+        <button type="button" className={`${css.btn} ${css.neutral}`} onClick={() => setOpen(true)}>
+          <Undo2 size={18} strokeWidth={2.25} />{t('Vertrag widerrufen')}
+        </button>
+      </div>
+    );
+  }
+  const lang = currentLang();
+  const send = () => run(async () => {
+    onMail(await api.withdrawDocument(token, view.object_id, { name: who.trim(), lang }));
+  });
+  return (
+    <div style={{ maxWidth: 460, margin: '32px auto 0', display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <p className={css.noteText} style={{ textAlign: 'center' }}>«{w.statement[lang] ?? w.statement.de}»</p>
+      <Field name="withdraw_name" label={t('Ihr Name')} value={who} onChange={setWho} maxLength={200} required
+        autoComplete="name" />
+      {w.mail_to && (
+        <p className={css.noteText} style={{ textAlign: 'center' }}>
+          {t('Die Bestätigung geht an {adresse}.', { adresse: w.mail_to })}
+        </p>
+      )}
+      <button type="button" className={`${css.btn} ${css.main}`} disabled={busy || !who.trim()} onClick={() => void send()}>
+        <Undo2 size={18} strokeWidth={2.25} />{t('Widerruf bestätigen')}
+      </button>
+      <button type="button" className={`${css.btn} ${css.quiet}`} disabled={busy} onClick={() => setOpen(false)}>
+        {t('Abbrechen')}
+      </button>
+      {error && <p className={css.err} role="alert">{error}</p>}
     </div>
   );
 }

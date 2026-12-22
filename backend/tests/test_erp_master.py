@@ -168,8 +168,36 @@ def test_a_refresh_keeps_a_connection_open_and_says_when_it_was_used(db, make_pe
     assert again["id"] == first["id"] and again["used"] >= first["used"]
 
 
+def test_the_admin_corrects_the_email_of_a_person_who_never_logged_in(db, make_person, as_who):
+    """►► Ein Kontakt mit vertippter Adresse: der Admin berichtigt sie, die erste Anmeldung findet den Datensatz. ◄◄
+    Bug-Form: nur die Adresse geändert, die Kennung ``mail:<alt>`` blieb. Gegenproben: ein Mitarbeiter nicht, eine
+    vergebene oder unlesbare Adresse nicht, mit Anmeldekonto nie."""
+    from app.core.auth import _resolve_user
+    from app.services import newsletter, people
+    admin, colleague, member = make_person("admin"), make_person("employee"), make_person("user")
+    member.firebase_uid = f"fb-{member.id}"
+    contact = people.ensure(db, "vertipt@kundin.example", "Géraldine Muster", None)
+    newsletter.set_state(db, contact.object_id, True, "invitation")
+    path = f"/api/v1/erp/records/{contact.object_id}"
+    assert as_who(colleague).post(f"{path}/email", json={"email": "neu@kundin.example"}).status_code == 403
+    assert as_who(colleague).get(path).json()["may_email"] is False
+    boss = as_who(admin)
+    assert boss.get(path).json()["may_email"] is True
+    for wrong in (member.email, "keine", contact.email):
+        res = boss.post(f"{path}/email", json={"email": wrong})
+        assert res.status_code == 400 and res.json()["field"] == "email", res.text
+    assert boss.post(f"{path}/email", json={"email": " Vertippt@Kundin.example "}).status_code == 204
+    assert (contact.email, contact.firebase_uid) == ("vertippt@kundin.example", "mail:vertippt@kundin.example")
+    assert not newsletter.subscribed(db, [contact.object_id])                    # die neue Adresse hat nie bestätigt
+    found = _resolve_user(db, "fb-neu", "vertippt@kundin.example", {"email_verified": True})
+    assert found.id == contact.id
+    assert boss.get(path).json()["may_email"] is False
+    res = boss.post(f"{path}/email", json={"email": "andere@kundin.example"})
+    assert res.status_code == 409 and "selbst" in res.json()["detail"]
+
+
 def test_the_access_of_a_person_is_no_handgriff():
     """Passkeys entfernen und Claude trennen bereitet keine KI vor (``handgriff._routes``)."""
     from app.services import handgriff
     assert not [o for o in (*handgriff.operations(), *handgriff.reads())
-                if "/passkeys" in o.path or o.path.endswith(("/mcp", "/revoke"))]
+                if "/passkeys" in o.path or o.path.endswith(("/mcp", "/revoke", "{object_id}/email"))]

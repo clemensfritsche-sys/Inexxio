@@ -11,13 +11,13 @@ Papier mit derselben Nummer ein zweites Mal gebucht werden können – bisher hi
 Bestehende Zeilen bekommen 1; an den Buchungen ändert sich nichts.
 
 Revision ID: 246
-Revises: 243
+Revises: 244
 """
 
 from alembic import op
 
 revision = "246"
-down_revision = "243"
+down_revision = "244"
 branch_labels = None
 depends_on = None
 

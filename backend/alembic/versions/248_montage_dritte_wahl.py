@@ -7,13 +7,13 @@
   nachträglich etwas umdeutet.
 
 Revision ID: 248
-Revises: 246
+Revises: 247
 """
 
 from alembic import op
 
 revision = "248"
-down_revision = "246"
+down_revision = "247"
 branch_labels = None
 depends_on = None
 

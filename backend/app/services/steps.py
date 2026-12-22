@@ -45,8 +45,12 @@ def effective(db: Session, order: Order, devs: Optional[list[OrderDeviation]] = 
     """►► **Die Fassung, nach der der Auftrag läuft** (R24) – die beim Anlegen, ausser eine neuere wurde übernommen
     (Abweichung ``adopt``, die jüngste gilt). ◄◄"""
     rows = devs if devs is not None else _devs(db, [order.id])[order.id]
-    adopted = [d.version_id for d in rows if d.kind == "adopt"]
-    return db.get(Version, adopted[-1] if adopted else order.version_id)
+    return db.get(Version, _version_id(order, rows))
+
+
+def _version_id(order: Order, devs: list[OrderDeviation]) -> int:
+    adopted = [d.version_id for d in devs if d.kind == "adopt"]
+    return adopted[-1] if adopted else order.version_id
 
 
 def steps_of(db: Session, order: Order) -> list[dict[str, Any]]:
@@ -141,14 +145,23 @@ def _progress(steps: list[dict[str, Any]], units: list[int], facts: list[StepFac
 
 def load(db: Session, order: Order) -> Loaded:
     """►►► **Der Stand eines Auftrags** – Fassung, Schritte, Stand je Stück, Tatsachen, Antworten, Abweichungen. ◄◄◄"""
-    devs = _devs(db, [order.id])[order.id]
-    version = effective(db, order, devs)
-    steps = _steps_in(order, version)
-    facts = _facts(db, [order.id])[order.id]
-    answers = _answers(db, [order.id])[order.id]
-    units, ends = _units(db, [order.id])
-    prog = _progress(steps, units[order.id], facts, answers, devs, ends[order.id])
-    return Loaded(version, steps, prog, facts, answers, devs, bare=order.loop_to is not None)
+    return load_many(db, [order])[order.id]
+
+
+def load_many(db: Session, orders: list[Order]) -> dict[int, Loaded]:
+    """Dasselbe für mehrere (``orders.id`` → Stand) – je Tabelle EINE Abfrage, nie eine je Auftrag."""
+    ids = [o.id for o in orders]
+    devs, facts, answers = _devs(db, ids), _facts(db, ids), _answers(db, ids)
+    units, ends = _units(db, ids)
+    runs = {o.id: _version_id(o, devs[o.id]) for o in orders}
+    versions = {v.id: v for v in db.query(Version).filter(Version.id.in_(set(runs.values())))} if runs else {}
+    out: dict[int, Loaded] = {}
+    for o in orders:
+        version = versions.get(runs[o.id])
+        steps = _steps_in(o, version)
+        prog = _progress(steps, units[o.id], facts[o.id], answers[o.id], devs[o.id], ends[o.id])
+        out[o.id] = Loaded(version, steps, prog, facts[o.id], answers[o.id], devs[o.id], bare=o.loop_to is not None)
+    return out
 
 
 def _units(db: Session, order_ids: list[int]) -> tuple[dict[int, list[int]], dict[int, tuple[set[int], set[int]]]]:

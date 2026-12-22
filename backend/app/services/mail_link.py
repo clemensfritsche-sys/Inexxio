@@ -10,6 +10,8 @@
   nennt, der hat dort keinen Knopf (kein Hinweis).
 * **Was der Link öffnet** (``opens``): ein offenes Dokument jeder mit dem Link, ein vertrauliches
   nur, wer angemeldet im Schloss steht (``viewers.may_open``) – gefragt bei jedem Aufruf.
+* **Bei uns liest ihn niemand** (``without``): der Link handelt als die Empfängerin – im Verlauf, für die KI und
+  über MCP steht statt seiner die Nummer des Dokuments (``domain/door_links``). Gespeichert und gesendet bleibt er.
 * Der Knopf der Mail entsteht hier (``button``): «<Wort> ansehen» bzw. «n Dokumente ansehen».
 """
 
@@ -21,6 +23,7 @@ from typing import Iterable, Optional
 from sqlalchemy.orm import Session
 
 from ..core.config import get_settings
+from ..domain import door_links
 from ..domain.errors import NotFound
 from ..models import Document, MailLink, Message, MessageParty
 from . import mail_layout, viewers
@@ -77,6 +80,21 @@ def by_token(db: Session, token: str) -> MailLink:
     if link is None:
         raise NotFound("Diesen Link gibt es nicht.")
     return link
+
+
+def without(db: Session, *texts: Optional[str]) -> list[str]:
+    """►►► **Diese Texte, wie sie bei uns jemand liest** – ohne Links, die für eine Person handeln; an der Stelle
+    eines ``/dokument``-Links die Nummer seiner Dokumente (EINE Abfrage, nur wenn einer vorkommt). ◄◄◄"""
+    found = set().union(*(door_links.tokens(t) for t in texts))
+    numbers: dict[str, str] = {}
+    if found:
+        for token, nr in (db.query(MailLink.token, Document.object_id)
+                          .join(MessageParty, MessageParty.message_id == MailLink.message_id)
+                          .join(Document, Document.object_id == MessageParty.object_id)
+                          .filter(MailLink.token.in_(found), MessageParty.role == "about")
+                          .order_by(MessageParty.id)):
+            numbers[token] = f"{numbers[token]}, {nr}" if token in numbers else str(nr)
+    return [door_links.strip(t, numbers) for t in texts]
 
 
 def documents(db: Session, link: MailLink) -> list[Document]:

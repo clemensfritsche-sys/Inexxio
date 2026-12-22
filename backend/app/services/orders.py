@@ -39,10 +39,10 @@ def get(db: Session, object_id: int) -> Order:
     return found
 
 
-def listing(db: Session, q: str = "", limit: int = 200) -> list[Order]:
+def listing(db: Session, q: str = "", limit: int = 200, offset: int = 0) -> list[Order]:
     """Die Aufträge, der jüngste zuerst – mit ``q`` nur, was die Nummer oder den Titel trifft."""
     return (db.query(Order).filter(lookup.matches(q, Order.object_id, Order.title))
-            .order_by(Order.id.desc()).limit(limit).all())
+            .order_by(Order.id.desc()).offset(offset).limit(limit).all())
 
 
 def version_of(db: Session, order: Order) -> tuple[Version, Template]:
