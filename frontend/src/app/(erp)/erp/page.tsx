@@ -261,7 +261,7 @@ export default function ErpPage() {
       <CaptureContext.Provider value={captureActions}>
         {/* 100dvh statt 100vh: auf Mobile zählt die Browser-Leiste mit – sonst rutscht «+»
             unter die Adressleiste. */}
-        <div className="erp-area" style={{ display: 'flex', flexDirection: 'column', height: 'calc(100dvh - var(--site-header-h))' }}>
+        <div className="erp-area" style={{ display: 'flex', flexDirection: 'column', height: 'calc(100dvh - var(--site-header-h, 64px))' }}>
           <div className="flex overflow-hidden" style={{ flex: 1, minHeight: 0 }}>
             <FeedPanel show={mobileView === 'list'} search={search} onSearch={setSearch}
               typeFilter={typeFilter} onTypeFilter={setTypeFilter} rows={filtered} count={count}
