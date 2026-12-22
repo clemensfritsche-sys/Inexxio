@@ -13,6 +13,7 @@ from ..schemas.common import NamedRef
 from ..schemas.process import OrderIn, OrderOut, OrderPatch, SubOrderOut
 from ..services import money as beleg
 from ..services import loops, offers, orders, planning, record_labels, removals, sites, steps
+from ..services import order_next  # noqa: F401 – meldet die Aufgaben am Geld und an den Stücken an
 from ..services.objects import version_nr
 
 router = APIRouter(prefix="/api/v1/erp", tags=["orders"])

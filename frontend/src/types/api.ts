@@ -11364,6 +11364,11 @@ export interface components {
              * @description Der Hauptknopf: 'offer' · 'accept' · 'deposit' · 'invoice'; leer = keiner.
              */
             next?: string | null;
+            /**
+             * Waits
+             * @description Worauf die Rechnung wartet, z. B. «Die Rechnung ist ab dem 1.5.2027 dran.» – leer: sie ist dran oder die Arbeit läuft noch.
+             */
+            waits?: string | null;
             /** @description E6-1: der Teil «Ausgaben» – je Lieferant der Saldo, Lieferantenrechnungen, die auf das Buchen warten. */
             expenses?: components["schemas"]["ExpensesOut"] | null;
         };

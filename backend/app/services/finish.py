@@ -60,6 +60,11 @@ def live_of(db: Session, order: Order) -> dict[Optional[int], dfin.Done]:
     return dfin.live(_as_rows(_rows(db, [order.id])[order.id]))
 
 
+def rows_of(db: Session, order: Order) -> list[OrderFinish]:
+    """Jeder Eintrag am Schluss dieses Auftrags, der älteste zuerst (auch zurückgenommene)."""
+    return _rows(db, [order.id])[order.id]
+
+
 def delivered(db: Session, piece_ids: Iterable[int]) -> dict[int, date]:
     """►► **Das Lieferdatum je Stück** – der Tag des jüngsten gültigen Schlusses «zum Kunden» (in irgendeinem
     Auftrag). Davon zählen Gewährleistung und Garantie (``domain/warranty``). ◄◄"""
@@ -88,7 +93,7 @@ def applies(content: dict[str, Any]) -> bool:
 
 # ─── Was ein Stück am Schluss darf ──────────────────────────────────────────────────────────────────
 
-def _content(got: Any) -> dict[str, Any]:
+def content_of(got: Any) -> dict[str, Any]:
     return dict(got.version.content or {}) if got.version is not None and not got.bare else {}
 
 
@@ -99,7 +104,7 @@ def is_blocked(got: Any, seen: pieces.Seen) -> bool:
 
 def good_target(got: Any, found: Piece, ours: bool) -> str:
     """Wohin ein gutes Stück geht – die Wahl der Vorlage; vor E13 nach der Herkunft (``tpl.fallback_good``)."""
-    return tpl.fallback_good(_content(got), not ours)
+    return tpl.fallback_good(content_of(got), not ours)
 
 
 def version_args(db: Session, found: Piece) -> tuple[str, str, bool, Optional[str], Optional[tuple[str, str]]]:
@@ -161,7 +166,7 @@ class Unit:
 def units(db: Session, order: Order, got: Any) -> list[Unit]:
     """►► **Jedes Stück am Schluss** – gesperrt, abgeschlossen, wohin es kann und warum (noch) nicht. ◄◄"""
     from . import proofs
-    if not applies(_content(got)):
+    if not applies(content_of(got)):
         return []
     rows = steps_pieces(db, got)
     seen = pieces.facts_of(db, rows)
@@ -180,7 +185,7 @@ def units(db: Session, order: Order, got: Any) -> list[Unit]:
 
 def complete(db: Session, order: Order, got: Any) -> bool:
     """Ist jedes Stück des Auftrags abgeschlossen (R41)? – ohne Schluss in der Fassung zählen nur die Schritte."""
-    if not applies(_content(got)):
+    if not applies(content_of(got)):
         return True
     done = live_of(db, order)
     return all(u is None or u in done for u in got.prog.units)
@@ -219,7 +224,7 @@ def finish(db: Session, actor: UserProfile, order: Order, piece_nr: int, target:
     from . import steps
     locks.xact(db, locks.STEP, order.object_id)
     got = steps.load(db, order)
-    if not applies(_content(got)):
+    if not applies(content_of(got)):
         raise Conflict("Dieser Auftrag hat keine Stücke – er hat keinen Schluss je Stück.", code="finish")
     found = steps._piece(db, piece_nr)
     if found is None or found.id not in got.prog.units:
@@ -412,7 +417,7 @@ def halt_problem(db: Session, order: Order, voucher: Optional[Voucher]) -> Optio
     das Eigentum an die Partei, steht jedes gelieferte Stück von uns auf einer Position. ◄◄"""
     from . import steps
     got = steps.load(db, order)
-    if not applies(_content(got)):
+    if not applies(content_of(got)):
         return None
     live = live_of(db, order)
     for p in steps_pieces(db, got):
@@ -436,7 +441,7 @@ def _tasks(db: Session) -> list[tasks.Task]:
     out: list[tasks.Task] = []
     for order in db.query(Order).filter(Order.id.in_(open_ids)).all() if open_ids else []:
         got = steps.load(db, order)
-        if not applies(_content(got)) or offers.order_lock(db, order):
+        if not applies(content_of(got)) or offers.order_lock(db, order):
             continue
         live = live_of(db, order)
         ready = [u for u in got.prog.units if u is not None and u not in live and
@@ -538,7 +543,7 @@ def view(db: Session, actor: UserProfile, order: Order) -> Any:
     from . import finish_papers as fp
     from . import proofs, steps
     got = steps.load(db, order)
-    content = _content(got)
+    content = content_of(got)
     if not applies(content):
         return FinishOut(applies=False, papers=[], units=[], deliveries=[], protocols=[], delivery_due=[],
                          findings=[], unbilled=[])

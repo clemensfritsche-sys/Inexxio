@@ -28103,6 +28103,18 @@
             "title": "Next",
             "description": "Der Hauptknopf: 'offer' · 'accept' · 'deposit' · 'invoice'; leer = keiner."
           },
+          "waits": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waits",
+            "description": "Worauf die Rechnung wartet, z. B. «Die Rechnung ist ab dem 1.5.2027 dran.» – leer: sie ist dran oder die Arbeit läuft noch."
+          },
           "expenses": {
             "anyOf": [
               {

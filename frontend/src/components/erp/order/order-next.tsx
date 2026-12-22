@@ -113,6 +113,7 @@ export function NextStep({ order, money }: { order: Order; money: Money }) {
       {money.next === 'accept' && latest && !here && (
         <Quiet>Wartet auf die Zusage – die Offerte gilt bis {day(latest.valid_until)}.</Quiet>
       )}
+      {money.waits && !here && <Quiet>{money.waits}</Quiet>}
       {lock && <GateLock sentence={lock} />}
       {here ? <BarForm order={order} money={money} which={here} onDone={form.close} />
         : !formWithButton(open) && (main || more.length > 0) && (

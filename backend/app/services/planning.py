@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from ..core import clock, locks
 from ..domain import planning as dp
 from ..domain import policy
+from ..domain import template as tpl
 from ..domain.errors import Conflict, Invalid
 from ..models import Order, StepDate, UserProfile
 from . import objects, people, proofs, record_labels, steps, tasks, time_book
@@ -192,7 +193,7 @@ def _tasks(db: Session) -> list[tasks.Task]:
 
 def closed(db: Session, order: Order) -> bool:
     """►► **Ist der Auftrag zu Ende?** – storniert, oder jeder Schritt fertig und jedes Stück abgeschlossen (R41); ein
-    Auftrag ohne Schritte und Stücke ist es, sobald seine Schlussrechnung gestellt ist. ◄◄"""
+    Auftrag ohne Schritte und Stücke ist es, sobald seine Schlussrechnung gestellt ist – bei «keine Rechnung» sofort. ◄◄"""
     from . import finish
     from . import money as beleg
     voucher = beleg.voucher_of(db, order)
@@ -200,6 +201,8 @@ def closed(db: Session, order: Order) -> bool:
         return True
     got = steps.load(db, order)
     if not got.steps and got.prog.units == [None]:
+        if tpl.billing(beleg.content_of(db, order)) in (None, tpl.NONE) and not finish.applies(finish.content_of(got)):
+            return True                  # weder Arbeit noch Rechnung: es gibt nichts, worauf er wartete
         return bool(beleg.billed(db, voucher))
     # Beginnt er mit Stücken und steckt noch keines darin, hat er nicht begonnen – «alle fertig» wäre dann leer wahr.
     return bool(got.prog.units) and got.prog.finished and finish.complete(db, order, got)
