@@ -59,11 +59,14 @@ export const qk = {
   nextCheck: (piece: number) => key('piece', piece, 'next-check'),
   inside: (piece: number) => key('piece', piece, 'inside'),
   asset: (piece: number) => key('piece', piece, 'asset'),
-  /** Das Jahr und das Verzeichnis der Anlagen einer Gesellschaft (E14, nur Admin). */
+  /** Die Stunden des Jahres und das Verzeichnis der Anlagen einer Gesellschaft (E14, nur Admin). */
   companyResult: (company: number, year: number) => key('company', company, 'result', year),
   companyAssets: (company: number, day: string | null) => key('company', company, 'assets', day),
   /** Die MWST eines Quartals (nur Admin); ohne Quartal das älteste, das noch einzureichen ist, sonst das laufende. */
   companyVat: (company: number, quarter: string | null) => key('company', company, 'vat', quarter),
+  /** Bilanz und Gewinn, ein Konto in einem Monat (Buchhaltung 3, nur Admin). */
+  companyLedger: (company: number, month: string | null) => key('company', company, 'ledger', month),
+  ledgerSheet: (company: number, account: number, month: string) => key('company', company, 'ledger', month, account),
   /** Die Bankkonten und ihre Zeilen je Monat (Buchhaltung 2a, nur Admin). */
   companyBank: (company: number) => key('company', company, 'bank'),
   bankChoices: (company: number, line: number) => key('company', company, 'bank', 'line', line),

@@ -30,7 +30,7 @@ def read_vat(object_id: int, quarter: Optional[str] = Query(None, max_length=7, 
 def enter_vat(object_id: int, body: VatEntryIn, db: Session = DB, actor: UserProfile = Depends(require_admin)):
     """Einen Betrag von Hand eintragen (Ziffer 410, 415 oder 420) – mit Grund und Beleg."""
     vat_returns.enter(db, actor, object_id, quarter=body.quarter, box=body.box, amount=Decimal(body.amount),
-                      reason=body.reason, document=body.document)
+                      reason=body.reason, document=body.document, cost_kind=body.cost_kind)
     return vat_returns.view(db, actor, object_id, body.quarter)
 
 

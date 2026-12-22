@@ -6,6 +6,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
+from ..domain import cost_kinds
 from ..domain import vat_return as vr
 
 
@@ -81,6 +82,8 @@ class VatEntryIn(BaseModel):
     amount: str = Field(max_length=16, pattern=r"^[0-9]+(\.[0-9]{1,2})?$", description="Die Steuer in CHF, über 0, z. B. 81.00.")
     reason: str = Field(max_length=vr.REASON_MAX, description=f"Warum, höchstens {vr.REASON_MAX} Zeichen.")
     document: int = Field(description="Objektnummer des Dokuments, das den Betrag zeigt.")
+    cost_kind: str = Field(max_length=20, description="Wofür die Vorsteuer ist: "
+                           + ", ".join(f"{k} = {c.word}" for k, c in cost_kinds.KINDS.items()) + ".")
 
 
 class VatVoidIn(BaseModel):

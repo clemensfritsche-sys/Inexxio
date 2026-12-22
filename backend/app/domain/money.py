@@ -571,6 +571,8 @@ IMPORT = "import"
 #: Buchhaltung 2b: was eine Bankzeile ohne Rechnung ist (``domain/bank_words``), und der Kauf des Betriebs – ohne Geldzeilen,
 #: die Beträge stehen an der Bankzeile bzw. in ``takeovers`` (nur der Admin sieht sie).
 BANK_ENTRY, TAKEOVER = "bank", "takeover"
+#: Buchhaltung 3b: die Freigabe der MWST und die Umbuchung zwischen zwei Konten – auch ohne Geldzeilen.
+VAT_RELEASE, REBOOK = "vat", "rebook"
 #: ►► **Was fordert** – jede Rechnungsart unseres Verkaufs, die Lieferantenrechnung (E6-1) und die Einfuhr (E6-2).
 #: Am Beleg ``in`` schuldet uns die Partei, am Beleg ``out`` schulden wir; der Saldo rechnet in beiden gleich
 #: (``balance``). ◄◄
@@ -600,7 +602,8 @@ EVENT_WORDS: dict[str, str] = {INVOICE: "Rechnung", DEPOSIT: "Anzahlungsrechnung
                                OVERPAYMENT: "Überzahlung behalten", OFFSET: "Gegenbuchung",
                                CREDIT: "Gutschrift", REFUND: "Rückzahlung",
                                SUPPLIER_INVOICE: "Lieferantenrechnung", IMPORT: "Einfuhr",
-                               BANK_ENTRY: "Bankbuchung", TAKEOVER: "Kauf des Betriebs"}
+                               BANK_ENTRY: "Bankbuchung", TAKEOVER: "Kauf des Betriebs",
+                               VAT_RELEASE: "MWST freigegeben", REBOOK: "Umbuchung"}
 
 #: ►► **Der Weg einer Zahlung** (``money_events.method``). ◄◄ ``online`` bucht nur der Zahlungsdienst.
 ONLINE = "online"

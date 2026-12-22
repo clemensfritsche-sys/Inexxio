@@ -816,6 +816,7 @@ def company_view(db: Session, company: int, viewer: Optional[UserProfile]) -> di
 # ---------------------------------------------------------------------------
 
 #: Die Ausgabe-Belege mit offenem Saldo (wir schulden mehr als die Toleranz) – der Saldo in SQL wie beim Verkauf.
+_OPEN_SUM = f"sum(({payments.SIGN_SQL}) * coalesce(l.net + l.tax, 0))"
 _OWED_SQL = f"""
 SELECT v.id FROM vouchers v
   JOIN money_events e ON e.voucher_id = v.id
@@ -823,19 +824,30 @@ SELECT v.id FROM vouchers v
   LEFT JOIN money_lines l ON l.money_event_id = e.id
  WHERE v.direction = '{vo.OUT}' AND (CAST(:company AS bigint) IS NULL OR v.company_object_id = :company)
  GROUP BY v.id
-HAVING sum(({payments.SIGN_SQL}) * coalesce(l.net + l.tax, 0)) > :tolerance
+HAVING CASE WHEN :back THEN -{_OPEN_SUM} ELSE {_OPEN_SUM} END > :tolerance
  ORDER BY v.id
 """
 
 
+def _unsettled(db: Session, company: Optional[int], *, back: bool) -> list[Voucher]:
+    """Die Ausgabe-Belege, an denen wir noch schulden – mit ``back`` die, an denen der Lieferant uns schuldet."""
+    ids = [r[0] for r in db.execute(text(_OWED_SQL), {"company": company, "tolerance": money.TOLERANCE, "back": back})]
+    return db.query(Voucher).filter(Voucher.id.in_(ids)).order_by(Voucher.id).all() if ids else []
+
+
 def open_bills(db: Session, company: Optional[int] = None) -> list[tuple[Voucher, dict[str, Any]]]:
     """Jede Lieferantenrechnung mit offenem Rest – je mit ihrem Beleg."""
-    ids = [r[0] for r in db.execute(text(_OWED_SQL), {"company": company, "tolerance": money.TOLERANCE})]
     out = []
     today = clock.today()
-    for v in db.query(Voucher).filter(Voucher.id.in_(ids)).order_by(Voucher.id) if ids else []:
+    for v in _unsettled(db, company, back=False):
         out += [(v, b) for b in bills_of(db, v, today) if Decimal(b["open"]) > money.TOLERANCE]
     return out
+
+
+def credits_left(db: Session, company: int) -> list[tuple[Voucher, Decimal]]:
+    """Was uns Lieferanten zurückzahlen: zu viel bezahlt, meist nach ihrer Gutschrift – je Beleg der Betrag."""
+    found = [(v, money.refundable(payments.balance_of(db, v))) for v in _unsettled(db, company, back=True)]
+    return [(v, left) for v, left in found if left > money.TOLERANCE]
 
 
 def _pay_tasks(db: Session) -> list[tasks.Task]:

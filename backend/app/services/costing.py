@@ -12,8 +12,8 @@ rechnet über alle Ebenen hoch. Nichts zählt doppelt:
 **Der Arbeitssatz** (``rate``): die echten Lohnkosten ÷ die gestempelten Stunden der zwölf Monate vor dem letzten
 Handgriff am Auftrag – so bleibt die Rechnung eines fertigen Auftrags stehen.
 
-**Die Firma** (``result``): Umsatz − Einkauf für Aufträge − Lohn − Kostenarten − Abschreibung eines Jahres, und wie
-viel der bezahlten Zeit auf Aufträgen lag. Reine Auskunft, nur für den Admin (``policy`` «costs»): im Lohn eines
+**Die Firma** (``result``): wie viel der bezahlten Zeit eines Jahres auf Aufträgen lag, und der Arbeitssatz; Gewinn und
+Verlust stehen in der Buchhaltung (``ledger_view``). Reine Auskunft, nur für den Admin (``policy`` «costs»): im Lohn eines
 Zehn-Personen-Betriebs steckt der Lohn der Einzelnen.
 """
 
@@ -27,12 +27,11 @@ from typing import Any, Iterable, Optional
 from sqlalchemy.orm import Session
 
 from ..core import clock, reading
-from ..domain import cost_kinds, costing, money, policy
+from ..domain import costing, money, policy
 from ..domain import piece as dp
 from ..domain import steps as ds
-from ..domain import voucher as vo
 from ..models import MoneyEvent, MoneyLine, Order, OrderFinish, Piece, TaskTake, UserProfile, Voucher
-from . import assets, expenses, fx, objects, orders, pay_slips, pieces, sites, task_time, time_book, uses
+from . import expenses, fx, objects, orders, pay_slips, pieces, sites, task_time, time_book, uses
 from . import money as beleg
 
 ZERO = Decimal(0)
@@ -253,25 +252,9 @@ def of_order(db: Session, actor: UserProfile, object_id: int) -> dict[str, Any]:
 
 # ─── Die Firma ──────────────────────────────────────────────────────────────────────────────────────
 
-def _year(db: Session, company: int, year: int) -> dict[str, Any]:
-    """Die Geldereignisse eines Jahres nach Buchungsperiode: Umsatz, Einkauf für Aufträge, je Kostenart."""
-    rows = (db.query(MoneyEvent, Voucher).join(Voucher, Voucher.id == MoneyEvent.voucher_id)
-            .filter(MoneyEvent.company_object_id == company, MoneyEvent.period >= date(year, 1, 1),
-                    MoneyEvent.period <= date(year, 12, 1)).all())
-    sale = [e for e, v in rows if v.direction != vo.OUT]
-    at_orders = [e for e, v in rows if v.direction == vo.OUT and v.order_id is not None]
-    kinds: dict[str, list[MoneyEvent]] = defaultdict(list)
-    for e, v in rows:
-        if v.direction == vo.OUT and v.order_id is None:
-            kinds[v.cost_kind or "other"].append(e)
-    return {"revenue": _net(db, sale), "purchases": _net(db, at_orders, PURCHASE),
-            "kinds": {k: _net(db, kinds[k], PURCHASE) for k in cost_kinds.KINDS if k in kinds}}
-
-
-def _wages(db: Session, company: int, year: int) -> tuple[Decimal, int, int, int]:
-    """Der Lohn eines Jahres, wie abgerechnet, und seine Zeit: (Franken, Monate, Minuten an Aufträgen, übrige)."""
+def _split(db: Session, company: int, year: int) -> tuple[int, int]:
+    """Die gestempelte Zeit eines Jahres: (Minuten an Aufträgen, übrige)."""
     slips = pay_slips.slips(db, company=company, year=year)
-    cost = sum((costing.wage_cost(s.slip, thirteenth=False) for s in slips), ZERO)
     nrs = {n for (n,) in db.query(Order.object_id)}
     staff = [p for p in db.query(UserProfile).filter(UserProfile.role.in_(policy.STAFF_ROLES))
              if time_book.company_id(p) == company]
@@ -281,26 +264,18 @@ def _wages(db: Session, company: int, year: int) -> tuple[Decimal, int, int, int
         for (month, obj), n in task_time.by_month(db, person).items():
             if month.year == year:
                 on, off = (on + n, off) if obj in nrs else (on, off + n)
-    return cost, len({s.month for s in slips}), round(on), round(off)
+    return round(on), round(off)
 
 
 def result(db: Session, actor: UserProfile, company: int, year: Optional[int] = None) -> dict[str, Any]:
-    """►►► **Das Jahr der Firma** – was hereinkam, was es kostete, was bleibt. ◄◄◄ Eine Anschaffung zählt nie selbst,
-    nur ihre Abschreibung; die Löhne zählen aus den Abrechnungen. Die Veränderung des Lagers, Zinsen und Steuern
-    stehen nicht darin – es ist keine Jahresrechnung."""
+    """►►► **Die Stunden der Firma in einem Jahr** und der Arbeitssatz. ◄◄◄ Was sie verdient, sagt nur die Buchhaltung
+    (``ledger_view``) – eine zweite Rechnung daneben gibt es nicht."""
     policy.require(actor, "costs")
     sites.require_own(db, company)
     today = clock.today()
     year = year or today.year
     with reading.once():
-        got = _year(db, company, year)
-        wages, months, on, off = _wages(db, company, year)
+        on, off = _split(db, company, year)
         labour = rate(db, company, today if year >= today.year else date(year + 1, 1, 1))
-        down, retired = assets.of_year(db, company, year)
-    asset = got["kinds"].pop("asset", ZERO)
-    left = got["revenue"] - got["purchases"] - wages - sum(got["kinds"].values(), ZERO) - down - retired
-    return {"year": year, "revenue": got["revenue"], "purchases": got["purchases"], "wages": wages,
-            "wage_months": months, "depreciation": down, "retired": retired, "bought_assets": asset,
-            "kinds": [{"word": cost_kinds.word_of(k) or k, "amount": v} for k, v in got["kinds"].items() if v],
-            "result": left, "minutes_orders": on, "minutes_other": off, "rate": labour.value,
+    return {"year": year, "minutes_orders": on, "minutes_other": off, "rate": labour.value,
             "rate_months": labour.months, "provisional": labour.provisional}

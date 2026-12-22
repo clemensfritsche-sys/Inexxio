@@ -273,12 +273,20 @@ def expense_read(facts: Optional[dict]) -> dict:
 
 
 def confirmed(db: Session, person: int) -> dict[int, int]:
-    """Bestätigte Quittungen: Dokument-Id → Zeile. Eine Quittung wird genau einmal bestätigt
-    (Index ``uq_pay_lines_expense_document``); eine falsche Zeile nimmt man zurück und korrigiert
-    mit einer Zeile von Hand – die Quittung bleibt bestätigt."""
-    return {d: i for d, i in db.query(PayLine.document_id, PayLine.id).filter(
-        PayLine.person_object_id == person, PayLine.art == "expenses",
-        PayLine.document_id.isnot(None)).all()}
+    """Bestätigte Quittungen: Dokument-Id → die geltende Zeile. Eine Quittung gilt genau einmal (Index
+    ``uq_pay_lines_expense_document``); war der Betrag falsch, nimmt man die Zeile zurück und bestätigt neu."""
+    gone = db.query(PayLine.voids_id).filter(PayLine.person_object_id == person, PayLine.voids_id.isnot(None))
+    return {d: i for d, i in _confirmations(db, person).filter(PayLine.id.notin_(gone))}
+
+
+def _confirmations(db: Session, person: int):
+    return db.query(PayLine.document_id, PayLine.id).filter(
+        PayLine.person_object_id == person, PayLine.art == "expenses", PayLine.document_id.isnot(None))
+
+
+def seen(db: Session, person: int) -> set[int]:
+    """Quittungen, über die schon einmal entschieden ist – auch die zurückgenommenen sind keine Aufgabe mehr."""
+    return {d for d, _ in _confirmations(db, person)}
 
 
 def la_of_lines(db: Session, person: int) -> dict[int, str]:
@@ -349,14 +357,15 @@ def confirm_expense(db: Session, actor: UserProfile, person: UserProfile, docume
     month = _expense_month(db, person, clock.today())
     pay_slips.not_filed(db, person, month)
     word = EXPENSE_KINDS[data.kind][0] if data.kind == "travel" else data.word.strip()
-    row = PayLine(person_object_id=person.object_id, month=month, art="expenses",
+    again = _confirmations(db, person.object_id).filter(PayLine.document_id == doc.id).count() + 1
+    row = PayLine(person_object_id=person.object_id, month=month, art="expenses", booking_no=again,
                   amount=Decimal(data.amount), vat=Decimal(data.vat) if data.vat else None, document_id=doc.id, created_by=actor.id,
                   reason=f"{word}, {clock.day(data.day)} (Dokument {document})")
     db.add(row)
     db.flush()
     # E7: die Spesen im Journal der Gesellschaft – ohne Betrag (er steht in der Zeile, geheim im Log).
     from . import pay_journal
-    event = pay_journal.expense_event(db, actor, company, person.object_id, doc, data.day)
+    event = pay_journal.expense_event(db, actor, company, person.object_id, doc, data.day, again)
     log.event(db, "pay.expense_ok", person.object_id, {
         "document": document, "line": row.id, "kind": data.kind, "month": f"{month:%Y-%m}",
         "journal_no": event.journal_no})
@@ -460,7 +469,7 @@ def due(db: Session, staff: list[UserProfile]) -> list[Due]:
         if not time_book.load(db, person).contracts:
             continue
         out += [Due(r.key(oid), oid, r.since) for r in registrations_open(db, person)]
-        ok = confirmed(db, oid)
+        ok = seen(db, oid)
         for doc in expense_documents(db, oid):
             if doc.id not in ok:
                 out.append(Due(f"pay-expense:{oid}:{doc.object_id}", oid, doc.created_at))
@@ -471,7 +480,7 @@ def open_expenses(db: Session, company: int) -> list[tuple[int, Document]]:
     """Die Quittungen der Personen dieser Gesellschaft, die niemand bestätigt hat – (Person, Dokument)."""
     people = db.query(UserProfile).filter(UserProfile.company_object_id == company).order_by(UserProfile.id).all()
     return [(p.object_id, d) for p in people for docs in (expense_documents(db, p.object_id),) if docs
-            for ok in (confirmed(db, p.object_id),) for d in docs if d.id not in ok]
+            for ok in (seen(db, p.object_id),) for d in docs if d.id not in ok]
 
 
 def registration_problem(db: Session, person: UserProfile, part: Optional[str]) -> Optional[str]:

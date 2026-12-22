@@ -28,8 +28,8 @@ function proposal(closed: string | null | undefined): string {
 
 /**
  * ►►► **Der Abschnitt «Geld» einer eigenen Gesellschaft** (Neubau E2 · E3). ◄◄◄ Offene Posten, Bankdatei
- * einlesen (`company-money`) und die Bücher: «Abgeschlossen bis» und – nur der Admin – «Abschliessen» bis
- * zu einem Monatsende (Tor T13). Endgültig: eine Periode öffnet sich nie wieder, darum fragt der Knopf
+ * einlesen (`company-money`) und «Abgeschlossen bis»; «Abschliessen» bis zu einem Monatsende (Tor T13) steht für den Admin
+ * unter «Bilanz und Gewinn» (`company-ledger`). Endgültig: eine Periode öffnet sich nie wieder, darum fragt der Knopf
  * einmal nach. Welche Tage gehen, sagt der Server (am Feld). Am Betreiber für den Admin dazu die **Kurse** fremder
  * Währungen (E5b-1, `company-rates`) – dort steht die Aufgabe «Kurs eintragen» (Teil `geld`). Der Admin sieht dazu die **Bank**
  * mit Stand und Zeilen (`company-bank`, Teil `bank`: Kontoauszug fehlt, Zeilen ohne Erklärung). Seit E6-1 zuoberst die
@@ -70,10 +70,12 @@ export function CompanyBooks({ company, name, isAdmin, operator }: {
             <BankFile company={company} />
           </div>
         )}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <span className="ix-micro is-quiet">Bücher</span>
-          <Books company={company} isAdmin={isAdmin} />
-        </div>
+        {!isAdmin && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <span className="ix-micro is-quiet">Bücher</span>
+            <Books company={company} isAdmin={false} />
+          </div>
+        )}
         {operator && isAdmin && (
           <TodoAt part="geld" objectId={company}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -87,7 +89,8 @@ export function CompanyBooks({ company, name, isAdmin, operator }: {
   );
 }
 
-function Books({ company, isAdmin }: { company: number; isAdmin: boolean }) {
+/** «Abgeschlossen bis» und – nur der Admin, im Abschnitt «Bilanz und Gewinn» – «Abschliessen». */
+export function Books({ company, isAdmin }: { company: number; isAdmin: boolean }) {
   const qc = useQueryClient();
   const period = useQuery({
     queryKey: qk.period(company),

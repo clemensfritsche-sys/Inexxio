@@ -449,7 +449,7 @@ Knopf «eingereicht»; Paket (Journal CSV, Belege, Prüfsummen); Aufgabe «MWST 
 | C6 Falsches Wort | Gegenbuchung mit Grund, Original bleibt |
 | C7 Kauf 90'000: Aufteilung ergibt 89'999 | abgewiesen |
 
-### Etappe 3a – Übersetzen
+### Etappe 3a – Übersetzen (gebaut 22.12.2026, `docs/history/2026-12-22-buchhaltung-3.md`)
 **Bau:** Konten und Übersetzung als feste Tabelle im Code mit «gilt ab» (keine Pflegemaske); reine Funktion Ereignis → Buchungen; Kontoblatt, Bilanz, Erfolgsrechnung.
 **Schon gelöst seit heute:** Die Einfuhr lässt sich gegenbuchen (Migration 246). Eine falsche Lieferantenrechnung korrigiert die Gutschrift des Lieferanten; ist das Papier richtig, aber
 falsch **getippt**, muss 3a einen Weg geben (Umbuchung der Kostenart mit Grund, sonst fehlt er).
@@ -479,7 +479,7 @@ Das ist **vorläufig**: ohne Verbrauch aus dem Lager, ohne Ferien, 13. Lohn und 
 | D5 Rechnung EUR 1'000 zu 0.93, Bank 925 | 822: 5.00 |
 | D6 Eigenkapital unter der Hälfte von 301 bis 303 | Aufgabe für den Admin (OR 725a über 820 gilt für die **Jahresrechnung**; unter dem Jahr nur Warnung) |
 
-### Etappe 3b – Festschreiben und Vergleich
+### Etappe 3b – Festschreiben und Vergleich (gebaut 22.12.2026; festgeschrieben wird erst mit gegengelesenem Kontenplan)
 **Bau:** «Abgeschlossen bis» schreibt Buchungen fest (nur anfügen, ins Siegel); MWST-Freigabe bucht auf 222; Export mit Konten.
 | Fall | Soll |
 |---|---|

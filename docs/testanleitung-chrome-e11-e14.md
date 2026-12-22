@@ -94,7 +94,7 @@ E. ANLAGE UND KOSTEN (E14, nur Admin)
 E1. Stück der Presse → «Anlage» → «+»: «Maschine, Apparat», in Betrieb 01.12.2026, Wert 48000.
     Erwartet: Satz 15 %, Abschreibung im Monat CHF 600.00.
 E2. Berichtigen auf Satz 16. Erwartet: abgewiesen. Satz 10 ohne Grund. Erwartet: abgewiesen. Brich danach ab.
-E3. Eigene Gesellschaft INEXXIO GmbH → «Anlagen» (Presse mit Buchwert) und «Jahr». Fehlt eine Zahl: steht es als Satz da,
+E3. Eigene Gesellschaft INEXXIO GmbH → «Anlagen» (Presse mit Buchwert) und «Stunden im Jahr». Fehlt eine Zahl: steht es als Satz da,
     oder steht irgendwo eine 0, die keine ist?
 
 PROTOKOLL (genau so, zum Kopieren)
@@ -131,7 +131,7 @@ A1. ERP öffnen, 5 Sekunden schauen, dann beantworten, OHNE zu klicken: Was soll
 A2. Finde die Arbeit an «CT2-Auftrag 1», Schritt «Zuschneiden», nur über das, was dir angeboten wird. Erst wenn das nicht
     geht: über die Suche. Zähle Klicks und Scrollen, bis du bei «Nehmen» bist. «Nehmen». Erwartet: «Du bist dran.»
 A3. Zähle im Auftrag alle Abschnitte. Welche brauchst du als Schlosser für diese Arbeit, welche nicht? Siehst du Preise?
-A4. Erwartet: KEIN Abschnitt «Kosten» am Auftrag, kein «Anlage» am Stück der CT2-Presse, kein «Jahr» und keine «Anlagen» an
+A4. Erwartet: KEIN Abschnitt «Kosten» am Auftrag, kein «Anlage» am Stück der CT2-Presse, kein «Stunden im Jahr» und keine «Anlagen» an
     der Gesellschaft INEXXIO GmbH. Siehst du etwas davon: schwerer Fehler.
 
 B. ZUSCHNEIDEN (Material, E12)

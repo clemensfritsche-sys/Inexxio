@@ -26,6 +26,7 @@ SOURCES: dict[str, str] = {
     "mail": "Mail",
     "form": "Kontaktformular",
     "pay": "Lohn",
+    "books": "Buchhaltung",
     "vat": "MWST",
     "invoice": "Rechnung",
     "payment": "Zahlung",
@@ -61,6 +62,8 @@ FIELDS: dict[str, str] = {
     "company.qst_tariff": "Quellensteuer-Tarifdatei",
     # Buchhaltung 1b: die Datei der MWST-Abrechnung an der Gesellschaft (Teil ``vat:2027-Q1-<n>``) – eingefroren
     "vat.return": "MWST-Abrechnung",
+    # Buchhaltung 3b: der Kontenplan mit der Unterschrift dessen, der ihn gegenlas (Teil ``books:plan-<n>``)
+    "books.plan": "Gegengelesener Kontenplan",
     # Neubau E2: das Rechnungspapier am Auftrag (nie abgelöst, nie gelöscht – R60, R71)
     "money.invoice": "Rechnung",
     # Neubau E3: die Quittung einer Vorauszahlung (R65) – eingefroren wie die Rechnung
@@ -110,12 +113,12 @@ FIELDS: dict[str, str] = {
 #: ``money.reminder``, der Zahlungsbefehl ``money:collect-<Rechnungsnr>`` im Feld ``money.collection``; E6-1: die
 #: Lieferantenrechnung ``money:bill-<Journalnr>`` im Feld ``money.bill``; E6-2: die Einfuhr
 #: ``money:import-<Journalnr>`` im Feld ``money.import``) · ``piece:scrap-<n>`` (E9: der Auftrag zum Verschrotten) ·
-#: ``vat:<Quartal>-<n>`` (die Datei einer MWST-Abrechnung an der Gesellschaft) · E13: ``order:delivery-<n>`` · ``order:protocol-<n>`` (Lieferschein, Prüfprotokoll) · ``piece:conformity-<n>``.
-PART = re.compile(r"^(time|staff|pay|qst|vat|money|article|piece|order):[0-9A-Za-z\-]{1,48}$")
+#: ``vat:<Quartal>-<n>`` (die Datei einer MWST-Abrechnung an der Gesellschaft) · ``books:plan-<n>`` (der Kontenplan) · E13: ``order:delivery-<n>`` · ``order:protocol-<n>`` (Lieferschein, Prüfprotokoll) · ``piece:conformity-<n>``.
+PART = re.compile(r"^(time|staff|pay|qst|vat|books|money|article|piece|order):[0-9A-Za-z\-]{1,48}$")
 
 #: Teile, die nur die Person selbst und der Admin sehen (``services/access``) – an einer
 #: Gesellschaft heisst das: nur der Admin.
-PRIVATE_PARTS = ("time", "staff", "pay", "qst", "vat")
+PRIVATE_PARTS = ("time", "staff", "pay", "qst", "vat", "books")
 
 ART_MAX, NAME_MAX, REASON_MAX = 80, 200, 300
 

@@ -390,6 +390,8 @@ export const MONEY_EVENT_WORDS = {
   "import": "Einfuhr",
   "bank": "Bankbuchung",
   "takeover": "Kauf des Betriebs",
+  "vat": "MWST freigegeben",
+  "rebook": "Umbuchung",
 } as const;
 export type MoneyEventKind = keyof typeof MONEY_EVENT_WORDS;
 

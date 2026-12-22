@@ -17,7 +17,7 @@ from ..schemas.money import (
     PeriodOut, CurrencyIn, RateIn, RatesOut, RefundIn, ReminderIn, ReverseIn, ServiceIn, TermsIn, WriteOffIn,
 )
 from ..domain import camt
-from ..services import bank_file, credits, expenses, fx, invoices, money, offers, payments, periods, reminders, sites, stripe_pay
+from ..services import bank_file, credits, expenses, fx, invoices, ledger_close, money, offers, payments, periods, reminders, sites, stripe_pay
 from ..services import place  # noqa: F401 – meldet Aufgaben und das Feld «Ausfuhrnachweis» an
 
 router = APIRouter(prefix="/api/v1/erp", tags=["money"])
@@ -300,7 +300,7 @@ def period_of(object_id: int, db: Session = DB, _: UserProfile = Depends(require
 def period_close(object_id: int, data: PeriodIn, db: Session = DB,
                  user: UserProfile = Depends(require_admin)):
     """Die Bücher einer eigenen Gesellschaft bis zum Ende eines Monats abschliessen – nur vorwärts, nur der Admin."""
-    periods.close(db, user, object_id, data.until)
+    ledger_close.close(db, user, object_id, data.until)
     return PeriodOut(company=object_id, closed_until=periods.closed_until(db, object_id))
 
 

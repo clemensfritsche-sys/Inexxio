@@ -1299,7 +1299,7 @@ class ApiClient {
     return this.call('get', '/api/v1/erp/orders/{object_id}/costs', { path: { object_id: objectId } }, req);
   }
 
-  /** Das Jahr einer eigenen Gesellschaft – nur der Admin. */
+  /** Die Stunden einer eigenen Gesellschaft in einem Jahr und der Arbeitssatz – nur der Admin. */
   companyResult(objectId: number, year: number, req?: Req) {
     return this.call('get', '/api/v1/erp/companies/{object_id}/result', { path: { object_id: objectId }, query: { year } }, req);
   }
@@ -1333,6 +1333,42 @@ class ApiClient {
   vatPackage(objectId: number, release: number) {
     const route: Route<'get'> = '/api/v1/erp/companies/{object_id}/vat/releases/{release_id}/package';
     return this.request<Blob>(fill(route, { path: { object_id: objectId, release_id: release } }), {}, 'blob');
+  }
+
+  /** Bilanz und Gewinn am Ende eines Monats (leer = jetzt) – nur der Admin. */
+  companyLedger(objectId: number, month: string | null, req?: Req) {
+    return this.call('get', '/api/v1/erp/companies/{object_id}/ledger', { path: { object_id: objectId }, query: { month } }, req);
+  }
+
+  /** Ein Konto in einem Monat: Anfangsstand, Buchungen, Endstand. */
+  ledgerSheet(objectId: number, account: number, month: string, req?: Req) {
+    return this.call('get', '/api/v1/erp/companies/{object_id}/ledger/accounts/{account}',
+      { path: { object_id: objectId, account }, query: { month } }, req);
+  }
+
+  rebookLedger(objectId: number, body: In<'post', '/api/v1/erp/companies/{object_id}/ledger/moves'>) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/ledger/moves', { path: { object_id: objectId }, body });
+  }
+
+  undoLedgerMove(objectId: number, move: number, body: In<'post', '/api/v1/erp/companies/{object_id}/ledger/moves/{move_id}/undo'>) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/ledger/moves/{move_id}/undo',
+      { path: { object_id: objectId, move_id: move }, body });
+  }
+
+  /** Den Kontenplan als Papier zum Gegenlesen erstellen. */
+  makeLedgerPlan(objectId: number, body: In<'post', '/api/v1/erp/companies/{object_id}/ledger/plan'>) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/ledger/plan', { path: { object_id: objectId }, body });
+  }
+
+  /** Abgeschlossene Monate festschreiben, die es noch nicht sind. */
+  postLedger(objectId: number) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/ledger/post', { path: { object_id: objectId } });
+  }
+
+  /** Ein Jahr der Buchhaltung als ZIP – für den Treuhänder. */
+  ledgerExport(objectId: number, year: number) {
+    const route: Route<'get'> = '/api/v1/erp/companies/{object_id}/ledger/export';
+    return this.request<Blob>(`${fill(route, { path: { object_id: objectId } })}?year=${year}`, {}, 'blob');
   }
 
   /** Das Verzeichnis der Anlagen an einem Stichtag – nur der Admin. */

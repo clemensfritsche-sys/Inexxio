@@ -16,7 +16,8 @@ gutgeschrieben bzw. ausgebucht, I27 Mahnstufen, I30 Minderungen ≤ gestellt, I3
 I33 Franken je Zeile; E5b-2: I28 Ausfuhrnachweis nie still weg; E6-1: I34 ein Ort je Beleg, I35 die
 Lieferantenrechnung (und seit E6-2 die Einfuhr) mit Dokument und eindeutiger Nummer; E6-2: I36 Einfuhr und
 Bezugsteuer, I37 der Einstand verliert keinen Rappen; E6-3: I38 Zahlungsreferenz gültig; Buchhaltung 2a: I39 der
-Kontostand ist die Summe seiner Zeilen; 2b: I40 nichts doppelt erklärt).
+Kontostand ist die Summe seiner Zeilen; 2b: I40 nichts doppelt erklärt;
+3a: I41 Soll gleich Haben und offene Posten; 3b: I42 Festgeschriebenes unverändert).
 """
 
 from dataclasses import dataclass, field
@@ -725,4 +726,51 @@ def i40(db: Session) -> list[str]:
         rows = bank_explain.explanations(db, company)
         for word, ids in (("Bankzeile", [i for x in rows for i in x.line_ids]), ("Zahlung", [i for x in rows for i in x.event_ids])):
             out += [f"{word} {i} ist {n}-mal erklärt" for i, n in Counter(ids).items() if n > 1]
+    return out
+
+
+@_check("I41", "Soll gleich Haben, und die Konten stimmen mit dem, was daneben steht",
+        "Buchhaltung 3a – jede Buchung geht auf; «Kunden schulden uns» und «Lieferanten» sind die Salden der Belege, die Bank der Auszug")
+def i41(db: Session) -> list[str]:
+    from app.domain import accounts as ac
+    from app.domain import ledger as lg
+    from app.services import ledger_close, ledger_view, sites
+    from app.services.ledger import Book
+    out = []
+    for company in [c for c in sites.all_companies(db) if c.is_own]:
+        book = Book(db, company)
+        out += [f"{company.object_id}: Buchung {s} geht um {chf} nicht auf" for s, chf in lg.unbalanced(book.derived).items()]
+        out += [f"{company.object_id}: {why}" for why in ledger_view._differences(db, book)
+                if why != ledger_close.unopened(db, book.nr)]
+        still = {v.id for v in book.vouchers.values()}
+        for voucher, chf in _open_francs(book, (ac.CUSTOMERS, ac.SUPPLIERS)).items():
+            if voucher in still and _closed(db, voucher) and abs(chf) > 0:
+                out.append(f"{company.object_id}: Beleg {voucher} ist bezahlt, im Buch aber noch {chf} offen")
+    return out
+
+
+def _open_francs(book, accounts) -> dict[int, object]:
+    from collections import defaultdict
+    from decimal import Decimal
+    out: dict[int, object] = defaultdict(Decimal)
+    for p in book.derived:
+        if p.account in accounts and p.source.startswith("e"):
+            out[book.by_id[int(p.source[1:])].voucher_id] += p.chf
+    return out
+
+
+def _closed(db: Session, voucher: int) -> bool:
+    from app.models import Voucher
+    from app.services import payments
+    return payments.balance_of(db, db.get(Voucher, voucher)).open == 0
+
+
+@_check("I42", "Festgeschriebenes ist unverändert", "Buchhaltung 3b – die Kette der Prüfsummen stimmt, und jede Buchung rechnet heute gleich")
+def i42(db: Session) -> list[str]:
+    from app.services import ledger_close, sites
+    from app.services.ledger import Book
+    out = []
+    for company in [c for c in sites.all_companies(db) if c.is_own]:
+        book = Book(db, company)
+        out += [f"{company.object_id}: {why}" for why in (ledger_close.broken(book), ledger_close.differs(book)) if why]
     return out

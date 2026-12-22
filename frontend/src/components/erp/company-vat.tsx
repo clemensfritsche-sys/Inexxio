@@ -18,7 +18,8 @@ import { ObjectSelect } from '@/components/erp/object-select';
 import { findDocuments } from '@/components/erp/document-field';
 import { VatRelease } from '@/components/erp/vat-release';
 import { Skeleton } from '@/components/erp/skeleton';
-import { Field } from '@/components/form/field';
+import { Field, SelectField } from '@/components/form/field';
+import { COST_KINDS, type CostKind } from '@/lib/vocab';
 
 /** «2027-Q1» → «Q1 2027». */
 const quarterWord = (q: string) => `${q.slice(5)} ${q.slice(0, 4)}`;
@@ -170,33 +171,38 @@ const BOXES = [
   { value: '420', label: 'Kürzung', tip: 'Ziffer 420 – z. B. wegen Subventionen; mindert die Vorsteuer.' },
 ];
 
-/** Was das ERP nicht aus Belegen kennt: Ziffer, Betrag, Grund und das Dokument, das ihn zeigt. */
+const KINDS = (Object.keys(COST_KINDS) as CostKind[]).filter((k) => !COST_KINDS[k].retired).map((k) => ({ value: k, label: COST_KINDS[k].word }));
+
+/** Was das ERP nicht aus Belegen kennt: Ziffer, Betrag, Grund, wofür und das Dokument, das ihn zeigt. */
 function ByHand({ company, quarter, onDone, onCancel }: {
   company: number; quarter: string; onDone: (r: VatReturn) => void; onCancel: () => void;
 }) {
   const [box, setBox] = useState('410');
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
+  const [kind, setKind] = useState('');
   const [doc, setDoc] = useState<{ object_id: number; name: string } | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
   const { busy, error, run } = useAction('Nicht gespeichert.');
   const go = async () => {
     setFields({});
-    const got = await run(() => api.enterVat(company, { quarter, box, amount: amount.trim(), reason: reason.trim(), document: doc!.object_id }),
+    const got = await run(() => api.enterVat(company, { quarter, box, amount: amount.trim(), reason: reason.trim(), document: doc!.object_id, cost_kind: kind }),
       (e) => setFields(e instanceof ApiError ? e.fields ?? {} : {}));
     if (got) onDone(got);
   };
-  const shown = ['amount', 'reason', 'document'];
+  const shown = ['amount', 'reason', 'document', 'cost_kind'];
   return (
     <div style={{ display: 'grid', gap: 12, padding: '4px 0 4px 16px', borderLeft: '1px solid var(--border-1)', maxWidth: 560 }}>
       <Segmented value={box} onChange={setBox} options={BOXES} />
       <Field name="amount" label="Steuer" value={amount} onChange={setAmount} decimals={2} currency="CHF" required error={fields.amount ?? null} />
       <Field name="reason" label="Grund" value={reason} onChange={setReason} required maxLength={200} error={fields.reason ?? null}
         placeholder="z. B. Hebezeug, gekauft vor der Gründung" />
+      <SelectField name="cost_kind" label="Wofür" value={kind} onChange={setKind} required error={fields.cost_kind ?? null}
+        info="Um diesen Betrag ändert sich der Aufwand in der Buchhaltung." options={[{ value: '', label: 'Bitte wählen' }, ...KINDS]} />
       <ObjectSelect<{ object_id: number; name: string }> label="Beleg" value={doc?.object_id ?? null} selected={doc} required
         onChange={(_, d) => setDoc(d)} find={findDocuments} placeholder="Dokument – Nummer oder Name" error={fields.document ?? null} />
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy || !amount.trim() || !reason.trim() || !doc} onClick={() => void go()}>Speichern</button>
+        <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy || !amount.trim() || !reason.trim() || !kind || !doc} onClick={() => void go()}>Speichern</button>
         <button type="button" className="erp-actbtn erp-actbtn-neutral" onClick={onCancel}>Abbrechen</button>
       </div>
       {error && !shown.some((k) => fields[k]) && <ErrorText msg={error} />}

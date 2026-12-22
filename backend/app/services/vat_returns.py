@@ -24,11 +24,11 @@ from typing import Any, Iterable, Optional
 from sqlalchemy.orm import Session, aliased
 
 from ..core import clock
-from ..domain import money, policy, uid, words
+from ..domain import cost_kinds, money, policy, uid, words
 from ..domain import vat_return as vr
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..models import (CompanySettings, Document, MoneyEvent, MoneyLine, Order, PayLine, UserProfile, VatEntry, Voucher, WageSlip)
-from . import bank_explain, documents, expenses, objects, payroll_time, periods, place, record_labels, sites
+from . import bank_explain, documents, expenses, objects, payroll_time, place, record_labels, sites
 
 #: Die erste Abrechnung: die Gesellschaft arbeitet ab dem 1.1.2027.
 FIRST = date(2027, 1, 1)
@@ -63,12 +63,13 @@ def _vouchers(db: Session, company: int, first: date) -> list[Voucher]:
     return db.query(Voucher).filter(Voucher.id.in_(touched)).order_by(Voucher.id).all()
 
 
-def _event(e: MoneyEvent, rows: Iterable[MoneyLine], original: Optional[MoneyEvent]) -> vr.Event:
+def event_of(e: MoneyEvent, rows: list[MoneyLine], original: Optional[MoneyEvent]) -> vr.Event:
     """Das Geldereignis für die Rechnung – eine Gegenbuchung unter der Art ihres Originals."""
     of = original or e
     prepaid = (of.kind == money.PAYMENT and of.document_id is not None
                or of.kind == money.REFUND and of.credits_id is not None)
-    return vr.Event(e.id, of.kind, e.period, tuple(vr.Row(r.tax_code, r.rate, r.net_chf, r.tax_chf) for r in rows), prepaid)
+    return vr.Event(e.id, of.kind, e.period, tuple(vr.Row(r.tax_code, r.rate, r.net_chf, r.tax_chf) for r in rows), prepaid,
+                    sum((r.net + r.tax for r in rows), Decimal(0)))
 
 
 def _late(e: MoneyEvent) -> str:
@@ -86,10 +87,10 @@ def _of_vouchers(db: Session, company: int, first: date) -> Found:
     lines: dict[int, list[MoneyLine]] = defaultdict(list)
     for ln in db.query(MoneyLine).filter(MoneyLine.money_event_id.in_(by_id)).order_by(MoneyLine.id) if by_id else []:
         lines[ln.money_event_id].append(ln)
-    sources = _sources(db, vouchers, by_id)
+    sources = sources_of(db, vouchers, by_id)
     out: Found = []
     for v in vouchers:
-        found = [_event(e, lines[e.id], by_id.get(e.reverses_id)) for e in events[v.id]]
+        found = [event_of(e, lines[e.id], by_id.get(e.reverses_id)) for e in events[v.id]]
         items = vr.sale(found) if v.direction == "in" else vr.purchase(found, v.cost_kind)
         for i in items:
             if first <= i.period < vr.next_start(first):
@@ -98,7 +99,7 @@ def _of_vouchers(db: Session, company: int, first: date) -> Found:
     return out
 
 
-def _sources(db: Session, vouchers: list[Voucher], events: dict[int, MoneyEvent]) -> dict[int, Source]:
+def sources_of(db: Session, vouchers: list[Voucher], events: dict[int, MoneyEvent]) -> dict[int, Source]:
     """Je Geldereignis: sein Papier, sonst der Ort seines Belegs (Auftrag oder Gesellschaft)."""
     papers = {e.document_id for e in events.values() if e.document_id}
     docs = {d.id: d for d in db.query(Document).filter(Document.id.in_(papers))} if papers else {}
@@ -118,21 +119,20 @@ def _sources(db: Session, vouchers: list[Voucher], events: dict[int, MoneyEvent]
 
 def _of_expenses(db: Session, company: int, first: date) -> Found:
     """►► **Die MWST der bestätigten Spesenquittungen** (Ziffer 405) – mit dem Geldereignis der Bestätigung; eine
-    zurückgenommene Zeile steht mit Minus in dem Monat, in dem sie zurückgenommen wurde. ◄◄"""
-    gone = aliased(PayLine)
+    zurückgenommene Zeile steht mit Minus in der Periode ihrer Gegenbuchung. ◄◄"""
+    gone = aliased(MoneyEvent)
     rows = (db.query(MoneyEvent, PayLine, gone, Document.object_id)
             .join(PayLine, (PayLine.document_id == MoneyEvent.document_id) & (PayLine.art == "expenses"))
             .join(Document, Document.id == MoneyEvent.document_id)
-            .outerjoin(gone, gone.voids_id == PayLine.id)
-            .filter(MoneyEvent.company_object_id == company, MoneyEvent.kind == "expenses", PayLine.vat.isnot(None))
+            .outerjoin(gone, gone.reverses_id == MoneyEvent.id)
+            .filter(MoneyEvent.company_object_id == company, MoneyEvent.kind == "expenses", PayLine.vat.isnot(None), PayLine.voids_id.is_(None))
             .order_by(MoneyEvent.id).all())
     out: Found = []
     for event, line, void, nr in rows:
         source = Source("Spesenquittung", event.doc_date, nr)
         items = [(event.period, line.vat, _late(event))]
         if void is not None:
-            back = max(event.period, periods.month_of(clock.local_day(void.created_at)))
-            items.append((back, -line.vat, "zurückgenommen"))
+            items.append((void.period, -line.vat, "zurückgenommen"))
         out += [(vr.Item("405", p, tax=t, source=event.id, note=n), source) for p, t, n in items
                 if first <= p < vr.next_start(first)]
     return out
@@ -305,12 +305,14 @@ def _quarters(last: date) -> list[str]:
 # ─── Von Hand ───────────────────────────────────────────────────────────────────────────────────────
 
 def enter(db: Session, actor: UserProfile, object_id: int, *, quarter: str, box: str, amount: Decimal, reason: str,
-          document: int) -> VatEntry:
+          document: int, cost_kind: str) -> VatEntry:
     """►► **Einen Betrag in 410, 415 oder 420 eintragen** – mit Grund und dem Beleg, der ihn zeigt. ◄◄"""
     policy.require(actor, "costs")
     company = sites.require_own(db, object_id)
     first = start_of(quarter)
     vr.assert_hand(box, amount, reason)
+    if cost_kind not in cost_kinds.KINDS:
+        raise Invalid(f"«{cost_kind}» ist keine Kostenart.", field="cost_kind")
     try:
         doc = documents.readable(db, document, actor)
     except NotFound as e:
@@ -318,7 +320,7 @@ def enter(db: Session, actor: UserProfile, object_id: int, *, quarter: str, box:
     if doc.deleted_at is not None:
         raise Invalid(f"Das Dokument {objects.obj_nr(document)} ist gelöscht.", field="document")
     row = VatEntry(company_object_id=company.object_id, quarter=first, box=box, amount=amount, reason=reason.strip(),
-                   document_id=doc.id, created_by=actor.id)
+                   document_id=doc.id, cost_kind=cost_kind, created_by=actor.id)
     db.add(row)
     db.flush()
     return row
@@ -336,7 +338,7 @@ def void(db: Session, actor: UserProfile, object_id: int, entry_id: int, reason:
         raise Conflict("Dieser Eintrag ist schon zurückgenommen.", code="voided")
     vr.assert_hand(row.box, row.amount, reason)
     back = VatEntry(company_object_id=row.company_object_id, quarter=row.quarter, box=row.box, amount=row.amount,
-                    reason=reason.strip(), voids_id=row.id, created_by=actor.id)
+                    reason=reason.strip(), voids_id=row.id, cost_kind=row.cost_kind, created_by=actor.id)
     db.add(back)
     db.flush()
     return back

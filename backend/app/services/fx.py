@@ -21,13 +21,14 @@ from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any, Optional
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ..core import clock
+from ..domain import accounts, money, policy
 from ..domain import currency as cur
-from ..domain import money, policy
 from ..domain.errors import Conflict, Invalid
-from ..models import FxRate, UserProfile, Voucher
+from ..models import BankAccount, BankLine, FxRate, LedgerClosing, LedgerPost, UserProfile, Voucher
 from . import sites, tasks
 
 #: Die Stelle am Betreiber (``data-todo``) – der Abschnitt «Geld».
@@ -94,11 +95,20 @@ def assert_entry(currency: str, month: date, rate: Any) -> Decimal:
     return Decimal(str(rate).strip().replace("'", "").replace("’", ""))
 
 
+def assert_unwritten(db: Session, currency: str, month: date) -> None:
+    """Mit dem Kurs eines festgeschriebenen Monats ist das EUR-Konto gebucht – er bleibt, wie er ist."""
+    if currency == "EUR" and db.query(LedgerPost.id).join(LedgerClosing, LedgerClosing.id == LedgerPost.closing_id).filter(
+            LedgerClosing.month == month, LedgerPost.account == accounts.BANK_EUR).first() is not None:
+        raise Conflict(f"Der {month_words(month)} ist mit diesem Kurs festgeschrieben – er lässt sich nicht mehr ändern. "
+                       f"Einen Unterschied gleicht der nächste Monat von selbst aus.", code="posted", field="rate")
+
+
 def enter(db: Session, actor: UserProfile, *, currency: str, month: date, rate: Any) -> FxRate:
     """►► **Den Kurs eines Monats eintragen** – nur der Admin; eine Berichtigung ist eine neue Zeile. ◄◄"""
     policy.require(actor, "money.rate")
     currency = (currency or "").strip().upper()
     value = assert_entry(currency, month, rate)
+    assert_unwritten(db, currency, month)
     row = FxRate(currency=currency, month=month, rate=value, source=money.ESTV, created_by=actor.id)
     db.add(row)
     db.flush()
@@ -200,7 +210,7 @@ def paper_notes(currency: str, fx: Optional[Fx], rows: list[dict[str, Any]],
 # ---------------------------------------------------------------------------
 
 def _open_currencies(db: Session) -> dict[str, date]:
-    """Je fremde Währung der Monat, seit dem ein offener Beleg in ihr besteht (nicht beglichen, nicht
+    """Je fremde Währung der Monat, seit dem ein Bankkonto in ihr läuft oder ein offener Beleg in ihr besteht (nicht beglichen, nicht
     storniert) – EINE Abfrage über die Belege, der Saldo je Beleg aus ``payments.balance_of``."""
     from . import money as beleg
     from . import payments
@@ -212,6 +222,11 @@ def _open_currencies(db: Session) -> dict[str, date]:
         if beleg.cancellation_of(db, v) is not None or payments.balance_of(db, v).state == "settled":
             continue
         since[v.currency] = min(since.get(v.currency, date.max), month_of(clock.local_day(v.created_at)))
+    # Ein laufendes Konto in fremder Währung braucht jeden Monat seinen Kurs (Buchhaltung 3).
+    for code, first in (db.query(BankAccount.currency, func.min(BankLine.booked_on)).join(BankLine, BankLine.account_id == BankAccount.id)
+                        .filter(BankAccount.is_active, BankAccount.closed_on.is_(None), BankAccount.currency != money.HOME_CURRENCY)
+                        .group_by(BankAccount.currency)):
+        since[code] = min(since.get(code, date.max), month_of(first))
     return since
 
 

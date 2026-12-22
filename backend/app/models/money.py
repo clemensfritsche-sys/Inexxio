@@ -163,7 +163,7 @@ class MoneyEvent(Base, TimestampMixin):
         CheckConstraint(
             "kind IN ('invoice', 'deposit', 'partial', 'final', 'credit', 'fee', 'payment', 'refund', "
             "'writeoff', 'overpayment', 'offset', 'supplier_invoice', 'import', 'payroll', "
-            "'payment_file', 'expenses', 'depreciation', 'bank', 'takeover')", name="money_events_kind_check"),
+            "'payment_file', 'expenses', 'depreciation', 'bank', 'takeover', 'vat', 'rebook')", name="money_events_kind_check"),
         CheckConstraint("extract(day FROM period) = 1", name="money_events_period_check"),
         CheckConstraint("currency = 'CHF' OR (rate IS NOT NULL AND rate_source IS NOT NULL "
                         "AND rate_date IS NOT NULL)", name="ck_money_events_rate"),
@@ -208,7 +208,7 @@ class MoneyEvent(Base, TimestampMixin):
         CheckConstraint("pays_id IS NULL OR kind = 'payment'", name="ck_money_events_pays"),
         # Migration 246: ein Papier steht in genau einem Geldereignis; nur eine gegengebuchte Einfuhr bucht es neu.
         Index("uq_money_events_document", "document_id", "booking_no", unique=True),
-        CheckConstraint("booking_no = 1 OR (booking_no > 1 AND kind IN ('import', 'takeover'))", name="ck_money_events_booking_no"),
+        CheckConstraint("booking_no = 1 OR (booking_no > 1 AND kind IN ('import', 'takeover', 'expenses'))", name="ck_money_events_booking_no"),
         Index("ix_money_events_pays", "pays_id"),
     )
 

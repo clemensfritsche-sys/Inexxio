@@ -12857,6 +12857,441 @@
         "x-private": true
       }
     },
+    "/api/v1/erp/companies/{object_id}/ledger": {
+      "get": {
+        "tags": [
+          "ledger"
+        ],
+        "summary": "Read Ledger",
+        "description": "Bilanz und Gewinn am Ende eines Monats: verdient, auf der Bank, eigenes Geld, jede Zeile mit ihren Konten.",
+        "operationId": "read_ledger_api_v1_erp_companies__object_id__ledger_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 7
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Der Monat, JJJJ-MM; leer = jetzt.",
+              "title": "Month"
+            },
+            "description": "Der Monat, JJJJ-MM; leer = jetzt."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LedgerOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/ledger/accounts/{account}": {
+      "get": {
+        "tags": [
+          "ledger"
+        ],
+        "summary": "Read Ledger Account",
+        "description": "Ein Konto in einem Monat: Anfangsstand, jede Buchung mit ihrem Datensatz, Endstand.",
+        "operationId": "read_ledger_account_api_v1_erp_companies__object_id__ledger_accounts__account__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "account",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Account"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 7
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Der Monat, JJJJ-MM; leer = jetzt.",
+              "title": "Month"
+            },
+            "description": "Der Monat, JJJJ-MM; leer = jetzt."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LedgerSheetOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/ledger/moves": {
+      "post": {
+        "tags": [
+          "ledger"
+        ],
+        "summary": "Rebook Ledger",
+        "description": "Umbuchen: ein Betrag von einem Konto auf ein anderes, mit Grund – z. B. eine falsche Kostenart oder das Inventar.",
+        "operationId": "rebook_ledger_api_v1_erp_companies__object_id__ledger_moves_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LedgerMoveIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LedgerOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/ledger/moves/{move_id}/undo": {
+      "post": {
+        "tags": [
+          "ledger"
+        ],
+        "summary": "Undo Ledger Move",
+        "description": "Eine Umbuchung zurücknehmen – mit Grund; sie wird gegengebucht.",
+        "operationId": "undo_ledger_move_api_v1_erp_companies__object_id__ledger_moves__move_id__undo_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "move_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Move Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LedgerReasonIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LedgerOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/ledger/plan": {
+      "post": {
+        "tags": [
+          "ledger"
+        ],
+        "summary": "Make Ledger Plan",
+        "description": "Den Kontenplan als Papier erstellen, damit ihn eine Person von aussen gegenliest und unterschreibt.",
+        "operationId": "make_ledger_plan_api_v1_erp_companies__object_id__ledger_plan_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LedgerPlanIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LedgerOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/ledger/post": {
+      "post": {
+        "tags": [
+          "ledger"
+        ],
+        "summary": "Post Ledger",
+        "description": "Abgeschlossene Monate festschreiben, die es noch nicht sind – danach ändern sie sich nie mehr.",
+        "operationId": "post_ledger_api_v1_erp_companies__object_id__ledger_post_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LedgerOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/ledger/export": {
+      "get": {
+        "tags": [
+          "ledger"
+        ],
+        "summary": "Export Ledger",
+        "description": "Ein Jahr als ZIP für den Treuhänder: Buchungen, Salden, Kontenplan, Prüfsummen.",
+        "operationId": "export_ledger_api_v1_erp_companies__object_id__ledger_export_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2100,
+              "minimum": 2027,
+              "description": "Das Jahr.",
+              "title": "Year"
+            },
+            "description": "Das Jahr."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
     "/api/v1/erp/orders/{object_id}/loop": {
       "get": {
         "tags": [
@@ -19110,6 +19545,25 @@
             "title": "Balance",
             "description": "Schlussstand des jüngsten Auszugs; leer = noch keiner gelesen."
           },
+          "closed_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed On",
+            "description": "Bei der Bank aufgelöst: der letzte Tag – danach wird kein Auszug mehr erwartet."
+          },
+          "kept": {
+            "type": "boolean",
+            "title": "Kept",
+            "description": "Zeilen sind festgeschrieben: «Entfernen» löst das Konto nur auf (letzter Auszug mit Stand 0).",
+            "default": false
+          },
           "since": {
             "anyOf": [
               {
@@ -20446,7 +20900,7 @@
           "source": {
             "type": "string",
             "title": "Source",
-            "description": "Woher die Datei kommt: 'file' (Datei), 'scan' (Scan), 'compose' (Verfasst), 'mail' (Mail), 'form' (Kontaktformular), 'pay' (Lohn), 'vat' (MWST), 'invoice' (Rechnung), 'payment' (Zahlung), 'bank' (Bankdatei), 'offer' (Offerte), 'onshape' (Onshape), 'piece' (Stück), 'order' (Auftrag).",
+            "description": "Woher die Datei kommt: 'file' (Datei), 'scan' (Scan), 'compose' (Verfasst), 'mail' (Mail), 'form' (Kontaktformular), 'pay' (Lohn), 'books' (Buchhaltung), 'vat' (MWST), 'invoice' (Rechnung), 'payment' (Zahlung), 'bank' (Bankdatei), 'offer' (Offerte), 'onshape' (Onshape), 'piece' (Stück), 'order' (Auftrag).",
             "default": "file"
           },
           "refs": {
@@ -22754,24 +23208,6 @@
         ],
         "title": "CostKindOut"
       },
-      "CostLine": {
-        "properties": {
-          "word": {
-            "type": "string",
-            "title": "Word"
-          },
-          "amount": {
-            "type": "string",
-            "title": "Amount"
-          }
-        },
-        "type": "object",
-        "required": [
-          "word",
-          "amount"
-        ],
-        "title": "CostLine"
-      },
       "CostOut": {
         "properties": {
           "price": {
@@ -25057,7 +25493,7 @@
             "type": "string",
             "maxLength": 20,
             "title": "Word",
-            "description": "Was es ist. Schon im Journal bzw. mit Rechnung: 'payment' (Zahlung, schon erfasst), 'payroll' (Lohnlauf), 'invoice' (Rechnung bezahlt), 'payout' (Kartenauszahlung), 'transfer' (Anderes Bankkonto). Ohne Rechnung: 'fee' (Bankgebühr, Zins), 'social' (AHV, Unfall, Pensionskasse, Familienkasse), 'vat' (MWST bezahlt oder erhalten), 'withholding' (Quellensteuer), 'tax' (Steuern an Kanton oder Bund), 'cash' (Bargeld (Kasse)), 'credit_card' (Kreditkarte bezahlt), 'private_back' (Privat Bezahltes zurückbezahlt), 'private_draw' (Privat bezogen), 'capital' (Stammkapital), 'contribution' (Zuschuss), 'owner_loan' (Darlehen von Beteiligten), 'loan' (Darlehen von Bank oder Dritten), 'takeover' (Kaufpreis des Betriebs), 'benefit' (Taggeld erhalten), 'deposit' (Kaution), 'interest' (Zins erhalten)."
+            "description": "Was es ist. Schon im Journal bzw. mit Rechnung: 'payment' (Zahlung, schon erfasst), 'payroll' (Lohnlauf), 'invoice' (Rechnung bezahlt), 'payout' (Kartenauszahlung), 'transfer' (Anderes Bankkonto). Ohne Rechnung: 'fee' (Bankgebühr, Zins), 'social' (AHV, Unfall, Pensionskasse, Familienkasse), 'vat' (MWST bezahlt oder erhalten), 'withholding' (Quellensteuer), 'tax' (Steuern an Kanton oder Bund), 'cash' (Bargeld (Kasse)), 'credit_card' (Kreditkarte bezahlt), 'private_back' (Privat Bezahltes zurückbezahlt), 'advance' (Lohnvorschuss), 'private_draw' (Privat bezogen), 'capital' (Stammkapital), 'contribution' (Zuschuss), 'owner_loan' (Darlehen von Beteiligten), 'loan' (Darlehen von Bank oder Dritten), 'takeover' (Kaufpreis des Betriebs), 'taken_claim' (Übernommenes Guthaben erhalten), 'taken_debt' (Übernommene Schuld bezahlt), 'accident' (Unfalltaggeld erhalten), 'benefit' (Taggeld erhalten (EO, Krankheit)), 'deposit' (Kaution), 'interest' (Zins erhalten)."
           },
           "events": {
             "items": {
@@ -25128,7 +25564,7 @@
               }
             ],
             "title": "Note",
-            "description": "Ein Satz dazu: wer, und wofür. Pflicht bei «Privat Bezahltes zurückbezahlt», «Privat bezogen», «Zuschuss», «Darlehen von Beteiligten», «Darlehen von Bank oder Dritten», «Kaution»."
+            "description": "Ein Satz dazu: wer, und wofür. Pflicht bei «Privat Bezahltes zurückbezahlt», «Lohnvorschuss», «Privat bezogen», «Zuschuss», «Darlehen von Beteiligten», «Darlehen von Bank oder Dritten», «Übernommenes Guthaben erhalten», «Übernommene Schuld bezahlt», «Kaution»."
           },
           "document": {
             "anyOf": [
@@ -27514,6 +27950,546 @@
         },
         "type": "object",
         "title": "LatestOut"
+      },
+      "LedgerAccountOut": {
+        "properties": {
+          "account": {
+            "type": "integer",
+            "title": "Account"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint"
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount"
+          }
+        },
+        "type": "object",
+        "required": [
+          "account",
+          "name",
+          "amount"
+        ],
+        "title": "LedgerAccountOut",
+        "description": "Eine Zeile: ein Konto mit seinem Stand."
+      },
+      "LedgerChoiceOut": {
+        "properties": {
+          "account": {
+            "type": "integer",
+            "title": "Account"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "account",
+          "name"
+        ],
+        "title": "LedgerChoiceOut",
+        "description": "Ein Konto, das eine Umbuchung nehmen darf."
+      },
+      "LedgerGroupOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "word": {
+            "type": "string",
+            "title": "Word"
+          },
+          "law": {
+            "type": "string",
+            "title": "Law",
+            "description": "So heisst die Zeile im Gesetz (OR 959a, 959b)."
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/LedgerAccountOut"
+            },
+            "type": "array",
+            "title": "Lines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "word",
+          "law",
+          "amount",
+          "lines"
+        ],
+        "title": "LedgerGroupOut",
+        "description": "Eine Gruppe von Konten, wie sie im Abschluss zusammenstehen."
+      },
+      "LedgerMoveIn": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day",
+            "description": "Der Tag, für den es gilt – nicht in der Zukunft; ist der Monat zu, zählt es im nächsten offenen."
+          },
+          "debit": {
+            "type": "integer",
+            "title": "Debit",
+            "description": "Auf dieses Konto (Soll). Möglich: 103 = Kasse, 112 = Beteiligte schulden uns, 125 = Übrige Guthaben, 131 = Lager, 132 = Angefangene Arbeiten, 141 = Im Voraus bezahlt, 151 = Kautionen und Ausgeliehenes, 161 = Maschinen, Fahrzeuge, Einrichtung, 171 = Goodwill, 211 = Darlehen, fällig innert 12 Monaten, 216 = Kreditkarte, 223 = Sozialversicherungen, 224 = Quellensteuer, 226 = Privat Bezahltes, noch zurückzuzahlen, 227 = Gewinn- und Kapitalsteuer geschuldet, 229 = Übernommene Schulden, 231 = Noch nicht bezahlt, gehört ins alte Jahr, 241 = Darlehen von Bank und Dritten, 242 = Restkaufpreis des Betriebs, 243 = Darlehen von Beteiligten, 251 = Rückstellung Garantie, 301 = Stammkapital, 302 = Kapitalreserve, 303 = Gewinnreserve, 305 = Gewinn oder Verlust aus Vorjahren, 401 = Verkauf und Arbeit, 403 = Übrige Erträge, 408 = Skonto, Kulanz, Rappen, 409 = Verlorene Forderungen, 411 = Veränderung angefangene Arbeiten, 501 = Material, Waren, Fracht, 502 = Arbeiten von Dritten, 601 = Löhne, 602 = Sozialversicherungen der Firma, 603 = Spesen, Kurse, übriges Personal, 609 = Taggelder von Versicherungen, 701 = Räume und Energie, 702 = Unterhalt und Leasing von Maschinen, 703 = Fahrzeuge, 704 = Versicherungen und Gebühren, 705 = Büro und Informatik, 706 = Treuhand und Beratung, 707 = Werbung, 709 = Übriges, 801 = Abschreibungen, 821 = Zinsen, Bank- und Kartengebühren, 822 = Kursdifferenzen, 823 = Zinsertrag, 831 = Betriebsfremd, 841 = Einmalig oder aus Vorjahren, 901 = Gewinn- und Kapitalsteuer."
+          },
+          "credit": {
+            "type": "integer",
+            "title": "Credit",
+            "description": "Von diesem Konto (Haben). Dieselben Konten wie bei «debit»."
+          },
+          "amount": {
+            "type": "string",
+            "maxLength": 16,
+            "pattern": "^[0-9]+(\\.[0-9]{1,2})?$",
+            "title": "Amount",
+            "description": "Der Betrag in CHF, über 0, z. B. 120.50."
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Reason",
+            "description": "Warum, höchstens 200 Zeichen."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "day",
+          "debit",
+          "credit",
+          "amount",
+          "reason"
+        ],
+        "title": "LedgerMoveIn",
+        "description": "Umbuchen: ein Betrag von einem Konto auf ein anderes."
+      },
+      "LedgerMoveOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "journal_no": {
+            "type": "integer",
+            "title": "Journal No"
+          },
+          "origin": {
+            "type": "string",
+            "title": "Origin",
+            "description": "Von diesem Konto."
+          },
+          "to": {
+            "type": "string",
+            "title": "To",
+            "description": "Auf dieses Konto."
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "day",
+          "journal_no",
+          "origin",
+          "to",
+          "amount",
+          "reason"
+        ],
+        "title": "LedgerMoveOut",
+        "description": "Eine Umbuchung, die gilt."
+      },
+      "LedgerOut": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month",
+            "description": "JJJJ-MM."
+          },
+          "months": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Months",
+            "description": "Die Monate zur Wahl, der neuste zuerst."
+          },
+          "profit": {
+            "type": "string",
+            "title": "Profit",
+            "description": "Verdient seit dem 1. Januar; mit Minus ein Verlust."
+          },
+          "bank": {
+            "type": "string",
+            "title": "Bank",
+            "description": "Auf den Bankkonten laut Auszug."
+          },
+          "own": {
+            "type": "string",
+            "title": "Own",
+            "description": "Eigenes Geld: was bliebe, wenn alles verkauft und jede Schuld bezahlt wäre."
+          },
+          "before": {
+            "type": "string",
+            "title": "Before",
+            "description": "Gewinn oder Verlust aus Vorjahren."
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/LedgerPartOut"
+            },
+            "type": "array",
+            "title": "Parts"
+          },
+          "warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warning",
+            "description": "Kapitalverlust oder Überschuldung."
+          },
+          "left_out": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Left Out",
+            "description": "Was in den Zahlen noch fehlt."
+          },
+          "unclear": {
+            "type": "integer",
+            "title": "Unclear",
+            "description": "So viele Bankzeilen bis dahin haben noch keine Erklärung."
+          },
+          "differences": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Differences",
+            "description": "Kontrollen, die nicht aufgehen – je ein Satz."
+          },
+          "moves": {
+            "items": {
+              "$ref": "#/components/schemas/LedgerMoveOut"
+            },
+            "type": "array",
+            "title": "Moves"
+          },
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/LedgerChoiceOut"
+            },
+            "type": "array",
+            "title": "Accounts"
+          },
+          "closed": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed",
+            "description": "Abgeschlossen bis."
+          },
+          "written": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Written",
+            "description": "Festgeschrieben bis."
+          },
+          "due": {
+            "type": "integer",
+            "title": "Due",
+            "description": "So viele abgeschlossene Monate sind noch nicht festgeschrieben."
+          },
+          "halt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Halt",
+            "description": "Was das Festschreiben anhält; leer = nichts."
+          },
+          "plan": {
+            "$ref": "#/components/schemas/LedgerPlanOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "months",
+          "profit",
+          "bank",
+          "own",
+          "before",
+          "parts",
+          "left_out",
+          "unclear",
+          "differences",
+          "moves",
+          "accounts",
+          "due",
+          "plan"
+        ],
+        "title": "LedgerOut",
+        "description": "►► Der Stand am Ende eines Monats, in Franken – abgeleitet; was abgeschlossen und festgeschrieben ist, steht dabei. ◄◄"
+      },
+      "LedgerPartOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "profit",
+              "assets",
+              "debts",
+              "equity"
+            ],
+            "title": "Key"
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/LedgerGroupOut"
+            },
+            "type": "array",
+            "title": "Groups"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "amount",
+          "groups"
+        ],
+        "title": "LedgerPartOut",
+        "description": "Ein Teil: Gewinn oder Verlust, was wir haben, was wir schulden, eigenes Geld."
+      },
+      "LedgerPlanIn": {
+        "properties": {
+          "person": {
+            "type": "integer",
+            "title": "Person",
+            "description": "Objektnummer der Person von aussen (mit E-Mail), die den Kontenplan gegenliest."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "person"
+        ],
+        "title": "LedgerPlanIn",
+        "description": "Das Papier zum Gegenlesen erstellen."
+      },
+      "LedgerPlanOut": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "none",
+              "waiting",
+              "declined",
+              "changed",
+              "signed"
+            ],
+            "title": "State",
+            "description": "none = noch keiner erstellt, waiting = wartet auf die Unterschrift, changed = der Plan ist seither anders."
+          },
+          "person": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person"
+          },
+          "document": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document",
+            "description": "Objektnummer des Papiers."
+          }
+        },
+        "type": "object",
+        "required": [
+          "state"
+        ],
+        "title": "LedgerPlanOut",
+        "description": "Der Kontenplan auf Papier – gegengelesen von einer Person von aussen."
+      },
+      "LedgerReasonIn": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Reason",
+            "description": "Warum, höchstens 200 Zeichen."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "LedgerReasonIn",
+        "description": "Eine Umbuchung zurücknehmen."
+      },
+      "LedgerRowOut": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "journal_no": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Journal No"
+          },
+          "object_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Object Id",
+            "description": "Der Datensatz dahinter."
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "text",
+          "amount"
+        ],
+        "title": "LedgerRowOut",
+        "description": "Eine Buchung auf einem Konto."
+      },
+      "LedgerSheetOut": {
+        "properties": {
+          "account": {
+            "type": "integer",
+            "title": "Account"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "month": {
+            "type": "string",
+            "title": "Month"
+          },
+          "opening": {
+            "type": "string",
+            "title": "Opening"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/LedgerRowOut"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "closing": {
+            "type": "string",
+            "title": "Closing"
+          }
+        },
+        "type": "object",
+        "required": [
+          "account",
+          "name",
+          "month",
+          "opening",
+          "rows",
+          "closing"
+        ],
+        "title": "LedgerSheetOut",
+        "description": "Ein Konto in einem Monat."
       },
       "LeftOut": {
         "properties": {
@@ -36349,51 +37325,6 @@
             "type": "integer",
             "title": "Year"
           },
-          "revenue": {
-            "type": "string",
-            "title": "Revenue"
-          },
-          "purchases": {
-            "type": "string",
-            "title": "Purchases",
-            "description": "Einkauf für Aufträge."
-          },
-          "wages": {
-            "type": "string",
-            "title": "Wages",
-            "description": "Lohn mit den Beiträgen der Firma und Spesen."
-          },
-          "wage_months": {
-            "type": "integer",
-            "title": "Wage Months",
-            "description": "Wie viele Monate abgerechnet sind."
-          },
-          "kinds": {
-            "items": {
-              "$ref": "#/components/schemas/CostLine"
-            },
-            "type": "array",
-            "title": "Kinds",
-            "description": "Je Kostenart, ohne Anschaffungen."
-          },
-          "depreciation": {
-            "type": "string",
-            "title": "Depreciation"
-          },
-          "retired": {
-            "type": "string",
-            "title": "Retired",
-            "description": "Buchwert abgegangener Anlagen (der Erlös steht im Umsatz)."
-          },
-          "bought_assets": {
-            "type": "string",
-            "title": "Bought Assets",
-            "description": "Anschaffungen – zählen nur über die Abschreibung."
-          },
-          "result": {
-            "type": "string",
-            "title": "Result"
-          },
           "minutes_orders": {
             "type": "integer",
             "title": "Minutes Orders",
@@ -36427,22 +37358,13 @@
         "type": "object",
         "required": [
           "year",
-          "revenue",
-          "purchases",
-          "wages",
-          "wage_months",
-          "kinds",
-          "depreciation",
-          "retired",
-          "bought_assets",
-          "result",
           "minutes_orders",
           "minutes_other",
           "rate_months",
           "provisional"
         ],
         "title": "ResultOut",
-        "description": "Das Jahr der Firma in Franken, netto – ohne Veränderung des Lagers, Zinsen und Steuern. Nur der Admin."
+        "description": "Die gestempelten Stunden der Firma in einem Jahr und der Arbeitssatz. Nur der Admin."
       },
       "RetireIn": {
         "properties": {
@@ -41043,6 +41965,12 @@
             "type": "integer",
             "title": "Document",
             "description": "Objektnummer des Dokuments, das den Betrag zeigt."
+          },
+          "cost_kind": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Cost Kind",
+            "description": "Wofür die Vorsteuer ist: material = Material und Waren, subcontract = Fremdarbeiten, rent = Miete und Nebenkosten, repair = Unterhalt und Reparaturen, leasing = Leasing, vehicle = Fahrzeuge, insurance = Versicherungen und Gebühren, energy = Energie und Entsorgung, office = Büro und Kommunikation, it = Informatik und Software, advice = Treuhand und Beratung, marketing = Werbung, staff_other = Weiterbildung und Personal, asset = Anschaffung (Anlage), other = Übriges."
           }
         },
         "type": "object",
@@ -41051,7 +41979,8 @@
           "box",
           "amount",
           "reason",
-          "document"
+          "document",
+          "cost_kind"
         ],
         "title": "VatEntryIn",
         "description": "Ein Betrag, den das ERP nicht aus Belegen ableiten kann."

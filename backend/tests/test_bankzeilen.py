@@ -81,7 +81,8 @@ def wages(db, staff, firm, payouts, day=date(2026, 11, 25)):
     for value in payouts:
         person = new_person(db, "employee", first_name="Geheim", last_name=f"Name{value}")
         slip = WageSlip(person_object_id=person.object_id, company_object_id=firm.object_id, month=date(2026, 11, 1), kind="regular",
-                        slip={"payout": value}, checksum="t")
+                        slip={"payout": value, "earnings": [{"kind": "wage", "amount": value}], "deductions": [], "after_net": [],
+                              "employer": {"total": "0.00"}}, checksum="t")
         db.add(slip)
         slips.append(slip)
     db.flush()

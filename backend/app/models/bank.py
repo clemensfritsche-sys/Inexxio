@@ -28,6 +28,8 @@ class BankAccount(Base, TimestampMixin, SoftDeleteMixin):
     company_object_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     iban: Mapped[str] = mapped_column(String(34), nullable=False)
     currency: Mapped[str] = mapped_column(String(3), nullable=False)
+    #: Bei der Bank aufgelöst: danach kommt kein Auszug mehr, die Zeilen bleiben (Migration 254).
+    closed_on: Mapped[Optional[date]] = mapped_column(Date)
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
 
 
