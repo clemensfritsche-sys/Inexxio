@@ -247,7 +247,7 @@ function BillLines({ place, billed, lines, change, refusal }: {
               onClick={() => set(i, { order: null })}>Gehört zu einem anderen Auftrag</button></div>
           ) : (
             <ObjectSelect<OrderChoice> label="Gehört zu Auftrag" value={l.order?.object_id ?? null} selected={l.order}
-              onChange={(_, o) => set(i, { order: o })} find={findOrders} kind="object" scanLabel="Auftrag" emptyOption="Zu diesem Auftrag"
+              onChange={(_, o) => set(i, { order: o })} find={findOrders} kind="object" scanLabel="Auftrag" emptyOption={l.kind === 'landed' ? 'Nach der Ware verteilt' : 'Zu diesem Auftrag'}
               placeholder="Nummer oder Name" error={at(i, 'order')} />
           ))}
         </div>

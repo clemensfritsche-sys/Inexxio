@@ -14589,7 +14589,7 @@ export interface components {
             chf?: string | null;
             /**
              * Pays
-             * @description Die Lieferantenrechnung, die sie bezahlt – ihr `id` aus den `bills` dieses Lieferanten; leer = der Reihe nach, die älteste zuerst.
+             * @description Die Lieferantenrechnung oder Einfuhr, die sie bezahlt – ihr `id` aus den `bills` dieses Lieferanten; leer = der Reihe nach, die älteste zuerst.
              */
             pays?: number | null;
         };

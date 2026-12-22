@@ -104,3 +104,34 @@ def test_who_may_and_where_to(db, staff):  # noqa: F811
         expenses.book(db, staff, home, _bill(_paper(db, home), firm.object_id, lines=[_ln("cost", "10.00", b)], cost_kind="office",
                                              taxes=[("normal", "0.81")]), at_order=False)
     assert e.value.field == "lines.0.order"
+
+
+def test_a_full_credit_leaves_nothing_at_any_order(db, staff):  # noqa: F811
+    """Bug-Form (Prüfung U50): die Fracht der Gutschrift ging ganz an den ersten Auftrag: A −25, B +25; die Summe stimmte."""
+    a, b = make_order(db, staff), make_order(db, staff)
+    firm = _supplier(db)
+    for n, s in (("R-1", ""), ("G-1", "-")):
+        expenses.book(db, staff, a.object_id, _bill(
+            _paper(db, a.object_id, name=n), firm.object_id, number=n, reason="Rücksendung" if s else None,
+            lines=[_ln("goods", f"{s}300.00"), _ln("goods", f"{s}300.00", b), _ln("landed", f"{s}50.00", text="Fracht")],
+            taxes=[("normal", f"{s}52.65")]), at_order=True)
+    assert _cost(db, staff, a) == _cost(db, staff, b) == (0, 0)
+    _ok(db, "I37")
+
+
+def test_at_year_end_a_later_order_does_not_yet_exist(db, staff):  # noqa: F811
+    """Auf einen Auftrag des neuen Jahres umgehängt, zählt der Einkauf am Stichtag weiter beim Auftrag seiner Rechnung."""
+    a, later = make_order(db, staff), make_order(db, staff)
+    voucher, rows, _ = _book(db, staff, a, [_ln("goods", "300.00"), _ln("landed", "10.00", text="Fracht")], "25.11")
+    expenses.move_line(db, staff, voucher, rows[0].id, later.object_id)
+    assert expenses.order_lines(db, a) == [] and len(expenses.order_lines(db, later)) == 2
+    assert sum(x for _, _, x in expenses.order_lines(db, a, known={a.id})) == 310
+
+
+def test_the_other_order_tells_it_in_its_history(db, staff):  # noqa: F811
+    from sqlalchemy import text
+    a, b, c = (make_order(db, staff) for _ in range(3))
+    voucher, (ln,), _ = _book(db, staff, a, [_ln("cost", "100.00", b)], "8.10")
+    expenses.move_line(db, staff, voucher, ln.id, c.object_id)
+    said = db.execute(text("SELECT object_id, payload->>'order' FROM log WHERE event = 'money.line_moved' ORDER BY id")).all()
+    assert sorted((n, int(o)) for n, o in said) == sorted([(b.object_id, b.object_id), (b.object_id, c.object_id), (c.object_id, c.object_id)])

@@ -34,7 +34,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
-from typing import Any, Optional
+from typing import Any, Container, Optional
 
 from sqlalchemy import and_, func, or_, text
 from sqlalchemy.orm import Session
@@ -459,6 +459,10 @@ def book(db: Session, actor: UserProfile, object_id: int, data: Any, *, at_order
         db.add(VoucherLine(voucher_id=voucher.id, pos=pos + i, kind=ln["kind"], text=ln["text"],
                            quantity=ln["quantity"], unit=ln["unit"], price=ln["price"], tax_code=ln["tax_code"],
                            money_event_id=event.id, order_id=ln["order_id"]))
+        if ln["order_id"]:
+            db.flush()
+            _say_moved(db, voucher, db.query(VoucherLine).filter(VoucherLine.money_event_id == event.id).order_by(
+                VoucherLine.pos.desc()).first(), {ln["order_id"]})
     _file(db, bill.doc, bill.place, bill.party, f"money:bill-{jno}", FIELD)
     log.event(db, f"money.{money.SUPPLIER_INVOICE}", place.object_id,
               {"journal_no": jno, "period": event.period.isoformat(), "document": bill.doc.object_id,
@@ -709,11 +713,11 @@ def bills_of(db: Session, voucher: Voucher, today: Optional[date] = None) -> lis
 
 
 def open_bill(db: Session, voucher: Voucher, event_id: Optional[int]) -> Optional[MoneyEvent]:
-    """Die Lieferantenrechnung, die eine Zahlung von Hand bezahlt (``pays``) – eine dieses Belegs, noch offen; sonst
+    """Die Lieferantenrechnung oder Einfuhr, die eine Zahlung bezahlt (``pays``) – eine dieses Belegs, noch offen; sonst
     am Feld ``pays`` abgewiesen. Leer = der Reihe nach."""
     if event_id is None:
         return None
-    bill = next((b for b in bills_of(db, voucher) if b["id"] == event_id and b["kind"] == money.SUPPLIER_INVOICE), None)
+    bill = next((b for b in bills_of(db, voucher) if b["id"] == event_id), None)
     if bill is None:
         raise Invalid("Diese Lieferantenrechnung gehört nicht zu diesem Lieferanten an diesem Ort.", field="pays")
     if Decimal(bill["open"]) <= money.TOLERANCE:
@@ -791,8 +795,17 @@ def move_line(db: Session, actor: UserProfile, voucher: Voucher, line_id: int, o
     place = Place(home.object_id if home else voucher.company_object_id, voucher.company_object_id, home)
     if home is None:
         raise Invalid("Eine Position an der Gesellschaft gehört zu keinem Auftrag.", field="order")
-    line.order_id = assert_line_order(db, place, order, "order")
+    before, line.order_id = line.order_id, assert_line_order(db, place, order, "order")
     db.flush()
+    _say_moved(db, voucher, line, {before, line.order_id})
+
+
+def _say_moved(db: Session, voucher: Voucher, line: VoucherLine, ids: set[Optional[int]]) -> None:
+    """Im Verlauf jedes anderen Auftrags, dessen Kosten sich damit ändern – am Auftrag der Rechnung steht die Zeile selbst."""
+    nr = dict(db.query(Order.id, Order.object_id).filter(Order.id.in_({i for i in (*ids, voucher.order_id) if i})).all())
+    for i in ids - {None, voucher.order_id}:
+        log.event(db, "money.line_moved", nr[i], {"text": line.text, "bill_at": nr[voucher.order_id],
+                                                  "order": nr[line.order_id or voucher.order_id]})
 
 
 # ---------------------------------------------------------------------------
@@ -819,12 +832,13 @@ def priced_lines(db: Session, vouchers: list[Voucher],
     return out
 
 
-def order_lines(db: Session, order: Order, kinds: tuple[str, ...] = (money.GOODS, money.LANDED)
-                ) -> list[tuple[Voucher, VoucherLine, Decimal]]:
+def order_lines(db: Session, order: Order, kinds: tuple[str, ...] = (money.GOODS, money.LANDED), *,
+                known: Optional[Container[int]] = None) -> list[tuple[Voucher, VoucherLine, Decimal]]:
     """►►► **Was ein Auftrag von Lieferanten trägt** – die EINE Lesart für Einstand und Kosten: jede Position seiner Rechnungen, die
     nicht einem anderen Auftrag gehört, und jede Position fremder Rechnungen, die ihm gehört; je mit ihrem Betrag in Franken.
     ◄◄◄ Bezugskosten ohne eigenen Auftrag folgen der Ware ihrer Rechnung: geht diese auf mehrere Aufträge, verteilen sie sich
-    darauf nach Wert (``money.spread``, kein Rappen verloren)."""
+    darauf nach Wert (``money.spread``, kein Rappen verloren). ``known`` = die Aufträge, die es an einem Stichtag schon gab: was zu
+    einem späteren gehört, zählt dann noch beim Auftrag seiner Rechnung (Jahresende)."""
     events = [i for (i,) in db.query(VoucherLine.money_event_id).join(Voucher, Voucher.id == VoucherLine.voucher_id).filter(
         Voucher.direction == vo.OUT, VoucherLine.money_event_id.isnot(None),
         or_(Voucher.order_id == order.id, VoucherLine.order_id == order.id)).distinct()]
@@ -836,22 +850,27 @@ def order_lines(db: Session, order: Order, kinds: tuple[str, ...] = (money.GOODS
         if row[1].money_event_id in events:
             of.setdefault(row[1].money_event_id, []).append(row)
     return [(v, ln, part) for rows in of.values() for v, ln, chf in rows if ln.kind in kinds
-            for part in [_part_of(order.id, v, ln, chf, rows)] if part is not None]
+            for part in [_part_of(order.id, v, ln, chf, rows, known)] if part is not None]
 
 
 def _part_of(order: int, voucher: Voucher, line: VoucherLine, chf: Decimal,
-             bill: list[tuple[Voucher, VoucherLine, Decimal]]) -> Optional[Decimal]:
+             bill: list[tuple[Voucher, VoucherLine, Decimal]], known: Optional[Container[int]]) -> Optional[Decimal]:
     """Was von einer Position dieser Rechnung zu ``order`` gehört – ``None``: nichts."""
-    if line.kind != money.LANDED or line.order_id is not None:
-        return chf if (line.order_id or voucher.order_id) == order else None
+    def own(ln: VoucherLine) -> Optional[int]:
+        return ln.order_id if known is None or ln.order_id in known else None
+
+    if line.kind != money.LANDED or own(line) is not None:
+        return chf if (own(line) or voucher.order_id) == order else None
     goods: dict[int, Decimal] = {}
     for v, ln, value in bill:
         if ln.kind == money.GOODS:
-            to = ln.order_id or v.order_id
+            to = own(ln) or v.order_id
             goods[to] = goods.get(to, Decimal(0)) + value
     if not goods:
         return chf if voucher.order_id == order else None
-    parts = dict(zip(goods, money.spread(chf, list(goods.values()))))
+    # Eine Gutschrift trägt nur Minus: verteilt wird nach dem Betrag, sonst höbe sie ihre Rechnung je Auftrag nicht auf.
+    sign = -1 if sum(goods.values(), Decimal(0)) < 0 else 1
+    parts = dict(zip(goods, money.spread(chf, [sign * w for w in goods.values()])))
     return parts.get(order) or None
 
 

@@ -259,7 +259,7 @@ function PositionRow({ v, line: l }: { v: ExpenseVoucher; line: Position }) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingBottom: 6 }}>
           <ObjectSelect<OrderChoice> label="Gehört zu Auftrag" value={l.order?.object_id ?? null}
             selected={l.order ? { object_id: l.order.object_id, name: l.order.name ?? '' } : null} onChange={(id) => { if (!busy) void move(id); }}
-            find={findOrders} kind="object" scanLabel="Auftrag" emptyOption="Zu diesem Auftrag" placeholder="Nummer oder Name" error={error} />
+            find={findOrders} kind="object" scanLabel="Auftrag" emptyOption={l.kind === 'landed' ? 'Nach der Ware verteilt' : 'Zu diesem Auftrag'} placeholder="Nummer oder Name" error={error} />
           <div><BackButton onClick={() => setOpen(false)} /></div>
         </div>
       )}
@@ -309,7 +309,7 @@ const OUT_METHODS = [...HAND_METHODS, { value: 'private', label: PAYMENT_METHODS
 /** **Zahlung an den Lieferanten** – Betrag (vorbelegt: was offen ist), in Fremdwährung was die Bank belastete. */
 function PayOutForm({ v, onDone }: { v: ExpenseVoucher; onDone: () => void }) {
   // Mehrere offene Rechnungen: welche bezahlt wird, wählt der Mensch – vorbelegt die zuerst fällige.
-  const bills = v.bills.filter((b) => b.kind === 'supplier_invoice' && Number(b.open) > 0)
+  const bills = v.bills.filter((b) => Number(b.open) > 0)
     .sort((a, b) => (a.due_on ?? '').localeCompare(b.due_on ?? '') || a.id - b.id);
   const many = v.bills.filter((b) => Number(b.open) > 0).length > 1;
   const [pays, setPays] = useState(many && bills.length ? String(bills[0].id) : '');
@@ -338,7 +338,7 @@ function PayOutForm({ v, onDone }: { v: ExpenseVoucher; onDone: () => void }) {
         <div>
           <SearchSelect label="Für welche Rechnung?" value={pays} onChange={choose} emptyOption="Alle, die älteste zuerst"
             options={bills.map((b) => ({ value: String(b.id),
-              label: joined([`Rechnung ${b.number}`, b.due_on ? `fällig ${day(b.due_on)}` : null, `offen ${formatAmount(b.open)}`]) }))} />
+              label: joined([`${b.kind === 'import' ? 'Einfuhr' : 'Rechnung'} ${b.number}`, b.due_on ? `fällig ${day(b.due_on)}` : null, `offen ${formatAmount(b.open)}`]) }))} />
           {at('pays') && <ErrorText msg={at('pays')!} />}
         </div>
       )}

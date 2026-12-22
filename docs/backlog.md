@@ -18,6 +18,7 @@ gehört hierher, bis er behoben ist.
 | Auftrag am Handy: eigene Ansicht für den Schritt | nach dem Zuschauen in der Halle |
 | Rechnung geht aus dem Postfach der richtigen Gesellschaft | bevor das zweite Postfach verbunden wird |
 | Verlorene Rückbuchung (Stripe) buchen | die erste |
+| Bankzeile: eine Zahlung an einen Lieferanten, der die Gutschrift aus einem anderen Auftrag abzog (heute: die Rechnung bleibt um die Gutschrift offen, der andere Auftrag im Plus) | die erste |
 | Bankdatei: Gutschrift eines Lieferanten zuordnen | die erste |
 | Geldsicht je Kunde (alle offenen Posten über seine Aufträge; eine Zahlung für mehrere Rechnungen geht seit U50) | erstes Quartal 2027 |
 | Sammelrechnung (eine Rechnung über mehrere Aufträge) | drei Kunden wollen es regelmässig, oder jeder zehnte Auftrag entsteht nur, um eine Rechnung zu schreiben |

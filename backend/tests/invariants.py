@@ -717,7 +717,7 @@ def i38(db: Session) -> list[str]:
             out.append(f"Geldereignis {r['id']}: Zahlungsreferenz «{ref}» ungültig oder nicht kompakt")
     # Befund der Prüfung: eine Zahlung, die eine bestimmte Lieferantenrechnung bezahlt, zeigt auf eine ihres Belegs.
     aimed = db.execute(text("SELECT p.id FROM money_events p LEFT JOIN money_events b ON b.id = p.pays_id "
-                            "WHERE p.pays_id IS NOT NULL AND (b.kind IS DISTINCT FROM 'supplier_invoice' "
+                            "WHERE p.pays_id IS NOT NULL AND (coalesce(b.kind, '') NOT IN ('supplier_invoice', 'import') "
                             "OR b.voucher_id IS DISTINCT FROM p.voucher_id) ORDER BY p.id")).scalars()
     out += [f"Zahlung {i}: bezahlt keine Lieferantenrechnung ihres Belegs" for i in aimed]
     return out

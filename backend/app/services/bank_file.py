@@ -83,13 +83,17 @@ class _ByHand:
 
     def __init__(self, db: Session, chosen: Iterable[str]) -> None:
         self.db, self.chosen, self.used = db, set(chosen), set[int]()
+        #: Was in einer erklärten Bankzeile steckt, kam von der Bank (nur die erste ihrer Zahlungen trägt die Referenz).
+        self.banked: Optional[set[int]] = None
 
     def why(self, row: camt.Credit | camt.Debit, voucher: Voucher, amount: Decimal) -> Optional[str]:
+        if self.banked is None:
+            self.banked = {i for x in bank_explain.explanations(self.db, voucher.company_object_id) for i in x.event_ids}
         events = payments.events_of(self.db, voucher)
         undone = {e.reverses_id for e in events if e.reverses_id is not None}
         lines = payments.lines_by_event(self.db, events)
         for e in events:
-            if (e.kind == money.PAYMENT and not e.reference and e.id not in undone | self.used
+            if (e.kind == money.PAYMENT and not e.reference and e.id not in undone | self.used | self.banked
                     and e.method != money.ONLINE and abs((e.doc_date - row.day).days) <= NEAR_DAYS
                     and payments.gross_of(lines[e.id]) == amount):
                 self.used.add(e.id)

@@ -594,3 +594,41 @@ def test_the_split_loses_no_rappen():
     assert bw.fill(D("108.12"), [D("108.10")], ["1"], "CHF", over=False) == ([D("108.12")], None), "Rappen halten nicht an"
     parts = money.spread(D("100.00"), [D("1"), D("1"), D("1")])
     assert parts == [D("33.34"), D("33.33"), D("33.33")] and sum(parts) == 100
+
+
+def _forwarder(db, staff):
+    """Der Spediteur: Fracht 108.10 und Einfuhrsteuer 82.42 am selben Beleg."""
+    from app.schemas.expenses import ImportIn
+    fee = _supplier_bill(db, staff, "Spedition Muster", price="100.00", number="R-1")
+    voucher = db.get(Voucher, fee.voucher_id)
+    place = payments.place_of(db, voucher)
+    paper = _paper(db, place, art=expenses.IMPORT_ART, name="Verfügung")
+    duty = expenses.book_import(db, staff, place, ImportIn(document=paper.object_id, party=voucher.party_object_id,
+                                                          number="22DE1", day=clock.today(), tax="82.42"), at_order=True)
+    return voucher, fee, duty
+
+
+def test_freight_and_import_tax_in_one_debit(db, staff, firm):
+    """Bug-Form (Prüfung U50): vorgeschlagen, aber «Bestätigen» wies die Einfuhr immer ab."""
+    voucher, fee, duty = _forwarder(db, staff)
+    read(db, staff, firm, month("5000", one("-190.52")))
+    row, = rows(db, staff, firm)
+    assert [p["bill"] for p in row["suggestion"]["pays"]] == [fee.id, duty.id]
+    accept(db, staff, firm, row)
+    assert payments.balance_of(db, voucher).open == 0 and {b["open"] for b in expenses.bills_of(db, voucher)} == {"0.00"}
+    assert [f.violations for f in invariants.run(db, only={"I38", "I40", "I41"}) if not f.ok] == []
+
+
+def test_a_part_of_a_bank_line_is_never_taken_for_by_hand(db, staff, firm):
+    """Nur die erste Zahlung einer Zeile trägt die Referenz – die übrigen hiessen in der Bankdatei «von Hand erfasst»."""
+    from app.services import bank_file
+    a, b = sold(db, staff, "100.00"), sold(db, staff, "100.00")
+    read(db, staff, firm, month("0", one("216.20")))
+    row, = rows(db, staff, firm)
+    done = say(db, staff, firm, row, "invoice", pays=_pays(_choice(db, staff, firm, row), a, b))
+    second = db.get(MoneyEvent, done.event_ids[1])
+    line_ = type("Row", (), {"day": second.doc_date, "key": "x"})()
+    assert second.reference is None and bank_file._ByHand(db, []).why(line_, b, D("108.10")) is None
+    hand = sold(db, staff, "100.00")
+    payments.record(db, staff, hand, day=second.doc_date, amount=D("108.10"), method="bank")
+    assert "von Hand" in bank_file._ByHand(db, []).why(line_, hand, D("108.10"))

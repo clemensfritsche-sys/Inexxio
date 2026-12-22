@@ -162,6 +162,10 @@ class Inventory:
         return out
 
     @cached_property
+    def _known(self) -> set[int]:
+        return {o.id for o in self.orders.values()}
+
+    @cached_property
     def _group_of(self) -> dict[int, int]:
         return {o.id: top for top, rows in self.groups.items() for o in rows}
 
@@ -216,7 +220,8 @@ class Inventory:
 
     def _bought(self, order: Order) -> Decimal:
         """Am Auftrag eingekauft und im Jahr gebucht – ohne das, was ein Stück wurde (das zählt im Lager und bei der Entnahme)."""
-        rows = [(ln, chf) for _, ln, chf in expenses.order_lines(self.db, order, (money.GOODS, money.LANDED, money.COST))
+        rows = [(ln, chf) for _, ln, chf in expenses.order_lines(self.db, order, (money.GOODS, money.LANDED, money.COST),
+                                                        known=self._known)
                 if self._in_year(ln.money_event_id)]
         ids = [ln.id for ln, _ in rows]
         stocked = self.db.query(Piece).filter(Piece.voucher_line_id.in_(ids), Piece.origin != dp.SPLIT,
