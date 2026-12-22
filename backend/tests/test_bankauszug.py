@@ -25,7 +25,7 @@ from app.models import BankAccount, BankLine, BankStatement, Document, MoneyEven
 from app.services import bank, bank_file, documents, history, payments, sites
 from tests import invariants
 from tests.factories import house, new_person
-from tests.runner import session
+from tests.runner import REQUIRE_DB, session
 from tests.test_bankdatei import _invoice, _qrr
 
 D = Decimal
@@ -132,6 +132,7 @@ def test_the_files_of_this_test_follow_the_official_schema(tmp_path):
     try:
         ok, wrong = run(good), run(bad)
     except FileNotFoundError:
+        assert not REQUIRE_DB, "xmllint fehlt (Paket libxml2-utils) – in der CI ist die Prüfung Pflicht"
         pytest.skip("xmllint fehlt")
     assert ok.returncode == 0, ok.stderr.decode()
     assert wrong.returncode != 0

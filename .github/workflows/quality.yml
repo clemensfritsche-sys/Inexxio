@@ -100,6 +100,10 @@ jobs:
           pip install ruff==0.16.8
           ruff check .
 
+      # ``xmllint`` prüft die erzeugten Kontoauszüge gegen das amtliche Schema (test_bankauszug).
+      - name: Install xmllint
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libxml2-utils
+
       # **Die Datenbank ist Pflicht** (``INEXXIO_REQUIRE_DB=1``, tests/conftest.py): ist
       # sie nicht erreichbar, bricht der Lauf ab, statt Prüfungen still zu überspringen.
       # ``-rs`` listet jeden verbleibenden Skip mit Grund, ``--durations`` die langsamsten.
