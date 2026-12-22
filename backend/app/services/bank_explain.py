@@ -162,7 +162,9 @@ class Pool:
                 "day": r["doc_date"], "currency": r["currency"], "open": D(r["open"])}
                for r in payments.open_rows(self.db, self.company)]
         return out + [{"voucher": v.id, "bill": b["id"], "number": b["number"], "party": v.party_object_id, "day": b["doc_date"],
-                       "currency": v.currency, "open": -D(b["open"])} for v, b in expenses.open_bills(self.db, self.company)]
+                       "currency": v.currency, "open": -D(b["open"])} for v, b in expenses.open_bills(self.db, self.company)] + [
+            {"voucher": v.id, "bill": None, "number": None, "party": v.party_object_id, "day": clock.today(), "currency": v.currency,
+             "open": left} for v, left in expenses.credits_left(self.db, self.company)]
 
     @cached_property
     def habits(self) -> dict[tuple[str, bool], BankExplanation]:
@@ -229,6 +231,8 @@ class Pool:
         return f"{word} vom {clock.day(m['doc_date'])}{f', {self.name(m['party'])}' if m['party'] else ''}"
 
     def invoice_words(self, i: dict[str, Any]) -> str:
+        if i["number"] is None:
+            return f"Rückzahlung von {self.name(i['party'])}, zu viel bezahlt"
         return f"{'Lieferantenrechnung' if i['bill'] else 'Rechnung'} {i['number']}, {self.name(i['party'])}"
 
 
@@ -384,6 +388,10 @@ def _invoice(job: _Job) -> _Done:
     elif there != home:
         chf = money.to_chf(amount, fx.freeze(db, there, line.booked_on).rate)
     key = line.key if payments.reference_problem(db, job.company.object_id, line.key) is None else None
+    if found["number"] is None:
+        back = payments.refund(db, job.actor, voucher, day=line.value_on, amount=amount, method="bank", payee=voucher.party_object_id,
+                               reference=key, source=payments.BANK_FILE, chf=chf)
+        return [line.id], [back.id], None
     bill = expenses.open_bill(db, voucher, ask.bill) if ask.bill else None
     event = payments.record(db, job.actor, voucher, day=line.value_on, amount=amount, method="bank", reference=key,
                             source=payments.BANK_FILE, chf=chf, pays=bill)
@@ -624,7 +632,7 @@ def close_problem(db: Session, company: int, until: date) -> Optional[str]:
             return f"{name}: {chain.gaps[0]}"
         if chain is None and clock.local_day(a.created_at) > until:
             continue
-        if not bw.reaches(chain.end if chain else None, until):
+        if a.closed_on is None and not bw.reaches(chain.end if chain else None, until):
             seen = f"reicht bis {clock.day(chain.end)}" if chain else "fehlt noch ganz"
             return f"Der Kontoauszug von {name} {seen} – zuerst den Auszug bis {clock.day(until)} einlesen."
     left = [r for r in open_lines(db, company) if r["booked_on"] <= until]
@@ -640,7 +648,7 @@ def _tasks(db: Session) -> list[tasks.Task]:
     nur der Admin, an der Bank. ◄◄"""
     ends = dict(db.query(BankStatement.account_id, func.max(BankStatement.end_on)).group_by(BankStatement.account_id).all())
     out = []
-    for a in db.query(BankAccount).filter(BankAccount.is_active).order_by(BankAccount.id):
+    for a in db.query(BankAccount).filter(BankAccount.is_active, BankAccount.closed_on.is_(None)).order_by(BankAccount.id):
         month = bw.missing_month(ends.get(a.id), clock.local_day(a.created_at), clock.today())
         if month is not None:
             out.append(_task(f"bank-statement:{a.id}:{month:%Y-%m}", a.company_object_id, month + timedelta(days=bw.STATEMENT_DAYS)))

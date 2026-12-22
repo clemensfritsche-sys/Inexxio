@@ -39,14 +39,14 @@ const minus = (v: string) => (Number(v) < 0 ? `−${formatAmount(Math.abs(Number
  */
 export function CompanyLedger({ company }: { company: number }) {
   const [month, setMonth] = useState<string | null>(null);
-  const r = useQuery({
+  const { data: r, error } = useQuery({
     queryKey: qk.companyLedger(company, month), queryFn: ({ signal }) => api.companyLedger(company, month, { signal }),
     meta: { what: 'Bilanz und Gewinn' },
-  }).data;
+  });
   return (
     <Card title="Bilanz und Gewinn" jump wide anchor="bilanz"
       info="Nur für den Admin. In Franken, gerechnet aus Belegen, Bank und Lohn. Der Abschluss mit dem Treuhänder kann davon abweichen.">
-      {!r ? <Skeleton lines={8} /> : (
+      {!r ? (error ? <ErrorText msg={error.message} /> : <Skeleton lines={8} />) : (
         <div style={stack(24)}>
           <div style={{ maxWidth: 240 }}>
             <SelectField name="month" label="Stand Ende" value={r.month} onChange={setMonth}

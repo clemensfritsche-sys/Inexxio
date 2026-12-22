@@ -179,7 +179,7 @@ BILL_LINES: dict[str, int] = {m.GOODS: GOODS, m.LANDED: GOODS, m.COST: WORK}
 WORDS: dict[str, int] = {
     "fee": FEES, "social": SOCIAL, "vat": VAT, "withholding": WITHHELD, "tax": 227, "cash": CASH, "credit_card": 216,
     "private_back": 226, "private_draw": 112, "capital": 301, "contribution": 302, "owner_loan": 243, "loan": 241,
-    "takeover": 242, "taken_claim": CLAIMS, "taken_debt": 229, "accident": CLAIMS, "benefit": 609, "deposit": 151,
+    "takeover": 242, "taken_claim": CLAIMS, "taken_debt": 229, "accident": CLAIMS, "advance": CLAIMS, "benefit": 609, "deposit": 151,
     "interest": 823}
 #: Lohnart → Konto im Soll (ein Abzug: im Haben). ``None``: steht schon anderswo oder ist kein Geld.
 WAGES: dict[str, int | None] = {

@@ -204,6 +204,15 @@ def target(a: Asset, month: date) -> tuple[Decimal, Decimal]:
     return done, (sum((da.cost_of(p) for p in a.posts), Decimal(0)) - done if away else Decimal(0))
 
 
+def book_value(db: Session, company: int) -> Decimal:
+    """Was nach den Anlagen an den Stücken auf dem Konto «Anlagen» stehen muss: Anschaffung (bzw. Anfangsbestand) der Anlagen in
+    Betrieb, minus was davon schon abgeschrieben und ausgebucht ist."""
+    rows, today = of_company(db, company), clock.today()
+    have = _booked(db, [a.piece.id for a in rows])
+    cost = sum((da.cost_of(p) for a in rows for p in a.posts if p.start <= today), Decimal(0))
+    return cost - sum((done + away for done, away in have.values()), Decimal(0))
+
+
 def _steps(rows: list[Asset], closed: Optional[date], until: date) -> list[date]:
     """Die Stichtage, zu denen gebucht wird: jedes Jahresende dazwischen und ``until`` – kein Jahr trägt den Aufwand
     eines anderen."""

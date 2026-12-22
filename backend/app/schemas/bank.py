@@ -27,6 +27,8 @@ class BankAccountOut(BaseModel):
     iban: str = Field(description="In Vierergruppen.")
     currency: str
     balance: Optional[Decimal] = Field(None, description="Schlussstand des jüngsten Auszugs; leer = noch keiner gelesen.")
+    closed_on: Optional[date] = Field(None, description="Bei der Bank aufgelöst: der letzte Tag – danach wird kein Auszug mehr erwartet.")
+    kept: bool = Field(False, description="Zeilen sind festgeschrieben: «Entfernen» löst das Konto nur auf (letzter Auszug mit Stand 0).")
     since: Optional[date] = Field(None, description="Ab wann Auszüge da sind.")
     until: Optional[date] = Field(None, description="Bis wann Auszüge da sind – der Tag des Standes.")
     gaps: list[str] = Field(description="Je fehlendem Auszug ein Satz.")

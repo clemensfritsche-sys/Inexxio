@@ -3,7 +3,8 @@
 ``ledger_moves`` – eine Umbuchung zwischen zwei Konten, mit Grund · ``ledger_closings`` – ein festgeschriebener Monat mit der Prüfsumme
 seines Kontenplans und seiner Buchungen, verkettet · ``ledger_posts`` – jede festgeschriebene Buchung. Alle append-only.
 Neue Geldereignisse «vat» (MWST freigegeben) und «rebook» (Umbuchung). Ein Eintrag von Hand in der MWST sagt, wofür er ist
-(``vat_entries.cost_kind``). Eine zurückgenommene Spesenzeile bekommt ihre Gegenbuchung im Journal (bisher fehlte sie).
+(``vat_entries.cost_kind``). Eine Quittung lässt sich nach dem Zurücknehmen neu bestätigen (``booking_no``), ein Bankkonto
+auflösen (``bank_accounts.closed_on``). Eine zurückgenommene Spesenzeile bekommt ihre Gegenbuchung im Journal (bisher fehlte sie).
 
 Revision ID: 254
 Revises: 253
@@ -19,6 +20,20 @@ depends_on = None
 KINDS = ("'invoice', 'deposit', 'partial', 'final', 'credit', 'fee', 'payment', 'refund', 'writeoff', 'overpayment', 'offset', "
          "'supplier_invoice', 'import', 'payroll', 'payment_file', 'expenses', 'depreciation', 'bank', 'takeover'")
 
+#: Die Gegenbuchung zu jeder schon zurückgenommenen Spesenzeile – im Monat der Rücknahme, sonst im nächsten offenen.
+BACKFILL = """
+INSERT INTO money_events (journal_no, company_object_id, kind, doc_date, tax_point, period, currency, reverses_id, reason, booking_no,
+                          created_at, updated_at)
+SELECT (SELECT coalesce(max(j.journal_no), 0) FROM money_events j WHERE j.company_object_id = e.company_object_id)
+         + row_number() OVER (PARTITION BY e.company_object_id ORDER BY g.id),
+       e.company_object_id, 'offset', (g.created_at AT TIME ZONE 'Europe/Zurich')::date, (g.created_at AT TIME ZONE 'Europe/Zurich')::date,
+       greatest(e.period, date_trunc('month', g.created_at AT TIME ZONE 'Europe/Zurich')::date,
+                coalesce((SELECT max(p.closed_until) + 1 FROM periods p WHERE p.company_object_id = e.company_object_id), e.period)),
+       'CHF', e.id, 'Spesenzeile zurückgenommen', 1, now(), now()
+  FROM pay_lines l JOIN pay_lines g ON g.voids_id = l.id JOIN money_events e ON e.document_id = l.document_id AND e.kind = 'expenses'
+ WHERE l.art = 'expenses' AND NOT EXISTS (SELECT 1 FROM money_events o WHERE o.reverses_id = e.id);
+"""
+
 
 def _kinds(kinds: str) -> str:
     return f"""
@@ -33,6 +48,15 @@ def upgrade() -> None:
 ALTER TABLE vat_releases ADD COLUMN IF NOT EXISTS money_event_id bigint REFERENCES money_events (id) ON DELETE RESTRICT;
 CREATE UNIQUE INDEX IF NOT EXISTS uq_vat_releases_event ON vat_releases (money_event_id);
 ALTER TABLE vat_entries ADD COLUMN IF NOT EXISTS cost_kind varchar(20);
+ALTER TABLE bank_accounts ADD COLUMN IF NOT EXISTS closed_on date;
+
+ALTER TABLE pay_lines ADD COLUMN IF NOT EXISTS booking_no smallint NOT NULL DEFAULT 1;
+DROP INDEX IF EXISTS uq_pay_lines_expense_document;
+CREATE UNIQUE INDEX uq_pay_lines_expense_document ON pay_lines (document_id, booking_no)
+  WHERE art = 'expenses' AND document_id IS NOT NULL;
+ALTER TABLE money_events DROP CONSTRAINT IF EXISTS ck_money_events_booking_no;
+ALTER TABLE money_events ADD CONSTRAINT ck_money_events_booking_no
+  CHECK (booking_no = 1 OR (booking_no > 1 AND kind IN ('import', 'takeover', 'expenses')));
 
 CREATE TABLE IF NOT EXISTS ledger_moves (
   id bigserial PRIMARY KEY,
@@ -86,24 +110,20 @@ CREATE TABLE IF NOT EXISTS ledger_posts (
 );
 CREATE INDEX IF NOT EXISTS ix_ledger_posts_closing ON ledger_posts (closing_id);
 """)
-    # Die Gegenbuchung zu jeder schon zurückgenommenen Spesenzeile – im Monat der Rücknahme, sonst im nächsten offenen.
-    op.execute("""
-INSERT INTO money_events (journal_no, company_object_id, kind, doc_date, tax_point, period, currency, reverses_id, reason, booking_no)
-SELECT (SELECT coalesce(max(j.journal_no), 0) FROM money_events j WHERE j.company_object_id = e.company_object_id)
-         + row_number() OVER (PARTITION BY e.company_object_id ORDER BY g.id),
-       e.company_object_id, 'offset', (g.created_at AT TIME ZONE 'Europe/Zurich')::date, (g.created_at AT TIME ZONE 'Europe/Zurich')::date,
-       greatest(e.period, date_trunc('month', g.created_at AT TIME ZONE 'Europe/Zurich')::date,
-                coalesce((SELECT max(p.closed_until) + 1 FROM periods p WHERE p.company_object_id = e.company_object_id), e.period)),
-       'CHF', e.id, 'Spesenzeile zurückgenommen', 1
-  FROM pay_lines l JOIN pay_lines g ON g.voids_id = l.id JOIN money_events e ON e.document_id = l.document_id AND e.kind = 'expenses'
- WHERE l.art = 'expenses' AND NOT EXISTS (SELECT 1 FROM money_events o WHERE o.reverses_id = e.id);
-""")
+    op.execute(BACKFILL)
 
 
 def downgrade() -> None:
     op.execute("""
 DROP TABLE IF EXISTS ledger_posts; DROP TABLE IF EXISTS ledger_closings; DROP TABLE IF EXISTS ledger_moves;
 ALTER TABLE vat_entries DROP COLUMN IF EXISTS cost_kind;
+ALTER TABLE bank_accounts DROP COLUMN IF EXISTS closed_on;
+DROP INDEX IF EXISTS uq_pay_lines_expense_document;
+CREATE UNIQUE INDEX uq_pay_lines_expense_document ON pay_lines (document_id) WHERE art = 'expenses' AND document_id IS NOT NULL;
+ALTER TABLE pay_lines DROP COLUMN IF EXISTS booking_no;
+ALTER TABLE money_events DROP CONSTRAINT IF EXISTS ck_money_events_booking_no;
+ALTER TABLE money_events ADD CONSTRAINT ck_money_events_booking_no
+  CHECK (booking_no = 1 OR (booking_no > 1 AND kind IN ('import', 'takeover')));
 DROP INDEX IF EXISTS uq_vat_releases_event;
 ALTER TABLE vat_releases DROP COLUMN IF EXISTS money_event_id;
 """)

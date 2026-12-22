@@ -18,11 +18,12 @@ import hashlib
 import json
 from dataclasses import dataclass
 from datetime import date, timedelta
+from decimal import Decimal
 from typing import Any, Iterable, Optional
 
 from sqlalchemy.orm import Session
 
-from ..core import clock, locks
+from ..core import clock, locks, report
 from ..domain import accounts as ac
 from ..domain import currency as cur
 from ..domain import errors, policy
@@ -31,7 +32,7 @@ from ..domain import ledger_plan as plan
 from ..domain.errors import Conflict, Invalid
 from ..models import (BankAccount, BankLine, CompanySettings, Document, LedgerClosing, LedgerPost, Log, MoneyEvent,
                       UserProfile)
-from . import a4, bank, bank_explain, documents, legal, log, people, periods, sites, tasks
+from . import a4, assets, bank, bank_explain, documents, legal, log, people, periods, sites, tasks
 from .ledger import About, Book
 
 FIELD = "books.plan"
@@ -209,6 +210,20 @@ def unopened(db: Session, company: int) -> Optional[str]:
     return None
 
 
+def assets_gap(db: Session, book: Book) -> tuple[Optional[str], bool]:
+    """►► **Stimmt das Konto «Anlagen» mit den Anlagen an den Stücken?** ◄◄ Der Satz, und ob er das
+    Festschreiben anhält: steht dort weniger, ist ein Kauf als Aufwand gebucht und zählte doppelt – das hält; steht dort mehr (das
+    Gerät ist noch unterwegs, oder niemand schreibt es ab), nicht."""
+    listed = assets.book_value(db, book.nr)
+    has = lg.balances(book.postings, date.max.replace(day=1)).get(ac.FIXED, Decimal(0))
+    if listed == has:
+        return None, False
+    seen = f"Anlagen: gebucht {cur.shown(has, 'CHF')}, an den Stücken {cur.shown(listed, 'CHF')}."
+    if has < listed:
+        return f"{seen} Unter «Umbuchen» den Kauf auf «{ac.ACCOUNTS[ac.FIXED].name}» buchen, sonst zählt er doppelt als Aufwand.", True
+    return f"{seen} Das Gerät an seinem Stück als Anlage eintragen, sonst wird es nicht abgeschrieben.", False
+
+
 def halt(db: Session, book: Book, month: date, found: Plan) -> Optional[str]:
     """►►► **Warum dieser Monat noch nicht festgeschrieben werden kann** – oder ``None``. ◄◄◄"""
     if found.state != "signed":
@@ -216,24 +231,35 @@ def halt(db: Session, book: Book, month: date, found: Plan) -> Optional[str]:
     wrong = lg.unbalanced(book.derived)
     if wrong:
         return f"Soll und Haben sind nicht gleich ({len(wrong)} Buchungen) – die Übersetzung ist falsch."
-    return broken(book) or differs(book) or unopened(db, book.nr) or bank_explain.close_problem(db, book.nr, end_of(month))
+    gap, holds = assets_gap(db, book)
+    return (broken(book) or differs(book) or unopened(db, book.nr) or (gap if holds else None)
+            or bank_explain.close_problem(db, book.nr, end_of(month)))
 
 
 def post_due(db: Session, actor: UserProfile, company: CompanySettings) -> Optional[str]:
-    """►►► **Jeden fälligen Monat festschreiben**, einen nach dem anderen – ``None``, sonst der Satz, der anhält. ◄◄◄ Wirft nie
-    wegen der Sache: Abschliessen und MWST gehen weiter, der Abschnitt «Bilanz und Gewinn» zeigt, was fehlt."""
+    """►►► **Jeden fälligen Monat festschreiben**, einen nach dem anderen – ``None``, sonst der Satz, der anhält. ◄◄◄ Wirft nie,
+    und auch nicht wegen eines Fehlers im Code: Abschliessen und MWST gehen weiter, der Abschnitt «Bilanz und Gewinn» zeigt,
+    was fehlt; ein Fehler meldet sich beim Betreiber."""
     locks.xact(db, locks.JOURNAL, company.object_id)
     try:
-        book = Book(db, company)
+        with db.begin_nested():
+            return _post_all(db, actor, company)
     except errors.Rejected as e:
         return str(e)
+    except Exception as e:  # noqa: BLE001 – hier darf nichts eine Frist aufhalten
+        report.error("Festschreiben gescheitert", company=company.object_id, reason=f"{type(e).__name__}: {e}"[:300])
+        return "Das Festschreiben ist an einem Fehler gescheitert – er ist gemeldet. Die Bücher sind trotzdem abgeschlossen."
+
+
+def _post_all(db: Session, actor: UserProfile, company: CompanySettings) -> Optional[str]:
+    book = Book(db, company)
     found = plans(db, [book.nr])[book.nr]
     for month in due(book):
         why = halt(db, book, month, found)
         if why is not None:
             return why
         _write(db, actor, book, month, found)
-        book = Book(db, company)
+        book.refresh()
     return None
 
 
@@ -265,14 +291,13 @@ def close(db: Session, actor: UserProfile, object_id: int, until: date) -> None:
     post_due(db, actor, sites.require_own(db, object_id))
 
 
-def _keep_account(db: Session, actor: UserProfile, account: BankAccount) -> None:
-    """Ein Bankkonto, dessen Zeilen festgeschrieben sind, lässt sich nicht mehr entfernen."""
+def _kept(db: Session, account: BankAccount) -> bool:
+    """Die Zeilen dieses Bankkontos sind festgeschrieben: entfernen geht nicht mehr, nur auflösen."""
     sources = [f"l{i}" for (i,) in db.query(BankLine.id).filter(BankLine.account_id == account.id)]
-    if sources and db.query(LedgerPost.id).filter(LedgerPost.source.in_(sources)).first() is not None:
-        raise Conflict("Buchungen dieses Kontos sind festgeschrieben – es lässt sich nicht mehr entfernen.", code="posted")
+    return bool(sources) and db.query(LedgerPost.id).filter(LedgerPost.source.in_(sources)).first() is not None
 
 
-bank.ON_REMOVE.insert(0, _keep_account)
+bank.KEPT.append(_kept)
 
 
 # ---------------------------------------------------------------------------

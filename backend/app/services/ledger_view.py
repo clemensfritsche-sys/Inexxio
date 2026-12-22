@@ -24,7 +24,7 @@ from ..domain import ledger as lg
 from ..domain import money, policy
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..models import LedgerMove, MoneyEvent, UserProfile
-from . import bank, bank_explain, journal, ledger_close, objects, sites, vat_package
+from . import bank, bank_explain, journal, ledger_close, log, objects, sites, vat_package
 from .ledger import Book
 
 ZERO = Decimal(0)
@@ -126,6 +126,8 @@ def _differences(db: Session, book: Book) -> list[str]:
         out.append(early)
     elif stated != has:
         out.append(f"Bank: gebucht {cur.shown(has, 'CHF')}, auf dem Auszug {cur.shown(stated, 'CHF')}.")
+    gap, _ = ledger_close.assets_gap(db, book)
+    out += [gap] if gap else []
     where = {"cash": ac.CASH, "cards": ac.CARDS, "credit_card": 216, "private": 226, "takeover": 242}
     pockets = {p["key"]: (p["word"], p["amount"]) for p in bank_explain.pockets(db, book.nr)}
     moved = {a for m in _valid_moves(db, book.nr) for a in (m.debit, m.credit)}
@@ -228,7 +230,10 @@ def take_back(db: Session, actor: UserProfile, object_id: int, move_id: int, rea
         raise NotFound(f"Die Umbuchung «{move_id}» gibt es bei dieser Gesellschaft nicht.")
     if all(r.id != row.id for r in _valid_moves(db, company)):
         raise Conflict("Diese Umbuchung ist schon zurückgenommen.", code="voided")
-    journal.offset(db, actor, db.get(MoneyEvent, row.money_event_id), _reason(reason))
+    why = _reason(reason)
+    # Den Grund liest nur der Admin (``books.*``) – am Geldereignis, das jedes Personal sieht, steht er nicht.
+    event = journal.offset(db, actor, db.get(MoneyEvent, row.money_event_id), "Umbuchung zurückgenommen")
+    log.event(db, "books.undone", company, {"journal_no": event.journal_no, "reason": why})
 
 
 # ---------------------------------------------------------------------------

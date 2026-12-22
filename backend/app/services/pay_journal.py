@@ -41,8 +41,8 @@ ORDER_ART = "Zahlungsauftrag"
 # ---------------------------------------------------------------------------
 
 def _event(db: Session, actor: UserProfile, company: int, kind: str, day: date, *,
-           document_id: Optional[int] = None, party: Optional[int] = None) -> MoneyEvent:
-    return journal.event(db, actor, company, kind, day, document_id=document_id, party_object_id=party)
+           document_id: Optional[int] = None, party: Optional[int] = None, booking_no: int = 1) -> MoneyEvent:
+    return journal.event(db, actor, company, kind, day, document_id=document_id, party_object_id=party, booking_no=booking_no)
 
 
 def payroll_event(db: Session, actor: UserProfile, company: int, month: date) -> MoneyEvent:
@@ -58,14 +58,15 @@ def file_event(db: Session, actor: UserProfile, company: int, doc: Document, day
 
 
 def expense_event(db: Session, actor: UserProfile, company: int, person: int, doc: Document,
-                  day: date) -> MoneyEvent:
+                  day: date, booking_no: int = 1) -> MoneyEvent:
     """►► **Bestätigte Spesen** – am Tag der Quittung, mit ihrem Dokument, die Person als Partei. ◄◄"""
-    return _event(db, actor, company, "expenses", day, document_id=doc.id, party=person)
+    return _event(db, actor, company, "expenses", day, document_id=doc.id, party=person, booking_no=booking_no)
 
 
 def void_expense(db: Session, actor: UserProfile, line: PayLine) -> None:
     """Eine zurückgenommene Spesenzeile: die Gegenbuchung zu ihrer Bestätigung – in der Periode von heute."""
-    row = db.query(MoneyEvent).filter(MoneyEvent.kind == "expenses", MoneyEvent.document_id == line.document_id).first()
+    row = db.query(MoneyEvent).filter(MoneyEvent.kind == "expenses", MoneyEvent.document_id == line.document_id,
+                                       MoneyEvent.booking_no == line.booking_no).first()
     if row is not None:
         journal.offset(db, actor, row, "Spesenzeile zurückgenommen")
 

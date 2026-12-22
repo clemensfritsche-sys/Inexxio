@@ -903,9 +903,9 @@ def refund(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day: 
     (``chf_problem``): mehrere Ereignisse teilen ihn nach ihren Beträgen, das letzte nimmt den Rest (``_chf_share``)."""
     _may(actor, source)
     _voucher_ok(voucher)
-    if voucher.direction == vo.OUT:
-        raise Invalid("Eine Rückzahlung gibt es nur an einem Beleg, den wir stellen – was ein Lieferant "
-                      "zurückgibt, ist seine Gutschrift (eine Lieferantenrechnung mit Minus).", field="amount")
+    if voucher.direction == vo.OUT and source != BANK_FILE:
+        raise Invalid("Was ein Lieferant zurückgibt, ist zuerst seine Gutschrift (eine Lieferantenrechnung mit Minus) – kommt das "
+                      "Geld, erklärt man seine Bankzeile unter «Bank».", field="amount")
     assert_method(method, source)
     assert_out_payment(db, voucher, method)
     amount = _amount(amount, voucher.currency, zero=money.REFUND_POSITIVE)

@@ -33,7 +33,14 @@ gehört hierher, bis er behoben ist.
 | Klick-Tests der Oberfläche | derselbe Fehler zum zweiten Mal |
 | TOTP für Admins | ein Admin ohne Passkey |
 
+| Buchhaltung: Verkauf einer Anlage (heute Erlös auf 401, Umbuchen auf 841), Zins in einer Darlehensrate teilen | der erste Fall |
+| Buchhaltung: Strafgebühr einer Kartenanfechtung, Skonto beim Spediteur (mindert heute auch die Einfuhrsteuer), Bezugsprovision der Quellensteuer, Bezugsteuer auf Kartengebühren | der erste Fall |
+| Buchhaltung: Vorjahr neben dem Stand; offene EUR-Posten am Jahresende bewerten; Lager, Ferien, 13., Steuern | Etappe 4 (Abschluss 2027) |
+| Buchhaltung: eine Anlage, am Auftrag gekauft und umgebucht, bleibt in der MWST in Ziffer 400 statt 405 (Betrag gleich) | der erste Fall |
+| Buchhaltung: ändert der Kontenplan, rechnet die Gegenbuchung eines alten Eintrags mit dem neuen Konto (Umbuchen gleicht aus) | der erste Fall |
+
 ## Fachfragen
+- **Person von aussen, die Buchhaltung kennt:** Kontenplan gegenlesen (acht Fragen stehen vorn auf dem Papier), bis Ende Februar 2027.
 - **Arbeitsrecht oder Datenschutz:** Information «Stunden je Auftrag» (`docs/personalinfo-stunden-je-auftrag.md`) samt
   Aufbewahrung, bevor sie verteilt wird.
 - **Treuhänder und ESTV** (TH1 bis TH18): Antworten der Expertenrunde vom 22.12.2026. Die Kostenarten
@@ -52,4 +59,4 @@ gehört hierher, bis er behoben ist.
   (`infra/setup-meldungen.sh`); Onshape-Schlüssel mit «Write».
 
 ## Eigene Akten
-Shop: `docs/konzept/sortiment.md`. Buchhaltung: Bauplan B1 bis B6 (`docs/konzept/neubau/bauplan.md`).
+Shop: `docs/konzept/sortiment.md`. Buchhaltung: `docs/konzept/buchhaltung-start.md`.

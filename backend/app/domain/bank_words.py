@@ -52,6 +52,7 @@ WORDS: dict[str, Word] = {
     "cash": Word("Bargeld (Kasse)", "Am Schalter oder Automaten bezogen oder einbezahlt"),
     "credit_card": Word("Kreditkarte bezahlt", "Die Monatsrechnung der Firmenkarte – die Käufe stehen bei den Lieferanten", OUT),
     "private_back": Word("Privat Bezahltes zurückbezahlt", "Jemand hat privat für die Firma bezahlt und bekommt es zurück", OUT, True),
+    "advance": Word("Lohnvorschuss", "Vorschuss an Mitarbeitende – im Lohn wird er mit einer Zeile «Vorschuss» wieder abgezogen", OUT, True),
     "private_draw": Word("Privat bezogen", "Geld für Privates, das der Firma geschuldet bleibt – oder dessen Rückzahlung", BOTH, True),
     "capital": Word("Stammkapital", "Das einbezahlte Kapital der GmbH", IN),
     "contribution": Word("Zuschuss", "Geld von Beteiligten, das in der Firma bleibt und nicht geschuldet ist", IN, True),

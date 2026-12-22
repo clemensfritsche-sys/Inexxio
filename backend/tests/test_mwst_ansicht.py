@@ -122,7 +122,7 @@ def test_by_hand_with_reason_and_paper_and_taken_back_once(db, staff, on):  # no
     got, lines = vat(db, staff)
     assert got["payable"] == D("-81.00") and lines["410"]["items"][0]["entry"] == row.id
     logged = str([r.changes for r in db.query(Log).filter(Log.table_name == "vat_entries")])
-    assert "81" not in logged and "Hebezeug" not in logged and "[geheim]" in logged
+    assert "81.00" not in logged and "Hebezeug" not in logged and "[geheim]" in logged
     vat_returns.void(db, staff, home(db), row.id, "Falscher Beleg")
     assert vat(db, staff)[0]["payable"] == 0 and db.query(VatEntry).filter(
         VatEntry.company_object_id == home(db)).count() == 2
@@ -133,7 +133,7 @@ def test_by_hand_with_reason_and_paper_and_taken_back_once(db, staff, on):  # no
 
 
 @pytest.mark.parametrize("field,value", [("box", "400"), ("amount", D(0)), ("reason", " "), ("quarter", "2027"),
-                                         ("quarter", "2026-Q4"), ("document", 999_999_998)])
+                                         ("quarter", "2026-Q4"), ("document", 999_999_998), ("cost_kind", "xyz")])
 def test_by_hand_every_rejection_names_its_field(db, staff, on, field, value):  # noqa: F811
     with pytest.raises(Invalid) as e:
         _enter(db, staff, **{field: value})

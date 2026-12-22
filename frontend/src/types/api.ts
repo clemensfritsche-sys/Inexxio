@@ -6950,6 +6950,17 @@ export interface components {
              */
             balance?: string | null;
             /**
+             * Closed On
+             * @description Bei der Bank aufgelöst: der letzte Tag – danach wird kein Auszug mehr erwartet.
+             */
+            closed_on?: string | null;
+            /**
+             * Kept
+             * @description Zeilen sind festgeschrieben: «Entfernen» löst das Konto nur auf (letzter Auszug mit Stand 0).
+             * @default false
+             */
+            kept: boolean;
+            /**
              * Since
              * @description Ab wann Auszüge da sind.
              */
@@ -9719,7 +9730,7 @@ export interface components {
         ExplainIn: {
             /**
              * Word
-             * @description Was es ist. Schon im Journal bzw. mit Rechnung: 'payment' (Zahlung, schon erfasst), 'payroll' (Lohnlauf), 'invoice' (Rechnung bezahlt), 'payout' (Kartenauszahlung), 'transfer' (Anderes Bankkonto). Ohne Rechnung: 'fee' (Bankgebühr, Zins), 'social' (AHV, Unfall, Pensionskasse, Familienkasse), 'vat' (MWST bezahlt oder erhalten), 'withholding' (Quellensteuer), 'tax' (Steuern an Kanton oder Bund), 'cash' (Bargeld (Kasse)), 'credit_card' (Kreditkarte bezahlt), 'private_back' (Privat Bezahltes zurückbezahlt), 'private_draw' (Privat bezogen), 'capital' (Stammkapital), 'contribution' (Zuschuss), 'owner_loan' (Darlehen von Beteiligten), 'loan' (Darlehen von Bank oder Dritten), 'takeover' (Kaufpreis des Betriebs), 'taken_claim' (Übernommenes Guthaben erhalten), 'taken_debt' (Übernommene Schuld bezahlt), 'accident' (Unfalltaggeld erhalten), 'benefit' (Taggeld erhalten (EO, Krankheit)), 'deposit' (Kaution), 'interest' (Zins erhalten).
+             * @description Was es ist. Schon im Journal bzw. mit Rechnung: 'payment' (Zahlung, schon erfasst), 'payroll' (Lohnlauf), 'invoice' (Rechnung bezahlt), 'payout' (Kartenauszahlung), 'transfer' (Anderes Bankkonto). Ohne Rechnung: 'fee' (Bankgebühr, Zins), 'social' (AHV, Unfall, Pensionskasse, Familienkasse), 'vat' (MWST bezahlt oder erhalten), 'withholding' (Quellensteuer), 'tax' (Steuern an Kanton oder Bund), 'cash' (Bargeld (Kasse)), 'credit_card' (Kreditkarte bezahlt), 'private_back' (Privat Bezahltes zurückbezahlt), 'advance' (Lohnvorschuss), 'private_draw' (Privat bezogen), 'capital' (Stammkapital), 'contribution' (Zuschuss), 'owner_loan' (Darlehen von Beteiligten), 'loan' (Darlehen von Bank oder Dritten), 'takeover' (Kaufpreis des Betriebs), 'taken_claim' (Übernommenes Guthaben erhalten), 'taken_debt' (Übernommene Schuld bezahlt), 'accident' (Unfalltaggeld erhalten), 'benefit' (Taggeld erhalten (EO, Krankheit)), 'deposit' (Kaution), 'interest' (Zins erhalten).
              */
             word: string;
             /**
@@ -9749,7 +9760,7 @@ export interface components {
             amount?: string | null;
             /**
              * Note
-             * @description Ein Satz dazu: wer, und wofür. Pflicht bei «Privat Bezahltes zurückbezahlt», «Privat bezogen», «Zuschuss», «Darlehen von Beteiligten», «Darlehen von Bank oder Dritten», «Übernommenes Guthaben erhalten», «Übernommene Schuld bezahlt», «Kaution».
+             * @description Ein Satz dazu: wer, und wofür. Pflicht bei «Privat Bezahltes zurückbezahlt», «Lohnvorschuss», «Privat bezogen», «Zuschuss», «Darlehen von Beteiligten», «Darlehen von Bank oder Dritten», «Übernommenes Guthaben erhalten», «Übernommene Schuld bezahlt», «Kaution».
              */
             note?: string | null;
             /**

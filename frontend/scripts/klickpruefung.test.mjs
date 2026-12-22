@@ -1,8 +1,7 @@
 /**
  * ►►► **Was die Klickprüfung vom 22.12.2026 fand – als Bild** (echte Bauteile, gezeichnet ohne Browser). ◄◄◄
  *
- * Bug-Formen: eine Lücke in den Kosten stand als 0.00 da, das Ergebnis darüber wie fertig · das Jahr ohne eine einzige
- * Abrechnung rechnete Lohn 0.00 · ein Stück des Kunden sah aus wie unseres · «Heute geprüft, gilt bis …» klang, als wäre
+ * Bug-Formen: eine Lücke in den Kosten stand als 0.00 da, das Ergebnis darüber wie fertig · ein Stück des Kunden sah aus wie unseres · «Heute geprüft, gilt bis …» klang, als wäre
  * geprüft worden · «Frei bei uns 3» und «3 frei bei uns» nebeneinander.
  *
  *     node --test scripts/klickpruefung.test.mjs
@@ -43,15 +42,21 @@ test('Kosten mit Lücke: «—» statt 0.00, die Lücke vor dem Ergebnis, «unvo
   assert.doesNotMatch(text(OrderCosts, { order: 1 }), /unvollständig/);
 });
 
-test('das Jahr ohne Abrechnung sagt es, statt mit Lohn 0.00 zu rechnen', async () => {
-  const { CompanyYear } = await load('components/erp/company-year.tsx', stubs);
-  const year = { revenue: '1000.00', purchases: '0.00', wages: '0.00', wage_months: 0, kinds: [], depreciation: '0.00',
-    retired: '0', result: '1000.00', minutes_orders: 0, minutes_other: 0, rate: null, bought_assets: '12000' };
-  globalThis.answers = { companyResult: year };
-  const shown = text(CompanyYear, { company: 1 });
-  assert.match(shown, /Lohn: noch keine Abrechnung\s+— Abschreibung/);
-  assert.match(shown, /Bleibt \(ohne Lohn\)/);
-  assert.match(shown, /CHF 12'000\.00/);
+test('«Bilanz und Gewinn»: ein Verlust heisst Verlust, und was fehlt, steht als Satz da', async () => {
+  globalThis.window ??= { matchMedia: () => ({ matches: true }) };
+  const { CompanyLedger } = await load('components/erp/company-ledger.tsx', { ...stubs,
+    './company-books': 'export const Books = () => null;', '@/components/erp/pay/pay-ui': 'export const DocLink = () => null;',
+    '@/components/form/field': 'export const Field = () => null; export const DayField = () => null; export const SelectField = () => null;' });
+  globalThis.answers = { companyLedger: { month: '2027-03', months: ['2027-03'], profit: '-1200.00', bank: '500.00', own: '18800.00',
+    before: '0', parts: [{ key: 'profit', amount: '-1200.00', groups: [] }, { key: 'equity', amount: '20000.00', groups: [] }],
+    warning: null, left_out: [], unclear: 1, differences: ['Bank: gebucht 1, auf dem Auszug 2.'], moves: [], accounts: [], closed: null,
+    written: null, due: 1, halt: 'Zuerst liest eine Person von aussen den Kontenplan gegen.', plan: { state: 'none' } } };
+  const shown = text(CompanyLedger, { company: 1 });
+  assert.match(shown, /Verlust seit 1\. Januar/);
+  assert.match(shown, /−1'200\.00/);
+  assert.match(shown, /Eine Bankzeile ist/);
+  assert.match(shown, /auf dem Auszug 2/);
+  assert.match(shown, /Zuerst liest eine Person von aussen/);
 });
 
 test('ein Stück des Kunden heisst so, unseres nicht', async () => {

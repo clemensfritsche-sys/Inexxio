@@ -208,6 +208,8 @@ class Voucher:
             return [*spread(gross, self._spent(None)), (ac.SUPPLIERS, -gross)], -e.amount
         if e.kind == m.PAYMENT:
             return [(ac.SUPPLIERS, gross), (ac.of(ac.PAID_OUT, f.method, "Der Weg"), -gross)], e.amount
+        if e.kind == m.REFUND:
+            return [(ac.of(ac.PAID_OUT, f.method, "Der Weg"), gross), (ac.SUPPLIERS, -gross)], -e.amount
         raise Conflict(f"Das Geldereignis «{e.kind}» kennt der Kontenplan im Einkauf nicht.", code="untranslated")
 
     def _input(self, r: vr.Row, sign: int) -> Moves:

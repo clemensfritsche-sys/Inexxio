@@ -18,7 +18,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Any, Optional
 
-from sqlalchemy import BigInteger, Boolean, CheckConstraint, Date, ForeignKey, Index, Numeric, String, Text, text
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, Date, ForeignKey, Index, Numeric, SmallInteger, String, Text, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -112,8 +112,8 @@ class PayLine(Base, TimestampMixin):
         Index("ix_pay_lines_person_month", "person_object_id", "month"),
         Index("uq_pay_lines_voids", "voids_id", unique=True,
               postgresql_where=text("voids_id IS NOT NULL")),
-        #: Eine Quittung wird genau einmal bestätigt (Migration 211).
-        Index("uq_pay_lines_expense_document", "document_id", unique=True,
+        #: Eine Quittung wird genau einmal bestätigt – nach dem Zurücknehmen ein weiteres Mal (Migration 254).
+        Index("uq_pay_lines_expense_document", "document_id", "booking_no", unique=True,
               postgresql_where=text("art = 'expenses' AND document_id IS NOT NULL")),
         CheckConstraint("vat IS NULL OR (art = 'expenses' AND vat > 0 AND vat < amount)", name="ck_pay_lines_vat"),
     )
@@ -129,6 +129,8 @@ class PayLine(Base, TimestampMixin):
         BigInteger, ForeignKey("documents.id", ondelete="RESTRICT"))
     #: Die MWST auf der Quittung (nur ``expenses``) – Vorsteuer der Gesellschaft; leer = keine (Migration 250).
     vat: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 2))
+    #: Die wievielte Bestätigung derselben Quittung – gleich wie ``money_events.booking_no``.
+    booking_no: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=1, server_default=text("1"))
     #: Nimmt diese Zeile zurück (sie gilt dann nie).
     voids_id: Mapped[Optional[int]] = mapped_column(
         BigInteger, ForeignKey("pay_lines.id", ondelete="RESTRICT"))

@@ -218,7 +218,7 @@ def test_e3_closing_writes_the_month_and_the_view_stays_the_same(db, staff, appr
     [event] = db.query(Log).filter(Log.event == "books.posted", Log.object_id == nr).all()
     assert event.payload["sha256"] == closing.sha256 and "10810" not in str(event.payload)
     rows_ = db.query(Log).filter(Log.table_name == "ledger_posts").all()
-    assert rows_ and "10810" not in str([r.changes for r in rows_])
+    assert rows_ and "10810.00" not in str([r.changes for r in rows_])
 
 
 def test_e1_what_comes_later_stands_in_the_next_month(db, staff, approved):

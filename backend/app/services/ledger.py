@@ -6,13 +6,14 @@ Abfragen, und übersetzt es in Buchungen. **Nichts davon wird hier gespeichert**
 
 **Quellen** (``Posting.source``): ``e<Id>`` Geldereignis · ``l<Id>`` Bankzeile · ``x<Id>`` Kursrest einer erklärten Bankzeile ·
 ``k<Id>`` derselbe Rest, wo die Bankdatei selbst zuordnete · ``v<Id>`` MWST von Hand · ``t<Id>:<Monat>`` Goodwill · ``s<Id>``
-eine Lohnabrechnung von vor dem Journal. Eine Quelle, die endet, bekommt eine zweite mit ``:x`` – die erste bleibt.
+eine Lohnabrechnung von vor dem Journal ·
+``r<Konto>:<Monat>`` das EUR-Konto zum Kurs seines Monatsendes. Eine Quelle, die endet, bekommt eine zweite mit ``:x`` – die erste bleibt.
 """
 
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
 from functools import cached_property
@@ -55,14 +56,16 @@ class Book:
         self.derived: list[lg.Posting] = []
         self.about: dict[str, About] = {}
         self._moves: dict[int, lg.Moves] = {}
-        for part in (self._vouchers, self._bank_lines, self._others, self._explained, self._by_hand, self._goodwill, self._old_slips):
+        self.rates: dict[tuple[str, date], Decimal] = {}
+        self.explained                      # vor den Ereignissen gelesen: sonst fehlte das einer eben entstandenen Erklärung
+        for part in (self._vouchers, self._bank_lines, self._revalued, self._others, self._explained, self._by_hand, self._goodwill, self._old_slips):
             part()
 
     def _add(self, source: str, period: date, moves: Iterable[tuple[int, Decimal]], about: About) -> None:
         rows = lg.merged(source, period, moves)
         if rows:
             self.derived += rows
-            self.about[source] = about
+            self.about[source] = replace(about, text=about.text[:TEXT_MAX])
 
     def _rows(self, model: Any, *where: Any) -> list[Any]:
         return self.db.query(model).filter(model.company_object_id == self.nr, *where).order_by(model.id).all()
@@ -173,9 +176,11 @@ class Book:
         return out
 
     def _expenses(self) -> dict[int, tuple[lg.Moves, str]]:
-        by_doc = {e.document_id: e.id for e in self.events if e.kind == "expenses"}
-        rows = self.db.query(PayLine).filter(PayLine.art == "expenses", PayLine.voids_id.is_(None), PayLine.document_id.in_(by_doc))
-        return {by_doc[r.document_id]: (lg.expense(r.amount, r.vat or ZERO), "Spesenquittung") for r in rows}
+        by_doc = {(e.document_id, e.booking_no): e.id for e in self.events if e.kind == "expenses"}
+        rows = self.db.query(PayLine).filter(PayLine.art == "expenses", PayLine.voids_id.is_(None),
+                                             PayLine.document_id.in_({d for d, _ in by_doc}))
+        return {by_doc[r.document_id, r.booking_no]: (lg.expense(r.amount, r.vat or ZERO), "Spesenquittung")
+                for r in rows if (r.document_id, r.booking_no) in by_doc}
 
     def _wear(self) -> dict[int, tuple[lg.Moves, str]]:
         sums: dict[int, list[Decimal]] = defaultdict(lambda: [ZERO, ZERO])
@@ -215,29 +220,47 @@ class Book:
 
     def _bank_lines(self) -> None:
         """►► **Jede Zeile des Auszugs** – in ihrem Monat, gegen die Brücke; EUR zum Monatskurs der ESTV. ◄◄"""
-        rates: dict[tuple[str, date], Decimal] = {}
         said: dict[int, str] = {}
         undone = {x.undoes_id for x in self.explained}
         for x in self.explained:
             if x.undoes_id is None and x.id not in undone:
                 said |= dict.fromkeys(x.line_ids, x.word)
         self.bank: dict[int, tuple[BankLine, Decimal]] = {}
+        self.abroad: dict[tuple[int, str], list[tuple[date, Decimal, Decimal]]] = defaultdict(list)
         for ln, code in self.db.query(BankLine, BankAccount.currency).join(BankAccount, BankAccount.id == BankLine.account_id).filter(
                 BankAccount.company_object_id == self.nr, BankAccount.is_active).order_by(BankLine.booked_on, BankLine.id):
             chf, month = ln.amount, ln.booked_on.replace(day=1)
             if code != money.HOME_CURRENCY:
-                if (code, month) not in rates:
-                    row = fx.rate_of(self.db, code, month)
-                    if row is None:
-                        raise Conflict(fx.missing_words(code, month), code="rate")
-                    rates[code, month] = Decimal(row.rate)
-                chf = money.to_chf(ln.amount, rates[code, month])
+                chf = money.to_chf(ln.amount, self._rate(code, month))
+                self.abroad[ln.account_id, code].append((month, ln.amount, chf))
             self.bank[ln.id] = (ln, chf)
             word = said.get(ln.id)
             name = "" if word == bw.PAYROLL else ln.party or ln.text or ""
             text = words.joined(["Bankauszug", bw.word_of(word) if word else None, name])
             self._add(f"l{ln.id}", month, lg.bank_line(chf, ac.BANK if code == money.HOME_CURRENCY else ac.BANK_EUR),
                       About(ln.booked_on, text[:TEXT_MAX], object_id=self.nr))
+
+    def _rate(self, code: str, month: date) -> Decimal:
+        if (code, month) not in self.rates:
+            row = fx.rate_of(self.db, code, month)
+            if row is None:
+                raise Conflict(fx.missing_words(code, month), code="rate")
+            self.rates[code, month] = Decimal(row.rate)
+        return self.rates[code, month]
+
+    def _revalued(self) -> None:
+        """►► **Ein Konto in EUR steht am Monatsende zum Kurs des Monats** – der Unterschied ist eine Kursdifferenz, gebucht mit
+        dem Abschliessen. ◄◄ Ohne das bliebe nach dem letzten Euro ein Rest in Franken stehen."""
+        for (nr, code), rows in self.abroad.items():
+            month, stands = rows[0][0], ZERO
+            while self.closed is not None and month <= self.closed:
+                own = sum((amount for m, amount, _ in rows if m <= month), ZERO)
+                has = sum((chf for m, _, chf in rows if m <= month), ZERO) + stands
+                left = (money.to_chf(own, self._rate(code, month)) if own else ZERO) - has
+                stands += left
+                self._add(f"r{nr}:{month:%Y-%m}", month, [(ac.BANK_EUR, left), (ac.RATES, -left)],
+                          About(month, f"{code}-Konto zum Kurs {month:%m.%Y}", object_id=self.nr))
+                month = lg.next_month(month)
 
     def _bank_entries(self) -> dict[int, tuple[lg.Moves, str]]:
         """Freie Buchung und Kartenauszahlung; ein Übertrag braucht nichts – seine zwei Zeilen heben sich auf."""
@@ -328,6 +351,11 @@ class Book:
     @cached_property
     def closings(self) -> list[LedgerClosing]:
         return self.db.query(LedgerClosing).filter(LedgerClosing.company_object_id == self.nr).order_by(LedgerClosing.month).all()
+
+    def refresh(self) -> None:
+        """Nach dem Festschreiben eines Monats: das Geschriebene neu lesen – das Abgeleitete bleibt."""
+        self.__dict__.pop("closings", None)
+        self.__dict__.pop("written", None)
 
     @property
     def last(self) -> Optional[date]:

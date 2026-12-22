@@ -33,6 +33,8 @@ from . import documents, sites
 
 #: Was beim Entfernen eines Kontos mitgeht (``bank_explain`` meldet sich an).
 ON_REMOVE: list[Callable[[Session, UserProfile, BankAccount], None]] = []
+#: Hält etwas das Konto fest, wird es aufgelöst statt entfernt (``ledger_close``: seine Zeilen sind festgeschrieben).
+KEPT: list[Callable[[Session, BankAccount], bool]] = []
 
 
 def accounts_of(db: Session, company: int) -> list[BankAccount]:
@@ -159,6 +161,8 @@ def store(db: Session, actor: UserProfile, company: CompanySettings, found: Plan
                                 created_by=actor.id)
             db.add(row)
             db.flush()
+            if account.closed_on is not None and s.end > account.closed_on:
+                account.closed_on = None                  # es lebt noch
         db.add_all([BankLine(account_id=account.id, statement_id=row.id, entry=x.entry, position=n, key=x.key,
                              booked_on=x.booked_on, value_on=x.value_on, amount=x.amount, reference=x.reference,
                              party=x.party, text=x.text, reversal=x.reversal) for n, x in p.new])
@@ -206,15 +210,29 @@ def add_account(db: Session, actor: UserProfile, object_id: int, iban: str, curr
 
 
 def remove_account(db: Session, actor: UserProfile, object_id: int, account_id: int) -> None:
-    """►► **Ein Konto entfernen** (ausgeblendet) – die gelesenen Auszüge bleiben gespeichert, zählen aber nicht mehr. ◄◄"""
+    """►► **Ein Konto entfernen** (ausgeblendet) – die gelesenen Auszüge bleiben gespeichert, zählen aber nicht mehr. ◄◄ Sind
+    Zeilen festgeschrieben, wird es aufgelöst: alles bleibt, nur ein Auszug wird keiner mehr erwartet."""
     policy.require(actor, "bank")
     company = sites.require_own(db, object_id)
     lock(db, company.object_id)
     account = _one(db, company.object_id, account_id)
+    if any(held(db, account) for held in KEPT):
+        account.closed_on = _last_day(db, account)
+        db.flush()
+        return
     for forget in ON_REMOVE:
         forget(db, actor, account)
     account.is_active = False
     db.flush()
+
+
+def _last_day(db: Session, account: BankAccount) -> date:
+    """Bis wann ein Konto lief, das bei der Bank aufgelöst ist – es steht auf 0."""
+    chain = chain_of(db, account)
+    if chain is None or chain.closing or chain.gaps:
+        raise Conflict("Buchungen dieses Kontos sind festgeschrieben. Ist es bei der Bank aufgelöst, zuerst den letzten Auszug mit "
+                       "Stand 0 einlesen – dann lässt es sich hier auflösen.", code="posted")
+    return chain.end
 
 
 def _one(db: Session, company: int, account_id: int) -> BankAccount:
@@ -258,7 +276,7 @@ def _account_out(db: Session, a: BankAccount, left: list[Any]) -> dict[str, Any]
     chain = chain_of(db, a)
     month = func.to_char(BankLine.booked_on, "YYYY-MM")
     months = [m for (m,) in db.query(month).filter(BankLine.account_id == a.id).distinct().order_by(month.desc())]
-    return {"id": a.id, "name": bank.ACCOUNTS[a.currency], "iban": ib.grouped(a.iban), "currency": a.currency,
+    return {"id": a.id, "name": bank.ACCOUNTS[a.currency], "iban": ib.grouped(a.iban), "currency": a.currency, "closed_on": a.closed_on, "kept": any(held(db, a) for held in KEPT),
             "balance": chain.closing if chain else None, "since": chain.first if chain else None,
             "until": chain.end if chain else None, "gaps": [*_opening_hint(chain, a.currency), *chain.gaps] if chain else [],
             "months": [{"month": m, "open": sum(1 for r in left if f"{r['booked_on']:%Y-%m}" == m)} for m in months]}

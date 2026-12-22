@@ -143,11 +143,16 @@ def _tables() -> Iterator[tuple[str, dict]]:
         yield name, {str(k): v for k, v in getattr(ac, name).items()}
 
 
+#: ►► Wer eine Regel in ``domain/ledger`` ändert, die weder in den Tabellen noch in der Beispielfirma steht, zählt hier eins hoch: der
+#: Plan wird neu gegengelesen, und was nach dem alten festgeschrieben ist, bleibt ohne Vergleich stehen. ◄◄
+RULES = 1
+
+
 @lru_cache(maxsize=1)
 def checksum() -> str:
     """►► **Woran man merkt, dass sich der Plan geändert hat.** ◄◄"""
     story = [[text, [[a, f"{chf:.2f}"] for a, chf in moves]] for text, moves in example()]
-    raw = json.dumps([dict(_tables()), story, lg.GOODWILL_MONTHS], sort_keys=True, ensure_ascii=False)
+    raw = json.dumps([dict(_tables()), story, lg.GOODWILL_MONTHS, RULES], sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(raw.encode()).hexdigest()
 
 

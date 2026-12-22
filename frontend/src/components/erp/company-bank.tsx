@@ -113,7 +113,7 @@ function Opened({ account: a, company }: { account: BankAccount; company: number
           Kontoauszug {[...new Set(lines.map((l) => l.document))].map((d) => <ObjId key={d} value={d} mono={false} style={{ fontSize: 12 }} />)}
         </span>
       )}
-      <Remove account={a} company={company} />
+      {a.closed_on ? <Quiet>Aufgelöst am {day(a.closed_on)}</Quiet> : <Remove account={a} company={company} />}
     </div>
   );
 }
@@ -129,10 +129,12 @@ function Remove({ account, company }: { account: BankAccount; company: number })
   return (
     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
       {!sure
-        ? <button type="button" className="erp-linkbtn" onClick={() => setSure(true)}>Konto entfernen</button>
+        ? <button type="button" className="erp-linkbtn" onClick={() => setSure(true)}>{account.kept ? 'Konto ist bei der Bank aufgelöst' : 'Konto entfernen'}</button>
         : <>
-            <span style={{ fontSize: 12.5, color: 'var(--fg-2)' }}>Stand und Zeilen verschwinden aus der Ansicht. Die Auszüge lassen sich neu einlesen.</span>
-            <button type="button" className="erp-actbtn" disabled={busy} style={{ color: 'var(--danger)' }} onClick={() => void go()}>{account.name} entfernen</button>
+            <span style={{ fontSize: 12.5, color: 'var(--fg-2)' }}>{account.kept
+              ? 'Alle Zeilen bleiben. Es wird kein Auszug mehr erwartet.'
+              : 'Stand und Zeilen verschwinden aus der Ansicht. Die Auszüge lassen sich neu einlesen.'}</span>
+            <button type="button" className="erp-actbtn" disabled={busy} style={{ color: 'var(--danger)' }} onClick={() => void go()}>{account.name} {account.kept ? 'auflösen' : 'entfernen'}</button>
             <button type="button" className="erp-actbtn erp-actbtn-neutral" onClick={() => setSure(false)}>Abbrechen</button>
           </>}
       {error && <ErrorText msg={error} />}

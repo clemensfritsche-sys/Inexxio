@@ -208,7 +208,7 @@ class MoneyEvent(Base, TimestampMixin):
         CheckConstraint("pays_id IS NULL OR kind = 'payment'", name="ck_money_events_pays"),
         # Migration 246: ein Papier steht in genau einem Geldereignis; nur eine gegengebuchte Einfuhr bucht es neu.
         Index("uq_money_events_document", "document_id", "booking_no", unique=True),
-        CheckConstraint("booking_no = 1 OR (booking_no > 1 AND kind IN ('import', 'takeover'))", name="ck_money_events_booking_no"),
+        CheckConstraint("booking_no = 1 OR (booking_no > 1 AND kind IN ('import', 'takeover', 'expenses'))", name="ck_money_events_booking_no"),
         Index("ix_money_events_pays", "pays_id"),
     )
 

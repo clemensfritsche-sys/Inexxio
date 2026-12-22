@@ -1,6 +1,6 @@
 # Verfahrensdokumentation – wie INEXXIO Belege erfasst, bucht und aufbewahrt
 
-> **Fassung 1, 22.12.2026.** Verlangt von der Geschäftsbücherverordnung (GeBüV Art. 4). Sie beschreibt nur, was
+> **Fassung 2, 22.12.2026.** Verlangt von der Geschäftsbücherverordnung (GeBüV Art. 4). Sie beschreibt nur, was
 > heute gebaut ist; was fehlt, steht als **noch nicht**. Ändert sich ein Ablauf, entsteht eine neue Fassung mit
 > Datum; die alte bleibt so lange aufbewahrt wie die Bücher (10 Jahre). Abgelegt wird jede Fassung als Dokument an
 > der Gesellschaft im ERP.
@@ -135,6 +135,7 @@ Korrigiert wird mit einem neuen Eintrag, der auf den alten zeigt:
 | eine Zahlung, Rückzahlung oder Ausbuchung | Gegenbuchung mit Grund, danach neu erfassen |
 | eine Einfuhr | Gegenbuchung mit Grund, danach dasselbe Papier neu buchen; ist sie bezahlt, zuerst die Zahlung |
 | eine Lieferantenrechnung | die Gutschrift des Lieferanten mit Minus; sie lässt sich nicht gegenbuchen |
+| eine Kostenart | Umbuchung mit Grund |
 | eine Lohnabrechnung | neu freigeben, solange sie in keiner Zahlungsdatei steht; die neue löst die alte ab |
 
 **Bankauszug:** Jede Zeile eines Kontoauszugs wird mit der Datei der Bank gespeichert und nie geändert. Der Auszug wird nur
@@ -145,6 +146,17 @@ Eine falsche Erklärung nimmt der Admin mit Grund zurück: sie wird gegengebucht
 eingelesen und jede Bankzeile erklärt ist. Nur die Freigabe der MWST schliesst auch ohne das; offene Bankzeilen zeigt sie als Hinweis. Ein abgeschlossener Monat
 geht nie wieder auf. Kommt später ein Beleg mit altem Datum, behält er sein Datum und wird im nächsten offenen
 Monat gebucht.
+
+**Von den Belegen zur Bilanz:** Niemand gibt Buchungssätze ein. Das ERP übersetzt jeden Eintrag im Journal, jede Bankzeile und jede
+Lohnabrechnung nach einer festen Tabelle in Soll und Haben. Kontenplan und Tabelle stehen im Programm. Kennt die Tabelle etwas nicht,
+hält das ERP an. Eine Umbuchung macht nur der Admin, mit Grund; Bank, offene Rechnungen und MWST lassen sich nicht umbuchen.
+
+**Kontenplan prüfen:** Bevor etwas festgeschrieben wird, liest eine Person von aussen Kontenplan, Übersetzung und ein durchgerechnetes
+Beispiel und unterschreibt. Ändert sich der Plan, wird er neu vorgelegt.
+
+**Monate festschreiben:** Ist ein Monat abgeschlossen, speichert das ERP seine Buchungen endgültig. Jeder Monat bekommt eine Prüfsumme,
+die auf dem Vormonat aufbaut. Die Datenbank weist jede Änderung ab. Vor jedem neuen Monat rechnet das ERP die alten nach; weicht
+etwas ab, hält es an. Was später dazukommt, steht im nächsten Monat.
 
 ## 7 Aufbewahrung und Schutz
 
@@ -169,7 +181,7 @@ nachsehen und hier mit Datum eintragen); frühere Versionen der Dateien im Speic
 
 Belege lassen sich im ERP öffnen, herunterladen und drucken, auch nach Jahren. **Noch nicht:** ein eigener Zugang nur
 zum Lesen und ein Paket «alle Belege eines Jahres». Bis dahin zeigt eine Person der Firma die Unterlagen oder gibt sie
-als Datei heraus.
+als Datei heraus. Die Buchhaltung eines Jahres gibt es als Tabellen: alle Buchungen mit Soll und Haben, Salden, Kontenplan, Prüfsummen.
 
 ## 9 Änderungen am Programm
 
@@ -187,3 +199,4 @@ Freigabe des Inhabers.
 | Fassung | Datum | Was sich änderte |
 |---|---|---|
 | 1 | 22.12.2026 | erste Fassung |
+| 2 | 22.12.2026 | Buchungen, Umbuchung, Kontenplan gegenlesen, Monate festschreiben (Ziff. 6 und 8) |
