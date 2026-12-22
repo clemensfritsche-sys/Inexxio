@@ -1732,7 +1732,8 @@ def purchase_code_problem(code: Any, choices: Iterable[str]) -> Optional[str]:
         return (f"Bezugsteuer gilt für eine Leistung eines Lieferanten im Ausland – nicht für Ware (sie kommt über "
                 f"die Einfuhr) und nicht im Inland (möglich: {possible}).")
     return (f"«{PURCHASE_CODES[code]}» steht auf der Rechnung dieses Lieferanten nicht – ein Lieferant im "
-            f"Ausland stellt keine Schweizer MWST (möglich: {possible}).")
+            f"Ausland stellt keine Schweizer MWST, ausser er hat eine Schweizer MWST-Nummer (CHE-…), dann diese an der "
+            f"Firma eintragen (möglich: {possible}).")
 
 
 def assert_purchase_code(code: Any, choices: Iterable[str], field: str = "tax_code") -> str:

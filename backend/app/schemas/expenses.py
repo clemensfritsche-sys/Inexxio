@@ -32,7 +32,8 @@ class BillLineIn(BaseModel):
     price: str = Field(max_length=20, description="Der Preis je Einheit NETTO (ohne MWST) in der Währung der "
                        "Rechnung («420.00»); negativ für einen Rabatt oder eine Gutschrift des Lieferanten.")
     tax_code: str = Field(max_length=20, description=f"Der Steuersatz auf der Rechnung: {_CODES}. Ein Lieferant im "
-                          "Ausland stellt keine Schweizer MWST: Ware `none` (die Einfuhrsteuer kommt mit der "
+                          "Ausland stellt keine Schweizer MWST (ausser an der Firma steht seine Schweizer "
+                          "MWST-Nummer CHE-…, dann gilt sie): Ware `none` (die Einfuhrsteuer kommt mit der "
                           "Veranlagungsverfügung), eine Leistung `acquisition` (Bezugsteuer, abgeleitet, Steuer 0) "
                           "oder `none`, die Fracht über die Grenze `none` (sie ist befreit).")
 

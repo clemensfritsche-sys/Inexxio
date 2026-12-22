@@ -537,6 +537,21 @@ def test_einfuhr_rules_at_their_field(db, staff):
     assert err.value.code == "duplicate" and "Veranlagungsverfügung" in str(err.value)
 
 
+def test_a_foreign_supplier_with_a_swiss_vat_number(db, staff):
+    """Ein Lieferant im Ausland mit Schweizer MWST-Nummer stellt Schweizer MWST (Vorsteuer, keine Bezugsteuer): die
+    Abweisung sagt, was fehlt; steht die Nummer an der Firma, geht es."""
+    order = make_order(db, staff)
+    firm = _supplier(db, "Lichttechnik Ulm", country="Deutschland")
+    data = _bill(_paper(db, order.object_id), firm.object_id)
+    with pytest.raises(Invalid) as err:
+        expenses.preview(db, staff, order.object_id, data, at_order=True)
+    assert err.value.field == "lines.0.tax_code" and "Schweizer MWST-Nummer" in str(err.value)
+    firm.uid_number = "CHE-116.281.710 MWST"
+    db.flush()
+    event = expenses.book(db, staff, order.object_id, data, at_order=True)
+    assert [ln.tax_code for ln in db.query(MoneyLine).filter(MoneyLine.money_event_id == event.id)] == ["normal"]
+
+
 def _book_import(db, staff, order, doc, party, **kw):
     return expenses.book_import(db, staff, order.object_id, _import(doc, party, **kw), at_order=True)
 
