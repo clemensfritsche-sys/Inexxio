@@ -161,6 +161,10 @@ Soll: `docs/konzept/neubau/e5b-e6-ausland-ausgaben.md` §4 (L1–L11, L15, L17) 
 | Oberfläche | `order/order-expenses.tsx` (Teil «Ausgaben» unter den Einnahmen: wartende Papiere mit «Buchen», je Lieferant eine Zeile mit Stand, aufklappbar zu Rechnungen, Zahlung, Ausbuchung, Gegenbuchung; leiser Knopf «Lieferantenrechnung buchen»), `order/bill-sheet.tsx` (das Blatt: Papier links, Lieferant, Kostenart als Suchblatt, Nummer, Datum, Fällig, Währung, Positionen, MWST je Satz wie gedruckt, Vorschau → Buchen; Abweisung am Feld), `company-expenses.tsx` (Teil «Ausgaben» an der Gesellschaft je Kostenart und «Offene Lieferantenrechnungen»), `document-detail.tsx` (Etikett `stamp`) |
 | Invarianten | `tests/invariants.py`: I34 (ein Ort je Beleg, Kostenart aus der Liste), I35 (Lieferantenrechnung mit Dokument im Feld `money.bill` und eindeutiger Nummer); I19 rechnet die Lieferantenrechnung mit |
 
+**Eine Rechnung für mehrere Aufträge** (Änderungsakte U50, Migration 258): `voucher_lines.order_id` sagt, zu welchem Auftrag
+eine Position gehört (leer: zu dem ihres Belegs). Geld bleibt am Beleg, die Kosten liest `expenses.order_lines`; umhängen
+`expenses.move_line`. Tests `test_rechnung_mehrere_auftraege.py`, Invariante I37.
+
 ## Was E6-2 gebaut hat – Einfuhr, Bezugsteuer, Einstand
 
 Soll: `docs/konzept/neubau/e5b-e6-ausland-ausgaben.md` §4 und §6 (Zeile E6-2); Rundenbericht

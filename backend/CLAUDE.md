@@ -175,7 +175,7 @@ Ein neuer Zustand eines Dokuments ist **eine Zeile in `document_states.CATALOG`*
 
 ## API-Endpunkte (aus dem Code)
 Quelle: `@router.<methode>(…)` in `app/routers/*.py` mit dem Präfix aus `APIRouter(prefix=…)`,
-registriert in `main.py`. **306 Routen**. Auth: `admin` = `require_admin`,
+registriert in `main.py`. **307 Routen**. Auth: `admin` = `require_admin`,
 `staff` = `require_employee` (admin oder employee), `user` = angemeldet, `–` = ohne
 Anmeldung. Einige Routen prüfen zusätzlich im Rumpf (vermerkt).
 
@@ -337,6 +337,7 @@ Anmeldung. Einige Routen prüfen zusätzlich im Rumpf (vermerkt).
 | POST | `/api/v1/erp/orders/{nr}/money/imports` · `/api/v1/erp/companies/{nr}/money/imports` | staff (Fähigkeit «Büro» · Admin) | **Einfuhr** (E6-2, `expenses.book_import`): aus dem Dokument der Art «Veranlagungsverfügung Einfuhr» (`document`), belastet von (`party`, Spediteur oder Zollverwaltung), Nummer, Datum, Fällig, Einfuhrsteuer in CHF (`tax` > 0); an der Gesellschaft mit `cost_kind`; Journalnummer, das Dokument danach eingefroren im Feld `money.import`; ohne Vorschau |
 | GET | `/api/v1/erp/companies/{nr}/money/expenses` · `/payables?after=` | staff | **Ausgaben** einer eigenen Gesellschaft je Kostenart und Lieferant mit Saldo, die Papiere, die auf das Buchen warten · **offene Lieferantenrechnungen**, fällige zuerst, 30 je Seite, Summen je Währung (E6-1) |
 | POST | `/api/v1/erp/money/vouchers/{id}/payments` · `/writeoff` · `/keep` · `/reverse` | staff (Fähigkeit «Büro» · Admin) | **Am Ausgabe-Beleg** (E6-1): Zahlung an den Lieferanten (nie online, nie vor der Lieferantenrechnung, `payments.out_payment_problem`), Rest ausbuchen (Skonto), Zuviel behalten, Gegenbuchen (`event`) – dieselben Stellen wie beim Verkauf (`services/payments`) |
+| POST | `/api/v1/erp/money/vouchers/{id}/lines/{line}/order` | staff (Fähigkeit «Büro» · Admin) | **Eine gebuchte Position gehört zu einem anderen Auftrag** derselben Gesellschaft (leer: wieder zu dem ihrer Rechnung) – nur die Kosten wandern (`expenses.move_line`; gelesen über `expenses.order_lines`) |
 | PUT | `/api/v1/erp/orders/{nr}/money/currency` | staff | **Währung des Belegs** (E5b-1): CHF oder EUR, bis zum ersten Papier (409 `issued`, `money.set_currency`); die Preise bleiben Zahlen |
 | GET · POST | `/api/v1/erp/rates` | admin | **Kurse** (E5b-1, `services/fx`): je fremde Währung im Gebrauch zwölf Monate und der nächste · einen Kurs eintragen (ESTV-Monatsmittel; append-only, der jüngste gilt; `entry_problem` am Feld) |
 | GET · POST | `/api/v1/erp/companies/{nr}/periods` | staff · admin | «Abgeschlossen bis» lesen · schliessen (nur vorwärts, höchstens bis Ende des laufenden Monats, `services/periods`) |
