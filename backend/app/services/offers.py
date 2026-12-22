@@ -38,7 +38,7 @@ from typing import Any, Optional
 
 from sqlalchemy.orm import Session
 
-from ..core import clock, locks
+from ..core import clock, locks, reading
 from ..domain import currency as cur
 from ..domain import money, policy
 from ..domain import template as tpl
@@ -62,7 +62,12 @@ def offers_of(db: Session, voucher: Optional[Voucher]) -> list[Offer]:
     """Die Offerten eines Belegs, jüngste zuerst – die erste gilt."""
     if voucher is None:
         return []
-    return db.query(Offer).filter(Offer.voucher_id == voucher.id).order_by(Offer.id.desc()).all()
+    def many(ids: list[int]) -> dict[int, list[Offer]]:
+        rows = db.query(Offer).filter(Offer.voucher_id.in_(ids)).order_by(Offer.id.desc()).all()
+        reading.expect("offer", (o.id for o in rows))
+        return reading.grouped(rows, "voucher_id")
+
+    return list(reading.one("voucher", "offers", voucher.id, many) or [])
 
 
 def current(db: Session, voucher: Optional[Voucher]) -> Optional[Offer]:
@@ -75,7 +80,8 @@ def acceptance_of(db: Session, voucher: Optional[Voucher]) -> Optional[Acceptanc
     """Die Zusage eines Belegs – höchstens eine."""
     if voucher is None:
         return None
-    return db.query(Acceptance).filter(Acceptance.voucher_id == voucher.id).first()
+    return reading.one("voucher", "accepted", voucher.id, lambda ids: {
+        a.voucher_id: a for a in db.query(Acceptance).filter(Acceptance.voucher_id.in_(ids))})
 
 
 def agreed(db: Session, voucher: Optional[Voucher]) -> bool:
@@ -88,7 +94,7 @@ def agreed(db: Session, voucher: Optional[Voucher]) -> bool:
     order = db.get(Order, voucher.order_id)
     if order is None or order.loop_order_id is None:
         return False
-    root = db.get(Order, order.loop_order_id)
+    root = reading.cached(("order", order.loop_order_id), lambda: db.get(Order, order.loop_order_id))
     return acceptance_of(db, beleg.voucher_of(db, root)) is not None
 
 
@@ -101,7 +107,8 @@ def number_of(db: Session, offer_id: int) -> Optional[str]:
 
 def rejection_of(db: Session, offer: Offer) -> Optional[Rejection]:
     """Die Ablehnung einer Offerte – höchstens eine."""
-    return db.query(Rejection).filter(Rejection.offer_id == offer.id).first()
+    return reading.one("offer", "rejected", offer.id, lambda ids: {
+        r.offer_id: r for r in db.query(Rejection).filter(Rejection.offer_id.in_(ids))})
 
 
 def deposit_pair(offer: Offer) -> tuple[Optional[int], Optional[Decimal]]:

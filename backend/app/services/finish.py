@@ -26,7 +26,7 @@ from typing import Any, Iterable, Optional
 
 from sqlalchemy.orm import Session
 
-from ..core import clock, locks
+from ..core import clock, locks, reading
 from ..domain import competences, gates, policy
 from ..domain import finish as dfin
 from ..domain import steps as ds
@@ -57,12 +57,12 @@ def _as_rows(rows: Iterable[OrderFinish]) -> list[dfin.Row]:
 
 def live_of(db: Session, order: Order) -> dict[Optional[int], dfin.Done]:
     """►► **Der gültige Schluss je Stück** (``pieces.id``) dieses Auftrags. ◄◄"""
-    return dfin.live(_as_rows(_rows(db, [order.id])[order.id]))
+    return dfin.live(_as_rows(rows_of(db, order)))
 
 
 def rows_of(db: Session, order: Order) -> list[OrderFinish]:
     """Jeder Eintrag am Schluss dieses Auftrags, der älteste zuerst (auch zurückgenommene)."""
-    return _rows(db, [order.id])[order.id]
+    return list(reading.one("order", "finishes", order.id, lambda ids: _rows(db, ids)))
 
 
 def delivered(db: Session, piece_ids: Iterable[int]) -> dict[int, date]:
@@ -436,10 +436,13 @@ def halt_problem(db: Session, order: Order, voucher: Optional[Voucher]) -> Optio
 def _tasks(db: Session, staff: list) -> list[tasks.Task]:
     """►► **«Abschliessen»** (Lager) – je Auftrag EINE, solange ein Stück durch ist (oder gesperrt) und keinen Schluss
     hat. ◄◄"""
+    from . import money as beleg
     from . import offers, steps
     open_ids = {o for (o,) in db.query(OrderPiece.order_id).filter(OrderPiece.released_at.is_(None)).distinct()}
     out: list[tasks.Task] = []
-    for order in db.query(Order).filter(Order.id.in_(open_ids)).all() if open_ids else []:
+    orders = db.query(Order).filter(Order.id.in_(open_ids)).all() if open_ids else []
+    beleg.expect(orders)
+    for order in orders:
         got = steps.load(db, order)
         if not applies(content_of(got)) or offers.order_lock(db, order):
             continue

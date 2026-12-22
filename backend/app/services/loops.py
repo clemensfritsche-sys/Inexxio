@@ -114,7 +114,8 @@ def rent_period(db: Session, order: Order) -> Optional[tuple[date, date]]:
 def words(db: Session, order: Order) -> Optional[str]:
     """►► **Wie die Wiederholung auf der Offerte steht** – so, wie sie vereinbart wurde: die Zusage trägt die ganze
     Kette. Eine spätere Kündigung ändert die Offerte nicht. ◄◄"""
-    row = db.query(OrderLoop).filter(OrderLoop.order_id == order.id).order_by(OrderLoop.id).first()
+    row = next(iter(reading.one("order", "loops", order.id, lambda ids: reading.grouped(
+        db.query(OrderLoop).filter(OrderLoop.order_id.in_(ids)).order_by(OrderLoop.id), "order_id")) or []), None)
     if row is None:
         return None
     end = f"bis {clock.day(row.until)}" if row.until else "bis auf Widerruf"

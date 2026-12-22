@@ -3,7 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { ChevronRight, Hand, Undo2 } from 'lucide-react';
 import { api } from '@/lib/api';
-import { qk } from '@/lib/queries';
+import { feedKey } from '@/lib/feed';
 import { useAction } from '@/lib/use-action';
 import { joined } from '@/lib/words';
 import { planned, sinceDay } from '@/lib/when';
@@ -22,7 +22,7 @@ import type { NowTask, NowView } from '@/types';
  * gar nichts da: die Haltung. ◄◄◄
  */
 export function Now({ compact = false }: { compact?: boolean }) {
-  const q = useQuery({ queryKey: qk.now(), queryFn: ({ signal }) => api.now({ signal }), meta: { what: 'Jetzt' } });
+  const q = useQuery({ queryKey: feedKey('todo'), queryFn: () => api.tasks(), select: (t) => t.now, meta: { what: 'Aufgaben' } });
   const week = useWeek(null);
   const data = q.data;
   if (!data) return compact ? null : <div style={{ width: 'min(100%, 560px)' }}><Skeleton lines={4} /></div>;

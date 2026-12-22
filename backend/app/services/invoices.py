@@ -37,7 +37,7 @@ from typing import Any, Callable, Optional, Sequence
 
 from sqlalchemy.orm import Session
 
-from ..core import clock
+from ..core import clock, reading
 from ..domain import currency as cur
 from ..domain import gates, incoterms, money, policy, vat_place
 from ..domain import voucher as vo
@@ -638,8 +638,9 @@ def part_of(kind: str, number: str) -> Optional[str]:
 
 def issued_out(db: Session, event: MoneyEvent) -> dict[str, Any]:
     """Eine gestellte Rechnung, wie der Abschnitt sie zeigt – aus dem Geldereignis."""
-    doc = db.get(Document, event.document_id) if event.document_id else None
-    rows = db.query(MoneyLine).filter(MoneyLine.money_event_id == event.id).all()
+    doc = reading.one("document", "row", event.document_id, lambda ids: {
+        d.id: d for d in db.query(Document).filter(Document.id.in_(ids))}) if event.document_id else None
+    rows = beleg.event_lines(db, [event.id])[event.id]
     gross = sum((ln.net + ln.tax for ln in rows), Decimal(0))
     word = (doc.art if doc is not None and event.kind == money.INVOICE
             else money.EVENT_WORDS.get(event.kind, "Rechnung"))

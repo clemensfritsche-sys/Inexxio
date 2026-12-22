@@ -19,6 +19,7 @@ from typing import Any, Optional
 
 from sqlalchemy.orm import Session
 
+from ..core import reading
 from ..models import Address, UserProfile
 from . import address as fmt, people
 from ..domain.errors import Invalid, NotFound
@@ -50,10 +51,9 @@ def of(db: Session, owner: UserProfile, account: Optional[str] = None) -> list[A
 
 def default(db: Session, owner_id: int, kind: str, account: str) -> Optional[Address]:
     """Die Standard-Anschrift dieser Art in diesem Konto – oder ``None``."""
-    return (db.query(Address)
-            .filter(Address.owner_id == owner_id, Address.account == account,
-                    Address.is_active.is_(True), getattr(Address, KINDS[kind]).is_(True))
-            .first())
+    rows = reading.one("user", "addresses", owner_id, lambda ids: reading.grouped(
+        db.query(Address).filter(Address.owner_id.in_(ids), Address.is_active.is_(True)).order_by(Address.id), "owner_id"))
+    return next((a for a in rows or [] if a.account == account and getattr(a, KINDS[kind])), None)
 
 
 def pick(db: Session, owner_id: Optional[int], address_id: Optional[int],

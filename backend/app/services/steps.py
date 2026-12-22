@@ -21,7 +21,7 @@ from typing import Any, Optional
 
 from sqlalchemy.orm import Session
 
-from ..core import clock, locks
+from ..core import clock, locks, reading
 from ..domain import competences
 from ..domain import steps as ds
 from ..domain import template as tpl
@@ -45,8 +45,9 @@ def effective(db: Session, order: Order, devs: Optional[list[OrderDeviation]] = 
     """►► **Die Fassung, nach der der Auftrag läuft** (R24) – die beim Anlegen, ausser eine neuere wurde übernommen
     (Abweichung ``adopt``, die jüngste gilt). ◄◄"""
     rows = devs if devs is not None else _devs(db, [order.id])[order.id]
+    from . import money as beleg
     adopted = [d.version_id for d in rows if d.kind == "adopt"]
-    return db.get(Version, adopted[-1] if adopted else order.version_id)
+    return beleg.version_of(db, adopted[-1] if adopted else order.version_id)
 
 
 def steps_of(db: Session, order: Order) -> list[dict[str, Any]]:
@@ -134,15 +135,29 @@ def _progress(steps: list[dict[str, Any]], units: list[int], facts: list[StepFac
 
 
 def load(db: Session, order: Order) -> Loaded:
-    """►►► **Der Stand eines Auftrags** – Fassung, Schritte, Stand je Stück, Tatsachen, Antworten, Abweichungen. ◄◄◄"""
-    devs = _devs(db, [order.id])[order.id]
-    version = effective(db, order, devs)
-    steps = _steps_in(order, version)
-    facts = _facts(db, [order.id])[order.id]
-    answers = _answers(db, [order.id])[order.id]
-    units, ends = _units(db, [order.id])
-    prog = _progress(steps, units[order.id], facts, answers, devs, ends[order.id])
-    return Loaded(version, steps, prog, facts, answers, devs, bare=order.loop_to is not None)
+    """►►► **Der Stand eines Auftrags** – Fassung, Schritte, Stand je Stück, Tatsachen, Antworten, Abweichungen. ◄◄◄ Im
+    Lesedurchgang (``core/reading``) für alle erwarteten Aufträge zusammen und je Auftrag einmal gerechnet."""
+    def many(ids: list[int]) -> dict[Any, Loaded]:
+        orders = [order] if ids == [order.id] else db.query(Order).filter(Order.id.in_(ids)).all()
+        return _load_all(db, orders)
+    return reading.one("order", "loaded", order.id, many)
+
+
+def _load_all(db: Session, orders: list[Order]) -> dict[Any, Loaded]:
+    ids = [o.id for o in orders]
+    facts, answers, devs = _facts(db, ids), _answers(db, ids), _devs(db, ids)
+    units, ends = _units(db, ids)
+    reading.expect("version", {o.version_id for o in orders} | {
+        d.version_id for rows in devs.values() for d in rows if d.kind == "adopt"})
+    out: dict[Any, Loaded] = {}
+    versions = {o.id: effective(db, o, devs[o.id]) for o in orders}
+    reading.expect("thing", {v.thing_object_id for v in versions.values() if v is not None})
+    for o in orders:
+        version = versions[o.id]
+        steps = _steps_in(o, version)
+        prog = _progress(steps, units[o.id], facts[o.id], answers[o.id], devs[o.id], ends[o.id])
+        out[o.id] = Loaded(version, steps, prog, facts[o.id], answers[o.id], devs[o.id], bare=o.loop_to is not None)
+    return out
 
 
 def _units(db: Session, order_ids: list[int]) -> tuple[dict[int, list[int]], dict[int, tuple[set[int], set[int]]]]:
@@ -334,39 +349,51 @@ def _object_ids(db: Session, profile_ids: set[int]) -> dict[int, int]:
     return {p.id: p.object_id for p in db.query(UserProfile).filter(UserProfile.id.in_(profile_ids))}
 
 
+#: Ausgenommen ist, woran sicher nichts mehr offen ist – jedes gegriffene Stück abgeschlossen, oder ohne Stücke und
+#: ohne Prüfpunkte jeder Schritt mit einem «erledigt» bzw. «nicht nötig». Nur eine Vorauswahl – der Rest
+#: wird gerechnet; ohne sie läse jedes Laden jeden Auftrag, den es je gab.
+_OPEN = """(
+ (EXISTS (SELECT 1 FROM order_pieces p WHERE p.order_id = orders.id)
+  AND NOT EXISTS (SELECT 1 FROM order_pieces p WHERE p.order_id = orders.id AND NOT EXISTS (
+      SELECT 1 FROM order_finishes e WHERE e.order_id = orders.id AND e.piece_id = p.piece_id AND e.outcome <> 'undone'
+        AND NOT EXISTS (SELECT 1 FROM order_finishes u WHERE u.order_id = e.order_id AND u.undoes_id = e.id))))
+ OR (NOT EXISTS (SELECT 1 FROM order_pieces p WHERE p.order_id = orders.id)
+  AND (SELECT count(DISTINCT f.step) FROM step_facts f WHERE f.order_id = orders.id AND f.kind <> 'undone'
+        AND NOT EXISTS (SELECT 1 FROM step_facts u WHERE u.undoes_id = f.id))
+   >= (SELECT jsonb_array_length(v.content->'steps') FROM versions v WHERE v.id = orders.version_id
+        AND v.content->>'steps' NOT LIKE '%"checks": [{%'))) IS NOT TRUE"""
+
+
 def _tasks(db: Session, staff: list[UserProfile]) -> list[tasks.Task]:
     """►► **Die Aufgaben am Ablauf** – je Auftrag und Schritt EINE, solange ein Stück daran steht (dran oder
     Nacharbeit), für die Fähigkeiten des Schritts; dazu (E11) die zweite Prüfung (nie für wer es gemacht hat), die
     Bestätigung einer Abweichung (nie für wer sie wollte), «verrechnen?» und eine neuere Fassung (Büro). Ein Auftrag
     hinter dem Tor T2 hat keine. ◄◄"""
-    from sqlalchemy import exists, or_
+    from sqlalchemy import and_, exists, or_, text
     from . import checking, offers, planning
+    from . import money as beleg
     with_steps = (db.query(Version.id).filter(Version.id == Order.version_id,
                                               Version.content["steps"].astext.notin_(["[]", "null"])).exists())
     with_devs = exists().where(OrderDeviation.order_id == Order.id)
-    orders = db.query(Order).filter(or_(with_steps, with_devs), Order.loop_to.is_(None)).all()
+    orders = db.query(Order).filter(or_(and_(with_steps, text(_OPEN)), with_devs), Order.loop_to.is_(None)).all()
     if not orders:
         return []
     ids = [o.id for o in orders]
-    facts, answers, devs = _facts(db, ids), _answers(db, ids), _devs(db, ids)
-    units, ends = _units(db, ids)
-    who = _object_ids(db, {f.created_by for rows in facts.values() for f in rows if f.created_by}
-                      | {d.created_by for rows in devs.values() for d in rows if d.created_by})
+    beleg.expect(orders)
+    all_of = {o.id: load(db, o) for o in orders}
+    who = _object_ids(db, {f.created_by for g in all_of.values() for f in g.facts if f.created_by}
+                      | {d.created_by for g in all_of.values() for d in g.devs if d.created_by})
     dates = planning.dates_of(db, ids)
     out: list[tasks.Task] = []
     for order in orders:
-        version = effective(db, order, devs[order.id])
-        steps = _steps_in(order, version)
-        if not steps and not any(d.kind == "other" for d in devs[order.id]):
+        got = all_of[order.id]
+        if not got.steps and not any(d.kind == "other" for d in got.devs):
             continue
-        prog = _progress(steps, units[order.id], facts[order.id], answers[order.id], devs[order.id],
-                         ends[order.id])
-        if prog.finished and not devs[order.id]:
+        if got.prog.finished and not got.devs:
             continue
         if offers.order_lock(db, order):
             continue
-        got = Loaded(version, steps, prog, facts[order.id], answers[order.id], devs[order.id])
-        if steps and not prog.finished:
+        if got.steps and not got.prog.finished:
             out += _step_tasks(db, order, got, who, staff, dates[order.id])
         out += _deviation_tasks(db, order, got, who)
         found = checking.proposal(db, order, got)

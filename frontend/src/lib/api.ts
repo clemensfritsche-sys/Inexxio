@@ -562,7 +562,7 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/messages/preview', { body });
   }
 
-  /** Meine Aufgabe und jede, die ich nehmen kann – die Liste im Feed und die roten Zeichen. */
+  /** Meine Aufgabe und jede, die ich nehmen kann – die Liste im Feed, die roten Zeichen und «Jetzt» (`now`). */
   tasks() {
     return this.call('get', '/api/v1/erp/tasks');
   }
@@ -1442,11 +1442,6 @@ class ApiClient {
   /** **Fassung einer Vorlage bestätigen** als zweite Person (T9) – nie, wer freigab. */
   confirmTemplateVersion(objectId: number, n: number) {
     return this.call('post', '/api/v1/erp/templates/{object_id}/versions/{n}/confirm', { path: { object_id: objectId, n } });
-  }
-
-  /** «Jetzt» – meine Aufgabe, die nächsten drei, meine laufenden Aufträge. */
-  now(req?: Req) {
-    return this.call('get', '/api/v1/erp/now', {}, req);
   }
 
   /** Meine Aufgabe loslassen – die Zeit läuft danach auf keine Aufgabe. */

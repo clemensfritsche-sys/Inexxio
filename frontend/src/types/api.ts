@@ -2455,7 +2455,8 @@ export interface paths {
         };
         /**
          * Read Tasks
-         * @description Meine Aufgabe und jede, die ich nehmen kann – das früheste Datum zuerst (``tasks.view``).
+         * @description Meine Aufgabe und jede, die ich nehmen kann – das früheste Datum zuerst (``tasks.view``) –, und «Jetzt»: meine
+         *     Aufgabe, die nächsten drei Stellen, meine laufenden Aufträge (``now``).
          */
         get: operations["read_tasks_api_v1_erp_tasks_get"];
         put?: never;
@@ -2480,6 +2481,26 @@ export interface paths {
          * @description Eine Aufgabe nehmen – sie ersetzt meine bisherige; hat sie schon jemand, 409.
          */
         post: operations["take_task_api_v1_erp_tasks__key__take_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/tasks/let-go": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Let Go
+         * @description Meine Aufgabe loslassen – die gestempelte Zeit läuft danach auf keine Aufgabe.
+         */
+        post: operations["let_go_api_v1_erp_tasks_let_go_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3831,46 +3852,6 @@ export interface paths {
          *     Grund).
          */
         post: operations["order_version_api_v1_erp_orders__object_id__version_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/erp/now": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read Now
-         * @description «Jetzt»: meine Aufgabe, die nächsten drei, die ich nehmen kann, meine laufenden Aufträge.
-         */
-        get: operations["read_now_api_v1_erp_now_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/erp/tasks/let-go": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Let Go
-         * @description Meine Aufgabe loslassen – die gestempelte Zeit läuft danach auf keine Aufgabe.
-         */
-        post: operations["let_go_api_v1_erp_tasks_let_go_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -15316,6 +15297,7 @@ export interface components {
             mine?: components["schemas"]["TaskMark"] | null;
             /** Visible */
             visible: components["schemas"]["TaskMark"][];
+            now?: components["schemas"]["NowOut"] | null;
         };
         /**
          * TemplateOut
@@ -20611,6 +20593,26 @@ export interface operations {
             };
         };
     };
+    let_go_api_v1_erp_tasks_let_go_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TasksOut"];
+                };
+            };
+        };
+    };
     read_held_api_v1_erp_inquiries_held_get: {
         parameters: {
             query: {
@@ -22910,46 +22912,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    read_now_api_v1_erp_now_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NowOut"];
-                };
-            };
-        };
-    };
-    let_go_api_v1_erp_tasks_let_go_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NowOut"];
                 };
             };
         };

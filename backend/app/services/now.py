@@ -14,11 +14,12 @@ from typing import Optional
 
 from sqlalchemy.orm import Session
 
-from ..core import clock
+from ..core import clock, reading
 from ..domain.words import joined
 from ..models import Order, StepDate, TaskTake, UserProfile
 from ..schemas.step import NowOut, NowTaskOut
-from ..schemas.tasks import TaskMark
+from ..schemas.tasks import TaskMark, TasksOut
+from . import money as beleg
 from . import planning, record_labels, steps, tasks
 
 #: So viele Aufgaben zeigt «Jetzt» unter meiner.
@@ -90,6 +91,7 @@ def _orders(db: Session, actor: UserProfile, skip: set[int]) -> list[NowTaskOut]
     ids -= skip
     found = db.query(Order).filter(Order.object_id.in_(ids)).all() if ids else []
     names = record_labels.labels(db, [o.object_id for o in found])
+    beleg.expect(found)
     out: list[NowTaskOut] = []
     for order in sorted(found, key=lambda o: o.created_at):
         _, prog, _ = steps.state(db, order)
@@ -105,7 +107,19 @@ def _orders(db: Session, actor: UserProfile, skip: set[int]) -> list[NowTaskOut]
 
 def view(db: Session, actor: UserProfile) -> NowOut:
     """►► **Was ich jetzt tue** – meine Aufgabe, die nächsten, meine laufenden Aufträge. ◄◄"""
-    seen = tasks.view(db, actor)
+    return both(db, actor).now
+
+
+def both(db: Session, actor: UserProfile) -> TasksOut:
+    """►► **Die Aufgaben und «Jetzt» aus EINER Rechnung** (``GET /erp/tasks``) – die Oberfläche braucht beides
+    zugleich; als zwei Anfragen rechnete der Server alles zweimal. ◄◄"""
+    with reading.once():
+        seen = tasks.view(db, actor)
+        seen.now = _now(db, actor, seen)
+        return seen
+
+
+def _now(db: Session, actor: UserProfile, seen: TasksOut) -> NowOut:
     free = [m for m in seen.visible if m.offered and not m.mine]
     dates = _dates(db, free + ([seen.mine] if seen.mine else []))
     # Stabil sortiert: wessen Termin mich nennt, zuerst; sonst bleibt das früheste Datum vorn.

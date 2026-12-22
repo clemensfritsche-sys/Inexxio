@@ -183,8 +183,11 @@ def week(db: Session, day: Optional[date] = None) -> dict[str, Any]:
 def _tasks(db: Session) -> list[tasks.Task]:
     """►► **«Fertig bis» ist vorbei** und der Auftrag nicht abgeschlossen – je Auftrag EINE Aufgabe des Büros. ◄◄"""
     from ..domain import competences
+    from . import money as beleg
     out = []
-    for o in db.query(Order).filter(Order.due.isnot(None), Order.due < clock.today()):
+    late = db.query(Order).filter(Order.due.isnot(None), Order.due < clock.today()).all()
+    beleg.expect(late)
+    for o in late:
         if not closed(db, o):
             out.append(tasks.Task(key=DUE_KEY.format(order=o.object_id), object_id=o.object_id, part=DUE_PART,
                                   competence=competences.BUERO, since=tasks.start_of(o.due)))

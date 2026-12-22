@@ -24,7 +24,7 @@ from typing import Optional
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from ..core import clock
+from ..core import clock, reading
 from ..domain import competences as comp
 from ..domain import money
 from ..domain import template as tpl
@@ -92,8 +92,8 @@ def _stage(db: Session, order: Order, voucher: Optional[Voucher]) -> Optional[st
 
 def holds_pieces(db: Session, order: Order) -> bool:
     """Hält der Auftrag noch Stücke fest?"""
-    return db.query(OrderPiece.id).filter(OrderPiece.order_id == order.id,
-                                          OrderPiece.released_at.is_(None)).first() is not None
+    return bool(reading.one("order", "holds", order.id, lambda ids: {o: True for (o,) in db.query(
+        OrderPiece.order_id).filter(OrderPiece.order_id.in_(ids), OrderPiece.released_at.is_(None)).distinct()}))
 
 
 def standing(db: Session, order: Order, got: Optional[steps.Loaded] = None) -> Standing:
@@ -166,6 +166,7 @@ def _tasks(db: Session) -> list[tasks.Task]:
     """►► **Die Aufgaben** – je Auftrag höchstens eine. ◄◄"""
     ids = [i for (i,) in db.execute(_OPEN_SQL, {"final": money.INVOICE})]
     rows = db.query(Order).filter(Order.id.in_(ids)).order_by(Order.id).all() if ids else []
+    beleg.expect(rows)
     return [t for t in (_task(o, standing(db, o)) for o in rows) if t is not None]
 
 

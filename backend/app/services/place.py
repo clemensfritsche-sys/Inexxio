@@ -21,6 +21,7 @@ from typing import Any, Optional
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from ..core import reading
 from ..domain import competences as comp
 from ..domain import money, policy, vat_place
 from ..domain.errors import NotFound
@@ -76,9 +77,13 @@ def _register_tasks(db: Session) -> list[tasks.Task]:
                             AND e.kind = ANY(:kinds))
          GROUP BY v.id"""), {"kinds": list(money.INVOICE_KINDS)}).mappings().all()
     out = []
+    reading.expect("voucher", (r["voucher"] for r in rows))
+    vouchers = {v.id: v for v in db.query(Voucher).filter(Voucher.id.in_([r["voucher"] for r in rows]))} if rows else {}
+    orders = {o.id: o for o in db.query(Order).filter(Order.id.in_({v.order_id for v in vouchers.values()}))} if rows else {}
+    beleg.expect(orders.values())
     for r in rows:
-        voucher = db.get(Voucher, r["voucher"])
-        order = db.get(Order, voucher.order_id)
+        voucher = vouchers[r["voucher"]]
+        order = orders[voucher.order_id]
         halt = beleg.place_problem(db, order, voucher)
         if halt is not None and halt.register:
             out.append(tasks.Task(key=f"money-register:{voucher.id}", object_id=order.object_id, part=PART,

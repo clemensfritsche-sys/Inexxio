@@ -6766,7 +6766,7 @@
           "tasks"
         ],
         "summary": "Read Tasks",
-        "description": "Meine Aufgabe und jede, die ich nehmen kann – das früheste Datum zuerst (``tasks.view``).",
+        "description": "Meine Aufgabe und jede, die ich nehmen kann – das früheste Datum zuerst (``tasks.view``) –, und «Jetzt»: meine\nAufgabe, die nächsten drei Stellen, meine laufenden Aufträge (``now``).",
         "operationId": "read_tasks_api_v1_erp_tasks_get",
         "responses": {
           "200": {
@@ -6833,6 +6833,33 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/erp/tasks/let-go": {
+      "post": {
+        "tags": [
+          "tasks"
+        ],
+        "summary": "Let Go",
+        "description": "Meine Aufgabe loslassen – die gestempelte Zeit läuft danach auf keine Aufgabe.",
+        "operationId": "let_go_api_v1_erp_tasks_let_go_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TasksOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/api/v1/erp/inquiries/held": {
@@ -10649,60 +10676,6 @@
             }
           }
         }
-      }
-    },
-    "/api/v1/erp/now": {
-      "get": {
-        "tags": [
-          "steps"
-        ],
-        "summary": "Read Now",
-        "description": "«Jetzt»: meine Aufgabe, die nächsten drei, die ich nehmen kann, meine laufenden Aufträge.",
-        "operationId": "read_now_api_v1_erp_now_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NowOut"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
-      }
-    },
-    "/api/v1/erp/tasks/let-go": {
-      "post": {
-        "tags": [
-          "steps"
-        ],
-        "summary": "Let Go",
-        "description": "Meine Aufgabe loslassen – die gestempelte Zeit läuft danach auf keine Aufgabe.",
-        "operationId": "let_go_api_v1_erp_tasks_let_go_post",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NowOut"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
       }
     },
     "/api/v1/erp/time/{object_id}/orders": {
@@ -36884,6 +36857,16 @@
             },
             "type": "array",
             "title": "Visible"
+          },
+          "now": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NowOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",

@@ -65,8 +65,6 @@ export const qk = {
   /** Nachweise und wer die KE unterschreibt (E13) – unter der Gesellschaft. */
   companyFinish: (company: number) => key('company', company, 'finish'),
   claims: (company: number, year: number) => key('company', company, 'claims', year),
-  /** «Jetzt» (E10a): meine Aufgabe, die nächsten, meine laufenden Aufträge. */
-  now: () => key('now'),
   /** Stunden einer Person je Auftrag in einem Monat (E10a, aus «Nehmen» abgeleitet). */
   timeOrders: (person: number, period: string) => key('time', person, 'orders', period),
   /** Der Abschnitt «Geld» eines Auftrags – unter dem Auftrag, lädt mit ihm nach. */

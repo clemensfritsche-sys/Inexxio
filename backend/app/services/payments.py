@@ -69,20 +69,13 @@ PART = "geld"
 # ---------------------------------------------------------------------------
 
 def events_of(db: Session, voucher: Optional[Voucher]) -> list[MoneyEvent]:
-    """Die Geldereignisse eines Belegs, in ihrer Reihenfolge."""
-    if voucher is None:
-        return []
-    return (db.query(MoneyEvent).filter(MoneyEvent.voucher_id == voucher.id)
-            .order_by(MoneyEvent.id).all())
+    """Die Geldereignisse eines Belegs, in ihrer Reihenfolge (``money.events_of``)."""
+    return beleg.events_of(db, voucher)
 
 
 def _lines_by_event(db: Session, events: list[MoneyEvent]) -> dict[int, list[MoneyLine]]:
     """Die Zeilen je Ereignis – EINE Abfrage."""
-    out: dict[int, list[MoneyLine]] = {e.id: [] for e in events}
-    if events:
-        for ln in db.query(MoneyLine).filter(MoneyLine.money_event_id.in_(list(out))):
-            out[ln.money_event_id].append(ln)
-    return out
+    return beleg.event_lines(db, [e.id for e in events])
 
 
 def _gross(lines: list[MoneyLine]) -> Decimal:

@@ -5,6 +5,8 @@ from typing import Optional
 
 from pydantic import BaseModel
 
+from .step import NowOut
+
 
 class TaskMark(BaseModel):
     """►► **Eine Aufgabe, wie man sie sieht** – kein Satz: was zu tun ist, zeigt die Stelle. ◄◄"""
@@ -36,3 +38,5 @@ class TasksOut(BaseModel):
     Datum zuerst; beim Admin alle (mit wem sie hat), bei allen die, die niemand kann. ◄◄◄"""
     mine: Optional[TaskMark] = None
     visible: list[TaskMark]
+    #: «Jetzt» (E10a) – aus derselben Rechnung, darum in derselben Antwort (nie eine zweite Anfrage).
+    now: Optional[NowOut] = None
