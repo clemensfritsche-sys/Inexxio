@@ -16,7 +16,7 @@ from ..domain import withdrawal as dw
 from ..domain.errors import Conflict
 from ..models import (Acceptance, Document, Message, MoneyEvent, Offer, Order, UserProfile, Voucher, VoucherLine,
                       Withdrawal)
-from . import address, documents, finish, log, objects, offers, people, steps
+from . import address, documents, finish, legal, log, objects, offers, people, steps
 from . import money as beleg
 
 
@@ -47,7 +47,7 @@ def _informed(db: Session, offer: Offer) -> bool:
     doc = db.get(Document, offer.terms_document_id) if offer.terms_document_id else None
     if doc is None:
         return False
-    raw = documents.raw_of(db, doc) if doc.mime == "text/html" else None
+    raw = documents.raw_of(db, doc) if doc.mime in ("text/html", legal.MARKDOWN) else None
     return dw.BUTTON in (raw.decode("utf-8", "replace") if raw else "") + (doc.text or "")
 
 

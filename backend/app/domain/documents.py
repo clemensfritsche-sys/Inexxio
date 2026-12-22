@@ -62,8 +62,6 @@ FIELDS: dict[str, str] = {
     "company.qst_tariff": "Quellensteuer-Tarifdatei",
     # Buchhaltung 1b: die Datei der MWST-Abrechnung an der Gesellschaft (Teil ``vat:2027-Q1-<n>``) – eingefroren
     "vat.return": "MWST-Abrechnung",
-    # Buchhaltung 3b: der Kontenplan mit der Unterschrift dessen, der ihn gegenlas (Teil ``books:plan-<n>``)
-    "books.plan": "Gegengelesener Kontenplan",
     # Buchhaltung 4: das Inventar und die Jahresrechnung (Teile ``books:inventory-<Jahr>-<n>`` · ``books:year-<Jahr>-<n>``)
     "books.inventory": "Inventar",
     "books.year": "Jahresrechnung",

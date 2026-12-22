@@ -10,6 +10,7 @@ from decimal import Decimal as D
 import pytest
 
 from app.domain import accounts as ac
+from app.domain import bank_words as bw
 from app.domain import cost_kinds, ledger as lg, money as m, payroll
 from app.domain import ledger_plan as plan
 from app.domain import vat_return as vr
@@ -132,6 +133,28 @@ def test_a_few_rappen_left_are_settled_and_come_back_with_the_next_event():
 def test_a_writeoff_is_a_discount_or_a_loss(reason, account):
     out = book(lg.Voucher(True), fact(m.INVOICE, normal("100", "8.10")), fact(m.WRITEOFF, normal("100", "8.10"), reason=reason))
     assert saldo(out) == {401: D(-100), account: D(100)}
+
+
+def test_the_rest_of_a_foreign_bill_is_the_rate_not_a_discount():
+    """EUR 1'000 zu 0.95, bezahlt 999.97 zu 0.92: 30.03 sind Kurs. Der Rappen, der später kommt, nimmt es am selben Konto zurück."""
+    v = lg.Voucher(True, foreign=True)
+    out = book(v, fact(m.INVOICE, ("export", "0", "950", "0"), gross="1000"),
+               fact(m.PAYMENT, ("export", "0", "919.97", "0"), gross="999.97", method="bank"))
+    assert saldo(out) == {190: D("919.97"), 401: D(-950), 822: D("30.03")}
+    out += book(v, fact(m.PAYMENT, ("export", "0", "0.03", "0"), gross="0.03", method="bank"))
+    assert saldo(out) == {190: D(920), 401: D(-950), 822: D(30)}
+
+
+def test_the_plan_changes_only_on_purpose():
+    """►► **Schlägt dieser Test an, bucht der Code anders als bisher.** ◄◄ Gewollt? Dann hier die neue Prüfsumme eintragen (und
+    ``ledger_plan.RULES`` hochzählen, wenn nur eine Regel in ``domain/ledger`` geändert ist): Festgeschriebenes wird im nächsten
+    Monat berichtigt. Nicht gewollt? Dann ist es ein Fehler."""
+    assert plan.checksum() == "2168443330d0727bdc1088e2022e16c139bd2ae25888f92222762fcfc6eef384"
+
+
+def test_an_insurance_payout_is_income_with_a_reason():
+    assert bw.word_problem("income", D(500), None)[0] == "note" and bw.word_problem("income", D(-500), "x")[0] == "word"
+    assert saldo([lg.Posting("e1", MAR, a, c) for a, c in lg.bank_word("income", D(500))]) == {190: D(500), 403: D(-500)}
 
 
 def test_an_offset_is_the_original_with_the_other_sign():

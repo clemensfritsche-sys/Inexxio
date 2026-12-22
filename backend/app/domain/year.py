@@ -45,9 +45,11 @@ ITEMS: dict[str, Item] = {
     STOCK: Item("Lager", "Gekauftes Material, das am Jahresende noch da ist, zum Einkaufspreis. Ist etwas "
                          "weniger wert, mit «Ändern» tiefer ansetzen.", ac.STOCK, 1, ac.GOODS),
     WIP: Item("Angefangene Aufträge", "Was in Aufträgen steckt, die noch nicht abgerechnet sind, und in selbst gemachten Teilen am "
-                                      "Lager: Material, Fremdarbeit und Stunden, ohne Gewinn.", ac.WIP, 1, ac.WIP_CHANGE),
+                                      "Lager: Material, Fremdarbeit und Stunden, ohne Gewinn. Kostet einer bis zum "
+                                      "Schluss mehr, als er einbringt, gehört dieser Verlust unter «Garantie und Verluste».", ac.WIP, 1, ac.WIP_CHANGE),
     CUTOFF: Item("Rechnungen über Neujahr", "Was ins alte Jahr gehört, aber erst im neuen kommt, und umgekehrt."),
-    HOLIDAY: Item("Ferien und Überstunden", "So viel schuldet die Firma an Ferien und Stunden, die noch niemand bezogen hat.",
+    HOLIDAY: Item("Ferien und Überstunden", "So viel schuldet die Firma an Ferien und Stunden, die noch niemand bezogen hat. Überstunden, die "
+                                              "ausbezahlt werden, kosten 125 %: dann mit «Ändern» höher ansetzen.",
                   ac.ACCRUED, -1, ac.WAGE),
     SOCIAL: Item("Sozialversicherungen", "Was AHV, Unfall, Pensionskasse und Familienkasse laut Schlussabrechnung noch zugut haben. "
                                          "Bekommt die Firma Geld zurück: mit Minus.",
@@ -296,7 +298,8 @@ STAFF: dict[str, str] = {"10": "nicht über 10", "50": "über 10, nicht über 50
 PRINCIPLES: tuple[str, ...] = (
     "Die Jahresrechnung folgt dem Schweizerischen Obligationenrecht (Art. 957 bis 962).",
     "Lager: zu Einkaufspreisen mit Bezugskosten, höchstens zum Nettoveräusserungswert.",
-    "Angefangene Arbeiten und selbst Gemachtes: Material, Fremdarbeit und Stunden zu Herstellkosten, ohne Gewinn.",
+    "Angefangene Arbeiten und selbst Gemachtes: Material, Fremdarbeit und Stunden zu Herstellkosten, ohne Gewinn, höchstens zum "
+    "Verkaufspreis. Erwartete Verluste sind zurückgestellt.",
     "Sachanlagen: linear und direkt abgeschrieben. Goodwill: linear über fünf Jahre.",
     "Fremdwährung: Bankguthaben und offene Rechnungen zum Kurs des Bilanzstichtags.",
 )

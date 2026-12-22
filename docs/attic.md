@@ -317,6 +317,12 @@ ERP; Bestätigen und Abmelden bleiben. Ein Link der früheren Seite (nur die Adr
 Mindestzeit wie das Anfrage-Formular, die Spam-Prüfung der KI vor jeder Mail, höchstens eine Mail je
 Adresse in 30 Tagen und einen Tagesdeckel für alle Bitten zusammen. Letzte Fassung: Commit `70e0ce3f`.
 
+## Die Unterschrift auf dem Kontenplan (Dezember 2026)
+
+Papier «Kontenplan» mit acht Fragen (Feld `books.plan`), unterschrieben von einer Person von aussen; ohne sie schrieb das ERP
+keinen Monat fest. *Entscheidung darin:* eine Änderung an der Übersetzung bleibt nie unbemerkt – das hält jetzt die Prüfsumme
+am Monat, ein Test und die Berichtigung im nächsten Monat. *Warum weg:* kein Gesetz verlangt sie (Inhaber 22.12.2026).
+
 ## Der alte Kern (Dezember 2026, Etappe E1)
 
 `domain/{modules,chain,sampling,loop,voucher*,statuses (Stück-Achse)}` · `services/{process,orders,articles,

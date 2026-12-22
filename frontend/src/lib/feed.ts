@@ -163,7 +163,7 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   ['erp/rates', ['company', 'orders', 'order', 'todo', ...LOGGED]],
   // Bücher abschliessen bucht auch die Abschreibung der Anlagen (E14) und schreibt den Monat fest (Buchhaltung 3).
   ['erp/companies/*/periods', ['company', 'piece', ...LOGGED]],
-  // Umbuchen, festschreiben, der Kontenplan auf Papier (ein Dokument, die Aufgabe «gegenlesen»).
+  // Umbuchen, festschreiben.
   ['erp/companies/*/ledger', ['company', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
   // Eine Lieferantenrechnung an der Gesellschaft buchen (E6-1): Ausgaben, Dokument eingefroren, Aufgabe weg.
   ['erp/companies/*/money', ['company', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],

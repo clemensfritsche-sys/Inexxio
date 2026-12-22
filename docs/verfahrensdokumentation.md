@@ -1,6 +1,6 @@
 # Verfahrensdokumentation – wie INEXXIO Belege erfasst, bucht und aufbewahrt
 
-> **Fassung 3, 22.12.2026.** Verlangt von der Geschäftsbücherverordnung (GeBüV Art. 4). Sie beschreibt nur, was
+> **Fassung 4, 22.12.2026.** Verlangt von der Geschäftsbücherverordnung (GeBüV Art. 4). Sie beschreibt nur, was
 > heute gebaut ist; was fehlt, steht als **noch nicht**. Ändert sich ein Ablauf, entsteht eine neue Fassung mit
 > Datum; die alte bleibt so lange aufbewahrt wie die Bücher (10 Jahre). Abgelegt wird jede Fassung als Dokument an
 > der Gesellschaft im ERP.
@@ -13,7 +13,7 @@ Geldereignisse** je Gesellschaft. Es gibt zwei getrennte Umgebungen: die Testumg
 Produktion mit den echten Büchern.
 
 **Das ERP ist das Hauptbuch:** Aus den Belegen entstehen Buchungen, Bilanz, Erfolgsrechnung und Jahresrechnung (Ziff. 6). Festgeschrieben
-wird, sobald eine Person von aussen den Kontenplan gegengelesen hat. Die Jahresrechnung prüft ein Treuhänder.
+wird mit dem Abschluss jedes Monats. Die Jahresrechnung prüft ein Treuhänder.
 
 ## 2 Wer was darf
 
@@ -150,8 +150,8 @@ Monat gebucht.
 Lohnabrechnung nach einer festen Tabelle in Soll und Haben. Kontenplan und Tabelle stehen im Programm. Kennt die Tabelle etwas nicht,
 hält das ERP an. Eine Umbuchung macht nur der Admin, mit Grund; Bank, offene Rechnungen und MWST lassen sich nicht umbuchen.
 
-**Kontenplan prüfen:** Bevor etwas festgeschrieben wird, liest eine Person von aussen Kontenplan, Übersetzung und ein durchgerechnetes
-Beispiel und unterschreibt. Ändert sich der Plan, wird er neu vorgelegt.
+**Kontenplan ändern:** Jeder festgeschriebene Monat trägt eine Prüfsumme seines Kontenplans, und der Plan selbst steht im Log. Ändert
+sich der Plan, bleiben die alten Monate, wie sie sind; das ERP bucht den Unterschied sichtbar im nächsten Monat.
 
 **Monate festschreiben:** Ist ein Monat abgeschlossen, speichert das ERP seine Buchungen endgültig. Jeder Monat bekommt eine Prüfsumme,
 die auf dem Vormonat aufbaut. Die Datenbank weist jede Änderung ab. Vor jedem neuen Monat rechnet das ERP die alten nach; weicht
@@ -206,3 +206,4 @@ Freigabe des Inhabers.
 | 1 | 22.12.2026 | erste Fassung |
 | 2 | 22.12.2026 | Buchungen, Umbuchung, Kontenplan gegenlesen, Monate festschreiben (Ziff. 6 und 8) |
 | 3 | 22.12.2026 | Jahresabschluss, Jahresrechnung, Inventar (Ziff. 6 und 8) |
+| 4 | 22.12.2026 | Kontenplan ohne Unterschrift; Änderungen am Plan werden im nächsten Monat berichtigt (Ziff. 1 und 6) |

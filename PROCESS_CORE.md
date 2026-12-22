@@ -333,7 +333,7 @@ Entscheide des Inhabers 21.12.2026 (S1–S8 in `docs/konzept/neubau/e13-schluss.
 | Oberfläche | `order/order-finish` (Abschnitt «Schluss»: je Stück das Ziel als Knöpfe, «Abschliessen» mit Scan oder ohne Scan mit Grund, der Satz des Servers, «Zurücknehmen» mit Grund, KE erstellen, Befunde bestätigen, Lieferschein und Prüfprotokoll), `order/order-lines` (Stücke an einer Position, Vorschläge, Garantiefall), `template/template-steps` (`FinishChoice`, «Konformitätserklärung, wenn» am Ja/Nein-Prüfpunkt), `article/article-content` (Konformität), `piece/piece-detail` (Garantie, «Abteilen»), `company-finish` (Nachweise, Unterzeichner, Garantiefälle), `document-detail` («Gültig bis») |
 | Tests | `tests/test_e13_schluss.py` (je Regel ein Test, je Tor die Gegenprobe), `frontend/scripts/template-draft.test.mjs` |
 
-**Grenzen in E13:** die Fachstelle (EN 1090, Maschinenverordnung) prüft Inhalt und Form der Konformitätserklärung noch;
+**Grenzen in E13:** die Konformitätserklärung ist gesperrt (`domain/template.CONFORMITY_OFF`), bis eine Fachstelle Inhalt und Form geprüft hat;
 ein gesperrtes Stück unseres «bleibt» und ist danach eine Sache des Lagers; der
 Garantiefall ist eine Angabe an der Position, keine eigene Abrechnung.
 

@@ -11,7 +11,7 @@ from app.domain import withdrawal as dw
 from app.main import app
 from app.models import Cancellation, Document, Message, MoneyEvent, Withdrawal
 from app.schemas.money import CancelIn
-from app.services import communication, credits, offers, withdrawal
+from app.services import communication, credits, documents, offers, withdrawal
 from tests.test_geld import line, make_order, party
 from tests.test_offerte_schluss import _sent_offer, _voucher, beleg, content, db, http, staff  # noqa: F401
 
@@ -176,6 +176,10 @@ def test_the_agb_must_name_the_button(db, staff, http):  # noqa: F811
     doc.text = "Online finden Sie dafür den Knopf «Vertrag widerrufen»."
     db.flush()
     assert withdrawal._informed(db, fake)
+    # Aus der Vorlage übernommen ist die AGB Markdown und trägt keinen ``text`` – gelesen wird die Datei.
+    md, _ = documents.file(db, raw="Knopf «Vertrag widerrufen»".encode(), filename="AGB.md", mime="text/markdown", art="AGB", name="Probe",
+                           source="compose", refs=[], actor=staff)
+    assert not md.text and withdrawal._informed(db, SimpleNamespace(terms_document_id=md.id))
 
 
 def test_every_language_has_its_words():

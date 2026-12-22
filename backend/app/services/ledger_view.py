@@ -144,6 +144,10 @@ def _differences(db: Session, book: Book) -> list[str]:
         out.append(early)
     elif stated != has:
         out.append(f"Bank: gebucht {cur.shown(has, 'CHF')}, auf dem Auszug {cur.shown(stated, 'CHF')}.")
+    fixed = {p.source for p in book.corrected}
+    if fixed:
+        out.append(f"Die Übersetzung im ERP ist geändert: {'eine festgeschriebene Buchung wird' if len(fixed) == 1 else f'{len(fixed)} festgeschriebene Buchungen werden'} "
+                   f"im nächsten Monat berichtigt.")
     gap, _ = ledger_close.assets_gap(db, book)
     out += [gap] if gap else []
     where = {"cash": ac.CASH, "cards": ac.CARDS, "credit_card": 216, "private": 226, "takeover": 242}
@@ -158,12 +162,10 @@ def _differences(db: Session, book: Book) -> list[str]:
 
 
 def _state(db: Session, book: Book) -> dict[str, Any]:
-    """Abgeschlossen, festgeschrieben, gegengelesen – und was als Nächstes fehlt."""
-    found = ledger_close.plans(db, [book.nr])[book.nr]
+    """Abgeschlossen, festgeschrieben – und was als Nächstes fehlt."""
     todo = ledger_close.due(book)
-    why = ledger_close.halt(db, book, todo[0], found) if todo else ledger_close.broken(book) or ledger_close.differs(book)
-    return {"closed": book.closed, "written": ledger_close.end_of(book.last) if book.last else None, "due": len(todo), "halt": why,
-            "plan": {"state": found.state, "person": found.person, "document": found.number}}
+    why = ledger_close.halt(db, book, todo[0]) if todo else ledger_close.broken(book) or ledger_close.differs(book)
+    return {"closed": book.closed, "written": ledger_close.end_of(book.last) if book.last else None, "due": len(todo), "halt": why}
 
 
 # ---------------------------------------------------------------------------

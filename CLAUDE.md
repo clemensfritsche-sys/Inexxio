@@ -814,9 +814,10 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   (`accounts.hand_problem`); zurück nur mit Gegenbuchung.
 - **Festschreiben** (`services/ledger_close.post_due`, `ledger_closings` · `ledger_posts` append-only, Migration 254): mit «Abschliessen» und der MWST-Freigabe,
   Monat für Monat ohne Lücke, je Monat eine Prüfsumme über den Monat davor. **Hält nie das Abschliessen oder die MWST auf**; was fehlt, steht als Satz. Was
-  danach kommt, steht im nächsten Monat. Halt: Kontenplan nicht gegengelesen, Bank nicht vollständig, Soll ≠ Haben, Festgeschriebenes rechnet heute anders.
-- **Der Kontenplan wird einmal von aussen gegengelesen** (Papier im Feld `books.plan`, unterschrieben; Prüfsumme `ledger_plan.checksum` über Konten, Tabellen
-  und Beispielfirma; wer eine Regel in `domain/ledger` ändert, zählt `ledger_plan.RULES` hoch): vorher und nach jeder Änderung am Plan wird nichts festgeschrieben. Aufgabe `books-plan:<Gesellschaft>` ab 1.2.2027.
+  danach kommt, steht im nächsten Monat. Halt: Bank nicht vollständig, Soll ≠ Haben, Festgeschriebenes rechnet heute anders.
+- **Der Kontenplan braucht keine Unterschrift** (Inhaber 22.12.2026). Seine Prüfsumme (`ledger_plan.checksum` über Konten, Tabellen und Beispielfirma; ein Test hält sie
+  fest; wer nur eine Regel in `domain/ledger` ändert, zählt `RULES` hoch) steht an jedem Monat, der Plan selbst im Log (`books.plan`). **Gleicher Plan, anderes Ergebnis:
+  Halt. Geänderter Plan: das ERP berichtigt den Unterschied im nächsten Monat** (`Book.corrected`, Quelle `<Quelle>:c<Monat>`) und sagt es.
 - **EUR-Konto**: am Monatsende zum Kurs des Monats, der Unterschied auf Kursdifferenzen; der Kurs eines festgeschriebenen Monats bleibt, ein fehlender ist
   eine Aufgabe. **Anlagen**: weicht 161 von den Anlagen an den Stücken ab, steht es da; ist ein Kauf als Aufwand gebucht, hält das Festschreiben.
 - **Ein festgeschriebenes Bankkonto** wird aufgelöst statt entfernt (`bank_accounts.closed_on`, letzter Auszug mit Stand 0). **Zahlt ein Lieferant zurück**,
@@ -1367,7 +1368,7 @@ oben), der alte KI-Assistent (neu gebaut als «Der Assistent»), Versand-Anbindu
 Plausible (ersetzt durch die eigene Statistik). Nie gebaut: Typesense-Suche, HR.
 
 **Offen**
-- Der Kern: die Buchhaltung nach `docs/konzept/buchhaltung-plan.md` und `buchhaltung-start.md` (Weg entschieden: das ERP führt, ein Treuhänder prüft; MWST vierteljährlich) (Stand je Regel in `SYSTEM_LOGIC.md`); vor dem Prod-Release von E13 prüft die Fachstelle die Konformitätserklärung (EN 1090, Maschinenverordnung).
+- Der Kern: die Buchhaltung nach `docs/konzept/buchhaltung-plan.md` und `buchhaltung-start.md` (Weg entschieden: das ERP führt, ein Treuhänder prüft; MWST vierteljährlich) (Stand je Regel in `SYSTEM_LOGIC.md`); die Konformitätserklärung ist gesperrt (`domain/template.CONFORMITY_OFF`: keine Vorlage kann sie verlangen), bis eine Fachstelle Inhalt und Form geprüft hat (Maschinenverordnung, EN 1090) – bis dahin ausserhalb erstellen.
 - Newsletter-Versand über einen Dienst (heute Gmail, 20 je Abgleich), Rückläufer;
   Google Workspace, zentrale Gmail-Signatur, persönliche Postfächer – verschoben.
 - Zeiterfassung: Export für die Lohnbuchhaltung, Schichtpläne (`docs/zeiterfassung-spezifikation.md` §12).

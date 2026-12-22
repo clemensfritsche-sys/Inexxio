@@ -32,7 +32,7 @@ from tests import invariants
 from tests.factories import new_person
 from tests.test_ausgaben import _bill, _paper, _supplier
 from tests.test_bankauszug import OTHER
-from tests.test_buchhaltung_befunde import MAR, approve, bill, firm, on, rate  # noqa: F401
+from tests.test_buchhaltung_befunde import MAR, bill, firm, on, rate  # noqa: F401
 from tests.test_e9_stueck import _bill_line
 from tests.test_e12_womit import BAR, PART, _article, _done, _order
 from tests.test_geld import line, make_order
@@ -74,7 +74,6 @@ def quarters(db, staff, firm, year):
 @pytest.fixture
 def year(db, staff, firm, on):
     """2027 mit Stammkapital, Verkauf 20'000, Einkauf 3'000 – die Uhr steht danach am 10. Januar 2028, alles festgeschrieben."""
-    approve(db, staff, firm)
     firm.time_rules = {**(firm.time_rules or {}), "canton": "SG"}
     ledger_view.rebook(db, staff, firm.object_id, day=MAR, debit=112, credit=ac.CAPITAL, amount=D(20000), reason="Einlage")
     sell(db, staff, "20000.00")
@@ -225,7 +224,6 @@ def test_the_stock_over_two_years_books_the_difference(db, staff, year, on):
 
 def test_a_euro_invoice_across_the_year(db, staff, firm, on):
     """Pflichttest 4: offen am 31.12. zum Stichtagskurs, zurück am 1. Januar, bezahlt im Februar – über beide Jahre die echte Differenz."""
-    approve(db, staff, firm)
     rate(db, staff, MAR, "0.95")
     doc = sell(db, staff, "1000.00", "EUR")
     on(date(2028, 1, 10))
@@ -517,7 +515,6 @@ def test_the_notes_are_checked_against_the_books_of_today(db, staff, year):
 
 
 def test_a_customer_credit_is_a_debt_not_a_smaller_claim(db, staff, firm, on):
-    approve(db, staff, firm)
     on(MAR)
     sell(db, staff, "1000.00")
     paid, _ = sell(db, staff, "500.00")

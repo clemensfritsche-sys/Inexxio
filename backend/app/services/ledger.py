@@ -8,7 +8,8 @@ Abfragen, und übersetzt es in Buchungen. **Nichts davon wird hier gespeichert**
 ``k<Id>`` derselbe Rest, wo die Bankdatei selbst zuordnete · ``v<Id>`` MWST von Hand · ``t<Id>:<Monat>`` Goodwill · ``s<Id>``
 eine Lohnabrechnung von vor dem Journal ·
 ``y<Id>`` ein Entscheid des Jahresabschlusses, ``y<Id>:b`` seine Rückbuchung (nur in ``shown``) ·
-``r<Konto>:<Monat>`` das EUR-Konto zum Kurs seines Monatsendes. Eine Quelle, die endet, bekommt eine zweite mit ``:x`` – die erste bleibt.
+``r<Konto>:<Monat>`` das EUR-Konto zum Kurs seines Monatsendes ·
+``<Quelle>:c<Monat>`` die Berichtigung einer festgeschriebenen Quelle, wenn die Übersetzung im Code geändert ist. Eine Quelle, die endet, bekommt eine zweite mit ``:x`` – die erste bleibt.
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ from ..core import clock
 from ..domain import accounts as ac
 from ..domain import bank_words as bw
 from ..domain import ledger as lg
+from ..domain import ledger_plan as plan
 from ..domain import money, words
 from ..domain import vat_return as vr
 from ..domain import year as dy
@@ -271,15 +273,23 @@ class Book:
 
     def _revalued(self) -> None:
         """►► **Ein Konto in EUR steht am Monatsende zum Kurs des Monats** – der Unterschied ist eine Kursdifferenz, gebucht mit
-        dem Abschliessen. ◄◄ Ohne das bliebe nach dem letzten Euro ein Rest in Franken stehen."""
+        dem Abschliessen. ◄◄ Ohne das bliebe nach dem letzten Euro ein Rest in Franken stehen. Ein festgeschriebener Monat behält
+        seine Differenz: kommt danach noch eine Zeile von seinem Ende, steht sie im nächsten Monat, und dort gleicht sich der Kurs aus."""
+        fixed: dict[str, Decimal] = dict(self.db.query(LedgerPost.source, LedgerPost.chf).join(
+            LedgerClosing, LedgerClosing.id == LedgerPost.closing_id).filter(
+            LedgerClosing.company_object_id == self.nr, LedgerPost.account == ac.BANK_EUR, LedgerPost.source.like("r%")).all())
         for (nr, code), rows in self.abroad.items():
             month, stands = rows[0][0], ZERO
             while self.closed is not None and month <= self.closed:
                 own = sum((amount for m, amount, _ in rows if m <= month), ZERO)
                 has = sum((chf for m, _, chf in rows if m <= month), ZERO) + stands
-                left = (money.to_chf(own, self._rate(code, month)) if own else ZERO) - has
+                source = f"r{nr}:{month:%Y-%m}"
+                if self.last is not None and month <= self.last:
+                    left = fixed.get(source, ZERO)
+                else:
+                    left = (money.to_chf(own, self._rate(code, month)) if own else ZERO) - has
                 stands += left
-                self._add(f"r{nr}:{month:%Y-%m}", month, [(ac.BANK_EUR, left), (ac.RATES, -left)],
+                self._add(source, month, [(ac.BANK_EUR, left), (ac.RATES, -left)],
                           About(month, f"{code}-Konto zum Kurs {month:%m.%Y}", object_id=self.nr))
                 month = lg.next_month(month)
 
@@ -394,8 +404,23 @@ class Book:
 
     @property
     def postings(self) -> list[lg.Posting]:
-        """►► **Was gilt**: Festgeschriebenes, wie es geschrieben ist, danach das Abgeleitete. ◄◄"""
-        return lg.placed(self.derived, self.written, self.last)
+        """►► **Was gilt**: Festgeschriebenes, wie es geschrieben ist, danach das Abgeleitete und die Berichtigungen. ◄◄"""
+        return [*lg.placed(self.derived, self.written, self.last), *self.corrected]
+
+    @property
+    def changed(self) -> bool:
+        """Bucht der Code nach einem anderen Kontenplan als im letzten festgeschriebenen Monat?"""
+        return bool(self.closings) and self.closings[-1].plan != plan.checksum()
+
+    @property
+    def corrected(self) -> list[lg.Posting]:
+        """►► **Die Berichtigungen, die noch nicht festgeschrieben sind** ◄◄ – nur nach einer Änderung am Kontenplan; ohne sie ist
+        ein Unterschied ein Fehler und hält an (``ledger_close.differs``)."""
+        rows = lg.corrections(self.derived, self.written, self.last) if self.changed else []
+        for p in rows:
+            about = self.about[p.source.split(":c")[0]]
+            self.about[p.source] = replace(about, text=words.joined(["Berichtigung der Übersetzung", about.text])[:TEXT_MAX])
+        return rows
 
     # ─── Der Jahresabschluss: eine Schicht neben den Monaten (Buchhaltung 4) ────────────────────────
 

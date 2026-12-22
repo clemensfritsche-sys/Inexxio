@@ -12,7 +12,7 @@ from ..core.auth import require_admin
 from ..core.database import DB
 from ..domain import policy
 from ..models import UserProfile
-from ..schemas.ledger import LedgerMoveIn, LedgerOut, LedgerPlanIn, LedgerReasonIn, LedgerSheetOut
+from ..schemas.ledger import LedgerMoveIn, LedgerOut, LedgerReasonIn, LedgerSheetOut
 from ..services import ledger_close, ledger_view, vat_package
 
 router = APIRouter(prefix="/api/v1/erp/companies", tags=["ledger"])
@@ -45,13 +45,6 @@ def undo_ledger_move(object_id: int, move_id: int, body: LedgerReasonIn, db: Ses
                      actor: UserProfile = Depends(require_admin)):
     """Eine Umbuchung zurücknehmen – mit Grund; sie wird gegengebucht."""
     ledger_view.take_back(db, actor, object_id, move_id, body.reason)
-    return ledger_view.view(db, actor, object_id, None)
-
-
-@router.post("/{object_id}/ledger/plan", response_model=LedgerOut, openapi_extra=policy.PRIVATE_ROUTE)
-def make_ledger_plan(object_id: int, body: LedgerPlanIn, db: Session = DB, actor: UserProfile = Depends(require_admin)):
-    """Den Kontenplan als Papier erstellen, damit ihn eine Person von aussen gegenliest und unterschreibt."""
-    ledger_close.make_plan(db, actor, object_id, body.person)
     return ledger_view.view(db, actor, object_id, None)
 
 

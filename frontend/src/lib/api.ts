@@ -1355,11 +1355,6 @@ class ApiClient {
       { path: { object_id: objectId, move_id: move }, body });
   }
 
-  /** Den Kontenplan als Papier zum Gegenlesen erstellen. */
-  makeLedgerPlan(objectId: number, body: In<'post', '/api/v1/erp/companies/{object_id}/ledger/plan'>) {
-    return this.call('post', '/api/v1/erp/companies/{object_id}/ledger/plan', { path: { object_id: objectId }, body });
-  }
-
   /** Abgeschlossene Monate festschreiben, die es noch nicht sind. */
   postLedger(objectId: number) {
     return this.call('post', '/api/v1/erp/companies/{object_id}/ledger/post', { path: { object_id: objectId } });

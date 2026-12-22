@@ -282,6 +282,12 @@ def test_the_protocol_names_unit_soll_tool_and_the_kind_of_deviation(db, staff, 
     assert f"Abweichung: {ds.DEVIATIONS['early']} | Schritt 2" in text, "(c)"
 
 
+@pytest.fixture(autouse=True)
+def conformity_open(monkeypatch):
+    """Die Konformitätserklärung ist gesperrt (``tpl.CONFORMITY_OFF``) – hier geprüft, wie sie offen arbeitet."""
+    monkeypatch.setattr(tpl, "CONFORMITY_OFF", None)
+
+
 def _papers(db, staff):
     console = articles.create(db, staff, "Konsole")
     articles.release(db, staff, console, {**PART, "conformity": ["EN 1090-2"]}, "Erste", None, art.Change())

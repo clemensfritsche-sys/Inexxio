@@ -293,6 +293,8 @@ def _protocol_missing(db: Session, order: Order, got: Any, found: Piece) -> bool
 def conformity_problem(db: Session, order: Order, got: Any, found: Piece) -> Optional[str]:
     """►► **Warum für dieses Stück (noch) keine KE erstellt wird** – ``None``: es geht. ◄◄"""
     from . import finish
+    if tpl.CONFORMITY_OFF:
+        return tpl.CONFORMITY_OFF
     word = objects.obj_nr(found.object_id)
     _, content = _article(db, found)
     if content.get("maturity") == "sample":

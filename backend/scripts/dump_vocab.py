@@ -92,6 +92,8 @@ def build() -> str:
     lines = [HEAD]
     lines += _list("COMPETENCES", "Die Fähigkeiten – eine Liste (`domain/competences`).",
                    list(competences.COMPETENCES), "Competence")
+    lines += ["/** Warum eine Vorlage die Konformitätserklärung (noch) nicht verlangen kann; `null` = frei (`domain/template`). */",
+              f"export const CONFORMITY_OFF: string | null = {json.dumps(template.CONFORMITY_OFF, ensure_ascii=False)};", ""]
     lines += _map("TEMPLATE_WORDS", "Die Wahlen im Inhalt einer Vorlage: Teil → Wert → Wort "
                   "(`domain/template.WORDS`).", template.WORDS)
     lines += _map("ARTICLE_WORDS", "Die Wahlen und Wörter des Artikels (E8, `domain/article`): Teil → Wert → Wort.",

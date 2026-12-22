@@ -275,6 +275,26 @@ def test_split_makes_a_free_piece_and_leaves_the_rest(db, staff):
 
 # ── Papiere am Schluss (R48, S6) ────────────────────────────────────────────────────────────────────
 
+@pytest.fixture(autouse=True)
+def conformity_open(monkeypatch):
+    """Die Konformitätserklärung ist gesperrt (``tpl.CONFORMITY_OFF``) – hier geprüft, wie sie offen arbeitet."""
+    monkeypatch.setattr(tpl, "CONFORMITY_OFF", None)
+
+
+def test_the_conformity_is_locked_where_it_is_asked_for(db, staff, monkeypatch):
+    """Bug-Formen: erst am Schluss gesperrt (das Stück ginge nie hinaus) · nur am Schluss der Vorlage gesucht, nicht am Prüfpunkt."""
+    why = "Die Konformitätserklärung ist im ERP noch nicht freigegeben."
+    monkeypatch.setattr(tpl, "CONFORMITY_OFF", why)
+    asked = _flow(papers=("protocol", "conformity"))
+    seen = tpl.release_problem(tpl.clean(asked), "Erste")
+    assert str(seen) == why and seen.field == "content.finish.papers"
+    point = _flow(papers=("protocol",))
+    point["steps"][0]["checks"] = [{"ask": "Maschine?", "form": "yesno", "expect": True, "by": "doer", "if_bad": "block", "paper_if": True}]
+    assert tpl.release_problem(tpl.clean(point), "Erste").field == "content.steps.0.checks.0.paper_if"
+    assert tpl.release_problem(tpl.clean(_flow(papers=("protocol",))), "Erste") is None
+    assert finish_papers.conformity_problem(db, None, None, None) == why
+
+
 def test_r48_protocol_and_signed_conformity_before_the_piece_goes_to_the_customer(db, staff):
     console = _article(db, staff, {**PART, "conformity": ["Maschinenrichtlinie 2006/42/EG"]})
     who = party(db, "Kunde")

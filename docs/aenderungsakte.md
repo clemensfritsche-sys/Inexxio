@@ -78,6 +78,7 @@ Stand: 09.11.2026
 | U45 | Aufgaben, Kern (22.12.2026) | Mitmachen: eine zweite Person kann bei derselben Aufgabe mitarbeiten · Mitnehmen und bis 7 Tage nachtragen · zuerst, was heute nötig ist · hängt etwas, wird gerufen wie heute, kein Knopf «Geht nicht weiter». Bericht: `docs/history/2026-12-22-aufgaben-kern-expertenrunde.md`. | Runde R4 |
 | U46 | Buchhaltung (22.12.2026) | Das ERP führt, ein Treuhänder prüft den Abschluss · MWST vierteljährlich, effektive Methode · keine zweite Buchhaltung zur Kontrolle · Bauplan `docs/konzept/buchhaltung-plan.md`, Start `docs/konzept/buchhaltung-start.md`. | wird gebaut, nach R4 |
 | U47 | Widerruf, Sperre, Ausbuchung (22.12.2026) | «Vertrag widerrufen» auf der Offerte für Privatpersonen EU/EWR · die Sperre an sicherheitsrelevanten Artikeln hebt nur eine zweite Person auf, sonst allein mit Grund · eine verlorene Forderung bucht eine Person allein aus, mit Grund · Zahlungen in EUR auf das CHF-Konto wie bisher · die Gesellschaft sieht weiter jedes Personal. | erledigt (R4) |
+| U48 | Kontenplan (22.12.2026) | Keine Person von aussen und keine Unterschrift mehr auf dem Kontenplan; ein Expertengremium hat ihn geprüft. Bericht: `docs/history/2026-12-22-kontenplan-und-release.md`. | umgesetzt |
 
 ## 3. Vorschläge: Entscheid offen
 
