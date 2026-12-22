@@ -61,6 +61,14 @@ function offline(): ApiError {
   return new ApiError('Keine Verbindung zum Server', 0, 'offline');
 }
 
+/** Schreibende Wege mit eigenem Schlüssel je Handlung – der Server nimmt sie nur einmal an (`time_entries.swipe`). */
+const KEYED = /^\/api\/v1\/erp\/time\/\d+\/swipe$/;
+
+/** Keine Antwort auf etwas, das anlegt: vielleicht ist es schon gespeichert. */
+function unsure(status = 0): ApiError {
+  return new ApiError('Keine Antwort vom Server. Bitte zuerst nachsehen, ob es schon gespeichert ist, dann noch einmal.', status, 'unsure');
+}
+
 /** `fetch`, dessen Netzfehler `offline()` ist; ein Abbruch bleibt ein Abbruch. */
 async function reach(url: string, init: RequestInit): Promise<Response> {
   try {
@@ -180,8 +188,9 @@ class ApiClient {
     this.me = null;
   }
 
-  // 502/503 und abgewiesene Verbindungen erreichen die App nie → auch schreibende Anfragen
-  // werden wiederholt; 500/504 nur lesende (idempotente).
+  // Bei 502/503 und einer abgerissenen Verbindung weiss niemand, ob der Server schon gespeichert hat (er kann danach
+  // gestorben sein). Ein `POST` legt etwas an und geht darum **nie von selbst ein zweites Mal** hinaus (sonst stünde es
+  // doppelt da) – ausser der Wisch, der seinen Schlüssel trägt. Setzen und Entfernen (`PATCH`, `PUT`, `DELETE`) bewirkt zweimal dasselbe.
   private async request<T>(path: string, options: RequestInit = {}, as: 'json' | 'blob' = 'json'): Promise<T> {
     // Eine Datei geht als `FormData` – den Typ samt Grenze setzt dann der Browser selbst.
     const headers: Record<string, string> = {
@@ -194,6 +203,7 @@ class ApiClient {
     const method = (options.method ?? 'GET').toUpperCase();
     const idempotent = method === 'GET' || method === 'HEAD';
     const MAX_ATTEMPTS = 3;
+    const again = method !== 'POST' || KEYED.test(path);
     let lastError: Error = offline();
     let refreshed = false;   // Token-Erneuerung: höchstens EINMAL je Anfrage
 
@@ -203,8 +213,8 @@ class ApiClient {
         response = await fetch(`${API_BASE}${path}`, { ...options, headers });
       } catch (e) {
         if (aborted(options)) throw e;
-        lastError = offline();
-        if (attempt < MAX_ATTEMPTS) { await this.backoff(attempt); continue; }
+        lastError = again ? offline() : unsure();
+        if (again && attempt < MAX_ATTEMPTS) { await this.backoff(attempt); continue; }
         throw lastError;
       }
 
@@ -226,12 +236,13 @@ class ApiClient {
 
       const retriable = response.status === 502 || response.status === 503
         || (idempotent && response.status >= 500);
-      if (retriable && attempt < MAX_ATTEMPTS && !aborted(options)) {
+      if (again && retriable && attempt < MAX_ATTEMPTS && !aborted(options)) {
         lastError = new Error(`Server nicht erreichbar (HTTP ${response.status})`);
         await this.backoff(attempt);
         continue;
       }
-      throw await this.apiError(response);
+      const said = await this.apiError(response);
+      throw !again && retriable && !said.code ? unsure(response.status) : said;
     }
     throw lastError;
   }

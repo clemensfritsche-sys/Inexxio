@@ -168,7 +168,7 @@ Ein neuer Zustand eines Dokuments ist **eine Zeile in `document_states.CATALOG`*
 
 ## API-Endpunkte (aus dem Code)
 Quelle: `@router.<methode>(…)` in `app/routers/*.py` mit dem Präfix aus `APIRouter(prefix=…)`,
-registriert in `main.py`. **209 Routen**. Auth: `admin` = `require_admin`,
+registriert in `main.py`. **208 Routen**. Auth: `admin` = `require_admin`,
 `staff` = `require_employee` (admin oder employee), `user` = angemeldet, `–` = ohne
 Anmeldung. Einige Routen prüfen zusätzlich im Rumpf (vermerkt).
 
@@ -219,7 +219,6 @@ Anmeldung. Einige Routen prüfen zusätzlich im Rumpf (vermerkt).
 | GET | `/api/v1/public/document/{token}/{nr}/pay/{session}` | – (Token) | **Stand nach der Rückkehr** vom Zahlfeld (`stripe_pay.returned`): `paid` · `pending` · `open` – gelesen beim Dienst, schreibt nichts; eine Kennung einer anderen Rechnung: 404 |
 | POST | `/api/v1/public/document/{token}/{nr}/accept` | – (Token) | **Offerte annehmen** (E4) mit Name – nur die aktuelle, gültige Offerte; 10 Versuche je Link und Stunde, 409 `not_offer` |
 | POST | `/api/v1/public/document/{token}/{nr}/refuse` | – (Token) | **Offerte ablehnen** (E5 Runde 2) mit Name, Grund freiwillig (`price` · `date` · `competitor` · `postponed` · `other`) und Satz – genau einmal, danach keine Zusage; wird eine offene Nachricht an uns (`offers.reject_by_link`) |
-| GET | `/api/v1/attachments/{token}/preview` | – | Vorschaubild der ersten Seite (PDF, Bild), abgeleitet |
 | GET | `/api/v1/erp/messages/{id}/attachments/{index}` | staff | Ein Anhang für den Entwurf – aus Gmail geholt bzw. aus dem Korb (`mailbox.attachment`) |
 | GET | `/api/v1/public/legal/{kind}?country=` | – | AGB (der Gesellschaft zum Land des Besuchers) · Datenschutz · Impressum (des Betreibers) als A4-Dokument oder als Link auf die Datei (`legal.for_visitor`) |
 | GET | `/api/v1/attachments/{token}` | – | Bild ausliefern (unerratbarer Token) |

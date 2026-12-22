@@ -2029,47 +2029,6 @@
         }
       }
     },
-    "/api/v1/attachments/{token}/preview": {
-      "get": {
-        "tags": [
-          "attachments"
-        ],
-        "summary": "Serve Preview",
-        "description": "**Das Vorschaubild** – abgeleitet aus der Datei, bei jedem Abruf neu (der Browser hält\nes fest, die Datei ändert sich nie). Gibt es keins, 404 – die Kachel zeigt die Sorte.\nZwischengespeichert wie die Datei selbst (``attachments.serve_headers``).",
-        "operationId": "serve_preview_api_v1_attachments__token__preview_get",
-        "parameters": [
-          {
-            "name": "token",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Token"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/erp/documents": {
       "get": {
         "tags": [
@@ -15226,17 +15185,6 @@
             "format": "date-time",
             "title": "Created At"
           },
-          "preview_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Preview Url"
-          },
           "snippet": {
             "anyOf": [
               {
@@ -15323,7 +15271,8 @@
                 "type": "null"
               }
             ],
-            "title": "Pages"
+            "title": "Pages",
+            "description": "Wie viele Seiten das PDF hat – leer, bis der Takt sie gelesen hat."
           },
           "refs": {
             "items": {
@@ -15622,17 +15571,6 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
-          },
-          "preview_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Preview Url"
           },
           "snippet": {
             "anyOf": [
@@ -16721,17 +16659,6 @@
             "format": "date-time",
             "title": "Created At"
           },
-          "preview_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Preview Url"
-          },
           "snippet": {
             "anyOf": [
               {
@@ -16818,7 +16745,8 @@
                 "type": "null"
               }
             ],
-            "title": "Pages"
+            "title": "Pages",
+            "description": "Wie viele Seiten das PDF hat – leer, bis der Takt sie gelesen hat."
           },
           "refs": {
             "items": {

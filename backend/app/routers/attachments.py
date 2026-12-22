@@ -12,7 +12,6 @@ from ..core.actor import public
 from ..core.database import DB
 from ..models import UserProfile
 from ..services import attachments as attachments_svc
-from ..domain.errors import NotFound
 
 router = APIRouter(tags=["attachments"])
 
@@ -44,19 +43,3 @@ def serve_attachment(token: str, db: Session = DB):
     return Response(content=attachments_svc.bytes_of(att), media_type=att.mime,
                     headers=attachments_svc.serve_headers(
                         att, public=docs.is_public_file(db, att.id)))
-
-
-@router.get("/api/v1/attachments/{token}/preview", dependencies=[public("link")])
-def serve_preview(token: str, db: Session = DB):
-    """**Das Vorschaubild** – abgeleitet aus der Datei, bei jedem Abruf neu (der Browser hält
-    es fest, die Datei ändert sich nie). Gibt es keins, 404 – die Kachel zeigt die Sorte.
-    Zwischengespeichert wie die Datei selbst (``attachments.serve_headers``)."""
-    from ..services import documents as docs
-    att = attachments_svc.get_by_token(db, token)
-    png = docs.preview_png(attachments_svc.bytes_of(att), att.mime)
-    if png is None:
-        raise NotFound("Kein Vorschaubild")
-    cache = (attachments_svc.PUBLIC_CACHE if docs.is_public_file(db, att.id)
-             else attachments_svc.PRIVATE_CACHE)
-    return Response(content=png, media_type="image/png",
-                    headers={"Cache-Control": cache, "X-Content-Type-Options": "nosniff"})

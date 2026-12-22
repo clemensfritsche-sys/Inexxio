@@ -22,7 +22,7 @@ from app.domain import document_states as st
 from app.models import Attachment, Document, Log
 from app.routers import attachments as att_router
 from app.routers import documents as router
-from app.services import access, documents as docs, objects
+from app.services import access, documents as docs, objects, pdf
 
 PDF = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF"
 
@@ -97,9 +97,8 @@ def test_scanned_pages_become_one_pdf(world):
                ("files", ("2.png", _png((1, 2, 3)), "image/png"))])
     assert r.status_code == 201, r.text
     d = r.json()["document"]
-    assert d["mime"] == "application/pdf" and d["pages"] == 2 and d["source"] == "scan"
-    assert d["preview_url"].endswith("/preview")
-    assert world.client.get(d["preview_url"]).headers["content-type"] == "image/png"
+    assert d["mime"] == "application/pdf" and d["source"] == "scan"
+    assert pdf.pages(world.client.get(d["file_url"]).content) == 2
 
 
 # ─── Regel 4: Erscheinen ───────────────────────────────────────────────────────

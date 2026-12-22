@@ -801,28 +801,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/attachments/{token}/preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Serve Preview
-         * @description **Das Vorschaubild** – abgeleitet aus der Datei, bei jedem Abruf neu (der Browser hält
-         *     es fest, die Datei ändert sich nie). Gibt es keins, 404 – die Kachel zeigt die Sorte.
-         *     Zwischengespeichert wie die Datei selbst (``attachments.serve_headers``).
-         */
-        get: operations["serve_preview_api_v1_attachments__token__preview_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/erp/documents": {
         parameters: {
             query?: never;
@@ -5938,8 +5916,6 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
-            /** Preview Url */
-            preview_url?: string | null;
             /** Snippet */
             snippet?: string | null;
             /**
@@ -5968,7 +5944,10 @@ export interface components {
              * @default 0
              */
             byte_size: number;
-            /** Pages */
+            /**
+             * Pages
+             * @description Wie viele Seiten das PDF hat – leer, bis der Takt sie gelesen hat.
+             */
             pages?: number | null;
             /**
              * Refs
@@ -6074,8 +6053,6 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
-            /** Preview Url */
-            preview_url?: string | null;
             /** Snippet */
             snippet?: string | null;
             /**
@@ -6564,8 +6541,6 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
-            /** Preview Url */
-            preview_url?: string | null;
             /** Snippet */
             snippet?: string | null;
             /**
@@ -6594,7 +6569,10 @@ export interface components {
              * @default 0
              */
             byte_size: number;
-            /** Pages */
+            /**
+             * Pages
+             * @description Wie viele Seiten das PDF hat – leer, bis der Takt sie gelesen hat.
+             */
             pages?: number | null;
             /**
              * Refs
@@ -13042,37 +13020,6 @@ export interface operations {
         };
     };
     serve_attachment_api_v1_attachments__token__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                token: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    serve_preview_api_v1_attachments__token__preview_get: {
         parameters: {
             query?: never;
             header?: never;

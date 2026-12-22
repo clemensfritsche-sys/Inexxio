@@ -45,8 +45,6 @@ class DocumentSummary(BaseModel):
     source: str
     mime: str
     created_at: datetime
-    #: Das kleine Bild der ersten Seite (abgeleitet) – leer, wenn es keins gibt.
-    preview_url: Optional[str] = None
     #: Wo das Gesuchte im gelesenen Text steht (nur bei einer Suche).
     snippet: Optional[str] = None
     #: Welche Pflichtfelder des gefragten Datensatzes es füllt (nur an einem Datensatz).
@@ -84,7 +82,7 @@ class DocumentDetail(DocumentSummary):
     file_url: Optional[str] = None
     filename: Optional[str] = None
     byte_size: int = 0
-    pages: Optional[int] = None
+    pages: Optional[int] = Field(None, description="Wie viele Seiten das PDF hat – leer, bis der Takt sie gelesen hat.")
     refs: list[DocumentRefOut] = []
     created_by: Optional[str] = None
     deleted_at: Optional[datetime] = None
