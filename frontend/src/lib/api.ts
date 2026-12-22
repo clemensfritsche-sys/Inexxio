@@ -62,6 +62,14 @@ function offline(): ApiError {
   return new ApiError('Keine Verbindung zum Server', 0, 'offline');
 }
 
+/** Schreibende Wege mit eigenem Schlüssel je Handlung – der Server nimmt sie nur einmal an (`time_entries.swipe`). */
+const KEYED = /^\/api\/v1\/erp\/time\/\d+\/swipe$/;
+
+/** Keine Antwort auf etwas, das anlegt: vielleicht ist es schon gespeichert. */
+function unsure(status = 0): ApiError {
+  return new ApiError('Keine Antwort vom Server. Bitte zuerst nachsehen, ob es schon gespeichert ist, dann noch einmal.', status, 'unsure');
+}
+
 /** `fetch`, dessen Netzfehler `offline()` ist; ein Abbruch bleibt ein Abbruch. */
 async function reach(url: string, init: RequestInit): Promise<Response> {
   try {
@@ -181,8 +189,10 @@ class ApiClient {
     this.me = null;
   }
 
-  // 502/503 und abgewiesene Verbindungen erreichen die App nie → auch schreibende Anfragen
-  // werden wiederholt; 500/504 nur lesende (idempotente).
+  // Bei 502/503 und einer abgerissenen Verbindung weiss niemand, ob der Server schon gespeichert hat (er kann danach
+  // gestorben sein). Ein `POST` legt etwas an und geht darum **nie von selbst ein zweites Mal** hinaus (sonst stünde es
+  // doppelt da) – ausser der Wisch, der seinen Schlüssel trägt. Setzen und Entfernen (`PATCH`, `PUT`, `DELETE`) bewirkt zweimal dasselbe.
+  // Direkt am Dienst (`base`) arbeitet die KI minutenlang: dort wird nichts still wiederholt.
   private async request<T>(path: string, options: RequestInit = {}, as: 'json' | 'blob' = 'json', base = API_BASE): Promise<T> {
     // Eine Datei geht als `FormData` – den Typ samt Grenze setzt dann der Browser selbst.
     const headers: Record<string, string> = {
@@ -195,7 +205,7 @@ class ApiClient {
     const method = (options.method ?? 'GET').toUpperCase();
     const idempotent = method === 'GET' || method === 'HEAD';
     const MAX_ATTEMPTS = 3;
-    const again = base === API_BASE;      // direkt am Dienst arbeitet die KI minutenlang: nie still ein zweites Mal
+    const again = base === API_BASE && (method !== 'POST' || KEYED.test(path));
     let lastError: Error = offline();
     let refreshed = false;   // Token-Erneuerung: höchstens EINMAL je Anfrage
 
@@ -206,7 +216,7 @@ class ApiClient {
           { ...options, headers, ...(outlives(method, options.body) && { keepalive: true }) });
       } catch (e) {
         if (aborted(options)) throw e;
-        lastError = offline();
+        lastError = again ? offline() : unsure();
         if (again && attempt < MAX_ATTEMPTS) { await this.backoff(attempt); continue; }
         throw lastError;
       }
@@ -234,7 +244,8 @@ class ApiClient {
         await this.backoff(attempt);
         continue;
       }
-      throw await this.apiError(response);
+      const said = await this.apiError(response);
+      throw !again && retriable && !said.code ? unsure(response.status) : said;
     }
     throw lastError;
   }

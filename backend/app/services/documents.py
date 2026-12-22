@@ -477,39 +477,6 @@ def delete(db: Session, doc: Document, reason: str, actor: UserProfile) -> None:
     db.flush()
 
 
-# ---------------------------------------------------------------------------
-# Vorschaubild – abgeleitet, nie gespeichert
-# ---------------------------------------------------------------------------
-
-def pdf_pages(raw: bytes) -> Optional[int]:
-    try:
-        import pypdfium2 as pdfium
-        return len(pdfium.PdfDocument(raw))
-    except Exception:
-        return None
-
-
-def preview_png(raw: bytes, mime: str, width: int = 360) -> Optional[bytes]:
-    """**Die erste Seite als kleines Bild** – für die Kacheln. Bei Bildern das Bild selbst,
-    bei einem PDF die erste Seite; sonst nichts (die Kachel zeigt dann die Sorte)."""
-    try:
-        from PIL import Image
-        if mime == "application/pdf":
-            import pypdfium2 as pdfium
-            page = pdfium.PdfDocument(raw)[0]
-            img = page.render(scale=width / max(page.get_width(), 1)).to_pil()
-        elif mime.startswith("image/") and mime != "image/svg+xml":
-            img = Image.open(io.BytesIO(raw))
-            img.thumbnail((width, width * 2))
-        else:
-            return None
-        buf = io.BytesIO()
-        img.convert("RGB").save(buf, format="PNG", optimize=True)
-        return buf.getvalue()
-    except Exception:
-        return None
-
-
 def label_refs(db: Session, refs: list[DocumentRef]) -> dict[int, record_labels.Record]:
     return record_labels.labels(db, (r.object_id for r in refs))
 

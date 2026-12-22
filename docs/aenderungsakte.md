@@ -81,6 +81,7 @@ Stand: 09.11.2026
 | U48 | Kontenplan (22.12.2026) | Keine Person von aussen und keine Unterschrift mehr auf dem Kontenplan; ein Expertengremium hat ihn geprüft. Bericht: `docs/history/2026-12-22-kontenplan-und-release.md`. | umgesetzt |
 | U49 | Konformitätserklärung (22.12.2026) | Variante B: eine Mappe am Stück, feste Sätze für die Erklärung, die KI entwirft nur Risikobeurteilung und Anleitung · gleich nach dem Recht ab 20.1.2027 · ob jemand von aussen nachrechnet, entscheidet der Inhaber selbst, das ERP hält dort nicht an. `docs/konzept/konformitaet.md`. | umgesetzt |
 | U50 | Geld im Auftrag (22.12.2026) | Geld bleibt im Auftrag. Variante A: eine Zahlung für mehrere Rechnungen und eine Lieferantenrechnung für mehrere Aufträge jetzt · Geldsicht je Kunde im ersten Quartal 2027 · Sammelrechnung erst bei Bedarf. Bericht: `docs/history/2026-12-22-geld-im-auftrag.md`. | umgesetzt (die ersten zwei) |
+| U51 | Dokumente (22.12.2026) | Variante B: zuerst der Absturz (PDF nur im eigenen Prozess, keine Vorschaubilder), dann die übrigen Lücken in einer zweiten Runde, mit einer Liste statt Kacheln. Rückwärtskompatibel, keine grosse Sicherungsaktion. Bericht: `docs/history/2026-12-22-dokumente-stabil.md`. | erster Teil umgesetzt |
 
 ## 3. Vorschläge: Entscheid offen
 

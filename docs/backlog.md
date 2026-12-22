@@ -20,6 +20,7 @@ gehört hierher, bis er behoben ist.
 | Verlorene Rückbuchung (Stripe) buchen | die erste |
 | Bankzeile: eine Zahlung an einen Lieferanten, der die Gutschrift aus einem anderen Auftrag abzog (heute: die Rechnung bleibt um die Gutschrift offen, der andere Auftrag im Plus) | die erste |
 | Bankdatei: Gutschrift eines Lieferanten zuordnen | die erste |
+| **Dokumente, zweite Runde (U51)**: Liste statt Kacheln an jedem Datensatz · das Schloss gilt auch für den Datei-Link · Löschen räumt auch das Wissen und das Log · lange Scans Seite für Seite schreiben, mit festem Datum (dieselben Seiten = dasselbe Dokument) · «Öffnen» am Handy, Rückfrage beim Verwerfen, Grösse vor dem Senden · Index für die Suche (11 s bei 20'000) · verwaiste Dateien | gleich nach dem Release |
 | Geldsicht je Kunde (alle offenen Posten über seine Aufträge; eine Zahlung für mehrere Rechnungen geht seit U50) | erstes Quartal 2027 |
 | Sammelrechnung (eine Rechnung über mehrere Aufträge) | drei Kunden wollen es regelmässig, oder jeder zehnte Auftrag entsteht nur, um eine Rechnung zu schreiben |
 | Eigenes EUR-Konto | die Umrechnung der Bank kostet mehr als das Konto |
