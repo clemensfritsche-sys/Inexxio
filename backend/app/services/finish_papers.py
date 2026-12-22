@@ -24,9 +24,11 @@ from sqlalchemy.orm import Session
 
 from ..core import clock, locks
 from ..domain import checks as dc
+from ..domain import steps as ds
 from ..domain import policy
 from ..domain import template as tpl
 from ..domain.errors import Invalid, NotFound
+from ..domain.words import joined
 from ..models import CompanySettings, Document, DocumentRef, Order, Piece, UserProfile
 from . import documents, objects, people, pieces, record_labels, sites
 
@@ -149,6 +151,8 @@ def _protocol_blocks(db: Session, got: Any, found: Piece) -> list[tuple[str, str
     from . import steps
     facts = {f.id: f for f in got.facts}
     who = steps.names(db, {f.created_by for f in got.facts} | {a.created_by for a in got.answers})
+    used = {a.tool_piece_id for a in got.answers if a.tool_piece_id}
+    tools = {p.id: p.object_id for p in db.query(Piece).filter(Piece.id.in_(used))} if used else {}
     out: list[tuple[str, str]] = [("p", _piece_line(db, found))]
     for n, step in enumerate(got.steps, start=1):
         fact = facts.get(got.prog.done.get((found.id, n)))
@@ -162,15 +166,24 @@ def _protocol_blocks(db: Session, got: Any, found: Piece) -> list[tuple[str, str
             if f_id != fact.id or j >= len(points):
                 continue
             row = next((x for x in got.answers if x.id == a.id), None)
-            values = ", ".join("Ja" if v is True else "Nein" if v is False else str(v) for v in (row.values or [])) \
-                if row else ""
-            verdict = "" if a.good is None else (" | gut" if a.good else " | nicht gut")
-            out.append(("li", f"   {points[j].get('ask') or ''}: {values or 'Foto'}{verdict} | "
-                              f"{who.get(a.by, '')}"))
+            out.append(("li", _answer_line(points[j], row, a.good, who.get(a.by, ""), tools)))
     for d in got.devs:
         if d.piece_id in (None, found.id) and d.kind in ("early", "drop", "skip", "other", "proof"):
-            out.append(("li", f"Abweichung: {d.reason or d.kind}"))
+            at = f"Schritt {d.step}" if d.step else None
+            out.append(("li", joined([f"Abweichung: {ds.DEVIATIONS[d.kind]}", at, d.reason])))
     return out
+
+
+def _answer_line(check: dict[str, Any], row: Any, good: Optional[bool], who: str, tools: dict[int, int]) -> str:
+    """Ein Prüfpunkt im Protokoll: Frage, Wert mit Einheit, Soll, Urteil, womit gemessen, wer."""
+    unit = f" {check['unit']}" if check.get("form") == "number" and check.get("unit") else ""
+    values = ", ".join("Ja" if v is True else "Nein" if v is False else f"{v}{unit}" for v in (row.values or [])) \
+        if row is not None else ""
+    soll = dc.soll_text(check)
+    tool = tools.get(row.tool_piece_id) if row is not None else None
+    return joined([f"{check.get('ask') or ''}: {values or 'Foto'}", f"Soll {soll}" if soll else None,
+                   None if good is None else "gut" if good else "nicht gut",
+                   f"gemessen mit {objects.obj_nr(tool)}" if tool else None, who])
 
 
 def make_protocol(db: Session, actor: UserProfile, order: Order) -> Document:
@@ -257,6 +270,13 @@ def conformity_of(db: Session, found: Piece) -> Conformity:
     return Conformity("waiting", doc.object_id, name)
 
 
+def _protocol_missing(db: Session, order: Order, got: Any, found: Piece) -> bool:
+    """Verlangt die Vorlage ein Prüfprotokoll, und dieses Stück steht auf keinem?"""
+    content = dict(got.version.content or {}) if got.version is not None else {}
+    return "protocol" in tpl.finish_papers(content) and not any(
+        found.id in p.pieces for p in papers_of(db, order.object_id, PROTOCOL_FIELD))
+
+
 def conformity_problem(db: Session, order: Order, got: Any, found: Piece) -> Optional[str]:
     """►► **Warum für dieses Stück (noch) keine KE erstellt wird** – ``None``: es geht. ◄◄"""
     from . import finish
@@ -271,6 +291,8 @@ def conformity_problem(db: Session, order: Order, got: Any, found: Piece) -> Opt
         return f"Das Stück {word} gehört nicht zu diesem Auftrag."
     if finish.is_blocked(got, pieces.seen(db, found)) or found.id not in {p.id for p in _through(db, order, got)}:
         return f"Das Stück {word} ist nicht durch jeden Schritt – die Konformitätserklärung folgt danach."
+    if _protocol_missing(db, order, got, found):
+        return (f"Zuerst das Prüfprotokoll mit dem Stück {word} – auf ihm beruht die Konformitätserklärung.")
     if conformity_of(db, found).state in ("waiting", "signed"):
         return f"Für das Stück {word} gibt es die Konformitätserklärung schon."
     if signer_of(db, _firm(db, order)) is None:
@@ -313,15 +335,14 @@ def make_conformity(db: Session, actor: UserProfile, order: Order, piece_nr: int
 def papers_problem(db: Session, order: Order, got: Any, found: Piece) -> Optional[str]:
     """►► **Fehlt ein Papier, bevor dieses Stück zum Kunden geht?** (R48, S6) – das Prüfprotokoll, wenn die Vorlage
     es wählt; die unterschriebene KE, wenn die Vorlage oder ein Prüfpunkt sie verlangt. ◄◄"""
-    content = dict(got.version.content or {}) if got.version is not None else {}
     word = objects.obj_nr(found.object_id)
-    if "protocol" in tpl.finish_papers(content) and not any(
-            found.id in p.pieces for p in papers_of(db, order.object_id, PROTOCOL_FIELD)):
+    if _protocol_missing(db, order, got, found):
         return f"Das Prüfprotokoll mit dem Stück {word} fehlt – «Prüfprotokoll erstellen»."
     if needs_conformity(got, found):
         ke = conformity_of(db, found)
         if ke.state == "none" or ke.state == "declined":
-            return f"Die Konformitätserklärung des Stücks {word} fehlt – «Konformitätserklärung erstellen»."
+            return (conformity_problem(db, order, got, found)
+                    or f"Die Konformitätserklärung des Stücks {word} fehlt – «Konformitätserklärung erstellen».")
         if ke.state == "waiting":
             return (f"Die Konformitätserklärung {objects.obj_nr(ke.number)} wartet auf die Unterschrift von "
                     f"{ke.signer or 'der bevollmächtigten Person'}.")

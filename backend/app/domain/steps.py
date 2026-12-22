@@ -105,6 +105,10 @@ class Progress:
     doers: dict[tuple[Optional[int], int], set[int]] = field(default_factory=dict)
     #: Die gültige Antwort je (Tatsache, Prüfpunkt).
     answers: dict[tuple[int, int], Answer] = field(default_factory=dict)
+    #: Einheiten mit gültigem Schluss (E13) – für den Ablauf zu Ende, wie auch immer sie dastehen.
+    ended: set[int] = field(default_factory=set)
+    #: Einheiten, die ausserhalb der Prüfpunkte gesperrt sind (Marke am Stück) oder gesperrt abgeschlossen wurden.
+    barred: set[int] = field(default_factory=set)
 
     def next_of(self, unit: Optional[int]) -> Optional[int]:
         """Der Schritt, an dem diese Einheit steht (dran, Nacharbeit, wartet) – ``None``: sie ist durch oder gesperrt."""
@@ -112,21 +116,28 @@ class Progress:
                     None)
 
     def at(self, n: int) -> list[Optional[int]]:
-        """Die Einheiten, die an Schritt ``n`` zu tun sind (dran oder Nacharbeit) – «wartet» zählt nicht (R33)."""
-        return [u for u in self.units if self.state.get((u, n)) in ("next", "rework")]
+        """Die Einheiten, die an Schritt ``n`` zu tun sind (dran oder Nacharbeit) – «wartet» zählt nicht (R33), eine
+        abgeschlossene nie."""
+        return [u for u in self.units if u not in self.ended and self.state.get((u, n)) in ("next", "rework")]
+
+    def todo(self, n: int) -> list[Optional[int]]:
+        """Die Einheiten, an denen Schritt ``n`` noch zu machen ist – jetzt oder später (für «gebraucht», R39)."""
+        return [u for u in self.units if u not in self.ended
+                and self.state.get((u, n)) in ("next", "rework", "wait", "later") and not self.blocked(u)]
 
     def checking(self, n: int) -> list[Optional[int]]:
         """Die Einheiten, die an Schritt ``n`` auf die zweite Person warten (T3)."""
         return [u for u in self.units if self.state.get((u, n)) == "check"]
 
     def blocked(self, unit: Optional[int]) -> bool:
-        return any(self.state[(unit, n)] == "blocked" for n in range(1, self.steps + 1))
+        """Gesperrt – durch eine Prüfung (T4) oder von Hand (``barred``)."""
+        return unit in self.barred or any(self.state[(unit, n)] == "blocked" for n in range(1, self.steps + 1))
 
     @property
     def finished(self) -> bool:
         """R44: jede Einheit durch – jeder Schritt erledigt (und geprüft) oder «nicht nötig» – oder gesperrt (R41:
-        der Schluss gilt auch für gesperrte)."""
-        return all(self.blocked(u) or all(self.state[(u, n)] in _PASSED for n in range(1, self.steps + 1))
+        der Schluss gilt auch für gesperrte), oder abgeschlossen (E13)."""
+        return all(u in self.ended or self.blocked(u) or all(self.state[(u, n)] in _PASSED for n in range(1, self.steps + 1))
                    for u in self.units)
 
     def count(self) -> tuple[int, int]:
@@ -183,13 +194,16 @@ def _left(step: dict[str, Any], j: int, passes: int) -> int:
 
 
 def progress(steps: list[dict[str, Any]], pieces: list[int], facts: Iterable[Fact], answers: Iterable[Answer] = (),
-             dropped: Iterable[tuple[int, int]] = (), confirmed: Iterable[int] = ()) -> Progress:
+             dropped: Iterable[tuple[int, int]] = (), confirmed: Iterable[int] = (), ended: Iterable[int] = (),
+             barred: Iterable[int] = ()) -> Progress:
     """►►► **Der Stand** – je Einheit der Reihe nach (R28): erledigt · nicht nötig · ist dran · später, dazu (E11)
     wartet auf Prüfung (R33) · wartet auf Bestätigung (T8) · Nacharbeit (R32) · gesperrt (T4) · wartet (der Schritt
     nach einer offenen Prüfung, R33 – erledigen geht trotzdem, als Abweichung R34). ``dropped`` = die weggefallenen
-    Prüfpunkte (Schritt, Prüfpunkt); ``confirmed`` = die «nicht nötig», die eine zweite Person bestätigt hat. ◄◄◄"""
+    Prüfpunkte (Schritt, Prüfpunkt); ``confirmed`` = die «nicht nötig», die eine zweite Person bestätigt hat;
+    ``ended`` = die Stücke mit gültigem Schluss, ``barred`` = die von Hand gesperrten: der erste offene Schritt eines
+    solchen heisst «gesperrt». ◄◄◄"""
     units: list[Optional[int]] = list(pieces) if pieces else [None]
-    out = Progress(steps=len(steps), units=units)
+    out = Progress(steps=len(steps), units=units, ended=set(ended), barred=set(barred))
     drops, ok = set(dropped), set(confirmed)
     for f in live(facts):
         if f.kind == SKIPPED:
@@ -204,7 +218,9 @@ def progress(steps: list[dict[str, Any]], pieces: list[int], facts: Iterable[Fac
         reached = waiting = False
         for n in range(1, len(steps) + 1):
             base = _base(steps[n - 1], n, u, out, drops, ok)
-            if base in _PASSED or base in _HOLDING:
+            if u in out.barred and base not in _PASSED:
+                out.state[(u, n)], reached = ("later" if reached else "blocked"), True
+            elif base in _PASSED or base in _HOLDING:
                 out.state[(u, n)] = base
                 waiting = waiting or base in _HOLDING
             elif base in ("rework", "blocked"):
@@ -249,6 +265,8 @@ def done_problem(steps: list[dict[str, Any]], prog: Progress, n: int, unit: Opti
         if unit is None:
             return "piece", "Welches Stück? Der Auftrag hat Stücke – scannen oder wählen."
         return "piece", f"Das Stück {unit_word} ist nicht in diesem Auftrag."
+    if unit in prog.ended:
+        return "piece", f"Das Stück {unit_word} ist abgeschlossen – zuerst den Schluss zurücknehmen."
     state = prog.state[(unit, n)]
     at = f" an {unit_word}" if unit_word else ""
     if state == DONE:
@@ -261,11 +279,11 @@ def done_problem(steps: list[dict[str, Any]], prog: Progress, n: int, unit: Opti
         return "step", f"«{_what(steps, n)}» ist «nicht nötig» und wartet auf die Bestätigung einer zweiten Person."
     if state == "blocked":
         from . import gates
-        return "step", gates.check("T4", steps, prog, n, unit) or f"Das Stück{at} ist gesperrt."
+        return "step", gates.check("T4", steps, prog, n, unit) or f"Das Stück {unit_word} ist gesperrt."
     if state == "later":
         first = prog.next_of(unit)
         if first is None:
-            return "step", f"Das Stück{at} ist gesperrt – es geht nicht weiter."
+            return "step", f"Das Stück {unit_word} ist gesperrt – es geht nicht weiter."
         return "step", f"Zuerst «{_what(steps, first)}» erledigen – die Schritte laufen der Reihe nach."
     return None
 
@@ -275,6 +293,15 @@ def early(prog: Progress, n: int, unit: Optional[int]) -> list[int]:
     Person (oder die Bestätigung) warten. Erledigt man ``n`` trotzdem, ist das die Abweichung «vor der Prüfung
     gemacht». ◄◄"""
     return [m for m in range(1, n) if prog.state.get((unit, m)) in _HOLDING]
+
+
+def early_note(steps: list[dict[str, Any]], prog: Progress, n: int, unit: Optional[int]) -> Optional[str]:
+    """Der Satz vor dem Erledigen zu ``early`` – was noch fehlt und was daraus wird; ``None``: nichts offen (R34)."""
+    open_ = [f"«{_what(steps, m)}»" for m in early(prog, n, unit)]
+    if not open_:
+        return None
+    return (f"Die Prüfung von {', '.join(open_)} fehlt noch – wird «{_what(steps, n)}» trotzdem erledigt, steht das "
+            "als Abweichung im Protokoll.")
 
 
 def answers_problem(steps: list[dict[str, Any]], n: int, given: dict[int, Any], dropped: set[tuple[int, int]],
@@ -385,9 +412,15 @@ def assign(blocks: Iterable[tuple[Any, Any]], takes: Iterable[tuple[Any, Optiona
 from . import gates  # noqa: E402 – das Gerüst lädt dieses Modul selbst (``gates._MODULES``)
 
 
-def _second(actor: int, excluded: set[int], may: bool, done_by: str) -> Optional[str]:
+def _second(actor: int, excluded: set[int], may: bool, done_by: str, skills: Iterable[str] = ()) -> Optional[str]:
+    named = " oder ".join(f"«{s}»" for s in skills)
+    if actor in excluded and named:
+        return gates.Problem(f"Das prüft jemand anderes mit {named} – nie, wer es {done_by}.", field="answers")
     if actor in excluded:
         return gates.Problem(f"Nie prüft, wer es {done_by} – das bestätigt jemand anderes.", field="answers")
+    if not may and named:
+        return gates.Problem(f"Die zweite Prüfung macht, wer die Fähigkeit {named} hat – oder der Admin.",
+                             field="answers")
     if not may:
         return gates.Problem("Die zweite Prüfung macht, wer eine Fähigkeit des Schritts hat – oder der Admin.",
                              field="answers")
@@ -395,11 +428,11 @@ def _second(actor: int, excluded: set[int], may: bool, done_by: str) -> Optional
 
 
 @gates.gate("T3", error=Conflict)
-def second_problem(actor: int, doers: set[int], may: bool) -> Optional[str]:
+def second_problem(actor: int, doers: set[int], may: bool, skills: Iterable[str] = ()) -> Optional[str]:
     """►► **Tor T3 «zweite»** (R33): die zweite Prüfung macht nie, wer den Schritt an diesem Stück erledigte (in
     irgendeinem Durchlauf), und nur, wer eine Fähigkeit des Schritts hat (Inhaber 21.12.2026) oder der Admin. ◄◄
-    ``actor`` und ``doers`` sind ``user_profiles.id``."""
-    return _second(actor, doers, may, "gemacht hat")
+    ``actor`` und ``doers`` sind ``user_profiles.id``; ``skills`` nennt der Satz."""
+    return _second(actor, doers, may, "gemacht hat", skills)
 
 
 @gates.gate("T4", error=Conflict)

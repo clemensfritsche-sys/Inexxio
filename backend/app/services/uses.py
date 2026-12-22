@@ -106,10 +106,11 @@ def _source_problem(s: pieces.Seen, order: Order, article: int, asset: bool) -> 
 
 def candidates(db: Session, order: Order, article: int) -> list[pieces.Seen]:
     """►► **Woraus genommen werden kann** – Material des Artikels mit Rest, frei bei uns oder in diesem Auftrag
-    gegriffen; die ältesten zuerst (R40). Ein Betriebsmittel ist nie darunter (R18). ◄◄"""
+    gegriffen; die ältesten zuerst (R40). Ein Betriebsmittel ist nie darunter (R18), ein Stück einer gesperrten
+    Fassung auch nicht (T10 wiese es ab). ◄◄"""
     rows = db.query(Piece).filter(Piece.article_object_id == article).order_by(Piece.id).all()
-    seen = pieces.facts_of(db, rows)
-    return [seen[p.id] for p in rows if seen[p.id].rest > 0
+    seen, locked = pieces.facts_of(db, rows), pieces.version_locked(db, rows)
+    return [seen[p.id] for p in rows if seen[p.id].rest > 0 and p.id not in locked
             and _source_problem(seen[p.id], order, article, asset=False) is None]
 
 
@@ -423,28 +424,30 @@ def assets_of(db: Session, article: int) -> list[pieces.Seen]:
             and dp.owned_by_us(p.origin, seen[p.id].facts.sold)]
 
 
-def plans(db: Session, order: Order, step: dict[str, Any], *, open_step: bool) -> list[Any]:
-    """►► **«Womit» am Schritt** – je Eintrag die Zeile «gebraucht | frei | fehlt» (R39) und die Stücke, die der
-    Server vorschlägt (R40). Nur an einem Schritt, an dem noch etwas zu tun ist, werden Quellen gesucht. ◄◄"""
+def plans(db: Session, order: Order, step: dict[str, Any], todo: int) -> list[Any]:
+    """►► **«Womit» am Schritt** – je Eintrag die Menge je Stück, die Zeile «gebraucht | frei | fehlt» (R39) für die
+    ``todo`` Einheiten, an denen der Schritt noch zu machen ist, und die Stücke, die der Server für die nächste
+    vorschlägt (R40). Ist nichts mehr zu tun, wird nichts gesucht und keine Zeile gesagt. ◄◄"""
     from ..schemas.step import SourceOut, UsePlanOut
     planned = step.get("uses") or []
     found = kinds(db, {u["article"] for u in planned})
     out = []
     for j, u in enumerate(planned):
         kind = found.get(u["article"]) or Kind(False, "", "")
-        pool = (assets_of(db, u["article"]) if kind.asset else candidates(db, order, u["article"])) if open_step else []
+        pool = (assets_of(db, u["article"]) if kind.asset else candidates(db, order, u["article"])) if todo else []
         names = _holder_names(db, pool)
         if kind.asset:
-            line = f"{len(pool)} zum Belegen" if open_step else "belegt"
+            line = f"{len(pool)} zum Belegen" if todo else ""
             out.append(UsePlanOut(j=j, article=u["article"], name=kind.name, unit=kind.unit, asset=True,
-                                  free=Decimal(len(pool)), line=line, missing=open_step and not pool,
+                                  free=Decimal(len(pool)), line=line, missing=bool(todo) and not pool,
                                   suggest=[SourceOut(object_id=s.piece.object_id, lot=s.piece.lot,
                                                      where=names.get(s.holder)) for s in pool[:20]]))
             continue
         need = Decimal(u["quantity"])
         free = sum((s.rest for s in pool), Decimal(0))
         out.append(UsePlanOut(j=j, article=u["article"], name=kind.name, unit=kind.unit, asset=False, quantity=need,
-                              free=free, line=du.need_line(need, free, kind.unit), missing=open_step and free < need,
+                              free=free, line=du.need_line(need * todo, free, kind.unit) if todo else "",
+                              missing=free < need * todo,
                               suggest=[SourceOut(object_id=s.piece.object_id, rest=s.rest, lot=s.piece.lot,
                                                  where=names.get(s.holder)) for s in suggest(pool, need)]))
     return out

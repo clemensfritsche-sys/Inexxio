@@ -198,7 +198,7 @@ export function VersionProposal({ order, data }: { order: number; data: Steps })
 
 /** Die Antworten an einem «erledigt» im Protokoll – Wert, Soll, gut oder nicht, wer; «Berichtigen» mit Grund. */
 export function AnswerLines({ order, answers, onCorrect }: {
-  order: number; answers: Answer[]; onCorrect: (a: Answer) => React.ReactNode;
+  order: number; answers: Answer[]; onCorrect: (a: Answer, close: () => void) => React.ReactNode;
 }) {
   if (!answers.length) return null;
   return (
@@ -214,7 +214,7 @@ function shownValues(a: Answer): string | null {
   return a.values.map((v) => (v === true ? 'Ja' : v === false ? 'Nein' : String(v))).join(', ');
 }
 
-function AnswerLine({ a, onCorrect }: { order: number; a: Answer; onCorrect: (a: Answer) => React.ReactNode }) {
+function AnswerLine({ a, onCorrect }: { order: number; a: Answer; onCorrect: (a: Answer, close: () => void) => React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const verdict = a.good === true ? 'gut' : a.good === false ? 'nicht gut' : null;
   const line = joined([a.ask, shownValues(a), a.soll ? `Soll ${a.soll}` : null, verdict, a.remote ? 'am Foto' : null,
@@ -227,7 +227,7 @@ function AnswerLine({ a, onCorrect }: { order: number; a: Answer; onCorrect: (a:
         {a.may_correct && <button type="button" className="erp-linkbtn" onClick={() => setOpen(!open)}>Berichtigen</button>}
       </div>
       {a.reason && <Quiet>Berichtigt: {a.reason}</Quiet>}
-      {open && onCorrect(a)}
+      {open && a.may_correct && onCorrect(a, () => setOpen(false))}
     </div>
   );
 }

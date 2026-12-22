@@ -176,9 +176,10 @@ function Receive({ article, s, onDone }: { article: number; s: Stock; onDone: ()
             <ObjectSelect label={supplier ? 'Lieferant' : 'Kunde'} value={f.party} required
               onChange={(party) => set({ party, line: '' })} find={findParty} kind="object" error={at.party} />
           )}
-          {supplier && (
+          {(supplier || s.needs_lot) && (
             <Field name="lot" label="Los / Charge-Nr." value={f.lot} onChange={(lot) => set({ lot })} maxLength={100}
-              required={s.needs_lot} error={at.lot} info="Wie es der Lieferant auf Lieferschein oder Zeugnis nennt." />
+              required={supplier && s.needs_lot} error={at.lot}
+              info={supplier ? 'Wie es der Lieferant auf Lieferschein oder Zeugnis nennt.' : 'Wie es am Stück oder auf seinem Papier steht. Leer, wenn unbekannt.'} />
           )}
           {supplier && s.needs_certificate && (
             <ObjectSelect label="Zeugnis" value={f.certificate} required onChange={(certificate) => set({ certificate })}

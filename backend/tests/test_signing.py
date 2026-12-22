@@ -268,7 +268,7 @@ def test_a_signature_is_asked_only_when_sent(db, client):
         files=[("files", ("v.html", r.json()["html"].encode(), "text/html"))])
     assert r.status_code == 201, r.text
     d = r.json()["document"]
-    assert {x["state"] for x in d["signers"]} == {"open"} and d["status"] == st.FREIGEGEBEN, "(a)"
+    assert {x["state"] for x in d["signers"]} == {"open"} and d["status"] == st.UNTERSCHRIFT_OFFEN, "(a)"
     assert [x["object_id"] for x in d["signers"]] == [hans.object_id, mute.object_id], "(b)"
     nr = d["object_id"]
     from app.domain import communication as dc

@@ -190,16 +190,13 @@ def _percent(value: Any) -> Optional[int]:
 
 
 def gap_fields(content: dict[str, Any]) -> list[tuple[str, str]]:
-    """►► **Die Lücken einer Fassung** – je Feld (Pfad) ein Satz; leer = freigebbar (T1). ◄◄"""
+    """►► **Die Lücken einer Fassung** – je Feld (Pfad) ein Satz, in der Reihe der Seite; leer = freigebbar (T1). ◄◄"""
     out: list[tuple[str, str]] = []
     if billing(content) is None:
         out.append(("content.billing", "Die Verrechnung fehlt: " + either(WORDS["billing"].values()) + "."))
     if billing(content) == DEPOSIT and deposit_percent(content) is None:
         out.append(("content.deposit_percent",
                     f"Bei «{WORDS['billing'][DEPOSIT]}» fehlt der Anteil der Anzahlung (1–100 %)."))
-    if start_pieces(content) != "none" and finish_good(content) is None:
-        out.append(("content.finish.good", "Der Schluss fehlt: wohin gehen die guten Stücke – "
-                    + either(WORDS["good"].values()) + "?"))
     for i, step in enumerate(steps(content)):
         at, n = f"content.steps.{i}", i + 1
         if not step.get("what"):
@@ -210,6 +207,9 @@ def gap_fields(content: dict[str, Any]) -> list[tuple[str, str]]:
             out.append((f"{at}.sometimes", f"Schritt {n}: immer oder manchmal?"))
         for j, check in enumerate(dc.of_step(step)):
             out.extend(dc.gap_fields(check, f"{at}.checks.{j}", f"Schritt {n}, Prüfpunkt {j + 1}"))
+    if start_pieces(content) != "none" and finish_good(content) is None:
+        out.append(("content.finish.good", "Der Schluss fehlt: wohin gehen die guten Stücke – "
+                    + either(WORDS["good"].values()) + "?"))
     return out
 
 

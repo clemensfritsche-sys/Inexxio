@@ -85,10 +85,12 @@ function PointInput({ order, p, lot, d, remoteOk, onChange }: {
           Am Foto geprüft, nicht vor Ort
         </label>
       )}
-      <div style={{ maxWidth: 320 }}>
-        <ObjectSelect label="Prüfmittel (freiwillig)" value={d.tool} onChange={(tool) => onChange({ ...d, tool })}
-          find={findPiece} kind="object" placeholder="Nummer oder scannen" scanLabel="Prüfmittel" emptyOption="Keins" />
-      </div>
+      {p.form === 'number' && (
+        <div style={{ maxWidth: 320 }}>
+          <ObjectSelect label="Prüfmittel (freiwillig)" value={d.tool} onChange={(tool) => onChange({ ...d, tool })}
+            find={findPiece} kind="object" placeholder="Nummer oder scannen" scanLabel="Prüfmittel" emptyOption="Keins" />
+        </div>
+      )}
     </div>
   );
 }

@@ -45,6 +45,11 @@ zuerst allein, E2 erst danach – sonst fehlt die Rückfallrevision ohne Wiederh
 
 ## Offene Befunde
 
+**Aus der Runde «Claude for Chrome» (22.12.2026):**
+- **Die Unterschrift der Konformitätserklärung hat keine Aufgabe** (N5): Wer sie unterschreibt (die hinterlegte Person,
+  sonst der Admin), erfährt es nicht vom ERP – nur das Lager sieht «Abschliessen» und dort den Satz, auf wen gewartet
+  wird. Eine Aufgabe an genau diese Person, solange ihr Block offen ist, wäre rund eine Stunde Arbeit.
+
 **Aus E8 (21.12.2026):**
 - **Wartende Fassung ablehnen**: Eine Fassung, die auf die zweite Person wartet, lässt sich nicht ablehnen. Heute
   ersetzt sie eine neue Fassung (die wartende gilt dann nie). Ein «Ablehnen» mit Grund käme mit E11 (Prüfungen).

@@ -10,7 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { load } from './lib/source.mjs';
 
-const { formOf, dirtyOf, contentOf, checkOut, emptyCheck, hasSoll, useOut } = await load('lib/template-draft.ts', {});
+const { formOf, dirtyOf, contentOf, checkOut, emptyCheck, hasSoll, useOut, versionsText } = await load('lib/template-draft.ts', {});
 const T = { name: 'Service', draft: { start: { pieces: 'none' }, billing: 'deposit', deposit_percent: 30 } };
 
 test('unverändert ist nicht geändert – auch mit Leerraum am Namen', () => {
@@ -88,4 +88,10 @@ test('«Womit» (E12): leere Menge heisst Betriebsmittel, eine Änderung zählt,
   assert.equal(dirtyOf(t, { ...formOf(t), steps: [{ ...formOf(t).steps[0], uses: [] }] }), true);
   // Gegenprobe: ohne «uses» im Entwurf bleibt die Liste leer, nie undefined.
   assert.deepEqual(formOf({ name: 'B', draft: { steps: [{ what: 'X' }] } }).steps[0].uses, []);
+});
+
+test('welche Fassung gilt: nie die jüngste, solange sie auf die zweite Person wartet (T9)', () => {
+  assert.equal(versionsText([{ n: 1, state: 'replaced' }, { n: 2, state: 'valid' }]), 'Fassung 2 gilt.');
+  assert.equal(versionsText([{ n: 1, state: 'valid' }, { n: 2, state: 'waiting' }]),
+    'Fassung 1 gilt. Fassung 2 wartet auf die Bestätigung einer anderen Person mit «Konstruieren».');
 });

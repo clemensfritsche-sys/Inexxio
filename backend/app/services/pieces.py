@@ -73,6 +73,12 @@ def _latest_marks(db: Session, piece_ids: Iterable[int]) -> dict[int, str]:
     return {p: k for p, k in rows}
 
 
+def mark_reason(db: Session, found: Piece) -> Optional[str]:
+    """Warum das Stück gesperrt ist – der Grund der jüngsten Marke, solange sie «gesperrt» heisst."""
+    last = db.query(PieceMark).filter(PieceMark.piece_id == found.id).order_by(PieceMark.id.desc()).first()
+    return last.reason if last is not None and last.kind == "blocked" else None
+
+
 def _running(db: Session, piece_ids: Iterable[int]) -> dict[int, OrderPiece]:
     ids = list(set(piece_ids))
     if not ids:
@@ -283,15 +289,38 @@ def free_by_version(db: Session, article_object_id: int) -> dict[int, Decimal]:
     return dict(out)
 
 
+def version_locked(db: Session, rows: Iterable[Piece]) -> set[int]:
+    """►► **Unsere Stücke einer gesperrten Fassung** (``pieces.id``) – Tor T10 liesse sie weder greifen noch verbauen
+    noch hinaus; darum zählen sie nicht als Bestand und sind kein Vorschlag. ◄◄ Gesperrt sein kann nur eine
+    abgelöste Fassung – nur solche Artikel werden gelesen."""
+    from sqlalchemy import func
+    from . import articles
+    rows = list(rows)
+    ids = {p.article_object_id for p in rows}
+    if not ids:
+        return set()
+    newest = dict(db.query(Version.thing_object_id, func.max(Version.n))
+                  .filter(Version.thing_object_id.in_(ids)).group_by(Version.thing_object_id).all())
+    old = [p for p in rows if p.version_n < newest.get(p.article_object_id, 0)]
+    states = {a.object_id: articles.states(db, a) for a in db.query(Article).filter(
+        Article.object_id.in_({p.article_object_id for p in old}))} if old else {}
+    us = ours(db, old)
+    return {p.id for p in old if us[p.id] and (st := states.get(p.article_object_id, {}).get(p.version_n))
+            and st.state == "blocked"}
+
+
 def stock(db: Session, article_object_ids: Iterable[int]) -> dict[int, Decimal]:
-    """►► **Bestand = «frei bei uns»** je Artikel – der Rest der freien Stücke (R14, R11), für viele Artikel zugleich. ◄◄"""
+    """►► **Bestand = «frei bei uns»** je Artikel – der Rest der freien Stücke (R14, R11) einer brauchbaren Fassung
+    (``version_locked``), für viele Artikel zugleich. ◄◄"""
     ids = list(set(article_object_ids))
     out: dict[int, Decimal] = {a: Decimal(0) for a in ids}
     if not ids:
         return out
     rows = db.query(Piece).filter(Piece.article_object_id.in_(ids)).all()
-    for s in facts_of(db, rows).values():
-        if s.free:
+    free = [s for s in facts_of(db, rows).values() if s.free]
+    locked = version_locked(db, [s.piece for s in free])
+    for s in free:
+        if s.piece.id not in locked:
             out[s.piece.article_object_id] += s.rest
     return out
 

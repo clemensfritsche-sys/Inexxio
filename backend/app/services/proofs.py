@@ -17,7 +17,7 @@ Eine Fähigkeit ohne Eintrag gilt, wie bisher, immer.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from typing import Any, Iterable, Optional
 
 from sqlalchemy.orm import Session
@@ -37,6 +37,14 @@ def rules_of(firm: Optional[CompanySettings]) -> dict[str, str]:
     """Die Fähigkeiten mit Nachweis einer Gesellschaft – Fähigkeit → Art des Dokuments."""
     rows = (firm.proof_skills if firm is not None else None) or []
     return {r["skill"]: r["art"] for r in rows if isinstance(r, dict) and r.get("skill") and r.get("art")}
+
+
+def _rules_at(firm: Optional[CompanySettings], at: datetime) -> dict[str, str]:
+    """Die Fähigkeiten mit Nachweis, wie sie zu diesem Zeitpunkt schon galten (``since``; ohne ihn: seit je)."""
+    rows = (firm.proof_skills if firm is not None else None) or []
+    since = {r["skill"]: r.get("since") for r in rows if isinstance(r, dict) and r.get("skill")}
+    return {s: art for s, art in rules_of(firm).items()
+            if not since[s] or datetime.fromisoformat(since[s]) <= at}
 
 
 def clean_rules(raw: Any) -> list[dict[str, str]]:
@@ -61,10 +69,13 @@ def clean_rules(raw: Any) -> list[dict[str, str]]:
 
 
 def set_rules(db: Session, actor: UserProfile, company: int, raw: Any) -> CompanySettings:
-    """►► **Welche Fähigkeit einen Nachweis braucht** – nur der Admin, an einer eigenen Gesellschaft. ◄◄"""
+    """►► **Welche Fähigkeit einen Nachweis braucht** – nur der Admin, an einer eigenen Gesellschaft. ◄◄
+    Ein neuer oder geänderter Eintrag gilt ab jetzt (``since``) – was davor gemacht wurde, wird kein Befund."""
     policy.require(actor, "company.own")
     firm = sites.require_own(db, company)
-    firm.proof_skills = clean_rules(raw)
+    now = clock.utcnow().isoformat()
+    have = {(r.get("skill"), r.get("art")): r for r in firm.proof_skills or [] if isinstance(r, dict)}
+    firm.proof_skills = [have.get((r["skill"], r["art"])) or {**r, "since": now} for r in clean_rules(raw)]
     db.flush()
     return firm
 
@@ -135,9 +146,10 @@ class Finding:
 def findings(db: Session, order: Order, got: Any) -> list[Finding]:
     """►►► **Die Befunde ohne Nachweis** (R47) – je «erledigt» und je Antwort, deren Person an jenem Tag keine
     Fähigkeit des Schritts gültig hatte, solange keine Abweichung ``proof`` sie bestätigt. ◄◄◄ Nur Schritte, von
-    deren Fähigkeiten eine einen Nachweis braucht."""
-    rules = rules_of(_firm(db, order))
-    if not rules:
+    deren Fähigkeiten eine einen Nachweis brauchte, als es geschah."""
+    firm = _firm(db, order)
+    every = rules_of(firm)
+    if not every:
         return []
     from . import steps as svc
     from ..domain import steps as ds
@@ -146,12 +158,12 @@ def findings(db: Session, order: Order, got: Any) -> list[Finding]:
     acts: list[tuple[int, int, Any]] = [(f.id, f.created_by, f.created_at) for f in live.values() if f.kind == ds.DONE]
     acts += [(a.fact_id, a.created_by, a.created_at) for a in got.answers if a.fact_id in live]
     people = {p.id: p for p in db.query(UserProfile).filter(UserProfile.id.in_({b for _, b, _ in acts if b}))}
-    proofs = proofs_of(db, [p.object_id for p in people.values()], rules.values())
+    proofs = proofs_of(db, [p.object_id for p in people.values()], every.values())
     out: list[Finding] = []
     for fact_id, by, at in acts:
         f = live[fact_id]
         skills = set(got.steps[f.step - 1].get("who") or []) if 1 <= f.step <= len(got.steps) else set()
-        person = people.get(by)
+        person, rules = people.get(by), _rules_at(firm, at)
         if fact_id in resolved or person is None or not skills & set(rules):
             continue
         if not valid_skills(person, rules, proofs[person.object_id], clock.local_day(at)) & skills:

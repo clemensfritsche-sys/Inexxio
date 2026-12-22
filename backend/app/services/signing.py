@@ -107,7 +107,7 @@ def view(db: Session, doc: Document, person: Optional[int]) -> dict[str, Any]:
     can = (["sign", "decline"] if mine and not mine.signed_at and not mine.declined_at
            and not _closed(doc, sigs, at) else [])
     return {"object_id": doc.object_id, "art": doc.art, "name": doc.name,
-            "status": documents.status_of(doc, sigs, at), "mime": doc.mime, "html": html,
+            "status": documents.status_of(doc, sigs, at, []), "mime": doc.mime, "html": html,
             "url": None if html else documents.file_url(db, doc), "filename": doc.filename,
             "signers": [{"name": s.name, "signed_at": s.signed_at, "declined_at": s.declined_at}
                         for s in sigs],

@@ -196,3 +196,15 @@ export function dirtyOf(t: TemplateLike, form: TemplateForm): boolean {
   if (JSON.stringify(form.steps.map(stepOut)) !== JSON.stringify(now.steps.map(stepOut))) return true;
   return form.billing === 'deposit' && form.percent.trim() !== now.percent;
 }
+
+/**
+ * **Welche Fassung gilt, und welche noch wartet** (T9) – die jüngste ist nicht immer die gültige: ändert sie eine
+ * Prüfung, wartet sie auf eine zweite Person, und so lange laufen neue Aufträge nach der bisherigen.
+ */
+export function versionsText(versions: readonly { n: number; state?: string | null }[]): string {
+  const valid = versions.find((v) => v.state === 'valid');
+  const waiting = versions.find((v) => v.state === 'waiting');
+  return [valid ? `Fassung ${valid.n} gilt.` : null,
+    waiting ? `Fassung ${waiting.n} wartet auf die Bestätigung einer anderen Person mit «Konstruieren».` : null,
+  ].filter(Boolean).join(' ');
+}

@@ -12843,6 +12843,12 @@ export interface components {
             /** @description Wo es liegt (der direkte Halter). */
             holder?: components["schemas"]["NamedRef"] | null;
             /**
+             * Version Locked
+             * @description Unser Stück, dessen Fassung gesperrt ist: es zählt nicht als Bestand und geht in keinen Auftrag (T10).
+             * @default false
+             */
+            version_locked: boolean;
+            /**
              * Cost
              * @description Einstand in CHF; leer = ohne Preis.
              */
@@ -12896,6 +12902,12 @@ export interface components {
             state: string;
             /** @description Wo es liegt (der direkte Halter). */
             holder?: components["schemas"]["NamedRef"] | null;
+            /**
+             * Version Locked
+             * @description Unser Stück, dessen Fassung gesperrt ist: es zählt nicht als Bestand und geht in keinen Auftrag (T10).
+             * @default false
+             */
+            version_locked: boolean;
             /**
              * Cost
              * @description Einstand in CHF; leer = ohne Preis.
@@ -13070,6 +13082,12 @@ export interface components {
             state: string;
             /** @description Wo es liegt (der direkte Halter). */
             holder?: components["schemas"]["NamedRef"] | null;
+            /**
+             * Version Locked
+             * @description Unser Stück, dessen Fassung gesperrt ist: es zählt nicht als Bestand und geht in keinen Auftrag (T10).
+             * @default false
+             */
+            version_locked: boolean;
             /**
              * Cost
              * @description Einstand in CHF; leer = ohne Preis.
@@ -14948,6 +14966,11 @@ export interface components {
             done: number;
             /** Total */
             total: number;
+            /**
+             * Blocked
+             * @default 0
+             */
+            blocked: number;
             /** Lock */
             lock?: string | null;
             /**
@@ -15604,6 +15627,13 @@ export interface components {
             /** Rework */
             rework?: string | null;
             /**
+             * May Do
+             * @default false
+             */
+            may_do: boolean;
+            /** Early */
+            early?: string | null;
+            /**
              * May Check
              * @default false
              */
@@ -15698,7 +15728,7 @@ export interface components {
             free: string;
             /**
              * Line
-             * @description «gebraucht … | frei … | fehlt …» – beim Betriebsmittel, wie viele es gibt.
+             * @description «gebraucht … | frei … | fehlt …» für alle Stücke, an denen der Schritt noch zu machen ist – beim Betriebsmittel, wie viele es gibt; leer, wenn nichts mehr zu tun ist.
              */
             line: string;
             /**

@@ -216,6 +216,10 @@ class UnitOut(BaseModel):
     state: str
     #: Nacharbeit: der wievielte Durchlauf und wie viele erlaubt (R32).
     rework: Optional[str] = None
+    #: Der Schritt lässt sich an diesem Stück jetzt erledigen (dran, Nacharbeit, oder vor der Prüfung – R34).
+    may_do: bool = False
+    #: Vor der Prüfung davor (R34): der Satz, was fehlt und dass es eine Abweichung wird.
+    early: Optional[str] = None
     #: An «wartet auf Prüfung»: ich darf die zweite Prüfung machen – sonst warum nicht.
     may_check: bool = False
     check_problem: Optional[str] = None
@@ -248,7 +252,9 @@ class UsePlanOut(BaseModel):
     asset: bool
     quantity: Optional[Decimal] = None
     free: Decimal = Field(description="Frei bei uns und in diesem Auftrag – der Rest der möglichen Quellen.")
-    line: str = Field(description="«gebraucht … | frei … | fehlt …» – beim Betriebsmittel, wie viele es gibt.")
+    line: str = Field(description=(
+        "«gebraucht … | frei … | fehlt …» für alle Stücke, an denen der Schritt noch zu machen ist – beim "
+        "Betriebsmittel, wie viele es gibt; leer, wenn nichts mehr zu tun ist."))
     missing: bool = False
     suggest: list[SourceOut] = Field([], description=(
         "Die Stücke, die der Server vorschlägt: die ältesten zuerst, bis die Menge gedeckt ist (R40) – beim "
@@ -353,6 +359,8 @@ class StepsOut(BaseModel):
     finished: bool
     done: int
     total: int
+    #: Wie viele Stücke gesperrt sind – dann heisst «fertig» nicht «alles erledigt» (R41).
+    blocked: int = 0
     #: Der Satz von T2 (oder «Storniert am …»), solange nichts getan werden kann.
     lock: Optional[str] = None
     #: Stunden je Person an diesem Auftrag und jedem, der zu ihm gehört (R46) – der Admin sieht alle, sonst nur die eigenen.

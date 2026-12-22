@@ -11,7 +11,7 @@ import { Field } from '@/components/form/field';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { GateLock } from '@/components/erp/gate-lock';
 import { FinishChoice, StartChoice, StepsEditor } from '@/components/erp/template/template-steps';
-import { contentOf, dirtyOf, formOf, type TemplateForm } from '@/lib/template-draft';
+import { contentOf, dirtyOf, formOf, versionsText, type TemplateForm } from '@/lib/template-draft';
 import type { Template } from '@/types';
 
 /** Die Verrechnung – EINE Frage (`domain/template`, D1): Pflicht, ohne Vorbelegung. */
@@ -85,6 +85,9 @@ export function TemplateFlow({ template, form, setForm, onName, onReleased }: {
   );
 }
 
+/** Diese Felder zeigen ihren Satz selbst, an ihrer Stelle (Schritte, Schluss) – über dem Knopf stünde er doppelt. */
+const atPlace = (field: string | null) => !!field && (field.startsWith('content.steps.') || field.startsWith('content.finish'));
+
 /** Das Band über dem Freigeben: es ist geändert, gilt aber noch nicht. */
 const BAND: React.CSSProperties = { padding: '10px 12px', borderRadius: 'var(--r-md)', background: 'var(--warning-bg)',
   color: 'var(--fg-1)', fontSize: 13 };
@@ -106,7 +109,7 @@ function Release({ template, form, billing, onReset, onReleased, onError }: {
   const first = n === 1;
   if (!template.may_release) return <GateLock sentence={template.release_problem ?? ''} />;
   if (!first && !dirtyOf(template, form)) {
-    return <Quiet>{WORDS.version} {n - 1} gilt. Ändern Sie etwas, dann entsteht {WORDS.version} {n}.</Quiet>;
+    return <Quiet>{versionsText(template.versions)} Ändern Sie etwas, dann entsteht {WORDS.version} {n}.</Quiet>;
   }
   if (!billing) return <GateLock sentence={template.gaps[0] ?? template.release_problem ?? ''} />;
   const release = async () => {
@@ -116,7 +119,7 @@ function Release({ template, form, billing, onReset, onReleased, onError }: {
       (e) => {
         const f = e instanceof ApiError ? e.field ?? null : null;
         setField(f);
-        if (f?.startsWith('content.steps.')) onError({ field: f, msg: e instanceof ApiError ? e.message : null });
+        if (atPlace(f)) onError({ field: f, msg: e instanceof ApiError ? e.message : null });
       });
     if (done) { setReason(''); onReleased(done); }
   };
@@ -126,7 +129,7 @@ function Release({ template, form, billing, onReset, onReleased, onError }: {
       <Field name="reason" label="Grund" value={reason} onChange={setReason} rows={2} maxLength={2000}
         placeholder={first ? 'Erste Fassung' : 'Was ändert sich und warum?'}
         error={field === 'reason' ? error : null} />
-      {error && field !== 'reason' && !field?.startsWith('content.steps.') && <ErrorText msg={field === 'content.deposit_percent' ? `Anzahlung: ${error}` : error} />}
+      {error && field !== 'reason' && !atPlace(field) && <ErrorText msg={field === 'content.deposit_percent' ? `Anzahlung: ${error}` : error} />}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button type="button" className="erp-actbtn erp-actbtn-main" disabled={busy}
           onClick={() => void release()}>
