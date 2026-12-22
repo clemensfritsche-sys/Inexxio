@@ -1042,6 +1042,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/documents/{object_id}/handed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hand Over
+         * @description **«Von Hand übergeben»** – eine Offerte oder Rechnung, die ohne Mail zur Partei kam (gedruckt, per Post); danach
+         *     ist «Senden» keine Aufgabe mehr. Nur wer Papiere des Geldes stellt («Büro» oder der Admin).
+         */
+        post: operations["hand_over_api_v1_erp_documents__object_id__handed_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/documents/{object_id}/valid-until": {
         parameters: {
             query?: never;
@@ -8346,6 +8367,7 @@ export interface components {
              * @default false
              */
             may_lock: boolean;
+            unsent_to?: components["schemas"]["NamedRef"] | null;
             /** Valid Until */
             valid_until?: string | null;
         };
@@ -9077,6 +9099,7 @@ export interface components {
              * @default false
              */
             may_lock: boolean;
+            unsent_to?: components["schemas"]["NamedRef"] | null;
             /** Valid Until */
             valid_until?: string | null;
             /**
@@ -18165,6 +18188,37 @@ export interface operations {
                 "application/json": components["schemas"]["ViewersIn"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hand_over_api_v1_erp_documents__object_id__handed_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

@@ -2624,6 +2624,54 @@
         }
       }
     },
+    "/api/v1/erp/documents/{object_id}/handed": {
+      "post": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Hand Over",
+        "description": "**«Von Hand übergeben»** – eine Offerte oder Rechnung, die ohne Mail zur Partei kam (gedruckt, per Post); danach\nist «Senden» keine Aufgabe mehr. Nur wer Papiere des Geldes stellt («Büro» oder der Admin).",
+        "operationId": "hand_over_api_v1_erp_documents__object_id__handed_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/documents/{object_id}/valid-until": {
       "post": {
         "tags": [
@@ -21934,6 +21982,16 @@
             "title": "May Lock",
             "default": false
           },
+          "unsent_to": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "valid_until": {
             "anyOf": [
               {
@@ -23648,6 +23706,16 @@
             "type": "boolean",
             "title": "May Lock",
             "default": false
+          },
+          "unsent_to": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "valid_until": {
             "anyOf": [

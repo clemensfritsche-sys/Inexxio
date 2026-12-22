@@ -106,6 +106,8 @@ class DocumentDetail(DocumentSummary):
     #: (wer es freigegeben hat, und der Admin).
     viewers: Optional[list[ViewerOut]] = None
     may_lock: bool = False
+    #: Eine Offerte oder Rechnung, die noch niemand bekam (``services/unsent``) – die Partei, an die sie geht.
+    unsent_to: Optional[ViewerOut] = None
     #: «Gültig bis» (E13) – etwa der Nachweis einer Fähigkeit; leer = ohne Ende.
     valid_until: Optional[date] = None
 

@@ -1383,6 +1383,11 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/pieces/{object_id}/split', { path: { object_id: objectId }, body: { quantity } });
   }
 
+  /** Eine Offerte oder Rechnung kam ohne Mail zur Partei – gedruckt oder per Post. */
+  handOver(objectId: number) {
+    return this.call('post', '/api/v1/erp/documents/{object_id}/handed', { path: { object_id: objectId } });
+  }
+
   /** «Gültig bis» eines Dokuments (ein Nachweis, R47). */
   setValidUntil(objectId: number, validUntil: string | null) {
     return this.call('post', '/api/v1/erp/documents/{object_id}/valid-until',
