@@ -265,7 +265,7 @@ export function TimeCard({ person, todo }: {
             <div style={{ minWidth: 0 }}>
               {selDay
                 ? <TimeDayDetail key={selDay.day} view={view} d={selDay} cap={cap} setCap={setCap} preview={preview}
-                    onEntry={entry} onProof={setProofFor} />
+                    onEntry={entry} onProof={setProofFor} onAssigned={show} />
                 : <Quiet>Einen Tag wählen.</Quiet>}
             </div>
           </div>

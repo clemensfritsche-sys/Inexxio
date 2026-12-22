@@ -170,7 +170,7 @@ test('Berichtigen sagt vorher, was mit der Sperre geschieht – sicherheitsrelev
     './order-uses': 'export const FactUses = () => null; export const MaterialBlock = () => null; export const UseInputs = () => null; export const UsePlans = () => null;',
     './order-dates': 'export const StepTermin = () => null; export const useOrderDates = () => [];',
     '@/components/scan/scan-provider': 'export const useScan = () => null;',
-    '@/components/erp/detail-frame': 'export const Card = null; export const TodoAt = null; export const TodoChip = null; export const useFold = null;',
+    '@/components/erp/detail-frame': 'export const Card = null; export const TakeTask = null; export const TodoAt = null; export const TodoChip = null; export const useFold = null;',
   });
   const data = (stays) => ({ steps: [{ n: 1, checks: [{ j: 0 }], units: [{ piece: 7, state: 'blocked' }] }], pieces: [{ object_id: 7, release_problem: stays }] });
   const props = { order: 1, f: { step: 1, piece: 7 }, a: { point: 0, good: false }, onDone() {} };

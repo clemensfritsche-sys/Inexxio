@@ -1896,6 +1896,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/time/{object_id}/work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assign Work
+         * @description Zeit zuordnen: von, bis, Auftrag – nur die eigene, gestempelte Zeit der letzten 7 Tage; Stempel und Lohn bleiben.
+         */
+        post: operations["assign_work_api_v1_erp_time__object_id__work_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/time/{object_id}/contracts": {
         parameters: {
             query?: never;
@@ -8203,6 +8223,16 @@ export interface components {
              */
             stamps: components["schemas"]["StampOut"][];
             absence?: components["schemas"]["AbsenceOut"] | null;
+            /**
+             * Work
+             * @default []
+             */
+            work: components["schemas"]["WorkOut"][];
+            /**
+             * May Assign
+             * @default false
+             */
+            may_assign: boolean;
         };
         /**
          * DeadlineOut
@@ -11505,7 +11535,7 @@ export interface components {
             billable: string;
             /**
              * Next
-             * @description Der Hauptknopf: 'offer' · 'accept' · 'deposit' · 'invoice'; leer = keiner.
+             * @description Der Hauptknopf: 'offer' · 'accept' · 'deposit' · 'invoice' · 'cancel' (die Kundschaft hat widerrufen); leer = keiner.
              */
             next?: string | null;
             /**
@@ -15211,10 +15241,16 @@ export interface components {
         StepTaskOut: {
             /** Key */
             key: string;
-            /** Holder */
-            holder?: number | null;
-            /** Holder Name */
-            holder_name?: string | null;
+            /**
+             * Holders
+             * @default []
+             */
+            holders: number[];
+            /**
+             * Holder Names
+             * @default []
+             */
+            holder_names: string[];
             /**
              * Mine
              * @default false
@@ -15225,6 +15261,13 @@ export interface components {
              * @default false
              */
             offered: boolean;
+            /**
+             * Join
+             * @default false
+             */
+            join: boolean;
+            /** Join Note */
+            join_note?: string | null;
         };
         /**
          * StepsOut
@@ -15550,10 +15593,16 @@ export interface components {
              * @default false
              */
             orphan: boolean;
-            /** Holder */
-            holder?: number | null;
-            /** Holder Name */
-            holder_name?: string | null;
+            /**
+             * Holders
+             * @default []
+             */
+            holders: number[];
+            /**
+             * Holder Names
+             * @default []
+             */
+            holder_names: string[];
         };
         /** TaskOut */
         TaskOut: {
@@ -16449,6 +16498,51 @@ export interface components {
              * @description Die Sprache der Seite – die der Erklärung und der Bestätigung; leer = Deutsch.
              */
             lang?: ("de" | "fr" | "en" | "it") | null;
+        };
+        /**
+         * WorkIn
+         * @description ►► **Zeit zuordnen** – eine Spanne der eigenen, gestempelten Zeit zu einem Auftrag (``task_time.assign``). ◄◄
+         */
+        WorkIn: {
+            /**
+             * Day
+             * Format: date
+             * @description Der Tag, JJJJ-MM-TT – der Tag des «Kommens», höchstens 7 Tage zurück.
+             */
+            day: string;
+            /**
+             * Start
+             * @description Von, eine Uhrzeit wie «09:10» – in der gestempelten Zeit des Tages.
+             */
+            start: string;
+            /**
+             * End
+             * @description Bis, eine Uhrzeit wie «11:00» – in der gestempelten Zeit des Tages.
+             */
+            end: string;
+            /**
+             * Order
+             * @description Objektnummer des Auftrags, an dem die Person war; leer = ohne Auftrag.
+             */
+            order?: number | null;
+        };
+        /**
+         * WorkOut
+         * @description Ein Stück der gestempelten Zeit und woran die Person war – ``object_id`` leer: ohne Auftrag.
+         */
+        WorkOut: {
+            /** Start */
+            start: string;
+            /** End */
+            end: string;
+            /** Object Id */
+            object_id?: number | null;
+            /** Name */
+            name?: string | null;
+            /** Minutes */
+            minutes: number;
+            /** Guess */
+            guess?: number | null;
         };
         /**
          * WriteOffIn
@@ -19849,6 +19943,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EntryPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assign_work_api_v1_erp_time__object_id__work_post: {
+        parameters: {
+            query?: {
+                month?: string | null;
+            };
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeView"];
                 };
             };
             /** @description Validation Error */

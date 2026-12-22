@@ -163,11 +163,35 @@ def load_many(db: Session, orders: list[Order]) -> dict[Any, Loaded]:
     versions = {i: found.get(v) for i, v in runs.items()}
     out: dict[Any, Loaded] = {}
     reading.expect("thing", {v.thing_object_id for v in versions.values() if v is not None})
+    holds = _holds(db, [o for o in orders if any(
+        c.get("by") == "other" for s in _steps_in(o, versions[o.id]) for c in s.get("checks") or [])])
     for o in orders:
         version = versions[o.id]
         steps = _steps_in(o, version)
         prog = _progress(steps, units[o.id], facts[o.id], answers[o.id], devs[o.id], ends[o.id])
+        if o.id in holds:
+            ds.with_helpers(prog, [(f.id, f.created_at) for f in facts[o.id]], holds[o.id])
         out[o.id] = Loaded(version, steps, prog, facts[o.id], answers[o.id], devs[o.id], bare=o.loop_to is not None)
+    return out
+
+
+def _holds(db: Session, orders: list[Order]) -> dict[int, list[tuple[int, int, Any, Any]]]:
+    """Wer wann an welchem Schritt war (``orders.id`` → Schritt, ``user_profiles.id``, von, bis) – aus «Nehmen»,
+    «Mitmachen» und «Loslassen»; bis zum nächsten der Person, sonst bis jetzt. Nur gefragt, wo eine zweite Person prüft."""
+    if not orders:
+        return {}
+    from sqlalchemy import text
+    by_nr = {o.object_id: o.id for o in orders}
+    out: dict[int, list[tuple[int, int, Any, Any]]] = {}
+    for nr, key, by, start, end in db.execute(text("""
+SELECT t.object_id, t.task_key, u.id, t.at, coalesce(t.ends, :now) FROM (
+  SELECT person_object_id, task_key, object_id, at,
+         lead(at) OVER (PARTITION BY person_object_id ORDER BY at, id) AS ends
+    FROM task_takes WHERE until IS NULL AND person_object_id IN (
+      SELECT person_object_id FROM task_takes WHERE object_id = ANY(:nrs) AND until IS NULL)) t
+  JOIN user_profiles u ON u.object_id = t.person_object_id
+ WHERE t.object_id = ANY(:nrs) AND t.task_key LIKE 'step:%'"""), {"nrs": list(by_nr), "now": clock.utcnow()}):
+        out.setdefault(by_nr[nr], []).append((int(key.rsplit(":", 1)[1]), by, start, end))
     return out
 
 
@@ -283,7 +307,15 @@ def done(db: Session, actor: UserProfile, order: Order, n: int, piece: Optional[
                               created_by=actor.id))
         db.flush()
     checking.block_if_needed(db, actor, order, n, found)
+    if load(db, order).prog.at(n):
+        tasks.along(db, actor, _task(order, n, got.steps[n - 1]))
     return fact
+
+
+def _task(order: Order, n: int, step: dict[str, Any]) -> tasks.Task:
+    """Die Aufgabe an einem Schritt, so weit «Nehmen» und «Mitmachen» sie brauchen."""
+    return tasks.Task(key=key_of(order, n), object_id=order.object_id, part=f"step:{n}",
+                      competence=tuple(step.get("who") or []) or None, since=order.created_at)
 
 
 def skip(db: Session, actor: UserProfile, order: Order, n: int, reason: Any) -> StepFact:
@@ -391,7 +423,8 @@ def _tasks(db: Session, staff: list[UserProfile]) -> list[tasks.Task]:
     beleg.expect(orders)
     all_of = {o.id: load(db, o) for o in orders}
     who = _object_ids(db, {f.created_by for g in all_of.values() for f in g.facts if f.created_by}
-                      | {d.created_by for g in all_of.values() for d in g.devs if d.created_by})
+                      | {d.created_by for g in all_of.values() for d in g.devs if d.created_by}
+                      | {i for g in all_of.values() for d in g.prog.doers.values() for i in d})
     dates = planning.dates_of(db, ids)
     out: list[tasks.Task] = []
     for order in orders:
@@ -466,10 +499,37 @@ tasks.source(lambda db, staff, now: _tasks(db, staff))
 
 # ─── Die Ansicht ────────────────────────────────────────────────────────────────────────────────────
 
-def _task_out(actor: UserProfile, task: tasks.Task, holders: dict[str, int], names_of: dict[int, str]) -> StepTaskOut:
-    holder = holders.get(task.key)
-    return StepTaskOut(key=task.key, holder=holder, holder_name=names_of.get(holder) if holder else None,
-                       mine=holder == actor.object_id, offered=holder is None and tasks.may(actor, task))
+class Crew:
+    """Wer an diesem Auftrag dran ist – einmal gelesen für alle Schritte (``holders`` = Schlüssel → Personen, die
+    früheste zuerst)."""
+
+    def __init__(self, db: Session, order: Order):
+        self.staff = {p.object_id: p for p in tasks.staff_of(db)}
+        self.holders: dict[str, list[int]] = {}
+        for r in db.query(TaskFocus).filter(
+                TaskFocus.task_key.like(f"step:{order.object_id}:%") | TaskFocus.task_key.like(f"check:{order.object_id}:%")
+                ).order_by(TaskFocus.since, TaskFocus.person_object_id):
+            if r.person_object_id in self.staff:
+                self.holders.setdefault(r.task_key, []).append(r.person_object_id)
+
+    def out(self, db: Session, actor: UserProfile, task: tasks.Task) -> StepTaskOut:
+        has = self.holders.get(task.key, [])
+        offered, join = tasks.stand(db, actor, task, has, self.staff)
+        return StepTaskOut(key=task.key, holders=has,
+                           holder_names=[people.name(self.staff[h]) or "" for h in has if h != actor.object_id],
+                           mine=actor.object_id in has, offered=offered, join=join)
+
+
+def _join_note(actor: UserProfile, crew: Crew, got: Loaded, n: int, step: dict[str, Any], has: list[int]) -> Optional[str]:
+    """Wer mitmacht, prüft nicht – gesagt, bevor man es tut; bliebe niemand mehr zum Prüfen, auch das."""
+    if not any(c.get("by") == "other" for _, c in ds.active_checks(step, dropped(got.devs), n)):
+        return None
+    out = "Wer mitmacht, prüft diesen Schritt nicht."
+    task = tasks.Task(key="", object_id=0, part="", competence=tuple(step.get("who") or []) or None,
+                      since=clock.utcnow(), second=True)
+    if not any(tasks.may(p, task) for nr, p in crew.staff.items() if nr not in has and nr != actor.object_id):
+        out += " Danach kann ihn niemand mehr prüfen."
+    return out
 
 
 def _facts_out(db: Session, actor: UserProfile, steps: list[dict[str, Any]], prog: ds.Progress,
@@ -628,19 +688,20 @@ def _unit_out(actor: UserProfile, got: Loaded, n: int, u: Optional[int], rows: d
 
 def _step_out(db: Session, actor: UserProfile, order: Order, got: Loaded, n: int, step: dict[str, Any],
               rows: dict[int, Piece],
-              lock: Optional[str], holders: dict[str, int], names_of: dict[int, str]) -> OrderStepOut:
+              lock: Optional[str], crew: Crew) -> OrderStepOut:
     skills = tuple(step.get("who") or []) or None
     task = check_task = None
     if not lock and got.prog.at(n):
-        task = _task_out(actor, tasks.Task(key=key_of(order, n), object_id=order.object_id, part=f"step:{n}",
-                                           competence=skills, since=order.created_at), holders, names_of)
+        task = crew.out(db, actor, _task(order, n, step))
+        if task.join:
+            task.join_note = _join_note(actor, crew, got, n, step, task.holders)
     waiting = got.prog.checking(n)
     if not lock and waiting:
         everywhere = set.intersection(*[got.prog.doers.get((u, n), set()) for u in waiting])
         mine = (actor.object_id,) if actor.id in everywhere else ()
-        check_task = _task_out(actor, tasks.Task(key=check_key_of(order, n), object_id=order.object_id,
+        check_task = crew.out(db, actor, tasks.Task(key=check_key_of(order, n), object_id=order.object_id,
                                                  part=f"step:{n}", competence=skills, since=order.created_at,
-                                                 second=True, not_for=mine), holders, names_of)
+                                                 second=True, not_for=mine))
     from . import uses
     return OrderStepOut(
         n=n, what=str(step.get("what") or ""), text=step.get("text"), who=list(step.get("who") or []),
@@ -662,11 +723,8 @@ def view(db: Session, actor: UserProfile, order: Order) -> StepsOut:
     rows = piece_rows(db, unit_ids + [f.piece_id for f in got.facts if f.piece_id]
                       + [d.piece_id for d in got.devs if d.piece_id])
     lock = offers.order_lock(db, order)
-    holders = {r.task_key: r.person_object_id for r in db.query(TaskFocus).filter(
-        TaskFocus.task_key.like(f"step:{order.object_id}:%") | TaskFocus.task_key.like(f"check:{order.object_id}:%"))}
-    names_of = {p.object_id: people.name(p) or "" for p in
-                db.query(UserProfile).filter(UserProfile.object_id.in_(set(holders.values())))} if holders else {}
-    out_steps = [_step_out(db, actor, order, got, n, step, rows, lock, holders, names_of)
+    crew = Crew(db, order)
+    out_steps = [_step_out(db, actor, order, got, n, step, rows, lock, crew)
                  for n, step in enumerate(got.steps, start=1)]
     done_n, total = got.prog.count()
     trace = traces(db, {i: rows[i] for i in unit_ids})

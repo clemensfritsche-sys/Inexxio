@@ -212,7 +212,7 @@ function CheckEditor({ c, base, may, msg, onChange, onRemove }: {
       <Row label="Wer prüft?" missing={!c.by}>
         {BY_ORDER.map((b) => <Pick key={b} on={c.by === b} label={CHECK_WORDS.by[b]} may={may}
           onClick={() => set({ by: b, photo_ok: b === 'other' && c.photo_ok })}
-          tip={b === 'other' ? 'Eine zweite Person mit einer Fähigkeit des Schritts – nie wer es gemacht hat.' : undefined} />)}
+          tip={b === 'other' ? 'Eine zweite Person mit einer Fähigkeit des Schritts – nie wer es gemacht oder mitgemacht hat.' : undefined} />)}
       </Row>
       {hasSoll(c) && (
         <Row label="Wenn nicht gut" missing={!c.if_bad}>

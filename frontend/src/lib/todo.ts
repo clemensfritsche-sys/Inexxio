@@ -35,10 +35,10 @@ export function sectionItems(todo: Todo | null | undefined, ...sections: string[
 }
 
 /** Der Hover: «Zu tun» mit dem Grund für den Platz («Fertig bis morgen») – oder, wenn niemand im Personal es kann (Recht und Kompetenz), das. Der
- *  Admin sieht dazu, wer sie genommen hat (`holder_name` kommt nur zu ihm). */
+ *  Admin sieht dazu, wer sie genommen hat (`holder_names` kommt nur zu ihm). */
 export function todoTip(items: TodoItem[]): string {
   if (items.length && items.every((i) => i.orphan && !i.mine)) return 'Niemand im Personal kann das';
-  const who = [...new Set(items.map((i) => i.holder_name).filter(Boolean))];
+  const who = [...new Set(items.flatMap((i) => i.holder_names))];
   // Die erste ist die dringendste (`domain/task_order` am Server) – ihr Satz sagt, warum sie dort steht.
   return joined(['Zu tun', who.length ? `genommen von ${who.join(', ')}` : items[0]?.why]);
 }

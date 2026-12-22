@@ -345,7 +345,8 @@ function LetGoTask() {
   );
 }
 
-/** «Nehmen» – wer nimmt, hat sie; eine neue ersetzt meine bisherige (`tasks.take`). Nur am Datensatz. */
+/** «Nehmen» – wer nimmt, hat sie; eine neue ersetzt meine bisherige (`tasks.take`). Am Schritt eines Auftrags, den schon
+ *  jemand hat, heisst dasselbe «Mitmachen». Nur am Datensatz. */
 export function TakeTask({ taskKey, label = 'Nehmen' }: { taskKey: string; label?: string }) {
   const { busy, run } = useAction();
   return (

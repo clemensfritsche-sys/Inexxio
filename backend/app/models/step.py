@@ -56,6 +56,7 @@ class TaskTake(Base, TimestampMixin):
     __table_args__ = (
         Index("ix_task_takes_person", "person_object_id", "at"),
         Index("ix_task_takes_object", "object_id"),
+        CheckConstraint("until IS NULL OR until > at", name="ck_task_takes_until"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
@@ -65,6 +66,9 @@ class TaskTake(Base, TimestampMixin):
     #: Der Datensatz der Aufgabe (der Auftrag) – daran hängen die Stunden.
     object_id: Mapped[Optional[int]] = mapped_column(BigInteger)
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    #: Gesetzt: eine **zugeordnete Spanne** (Zeitkarte, ``task_time.assign``) – die eigene Zeit von ``at`` bis ``until``
+    #: gehört zu ``object_id`` (leer: ohne Auftrag), was auch «Nehmen» sagte; die jüngere Zuordnung gilt.
+    until: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
 
 
 class CheckAnswer(Base, TimestampMixin):

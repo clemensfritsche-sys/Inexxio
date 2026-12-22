@@ -29,10 +29,10 @@ class TaskMark(BaseModel):
     offered: bool = False
     #: Niemand im Personal kann sie (Recht und Kompetenz) – das «!» für alle.
     orphan: bool = False
-    #: Wer sie hat (Objektnummer) – nur für den Admin.
-    holder: Optional[int] = None
-    #: Sein Name – nur für den Admin.
-    holder_name: Optional[str] = None
+    #: Wer sie hat (Objektnummern; an einem Schritt auch mehrere) – nur für den Admin.
+    holders: list[int] = []
+    #: Ihre Namen – nur für den Admin.
+    holder_names: list[str] = []
 
 
 class TasksOut(BaseModel):

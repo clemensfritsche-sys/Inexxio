@@ -243,11 +243,16 @@ class UnitOut(BaseModel):
 class StepTaskOut(BaseModel):
     """Die Aufgabe an einem Schritt – wer dran ist."""
     key: str
-    holder: Optional[int] = None
-    holder_name: Optional[str] = None
+    #: Wer daran ist, wer zuerst kam zuerst (am Schritt auch mehrere); die Namen der anderen, ohne mich.
+    holders: list[int] = []
+    holder_names: list[str] = []
     mine: bool = False
     #: Frei, und ich darf und kann sie – «Nehmen».
     offered: bool = False
+    #: Jemand trägt den Schritt, und ich darf dazu – «Mitmachen» (auch ohne die Fähigkeit).
+    join: bool = False
+    #: Was Mitmachen nach sich zieht – wer mitmacht, prüft diesen Schritt nicht als zweite Person.
+    join_note: Optional[str] = None
 
 
 class SourceOut(BaseModel):

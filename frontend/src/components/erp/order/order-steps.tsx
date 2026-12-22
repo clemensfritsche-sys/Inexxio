@@ -5,16 +5,17 @@ import { useQuery } from '@tanstack/react-query';
 import { Ban, Check, ChevronDown, PenLine, ScanLine, ShieldCheck, Undo2, X } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
+import { feedKey } from '@/lib/feed';
 import { useAction } from '@/lib/use-action';
 import { STEP_WORDS, TEMPLATE_WORDS, lookup } from '@/lib/vocab';
 import { joined } from '@/lib/words';
 import { formatWhen } from '@/lib/when';
 import { formatObjectId } from '@/lib/utils';
-import { checkSentences, doLabel, initialUses, leadStep, materialUnscanned, openUnits, progressText, stepActive, stepState, unitLabel, usesOut, type UseDraft } from '@/lib/step-work';
+import { checkSentences, crewText, doLabel, initialUses, leadStep, materialUnscanned, openUnits, progressText, stepActive, stepState, unitLabel, usesOut, type UseDraft } from '@/lib/step-work';
 import { TONE, type StatusCfg } from '@/lib/status-tone';
 import { jumpToPart } from '@/lib/jump';
 import { useTodoAt } from '@/lib/todo';
-import { Card, TodoAt, TodoChip, useFold } from '@/components/erp/detail-frame';
+import { Card, TakeTask, TodoAt, TodoChip, useFold } from '@/components/erp/detail-frame';
 import { StatusBadge } from '@/components/erp/fields';
 import { Segmented } from '@/components/erp/controls';
 import { ErrorText, Quiet } from '@/components/erp/hints';
@@ -133,11 +134,9 @@ function StepBlock({ order, step, data, lead, date, onDone }: {
       <div id={body} hidden={!shown}>
        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingBottom: 12 }}>
         {step.text && <p style={{ margin: 0, fontSize: 13, color: 'var(--fg-2)', whiteSpace: 'pre-wrap' }}>{step.text}</p>}
-        {step.task && (
-          <Quiet>{step.task.mine ? 'Du hast diesen Schritt.' : step.task.holder_name ? `${step.task.holder_name} hat ihn.` : 'Noch niemand hat ihn genommen.'}</Quiet>
-        )}
-        {(step.check_task?.mine || step.check_task?.holder_name) && (
-          <Quiet>{step.check_task.mine ? 'Du prüfst diesen Schritt.' : `${step.check_task.holder_name} prüft ihn.`}</Quiet>
+        {step.task && <Crew task={step.task} order={order} />}
+        {!!step.check_task?.holders.length && (
+          <Quiet>{step.check_task.mine ? 'Du prüfst diesen Schritt.' : `${step.check_task.holder_names[0]} prüft ihn.`}</Quiet>
         )}
         <StepTermin order={order} n={step.n} date={date} open={step.units.some((u) => !CLOSED.includes(u.state))} />
         <UsePlans step={step} />
@@ -167,6 +166,27 @@ function StepBlock({ order, step, data, lead, date, onDone }: {
        </div>
       </div>
     </div>
+  );
+}
+
+/** ►► **Wer daran ist** – und «Mitmachen», wenn ihn schon jemand hat (der Lehrling auch ohne die Fähigkeit). ◄◄ Läuft
+ *  meine Zeit auf einem anderen Auftrag, steht es da, mit dem Wechsel hierher: sonst zählt die Arbeit dort. */
+function Crew({ task, order }: { task: NonNullable<OrderStep['task']>; order: number }) {
+  const mine = useQuery({ queryKey: feedKey('todo'), queryFn: () => api.tasks(), select: (t) => t.mine ?? null,
+    meta: { what: 'Aufgaben' } }).data;
+  const word = task.offered ? 'Nehmen' : task.join ? 'Mitmachen' : null;
+  const away = mine && mine.object_id !== order && !task.mine ? mine : null;
+  return (
+    <>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px 12px', flexWrap: 'wrap' }}>
+        <Quiet>{crewText(task)}</Quiet>
+        {task.join && <TakeTask taskKey={task.key} label="Mitmachen" />}
+      </div>
+      {task.join && task.join_note && <Quiet>{task.join_note}</Quiet>}
+      {away && <Quiet>
+        Deine Zeit läuft auf {formatObjectId(away.object_id)} {away.name ?? ''}{word ? ` – mit «${word}» läuft sie hier.` : '.'}
+      </Quiet>}
+    </>
   );
 }
 

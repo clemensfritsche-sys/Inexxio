@@ -756,6 +756,12 @@ class ApiClient {
       { path: { object_id: person }, query: { month: month || undefined }, body: { direction, key } });
   }
 
+  /** Zeit einem Auftrag zuordnen (`task_time.assign`) – nur die eigene, gestempelte, 7 Tage. */
+  assignWork(person: number, body: In<'post', '/api/v1/erp/time/{object_id}/work'>, month?: string) {
+    return this.call('post', '/api/v1/erp/time/{object_id}/work',
+      { path: { object_id: person }, query: { month: month || undefined }, body });
+  }
+
   timeEntry(person: number, body: In<'post', '/api/v1/erp/time/{object_id}/entries'>, month?: string) {
     return this.call('post', '/api/v1/erp/time/{object_id}/entries',
       { path: { object_id: person }, query: { month: month || undefined }, body });

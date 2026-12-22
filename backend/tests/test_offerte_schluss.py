@@ -378,8 +378,7 @@ def test_t2_with_deposit_waits_for_the_paid_deposit(db, staff):
     assert "11.33" in offers.order_lock(db, order)
     _pay(db, staff, v, "11.33")
     assert offers.order_lock(db, order) is None
-    # Nichts zu verrechnen: weder Knopf noch Aufgabe – derselbe Satz wie der Zustand (``money.gratis``).
-    assert beleg.view(db, order.object_id, staff)["next"] is None
+    assert beleg.view(db, order.object_id, staff)["next"] == "invoice"
 
 
 def test_t2_free_work_never_waits_for_a_deposit(db, staff):
@@ -391,7 +390,8 @@ def test_t2_free_work_never_waits_for_a_deposit(db, staff):
     offers.release(db, staff, order.object_id, None)
     _accept(db, staff, order)
     assert offers.order_lock(db, order) is None
-    assert beleg.view(db, order.object_id, staff)["next"] == "invoice"
+    # Nichts zu verrechnen: weder Knopf noch Aufgabe – derselbe Satz wie der Zustand (``money.gratis``).
+    assert beleg.view(db, order.object_id, staff)["next"] is None
     paid = _order(db, staff, line(quantity="1", price="0", zero_reason="garantie"), line(price="10.00"),
                   before="deposit", percent=30)
     offers.release(db, staff, paid.object_id, None)
