@@ -165,6 +165,10 @@ export type PersonPayView = components['schemas']['PersonPayView'];
 export type PayExpense = components['schemas']['ExpenseOut'];
 export type PayExpenseIn = components['schemas']['ExpenseConfirmIn'];
 // Die MWST-Abrechnung (Buchhaltung 1a).
+export type Ledger = components['schemas']['LedgerOut'];
+export type LedgerPart = components['schemas']['LedgerPartOut'];
+export type LedgerGroup = components['schemas']['LedgerGroupOut'];
+export type LedgerMove = components['schemas']['LedgerMoveOut'];
 export type VatReturn = components['schemas']['VatReturnOut'];
 export type VatLine = components['schemas']['VatLineOut'];
 export type PayRegistration = components['schemas']['RegistrationOut'];

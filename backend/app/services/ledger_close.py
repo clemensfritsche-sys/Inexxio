@@ -121,10 +121,10 @@ def _html(company: CompanySettings, who: UserProfile, name: str) -> str:
         rows = []
         for nr, a in ac.ACCOUNTS.items():
             if a.group == key:
-                more = ". ".join(x for x in (a.hint, f"Von selbst: {plan.used_for(nr)}" if plan.used_for(nr) else "") if x)
+                more = ". ".join(x for x in (a.hint, f"Daher: {plan.used_for(nr)}" if plan.used_for(nr) else "") if x)
                 rows.append(("li", f"{nr} {a.name}" + (f" ({more})" if more else "")))
         groups.append(legal.Section(title=f"{g.word} – {g.law}", blocks=rows))
-    story = [("li", f"{text}: " + a4.joined([f"{'Soll' if chf > 0 else 'Haben'} {a} {_money(abs(chf))}" for a, chf in moves]))
+    story = [("li", f"{text}: " + ", ".join(f"{'Soll' if chf > 0 else 'Haben'} {a} {_money(abs(chf))}" for a, chf in sorted(moves, key=lambda m: m[1] < 0)))
              for text, moves in plan.example()]
     ends = [("li", f"{a} {ac.ACCOUNTS[a].name}: {'Soll' if chf > 0 else 'Haben'} {_money(abs(chf))}")
             for a, chf in plan.totals(plan.example()).items()]

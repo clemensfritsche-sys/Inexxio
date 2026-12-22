@@ -192,8 +192,9 @@ def test_the_plan_is_read_by_someone_from_outside(db, staff, firm, monkeypatch):
 def test_the_paper_shows_questions_accounts_and_example(db, staff, firm):
     from app.services import documents
     raw = documents.raw_of(db, ledger_close.make_plan(db, staff, firm.object_id, outside(db).object_id)).decode()
-    for words in ("Offene Fragen", "Goodwill: linear", "501 Material, Waren, Fracht", "Rechnung A bezahlt", "·"):
-        assert (words in raw) is (words != "·"), words
+    for words in ("Offene Fragen", "Goodwill: linear", "501 Material, Waren, Fracht", "Rechnung A bezahlt"):
+        assert words in raw, words
+    assert "·" not in raw and "&lt;" not in raw
 
 
 def test_e_nothing_is_written_before_the_plan_is_read(db, staff, november):

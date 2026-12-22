@@ -4528,6 +4528,146 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/companies/{object_id}/ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Ledger
+         * @description Bilanz und Gewinn am Ende eines Monats: verdient, auf der Bank, eigenes Geld, jede Zeile mit ihren Konten.
+         */
+        get: operations["read_ledger_api_v1_erp_companies__object_id__ledger_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/ledger/accounts/{account}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Ledger Account
+         * @description Ein Konto in einem Monat: Anfangsstand, jede Buchung mit ihrem Datensatz, Endstand.
+         */
+        get: operations["read_ledger_account_api_v1_erp_companies__object_id__ledger_accounts__account__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/ledger/moves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rebook Ledger
+         * @description Umbuchen: ein Betrag von einem Konto auf ein anderes, mit Grund – z. B. eine falsche Kostenart oder das Inventar.
+         */
+        post: operations["rebook_ledger_api_v1_erp_companies__object_id__ledger_moves_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/ledger/moves/{move_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo Ledger Move
+         * @description Eine Umbuchung zurücknehmen – mit Grund; sie wird gegengebucht.
+         */
+        post: operations["undo_ledger_move_api_v1_erp_companies__object_id__ledger_moves__move_id__undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/ledger/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Ledger Plan
+         * @description Den Kontenplan als Papier erstellen, damit ihn eine Person von aussen gegenliest und unterschreibt.
+         */
+        post: operations["make_ledger_plan_api_v1_erp_companies__object_id__ledger_plan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/ledger/post": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Ledger
+         * @description Abgeschlossene Monate festschreiben, die es noch nicht sind – danach ändern sie sich nie mehr.
+         */
+        post: operations["post_ledger_api_v1_erp_companies__object_id__ledger_post_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/ledger/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Ledger
+         * @description Ein Jahr als ZIP für den Treuhänder: Buchungen, Salden, Kontenplan, Prüfsummen.
+         */
+        get: operations["export_ledger_api_v1_erp_companies__object_id__ledger_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/orders/{object_id}/loop": {
         parameters: {
             query?: never;
@@ -7458,7 +7598,7 @@ export interface components {
             name: string;
             /**
              * Source
-             * @description Woher die Datei kommt: 'file' (Datei), 'scan' (Scan), 'compose' (Verfasst), 'mail' (Mail), 'form' (Kontaktformular), 'pay' (Lohn), 'vat' (MWST), 'invoice' (Rechnung), 'payment' (Zahlung), 'bank' (Bankdatei), 'offer' (Offerte), 'onshape' (Onshape), 'piece' (Stück), 'order' (Auftrag).
+             * @description Woher die Datei kommt: 'file' (Datei), 'scan' (Scan), 'compose' (Verfasst), 'mail' (Mail), 'form' (Kontaktformular), 'pay' (Lohn), 'books' (Buchhaltung), 'vat' (MWST), 'invoice' (Rechnung), 'payment' (Zahlung), 'bank' (Bankdatei), 'offer' (Offerte), 'onshape' (Onshape), 'piece' (Stück), 'order' (Auftrag).
              * @default file
              */
             source: string;
@@ -8530,13 +8670,6 @@ export interface components {
             /** Vouchers */
             vouchers: components["schemas"]["ExpenseVoucherOut"][];
         };
-        /** CostLine */
-        CostLine: {
-            /** Word */
-            word: string;
-            /** Amount */
-            amount: string;
-        };
         /**
          * CostOut
          * @description Was ein Auftrag kostet – mit allen, die zu ihm gehören; alles in Franken, netto. Nur der Admin.
@@ -9586,7 +9719,7 @@ export interface components {
         ExplainIn: {
             /**
              * Word
-             * @description Was es ist. Schon im Journal bzw. mit Rechnung: 'payment' (Zahlung, schon erfasst), 'payroll' (Lohnlauf), 'invoice' (Rechnung bezahlt), 'payout' (Kartenauszahlung), 'transfer' (Anderes Bankkonto). Ohne Rechnung: 'fee' (Bankgebühr, Zins), 'social' (AHV, Unfall, Pensionskasse, Familienkasse), 'vat' (MWST bezahlt oder erhalten), 'withholding' (Quellensteuer), 'tax' (Steuern an Kanton oder Bund), 'cash' (Bargeld (Kasse)), 'credit_card' (Kreditkarte bezahlt), 'private_back' (Privat Bezahltes zurückbezahlt), 'private_draw' (Privat bezogen), 'capital' (Stammkapital), 'contribution' (Zuschuss), 'owner_loan' (Darlehen von Beteiligten), 'loan' (Darlehen von Bank oder Dritten), 'takeover' (Kaufpreis des Betriebs), 'benefit' (Taggeld erhalten), 'deposit' (Kaution), 'interest' (Zins erhalten).
+             * @description Was es ist. Schon im Journal bzw. mit Rechnung: 'payment' (Zahlung, schon erfasst), 'payroll' (Lohnlauf), 'invoice' (Rechnung bezahlt), 'payout' (Kartenauszahlung), 'transfer' (Anderes Bankkonto). Ohne Rechnung: 'fee' (Bankgebühr, Zins), 'social' (AHV, Unfall, Pensionskasse, Familienkasse), 'vat' (MWST bezahlt oder erhalten), 'withholding' (Quellensteuer), 'tax' (Steuern an Kanton oder Bund), 'cash' (Bargeld (Kasse)), 'credit_card' (Kreditkarte bezahlt), 'private_back' (Privat Bezahltes zurückbezahlt), 'private_draw' (Privat bezogen), 'capital' (Stammkapital), 'contribution' (Zuschuss), 'owner_loan' (Darlehen von Beteiligten), 'loan' (Darlehen von Bank oder Dritten), 'takeover' (Kaufpreis des Betriebs), 'taken_claim' (Übernommenes Guthaben erhalten), 'taken_debt' (Übernommene Schuld bezahlt), 'accident' (Unfalltaggeld erhalten), 'benefit' (Taggeld erhalten (EO, Krankheit)), 'deposit' (Kaution), 'interest' (Zins erhalten).
              */
             word: string;
             /**
@@ -9616,7 +9749,7 @@ export interface components {
             amount?: string | null;
             /**
              * Note
-             * @description Ein Satz dazu: wer, und wofür. Pflicht bei «Privat Bezahltes zurückbezahlt», «Privat bezogen», «Zuschuss», «Darlehen von Beteiligten», «Darlehen von Bank oder Dritten», «Kaution».
+             * @description Ein Satz dazu: wer, und wofür. Pflicht bei «Privat Bezahltes zurückbezahlt», «Privat bezogen», «Zuschuss», «Darlehen von Beteiligten», «Darlehen von Bank oder Dritten», «Übernommenes Guthaben erhalten», «Übernommene Schuld bezahlt», «Kaution».
              */
             note?: string | null;
             /**
@@ -10744,6 +10877,289 @@ export interface components {
              * @default 0
              */
             latest: number;
+        };
+        /**
+         * LedgerAccountOut
+         * @description Eine Zeile: ein Konto mit seinem Stand.
+         */
+        LedgerAccountOut: {
+            /** Account */
+            account: number;
+            /** Name */
+            name: string;
+            /** Hint */
+            hint?: string | null;
+            /** Amount */
+            amount: string;
+        };
+        /**
+         * LedgerChoiceOut
+         * @description Ein Konto, das eine Umbuchung nehmen darf.
+         */
+        LedgerChoiceOut: {
+            /** Account */
+            account: number;
+            /** Name */
+            name: string;
+        };
+        /**
+         * LedgerGroupOut
+         * @description Eine Gruppe von Konten, wie sie im Abschluss zusammenstehen.
+         */
+        LedgerGroupOut: {
+            /** Key */
+            key: string;
+            /** Word */
+            word: string;
+            /**
+             * Law
+             * @description So heisst die Zeile im Gesetz (OR 959a, 959b).
+             */
+            law: string;
+            /** Amount */
+            amount: string;
+            /** Lines */
+            lines: components["schemas"]["LedgerAccountOut"][];
+        };
+        /**
+         * LedgerMoveIn
+         * @description Umbuchen: ein Betrag von einem Konto auf ein anderes.
+         */
+        LedgerMoveIn: {
+            /**
+             * Day
+             * Format: date
+             * @description Der Tag, für den es gilt – nicht in der Zukunft; ist der Monat zu, zählt es im nächsten offenen.
+             */
+            day: string;
+            /**
+             * Debit
+             * @description Auf dieses Konto (Soll). Möglich: 103 = Kasse, 112 = Beteiligte schulden uns, 125 = Übrige Guthaben, 131 = Lager, 132 = Angefangene Arbeiten, 141 = Im Voraus bezahlt, 151 = Kautionen und Ausgeliehenes, 161 = Maschinen, Fahrzeuge, Einrichtung, 171 = Goodwill, 211 = Darlehen, fällig innert 12 Monaten, 216 = Kreditkarte, 223 = Sozialversicherungen, 224 = Quellensteuer, 226 = Privat Bezahltes, noch zurückzuzahlen, 227 = Gewinn- und Kapitalsteuer geschuldet, 229 = Übernommene Schulden, 231 = Noch nicht bezahlt, gehört ins alte Jahr, 241 = Darlehen von Bank und Dritten, 242 = Restkaufpreis des Betriebs, 243 = Darlehen von Beteiligten, 251 = Rückstellung Garantie, 301 = Stammkapital, 302 = Kapitalreserve, 303 = Gewinnreserve, 305 = Gewinn oder Verlust aus Vorjahren, 401 = Verkauf und Arbeit, 403 = Übrige Erträge, 408 = Skonto, Kulanz, Rappen, 409 = Verlorene Forderungen, 411 = Veränderung angefangene Arbeiten, 501 = Material, Waren, Fracht, 502 = Arbeiten von Dritten, 601 = Löhne, 602 = Sozialversicherungen der Firma, 603 = Spesen, Kurse, übriges Personal, 609 = Taggelder von Versicherungen, 701 = Räume und Energie, 702 = Unterhalt und Leasing von Maschinen, 703 = Fahrzeuge, 704 = Versicherungen und Gebühren, 705 = Büro und Informatik, 706 = Treuhand und Beratung, 707 = Werbung, 709 = Übriges, 801 = Abschreibungen, 821 = Zinsen, Bank- und Kartengebühren, 822 = Kursdifferenzen, 823 = Zinsertrag, 831 = Betriebsfremd, 841 = Einmalig oder aus Vorjahren, 901 = Gewinn- und Kapitalsteuer.
+             */
+            debit: number;
+            /**
+             * Credit
+             * @description Von diesem Konto (Haben). Dieselben Konten wie bei «debit».
+             */
+            credit: number;
+            /**
+             * Amount
+             * @description Der Betrag in CHF, über 0, z. B. 120.50.
+             */
+            amount: string;
+            /**
+             * Reason
+             * @description Warum, höchstens 200 Zeichen.
+             */
+            reason: string;
+        };
+        /**
+         * LedgerMoveOut
+         * @description Eine Umbuchung, die gilt.
+         */
+        LedgerMoveOut: {
+            /** Id */
+            id: number;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Journal No */
+            journal_no: number;
+            /**
+             * Origin
+             * @description Von diesem Konto.
+             */
+            origin: string;
+            /**
+             * To
+             * @description Auf dieses Konto.
+             */
+            to: string;
+            /** Amount */
+            amount: string;
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * LedgerOut
+         * @description ►► Der Stand am Ende eines Monats, in Franken – abgeleitet; was abgeschlossen und festgeschrieben ist, steht dabei. ◄◄
+         */
+        LedgerOut: {
+            /**
+             * Month
+             * @description JJJJ-MM.
+             */
+            month: string;
+            /**
+             * Months
+             * @description Die Monate zur Wahl, der neuste zuerst.
+             */
+            months: string[];
+            /**
+             * Profit
+             * @description Verdient seit dem 1. Januar; mit Minus ein Verlust.
+             */
+            profit: string;
+            /**
+             * Bank
+             * @description Auf den Bankkonten laut Auszug.
+             */
+            bank: string;
+            /**
+             * Own
+             * @description Eigenes Geld: was bliebe, wenn alles verkauft und jede Schuld bezahlt wäre.
+             */
+            own: string;
+            /**
+             * Before
+             * @description Gewinn oder Verlust aus Vorjahren.
+             */
+            before: string;
+            /** Parts */
+            parts: components["schemas"]["LedgerPartOut"][];
+            /**
+             * Warning
+             * @description Kapitalverlust oder Überschuldung.
+             */
+            warning?: string | null;
+            /**
+             * Left Out
+             * @description Was in den Zahlen noch fehlt.
+             */
+            left_out: string[];
+            /**
+             * Unclear
+             * @description So viele Bankzeilen bis dahin haben noch keine Erklärung.
+             */
+            unclear: number;
+            /**
+             * Differences
+             * @description Kontrollen, die nicht aufgehen – je ein Satz.
+             */
+            differences: string[];
+            /** Moves */
+            moves: components["schemas"]["LedgerMoveOut"][];
+            /** Accounts */
+            accounts: components["schemas"]["LedgerChoiceOut"][];
+            /**
+             * Closed
+             * @description Abgeschlossen bis.
+             */
+            closed?: string | null;
+            /**
+             * Written
+             * @description Festgeschrieben bis.
+             */
+            written?: string | null;
+            /**
+             * Due
+             * @description So viele abgeschlossene Monate sind noch nicht festgeschrieben.
+             */
+            due: number;
+            /**
+             * Halt
+             * @description Was das Festschreiben anhält; leer = nichts.
+             */
+            halt?: string | null;
+            plan: components["schemas"]["LedgerPlanOut"];
+        };
+        /**
+         * LedgerPartOut
+         * @description Ein Teil: Gewinn oder Verlust, was wir haben, was wir schulden, eigenes Geld.
+         */
+        LedgerPartOut: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "profit" | "assets" | "debts" | "equity";
+            /** Amount */
+            amount: string;
+            /** Groups */
+            groups: components["schemas"]["LedgerGroupOut"][];
+        };
+        /**
+         * LedgerPlanIn
+         * @description Das Papier zum Gegenlesen erstellen.
+         */
+        LedgerPlanIn: {
+            /**
+             * Person
+             * @description Objektnummer der Person von aussen (mit E-Mail), die den Kontenplan gegenliest.
+             */
+            person: number;
+        };
+        /**
+         * LedgerPlanOut
+         * @description Der Kontenplan auf Papier – gegengelesen von einer Person von aussen.
+         */
+        LedgerPlanOut: {
+            /**
+             * State
+             * @description none = noch keiner erstellt, waiting = wartet auf die Unterschrift, changed = der Plan ist seither anders.
+             * @enum {string}
+             */
+            state: "none" | "waiting" | "declined" | "changed" | "signed";
+            /** Person */
+            person?: string | null;
+            /**
+             * Document
+             * @description Objektnummer des Papiers.
+             */
+            document?: number | null;
+        };
+        /**
+         * LedgerReasonIn
+         * @description Eine Umbuchung zurücknehmen.
+         */
+        LedgerReasonIn: {
+            /**
+             * Reason
+             * @description Warum, höchstens 200 Zeichen.
+             */
+            reason: string;
+        };
+        /**
+         * LedgerRowOut
+         * @description Eine Buchung auf einem Konto.
+         */
+        LedgerRowOut: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Text */
+            text: string;
+            /** Journal No */
+            journal_no?: number | null;
+            /**
+             * Object Id
+             * @description Der Datensatz dahinter.
+             */
+            object_id?: number | null;
+            /** Amount */
+            amount: string;
+        };
+        /**
+         * LedgerSheetOut
+         * @description Ein Konto in einem Monat.
+         */
+        LedgerSheetOut: {
+            /** Account */
+            account: number;
+            /** Name */
+            name: string;
+            /** Month */
+            month: string;
+            /** Opening */
+            opening: string;
+            /** Rows */
+            rows: components["schemas"]["LedgerRowOut"][];
+            /** Closing */
+            closing: string;
         };
         /**
          * LeftOut
@@ -15128,47 +15544,11 @@ export interface components {
         };
         /**
          * ResultOut
-         * @description Das Jahr der Firma in Franken, netto – ohne Veränderung des Lagers, Zinsen und Steuern. Nur der Admin.
+         * @description Die gestempelten Stunden der Firma in einem Jahr und der Arbeitssatz. Nur der Admin.
          */
         ResultOut: {
             /** Year */
             year: number;
-            /** Revenue */
-            revenue: string;
-            /**
-             * Purchases
-             * @description Einkauf für Aufträge.
-             */
-            purchases: string;
-            /**
-             * Wages
-             * @description Lohn mit den Beiträgen der Firma und Spesen.
-             */
-            wages: string;
-            /**
-             * Wage Months
-             * @description Wie viele Monate abgerechnet sind.
-             */
-            wage_months: number;
-            /**
-             * Kinds
-             * @description Je Kostenart, ohne Anschaffungen.
-             */
-            kinds: components["schemas"]["CostLine"][];
-            /** Depreciation */
-            depreciation: string;
-            /**
-             * Retired
-             * @description Buchwert abgegangener Anlagen (der Erlös steht im Umsatz).
-             */
-            retired: string;
-            /**
-             * Bought Assets
-             * @description Anschaffungen – zählen nur über die Abschreibung.
-             */
-            bought_assets: string;
-            /** Result */
-            result: string;
             /**
              * Minutes Orders
              * @description Gestempelte Minuten an Aufträgen.
@@ -17106,6 +17486,11 @@ export interface components {
              * @description Objektnummer des Dokuments, das den Betrag zeigt.
              */
             document: number;
+            /**
+             * Cost Kind
+             * @description Wofür die Vorsteuer ist: material = Material und Waren, subcontract = Fremdarbeiten, rent = Miete und Nebenkosten, repair = Unterhalt und Reparaturen, leasing = Leasing, vehicle = Fahrzeuge, insurance = Versicherungen und Gebühren, energy = Energie und Entsorgung, office = Büro und Kommunikation, it = Informatik und Software, advice = Treuhand und Beratung, marketing = Werbung, staff_other = Weiterbildung und Personal, asset = Anschaffung (Anlage), other = Übriges.
+             */
+            cost_kind: string;
         };
         /**
          * VatItemOut
@@ -25599,6 +25984,244 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["BankOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_ledger_api_v1_erp_companies__object_id__ledger_get: {
+        parameters: {
+            query?: {
+                /** @description Der Monat, JJJJ-MM; leer = jetzt. */
+                month?: string | null;
+            };
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_ledger_account_api_v1_erp_companies__object_id__ledger_accounts__account__get: {
+        parameters: {
+            query?: {
+                /** @description Der Monat, JJJJ-MM; leer = jetzt. */
+                month?: string | null;
+            };
+            header?: never;
+            path: {
+                object_id: number;
+                account: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerSheetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rebook_ledger_api_v1_erp_companies__object_id__ledger_moves_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerMoveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_ledger_move_api_v1_erp_companies__object_id__ledger_moves__move_id__undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                move_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerReasonIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_ledger_plan_api_v1_erp_companies__object_id__ledger_plan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerPlanIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_ledger_api_v1_erp_companies__object_id__ledger_post_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_ledger_api_v1_erp_companies__object_id__ledger_export_get: {
+        parameters: {
+            query: {
+                /** @description Das Jahr. */
+                year: number;
+            };
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

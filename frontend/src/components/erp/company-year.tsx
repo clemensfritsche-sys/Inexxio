@@ -17,43 +17,34 @@ import { DayField } from '@/components/form/field';
 import { hm } from '@/components/erp/time/time-ui';
 
 /**
- * ►►► **Das Jahr der Gesellschaft** (E14, R72) – nur für den Admin: was hereinkam, was es kostete, was bleibt; dazu wie
- * viele gestempelte Stunden an Aufträgen waren. Und das Verzeichnis der Anlagen an einem Stichtag. ◄◄◄
+ * ►►► **Die Stunden der Gesellschaft** (E14, R72) – nur für den Admin: wie viele gestempelte Stunden eines Jahres an Aufträgen
+ * waren, und der Arbeitssatz. Und das Verzeichnis der Anlagen an einem Stichtag. ◄◄◄ Was sie verdient, sagt nur die Buchhaltung
+ * (`company-ledger`).
  */
 export function CompanyYear({ company }: { company: number }) {
-  return <><Result company={company} /><Register company={company} /></>;
+  return <><Hours company={company} /><Register company={company} /></>;
 }
 
-function Result({ company }: { company: number }) {
+function Hours({ company }: { company: number }) {
   const now = Number(today().slice(0, 4));
   const [year, setYear] = useState(now);
   const q = useQuery({
     queryKey: qk.companyResult(company, year), queryFn: ({ signal }) => api.companyResult(company, year, { signal }),
-    meta: { what: 'Jahr' },
+    meta: { what: 'Stunden' },
   });
   const r = q.data;
   const all = r ? r.minutes_orders + r.minutes_other : 0;
   return (
-    <Card title="Jahr" jump info="Nur für den Admin. In Franken, netto. Ohne Veränderung des Lagers, Zinsen und Steuern – eine Übersicht, keine Jahresrechnung.">
+    <Card title="Stunden im Jahr" info="Nur für den Admin. Die gestempelte Zeit aller, und was eine Stunde die Firma kostet.">
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 480 }}>
         <Segmented value={String(year)} onChange={(v) => setYear(Number(v))}
           options={[now - 2, now - 1, now].map((y) => ({ value: String(y), label: String(y) }))} />
-        {!r ? <Skeleton lines={6} /> : <>
-          <div>
-            <SumLine label="Umsatz" value={r.revenue} />
-            <SumLine label="Einkauf für Aufträge" value={r.purchases} minus />
-            <SumLine label={r.wage_months === 0 ? 'Lohn: noch keine Abrechnung' : r.wage_months === 12 ? 'Lohn mit Beiträgen und Spesen' : `Lohn mit Beiträgen und Spesen (${r.wage_months} von 12 Monaten)`} value={r.wage_months === 0 ? null : r.wages} minus />
-            {r.kinds.map((k) => <SumLine key={k.word} label={k.word} value={k.amount} minus />)}
-            <SumLine label="Abschreibung" value={r.depreciation} minus />
-            {Number(r.retired) !== 0 && <SumLine label="Buchwert abgegangener Anlagen" value={r.retired} minus />}
-            <SumLine label={r.wage_months === 0 ? 'Bleibt (ohne Lohn)' : 'Bleibt'} value={r.result} strong />
-          </div>
+        {!r ? <Skeleton lines={3} /> : <>
           <div>
             <SumLineTime label="Stunden an Aufträgen" minutes={r.minutes_orders} all={all} />
             <SumLineTime label="Stunden ohne Auftrag" minutes={r.minutes_other} all={all} />
           </div>
           {r.rate != null && <Quiet>Arbeitssatz CHF {formatAmount(r.rate)} je Stunde{r.provisional ? ` – vorläufig, aus ${r.rate_months} von 12 Monaten` : ''}.</Quiet>}
-          {Number(r.bought_assets) !== 0 && <Quiet>Anlagen gekauft für CHF {formatAmount(r.bought_assets)} – sie zählen nur über die Abschreibung.</Quiet>}
         </>}
       </div>
     </Card>

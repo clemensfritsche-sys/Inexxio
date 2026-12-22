@@ -161,8 +161,10 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   ['erp/orders', ['orders', 'order', 'piece', 'article', 'documentsOf', 'todo', 'now', ...LOGGED]],
   // Ein Kurs (E5b-1) nimmt die Aufgabe «Kurs eintragen» weg und gibt Papieren in Fremdwährung den Weg frei.
   ['erp/rates', ['company', 'orders', 'order', 'todo', ...LOGGED]],
-  // Bücher abschliessen bucht auch die Abschreibung der Anlagen (E14).
+  // Bücher abschliessen bucht auch die Abschreibung der Anlagen (E14) und schreibt den Monat fest (Buchhaltung 3).
   ['erp/companies/*/periods', ['company', 'piece', ...LOGGED]],
+  // Umbuchen, festschreiben, der Kontenplan auf Papier (ein Dokument, die Aufgabe «gegenlesen»).
+  ['erp/companies/*/ledger', ['company', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
   // Eine Lieferantenrechnung an der Gesellschaft buchen (E6-1): Ausgaben, Dokument eingefroren, Aufgabe weg.
   ['erp/companies/*/money', ['company', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
   // Eine Bankzeile erklären (Buchhaltung 2b) kann eine Rechnung bezahlen und nimmt die Aufgabe «Bankzeilen» weg; ihr Beleg

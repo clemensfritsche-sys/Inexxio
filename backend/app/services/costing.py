@@ -252,7 +252,7 @@ def of_order(db: Session, actor: UserProfile, object_id: int) -> dict[str, Any]:
 
 # ─── Die Firma ──────────────────────────────────────────────────────────────────────────────────────
 
-def _hours(db: Session, company: int, year: int) -> tuple[int, int]:
+def _split(db: Session, company: int, year: int) -> tuple[int, int]:
     """Die gestempelte Zeit eines Jahres: (Minuten an Aufträgen, übrige)."""
     slips = pay_slips.slips(db, company=company, year=year)
     nrs = {n for (n,) in db.query(Order.object_id)}
@@ -275,7 +275,7 @@ def result(db: Session, actor: UserProfile, company: int, year: Optional[int] = 
     today = clock.today()
     year = year or today.year
     with reading.once():
-        on, off = _hours(db, company, year)
+        on, off = _split(db, company, year)
         labour = rate(db, company, today if year >= today.year else date(year + 1, 1, 1))
     return {"year": year, "minutes_orders": on, "minutes_other": off, "rate": labour.value,
             "rate_months": labour.months, "provisional": labour.provisional}
