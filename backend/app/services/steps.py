@@ -642,7 +642,8 @@ def view(db: Session, actor: UserProfile, order: Order) -> StepsOut:
     return StepsOut(
         start=tpl.start_pieces(content), steps=out_steps,
         pieces=[PieceUnitOut(object_id=rows[i].object_id, article=rows[i].article_object_id,
-                             version=rows[i].version_n, trace=trace.get(i)) for i in unit_ids],
+                             version=rows[i].version_n, trace=trace.get(i),
+                             **_release(db, actor, rows[i], i in got.prog.barred)) for i in unit_ids],
         facts=_facts_out(db, actor, got.steps, got.prog, got.facts, rows),
         finished=bool(got.steps) and got.prog.finished, done=done_n, total=total, lock=lock,
         blocked=sum(1 for u in got.prog.units if got.prog.blocked(u)),
@@ -653,6 +654,16 @@ def view(db: Session, actor: UserProfile, order: Order) -> StepsOut:
 
 
 # ─── Für die Ansicht ────────────────────────────────────────────────────────────────────────────────
+
+def _release(db: Session, actor: UserProfile, piece: Piece, barred: bool) -> dict[str, Any]:
+    """Warum ``actor`` die Sperre dieses Stücks nicht aufhebt, und ob nur noch die zweite Person fehlt."""
+    from . import piece_release
+    held = piece_release.hold(db, piece) if barred else None
+    if held is None or not piece_release.safety(db, piece):
+        return {}
+    return {"release_problem": piece_release.problem(db, actor, piece, held),
+            "release_waits": piece_release.gone(db, piece, held)}
+
 
 def names(db: Session, profile_ids: set[int]) -> dict[int, str]:
     """``user_profiles.id`` → Name (wer erledigte)."""

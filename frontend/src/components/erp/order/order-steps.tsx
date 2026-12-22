@@ -83,6 +83,11 @@ export function OrderStepsCard({ order }: { order: number }) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {data.lock && <GateLock sentence={data.lock} />}
           <Quiet>{progressText(data)}</Quiet>
+          {data.pieces.filter((p) => p.release_waits).map((p) => (
+            <Quiet key={p.object_id}>
+              Stück <ObjId value={p.object_id} part="sperre" />: Der Befund gilt nicht mehr, gesperrt ist es noch. {p.release_problem ?? 'Du kannst die Sperre am Stück aufheben.'}
+            </Quiet>
+          ))}
           {data.proposal && <TodoAt part="fassung" objectId={order}><VersionProposal order={order} data={data} /></TodoAt>}
           <div>
             {data.steps.map((s) => <StepBlock key={s.n} order={order} step={s} data={data} lead={s.n === lead} date={dates.find((d) => d.step === s.n)}
@@ -345,7 +350,7 @@ function FactRow({ order, f }: { order: number; f: StepFact }) {
 }
 
 /** **Eine Antwort berichtigen** – dieselbe Eingabe wie beim Erledigen, dazu der Grund; die alte bleibt sichtbar. */
-function CorrectForm({ order, data, f, a, onDone }: { order: number; data: Steps; f: StepFact; a: Answer; onDone: () => void }) {
+export function CorrectForm({ order, data, f, a, onDone }: { order: number; data: Steps; f: StepFact; a: Answer; onDone: () => void }) {
   const [drafts, setDrafts] = useState<Record<number, AnswerDraft>>({});
   const [reason, setReason] = useState('');
   const act = useAction('Nicht berichtigt.');
@@ -354,11 +359,14 @@ function CorrectForm({ order, data, f, a, onDone }: { order: number; data: Steps
   if (!point) return null;
   const lot = isLot(data, f.piece ?? null);
   // Gesperrt hat dieser Befund – ein gutes Ergebnis hebt die Sperre mit auf (`checking.lift_if_gone`): das steht vorher da.
+  // Bei einem sicherheitsrelevanten Stück hebt sie die zweite Person auf: der Satz des Servers (`release_problem`).
+  const stays = data.pieces.find((p) => p.object_id === f.piece)?.release_problem;
   const lifts = a.good === false && step?.units.some((u) => (u.piece ?? null) === (f.piece ?? null) && u.state === 'blocked');
   return (
     <div className="erp-box">
       <strong style={{ fontSize: 13 }}>{joined(['Berichtigen', f.piece != null ? `Stück ${formatObjectId(f.piece)}` : null])}</strong>
-      {lifts && <Quiet>Ist das berichtigte Ergebnis gut, ist {f.piece != null ? 'das Stück' : 'der Auftrag'} nicht mehr gesperrt. Dein Name und der Grund stehen im Protokoll.</Quiet>}
+      {lifts && stays && <Quiet>Berichtigt ist es sofort, gesperrt bleibt das Stück noch. {stays}</Quiet>}
+      {lifts && !stays && <Quiet>Ist das berichtigte Ergebnis gut, ist {f.piece != null ? 'das Stück' : 'der Auftrag'} nicht mehr gesperrt. Dein Name und der Grund stehen im Protokoll.</Quiet>}
       <AnswerForm order={order} points={[point]} lot={lot} drafts={drafts} onChange={setDrafts} remoteOk={a.second} />
       <Field name="reason" label="Warum berichtigen?" value={reason} onChange={setReason} maxLength={2000} required />
       <Steady>

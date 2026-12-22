@@ -13058,6 +13058,16 @@ export interface components {
              */
             may_unblock: boolean;
             /**
+             * Unblock Problem
+             * @description Warum ich die Sperre nicht aufhebe: sicherheitsrelevant – das macht die zweite Person, der Satz nennt sie.
+             */
+            unblock_problem?: string | null;
+            /**
+             * Release Note
+             * @description Der Befund hinter der Sperre gilt nicht mehr (berichtigt oder zurückgenommen) – von wem und warum.
+             */
+            release_note?: string | null;
+            /**
              * May Scrap
              * @default false
              */
@@ -13180,6 +13190,13 @@ export interface components {
             version: number;
             /** Trace */
             trace?: string | null;
+            /** Release Problem */
+            release_problem?: string | null;
+            /**
+             * Release Waits
+             * @default false
+             */
+            release_waits: boolean;
         };
         /**
          * PinnedOut

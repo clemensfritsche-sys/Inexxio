@@ -131,12 +131,13 @@ def lift_if_gone(db: Session, actor: UserProfile, order: Order, before: Any, n: 
                  reason: str) -> None:
     """►► **Die Sperre des Tors T4 fällt mit ihrem Befund**: sperrte Schritt ``n`` das Stück (``before`` = der Stand
     davor) und gilt der Befund nicht mehr (berichtigt, zurückgenommen), ist es wieder frei. ◄◄ Nur die eigene Marke
-    des Tors (derselbe Satz); eine Sperre von Hand bleibt."""
-    from . import pieces
+    des Tors (derselbe Satz); eine Sperre von Hand bleibt. Ist der Artikel sicherheitsrelevant und ``actor`` nicht die
+    zweite Person, bleibt sie auch – dann hat die zweite Person eine Aufgabe (``piece_release``)."""
+    from . import piece_release, pieces
     why = gates.check("T4", before.steps, before.prog, n, piece.id) if piece is not None else None
     if why is None or gates.check("T4", before.steps, steps.load(db, order).prog, n, piece.id):
         return
-    if pieces.mark_reason(db, piece) == _mark_reason(order, why):
+    if pieces.mark_reason(db, piece) == _mark_reason(order, why) and piece_release.problem(db, actor, piece) is None:
         pieces.unblock(db, actor, piece, f"Auftrag {objects.obj_nr(order.object_id)}: {reason}"[:500])
 
 

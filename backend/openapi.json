@@ -31644,6 +31644,30 @@
             "title": "May Unblock",
             "default": false
           },
+          "unblock_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unblock Problem",
+            "description": "Warum ich die Sperre nicht aufhebe: sicherheitsrelevant – das macht die zweite Person, der Satz nennt sie."
+          },
+          "release_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Note",
+            "description": "Der Befund hinter der Sperre gilt nicht mehr (berichtigt oder zurückgenommen) – von wem und warum."
+          },
           "may_scrap": {
             "type": "boolean",
             "title": "May Scrap",
@@ -31866,6 +31890,22 @@
               }
             ],
             "title": "Trace"
+          },
+          "release_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Problem"
+          },
+          "release_waits": {
+            "type": "boolean",
+            "title": "Release Waits",
+            "default": false
           }
         },
         "type": "object",

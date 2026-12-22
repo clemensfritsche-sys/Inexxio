@@ -338,6 +338,10 @@ class PieceUnitOut(BaseModel):
     article: int
     version: int
     trace: Optional[str] = None
+    #: Gesperrt und sicherheitsrelevant: warum ich die Sperre nicht aufhebe (die zweite Person, ``piece_release``).
+    release_problem: Optional[str] = None
+    #: Der Befund gilt nicht mehr – die Sperre wartet nur noch auf die zweite Person.
+    release_waits: bool = False
 
 
 class HoursOut(BaseModel):
