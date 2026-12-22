@@ -133,7 +133,7 @@ def test_whoever_takes_it_has_it_and_others_no_longer_see_it(office):
     assert mine.mine is not None and mine.mine.key == key_a and not mine.mine.offered
     assert key_a not in [m.key for m in tasks.view(db, marco).visible], "Lea hat sie."
     seen = next(m for m in tasks.view(db, admin).visible if m.key == key_a)
-    assert seen.holder == lea.object_id and seen.holder_name and not seen.offered
+    assert seen.holders == [lea.object_id] and seen.holder_names and not seen.offered
     with pytest.raises(Conflict):
         tasks.take(db, marco, key_a)
     with pytest.raises(Forbidden):

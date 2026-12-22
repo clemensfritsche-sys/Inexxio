@@ -23,15 +23,15 @@
 from __future__ import annotations
 
 from decimal import Decimal
-from typing import Any, Optional
+from typing import Any, Iterable, Optional
 
 from sqlalchemy.orm import Session
 
-from ..core import clock, locks
+from ..core import clock, locks, reading
 from ..domain import hs, incoterms, money, number, policy, vat_place, warranty
 from ..domain import voucher as vo
 from ..domain.errors import Conflict, Invalid, NotFound
-from ..models import Cancellation, MoneyEvent, Order, Version, Voucher, VoucherLine
+from ..models import Cancellation, MoneyEvent, MoneyLine, Order, Version, Voucher, VoucherLine
 from ..schemas.money import LineIn, LinePatch
 from . import address, address_book, objects, people, sites
 
@@ -49,9 +49,25 @@ def order_of(db: Session, object_id: int) -> Order:
     return order
 
 
+def expect(orders: Iterable[Order]) -> None:
+    """Nach diesen Aufträgen wird gleich gefragt (``core/reading.expect``) – sie selbst, ihre Fassung, ihre Partei."""
+    rows = list(orders)
+    reading.expect("order", (o.id for o in rows))
+    reading.expect("version", (o.version_id for o in rows))
+    reading.expect("person", (o.party_object_id for o in rows))
+
+
+def version_of(db: Session, version_id: int) -> Optional[Version]:
+    """Eine Fassung nach ``versions.id`` (im Lesedurchgang alle erwarteten zusammen)."""
+    if not reading.active():
+        return db.get(Version, version_id)
+    return reading.one("version", "row", version_id, lambda ids: {
+        v.id: v for v in db.query(Version).filter(Version.id.in_(ids))})
+
+
 def content_of(db: Session, order: Order) -> dict[str, Any]:
     """Der Inhalt der Fassung, nach der der Auftrag läuft (R24)."""
-    version = db.get(Version, order.version_id)
+    version = version_of(db, order.version_id)
     return dict(version.content or {}) if version is not None else {}
 
 
@@ -59,9 +75,13 @@ def voucher_of(db: Session, order: Order, *, create: bool = False) -> Optional[V
     """Der Beleg des Auftrags (Einnahme, an seine Partei) – mit ``create`` angelegt, in der Währung aus dem
     Land der Rechnungsanschrift (E5b-1, W1: ``money.sale_currency`` – die Währung der Gesellschaft entscheidet
     nicht mehr; geändert wird bis zum ersten Papier mit ``set_currency``)."""
-    row = (db.query(Voucher).filter(Voucher.order_id == order.id,
-                                    Voucher.party_object_id == order.party_object_id,
-                                    Voucher.direction == vo.IN).first())
+    def many(ids: list[int]) -> dict[Any, Voucher]:
+        rows = {v.order_id: v for v in db.query(Voucher).join(Order, Order.id == Voucher.order_id).filter(
+            Voucher.order_id.in_(ids), Voucher.party_object_id == Order.party_object_id, Voucher.direction == vo.IN)}
+        reading.expect("voucher", (v.id for v in rows.values()))
+        return rows
+
+    row = reading.one("order", "voucher", order.id, many)
     if row is None and create:
         sites.require_own(db, order.company_object_id)
         country = billing(db, order).get("country")
@@ -78,9 +98,25 @@ def lines_of(db: Session, voucher: Optional[Voucher]) -> list[VoucherLine]:
     """Die gültigen Positionen eines Belegs, in ihrer Reihenfolge."""
     if voucher is None:
         return []
-    return (db.query(VoucherLine).filter(VoucherLine.voucher_id == voucher.id,
-                                         VoucherLine.is_active.is_(True))
-            .order_by(VoucherLine.pos, VoucherLine.id).all())
+    return list(reading.one("voucher", "lines", voucher.id, lambda ids: reading.grouped(
+        db.query(VoucherLine).filter(VoucherLine.voucher_id.in_(ids), VoucherLine.is_active.is_(True))
+        .order_by(VoucherLine.pos, VoucherLine.id), "voucher_id")) or [])
+
+
+def free(db: Session, voucher: Optional[Voucher]) -> bool:
+    """►► **Alles gratis** – es gibt Positionen, und ihr Total ist 0 (Garantie, Kulanz): dann ist nichts anzuzahlen
+    und nichts zu bezahlen. Ohne eine Position ist noch nichts erfasst – ``False``. ◄◄"""
+    from . import payments
+    if voucher is None or not lines_of(db, voucher):
+        return False
+    split = payments.positions(db, voucher, clock.today())
+    return Decimal(money.totals(split, voucher.currency)["gross"]) == 0
+
+
+def gratis(db: Session, voucher: Optional[Voucher]) -> bool:
+    """►► **Es gibt nichts zu verrechnen** – alles gratis (``free``) und nichts davon wird ausgeführt (die Proforma für
+    den Zoll bleibt nötig). EINE Lesart für den Zustand des Auftrags, «Als Nächstes» und die Aufgabe. ◄◄"""
+    return free(db, voucher) and not any(r.tax_code == vo.EXPORT_VAT for r in lines_of(db, voucher))
 
 
 def issued(db: Session, voucher: Optional[Voucher]) -> list[MoneyEvent]:
@@ -93,9 +129,21 @@ def billed(db: Session, voucher: Optional[Voucher]) -> list[MoneyEvent]:
     (``money.INVOICE_KINDS``), älteste zuerst. ◄◄"""
     if voucher is None:
         return []
-    return (db.query(MoneyEvent).filter(MoneyEvent.voucher_id == voucher.id,
-                                        MoneyEvent.kind.in_(list(money.INVOICE_KINDS)))
-            .order_by(MoneyEvent.id).all())
+    return [e for e in events_of(db, voucher) if e.kind in money.INVOICE_KINDS]
+
+
+def events_of(db: Session, voucher: Optional[Voucher]) -> list[MoneyEvent]:
+    """Die Geldereignisse eines Belegs, in ihrer Reihenfolge."""
+    if voucher is None:
+        return []
+
+    def many(ids: list[int]) -> dict[int, list[MoneyEvent]]:
+        rows = db.query(MoneyEvent).filter(MoneyEvent.voucher_id.in_(ids)).order_by(MoneyEvent.id).all()
+        reading.expect("event", (e.id for e in rows))
+        reading.expect("document", (e.document_id for e in rows if e.document_id))
+        return reading.grouped(rows, "voucher_id")
+
+    return list(reading.one("voucher", "events", voucher.id, many) or [])
 
 
 # ---------------------------------------------------------------------------
@@ -302,11 +350,26 @@ def lock(db: Session, order: Order) -> None:
     locks.xact(db, locks.JOURNAL, order.company_object_id)
 
 
+def event_lines(db: Session, ids: list[int]) -> dict[int, list[MoneyLine]]:
+    """Die Geldzeilen je Geldereignis (``money_events.id``) – EINE Abfrage."""
+    reading.expect("event", ids)
+
+    def many(wanted: list[int]) -> dict[int, list[MoneyLine]]:
+        return reading.grouped(db.query(MoneyLine).filter(MoneyLine.money_event_id.in_(wanted)).order_by(MoneyLine.id),
+                               "money_event_id")
+
+    if len(ids) > 1 and not reading.active():
+        found = many(ids)
+        return {i: found.get(i, []) for i in ids}
+    return {i: list(reading.one("event", "lines", i, many) or []) for i in ids}
+
+
 def cancellation_of(db: Session, voucher: Optional[Voucher]) -> Optional[Cancellation]:
     """Der Storno eines Belegs (E5a) – höchstens einer; ``None``: nicht storniert."""
     if voucher is None or voucher.id is None:
         return None
-    return db.query(Cancellation).filter(Cancellation.voucher_id == voucher.id).first()
+    return reading.one("voucher", "cancelled", voucher.id, lambda ids: {
+        c.voucher_id: c for c in db.query(Cancellation).filter(Cancellation.voucher_id.in_(ids))})
 
 
 def cancelled_words(row: Cancellation) -> str:
@@ -646,6 +709,7 @@ def abroad_view(db: Session, order: Order, voucher: Optional[Voucher], bill: dic
     return {"incoterm": voucher.incoterm if voucher is not None else None,
             "incoterm_place": voucher.incoterm_place if voucher is not None else None,
             "assembly": voucher.assembly if voucher is not None else None,
+            "assembly_choices": list(vat_place.assembly_choices(place, kinds)),
             "needs_assembly": vat_place.needs_assembly(place, kinds),
             "abroad": vat_place.foreign(place),
             "place_hints": vat_place.hints(codes, place, kinds),

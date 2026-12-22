@@ -63,7 +63,7 @@ def _unit(view, n, piece):
 
 def _keys(db, order):
     """Die Aufgaben dieses Auftrags."""
-    rows = steps._tasks(db, []) + finish._tasks(db)
+    rows = steps._tasks(db, []) + finish._tasks(db, [])
     return {t.key for t in rows if t.object_id == order.object_id}
 
 
@@ -177,7 +177,7 @@ def test_who_checks_is_named_with_the_skill(db, staff, welder):
     order, (a,) = _order(db, staff, flow(first_checks=(MEASURE,)))
     steps.done(db, welder, order, 1, a.object_id, scanned=True)
     unit = steps.view(db, welder, order).steps[0].units[0]
-    assert unit.check_problem == "Das prüft jemand anderes mit «Schweissen» – nie, wer es gemacht hat."
+    assert unit.check_problem == "Das prüft jemand anderes mit «Schweissen» – nie, wer es gemacht oder mitgemacht hat."
 
 
 # ── Material (R39, R40, T10) ────────────────────────────────────────────────────────────────────────

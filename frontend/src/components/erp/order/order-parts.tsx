@@ -3,20 +3,17 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
-import { orderName } from '@/lib/record-name';
+import { orderStatus } from '@/lib/record-status';
 import { useAction } from '@/lib/use-action';
+import { stepsDone } from '@/lib/step-work';
 import { joined } from '@/lib/words';
 import { day } from '@/lib/when';
 import { Card } from '@/components/erp/detail-frame';
 import { ErrorText } from '@/components/erp/hints';
 import { ObjId } from '@/components/erp/obj-id';
 import { ObjectSelect } from '@/components/erp/object-select';
+import { findOrders, type OrderChoice as Choice } from '@/components/erp/order/find-orders';
 import type { Order } from '@/types';
-
-interface Choice { object_id: number; name: string }
-
-const findOrders = (q: string): Promise<Choice[]> => api.orders(q)
-  .then((rows) => rows.map((o) => ({ object_id: o.object_id, name: orderName(o) ?? '' })));
 
 /** **«Gehört zu»** (R46) – jederzeit änderbar; im Kreis weist der Server ab. Stunden und Kosten rollen hinauf. */
 export function BelongsTo({ order }: { order: Order }) {
@@ -48,7 +45,7 @@ export function OrderParts({ order }: { order: Order }) {
           <ObjId value={p.object_id} />
           <span>{p.title ?? 'Ohne Titel'}</span>
           <span className="ix-tnum" style={{ marginLeft: 'auto', color: 'var(--fg-3)' }}>
-            {joined([p.closed ? 'abgeschlossen' : p.total ? `${p.done} von ${p.total} Arbeitsgängen erledigt` : null, p.due && !p.closed ? `bis ${day(p.due)}` : null])}
+            {joined([orderStatus(p)?.label ?? (p.total ? stepsDone(p.done, p.total) : null), p.due && !p.state ? `bis ${day(p.due)}` : null])}
           </span>
         </div>
       ))}

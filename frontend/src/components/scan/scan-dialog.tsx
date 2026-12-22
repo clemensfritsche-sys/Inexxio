@@ -138,11 +138,12 @@ export function ScanDialog({ steps, onComplete, onClose, reading = objectCodes }
   // erwartete Nummer. Die Vorschlagsmenge ist die Gültigkeitsmenge.
   const known = useMemo<ScanCandidate[]>(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return [];
+    // Ohne Kamera steht gleich da, was dieser Schritt annimmt – eine Verifikation nennt ihre Nummer nie von sich aus.
+    if (!q) return cameraLive ? [] : (step?.candidates ?? []).slice(0, SUGGEST_MAX);
     return offersFor(step)
       .filter((c) => formatObjectId(c.objectId).includes(q) || c.label.toLowerCase().includes(q))
       .slice(0, SUGGEST_MAX);
-  }, [query, step]);
+  }, [query, step, cameraLive]);
 
   // Teil 2: die gesuchte Menge (`step.suggest`) für den freien Lookup – nie bei einem
   // eingeschränkten oder verifizierenden Schritt.

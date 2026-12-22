@@ -16,7 +16,7 @@ export function useErpNav(): Nav | null {
  * (ERP-Feed) und ist die Nummer vorhanden, wird sie zum klickbaren Link, der den
  * referenzierten Datensatz öffnet.
  */
-export function ObjId({ value, mono = true, label, still = false, style }: {
+export function ObjId({ value, mono = true, label, still = false, part, style }: {
   value: number | null | undefined;
   mono?: boolean;
   /** **Wie die Nummer heisst**, wenn sie genauer ist als der Datensatz (Einzelinstanz
@@ -25,6 +25,8 @@ export function ObjId({ value, mono = true, label, still = false, style }: {
   /** Die Zeile darum ist schon der Weg zum Datensatz – die Nummer ist nur Kennung (kein Knopf
    *  im Knopf), sieht aber gleich aus und leuchtet mit der Zeile (`.erp-objid`). */
   still?: boolean;
+  /** Gleich an diese Stelle des Datensatzes springen (`data-todo`). */
+  part?: string;
   style?: React.CSSProperties;
 }) {
   const nav = useErpNav();
@@ -44,7 +46,7 @@ export function ObjId({ value, mono = true, label, still = false, style }: {
     <button
       type="button"
       className="erp-objid"
-      onClick={(e) => { e.stopPropagation(); nav(value); }}
+      onClick={(e) => { e.stopPropagation(); nav(value, part); }}
       data-tip="Datensatz öffnen"
       style={baseStyle}
     >

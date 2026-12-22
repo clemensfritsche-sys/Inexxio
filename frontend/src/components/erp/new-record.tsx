@@ -1,16 +1,16 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { api } from '@/lib/api';
 import { Card, DETAIL_PANE, DetailBody, DetailHeader, HeaderAction } from '@/components/erp/detail-frame';
 import { DayField, Field, SelectField } from '@/components/form/field';
-import { AddressBook } from '@/components/erp/address-book';
+import { AddressBook, addressGaps } from '@/components/erp/address-book';
 import { CompanyField } from '@/components/erp/company-field';
 import { LANGUAGES, type Language } from '@/components/erp/user-detail';
 import { useMapsApiKey } from '@/lib/use-maps-key';
 import { ErrorText } from '@/components/erp/hints';
 import { CompanyIdentity } from '@/components/erp/organization-detail';
-import type { AddressEntry, CompanySettings, CompanyRef, UserProfile, UserRole } from '@/types';
+import type { AddressEntry, AddressInput, CompanySettings, CompanyRef, UserProfile, UserRole } from '@/types';
 import { useAction } from '@/lib/use-action';
 import { NOTHING, today } from '@/lib/when';
 import { ROLES } from '@/lib/vocab';
@@ -46,24 +46,30 @@ export function NewPerson({ isAdmin, initial, proposal, onSaved, onBack }: {
   const [companyId, setCompanyId] = useState<number | null>(
     Number(initial?.company_object_id) > 0 ? Number(initial?.company_object_id) : null);
   const [addresses, setAddresses] = useState<AddressEntry[]>(() => addressesOf(proposal));
+  // Was in einer offenen Maske schon steht, aber noch keine Zeile ist (`AddressBook.typing`) – es geht mit.
+  const [typed, setTyped] = useState<Partial<Record<'private' | 'business', AddressInput | null>>>({});
+  const typing = useCallback((key: 'private' | 'business', input: AddressInput | null) =>
+    setTyped((now) => ({ ...now, [key]: input })), []);
   const mapsKey = useMapsApiKey();
   const { busy, error, run } = useAction('Anlegen nicht möglich.');
 
+  // Das Geschäftskonto gibt es nur mit Firma – wie am Datensatz. Eine leere Anschrift ist keine.
+  const sent = [...addresses.map(({ id: _id, ...a }): AddressInput => a), typed.private, typed.business]
+    .filter((a): a is AddressInput => !!a && (companyId != null || a.account !== 'business')
+      && !!(a.street1?.trim() || addressGaps(a).length));
   const missing = [!first.trim() && 'Vorname', !last.trim() && 'Nachname',
-                   !email.trim() && 'E-Mail'].filter(Boolean) as string[];
-
-  // Das Geschäftskonto gibt es nur mit Firma – wie am Datensatz.
-  const sent = addresses.filter((a) => companyId != null || a.account !== 'business');
+                   !email.trim() && 'E-Mail', ...sent.flatMap((a) => addressGaps(a).map((g) => `${g} der Adresse`))]
+    .filter(Boolean) as string[];
   const create = () => run(async () => onSaved(await api.createErpRecord({
     first_name: first, last_name: last, email, role, company_object_id: companyId,
     phone: phone.trim() || null, language, date_of_birth: born || null,
-    addresses: sent.map(({ id: _id, ...a }) => a),
+    addresses: sent,
   })));
 
   const roles = ROLES.filter((r) => isAdmin || !isStaff(r))
     .map((r) => ({ value: r, label: ROLE_CFG[r].label }));
   const title = `${first} ${last}`.trim();
-  const book = { owner: null, loginEmail: email, mapsKey, draft: setAddresses, addresses };
+  const book = { owner: null, loginEmail: email, mapsKey, draft: setAddresses, typing, addresses };
 
   return (
     <div className="flex-1 flex flex-col min-h-0">

@@ -6,7 +6,7 @@ unterscheiden."""
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
@@ -426,6 +426,32 @@ def test_reorder_is_a_task_while_below_min_stock(db, staff):
     assert key in {t.key for t in tasks.collect(db)}
     _found(db, staff, found)
     assert key not in {t.key for t in tasks.collect(db)}
+
+
+def test_reorder_dates_from_the_day_the_stock_fell_short(db, staff):
+    """Runde A: das Datum ist die Entnahme, mit der es knapp wurde – nie das Anlegedatum des Artikels, und eine
+    weitere Entnahme schiebt es nicht hinaus."""
+    found = _article(db, staff)
+    db.execute(text("UPDATE articles SET created_at = now() - interval '2 years' WHERE object_id = :a"),
+               {"a": found.object_id})
+    db.expire(found)
+    articles.update(db, found, {"min_stock": "3"})
+    made = _found(db, staff, found, count=5)
+    order = make_order(db, staff)
+    key, start = f"article-stock:{found.object_id}", made[0].created_at
+
+    def since():
+        return next((t.since for t in tasks.collect(db) if t.key == key), None)
+
+    for day, p in enumerate(made[:4], start=1):                            # 5 → 4 → 3 → 2 (knapp) → 1
+        pieces.grip(db, staff, order, p).created_at = start + timedelta(days=day)
+        db.flush()
+        assert since() == (None if day < 3 else start + timedelta(days=3))
+    # Gegenprobe: nie ein Stück gehabt → seit der Mindestbestand gilt, nicht seit es den Artikel gibt.
+    bare = _article(db, staff)
+    articles.update(db, bare, {"min_stock": "1"})
+    [task] = [t for t in tasks.collect(db) if t.key == f"article-stock:{bare.object_id}"]
+    assert abs(task.since - start) < timedelta(minutes=5)
 
 
 def test_return_on_leaving_reads_the_place(db, staff):

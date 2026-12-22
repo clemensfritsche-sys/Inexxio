@@ -24,7 +24,7 @@ from ..schemas.finish import ValidUntilIn
 from ..services import log
 from ..services import (access, ai, communication, composing, a4, documents as docs, fields, legal,
                         people, reading, record_labels, signing, sites)
-from ..services import pages, requirements as reqs
+from ..services import pages, requirements as reqs, unsent
 from ..services import viewers as lock
 from ..domain.errors import Conflict, Invalid
 from ..domain import policy
@@ -86,6 +86,11 @@ def _blocks(raw: Optional[bytes], doc: Document) -> list[int]:
     return a4.signers_on(raw.decode("utf-8", "replace"))
 
 
+def _unsent_to(db: Session, doc: Document) -> Optional[ViewerOut]:
+    paper = unsent.of(db, doc)
+    return ViewerOut(object_id=paper.party, name=people.name(people.by_object_id(db, paper.party))) if paper else None
+
+
 def detail(db: Session, doc: Document, viewer: Optional[UserProfile] = None) -> DocumentDetail:
     refs = docs.refs_of(db, [doc.id])[doc.id]
     sigs = docs.signatures_of(db, [doc.id])[doc.id]
@@ -113,7 +118,7 @@ def detail(db: Session, doc: Document, viewer: Optional[UserProfile] = None) -> 
         viewers=None if doc.viewers is None else [
             ViewerOut(object_id=i, name=n) for i, n in lock.names(db, doc.viewers)],
         may_lock=viewer is not None and lock.change_problem(db, viewer, doc.created_by) is None,
-        stamp=docs.stamp_of(db, doc), valid_until=doc.valid_until,
+        stamp=docs.stamp_of(db, doc), valid_until=doc.valid_until, unsent_to=_unsent_to(db, doc),
     )
 
 
@@ -352,6 +357,15 @@ def set_viewers(object_id: int, data: ViewersIn, db: Session = DB,
     doc = docs.readable(db, object_id, user)
     lock.change(db, doc, data.viewers, user)
     db.flush()
+    return detail(db, doc, user)
+
+
+@router.post("/{object_id}/handed", response_model=DocumentDetail)
+def hand_over(object_id: int, db: Session = DB, user: UserProfile = Depends(require_employee)):
+    """**«Von Hand übergeben»** – eine Offerte oder Rechnung, die ohne Mail zur Partei kam (gedruckt, per Post); danach
+    ist «Senden» keine Aufgabe mehr. Nur wer Papiere des Geldes stellt («Büro» oder der Admin)."""
+    doc = docs.readable(db, object_id, user)
+    unsent.hand_over(db, user, doc)
     return detail(db, doc, user)
 
 

@@ -6,7 +6,7 @@ import { Hand, Undo2 } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
-import { Card } from '@/components/erp/detail-frame';
+import { Card, TodoAt } from '@/components/erp/detail-frame';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { Skeleton } from '@/components/erp/skeleton';
@@ -34,14 +34,15 @@ export function OrderPieces({ order }: { order: number }) {
     setPiece(null); setReason(''); setNeedsReason(false);
   }, (e) => { if (e instanceof ApiError && e.field === 'reason') setNeedsReason(true); });
   return (
-    <Card title="Stücke" jump fold={{ line: !list.data ? 'wird geladen' : list.data.length ? `${list.data.length} im Auftrag` : 'Keines im Auftrag' }}
+    <Card title="Stücke" jump fold={{ parts: ['stuecke'], line: !list.data ? 'wird geladen' : list.data.length ? `${list.data.length} im Auftrag` : 'Keines im Auftrag' }}
       info="Greifen heisst: das Stück gehört jetzt zu diesem Auftrag – es ist nicht mehr frei, steckt nie in zwei laufenden Aufträgen, und die Schritte laufen je Stück. Wer das Etikett scannt, landet hier. Loslassen gibt es wieder frei.">
+      <TodoAt part="stuecke" objectId={order}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {!list.data ? <Skeleton lines={2} />
           : list.data.length ? list.data.map((p) => (
-            <PieceLine key={p.object_id} p={p} actions={(
+            <PieceLine key={p.object_id} p={p} quietCost actions={(
               <Steady>
-                <ActionButton icon={Undo2} label="Loslassen" disabled={loose.busy}
+                <ActionButton icon={Undo2} label="Loslassen" worded disabled={loose.busy}
                   onClick={() => void loose.run(() => api.releasePiece(order, p.object_id))} />
               </Steady>
             )} />
@@ -63,6 +64,7 @@ export function OrderPieces({ order }: { order: number }) {
         {grip.error && <ErrorText msg={grip.error} />}
         {loose.error && <ErrorText msg={loose.error} />}
       </div>
+      </TodoAt>
     </Card>
   );
 }

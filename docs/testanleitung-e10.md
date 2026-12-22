@@ -75,7 +75,7 @@ Du brauchst:
 2. Auftrag → Abschnitt «Schritte» → «Stunden».
    - Erwartet: Deine Zeit unter deinem Namen (der Admin sieht alle, B nur die eigene).
 3. Deine Zeitkarte (Personendatensatz → «Zeit»): unter dem Kalender **«Stunden je Auftrag | <Monat>»**.
-   - Erwartet: Der Auftrag mit derselben Zeit; was ohne Aufgabe gestempelt war, steht als «Ohne Aufgabe». «Total gestempelt»
+   - Erwartet: Der Auftrag mit derselben Zeit; was ohne Aufgabe gestempelt war, steht als «Ohne Auftrag». «Total gestempelt»
      ist die gestempelte Zeit **des gezeigten Monats** (nicht nur von heute) – das Stundenkonto ändert sich dadurch nicht.
 
 ## H. Neue Stücke am Start
@@ -104,7 +104,7 @@ Du brauchst:
 
 ## K. E10b – Stunden eines Jahres
 1. In der Zeitkarte einer Person mit Stunden auf Aufträgen den Teil «Stunden je Auftrag» öffnen, «Jahr» wählen.
-   - Erwartet: alle Aufträge des Jahres, «ohne Aufgabe» als eigene Zeile, unten «Total gestempelt».
+   - Erwartet: alle Aufträge des Jahres, «ohne Auftrag» als eigene Zeile, unten «Total gestempelt».
 
 ## L. E10b – Garantieverlängerung
 1. Kunde in der Schweiz, Auftrag mit einem Stück (gegriffen). Eine Position «Garantieverlängerung 24 Monate», Preis

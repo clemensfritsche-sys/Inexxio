@@ -19,6 +19,7 @@ from app.core.actor import act
 from app.domain import vat_place
 from app.domain.errors import Conflict, Invalid
 from app.models import CompanySettings, Document
+from app.routers.admin import _company_response
 from app.schemas.money import LinePatch, ServiceIn
 from app.services import documents, invoices, legal, offers, payments, place, sites, tasks
 from app.services import money as beleg
@@ -184,12 +185,13 @@ def test_buesingen_and_liechtenstein_are_inland(db, staff):
 
 def test_assembly_abroad_is_a_choice_without_default_for_the_whole_order(db, staff):
     """Ware und Montage beim Kunden in DE: ohne Wahl hält jedes Papier an (Satz der Pflichtwahl), die Ansicht
-    zeigt die Wahl. «nur aufstellen» → Ausfuhr für alle; «eingebaut» → Lieferung im Ausland für alle, auf dem
+    zeigt die Wahl (ohne «nur geliefert»). «dort nur aufgestellt» → Ausfuhr für alle; «fest verbunden» → Lieferung im Ausland für alle, auf dem
     Papier «Steuerschuldnerschaft des Leistungsempfängers». Gegenprobe: in CH gibt es keine Wahl."""
     order = _order(db, staff, lines=[_goods(), _site()])
     beleg.set_ownership(db, order.object_id, "party")
     view = beleg.view(db, order.object_id, staff)
     assert view["needs_assembly"] and view["place_halt"] == vat_place.NEED_ASSEMBLY and not view["may_issue"]
+    assert view["assembly_choices"] == ["attach", "build", "install"]
     with pytest.raises(Invalid) as e:
         offers.preview(db, order.object_id, None)
     assert "Montage im Ausland" in e.value.detail
@@ -201,6 +203,69 @@ def test_assembly_abroad_is_a_choice_without_default_for_the_whole_order(db, sta
     assert vat_place.NOTE_SHIFT in html and "Art. 7 Abs. 1 Bst. a MWSTG" in html and "DAP Konstanz" in html
     home = _order(db, staff, "CH", "9450", lines=[_goods(), _site()])
     assert not beleg.view(db, home.object_id, staff)["needs_assembly"]
+
+
+def _mount(db, order, answer: str) -> None:
+    beleg.set_abroad(db, order.object_id, incoterm="DAP", incoterm_place="Konstanz", assembly=answer)
+
+
+def test_built_at_the_customer_halts_in_germany_and_says_what_works(db, staff):
+    """Erst beim Kunden zusammengebaut, nicht fest verbunden: in DE kein Papier, auch an eine Firma; der Satz nennt
+    den Weg, der Admin hat die Aufgabe. «dort nur aufgestellt» löst es."""
+    order = _order(db, staff, lines=[_goods(), _site()])
+    beleg.set_ownership(db, order.object_id, "party")
+    _mount(db, order, "build")
+    view = beleg.view(db, order.object_id, staff)
+    assert view["place_halt"] == vat_place.REGISTER_BUILD.format(country="DE") and not view["may_issue"]
+    assert "bei uns fertig bauen und probelaufen" in view["place_halt"]
+    with pytest.raises(Invalid) as e:
+        invoices.release(db, staff, order.object_id, ServiceIn())
+    assert e.value.field == "assembly"
+    key = f"money-register:{beleg.voucher_of(db, order).id}"
+    assert _tasks(db, key)
+    _mount(db, order, "attach")
+    assert beleg.view(db, order.object_id, staff)["place_halt"] is None and not _tasks(db, key)
+
+
+def test_assembly_inside_the_goods_price_is_asked_but_never_holds(db, staff):
+    """Nur Ware nach DE: dieselbe Frage mit «nur geliefert» steht da, aber kein Papier wartet darauf (Postversand).
+    Steckt die Montage im Preis, sagt es die Antwort – ohne eigene Position. In CH gibt es keine Frage."""
+    order = _order(db, staff, lines=[_goods()])
+    beleg.set_ownership(db, order.object_id, "party")
+    _dap(db, order)
+    view = beleg.view(db, order.object_id, staff)
+    assert view["assembly_choices"] == ["deliver", "attach", "build", "install"]
+    assert not view["needs_assembly"] and view["may_issue"] and _codes(db, order) == ["export"]
+    assert not set(vat_place.HINT_TRAVEL.values()) & set(view["place_hints"])
+    _mount(db, order, "deliver")
+    assert _codes(db, order) == ["export"] and beleg.view(db, order.object_id, staff)["may_issue"]
+    _mount(db, order, "install")
+    assert _codes(db, order) == ["abroad"]
+    assert vat_place.NOTE_SHIFT in invoices.preview(db, order.object_id, ServiceIn())["html"]
+    _mount(db, order, "build")
+    assert beleg.view(db, order.object_id, staff)["place_halt"] == vat_place.REGISTER_BUILD.format(country="DE")
+    home = _order(db, staff, "CH", "9450", lines=[_goods()])
+    assert beleg.view(db, home.object_id, staff)["assembly_choices"] == []
+
+
+def test_a_fixed_installation_names_what_to_clear_first():
+    """Fester Einbau in DE/AT: kein Halt, aber je Land eine Zeile (Bauabzug bzw. eigene Rechnung und UID, Landwirt)
+    und eine für die Meldungen vor der Fahrt. Gegenprobe: nur aufgestellt nennt nur die Fahrt, nur geliefert nichts,
+    ein anderes Land ebenso nichts davon."""
+    rows = [("goods", None)]
+
+    def of(country: str, answer: str, code: str) -> list[str]:
+        p = vat_place.Place(delivery_country=country, business=True, uid="X", assembly=answer)
+        return [h for h in vat_place.hints([code], p, rows)
+                if h in (*vat_place.HINT_INSTALL.values(), *vat_place.HINT_TRAVEL.values())]
+    de, at = vat_place.HINT_INSTALL["DE"], vat_place.HINT_INSTALL["AT"]
+    assert "15 % Bauabzug" in de and "Freistellungsbescheinigung" in de and "Landwirt" in de
+    assert "eigene Rechnung" in at and "UID" in at and "Landwirt" in at and "Bauabzug" not in at
+    assert "A1" in vat_place.HINT_TRAVEL["AT"] and "ZKO" in vat_place.HINT_TRAVEL["AT"]
+    assert of("DE", "install", "abroad") == [de, vat_place.HINT_TRAVEL["DE"]]
+    assert of("AT", "install", "abroad") == [at, vat_place.HINT_TRAVEL["AT"]]
+    assert of("DE", "attach", "export") == [vat_place.HINT_TRAVEL["DE"]]
+    assert of("DE", "deliver", "export") == [] and of("FR", "install", "abroad") == []
 
 
 def test_a_wrong_assembly_or_incoterm_is_refused_at_its_field(db, staff):
@@ -270,6 +335,7 @@ def test_an_export_invoice_asks_for_the_proof_until_it_is_filed(db, staff, monke
     key = f"money-export-proof:{order.object_id}"
     view = beleg.view(db, order.object_id, staff)
     assert view["export_proof_open"] and any("8.1 % im Hundert" in h for h in view["place_hints"])
+    assert any("60 Tage nach der Ausfuhr" in h and "XML-Datei" in h for h in view["place_hints"])
     assert [t.competence for t in _tasks(db, key)] == ["Büro"]
     later = clock.today() + timedelta(days=200)
     monkeypatch.setattr(clock, "today", lambda: later)
@@ -342,10 +408,13 @@ def test_a_newer_template_becomes_a_task_for_the_admin(db, staff, monkeypatch):
     assert legal.outdated(db, company, "agb") is None
     monkeypatch.setattr(clock, "today", lambda: date(2027, 1, 2))
     assert legal.outdated(db, company, "agb") == date(2027, 1, 1)
+    # Der Knopf an der Gesellschaft liest dieselbe Regel (``legal_updates``) – sonst fehlte er zur Aufgabe.
+    assert _company_response(db, company).legal_updates == {"agb": date(2027, 1, 1)}
     key = f"legal:{company.object_id}:agb:2027-01-01"
     assert [t.rule for t in tasks.collect(db) if t.key == key] == ["admin"]
     legal.from_template(db, company, "agb", staff)
     assert legal.outdated(db, company, "agb") is None
+    assert _company_response(db, company).legal_updates == {}
 
 
 def test_an_issued_order_cannot_change_its_place(db, staff):

@@ -109,6 +109,7 @@
   "Adress-Suche nicht verfügbar (Google «Places API» nicht freigeschaltet) – bitte manuell erfassen.": "Address search unavailable (Google «Places API» not enabled) – please enter it manually.",
   "Strasse und Hausnummer": "Street and number",
   "Adresszusatz": "Address line 2",
+  "Noch nicht gespeichert – es fehlt: {was}": "Not saved yet – missing: {was}",
   "PLZ": "Postcode",
   "Ort": "Town",
   "Region": "Region",
@@ -333,5 +334,9 @@
   "Offerte ablehnen": "Decline quotation",
   "Schade. Wenn Sie mögen, sagen Sie uns warum – freiwillig.": "A pity. If you like, tell us why – it is optional.",
   "Grund": "Reason",
-  "Ein Satz dazu (freiwillig)": "A sentence about it (optional)"
+  "Ein Satz dazu (freiwillig)": "A sentence about it (optional)",
+  "Vertrag widerrufen": "Withdraw from contract here",
+  "Der Widerruf von {name} ist eingegangen: {zeit}.": "The withdrawal by {name} has been received: {zeit}.",
+  "Die Bestätigung geht an {adresse}.": "The confirmation goes to {adresse}.",
+  "Widerruf bestätigen": "Confirm withdrawal"
 }

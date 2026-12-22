@@ -70,8 +70,10 @@ Rechnung** (Satz am Feld). Änderbar bis zur Zusage, danach eingefroren. Sie ste
   `rejected` · `accepted`). Von aussen wird daraus eine **offene Nachricht an uns** (Betreff «Offerte <Nr>», im
   Postfach der Gesellschaft, = Aufgabe), von Hand eine Notiz; Ereignis `money.rejected`. Der Auftrag bleibt –
   nie still storniert; eine neue Offerte ist möglich.
-- **Aufgabe «Schlussrechnung stellen»** (`final-due:<Beleg>`): «Fertig bis» vorbei, Zusage oder
-  Anzahlungsrechnung da, keine Schlussrechnung → am Auftrag, Teil «Geld», Büro, Datum = Tag nach «Fertig bis».
+- **Aufgabe am Geld** (`money-next:<Auftrag>:<offer|deposit|invoice>`, Runde A 22.12.2026, `services/order_next`):
+  dieselbe Stufe wie der Hauptknopf (`offers.stage`) – Offerte stellen oder nachfassen, Anzahlungsrechnung stellen,
+  Rechnung stellen (Arbeit fertig und abgeschlossen; ohne Arbeit nach «Fertig bis», sonst sofort) → Teil «Geld», Büro.
+  Ersetzt `offer-due` und `final-due`.
 
 ## Zusage
 
@@ -104,7 +106,7 @@ Rechnung** (Satz am Feld). Änderbar bis zur Zusage, danach eingefroren. Sie ste
   ganzen Leistung, minus das je Satz schon Gestellte, `money.allocate_part`): keine Zeile wird negativ, auch die
   der Schlussrechnung nicht; ist alles in Teilen gestellt, geht eine Schlussrechnung über 0 (mit Papier).
 - Die Teilrechnung prüft ihren Leistungszeitraum wie die Rechnung (kein Satzwechsel darin); rechnet eine frühere
-  einen Code mit einem anderen Satz, wird die spätere abgewiesen («mit dem Treuhänder klären», Backlog «Aus E4»).
+  einen Code mit einem anderen Satz, wird die spätere abgewiesen – es gilt der Satz am Tag der Leistung; der Satz nennt den Weg (Storno, neuer Auftrag).
 - **Quittungen** (E3) werden der Reihe nach auf die gestellten Rechnungen angerechnet: jede zeigt die noch nicht
   angerechneten unter «Bereits erhalten», höchstens bis zu ihrem eigenen Betrag, der Rest geht zur nächsten –
   nie doppelt. Zahlteil = Betrag der Rechnung − hier angerechnete Quittungen.

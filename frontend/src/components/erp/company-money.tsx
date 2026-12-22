@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { FileUp } from 'lucide-react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
@@ -78,6 +78,7 @@ function OpenItemRow({ item: i }: { item: OpenItem }) {
 
 const GROUPS: { state: BankRow['state']; title: string }[] = [
   { state: 'matched', title: 'Zugeordnet' },
+  { state: 'maybe', title: 'Vielleicht schon erfasst' },
   { state: 'known', title: 'Schon erfasst' },
   { state: 'unmatched', title: 'Ohne Zuordnung' },
 ];
@@ -94,20 +95,22 @@ export function BankFile({ company }: { company: number }) {
   const [file, setFile] = useState<File | null>(null);
   const [view, setView] = useState<BankFileOut | null>(null);
   const [booked, setBooked] = useState<BankFileOut | null>(null);
+  const [also, setAlso] = useState<string[]>([]);
   const { busy, error, run } = useAction('Die Datei liess sich nicht lesen.');
   const pick = async (f: File | undefined) => {
     if (input.current) input.current.value = '';
     if (!f) return;
-    setFile(f); setView(null); setBooked(null);
+    setFile(f); setView(null); setBooked(null); setAlso([]);
     const res = await run(() => api.bankFilePreview(company, f));
     if (res) setView(res);
   };
   const book = async () => {
     if (!file) return;
-    const res = await run(() => api.bankFileBook(company, file));
+    const res = await run(() => api.bankFileBook(company, file, also));
     if (res) { setBooked(res); setView(null); setFile(null); }
   };
-  const matched = [...(view?.rows ?? []), ...(view?.debits ?? [])].filter((r) => r.state === 'matched').length;
+  const matched = [...(view?.rows ?? []), ...(view?.debits ?? [])].filter((r) => r.state === 'matched').length + also.length;
+  const pickRow = (key: string) => setAlso((a) => (a.includes(key) ? a.filter((k) => k !== key) : [...a, key]));
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -135,11 +138,11 @@ export function BankFile({ company }: { company: number }) {
             return (
               <div key={g.state} style={{ display: 'flex', flexDirection: 'column' }}>
                 <Part>{g.title}{SEP}{rows.length}</Part>
-                {rows.map((r) => <BankRowLine key={r.key} row={r} />)}
+                {rows.map((r) => <BankRowLine key={r.key} row={r} pick={<Pick row={r} also={also} onPick={pickRow} />} />)}
               </div>
             );
           })}
-          {!!view.debits?.length && <Debits rows={view.debits} />}
+          {!!view.debits?.length && <Debits rows={view.debits} also={also} onPick={pickRow} />}
           {matched > 0 && (
             <div>
               <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy} onClick={() => void book()}>
@@ -152,8 +155,19 @@ export function BankFile({ company }: { company: number }) {
   );
 }
 
+/** **Vielleicht schon von Hand erfasst** – die Zeile ist nicht vorgewählt; «Trotzdem buchen» nimmt sie dazu. */
+function Pick({ row, also, onPick }: { row: { key: string; state: BankRow['state'] }; also: string[]; onPick: (key: string) => void }) {
+  if (row.state !== 'maybe') return null;
+  const on = also.includes(row.key);
+  return (
+    <button type="button" className="erp-linkbtn" aria-pressed={on} onClick={() => onPick(row.key)} style={{ alignSelf: 'flex-start' }}
+      data-tip={on ? 'Doch nicht buchen' : 'Nur, wenn es wirklich eine zweite Zahlung ist'}>
+      {on ? 'Wird gebucht – doch nicht' : 'Trotzdem buchen'}</button>
+  );
+}
+
 /** **Belastungen** (E6-3) – eine eigene Gruppe, darin dieselben Stände wie bei den Gutschriften. */
-function Debits({ rows }: { rows: BankDebitRow[] }) {
+function Debits({ rows, also, onPick }: { rows: BankDebitRow[]; also: string[]; onPick: (key: string) => void }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 8, borderTop: '1px solid var(--border-2)' }}>
       <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--fg-1)' }}
@@ -165,7 +179,7 @@ function Debits({ rows }: { rows: BankDebitRow[] }) {
         return (
           <div key={g.state} style={{ display: 'flex', flexDirection: 'column' }}>
             <Part>{g.title}{SEP}{part.length}</Part>
-            {part.map((r) => <DebitLine key={r.key} row={r} />)}
+            {part.map((r) => <DebitLine key={r.key} row={r} pick={<Pick row={r} also={also} onPick={onPick} />} />)}
           </div>
         );
       })}
@@ -174,7 +188,7 @@ function Debits({ rows }: { rows: BankDebitRow[] }) {
 }
 
 /** Eine Belastung: die Lieferantenrechnung und ihr Lieferant (zugeordnet) bzw. Empfänger, Referenz und Grund. */
-function DebitLine({ row: r }: { row: BankDebitRow }) {
+function DebitLine({ row: r, pick }: { row: BankDebitRow; pick: ReactNode }) {
   const extra = joined([r.bill ? r.bill.party.name : null, r.instructed ? `bezahlt ${r.instructed}` : null,
     r.reference ? `Ref. ${r.reference}` : null, r.reason]);
   return (
@@ -186,17 +200,18 @@ function DebitLine({ row: r }: { row: BankDebitRow }) {
         date={day(r.day)}
         amount={<Amount value={r.amount} sign="−" currency={r.currency} />} />
       {(extra || r.bill) && (
-        <span style={{ fontSize: 12, color: r.state === 'unmatched' ? 'var(--warning)' : 'var(--fg-3)', overflowWrap: 'anywhere' }}>
+        <span style={{ fontSize: 12, color: r.state === 'unmatched' || r.state === 'maybe' ? 'var(--warning)' : 'var(--fg-3)', overflowWrap: 'anywhere' }}>
           {r.bill && <><ObjId value={r.bill.place_object_id} mono={false} style={{ fontSize: 12 }} />{extra && SEP}</>}
           {extra}
         </span>
       )}
+      {pick}
     </div>
   );
 }
 
 /** Eine Gutschrift der Datei: Rechnung und Partei (zugeordnet) bzw. ihre Angaben und der Grund. */
-function BankRowLine({ row: r }: { row: BankRow }) {
+function BankRowLine({ row: r, pick }: { row: BankRow; pick: ReactNode }) {
   const extra = joined([r.invoice ? r.invoice.party.name : null, r.instructed ? `bezahlt ${r.instructed}` : null,
     r.reference ? `Ref. ${r.reference}` : null, r.reason]);
   return (
@@ -208,11 +223,12 @@ function BankRowLine({ row: r }: { row: BankRow }) {
         date={day(r.day)}
         amount={<Amount value={r.amount} currency={r.currency} />} />
       {(extra || r.invoice) && (
-        <span style={{ fontSize: 12, color: r.state === 'unmatched' ? 'var(--warning)' : 'var(--fg-3)', overflowWrap: 'anywhere' }}>
+        <span style={{ fontSize: 12, color: r.state === 'unmatched' || r.state === 'maybe' ? 'var(--warning)' : 'var(--fg-3)', overflowWrap: 'anywhere' }}>
           {r.invoice && <>Auftrag <ObjId value={r.invoice.order_object_id} mono={false} style={{ fontSize: 12 }} />{extra && SEP}</>}
           {extra}
         </span>
       )}
+      {pick}
     </div>
   );
 }

@@ -108,6 +108,17 @@ Entscheidungstabelle als Fälle in `backend/tests/money_cases/mwst_soll.json` (`
 | Tabellen | Migration 225: Art `work`, `voucher_lines.work_place`, `vouchers.incoterm` · `incoterm_place` · `assembly`; Migration 226: `work_place` nur bei `work`, aber nicht mehr Pflicht (gefragt nur mit Auslandsbezug, `vat_place.where_problem`) |
 | Oberfläche | `order/order-lines.tsx` (Ware · Arbeit, «Wo und woran?» nur mit Auslandsbezug, Steuer nur bei mehr als einer Wahl), `order/order-place.tsx` (Lieferbedingung, Montage, Halt, Hinweise, «Ausfuhrnachweis ablegen»), `order/order-correct.tsx` (Rechtsgrund aus `vocab.FEE_KINDS`, Codes aus `fee_codes`) |
 
+## Was R4 am Geld geändert hat (22.12.2026)
+
+| Teil | Code |
+|---|---|
+| Widerruf | `domain/withdrawal` · `services/withdrawal` (Migration 247): nach der Zusage per Link kann eine Privatperson mit Rechnungsanschrift EU/EWR widerrufen; der Auftrag bleibt, wie er ist, bis das Büro storniert und innert 14 Tagen zurückzahlt |
+| Vorauszahlung in EUR | mit Schweizer MWST der ESTV-Kurs (`money.official_rate`), der Betrag der Bank steht im Ereignis; ohne Steuer der Bankkurs |
+| Einfuhr gegenbuchen | `payments.reverse_problem`, Route `POST /erp/money/vouchers/{id}/reverse`; danach ist das Papier neu buchbar (`booking_no`, Migration 246) |
+| Montage | `domain/vat_place` (Migration 248): `deliver` · `attach` · `build` · `install`; nur `install` ist `abroad`, `build` hält in DE und AT |
+| Zahlung von Hand | «Für welche Rechnung?» (`pays`); die Bankdatei fragt bei möglicher Doppelbuchung nach (`maybe`) |
+| Zustand des Auftrags | `services/order_status`: Storniert, Rechnung offen, Zahlung offen, Abgeschlossen |
+
 ## Was E5b-1 gebaut hat – Währung und Kurs
 
 Soll: `docs/konzept/neubau/e5b-e6-ausland-ausgaben.md` §2 (W1–W10) und §6; Rundenbericht
@@ -226,10 +237,14 @@ Auftrag und Schritt, nicht je Stück** – sonst zehn gleiche Aufgaben für zehn
 |---|---|
 | Rein | `domain/template.py` – `start` (`none` · `new` · `existing`) und `steps` (Was, Text, Wer, Wo, `sometimes`, Dokumente) mit Lücken je Feld (`content.steps.<i>.<feld>`); `domain/steps.py` (nicht `domain/step.py` – das ist der STEP-Leser!) – Tatsachen `Fact`, Stand `progress` → `Progress` (je Einheit und Schritt erledigt · nicht nötig · ist dran · später, `finished`, `count`), `done_problem` (der Reihe nach, R28), `skip_problem` (nur «manchmal», R36), `undo_problem` · `undo_needs_reason` (60 s, R57), `scan_problem` (Grund ohne Scan bei «einzeln» und «Los», R10/R57), `assign` (Minuten je Aufgabe aus Stempeln und «Nehmen», Summe = gestempelt, I39) |
 | Anwenden | `services/steps.py` – `view` (Stand, Aufgabe je Schritt, Protokoll, Stunden), `done` · `skip` · `undo` unter `locks.STEP`, T2 über `offers.order_lock` (`gate_T2`); Aufgaben `step:<Auftrag>:<n>` (Teil `step:<n>`, Fähigkeit: eine aus «Wer» genügt – `Task.competence` als Liste); `services/tasks.take` schreibt jedes «Nehmen» in `task_takes`, `let_go` «Loslassen»; `services/task_time.py` (Stunden je Person und Monat bzw. je Auftrag); `services/now.py` («Jetzt»: meine Aufgabe, die nächsten drei, meine laufenden Aufträge der letzten 30 Tage); `services/orders.create` mit Start «neue Stücke»: Artikel und Anzahl (≤ 500) → `pieces.receive(made=True)` und greifen |
-| Routen | `GET /erp/orders/{nr}/steps` · `POST …/steps/{n}/done` · `…/steps/{n}/skip` · `…/steps/facts/{id}/undo` · `GET /erp/now` · `POST /erp/tasks/let-go` · `GET /erp/time/{nr}/orders?month=` (selbst · Admin) |
+| Routen | `GET /erp/orders/{nr}/steps` · `POST …/steps/{n}/done` · `…/steps/{n}/skip` · `…/steps/facts/{id}/undo` · `POST /erp/tasks/let-go` · `GET /erp/time/{nr}/orders?month=` (selbst · Admin) |
 | Tabellen | Migration 235: `step_facts` (Auftrag, Schritt, Stück, Art erledigt · nicht nötig · zurückgenommen, gescannt, Grund, wer, wann; append-only, eine Tatsache höchstens einmal zurückgenommen) · `task_takes` (wer, welche Aufgabe, Datensatz, wann; leer = losgelassen; append-only); Herkunft `made` an `pieces` |
 | Oberfläche | `template/template-steps.tsx` (Start als drei Kacheln, Schritte mit Was, Text, Wer als Knöpfe, Wo, immer · manchmal ohne Vorbelegung, verschieben, entfernen; die Abweisung am Feld des Schritts), `order/new-order` (bei «neue Stücke» Artikel und Anzahl), `order/order-steps.tsx` (Abschnitt «Schritte»: je Schritt wer dran ist, das Zeichen der Aufgabe mit «Nehmen», der Stand je Stück, «‹Schritt› erledigen» mit Scan, «Ohne Scan» mit Stück und Grund, «Nicht nötig» mit Grund; Protokoll mit «Rückgängig» bzw. «Zurücknehmen»; Stunden), `now.tsx` («Jetzt» mit «Loslassen», ohne «Nehmen»), `time/time-orders.tsx` (Stunden je Auftrag im Monat der Zeitkarte), `detail-frame.TakeTask` (das einzige «Nehmen»; aus dem Feed entfernt) |
 | Tests | `tests/test_e10_schritte.py` (Lücken der Vorlage, Reihenfolge, Auftrag ohne Stück, Stück ausserhalb, fertig, Grund ohne Scan mit Gegenprobe, «Nicht nötig», Zurücknehmen, append-only, T2 mit Gegenprobe, Aufgaben und Fähigkeit, «Nehmen» · «Loslassen» · Stunden, «Jetzt», neue Stücke am Start); `frontend/scripts/nehmen.test.mjs` (R78 mit Gegenprobe) |
+
+**Seit R4 (22.12.2026):** «Jetzt» ist Teil von `GET /erp/tasks`. «Mitmachen» am Schritt, «erledigt» ohne Aufgabe nimmt den
+Schritt mit, «Zuordnen» am Tag der Zeitkarte (Migration 249), EINE Reihenfolge `domain/task_order`, `money-next` und «nicht
+gesendet» (`services/order_next`, `unsent`). Bericht: `docs/history/2026-12-22-aufgaben-kern-expertenrunde.md`.
 
 **Grenzen in E10a:** keine Prüfpunkte (E11), kein «auf -n bringen» (R25), Dokumente am Schritt nur im Inhalt (keine
 Auswahl in der Oberfläche), keine Garantie im Auftrag, keine Jahresauswertung der Stunden (E10b); offline geht nichts

@@ -7,6 +7,7 @@ from typing import Any, Optional
 
 from pydantic import BaseModel, Field
 
+from ..domain import order_states
 from ..domain import template as tpl
 from .common import NamedRef
 
@@ -148,13 +149,18 @@ class TemplateOut(BaseModel):
     created_at: datetime = Field(description="Wann angelegt (UTC).")
 
 
+#: Der Zustand in Worten – aus dem Katalog, den auch die Oberfläche liest.
+ORDER_STATE = ("Der Zustand: " + ", ".join(f"'{s.value}' = {s.label}" for s in order_states.CATALOG)
+               + "; leer = er läuft noch.")
+
+
 class SubOrderOut(BaseModel):
     """Ein Auftrag, der zu diesem gehört – wie weit er ist."""
     object_id: int = Field(description=f"{_NR} des Auftrags.")
     title: Optional[str] = Field(None, description="Der Titel.")
     done: int = Field(description="Erledigte Schritte (über alle Stücke).")
     total: int = Field(description="Alle Schritte (über alle Stücke); 0 = ohne Schritte.")
-    closed: bool = Field(description="Abgeschlossen (oder storniert).")
+    state: Optional[str] = Field(None, description=ORDER_STATE)
     due: Optional[date] = Field(None, description="Fertig bis.")
 
 
@@ -194,7 +200,7 @@ class OrderOut(BaseModel):
     rent_to: Optional[date] = Field(None, description=(
         "Nur bei einer Miete: das Ende dieses Zeitraums. Zusammen mit `loop` ist es ein Mietmonat – er hat keine "
         "Schritte und keine Stücke, nur die Rechnung."))
-    closed: bool = Field(False, description="Abgeschlossen oder storniert (in der Liste immer false).")
+    state: Optional[str] = Field(None, description=ORDER_STATE)
     created_at: datetime = Field(description="Wann angelegt (= freigegeben, UTC).")
     lock: Optional[str] = Field(None, description=(
         "Das Schloss oben am Auftrag (T2): warum die Arbeit noch nicht beginnt – «Wartet auf die Zusage.» "

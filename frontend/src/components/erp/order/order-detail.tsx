@@ -7,7 +7,7 @@ import { qk } from '@/lib/queries';
 import { orderName } from '@/lib/record-name';
 import { useAutosaveValue } from '@/lib/use-autosave';
 import { day, dayInText, NOTHING } from '@/lib/when';
-import { TONE } from '@/lib/status-tone';
+import { orderStatus } from '@/lib/record-status';
 import { TEMPLATE_WORDS } from '@/lib/vocab';
 import { jumpToPart } from '@/lib/jump';
 import { orderSections, type OrderSection } from '@/lib/order-sections';
@@ -111,7 +111,7 @@ function OrderPage({ order, isAdmin, todo, onBack }: { order: Order; isAdmin: bo
     <div className="flex-1 flex flex-col min-h-0">
       <DetailHeader type="order" title={orderName({ title: form.title, party: order.party })}
         placeholder="Ohne Titel" objectId={id} todo={todo} onBack={onBack}
-        status={order.closed ? { label: 'Abgeschlossen', ...TONE.closed } : undefined}
+        status={orderStatus(order) ?? undefined}
         actions={<Doors order={order} />}
         right={<>
           <SaveStatusIndicator status={status} errorMsg={errorMsg} />
@@ -175,6 +175,7 @@ function Flow({ order }: { order: Order }) {
 /** Was der Hauptknopf je Stufe sagt (`MoneyOut.next`). */
 const MAIN_WORD = {
   offer: 'Offerte stellen', accept: 'Zusage erfassen', deposit: 'Anzahlungsrechnung stellen', invoice: 'Rechnung stellen',
+  cancel: 'Auftrag stornieren',
 } as const;
 
 /**
@@ -195,7 +196,7 @@ function MainButton({ order }: { order: Order }) {
     : key === 'deposit' && money.may_deposit && (money.deposit_percent != null || money.deposit_amount != null)
       ? () => offer({ paper: 'deposit', percent: money.deposit_percent ?? null, amount: money.deposit_amount ?? null }) : null;
   const may = key === 'invoice' ? money.may_issue : key === 'offer' ? money.may_offer
-    : key === 'deposit' ? money.may_deposit : money.may_accept;
+    : key === 'deposit' ? money.may_deposit : key === 'cancel' ? money.may_cancel : money.may_accept;
   if (!may) return null;
   return (
     <button type="button" className="erp-actbtn erp-actbtn-main" style={{ height: 34 }}

@@ -424,13 +424,8 @@ def francs(db: Session, c: CreditDraft) -> list[tuple[Decimal, Decimal]]:
         into = whole if ln.money_event_id == c.invoice.event.id else done
         into[ln.tax_code] = tuple(a + b for a, b in zip(into.get(ln.tax_code, zero),
                                                          (ln.net, ln.tax, ln.net_chf, ln.tax_chf)))
-    out = []
-    for row, pair in zip(c.rows, base):
-        w, d = whole.get(row["code"]), done.get(row["code"], zero)
-        if w is not None and (Decimal(row["net"]), Decimal(row["tax"])) == (w[0] - d[0], w[1] - d[1]):
-            pair = (w[2] - d[2], w[3] - d[3])
-        out.append(pair)
-    return out
+    left = {code: tuple(a - b for a, b in zip(w, done.get(code, zero))) for code, w in whole.items()}
+    return money.rest_chf(c.rows, base, left)
 
 
 def _book(db: Session, actor: Optional[UserProfile], c: CreditDraft) -> tuple[MoneyEvent, Document]:
@@ -459,15 +454,14 @@ def release(db: Session, actor: Optional[UserProfile], order_nr: int, data: Any
 # ---------------------------------------------------------------------------
 
 def cancel_problem(db: Session, order: Order, voucher: Optional[Voucher]) -> Optional[str]:
-    """►►► **Warum sich der Auftrag nicht stornieren lässt** – oder ``None`` (S1, S5): es gibt etwas
-    (Positionen, eine Offerte, Geld), und er ist nicht schon storniert. ◄◄◄"""
+    """►►► **Warum sich der Auftrag nicht stornieren lässt** – oder ``None`` (S1, S5): er ist nicht schon
+    storniert. ◄◄◄ Auch ein leerer Auftrag lässt sich stornieren (Runde A, 22.12.2026): jeder offene Auftrag ist eine
+    Aufgabe oder wartet – ein versehentlich angelegter liesse sich sonst nie abschliessen."""
     nr = objects.obj_nr(order.object_id)
     row = beleg.cancellation_of(db, voucher)
     if row is not None:
         return (f"Der Auftrag {nr} ist schon storniert ({beleg.cancelled_words(row)}) – ein Storno wird "
                 f"nicht zurückgenommen; ein neuer Auftrag ist der Weg.")
-    if voucher is None:
-        return f"Am Auftrag {nr} gibt es nichts zu stornieren – keine Position, keine Offerte, kein Geld."
     return None
 
 
@@ -557,8 +551,8 @@ def cancel_draft(db: Session, actor: Optional[UserProfile], order_nr: int, data:
     """►► **Was der Storno tut** – je Rechnung mit Rest eine Gutschrift «ganze Rechnung» (Grund «Storno»),
     dazu die Gebühr; oder die Abweisung. ◄◄"""
     order = beleg.order_of(db, order_nr)
-    voucher = beleg.voucher_of(db, order)
-    assert_cancel(db, actor, order, voucher)
+    assert_cancel(db, actor, order, beleg.voucher_of(db, order))
+    voucher = beleg.voucher_of(db, order, create=True)       # ein leerer Auftrag bekommt ihn erst hier
     assert voucher is not None
     reason = (data.reason or "").strip()
     if not reason:

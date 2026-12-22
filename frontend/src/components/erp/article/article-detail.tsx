@@ -106,7 +106,7 @@ function ArticlePage({ article, onBack }: { article: Article; onBack: () => void
         <DetailBody>
           <Lineage article={article} />
           {valid && <ArticleStock article={article} />}
-          <Card title="Entwurf" jump info={`Was in der nächsten ${WORDS.version} steht – es gilt erst mit ihr.`}
+          <Card title="Inhalt" jump info={`Was in der nächsten ${WORDS.version} steht – es gilt erst mit ihr.`}
             right={dirty && <DraftBadge base={draft.base} latest={count} />}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
               <div className="kt-grid2">

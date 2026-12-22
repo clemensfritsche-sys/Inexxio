@@ -8,6 +8,7 @@ import type {
   AuthenticationResponseJSON,
 } from '@simplewebauthn/browser';
 import { DATA_CHANGED } from '@/lib/feed';
+import { outlives } from '@/lib/leaving';
 
 /** Ein Fehler der API – mit **Status** und dem rohen `detail`; `message` ist der lesbare Text. */
 /** **Eine Abweisung des Servers** – überall dieselbe Form (`domain/errors`): der Satz
@@ -200,7 +201,8 @@ class ApiClient {
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       let response: Response;
       try {
-        response = await fetch(`${API_BASE}${path}`, { ...options, headers });
+        response = await fetch(`${API_BASE}${path}`,
+          { ...options, headers, ...(outlives(method, options.body) && { keepalive: true }) });
       } catch (e) {
         if (aborted(options)) throw e;
         lastError = offline();
@@ -372,6 +374,11 @@ class ApiClient {
       ? this.call('delete', '/api/v1/auth/passkeys/{passkey_id}', { path: { passkey_id: id } })
       : this.call('delete', '/api/v1/erp/records/{object_id}/passkeys/{passkey_id}',
         { path: { object_id: owner, passkey_id: id } });
+  }
+
+  /** Die E-Mail einer Person, die sich noch nie angemeldet hat (nur der Admin, `may_email`). */
+  changeContactEmail(objectId: number, email: string) {
+    return this.call('post', '/api/v1/erp/records/{object_id}/email', { path: { object_id: objectId }, body: { email } });
   }
 
   /** Die offenen Verbindungen mit Claude (zuletzt benutzt vor höchstens 30 Tagen) – auch im
@@ -562,7 +569,7 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/messages/preview', { body });
   }
 
-  /** Meine Aufgabe und jede, die ich nehmen kann – die Liste im Feed und die roten Zeichen. */
+  /** Meine Aufgabe und jede, die ich nehmen kann – die Liste im Feed, die roten Zeichen und «Jetzt» (`now`). */
   tasks() {
     return this.call('get', '/api/v1/erp/tasks');
   }
@@ -747,6 +754,12 @@ class ApiClient {
   timeSwipe(person: number, direction: 'in' | 'out', key: string, month?: string) {
     return this.call('post', '/api/v1/erp/time/{object_id}/swipe',
       { path: { object_id: person }, query: { month: month || undefined }, body: { direction, key } });
+  }
+
+  /** Zeit einem Auftrag zuordnen (`task_time.assign`) – nur die eigene, gestempelte, 7 Tage. */
+  assignWork(person: number, body: In<'post', '/api/v1/erp/time/{object_id}/work'>, month?: string) {
+    return this.call('post', '/api/v1/erp/time/{object_id}/work',
+      { path: { object_id: person }, query: { month: month || undefined }, body });
   }
 
   timeEntry(person: number, body: In<'post', '/api/v1/erp/time/{object_id}/entries'>, month?: string) {
@@ -1027,8 +1040,8 @@ class ApiClient {
 
   // ─── Vorlagen und Aufträge (Neubau E2, `routers/templates` · `routers/orders`) ──────
   /** Der Feed «Vorlage» – die jüngste zuerst, durchsucht auf dem Server (Nummer oder Name). */
-  templates(q = '', req?: Req) {
-    return this.call('get', '/api/v1/erp/templates', { query: { q } }, req);
+  templates(q = '', page: { limit?: number; offset?: number } = {}, req?: Req) {
+    return this.call('get', '/api/v1/erp/templates', { query: { q, ...page } }, req);
   }
 
   template(objectId: number, req?: Req) {
@@ -1052,8 +1065,8 @@ class ApiClient {
 
   // ─── Artikel (Neubau E8, `routers/articles`) ─────────────────────────────────────────────
   /** Der Feed «Artikel» – der jüngste zuerst, durchsucht auf dem Server (Nummer, «Nr-n» oder Name). */
-  articles(q = '', req?: Req) {
-    return this.call('get', '/api/v1/erp/articles', { query: { q } }, req);
+  articles(q = '', page: { limit?: number; offset?: number } = {}, req?: Req) {
+    return this.call('get', '/api/v1/erp/articles', { query: { q, ...page } }, req);
   }
 
   article(objectId: number, req?: Req) {
@@ -1237,8 +1250,8 @@ class ApiClient {
   }
 
   /** Den nächsten Termin auslassen, mit Grund. */
-  skipLoop(objectId: number, reason: string) {
-    return this.call('post', '/api/v1/erp/orders/{object_id}/loop/skip', { path: { object_id: objectId }, body: { reason } });
+  skipLoop(objectId: number, on: string, reason: string) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/loop/skip', { path: { object_id: objectId }, body: { on, reason } });
   }
 
   /** **Kündigen zum** (R76). */
@@ -1383,6 +1396,11 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/pieces/{object_id}/split', { path: { object_id: objectId }, body: { quantity } });
   }
 
+  /** Eine Offerte oder Rechnung kam ohne Mail zur Partei – gedruckt oder per Post. */
+  handOver(objectId: number) {
+    return this.call('post', '/api/v1/erp/documents/{object_id}/handed', { path: { object_id: objectId } });
+  }
+
   /** «Gültig bis» eines Dokuments (ein Nachweis, R47). */
   setValidUntil(objectId: number, validUntil: string | null) {
     return this.call('post', '/api/v1/erp/documents/{object_id}/valid-until',
@@ -1404,6 +1422,12 @@ class ApiClient {
   /** **Einen Prüfpunkt weglassen** (R37) – mit Grund, gilt erst mit der Bestätigung (T8). */
   dropCheck(objectId: number, n: number, body: In<'post', '/api/v1/erp/orders/{object_id}/steps/{n}/drop'>) {
     return this.call('post', '/api/v1/erp/orders/{object_id}/steps/{n}/drop', { path: { object_id: objectId, n }, body });
+  }
+
+  /** Ein verlangtes Weglassen **zurückziehen** bzw. ablehnen – mit Grund. */
+  withdrawDeviation(objectId: number, deviation: number, reason: string) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/deviations/{deviation_id}/withdraw',
+      { path: { object_id: objectId, deviation_id: deviation }, body: { reason } });
   }
 
   /** **Anders gemacht** (R38) – eine Abweichung mit Grund, mit Geld oder ohne. */
@@ -1444,11 +1468,6 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/templates/{object_id}/versions/{n}/confirm', { path: { object_id: objectId, n } });
   }
 
-  /** «Jetzt» – meine Aufgabe, die nächsten drei, meine laufenden Aufträge. */
-  now(req?: Req) {
-    return this.call('get', '/api/v1/erp/now', {}, req);
-  }
-
   /** Meine Aufgabe loslassen – die Zeit läuft danach auf keine Aufgabe. */
   letGo() {
     return this.call('post', '/api/v1/erp/tasks/let-go');
@@ -1461,8 +1480,8 @@ class ApiClient {
   }
 
   /** Der Feed «Auftrag» – der jüngste zuerst, durchsucht auf dem Server (Nummer oder Titel). */
-  orders(q = '', req?: Req) {
-    return this.call('get', '/api/v1/erp/orders', { query: { q } }, req);
+  orders(q = '', page: { limit?: number; offset?: number } = {}, req?: Req) {
+    return this.call('get', '/api/v1/erp/orders', { query: { q, ...page } }, req);
   }
 
   order(objectId: number, req?: Req) {
@@ -1715,10 +1734,12 @@ class ApiClient {
     return this.upload('/api/v1/erp/companies/{object_id}/bank-file/preview', form, { object_id: objectId });
   }
 
-  /** **Die zugeordneten Zahlungen einer Bankdatei buchen** – dieselbe Datei; doppelt bucht nichts. */
-  bankFileBook(objectId: number, file: File) {
+  /** **Die zugeordneten Zahlungen einer Bankdatei buchen** – dieselbe Datei; doppelt bucht nichts.
+   *  `also` = die Zeilen «vielleicht schon erfasst», die trotzdem gebucht werden. */
+  bankFileBook(objectId: number, file: File, also: string[] = []) {
     const form = new FormData();
     form.append('file', file);
+    also.forEach((key) => form.append('also', key));
     return this.upload('/api/v1/erp/companies/{object_id}/bank-file', form, { object_id: objectId });
   }
 
@@ -1743,6 +1764,11 @@ class ApiClient {
     return this.call('post', '/api/v1/public/document/{token}/{nr}/refuse', { path: { token, nr }, body });
   }
 
+  /** **Vertrag widerrufen** (öffentlich, `/dokument`) – «Widerruf bestätigen»; die Antwort ist die Seite. */
+  withdrawDocument(token: string, nr: number, body: In<'post', '/api/v1/public/document/{token}/{nr}/withdraw'>) {
+    return this.call('post', '/api/v1/public/document/{token}/{nr}/withdraw', { path: { token, nr }, body });
+  }
+
   /** Bis wann die Bücher einer eigenen Gesellschaft abgeschlossen sind. */
   companyPeriod(objectId: number, req?: Req) {
     return this.call('get', '/api/v1/erp/companies/{object_id}/periods', { path: { object_id: objectId } }, req);
@@ -1755,8 +1781,8 @@ class ApiClient {
 
   // ─── Dokumente (`services/documents`) ───────────────────────────────────────
   /** Der Feed «Dokument» – seitenweise, durchsucht auf dem Server (wie jede Liste des Feeds). */
-  getDocuments(search = '', limit = 100, offset = 0) {
-    return this.call('get', '/api/v1/erp/documents', { query: { search, limit, offset } });
+  getDocuments(search = '', limit = 100, offset = 0, req?: Req) {
+    return this.call('get', '/api/v1/erp/documents', { query: { search, limit, offset } }, req);
   }
 
   getDocument(objectId: number, req?: Req) {

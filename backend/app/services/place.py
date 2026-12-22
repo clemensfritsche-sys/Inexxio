@@ -11,7 +11,7 @@ Die Regel selbst ist rein (``domain/vat_place``); ``services/money`` wendet sie 
 * Feld **«Ausfuhrnachweis»** (``money.export_proof``) am Auftrag und Aufgabe ``money-export-proof:<Auftrag>``
   («Büro», wie jede Aufgabe am Geld): von der ersten gestellten Rechnung mit Ausfuhr (Code ``export``) bis ein
   Dokument im Feld liegt – nicht nach dem Storno und nicht, wenn jede solche Rechnung ganz gutgeschrieben ist. **Keine Umbuchung auf 8.1 %** – ohne Nachweis schuldet INEXXIO die MWST im Hundert
-  (8.1/108.1); das sagt der Hinweis (``vat_place.HINT_PROOF``), die Abrechnung macht der Treuhänder.
+  (8.1/108.1); das sagt der Hinweis (``vat_place.HINT_PROOF``), dazu die Frist des Zolls von 60 Tagen.
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ from typing import Any, Optional
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from ..core import reading
 from ..domain import competences as comp
 from ..domain import money, policy, vat_place
 from ..domain.errors import NotFound
@@ -28,7 +29,7 @@ from ..models import Document, Order, UserProfile, Voucher
 from . import fields, objects, requirements, tasks
 from . import money as beleg
 
-#: Das Feld des Ausfuhrnachweises am Auftrag (Veranlagungsverfügung Export, e-dec).
+#: Das Feld des Ausfuhrnachweises am Auftrag (Veranlagungsverfügung Export aus Passar, früher e-dec).
 EXPORT_PROOF = "money.export_proof"
 #: Die Stelle im Auftrag (``data-todo``) – der Abschnitt «Geld».
 PART = "geld"
@@ -76,9 +77,13 @@ def _register_tasks(db: Session) -> list[tasks.Task]:
                             AND e.kind = ANY(:kinds))
          GROUP BY v.id"""), {"kinds": list(money.INVOICE_KINDS)}).mappings().all()
     out = []
+    reading.expect("voucher", (r["voucher"] for r in rows))
+    vouchers = {v.id: v for v in db.query(Voucher).filter(Voucher.id.in_([r["voucher"] for r in rows]))} if rows else {}
+    orders = {o.id: o for o in db.query(Order).filter(Order.id.in_({v.order_id for v in vouchers.values()}))} if rows else {}
+    beleg.expect(orders.values())
     for r in rows:
-        voucher = db.get(Voucher, r["voucher"])
-        order = db.get(Order, voucher.order_id)
+        voucher = vouchers[r["voucher"]]
+        order = orders[voucher.order_id]
         halt = beleg.place_problem(db, order, voucher)
         if halt is not None and halt.register:
             out.append(tasks.Task(key=f"money-register:{voucher.id}", object_id=order.object_id, part=PART,
@@ -103,7 +108,7 @@ def proof_open(db: Session, order: Order) -> bool:
 
 
 #: Der Satz der Anforderung «Ausfuhrnachweis» (E5b-2, A5) – die KI liest Nummer und Datum der Veranlagungsverfügung ab.
-PROOF_SENTENCE = ("Die Veranlagungsverfügung Export (e-dec) zum Auftrag {order} – sie belegt, dass die Ware die "
+PROOF_SENTENCE = ("Die Veranlagungsverfügung Export (aus Passar) zum Auftrag {order} – sie belegt, dass die Ware die "
                   "Schweiz verlassen hat.")
 PROOF_FIELDS = ("Nummer der Veranlagungsverfügung", "Datum")
 

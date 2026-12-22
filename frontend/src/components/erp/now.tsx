@@ -3,7 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { ChevronRight, Hand, Undo2 } from 'lucide-react';
 import { api } from '@/lib/api';
-import { qk } from '@/lib/queries';
+import { feedKey } from '@/lib/feed';
 import { useAction } from '@/lib/use-action';
 import { joined } from '@/lib/words';
 import { planned, sinceDay } from '@/lib/when';
@@ -22,7 +22,7 @@ import type { NowTask, NowView } from '@/types';
  * gar nichts da: die Haltung. ◄◄◄
  */
 export function Now({ compact = false }: { compact?: boolean }) {
-  const q = useQuery({ queryKey: qk.now(), queryFn: ({ signal }) => api.now({ signal }), meta: { what: 'Jetzt' } });
+  const q = useQuery({ queryKey: feedKey('todo'), queryFn: () => api.tasks(), select: (t) => t.now, meta: { what: 'Aufgaben' } });
   const week = useWeek(null);
   const data = q.data;
   if (!data) return compact ? null : <div style={{ width: 'min(100%, 560px)' }}><Skeleton lines={4} /></div>;
@@ -51,7 +51,7 @@ function Mine({ data }: { data: NowView }) {
             onClick={() => void act.run(() => api.letGo())} />
         </Steady>
         {act.error && <ErrorText msg={act.error} />}
-      </> : <Quiet>Nichts für dich gerade. Nimm eine Aufgabe an ihrer Stelle – unten die nächsten.</Quiet>}
+      </> : <Quiet>{data.next.length ? 'Du hast noch keine Aufgabe genommen – tippe unten eine an.' : 'Nichts für dich gerade.'}</Quiet>}
     </section>
   );
 }
@@ -73,7 +73,7 @@ function TaskRow({ t, strong = false }: { t: NowTask; strong?: boolean }) {
     t.day ? planned(t.day, t.until) : sinceDay(t.since)]);
   return (
     <button type="button" className="erp-now-row" onClick={() => nav?.(t.object_id, t.part)}
-      data-tip={strong ? undefined : 'Öffnen – nehmen kannst du sie dort.'}>
+      data-tip={strong ? undefined : t.why || undefined}>
       {strong ? <Hand size={16} aria-hidden /> : null}
       <span style={{ minWidth: 0, flex: '1 1 auto' }}>
         <span className="erp-now-name">{String(t.object_id).padStart(9, '0')} {t.name ?? ''}</span>

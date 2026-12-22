@@ -30,7 +30,7 @@ from ..domain.policy import STAFF_ROLES
 from ..domain.errors import Invalid, NotFound
 from ..domain import policy
 from ..core import clock
-from . import sending
+from . import mail_link, sending
 from . import viewers as lock
 
 
@@ -693,8 +693,11 @@ def load(db: Session, ids: list[int], viewer: Optional[UserProfile] = None) -> l
     now = clock.utcnow()
     labels = _labels(db, [m.channel for m in msgs])
     firms = _firms(db, people)
-    out = [_out(m, by_msg[m.id], m.id in done, people, now, labels, firms, names)
-           for m in msgs]
+    # Gelesen wird ohne Links, die für die Empfängerin handeln – gespeichert bleibt, was hinausging.
+    clean = mail_link.without(db, *(t for m in msgs for t in (m.body, m.quote)))
+    out = [_out(m, by_msg[m.id], m.id in done, people, now, labels, firms, names,
+                texts=(clean[2 * i], clean[2 * i + 1]))
+           for i, m in enumerate(msgs)]
     locked = {m.id: m for m in msgs}
     shown = _people(db, {i for m in msgs for i in (m.viewers or [])})
     for o in out:
@@ -726,7 +729,7 @@ def _out(m: Message, roles: dict[str, list[int]], answered: bool,
          people: dict[int, UserProfile], now: datetime,
          labels: dict[str, tuple[str, Optional[str]]],
          firms: Optional[dict[int, str]] = None,
-         names: Optional[dict[int, str]] = None) -> MessageOut:
+         names: Optional[dict[int, str]] = None, *, texts: tuple[str, str]) -> MessageOut:
     from .mailbox import gmail_url
 
     def ref(i: int) -> PersonRef:
@@ -740,13 +743,13 @@ def _out(m: Message, roles: dict[str, list[int]], answered: bool,
     at = _aware(m.at)
     is_open, overdue = _state(m, roles, answered, lambda i: _is_staff(people, i), now)
     address, name = labels.get(m.channel, (None, None))
-    body, signature = (dc.split_signature(m.body or "", sender.name) if dc.is_mail(m.channel)
-                       else (m.body or "", None))
+    body, signature = (dc.split_signature(texts[0], sender.name) if dc.is_mail(m.channel)
+                       else (texts[0], None))
     return MessageOut(
         id=m.id, channel=channel_out(m.channel, address, name), sender=sender,
         to=refs["to"], cc=refs["cc"], bcc=refs["bcc"], about=refs["about"],
         subject=m.subject, topic=dc.title(m.subject), body=body, signature=signature, at=at,
-        quote=m.quote or None,
+        quote=texts[1] or None,
         reply_subject=dc.reply_subject(m.subject),
         reply_all=[_ref(people, i, firms) for i in reply_all(m.sender_object_id, roles)
                    if i in people],

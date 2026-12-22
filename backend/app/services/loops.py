@@ -114,7 +114,8 @@ def rent_period(db: Session, order: Order) -> Optional[tuple[date, date]]:
 def words(db: Session, order: Order) -> Optional[str]:
     """►► **Wie die Wiederholung auf der Offerte steht** – so, wie sie vereinbart wurde: die Zusage trägt die ganze
     Kette. Eine spätere Kündigung ändert die Offerte nicht. ◄◄"""
-    row = db.query(OrderLoop).filter(OrderLoop.order_id == order.id).order_by(OrderLoop.id).first()
+    row = next(iter(reading.one("order", "loops", order.id, lambda ids: reading.grouped(
+        db.query(OrderLoop).filter(OrderLoop.order_id.in_(ids)).order_by(OrderLoop.id), "order_id")) or []), None)
     if row is None:
         return None
     end = f"bis {clock.day(row.until)}" if row.until else "bis auf Widerruf"
@@ -141,10 +142,7 @@ def _start_day(db: Session, c: Chain, on: date, version: Version) -> tuple[date,
     if c.plan.rent or (not rows and tpl.start_pieces(content) == "none"):
         return on, 0, False
     floor = max((d for d in (c.plan.first, *dl.slots(c.plan, on)) if d < on), default=c.plan.first)
-    article = None
-    if tpl.start_pieces(content) == "new":
-        article = next((p.article_object_id for p in pieces.of_order(db, c.root) if p.origin == "made"), None)
-    run = dl.usual(leadtime.runs(db, template=version.thing_object_id, article=article))
+    run = leadtime.usual(db, c.root, version)
     if run is None:
         return floor, None, False
     cal, who = leadtime.calendar(db, c.root.company_object_id), leadtime.needs(rows)
@@ -355,12 +353,16 @@ def create_next(db: Session, actor: UserProfile, order: Order) -> Order:
     return create(db, actor, c, on)
 
 
-def skip(db: Session, actor: UserProfile, order: Order, reason: Any) -> None:
-    """**«Auslassen»** – der nächste Termin fällt aus, mit Grund im Verlauf. Eine Miete läuft durch."""
+def skip(db: Session, actor: UserProfile, order: Order, day: date, reason: Any) -> None:
+    """**«Auslassen»** – der Termin ``day`` fällt aus, mit Grund im Verlauf. Eine Miete läuft durch. ►► Er muss noch
+    der nächste sein ◄◄: hat ihn eben jemand ausgelassen oder angelegt, träfe es sonst still den übernächsten."""
     why = _reason(reason)
     c, on = _slot(db, order)
     if c.plan.rent:
         raise Conflict("Eine Miete läuft durch – einen Monat erlassen heisst: seine Rechnung gutschreiben.", code="loop")
+    if on != day:
+        raise Conflict(f"Der Termin {clock.day(day)} ist nicht mehr offen – der nächste ist {clock.day(on)}.",
+                       code="stale", field="on")
     log.event(db, SKIPPED, c.root.object_id, {"on": on.isoformat(), "reason": why})
     db.flush()
 
@@ -515,6 +517,16 @@ def _rows(db: Session, c: Chain) -> list[dict[str, Any]]:
     return sorted(rows, key=lambda r: r["on"], reverse=True)
 
 
+def _later(c: Chain, on: date, skipped: set[date], count: int = 2) -> list[date]:
+    """Was nach dem nächsten Termin kommt – höchstens zwei, bis zum Ende; damit ist klar, was «auslassen» trifft."""
+    out, day = [], dl.following(c.plan, on)
+    while len(out) < count and (c.plan.until is None or day <= c.plan.until):
+        if day not in skipped:
+            out.append(day)
+        day = dl.following(c.plan, day)
+    return out
+
+
 def view(db: Session, order: Order) -> dict[str, Any]:
     """►►► **Der Abschnitt «Wiederholen»** – an jedem Auftrag der Kette derselbe. ◄◄◄"""
     root = root_of(db, order)
@@ -534,6 +546,7 @@ def view(db: Session, order: Order) -> dict[str, Any]:
         if c.plan.rent else [],
         "next": None if n is None else {"on": n.on, "create_on": n.start, "sentence": sentence(db, c, n),
                                          "missed": _missed(db, c, n), "waiting": bool(n.lacking)},
+        "later": [] if c.plan.rent or n is None else _later(c, n.on, set(_skipped(db, root))),
         "missed": 0 if c.plan.rent or n is None or not _missed(db, c, n) else len(
             [d for d in open_slots(db, c, today) if d < today]),
         "rows": _rows(db, c), "devices": [{"piece": p, "since": d} for p, d in out],

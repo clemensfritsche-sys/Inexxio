@@ -101,16 +101,16 @@ def test_every_month_is_its_own_order_with_only_the_rent(db, staff, lease, remot
     assert (got.steps, got.prog.units, got.bare) == ([], [None], True)
     assert checking.proposal(db, may, got) is None and not finish.view(db, staff, may).applies
     assert not planning.closed(db, may)
-    keys = _keys(db, "final-due", "step", "finish", "order-due")
-    assert [k for k in keys if k.startswith("final-due")] == [f"final-due:{v.id}"]
-    assert not [k for k in keys if str(may.object_id) in k]
+    keys = _keys(db, "money-next", "step", "finish", "order-due")
+    assert f"money-next:{may.object_id}:invoice" in keys
+    assert not [k for k in keys if str(may.object_id) in k and not k.startswith("money-next")]
     with pytest.raises(Conflict):
         pieces.grip(db, staff, may, remote[1])
     ev, _ = invoices.release(db, staff, may.object_id, ServiceIn())
     assert (ev.service_from, ev.service_to) == (date(2027, 5, 1), date(2027, 5, 31))
     assert [(r.tax_code, r.net, r.tax) for r in db.query(MoneyLine).filter(MoneyLine.money_event_id == ev.id)] == [
         ("rent", D("280.00"), D("22.68"))]
-    assert planning.closed(db, may) and _keys(db, "final-due") == {}
+    assert planning.closed(db, may) and not [k for k in _keys(db, "money-next") if str(may.object_id) in k]
 
 
 def test_rent_catches_up_every_month_after_a_halt(db, staff, lease, today):  # noqa: F811
@@ -119,7 +119,7 @@ def test_rent_catches_up_every_month_after_a_halt(db, staff, lease, today):  # n
     assert [o.loop_on.month for o in loops.successors(db, lease.root)] == [5, 6, 7, 8]
     assert _keys(db, "loop-missed") == {}
     with pytest.raises(Conflict):
-        loops.skip(db, staff, lease.root, "geschenkt")
+        loops.skip(db, staff, lease.root, loops.next_of(db, lease).on, "geschenkt")
 
 
 def test_a_month_that_cannot_be_created_becomes_a_task(db, staff, lease, today, monkeypatch):  # noqa: F811

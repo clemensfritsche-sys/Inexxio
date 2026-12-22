@@ -24,6 +24,28 @@ interface AnswerOut {
   point: number; values: unknown[]; document: number | null; image: string | null; tool: number | null; remote: boolean;
 }
 
+/** Was ein «nicht gut» an diesem Prüfpunkt auslöst (`PointOut`). */
+interface Judged extends PointLike {
+  expect?: boolean | null; low?: string | null; high?: string | null; if_bad?: string | null; rework_max?: number | null;
+}
+
+/** Ist einer der eingetippten Werte ausserhalb des Solls? Leeres und Unlesbares urteilt der Server. */
+function isBad(p: Judged, values: string[]): boolean {
+  const typed = values.map((v) => (v ?? '').trim()).filter(Boolean);
+  if (p.form === 'yesno') return p.expect != null && typed.some((v) => (v === 'ja') !== p.expect);
+  if (p.form !== 'number' || p.low == null || p.high == null) return false;
+  const [low, high] = [Number(p.low), Number(p.high)];
+  return typed.map((v) => v.replace(',', '.')).filter((v) => /^-?\d+(\.\d+)?$/.test(v)).some((v) => Number(v) < low || Number(v) > high);
+}
+
+/** ►►► **Was diese Antwort auslöst – bevor sie gegeben ist** (T4, R32): ein «nicht gut» sperrt das Stück oder schickt es
+ *  in die Nacharbeit; `pass` = der wievielte Durchlauf das ist (`domain/steps._left`). `null` = nichts Besonderes. ◄◄◄ */
+export function consequence(p: Judged, values: string[], pass: number, unit = 'das Stück'): string | null {
+  if (!isBad(p, values)) return null;
+  const max = p.if_bad === 'rework' ? p.rework_max ?? 0 : 0;
+  return max - (pass - 1) > 0 ? `Nicht gut – danach Nacharbeit ${pass} von ${max}.` : `Nicht gut – danach ist ${unit} gesperrt.`;
+}
+
 /** Wie viele Werte – bei einem Los die Stichprobe (dieselbe Regel wie `domain/checks.values_needed`). */
 export function valuesNeeded(p: PointLike, lot: boolean): number {
   return lot && (p.form === 'yesno' || p.form === 'number') ? (p.sample ?? 1) : 1;

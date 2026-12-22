@@ -32,6 +32,7 @@ import {
   IconBar, IconButton, Pill, QuietButton, ROW_FORM, TimeDate, TimeField, hm,
   parseHm, timeIcon, vacationText,
 } from './time-ui';
+import { DayWork } from './time-work';
 import { SEP, joined } from '@/lib/words';
 
 /** Was im Werkzeug «Erfassen» gerade steht. */
@@ -294,11 +295,13 @@ function CaptureTool({ view, d, cap, setCap, onSubmit, preview }: {
   );
 }
 
-export function TimeDayDetail({ view, d, cap, setCap, preview, onEntry, onProof }: {
+export function TimeDayDetail({ view, d, cap, setCap, preview, onEntry, onProof, onAssigned }: {
   view: TimeView; d: TimeDay; cap: Capture | null; setCap: (c: Capture | null) => void;
   preview: Preview | null;
   onEntry: (entry: TimeEntryIn) => Promise<string | null>;
   onProof: (absence: TimeAbsence) => void;
+  /** Zeit zugeordnet (`time-work`) – die neue Ansicht. */
+  onAssigned: (view: TimeView) => void;
 }) {
   const hints = d.hints.filter((h) => h !== 'open' && h !== 'proof')
     .map((h) => view.vocab.hints.find((x) => x.key === h)).filter((h) => !!h);
@@ -354,6 +357,7 @@ export function TimeDayDetail({ view, d, cap, setCap, preview, onEntry, onProof 
         </div>
       )}
       {err && <ErrorText msg={err} />}
+      <DayWork person={view.person_object_id} month={view.month} d={d} onAssigned={onAssigned} />
       {cap && cap.day === d.day
         ? <CaptureTool view={view} d={d} cap={cap} setCap={setCap} preview={preview}
             onSubmit={(entry) => onEntry(entry)} />

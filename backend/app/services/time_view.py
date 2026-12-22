@@ -18,9 +18,9 @@ from ..models import TimeEntry, UserProfile
 from ..schemas.timekeeping import (
     AbsenceOut, ArtOut, BookingOut, ContractOut, DayOut, EmployerOut, HintOut, Mark, OvertimeOut,
     StampOut,
-    TaskOut, TimeVocab, TimeView, VacationYearOut,
+    TaskOut, TimeVocab, TimeView, VacationYearOut, WorkOut,
 )
-from . import employment, time_book, time_entries, time_ledger
+from . import employment, task_time, time_book, time_entries, time_ledger
 from ..domain import policy
 from ..core import clock
 
@@ -100,7 +100,8 @@ def _absence(book: time_book.Book, actor: UserProfile, a: TimeEntry, d: date, to
         end_from=earliest, end_note=note)
 
 
-def _day(book: time_book.Book, actor: UserProfile, day: time_ledger.Day, today: date, now) -> DayOut:
+def _day(book: time_book.Book, actor: UserProfile, day: time_ledger.Day, today: date, now,
+         work: list[WorkOut]) -> DayOut:
     d = day.d
     missing = {b.start.id for b in day.blocks if b.end is None and not time_book.is_running(b, now)}
     stamps = sorted((s for b in day.blocks for s in (b.start, b.end) if s is not None),
@@ -117,7 +118,8 @@ def _day(book: time_book.Book, actor: UserProfile, day: time_ledger.Day, today: 
         open=day.open, hints=day.hints,
         stamps=[StampOut(id=s.id, kind=s.kind, at=s.at, time=time_book.clock(s.at), mark=_mark(book, s),
                          missing_out=s.id in missing) for s in stamps],
-        absence=_absence(book, actor, day.absence, d, today) if day.absence else None)
+        absence=_absence(book, actor, day.absence, d, today) if day.absence else None,
+        work=work, may_assign=bool(work) and actor.object_id == book.person.object_id and not tk.closed(d, today))
 
 
 def _contracts(db: Session, book: time_book.Book, led: time_ledger.Ledger, today: date) -> list[ContractOut]:
@@ -206,10 +208,11 @@ def view(db: Session, actor: UserProfile, person: UserProfile, month: Optional[s
         since = time_book.clock(run.at) if run.day == today else f"gestern {time_book.clock(run.at)}"
     full_today = (lambda a: a is not None and a.minutes is None)(time_book.absence_on(book, today))
     ds = _day_soll(book, today)
+    work = task_time.by_day(db, person, first, last, now)
     month_days = []
     d = first
     while d <= last:
-        month_days.append(_day(book, actor, led.days.get(d) or time_ledger.Day(d), today, now))
+        month_days.append(_day(book, actor, led.days.get(d) or time_ledger.Day(d), today, now, work.get(d, [])))
         d += timedelta(days=1)
     opened = [x for x in sorted(led.days) if led.days[x].open and today - timedelta(14) <= x < today]
     return TimeView(

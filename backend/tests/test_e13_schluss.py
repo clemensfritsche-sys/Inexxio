@@ -21,7 +21,7 @@ from app.domain import template as tpl
 from app.domain.errors import Conflict, Invalid
 from app.models import Attachment
 from app.schemas.money import ServiceIn
-from app.services import articles, attachments, finish, finish_papers, objects, proofs, signing, invoices, pieces, steps
+from app.services import articles, attachments, finish, finish_papers, objects, proofs, signing, invoices, pieces, steps, tasks
 from app.services import money as beleg
 from tests.factories import house, new_person, party
 from tests.runner import session
@@ -225,6 +225,13 @@ def test_r47_without_proof_no_task_and_a_finding_holds_the_finish(db, staff):
     got = steps.load(db, order)
     found = proofs.findings(db, order, got)
     assert [f.by for f in found] == [worker.id]
+    # Die Aufgabe «bestätigen» bekommt nur, wer es auch kann: ein Kollege ohne Nachweis nicht, der Admin immer.
+    mate = new_person(db, "employee", first_name="Moritz", last_name="Kollege")
+    mate.competences, staff.competences = ["Bauen"], ["Lager"]
+    [task] = [t for t in finish._tasks(db, [worker, mate, staff]) if t.key.startswith("proof:")]
+    assert [tasks.may(w, task) for w in (worker, mate, staff)] == [False, False, True]
+    with pytest.raises(Conflict):
+        proofs.confirm(db, mate, order, found[0].fact, "ich auch nicht")
     with pytest.raises(Conflict) as e:
         finish.finish(db, staff, order, p.object_id, "customer", scanned=True)
     assert e.value.code == "gate_T6" and "Nachweis" in e.value.detail
@@ -291,6 +298,35 @@ def test_r48_protocol_and_signed_conformity_before_the_piece_goes_to_the_custome
     assert "wartet auf die Unterschrift" in e.value.detail
     signing.sign_here(db, doc, staff, PNG)
     assert finish.finish(db, staff, order, p.object_id, "customer", scanned=True).outcome == "good"
+
+
+def test_the_conformity_waits_as_a_task_for_the_one_who_signs(db, staff):
+    """N5: genau die Person des Blocks bekommt die Aufgabe, am Dokument – mit der Unterschrift ist sie weg. Arbeitet
+    sie nicht mehr hier, wird das Papier neu erstellt – nichts bleibt liegen."""
+    signer = new_person(db, "employee", first_name="Urs", last_name="Prüfer")
+    console = _article(db, staff, {**PART, "conformity": ["EN 1090-2"]})
+    (p,) = pieces.receive(db, staff, console, pieces.Incoming(origin="found", count=1, reason="Bestand"))
+    order = make_order(db, staff, content=_flow(papers=("conformity",)), customer=party(db, "Kunde"))
+    finish_papers.set_signer(db, staff, order.company_object_id, signer.object_id)
+    pieces.grip(db, staff, order, p)
+    _done(db, staff, order, p)
+
+    def mine():
+        return [t for t in tasks.collect(db) if t.key.startswith("conformity:")]
+
+    assert mine() == []                                                    # noch kein Papier: nichts zu unterschreiben
+    doc = finish_papers.make_conformity(db, staff, order, p.object_id)
+    [task] = mine()
+    assert (task.key, task.object_id, task.part) == (f"conformity:{doc.object_id}", doc.object_id, "unterschriften")
+    assert tasks.may(signer, task) and not tasks.may(staff, task)
+    signer.role = "user"
+    db.flush()
+    assert mine() == [] and finish_papers.conformity_of(db, p).state == "none"
+    assert finish_papers.conformity_problem(db, order, steps.load(db, order), p) is None
+    signer.role = "employee"
+    db.flush()
+    signing.sign_here(db, doc, signer, PNG)
+    assert mine() == []
 
 
 def test_a_sample_never_gets_a_conformity(db, staff):

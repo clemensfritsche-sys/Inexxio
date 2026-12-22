@@ -194,6 +194,11 @@ export function DocumentDetail({ objectId, onBack }: { objectId: number; onBack:
             </Card>
             <Card title="Bezug" jump>
               <ReadField label="Art" value={doc.art} />
+              {doc.unsent_to && (
+                <TodoAt part="senden" objectId={doc.object_id}>
+                  <Unsent doc={doc} to={{ object_id: doc.unsent_to.object_id, name: doc.unsent_to.name ?? '' }} act={act} busy={busy} />
+                </TodoAt>
+              )}
               {/* Was ein Modul über das Dokument sagt (E6-1: «gebucht | Journal 17») – ein Etikett, keine Handlung. */}
               {doc.stamp && (
                 <span style={{ alignSelf: 'flex-start' }}>
@@ -210,7 +215,9 @@ export function DocumentDetail({ objectId, onBack }: { objectId: number; onBack:
               <DayField name="valid_until" label="Gültig bis" value={doc.valid_until ?? ''}
                 info="Der letzte Tag, an dem das Dokument gilt – etwa ein Schweisszeugnis als Nachweis einer Fähigkeit. Leer: ohne Ende."
                 onChange={(iso) => void act(() => api.setValidUntil(doc.object_id, iso || null))} />
-              <Signatures doc={doc} act={act} />
+              {!!doc.signers?.length && (
+                <TodoAt part="unterschriften" objectId={doc.object_id}><Signatures doc={doc} act={act} /></TodoAt>
+              )}
               <Confidential doc={doc} onChange={(ids) => act(() => api.setDocumentViewers(doc.object_id, ids))} />
             </Card>
             </>
@@ -253,6 +260,36 @@ function Confidential({ doc, onChange }: { doc: Doc; onChange: (ids: number[] | 
         {doc.viewers
           ? <LockPeople value={people} creator={null} onChange={(v) => onChange(v.map((p) => p.object_id))} />
           : <span style={{ fontSize: 13, color: 'var(--fg-3)' }} data-tip={LOCK_TIP}>Offen – wer den Datensatz sieht, sieht das Dokument.</span>}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * **Gestellt, aber nicht gesendet** (`services/unsent`) – eine Offerte oder Rechnung, die noch niemand bekam: «Senden»
+ * öffnet die Mail an die Partei mit dem Papier darin; «Von Hand übergeben» sagt, dass sie es schon hat.
+ */
+function Unsent({ doc, to, act, busy }: {
+  doc: Doc; to: { object_id: number; name: string }; act: (call: () => Promise<Doc>) => Promise<boolean>; busy: boolean;
+}) {
+  const nav = useErpNav();
+  const mail = () => {
+    const paper = `${doc.art} ${doc.object_id}`;
+    offerMail({ person: to.object_id, to: [to], subject: paper,
+      body: `${GREETING} ${to.name}\n\nGerne schicke ich Ihnen unser Papier «${paper}».`, about: [],
+      documents: [{ object_id: doc.object_id, name: `${doc.art}${SEP}${doc.name}` }] });
+    nav?.(to.object_id);
+  };
+  return (
+    <div>
+      <Label>Senden</Label>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <span style={{ fontSize: 13, color: 'var(--fg-2)' }}>{to.name} hat dieses Papier noch nicht bekommen.</span>
+        <button type="button" className="erp-actbtn" onClick={mail}
+          data-tip="Eine Mail an die Partei – das Papier steht schon darin"><Send size={14} /> Senden</button>
+        <button type="button" className="erp-actbtn" disabled={busy}
+          data-tip="Gedruckt mitgegeben oder per Post geschickt – dann ist nichts mehr zu senden"
+          onClick={() => void act(() => api.handOver(doc.object_id))}><Check size={14} /> Von Hand übergeben</button>
       </div>
     </div>
   );

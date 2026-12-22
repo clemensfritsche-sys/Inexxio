@@ -29,6 +29,7 @@ from sqlalchemy.orm import Session
 from ..core import clock, reading
 from ..domain import cost_kinds, costing, money, policy
 from ..domain import piece as dp
+from ..domain import steps as ds
 from ..domain import voucher as vo
 from ..models import MoneyEvent, MoneyLine, Order, OrderFinish, Piece, TaskTake, UserProfile, Voucher
 from . import assets, expenses, fx, objects, orders, pay_slips, pieces, sites, task_time, time_book, uses
@@ -186,11 +187,22 @@ def _hours(db: Session, nrs: set[int]) -> dict[int, dict[int, dict[date, float]]
     return out
 
 
+#: Etwas ist erledigt, aber keine Minute gestempelt.
+NO_TIME = "Arbeit ohne gestempelte Zeit"
+
+
+def _worked(db: Session, order: Order) -> bool:
+    """Ist an diesem Auftrag ein Schritt erledigt (und nicht zurückgenommen)?"""
+    from . import steps
+    return any(f.kind == ds.DONE for f in ds.live(steps._as_facts(steps._facts(db, [order.id])[order.id])))
+
+
 def _labour(db: Session, order: Order, rows: dict[int, dict[date, float]]
             ) -> tuple[Decimal, int, list[str], Optional[costing.Rate]]:
     """Die Arbeit an einem Auftrag: jede Person zum Satz ihrer Gesellschaft."""
     if not rows:
-        return ZERO, 0, [], None
+        # Gearbeitet wurde – nur hat es niemand gestempelt: eine Lücke, nie CHF 0.
+        return ZERO, 0, [NO_TIME] if _worked(db, order) else [], None
     last = max(m for r in rows.values() for m in r)
     total, minutes, gaps, seen = ZERO, 0, [], None
     for person in _people(db, rows):

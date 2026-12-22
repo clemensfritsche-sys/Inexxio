@@ -130,6 +130,7 @@ export interface Todo { object_id: number; count: number; orphan: boolean; items
 /** Zeiterfassung (docs/zeiterfassung-spezifikation.md) – jede Zahl in Minuten. */
 export type TimeView = components['schemas']['TimeView'];
 export type TimeDay = components['schemas']['DayOut'];
+export type TimeWork = components['schemas']['WorkOut'];
 export type TimeStamp = components['schemas']['StampOut'];
 export type TimeAbsence = components['schemas']['AbsenceOut'];
 export type TimeContract = components['schemas']['ContractOut'];

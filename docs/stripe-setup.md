@@ -170,7 +170,7 @@ ebenso — sie ist nur nirgends aufgeschrieben, während diese hier stabil und b
 
 1. **Developers → Webhooks → Add endpoint**
 2. **Endpoint URL**: die Adresse oben
-3. **Events** — genau diese vier, mehr liest der Code nicht:
+3. **Events** — genau diese sechs, mehr liest der Code nicht:
    - `checkout.session.completed`
    - `checkout.session.async_payment_succeeded` (eine Zahlart, die erst später bestätigt –
      ohne dieses Ereignis bliebe eine solche Zahlung nie gebucht)
@@ -179,6 +179,9 @@ ebenso — sie ist nur nirgends aufgeschrieben, während diese hier stabil und b
    - `charge.refund.updated` (eine Erstattung, die beim ersten Ereignis noch `pending` war, wird
      gebucht, sobald sie `succeeded` ist; eine im ERP ausgelöste, die `failed` bzw. `canceled` wird, wartet
      nicht mehr – Ereignis `money.refund_failed`, Antwort `failed`)
+   - `charge.dispute.created` und `charge.dispute.closed` (eine Kartenzahlung ist angefochten bzw. entschieden:
+     **gebucht wird nichts**, aber es kommt eine Meldung per Mail – Auftrag, Betrag, bis wann im Dashboard zu
+     antworten ist, danach der Ausgang; Antwort `reported`)
 4. Speichern → **Signing secret** (`whsec_…`) kopieren.
 
 > ⚠ **Seit E3 ist es wieder `checkout.session.completed`** (die gehostete Bezahlseite). Ein
@@ -202,6 +205,8 @@ curl -sS https://api.stripe.com/v1/webhook_endpoints \
   -d "enabled_events[]=checkout.session.async_payment_succeeded" \
   -d "enabled_events[]=charge.refunded" \
   -d "enabled_events[]=charge.refund.updated" \
+  -d "enabled_events[]=charge.dispute.created" \
+  -d "enabled_events[]=charge.dispute.closed" \
   -d description="Inexxio dev" | python3 -m json.tool
 ```
 
@@ -210,7 +215,7 @@ Dieser einmalige Aufruf braucht einen Schlüssel mit «Webhook Endpoints: Write�
 
 Die Antwort nennt, was geschah: `booked` (gebucht) · `known` (schon gebucht) · `unpaid` (abgeschlossen,
 nicht bezahlt) · `pending` (Erstattung noch nicht durch) · `unknown` (passt zu keiner Rechnung bzw. zu keiner
-gebuchten Zahlung – Meldung `error`, nichts gebucht).
+gebuchten Zahlung – Meldung `error`, nichts gebucht) · `reported` (Anfechtung gemeldet).
 
 > **Erstatten (E5 Runde 2, E2 – ersetzt den E5a-Entscheid «nur im Dashboard»):** an einer Kartenzahlung im
 > Abschnitt «Geld» steht **«Mit Karte erstatten»** (Recht `money.payment`, nur bei «überzahlt»). Betrag brutto,

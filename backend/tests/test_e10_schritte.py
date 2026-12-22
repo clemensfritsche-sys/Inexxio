@@ -237,7 +237,8 @@ def test_t2_no_step_and_no_task_before_the_money(db, staff, builder):
     with pytest.raises(Conflict) as exc:
         steps.done(db, staff, order, 1, a.object_id, scanned=True)
     assert exc.value.code == "gate_T2"
-    assert not [t for t in tasks.collect(db) if t.object_id == order.object_id]
+    # Die Schritte warten auf die Zusage; am Geld ist die Offerte zu stellen (Runde A).
+    assert {t.key.split(":")[0] for t in tasks.collect(db) if t.object_id == order.object_id} == {"money-next"}
 
 
 def test_t2_counterproof_without_the_lock_the_step_would_pass(db, staff, monkeypatch):

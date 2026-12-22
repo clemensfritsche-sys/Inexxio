@@ -19,6 +19,7 @@ from typing import Any, Optional
 
 from sqlalchemy.orm import Session
 
+from ..core import reading
 from ..models import Address, UserProfile
 from . import address as fmt, people
 from ..domain.errors import Invalid, NotFound
@@ -50,10 +51,9 @@ def of(db: Session, owner: UserProfile, account: Optional[str] = None) -> list[A
 
 def default(db: Session, owner_id: int, kind: str, account: str) -> Optional[Address]:
     """Die Standard-Anschrift dieser Art in diesem Konto – oder ``None``."""
-    return (db.query(Address)
-            .filter(Address.owner_id == owner_id, Address.account == account,
-                    Address.is_active.is_(True), getattr(Address, KINDS[kind]).is_(True))
-            .first())
+    rows = reading.one("user", "addresses", owner_id, lambda ids: reading.grouped(
+        db.query(Address).filter(Address.owner_id.in_(ids), Address.is_active.is_(True)).order_by(Address.id), "owner_id"))
+    return next((a for a in rows or [] if a.account == account and getattr(a, KINDS[kind])), None)
 
 
 def pick(db: Session, owner_id: Optional[int], address_id: Optional[int],
@@ -135,6 +135,14 @@ def _owner(db: Session, owner_id: int) -> UserProfile:
     return db.query(UserProfile).filter(UserProfile.id == owner_id).one()
 
 
+def _same(db: Session, owner: UserProfile, new: Address) -> Optional[Address]:
+    """►► **Dieselbe Anschrift gibt es je Konto einmal.** ◄◄ Wiederholt der Browser den Aufruf (die Antwort ging
+    verloren, die Seite ging zu), gilt die bestehende – sonst stünde sie zweimal da."""
+    def key(a: Address) -> tuple[Any, ...]:
+        return tuple((getattr(a, f) or "").casefold() for f in FIELDS if f != "email")
+    return next((a for a in of(db, owner, new.account) if key(a) == key(new)), None)
+
+
 def add(db: Session, owner: UserProfile, data: dict[str, Any]) -> Address:
     """Eine Anschrift hinzufügen. **Die erste eines Kontos wird beides** – Liefer- und
     Rechnungsadresse –, sonst gilt, was ``is_default_*`` sagt. Committet nicht.
@@ -147,6 +155,10 @@ def add(db: Session, owner: UserProfile, data: dict[str, Any]) -> Address:
     a = Address(owner_id=owner.id, account=account, **_clean(data, account))
     a.country = a.country or "CH"
     _assert_complete(a)
+    known = _same(db, owner, a)
+    if known is not None:
+        known.email = a.email or known.email
+        a = known
     db.add(a)
     db.flush()
     for kind, col in KINDS.items():
