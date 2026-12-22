@@ -18312,6 +18312,18 @@
             "title": "Hints",
             "description": "Hinweise: gedruckte MWST weicht ab, Total weicht vom gelesenen Gesamtbetrag ab."
           },
+          "party_hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Party Hint",
+            "description": "Ein Hinweis zum Lieferanten: sein Sitz ist unbekannt (keine MWST-Nummer bzw. Anschrift) – keine Sperre."
+          },
           "due_on": {
             "type": "string",
             "format": "date",

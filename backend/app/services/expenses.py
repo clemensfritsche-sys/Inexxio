@@ -183,6 +183,17 @@ def supplier_country(db: Session, party: int) -> Optional[str]:
     return None
 
 
+def country_hint(db: Session, party: int) -> Optional[str]:
+    """►► **Sitz unbekannt** – dann rechnet das ERP wie im Inland (``supplier_country``); das steht als Hinweis am
+    Lieferanten, mit dem, was ihn behebt: an einer Firma die MWST-Nummer (eine fremde Firma trägt keine Anschrift),
+    an einer Person die Rechnungsanschrift. Keine Sperre. ◄◄"""
+    if supplier_country(db, party) is not None:
+        return None
+    what = "die MWST-Nummer" if sites.by_object_id(db, party) is not None else "die Rechnungsanschrift"
+    return (f"Sitz unbekannt: {what} dieses Lieferanten fehlt – gerechnet wird wie im Inland. Sitzt er im Ausland, "
+            f"zuerst {what} am Lieferanten eintragen, sonst fehlt die Bezugsteuer.")
+
+
 def document_of(db: Session, nr: Optional[int]) -> Optional[Document]:
     return db.query(Document).filter(Document.object_id == nr).first() if nr is not None else None
 
@@ -379,6 +390,7 @@ def _bill_out(db: Session, bill: Bill) -> dict[str, Any]:
     taken = [(r, n) for r, (n, _) in zip(bill.rows, chf) if r["code"] == money.ACQUISITION]
     acquisition = money.acquisition_words(taken[0][1], Decimal(taken[0][0]["rate"])) if taken else None
     return {"rows": bill.rows, **totals, "currency": code, "hints": hints, "due_on": bill.due_on,
+            "party_hint": country_hint(db, bill.party),
             "acquisition": acquisition,
             "rate_line": money.rate_line(code, bill.rate.rate, bill.rate.source, bill.rate.day) if bill.rate else None,
             "chf": cur.money(total, money.HOME_CURRENCY) if bill.rate else None}

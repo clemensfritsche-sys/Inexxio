@@ -125,6 +125,8 @@ class BillPreviewOut(BaseModel):
     currency: str
     hints: list[str] = Field(default_factory=list, description="Hinweise: gedruckte MWST weicht ab, Total weicht "
                              "vom gelesenen Gesamtbetrag ab.")
+    party_hint: Optional[str] = Field(None, description="Ein Hinweis zum Lieferanten: sein Sitz ist unbekannt (keine "
+                                      "MWST-Nummer bzw. Anschrift) – keine Sperre.")
     due_on: date
     rate_line: Optional[str] = None
     chf: Optional[str] = Field(None, description="In Fremdwährung: das Total in Franken.")

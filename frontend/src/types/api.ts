@@ -6689,6 +6689,11 @@ export interface components {
              */
             hints?: string[];
             /**
+             * Party Hint
+             * @description Ein Hinweis zum Lieferanten: sein Sitz ist unbekannt (keine MWST-Nummer bzw. Anschrift) – keine Sperre.
+             */
+            party_hint?: string | null;
+            /**
              * Due On
              * Format: date
              */
