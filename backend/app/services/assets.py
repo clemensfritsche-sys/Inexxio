@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 
 from ..core import clock, locks
 from ..domain import assets as da
-from ..domain import gates, number, policy
+from ..domain import number, policy
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..models import AssetBooking, MoneyEvent, Piece, PieceAsset, PieceMark, UserProfile
 from . import journal, objects, periods, pieces, record_labels, sites
@@ -228,12 +228,7 @@ def book(db: Session, actor: UserProfile, company: int, until: date) -> list[Mon
                 due.append(row)
         if not due:
             continue
-        period = periods.month_of(day)
-        gates.require("T13", closed, period)
-        event = MoneyEvent(journal_no=journal.next_number(db, company), company_object_id=company, kind=KIND,
-                           doc_date=day, tax_point=day, period=period, currency="CHF", created_by=actor.id)
-        db.add(event)
-        db.flush()
+        event = journal.event(db, actor, company, KIND, day)
         db.add_all(AssetBooking(money_event_id=event.id, piece_id=i, depreciation=d, retired=r) for i, d, r in due)
         db.flush()
         out.append(event)

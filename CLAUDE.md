@@ -782,7 +782,7 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   offene Quartal. **Paket** (ZIP, `services/vat_package`): Datei, Abrechnung, Posten, Journal, Belege, Prüfsummen; Löhne ohne Betrag, Fehlendes heisst «fehlt».
 - Noch nicht gebaut: Jahresabstimmung, Zahlung an die ESTV.
 
-## Bank (Buchhaltung 2a – Plan `docs/konzept/buchhaltung-start.md` §5)
+## Bank (Buchhaltung 2a · 2b – Plan `docs/konzept/buchhaltung-start.md` §5)
 
 - **Ein Kontoauszug (camt.053) wird ganz übernommen**, mit derselben Handlung «Bankdatei einlesen» (`services/bank_file` → `services/bank`,
   rein `domain/bank`, Migration 252): jede gebuchte Zeile und der Stand. Anfangsstand + Zeilen ≠ Schlussstand, ein fremdes Konto (auch bei camt.054) oder ein
@@ -790,7 +790,16 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
 - `bank_statements` · `bank_lines` append-only, Beträge und Namen geheim im Log; die Datei eingefroren. Ein Storno der Bank ist eine eigene Zeile und bucht nie.
 - **Konten** nur CHF und EUR: das mit der IBAN der Gesellschaft entsteht mit dem ersten Auszug, weitere fügt der Admin hinzu; entfernt = von vorn einlesen.
 - Einlesen darf, wer Zahlungen erfasst; Stand und Zeilen sieht nur der Admin (`policy` «bank», Teil «Bank» im Abschnitt «Geld», `company-bank.tsx`).
-- Noch nicht gebaut (2b): jede Zeile erklären, Kasse, Kartengeld, Kreditkarte, Aufgabe «Bankauszug fehlt». Invariante I39: Stand = Summe der Zeilen.
+- **Jede Zeile wird erklärt** (2b, `services/bank_explain`, rein `domain/bank_words`, `bank_explanations` append-only, Migration 253): der Mensch wählt ein
+  **Wort**, nie ein Konto. Schon Gebuchtes wird nur verknüpft (Zahlung, Lohnlauf – EINE Zeile ohne Namen), eine offene Rechnung über `payments.record`
+  bezahlt; Kartenauszahlung (die Gebühr ist der Unterschied), Übertrag und freie Buchung geben ein Geldereignis `bank` ohne Geldzeilen.
+  **Höchstens ein Vorschlag je Zeile, gebucht erst mit «Bestätigen».** Zurücknehmen mit Grund = Gegenbuchung.
+- **Neben der Bank**, abgeleitet: Kasse, Kartengeld unterwegs, Kreditkarte, privat Bezahltes (Weg `private`, nur beim Lieferanten, mit Person), Restkaufpreis.
+- **Kauf des Betriebs** (`services/takeover`): einmal, mit Vertrag, die Aufteilung ergibt genau den Preis; nur Meldeverfahren (ohne MWST).
+- **«Abschliessen» hält an**, solange ein Auszug oder eine Erklärung fehlt (`bank_explain.close_problem`); die MWST-Freigabe wartet nicht darauf, sie zeigt es
+  unter «Was noch fehlt». Aufgaben (Admin, Teil `bank`): `bank-statement:<Konto>:<Monat>` ab dem 5. Tag, `bank-lines:<Gesellschaft>`.
+- Ein Geldereignis ohne Geldzeilen entsteht nur in `journal.event`. Invarianten I39 (Stand = Summe der Zeilen), I40 (nichts doppelt erklärt).
+- Noch nicht gebaut: Konten und Bilanz (3a), Lieferanten aus dem ERP bezahlen, Kreditkarten-Datei.
 
 ## Aufgaben – wer macht was (Projektakte `docs/konzept/aufgaben.md`, gebaut)
 

@@ -264,12 +264,16 @@ def _voucher_ok(voucher: Voucher) -> None:
         raise Invalid(problem)
 
 
+#: «Privat bezahlt» heisst: jemand hat eine Rechnung **an uns** aus der eigenen Tasche bezahlt.
+PRIVATE_ONLY_OUT = "«Privat bezahlt» gibt es nur bei der Rechnung eines Lieferanten."
+
+
 def out_payment_problem(db: Session, voucher: Voucher, method: str) -> Optional[str]:
     """►► **Warum eine Zahlung an den Lieferanten nicht geht** – oder ``None`` (E6-1, L15): nie ``online`` (wir zahlen
     nicht über den Zahlungsdienst), und nie vor einer Lieferantenrechnung – eine Quittung gibt es nur, wo wir
     verkaufen. An einem Beleg ``in`` nie ein Satz. ◄◄"""
     if voucher.direction != vo.OUT:
-        return None
+        return PRIVATE_ONLY_OUT if method == money.PRIVATE else None
     if method == money.ONLINE:
         return "Einen Lieferanten bezahlen wir nie online – Überweisung, bar oder Karte am Terminal."
     if not _invoiced(events_of(db, voucher)):
@@ -281,7 +285,7 @@ def assert_out_payment(db: Session, voucher: Voucher, method: str) -> None:
     """Dieselbe Regel als Tor – am Feld ``method`` (online) bzw. ``amount``."""
     why = out_payment_problem(db, voucher, method)
     if why:
-        raise Invalid(why, field="method" if method == money.ONLINE else "amount")
+        raise Invalid(why, field="method" if method == money.ONLINE or voucher.direction != vo.OUT else "amount")
 
 
 # ---------------------------------------------------------------------------
@@ -290,7 +294,7 @@ def assert_out_payment(db: Session, voucher: Voucher, method: str) -> None:
 
 #: Woher ein Franken-Betrag kommt, je Weg (``money.RATE_SOURCES``): die Überweisung von der Bank, bar von der
 #: Kasse, am Terminal von der Karte.
-CHF_SOURCE = {"bank": money.BANK, "cash": money.CASH_RATE, "card": money.CARD_RATE}
+CHF_SOURCE = {"bank": money.BANK, "cash": money.CASH_RATE, "card": money.CARD_RATE, money.PRIVATE: money.CARD_RATE}
 
 
 def chf_problem(db: Session, voucher: Voucher, method: str, source: str, chf: Optional[Decimal], *,
@@ -496,6 +500,8 @@ def record(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day: 
     day = _day(day)
     assert_chf(db, voucher, method, source, chf, amount=amount, day=day)
     reference = _reference(reference)
+    if method == money.PRIVATE and payer in (None, voucher.party_object_id):
+        raise Invalid("Wer hat privat bezahlt? Die Firma schuldet es dieser Person.", field="payer")
     who = _payer(db, voucher, payer)
     # Dieselbe Sperre wie Storno und Rechnung: «storniert?» und die Buchung in einem Zug (S3).
     locks.xact(db, locks.JOURNAL, voucher.company_object_id)
@@ -607,6 +613,10 @@ def _receipt_credited(db: Session, event: MoneyEvent) -> Optional[str]:
     return objects.obj_nr(paper.object_id) if paper is not None else f"(Journal Nr. {back.journal_no})"
 
 
+#: ►► **Zahlungen, die ein anderer Bereich festhält** – je eine Satz-Funktion (die Bank: eine Kartenauszahlung zählt sie mit). ◄◄
+HELD: list[Callable[[Session, MoneyEvent], Optional[str]]] = []
+
+
 def reverse_problem(db: Session, event: MoneyEvent) -> Optional[str]:
     """Warum sich dieses Ereignis nicht gegenbuchen lässt – oder ``None``: nur Zahlung, Ausbuchung,
     Überzahlung, Rückzahlung und die Einfuhr (eine bezahlte erst nach ihrer Zahlung, ``_import_paid``); eine Online-Zahlung nie von Hand; je Original genau einmal; eine Ausbuchung an einem
@@ -633,7 +643,9 @@ def reverse_problem(db: Session, event: MoneyEvent) -> Optional[str]:
     if done is not None:
         return (f"Die {word} (Journal Nr. {event.journal_no}) ist schon gegengebucht "
                 f"(Journal Nr. {done.journal_no}).")
-    return _import_paid(db, event) if event.kind == money.IMPORT else None
+    if event.kind == money.IMPORT:
+        return _import_paid(db, event)
+    return next((why for held in HELD if (why := held(db, event))), None)
 
 
 def _import_paid(db: Session, event: MoneyEvent) -> Optional[str]:
@@ -895,6 +907,7 @@ def refund(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day: 
         raise Invalid("Eine Rückzahlung gibt es nur an einem Beleg, den wir stellen – was ein Lieferant "
                       "zurückgibt, ist seine Gutschrift (eine Lieferantenrechnung mit Minus).", field="amount")
     assert_method(method, source)
+    assert_out_payment(db, voucher, method)
     amount = _amount(amount, voucher.currency, zero=money.REFUND_POSITIVE)
     day = _day(day)
     assert_chf(db, voucher, method, source, chf, amount=amount, day=day)
@@ -1335,6 +1348,11 @@ def _open_rows(db: Session, *, company: Optional[int] = None, voucher: Optional[
         "company": company, "voucher": voucher, "tolerance": money.TOLERANCE, "due_before": due_before,
         "after_due": after[0] if after else None, "after_id": after[1] if after else 0,
         "limit": limit}).mappings())
+
+
+def open_rows(db: Session, company: int) -> list[Any]:
+    """Jeder offene Beleg des Verkaufs einer Gesellschaft (Buchhaltung 2b: welche Rechnung eine Bankzeile bezahlt)."""
+    return _open_rows(db, company=company)
 
 
 def _cursor(value: Optional[str]) -> Optional[tuple[date, int]]:

@@ -77,6 +77,9 @@ export type BankFileOut = components['schemas']['BankFileOut'];
 /** Ein Bankkonto mit Stand und eine Zeile seines Auszugs (Buchhaltung 2a, nur Admin). */
 export type BankAccount = components['schemas']['BankAccountOut'];
 export type BankLine = components['schemas']['BankLineOut'];
+export type BankView = components['schemas']['BankOut'];
+export type BankChoices = components['schemas']['BankChoicesOut'];
+export type Takeover = components['schemas']['TakeoverOut'];
 export type BankRow = components['schemas']['BankRow'];
 /** Eine Belastung der Bankdatei (E6-3) – zugeordnet nur über die Zahlungsreferenz der Lieferantenrechnung. */
 export type BankDebitRow = components['schemas']['BankDebitRow'];

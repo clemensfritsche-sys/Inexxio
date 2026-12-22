@@ -71,16 +71,20 @@ def close_problem(closed: Optional[date], until: date,
     return None
 
 
-def close(db: Session, actor: UserProfile, company: int, until: date) -> Period:
+def close(db: Session, actor: UserProfile, company: int, until: date, *, bank: bool = True) -> Period:
     """►► **Bis ``until`` abschliessen** – nur vorwärts, nur der Admin, nur eine eigene
-    Gesellschaft. ◄◄"""
+    Gesellschaft. ◄◄ Zuerst muss die Bank stimmen (Buchhaltung 2b: jeder Auszug da, jede Zeile erklärt) – ausser die
+    MWST schliesst (``bank=False``): deren Frist wartet nicht auf eine Bankzeile; was fehlt, steht dort als Hinweis."""
     policy.require(actor, "money.period")
     sites.require_own(db, company)
     locks.xact(db, locks.JOURNAL, company)
     problem = close_problem(closed_until(db, company), until)
     if problem:
         raise Conflict(problem, field="until")
-    from . import assets
+    from . import assets, bank_explain
+    problem = bank_explain.close_problem(db, company, until) if bank else None
+    if problem:
+        raise Conflict(problem, code="bank", field="until")
     assets.book(db, actor, company, until)            # die Abschreibung gehört in den Monat, der jetzt schliesst
     row = Period(company_object_id=company, closed_until=until, created_by=actor.id)
     db.add(row)

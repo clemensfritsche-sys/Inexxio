@@ -46,6 +46,7 @@ SECRET_BY_TABLE: dict[str, tuple[str, ...]] = {
     "vat_entries": ("amount", "reason"),
     "vat_releases": ("payable", "data"),
     "bank_statements": ("opening", "closing"), "bank_lines": ("amount", "party", "reference", "text"),
+    "bank_explanations": ("note",), "takeovers": ("seller", "price", "assets", "goods", "claims", "goodwill", "debts"),
     # E14: Kosten sieht nur der Admin.
     "piece_assets": ("value", "opening"), "asset_bookings": ("depreciation", "retired"),
     # Alles, was nicht reine Zeiterfassung ist (Wochenstunden, Tage, Ferien, Gesellschaft).
@@ -88,7 +89,9 @@ APPEND_ONLY = ("time_entries", "time_contracts", "staff_facts", "pay_rates", "wa
                # Buchhaltung 1a · 1b: was in der MWST-Abrechnung von Hand dazukommt, und jede Freigabe
                "vat_entries", "vat_releases",
                # Buchhaltung 2a: der Auszug der Bank und jede seiner Zeilen
-               "bank_statements", "bank_lines")
+               "bank_statements", "bank_lines",
+               # Buchhaltung 2b: was eine Zeile ist, und der Kauf des Betriebs
+               "bank_explanations", "takeovers")
 
 
 def append_only_sql() -> str:
@@ -174,6 +177,8 @@ OBJECT: dict[str, str | None] = {
     "bank_statements": _via("account_id", "bank_accounts", number="company_object_id"),
     "bank_lines": ("SELECT a.company_object_id FROM bank_statements s JOIN bank_accounts a ON a.id = s.account_id "
                    "WHERE s.id = ($1->>'statement_id')::bigint"),
+    "bank_explanations": _own("company_object_id"),
+    "takeovers": _own("company_object_id"),
     "time_contracts": _own("person_object_id"),
     "time_entries": _own("person_object_id"),
     "task_focus": _own("person_object_id"),
@@ -284,6 +289,7 @@ TABLE_WORDS: dict[str, str] = {
     "vat_entries": "MWST von Hand",
     "vat_releases": "MWST-Abrechnung",
     "bank_accounts": "Bankkonto", "bank_statements": "Kontoauszug", "bank_lines": "Bankzeile",
+    "bank_explanations": "Bankzeile erklärt", "takeovers": "Kauf des Betriebs",
     "time_contracts": "Vertrag",
     "time_entries": "Zeiteintrag",
     "templates": "Vorlage",

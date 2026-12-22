@@ -361,6 +361,7 @@ export const PAYMENT_METHODS = {
   "cash": "Bar",
   "card": "Karte am Terminal",
   "online": "Online mit Karte",
+  "private": "Privat bezahlt",
 } as const;
 export type PaymentMethod = keyof typeof PAYMENT_METHODS;
 
@@ -387,6 +388,8 @@ export const MONEY_EVENT_WORDS = {
   "refund": "Rückzahlung",
   "supplier_invoice": "Lieferantenrechnung",
   "import": "Einfuhr",
+  "bank": "Bankbuchung",
+  "takeover": "Kauf des Betriebs",
 } as const;
 export type MoneyEventKind = keyof typeof MONEY_EVENT_WORDS;
 

@@ -22,7 +22,7 @@ from app.domain import competences as comp
 from app.domain.errors import Conflict, Forbidden, Invalid
 from app.main import app
 from app.models import BankAccount, BankLine, BankStatement, Document, MoneyEvent
-from app.services import bank, bank_file, documents, history, payments, sites
+from app.services import bank, bank_explain, bank_file, documents, history, payments, sites
 from tests import invariants
 from tests.factories import house, new_person
 from tests.runner import REQUIRE_DB, session
@@ -153,7 +153,8 @@ def test_b1_a_statement_that_does_not_add_up_is_refused(db, staff, firm):
     out = read(db, staff, firm, JAN)
     assert out["statements"][0]["new"] == 2 and out["notes"] == []
     a = account(db, staff, firm)
-    assert (a["balance"], a["until"], a["name"], a["months"]) == (D("19985.00"), date(2027, 1, 31), "Bank CHF", ["2027-01"])
+    assert (a["balance"], a["until"], a["name"], a["months"]) == (D("19985.00"), date(2027, 1, 31), "Bank CHF",
+                                                                 [{"month": "2027-01", "open": 2}])
 
 
 def test_b2_a_gap_between_two_statements_is_named_and_can_be_filled(db, staff, firm):
@@ -304,9 +305,9 @@ def test_a_payment_booked_from_the_file_shows_at_its_line(db, staff, firm):
                  ntry("1037.76", "2026-12-20", own="E1", txs=[tx("1037.76", own="G1", ref=_qrr(nr))]))
     assert read(db, staff, firm, raw)["booked"] == 1
     event = db.query(MoneyEvent).filter(MoneyEvent.reference == "G1").one()
-    row, = bank.lines(db, staff, firm.object_id, account(db, staff, firm)["id"], "2026-12")
+    row, = bank_explain.lines(db, staff, firm.object_id, account(db, staff, firm)["id"], "2026-12")
     assert row["journal_no"] == event.journal_no and row["amount"] == D("1037.76")
-    assert bank.lines(db, staff, firm.object_id, account(db, staff, firm)["id"], "2026-11") == []
+    assert bank_explain.lines(db, staff, firm.object_id, account(db, staff, firm)["id"], "2026-11") == []
     assert payments.balance_of(db, voucher).open == 0
 
 
@@ -316,7 +317,7 @@ def test_only_the_admin_sees_the_bank_the_office_reads_files_in(db, staff, firm)
     db.flush()
     assert read(db, clerk, firm, JAN)["statements"][0]["new"] == 2
     acc = account(db, staff, firm)["id"]
-    for call in (lambda: bank.view(db, clerk, firm.object_id), lambda: bank.lines(db, clerk, firm.object_id, acc, "2027-01"),
+    for call in (lambda: bank.view(db, clerk, firm.object_id), lambda: bank_explain.lines(db, clerk, firm.object_id, acc, "2027-01"),
                  lambda: bank.add_account(db, clerk, firm.object_id, OTHER, "CHF"),
                  lambda: bank.remove_account(db, clerk, firm.object_id, acc)):
         with pytest.raises(Forbidden):
@@ -360,7 +361,7 @@ def test_the_routes(db, staff, firm, monkeypatch):
     try:
         http = TestClient(app)
         base = f"/api/v1/erp/companies/{firm.object_id}"
-        assert http.get(f"{base}/bank").json() == {"accounts": []}
+        assert http.get(f"{base}/bank").json()["accounts"] == []
         sent = http.post(f"{base}/bank-file", files={"file": ("a.xml", JAN, "application/xml")})
         assert sent.status_code == 200 and sent.json()["statements"][0]["closing"] == "19985.00"
         a, = http.get(f"{base}/bank").json()["accounts"]
@@ -370,7 +371,7 @@ def test_the_routes(db, staff, firm, monkeypatch):
         assert bad.status_code == 400 and bad.json()["field"] == "month"
         wrong = http.post(f"{base}/bank/accounts", json={"iban": QR, "currency": "CHF"})
         assert wrong.status_code == 400 and wrong.json()["field"] == "iban"
-        assert http.delete(f"{base}/bank/accounts/{a['id']}").json() == {"accounts": []}
+        assert http.delete(f"{base}/bank/accounts/{a['id']}").json()["accounts"] == []
     finally:
         app.dependency_overrides.clear()
 

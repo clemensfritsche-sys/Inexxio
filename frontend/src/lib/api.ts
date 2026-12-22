@@ -1777,6 +1777,33 @@ class ApiClient {
       { path: { object_id: objectId, account_id: account } });
   }
 
+  /** Was zu einer Bankzeile zur Wahl steht (Buchhaltung 2b). */
+  bankChoices(objectId: number, line: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/companies/{object_id}/bank/lines/{line_id}',
+      { path: { object_id: objectId, line_id: line } }, req);
+  }
+
+  /** **Sagen, was eine Bankzeile ist** – genau einmal. */
+  explainBankLine(objectId: number, line: number, body: In<'post', '/api/v1/erp/companies/{object_id}/bank/lines/{line_id}'>) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/bank/lines/{line_id}',
+      { path: { object_id: objectId, line_id: line }, body });
+  }
+
+  undoBankExplanation(objectId: number, explanation: number, reason: string) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/bank/explanations/{explanation_id}/undo',
+      { path: { object_id: objectId, explanation_id: explanation }, body: { reason } });
+  }
+
+  /** **Den Kauf des Betriebs erfassen** – Preis, Aufteilung, Vertrag. */
+  enterTakeover(objectId: number, body: In<'post', '/api/v1/erp/companies/{object_id}/bank/takeover'>) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/bank/takeover', { path: { object_id: objectId }, body });
+  }
+
+  undoTakeover(objectId: number, reason: string) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/bank/takeover/undo',
+      { path: { object_id: objectId }, body: { reason } });
+  }
+
   /** **Eine Bankdatei prüfen** (camt.054/053) – schreibt nichts. */
   bankFilePreview(objectId: number, file: File) {
     const form = new FormData();

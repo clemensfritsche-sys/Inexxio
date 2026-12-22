@@ -66,6 +66,7 @@ export const qk = {
   companyVat: (company: number, quarter: string | null) => key('company', company, 'vat', quarter),
   /** Die Bankkonten und ihre Zeilen je Monat (Buchhaltung 2a, nur Admin). */
   companyBank: (company: number) => key('company', company, 'bank'),
+  bankChoices: (company: number, line: number) => key('company', company, 'bank', 'line', line),
   bankLines: (company: number, account: number, month: string) => key('company', company, 'bank', account, month),
   /** Nachweise und wer die KE unterschreibt (E13) – unter der Gesellschaft. */
   companyFinish: (company: number) => key('company', company, 'finish'),

@@ -437,7 +437,7 @@ Knopf «eingereicht»; Paket (Journal CSV, Belege, Prüfsummen); Aufgabe «MWST 
 | B9 Vorgemerkt (`PDNG`) | nicht gebucht |
 | B10 EUR-Konto | eigener Stand in EUR |
 
-### Etappe 2b – Jede Zeile erklären
+### Etappe 2b – Jede Zeile erklären – gebaut 22.12.2026 (`docs/history/2026-12-22-buchhaltung-2b.md`)
 **Bau:** Kasse, Kartengeld und Kreditkarte (103, 105, 216); Aufgabe «Bankauszug fehlt»; Erkennung nach Referenz, dann **Vorschläge** (schon von Hand erfasst, Lohnlauf, Kartenauszahlung, «wie letztes Mal»); freie Buchung mit Wort, Beleg, Grund; Eröffnung; Kauf des Betriebs.
 | Fall | Soll |
 |---|---|
