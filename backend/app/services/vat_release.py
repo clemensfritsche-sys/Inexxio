@@ -16,7 +16,7 @@ Nur der Admin (``policy`` «costs»).
 from __future__ import annotations
 
 from datetime import date, timedelta
-from typing import Any, Optional
+from typing import Any, Iterable, Optional
 
 from sqlalchemy.orm import Session
 
@@ -51,9 +51,9 @@ def releases(db: Session, company: int, first: date) -> list[VatRelease]:
         VatRelease.n).all()
 
 
-def submitted(db: Session, company: int) -> dict[int, str]:
+def submitted(db: Session, *companies: int) -> dict[int, str]:
     """Freigabe → der Tag, an dem sie eingereicht wurde."""
-    rows = db.query(Log.payload).filter(Log.event == SUBMITTED, Log.object_id == company).order_by(Log.id)
+    rows = db.query(Log.payload).filter(Log.event == SUBMITTED, Log.object_id.in_(companies)).order_by(Log.id)
     return {p["release"]: p["day"] for (p,) in rows}
 
 
@@ -185,28 +185,38 @@ def submit(db: Session, actor: UserProfile, object_id: int, release_id: int, day
 
 # ─── Die Aufgabe ────────────────────────────────────────────────────────────────────────────────────
 
-def _open(db: Session, company: CompanySettings, first: date, days: dict[int, str]) -> bool:
-    """Ist dieses Quartal noch einzureichen – oder seit dem Einreichen von Hand ergänzt?"""
-    nr = company.object_id
-    done = releases(db, nr, first)
-    if done:
-        now = [e.id for e in vat_returns.entries(db, nr, first)]
-        return done[-1].id not in days or done[-1].data["entries"] != now
-    if (company.vat_number or "").strip():
-        return True
-    return db.query(MoneyEvent.id).filter(MoneyEvent.company_object_id == nr, MoneyEvent.period >= first,
-                                          MoneyEvent.period < vr.next_start(first)).first() is not None
+def open_quarters(db: Session, companies: Iterable[CompanySettings]) -> dict[int, list[date]]:
+    """►► **Die vergangenen Quartale, die noch einzureichen sind** ◄◄ – je Gesellschaft das älteste zuerst, ab dem, in dem es sie
+    gibt. Offen ist ein Quartal bis «Eingereicht», und wieder, wenn seither von Hand etwas dazukam. Eine feste Zahl Abfragen, gleich
+    wie viele Gesellschaften und Quartale (die Aufgaben fragen bei jedem Laden)."""
+    firms = {c.object_id: c for c in companies}
+    last: dict[tuple[int, date], tuple[int, list[int]]] = {}
+    for nr, first, rid, ids in db.query(VatRelease.company_object_id, VatRelease.quarter, VatRelease.id,
+                                        VatRelease.data["entries"]).filter(
+            VatRelease.company_object_id.in_(firms)).order_by(VatRelease.n):
+        last[nr, first] = (rid, ids)
+    days = submitted(db, *firms)
+    by_hand = vat_returns.active_entries(db, firms)
+    booked = {(nr, vr.quarter_start(vr.quarter_of(period))) for nr, period in db.query(
+        MoneyEvent.company_object_id, MoneyEvent.period).filter(MoneyEvent.company_object_id.in_(firms)).distinct()}
+    born = dict(db.query(ObjectRef.object_id, ObjectRef.created_at).filter(ObjectRef.object_id.in_(firms)).all())
 
+    def is_open(nr: int, first: date) -> bool:
+        if (nr, first) in last:
+            rid, ids = last[nr, first]
+            return rid not in days or ids != [e.id for e in by_hand.get((nr, first), [])]
+        return bool((firms[nr].vat_number or "").strip()) or (nr, first) in booked
 
-def open_quarters(db: Session, company: CompanySettings) -> list[date]:
-    """Die vergangenen Quartale, die noch einzureichen sind, das älteste zuerst – ab dem, in dem es die Gesellschaft gibt."""
-    since = db.query(ObjectRef.created_at).filter(ObjectRef.object_id == company.object_id).scalar()
-    first = max(vat_returns.FIRST, vr.quarter_start(vr.quarter_of(clock.local_day(since))) if since else vat_returns.FIRST)
-    out, days = [], submitted(db, company.object_id)
-    while vr.next_start(first) <= clock.today():
-        if _open(db, company, first, days):
-            out.append(first)
-        first = vr.next_start(first)
+    out: dict[int, list[date]] = {}
+    for nr in firms:
+        first = vat_returns.FIRST
+        if nr in born:
+            first = max(first, vr.quarter_start(vr.quarter_of(clock.local_day(born[nr]))))
+        out[nr] = []
+        while vr.next_start(first) <= clock.today():
+            if is_open(nr, first):
+                out[nr].append(first)
+            first = vr.next_start(first)
     return out
 
 
@@ -215,10 +225,10 @@ def _tasks(db: Session) -> list[tasks.Task]:
     der Admin, ohne Betrag. ◄◄ Nur Gesellschaften in der Schweiz und in Liechtenstein."""
     if vr.next_start(vat_returns.FIRST) > clock.today():
         return []
-    return [tasks.Task(key=f"vat-return:{c.object_id}:{vr.quarter_of(first)}", object_id=c.object_id, part=SECTION,
+    firms = [c for c in sites.selectable_companies(db) if address.iso2(c.country) in ("CH", "LI")]
+    return [tasks.Task(key=f"vat-return:{nr}:{vr.quarter_of(first)}", object_id=nr, part=SECTION,
                        since=tasks.start_of(vr.due_day(first)), competence=None, rule="costs")
-            for c in sites.selectable_companies(db) if address.iso2(c.country) in ("CH", "LI")
-            for first in open_quarters(db, c)]
+            for nr, quarters in open_quarters(db, firms).items() for first in quarters]
 
 
 tasks.source(lambda db, staff, now: _tasks(db))

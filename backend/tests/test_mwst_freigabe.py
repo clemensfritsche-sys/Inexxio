@@ -225,3 +225,22 @@ def test_a_missing_paper_is_named_and_a_formula_stays_text(db, staff, quarter, m
     assert str(paper.object_id) in gone["Datei"] and gone["Datei"] not in files
     [cells] = _rows(vat_package.table(["a", "b"], [["=1+1", D("-5.00")]]))
     assert cells == {"a": "'=1+1", "b": "-5.00"}
+
+
+def test_the_task_asks_the_same_however_many_quarters_wait(db, staff, quarter, on):  # noqa: F811
+    """Bug-Form: drei Abfragen je Quartal, mit jedem Quartal mehr (CI 22.12.2026)."""
+    from sqlalchemy import event
+    seen = []
+    for year in (2027, 2030):
+        on(year, 4, 12)
+        n = [0]
+
+        def count(*_a, n=n, **_k):
+            n[0] += 1
+        event.listen(db.get_bind(), "before_cursor_execute", count)
+        try:
+            found = len(_due(db))
+        finally:
+            event.remove(db.get_bind(), "before_cursor_execute", count)
+        seen.append((found, n[0]))
+    assert [f for f, _ in seen] == [1, 13] and seen[0][1] == seen[1][1], seen

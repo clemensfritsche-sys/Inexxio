@@ -159,10 +159,19 @@ def _of_cars(db: Session, company: int, first: date) -> Found:
 
 
 def entries(db: Session, company: int, first: date) -> list[VatEntry]:
-    rows = db.query(VatEntry).filter(VatEntry.company_object_id == company, VatEntry.quarter == first).order_by(
-        VatEntry.id).all()
+    """Die Einträge von Hand eines Quartals, die gelten."""
+    return active_entries(db, [company]).get((company, first), [])
+
+
+def active_entries(db: Session, companies: Iterable[int]) -> dict[tuple[int, date], list[VatEntry]]:
+    """(Gesellschaft, Quartal) → ihre geltenden Einträge von Hand – ohne die zurückgenommenen; eine Abfrage für alle."""
+    rows = db.query(VatEntry).filter(VatEntry.company_object_id.in_(list(companies))).order_by(VatEntry.id).all()
     gone = {r.voids_id for r in rows}
-    return [r for r in rows if r.voids_id is None and r.id not in gone]
+    out: dict[tuple[int, date], list[VatEntry]] = {}
+    for r in rows:
+        if r.voids_id is None and r.id not in gone:
+            out.setdefault((r.company_object_id, r.quarter), []).append(r)
+    return out
 
 
 def _by_hand(db: Session, company: int, first: date) -> Found:
@@ -268,7 +277,7 @@ def view(db: Session, actor: UserProfile, object_id: int, quarter: Optional[str]
     policy.require(actor, "costs")
     company = sites.require_own(db, object_id)
     now = max(vr.quarter_start(vr.quarter_of(clock.today())), FIRST)
-    first = start_of(quarter) if quarter else next(iter(vat_release.open_quarters(db, company)), now)
+    first = start_of(quarter) if quarter else next(iter(vat_release.open_quarters(db, [company])[object_id]), now)
     q = compute(db, company, first)
     got = q.result
     return {"quarter": vr.quarter_of(first), "quarters": _quarters(max(now, first)), "due": vr.due_day(first),
