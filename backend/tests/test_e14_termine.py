@@ -16,7 +16,7 @@ from app.domain import deadline as dd
 from app.domain import planning as dp
 from app.domain import template as tpl
 from app.domain.errors import Conflict, Invalid
-from app.models import StepUse, TaskTake, Version
+from app.models import StepUse, TaskFocus, TaskTake, Version
 from app.services import (articles, deadlines, documents, now, orders, pieces, planning, removals, steps, tasks, time_book,
                           uses)
 from tests.factories import new_person, party
@@ -342,9 +342,40 @@ def test_the_time_ends_with_the_task(db, staff, worker):  # noqa: F811
     last = lambda: (db.query(TaskTake).filter(TaskTake.person_object_id == worker.object_id)  # noqa: E731
                     .order_by(TaskTake.id.desc()).first().object_id)
     steps.done(db, worker, order, 1, made[0].object_id, scanned=True)
+    tasks._before_save(db)
     assert last() == order.object_id                      # ein Stück ist noch offen
     steps.done(db, worker, order, 1, made[1].object_id, scanned=True)
-    assert last() is None
+    assert last() == order.object_id                      # Gegenprobe: das Beenden selbst räumt nicht auf …
+    before = clock.utcnow()
+    tasks._before_save(db)                                # … sondern das Speichern, gleich danach
+    end = db.query(TaskTake).filter(TaskTake.person_object_id == worker.object_id).order_by(TaskTake.id.desc()).first()
+    assert end.object_id is None and before <= end.at <= clock.utcnow()
+    assert db.get(TaskFocus, worker.object_id).task_key is None
+
+
+def test_every_save_tidies_the_taken_tasks(db, staff, worker, monkeypatch):  # noqa: F811
+    """EINE Stelle: jedes Speichern einer Sitzung des Dienstes – auch wenn eine ganz andere Handlung die Aufgabe
+    erledigt (hier: der Auftrag wird storniert). Ein Lesen und ein Sicherungspunkt räumen nicht auf, und scheitert
+    das Aufräumen, gilt die Handlung trotzdem."""
+    from sqlalchemy import event
+    from app.core.database import SessionLocal
+    from app.schemas.money import CancelIn
+    from app.services import credits
+    assert event.contains(SessionLocal, "before_commit", tasks._before_save)
+    order, _ = _order(db, staff, [], count=1)
+    tasks.take(db, worker, steps.key_of(order, 1))
+    held = lambda: db.get(TaskFocus, worker.object_id).task_key  # noqa: E731
+    credits.cancel(db, staff, order.object_id, CancelIn(reason="Irrtum"))
+    with db.begin_nested():
+        pass
+    assert held() is not None
+    monkeypatch.setattr(tasks, "settle", lambda _db: 1 / 0)
+    tasks._before_save(db)
+    assert held() is not None
+    monkeypatch.undo()
+    tasks._note_write(db, None)
+    tasks._before_save(db)
+    assert held() is None
 
 
 def test_spans_split_a_block_at_each_take():

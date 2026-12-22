@@ -33,7 +33,7 @@ from ..domain import gates, policy
 from ..domain import steps as ds
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..models import CheckAnswer, Order, OrderDeviation, Piece, StepFact, UserProfile, Version
-from . import objects, steps, tasks
+from . import objects, steps
 
 
 def by_point(answers: Optional[list[Any]]) -> dict[int, Any]:
@@ -173,7 +173,6 @@ def second(db: Session, actor: UserProfile, order: Order, n: int, piece: Optiona
     fact = db.get(StepFact, got.prog.done[(unit, n)])
     rows = write_answers(db, prepare(db, actor, order, got.steps[n - 1], found, given, remote_ok=True), fact)
     block_if_needed(db, actor, order, n, found)
-    tasks.settle(db, order.object_id)
     return rows
 
 
@@ -273,7 +272,6 @@ def confirm(db: Session, actor: UserProfile, order: Order, dev_id: int) -> Order
     row = OrderDeviation(order_id=order.id, kind="confirm", refers_id=dev.id, created_by=actor.id)
     db.add(row)
     db.flush()
-    tasks.settle(db, order.object_id)
     return row
 
 

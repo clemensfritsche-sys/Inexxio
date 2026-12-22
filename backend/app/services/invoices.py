@@ -45,7 +45,7 @@ from ..domain import template as tpl
 from ..domain.errors import Conflict, Invalid
 from ..models import Document, MoneyEvent, MoneyLine, Order, UserProfile, Voucher
 from ..schemas.money import ServiceIn
-from . import a4, address, documents, fx, journal, log, objects, periods, qrbill, sending, sites, tasks
+from . import a4, address, documents, fx, journal, log, objects, periods, qrbill, sending, sites
 from . import money as beleg
 
 #: Was auf dem Papier statt der Nummer steht, solange es eine Vorschau ist.
@@ -626,7 +626,6 @@ def _issue(db: Session, actor: Optional[UserProfile], order: Order, voucher: Vou
     if credits is not None:
         payload["credits"] = credits.id
     log.event(db, f"money.{kind}", order.object_id, payload)
-    tasks.settle(db, order.object_id)
     return event, doc
 
 

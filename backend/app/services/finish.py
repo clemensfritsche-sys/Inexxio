@@ -258,7 +258,6 @@ def finish(db: Session, actor: UserProfile, order: Order, piece_nr: int, target:
         pieces.let_go(db, actor, order, found)
     if to is not None and seen.holder != to:
         pieces.move(db, actor, found, to, scanned=bool(scanned))
-    tasks.settle(db, order.object_id)
     return row
 
 

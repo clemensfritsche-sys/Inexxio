@@ -272,7 +272,6 @@ def done(db: Session, actor: UserProfile, order: Order, n: int, piece: Optional[
                               created_by=actor.id))
         db.flush()
     checking.block_if_needed(db, actor, order, n, found)
-    tasks.settle(db, order.object_id)
     return fact
 
 
@@ -295,7 +294,6 @@ def skip(db: Session, actor: UserProfile, order: Order, n: int, reason: Any) -> 
         db.add(OrderDeviation(order_id=order.id, kind="skip", step=n, fact_id=fact.id, reason=text,
                               created_by=actor.id))
         db.flush()
-    tasks.settle(db, order.object_id)
     return fact
 
 
