@@ -19917,6 +19917,15 @@
             "type": "array",
             "title": "People",
             "default": []
+          },
+          "legal_updates": {
+            "additionalProperties": {
+              "type": "string",
+              "format": "date"
+            },
+            "type": "object",
+            "title": "Legal Updates",
+            "default": {}
           }
         },
         "type": "object",

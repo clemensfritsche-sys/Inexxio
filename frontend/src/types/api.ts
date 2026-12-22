@@ -7464,6 +7464,13 @@ export interface components {
              * @default []
              */
             people: components["schemas"]["CompanyPerson"][];
+            /**
+             * Legal Updates
+             * @default {}
+             */
+            legal_updates: {
+                [key: string]: string;
+            };
         };
         /**
          * CompanySettingsUpdate

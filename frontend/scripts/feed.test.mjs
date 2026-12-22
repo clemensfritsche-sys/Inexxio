@@ -44,6 +44,10 @@ test('Personen, Firmen, Dokumente, Zeit – je ihre Listen', () => {
   assert.deepEqual(touched(`/api/v1/erp/records/${oid}`), ['companies', 'people', 'todo']);
   assert.deepEqual(touched(`/api/v1/auth/me/addresses/${step}`), ['companies', 'people', 'todo']);
   assert.deepEqual(touched(`/api/v1/erp/documents/${oid}/refs`), ['documents', 'todo']);
+  // Die AGB einer Gesellschaft: ihr Datensatz sagt, ob noch eine neuere Vorlage wartet.
+  for (const p of ['/api/v1/erp/documents/template', `/api/v1/erp/documents/${oid}/field`, '/api/v1/erp/documents']) {
+    assert.deepEqual(touched(p), ['companies', 'documents', 'todo'], p);
+  }
   assert.deepEqual(touched(`/api/v1/erp/time/${oid}/swipe`), ['todo']);
   assert.deepEqual(touched(`/api/v1/admin/companies/${oid}`), ['companies', 'todo']);
   // «Freigeben und senden» legt mit der Mail das Rechnungspapier an (ein Dokument).

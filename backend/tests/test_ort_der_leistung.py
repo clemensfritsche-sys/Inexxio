@@ -19,6 +19,7 @@ from app.core.actor import act
 from app.domain import vat_place
 from app.domain.errors import Conflict, Invalid
 from app.models import CompanySettings, Document
+from app.routers.admin import _company_response
 from app.schemas.money import LinePatch, ServiceIn
 from app.services import documents, invoices, legal, offers, payments, place, sites, tasks
 from app.services import money as beleg
@@ -342,10 +343,13 @@ def test_a_newer_template_becomes_a_task_for_the_admin(db, staff, monkeypatch):
     assert legal.outdated(db, company, "agb") is None
     monkeypatch.setattr(clock, "today", lambda: date(2027, 1, 2))
     assert legal.outdated(db, company, "agb") == date(2027, 1, 1)
+    # Der Knopf an der Gesellschaft liest dieselbe Regel (``legal_updates``) – sonst fehlte er zur Aufgabe.
+    assert _company_response(db, company).legal_updates == {"agb": date(2027, 1, 1)}
     key = f"legal:{company.object_id}:agb:2027-01-01"
     assert [t.rule for t in tasks.collect(db) if t.key == key] == ["admin"]
     legal.from_template(db, company, "agb", staff)
     assert legal.outdated(db, company, "agb") is None
+    assert _company_response(db, company).legal_updates == {}
 
 
 def test_an_issued_order_cannot_change_its_place(db, staff):
