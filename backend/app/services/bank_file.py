@@ -2,7 +2,7 @@
 buchen (Neubau E3, Soll ``docs/konzept/neubau/e3-geld-herein.md`` «Bankdatei»). ◄◄◄
 
 * ``preview`` – je Gutschrift *zugeordnet* (``matched``: Rechnung, Partei, offen), *schon erfasst*
-  (``known``: die Referenz der Bank kennt das ERP), *vielleicht schon erfasst* (``maybe``: am selben Beleg steht
+  (``known``: die Referenz der Bank kennt das ERP, oder ein Mensch hat die Bankzeile erklärt), *vielleicht schon erfasst* (``maybe``: am selben Beleg steht
   von Hand derselbe Betrag ohne Referenz der Bank, höchstens ``NEAR_DAYS`` daneben – gebucht nur, wenn ein Mensch
   sie wählt, nie abgewiesen) oder *ohne Zuordnung* (``unmatched`` mit Satz);
   schreibt nichts.
@@ -39,7 +39,7 @@ from ..domain import camt, money, policy
 from ..domain import currency as cur
 from ..domain import iban as ib
 from ..models import Document, MoneyEvent, UserProfile, Voucher
-from . import bank, documents, expenses, objects, payments, record_labels, sites
+from . import bank, bank_explain, documents, expenses, objects, payments, record_labels, sites
 
 #: Die Art des Dokuments einer eingelesenen Bankdatei.
 ART = "Bankauszug"
@@ -138,6 +138,7 @@ def _rows(db: Session, company: int, credits: list[camt.Credit], hand: _ByHand
     """Je Gutschrift die Zeile – und der Beleg, wenn sie gebucht werden soll. Was offen ist, zählt
     die Gutschriften davor in derselben Datei mit (zwei Zahlungen auf eine Rechnung)."""
     open_left: dict[int, Decimal] = {}
+    said = bank_explain.explained_keys(db, company, [c.key for c in credits])
     out: list[tuple[dict[str, Any], Optional[Voucher]]] = []
     for c in credits:
         voucher = payments.voucher_by_invoice_number(db, c.reference) if c.reference else None
@@ -148,7 +149,7 @@ def _rows(db: Session, company: int, credits: list[camt.Credit], hand: _ByHand
             if voucher.id not in open_left:
                 open_left[voucher.id] = payments.balance_of(db, voucher).open
             open_ = open_left[voucher.id]
-        known = payments.reference_problem(db, company, c.key) is not None
+        known = c.key in said or payments.reference_problem(db, company, c.key) is not None
         why = None if known else _unmatched_why(db, company, c, voucher, open_)
         state = KNOWN if known else UNMATCHED if why else MATCHED
         if state == MATCHED and voucher is not None and paid is not None:
@@ -219,9 +220,10 @@ def _debit_rows(db: Session, company: int, debits: list[camt.Debit], hand: _ByHa
     """Je Belastung die Zeile – und der Ausgabe-Beleg, wenn sie gebucht werden soll. Was offen ist, ist der Rest
     **dieser** Lieferantenrechnung (``expenses.bills_of``) abzüglich der Belastungen davor in derselben Datei."""
     open_left: dict[int, Decimal] = {}
+    said = bank_explain.explained_keys(db, company, [d.key for d in debits])
     out: list[tuple[dict[str, Any], Optional[Voucher], Optional[MoneyEvent]]] = []
     for d in debits:
-        known = payments.reference_problem(db, company, d.key) is not None
+        known = d.key in said or payments.reference_problem(db, company, d.key) is not None
         bill, why = (None, None) if known else _bill_of(db, company, d)
         voucher = db.get(Voucher, bill.voucher_id) if bill is not None and bill.voucher_id else None
         if not known and why is None and d.currency != money.HOME_CURRENCY:

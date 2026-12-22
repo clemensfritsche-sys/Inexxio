@@ -150,9 +150,9 @@ export function chfInfo(method: string, way: 'in' | 'out'): string {
   return 'Freiwillig – leer gilt der Monatskurs.';
 }
 
-/** Die Wege, die von Hand gehen – online bucht nur der Zahlungsdienst selbst. */
+/** Die Wege, die von Hand gehen – online bucht nur der Zahlungsdienst selbst, privat bezahlt ist nur eine Lieferantenrechnung. */
 export const HAND_METHODS = Object.entries(PAYMENT_METHODS)
-  .filter(([k]) => k !== 'online').map(([value, label]) => ({ value, label }));
+  .filter(([k]) => k !== 'online' && k !== 'private').map(([value, label]) => ({ value, label }));
 
 /**
  * **Zahlung erfassen** – Betrag (vorbelegt: was offen ist), Valuta (heute), Weg, Zahler (vorbelegt: die

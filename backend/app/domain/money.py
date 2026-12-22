@@ -568,6 +568,9 @@ SUPPLIER_INVOICE = "supplier_invoice"
 #: E6-2: die **Einfuhr** – die Einfuhrsteuer aus der Veranlagungsverfügung, belastet vom Spediteur oder vom BAZG
 #: (``money_events.kind``); eine Zeile mit dem Code ``import`` (derselbe Schlüssel), Netto 0, Steuer = Betrag.
 IMPORT = "import"
+#: Buchhaltung 2b: was eine Bankzeile ohne Rechnung ist (``domain/bank_words``), und der Kauf des Betriebs – ohne Geldzeilen,
+#: die Beträge stehen an der Bankzeile bzw. in ``takeovers`` (nur der Admin sieht sie).
+BANK_ENTRY, TAKEOVER = "bank", "takeover"
 #: ►► **Was fordert** – jede Rechnungsart unseres Verkaufs, die Lieferantenrechnung (E6-1) und die Einfuhr (E6-2).
 #: Am Beleg ``in`` schuldet uns die Partei, am Beleg ``out`` schulden wir; der Saldo rechnet in beiden gleich
 #: (``balance``). ◄◄
@@ -596,12 +599,15 @@ EVENT_WORDS: dict[str, str] = {INVOICE: "Rechnung", DEPOSIT: "Anzahlungsrechnung
                                PAYMENT: "Zahlung", WRITEOFF: "Ausbuchung",
                                OVERPAYMENT: "Überzahlung behalten", OFFSET: "Gegenbuchung",
                                CREDIT: "Gutschrift", REFUND: "Rückzahlung",
-                               SUPPLIER_INVOICE: "Lieferantenrechnung", IMPORT: "Einfuhr"}
+                               SUPPLIER_INVOICE: "Lieferantenrechnung", IMPORT: "Einfuhr",
+                               BANK_ENTRY: "Bankbuchung", TAKEOVER: "Kauf des Betriebs"}
 
 #: ►► **Der Weg einer Zahlung** (``money_events.method``). ◄◄ ``online`` bucht nur der Zahlungsdienst.
 ONLINE = "online"
+#: Jemand hat privat bezahlt (nur beim Lieferanten): die Rechnung ist beglichen, die Firma schuldet es dieser Person.
+PRIVATE = "private"
 METHODS: dict[str, str] = {"bank": "Überweisung", "cash": "Bar", "card": "Karte am Terminal",
-                           ONLINE: "Online mit Karte"}
+                           ONLINE: "Online mit Karte", PRIVATE: "Privat bezahlt"}
 
 #: ►► **Der Knopf «Zahlung erfassen»** – vor der ersten Rechnung ist es eine Vorauszahlung (sie
 #: bekommt eine Quittung), danach eine Zahlung an die Rechnung. ◄◄

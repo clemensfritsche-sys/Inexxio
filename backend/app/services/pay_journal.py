@@ -29,7 +29,7 @@ from ..domain import pay_check as pc
 from ..domain import payroll as pr
 from ..domain.errors import Invalid, NotFound
 from ..models import CompanySettings, Document, MoneyEvent, UserProfile
-from . import journal, pay_slips, people, periods, sites
+from . import journal, pay_slips, people, sites
 
 #: Das Feld des Zahlungsauftrags an der Gesellschaft (Teil ``pay:<Monat>-order-<n>``).
 ORDER_FIELD = "pay.order"
@@ -42,15 +42,7 @@ ORDER_ART = "Zahlungsauftrag"
 
 def _event(db: Session, actor: UserProfile, company: int, kind: str, day: date, *,
            document_id: Optional[int] = None, party: Optional[int] = None) -> MoneyEvent:
-    jno = journal.next_number(db, company)
-    period = periods.booking_period(db, company, day)
-    gates.require("T13", periods.closed_until(db, company), period)
-    event = MoneyEvent(journal_no=jno, company_object_id=company, kind=kind, party_object_id=party,
-                       document_id=document_id, doc_date=day, tax_point=day, period=period, currency="CHF",
-                       created_by=actor.id)
-    db.add(event)
-    db.flush()
-    return event
+    return journal.event(db, actor, company, kind, day, document_id=document_id, party_object_id=party)
 
 
 def payroll_event(db: Session, actor: UserProfile, company: int, month: date) -> MoneyEvent:

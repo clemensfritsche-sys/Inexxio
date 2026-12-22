@@ -16,7 +16,7 @@ gutgeschrieben bzw. ausgebucht, I27 Mahnstufen, I30 Minderungen ≤ gestellt, I3
 I33 Franken je Zeile; E5b-2: I28 Ausfuhrnachweis nie still weg; E6-1: I34 ein Ort je Beleg, I35 die
 Lieferantenrechnung (und seit E6-2 die Einfuhr) mit Dokument und eindeutiger Nummer; E6-2: I36 Einfuhr und
 Bezugsteuer, I37 der Einstand verliert keinen Rappen; E6-3: I38 Zahlungsreferenz gültig; Buchhaltung 2a: I39 der
-Kontostand ist die Summe seiner Zeilen).
+Kontostand ist die Summe seiner Zeilen; 2b: I40 nichts doppelt erklärt).
 """
 
 from dataclasses import dataclass, field
@@ -710,4 +710,19 @@ def i39(db: Session) -> list[str]:
         why = rules.sum_problem(chain, bank._total(db, a), a.currency) if chain else None
         if why:
             out.append(f"Konto {a.id}: {why}")
+    return out
+
+
+@_check("I40", "Jede Bankzeile hat höchstens eine Erklärung, jede Zahlung höchstens eine Bankzeile",
+        "sonst zählte dasselbe Geld zweimal – oder eine Auszahlung nähme eine Zahlung mit, die schon auf dem Konto steht")
+def i40(db: Session) -> list[str]:
+    from collections import Counter
+
+    from app.models import BankAccount
+    from app.services import bank_explain
+    out = []
+    for (company,) in db.query(BankAccount.company_object_id).distinct():
+        rows = bank_explain.explanations(db, company)
+        for word, ids in (("Bankzeile", [i for x in rows for i in x.line_ids]), ("Zahlung", [i for x in rows for i in x.event_ids])):
+            out += [f"{word} {i} ist {n}-mal erklärt" for i, n in Counter(ids).items() if n > 1]
     return out

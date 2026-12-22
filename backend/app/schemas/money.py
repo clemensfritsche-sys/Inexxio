@@ -19,7 +19,7 @@ _KINDS = ", ".join(f"'{k}' ({w})" for k, w in _m.LINE_KINDS.items())
 _CODES = ", ".join(f"'{c.key}' ({c.word})" for c in _m.CODES.values() if c.taxable)
 _FEE_KINDS = ", ".join(f"'{k}' ({w})" for k, w in _m.FEE_KINDS.items())
 _REASONS = ", ".join(f"'{k}' ({w})" for k, w in _m.ZERO_REASONS.items())
-_METHODS = ", ".join(f"'{k}' ({w})" for k, w in _m.METHODS.items() if k != _m.ONLINE)
+_METHODS = ", ".join(f"'{k}' ({w})" for k, w in _m.METHODS.items() if k not in (_m.ONLINE, _m.PRIVATE))
 _STATES = ", ".join(f"'{k}' ({w})" for k, w in _m.STATES.items())
 
 _UNITS = ", ".join(f"«{u.sign}» ({u.word})" for u in _m.UNITS.values())
@@ -425,6 +425,9 @@ class PaymentIn(BaseModel):
 
 class PaymentOutIn(PaymentIn):
     """**Eine Zahlung an einen Lieferanten erfassen** – auf Wunsch an eine bestimmte Lieferantenrechnung."""
+
+    method: str = Field(max_length=10, description=f"Der Weg: {_METHODS}, dazu '{_m.PRIVATE}' ({_m.METHODS[_m.PRIVATE]}): "
+                        "jemand hat aus der eigenen Tasche bezahlt – dann nennt `payer`, wer.")
 
     pays: Optional[int] = Field(None, description="Die Lieferantenrechnung, die sie bezahlt – ihr `id` aus den "
                                 "`bills` dieses Lieferanten; leer = der Reihe nach, die älteste zuerst.")

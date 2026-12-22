@@ -109,7 +109,7 @@ def release(db: Session, actor: UserProfile, object_id: int, quarter: str, check
         raise Conflict(problem[1], code=problem[0])
     closed = periods.closed_until(db, nr)
     if closed is None or closed < end_of(first):
-        periods.close(db, actor, nr, end_of(first))
+        periods.close(db, actor, nr, end_of(first), bank=False)
     n = len(done) + 1
     days = submitted(db, nr)
     correction = any(r.id in days for r in done)

@@ -6,6 +6,7 @@ from typing import Optional
 
 from sqlalchemy import (BigInteger, Boolean, CheckConstraint, Date, ForeignKey, Index, Integer, Numeric, String, Text,
                         UniqueConstraint, text)
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..core.database import Base
@@ -83,3 +84,58 @@ class BankLine(Base, TimestampMixin):
     text: Mapped[Optional[str]] = mapped_column(Text)
     #: Ein Storno der Bank (``RvslInd``).
     reversal: Mapped[bool] = mapped_column(Boolean, nullable=False)
+
+
+class BankExplanation(Base, TimestampMixin):
+    """►► **Was eine Bankzeile ist** (Buchhaltung 2b, Migration 253) ◄◄ – ein Wort (``domain/bank_words``), die Zeilen, die Zahlungen
+    dahinter und das Geldereignis, das dabei entstand. Append-only: zurückgenommen wird mit einer eigenen Zeile (``undoes_id``)."""
+
+    __tablename__ = "bank_explanations"
+    __table_args__ = (
+        CheckConstraint("cardinality(line_ids) > 0", name="ck_bank_explanations_lines"),
+        CheckConstraint("undoes_id IS NULL OR length(btrim(coalesce(note, ''))) > 0", name="ck_bank_explanations_undo"),
+        Index("uq_bank_explanations_undoes", "undoes_id", unique=True),
+        Index("uq_bank_explanations_event", "money_event_id", unique=True),
+        Index("ix_bank_explanations_company", "company_object_id"),
+        Index("ix_bank_explanations_lines", "line_ids", postgresql_using="gin"),
+        Index("ix_bank_explanations_document", "document_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    company_object_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    word: Mapped[str] = mapped_column(String(20), nullable=False)
+    #: Mehrere nur beim Lohnlauf (die Bank bucht je Person) und beim Übertrag (eine Zeile je Konto).
+    line_ids: Mapped[list[int]] = mapped_column(ARRAY(BigInteger), nullable=False)
+    #: Die Geldereignisse dahinter, die es schon gab bzw. die mit der Rechnung entstanden.
+    event_ids: Mapped[list[int]] = mapped_column(ARRAY(BigInteger), nullable=False)
+    #: Das Geldereignis «Bankbuchung» dieser Erklärung – leer, wo nur verknüpft ist.
+    money_event_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey("money_events.id", ondelete="RESTRICT"))
+    document_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey("documents.id", ondelete="RESTRICT"))
+    #: Der Satz dazu – an einer Rücknahme ihr Grund.
+    note: Mapped[Optional[str]] = mapped_column(String(200))
+    undoes_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey("bank_explanations.id", ondelete="RESTRICT"))
+    created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
+
+
+class Takeover(Base, TimestampMixin):
+    """►► **Der Kauf des Betriebs** (Buchhaltung 2b) – Preis und Aufteilung, am Tag der Übergabe. ◄◄ Append-only; falsch erfasst
+    ist er mit einer Gegenbuchung aufgehoben."""
+
+    __tablename__ = "takeovers"
+    __table_args__ = (
+        CheckConstraint("price = assets + goods + claims + goodwill - debts AND price > 0", name="ck_takeovers_sum"),
+        UniqueConstraint("money_event_id", name="uq_takeovers_event"),
+        Index("ix_takeovers_company", "company_object_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    company_object_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    money_event_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("money_events.id", ondelete="RESTRICT"), nullable=False)
+    seller: Mapped[str] = mapped_column(String(200), nullable=False)
+    price: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    assets: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    goods: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    claims: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    goodwill: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    debts: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    created_by: Mapped[Optional[int]] = mapped_column(BigInteger)

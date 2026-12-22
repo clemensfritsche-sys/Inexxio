@@ -9650,7 +9650,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReasonIn"
+                "$ref": "#/components/schemas/app__schemas__piece__ReasonIn"
               }
             }
           }
@@ -9766,7 +9766,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReasonIn"
+                "$ref": "#/components/schemas/app__schemas__piece__ReasonIn"
               }
             }
           }
@@ -9824,7 +9824,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReasonIn"
+                "$ref": "#/components/schemas/app__schemas__piece__ReasonIn"
               }
             }
           }
@@ -9882,7 +9882,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReasonIn"
+                "$ref": "#/components/schemas/app__schemas__piece__ReasonIn"
               }
             }
           }
@@ -12366,7 +12366,7 @@
           "bank"
         ],
         "summary": "Read Bank Lines",
-        "description": "Die Zeilen eines Bankkontos in einem Monat, die jüngste zuerst.",
+        "description": "Die Zeilen eines Bankkontos in einem Monat, die jüngste zuerst – je Zeile, was sie ist, sonst ein Vorschlag.",
         "operationId": "read_bank_lines_api_v1_erp_companies__object_id__bank_accounts__account_id__lines_get",
         "security": [
           {
@@ -12522,6 +12522,316 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/bank/lines/{line_id}": {
+      "get": {
+        "tags": [
+          "bank"
+        ],
+        "summary": "Read Bank Choices",
+        "description": "Was zu einer Bankzeile zur Wahl steht: Wörter, erfasste Zahlungen, offene Rechnungen, Kartenzahlungen, Gegenzeilen.",
+        "operationId": "read_bank_choices_api_v1_erp_companies__object_id__bank_lines__line_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "line_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Line Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankChoicesOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      },
+      "post": {
+        "tags": [
+          "bank"
+        ],
+        "summary": "Explain Bank Line",
+        "description": "Sagen, was eine Bankzeile ist – verknüpft, was schon gebucht ist, sonst bucht es. Genau einmal je Zeile.",
+        "operationId": "explain_bank_line_api_v1_erp_companies__object_id__bank_lines__line_id__post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "line_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Line Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExplainIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/bank/explanations/{explanation_id}/undo": {
+      "post": {
+        "tags": [
+          "bank"
+        ],
+        "summary": "Undo Bank Explanation",
+        "description": "Eine Erklärung zurücknehmen, mit Grund: was dabei gebucht wurde, wird gegengebucht; die Zeile ist wieder offen.",
+        "operationId": "undo_bank_explanation_api_v1_erp_companies__object_id__bank_explanations__explanation_id__undo_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "explanation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Explanation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__schemas__bank__ReasonIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/bank/takeover": {
+      "post": {
+        "tags": [
+          "bank"
+        ],
+        "summary": "Enter Takeover",
+        "description": "Den Kauf des Betriebs erfassen: Preis, Aufteilung und Vertrag – einmal je Gesellschaft.",
+        "operationId": "enter_takeover_api_v1_erp_companies__object_id__bank_takeover_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TakeoverIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/bank/takeover/undo": {
+      "post": {
+        "tags": [
+          "bank"
+        ],
+        "summary": "Undo Takeover",
+        "description": "Den erfassten Kauf des Betriebs zurücknehmen, mit Grund – danach lässt er sich neu erfassen.",
+        "operationId": "undo_takeover_api_v1_erp_companies__object_id__bank_takeover_undo_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__schemas__bank__ReasonIn"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -18836,11 +19146,11 @@
           },
           "months": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/BankMonthOut"
             },
             "type": "array",
             "title": "Months",
-            "description": "Die Monate mit Zeilen (JJJJ-MM), der jüngste zuerst."
+            "description": "Die Monate mit Zeilen, der jüngste zuerst."
           }
         },
         "type": "object",
@@ -18892,6 +19202,61 @@
         ],
         "title": "BankBillOut",
         "description": "Die Lieferantenrechnung, der eine Belastung zugeordnet ist (über ihre Zahlungsreferenz)."
+      },
+      "BankChoicesOut": {
+        "properties": {
+          "words": {
+            "items": {
+              "$ref": "#/components/schemas/WordOut"
+            },
+            "type": "array",
+            "title": "Words"
+          },
+          "payments": {
+            "items": {
+              "$ref": "#/components/schemas/ChoiceOut"
+            },
+            "type": "array",
+            "title": "Payments"
+          },
+          "cards": {
+            "items": {
+              "$ref": "#/components/schemas/ChoiceOut"
+            },
+            "type": "array",
+            "title": "Cards"
+          },
+          "payroll": {
+            "type": "boolean",
+            "title": "Payroll",
+            "description": "Es passt eine Zahlungsdatei der Löhne."
+          },
+          "invoices": {
+            "items": {
+              "$ref": "#/components/schemas/InvoiceChoiceOut"
+            },
+            "type": "array",
+            "title": "Invoices"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/ChoiceOut"
+            },
+            "type": "array",
+            "title": "Lines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "words",
+          "payments",
+          "cards",
+          "payroll",
+          "invoices",
+          "lines"
+        ],
+        "title": "BankChoicesOut",
+        "description": "Was zu einer Bankzeile zur Wahl steht."
       },
       "BankDebitRow": {
         "properties": {
@@ -19167,6 +19532,31 @@
             "type": "integer",
             "title": "Document",
             "description": "Objektnummer der Bankdatei."
+          },
+          "open": {
+            "type": "boolean",
+            "title": "Open",
+            "description": "Noch nicht erklärt."
+          },
+          "suggestion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SuggestionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "explained": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExplainedOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -19176,7 +19566,8 @@
           "value_day",
           "amount",
           "reversal",
-          "document"
+          "document",
+          "open"
         ],
         "title": "BankLineOut",
         "description": "Eine Zeile des Kontoauszugs."
@@ -19198,6 +19589,27 @@
         "title": "BankLinesOut",
         "description": "Die Zeilen eines Kontos in einem Monat, die jüngste zuerst."
       },
+      "BankMonthOut": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month",
+            "description": "JJJJ-MM."
+          },
+          "open": {
+            "type": "integer",
+            "title": "Open",
+            "description": "So viele Zeilen sind noch nicht erklärt."
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "open"
+        ],
+        "title": "BankMonthOut",
+        "description": "Ein Monat eines Kontos."
+      },
       "BankOut": {
         "properties": {
           "accounts": {
@@ -19206,14 +19618,40 @@
             },
             "type": "array",
             "title": "Accounts"
+          },
+          "pockets": {
+            "items": {
+              "$ref": "#/components/schemas/PocketOut"
+            },
+            "type": "array",
+            "title": "Pockets"
+          },
+          "unseen": {
+            "items": {
+              "$ref": "#/components/schemas/UnseenOut"
+            },
+            "type": "array",
+            "title": "Unseen"
+          },
+          "takeover": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TakeoverOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
         "required": [
-          "accounts"
+          "accounts",
+          "pockets",
+          "unseen"
         ],
         "title": "BankOut",
-        "description": "Die Bankkonten der Gesellschaft."
+        "description": "Die Bankkonten der Gesellschaft und was daneben liegt."
       },
       "BankRow": {
         "properties": {
@@ -20546,6 +20984,48 @@
         },
         "type": "object",
         "title": "CheckerIn"
+      },
+      "ChoiceOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "about": {
+            "type": "string",
+            "title": "About"
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount",
+            "description": "In der Währung des Kontos (Gegenzeile: `currency`); Minus = hinaus."
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "day",
+          "about",
+          "amount"
+        ],
+        "title": "ChoiceOut",
+        "description": "Eine Zahlung oder eine Gegenzeile zur Auswahl."
       },
       "ClaimOut": {
         "properties": {
@@ -24571,6 +25051,174 @@
         "title": "ExpensesOut",
         "description": "Der Teil «Ausgaben» an einem Auftrag."
       },
+      "ExplainIn": {
+        "properties": {
+          "word": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Word",
+            "description": "Was es ist. Schon im Journal bzw. mit Rechnung: 'payment' (Zahlung, schon erfasst), 'payroll' (Lohnlauf), 'invoice' (Rechnung bezahlt), 'payout' (Kartenauszahlung), 'transfer' (Anderes Bankkonto). Ohne Rechnung: 'fee' (Bankgebühr, Zins), 'social' (AHV, Unfall, Pensionskasse, Familienkasse), 'vat' (MWST bezahlt oder erhalten), 'withholding' (Quellensteuer), 'tax' (Steuern an Kanton oder Bund), 'cash' (Bargeld (Kasse)), 'credit_card' (Kreditkarte bezahlt), 'private_back' (Privat Bezahltes zurückbezahlt), 'private_draw' (Privat bezogen), 'capital' (Stammkapital), 'contribution' (Zuschuss), 'owner_loan' (Darlehen von Beteiligten), 'loan' (Darlehen von Bank oder Dritten), 'takeover' (Kaufpreis des Betriebs), 'benefit' (Taggeld erhalten), 'deposit' (Kaution), 'interest' (Zins erhalten)."
+          },
+          "events": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Events",
+            "description": "Bei 'payment' die schon erfassten Zahlungen (`id` aus `payments` der Auswahl), zusammen genau der Betrag der Zeile; bei 'payout' die Kartenzahlungen, die darin stecken (`id` aus `cards`) – die Gebühr ist der Unterschied."
+          },
+          "voucher": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voucher",
+            "description": "Bei 'invoice': `voucher` der Rechnung aus `invoices` der Auswahl."
+          },
+          "bill": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bill",
+            "description": "Bei 'invoice' eines Lieferanten: `bill` aus derselben Zeile."
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line",
+            "description": "Bei 'transfer': die Zeile auf dem anderen Konto (`id` aus `lines` der Auswahl)."
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount",
+            "description": "Nur wenn eine Rechnung in EUR vom CHF-Konto bezahlt ist: wie viel EUR."
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "description": "Ein Satz dazu: wer, und wofür. Pflicht bei «Privat Bezahltes zurückbezahlt», «Privat bezogen», «Zuschuss», «Darlehen von Beteiligten», «Darlehen von Bank oder Dritten», «Kaution»."
+          },
+          "document": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document",
+            "description": "Der Beleg: die Objektnummer eines abgelegten Dokuments; freiwillig."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "word"
+        ],
+        "title": "ExplainIn",
+        "description": "**Sagen, was diese Bankzeile ist** – ein Wort, dazu je nach Wort die Zahlungen, die Rechnung oder die Gegenzeile."
+      },
+      "ExplainedOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "word": {
+            "type": "string",
+            "title": "Word"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "document": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document",
+            "description": "Der Beleg (Objektnummer)."
+          },
+          "fee": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fee",
+            "description": "Nur bei der Kartenauszahlung: was der Kartendienst behielt."
+          },
+          "journal": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Journal",
+            "description": "Die Journalnummern dahinter."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "word",
+          "label",
+          "journal"
+        ],
+        "title": "ExplainedOut",
+        "description": "Was ein Mensch zu dieser Zeile gesagt hat."
+      },
       "FactOut": {
         "properties": {
           "id": {
@@ -26331,6 +26979,51 @@
         ],
         "title": "InsideOut",
         "description": "Was laut ERP noch in einem Gerät steckt – wählbar beim Ausbau."
+      },
+      "InvoiceChoiceOut": {
+        "properties": {
+          "voucher": {
+            "type": "integer",
+            "title": "Voucher"
+          },
+          "bill": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bill"
+          },
+          "about": {
+            "type": "string",
+            "title": "About"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "open": {
+            "type": "string",
+            "title": "Open"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          }
+        },
+        "type": "object",
+        "required": [
+          "voucher",
+          "about",
+          "day",
+          "open",
+          "currency"
+        ],
+        "title": "InvoiceChoiceOut"
       },
       "InvoiceIn": {
         "properties": {
@@ -32384,7 +33077,7 @@
             "type": "string",
             "maxLength": 10,
             "title": "Method",
-            "description": "Der Weg: 'bank' (Überweisung), 'cash' (Bar), 'card' (Karte am Terminal). Online mit Karte bucht nur der Zahlungsdienst selbst – von Hand abgewiesen."
+            "description": "Der Weg: 'bank' (Überweisung), 'cash' (Bar), 'card' (Karte am Terminal), dazu 'private' (Privat bezahlt): jemand hat aus der eigenen Tasche bezahlt – dann nennt `payer`, wer."
           },
           "payer": {
             "anyOf": [
@@ -33433,6 +34126,43 @@
         ],
         "title": "PinnedOut",
         "description": "**Auf einen Blick** – offene Vorschläge am Datensatz (zuerst), dann das Wissen, das jetzt\nzählt."
+      },
+      "PocketOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "cash, cards, credit_card, private oder takeover."
+          },
+          "word": {
+            "type": "string",
+            "title": "Word"
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount"
+          },
+          "warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warning",
+            "description": "Ein Satz, wenn der Betrag so nicht stimmen kann (Minus)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "word",
+          "amount"
+        ],
+        "title": "PocketOut",
+        "description": "Was neben der Bank liegt, in Franken – abgeleitet."
       },
       "PointOut": {
         "properties": {
@@ -34824,22 +35554,6 @@
           "rows"
         ],
         "title": "RatesView"
-      },
-      "ReasonIn": {
-        "properties": {
-          "reason": {
-            "type": "string",
-            "maxLength": 500,
-            "minLength": 1,
-            "title": "Reason",
-            "description": "Der Grund (Pflicht)."
-          }
-        },
-        "type": "object",
-        "required": [
-          "reason"
-        ],
-        "title": "ReasonIn"
       },
       "RecordOut": {
         "properties": {
@@ -38254,6 +38968,84 @@
         "title": "SubOrderOut",
         "description": "Ein Auftrag, der zu diesem gehört – wie weit er ist."
       },
+      "SuggestionOut": {
+        "properties": {
+          "word": {
+            "type": "string",
+            "title": "Word",
+            "description": "So wie bei `ExplainIn.word`."
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "about": {
+            "type": "string",
+            "title": "About",
+            "description": "Welche Zahlung oder Rechnung, oder «wie letztes Mal»."
+          },
+          "events": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Events"
+          },
+          "voucher": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voucher"
+          },
+          "bill": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bill"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "word",
+          "label",
+          "about",
+          "events"
+        ],
+        "title": "SuggestionOut",
+        "description": "Was diese Zeile wahrscheinlich ist – gebucht wird erst, wenn ein Mensch es bestätigt."
+      },
       "SupplyOut": {
         "properties": {
           "unit": {
@@ -38326,6 +39118,146 @@
         ],
         "title": "SwipeIn",
         "description": "Ein Wisch: die Richtung, die der Knopf zeigte, und ein Schlüssel je Wisch – derselbe\nSchlüssel zweimal (Netz wackelt) schreibt nur einmal."
+      },
+      "TakeoverIn": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day",
+            "description": "Der Tag der Übergabe laut Vertrag, nicht in der Zukunft."
+          },
+          "seller": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Seller",
+            "description": "Von wem gekauft ist – Name der Person oder Firma."
+          },
+          "price": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Price",
+            "description": "Der ganze Kaufpreis in CHF («90000.00»), ob schon bezahlt oder nicht."
+          },
+          "assets": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Assets",
+            "description": "Davon Maschinen, Fahrzeuge, Einrichtung, in CHF.",
+            "default": "0"
+          },
+          "goods": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Goods",
+            "description": "Davon Material und Waren, in CHF.",
+            "default": "0"
+          },
+          "claims": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Claims",
+            "description": "Davon übernommene Guthaben, zum Beispiel offene Rechnungen an Kunden, in CHF.",
+            "default": "0"
+          },
+          "goodwill": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Goodwill",
+            "description": "Davon Goodwill (Kunden, Name), in CHF.",
+            "default": "0"
+          },
+          "debts": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Debts",
+            "description": "Übernommene Schulden in CHF, ohne Minus – sie gehen vom Preis ab.",
+            "default": "0"
+          },
+          "document": {
+            "type": "integer",
+            "title": "Document",
+            "description": "Der Kaufvertrag: die Objektnummer eines abgelegten Dokuments."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "day",
+          "seller",
+          "price",
+          "document"
+        ],
+        "title": "TakeoverIn",
+        "description": "**Den Kauf des Betriebs erfassen** (Meldeverfahren, ohne MWST) – die Teile ergeben auf den Rappen den Preis:\nMaschinen + Waren + Guthaben + Goodwill − Schulden."
+      },
+      "TakeoverOut": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "journal_no": {
+            "type": "integer",
+            "title": "Journal No"
+          },
+          "seller": {
+            "type": "string",
+            "title": "Seller"
+          },
+          "price": {
+            "type": "string",
+            "title": "Price"
+          },
+          "document": {
+            "type": "integer",
+            "title": "Document",
+            "description": "Der Vertrag (Objektnummer)."
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/TakeoverPartOut"
+            },
+            "type": "array",
+            "title": "Parts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "journal_no",
+          "seller",
+          "price",
+          "document",
+          "parts"
+        ],
+        "title": "TakeoverOut",
+        "description": "Der erfasste Kauf des Betriebs."
+      },
+      "TakeoverPartOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "word": {
+            "type": "string",
+            "title": "Word"
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount",
+            "description": "In CHF; übernommene Schulden mit Minus."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "word",
+          "amount"
+        ],
+        "title": "TakeoverPartOut"
       },
       "TalkIn": {
         "properties": {
@@ -39413,6 +40345,42 @@
         ],
         "title": "UnitOut",
         "description": "Ein Stück am Schritt – ``piece`` leer: der Auftrag ohne Stück."
+      },
+      "UnseenOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "about": {
+            "type": "string",
+            "title": "About"
+          },
+          "journal_no": {
+            "type": "integer",
+            "title": "Journal No"
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount",
+            "description": "In Franken; Minus = bezahlt."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "day",
+          "about",
+          "journal_no",
+          "amount"
+        ],
+        "title": "UnseenOut",
+        "description": "Eine erfasste Überweisung, die auf dem Kontoauszug stehen müsste und dort nicht steht."
       },
       "UploadResult": {
         "properties": {
@@ -40908,6 +41876,35 @@
         "title": "WithdrawLinkIn",
         "description": "**Einen online geschlossenen Vertrag widerrufen** – «Widerruf bestätigen»."
       },
+      "WordOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "word": {
+            "type": "string",
+            "title": "Word"
+          },
+          "hint": {
+            "type": "string",
+            "title": "Hint"
+          },
+          "note": {
+            "type": "boolean",
+            "title": "Note",
+            "description": "Braucht einen Satz."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "word",
+          "hint",
+          "note"
+        ],
+        "title": "WordOut"
+      },
       "WorkIn": {
         "properties": {
           "day": {
@@ -41164,6 +42161,23 @@
         "type": "object",
         "title": "DoneIn",
         "description": "Im Entwurf erledigt (freigegeben) – was dabei entstand."
+      },
+      "app__schemas__bank__ReasonIn": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Reason",
+            "description": "Der Grund (Pflicht, höchstens 200 Zeichen)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "ReasonIn",
+        "description": "Zurücknehmen."
       },
       "app__schemas__documents__TemplateIn": {
         "properties": {
@@ -41472,6 +42486,22 @@
         ],
         "title": "PieceIn",
         "description": "Stücke entstehen lassen – am Artikel (Eingang vom Lieferanten, vom Kunden, gefunden)."
+      },
+      "app__schemas__piece__ReasonIn": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason",
+            "description": "Der Grund (Pflicht)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "ReasonIn"
       },
       "app__schemas__planning__VoidIn": {
         "properties": {

@@ -49,8 +49,12 @@ und wer es wann freigab.
 | Lohn, Lohn-Zahlungsdatei, Spesen | Lohnabrechnungen, Zahlungsdatei, Quittungen; im Journal **ohne Betrag** (Vertraulichkeit), der Betrag steht im Lohnteil |
 | Abschreibung | die Anlage am Gerät, gebucht mit dem Abschluss des Monats |
 
-**Noch nicht:** eigene Bankbewegungen ohne Beleg im ERP (Gebühren, Zinsen, Privatbezüge, Steuerzahlungen) stehen nicht
-im Journal. Bei Spesen ist die Vorsteuer nicht festgehalten.
+**Bankzeilen ohne Beleg im ERP** (Stammkapital, Gebühren, Steuern, Privatbezüge): Der Admin sagt zu jeder Zeile mit einem festen
+Wort, was sie ist; daraus entsteht eine Bankbuchung im Journal, ihr Betrag steht an der Bankzeile. Ist die Zahlung schon erfasst,
+wird die Zeile nur mit ihr verknüpft. Vorschläge des ERP gelten erst, wenn der Admin sie bestätigt. **Kauf des Betriebs:** einmal
+erfasst, mit Vertrag und Aufteilung des Preises.
+
+**Noch nicht:** Bei Spesen ist die Vorsteuer nicht festgehalten.
 
 ## 4 Nummern und Prüfweg
 
@@ -135,8 +139,10 @@ Korrigiert wird mit einem neuen Eintrag, der auf den alten zeigt:
 
 **Bankauszug:** Jede Zeile eines Kontoauszugs wird mit der Datei der Bank gespeichert und nie geändert. Der Auszug wird nur
 angenommen, wenn Anfangsstand und Zeilen den Schlussstand ergeben. Fehlt ein Auszug dazwischen, sagt es das ERP.
+Eine falsche Erklärung nimmt der Admin mit Grund zurück: sie wird gegengebucht, das Original bleibt.
 
-**Monate abschliessen:** Der Admin schliesst je Gesellschaft bis zum Ende eines Monats ab. Ein abgeschlossener Monat
+**Monate abschliessen:** Der Admin schliesst je Gesellschaft bis zum Ende eines Monats ab – erst, wenn jeder Kontoauszug bis dahin
+eingelesen und jede Bankzeile erklärt ist. Nur die Freigabe der MWST schliesst auch ohne das; offene Bankzeilen zeigt sie als Hinweis. Ein abgeschlossener Monat
 geht nie wieder auf. Kommt später ein Beleg mit altem Datum, behält er sein Datum und wird im nächsten offenen
 Monat gebucht.
 

@@ -28,7 +28,7 @@ from ..domain import money, policy, uid, words
 from ..domain import vat_return as vr
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..models import (CompanySettings, Document, MoneyEvent, MoneyLine, Order, PayLine, UserProfile, VatEntry, Voucher, WageSlip)
-from . import documents, expenses, objects, payroll_time, periods, place, record_labels, sites
+from . import bank_explain, documents, expenses, objects, payroll_time, periods, place, record_labels, sites
 
 #: Die erste Abrechnung: die Gesellschaft arbeitet ab dem 1.1.2027.
 FIRST = date(2027, 1, 1)
@@ -195,7 +195,7 @@ def _companies_of(db: Session, orders: set[int]) -> dict[int, set[int]]:
 
 def _missing(db: Session, company, first: date) -> list[dict[str, Any]]:
     """►►► **Was für dieses Quartal noch fehlt** – ungebuchte Lieferantenrechnungen und Einfuhren, offene Spesenquittungen,
-    fehlende Ausfuhrnachweise, die MWST-Nummer. ◄◄◄ Nur ein Hinweis mit dem Weg dorthin; dieselben Quellen wie die Aufgaben."""
+    fehlende Ausfuhrnachweise, Bankzeilen ohne Erklärung (dahinter kann eine Rechnung mit MWST stecken), die MWST-Nummer. ◄◄◄ Nur ein Hinweis mit dem Weg dorthin; dieselben Quellen wie die Aufgaben."""
     end = vr.next_start(first)
     nr = company.object_id
     bills = [(word, r) for word, art in (("Lieferantenrechnung buchen", expenses.ART),
@@ -215,6 +215,9 @@ def _missing(db: Session, company, first: date) -> list[dict[str, Any]]:
             for word, r in bills if ours(r["home"])]
     out += [{"word": "Spesenquittung bestätigen", "name": d.name or "", "object_id": person, "day": clock.local_day(d.created_at)}
             for person, d in payroll_time.open_expenses(db, nr) if clock.local_day(d.created_at) < end]
+    left = [r["booked_on"] for r in bank_explain.open_lines(db, nr) if r["booked_on"] < end]
+    if left:
+        out.append({"word": f"Bankzeilen ohne Erklärung: {len(left)}", "name": "", "object_id": nr, "day": left[0]})
     return out + [{"word": "Ausfuhrnachweis fehlt", "name": f"Auftrag {objects.obj_nr(t.object_id)}",
                    "object_id": t.object_id, "day": clock.local_day(t.since)} for t in proofs if ours(t.object_id)]
 

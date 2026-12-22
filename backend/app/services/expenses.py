@@ -828,7 +828,7 @@ HAVING sum(({payments.SIGN_SQL}) * coalesce(l.net + l.tax, 0)) > :tolerance
 """
 
 
-def _open_bills(db: Session, company: Optional[int] = None) -> list[tuple[Voucher, dict[str, Any]]]:
+def open_bills(db: Session, company: Optional[int] = None) -> list[tuple[Voucher, dict[str, Any]]]:
     """Jede Lieferantenrechnung mit offenem Rest – je mit ihrem Beleg."""
     ids = [r[0] for r in db.execute(text(_OWED_SQL), {"company": company, "tolerance": money.TOLERANCE})]
     out = []
@@ -843,7 +843,7 @@ def _pay_tasks(db: Session) -> list[tasks.Task]:
     des Belegs, «Büro», Datum = Fälligkeit − 5 Tage; ohne Altersfilter."""
     today = clock.today()
     out = []
-    for v, b in _open_bills(db):
+    for v, b in open_bills(db):
         start = b["due_on"] - timedelta(days=PAY_AHEAD)
         if today >= start:
             out.append(tasks.Task(key=f"money-pay:{b['id']}", object_id=payments.place_of(db, v), part=PART,
@@ -866,7 +866,7 @@ def payables(db: Session, company: int, *, after: Optional[str] = None) -> dict[
     """►► **Offene Lieferantenrechnungen einer Gesellschaft** – die fälligen zuerst (nach Fälligkeit), 30 je Seite
     (``next``), je Rechnung Lieferant, Ort, offen in ihrer Währung; die Summen je Währung über alle. ◄◄"""
     sites.require_own(db, company)
-    rows = sorted(_open_bills(db, company), key=lambda x: (x[1]["due_on"], x[1]["id"]))
+    rows = sorted(open_bills(db, company), key=lambda x: (x[1]["due_on"], x[1]["id"]))
     start = _cursor(after)
     page = [x for x in rows if start is None or (x[1]["due_on"], x[1]["id"]) > start]
     more = len(page) > PAGE

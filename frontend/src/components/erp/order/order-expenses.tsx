@@ -5,7 +5,7 @@ import { Banknote, FilePlus2, Landmark, ReceiptText, Undo2, XCircle } from 'luci
 import { api } from '@/lib/api';
 import { useAction } from '@/lib/use-action';
 import { day, today } from '@/lib/when';
-import { EXPENSE_STATES, WRITEOFF_REASONS, lookup, type ExpenseState } from '@/lib/vocab';
+import { EXPENSE_STATES, PAYMENT_METHODS, WRITEOFF_REASONS, lookup, type ExpenseState } from '@/lib/vocab';
 import { TONE, type StatusCfg } from '@/lib/status-tone';
 import { formatAmount } from '@/lib/utils';
 import { SEP, joined } from '@/lib/words';
@@ -21,6 +21,7 @@ import { SearchSelect } from '@/components/erp/search-select';
 import { BillSheet, type BillPlace } from './bill-sheet';
 import { IMPORT_ART, ImportSheet, LandedTable } from './import-sheet';
 import { BackButton } from './order-offer';
+import { ObjectSelect } from '@/components/erp/object-select';
 import { HAND_METHODS, HOME, chfInfo, refusalOf, type Refusal } from './order-payments';
 import { Row } from './order-timeline';
 import type { ExpenseVoucher, MoneyEvent, OpenBillDoc, OpenImportDoc, Order, OrderMoney as Money } from '@/types';
@@ -255,6 +256,12 @@ function ReverseOut({ v, e, onDone }: { v: ExpenseVoucher; e: MoneyEvent; onDone
   );
 }
 
+const findPeople = (q: string): Promise<{ object_id: number; name: string }[]> => api.searchPeople(q)
+  .then((rows) => rows.map((p) => ({ object_id: p.object_id, name: p.name ?? '' })));
+
+/** Beim Lieferanten dazu «Privat bezahlt»: jemand hat die Rechnung aus der eigenen Tasche bezahlt, die Firma schuldet es dieser Person. */
+const OUT_METHODS = [...HAND_METHODS, { value: 'private', label: PAYMENT_METHODS.private }];
+
 /** **Zahlung an den Lieferanten** – Betrag (vorbelegt: was offen ist), in Fremdwährung was die Bank belastete. */
 function PayOutForm({ v, onDone }: { v: ExpenseVoucher; onDone: () => void }) {
   // Mehrere offene Rechnungen: welche bezahlt wird, wählt der Mensch – vorbelegt die zuerst fällige.
@@ -266,6 +273,7 @@ function PayOutForm({ v, onDone }: { v: ExpenseVoucher; onDone: () => void }) {
   const choose = (id: string) => { setPays(id); setAmount(bills.find((b) => String(b.id) === id)?.open ?? v.pay_amount ?? ''); };
   const [when, setWhen] = useState(today());
   const [method, setMethod] = useState('bank');
+  const [payer, setPayer] = useState<number | null>(null);
   const [reference, setReference] = useState('');
   const [chf, setChf] = useState('');
   const [refusal, setRefusal] = useState<Refusal>(null);
@@ -274,7 +282,7 @@ function PayOutForm({ v, onDone }: { v: ExpenseVoucher; onDone: () => void }) {
   const foreign = v.currency !== HOME;
   const save = async () => {
     setRefusal(null);
-    const res = await run(() => api.payOut(v.voucher, { amount: amount.trim(), day: when || null, method, payer: null,
+    const res = await run(() => api.payOut(v.voucher, { amount: amount.trim(), day: when || null, method, payer: method === 'private' ? payer : null,
       reference: reference.trim() || null, chf: foreign ? chf.trim() || null : null,
       pays: pays ? Number(pays) : null }), (e) => setRefusal(refusalOf(e)));
     if (res) onDone();
@@ -300,14 +308,18 @@ function PayOutForm({ v, onDone }: { v: ExpenseVoucher; onDone: () => void }) {
       </div>
       <div>
         <Label>Weg</Label>
-        <Segmented value={method} onChange={setMethod} options={HAND_METHODS} />
+        <Segmented value={method} onChange={setMethod} options={OUT_METHODS} />
         {at('method') && <ErrorText msg={at('method')!} />}
       </div>
+      {method === 'private' && (
+        <ObjectSelect label="Wer hat bezahlt?" value={payer} onChange={setPayer} find={findPeople} kind="user" scanLabel="Person"
+          required error={at('payer')} />
+      )}
       <Field name="reference" label="Referenz" value={reference} onChange={setReference} maxLength={80}
         placeholder="Referenz der Bank" error={at('reference')} onEnter={() => void save()} />
-      {refusal && !['amount', 'chf', 'day', 'method', 'reference', 'pays'].includes(refusal.field ?? '') && <ErrorText msg={refusal.msg} />}
+      {refusal && !['amount', 'chf', 'day', 'method', 'payer', 'reference', 'pays'].includes(refusal.field ?? '') && <ErrorText msg={refusal.msg} />}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy || !amount.trim()}
+        <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy || !amount.trim() || (method === 'private' && !payer)}
           onClick={() => void save()}><Banknote size={14} /> Zahlung buchen</button>
         <BackButton onClick={onDone} />
       </div>

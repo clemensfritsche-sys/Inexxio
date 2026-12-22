@@ -4393,7 +4393,7 @@ export interface paths {
         };
         /**
          * Read Bank Lines
-         * @description Die Zeilen eines Bankkontos in einem Monat, die jüngste zuerst.
+         * @description Die Zeilen eines Bankkontos in einem Monat, die jüngste zuerst – je Zeile, was sie ist, sonst ein Vorschlag.
          */
         get: operations["read_bank_lines_api_v1_erp_companies__object_id__bank_accounts__account_id__lines_get"];
         put?: never;
@@ -4439,6 +4439,90 @@ export interface paths {
          * @description Ein Bankkonto entfernen – seine Auszüge bleiben gespeichert, zählen aber nicht mehr.
          */
         delete: operations["remove_bank_account_api_v1_erp_companies__object_id__bank_accounts__account_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/bank/lines/{line_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Bank Choices
+         * @description Was zu einer Bankzeile zur Wahl steht: Wörter, erfasste Zahlungen, offene Rechnungen, Kartenzahlungen, Gegenzeilen.
+         */
+        get: operations["read_bank_choices_api_v1_erp_companies__object_id__bank_lines__line_id__get"];
+        put?: never;
+        /**
+         * Explain Bank Line
+         * @description Sagen, was eine Bankzeile ist – verknüpft, was schon gebucht ist, sonst bucht es. Genau einmal je Zeile.
+         */
+        post: operations["explain_bank_line_api_v1_erp_companies__object_id__bank_lines__line_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/bank/explanations/{explanation_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo Bank Explanation
+         * @description Eine Erklärung zurücknehmen, mit Grund: was dabei gebucht wurde, wird gegengebucht; die Zeile ist wieder offen.
+         */
+        post: operations["undo_bank_explanation_api_v1_erp_companies__object_id__bank_explanations__explanation_id__undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/bank/takeover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enter Takeover
+         * @description Den Kauf des Betriebs erfassen: Preis, Aufteilung und Vertrag – einmal je Gesellschaft.
+         */
+        post: operations["enter_takeover_api_v1_erp_companies__object_id__bank_takeover_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/bank/takeover/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo Takeover
+         * @description Den erfassten Kauf des Betriebs zurücknehmen, mit Grund – danach lässt er sich neu erfassen.
+         */
+        post: operations["undo_takeover_api_v1_erp_companies__object_id__bank_takeover_undo_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -6742,9 +6826,9 @@ export interface components {
             gaps: string[];
             /**
              * Months
-             * @description Die Monate mit Zeilen (JJJJ-MM), der jüngste zuerst.
+             * @description Die Monate mit Zeilen, der jüngste zuerst.
              */
-            months: string[];
+            months: components["schemas"]["BankMonthOut"][];
         };
         /**
          * BankBillOut
@@ -6773,6 +6857,27 @@ export interface components {
              * @description Die Währung der Lieferantenrechnung.
              */
             currency: string;
+        };
+        /**
+         * BankChoicesOut
+         * @description Was zu einer Bankzeile zur Wahl steht.
+         */
+        BankChoicesOut: {
+            /** Words */
+            words: components["schemas"]["WordOut"][];
+            /** Payments */
+            payments: components["schemas"]["ChoiceOut"][];
+            /** Cards */
+            cards: components["schemas"]["ChoiceOut"][];
+            /**
+             * Payroll
+             * @description Es passt eine Zahlungsdatei der Löhne.
+             */
+            payroll: boolean;
+            /** Invoices */
+            invoices: components["schemas"]["InvoiceChoiceOut"][];
+            /** Lines */
+            lines: components["schemas"]["ChoiceOut"][];
         };
         /**
          * BankDebitRow
@@ -6944,6 +7049,13 @@ export interface components {
              * @description Objektnummer der Bankdatei.
              */
             document: number;
+            /**
+             * Open
+             * @description Noch nicht erklärt.
+             */
+            open: boolean;
+            suggestion?: components["schemas"]["SuggestionOut"] | null;
+            explained?: components["schemas"]["ExplainedOut"] | null;
         };
         /**
          * BankLinesOut
@@ -6954,12 +7066,33 @@ export interface components {
             lines: components["schemas"]["BankLineOut"][];
         };
         /**
+         * BankMonthOut
+         * @description Ein Monat eines Kontos.
+         */
+        BankMonthOut: {
+            /**
+             * Month
+             * @description JJJJ-MM.
+             */
+            month: string;
+            /**
+             * Open
+             * @description So viele Zeilen sind noch nicht erklärt.
+             */
+            open: number;
+        };
+        /**
          * BankOut
-         * @description Die Bankkonten der Gesellschaft.
+         * @description Die Bankkonten der Gesellschaft und was daneben liegt.
          */
         BankOut: {
             /** Accounts */
             accounts: components["schemas"]["BankAccountOut"][];
+            /** Pockets */
+            pockets: components["schemas"]["PocketOut"][];
+            /** Unseen */
+            unseen: components["schemas"]["UnseenOut"][];
+            takeover?: components["schemas"]["TakeoverOut"] | null;
         };
         /**
          * BankRow
@@ -7621,6 +7754,28 @@ export interface components {
              * @description Objektnummer der Person, die jede Zahlungsdatei als zweite Person freigibt (mit E-Mail); leer: die Datei entsteht allein.
              */
             person?: number | null;
+        };
+        /**
+         * ChoiceOut
+         * @description Eine Zahlung oder eine Gegenzeile zur Auswahl.
+         */
+        ChoiceOut: {
+            /** Id */
+            id: number;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** About */
+            about: string;
+            /**
+             * Amount
+             * @description In der Währung des Kontos (Gegenzeile: `currency`); Minus = hinaus.
+             */
+            amount: string;
+            /** Currency */
+            currency?: string | null;
         };
         /**
          * ClaimOut
@@ -9425,6 +9580,81 @@ export interface components {
             may_book: boolean;
         };
         /**
+         * ExplainIn
+         * @description **Sagen, was diese Bankzeile ist** – ein Wort, dazu je nach Wort die Zahlungen, die Rechnung oder die Gegenzeile.
+         */
+        ExplainIn: {
+            /**
+             * Word
+             * @description Was es ist. Schon im Journal bzw. mit Rechnung: 'payment' (Zahlung, schon erfasst), 'payroll' (Lohnlauf), 'invoice' (Rechnung bezahlt), 'payout' (Kartenauszahlung), 'transfer' (Anderes Bankkonto). Ohne Rechnung: 'fee' (Bankgebühr, Zins), 'social' (AHV, Unfall, Pensionskasse, Familienkasse), 'vat' (MWST bezahlt oder erhalten), 'withholding' (Quellensteuer), 'tax' (Steuern an Kanton oder Bund), 'cash' (Bargeld (Kasse)), 'credit_card' (Kreditkarte bezahlt), 'private_back' (Privat Bezahltes zurückbezahlt), 'private_draw' (Privat bezogen), 'capital' (Stammkapital), 'contribution' (Zuschuss), 'owner_loan' (Darlehen von Beteiligten), 'loan' (Darlehen von Bank oder Dritten), 'takeover' (Kaufpreis des Betriebs), 'benefit' (Taggeld erhalten), 'deposit' (Kaution), 'interest' (Zins erhalten).
+             */
+            word: string;
+            /**
+             * Events
+             * @description Bei 'payment' die schon erfassten Zahlungen (`id` aus `payments` der Auswahl), zusammen genau der Betrag der Zeile; bei 'payout' die Kartenzahlungen, die darin stecken (`id` aus `cards`) – die Gebühr ist der Unterschied.
+             */
+            events?: number[];
+            /**
+             * Voucher
+             * @description Bei 'invoice': `voucher` der Rechnung aus `invoices` der Auswahl.
+             */
+            voucher?: number | null;
+            /**
+             * Bill
+             * @description Bei 'invoice' eines Lieferanten: `bill` aus derselben Zeile.
+             */
+            bill?: number | null;
+            /**
+             * Line
+             * @description Bei 'transfer': die Zeile auf dem anderen Konto (`id` aus `lines` der Auswahl).
+             */
+            line?: number | null;
+            /**
+             * Amount
+             * @description Nur wenn eine Rechnung in EUR vom CHF-Konto bezahlt ist: wie viel EUR.
+             */
+            amount?: string | null;
+            /**
+             * Note
+             * @description Ein Satz dazu: wer, und wofür. Pflicht bei «Privat Bezahltes zurückbezahlt», «Privat bezogen», «Zuschuss», «Darlehen von Beteiligten», «Darlehen von Bank oder Dritten», «Kaution».
+             */
+            note?: string | null;
+            /**
+             * Document
+             * @description Der Beleg: die Objektnummer eines abgelegten Dokuments; freiwillig.
+             */
+            document?: number | null;
+        };
+        /**
+         * ExplainedOut
+         * @description Was ein Mensch zu dieser Zeile gesagt hat.
+         */
+        ExplainedOut: {
+            /** Id */
+            id: number;
+            /** Word */
+            word: string;
+            /** Label */
+            label: string;
+            /** Note */
+            note?: string | null;
+            /**
+             * Document
+             * @description Der Beleg (Objektnummer).
+             */
+            document?: number | null;
+            /**
+             * Fee
+             * @description Nur bei der Kartenauszahlung: was der Kartendienst behielt.
+             */
+            fee?: string | null;
+            /**
+             * Journal
+             * @description Die Journalnummern dahinter.
+             */
+            journal: number[];
+        };
+        /**
          * FactOut
          * @description Eine Zeile im Protokoll – wer, wann, woran, mit oder ohne Scan, Grund.
          */
@@ -10259,6 +10489,24 @@ export interface components {
              * @description Steckt das ganze Stück darin? Dann kommt es mit seiner Nummer zurück.
              */
             whole: boolean;
+        };
+        /** InvoiceChoiceOut */
+        InvoiceChoiceOut: {
+            /** Voucher */
+            voucher: number;
+            /** Bill */
+            bill?: number | null;
+            /** About */
+            about: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Open */
+            open: string;
+            /** Currency */
+            currency: string;
         };
         /**
          * InvoiceIn
@@ -13274,7 +13522,7 @@ export interface components {
             day?: string | null;
             /**
              * Method
-             * @description Der Weg: 'bank' (Überweisung), 'cash' (Bar), 'card' (Karte am Terminal). Online mit Karte bucht nur der Zahlungsdienst selbst – von Hand abgewiesen.
+             * @description Der Weg: 'bank' (Überweisung), 'cash' (Bar), 'card' (Karte am Terminal), dazu 'private' (Privat bezahlt): jemand hat aus der eigenen Tasche bezahlt – dann nennt `payer`, wer.
              */
             method: string;
             /**
@@ -13793,6 +14041,26 @@ export interface components {
             mark: number;
             /** Problem */
             problem?: string | null;
+        };
+        /**
+         * PocketOut
+         * @description Was neben der Bank liegt, in Franken – abgeleitet.
+         */
+        PocketOut: {
+            /**
+             * Key
+             * @description cash, cards, credit_card, private oder takeover.
+             */
+            key: string;
+            /** Word */
+            word: string;
+            /** Amount */
+            amount: string;
+            /**
+             * Warning
+             * @description Ein Satz, wenn der Betrag so nicht stimmen kann (Minus).
+             */
+            warning?: string | null;
         };
         /**
          * PointOut
@@ -14454,14 +14722,6 @@ export interface components {
             } | null;
             /** Rows */
             rows: components["schemas"]["RatesRowOut"][];
-        };
-        /** ReasonIn */
-        ReasonIn: {
-            /**
-             * Reason
-             * @description Der Grund (Pflicht).
-             */
-            reason: string;
         };
         /**
          * RecordOut
@@ -15815,6 +16075,34 @@ export interface components {
             due?: string | null;
         };
         /**
+         * SuggestionOut
+         * @description Was diese Zeile wahrscheinlich ist – gebucht wird erst, wenn ein Mensch es bestätigt.
+         */
+        SuggestionOut: {
+            /**
+             * Word
+             * @description So wie bei `ExplainIn.word`.
+             */
+            word: string;
+            /** Label */
+            label: string;
+            /**
+             * About
+             * @description Welche Zahlung oder Rechnung, oder «wie letztes Mal».
+             */
+            about: string;
+            /** Events */
+            events: number[];
+            /** Voucher */
+            voucher?: number | null;
+            /** Bill */
+            bill?: number | null;
+            /** Line */
+            line?: number | null;
+            /** Note */
+            note?: string | null;
+        };
+        /**
          * SupplyOut
          * @description Was an einem Artikel zu beschaffen ist – aus den Wiederholungen der nächsten Monate.
          */
@@ -15854,6 +16142,100 @@ export interface components {
              * @description Ein zufälliger Schlüssel je Wisch – zweimal derselbe schreibt nur einmal.
              */
             key: string;
+        };
+        /**
+         * TakeoverIn
+         * @description **Den Kauf des Betriebs erfassen** (Meldeverfahren, ohne MWST) – die Teile ergeben auf den Rappen den Preis:
+         *     Maschinen + Waren + Guthaben + Goodwill − Schulden.
+         */
+        TakeoverIn: {
+            /**
+             * Day
+             * Format: date
+             * @description Der Tag der Übergabe laut Vertrag, nicht in der Zukunft.
+             */
+            day: string;
+            /**
+             * Seller
+             * @description Von wem gekauft ist – Name der Person oder Firma.
+             */
+            seller: string;
+            /**
+             * Price
+             * @description Der ganze Kaufpreis in CHF («90000.00»), ob schon bezahlt oder nicht.
+             */
+            price: string;
+            /**
+             * Assets
+             * @description Davon Maschinen, Fahrzeuge, Einrichtung, in CHF.
+             * @default 0
+             */
+            assets: string;
+            /**
+             * Goods
+             * @description Davon Material und Waren, in CHF.
+             * @default 0
+             */
+            goods: string;
+            /**
+             * Claims
+             * @description Davon übernommene Guthaben, zum Beispiel offene Rechnungen an Kunden, in CHF.
+             * @default 0
+             */
+            claims: string;
+            /**
+             * Goodwill
+             * @description Davon Goodwill (Kunden, Name), in CHF.
+             * @default 0
+             */
+            goodwill: string;
+            /**
+             * Debts
+             * @description Übernommene Schulden in CHF, ohne Minus – sie gehen vom Preis ab.
+             * @default 0
+             */
+            debts: string;
+            /**
+             * Document
+             * @description Der Kaufvertrag: die Objektnummer eines abgelegten Dokuments.
+             */
+            document: number;
+        };
+        /**
+         * TakeoverOut
+         * @description Der erfasste Kauf des Betriebs.
+         */
+        TakeoverOut: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Journal No */
+            journal_no: number;
+            /** Seller */
+            seller: string;
+            /** Price */
+            price: string;
+            /**
+             * Document
+             * @description Der Vertrag (Objektnummer).
+             */
+            document: number;
+            /** Parts */
+            parts: components["schemas"]["TakeoverPartOut"][];
+        };
+        /** TakeoverPartOut */
+        TakeoverPartOut: {
+            /** Key */
+            key: string;
+            /** Word */
+            word: string;
+            /**
+             * Amount
+             * @description In CHF; übernommene Schulden mit Minus.
+             */
+            amount: string;
         };
         /**
          * TalkIn
@@ -16377,6 +16759,28 @@ export interface components {
             may_check: boolean;
             /** Check Problem */
             check_problem?: string | null;
+        };
+        /**
+         * UnseenOut
+         * @description Eine erfasste Überweisung, die auf dem Kontoauszug stehen müsste und dort nicht steht.
+         */
+        UnseenOut: {
+            /** Id */
+            id: number;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** About */
+            about: string;
+            /** Journal No */
+            journal_no: number;
+            /**
+             * Amount
+             * @description In Franken; Minus = bezahlt.
+             */
+            amount: string;
         };
         /** UploadResult */
         UploadResult: {
@@ -17157,6 +17561,20 @@ export interface components {
              */
             lang?: ("de" | "fr" | "en" | "it") | null;
         };
+        /** WordOut */
+        WordOut: {
+            /** Key */
+            key: string;
+            /** Word */
+            word: string;
+            /** Hint */
+            hint: string;
+            /**
+             * Note
+             * @description Braucht einen Satz.
+             */
+            note: boolean;
+        };
         /**
          * WorkIn
          * @description ►► **Zeit zuordnen** – eine Spanne der eigenen, gestempelten Zeit zu einem Auftrag (``task_time.assign``). ◄◄
@@ -17275,6 +17693,17 @@ export interface components {
         app__schemas__assistant__DoneIn: {
             /** Result */
             result?: number | null;
+        };
+        /**
+         * ReasonIn
+         * @description Zurücknehmen.
+         */
+        app__schemas__bank__ReasonIn: {
+            /**
+             * Reason
+             * @description Der Grund (Pflicht, höchstens 200 Zeichen).
+             */
+            reason: string;
         };
         /**
          * TemplateIn
@@ -17433,6 +17862,14 @@ export interface components {
              * @description Bei «gefunden» Pflicht, z. B. «Anfangsbestand».
              */
             reason?: string | null;
+        };
+        /** ReasonIn */
+        app__schemas__piece__ReasonIn: {
+            /**
+             * Reason
+             * @description Der Grund (Pflicht).
+             */
+            reason: string;
         };
         /** VoidIn */
         app__schemas__planning__VoidIn: {
@@ -23374,7 +23811,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ReasonIn"];
+                "application/json": components["schemas"]["app__schemas__piece__ReasonIn"];
             };
         };
         responses: {
@@ -23444,7 +23881,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ReasonIn"];
+                "application/json": components["schemas"]["app__schemas__piece__ReasonIn"];
             };
         };
         responses: {
@@ -23479,7 +23916,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ReasonIn"];
+                "application/json": components["schemas"]["app__schemas__piece__ReasonIn"];
             };
         };
         responses: {
@@ -23514,7 +23951,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ReasonIn"];
+                "application/json": components["schemas"]["app__schemas__piece__ReasonIn"];
             };
         };
         responses: {
@@ -24979,6 +25416,180 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_bank_choices_api_v1_erp_companies__object_id__bank_lines__line_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                line_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankChoicesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    explain_bank_line_api_v1_erp_companies__object_id__bank_lines__line_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                line_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExplainIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_bank_explanation_api_v1_erp_companies__object_id__bank_explanations__explanation_id__undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                explanation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__schemas__bank__ReasonIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enter_takeover_api_v1_erp_companies__object_id__bank_takeover_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TakeoverIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_takeover_api_v1_erp_companies__object_id__bank_takeover_undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__schemas__bank__ReasonIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

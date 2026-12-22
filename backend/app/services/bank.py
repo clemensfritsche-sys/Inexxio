@@ -17,17 +17,22 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ..core import clock, locks
 from ..domain import bank, camt, policy
+from ..domain import currency as cur
 from ..domain import iban as ib
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..models import BankAccount, BankLine, BankStatement, CompanySettings, Document, MoneyEvent, UserProfile
 from . import documents, sites
+
+
+#: Was beim Entfernen eines Kontos mitgeht (``bank_explain`` meldet sich an).
+ON_REMOVE: list[Callable[[Session, UserProfile, BankAccount], None]] = []
 
 
 def accounts_of(db: Session, company: int) -> list[BankAccount]:
@@ -205,7 +210,10 @@ def remove_account(db: Session, actor: UserProfile, object_id: int, account_id: 
     policy.require(actor, "bank")
     company = sites.require_own(db, object_id)
     lock(db, company.object_id)
-    _one(db, company.object_id, account_id).is_active = False
+    account = _one(db, company.object_id, account_id)
+    for forget in ON_REMOVE:
+        forget(db, actor, account)
+    account.is_active = False
     db.flush()
 
 
@@ -225,34 +233,50 @@ def view(db: Session, actor: UserProfile, object_id: int) -> dict[str, Any]:
     """►► **Die Konten mit ihrem Stand** – der Schlussstand des jüngsten Auszugs, dazu je Lücke ein Satz. ◄◄"""
     policy.require(actor, "bank")
     company = sites.require_own(db, object_id)
-    return {"accounts": [_account_out(db, a) for a in accounts_of(db, company.object_id)]}
+    from . import bank_explain, takeover
+    nr = company.object_id
+    left = bank_explain.open_lines(db, nr)
+    return {"accounts": [_account_out(db, a, [r for r in left if r["account_id"] == a.id]) for a in accounts_of(db, nr)],
+            "pockets": bank_explain.pockets(db, nr), "unseen": bank_explain.unseen(db, nr),
+            "takeover": takeover.view(db, nr)}
 
 
-def _account_out(db: Session, a: BankAccount) -> dict[str, Any]:
-    chain = bank.chain([_extent(r) for r in _statements(db, a)], a.currency)
+def chain_of(db: Session, a: BankAccount) -> Optional[bank.Chain]:
+    """Die Auszüge eines Kontos hintereinander – Stand, Zeitraum, Lücken."""
+    return bank.chain([_extent(r) for r in _statements(db, a)], a.currency)
+
+
+def _opening_hint(chain: bank.Chain, currency: str) -> list[str]:
+    """Ein Konto beginnt bei 0 – steht am Anfang schon Geld da, fehlen die Zeilen davor (sie erklären, woher es kam)."""
+    if not chain.opening:
+        return []
+    return [f"Der erste Auszug beginnt am {clock.day(chain.first)} mit {currency} {cur.shown(chain.opening, currency)} – bitte auch "
+            f"die Auszüge ab der Eröffnung des Kontos einlesen."]
+
+
+def _account_out(db: Session, a: BankAccount, left: list[Any]) -> dict[str, Any]:
+    chain = chain_of(db, a)
     month = func.to_char(BankLine.booked_on, "YYYY-MM")
     months = [m for (m,) in db.query(month).filter(BankLine.account_id == a.id).distinct().order_by(month.desc())]
     return {"id": a.id, "name": bank.ACCOUNTS[a.currency], "iban": ib.grouped(a.iban), "currency": a.currency,
             "balance": chain.closing if chain else None, "since": chain.first if chain else None,
-            "until": chain.end if chain else None, "gaps": list(chain.gaps) if chain else [], "months": months}
+            "until": chain.end if chain else None, "gaps": [*_opening_hint(chain, a.currency), *chain.gaps] if chain else [],
+            "months": [{"month": m, "open": sum(1 for r in left if f"{r['booked_on']:%Y-%m}" == m)} for m in months]}
 
 
-def lines(db: Session, actor: UserProfile, object_id: int, account_id: int, month: str) -> list[dict[str, Any]]:
-    """►► **Die Zeilen eines Monats**, die jüngste zuerst – je Zeile die Datei der Bank, und die Journalnummer, wenn sie
-    eine Zahlung gebucht hat. ◄◄"""
-    policy.require(actor, "bank")
-    company = sites.require_own(db, object_id)
-    account = _one(db, company.object_id, account_id)
+def month_rows(db: Session, company: int, account_id: int, month: str
+               ) -> tuple[BankAccount, list[tuple[BankLine, int]], dict[str, int]]:
+    """Die Zeilen eines Monats, die jüngste zuerst, je mit der Nummer ihrer Bankdatei – und welche davon eine Zahlung buchte
+    (Referenz → Journalnummer). Was eine Zeile ist, sagt ``bank_explain``."""
+    account = _one(db, company, account_id)
     first = _month(month)
     rows = (db.query(BankLine, Document.object_id).join(BankStatement, BankStatement.id == BankLine.statement_id)
             .join(Document, Document.id == BankStatement.document_id)
             .filter(BankLine.account_id == account.id, BankLine.booked_on >= first, BankLine.booked_on < _next(first))
             .order_by(BankLine.booked_on.desc(), BankLine.id.desc()).all())
     booked = dict(db.query(MoneyEvent.reference, MoneyEvent.journal_no).filter(
-        MoneyEvent.company_object_id == company.object_id, MoneyEvent.reference.in_([x.key for x, _ in rows])).all())
-    return [{"id": x.id, "day": x.booked_on, "value_day": x.value_on, "amount": x.amount, "party": x.party,
-             "reference": x.reference, "text": x.text, "reversal": x.reversal, "journal_no": booked.get(x.key),
-             "document": doc} for x, doc in rows]
+        MoneyEvent.company_object_id == company, MoneyEvent.reference.in_([x.key for x, _ in rows])).all())
+    return account, [(x, nr) for x, nr in rows], booked
 
 
 def _month(value: str) -> date:
