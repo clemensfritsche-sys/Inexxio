@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, CircleAlert, CircleCheck, Copy, FilePlus2, PenLine, Sparkles, X } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
@@ -20,8 +20,8 @@ import { ErrorText, Quiet } from '@/components/erp/hints';
 import { ObjId } from '@/components/erp/obj-id';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { StatusBadge } from '@/components/erp/fields';
-import { ActionButton, ACT_H, Steady } from '@/components/erp/ui/action';
-import { Field } from '@/components/form/field';
+import { ActionButton, ACT_H, Steady as InRow } from '@/components/erp/ui/action';
+import { Field, SelectField } from '@/components/form/field';
 import type { PieceConformity } from '@/types';
 import { findPiece } from './piece-ui';
 
@@ -41,6 +41,11 @@ const STATE: Record<PieceConformity['state'], StatusCfg | null> = {
   declined: { label: 'Erklärung abgelehnt', ...TONE.danger },
   outdated: { label: 'Mappe geändert, Erklärung neu erstellen', ...TONE.danger },
 };
+/** Die Knöpfe einer Zeile – nebeneinander, so breit wie ihr Wort. */
+function Steady({ children }: { children: ReactNode }) {
+  return <InRow><span style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{children}</span></InRow>;
+}
+
 const amount = (v: string): string | null => v.trim() || null;
 const lines = (v: string): string[] => v.split('\n').map((x) => x.trim()).filter(Boolean);
 
@@ -140,17 +145,17 @@ function Acts({ piece, point, entry, open, label, onOpen, onDone }: {
 }) {
   const act = useAction('Nicht bestätigt.');
   return (
-    <>
+    <span style={{ flex: 'none', maxWidth: '100%', marginLeft: 'auto' }}>
       <Steady>
         {entry && !entry.confirmed && (
-          <ActionButton icon={Check} label="Stimmt auch hier" worded disabled={act.busy}
+          <ActionButton icon={Check} label="Bestätigen" worded disabled={act.busy}
             tip={`Übernommen von Stück ${formatObjectId(entry.from_piece ?? 0)}. Ansehen, dann bestätigen.`}
             onClick={() => void act.run(async () => onDone(await api.confirmConformity(piece, point)))} />
         )}
         <ActionButton icon={PenLine} label={label} worded={!entry} onClick={() => onOpen(open)} />
       </Steady>
       {act.error && <ErrorText msg={act.error} />}
-    </>
+    </span>
   );
 }
 
@@ -182,14 +187,14 @@ function PointRow({ p, piece, may, onOpen, onDone }: {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0, flex: 1 }}>
         <div style={LINE}>
           <span style={{ fontWeight: 600 }} data-tip={p.hint}>{p.word}</span>
-          {(p.documents ?? []).map((d) => <span key={d.object_id}><ObjId value={d.object_id} /> {d.name}</span>)}
           <By entry={p.entry ?? null} />
         </div>
+        {(p.documents ?? []).map((d) => <span key={d.object_id} style={{ fontSize: 13 }}><ObjId value={d.object_id} /> {d.name}</span>)}
         {(p.note || loads.some(Boolean)) && <span style={{ fontSize: 13, overflowWrap: 'anywhere' }}>{joined([...loads, p.note])}</span>}
         {p.problem && <span style={{ fontSize: 13, color: 'var(--fg-3)' }}>{p.entry ? p.problem : p.hint}</span>}
-        {may && <Acts piece={piece} point={p.key} entry={p.entry ?? null} open={`p:${p.key}`} label={p.entry ? 'Ändern' : 'Eintragen'}
-          onOpen={onOpen} onDone={onDone} />}
       </div>
+      {may && <Acts piece={piece} point={p.key} entry={p.entry ?? null} open={`p:${p.key}`} label={p.entry ? 'Ändern' : 'Eintragen'}
+        onOpen={onOpen} onDone={onDone} />}
     </div>
   );
 }
@@ -208,19 +213,14 @@ function Foot({ busy, disabled, error, label = 'Speichern', onSave, onClose }: {
   );
 }
 
-const TRI = [{ value: 'yes', label: 'Ja' }, { value: 'no', label: 'Nein' }, { value: 'open', label: 'Weiss nicht' }];
-const tri = (v: boolean | null | undefined) => (v == null ? 'open' : v ? 'yes' : 'no');
-const said = (v: string) => (v === 'open' ? null : v === 'yes');
+const YES_NO = [{ value: 'yes', label: 'Ja' }, { value: 'no', label: 'Nein' }];
 
-function Ask({ label, value, onChange }: { label: string; value: boolean | null | undefined; onChange: (v: boolean | null) => void }) {
-  return <div><Label missing={value == null}>{label}</Label><div style={{ maxWidth: 320 }}><Segmented value={tri(value)} onChange={(v) => onChange(said(v))} options={TRI} /></div></div>;
-}
-
+/** Ja oder Nein – solange nichts gewählt ist, steht «fehlt» da, und die Mappe hält dort an. */
 function YesNo({ label, value, onChange, tip }: { label: string; value: boolean | null | undefined; onChange: (v: boolean) => void; tip?: string }) {
   return (
     <div>
       <Label missing={value == null}>{label}</Label>
-      <div style={{ maxWidth: 220 }}><Segmented value={value == null ? '' : value ? 'yes' : 'no'} onChange={(v) => onChange(v === 'yes')} options={TRI.slice(0, 2)} tip={tip} /></div>
+      <div style={{ maxWidth: 220 }}><Segmented value={value == null ? '' : value ? 'yes' : 'no'} onChange={(v) => onChange(v === 'yes')} options={YES_NO} tip={tip} /></div>
     </div>
   );
 }
@@ -236,16 +236,13 @@ function CaseForm({ piece, given, onDone, onClose }: Form & { given: Case | null
   const minor = change && [f.unforeseen, f.risk, f.measure].includes(false);
   return (
     <div style={BOX}>
-      <div>
-        <Label missing={!f.kind}>Was ist es?</Label>
-        <Segmented value={f.kind} onChange={(kind) => set({ kind })}
-          options={Object.entries(CONFORMITY_WORDS.kind).map(([value, label]) => ({ value, label }))} />
-      </div>
+      <SelectField name="kind" label="Was ist es?" value={f.kind} required onChange={(kind) => set({ kind })} error={no.at('kind')}
+        options={[...(f.kind ? [] : [{ value: '', label: 'Bitte wählen' }]), ...Object.entries(CONFORMITY_WORDS.kind).map(([value, label]) => ({ value, label }))]} />
       {change && (Object.entries(CONFORMITY_WORDS.change) as [keyof typeof CONFORMITY_WORDS.change, string][]).map(([k, w]) => (
-        <Ask key={k} label={w} value={f[k]} onChange={(v) => set({ [k]: v })} />
+        <YesNo key={k} label={w} value={f[k]} onChange={(v) => set({ [k]: v })} />
       ))}
       {(f.kind === 'built' || (change && !minor)) && (
-        <Ask label={`Ist es ${CONFORMITY_EXCLUDED}?`} value={f.excluded} onChange={(excluded) => set({ excluded })} />
+        <YesNo label={`Ist es ${CONFORMITY_EXCLUDED}?`} value={f.excluded} onChange={(excluded) => set({ excluded })} />
       )}
       {f.kind && f.kind !== 'built' && (
         <Field name="reason" label={change ? 'Was wurde umgebaut, und warum so eingeordnet?' : 'Warum so eingeordnet?'} value={f.reason ?? ''} rows={2} required

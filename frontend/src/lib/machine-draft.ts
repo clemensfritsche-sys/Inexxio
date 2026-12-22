@@ -17,10 +17,12 @@ export function loadMachineDraft(m: MachineKey): MachineDraft | null {
   } catch { return null; }   // kein Speicher im Browser oder unlesbar: von vorn
 }
 
-/** `null` = das Papier ist in der Mappe, es gibt nichts mehr zu behalten. */
-export function saveMachineDraft(m: MachineKey, draft: MachineDraft | null): void {
+/** `null` = das Papier ist in der Mappe, es gibt nichts mehr zu behalten. Die Antwort: liess es sich behalten? Hier steckt
+ *  viel Arbeit darin – wer es nicht kann (Speicher voll oder gesperrt), sagt es der Person. */
+export function saveMachineDraft(m: MachineKey, draft: MachineDraft | null): boolean {
   try {
     if (draft) localStorage.setItem(key(m), JSON.stringify(draft));
     else localStorage.removeItem(key(m));
-  } catch { /* kein Speicher im Browser: der Entwurf lebt nur, solange das Blatt offen ist */ }
+    return true;
+  } catch { return false; }
 }

@@ -5,6 +5,7 @@ import { Loader2, Send } from 'lucide-react';
 import { api } from '@/lib/api';
 import { errorText, useAction } from '@/lib/use-action';
 import { saveMachineDraft } from '@/lib/machine-draft';
+import { notify } from '@/lib/notice';
 import { Segmented, inputCls } from '@/components/erp/controls';
 
 /** Was eine Runde dem Entwurf übergibt: das Papier und was dazu gehört. */
@@ -73,8 +74,9 @@ export function ComposeChat({ seed, signers, onPaper }: {
     if (r.paper && r.html) {
       current.current = r.paper as Paper;
       shown.current = (r.signers ?? []).map((x) => x.object_id).join(',');
-      if (seed?.machine && next.length) {
-        saveMachineDraft(seed.machine, { turns: [...next, { who: 'ai', text: r.reply || '…' }], current: r.paper });
+      if (seed?.machine && next.length
+          && !saveMachineDraft(seed.machine, { turns: [...next, { who: 'ai', text: r.reply || '…' }], current: r.paper })) {
+        notify('Dieser Browser kann den Entwurf nicht behalten. Bitte das Blatt offen lassen, bis das Papier freigegeben ist.');
       }
       onPaper({ html: r.html, art: r.art ?? '', name: r.name ?? '', signers: r.signers ?? [] });
     }
