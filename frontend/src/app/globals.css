@@ -739,6 +739,8 @@ fieldset:disabled .ix-editable.is-missing {
 }
 .erp-choice-tile:not(:disabled):hover { background: var(--bg-2); }
 .erp-choice-tile[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
+/* Eine vorgeschlagene Quelle «Womit» (`order/order-uses`): eine Zeile zum Antippen, 44 px. */
+.erp-choice-tile.erp-source { min-height: 44px; padding: 8px 12px; flex-wrap: wrap; gap: 4px 10px; font-size: 13px; font-weight: 500; }
 .erp-choice-tile:disabled { cursor: default; }
 .erp-choice-tile:disabled:not([aria-pressed='true']) { opacity: .5; }
 

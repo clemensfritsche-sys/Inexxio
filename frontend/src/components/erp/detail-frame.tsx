@@ -339,7 +339,7 @@ function TodoMark({ items, size = 16 }: { items: TodoItem[]; size?: number }) {
 function LetGoTask() {
   const { busy, run } = useAction();
   return (
-    <ActionButton icon={Undo2} label="Loslassen" height={26} disabled={busy}
+    <ActionButton icon={Undo2} label="Loslassen" worded height={26} disabled={busy}
       tip="Die Aufgabe ist wieder frei; deine Zeit läuft danach auf keine Aufgabe."
       onClick={() => void run(() => api.letGo(), tell('Aufgabe', 'Nicht losgelassen'))} />
   );

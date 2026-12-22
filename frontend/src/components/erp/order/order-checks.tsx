@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { Camera, Check, ShieldCheck } from 'lucide-react';
+import { Camera, ShieldCheck } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAction } from '@/lib/use-action';
 import { CHECK_WORDS, lookup } from '@/lib/vocab';
@@ -13,7 +13,7 @@ import { ObjectSelect } from '@/components/erp/object-select';
 import { SignaturePad } from '@/components/erp/signature-pad';
 import { ActionButton, ACT_H, Steady } from '@/components/erp/ui/action';
 import { findPiece } from '@/components/erp/piece/piece-ui';
-import { answersOut, pointsFor, valuesNeeded, type AnswerDraft } from '@/lib/check-answers';
+import { answersOut, consequence, pointsFor, valuesNeeded, type AnswerDraft } from '@/lib/check-answers';
 import type { OrderStep, OrderSteps as Steps } from '@/types';
 
 type Point = OrderStep['checks'][number];
@@ -21,8 +21,10 @@ const empty = (): AnswerDraft => ({ values: [], document: null, image: null, too
 
 /** ►►► **Die Antworten zu den Prüfpunkten** (R29–R31, R35): je Prüfpunkt die Frage, das Soll und die Eingabe seiner
  *  Form; bei einem Los so viele Werte wie die Stichprobe; ein Prüfmittel freiwillig. ◄◄◄ */
-export function AnswerForm({ order, points, lot, drafts, onChange, remoteOk }: {
-  order: number; points: Point[]; lot: boolean; drafts: Record<number, AnswerDraft>;
+export function AnswerForm({ order, points, lot, drafts, onChange, remoteOk, pass, unit }: {
+  order: number; points: Point[]; lot: boolean;
+  /** Der wievielte Durchlauf das ist und woran – dann sagt ein «nicht gut» schon vor dem Erledigen, was es auslöst. */
+  pass?: number; unit?: string; drafts: Record<number, AnswerDraft>;
   onChange: (d: Record<number, AnswerDraft>) => void; remoteOk: boolean;
 }) {
   if (!points.length) return null;
@@ -30,14 +32,15 @@ export function AnswerForm({ order, points, lot, drafts, onChange, remoteOk }: {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {points.map((p) => (
         <PointInput key={p.j} order={order} p={p} lot={lot} d={drafts[p.j] ?? empty()} remoteOk={remoteOk && p.photo_ok}
+          warn={pass == null ? null : consequence(p, drafts[p.j]?.values ?? [], pass, unit)}
           onChange={(d) => onChange({ ...drafts, [p.j]: d })} />
       ))}
     </div>
   );
 }
 
-function PointInput({ order, p, lot, d, remoteOk, onChange }: {
-  order: number; p: Point; lot: boolean; d: AnswerDraft; remoteOk: boolean; onChange: (d: AnswerDraft) => void;
+function PointInput({ order, p, lot, d, remoteOk, warn, onChange }: {
+  order: number; p: Point; lot: boolean; d: AnswerDraft; remoteOk: boolean; warn: string | null; onChange: (d: AnswerDraft) => void;
 }) {
   const need = valuesNeeded(p, lot);
   const setValue = (i: number, v: string) => {
@@ -68,6 +71,7 @@ function PointInput({ order, p, lot, d, remoteOk, onChange }: {
           ))}
         </div>
       )}
+      {warn && <span role="status" style={{ fontSize: 12.5, color: 'var(--danger)' }}>{warn}</span>}
       {p.form === 'text' && (
         <Field name={`answer-${p.j}`} label="Antwort" value={d.values[0] ?? ''} onChange={(v) => setValue(0, v)} maxLength={500} rows={2} />
       )}
@@ -126,7 +130,8 @@ export function SecondCheck({ order, step, piece, data, onDone }: {
   const lot = isLot(data, piece);
   return (
     <div className="erp-box">
-      <AnswerForm order={order} points={points} lot={lot} drafts={drafts} onChange={setDrafts} remoteOk />
+      <AnswerForm order={order} points={points} lot={lot} drafts={drafts} onChange={setDrafts} remoteOk
+        pass={step.units.find((u) => (u.piece ?? null) === piece)?.passes || 1} unit={piece == null ? 'der Auftrag' : undefined} />
       <Steady>
         <ActionButton icon={ShieldCheck} label="Geprüft" tone="primary" height={ACT_H.main} disabled={act.busy}
           onClick={() => void act.run(async () => {
@@ -143,45 +148,25 @@ export function isLot(data: Steps, piece: number | null): boolean {
   return data.pieces.find((x) => x.object_id === piece)?.trace === 'lot';
 }
 
-/** Die Prüfpunkte eines Schritts als Liste – Soll, wer prüft, weggelassen; «Weglassen» mit Grund (R37, T8). */
-export function PointList({ order, step, finished }: { order: number; step: OrderStep; finished: boolean }) {
+/** Die Prüfpunkte eines Schritts als Liste – die Frage, das Soll und nur, was vom Üblichen abweicht (jemand anderes
+ *  prüft, «nicht gut» sperrt). Weglassen steht bei den Abweichungen (`order-deviations`). */
+export function PointList({ step }: { step: OrderStep }) {
   if (!step.checks.length) return null;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
       <span className="ix-micro">Prüfpunkte</span>
-      {step.checks.map((p) => <PointRow key={p.j} order={order} n={step.n} p={p} finished={finished} />)}
+      {step.checks.map((p) => <PointRow key={p.j} p={p} />)}
     </div>
   );
 }
 
-function PointRow({ order, n, p, finished }: { order: number; n: number; p: Point; finished: boolean }) {
-  const [asking, setAsking] = useState(false);
-  const [reason, setReason] = useState('');
-  const act = useAction('Nicht weggelassen.');
-  const line = joined([p.ask, lookup(CHECK_WORDS.form, p.form), p.soll ? `Soll ${p.soll}` : null,
-    lookup(CHECK_WORDS.by, p.by), p.if_bad ? lookup(CHECK_WORDS.if_bad, p.if_bad) : null]);
+function PointRow({ p }: { p: Point }) {
+  const line = joined([p.ask, p.form === 'yesno' ? null : lookup(CHECK_WORDS.form, p.form), p.soll ? `Soll ${p.soll}` : null,
+    p.by === 'other' ? 'prüft jemand anderes' : null, p.if_bad === 'block' ? 'sperrt, wenn nicht gut' : null]);
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', fontSize: 12.5 }}>
-        <span style={{ color: p.dropped ? 'var(--fg-3)' : 'var(--fg-2)', textDecoration: p.dropped ? 'line-through' : undefined }}>{line}</span>
-        {p.drop_waiting && <Quiet>Weglassen wartet auf Bestätigung</Quiet>}
-        {!p.dropped && !p.drop_waiting && !finished && (
-          <button type="button" className="erp-linkbtn" aria-expanded={asking} onClick={() => setAsking(!asking)}>{asking ? 'schliessen' : 'weglassen'}</button>
-        )}
-      </div>
-      {asking && (
-        <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
-          <div style={{ flex: '1 1 260px', minWidth: 0 }}>
-            <Field name="reason" label="Warum weglassen?" value={reason} onChange={setReason} maxLength={2000} required
-              info="Gilt erst, wenn eine zweite Person es bestätigt – nie, wer es verlangt." />
-          </div>
-          <Steady>
-            <ActionButton icon={Check} label="Weglassen" tone="primary" height={ACT_H.main} disabled={act.busy || !reason.trim()}
-              onClick={() => void act.run(async () => { await api.dropCheck(order, n, { point: p.j, reason: reason.trim() }); setAsking(false); })} />
-          </Steady>
-        </div>
-      )}
-      {act.error && <ErrorText msg={act.error} />}
+    <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', fontSize: 12.5 }}>
+      <span style={{ color: p.dropped ? 'var(--fg-3)' : 'var(--fg-2)', textDecoration: p.dropped ? 'line-through' : undefined }}>{line}</span>
+      {p.drop_waiting && <Quiet>Weglassen wartet auf Bestätigung</Quiet>}
     </div>
   );
 }

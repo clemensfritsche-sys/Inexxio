@@ -102,3 +102,63 @@ test('kein Knopf, der nichts tut, und nichts Getipptes überschrieben', () => {
   // G11: «Neu anlegen» vergass den offenen Datensatz.
   assert.match(source('app/(erp)/erp/page.tsx'), /onCreate=\{\(t\) => startCreate\(t, seedHere\(t\)\)\}/);
 });
+
+const realField = ({ '@/components/form/field': _f, ...rest }) => rest;
+
+test('Abo: der Knopf nennt den Termin, den er auslässt, und was danach kommt; vor dem Ende heisst es «Früher kündigen»', async () => {
+  const { OrderLoop } = await load('components/erp/order/order-loop.tsx', realField({ ...stubs, '@/components/erp/detail-frame': `${stubs['@/components/erp/detail-frame']} export const ReadField = () => null;` }));
+  const loop = { root: 1, rent: false, every: 'month', first_on: '2027-01-01', until: null, ended: false, missed: 0, stop: null,
+    next: { on: '2027-05-01', missed: false, waiting: false, sentence: 'Der nächste entsteht am 20.04.2027.' }, later: ['2027-06-01', '2027-07-01'], rows: [], ends: [] };
+  const shown = (more) => { globalThis.answers = { orderLoop: { ...loop, ...more } }; return text(OrderLoop, { order: { object_id: 1 } }); };
+  assert.match(shown({}), /01\.05\.2027 auslassen/);
+  assert.match(shown({}), /Danach 01\.06\.2027, 01\.07\.2027 …/);
+  assert.match(shown({}), / Kündigen/);
+  assert.match(shown({ until: '2027-12-31' }), /Früher kündigen/);
+  assert.doesNotMatch(shown({ next: null, until: '2027-04-30', later: [] }), /ündigen/, 'kommt nichts mehr, gibt es nichts zu kündigen');
+  assert.match(shown({ rent: true, ends: ['2027-05-31'] }), / Kündigen/);
+});
+
+test('Weglassen: wer es verlangte, zieht es zurück; wer bestätigen dürfte, lehnt ab; zurückgenommen steht es mit Grund da', async () => {
+  const { Deviations } = await load('components/erp/order/order-deviations.tsx', realField(stubs));
+  const d = { id: 5, kind: 'drop', step: 1, point: 0, piece: null, by: 'Anna', at: '2026-12-22T09:00:00Z', reason: 'Verklickt', void: false,
+    needs_confirm: true, may_confirm: false, confirm_problem: 'Das bestätigt jemand anderes.', may_withdraw: true };
+  const point = { j: 0, ask: 'Sitzt der Anschlag?', dropped: false, drop_waiting: true };
+  const data = (dev, p = point) => ({ finished: false, steps: [{ n: 1, what: 'Anreissen', checks: [p] }], deviations: dev ? [dev] : [] });
+  const shown = (dev, p) => text(Deviations, { order: 1, data: data(dev, p) });
+  assert.match(shown(d), /Zurückziehen/);
+  assert.doesNotMatch(shown(d), /Prüfpunkt weglassen/, 'verlangt ist verlangt');
+  assert.match(shown({ ...d, may_confirm: true }), /Bestätigen.*Ablehnen/);
+  assert.match(shown({ ...d, may_withdraw: false, needs_confirm: false, withdrawn_by: 'Anna', withdrawn_reason: 'Falscher Punkt' }), /Zurückgenommen von Anna – Falscher Punkt/);
+  assert.match(shown(null, { ...point, drop_waiting: false }), /Prüfpunkt weglassen/);
+  assert.doesNotMatch(shown(null, { ...point, drop_waiting: false, dropped: true }), /Prüfpunkt weglassen/);
+});
+
+test('«Jetzt» ohne Aufgabe: steht unten eine, sagt der Satz es – nie «Nichts für dich»', async () => {
+  const { Now } = await load('components/erp/now.tsx', { ...stubs,
+    '@/components/erp/week': 'export const hasContent = () => false; export const useWeek = () => ({}); export const Week = () => null;' });
+  const t = { key: 'a', object_id: 1, name: 'Rahmen', what: 'Schweissen', n: 1 };
+  globalThis.answers = { now: { mine: null, next: [t], orders: [] } };
+  assert.match(text(Now, {}), /noch keine Aufgabe genommen – tippe unten eine an/);
+  globalThis.answers = { now: { mine: null, next: [], orders: [t] } };
+  assert.match(text(Now, {}), /Nichts für dich gerade\./);
+});
+
+test('Lohn vor dem ersten Vertrag: ein Satz, keine leeren Kästen', async () => {
+  const none = (...n) => n.map((x) => `export const ${x} = () => null;`).join('\n');
+  const { PayCard } = await load('components/erp/pay/pay-card.tsx', { ...realField(stubs),
+    '@/components/erp/detail-frame': 'export const Card = ({ children }) => children; export const TodoChip = () => null;',
+    '@/components/erp/document-draft': none('DraftSheet'),
+    '../time/time-contracts': none('Contracts'), '../time/time-ui': 'export const HR = null; export const Sect = ({ title, children }) => [title, children];',
+    './pay-leaving': none('PayCut', 'PayLeaving'), './pay-lines': 'export const PayLines = () => "Abrechnungen";',
+    './pay-time': none('PayRegistrations'), './pay-year': 'export const PayCertificate = () => "Ausweis";',
+    './staff-facts': none('StaffFacts') });
+  const empty = { slips: [], lines: [], expenses: [], registrations: [], certificates: [], vacation_cut: [] };
+  const shown = (contracts, pay) => {
+    globalThis.answers = { time: { contracts, vocab: { texts: {} } }, pay: { facts: [], may_admin: true }, paySlips: pay };
+    return text(PayCard, { person: 1 });
+  };
+  assert.match(shown([], empty), /beginnen mit dem ersten Vertrag/);
+  assert.doesNotMatch(shown([], empty), /Abrechnungen Ausweis|AbrechnungenAusweis/);
+  assert.match(shown([{ id: 1 }], empty), /Abrechnungen ?Ausweis/);
+  assert.match(shown([], { ...empty, slips: [{}] }), /Abrechnungen ?Ausweis/, 'wer Papiere hat, sieht sie auch ohne Vertrag');
+});

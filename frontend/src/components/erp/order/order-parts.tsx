@@ -5,6 +5,7 @@ import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { orderName } from '@/lib/record-name';
 import { useAction } from '@/lib/use-action';
+import { stepsDone } from '@/lib/step-work';
 import { joined } from '@/lib/words';
 import { day } from '@/lib/when';
 import { Card } from '@/components/erp/detail-frame';
@@ -48,7 +49,7 @@ export function OrderParts({ order }: { order: Order }) {
           <ObjId value={p.object_id} />
           <span>{p.title ?? 'Ohne Titel'}</span>
           <span className="ix-tnum" style={{ marginLeft: 'auto', color: 'var(--fg-3)' }}>
-            {joined([p.closed ? 'abgeschlossen' : p.total ? `${p.done} von ${p.total} Arbeitsgängen erledigt` : null, p.due && !p.closed ? `bis ${day(p.due)}` : null])}
+            {joined([p.closed ? 'abgeschlossen' : p.total ? stepsDone(p.done, p.total) : null, p.due && !p.closed ? `bis ${day(p.due)}` : null])}
           </span>
         </div>
       ))}
