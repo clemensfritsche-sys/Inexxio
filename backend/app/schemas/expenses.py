@@ -34,7 +34,7 @@ class BillLineIn(BaseModel):
     tax_code: str = Field(max_length=20, description=f"Der Steuersatz auf der Rechnung: {_CODES}. Ein Lieferant im "
                           "Ausland stellt keine Schweizer MWST: Ware `none` (die Einfuhrsteuer kommt mit der "
                           "Veranlagungsverfügung), eine Leistung `acquisition` (Bezugsteuer, abgeleitet, Steuer 0) "
-                          "oder `none`.")
+                          "oder `none`, die Fracht über die Grenze `none` (sie ist befreit).")
 
 
 class BillTaxIn(BaseModel):

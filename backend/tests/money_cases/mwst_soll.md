@@ -231,6 +231,7 @@ die neue buchen. Gefahren am Dienst in `tests/test_ausgaben.py`.
 | `bezugsteuer_onshape` | Onshape (US) 2'500.00 USD `acquisition`, Kurs 0.88 | 2'500.00 / 0.00 USD, CHF 2'200.00 / 0.00; Bezugsteuer abgeleitet **178.20**; offen 2'500.00 |
 | `bezugsteuer_gedruckt` | `acquisition` mit gedruckter Steuer 8.10 | abgewiesen am Feld `taxes.0.tax` |
 | `bezugskosten_an_gesellschaft` | Bezugskosten ohne Auftrag | abgewiesen am Feld `lines.0.kind` |
+| `fracht_ueber_die_grenze` | Fracht DE–CH 300.00 (Bezugskosten) eines Lieferanten aus DE, ohne MWST | 300.00 / 0.00, keine Bezugsteuer: die Einfuhrfracht ist befreit (MWSTG Art. 23 Abs. 2 Ziff. 5, 45a); bei Bezugskosten steht «Ohne MWST» zuerst, bei Kosten die Bezugsteuer |
 | `ware_ausland_bezugsteuer` | Ware aus DE mit `acquisition` | abgewiesen am Feld `lines.0.tax_code` |
 
 Gegenprobe (gemacht): in `money.landed` den Rest nicht an die grösste Ware → `einstand_drittel` rot (103.33 · 103.33 ·

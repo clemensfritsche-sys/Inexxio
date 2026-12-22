@@ -1339,6 +1339,14 @@
       "soll": {"halt": "taxes.0.tax"}
     },
     {
+      "id": "fracht_ueber_die_grenze",
+      "titel": "Fracht DE–CH 300.00 eines Lieferanten aus DE, ohne MWST",
+      "art": "lieferant",
+      "recht": "Beförderung bei der Einfuhr ist befreit (MWSTG Art. 23 Abs. 2 Ziff. 5), darauf keine Bezugsteuer (Art. 45a; MWST-Info 04 Ziff. 8.4)",
+      "eingabe": {"land": "DE", "waehlbar": ["landed", "cost"], "positionen": [{"art": "landed", "menge": "1", "preis": "300.00", "satz": "none"}]},
+      "soll": {"halt": null, "zeilen": [["none", "300.00", "0.00"]], "hinweise": [], "offen": "300.00", "waehlbar": {"landed": ["none", "acquisition"], "cost": ["acquisition", "none"]}}
+    },
+    {
       "id": "bezugskosten_an_gesellschaft",
       "titel": "Bezugskosten an der Gesellschaft",
       "art": "lieferant",

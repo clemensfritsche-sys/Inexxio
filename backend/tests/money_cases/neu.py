@@ -424,6 +424,8 @@ def _lieferant(e: dict) -> dict:
         return {"halt": err.field}
     out: dict[str, Any] = {"halt": None, "zeilen": [[r["code"], r["net"], r["tax"]] for r in rows],
                            "hinweise": hints, "offen": cur.money(gross, code)}
+    if "waehlbar" in e:
+        out["waehlbar"] = {k: list(money.purchase_choices(e["land"], k)) for k in e["waehlbar"]}
     if "kurs" in e:
         out["chf"] = [[cur.money(n, "CHF"), cur.money(t, "CHF")]
                       for n, t in money.chf_rows(rows, Decimal(e["kurs"]))]

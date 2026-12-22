@@ -1708,11 +1708,13 @@ def purchase_rate(code: str, day: date) -> Decimal:
 def purchase_choices(supplier_country: Optional[str], kind: str = COST) -> tuple[str, ...]:
     """►► **Welche Codes an einer Position des Lieferanten wählbar sind** (L6) – entscheidet **sein** Sitz und die
     Art: im Inland normal · reduced · lodging · none; im Ausland Ware nur none (die Einfuhrsteuer kommt mit der
-    Veranlagungsverfügung), Kosten und Bezugskosten die Bezugsteuer oder none (eine steuerfreie Leistung, z. B.
-    die Fracht über die Grenze). Die Einfuhrsteuer ist nie wählbar – sie ist die Einfuhr (``import_rows``). ◄◄"""
+    Veranlagungsverfügung), Kosten zuerst die Bezugsteuer, Bezugskosten zuerst none (die Fracht über die Grenze ist
+    befreit, MWSTG Art. 23 Abs. 2 Ziff. 5 und 45a). Die Einfuhrsteuer ist nie wählbar – sie ist die Einfuhr (``import_rows``). ◄◄"""
     if not vo.abroad(supplier_country):
         return vo.purchase_vat_choices(supplier_country)
-    return (NONE,) if kind == GOODS else (ACQUISITION, NONE)
+    if kind == GOODS:
+        return (NONE,)
+    return (NONE, ACQUISITION) if kind == LANDED else (ACQUISITION, NONE)
 
 
 def purchase_code_problem(code: Any, choices: Iterable[str]) -> Optional[str]:
