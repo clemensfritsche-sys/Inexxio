@@ -764,7 +764,7 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
 
 - Abschnitt «MWST» an der eigenen Gesellschaft (`components/erp/company-vat`, **nur Admin**, `GET /erp/companies/{nr}/vat?quarter=`):
   je Quartal die Ziffern des Formulars der ESTV mit den Papieren dahinter, zu bezahlen mit Frist, «Was noch fehlt». **Alles
-  abgeleitet, nichts eingereicht.** Rein gerechnet in `domain/vat_return`, zusammengetragen in `services/vat_returns`; massgebend ist
+  abgeleitet.** Rein gerechnet in `domain/vat_return`, zusammengetragen in `services/vat_returns`; massgebend ist
   Umsatz × Satz, der Unterschied zu den Papieren ist Runden (über CHF 1: ein Fehler). Eine Vorauszahlung zählt in ihrem Quartal,
   die Rechnung danach nur mit dem Rest.
 - Von Hand nur 410, 415 und 420 (`vat_entries`, append-only, Grund und Beleg Pflicht, Migration 250). Die MWST einer Spesenquittung
@@ -772,7 +772,15 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
 - **Privatanteil Geschäftsauto**: Personalangabe `company_car` (Kaufpreis ohne MWST, nur Admin) → im Lohn 0.9 % je Monat, mindestens
   CHF 150 (`payroll.car_benefit`): im Bruttolohn (`benefit_car`), nach dem Netto wieder ab (`benefit_back`, kein Geld); Lohnausweis
   Ziffer 2.2 und Feld F.
-- Noch nicht gebaut: freigeben, einfrieren, Datei nach eCH-0217 (1b).
+- **Freigeben** (1b, `services/vat_release`, `vat_releases` append-only, Migration 251; 409 `early` · `stale` · `released` · `halt`): unter der
+  Sperre des Journals mit der Prüfsumme der Ansicht; schliesst die Bücher bis Quartalsende (`periods.close` – Späteres steht im nächsten
+  Quartal), friert die Ziffern ein und legt die Datei der ESTV ab (`domain/vat_file`, eCH-0217 2.0.0, geprüft gegen das amtliche Schema in
+  `tests/ech0217`; Feld `vat.return`, Teil `vat:<JJJJ>-Q<n>-<k>`, eingefroren, nur Admin). Hochladen tut ein Mensch; «Eingereicht» mit Tag
+  (`vat.submitted`, nur die letzte, genau einmal). Rechnet das Quartal danach anders, gibt man neu frei; war die vorige eingereicht, ist es eine
+  **Korrekturabrechnung mit allen Zahlen** (ersetzt ganz, nie eine Differenz).
+- Aufgabe `vat-return:<Gesellschaft>:<Quartal>` (Admin, Teil `mwst`, Frist der ESTV) bis «Eingereicht»; ohne Wahl zeigt die Ansicht das älteste
+  offene Quartal. **Paket** (ZIP, `services/vat_package`): Datei, Abrechnung, Posten, Journal, Belege, Prüfsummen; Löhne ohne Betrag, Fehlendes heisst «fehlt».
+- Noch nicht gebaut: Jahresabstimmung, Zahlung an die ESTV.
 
 ## Aufgaben – wer macht was (Projektakte `docs/konzept/aufgaben.md`, gebaut)
 

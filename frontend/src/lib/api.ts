@@ -1318,6 +1318,23 @@ class ApiClient {
       { path: { object_id: objectId, entry_id: entry }, body });
   }
 
+  /** Ein Quartal freigeben: Zahlen fest, Datei für die ESTV, Bücher zu. */
+  releaseVat(objectId: number, body: In<'post', '/api/v1/erp/companies/{object_id}/vat/releases'>) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/vat/releases', { path: { object_id: objectId }, body });
+  }
+
+  /** Vermerken, dass eine Freigabe bei der ESTV eingereicht ist. */
+  submitVat(objectId: number, release: number, body: In<'post', '/api/v1/erp/companies/{object_id}/vat/releases/{release_id}/submitted'>) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/vat/releases/{release_id}/submitted',
+      { path: { object_id: objectId, release_id: release }, body });
+  }
+
+  /** Das Paket einer Freigabe (ZIP) – für den Treuhänder. */
+  vatPackage(objectId: number, release: number) {
+    const route: Route<'get'> = '/api/v1/erp/companies/{object_id}/vat/releases/{release_id}/package';
+    return this.request<Blob>(fill(route, { path: { object_id: objectId, release_id: release } }), {}, 'blob');
+  }
+
   /** Das Verzeichnis der Anlagen an einem Stichtag – nur der Admin. */
   companyAssets(objectId: number, day: string | null, req?: Req) {
     return this.call('get', '/api/v1/erp/companies/{object_id}/assets', { path: { object_id: objectId }, query: { day } }, req);

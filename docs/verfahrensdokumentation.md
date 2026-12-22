@@ -110,7 +110,15 @@ FROM money_events GROUP BY company_object_id;   -- in Ordnung: erste = 1 und let
   von Hand ein, mit Grund und Beleg; zurückgenommen wird mit einer Gegenzeile. Der Privatanteil eines Geschäftsautos kommt
   aus der Lohnabrechnung (0.9 % des Kaufpreises ohne MWST je Monat, mindestens CHF 150). Runden zwischen Formular und Belegen wird gezeigt.
 
-**Noch nicht:** die Abrechnung freigeben, einfrieren und als Datei einreichen. Kursdifferenzen werden nicht gebucht.
+- **Freigabe der MWST-Abrechnung:** Der Admin gibt ein abgelaufenes Quartal frei. Dabei stehen die Ziffern mit ihren Belegen
+  fest (nur anfügen, nie ändern), die Datei für die ESTV (eCH-0217, Version 2.0.0) liegt unveränderlich im ERP, und die Bücher
+  sind bis zum Quartalsende abgeschlossen. Was danach kommt, steht im nächsten Quartal mit Hinweis auf das Belegdatum.
+  Eingereicht wird von Hand im Portal der ESTV; der Tag wird vermerkt. Ändert sich das Quartal nach dem Einreichen, entsteht eine
+  Korrekturabrechnung mit allen Zahlen; sie ersetzt die erste.
+- **Paket je Freigabe:** eine ZIP-Datei mit Abrechnung, Posten, Journal des Quartals, allen Belegen und den Prüfsummen (SHA-256).
+  Löhne stehen darin ohne Betrag; ein fehlender Beleg wird genannt.
+
+**Noch nicht:** die Jahresabstimmung (Finalisierung) und die Zahlung an die ESTV. Kursdifferenzen werden nicht gebucht.
 
 ## 6 Korrekturen und Abschluss eines Monats
 

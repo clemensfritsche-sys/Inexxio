@@ -11,7 +11,7 @@ gehört hierher, bis er behoben ist.
 ## Wartet auf einen Auslöser
 | Was | Auslöser |
 |---|---|
-| Wortlaut und Nummern der Ziffern am amtlichen MWST-Formular der ESTV prüfen (bisher nur aus zweiter Hand, `domain/vat_return.BOXES`) | vor der ersten Einreichung (Q1 2027, bis 31.5.2027) |
+| Die erste Datei im Portal der ESTV hochladen und jede Ziffer mit dem ERP vergleichen, bevor man einreicht (Schema und Nummern sind gegen eCH-0217 geprüft, das Portal selbst nicht) | vor der ersten Einreichung (Q1 2027, bis 31.5.2027) |
 | Meldeverfahren (Ziffer 225) | der erste Kauf oder Verkauf damit |
 | Der Satz zum Knopf «Vertrag widerrufen» in AGB Ziff. 12.3 (bis dahin läuft die Frist 12 Monate länger, `domain/withdrawal`) | Freigabe des Inhabers |
 | Auftrag am Handy: eigene Ansicht für den Schritt | nach dem Zuschauen in der Halle |
