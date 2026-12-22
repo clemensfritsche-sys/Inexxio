@@ -51,7 +51,7 @@ def test_everything_else_stays():
     assert json.loads(door_links.strip(DOORS["json"]))["body"].startswith("Hallo")
 
 
-def _sent(db):
+def _sent(db):  # noqa: F811
     who = _staff(db)
     act(db, "person", who.object_id, "ui")
     channel, kunde = _channel(db, who), _person(db, "Kunde Muster")
@@ -62,7 +62,7 @@ def _sent(db):
     return who, kunde, doc, msg, token, channel
 
 
-def _reply(db, kunde, channel, token) -> Message:
+def _reply(db, kunde, channel, token) -> Message:  # noqa: F811
     """Die Antwort der Kundin – mit unserer Mail als Zitat."""
     link = mail_link.url(token)
     msg = Message(sender_object_id=kunde.object_id, channel=channel, subject="Re: Hallo", inbound=True,

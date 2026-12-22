@@ -12126,11 +12126,10 @@ export interface components {
              */
             rent_to?: string | null;
             /**
-             * Closed
-             * @description Abgeschlossen oder storniert (in der Liste immer false).
-             * @default false
+             * State
+             * @description Der Zustand: 'rechnung_offen' = Fertig, Rechnung offen, 'zahlung_offen' = Fertig, Zahlung offen, 'abgeschlossen' = Abgeschlossen, 'storniert' = Storniert; leer = er läuft noch.
              */
-            closed: boolean;
+            state?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -15118,10 +15117,10 @@ export interface components {
              */
             total: number;
             /**
-             * Closed
-             * @description Abgeschlossen (oder storniert).
+             * State
+             * @description Der Zustand: 'rechnung_offen' = Fertig, Rechnung offen, 'zahlung_offen' = Fertig, Zahlung offen, 'abgeschlossen' = Abgeschlossen, 'storniert' = Storniert; leer = er läuft noch.
              */
-            closed: boolean;
+            state?: string | null;
             /**
              * Due
              * @description Fertig bis.

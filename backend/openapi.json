@@ -29713,11 +29713,17 @@
             "title": "Rent To",
             "description": "Nur bei einer Miete: das Ende dieses Zeitraums. Zusammen mit `loop` ist es ein Mietmonat – er hat keine Schritte und keine Stücke, nur die Rechnung."
           },
-          "closed": {
-            "type": "boolean",
-            "title": "Closed",
-            "description": "Abgeschlossen oder storniert (in der Liste immer false).",
-            "default": false
+          "state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State",
+            "description": "Der Zustand: 'rechnung_offen' = Fertig, Rechnung offen, 'zahlung_offen' = Fertig, Zahlung offen, 'abgeschlossen' = Abgeschlossen, 'storniert' = Storniert; leer = er läuft noch."
           },
           "created_at": {
             "type": "string",
@@ -36468,10 +36474,17 @@
             "title": "Total",
             "description": "Alle Schritte (über alle Stücke); 0 = ohne Schritte."
           },
-          "closed": {
-            "type": "boolean",
-            "title": "Closed",
-            "description": "Abgeschlossen (oder storniert)."
+          "state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State",
+            "description": "Der Zustand: 'rechnung_offen' = Fertig, Rechnung offen, 'zahlung_offen' = Fertig, Zahlung offen, 'abgeschlossen' = Abgeschlossen, 'storniert' = Storniert; leer = er läuft noch."
           },
           "due": {
             "anyOf": [
@@ -36491,8 +36504,7 @@
         "required": [
           "object_id",
           "done",
-          "total",
-          "closed"
+          "total"
         ],
         "title": "SubOrderOut",
         "description": "Ein Auftrag, der zu diesem gehört – wie weit er ist."

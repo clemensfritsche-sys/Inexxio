@@ -5,7 +5,7 @@ import { api } from '@/lib/api';
 import { FEED_PAGE, feedKey, nextOffset } from '@/lib/feed';
 import { TYPE_META } from '@/lib/erp-record';
 import { orderName, organizationName, userName } from '@/lib/record-name';
-import { articleStatus, documentStatus, isAdmin, isStaff, organizationStatus, templateStatus, userStatus } from '@/lib/record-status';
+import { articleStatus, documentStatus, isAdmin, isStaff, orderStatus, organizationStatus, templateStatus, userStatus } from '@/lib/record-status';
 import { userDisplayName } from '@/lib/utils';
 import type { ScanCandidate } from '@/lib/scan';
 import type { StatusCfg } from '@/lib/status-tone';
@@ -96,7 +96,7 @@ export function rowStatus(row: Row): StatusCfg | null {
   if (row.type === 'organization') return organizationStatus(row.data);
   if (row.type === 'template') return templateStatus(row.data);
   if (row.type === 'article') return articleStatus(row.data);
-  if (row.type === 'order') return null;
+  if (row.type === 'order') return orderStatus(row.data);
   return documentStatus(row.data);
 }
 

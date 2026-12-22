@@ -1,8 +1,8 @@
 import { AlertTriangle, Ban, Briefcase, CheckCircle2, Clock, Shield, Trash2, UserCircle, XCircle } from 'lucide-react';
-import type { Article, CompanySettings, Template, UserProfile } from '@/types';
+import type { Article, CompanySettings, Order, Template, UserProfile } from '@/types';
 import { WORDS } from '@/lib/words';
 import { TONE, type StatusCfg } from '@/lib/status-tone';
-import { DOCUMENT_STATE_CATALOG, type DocumentState } from '@/lib/status-catalog';
+import { DOCUMENT_STATE_CATALOG, ORDER_STATE_CATALOG, type DocumentState } from '@/lib/status-catalog';
 import { STAFF_ROLES, lookup, type Role } from '@/lib/vocab';
 
 /**
@@ -12,6 +12,7 @@ import { STAFF_ROLES, lookup, type Role } from '@/lib/vocab';
  * - **Benutzer** → seine **Rolle** (grün: ein Datensatz in Betrieb ist gültig).
  * - **Unternehmen** → Freigegeben · Inaktiv.
  * - **Dokument** → sein abgeleiteter Zustand, aus dem eigenen Katalog (`DOCUMENT_STATE_CATALOG`).
+ * - **Auftrag** → sein abgeleiteter Zustand (`ORDER_STATE_CATALOG`); läuft er noch, kein Etikett.
  * - **Vorlage** → nur die Ausnahme: noch ohne Fassung (kein Auftrag kann nach ihr laufen).
  * - **Artikel** → nur die Ausnahme: ersetzt · eine Fassung wartet auf die zweite Person · ohne gültige Fassung.
  */
@@ -72,6 +73,13 @@ const DOCUMENT_CFG: Record<string, StatusCfg> = Object.fromEntries(
  *  bleiben, wenn der Kern neu gebaut wird). Unbekanntes wird rot gemeldet, nicht schöngefärbt. */
 export function documentStatus(d: { status: string }): StatusCfg {
   return DOCUMENT_CFG[d.status] ?? { label: d.status, ...TONE.danger, icon: AlertTriangle };
+}
+
+/** **Ein Auftrag zeigt nur, was vom Laufen abweicht**: fertig (Rechnung oder Zahlung offen), abgeschlossen,
+ *  storniert – der Server leitet es ab (`services/order_state`), das Wort steht im Katalog. */
+export function orderStatus(o: Pick<Order, 'state'>): StatusCfg | null {
+  const s = ORDER_STATE_CATALOG.find((x) => x.value === o.state);
+  return s ? { label: s.label, ...TONE[s.tone] } : null;
 }
 
 const NO_VERSION: StatusCfg = { label: `Ohne ${WORDS.version}`, ...TONE.pending, icon: Clock };

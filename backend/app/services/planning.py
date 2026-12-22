@@ -191,18 +191,10 @@ def _tasks(db: Session) -> list[tasks.Task]:
 
 
 def closed(db: Session, order: Order) -> bool:
-    """►► **Ist der Auftrag zu Ende?** – storniert, oder jeder Schritt fertig und jedes Stück abgeschlossen (R41); ein
-    Auftrag ohne Schritte und Stücke ist es, sobald seine Schlussrechnung gestellt ist. ◄◄"""
-    from . import finish
-    from . import money as beleg
-    voucher = beleg.voucher_of(db, order)
-    if beleg.cancellation_of(db, voucher) is not None:
-        return True
-    got = steps.load(db, order)
-    if not got.steps and got.prog.units == [None]:
-        return bool(beleg.billed(db, voucher))
-    # Beginnt er mit Stücken und steckt noch keines darin, hat er nicht begonnen – «alle fertig» wäre dann leer wahr.
-    return bool(got.prog.units) and got.prog.finished and finish.complete(db, order, got)
+    """►► **Ist der Auftrag zu Ende?** – er hat einen Zustand (``order_state.of``): storniert, oder die Arbeit ist fertig
+    (R41) – auch wenn Rechnung oder Zahlung noch offen sind. ◄◄"""
+    from . import order_state
+    return order_state.of(db, [order])[order.id] is not None
 
 
 tasks.source(lambda db, staff, now: _tasks(db))
