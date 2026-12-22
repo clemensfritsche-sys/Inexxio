@@ -16,7 +16,6 @@ und gespeichert (``read_now``).
 
 from __future__ import annotations
 
-import io
 import re
 import time
 from contextlib import contextmanager
@@ -28,7 +27,7 @@ from sqlalchemy.orm import Session
 from ..core import outside
 from ..domain.errors import Invalid
 from ..models import Document
-from . import ai, documents as docs
+from . import ai, documents as docs, pdf
 
 PDF = "application/pdf"
 #: Weniger Zeichen als das auf einer Seite: sie ist ein Bild (Scan) – die KI liest sie.
@@ -66,36 +65,26 @@ def join(pages: dict[int, tuple[str, str]], of: int) -> str:
                        for n in range(1, of + 1))
 
 
+def count(text: Optional[str]) -> Optional[int]:
+    """Wie viele Seiten das Dokument hat – aus der ersten Marke; ``None``, solange der Takt es nicht las."""
+    m = _MARK.match(text or "")
+    return int(m.group(2)) if m else None
+
+
 def complete(text: Optional[str], of: int) -> bool:
     """Ist jede Seite gelesen (oder als nicht lesbar vermerkt)?"""
     pages = split(text)
     return pages is not None and all(n in pages and pages[n][0] != MISSING for n in range(1, of + 1))
 
 
-def _layer(raw: bytes, n: int) -> str:
-    """Der Text, den die Seite selbst trägt – leer bei einem Scan."""
-    import pypdfium2 as pdfium
-    page = pdfium.PdfDocument(raw)[n - 1]
-    return (page.get_textpage().get_text_bounded() or "").strip()
-
-
-def _image(raw: bytes, n: int) -> bytes:
-    import pypdfium2 as pdfium
-    page = pdfium.PdfDocument(raw)[n - 1]
-    scale = IMAGE_EDGE / max(page.get_width(), page.get_height(), 1)
-    buf = io.BytesIO()
-    page.render(scale=scale).to_pil().convert("RGB").save(buf, format="JPEG", quality=80)
-    return buf.getvalue()
-
-
 def read_page(db: Session, raw: bytes, n: int, of: int) -> tuple[str, str]:
     """►► **Eine Seite lesen** – ``(vermerk, text)``: zuerst der Text der Seite selbst, sonst
     liest die KI ihr Bild. Kommt nichts (Deckel, Netz, abgelehnt), ist der Vermerk «noch nicht
     gelesen» – es wird nachgeholt, nie still übergangen. ◄◄"""
-    layer = _layer(raw, n)
+    layer = pdf.text(raw, n)
     if len(layer) >= TEXT_LAYER_MIN:
         return "", layer
-    image = ai.content_of(_image(raw, n), "image/jpeg")
+    image = ai.content_of(pdf.image(raw, n, IMAGE_EDGE), "image/jpeg")
     said = ai.converse(db, task="page", actor=None, system=SYSTEM, schema=None,
                        content=[image, {"type": "text", "text": f"Seite {n} von {of}."}])
     if said is None:
@@ -139,7 +128,7 @@ def catch_up(db: Session, deadline: float, limit: int = 5) -> int:
 
 def _catch_up_one(db: Session, doc: Document, deadline: float) -> int:
     raw = docs.raw_of(db, doc)
-    of = docs.pdf_pages(raw) if raw else None
+    of = pdf.pages(raw) if raw else None
     if not of:
         doc.text = "[Seiten: Datei nicht lesbar]\n" + (doc.text or "")
         return 0
@@ -163,7 +152,7 @@ def page_text(db: Session, doc: Document, n: int) -> tuple[int, str, str]:
     Text, sonst **jetzt** (``read_now``: gelesen und gleich gespeichert). Geht das nicht (Deckel,
     Netz), sagt der Vermerk warum und dass der Takt sie nachholt. ◄◄"""
     raw = docs.raw_of(db, doc)
-    counted = docs.pdf_pages(raw) if raw and doc.mime == PDF else None
+    counted = pdf.pages(raw) if raw and doc.mime == PDF else None
     of = counted or 1
     if not 1 <= n <= of:
         raise Invalid(f"Dokument {doc.object_id} hat {of} Seite{'n' if of != 1 else ''} – "

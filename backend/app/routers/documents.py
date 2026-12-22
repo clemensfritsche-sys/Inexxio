@@ -32,12 +32,6 @@ from ..domain import policy
 router = APIRouter(prefix="/api/v1/erp/documents", tags=["documents"])
 
 
-def _preview_url(doc: Document, url: Optional[str]) -> Optional[str]:
-    if url is None or not (doc.mime == "application/pdf" or doc.mime.startswith("image/")):
-        return None
-    return f"{url}/preview"
-
-
 def _refs_out(refs: list, names: dict) -> list[DocumentRefOut]:
     """Die Referenzen eines Dokuments mit Typ und Name des Datensatzes."""
     return [DocumentRefOut(
@@ -48,23 +42,19 @@ def _refs_out(refs: list, names: dict) -> list[DocumentRefOut]:
         for r in refs]
 
 
-def summary(db: Session, doc: Document, status: str, q: str = "", *,
-            urls: Optional[dict[int, str]] = None) -> DocumentSummary:
-    url = (urls if urls is not None else docs.file_urls(db, [doc])).get(doc.id)
+def summary(doc: Document, status: str, q: str = "") -> DocumentSummary:
     return DocumentSummary(object_id=doc.object_id, art=doc.art, name=doc.name, status=status,
                            source=doc.source, mime=doc.mime, created_at=doc.created_at,
-                           preview_url=_preview_url(doc, url),
                            snippet=docs.snippet(doc, q) if q else None,
                            locked=doc.viewers is not None,
                            lock=list(doc.viewers) if doc.viewers is not None else None)
 
 
 def summaries(db: Session, found: list[Document], q: str = "") -> list[DocumentSummary]:
-    """Die Kacheln – Unterschriften und Datei-Links je in EINER Abfrage für alle."""
+    """Die Kacheln – Unterschriften je in EINER Abfrage für alle."""
     sigs = docs.signatures_of(db, (d.id for d in found))
     at = docs.hanging_at(db, (d.id for d in found))
-    urls = docs.file_urls(db, found)
-    return [summary(db, d, docs.status_of(d, sigs[d.id], at[d.id]), q, urls=urls) for d in found]
+    return [summary(d, docs.status_of(d, sigs[d.id], at[d.id]), q) for d in found]
 
 
 def _legal_html(db: Session, doc: Document) -> Optional[str]:
@@ -96,15 +86,15 @@ def detail(db: Session, doc: Document, viewer: Optional[UserProfile] = None) -> 
     sigs = docs.signatures_of(db, [doc.id])[doc.id]
     names = docs.label_refs(db, refs)
     raw = None
-    if doc.file_id is not None and (doc.mime == "text/html" or doc.mime == "application/pdf"):
+    if doc.file_id is not None and doc.mime == "text/html":
         raw = docs.raw_of(db, doc)
     at = docs.hanging_at(db, [doc.id])[doc.id]
     blocks = _blocks(raw, doc)
-    base = summary(db, doc, docs.status_of(doc, sigs, at, blocks))
+    base = summary(doc, docs.status_of(doc, sigs, at, blocks))
     return DocumentDetail(
         **base.model_dump(), refs=_refs_out(refs, names),
         file_url=docs.file_url(db, doc), filename=doc.filename, byte_size=doc.byte_size,
-        pages=docs.pdf_pages(raw) if raw and doc.mime == "application/pdf" else None,
+        pages=pages.count(doc.text),
         created_by=people.name_by_id(db, doc.created_by),
         deleted_at=doc.deleted_at, deleted_by=people.name_by_id(db, doc.deleted_by),
         delete_reason=doc.delete_reason, delete_problem=docs.delete_problem(db, doc),

@@ -131,6 +131,9 @@ und `…-system-logic.md`; was darin entschieden war: `docs/attic.md` («Der alt
   Je abgeschlossenem Tag ein verkettetes Siegel (`log_seal`, `log.seal_due` beim Start und im Takt,
   `log.verify`). Alte `process.*`-Ereignisse bleiben im Log; keine neue Ableitung liest sie
   (Bauplan L5).
+- **Ein PDF öffnet nur `services/pdf`** (Seiten zählen, Text, Bild einer Seite): ein kleiner Prozess je Frage, einer zur Zeit, mit Zeit-
+  und Speichergrenze – PDFium im Dienst liess den ganzen Server abstürzen. Vorschaubilder gibt es nicht. Im Browser geht ein `POST` nie von
+  selbst zweimal hinaus (`lib/api`, ausser der Wisch mit Schlüssel).
 - **Dokument** (`docs/dokumente.md`): Datei + Art + Name + Referenz(en), eigene
   Objektnummer. Neun Regeln; die wichtigsten: dieselbe Datei ist dasselbe Dokument, vorher gibt
   es nichts (Entwurf im Browser, «Freigeben» legt an), es erscheint genau dort, wohin seine

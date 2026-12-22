@@ -2,7 +2,6 @@
 
 import { LockMark } from '@/components/erp/lock';
 import { File, FileSpreadsheet, FileText, Film, Image as ImageIcon, Lock, X } from 'lucide-react';
-import { assetUrl } from '@/lib/api';
 import { useDocumentsOf } from '@/lib/queries';
 import { formatObjectId } from '@/lib/utils';
 import { SectionSep } from '@/components/erp/detail-frame';
@@ -54,10 +53,7 @@ function DocumentTile({ doc }: { doc: DocumentSummary }) {
       <span style={{ position: 'relative', width: 62, height: 86, borderRadius: 4, overflow: 'hidden',
                      border: '1px solid var(--border-2)', background: 'var(--bg-1)', boxShadow: 'var(--shadow-sm)',
                      display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--fg-4)' }}>
-        {doc.preview_url
-          // eslint-disable-next-line @next/next/no-img-element
-          ? <img src={assetUrl(doc.preview_url)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top' }} />
-          : <Icon size={22} />}
+        <Icon size={22} />
         {doc.locked && (
           <span style={{ position: 'absolute', right: 3, bottom: 3, borderRadius: 4, padding: 2,
                          background: 'var(--bg-1)', display: 'inline-flex' }}><LockMark size={12} /></span>
