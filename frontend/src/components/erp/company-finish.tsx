@@ -6,6 +6,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
+import { useAutosaveSignature } from '@/lib/use-autosave';
 import { COMPETENCES } from '@/lib/vocab';
 import { day, today } from '@/lib/when';
 import { Card } from '@/components/erp/detail-frame';
@@ -41,7 +42,7 @@ export function CompanyFinish({ company, isAdmin }: { company: number; isAdmin: 
         {!q.data ? <Skeleton lines={3} /> : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <Rules company={company} rules={q.data.rules} may={isAdmin} />
-            <Signer company={company} signer={q.data.signer ?? null} name={q.data.signer_name ?? null} may={isAdmin} />
+            <Signer company={company} signer={q.data.signer ?? null} name={q.data.signer_name ?? null} role={q.data.signer_function ?? null} may={isAdmin} />
           </div>
         )}
       </Card>
@@ -89,16 +90,25 @@ function Rules({ company, rules, may }: { company: number; rules: Rule[]; may: b
   );
 }
 
-function Signer({ company, signer, name, may }: { company: number; signer: number | null; name: string | null; may: boolean }) {
+function Signer({ company, signer, name, role, may }: {
+  company: number; signer: number | null; name: string | null; role: string | null; may: boolean;
+}) {
   const qc = useQueryClient();
   const act = useAction('Nicht gespeichert.');
+  const [said, setSaid] = useState(role ?? '');
+  const save = (person: number | null, as: string) => act.run(async () => {
+    qc.setQueryData(qk.companyFinish(company), await api.setConformitySigner(company, person, as.trim() || null));
+  });
+  useAutosaveSignature(said.trim(), said.trim() !== (role ?? ''), () => save(signer, said));
   const selected = signer != null ? { object_id: signer, name: name ?? '' } : null;
   return (
     <div style={{ display: 'grid', gap: 4, maxWidth: 420 }}>
       <ObjectSelect<Choice> label="Unterschreibt die Konformitätserklärung" value={signer} selected={selected}
         find={findPeople} kind="user" scanLabel="Person" emptyOption="Niemand hinterlegt – der Admin"
         placeholder="Person – Nummer oder Name" disabled={!may}
-        onChange={(id) => void act.run(async () => { qc.setQueryData(qk.companyFinish(company), await api.setConformitySigner(company, id)); })} />
+        onChange={(id) => { setSaid(''); void save(id, ''); }} />
+      <Field name="function" label="Ihre Funktion auf der Erklärung" value={said} onChange={setSaid} maxLength={80} required readOnly={!may}
+        placeholder="Geschäftsführung" info="Eine Pflichtangabe. Ohne sie entsteht keine Konformitätserklärung." />
       {act.error && <ErrorText msg={act.error} />}
     </div>
   );

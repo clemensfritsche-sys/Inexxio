@@ -23,7 +23,7 @@ from app.models import Attachment
 from app.schemas.money import ServiceIn
 from app.services import articles, attachments, finish, finish_papers, objects, proofs, signing, invoices, pieces, steps, tasks
 from app.services import money as beleg
-from tests.factories import house, new_person, party
+from tests.factories import fill_conformity, house, new_person, party
 from tests.runner import session
 from tests.test_geld import line, make_order
 
@@ -275,38 +275,22 @@ def test_split_makes_a_free_piece_and_leaves_the_rest(db, staff):
 
 # ── Papiere am Schluss (R48, S6) ────────────────────────────────────────────────────────────────────
 
-@pytest.fixture(autouse=True)
-def conformity_open(monkeypatch):
-    """Die Konformitätserklärung ist gesperrt (``tpl.CONFORMITY_OFF``) – hier geprüft, wie sie offen arbeitet."""
-    monkeypatch.setattr(tpl, "CONFORMITY_OFF", None)
-
-
-def test_the_conformity_is_locked_where_it_is_asked_for(db, staff, monkeypatch):
-    """Bug-Formen: erst am Schluss gesperrt (das Stück ginge nie hinaus) · nur am Schluss der Vorlage gesucht, nicht am Prüfpunkt."""
-    why = "Die Konformitätserklärung ist im ERP noch nicht freigegeben."
-    monkeypatch.setattr(tpl, "CONFORMITY_OFF", why)
-    asked = _flow(papers=("protocol", "conformity"))
-    seen = tpl.release_problem(tpl.clean(asked), "Erste")
-    assert str(seen) == why and seen.field == "content.finish.papers"
-    point = _flow(papers=("protocol",))
-    point["steps"][0]["checks"] = [{"ask": "Maschine?", "form": "yesno", "expect": True, "by": "doer", "if_bad": "block", "paper_if": True}]
-    assert tpl.release_problem(tpl.clean(point), "Erste").field == "content.steps.0.checks.0.paper_if"
-    assert tpl.release_problem(tpl.clean(_flow(papers=("protocol",))), "Erste") is None
-    assert finish_papers.conformity_problem(db, None, None, None) == why
-
-
 def test_r48_protocol_and_signed_conformity_before_the_piece_goes_to_the_customer(db, staff):
-    console = _article(db, staff, {**PART, "conformity": ["Maschinenrichtlinie 2006/42/EG"]})
+    console = _article(db, staff, {**PART, "conformity": ["EN ISO 12100:2010"]})
     who = party(db, "Kunde")
     (p,) = pieces.receive(db, staff, console, pieces.Incoming(origin="found", count=1, reason="Bestand"))
     order = make_order(db, staff, content=_flow(papers=("protocol", "conformity")), customer=who)
-    finish_papers.set_signer(db, staff, order.company_object_id, staff.object_id)
+    finish_papers.set_signer(db, staff, order.company_object_id, staff.object_id, "Geschäftsführung")
     pieces.grip(db, staff, order, p)
     _done(db, staff, order, p)
     with pytest.raises(Conflict) as e:
         finish.finish(db, staff, order, p.object_id, "customer", scanned=True)
     assert "Prüfprotokoll" in e.value.detail
     finish_papers.make_protocol(db, staff, order)
+    with pytest.raises(Conflict) as e:
+        finish.finish(db, staff, order, p.object_id, "customer", scanned=True)
+    assert "Zuerst einordnen" in e.value.detail
+    fill_conformity(db, staff, p)
     with pytest.raises(Conflict) as e:
         finish.finish(db, staff, order, p.object_id, "customer", scanned=True)
     assert "Konformitätserklärung" in e.value.detail and "fehlt" in e.value.detail
@@ -327,13 +311,14 @@ def test_the_conformity_waits_as_a_task_for_the_one_who_signs(db, staff):
     console = _article(db, staff, {**PART, "conformity": ["EN 1090-2"]})
     (p,) = pieces.receive(db, staff, console, pieces.Incoming(origin="found", count=1, reason="Bestand"))
     order = make_order(db, staff, content=_flow(papers=("conformity",)), customer=party(db, "Kunde"))
-    finish_papers.set_signer(db, staff, order.company_object_id, signer.object_id)
+    finish_papers.set_signer(db, staff, order.company_object_id, signer.object_id, "Produktion")
     pieces.grip(db, staff, order, p)
     _done(db, staff, order, p)
 
     def mine():
         return [t for t in tasks.collect(db) if t.key.startswith("conformity:")]
 
+    fill_conformity(db, staff, p)
     assert mine() == []                                                    # noch kein Papier: nichts zu unterschreiben
     doc = finish_papers.make_conformity(db, staff, order, p.object_id)
     [task] = mine()

@@ -95,7 +95,9 @@ APPEND_ONLY = ("time_entries", "time_contracts", "staff_facts", "pay_rates", "wa
                # Buchhaltung 2b: was eine Zeile ist, und der Kauf des Betriebs
                "bank_explanations", "takeovers",
                # Buchhaltung 3a · 3b: die Umbuchung, der festgeschriebene Monat und seine Buchungen
-               "ledger_moves", "ledger_closings", "ledger_posts", "year_entries")
+               "ledger_moves", "ledger_closings", "ledger_posts", "year_entries",
+               # Konformität: die Antworten in der Mappe eines Stücks
+               "conformity_entries")
 
 
 def append_only_sql() -> str:
@@ -201,6 +203,7 @@ OBJECT: dict[str, str | None] = {
     "orders": _own("object_id"),
     "pieces": _own("object_id"),
     "piece_moves": "SELECT object_id FROM pieces WHERE id = ($1->>'piece_id')::bigint",
+    "conformity_entries": "SELECT object_id FROM pieces WHERE id = ($1->>'piece_id')::bigint",
     "piece_marks": "SELECT object_id FROM pieces WHERE id = ($1->>'piece_id')::bigint",
     "order_pieces": "SELECT object_id FROM pieces WHERE id = ($1->>'piece_id')::bigint",
     # Neubau E10a (Migration 235): der Schritt steht am Auftrag, das «Nehmen» an der Person.
@@ -309,6 +312,7 @@ TABLE_WORDS: dict[str, str] = {
     "orders": "Auftrag",
     "pieces": "Stück",
     "piece_moves": "Ort eines Stücks",
+    "conformity_entries": "Mappe zur Konformität",
     "piece_marks": "Sperre eines Stücks",
     "order_pieces": "Stück im Auftrag",
     "step_facts": "Schritt",

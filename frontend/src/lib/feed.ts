@@ -128,6 +128,8 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   // E14: eine Anlage ändert Buchwert, Verzeichnis und das Jahr der Gesellschaft; eine Frist, an die nicht mehr
   // erinnert wird, nimmt ihre Aufgabe weg.
   ['erp/pieces/*/asset', ['piece', 'company', ...LOGGED]],
+  // Die Mappe zur Konformität: ihre Dokumente hängen am Stück, der Schluss des Auftrags liest sie.
+  ['erp/pieces/*/conformity', ['piece', 'order', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
   ['erp/deadlines', ['documentsOf', 'todo', 'now', ...LOGGED]],
   ['erp/pieces', ['article', 'piece', 'order', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
   ['erp/orders/*/pieces', ['article', 'piece', 'order', 'todo', 'now', ...LOGGED]],

@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 from ..core import clock
 from ..domain.errors import Invalid
 from ..models import UserProfile
-from . import ai, a4, legal, people, sites
+from . import ai, a4, conformity, legal, people, sites
 
 
 class Section(BaseModel):
@@ -113,7 +113,7 @@ SYSTEM = (
 
 def compose(db: Session, *, actor: UserProfile, turns: list[Turn],
             current: Optional[Paper], chosen: list[UserProfile],
-            facts: Optional[str] = None) -> Optional[Paper]:
+            facts: Optional[str] = None, machine: Optional["conformity.Draft"] = None) -> Optional[Paper]:
     """Eine Runde: Verlauf + letzter Stand rein, das neue Papier raus – oder ``None`` (keine
     KI, Deckel, Ausfall). ``chosen`` = wer im Feld «Unterschreiben» steht – die KI weiss es und
     nimmt niemanden dazu."""
@@ -133,7 +133,41 @@ def compose(db: Session, *, actor: UserProfile, turns: list[Turn],
     if facts is not None:     # Arbeitsvertrag oder -zeugnis: die Vorgabe und die Fakten der Anstellung
         system += "\n\n" + (REFERENCE if facts.startswith(REFERENCE_HEAD) else CONTRACT)
         content.insert(0, {"type": "text", "text": facts})
+    if machine is not None:   # Risikobeurteilung oder Anleitung: die Vorgabe, die Fakten, danach die Prüfung im Code
+        content.insert(0, {"type": "text", "text": machine.facts})
+        paper = ai.ask(db, task="draft", actor=actor, system=f"{system}\n\n{MACHINE[machine.kind]}", content=content,
+                       schema=Paper)
+        return checked(paper, machine, turns) if paper is not None else None
     return ai.ask(db, task="compose", actor=actor, system=system, content=content, schema=Paper)
+
+
+#: Die Vorgaben für die zwei Papiere der Mappe zur Konformität (``services/conformity``).
+MACHINE = {kind: (Path(__file__).resolve().parents[1] / "assets" / "ai" / f"{name}.md").read_text("utf-8")
+           for kind, name in (("risk", "risikobeurteilung"), ("manual", "betriebsanleitung"))}
+
+
+def checked(paper: Paper, machine: "conformity.Draft", turns: list[Turn]) -> Paper:
+    """►►► **Der Code prüft, was die KI schrieb** ◄◄◄ (``domain/conformity.review``): eine fremde Norm und ein Wert ohne Quelle
+    werden zu «[prüfen: …]», ein fehlender Teil zu «[fehlt: …]». So ein Papier kommt nicht in die Mappe. Als Quelle zählt,
+    was die Angaben, die Dokumente und der Mensch im Gespräch sagen – nie, was die KI vorher selbst schrieb."""
+    from ..domain import conformity as dk
+    said = "\n".join([machine.sources, *(t.text for t in turns if t.who == "user")])
+    look = lambda rows: dk.review_all(rows, machine.norms, said)  # noqa: E731
+    sections = [Section(title=dk.unmarked(s.title), paragraphs=look(s.paragraphs), bullets=look(s.bullets))
+                for s in paper.sections if s.title != MISSING]
+    text = "\n".join(x for s in sections for x in (s.title, *s.paragraphs, *s.bullets))
+    left = dk.missing_parts(machine.kind, text, machine.data)
+    if left:
+        sections.append(Section(title=MISSING, bullets=[f"[fehlt: {x}]" for x in left]))
+    out = paper.model_copy(update={"intro": look(paper.intro), "sections": sections})
+    n = dk.gaps("\n".join([*out.intro, *(x for s in sections for x in (*s.paragraphs, *s.bullets))]))
+    note = (f"Noch {n} offene {'Stelle' if n == 1 else 'Stellen'} in eckigen Klammern. Erst ohne sie kommt das Papier in die Mappe. "
+            "Stimmt ein Wert, schreiben Sie ihn selbst hin, z. B. «230 V stimmt».")
+    return out.model_copy(update={"reply": f"{paper.reply} {note}".strip()}) if n else out
+
+
+#: Der Abschnitt, den der Code anhängt, wenn ein Teil fehlt.
+MISSING = "Fehlt noch"
 
 
 #: ►► **Die Vorgabe für einen Arbeitsvertrag** (Tor 1, ``tests/payroll_cases/d1_vertrag.md``) – die

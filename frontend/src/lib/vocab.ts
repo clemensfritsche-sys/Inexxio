@@ -9,8 +9,15 @@
 export const COMPETENCES = ["Büro", "Lager", "Bauen", "Schweissen", "Elektrik", "Konstruieren", "Kranprüfung"] as const;
 export type Competence = (typeof COMPETENCES)[number];
 
-/** Warum eine Vorlage die Konformitätserklärung (noch) nicht verlangen kann; `null` = frei (`domain/template`). */
-export const CONFORMITY_OFF: string | null = "Die Konformitätserklärung ist im ERP noch nicht freigegeben. Bitte ausserhalb erstellen, unterschreiben und am Stück ablegen.";
+/** Die Mappe zur Konformität (`domain/conformity`): was es ist, die Fragen zum Umbau, weitere Vorschriften. */
+export const CONFORMITY_WORDS = {
+  "kind": {"built": "Selbst gebaut", "change": "Umgebaut", "foreign": "Fertige Maschine eines anderen montiert", "service": "Repariert, gleiches Teil oder Service", "partly": "Baugruppe zum Einbau", "no": "Keine Maschine"},
+  "change": {"unforeseen": "Der Hersteller hat diesen Umbau nicht vorgesehen", "risk": "Es entsteht eine neue Gefahr oder ein höheres Risiko", "measure": "Darum braucht es eine Schutzeinrichtung mit Eingriff in die Sicherheitssteuerung oder eine Massnahme für Festigkeit oder Standsicherheit"},
+  "acts": {"emc": "Elektromagnetische Verträglichkeit", "radio": "Funkanlage", "rohs": "Gefährliche Stoffe in Elektrogeräten"},
+} as const;
+
+/** Was wir nicht allein erklären (`domain/conformity.EXCLUDED`). */
+export const CONFORMITY_EXCLUDED = "eine Hebebühne für Fahrzeuge, eine Maschine, die Personen hebt, eine Presse mit Handbeschickung, eine Säge für Holz, ein Müllsammelwagen, eine abnehmbare Gelenkwelle, ein Überrollschutz oder ein Bauteil für die Sicherheitssteuerung";
 
 /** Die Wahlen im Inhalt einer Vorlage: Teil → Wert → Wort (`domain/template.WORDS`). */
 export const TEMPLATE_WORDS = {

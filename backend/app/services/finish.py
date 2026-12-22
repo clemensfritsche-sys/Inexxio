@@ -588,7 +588,7 @@ def view(db: Session, actor: UserProfile, order: Order) -> Any:
             trace=steps._trace(db, p), finish=u.done.id if u.done else None, target=u.done.target if u.done else None,
             day=u.done.day if u.done else None, by=who.get(u.done.by) if u.done else None,
             undo_problem=undo_problem(db, order, row) if row else None, conformity=ke.state, conformity_doc=ke.number,
-            conformity_needed=fp.needs_conformity(got, p),
+            conformity_needed=fp.conformity_wanted(db, got, p),
             conformity_problem=fp.conformity_problem(db, order, got, p) if ke.state not in ("waiting", "signed")
             else None))
     paper = lambda r: FinishPaperOut(number=r.doc.object_id, n=r.n, pieces=[nr.get(i, i) for i in r.pieces])  # noqa: E731

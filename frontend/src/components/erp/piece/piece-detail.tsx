@@ -24,6 +24,7 @@ import { ActionButton, ACT_H, Steady } from '@/components/erp/ui/action';
 import { Field } from '@/components/form/field';
 import { Deadlines } from '@/components/erp/deadlines';
 import { PieceAssetCard } from './piece-asset';
+import { PieceConformityCard } from './piece-conformity';
 import { findHolder, pieceStatus } from './piece-ui';
 import { byUse } from '@/lib/step-work';
 import type { Piece } from '@/types';
@@ -74,6 +75,7 @@ function PiecePage({ piece, isAdmin, me, onBack }: { piece: Piece; isAdmin: bool
           <Card title="Ort" jump info="Wo das Stück liegt – der direkte Halter, bis zur Person oder Firma. Ein Lagerplatz ist selbst ein Stück.">
             <Place piece={piece} onChanged={put} />
           </Card>
+          <PieceConformityCard piece={piece.object_id} name={piece.name} />
           <Deadlines objectId={piece.object_id} piece start={startOf(piece, me)} />
           {(piece.inside.length > 0 || piece.contains.length > 0 || piece.lot_inside.length > 0
             || piece.removed.length > 0 || piece.removed_from.length > 0) && (

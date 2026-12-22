@@ -56,10 +56,10 @@ class FinishUnitOut(BaseModel):
     day: Optional[date] = Field(None, description="Der Tag des Schlusses – beim Kunden das Lieferdatum.")
     by: Optional[str] = Field(None, description="Wer abschloss.")
     undo_problem: Optional[str] = Field(None, description="Warum der Schluss nicht mehr zurückgenommen wird.")
-    conformity: Literal["none", "waiting", "signed", "declined"] = Field(
+    conformity: Literal["none", "waiting", "signed", "declined", "outdated"] = Field(
         description="Die Konformitätserklärung am Stück.")
     conformity_doc: Optional[int] = Field(None, description="Die jüngste Konformitätserklärung.")
-    conformity_needed: bool = Field(description="Der Schluss verlangt sie (Vorlage oder Prüfpunkt, R48).")
+    conformity_needed: bool = Field(description="Der Schluss verlangt sie (Vorlage, Prüfpunkt R48 oder die Mappe).")
     conformity_problem: Optional[str] = Field(None, description="Warum sie (noch) nicht erstellt wird.")
 
 
@@ -108,6 +108,8 @@ class SignerIn(BaseModel):
     """Wer Konformitätserklärungen unterschreibt."""
     person: Optional[int] = Field(None, ge=100_000_001, le=999_999_999, description=(
         f"{_NR} einer Person des Personals – leer = der Admin."))
+    function: Optional[str] = Field(None, max_length=80, description=(
+        "Ihre Funktion, wie sie auf der Erklärung steht (Pflichtangabe), z. B. «Geschäftsführung»."))
 
 
 class CompanyFinishOut(BaseModel):
@@ -115,6 +117,7 @@ class CompanyFinishOut(BaseModel):
     rules: list[ProofRuleIn]
     signer: Optional[int] = Field(None, description="Wer die KE unterschreibt – leer = der Admin.")
     signer_name: Optional[str] = None
+    signer_function: Optional[str] = Field(None, description="Ihre Funktion auf der Erklärung – ohne sie entsteht keine.")
 
 
 class ValidUntilIn(BaseModel):

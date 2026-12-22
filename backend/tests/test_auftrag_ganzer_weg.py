@@ -18,7 +18,7 @@ from app.domain import steps as ds
 from app.domain import template as tpl
 from app.routers.documents import detail, summaries
 from app.services import (articles, checking, finish, finish_papers, pieces, planning, proofs, signing, steps, supply)
-from tests.factories import party
+from tests.factories import fill_conformity, party
 from tests.test_e11_pruefen import MEASURE, PART, YES, _order, _state, flow, ok
 from tests.test_e11_pruefen import _today, db, painter, staff, welder  # noqa: F401 – Fixtures
 from tests.test_e13_schluss import PNG
@@ -282,12 +282,6 @@ def test_the_protocol_names_unit_soll_tool_and_the_kind_of_deviation(db, staff, 
     assert f"Abweichung: {ds.DEVIATIONS['early']} | Schritt 2" in text, "(c)"
 
 
-@pytest.fixture(autouse=True)
-def conformity_open(monkeypatch):
-    """Die Konformitätserklärung ist gesperrt (``tpl.CONFORMITY_OFF``) – hier geprüft, wie sie offen arbeitet."""
-    monkeypatch.setattr(tpl, "CONFORMITY_OFF", None)
-
-
 def _papers(db, staff):
     console = articles.create(db, staff, "Konsole")
     articles.release(db, staff, console, {**PART, "conformity": ["EN 1090-2"]}, "Erste", None, art.Change())
@@ -296,7 +290,8 @@ def _papers(db, staff):
         "billing": "none", "start": {"pieces": "existing"},
         "finish": {"good": "customer", "papers": ["protocol", "conformity"]},
         "steps": [{"what": "Montieren", "who": ["Bauen"], "where": "here", "sometimes": False}]}))
-    finish_papers.set_signer(db, staff, order.company_object_id, staff.object_id)
+    finish_papers.set_signer(db, staff, order.company_object_id, staff.object_id, "Geschäftsführung")
+    fill_conformity(db, staff, p)
     pieces.grip(db, staff, order, p)
     steps.done(db, staff, order, 1, p.object_id, scanned=True)
     return order, p

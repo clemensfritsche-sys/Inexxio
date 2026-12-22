@@ -23,9 +23,10 @@ from .money import (Acceptance, Cancellation, CreditLine, FxRate, MoneyEvent, Mo
                     Voucher, VoucherLine, VoucherLinePiece)
 from .vat import VatEntry, VatRelease
 from .ledger import LedgerClosing, LedgerMove, LedgerPost, YearEntry
+from .conformity import ConformityEntry
 from .bank import BankAccount, BankExplanation, BankLine, BankStatement, Takeover
 
-__all__ = ["LedgerClosing", "LedgerMove", "LedgerPost", "YearEntry", "BankExplanation", "Takeover", "BankAccount", "BankLine", "BankStatement", "VatEntry", "VatRelease", "OrderLoop", "PieceRemoval", "PieceAsset", "AssetBooking", "StepDate",
+__all__ = ["ConformityEntry", "LedgerClosing", "LedgerMove", "LedgerPost", "YearEntry", "BankExplanation", "Takeover", "BankAccount", "BankLine", "BankStatement", "VatEntry", "VatRelease", "OrderLoop", "PieceRemoval", "PieceAsset", "AssetBooking", "StepDate",
     "TimestampMixin", "CompanySettings", "CompanyTerritory", "UserProfile", "Address",
     "Attachment", "Document", "DocumentRef", "DocumentSignature",
     "WebAuthnCredential", "WebAuthnChallenge",

@@ -48,6 +48,14 @@ FROZEN: list[Callable[[Session, Document], Optional[str]]] = []
 STAMPS: list[Callable[[Session, Document], Optional[str]]] = []
 
 
+#: ►► **Papiere, die niemand mehr unterschreibt**, weil sie nicht mehr gelten – je Bereich eine Satz-Funktion. ◄◄
+SPENT: list[Callable[[Session, Document], Optional[str]]] = []
+
+
+def spent(db: Session, doc: Document) -> bool:
+    return any(fn(db, doc) for fn in SPENT)
+
+
 def stamp_of(db: Session, doc: Document) -> Optional[str]:
     """Das Etikett eines Moduls an ``doc`` – oder ``None``."""
     return next((said for fn in STAMPS if (said := fn(db, doc))), None)

@@ -191,3 +191,15 @@ def send(db, doc, people, staff):
                                                subject=doc.name or doc.art, body="Gerne.",
                                                documents=[doc.object_id]), staff)
             for p in people]
+
+
+def fill_conformity(db, staff, piece, **data):
+    """**Eine vollständige Mappe zur Konformität** (``services/conformity``) – selbst gebaut, hebt nichts, je Punkt ein Dokument."""
+    from app.services import conformity
+    conformity.set_case(db, staff, piece, {"kind": "built", "excluded": False})
+    conformity.set_data(db, staff, piece, {"product": "Konsole", "description": "Trägt einen Schwenkarm an der Wand.", "year": 2027,
+                                           "lifts": False, "fixed": False, "norms": ["EN ISO 12100:2010"], **data})
+    for row in conformity.folder(db, piece).rows:
+        conformity.set_point(db, staff, piece, row.point.key, {
+            "documents": [document(db, mime="application/pdf", name=row.point.word).object_id], "note": "geprüft",
+            "static_kg": "1000000", "dynamic_kg": "1000000", "capacity_kg": data.get("capacity_kg"), "ce": True})

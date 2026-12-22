@@ -51,6 +51,8 @@ class CompanySettings(Base):
     proof_skills: Mapped[Optional[list]] = mapped_column(JSONB)
     #: E13 (R43): **wer die Konformitätserklärung unterschreibt** – eine Person, gesetzt nur vom Admin; leer: der Admin.
     conformity_signer_object_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+    #: Ihre Funktion auf der Erklärung (Pflichtangabe), z. B. «Geschäftsführung» (Migration 257).
+    conformity_signer_function: Mapped[Optional[str]] = mapped_column(String(80))
     # Der Name, zugleich das Halter-Label; ohne Vorgabewert.
     company_name: Mapped[str] = mapped_column(String(255))
     legal_form: Mapped[str] = mapped_column(String(50), default="AG")

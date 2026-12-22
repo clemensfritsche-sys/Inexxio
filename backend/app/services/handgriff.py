@@ -129,6 +129,9 @@ def _routes(reading: bool) -> tuple[Operation, ...]:
                                                "routers.passkey", "routers.onshape")) \
                 or c.path.endswith("/onshape"):
             continue
+        # Was eine Maschine ist, ob ihre Unterlagen stimmen und die Erklärung selbst: das sagt ein Mensch.
+        if not reading and "/conformity" in c.path:
+            continue
         calls = _calls(route.dependant)
         # Lesen darf die KI, was jedes Personal darf – nur Admin ist für sie nicht lesbar. Eine
         # lesende Route für JEDE angemeldete Person (der Auftrag: ein Partner sieht sein Modul)

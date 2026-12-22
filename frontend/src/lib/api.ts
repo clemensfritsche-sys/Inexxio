@@ -183,7 +183,7 @@ class ApiClient {
 
   // 502/503 und abgewiesene Verbindungen erreichen die App nie → auch schreibende Anfragen
   // werden wiederholt; 500/504 nur lesende (idempotente).
-  private async request<T>(path: string, options: RequestInit = {}, as: 'json' | 'blob' = 'json'): Promise<T> {
+  private async request<T>(path: string, options: RequestInit = {}, as: 'json' | 'blob' = 'json', base = API_BASE): Promise<T> {
     // Eine Datei geht als `FormData` – den Typ samt Grenze setzt dann der Browser selbst.
     const headers: Record<string, string> = {
       ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
@@ -195,18 +195,19 @@ class ApiClient {
     const method = (options.method ?? 'GET').toUpperCase();
     const idempotent = method === 'GET' || method === 'HEAD';
     const MAX_ATTEMPTS = 3;
+    const again = base === API_BASE;      // direkt am Dienst arbeitet die KI minutenlang: nie still ein zweites Mal
     let lastError: Error = offline();
     let refreshed = false;   // Token-Erneuerung: höchstens EINMAL je Anfrage
 
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       let response: Response;
       try {
-        response = await fetch(`${API_BASE}${path}`,
+        response = await fetch(`${base}${path}`,
           { ...options, headers, ...(outlives(method, options.body) && { keepalive: true }) });
       } catch (e) {
         if (aborted(options)) throw e;
         lastError = offline();
-        if (attempt < MAX_ATTEMPTS) { await this.backoff(attempt); continue; }
+        if (again && attempt < MAX_ATTEMPTS) { await this.backoff(attempt); continue; }
         throw lastError;
       }
 
@@ -228,7 +229,7 @@ class ApiClient {
 
       const retriable = response.status === 502 || response.status === 503
         || (idempotent && response.status >= 500);
-      if (retriable && attempt < MAX_ATTEMPTS && !aborted(options)) {
+      if (again && retriable && attempt < MAX_ATTEMPTS && !aborted(options)) {
         lastError = new Error(`Server nicht erreichbar (HTTP ${response.status})`);
         await this.backoff(attempt);
         continue;
@@ -534,8 +535,15 @@ class ApiClient {
   composeDocument(turns: In<'post', '/api/v1/erp/documents/compose'>['turns'],
                   current: In<'post', '/api/v1/erp/documents/compose'>['current'],
                   signers?: number[], contract?: number,
-                  reference?: In<'post', '/api/v1/erp/documents/compose'>['reference']) {
-    return this.call('post', '/api/v1/erp/documents/compose', { body: { turns, current, signers, contract, reference } });
+                  reference?: In<'post', '/api/v1/erp/documents/compose'>['reference'],
+                  machine?: In<'post', '/api/v1/erp/documents/compose'>['machine']) {
+    const body: In<'post', '/api/v1/erp/documents/compose'> = { turns, current, signers, contract, reference, machine };
+    // Risikobeurteilung und Anleitung dauern ein, zwei Minuten: direkt am Dienst, nicht durch das Hosting (60 s).
+    if (machine && turns?.length) {
+      return this.talkDoor().then((base) => this.request<Res<'post', '/api/v1/erp/documents/compose'>>(
+        '/api/v1/erp/documents/compose', { method: 'POST', body: JSON.stringify(body) }, 'json', base));
+    }
+    return this.call('post', '/api/v1/erp/documents/compose', { body });
   }
 
   /** «Aus Vorlage»: AGB oder Datenschutz einer eigenen Gesellschaft (nur Admin). */
@@ -1416,6 +1424,32 @@ class ApiClient {
   }
 
   /** Die Anlage an einem Stück: Einträge, Buchwert, Abgang – nur der Admin. */
+  pieceConformity(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/pieces/{object_id}/conformity', { path: { object_id: objectId } }, req);
+  }
+
+  setConformityCase(objectId: number, body: In<'put', '/api/v1/erp/pieces/{object_id}/conformity/case'>) {
+    return this.call('put', '/api/v1/erp/pieces/{object_id}/conformity/case', { path: { object_id: objectId }, body });
+  }
+
+  setConformityData(objectId: number, body: In<'put', '/api/v1/erp/pieces/{object_id}/conformity/data'>) {
+    return this.call('put', '/api/v1/erp/pieces/{object_id}/conformity/data', { path: { object_id: objectId }, body });
+  }
+
+  setConformityPoint(objectId: number, point: string, body: In<'put', '/api/v1/erp/pieces/{object_id}/conformity/points/{point}'>) {
+    return this.call('put', '/api/v1/erp/pieces/{object_id}/conformity/points/{point}', { path: { object_id: objectId, point }, body });
+  }
+
+  /** Eine übernommene Antwort für dieses Stück bestätigen. */
+  confirmConformity(objectId: number, point: string) {
+    return this.call('post', '/api/v1/erp/pieces/{object_id}/conformity/confirm/{point}', { path: { object_id: objectId, point } });
+  }
+
+  /** Antworten von einem anderen Stück übernehmen. */
+  takeOverConformity(objectId: number, source: number) {
+    return this.call('post', '/api/v1/erp/pieces/{object_id}/conformity/take-over', { path: { object_id: objectId }, body: { source } });
+  }
+
   pieceAsset(objectId: number, req?: Req) {
     return this.call('get', '/api/v1/erp/pieces/{object_id}/asset', { path: { object_id: objectId } }, req);
   }
@@ -1488,8 +1522,8 @@ class ApiClient {
     return this.call('put', '/api/v1/erp/companies/{object_id}/finish/proofs', { path: { object_id: objectId }, body: { rules } });
   }
 
-  setConformitySigner(objectId: number, person: number | null) {
-    return this.call('put', '/api/v1/erp/companies/{object_id}/finish/signer', { path: { object_id: objectId }, body: { person } });
+  setConformitySigner(objectId: number, person: number | null, role: string | null) {
+    return this.call('put', '/api/v1/erp/companies/{object_id}/finish/signer', { path: { object_id: objectId }, body: { person, function: role } });
   }
 
   /** Die Garantiefälle einer eigenen Gesellschaft in einem Jahr (Positionen mit gedecktem Stück). */

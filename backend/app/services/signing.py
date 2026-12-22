@@ -90,10 +90,11 @@ def signed_html(html: str, sigs: list[DocumentSignature], number: Optional[int] 
     return html
 
 
-def _closed(doc: Document, sigs: list[DocumentSignature], at: Optional[int]) -> bool:
+def _closed(db: Session, doc: Document, sigs: list[DocumentSignature], at: Optional[int]) -> bool:
     """►► **Hier unterschreibt niemand mehr** – gelöscht, abgelehnt (das Ende für alle) oder an
-    einem anderen Dokument (abgelöst). Die EINE Regel für ERP und Link. ◄◄"""
-    return doc.deleted_at is not None or at is not None or any(s.declined_at for s in sigs)
+    einem anderen Dokument (abgelöst) oder nicht mehr gültig (``documents.SPENT``). Die EINE Regel für ERP und Link. ◄◄"""
+    return (doc.deleted_at is not None or at is not None or any(s.declined_at for s in sigs)
+            or documents.spent(db, doc))
 
 
 def view(db: Session, doc: Document, person: Optional[int]) -> dict[str, Any]:
@@ -105,7 +106,7 @@ def view(db: Session, doc: Document, person: Optional[int]) -> dict[str, Any]:
     html = signed_html(raw.decode("utf-8", "replace"), sigs, doc.object_id) if raw and doc.mime == "text/html" else None
     mine = next((s for s in sigs if person is not None and s.person_object_id == person), None)
     can = (["sign", "decline"] if mine and not mine.signed_at and not mine.declined_at
-           and not _closed(doc, sigs, at) else [])
+           and not _closed(db, doc, sigs, at) else [])
     return {"object_id": doc.object_id, "art": doc.art, "name": doc.name,
             "status": documents.status_of(doc, sigs, at, []), "mime": doc.mime, "html": html,
             "url": None if html else documents.file_url(db, doc), "filename": doc.filename,
@@ -122,7 +123,7 @@ def signers(db: Session, doc: Document, sigs: list[DocumentSignature], blocks: l
     ``sign`` (ich selbst, noch offen oder angefragt), ``ask`` (jemand anders, noch offen, mit
     E-Mail – eine Mail an sie); angefragt heisst warten, nachgefasst wird wie mit jeder Mail."""
     by = {s.person_object_id: s for s in sigs}
-    closed = _closed(doc, sigs, at)
+    closed = _closed(db, doc, sigs, at)
     out: list[dict[str, Any]] = []
     for oid in dict.fromkeys([*blocks, *by]):
         s = by.get(oid)

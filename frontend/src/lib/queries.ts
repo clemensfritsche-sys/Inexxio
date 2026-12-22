@@ -59,6 +59,7 @@ export const qk = {
   nextCheck: (piece: number) => key('piece', piece, 'next-check'),
   inside: (piece: number) => key('piece', piece, 'inside'),
   asset: (piece: number) => key('piece', piece, 'asset'),
+  conformity: (piece: number) => key('piece', piece, 'conformity'),
   /** Die Stunden des Jahres und das Verzeichnis der Anlagen einer Gesellschaft (E14, nur Admin). */
   companyResult: (company: number, year: number) => key('company', company, 'result', year),
   companyAssets: (company: number, day: string | null) => key('company', company, 'assets', day),

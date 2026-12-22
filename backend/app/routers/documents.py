@@ -24,7 +24,7 @@ from ..schemas.finish import ValidUntilIn
 from ..services import log
 from ..services import (access, ai, communication, composing, a4, documents as docs, fields, legal,
                         people, reading, record_labels, signing, sites)
-from ..services import pages, requirements as reqs, unsent
+from ..services import conformity, pages, pieces, requirements as reqs, unsent
 from ..services import viewers as lock
 from ..domain.errors import Conflict, Invalid
 from ..domain import policy
@@ -317,14 +317,16 @@ def compose(data: ComposeIn, db: Session = DB,
         paper = data.current
         composing.assert_title(paper, field="current.title")
     else:
-        if data.contract is not None and data.reference is not None:
-            raise Invalid("Entweder ein Arbeitsvertrag oder ein Arbeitszeugnis – nicht beides.",
+        if sum(x is not None for x in (data.contract, data.reference, data.machine)) > 1:
+            raise Invalid("Nur eine Vorgabe: Arbeitsvertrag, Arbeitszeugnis oder ein Papier für eine Maschine.",
                           field="reference")
+        machine = (conformity.draft(db, user, pieces.get(db, data.machine.piece), data.machine.kind)
+                   if data.machine is not None else None)
         facts = (composing.employment_facts(db, user, data.contract) if data.contract is not None
                  else composing.reference_facts(db, user, data.reference.person, data.reference.sort)
                  if data.reference is not None else None)
         paper = composing.compose(db, actor=user, turns=[composing.Turn(**t.model_dump()) for t in data.turns],
-                                  current=data.current, chosen=chosen, facts=facts)
+                                  current=data.current, chosen=chosen, facts=facts, machine=machine)
     db.flush()
     if paper is None:
         return ComposeOut(ai=ai.available(db), reply=ai.problem() or (
@@ -355,6 +357,8 @@ def set_viewers(object_id: int, data: ViewersIn, db: Session = DB,
     """**Das Schloss ändern** – wer das Dokument sehen darf (``null`` = offen); nur wer es
     freigegeben hat, und der Admin (``services/viewers``)."""
     doc = docs.readable(db, object_id, user)
+    if data.viewers is not None and (why := conformity.lock_problem(db, doc)) is not None:
+        raise Invalid(why, field="viewers")
     lock.change(db, doc, data.viewers, user)
     db.flush()
     return detail(db, doc, user)
