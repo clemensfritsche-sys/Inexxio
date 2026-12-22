@@ -218,3 +218,5 @@ export type WeekItem = components['schemas']['WeekItem'];
 export type Deadline = components['schemas']['DeadlineOut'];
 export type Inside = components['schemas']['InsideOut'];
 export type PieceAsset = components['schemas']['AssetOut'];
+/** Die Mappe zur Konformität an einem Stück. */
+export type PieceConformity = components['schemas']['ConformityOut'];

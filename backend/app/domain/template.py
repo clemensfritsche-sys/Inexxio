@@ -295,21 +295,6 @@ DESCRIPTION = (
     '"who": ["Schweissen"], "where": "here", "sometimes": false, "documents": [], "checks": [{"ask": "Naht i. O.?", '
     '"form": "yesno", "expect": true, "by": "other", "photo_ok": false, "if_bad": "rework", "rework_max": 2}], "uses": [{"article": 100000123, "quantity": "0.4"}]}]}.')
 
-#: ►► **Die Konformitätserklärung ist gesperrt**, bis eine Fachstelle Text und Rechtsgrundlagen geprüft hat (Expertenrunde
-#: 22.12.2026). Eine Stelle, die sie öffnet: hier ``None``. Verlangt wird sie an der Vorlage, darum wird sie dort abgewiesen –
-#: am Schluss gesperrt, ginge ein Stück nie mehr hinaus. ◄◄
-CONFORMITY_OFF: Optional[str] = ("Die Konformitätserklärung ist im ERP noch nicht freigegeben. Bitte ausserhalb erstellen, "
-                                 "unterschreiben und am Stück ablegen.")
-
-
-def conformity_field(content: dict[str, Any]) -> Optional[str]:
-    """Wo diese Vorlage die Konformitätserklärung verlangt: am Schluss oder an einem Prüfpunkt – das Feld, sonst ``None``."""
-    if "conformity" in finish_papers(content):
-        return "content.finish.papers"
-    return next((f"content.steps.{i}.checks.{k}.paper_if" for i, s in enumerate(content.get("steps") or [])
-                 for k, c in enumerate(s.get("checks") or []) if c.get("paper_if") is not None), None)
-
-
 #: Der Satz, wenn der Grund fehlt (T1).
 NO_REASON = "Eine Freigabe braucht einen Grund."
 
@@ -326,9 +311,6 @@ def release_problem(content: dict[str, Any], reason: Any) -> Optional[str]:
     missing = gap_fields(content)
     if missing:
         return gates.Problem(missing[0][1], field=missing[0][0])
-    asked = conformity_field(content) if CONFORMITY_OFF else None
-    if asked:
-        return gates.Problem(CONFORMITY_OFF, field=asked)
     if not str(reason or "").strip():
         return gates.Problem(NO_REASON, field="reason")
     return None

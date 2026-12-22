@@ -11938,6 +11938,352 @@
         "x-private": true
       }
     },
+    "/api/v1/erp/pieces/{object_id}/conformity": {
+      "get": {
+        "tags": [
+          "conformity"
+        ],
+        "summary": "Read Conformity",
+        "description": "Die Mappe zur Konformität eines Stücks: Einordnung, Angaben, je Punkt die Dokumente und was fehlt.",
+        "operationId": "read_conformity_api_v1_erp_pieces__object_id__conformity_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConformityOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/pieces/{object_id}/conformity/case": {
+      "put": {
+        "tags": [
+          "conformity"
+        ],
+        "summary": "Set Case",
+        "description": "Einordnen, was das Stück ist.",
+        "operationId": "set_case_api_v1_erp_pieces__object_id__conformity_case_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaseIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConformityOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/pieces/{object_id}/conformity/data": {
+      "put": {
+        "tags": [
+          "conformity"
+        ],
+        "summary": "Set Data",
+        "description": "Die Angaben der Maschine.",
+        "operationId": "set_data_api_v1_erp_pieces__object_id__conformity_data_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DataIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConformityOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/pieces/{object_id}/conformity/points/{point}": {
+      "put": {
+        "tags": [
+          "conformity"
+        ],
+        "summary": "Set Point",
+        "description": "Einen Punkt der Mappe beantworten.",
+        "operationId": "set_point_api_v1_erp_pieces__object_id__conformity_points__point__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "point",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Point"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PointIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConformityOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/pieces/{object_id}/conformity/confirm/{point}": {
+      "post": {
+        "tags": [
+          "conformity"
+        ],
+        "summary": "Confirm",
+        "description": "Eine übernommene Antwort für dieses Stück bestätigen.",
+        "operationId": "confirm_api_v1_erp_pieces__object_id__conformity_confirm__point__post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "point",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Point"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConformityOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/pieces/{object_id}/conformity/take-over": {
+      "post": {
+        "tags": [
+          "conformity"
+        ],
+        "summary": "Take Over",
+        "description": "Antworten von einem anderen Stück übernehmen – jede ist danach zu bestätigen.",
+        "operationId": "take_over_api_v1_erp_pieces__object_id__conformity_take_over_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TakeOverIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConformityOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/companies/{object_id}/vat": {
       "get": {
         "tags": [
@@ -21792,6 +22138,83 @@
         "title": "CardRefundIn",
         "description": "**Mit Karte erstatten** (E5 Runde 2, E2) – über den Zahlungsdienst; gebucht wird erst, wenn er es meldet."
       },
+      "CaseIn": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "maxLength": 10,
+            "title": "Kind",
+            "description": "Was es ist: built = Selbst gebaut, change = Umgebaut, foreign = Fertige Maschine eines anderen montiert, service = Repariert, gleiches Teil oder Service, partly = Baugruppe zum Einbau."
+          },
+          "excluded": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excluded",
+            "description": "Ist es eine Hebebühne für Fahrzeuge, eine Maschine, die Personen hebt, eine Presse mit Handbeschickung oder eine selbstlernende Sicherheitsfunktion? Leer = weiss nicht (hält an)."
+          },
+          "unforeseen": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unforeseen",
+            "description": "Nur beim Umbau: Der Hersteller hat diesen Umbau nicht vorgesehen. Leer = weiss nicht."
+          },
+          "risk": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk",
+            "description": "Nur beim Umbau: Es entsteht eine neue Gefahr oder ein höheres Risiko. Leer = weiss nicht."
+          },
+          "measure": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Measure",
+            "description": "Nur beim Umbau: Darum braucht es eine Schutzeinrichtung mit Eingriff in die Sicherheitssteuerung oder eine Massnahme für Festigkeit oder Standsicherheit. Leer = weiss nicht."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Warum es so eingeordnet ist, ein Satz – Pflicht ausser bei «Selbst gebaut»; bei einem wesentlichen Umbau steht er auf der Erklärung."
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "title": "CaseIn",
+        "description": "Die Einordnung – sie trifft ein Mensch."
+      },
       "CertificateIn": {
         "properties": {
           "checksum": {
@@ -22419,6 +22842,18 @@
               }
             ],
             "title": "Signer Name"
+          },
+          "signer_function": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signer Function",
+            "description": "Ihre Funktion auf der Erklärung – ohne sie entsteht keine."
           }
         },
         "type": "object",
@@ -23128,6 +23563,17 @@
               }
             ],
             "description": "Nur der Admin, für ein Arbeitszeugnis (OR 330a): Person und Sorte – ihre Fakten (ohne Lohn, Absenzen und Grund des Austritts) und die Regeln eines Zeugnisses gehen als Vorgabe ins Verfassen; Aufgaben und Beurteilung kommen aus dem Gespräch."
+          },
+          "machine": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MachineIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Für Risikobeurteilung oder Betriebsanleitung einer Maschine: das Stück und welches Papier – Angaben, Normen und Dokumente seiner Mappe gehen als Vorgabe ins Verfassen. Eine Norm ausserhalb der Mappe und ein Wert ohne Quelle werden mit «[prüfen: …]» markiert; so ein Papier kommt nicht in die Mappe."
           }
         },
         "type": "object",
@@ -23204,6 +23650,151 @@
         "type": "object",
         "title": "ConfirmIn",
         "description": "**Bestätigung senden** – eine Mail ohne MWST zu einer Zahlung oder Rückzahlung."
+      },
+      "ConformityOut": {
+        "properties": {
+          "paper": {
+            "type": "string",
+            "enum": [
+              "own",
+              "maker",
+              "outside",
+              "none",
+              "open"
+            ],
+            "title": "Paper"
+          },
+          "sentence": {
+            "type": "string",
+            "title": "Sentence",
+            "description": "Was die Einordnung ergibt."
+          },
+          "case": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CaseIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "case_entry": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DataIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "data_entry": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/app__schemas__conformity__PointOut"
+            },
+            "type": "array",
+            "title": "Points"
+          },
+          "missing": {
+            "type": "integer",
+            "title": "Missing",
+            "description": "Wie viele Punkte noch fehlen."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "none",
+              "waiting",
+              "signed",
+              "declined",
+              "outdated"
+            ],
+            "title": "State",
+            "description": "Die Erklärung am Stück."
+          },
+          "paper_doc": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paper Doc",
+            "description": "Die jüngste Erklärung."
+          },
+          "locked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locked",
+            "description": "Warum sich die Mappe nicht mehr ändert – leer: offen."
+          },
+          "alone": {
+            "type": "boolean",
+            "title": "Alone",
+            "description": "Nur die Person, die unterschreibt, hat an der Mappe gearbeitet."
+          },
+          "order": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order",
+            "description": "Der laufende Auftrag des Stücks: dort entsteht die Erklärung."
+          },
+          "norms": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Norms",
+            "description": "Vorschlag aus dem Artikel, solange die Angaben fehlen."
+          }
+        },
+        "type": "object",
+        "required": [
+          "paper",
+          "sentence",
+          "points",
+          "missing",
+          "state",
+          "alone",
+          "norms"
+        ],
+        "title": "ConformityOut",
+        "description": "Die Mappe eines Stücks."
       },
       "ConsentRow": {
         "properties": {
@@ -24034,6 +24625,137 @@
         ],
         "title": "CurrencyIn",
         "description": "**Die Währung des Auftrags** (E5b-1) – vorbelegt aus dem Land der Rechnungsanschrift, änderbar bis zum ersten\nPapier."
+      },
+      "DataIn": {
+        "properties": {
+          "product": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Product",
+            "description": "Die Bezeichnung, wie sie auf der Erklärung steht, z. B. «Säulenschwenkkran»."
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Description",
+            "description": "Was sie tut und wofür sie gedacht ist, ein bis drei Sätze."
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year",
+            "description": "Das Baujahr, z. B. 2027."
+          },
+          "lifts": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lifts",
+            "description": "Hebt sie Lasten? Pflicht."
+          },
+          "capacity_kg": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity Kg",
+            "description": "Die Tragfähigkeit in kg, z. B. «1000» oder «0.5»; Pflicht, wenn sie Lasten hebt."
+          },
+          "moment_nm": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Moment Nm",
+            "description": "Das Kippmoment in Nm (Last mal Ausladung, 1 kg = 9.81 N); Pflicht unter 1000 kg, ausser von Hand betrieben."
+          },
+          "hand": {
+            "type": "boolean",
+            "title": "Hand",
+            "description": "Nur von Hand betrieben (kein Motor): die statische Prüflast ist dann 1.5 statt 1.25 mal.",
+            "default": false
+          },
+          "mobile": {
+            "type": "boolean",
+            "title": "Mobile",
+            "description": "Fährt sie selbst oder wird sie gezogen?",
+            "default": false
+          },
+          "site": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site",
+            "description": "Nur wenn sie fest in ein Gebäude eingebaut und erst dort zusammengebaut wird: die Anschrift dieses Ortes."
+          },
+          "eu": {
+            "type": "boolean",
+            "title": "Eu",
+            "description": "Geht sie in die EU oder den EWR? Dann nennt die Erklärung EU-Recht, und das Schild trägt CE.",
+            "default": false
+          },
+          "acts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "title": "Acts",
+            "description": "Weitere Vorschriften: emc = Elektromagnetische Verträglichkeit, radio = Funkanlage, rohs = Gefährliche Stoffe in Elektrogeräten."
+          },
+          "more_acts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "More Acts",
+            "description": "Seltene weitere Vorschriften, je Zeile eine mit Nummer und Datum, z. B. zur Druckgeräterichtlinie."
+          },
+          "norms": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Norms",
+            "description": "Die angewandten Normen, je Zeile eine mit Ausgabe, z. B. «EN 16851:2017+A1:2020». Nur Teile angewandt: dazuschreiben, welche. Leer = keine Norm."
+          }
+        },
+        "type": "object",
+        "required": [
+          "product",
+          "description"
+        ],
+        "title": "DataIn",
+        "description": "Die Angaben der Maschine."
       },
       "DateIn": {
         "properties": {
@@ -25355,6 +26077,49 @@
         ],
         "title": "EntryIn",
         "description": "EIN Eingang für alles, was einen Tag füllt oder ein Konto bewegt.\n\n* ``in``/``out`` – ein Stempel am ``day`` um ``time`` (nachgetragen); mit ``replaces_id``\n  die Korrektur eines Stempels.\n* ``pause`` – eine Pause am ``day`` von ``time`` bis ``until_time``, in EINEM Aufruf: wird das\n  Paar «Gehen» @ von und «Kommen» @ bis, ganz oder gar nicht. Sie liegt zwischen einem «Kommen»\n  und seinem «Gehen» (z. B. Mittag 12:00–12:45 in einem Tag 7:30–17:00).\n* ``absence`` – ``art`` von ``day`` bis ``until``; ``minutes`` je Tag, leer = ganzer Tag.\n  Mit ``replaces_id`` (und nur ``until``): **«Ende ändern»** – dieselbe Absenz mit neuem Ende.\n* ``booking`` – nur Admin: ``art`` (Übertrag · Auszahlung · Korrektur), ``minutes``\n  (Stundenkonto ±), ``vacation_minutes``, ``note``. Eine Auszahlung kommt in den Lohn des\n  Folgemonats: ``minutes`` negativ, keine Ferien, höchstens das Stundenkonto am Vortag.\n* ``void`` – nimmt den Eintrag ``replaces_id`` zurück (festgehalten, nicht gelöscht)."
+      },
+      "EntryOut": {
+        "properties": {
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "confirmed": {
+            "type": "boolean",
+            "title": "Confirmed",
+            "description": "Falsch: von einem anderen Stück übernommen, noch nicht bestätigt."
+          },
+          "from_piece": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Piece"
+          }
+        },
+        "type": "object",
+        "required": [
+          "at",
+          "confirmed"
+        ],
+        "title": "EntryOut",
+        "description": "Wer eine Antwort gab, und ob sie für dieses Stück gilt."
       },
       "EntryPreview": {
         "properties": {
@@ -27239,7 +28004,8 @@
               "none",
               "waiting",
               "signed",
-              "declined"
+              "declined",
+              "outdated"
             ],
             "title": "Conformity",
             "description": "Die Konformitätserklärung am Stück."
@@ -27259,7 +28025,7 @@
           "conformity_needed": {
             "type": "boolean",
             "title": "Conformity Needed",
-            "description": "Der Schluss verlangt sie (Vorlage oder Prüfpunkt, R48)."
+            "description": "Der Schluss verlangt sie (Vorlage, Prüfpunkt R48 oder die Mappe)."
           },
           "conformity_problem": {
             "anyOf": [
@@ -30325,6 +31091,31 @@
         ],
         "title": "LoopSkipIn",
         "description": "**Einen Termin auslassen** – immer den nächsten."
+      },
+      "MachineIn": {
+        "properties": {
+          "piece": {
+            "type": "integer",
+            "title": "Piece",
+            "description": "Objektnummer des Stücks (9-stellig), dessen Mappe die Fakten liefert."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "risk",
+              "manual"
+            ],
+            "title": "Kind",
+            "description": "«risk» Risikobeurteilung, «manual» Betriebsanleitung."
+          }
+        },
+        "type": "object",
+        "required": [
+          "piece",
+          "kind"
+        ],
+        "title": "MachineIn",
+        "description": "Ein Papier für die Mappe zur Konformität: für welches Stück und welches."
       },
       "MailPreview": {
         "properties": {
@@ -33639,7 +34430,7 @@
           },
           "checks": {
             "items": {
-              "$ref": "#/components/schemas/PointOut"
+              "$ref": "#/components/schemas/app__schemas__step__PointOut"
             },
             "type": "array",
             "title": "Checks",
@@ -35700,95 +36491,70 @@
         "title": "PocketOut",
         "description": "Was neben der Bank liegt, in Franken – abgeleitet."
       },
-      "PointOut": {
+      "PointIn": {
         "properties": {
-          "j": {
-            "type": "integer",
-            "title": "J"
+          "documents": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Documents",
+            "description": "Objektnummern der Dokumente dazu."
           },
-          "ask": {
-            "type": "string",
-            "title": "Ask"
-          },
-          "form": {
-            "type": "string",
-            "title": "Form"
-          },
-          "by": {
-            "type": "string",
-            "title": "By"
-          },
-          "soll": {
+          "note": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 1000
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Soll"
+            "title": "Note",
+            "description": "Ein Satz dazu; ohne Dokument sagt er, warum es keines braucht."
           },
-          "unit": {
+          "static_kg": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 20
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Unit"
+            "title": "Static Kg",
+            "description": "Nur Lastprobe: die statische Prüflast in kg, z. B. «1000» oder «0.5»."
           },
-          "photo_ok": {
-            "type": "boolean",
-            "title": "Photo Ok",
-            "default": false
-          },
-          "sample": {
+          "dynamic_kg": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "string",
+                "maxLength": 20
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Sample"
+            "title": "Dynamic Kg",
+            "description": "Nur Lastprobe: die dynamische Prüflast in kg, z. B. «1000» oder «0.5»."
           },
-          "if_bad": {
+          "capacity_kg": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 20
               },
               {
                 "type": "null"
               }
             ],
-            "title": "If Bad"
+            "title": "Capacity Kg",
+            "description": "Nur Typenschild: die Tragfähigkeit auf dem Schild in kg, z. B. «1000» oder «0.5»."
           },
-          "rework_max": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Rework Max"
-          },
-          "dropped": {
-            "type": "boolean",
-            "title": "Dropped",
-            "default": false
-          },
-          "drop_waiting": {
-            "type": "boolean",
-            "title": "Drop Waiting",
-            "default": false
-          },
-          "expect": {
+          "ce": {
             "anyOf": [
               {
                 "type": "boolean"
@@ -35797,40 +36563,13 @@
                 "type": "null"
               }
             ],
-            "title": "Expect"
-          },
-          "low": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Low"
-          },
-          "high": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "High"
+            "title": "Ce",
+            "description": "Nur Typenschild: trägt es das CE-Zeichen?"
           }
         },
         "type": "object",
-        "required": [
-          "j",
-          "ask",
-          "form",
-          "by"
-        ],
-        "title": "PointOut",
-        "description": "Ein Prüfpunkt, wie er am Schritt gilt."
+        "title": "PointIn",
+        "description": "Die Antwort zu einem Punkt."
       },
       "ProofConfirmIn": {
         "properties": {
@@ -38521,6 +39260,19 @@
             ],
             "title": "Person",
             "description": "9-stellige Objektnummer einer Person des Personals – leer = der Admin."
+          },
+          "function": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Function",
+            "description": "Ihre Funktion, wie sie auf der Erklärung steht (Pflichtangabe), z. B. «Geschäftsführung»."
           }
         },
         "type": "object",
@@ -40600,6 +41352,22 @@
         ],
         "title": "SwipeIn",
         "description": "Ein Wisch: die Richtung, die der Knopf zeigte, und ein Schlüssel je Wisch – derselbe\nSchlüssel zweimal (Netz wackelt) schreibt nur einmal."
+      },
+      "TakeOverIn": {
+        "properties": {
+          "source": {
+            "type": "integer",
+            "maximum": 999999999.0,
+            "minimum": 100000001.0,
+            "title": "Source",
+            "description": "Objektnummer des Stücks, von dem übernommen wird."
+          }
+        },
+        "type": "object",
+        "required": [
+          "source"
+        ],
+        "title": "TakeOverIn"
       },
       "TakeoverIn": {
         "properties": {
@@ -44500,6 +45268,130 @@
         "title": "ReasonIn",
         "description": "Zurücknehmen."
       },
+      "app__schemas__conformity__PointOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "word": {
+            "type": "string",
+            "title": "Word"
+          },
+          "hint": {
+            "type": "string",
+            "title": "Hint"
+          },
+          "must": {
+            "type": "boolean",
+            "title": "Must",
+            "description": "Ein Dokument ist Pflicht; sonst genügt ein Satz."
+          },
+          "draft": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "risk",
+                  "manual"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draft",
+            "description": "Dieses Papier kann die KI entwerfen."
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/NamedRef"
+            },
+            "type": "array",
+            "title": "Documents",
+            "default": []
+          },
+          "note": {
+            "type": "string",
+            "title": "Note",
+            "default": ""
+          },
+          "static_kg": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Static Kg"
+          },
+          "dynamic_kg": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dynamic Kg"
+          },
+          "capacity_kg": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity Kg"
+          },
+          "ce": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ce"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "Was fehlt oder nicht zusammenpasst – leer: beantwortet."
+          },
+          "entry": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "word",
+          "hint",
+          "must"
+        ],
+        "title": "PointOut"
+      },
       "app__schemas__documents__TemplateIn": {
         "properties": {
           "company": {
@@ -44968,6 +45860,138 @@
         "type": "object",
         "title": "DoneIn",
         "description": "«‹Schritt› erledigen» an einem Stück (oder am Auftrag ohne Stück)."
+      },
+      "app__schemas__step__PointOut": {
+        "properties": {
+          "j": {
+            "type": "integer",
+            "title": "J"
+          },
+          "ask": {
+            "type": "string",
+            "title": "Ask"
+          },
+          "form": {
+            "type": "string",
+            "title": "Form"
+          },
+          "by": {
+            "type": "string",
+            "title": "By"
+          },
+          "soll": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Soll"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "photo_ok": {
+            "type": "boolean",
+            "title": "Photo Ok",
+            "default": false
+          },
+          "sample": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sample"
+          },
+          "if_bad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "If Bad"
+          },
+          "rework_max": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rework Max"
+          },
+          "dropped": {
+            "type": "boolean",
+            "title": "Dropped",
+            "default": false
+          },
+          "drop_waiting": {
+            "type": "boolean",
+            "title": "Drop Waiting",
+            "default": false
+          },
+          "expect": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expect"
+          },
+          "low": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low"
+          },
+          "high": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High"
+          }
+        },
+        "type": "object",
+        "required": [
+          "j",
+          "ask",
+          "form",
+          "by"
+        ],
+        "title": "PointOut",
+        "description": "Ein Prüfpunkt, wie er am Schritt gilt."
       }
     },
     "securitySchemes": {

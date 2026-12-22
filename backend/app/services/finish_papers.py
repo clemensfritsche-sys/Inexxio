@@ -8,11 +8,13 @@ Dokument im Pflichtfeld – von Hand legt sie niemand ab:
 * **Prüfprotokoll** (``order.protocol``, Teil ``order:protocol-<n>``): je Stück, das durch ist, die Schritte mit wer und
   wann und die Antworten mit Werten und Urteil, Abweichungen und Befunde (ISO 9001 8.7). Verlangt die Vorlage es
   (``finish.papers``), geht kein Stück ohne es zum Kunden (T6).
-* **Konformitätserklärung** (``piece.conformity``, am Stück, Teil ``piece:conformity-<n>``): Hersteller, Artikel
-  «Nr-n», Stück, die Richtlinien und Normen der Fassung (``content.conformity``), ein Block für die bevollmächtigte
-  Person der Gesellschaft (``company_settings.conformity_signer_object_id``, leer = der Admin). Gilt nur unterschrieben,
-  auf genau diesem Papier. Nie für ein Muster (R27), nie für ein Stück, das nicht durch ist (R43). Verlangt wird sie
-  von der Vorlage (``finish.papers``) oder von einem Prüfpunkt Ja/Nein mit ``paper_if`` (R48).
+* **Konformitätserklärung** (``piece.conformity``, am Stück, Teil ``piece:conformity-<n>``): feste Sätze nach der
+  Verordnung (EU) 2023/1230, Anhang V Teil A, gefüllt aus der Mappe des Stücks (``services/conformity``) – nie von der KI
+  geschrieben. Erst, wenn in der Mappe nichts mehr fehlt; ein Block für die Person der Gesellschaft
+  (``company_settings.conformity_signer_object_id``, leer = der Admin) mit ihrer Funktion. Gilt nur unterschrieben, auf
+  genau diesem Papier, und nur für die Mappe, aus der sie entstand (Prüfsumme). Nie für ein Muster (R27), nie für ein
+  Stück, das nicht durch ist (R43). Verlangt wird sie von der Vorlage (``finish.papers``), von einem Prüfpunkt Ja/Nein mit
+  ``paper_if`` (R48) oder von der Mappe selbst, sobald das Stück eingeordnet ist.
 """
 
 from __future__ import annotations
@@ -30,7 +32,7 @@ from ..domain import template as tpl
 from ..domain.errors import Invalid, NotFound
 from ..domain.words import joined
 from ..models import CompanySettings, Document, DocumentRef, Order, Piece, UserProfile
-from . import documents, objects, people, pieces, sites
+from . import conformity, documents, objects, people, pieces, sites
 
 DELIVERY_FIELD, PROTOCOL_FIELD, CONFORMITY_FIELD = "order.delivery", "order.protocol", "piece.conformity"
 DELIVERY_ART, PROTOCOL_ART, CONFORMITY_ART = "Lieferschein", "Prüfprotokoll", "Konformitätserklärung"
@@ -228,6 +230,12 @@ def needs_conformity(got: Any, found: Piece) -> bool:
     return False
 
 
+def conformity_wanted(db: Session, got: Any, found: Piece) -> bool:
+    """Gehört zu diesem Stück eine Erklärung? Die Vorlage oder ein Prüfpunkt verlangt sie, oder das Stück ist so eingeordnet."""
+    mappe = conformity.folder(db, found)
+    return (needs_conformity(got, found) or "case" in mappe.entries) and mappe.paper.kind != "none"
+
+
 def signer_of(db: Session, firm: Optional[CompanySettings]) -> Optional[UserProfile]:
     """Wer die KE unterschreibt – die hinterlegte Person, sonst der Admin (der älteste)."""
     oid = firm.conformity_signer_object_id if firm is not None else None
@@ -236,8 +244,9 @@ def signer_of(db: Session, firm: Optional[CompanySettings]) -> Optional[UserProf
     return db.query(UserProfile).filter(UserProfile.role == policy.ADMIN_ROLE).order_by(UserProfile.id).first()
 
 
-def set_signer(db: Session, actor: UserProfile, company: int, person: Optional[int]) -> CompanySettings:
-    """►► **Wer Konformitätserklärungen unterschreibt** (S4) – nur der Admin; leer heisst: der Admin. ◄◄"""
+def set_signer(db: Session, actor: UserProfile, company: int, person: Optional[int],
+               function: Optional[str] = None) -> CompanySettings:
+    """►► **Wer Konformitätserklärungen unterschreibt** (S4), mit Funktion – nur der Admin; leer heisst: der Admin. ◄◄"""
     policy.require(actor, "company.own")
     firm = sites.require_own(db, company)
     who = None
@@ -246,13 +255,15 @@ def set_signer(db: Session, actor: UserProfile, company: int, person: Optional[i
         if who is None or not policy.is_staff(who):
             raise Invalid(f"«{objects.obj_nr(person)}» ist keine Person des Personals.", field="person")
     firm.conformity_signer_object_id = who.object_id if who else None
+    firm.conformity_signer_function = " ".join((function or "").split()) or None
     db.flush()
     return firm
 
 
 @dataclass(frozen=True)
 class Conformity:
-    """Der Stand der KE eines Stücks: ``none`` · ``waiting`` · ``signed`` · ``declined``."""
+    """Der Stand der KE eines Stücks: ``none`` · ``waiting`` · ``signed`` · ``declined`` · ``outdated`` (die Mappe hat sich
+    danach geändert)."""
 
     state: str
     number: Optional[int] = None
@@ -268,6 +279,8 @@ def conformity_of(db: Session, found: Piece) -> Conformity:
     state, name = _state(doc, documents.signatures_of(db, [doc.id])[doc.id])
     if state == "waiting" and not policy.is_staff(people.by_object_id(db, (doc.facts or {}).get("signer") or 0)):
         return Conformity("none")            # wer unterschreiben sollte, arbeitet nicht mehr hier: neu erstellen
+    if (doc.facts or {}).get("folder") != conformity.folder(db, found).stamp:
+        return Conformity("outdated", doc.object_id, name)
     return Conformity(state, doc.object_id, name)
 
 
@@ -293,15 +306,16 @@ def _protocol_missing(db: Session, order: Order, got: Any, found: Piece) -> bool
 def conformity_problem(db: Session, order: Order, got: Any, found: Piece) -> Optional[str]:
     """►► **Warum für dieses Stück (noch) keine KE erstellt wird** – ``None``: es geht. ◄◄"""
     from . import finish
-    if tpl.CONFORMITY_OFF:
-        return tpl.CONFORMITY_OFF
     word = objects.obj_nr(found.object_id)
-    _, content = _article(db, found)
-    if content.get("maturity") == "sample":
+    if _article(db, found)[1].get("maturity") == "sample":
         return f"Das Stück {word} ist ein Muster – ein Muster bekommt keine Konformitätserklärung (R27)."
-    if not content.get("conformity"):
-        return (f"Die Fassung {objects.version_nr(found.article_object_id, found.version_n)} nennt keine Richtlinie "
-                "und keine Norm (Konformität am Artikel).")
+    mappe = conformity.folder(db, found)
+    if mappe.paper.kind not in ("own", "open"):
+        return mappe.paper.sentence
+    if mappe.missing:
+        rest = len(mappe.missing) - 1
+        return (f"In der Mappe zur Konformität des Stücks {word} fehlt noch etwas. {mappe.missing[0]}"
+                + (f" Dazu {rest} weitere{'r Punkt' if rest == 1 else ' Punkte'}." if rest else ""))
     if found.id not in got.prog.units:
         return f"Das Stück {word} gehört nicht zu diesem Auftrag."
     if finish.is_blocked(got, pieces.seen(db, found)) or found.id not in {p.id for p in _through(db, order, got)}:
@@ -310,14 +324,18 @@ def conformity_problem(db: Session, order: Order, got: Any, found: Piece) -> Opt
         return (f"Zuerst das Prüfprotokoll mit dem Stück {word} – auf ihm beruht die Konformitätserklärung.")
     if conformity_of(db, found).state in ("waiting", "signed"):
         return f"Für das Stück {word} gibt es die Konformitätserklärung schon."
-    if signer_of(db, _firm(db, order)) is None:
+    firm = _firm(db, order)
+    if signer_of(db, firm) is None:
         return "Niemand ist hinterlegt, der die Konformitätserklärung unterschreibt."
+    if firm is None or not firm.conformity_signer_function:
+        return ("Die Funktion der Person fehlt, die unterschreibt. Der Admin trägt sie an der Gesellschaft ein, z. B. "
+                "«Geschäftsführung».")
     return None
 
 
 def make_conformity(db: Session, actor: UserProfile, order: Order, piece_nr: int) -> Document:
     """►► **«Konformitätserklärung erstellen»** – am Stück, mit einem Block für die bevollmächtigte Person. ◄◄"""
-    from . import a4, legal, steps
+    from . import a4, steps
     locks.xact(db, locks.STEP, order.object_id)
     found = db.query(Piece).filter(Piece.object_id == piece_nr).one_or_none()
     if found is None:
@@ -328,21 +346,55 @@ def make_conformity(db: Session, actor: UserProfile, order: Order, piece_nr: int
         raise Invalid(why, field="piece")
     firm = _firm(db, order)
     signer = signer_of(db, firm)
-    maker = sites.legal_name(firm) if firm else ""
-    art, content = _article(db, found)
+    mappe = conformity.folder(db, found)
     n = _count(db, found.object_id, CONFORMITY_FIELD) + 1
-    title = f"Stück {objects.obj_nr(found.object_id)}"
-    w = a4.Writing(word=CONFORMITY_ART, title=title, day=clock.day(clock.today()),
-                   intro=[f"Hersteller: {maker}.", f"Wir erklären in alleiniger Verantwortung, dass das Erzeugnis "
-                          f"{art}, Stück {objects.obj_nr(found.object_id)}, den folgenden Bestimmungen entspricht."],
-                   sections=[legal.Section(title="Richtlinien und Normen",
-                                           blocks=[("li", line) for line in content.get("conformity") or []])])
+    nr = f"{objects.obj_nr(found.object_id)}" + (f"/{n}" if n > 1 else "")
+    data = mappe.value("data") or {}
+    w = a4.Writing(word=f"EU-{CONFORMITY_ART}" if data.get("eu") else CONFORMITY_ART, title=f"Nr. {nr}",
+                   day=clock.day(clock.today()), sections=_declaration(db, found, firm, mappe))
     html = a4.written(w, sender=_sender(firm), signers=[a4.Sign(
-        object_id=signer.object_id, name=signer.display_name or signer.email or "", party="Bevollmächtigt",
-        firm=maker)])
-    return _file(db, actor, html=html, art=CONFORMITY_ART, name=title, at=found.object_id, field=CONFORMITY_FIELD,
-                 n=n, facts={"piece_ids": [found.id], "order": order.object_id, "signer": signer.object_id,
-                             "signer_name": signer.display_name})
+        object_id=signer.object_id, name=signer.display_name or signer.email or "", party="Für den Hersteller",
+        firm=sites.legal_name(firm), function=firm.conformity_signer_function or "")])
+    return _file(db, actor, html=html, art=CONFORMITY_ART, name=f"{data['product']}, Stück {nr}", at=found.object_id,
+                 field=CONFORMITY_FIELD, n=n,
+                 facts={"piece_ids": [found.id], "order": order.object_id, "signer": signer.object_id,
+                        "signer_name": signer.display_name, "folder": mappe.stamp})
+
+
+def _declaration(db: Session, found: Piece, firm: CompanySettings, mappe: "conformity.Folder") -> list[Any]:
+    """►►► **Der Text der Erklärung** ◄◄◄ – Verordnung (EU) 2023/1230, Anhang V Teil A, Nummer für Nummer; die Pflichtsätze
+    wörtlich (in Schweizer Schreibweise). Werte nur aus der Mappe, nie frei geschrieben."""
+    from ..domain import conformity as dk
+    from . import legal
+    data, case = mappe.value("data") or {}, mappe.value("case") or {}
+    seat = legal.values_of(firm)
+    place = " ".join(x for x in (seat.get("plz"), seat.get("ort")) if x)
+    machine = [("li", f"Produkt: {data['product']}"), ("li", f"Typ: {_article(db, found)[0]}"),
+               ("li", f"Seriennummer: {objects.obj_nr(found.object_id)}"), ("li", f"Baujahr: {data['year']}")]
+    if data.get("lifts"):
+        machine.append(("li", f"Tragfähigkeit: {dk.plain(dk.Decimal(data['capacity_kg']))} kg"))
+    if case.get("kind") == "change":
+        machine.append(("li", f"Wesentlich veränderte Maschine: {case['reason']}"))
+    norms = [("li", x) for x in data.get("norms") or []] or [
+        ("p", "Keine. Wie die Anforderungen erfüllt sind, steht in den technischen Unterlagen.")]
+    eu = " Harmonisierungsrechtsvorschriften der Union" if data.get("eu") else " Vorschriften"
+    rows: list[tuple[str, list[tuple[str, str]]]] = [
+        ("Maschine", machine),
+        ("Hersteller", [("p", ", ".join(x for x in (seat.get("firma"), seat.get("strasse"), place) if x))]),
+        ("Ort des Einbaus", [("p", data.get("site") or "Nicht fest in ein Gebäude eingebaut.")]),
+        ("Verantwortung", [("p", "Die alleinige Verantwortung für die Ausstellung dieser Konformitätserklärung trägt der "
+                                 "Hersteller.")]),
+        ("Gegenstand der Erklärung", [("p", f"{data['product']}, Seriennummer {objects.obj_nr(found.object_id)}. "
+                                            f"{data['description']}")]),
+        ("Vorschriften", [("p", f"Der unter Nummer 5 genannte Gegenstand der Erklärung erfüllt die folgenden{eu}:"),
+                          *(("li", x) for x in dk.acts_of(data))]),
+        ("Angewandte Normen und andere technische Spezifikationen", norms),
+        ("Notifizierte Stelle", [("p", "Keine beteiligt.")]),
+        ("Verfahren", [("p", "Die Maschine oder das dazugehörige Produkt unterliegt dem Konformitätsbewertungsverfahren auf der "
+                             "Grundlage einer internen Fertigungskontrolle (Modul A).")]),
+        ("Unterschrift", [("p", f"Unterzeichnet für und im Namen von: {seat.get('firma')}."),
+                          ("p", f"Ort und Datum der Ausstellung: {seat.get('ort')}, {clock.day(clock.today())}.")])]
+    return [legal.Section(title=f"{i}. {title}", blocks=blocks) for i, (title, blocks) in enumerate(rows, start=1)]
 
 
 # ─── Was T6 beim Kunden verlangt ────────────────────────────────────────────────────────────────────
@@ -353,9 +405,12 @@ def papers_problem(db: Session, order: Order, got: Any, found: Piece) -> Optiona
     word = objects.obj_nr(found.object_id)
     if _protocol_missing(db, order, got, found):
         return f"Das Prüfprotokoll mit dem Stück {word} fehlt – «Prüfprotokoll erstellen»."
-    if needs_conformity(got, found):
+    mappe = conformity.folder(db, found)
+    if conformity_wanted(db, got, found):
+        if mappe.paper.kind in ("maker", "outside"):          # das Papier kommt von aussen: es liegt in der Mappe, oder nicht
+            return f"Mappe zur Konformität des Stücks {word}: {mappe.missing[0]}" if mappe.missing else None
         ke = conformity_of(db, found)
-        if ke.state == "none" or ke.state == "declined":
+        if ke.state in ("none", "declined", "outdated"):
             return (conformity_problem(db, order, got, found)
                     or f"Die Konformitätserklärung des Stücks {word} fehlt – «Konformitätserklärung erstellen».")
         if ke.state == "waiting":
@@ -396,6 +451,18 @@ def _refuse(word: str):
                 extra: dict[str, Any]) -> Optional[str]:
         raise Invalid(f"{word} erstellt das ERP am Auftrag («{word} erstellen»).", field="field")
     return handler
+
+
+def _frozen(db: Session, doc: Document) -> Optional[str]:
+    """Eine unterschriebene Konformitätserklärung bleibt zehn Jahre (Verordnung (EU) 2023/1230, Art. 10 Abs. 3)."""
+    if doc.art != CONFORMITY_ART or "folder" not in (doc.facts or {}):
+        return None
+    if _state(doc, documents.signatures_of(db, [doc.id])[doc.id])[0] != "signed":
+        return None
+    return "Eine unterschriebene Konformitätserklärung bleibt, wie sie ist (Aufbewahrung zehn Jahre)."
+
+
+documents.FROZEN.append(_frozen)
 
 
 def _register() -> None:

@@ -1,0 +1,26 @@
+/**
+ * ►►► **Ein angefangenes Papier für die Mappe zur Konformität überlebt das Schliessen** ◄◄◄ – Risikobeurteilung und
+ * Betriebsanleitung brauchen oft mehr als eine Sitzung. Wie jeder Entwurf (`lib/draft`): nur in diesem Browser, eine
+ * Bequemlichkeit, kein Datensatz. Weg ist er, sobald das Papier in der Mappe steht. Gelesen wird er als das, was er ist:
+ * Daten aus dem Speicher des Browsers, der Server prüft jede Runde neu.
+ */
+
+export interface MachineKey { piece: number; kind: 'risk' | 'manual' }
+export interface MachineDraft { turns: { who: 'user' | 'ai'; text: string }[]; current: unknown }
+
+const key = (m: MachineKey) => `inexxio.machine.draft.${m.piece}.${m.kind}`;
+
+export function loadMachineDraft(m: MachineKey): MachineDraft | null {
+  try {
+    const d = JSON.parse(localStorage.getItem(key(m)) || 'null') as Partial<MachineDraft> | null;
+    return d && Array.isArray(d.turns) && d.turns.length && d.current ? { turns: d.turns, current: d.current } : null;
+  } catch { return null; }   // kein Speicher im Browser oder unlesbar: von vorn
+}
+
+/** `null` = das Papier ist in der Mappe, es gibt nichts mehr zu behalten. */
+export function saveMachineDraft(m: MachineKey, draft: MachineDraft | null): void {
+  try {
+    if (draft) localStorage.setItem(key(m), JSON.stringify(draft));
+    else localStorage.removeItem(key(m));
+  } catch { /* kein Speicher im Browser: der Entwurf lebt nur, solange das Blatt offen ist */ }
+}

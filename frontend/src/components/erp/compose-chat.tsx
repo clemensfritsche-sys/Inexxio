@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Loader2, Send } from 'lucide-react';
 import { api } from '@/lib/api';
 import { errorText, useAction } from '@/lib/use-action';
+import { saveMachineDraft } from '@/lib/machine-draft';
 import { Segmented, inputCls } from '@/components/erp/controls';
 
 /** Was eine Runde dem Entwurf übergibt: das Papier und was dazu gehört. */
@@ -28,7 +29,12 @@ export interface ComposeSeed {
   /** Ein Arbeitszeugnis: wessen und welche Sorte – die Sorte wählt man über dem Gespräch
    *  (nur der Admin, `ComposeIn.reference`). */
   reference?: Reference;
+  /** Risikobeurteilung oder Anleitung einer Maschine – die Mappe des Stücks liefert die Fakten. Das Gespräch bleibt in
+   *  diesem Browser, bis das Papier in der Mappe ist (`lib/machine-draft`): es braucht oft mehr als eine Sitzung. */
+  machine?: Machine;
 }
+
+type Machine = NonNullable<Parameters<typeof api.composeDocument>[5]>;
 
 type Reference = NonNullable<Parameters<typeof api.composeDocument>[4]>;
 type Sort = Reference['sort'];
@@ -62,11 +68,14 @@ export function ComposeChat({ seed, signers, onPaper }: {
 
   /** Eine Runde – ein Fehler ist eine Antwort im Gespräch, dort, wo die Antwort gestanden hätte. */
   const round = (next: Turn[], who: number[] | undefined = signers, talk = next.length > 0) => run(async () => {
-    const r = await api.composeDocument(next, current.current, who, seed?.contract, reference);
+    const r = await api.composeDocument(next, current.current, who, seed?.contract, reference, seed?.machine);
     if (talk && (r.reply || next.length)) setTurns((t) => [...t, { who: 'ai', text: r.reply || '…' }]);
     if (r.paper && r.html) {
       current.current = r.paper as Paper;
       shown.current = (r.signers ?? []).map((x) => x.object_id).join(',');
+      if (seed?.machine && next.length) {
+        saveMachineDraft(seed.machine, { turns: [...next, { who: 'ai', text: r.reply || '…' }], current: r.paper });
+      }
       onPaper({ html: r.html, art: r.art ?? '', name: r.name ?? '', signers: r.signers ?? [] });
     }
   }, (e) => setTurns((t) => [...t, { who: 'ai', text: errorText(e) }]));
@@ -77,7 +86,9 @@ export function ComposeChat({ seed, signers, onPaper }: {
     if (started.current || !seed || (!seed.turns.length && !seed.current)) return;
     started.current = true;
     // Ein Vorschlag: es gelten seine Unterzeichner, ohne sie die Nummern im Papier.
-    void round(seed.turns, seed.signers, true);
+    // Ein Gespräch von vorhin (Maschine): das Papier steht schon, nichts neu schreiben.
+    if (seed.current && seed.turns.at(-1)?.who === 'ai') void round([], seed.signers);
+    else void round(seed.turns, seed.signers, true);
   }, [seed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Ändert sich das Feld, setzt der Server das Papier neu – ohne KI, nur die Blöcke.
@@ -126,7 +137,7 @@ export function ComposeChat({ seed, signers, onPaper }: {
         ))}
         {busy && (
           <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, color: 'var(--fg-3)' }}>
-            <Loader2 size={14} className="animate-spin" /> Die KI schreibt …
+            <Loader2 size={14} className="animate-spin" /> {seed?.machine ? 'Die KI schreibt, das dauert ein bis zwei Minuten …' : 'Die KI schreibt …'}
           </span>
         )}
       </div>

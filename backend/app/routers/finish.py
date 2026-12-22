@@ -100,7 +100,8 @@ def _company(db: Session, object_id: int) -> CompanyFinishOut:
     signer = finish_papers.signer_of(db, firm) if firm.conformity_signer_object_id else None
     return CompanyFinishOut(rules=[ProofRuleIn(skill=k, art=v) for k, v in proofs.rules_of(firm).items()],
                             signer=firm.conformity_signer_object_id,
-                            signer_name=signer.display_name if signer else None)
+                            signer_name=signer.display_name if signer else None,
+                            signer_function=firm.conformity_signer_function)
 
 
 @router.get("/companies/{object_id}/finish", response_model=CompanyFinishOut)
@@ -120,7 +121,7 @@ def set_proof_rules(object_id: int, body: ProofRulesIn, db: Session = DB,
 @router.put("/companies/{object_id}/finish/signer", response_model=CompanyFinishOut)
 def set_signer(object_id: int, body: SignerIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
     """Wer Konformitätserklärungen unterschreibt – nur der Admin; leer = der Admin."""
-    finish_papers.set_signer(db, actor, object_id, body.person)
+    finish_papers.set_signer(db, actor, object_id, body.person, body.function)
     return _company(db, object_id)
 
 

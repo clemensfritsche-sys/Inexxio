@@ -20,7 +20,7 @@ from typing import Any
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 from app.domain import communication, competences, countries, payroll, payroll_federal, policy  # noqa: E402
-from app.domain import template  # noqa: E402
+from app.domain import conformity, template  # noqa: E402
 from app.domain import article, assets, checks, finish, loop, piece, steps  # noqa: E402
 from app.domain import staff_facts, timekeeping, year  # noqa: E402
 from app.domain import cost_kinds, hs, incoterms, money, vat_place  # noqa: E402
@@ -92,8 +92,11 @@ def build() -> str:
     lines = [HEAD]
     lines += _list("COMPETENCES", "Die Fähigkeiten – eine Liste (`domain/competences`).",
                    list(competences.COMPETENCES), "Competence")
-    lines += ["/** Warum eine Vorlage die Konformitätserklärung (noch) nicht verlangen kann; `null` = frei (`domain/template`). */",
-              f"export const CONFORMITY_OFF: string | null = {json.dumps(template.CONFORMITY_OFF, ensure_ascii=False)};", ""]
+    lines += _map("CONFORMITY_WORDS", "Die Mappe zur Konformität (`domain/conformity`): was es ist, die Fragen zum Umbau, weitere "
+                  "Vorschriften.", {"kind": conformity.KINDS, "change": conformity.CHANGE,
+                                    "acts": {k: a[0] for k, a in conformity.ACTS.items()}})
+    lines += ["/** Was wir nicht allein erklären (`domain/conformity.EXCLUDED`). */",
+              f"export const CONFORMITY_EXCLUDED = {_ts(conformity.EXCLUDED)};", ""]
     lines += _map("TEMPLATE_WORDS", "Die Wahlen im Inhalt einer Vorlage: Teil → Wert → Wort "
                   "(`domain/template.WORDS`).", template.WORDS)
     lines += _map("ARTICLE_WORDS", "Die Wahlen und Wörter des Artikels (E8, `domain/article`): Teil → Wert → Wort.",

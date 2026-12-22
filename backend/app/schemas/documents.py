@@ -205,6 +205,12 @@ class ReferenceIn(BaseModel):
         "der Anstellung) · «confirmation» Arbeitsbestätigung (nur Art und Dauer, OR 330a Abs. 2)"))
 
 
+class MachineIn(BaseModel):
+    """Ein Papier für die Mappe zur Konformität: für welches Stück und welches."""
+    piece: int = Field(description="Objektnummer des Stücks (9-stellig), dessen Mappe die Fakten liefert.")
+    kind: Literal["risk", "manual"] = Field(description="«risk» Risikobeurteilung, «manual» Betriebsanleitung.")
+
+
 class ComposeIn(BaseModel):
     """Eine Runde Verfassen: das Gespräch und der letzte Stand (lebt im Browser) – oder, ohne
     Gespräch, ein **fertiges Papier**, das nur gesetzt wird (ohne KI)."""
@@ -235,6 +241,10 @@ class ComposeIn(BaseModel):
         "Nur der Admin, für ein Arbeitszeugnis (OR 330a): Person und Sorte – ihre Fakten (ohne Lohn, "
         "Absenzen und Grund des Austritts) und die Regeln eines Zeugnisses gehen als Vorgabe ins "
         "Verfassen; Aufgaben und Beurteilung kommen aus dem Gespräch."))
+    machine: Optional[MachineIn] = Field(None, description=(
+        "Für Risikobeurteilung oder Betriebsanleitung einer Maschine: das Stück und welches Papier – Angaben, Normen und "
+        "Dokumente seiner Mappe gehen als Vorgabe ins Verfassen. Eine Norm ausserhalb der Mappe und ein Wert ohne Quelle "
+        "werden mit «[prüfen: …]» markiert; so ein Papier kommt nicht in die Mappe."))
 
 
 class ComposeOut(BaseModel):

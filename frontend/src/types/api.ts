@@ -4244,6 +4244,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/pieces/{object_id}/conformity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Conformity
+         * @description Die Mappe zur Konformität eines Stücks: Einordnung, Angaben, je Punkt die Dokumente und was fehlt.
+         */
+        get: operations["read_conformity_api_v1_erp_pieces__object_id__conformity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pieces/{object_id}/conformity/case": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Case
+         * @description Einordnen, was das Stück ist.
+         */
+        put: operations["set_case_api_v1_erp_pieces__object_id__conformity_case_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pieces/{object_id}/conformity/data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Data
+         * @description Die Angaben der Maschine.
+         */
+        put: operations["set_data_api_v1_erp_pieces__object_id__conformity_data_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pieces/{object_id}/conformity/points/{point}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Point
+         * @description Einen Punkt der Mappe beantworten.
+         */
+        put: operations["set_point_api_v1_erp_pieces__object_id__conformity_points__point__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pieces/{object_id}/conformity/confirm/{point}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm
+         * @description Eine übernommene Antwort für dieses Stück bestätigen.
+         */
+        post: operations["confirm_api_v1_erp_pieces__object_id__conformity_confirm__point__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pieces/{object_id}/conformity/take-over": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take Over
+         * @description Antworten von einem anderen Stück übernehmen – jede ist danach zu bestätigen.
+         */
+        post: operations["take_over_api_v1_erp_pieces__object_id__conformity_take_over_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/companies/{object_id}/vat": {
         parameters: {
             query?: never;
@@ -7966,6 +8086,42 @@ export interface components {
             key: string;
         };
         /**
+         * CaseIn
+         * @description Die Einordnung – sie trifft ein Mensch.
+         */
+        CaseIn: {
+            /**
+             * Kind
+             * @description Was es ist: built = Selbst gebaut, change = Umgebaut, foreign = Fertige Maschine eines anderen montiert, service = Repariert, gleiches Teil oder Service, partly = Baugruppe zum Einbau.
+             */
+            kind: string;
+            /**
+             * Excluded
+             * @description Ist es eine Hebebühne für Fahrzeuge, eine Maschine, die Personen hebt, eine Presse mit Handbeschickung oder eine selbstlernende Sicherheitsfunktion? Leer = weiss nicht (hält an).
+             */
+            excluded?: boolean | null;
+            /**
+             * Unforeseen
+             * @description Nur beim Umbau: Der Hersteller hat diesen Umbau nicht vorgesehen. Leer = weiss nicht.
+             */
+            unforeseen?: boolean | null;
+            /**
+             * Risk
+             * @description Nur beim Umbau: Es entsteht eine neue Gefahr oder ein höheres Risiko. Leer = weiss nicht.
+             */
+            risk?: boolean | null;
+            /**
+             * Measure
+             * @description Nur beim Umbau: Darum braucht es eine Schutzeinrichtung mit Eingriff in die Sicherheitssteuerung oder eine Massnahme für Festigkeit oder Standsicherheit. Leer = weiss nicht.
+             */
+            measure?: boolean | null;
+            /**
+             * Reason
+             * @description Warum es so eingeordnet ist, ein Satz – Pflicht ausser bei «Selbst gebaut»; bei einem wesentlichen Umbau steht er auf der Erklärung.
+             */
+            reason?: string | null;
+        };
+        /**
          * CertificateIn
          * @description ►► **Lohnausweis prüfen und freigeben** – mit der Prüfsumme der Vorschau. ◄◄ Geändert seit
          *     der Vorschau → 409 ``stale``; schon so freigegeben → 409 ``released``.
@@ -8290,6 +8446,11 @@ export interface components {
             signer?: number | null;
             /** Signer Name */
             signer_name?: string | null;
+            /**
+             * Signer Function
+             * @description Ihre Funktion auf der Erklärung – ohne sie entsteht keine.
+             */
+            signer_function?: string | null;
         };
         /**
          * CompanyImportIn
@@ -8590,6 +8751,8 @@ export interface components {
             contract?: number | null;
             /** @description Nur der Admin, für ein Arbeitszeugnis (OR 330a): Person und Sorte – ihre Fakten (ohne Lohn, Absenzen und Grund des Austritts) und die Regeln eines Zeugnisses gehen als Vorgabe ins Verfassen; Aufgaben und Beurteilung kommen aus dem Gespräch. */
             reference?: components["schemas"]["ReferenceIn"] | null;
+            /** @description Für Risikobeurteilung oder Betriebsanleitung einer Maschine: das Stück und welches Papier – Angaben, Normen und Dokumente seiner Mappe gehen als Vorgabe ins Verfassen. Eine Norm ausserhalb der Mappe und ein Wert ohne Quelle werden mit «[prüfen: …]» markiert; so ein Papier kommt nicht in die Mappe. */
+            machine?: components["schemas"]["MachineIn"] | null;
         };
         /**
          * ComposeOut
@@ -8639,6 +8802,64 @@ export interface components {
              * @default false
              */
             again: boolean;
+        };
+        /**
+         * ConformityOut
+         * @description Die Mappe eines Stücks.
+         */
+        ConformityOut: {
+            /**
+             * Paper
+             * @enum {string}
+             */
+            paper: "own" | "maker" | "outside" | "none" | "open";
+            /**
+             * Sentence
+             * @description Was die Einordnung ergibt.
+             */
+            sentence: string;
+            case?: components["schemas"]["CaseIn"] | null;
+            case_entry?: components["schemas"]["EntryOut"] | null;
+            data?: components["schemas"]["DataIn"] | null;
+            data_entry?: components["schemas"]["EntryOut"] | null;
+            /** Points */
+            points: components["schemas"]["app__schemas__conformity__PointOut"][];
+            /**
+             * Missing
+             * @description Wie viele Punkte noch fehlen.
+             */
+            missing: number;
+            /**
+             * State
+             * @description Die Erklärung am Stück.
+             * @enum {string}
+             */
+            state: "none" | "waiting" | "signed" | "declined" | "outdated";
+            /**
+             * Paper Doc
+             * @description Die jüngste Erklärung.
+             */
+            paper_doc?: number | null;
+            /**
+             * Locked
+             * @description Warum sich die Mappe nicht mehr ändert – leer: offen.
+             */
+            locked?: string | null;
+            /**
+             * Alone
+             * @description Nur die Person, die unterschreibt, hat an der Mappe gearbeitet.
+             */
+            alone: boolean;
+            /**
+             * Order
+             * @description Der laufende Auftrag des Stücks: dort entsteht die Erklärung.
+             */
+            order?: number | null;
+            /**
+             * Norms
+             * @description Vorschlag aus dem Artikel, solange die Angaben fehlen.
+             */
+            norms: string[];
         };
         /**
          * ConsentRow
@@ -9005,6 +9226,80 @@ export interface components {
              * @enum {string}
              */
             currency: "CHF" | "EUR";
+        };
+        /**
+         * DataIn
+         * @description Die Angaben der Maschine.
+         */
+        DataIn: {
+            /**
+             * Product
+             * @description Die Bezeichnung, wie sie auf der Erklärung steht, z. B. «Säulenschwenkkran».
+             */
+            product: string;
+            /**
+             * Description
+             * @description Was sie tut und wofür sie gedacht ist, ein bis drei Sätze.
+             */
+            description: string;
+            /**
+             * Year
+             * @description Das Baujahr, z. B. 2027.
+             */
+            year?: number | null;
+            /**
+             * Lifts
+             * @description Hebt sie Lasten? Pflicht.
+             */
+            lifts?: boolean | null;
+            /**
+             * Capacity Kg
+             * @description Die Tragfähigkeit in kg, z. B. «1000» oder «0.5»; Pflicht, wenn sie Lasten hebt.
+             */
+            capacity_kg?: string | null;
+            /**
+             * Moment Nm
+             * @description Das Kippmoment in Nm (Last mal Ausladung, 1 kg = 9.81 N); Pflicht unter 1000 kg, ausser von Hand betrieben.
+             */
+            moment_nm?: string | null;
+            /**
+             * Hand
+             * @description Nur von Hand betrieben (kein Motor): die statische Prüflast ist dann 1.5 statt 1.25 mal.
+             * @default false
+             */
+            hand: boolean;
+            /**
+             * Mobile
+             * @description Fährt sie selbst oder wird sie gezogen?
+             * @default false
+             */
+            mobile: boolean;
+            /**
+             * Site
+             * @description Nur wenn sie fest in ein Gebäude eingebaut und erst dort zusammengebaut wird: die Anschrift dieses Ortes.
+             */
+            site?: string | null;
+            /**
+             * Eu
+             * @description Geht sie in die EU oder den EWR? Dann nennt die Erklärung EU-Recht, und das Schild trägt CE.
+             * @default false
+             */
+            eu: boolean;
+            /**
+             * Acts
+             * @description Weitere Vorschriften: emc = Elektromagnetische Verträglichkeit, radio = Funkanlage, rohs = Gefährliche Stoffe in Elektrogeräten.
+             */
+            acts?: string[];
+            /**
+             * More Acts
+             * @description Seltene weitere Vorschriften, je Zeile eine mit Nummer und Datum, z. B. zur Druckgeräterichtlinie.
+             */
+            more_acts?: string[];
+            /**
+             * Norms
+             * @description Die angewandten Normen, je Zeile eine mit Ausgabe, z. B. «EN 16851:2017+A1:2020». Nur Teile angewandt: dazuschreiben, welche. Leer = keine Norm.
+             */
+            norms?: string[];
         };
         /**
          * DateIn
@@ -9591,6 +9886,26 @@ export interface components {
              * @description Id des Eintrags, den dieser ersetzt oder zurücknimmt.
              */
             replaces_id?: number | null;
+        };
+        /**
+         * EntryOut
+         * @description Wer eine Antwort gab, und ob sie für dieses Stück gilt.
+         */
+        EntryOut: {
+            /** By */
+            by?: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Confirmed
+             * @description Falsch: von einem anderen Stück übernommen, noch nicht bestätigt.
+             */
+            confirmed: boolean;
+            /** From Piece */
+            from_piece?: number | null;
         };
         /**
          * EntryPreview
@@ -10435,7 +10750,7 @@ export interface components {
              * @description Die Konformitätserklärung am Stück.
              * @enum {string}
              */
-            conformity: "none" | "waiting" | "signed" | "declined";
+            conformity: "none" | "waiting" | "signed" | "declined" | "outdated";
             /**
              * Conformity Doc
              * @description Die jüngste Konformitätserklärung.
@@ -10443,7 +10758,7 @@ export interface components {
             conformity_doc?: number | null;
             /**
              * Conformity Needed
-             * @description Der Schluss verlangt sie (Vorlage oder Prüfpunkt, R48).
+             * @description Der Schluss verlangt sie (Vorlage, Prüfpunkt R48 oder die Mappe).
              */
             conformity_needed: boolean;
             /**
@@ -11952,6 +12267,23 @@ export interface components {
              * @description Der Grund – steht im Verlauf.
              */
             reason: string;
+        };
+        /**
+         * MachineIn
+         * @description Ein Papier für die Mappe zur Konformität: für welches Stück und welches.
+         */
+        MachineIn: {
+            /**
+             * Piece
+             * @description Objektnummer des Stücks (9-stellig), dessen Mappe die Fakten liefert.
+             */
+            piece: number;
+            /**
+             * Kind
+             * @description «risk» Risikobeurteilung, «manual» Betriebsanleitung.
+             * @enum {string}
+             */
+            kind: "risk" | "manual";
         };
         /**
          * MailPreview
@@ -13619,7 +13951,7 @@ export interface components {
              * Checks
              * @default []
              */
-            checks: components["schemas"]["PointOut"][];
+            checks: components["schemas"]["app__schemas__step__PointOut"][];
             /**
              * Uses
              * @default []
@@ -14654,49 +14986,40 @@ export interface components {
             warning?: string | null;
         };
         /**
-         * PointOut
-         * @description Ein Prüfpunkt, wie er am Schritt gilt.
+         * PointIn
+         * @description Die Antwort zu einem Punkt.
          */
-        PointOut: {
-            /** J */
-            j: number;
-            /** Ask */
-            ask: string;
-            /** Form */
-            form: string;
-            /** By */
-            by: string;
-            /** Soll */
-            soll?: string | null;
-            /** Unit */
-            unit?: string | null;
+        PointIn: {
             /**
-             * Photo Ok
-             * @default false
+             * Documents
+             * @description Objektnummern der Dokumente dazu.
              */
-            photo_ok: boolean;
-            /** Sample */
-            sample?: number | null;
-            /** If Bad */
-            if_bad?: string | null;
-            /** Rework Max */
-            rework_max?: number | null;
+            documents?: number[];
             /**
-             * Dropped
-             * @default false
+             * Note
+             * @description Ein Satz dazu; ohne Dokument sagt er, warum es keines braucht.
              */
-            dropped: boolean;
+            note?: string | null;
             /**
-             * Drop Waiting
-             * @default false
+             * Static Kg
+             * @description Nur Lastprobe: die statische Prüflast in kg, z. B. «1000» oder «0.5».
              */
-            drop_waiting: boolean;
-            /** Expect */
-            expect?: boolean | null;
-            /** Low */
-            low?: string | null;
-            /** High */
-            high?: string | null;
+            static_kg?: string | null;
+            /**
+             * Dynamic Kg
+             * @description Nur Lastprobe: die dynamische Prüflast in kg, z. B. «1000» oder «0.5».
+             */
+            dynamic_kg?: string | null;
+            /**
+             * Capacity Kg
+             * @description Nur Typenschild: die Tragfähigkeit auf dem Schild in kg, z. B. «1000» oder «0.5».
+             */
+            capacity_kg?: string | null;
+            /**
+             * Ce
+             * @description Nur Typenschild: trägt es das CE-Zeichen?
+             */
+            ce?: boolean | null;
         };
         /**
          * ProofConfirmIn
@@ -16018,6 +16341,11 @@ export interface components {
              * @description 9-stellige Objektnummer einer Person des Personals – leer = der Admin.
              */
             person?: number | null;
+            /**
+             * Function
+             * @description Ihre Funktion, wie sie auf der Erklärung steht (Pflichtangabe), z. B. «Geschäftsführung».
+             */
+            function?: string | null;
         };
         /**
          * SignerOut
@@ -16697,6 +17025,14 @@ export interface components {
              * @description Ein zufälliger Schlüssel je Wisch – zweimal derselbe schreibt nur einmal.
              */
             key: string;
+        };
+        /** TakeOverIn */
+        TakeOverIn: {
+            /**
+             * Source
+             * @description Objektnummer des Stücks, von dem übernommen wird.
+             */
+            source: number;
         };
         /**
          * TakeoverIn
@@ -18654,6 +18990,49 @@ export interface components {
              */
             reason: string;
         };
+        /** PointOut */
+        app__schemas__conformity__PointOut: {
+            /** Key */
+            key: string;
+            /** Word */
+            word: string;
+            /** Hint */
+            hint: string;
+            /**
+             * Must
+             * @description Ein Dokument ist Pflicht; sonst genügt ein Satz.
+             */
+            must: boolean;
+            /**
+             * Draft
+             * @description Dieses Papier kann die KI entwerfen.
+             */
+            draft?: ("risk" | "manual") | null;
+            /**
+             * Documents
+             * @default []
+             */
+            documents: components["schemas"]["NamedRef"][];
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Static Kg */
+            static_kg?: string | null;
+            /** Dynamic Kg */
+            dynamic_kg?: string | null;
+            /** Capacity Kg */
+            capacity_kg?: string | null;
+            /** Ce */
+            ce?: boolean | null;
+            /**
+             * Problem
+             * @description Was fehlt oder nicht zusammenpasst – leer: beantwortet.
+             */
+            problem?: string | null;
+            entry?: components["schemas"]["EntryOut"] | null;
+        };
         /**
          * TemplateIn
          * @description «Aus Vorlage»: welche Gesellschaft, welcher Rechtstext (``agb`` · ``datenschutz``).
@@ -18906,6 +19285,51 @@ export interface components {
              * @description Warum ohne Scan (höchstens 2000 Zeichen) – nur nötig, wenn nicht gescannt.
              */
             reason?: string | null;
+        };
+        /**
+         * PointOut
+         * @description Ein Prüfpunkt, wie er am Schritt gilt.
+         */
+        app__schemas__step__PointOut: {
+            /** J */
+            j: number;
+            /** Ask */
+            ask: string;
+            /** Form */
+            form: string;
+            /** By */
+            by: string;
+            /** Soll */
+            soll?: string | null;
+            /** Unit */
+            unit?: string | null;
+            /**
+             * Photo Ok
+             * @default false
+             */
+            photo_ok: boolean;
+            /** Sample */
+            sample?: number | null;
+            /** If Bad */
+            if_bad?: string | null;
+            /** Rework Max */
+            rework_max?: number | null;
+            /**
+             * Dropped
+             * @default false
+             */
+            dropped: boolean;
+            /**
+             * Drop Waiting
+             * @default false
+             */
+            drop_waiting: boolean;
+            /** Expect */
+            expect?: boolean | null;
+            /** Low */
+            low?: string | null;
+            /** High */
+            high?: string | null;
         };
     };
     responses: never;
@@ -26034,6 +26458,210 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_conformity_api_v1_erp_pieces__object_id__conformity_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConformityOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_case_api_v1_erp_pieces__object_id__conformity_case_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConformityOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_data_api_v1_erp_pieces__object_id__conformity_data_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DataIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConformityOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_point_api_v1_erp_pieces__object_id__conformity_points__point__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                point: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PointIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConformityOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_api_v1_erp_pieces__object_id__conformity_confirm__point__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                point: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConformityOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    take_over_api_v1_erp_pieces__object_id__conformity_take_over_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TakeOverIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConformityOut"];
                 };
             };
             /** @description Validation Error */

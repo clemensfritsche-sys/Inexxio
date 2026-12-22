@@ -27,6 +27,7 @@ const KE_CFG: Record<FinishUnit['conformity'], StatusCfg> = {
   waiting: { label: 'KE wartet auf Unterschrift', ...TONE.pending },
   signed: { label: 'KE unterschrieben', ...TONE.done },
   declined: { label: 'KE abgelehnt', ...TONE.danger },
+  outdated: { label: 'KE veraltet, neu erstellen', ...TONE.danger },
 };
 
 /** Der Schluss als Query – derselbe Schlüssel für den Abschnitt und die Reihenfolge der Seite. */

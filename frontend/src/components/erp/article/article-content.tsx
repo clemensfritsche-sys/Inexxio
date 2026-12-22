@@ -83,8 +83,8 @@ export function ArticleContent({ articleId, form, set, at, readOnly }: {
           info="Das Ursprungsland als ISO-2, z. B. CH, DE." placeholder="CH" readOnly={readOnly} error={at('content.origin')} />
       </div>
       <Field name="conformity" label={W.conformity} value={form.conformity} onChange={(conformity) => set({ conformity })}
-        rows={3} readOnly={readOnly} placeholder="Maschinenrichtlinie 2006/42/EG" error={at('content.conformity')}
-        info="Die Richtlinien und Normen, denen ein Stück dieser Fassung entspricht – je Zeile eine. Leer: keine Konformitätserklärung." />
+        rows={3} readOnly={readOnly} placeholder="EN ISO 12100:2010" error={at('content.conformity')}
+        info="Die Normen, nach denen dieser Artikel gebaut ist, je Zeile eine mit Ausgabe. Sie stehen als Vorschlag in der Mappe zur Konformität am Stück." />
       <OnshapePart articleId={articleId} form={form} set={set} at={at} readOnly={readOnly} />
     </div>
   );

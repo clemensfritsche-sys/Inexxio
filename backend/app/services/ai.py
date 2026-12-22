@@ -129,6 +129,8 @@ TASKS: dict[str, Task] = {
     "read": Task(model="claude-haiku-5-5", max_tokens=6000, timeout=50.0, retries=0),
     # Ein Papier von zwei, drei Seiten – ebenfalls unter den 60 s.
     "compose": Task(model="claude-sonnet-5-5", max_tokens=4000, timeout=55.0, retries=0),
+    # Risikobeurteilung und Anleitung: sechs, sieben Seiten – direkt am Dienst (Cloud Run 300 s), nie über das Hosting.
+    "draft": Task(model="claude-sonnet-5-5", max_tokens=14000, timeout=240.0, retries=0),
     # Ein Zug im Gespräch, live direkt am Dienst (``talk.stream``): begrenzt durch Schritte,
     # Deckel und «Stopp»; die Uhr ist das äussere Netz (Cloud Run 300 s), im Takt ``until``.
     "talk": Task(model="claude-sonnet-5-5", max_tokens=6000, timeout=240.0, retries=0,
