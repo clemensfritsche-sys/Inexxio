@@ -9,10 +9,67 @@
 export const COMPETENCES = ["Büro", "Lager", "Bauen", "Schweissen", "Elektrik", "Konstruieren", "Kranprüfung"] as const;
 export type Competence = (typeof COMPETENCES)[number];
 
+/** Die Mappe zur Konformität (`domain/conformity`): was es ist, die Fragen zum Umbau, weitere Vorschriften. */
+export const CONFORMITY_WORDS = {
+  "kind": {"built": "Selbst gebaut", "change": "Umgebaut", "foreign": "Fertige Maschine eines anderen montiert", "service": "Repariert, gleiches Teil oder Service", "partly": "Baugruppe zum Einbau", "no": "Keine Maschine"},
+  "change": {"unforeseen": "Der Hersteller hat diesen Umbau nicht vorgesehen", "risk": "Es entsteht eine neue Gefahr oder ein höheres Risiko", "measure": "Darum braucht es eine Schutzeinrichtung mit Eingriff in die Sicherheitssteuerung oder eine Massnahme für Festigkeit oder Standsicherheit"},
+  "acts": {"emc": "Elektromagnetische Verträglichkeit", "radio": "Funkanlage", "rohs": "Gefährliche Stoffe in Elektrogeräten"},
+} as const;
+
+/** Was wir nicht allein erklären (`domain/conformity.EXCLUDED`). */
+export const CONFORMITY_EXCLUDED = "eine Hebebühne für Fahrzeuge, eine Maschine, die Personen hebt, eine Presse mit Handbeschickung, eine Säge für Holz, ein Müllsammelwagen, eine abnehmbare Gelenkwelle, ein Überrollschutz oder ein Bauteil für die Sicherheitssteuerung";
+
 /** Die Wahlen im Inhalt einer Vorlage: Teil → Wert → Wort (`domain/template.WORDS`). */
 export const TEMPLATE_WORDS = {
-  "pieces": {"none": "Ohne Stück"},
+  "pieces": {"none": "Ohne Stück", "new": "Neue Stücke", "existing": "Vorhandene Stücke", "from": "Aus einem Stück"},
+  "where": {"here": "Bei uns", "customer": "Beim Kunden", "away": "Auswärts"},
+  "sometimes": {"false": "Immer", "true": "Manchmal"},
   "billing": {"none": "Keine Rechnung", "at_end": "Rechnung am Schluss", "offer": "Offerte → Schlussrechnung", "deposit": "Offerte → Anzahlung → Schlussrechnung"},
+  "good": {"stock": "Ins Lager", "customer": "Zum Kunden"},
+  "papers": {"protocol": "Prüfprotokoll", "conformity": "Konformitätserklärung"},
+} as const;
+
+/** Die Wahlen und Wörter des Artikels (E8, `domain/article`): Teil → Wert → Wort. */
+export const ARTICLE_WORDS = {
+  "trace": {"single": "Einzeln", "lot": "Los", "none": "Ohne"},
+  "maturity": {"sample": "Muster", "series": "Serie"},
+  "interchange": {"yes": "Ja", "no": "Nein"},
+  "previous": {"use_up": "Aufbrauchen", "blocked": "Gesperrt"},
+  "state": {"valid": "gültig", "waiting": "wartet auf zweite Person", "use_up": "aufbrauchen", "used_up": "aufgebraucht", "blocked": "gesperrt", "skipped": "nie gültig"},
+  "fields": {"unit": "Einheit", "trace": "Rückverfolgung", "safety": "Sicherheitsrelevant", "asset": "Betriebsmittel", "maturity": "Reifegrad", "spec": "Spezifikation", "hs_code": "Zolltarifnummer", "origin": "Ursprung", "onshape": "Onshape", "step": "STEP-Abzug", "conformity": "Konformität"},
+} as const;
+
+/** Die Wörter des Stücks (E9, `domain/piece`): Teil → Wert → Wort. */
+export const PIECE_WORDS = {
+  "origin": {"supplier": "Vom Lieferanten", "customer": "Vom Kunden", "found": "Gefunden"},
+  "origin_all": {"supplier": "Vom Lieferanten", "customer": "Vom Kunden", "found": "Gefunden", "made": "Im Auftrag entstanden", "split": "Abgeteilt", "removed": "Ausgebaut"},
+  "state": {"free": "frei bei uns", "scrapped": "verschrottet", "blocked": "gesperrt", "in_order": "im Auftrag", "built_in": "verbaut", "person": "bei einer Person", "customer": "beim Kunden", "rented": "vermietet", "elsewhere": "bei uns, nicht frei", "used": "aufgebraucht"},
+  "mark": {"blocked": "Gesperrt", "released": "Sperre aufgehoben", "scrapped": "Verschrottet"},
+} as const;
+
+/** Die Wörter der Wiederholung (E15, `domain/loop`): Teil → Wert → Wort. */
+export const LOOP_WORDS = {
+  "every": {"week": "wöchentlich", "month": "monatlich", "quarter": "vierteljährlich", "half": "halbjährlich", "year": "jährlich"},
+} as const;
+
+/** Die Wörter des Schlusses (E13, `domain/finish`): Teil → Wert → Wort. */
+export const FINISH_WORDS = {
+  "target": {"stock": "Ins Lager", "customer": "Zum Kunden", "stay": "Bleibt bei uns", "back": "Zurück zum Kunden"},
+} as const;
+
+/** Die Wörter der Schritte (E10a, `domain/steps`): Teil → Wert → Wort. */
+export const STEP_WORDS = {
+  "state": {"done": "erledigt", "skipped": "nicht nötig", "next": "ist dran", "later": "später", "check": "wartet auf Prüfung", "confirm": "wartet auf Bestätigung", "rework": "Nacharbeit", "blocked": "gesperrt", "wait": "wartet"},
+  "kind": {"done": "erledigt", "skipped": "nicht nötig", "undone": "zurückgenommen"},
+} as const;
+
+/** Die Wörter der Prüfpunkte (E11, `domain/checks`, `domain/template`): Teil → Wert → Wort. */
+export const CHECK_WORDS = {
+  "form": {"yesno": "Ja/Nein", "number": "Zahl", "text": "Text", "photo": "Foto", "signature": "Unterschrift"},
+  "by": {"doer": "Wer es macht", "other": "Jemand anderes"},
+  "if_bad": {"rework": "Nacharbeiten", "block": "Sperren"},
+  "version": {"valid": "gilt", "old": "abgelöst", "waiting": "wartet auf Bestätigung", "skipped": "nie gültig"},
+  "deviation": {"early": "vor der Prüfung gemacht", "drop": "Prüfpunkt weggelassen", "skip": "nicht nötig – Prüfpunkte fallen weg", "other": "anders gemacht", "adopt": "neue Fassung übernommen", "keep": "bisherige Fassung behalten", "proof": "ohne Nachweis gemacht – geprüft"},
 } as const;
 
 /** Versandarten einer E-Mail (`communication.DELIVERIES`). */
@@ -150,6 +207,7 @@ export const STAFF_FACT_KINDS = {
   "other_employment": {"label": "Weitere Erwerbstätigkeit", "by": "person", "keyed": false},
   "allowance": {"label": "Familienzulage", "by": "admin", "keyed": true},
   "bvg": {"label": "Beitrag Pensionskasse", "by": "admin", "keyed": false},
+  "company_car": {"label": "Geschäftsauto, auch privat", "by": "admin", "keyed": false},
   "qst_tariff": {"label": "Quellensteuer-Tarif", "by": "admin", "keyed": false},
   "notice": {"label": "Kündigung", "by": "admin", "keyed": false},
 } as const;
@@ -169,6 +227,7 @@ export const STAFF_FACT_TITLES = {
   "other_employment": {"pensum": "Pensum anderswo (%)", "replacement_pensum": "Ersatzeinkommen (%)"},
   "allowance": {"kind": "Art", "amount": "Differenzbetrag je Monat", "until": "Bis", "disabled": "Erwerbsunfähig", "document_id": "Verfügung (Dokument)"},
   "bvg": {"employee": "Anteil Person je Monat", "employer": "Anteil Firma je Monat", "provisional": "Vorläufig"},
+  "company_car": {"price": "Kaufpreis ohne MWST"},
   "qst_tariff": {"code": "Tarifcode", "canton": "Kanton"},
   "notice": {"by": "Wie es endet", "immediate": "Fristlos", "requested_exit": "Genannter Termin", "bans_checked": "Übrige Sperrgründe geprüft", "document_id": "Schreiben (Dokument)", "deduct_ok": "Abzug bestätigt"},
 } as const;
@@ -234,10 +293,12 @@ export const WORK_WHERE = {
 } as const;
 export type WorkWhere = keyof typeof WORK_WHERE;
 
-/** Die Montage im Ausland – Pflichtwahl ohne Vorgabe (`vat_place.ASSEMBLY`). */
+/** «Montieren wir dort?» – ohne Vorgabe (`vat_place.ASSEMBLY`; welche gelten: `assembly_choices`). */
 export const ASSEMBLY = {
-  "attach": "nur aufstellen, anschliessen, Probelauf",
-  "install": "eingebaut, angepasst oder Abnahme vor Ort",
+  "deliver": "nur geliefert",
+  "attach": "bei uns fertig gebaut und gelaufen, dort nur aufgestellt",
+  "build": "erst beim Kunden zusammengebaut, nicht fest verbunden",
+  "install": "fest mit Boden, Gebäude oder Gerät des Kunden verbunden",
 } as const;
 export type Assembly = keyof typeof ASSEMBLY;
 
@@ -267,6 +328,7 @@ export const MONEY_UNITS = {
   "kg": {"word": "Kilogramm", "code": "KGM"},
   "l": {"word": "Liter", "code": "LTR"},
   "km": {"word": "Kilometer", "code": "KMT"},
+  "Monat": {"word": "Monat", "code": "MON"},
   "Pauschal": {"word": "Pauschal", "code": "LS"},
 } as const;
 export type MoneyUnit = keyof typeof MONEY_UNITS;
@@ -298,6 +360,7 @@ export const TAX_CODES = {
   "reverse": {"word": "Reverse Charge", "note": "Steuerschuldnerschaft des Leistungsempfängers"},
   "outside": {"word": "Nicht im Inland steuerbar", "note": "Ort der Dienstleistung im Ausland (MWSTG Art. 8 Abs. 1) – nicht im Inland steuerbar"},
   "abroad": {"word": "Lieferung im Ausland", "note": "Ort der Lieferung im Ausland (Art. 7 Abs. 1 Bst. a MWSTG) – in der Schweiz nicht steuerbar."},
+  "rent": {"word": "Vermietung", "note": "Vermietung – das Mietobjekt bleibt Eigentum der Vermieterin."},
   "damages": {"word": "Nicht steuerbar (Schadenersatz)", "note": null},
 } as const;
 export type TaxCode = keyof typeof TAX_CODES;
@@ -308,6 +371,7 @@ export const PAYMENT_METHODS = {
   "cash": "Bar",
   "card": "Karte am Terminal",
   "online": "Online mit Karte",
+  "private": "Privat bezahlt",
 } as const;
 export type PaymentMethod = keyof typeof PAYMENT_METHODS;
 
@@ -334,6 +398,10 @@ export const MONEY_EVENT_WORDS = {
   "refund": "Rückzahlung",
   "supplier_invoice": "Lieferantenrechnung",
   "import": "Einfuhr",
+  "bank": "Bankbuchung",
+  "takeover": "Kauf des Betriebs",
+  "vat": "MWST freigegeben",
+  "rebook": "Umbuchung",
 } as const;
 export type MoneyEventKind = keyof typeof MONEY_EVENT_WORDS;
 
@@ -497,6 +565,54 @@ export const EXPENSE_STATES = {
   "credit": "Gutschrift",
 } as const;
 export type ExpenseState = keyof typeof EXPENSE_STATES;
+
+/** Die Fragen zum Anhang der Jahresrechnung (Buchhaltung 4, `year.QUESTIONS`, OR 959c). */
+export const YEAR_QUESTIONS = {
+  "leasing": {"ask": "Läuft ein Leasing oder Mietvertrag noch länger als zwölf Monate?", "word": "Langfristige Leasing- und Mietverträge"},
+  "pledged": {"ask": "Ist etwas verpfändet oder unter Eigentumsvorbehalt gekauft?", "word": "Verpfändete Aktiven und Eigentumsvorbehalt"},
+  "liable": {"ask": "Haftet die Firma für Schulden anderer (Bürgschaft)?", "word": "Sicherheiten für Schulden Dritter"},
+  "dispute": {"ask": "Gibt es Streit oder Forderungen gegen die Firma, die noch in keiner Zahl stehen?", "word": "Eventualverbindlichkeiten"},
+  "shares": {"ask": "Besitzt die Firma Anteile an anderen Firmen oder eigene Stammanteile?", "word": "Beteiligungen und eigene Anteile"},
+  "pension": {"ask": "Schuldet die Firma der Pensionskasse am Jahresende etwas? Wenn ja, wie viel?", "word": "Verbindlichkeiten gegenüber Vorsorgeeinrichtungen"},
+  "special": {"ask": "Gab es etwas Einmaliges oder aus Vorjahren?", "word": "Einmaliges und Periodenfremdes"},
+  "reserves": {"ask": "Wurden stille Reserven aufgelöst (sagt der Treuhänder)?", "word": "Aufgelöste stille Reserven"},
+  "after": {"ask": "Ist seit dem Jahresende etwas Wichtiges geschehen?", "word": "Wesentliche Ereignisse nach dem Bilanzstichtag"},
+  "doubt": {"ask": "Ist unsicher, ob es die Firma in zwölf Monaten noch gibt?", "word": "Unsicherheit über die Fortführung der Firma"},
+} as const;
+export type YearQuestion = keyof typeof YEAR_QUESTIONS;
+
+/** Vollzeitstellen im Jahresdurchschnitt (`year.STAFF`). */
+export const YEAR_STAFF = {
+  "10": "nicht über 10",
+  "50": "über 10, nicht über 50",
+  "250": "über 50, nicht über 250",
+} as const;
+export type YearStaff = keyof typeof YEAR_STAFF;
+
+/** Die Zeilen über Neujahr (`year.ROWS`): Wort und Beispiele. */
+export const YEAR_ROWS = {
+  "late": {"word": "Kosten im alten Jahr, Rechnung kommt im neuen", "text": "Strom Dezember, Treuhand für den Abschluss, Ware da ohne Rechnung"},
+  "prepaid": {"word": "Schon bezahlt, gilt fürs neue Jahr", "text": "Versicherung oder Miete, die ins neue Jahr reicht"},
+  "unbilled": {"word": "Arbeit geliefert, noch nicht verrechnet", "text": "Im Dezember fertig, die Rechnung geht im Januar hinaus"},
+  "ahead": {"word": "Schon verrechnet, gilt fürs neue Jahr", "text": "Miete für Januar, Garantieverlängerung"},
+} as const;
+export type YearRow = keyof typeof YEAR_ROWS;
+
+/** Die Klassen der Anlagen (E14, `assets.CLASSES`): Wort und höchster Satz in Prozent vom Anschaffungswert im Jahr (die Hälfte des Merkblatts A der ESTV). */
+export const ASSET_CLASSES = {
+  "machine": {"word": "Maschine, Apparat", "rate": "15"},
+  "trailer": {"word": "Anhänger", "rate": "15"},
+  "vehicle": {"word": "Motorfahrzeug", "rate": "20"},
+  "it": {"word": "Büromaschine, Computer, Software", "rate": "20"},
+  "measuring": {"word": "Mess- und Prüfgerät", "rate": "20"},
+  "tool": {"word": "Werkzeug, Gerät, Gerüst", "rate": "22.5"},
+  "furniture": {"word": "Mobiliar, Einrichtung", "rate": "12.5"},
+  "building": {"word": "Gewerbebau (ohne Land)", "rate": "4"},
+} as const;
+export type AssetClass = keyof typeof ASSET_CLASSES;
+
+/** Ab diesem Nettowert (CHF) ist ein Betriebsmittel eine Anlage (`assets.LIMIT`). */
+export const ASSET_LIMIT = 1000;
 
 /** Die Rollen – die Rolle ist der Zugang (`policy.ROLES`). */
 export const ROLES = ["admin", "employee", "user"] as const;

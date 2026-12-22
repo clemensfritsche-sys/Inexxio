@@ -144,7 +144,10 @@ Tage, setzt der Mensch «bis» früher oder wählt «ab». Später kann das Syst
 **Gilt seit 06.12.2026** (`services/tasks.view` · `take`, Bericht `docs/history/2026-12-06-aufgaben-liste.md`):
 1. **Jede Person sieht jede Aufgabe, die sie darf und kann** (Recht und Kompetenz, §3.1; Eigenes nur die
    Person, Admin-Rechtliches nur der Admin), **das früheste Datum zuerst** (§5).
-2. **Wer eine nimmt, hat sie** («Nehmen», `POST /erp/tasks/{key}/take`). Eine neue ersetzt die bisherige;
+2. **Am Schritt eines Auftrags macht man mit** (Inhaber 22.12.2026, Migration 249): mehrere zugleich, je Person
+   weiter genau eine Aufgabe; mitmachen darf jedes Personal, allein nehmen nur, wer die Fähigkeit hat. Wer mindestens
+   eine Minute mitmachte, prüft diesen Schritt nie als zweite Person. Ist, wer ihn trägt, heute abwesend, ist er wieder
+   frei. Für jede andere Aufgabe gilt: **wer eine nimmt, hat sie** («Nehmen», `POST /erp/tasks/{key}/take`). Eine neue ersetzt die bisherige;
    eine genommene wird anderen nicht mehr angeboten (wer zu spät kommt: 409); eine erledigte gibt sich
    selbst frei, ebenso eine, die die Person nicht mehr darf oder kann (beim Lesen).
 3. **«!»** heisst: niemand im Personal darf und kann sie (keine Kompetenz) – nicht mehr «niemand
@@ -192,7 +195,7 @@ keiner ist zuständig».
 
 ```
 user_profiles.competences  TEXT[]          -- wer was kann (Wörter aus domain/competences)
-task_focus                 person_object_id (Schlüssel), task_key (eindeutig, wo nicht leer),
+task_focus                 person_object_id (Schlüssel), task_key (eindeutig, wo nicht leer und kein Schritt),
                            since, created_at, updated_at
                            -- eine Zeile je Person: task_key leer = frei, since = seit wann so
                            -- (handed_key: seit 06.12.2026 ohne Mapping, fällt mit der nächsten Migration)

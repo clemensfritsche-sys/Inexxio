@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { AlertCircle, ArrowLeft, ArrowUp, Camera, Check, ChevronRight, FileText, Loader2, MessageSquare, Mic, MapPin, Square, X } from 'lucide-react';
+import { jumpTo } from '@/lib/jump';
 import { api, ApiError } from '@/lib/api';
 import { notify, tell } from '@/lib/notice';
 import { when } from '@/lib/when';
@@ -40,6 +41,7 @@ const CREATE: { type: Creatable; record: ErpRecordType; label: string }[] = [
   { type: 'company', record: 'organization', label: 'Firma' },
   { type: 'document', record: 'document', label: 'Dokument' },
   { type: 'template', record: 'template', label: 'Vorlage' },
+  { type: 'article', record: 'article', label: 'Artikel' },
 ];
 
 /**
@@ -441,7 +443,7 @@ function TalkView({ talk, phase, onBack, onLeave, onChanged }: {
   const steps = working ? phase.steps : undefined;
   const said = working ? phase.said : undefined;
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }); },
+  useEffect(() => { jumpTo(end.current, 'nearest'); },
     [talk.messages.length, talk.handgriffe.length, steps?.length, said?.length]);
   // **Was noch zu entscheiden ist, steht zuunterst** (Rückmeldung 22.11.2026): offene und wartende
   // Vorschläge gesammelt unter der letzten Antwort, in der Reihe, in der sie entstanden – wie eine

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Mail } from 'lucide-react';
 import { ClaudeList, PasskeyList } from '@/components/erp/person-access';
@@ -10,6 +10,7 @@ import { NOTHING, day, today, when } from '@/lib/when';
 import { ROLE_CFG, isStaff, userStatus } from '@/lib/record-status';
 import { ROLES, lookup } from '@/lib/vocab';
 import { api } from '@/lib/api';
+import { Deadlines } from '@/components/erp/deadlines';
 import { Card, RecordPane, DetailBody, DetailHeader, ReadField, TodoAt, TodoChip } from '@/components/erp/detail-frame';
 import { DocumentTiles } from '@/components/erp/documents';
 import { TimeCard } from '@/components/erp/time/time-card';
@@ -35,6 +36,33 @@ import { SEP } from '@/lib/words';
 // Keine Reiter, keine Karten: Verlauf · Zeit · Zahlungen · Person · Adressen · Firma · Mitarbeit ·
 // Newsletter · Sicherheit · System, getrennt von Haarlinien. Was die Person im Konto sieht, sieht
 // das Personal hier genauso – dazu nur die ERP-Extras (Mitarbeit, System).
+
+/**
+ * ►► **Die E-Mail** ◄◄ – sie ist die Anmeldung, darum speichert sie nie von selbst: gezeigt, und ändern lässt sie der
+ * Server nur den Admin und nur, solange sich die Person noch nie angemeldet hat (`may_email`; danach sie selbst im Konto).
+ */
+function EmailField({ record }: { record: UserProfile }) {
+  const [value, setValue] = useState<string | null>(null);
+  const { busy, error, run } = useAction('Nicht geändert.');
+  if (!record.may_email || value == null) {
+    return <ReadField label="E-Mail" value={<>{record.email}
+      {record.may_email && <button type="button" className="erp-linkbtn" style={{ marginLeft: 8 }}
+        data-tip="Möglich, solange sich diese Person noch nie angemeldet hat" onClick={() => setValue(record.email)}>
+        Ändern</button>}</>} />;
+  }
+  const save = async () => {
+    if (await run(async () => { await api.changeContactEmail(record.object_id as number, value.trim()); return true; })) setValue(null);
+  };
+  return (
+    <Field name="email" label="E-Mail" type="email" value={value} onChange={setValue} error={error || null} required autoFocus
+      onEnter={() => void save()} aside={(
+        <span style={{ display: 'inline-flex', gap: 12 }}>
+          <button type="button" className="erp-linkbtn" disabled={busy || !value.trim() || value.trim() === record.email}
+            onClick={() => void save()}>Speichern</button>
+          <button type="button" className="erp-linkbtn" onClick={() => setValue(null)}>Abbrechen</button>
+        </span>)} />
+  );
+}
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -151,8 +179,10 @@ function NewsletterConsent({ person }: { person: number }) {
  * System. **Ein Formular, ein Auto-Save** für Person und Rolle (der Stand steht unter «Person»);
  * Adressen, Firma, Kompetenzen und Newsletter speichern selbst.
  */
-function ProfileForm({ record, isAdmin, todo }: {
+function ProfileForm({ record, isAdmin, todo, children }: {
   record: UserProfile; isAdmin: boolean; todo?: Todo | null;
+  /** Was zwischen «Firma» und «Mitarbeit» steht: der Lohn. */
+  children?: ReactNode;
 }) {
   // Ändern darf, wem der Server es sagt (`may_edit`, `domain/policy`): Kunden jedes Personal,
   // Mitarbeitende nur der Admin. Die Rolle vergibt nur der Admin.
@@ -194,7 +224,7 @@ function ProfileForm({ record, isAdmin, todo }: {
             readOnly={ro} placeholder="+41 44 000 00 00" onEnter={saveNow} required={needed('phone')} />
           <DayField name="date_of_birth" label="Geburtsdatum" value={form.date_of_birth} readOnly={ro}
             onChange={(v) => set('date_of_birth', v)} onEnter={saveNow} required={needed('date_of_birth')} max={today()} />
-          <ReadField label="E-Mail" value={record.email} />
+          <EmailField key={record.email} record={record} />
           {/* Gesetzt, wenn die Person uns zum ersten Mal schreibt; automatische Mails folgen ihr. */}
           {ro ? (
             <ReadField label="Sprache" value={LANGUAGES[form.language]} />
@@ -227,6 +257,8 @@ function ProfileForm({ record, isAdmin, todo }: {
             mapsKey={mapsKey} />
         )}
       </Card>
+
+      {children}
 
       {/* ►►► **Die Rolle ist der ZUGANG** (`people.STAFF_ROLES`) – nur im ERP. ◄◄◄ Lieferant ↔ Kunde
           ist eine Eigenschaft des Vorgangs, nicht der Person. */}
@@ -334,12 +366,14 @@ export function UserDetail({ record, isAdmin, onBack, me, todo }: {
           {id != null && isStaff(record.role) && (isAdmin || me?.object_id === id) && (
             <TimeCard person={id} todo={sectionItems(todo, 'zeiterfassung')} />
           )}
-          {/* ►►► **Lohn** – dieselbe Sicht wie «Zeit»: Anstellung und Personalangaben; nach dem
-              Austritt für den Admin weiter, solange Lohnpapiere da sind. */}
-          {id != null && ((isStaff(record.role) && (isAdmin || me?.object_id === id)) || formerPay) && (
-            <PayCard person={id} me={me?.object_id} todo={sectionItems(todo, 'lohn')} />
-          )}
-          <ProfileForm key={id} record={record} isAdmin={isAdmin} todo={todo} />
+          <ProfileForm key={id} record={record} isAdmin={isAdmin} todo={todo}>
+            {/* ►►► **Lohn** – dieselbe Sicht wie «Zeit», nach dem, wer die Person ist (gemeldet wird er einmal); nach
+                dem Austritt für den Admin weiter, solange Lohnpapiere da sind. */}
+            {id != null && ((isStaff(record.role) && (isAdmin || me?.object_id === id)) || formerPay) && (
+              <PayCard person={id} me={me?.object_id} todo={sectionItems(todo, 'lohn')} />
+            )}
+          </ProfileForm>
+          {id != null && <Deadlines objectId={id} start={{ party: String(id) }} />}
           <DocumentTiles objectId={id} />
         </DetailBody>
       </RecordPane>

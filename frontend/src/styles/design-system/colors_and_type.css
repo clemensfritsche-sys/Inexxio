@@ -73,6 +73,8 @@
   --type-document:#7A5A7E; --type-document-bg:#F3ECF3;
   --type-template:#6B6440; --type-template-bg:#F1EFE6;
   --type-order:#2B6585;    --type-order-bg:#E6EFF4;
+  --type-article:#5E6B3A;  --type-article-bg:#EEF1E6;
+  --type-piece:#7A5F3A;    --type-piece-bg:#F3EEE6;
 
   /* ---------- SCHRIFT ---------- */
   --font-display:'Inter Tight','Inter','Helvetica Neue',Arial,sans-serif;

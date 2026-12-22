@@ -20,8 +20,9 @@ from typing import Any
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 from app.domain import communication, competences, countries, payroll, payroll_federal, policy  # noqa: E402
-from app.domain import template  # noqa: E402
-from app.domain import staff_facts, timekeeping  # noqa: E402
+from app.domain import conformity, template  # noqa: E402
+from app.domain import article, assets, checks, finish, loop, piece, steps  # noqa: E402
+from app.domain import staff_facts, timekeeping, year  # noqa: E402
 from app.domain import cost_kinds, hs, incoterms, money, vat_place  # noqa: E402
 
 OUT = pathlib.Path(__file__).resolve().parents[2] / "frontend" / "src" / "lib" / "vocab.ts"
@@ -91,8 +92,28 @@ def build() -> str:
     lines = [HEAD]
     lines += _list("COMPETENCES", "Die Fähigkeiten – eine Liste (`domain/competences`).",
                    list(competences.COMPETENCES), "Competence")
+    lines += _map("CONFORMITY_WORDS", "Die Mappe zur Konformität (`domain/conformity`): was es ist, die Fragen zum Umbau, weitere "
+                  "Vorschriften.", {"kind": conformity.KINDS, "change": conformity.CHANGE,
+                                    "acts": {k: a[0] for k, a in conformity.ACTS.items()}})
+    lines += ["/** Was wir nicht allein erklären (`domain/conformity.EXCLUDED`). */",
+              f"export const CONFORMITY_EXCLUDED = {_ts(conformity.EXCLUDED)};", ""]
     lines += _map("TEMPLATE_WORDS", "Die Wahlen im Inhalt einer Vorlage: Teil → Wert → Wort "
                   "(`domain/template.WORDS`).", template.WORDS)
+    lines += _map("ARTICLE_WORDS", "Die Wahlen und Wörter des Artikels (E8, `domain/article`): Teil → Wert → Wort.",
+                  {"trace": article.TRACE, "maturity": article.MATURITY, "interchange": article.INTERCHANGE,
+                   "previous": article.PREVIOUS, "state": article.STATES, "fields": article.FIELDS})
+    lines += _map("PIECE_WORDS", "Die Wörter des Stücks (E9, `domain/piece`): Teil → Wert → Wort.",
+                  {"origin": piece.ORIGINS, "origin_all": piece.ORIGIN_WORDS, "state": piece.STATES, "mark": piece.MARKS})
+    lines += _map("LOOP_WORDS", "Die Wörter der Wiederholung (E15, `domain/loop`): Teil → Wert → Wort.",
+                  {"every": loop.EVERY_WORDS})
+    lines += _map("FINISH_WORDS", "Die Wörter des Schlusses (E13, `domain/finish`): Teil → Wert → Wort.",
+                  {"target": finish.TARGETS})
+    lines += _map("STEP_WORDS", "Die Wörter der Schritte (E10a, `domain/steps`): Teil → Wert → Wort.",
+                  {"state": steps.STATES, "kind": steps.KINDS})
+    lines += _map("CHECK_WORDS", "Die Wörter der Prüfpunkte (E11, `domain/checks`, `domain/template`): Teil → Wert → Wort.",
+                  {"form": checks.FORMS, "by": checks.BY, "if_bad": checks.IF_BAD,
+                   "version": template.VERSION_STATES,
+                   "deviation": steps.DEVIATIONS})
     lines += _map("DELIVERY_LABELS", "Versandarten einer E-Mail (`communication.DELIVERIES`).",
                   communication.DELIVERIES, "DeliveryKey")
     lines.append("/** Das Wort der Anrede einer Mail (`communication.GREETING`). */")
@@ -138,7 +159,7 @@ def build() -> str:
     lines += _map("WORK_WHERE", f"«{vat_place.WHERE_QUESTION}» – die Frage an eine Arbeit mit Bezug zum Ausland "
                   "(`vat_place.WHERE`): Ort der Arbeit bzw. `service` → Wort und Hilfe.",
                   {k: {"label": w, "hint": h} for k, (w, h) in vat_place.WHERE.items()}, "WorkWhere")
-    lines += _map("ASSEMBLY", "Die Montage im Ausland – Pflichtwahl ohne Vorgabe (`vat_place.ASSEMBLY`).",
+    lines += _map("ASSEMBLY", "«Montieren wir dort?» – ohne Vorgabe (`vat_place.ASSEMBLY`; welche gelten: `assembly_choices`).",
                   vat_place.ASSEMBLY, "Assembly")
     lines += _map("INCOTERMS", "Die Lieferbedingungen (Incoterms 2020, `incoterms.INCOTERMS`): Kürzel → Name und Satz.",
                   {i.key: {"label": i.label, "hint": i.hint} for i in incoterms.INCOTERMS}, "Incoterm")
@@ -201,6 +222,17 @@ def build() -> str:
                   money.BILL_KINDS, "BillKind")
     lines += _map("EXPENSE_STATES", "Der Stand einer Lieferantenrechnung bzw. eines Lieferanten (E6-1, "
                   "`money.EXPENSE_STATES`).", money.EXPENSE_STATES, "ExpenseState")
+    lines += _map("YEAR_QUESTIONS", "Die Fragen zum Anhang der Jahresrechnung (Buchhaltung 4, `year.QUESTIONS`, OR 959c).",
+                  {k: {"ask": q.ask, "word": q.word} for k, q in year.QUESTIONS.items()}, "YearQuestion")
+    lines += _map("YEAR_STAFF", "Vollzeitstellen im Jahresdurchschnitt (`year.STAFF`).", year.STAFF, "YearStaff")
+    lines += _map("YEAR_ROWS", "Die Zeilen über Neujahr (`year.ROWS`): Wort und Beispiele.",
+                  {k: {"word": r.word, "text": r.text} for k, r in year.ROWS.items()}, "YearRow")
+    lines += _map("ASSET_CLASSES", "Die Klassen der Anlagen (E14, `assets.CLASSES`): Wort und höchster Satz in Prozent "
+                  "vom Anschaffungswert im Jahr (die Hälfte des Merkblatts A der ESTV).",
+                  {k: {"word": c.word, "rate": f"{c.rate.normalize():f}"} for k, c in assets.CLASSES.items()},
+                  "AssetClass")
+    lines += ["/** Ab diesem Nettowert (CHF) ist ein Betriebsmittel eine Anlage (`assets.LIMIT`). */",
+              f"export const ASSET_LIMIT = {int(assets.LIMIT)};", ""]
     lines += _list("ROLES", "Die Rollen – die Rolle ist der Zugang (`policy.ROLES`).",
                    list(policy.ROLES), "Role")
     lines += _list("STAFF_ROLES", "Wer ins ERP darf (`policy.STAFF_ROLES`) – gefragt nur über "

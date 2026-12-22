@@ -5,11 +5,11 @@ import { api } from '@/lib/api';
 import { FEED_PAGE, feedKey, nextOffset } from '@/lib/feed';
 import { TYPE_META } from '@/lib/erp-record';
 import { orderName, organizationName, userName } from '@/lib/record-name';
-import { documentStatus, isAdmin, isStaff, organizationStatus, templateStatus, userStatus } from '@/lib/record-status';
+import { articleStatus, documentStatus, isAdmin, isStaff, orderStatus, organizationStatus, templateStatus, userStatus } from '@/lib/record-status';
 import { userDisplayName } from '@/lib/utils';
 import type { ScanCandidate } from '@/lib/scan';
 import type { StatusCfg } from '@/lib/status-tone';
-import type { CompanySettings, DocumentSummary, ErpRecordType, Order, Tasks, Todo, TodoItem, Template, UserProfile } from '@/types';
+import type { Article, CompanySettings, DocumentSummary, ErpRecordType, Order, Tasks, Todo, TodoItem, Template, UserProfile } from '@/types';
 import { SEP } from '@/lib/words';
 
 /**
@@ -36,20 +36,15 @@ function todoByObject(t: Tasks): { marks: Map<number, Todo>; mine: TodoItem | nu
 }
 
 /**
- * **Die Listen, die der Server blättert und durchsucht** – ein Weg für alle (`search`, `limit`,
- * `offset`, `lib/feed.nextOffset`). Ihre Zeilen gehören zu genau einer Suche.
+ * **Die Listen, die der Server blättert und durchsucht** – ein Weg für alle (Suche, `limit`,
+ * `offset`, `lib/feed.nextOffset`): Dokumente, Vorlagen, Aufträge, Artikel. Ihre Zeilen gehören zu
+ * genau einer Suche; der Feed filtert sie nicht noch einmal im Browser.
  */
-const PAGED = ['document'] as const;
+const PAGED = ['document', 'template', 'order', 'article'] as const;
 type Paged = (typeof PAGED)[number];
 const NO_TASKS: TodoItem[] = [];
 
 export const isPaged = (t: ErpRecordType): t is Paged => (PAGED as readonly string[]).includes(t);
-
-/** **Die Listen, die der Server durchsucht** (`q`): die geblätterten und Vorlagen und Aufträge
- *  (Neubau E2, je höchstens 200 – der Server blättert sie noch nicht). Ihre Zeilen gehören zu
- *  genau einer Suche; der Feed filtert sie nicht noch einmal im Browser. */
-const SEARCHED: readonly ErpRecordType[] = [...PAGED, 'template', 'order'];
-export const isSearched = (t: ErpRecordType): boolean => SEARCHED.includes(t);
 
 /** Eine Seite kann sich mit der nächsten überschneiden, wenn dazwischen etwas dazukam. */
 function rowsOf<T extends { object_id: number | null }>(data: InfiniteData<T[]> | undefined): T[] {
@@ -58,11 +53,11 @@ function rowsOf<T extends { object_id: number | null }>(data: InfiniteData<T[]> 
 }
 
 /** Eine Liste des Feeds, seitenweise und auf dem Server durchsucht. */
-function usePaged<T>(list: 'documents', query: string,
-  fetch: (offset: number) => Promise<T[]>, what: string, enabled = true) {
+function usePaged<T>(list: 'documents' | 'templates' | 'orders' | 'articles', query: string,
+  fetch: (offset: number, req: { signal: AbortSignal }) => Promise<T[]>, what: string, enabled = true) {
   return useInfiniteQuery({
     queryKey: [...feedKey(list), query],
-    queryFn: ({ pageParam }) => fetch(pageParam),
+    queryFn: ({ pageParam, signal }) => fetch(pageParam, { signal }),
     initialPageParam: 0,
     getNextPageParam: nextOffset,
     enabled,
@@ -75,7 +70,8 @@ export type Row =
   | { type: 'organization'; key: string; objectId: number | null; data: CompanySettings }
   | { type: 'document'; key: string; objectId: number | null; data: DocumentSummary }
   | { type: 'template'; key: string; objectId: number | null; data: Template }
-  | { type: 'order'; key: string; objectId: number | null; data: Order };
+  | { type: 'order'; key: string; objectId: number | null; data: Order }
+  | { type: 'article'; key: string; objectId: number | null; data: Article };
 
 // Der Name eines Datensatzes kommt aus der EINEN Ableitung (`lib/record-name`) – nie steht
 // hier der Typ (den sagt das Symbol). `null` = noch ohne Namen.
@@ -83,6 +79,7 @@ export function rowTitle(row: Row): string | null {
   if (row.type === 'user') return userName(row.data);
   if (row.type === 'organization') return organizationName(row.data);
   if (row.type === 'template') return row.data.name;
+  if (row.type === 'article') return row.data.name;
   if (row.type === 'order') return orderName(row.data);
   return `${row.data.art}${SEP}${row.data.name}`;
 }
@@ -93,7 +90,8 @@ export function rowStatus(row: Row): StatusCfg | null {
   if (row.type === 'user') return userStatus(row.data);
   if (row.type === 'organization') return organizationStatus(row.data);
   if (row.type === 'template') return templateStatus(row.data);
-  if (row.type === 'order') return null;
+  if (row.type === 'article') return articleStatus(row.data);
+  if (row.type === 'order') return orderStatus(row.data);
   return documentStatus(row.data);
 }
 
@@ -124,7 +122,7 @@ export function toCandidate(row: Row): ScanCandidate {
 /** Alle Zeilen, höchste Objektnummer zuerst (Zeilen ohne Nummer stabil ans Ende). */
 function toRows(l: {
   companies: CompanySettings[]; users: UserProfile[]; documents: DocumentSummary[];
-  templates: Template[]; orders: Order[];
+  templates: Template[]; orders: Order[]; articles: Article[];
 }): Row[] {
   return [
     // Jede **Firma** ist ein nummerierter ERP-Datensatz – eigene wie fremde.
@@ -134,12 +132,13 @@ function toRows(l: {
     ...l.users.map((u): Row => ({ type: 'user', key: `u${u.id}`, objectId: u.object_id, data: u })),
     ...l.documents.map((d): Row => ({ type: 'document', key: `d${d.object_id}`, objectId: d.object_id, data: d })),
     ...l.templates.map((t): Row => ({ type: 'template', key: `t${t.object_id}`, objectId: t.object_id, data: t })),
+    ...l.articles.map((a): Row => ({ type: 'article', key: `a${a.object_id}`, objectId: a.object_id, data: a })),
     ...l.orders.map((o): Row => ({ type: 'order', key: `o${o.object_id}`, objectId: o.object_id, data: o })),
   ].sort((x, y) => (y.objectId ?? 0) - (x.objectId ?? 0));
 }
 
 /**
- * Die Listen für die Suche `query` (Dokumente sucht und blättert der Server). Firmen, Dokumente und «zu tun» fragen erst, wenn die Rolle feststeht
+ * Die Listen für die Suche `query` (Dokumente, Vorlagen, Aufträge und Artikel sucht und blättert der Server). Firmen, Dokumente und «zu tun» fragen erst, wenn die Rolle feststeht
  * (Personal-Endpunkte).
  */
 export function useFeedLists(query: string) {
@@ -155,17 +154,11 @@ export function useFeedLists(query: string) {
     queryKey: feedKey('todo'), queryFn: () => api.tasks(), enabled: staff, meta: { what: 'Aufgaben' },
     select: todoByObject,
   });
-  // Neubau E2: Vorlagen und Aufträge – auf dem Server durchsucht (`q`), noch nicht geblättert.
-  const templates = useQuery({
-    queryKey: [...feedKey('templates'), query], queryFn: ({ signal }) => api.templates(query, { signal }),
-    enabled: staff, meta: { what: 'Vorlagen' },
-  });
-  const orders = useQuery({
-    queryKey: [...feedKey('orders'), query], queryFn: ({ signal }) => api.orders(query, { signal }),
-    enabled: staff, meta: { what: 'Aufträge' },
-  });
   const paged = {
-    document: usePaged('documents', query, (at) => api.getDocuments(query, FEED_PAGE, at), 'Dokumente', staff),
+    document: usePaged('documents', query, (at, req) => api.getDocuments(query, FEED_PAGE, at, req), 'Dokumente', staff),
+    template: usePaged('templates', query, (offset, req) => api.templates(query, { limit: FEED_PAGE, offset }, req), 'Vorlagen', staff),
+    order: usePaged('orders', query, (offset, req) => api.orders(query, { limit: FEED_PAGE, offset }, req), 'Aufträge', staff),
+    article: usePaged('articles', query, (offset, req) => api.articles(query, { limit: FEED_PAGE, offset }, req), 'Artikel', staff),
   };
   /** Die geblätterten Listen, die der Feed gerade zeigt (`null` = alle). */
   const shown = (t: ErpRecordType | null) => PAGED.filter((k) => t === null || t === k).map((k) => paged[k]);
@@ -176,7 +169,7 @@ export function useFeedLists(query: string) {
     me: profile?.object_id ? { object_id: profile.object_id, name: userDisplayName(profile) } : null,
     rows: toRows({
       companies: companies.data ?? [], users: users.data ?? [], documents: rowsOf(paged.document.data),
-      templates: templates.data ?? [], orders: orders.data ?? [],
+      templates: rowsOf(paged.template.data), orders: rowsOf(paged.order.data), articles: rowsOf(paged.article.data),
     }),
     todos: todo.data?.marks ?? new Map<number, Todo>(),
     /** **Meine Aufgabe** und **die, die ich nehmen kann** – ohne Filter zuoberst im Feed. */
@@ -184,6 +177,8 @@ export function useFeedLists(query: string) {
     offered: todo.data?.offered ?? NO_TASKS,
     // Die Shell erscheint sofort; «Laden…» steht nur, bis die Kern-Listen geantwortet haben.
     loading: users.isPending,
+    /** Fragt eine durchsuchte Liste den Server noch für diese Suche? (B14: dann kein «Keine Treffer».) */
+    searching: PAGED.map((k) => paged[k]).some((q) => q.isLoading),
     /** Hat eine gezeigte Liste noch eine Seite? */
     hasMore: (t: ErpRecordType | null) => shown(t).some((q) => q.hasNextPage),
     /** Die nächste Seite jeder gezeigten Liste – ein Fehler meldet sich über die Query (`meta.what`). */

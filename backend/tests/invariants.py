@@ -15,7 +15,10 @@ Rechnung, I24 Gutschrift 1:1, I25 = I19 mit Gutschrift, Rückzahlung und Gebühr
 gutgeschrieben bzw. ausgebucht, I27 Mahnstufen, I30 Minderungen ≤ gestellt, I31 Rückzahlungen ≤ Zahlungen, I32 Gutschrift zur Quittung; E5b-1: I29 Kurs,
 I33 Franken je Zeile; E5b-2: I28 Ausfuhrnachweis nie still weg; E6-1: I34 ein Ort je Beleg, I35 die
 Lieferantenrechnung (und seit E6-2 die Einfuhr) mit Dokument und eindeutiger Nummer; E6-2: I36 Einfuhr und
-Bezugsteuer, I37 der Einstand verliert keinen Rappen; E6-3: I38 Zahlungsreferenz gültig).
+Bezugsteuer, I37 der Einstand verliert keinen Rappen; E6-3: I38 Zahlungsreferenz gültig; Buchhaltung 2a: I39 der
+Kontostand ist die Summe seiner Zeilen; 2b: I40 nichts doppelt erklärt;
+3a: I41 Soll gleich Haben und offene Posten; 3b: I42 Festgeschriebenes unverändert; 4: I43 der Jahresabschluss
+als eigene Schicht).
 """
 
 from dataclasses import dataclass, field
@@ -431,7 +434,8 @@ def i32(db: Session) -> list[str]:
 @_check("I29", "Ein Geldereignis in Fremdwährung trägt seinen Kurs – den richtigen",
         "E5b-1 §2.6 – jedes Ereignis ≠ CHF hat Kurs, Quelle und Datum; Quelle «ESTV-Monatsmittel» → der Kurs ist "
         "der jüngste aus ``fx_rates`` für Währung und Monat, der vor dem Ereignis eingetragen war; eine Gutschrift "
-        "trägt Kurs und Datum ihrer Rechnung, eine Gegenbuchung die ihres Originals (SQL).")
+        "trägt Kurs und Datum ihrer Rechnung, eine Gegenbuchung die ihres Originals; eine Vorauszahlung mit Steuer "
+        "nie der Kurs der Bank, die Gutschrift zu ihr trägt ihren (MWSTV 45, SQL).")
 def i29(db: Session) -> list[str]:
     bare = db.execute(text("""
         SELECT id, currency FROM money_events
@@ -442,18 +446,29 @@ def i29(db: Session) -> list[str]:
                    AND f.created_at <= e.created_at ORDER BY f.id DESC LIMIT 1) AS should
           FROM money_events e
          WHERE e.currency <> 'CHF' AND e.rate_source = 'ESTV-Monatsmittel'
-           AND e.kind NOT IN ('credit', 'offset') ORDER BY 1""")).mappings()
+           AND e.kind NOT IN ('credit', 'offset')
+           AND NOT (e.kind = 'refund' AND e.credits_id IS NOT NULL
+                    AND EXISTS (SELECT 1 FROM money_lines l WHERE l.money_event_id = e.id AND l.rate <> 0))
+         ORDER BY 1""")).mappings()
+    taxed = db.execute(text("""
+        SELECT e.id, e.kind, e.rate_source FROM money_events e
+         WHERE e.currency <> 'CHF' AND e.kind = 'payment' AND e.document_id IS NOT NULL
+           AND e.rate_source <> 'ESTV-Monatsmittel'
+           AND EXISTS (SELECT 1 FROM money_lines l WHERE l.money_event_id = e.id AND l.rate <> 0)
+         ORDER BY 1""")).mappings()
     inherit = db.execute(text("""
         SELECT e.id, e.kind, o.id AS of_id, e.rate, o.rate AS o_rate, e.rate_date, o.rate_date AS o_date
           FROM money_events e
-          JOIN money_events o ON o.id = CASE WHEN e.kind = 'credit' THEN e.credits_id ELSE e.reverses_id END
-         WHERE e.kind IN ('credit', 'offset')
+          JOIN money_events o ON o.id = CASE WHEN e.kind = 'offset' THEN e.reverses_id ELSE e.credits_id END
+         WHERE (e.kind IN ('credit', 'offset') OR (e.kind = 'refund' AND EXISTS (
+                SELECT 1 FROM money_lines l WHERE l.money_event_id = e.id AND l.rate <> 0)))
            AND (e.rate IS DISTINCT FROM o.rate OR e.rate_date IS DISTINCT FROM o.rate_date
                 OR e.rate_source IS DISTINCT FROM o.rate_source) ORDER BY 1""")).mappings()
     return ([f"Ereignis {r.id} in {r.currency}: ohne Kurs, Quelle oder Datum" for r in bare]
             + [f"Ereignis {r['id']} ({r['kind']}): Kurs {r['rate']} ≠ ESTV {r['currency']} "
                f"{r['rate_date']:%m.%Y} {r['should'] if r['should'] is not None else '(fehlte)'}"
                for r in month if r["should"] is None or r["rate"] != r["should"] or r["rate_date"].day != 1]
+            + [f"Vorauszahlung {r['id']} mit Steuer: Kurs «{r['rate_source']}» statt ESTV" for r in taxed]
             + [f"Ereignis {r['id']} ({r['kind']}): Kurs {r['rate']} vom {r['rate_date']} ≠ der des Ereignisses "
                f"{r['of_id']} ({r['o_rate']} vom {r['o_date']})" for r in inherit])
 
@@ -471,7 +486,7 @@ def i33(db: Session) -> list[str]:
     estv = db.execute(text("""
         SELECT l.id, l.net, l.tax, l.net_chf, l.tax_chf, e.rate FROM money_lines l
           JOIN money_events e ON e.id = l.money_event_id
-         WHERE e.currency <> 'CHF' AND e.rate_source NOT IN ('Bank', 'Karte', 'Kasse') AND e.kind <> 'credit'
+         WHERE e.currency <> 'CHF' AND e.rate_source NOT IN ('Bank', 'Karte', 'Kasse') AND e.credits_id IS NULL
            AND (l.net_chf <> round(l.net * e.rate, 2) OR l.tax_chf <> round(l.tax * e.rate, 2))
          ORDER BY 1""")).mappings()
     # Die Gutschrift (D5): je Zeile round(× Kurs der Rechnung) – die eine, die den Rest eines Codes nimmt, weicht
@@ -480,14 +495,14 @@ def i33(db: Session) -> list[str]:
     credit = db.execute(text("""
         SELECT l.id, l.net, l.tax, l.net_chf, l.tax_chf, e.rate FROM money_lines l
           JOIN money_events e ON e.id = l.money_event_id
-         WHERE e.kind = 'credit' AND e.currency <> 'CHF'
+         WHERE e.credits_id IS NOT NULL AND e.rate_source = 'ESTV-Monatsmittel' AND e.currency <> 'CHF'
            AND greatest(abs(l.net_chf - round(l.net * e.rate, 2)), abs(l.tax_chf - round(l.tax * e.rate, 2)))
-               > 0.01 * (SELECT count(*) FROM money_events c WHERE c.credits_id = e.credits_id AND c.kind = 'credit')
+               > 0.01 * (SELECT count(*) FROM money_events c WHERE c.credits_id = e.credits_id AND c.kind = e.kind)
          ORDER BY 1""")).mappings()
     whole = db.execute(text("""
         SELECT i.id, l.tax_code, l.net_chf, l.tax_chf, sum(g.net_chf) AS c_net, sum(g.tax_chf) AS c_tax
           FROM money_events i JOIN money_lines l ON l.money_event_id = i.id
-          JOIN money_events c ON c.credits_id = i.id AND c.kind = 'credit'
+          JOIN money_events c ON c.credits_id = i.id AND c.kind IN ('credit', 'refund') AND c.rate = i.rate
           JOIN money_lines g ON g.money_event_id = c.id AND g.tax_code = l.tax_code
          WHERE i.currency <> 'CHF'
          GROUP BY i.id, l.id, l.tax_code, l.net, l.tax, l.net_chf, l.tax_chf
@@ -515,7 +530,7 @@ def i33(db: Session) -> list[str]:
         "E5b-2 A5 – jeder Auftrag mit einer gestellten Rechnung, deren Geldzeile ``export`` steht (Netto 0 wie die "
         "Proforma-Rechnung, oder über dem, was ihre Gutschriften zu diesem Code nehmen), der nicht storniert ist "
         "und kein Dokument im Feld ``money.export_proof`` trägt, hat die Aufgabe ``money-export-proof:<Auftrag>`` "
-        "(SQL gegen ``place._proof_tasks``).")
+        "(SQL gegen ``place.proof_tasks``).")
 def i28(db: Session) -> list[str]:
     from app.services import place
     want = db.execute(text("""
@@ -530,7 +545,7 @@ def i28(db: Session) -> list[str]:
                  SELECT sum(g.net) FROM money_events c JOIN money_lines g ON g.money_event_id = c.id
                   WHERE c.kind = 'credit' AND c.credits_id = e.id AND g.tax_code = 'export'), 0))
          ORDER BY 1""")).scalars().all()
-    have = {t.object_id for t in place._proof_tasks(db)}
+    have = {t.object_id for t in place.proof_tasks(db)}
     return [f"Auftrag {nr}: Rechnung mit Ausfuhr ohne Nachweis, aber keine Aufgabe «Ausfuhrnachweis»"
             for nr in want if nr not in have]
 
@@ -578,10 +593,12 @@ def i35(db: Session) -> list[str]:
                    AND r.field = CASE e.kind WHEN 'import' THEN 'money.import' ELSE 'money.bill' END
                    AND r.object_id = coalesce(o.object_id, v.company_object_id)))
          ORDER BY 1""")).scalars()
+    # Eine gegengebuchte Einfuhr zählt nicht (22.12.2026): ihr Papier und ihre Nummer sind wieder frei.
     twice = db.execute(text("""
-        SELECT company_object_id, party_object_id, supplier_number, count(*) AS n FROM money_events
-         WHERE kind IN ('supplier_invoice', 'import') GROUP BY 1, 2, 3 HAVING count(*) > 1
-         ORDER BY 1, 2, 3""")).mappings()
+        SELECT company_object_id, party_object_id, supplier_number, count(*) AS n FROM money_events e
+         WHERE kind IN ('supplier_invoice', 'import')
+           AND NOT EXISTS (SELECT 1 FROM money_events o WHERE o.reverses_id = e.id)
+         GROUP BY 1, 2, 3 HAVING count(*) > 1 ORDER BY 1, 2, 3""")).mappings()
     return ([f"Lieferantenrechnung bzw. Einfuhr (Ereignis {i}) ohne ihr Dokument im Feld «money.bill» bzw. "
              f"«money.import» oder ohne Nummer"
              for i in bare]
@@ -640,6 +657,9 @@ def i37(db: Session) -> list[str]:
           JOIN orders o ON o.id = v.order_id
           JOIN money_events e ON e.id = ln.money_event_id
          WHERE ln.kind IN ('goods', 'landed')
+           AND o.id NOT IN (SELECT order_id FROM voucher_lines WHERE order_id IS NOT NULL)
+           AND o.id NOT IN (SELECT x.order_id FROM vouchers x JOIN voucher_lines y ON y.voucher_id = x.id
+                             WHERE y.order_id IS NOT NULL)
          GROUP BY o.object_id HAVING count(*) FILTER (WHERE ln.kind = 'goods') > 0 ORDER BY 1""")).mappings()
     # Eine Position ohne ihre Lieferantenrechnung fiele still aus dem Einstand – und aus der Summe oben (Befund der
     # Prüfung E6-2): jede Position eines Ausgabe-Belegs zeigt auf eine Lieferantenrechnung DESSELBEN Belegs.
@@ -655,7 +675,28 @@ def i37(db: Session) -> list[str]:
         got = Decimal(expenses.landed_of(db, r["nr"])["total"])
         if got != Decimal(r["want"]):
             out.append(f"Auftrag {r['nr']}: Σ Einstand {got} ≠ Σ Ware + Bezugskosten {r['want']}")
-    return out
+    return out + _across_orders(db)
+
+
+def _across_orders(db: Session) -> list[str]:
+    """Rechnungen über mehrere Aufträge: über alle beteiligten Aufträge zusammen steht jede Position genau einmal – auch Kosten."""
+    from decimal import Decimal
+
+    from app.domain import money
+    from app.models import Order
+    from app.services import expenses
+    if not db.execute(text("SELECT 1 FROM voucher_lines WHERE order_id IS NOT NULL LIMIT 1")).first():
+        return []
+    want = db.execute(text("""
+        SELECT coalesce(sum(round(round(ln.quantity * ln.price, 2) * coalesce(e.rate, 1), 2)), 0) FROM voucher_lines ln
+          JOIN vouchers v ON v.id = ln.voucher_id AND v.direction = 'out' AND v.order_id IS NOT NULL
+          JOIN money_events e ON e.id = ln.money_event_id""")).scalar()
+    got = sum((chf for o in db.query(Order) for _, _, chf in expenses.order_lines(db, o, tuple(money.BILL_KINDS))), Decimal(0))
+    stray = db.execute(text("""
+        SELECT ln.id FROM voucher_lines ln JOIN vouchers v ON v.id = ln.voucher_id JOIN orders o ON o.id = ln.order_id
+         WHERE v.direction <> 'out' OR v.order_id IS NULL OR o.company_object_id <> v.company_object_id""")).scalars().all()
+    return ([] if got == want else [f"Über alle Aufträge {got} ≠ Σ der Positionen {want}"]) + [
+        f"Position {i}: gehört zu einem Auftrag, zu dem sie nicht gehören kann" for i in stray]
 
 
 @_check("I38", "Jede Zahlungsreferenz ist gültig, kompakt und nur an einer Lieferantenrechnung; eine Zahlung "
@@ -676,7 +717,112 @@ def i38(db: Session) -> list[str]:
             out.append(f"Geldereignis {r['id']}: Zahlungsreferenz «{ref}» ungültig oder nicht kompakt")
     # Befund der Prüfung: eine Zahlung, die eine bestimmte Lieferantenrechnung bezahlt, zeigt auf eine ihres Belegs.
     aimed = db.execute(text("SELECT p.id FROM money_events p LEFT JOIN money_events b ON b.id = p.pays_id "
-                            "WHERE p.pays_id IS NOT NULL AND (b.kind IS DISTINCT FROM 'supplier_invoice' "
+                            "WHERE p.pays_id IS NOT NULL AND (coalesce(b.kind, '') NOT IN ('supplier_invoice', 'import') "
                             "OR b.voucher_id IS DISTINCT FROM p.voucher_id) ORDER BY p.id")).scalars()
     out += [f"Zahlung {i}: bezahlt keine Lieferantenrechnung ihres Belegs" for i in aimed]
+    return out
+
+
+@_check("I39", "Der Kontostand ist die Summe seiner Zeilen",
+        "Buchhaltung 2a – je Bankkonto ohne Lücke: Anfangsstand des ersten Auszugs + jede Zeile = Schlussstand des letzten "
+        "(``domain/bank.sum_problem``); jeder Rappen Unterschied hiesse, eine Zeile fehlt oder steht doppelt.")
+def i39(db: Session) -> list[str]:
+    from app.domain import bank as rules
+    from app.models import BankAccount
+    from app.services import bank
+    out = []
+    for a in db.query(BankAccount).order_by(BankAccount.id):
+        chain = rules.chain([bank._extent(r) for r in bank._statements(db, a)], a.currency)
+        why = rules.sum_problem(chain, bank._total(db, a), a.currency) if chain else None
+        if why:
+            out.append(f"Konto {a.id}: {why}")
+    return out
+
+
+@_check("I40", "Jede Bankzeile hat höchstens eine Erklärung, jede Zahlung höchstens eine Bankzeile",
+        "sonst zählte dasselbe Geld zweimal – oder eine Auszahlung nähme eine Zahlung mit, die schon auf dem Konto steht")
+def i40(db: Session) -> list[str]:
+    from collections import Counter
+
+    from app.models import BankAccount
+    from app.services import bank_explain
+    out = []
+    for (company,) in db.query(BankAccount.company_object_id).distinct():
+        rows = bank_explain.explanations(db, company)
+        for word, ids in (("Bankzeile", [i for x in rows for i in x.line_ids]), ("Zahlung", [i for x in rows for i in x.event_ids])):
+            out += [f"{word} {i} ist {n}-mal erklärt" for i, n in Counter(ids).items() if n > 1]
+    return out
+
+
+@_check("I41", "Soll gleich Haben, und die Konten stimmen mit dem, was daneben steht",
+        "Buchhaltung 3a – jede Buchung geht auf; «Kunden schulden uns» und «Lieferanten» sind die Salden der Belege, die Bank der Auszug")
+def i41(db: Session) -> list[str]:
+    from app.domain import accounts as ac
+    from app.domain import ledger as lg
+    from app.services import ledger_close, ledger_view, sites
+    from app.services.ledger import Book
+    out = []
+    for company in [c for c in sites.all_companies(db) if c.is_own]:
+        book = Book(db, company)
+        out += [f"{company.object_id}: Buchung {s} geht um {chf} nicht auf" for s, chf in lg.unbalanced(book.derived).items()]
+        out += [f"{company.object_id}: {why}" for why in ledger_view._differences(db, book)
+                if why != ledger_close.unopened(db, book.nr)]
+        still = {v.id for v in book.vouchers.values()}
+        for voucher, chf in _open_francs(book, (ac.CUSTOMERS, ac.SUPPLIERS)).items():
+            if voucher in still and _closed(db, voucher) and abs(chf) > 0:
+                out.append(f"{company.object_id}: Beleg {voucher} ist bezahlt, im Buch aber noch {chf} offen")
+    return out
+
+
+def _open_francs(book, accounts) -> dict[int, object]:
+    from collections import defaultdict
+    from decimal import Decimal
+    out: dict[int, object] = defaultdict(Decimal)
+    for p in book.derived:
+        if p.account in accounts and p.source.startswith("e"):
+            out[book.by_id[int(p.source[1:])].voucher_id] += p.chf
+    return out
+
+
+def _closed(db: Session, voucher: int) -> bool:
+    from app.models import Voucher
+    from app.services import payments
+    return payments.balance_of(db, db.get(Voucher, voucher)).open == 0
+
+
+@_check("I42", "Festgeschriebenes ist unverändert", "Buchhaltung 3b – die Kette der Prüfsummen stimmt, und jede Buchung rechnet heute gleich")
+def i42(db: Session) -> list[str]:
+    from app.services import ledger_close, sites
+    from app.services.ledger import Book
+    out = []
+    for company in [c for c in sites.all_companies(db) if c.is_own]:
+        book = Book(db, company)
+        out += [f"{company.object_id}: {why}" for why in (ledger_close.broken(book), ledger_close.differs(book)) if why]
+    return out
+
+
+@_check("I43", "Der Jahresabschluss ist eine eigene Schicht", "Buchhaltung 4 – jede Zeile Soll = Haben, was zurückgeht, geht ganz zurück, "
+        "und nichts davon steht in den festgeschriebenen Monaten")
+def i43(db: Session) -> list[str]:
+    from datetime import date
+
+    from app.domain import ledger as lg
+    from app.models import YearEntry
+    from app.services import sites
+    from app.services.ledger import Book
+    out = []
+    firms = {nr for (nr,) in db.query(YearEntry.company_object_id).distinct()}
+    for company in [c for c in sites.all_companies(db) if c.object_id in firms]:
+        book = Book(db, company)
+        for year, rows in book.layers.items():
+            out += [f"{company.object_id}: {year} {why}" for why in lg.unbalanced(rows)]
+            by = {}
+            for p in rows:
+                if p.period not in (date(year, 12, 1), date(year + 1, 1, 1)):
+                    out.append(f"{company.object_id}: {year} bucht im {p.period:%m.%Y}")
+                by.setdefault(p.source, {})[p.account] = p.chf
+            out += [f"{company.object_id}: {source} geht nicht ganz zurück" for source, moves in by.items()
+                    if source.endswith(":b") and moves != {a: -chf for a, chf in by.get(source[:-2], {}).items()}]
+        layered = {p.source for rows in book.layers.values() for p in rows}
+        out += [f"{company.object_id}: {p.source} ist festgeschrieben" for p in book.written if p.source in layered]
     return out

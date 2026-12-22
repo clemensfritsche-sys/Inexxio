@@ -26,6 +26,7 @@ from ..domain import payroll_time as pt
 from ..domain import policy
 from ..domain import staff_facts as sf
 from ..domain import timekeeping as tk
+from ..domain import vat_return
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..models import Document, DocumentRef, Log, PayLine, TimeContract, TimeEntry, UserProfile
 from . import leaving, log, pay_slips, staff_facts, time_book, time_ledger
@@ -257,7 +258,7 @@ def expense_documents(db: Session, person: int) -> list:
 
 
 def expense_read(facts: Optional[dict]) -> dict:
-    """►► **Was von einer Quittung gelesen ist** – Betrag (Text, zwei Stellen) und Tag, aus den
+    """►► **Was von einer Quittung gelesen ist** – Betrag und MWST (Text, zwei Stellen) und Tag, aus den
     Angaben unter den Namen der Felder ``requirements.SENTENCES["pay.expense"]`` und durch denselben
     Leser (``reading.clean``); was fehlt oder sich nicht lesen lässt, ist ``None``. ◄◄"""
     labels = SENTENCES["pay.expense"][2]
@@ -268,16 +269,24 @@ def expense_read(facts: Optional[dict]) -> dict:
             day = datetime.strptime(got["date"], "%d.%m.%Y").date()
         except ValueError:
             day = None
-    return {"amount": got.get("amount"), "day": day}
+    return {"amount": got.get("amount"), "vat": got.get("vat"), "day": day}
 
 
 def confirmed(db: Session, person: int) -> dict[int, int]:
-    """Bestätigte Quittungen: Dokument-Id → Zeile. Eine Quittung wird genau einmal bestätigt
-    (Index ``uq_pay_lines_expense_document``); eine falsche Zeile nimmt man zurück und korrigiert
-    mit einer Zeile von Hand – die Quittung bleibt bestätigt."""
-    return {d: i for d, i in db.query(PayLine.document_id, PayLine.id).filter(
-        PayLine.person_object_id == person, PayLine.art == "expenses",
-        PayLine.document_id.isnot(None)).all()}
+    """Bestätigte Quittungen: Dokument-Id → die geltende Zeile. Eine Quittung gilt genau einmal (Index
+    ``uq_pay_lines_expense_document``); war der Betrag falsch, nimmt man die Zeile zurück und bestätigt neu."""
+    gone = db.query(PayLine.voids_id).filter(PayLine.person_object_id == person, PayLine.voids_id.isnot(None))
+    return {d: i for d, i in _confirmations(db, person).filter(PayLine.id.notin_(gone))}
+
+
+def _confirmations(db: Session, person: int):
+    return db.query(PayLine.document_id, PayLine.id).filter(
+        PayLine.person_object_id == person, PayLine.art == "expenses", PayLine.document_id.isnot(None))
+
+
+def seen(db: Session, person: int) -> set[int]:
+    """Quittungen, über die schon einmal entschieden ist – auch die zurückgenommenen sind keine Aufgabe mehr."""
+    return {d for d, _ in _confirmations(db, person)}
 
 
 def la_of_lines(db: Session, person: int) -> dict[int, str]:
@@ -311,6 +320,7 @@ class ExpenseIn:
     kind: str
     day: date
     word: str = ""
+    vat: Optional[Decimal] = None
 
 
 def expense_problem(data: ExpenseIn, today: date) -> Optional[Invalid]:
@@ -325,7 +335,8 @@ def expense_problem(data: ExpenseIn, today: date) -> Optional[Invalid]:
         return Invalid("Bei übrigen Spesen fehlt das Wort, wofür.", field="word")
     if data.day is None or data.day > today:
         return Invalid("Das Datum der Quittung fehlt oder liegt in der Zukunft.", field="day")
-    return None
+    why = vat_return.vat_problem(Decimal(data.amount), Decimal(data.vat), data.day) if data.vat else None
+    return Invalid(why, field="vat") if why else None
 
 
 def confirm_expense(db: Session, actor: UserProfile, person: UserProfile, document: int,
@@ -339,19 +350,25 @@ def confirm_expense(db: Session, actor: UserProfile, person: UserProfile, docume
     why = expense_problem(data, clock.today())
     if why is not None:
         raise why
-    pay_slips.lock_lines(db, person, time_book.company_id(person))
+    company = time_book.company_id(person)
+    pay_slips.lock_lines(db, person, company)
     if doc.id in confirmed(db, person.object_id):
         raise Conflict(f"Die Quittung {document} ist schon bestätigt.", code="confirmed")
     month = _expense_month(db, person, clock.today())
     pay_slips.not_filed(db, person, month)
     word = EXPENSE_KINDS[data.kind][0] if data.kind == "travel" else data.word.strip()
-    row = PayLine(person_object_id=person.object_id, month=month, art="expenses",
-                  amount=Decimal(data.amount), document_id=doc.id, created_by=actor.id,
+    again = _confirmations(db, person.object_id).filter(PayLine.document_id == doc.id).count() + 1
+    row = PayLine(person_object_id=person.object_id, month=month, art="expenses", booking_no=again,
+                  amount=Decimal(data.amount), vat=Decimal(data.vat) if data.vat else None, document_id=doc.id, created_by=actor.id,
                   reason=f"{word}, {clock.day(data.day)} (Dokument {document})")
     db.add(row)
     db.flush()
+    # E7: die Spesen im Journal der Gesellschaft – ohne Betrag (er steht in der Zeile, geheim im Log).
+    from . import pay_journal
+    event = pay_journal.expense_event(db, actor, company, person.object_id, doc, data.day, again)
     log.event(db, "pay.expense_ok", person.object_id, {
-        "document": document, "line": row.id, "kind": data.kind, "month": f"{month:%Y-%m}"})
+        "document": document, "line": row.id, "kind": data.kind, "month": f"{month:%Y-%m}",
+        "journal_no": event.journal_no})
     return row
 
 
@@ -452,11 +469,18 @@ def due(db: Session, staff: list[UserProfile]) -> list[Due]:
         if not time_book.load(db, person).contracts:
             continue
         out += [Due(r.key(oid), oid, r.since) for r in registrations_open(db, person)]
-        ok = confirmed(db, oid)
+        ok = seen(db, oid)
         for doc in expense_documents(db, oid):
             if doc.id not in ok:
                 out.append(Due(f"pay-expense:{oid}:{doc.object_id}", oid, doc.created_at))
     return out
+
+
+def open_expenses(db: Session, company: int) -> list[tuple[int, Document]]:
+    """Die Quittungen der Personen dieser Gesellschaft, die niemand bestätigt hat – (Person, Dokument)."""
+    people = db.query(UserProfile).filter(UserProfile.company_object_id == company).order_by(UserProfile.id).all()
+    return [(p.object_id, d) for p in people for docs in (expense_documents(db, p.object_id),) if docs
+            for ok in (seen(db, p.object_id),) for d in docs if d.id not in ok]
 
 
 def registration_problem(db: Session, person: UserProfile, part: Optional[str]) -> Optional[str]:

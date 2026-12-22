@@ -32,9 +32,14 @@ class BillLineIn(BaseModel):
     price: str = Field(max_length=20, description="Der Preis je Einheit NETTO (ohne MWST) in der Währung der "
                        "Rechnung («420.00»); negativ für einen Rabatt oder eine Gutschrift des Lieferanten.")
     tax_code: str = Field(max_length=20, description=f"Der Steuersatz auf der Rechnung: {_CODES}. Ein Lieferant im "
-                          "Ausland stellt keine Schweizer MWST: Ware `none` (die Einfuhrsteuer kommt mit der "
+                          "Ausland stellt keine Schweizer MWST (ausser an der Firma steht seine Schweizer "
+                          "MWST-Nummer CHE-…, dann gilt sie): Ware `none` (die Einfuhrsteuer kommt mit der "
                           "Veranlagungsverfügung), eine Leistung `acquisition` (Bezugsteuer, abgeleitet, Steuer 0) "
-                          "oder `none`.")
+                          "oder `none`, die Fracht über die Grenze `none` (sie ist befreit).")
+    order: Optional[int] = Field(None, description="Nur an einem Auftrag: die Objektnummer des Auftrags, zu dem diese Position "
+                                 "gehört, wenn die Rechnung mehrere Aufträge betrifft (dieselbe Gesellschaft); leer = der "
+                                 "Auftrag, an dem gebucht wird. Bezugskosten ohne Angabe folgen der Ware dieser Rechnung nach "
+                                 "Wert.")
 
 
 class BillTaxIn(BaseModel):
@@ -125,11 +130,37 @@ class BillPreviewOut(BaseModel):
     currency: str
     hints: list[str] = Field(default_factory=list, description="Hinweise: gedruckte MWST weicht ab, Total weicht "
                              "vom gelesenen Gesamtbetrag ab.")
+    party_hint: Optional[str] = Field(None, description="Ein Hinweis zum Lieferanten: sein Sitz ist unbekannt (keine "
+                                      "MWST-Nummer bzw. Anschrift) – keine Sperre.")
     due_on: date
     rate_line: Optional[str] = None
     chf: Optional[str] = Field(None, description="In Fremdwährung: das Total in Franken.")
     acquisition: Optional[str] = Field(None, description="Mit Bezugsteuer: «Bezugsteuer 8.1 % CHF 178.20, gleich "
                                        "hoch als Vorsteuer» – abgeleitet, nicht gespeichert.")
+
+
+class LineOrderOut(BaseModel):
+    object_id: int
+    name: Optional[str] = None
+
+
+class BillPositionOut(BaseModel):
+    """Eine gebuchte Position einer Lieferantenrechnung."""
+
+    line: int
+    kind: str
+    word: str
+    text: str
+    net: str = Field(description="Netto in der Währung der Rechnung.")
+    order: Optional[LineOrderOut] = Field(None, description="Der Auftrag, zu dem sie gehört – leer: der, an dem die Rechnung "
+                                          "gebucht ist.")
+
+
+class LineOrderIn(BaseModel):
+    """**Eine Position gehört zu einem anderen Auftrag** – nur die Kosten wandern, die Rechnung bleibt."""
+
+    order: Optional[int] = Field(None, description="Die Objektnummer des Auftrags derselben Gesellschaft; leer = wieder der "
+                                 "Auftrag, an dem die Rechnung gebucht ist.")
 
 
 class BillOut(BaseModel):
@@ -151,6 +182,7 @@ class BillOut(BaseModel):
     document_object_id: Optional[int] = None
     reason: Optional[str] = None
     rate_line: Optional[str] = None
+    lines: list[BillPositionOut] = Field(default_factory=list, description="Die Positionen – nur an einem Auftrag.")
 
 
 class ExpenseVoucherOut(BaseModel):
@@ -172,6 +204,7 @@ class ExpenseVoucherOut(BaseModel):
     pay_amount: Optional[str] = None
     may_write_off: bool = False
     may_keep: bool = False
+    may_move: bool = Field(False, description="Darf eine Position zu einem anderen Auftrag.")
 
 
 class BillReadOut(BaseModel):
@@ -243,6 +276,18 @@ class LandedOut(BaseModel):
     note: Optional[str] = None
 
 
+class ElsewhereOut(BaseModel):
+    """Eine Position, die zu diesem Auftrag gehört, deren Rechnung aber an einem anderen gebucht ist."""
+
+    line: int
+    text: str
+    chf: str = Field(description="Was davon zu diesem Auftrag gehört, netto in Franken.")
+    order: int = Field(description="Der Auftrag, an dem die Rechnung gebucht ist.")
+    number: Optional[str] = None
+    document_object_id: Optional[int] = None
+    party: PartyOut
+
+
 class ExpensesOut(BaseModel):
     """Der Teil «Ausgaben» an einem Auftrag."""
 
@@ -250,6 +295,7 @@ class ExpensesOut(BaseModel):
     documents: list[OpenBillDocOut] = Field(default_factory=list)
     imports: list[OpenImportDocOut] = Field(default_factory=list)
     landed: Optional[LandedOut] = None
+    elsewhere: list[ElsewhereOut] = Field(default_factory=list)
     may_book: bool = False
 
 
@@ -294,9 +340,11 @@ class PayablesOut(BaseModel):
 
 
 class OutReverseIn(BaseModel):
-    """**Gegenbuchen** an einem Ausgabe-Beleg – eine falsch erfasste Zahlung, Ausbuchung oder Überzahlung."""
+    """**Gegenbuchen** an einem Ausgabe-Beleg – eine falsch erfasste Zahlung, Ausbuchung, Überzahlung oder Einfuhr."""
 
-    event: int = Field(description="Die Nummer des Geldereignisses (aus `events`), das aufgehoben wird.")
+    event: int = Field(description="Die Nummer des Geldereignisses (aus `events`), das aufgehoben wird – eine "
+                       "Zahlung, Ausbuchung, Überzahlung oder Einfuhr; ist die Einfuhr schon bezahlt, zuerst die "
+                       "Zahlung. Danach lässt sich dieselbe Veranlagungsverfügung neu buchen.")
     reason: str = Field(min_length=1, max_length=_m.REASON_MAX, description="Was war falsch? (Pflicht)")
 
 

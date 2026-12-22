@@ -23,15 +23,21 @@ export function termWord(money: Money): string | null {
 }
 
 /** Gilt der Ort der Leistung für diesen Auftrag? Nur dann stehen Lieferbedingung und Montage da. */
-export const placeShown = (money: Money) => money.abroad || money.needs_assembly || !!money.incoterm;
+export const placeShown = (money: Money) => money.abroad || !!money.incoterm;
 
-/** Fehlt die Pflichtwahl «Montage»? Dann steht sie gleich offen da (wie das Eigentum). */
-export const assemblyMissing = (money: Money) => money.needs_assembly && !money.assembly && money.may_edit;
+/** Steht die Frage «Montieren wir dort?» da? (Ware ins Ausland.) */
+export const assemblyAsked = (money: Money) => (money.assembly_choices?.length ?? 0) > 0;
+
+/** Ist sie noch offen? Dann steht sie gleich da (wie das Eigentum) – Pflicht nur mit Arbeit beim Kunden; nach dem
+ *  ersten Papier fragt sie niemand mehr. */
+export const assemblyMissing = (money: Money) =>
+  assemblyAsked(money) && !money.assembly_choices?.includes(money.assembly ?? '') && money.may_edit;
 
 /**
  * ►►► **Lieferbedingung und Montage im Ausland** (E5 Runde 2, G) – woraus der Steuercode von Ware und Arbeit
- * folgt. Die Lieferbedingung als Knöpfe (R82: keine Auswahlliste), ihr Ort speichert selbst; die Montage nur,
- * wenn sie gilt (`needs_assembly`: Ware und Arbeit beim Kunden im Ausland), ohne Vorgabe. Gerechnet und
+ * folgt. Die Lieferbedingung als Knöpfe (R82: keine Auswahlliste), ihr Ort speichert selbst; «Montieren wir dort?»
+ * nur mit Ware ins Ausland (`assembly_choices`), ohne Vorgabe – ohne Antwort und ohne Arbeit beim Kunden gilt «nur
+ * geliefert», kein Papier wartet darauf. Gerechnet und
  * geprüft wird am Server (`PUT …/money/abroad`); eine Abweisung steht an ihrem Feld. ◄◄◄
  */
 export function PlaceChoice({ order, money }: { order: number; money: Money }) {
@@ -70,12 +76,15 @@ export function PlaceChoice({ order, money }: { order: number; money: Money }) {
             placeholder="Konstanz" aside={<SaveStatusIndicator status={status} errorMsg={errorMsg} />} />
         </div>
       )}
-      {money.needs_assembly && (
+      {assemblyAsked(money) && (
         <div>
-          <Label missing={!money.assembly}>Montage im Ausland</Label>
+          <Label missing={money.needs_assembly && assemblyMissing(money)}>Montieren wir dort?</Label>
           <Segmented value={money.assembly ?? ''} disabled={busy}
             onChange={(v) => pick({ assembly: v as Assembly })}
-            options={Object.entries(ASSEMBLY).map(([value, label]) => ({ value, label }))} />
+            options={(money.assembly_choices ?? []).map((value) => ({ value, label: lookup(ASSEMBLY, value) ?? value }))} />
+          {!money.needs_assembly && !money.assembly && (
+            <p className="ix-micro is-quiet" style={{ margin: '6px 0 0' }}>Ohne Antwort gilt «{ASSEMBLY.deliver}». Steckt die Montage im Preis, hier wählen.</p>
+          )}
         </div>
       )}
       {error && <ErrorText msg={error} />}
@@ -85,11 +94,11 @@ export function PlaceChoice({ order, money }: { order: number; money: Money }) {
 
 /** Die Montage als Wort für die Zeile «Bedingungen». */
 export const assemblyWord = (money: Money) =>
-  (money.assembly && lookup(ASSEMBLY, money.assembly)) || 'nicht gewählt';
+  (money.assembly && lookup(ASSEMBLY, money.assembly)) || (money.needs_assembly ? 'nicht gewählt' : ASSEMBLY.deliver);
 
 /**
  * **Was zum Ort der Leistung zu wissen ist** – der Halt als Satz des Servers (`place_halt`), die Hinweise
- * (Ausfuhrnachweis, EXW, 48 Stunden, Unternehmerbescheinigung) und, solange er fehlt, «Ausfuhrnachweis
+ * (Ausfuhrnachweis, EXW, 48 Stunden, Unternehmerbescheinigung, fester Einbau, Fahrt) und, solange er fehlt, «Ausfuhrnachweis
  * ablegen» (Feld `money.export_proof` am Auftrag; die Aufgabe dazu steht an derselben Stelle) – gelesen mit dem Hinweis
  * `money.export_proof:<Auftrag>`: die KI liest Nummer und Datum der Veranlagungsverfügung ab (E5b-2, A5).
  */

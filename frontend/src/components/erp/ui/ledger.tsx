@@ -101,3 +101,17 @@ export function Amount({ value, sign, currency, decimals = 2, color, size = 13, 
     </span>
   );
 }
+
+/** **Eine Zeile einer Rechnung** – Wort links, Franken rechts (Kosten eines Auftrags, das Jahr einer Gesellschaft, E14).
+ *  `minus` = sie geht ab; `strong` = das Ergebnis, mit einer Linie darüber. */
+export function SumLine({ label, value, minus = false, strong = false }: {
+  label: string; value: string | number | null; minus?: boolean; strong?: boolean;
+}) {
+  return (
+    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 13, padding: '2px 0',
+      ...(strong ? { fontWeight: 600, borderTop: '1px solid var(--border-1)', paddingTop: 6, marginTop: 2 } : { color: 'var(--fg-2)' }) }}>
+      <span>{label}</span>
+      <Amount value={value} sign={minus && Number(value) > 0 ? '−' : undefined} currency={value == null ? undefined : 'CHF'} weight={strong ? 700 : 500} />
+    </div>
+  );
+}

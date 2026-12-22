@@ -24,7 +24,7 @@ from app.main import app
 from app.models import Document, DocumentRef, MoneyEvent, Voucher
 from app.schemas.expenses import BillIn, BillLineIn
 from app.schemas.money import ServiceIn
-from app.services import bank_file, expenses, fx, invoices, objects, payments, qrbill, reading, sites, tasks
+from app.services import bank, bank_file, expenses, fx, invoices, objects, payments, qrbill, reading, sites, tasks
 from app.services import money as beleg
 from tests.factories import house, new_firm, new_person
 from tests import invariants
@@ -69,6 +69,12 @@ def _invoice(db, staff, price="320.00"):
     return voucher, bank_file._invoice_of(db, voucher)
 
 
+def _own_account(db, staff, firm, raw: bytes) -> bytes:
+    """Dieselbe Datei vom Konto einer anderen Gesellschaft – hinterlegt, sonst wiese sie das fremde Konto ab (2a, B8)."""
+    bank.add_account(db, staff, firm.object_id, "CH5604835012345678009", "CHF")
+    return raw.replace(b"CH9300762011623852957", b"CH5604835012345678009")
+
+
 def _qrr(nr: int) -> str:
     """Eine QR-Referenz (27 Ziffern) mit der Rechnungsnummer vor der Prüfziffer."""
     body = f"{nr:09d}".rjust(26, "0")
@@ -98,7 +104,7 @@ def _entry(total, txs, *, ind="CRDT", ccy="CHF", ref="ENTRY-1", day=None, val=Tr
 def _camt054(*entries) -> bytes:
     return (f"<?xml version=\"1.0\" encoding=\"UTF-8\"?><Document xmlns=\"{NS054}\">"
             f"<BkToCstmrDbtCdtNtfctn><GrpHdr><MsgId>M1</MsgId><CreDtTm>2026-12-19T08:00:00</CreDtTm>"
-            f"</GrpHdr><Ntfctn><Id>N1</Id><Acct><Id><IBAN>CH4431999123000889012</IBAN></Id></Acct>"
+            f"</GrpHdr><Ntfctn><Id>N1</Id><Acct><Id><IBAN>CH9300762011623852957</IBAN></Id></Acct>"
             f"{''.join(entries)}</Ntfctn></BkToCstmrDbtCdtNtfctn></Document>").encode()
 
 
@@ -125,8 +131,7 @@ def test_credits_are_read_per_txdtls_and_debits_are_ignored():
 
 
 def test_namespace_and_version_do_not_matter_and_the_key_is_stable():
-    """camt.053 und camt.054 (beliebiger Namensraum) lesen gleich; ohne AcctSvcrRef die NtryRef +
-    Stelle; zweimal gelesen derselbe Schlüssel. Valuta vor Buchungsdatum, sonst Buchungsdatum."""
+    """camt.053 und camt.054 (beliebiger Namensraum) lesen gleich; ohne AcctSvcrRef eine Prüfsumme; zweimal gelesen derselbe Schlüssel. Valuta vor Buchungsdatum, sonst Buchungsdatum."""
     entry = _entry("10.00", [_tx("10.00")], ref="R1", day=date(2026, 12, 1))
     a, b = camt.credits(_camt054(entry)), camt.credits(_camt053(entry))
     assert [r.key for r in a] == [r.key for r in b] == ["R1-1"]
@@ -135,7 +140,11 @@ def test_namespace_and_version_do_not_matter_and_the_key_is_stable():
     no_val = camt.credits(_camt054(_entry("10.00", [_tx("10.00")], val=False, day=date(2026, 11, 3))))
     assert no_val[0].day == date(2026, 11, 3)
     plain = _camt054(_entry("10.00", [_tx("10.00")], ref="R1").replace("<AcctSvcrRef>R1</AcctSvcrRef>", ""))
-    assert camt.credits(plain)[0].key == "N-R1-1"
+    # Ohne sie eine Prüfsumme – nie ``NtryRef`` allein: dort steht bei Sammelgutschriften die QR-IBAN, jeden Tag dieselbe.
+    assert camt.credits(plain)[0].key.startswith("#")
+    other = _camt054(_entry("10.00", [_tx("10.00")], ref="R1", day=date(2026, 12, 2))
+                     .replace("<AcctSvcrRef>R1</AcctSvcrRef>", ""))
+    assert camt.credits(other)[0].key != camt.credits(plain)[0].key
 
 
 def test_unsafe_or_foreign_files_are_refused_with_a_sentence():
@@ -224,7 +233,7 @@ def test_another_company_and_a_future_value_date_are_not_matched(db, staff, comp
     other = new_firm(db, "Zweite", "GmbH", own=True)
     _, nr = _invoice(db, staff)
     raw = _camt054(_entry("10.00", [_tx("10.00", _qrr(nr), acct_ref="O1")], ref="O1"))
-    row = bank_file.preview(db, staff, other.object_id, raw)["rows"][0]
+    row = bank_file.preview(db, staff, other.object_id, _own_account(db, staff, other, raw))["rows"][0]
     assert row["state"] == "unmatched" and "anderen Gesellschaft" in row["reason"]
     future = _camt054(_entry("10.00", [_tx("10.00", _qrr(nr), acct_ref="Z1")], ref="Z1",
                              day=clock.today() + timedelta(days=3)))
@@ -421,7 +430,7 @@ def test_debit_in_foreign_currency_needs_the_instructed_amount(db, staff, compan
     row = bank_file.preview(db, staff, company, bare)["debits"][0]
     assert row["state"] == "unmatched" and "InstdAmt" in row["reason"]
     other = new_firm(db, "Zweite", "GmbH", own=True)
-    row = bank_file.preview(db, staff, other.object_id, bare)["debits"][0]
+    row = bank_file.preview(db, staff, other.object_id, _own_account(db, staff, other, bare))["debits"][0]
     assert row["state"] == "unmatched" and "Keine Lieferantenrechnung" in row["reason"]
     raw = _camt054(_entry("938.50", [_dbit("938.50", RF_B, acct_ref="F1", instructed=("1000.00", "EUR"))],
                           ind="DBIT", ref="F1"))
@@ -495,3 +504,73 @@ def test_pay_reference_outside_ascii_is_a_sentence_not_a_crash():
         with pytest.raises(Invalid) as err:
             pay_reference.of(bad)
         assert err.value.field == "pay_reference", bad
+
+
+def test_a_payment_entered_by_hand_makes_the_file_ask_instead_of_booking_twice(db, staff, company):
+    """►► Eine Teilzahlung von Hand (ohne Referenz der Bank), dann dieselbe in der Datei: «vielleicht schon erfasst»,
+    nicht gebucht – ausser ein Mensch wählt sie. ◄◄ Bug-Form: sie stand doppelt im Journal. Gegenproben: anderer
+    Betrag, zehn Tage daneben, gegengebucht – jede ist gewöhnlich zugeordnet."""
+    voucher, nr = _invoice(db, staff)
+    today = clock.today()
+    hand = payments.record(db, staff, voucher, day=today - timedelta(days=3), amount=Decimal("400.00"), method="bank")
+    file = lambda amount, key, day=today: _camt054(  # noqa: E731
+        _entry(amount, [_tx(amount, _qrr(nr), acct_ref=key)], ref=key, day=day))
+    [row] = bank_file.preview(db, staff, company, file("400.00", "K1"))["rows"]
+    assert row["state"] == "maybe" and "von Hand" in row["reason"] and row["invoice"]
+    assert bank_file.book(db, staff, company, file("400.00", "K1"), None)["booked"] == 0
+    assert bank_file.preview(db, staff, company, file("401.00", "K2"))["rows"][0]["state"] == "matched"
+    far = file("400.00", "K3", today - timedelta(days=11))
+    assert bank_file.preview(db, staff, company, far)["rows"][0]["state"] == "matched"
+    # Zwei gleiche Gutschriften, eine Zahlung von Hand: nur eine ist fraglich.
+    two = _camt054(_entry("800.00", [_tx("400.00", _qrr(nr), acct_ref="Z1"), _tx("400.00", _qrr(nr), acct_ref="Z2")]))
+    assert [r["state"] for r in bank_file.preview(db, staff, company, two)["rows"]] == ["maybe", "matched"]
+    assert bank_file.book(db, staff, company, file("400.00", "K1"), None, also=["K1"])["booked"] == 1
+    assert payments.balance_of(db, voucher).open == Decimal("237.76")
+    payments.reverse(db, staff, hand.id, reason="Doppelt")
+    assert bank_file.preview(db, staff, company, file("400.00", "K4"))["rows"][0]["state"] == "matched"
+
+
+def test_a_payment_by_hand_pays_the_chosen_bill(db, staff, company, monkeypatch):
+    """►► «Für welche Rechnung?» – von Hand gilt dasselbe wie aus der Datei. ◄◄ Bug-Form: bezahlt war immer die
+    älteste. Gegenproben: ohne Wahl die älteste; eine bezahlte oder fremde Rechnung weist am Feld ``pays`` ab."""
+    a = _supplier_bill(db, staff, "Verzinkerei Rheintal", number="A-1")
+    voucher = db.get(Voucher, a.voucher_id)
+    doc = _paper(db, payments.place_of(db, voucher), name="B-1")
+    b = expenses.book(db, staff, payments.place_of(db, voucher), BillIn(
+        document=doc.object_id, party=voucher.party_object_id, number="B-1", day=clock.today(),
+        lines=[BillLineIn(kind="cost", text="Verzinken", price="395.00", tax_code="normal")]), at_order=True)
+    monkeypatch.setattr(db, "commit", db.flush)
+    app.dependency_overrides[get_db] = lambda: db
+    app.dependency_overrides[get_current_user] = lambda: staff
+    url = f"/api/v1/erp/money/vouchers/{voucher.id}/payments"
+    http = TestClient(app)
+    try:
+        res = http.post(url, json={"amount": "427.00", "method": "bank", "pays": b.id})
+        assert res.status_code == 200, res.text
+        assert {r["number"]: r["open"] for r in expenses.bills_of(db, voucher)} == {"A-1": "427.00", "B-1": "0.00"}
+        foreign = _supplier_bill(db, staff, "Laser AG")
+        for wrong in (b.id, foreign.id):
+            res = http.post(url, json={"amount": "10.00", "method": "bank", "pays": wrong})
+            assert res.status_code == 400 and res.json()["field"] == "pays", res.text
+        assert http.post(url, json={"amount": "427.00", "method": "bank"}).status_code == 200
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+        app.dependency_overrides.pop(get_current_user, None)
+    assert all(r["open"] == "0.00" for r in expenses.bills_of(db, voucher))
+
+
+def test_more_than_open_is_never_booked_to_one_invoice(db, staff, company):
+    """Bug-Form (Analyse «Geld im Auftrag», U50): eine Zahlung für zwei Rechnungen landete ganz an der einen, die andere
+    blieb offen und wurde gemahnt. Gegenprobe: genau der Betrag geht durch."""
+    _, nr = _invoice(db, staff)
+    more = _camt054(_entry("2000.00", [_tx("2000.00", _qrr(nr), acct_ref="M1")], ref="M1"))
+    row, = bank_file.preview(db, staff, company, more)["rows"]
+    assert row["state"] == "unmatched" and "mehrere Rechnungen" in row["reason"]
+    assert bank_file.book(db, staff, company, more, None)["booked"] == 0
+    event = _supplier_bill(db, staff, "Verzinkerei Rheintal", ref=QRR_A)
+    out = _camt054(_entry("900.00", [_dbit("900.00", QRR_A, acct_ref="M2")], ind="DBIT", ref="M2"))
+    row, = bank_file.preview(db, staff, company, out)["debits"]
+    assert row["state"] == "unmatched" and "Lieferantenrechnung R-1" in row["reason"]
+    assert payments.balance_of(db, db.get(Voucher, event.voucher_id)).open == D("427.00")
+    exact = _camt054(_entry("1037.76", [_tx("1037.76", _qrr(nr), acct_ref="M3")], ref="M3"))
+    assert bank_file.book(db, staff, company, exact, None)["booked"] == 1

@@ -8,7 +8,7 @@ import type { ComposeSeed } from '@/components/erp/compose-chat';
 /** Ein Entwurf, den ein Handgriff öffnet – die Werte vorausgefüllt, `handgriff` wird erledigt,
  *  sobald der Entwurf freigegeben ist. */
 export interface DraftFromHandgriff {
-  kind: 'user' | 'organization' | 'document' | 'template' | 'order';
+  kind: 'user' | 'organization' | 'document' | 'template' | 'order' | 'article';
   /** Die einfachen Werte als Text (Felder des Entwurfs). */
   values: Record<string, string>;
   /** **Der ganze Wertesatz**, wie die KI ihn vorbereitete. */
@@ -35,6 +35,7 @@ const DRAFTS: Record<string, DraftFromHandgriff['kind']> = {
   '/api/v1/erp/documents': 'document',
   '/api/v1/erp/templates': 'template',
   '/api/v1/erp/orders': 'order',
+  '/api/v1/erp/articles': 'article',
   // Verfassen speichert nichts – der Vorschlag öffnet den Dokument-Entwurf mit dem Papier.
   [COMPOSE]: 'document',
 };
@@ -42,6 +43,7 @@ const DRAFTS: Record<string, DraftFromHandgriff['kind']> = {
 /** Welche Anlage der Feed zu einem Entwurf öffnet – die eine Zuordnung (ERP und Website-«+»). */
 export const CREATABLE_OF: Record<DraftFromHandgriff['kind'], Creatable> = {
   user: 'person', organization: 'company', document: 'document', template: 'template', order: 'order',
+  article: 'article',
 };
 
 /** ►► **Der Entwurf zu einem Vorschlag** – oder `null`, wenn das ERP dafür keinen hat. Die eine
@@ -89,6 +91,8 @@ function numbersOf(refs: unknown): number[] {
  */
 export interface CaptureActions {
   openDraft: (d: DraftFromHandgriff) => void;
+  /** Den Auftrags-Entwurf mit Werten öffnen – «Starten» an einer Frist (E14); nur im Feed. */
+  startOrder?: (values: Record<string, string>) => void;
 }
 
 export const CaptureContext = createContext<CaptureActions | null>(null);

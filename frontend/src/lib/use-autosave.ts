@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createSaver, type Saver } from './saver';
+import { onLeaving } from './leaving';
 import { tell } from './notice';
 
 /**
@@ -25,7 +26,7 @@ export type SaveStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
 /** Fehler eines Auto-Saves – unten rechts, auch wenn die Karte schon weg ist. */
 const report = tell('Änderung', 'Nicht gespeichert');
 
-/** Ein Saver je Bauteil; beim Verlassen geht der offene Stand sofort hinaus. */
+/** Ein Saver je Bauteil; beim Verlassen – des Bauteils oder der ganzen Seite – geht der offene Stand sofort hinaus. */
 function useSaver<T>(onStatus?: (s: SaveStatus) => void, onError?: (e: unknown) => void): Saver<T> {
   const hooks = useRef({ onStatus, onError });
   hooks.current = { onStatus, onError };
@@ -43,6 +44,7 @@ function useSaver<T>(onStatus?: (s: SaveStatus) => void, onError?: (e: unknown) 
     hooks.current = { onStatus: undefined, onError: undefined };
     void saver.flush();
   }, [saver]);
+  useEffect(() => onLeaving(() => { void saver.flush(); }), [saver]);
   return saver;
 }
 

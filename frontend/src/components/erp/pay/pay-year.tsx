@@ -291,7 +291,7 @@ export function PayYearEnd({ company, todo }: { company: number; todo: TodoItem[
   const meta = KINDS.find((x) => x.value === kind) ?? KINDS[0];
   const mark = (v: Kind) => todo.filter((i) => i.key.endsWith(`-${v}`));
   return (
-    <Card title="Jahresende" jump="Jahresende" wide info="Die Listen an AHV-Kasse, Suva und Pensionskasse – gerechnet aus den freigegebenen Abrechnungen; freigebbar, sobald jede in einer Zahlungsdatei steht."
+    <Card title="Jahresende" wide info="Die Listen an AHV-Kasse, Suva und Pensionskasse – gerechnet aus den freigegebenen Abrechnungen; freigebbar, sobald jede in einer Zahlungsdatei steht."
       extra={<TodoChip items={todo} />}>
       <div style={{ display: 'grid', gap: 14 }}>
         <div className="kt-grid2">

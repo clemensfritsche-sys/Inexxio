@@ -105,9 +105,8 @@ def test_a_file_is_private_unless_the_website_shows_it(db):
     app.include_router(router.router)
     app.dependency_overrides[get_db] = lambda: db
     client = TestClient(app)
-    for path in (f"/api/v1/attachments/{att.token}", f"/api/v1/attachments/{att.token}/preview"):
-        cache = client.get(path).headers["cache-control"]
-        assert cache.startswith("private") and "public" not in cache, path
+    cache = client.get(f"/api/v1/attachments/{att.token}").headers["cache-control"]
+    assert cache.startswith("private") and "public" not in cache
     _house(db)
     db.query(DocumentRef).filter(DocumentRef.field.in_(tuple(legal.FIELD_OF.values()))).delete(
         synchronize_session=False)

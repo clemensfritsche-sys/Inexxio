@@ -28,7 +28,7 @@ const { touchedBy, areaKey, DETAILS, feedKey, DATA_CHANGED, FEED_PAGE, nextOffse
 // Nur die Listen des Feeds (ihr Schlüssel beginnt mit «feed»).
 const touched = (p) => touchedBy(p).filter((a) => areaKey(a)[0] === 'feed').sort();
 /** Die Listen des Feeds – vorher notiert. */
-const FEED_LISTS = ['companies', 'documents', 'orders', 'people', 'templates', 'todo'];
+const FEED_LISTS = ['articles', 'companies', 'documents', 'orders', 'people', 'templates', 'todo'];
 // Beispielwerte für die Pfad-Teile – die Pfade selbst sind echte Routen (test_api_routes).
 const oid = 100000123, step = 4, token = 'abc', month = '2027-01';
 const API = '/api/v1';
@@ -44,15 +44,22 @@ test('Personen, Firmen, Dokumente, Zeit – je ihre Listen', () => {
   assert.deepEqual(touched(`/api/v1/erp/records/${oid}`), ['companies', 'people', 'todo']);
   assert.deepEqual(touched(`/api/v1/auth/me/addresses/${step}`), ['companies', 'people', 'todo']);
   assert.deepEqual(touched(`/api/v1/erp/documents/${oid}/refs`), ['documents', 'todo']);
+  // Die AGB einer Gesellschaft: ihr Datensatz sagt, ob noch eine neuere Vorlage wartet.
+  for (const p of ['/api/v1/erp/documents/template', `/api/v1/erp/documents/${oid}/field`, '/api/v1/erp/documents']) {
+    assert.deepEqual(touched(p), ['companies', 'documents', 'todo'], p);
+  }
   assert.deepEqual(touched(`/api/v1/erp/time/${oid}/swipe`), ['todo']);
   assert.deepEqual(touched(`/api/v1/admin/companies/${oid}`), ['companies', 'todo']);
   // «Freigeben und senden» legt mit der Mail das Rechnungspapier an (ein Dokument).
   assert.deepEqual(touched('/api/v1/erp/messages'), ['documents', 'people', 'todo']);
-  // Neubau E2: eine Vorlage steht auch an ihren Aufträgen (Name, Fassung); ein Auftrag nur an sich.
-  assert.deepEqual(touched(`/api/v1/erp/templates/${oid}/versions`), ['orders', 'templates']);
-  assert.deepEqual(touched(`/api/v1/erp/orders/${oid}`), ['orders']);
-  assert.deepEqual(touched(`/api/v1/erp/orders/${oid}/lines`), ['orders']);
+  // Neubau E2: eine Vorlage steht auch an ihren Aufträgen (Name, Fassung). E14: ein Auftrag bringt Aufgaben, greift Stücke und lässt eine Frist ruhen.
+  assert.deepEqual(touched(`/api/v1/erp/templates/${oid}/versions`), ['orders', 'templates', 'todo']);  // E11: eine Fassung wartet auf die zweite Person
+  assert.deepEqual(touched(`/api/v1/erp/orders/${oid}`), ['orders', 'todo']);
+  assert.deepEqual(touched(`/api/v1/erp/orders/${oid}/lines`), ['orders', 'todo']);
   assert.deepEqual(touched(`/api/v1/erp/orders/${oid}/invoice`), ['documents', 'orders']);
+  // E14: eine Anlage ändert keine Liste, «nicht mehr erinnern» nimmt eine Aufgabe weg.
+  assert.deepEqual(touched(`/api/v1/erp/pieces/${oid}/asset/retire`), []);
+  assert.deepEqual(touched(`/api/v1/erp/deadlines/${oid}/drop`), ['todo']);
   // E4: Offerte, Zusage, Anzahlung legen Papiere an und ändern das Schloss oben am Auftrag.
   // E5a: Gutschrift, Storno, Rückzahlung und Mahnung ebenso.
   for (const p of ['offer', 'accept', 'deposit', 'partial', 'ownership', 'credit', 'cancel', 'refunds', 'reminder']) {
@@ -70,6 +77,8 @@ test('Prüfen und Vorschau-Lesen ändern keine Liste', () => {
     '/api/v1/auth/passkeys/register/verify', `/api/v1/public/document/${token}/${oid}/sign`]) {
     assert.deepEqual(touched(p), [], p);
   }
+  // Einen Artikel prüfen (E8) speichert nichts.
+  assert.deepEqual(touched(`/api/v1/erp/articles/${oid}/check`), []);
   // Genau DIESER Pfad – ein Dokument neu lesen lassen ist eine Änderung am Dokument.
   assert.deepEqual(touched(`/api/v1/erp/documents/${oid}/read`), ['documents', 'todo']);
 });
@@ -166,4 +175,22 @@ test('jede Liste des Feeds blättert, bis eine Seite nicht voll ist', () => {
     at = nextOffset(page, pages);
   }
   assert.equal(pages.flat().length, 1000);
+});
+
+test('B22: ein Klick auf die offene Zeile schliesst – erst nach 500 ms, nie im Doppelklick, nie verborgen', async () => {
+  const { rowClick, CLOSE_AFTER_MS } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
+  assert.equal(CLOSE_AFTER_MS, 500);
+  assert.equal(rowClick(true, 1000, 1000 + 499), 'open');    // Doppelklick, oder er lädt noch
+  assert.equal(rowClick(true, 1000, 1000 + 500), 'close');   // schon offen: zurück zu «Jetzt»
+  assert.equal(rowClick(false, 1000, 9000), 'open');         // eine andere Zeile, oder am Handy die Liste
+});
+
+test('B14: eine getippte Objektnummer – neun Ziffern im Kreis, mit oder ohne Trennzeichen', async () => {
+  const { typedNumber } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
+  assert.equal(typedNumber("100'000'248"), 100000248);
+  assert.equal(typedNumber(' 100000248 '), 100000248);
+  assert.equal(typedNumber('100.000.248'), 100000248);
+  assert.equal(typedNumber('100000000'), null);
+  assert.equal(typedNumber('10000024'), null);
+  assert.equal(typedNumber('Schraube 100000248'), null);
 });

@@ -114,7 +114,8 @@ def run(db: Session, actor: UserProfile, company: int, month: date) -> dict:
                                                        WageSlip.kind == "final")}
     out = [{"msg_id": f.payload["msg_id"], "document": f.payload["document"],
             "created": f.payload["created"], "paid": paid.get(f.payload["msg_id"]),
-            "final": any(int(i) in finals for i in f.payload["slips"])} for f in files]
+            "final": any(int(i) in finals for i in f.payload["slips"]),
+            "journal_no": f.payload.get("journal_no")} for f in files]
     current = next((f for f in out if f["paid"] is None), out[-1] if out else None)
     return {
         "company_object_id": company, "month": f"{month:%Y-%m}",
@@ -133,7 +134,30 @@ def run(db: Session, actor: UserProfile, company: int, month: date) -> dict:
         "files": out,
         "qst": _qst(db, company, month, rates, today),
         "akonto": _akonto(db, company, month, rates),
+        "journal_no": [e.payload["journal_no"] for e in pay_slips.events(db, company, "pay.released", month)
+                       if e.payload.get("journal_no")],
+        **_second(db, actor, company, month),
     }
+
+
+def _second(db: Session, actor: UserProfile, company: int, month: date) -> dict:
+    """E7 (Tor T11): die zweite Person, der Stand des jüngsten Auftrags und warum die Datei noch nicht entsteht –
+    abgeleitet; ist nichts auszuzahlen (oder hält etwas an), sagt das die Datei selbst."""
+    from ..domain import gates
+    from ..domain.errors import Rejected
+    from . import pay_journal, sites
+    firm = sites.by_object_id(db, company)
+    checker = pay_journal.checker_of(db, firm) if firm is not None else None
+    if checker is None:
+        return {"checker": None, "order": None, "file_problem": None}
+    who = {"object_id": checker.object_id, "name": checker.display_name or checker.email or ""}
+    try:
+        todo = payroll.pending(db, firm, month)
+    except Rejected:
+        return {"checker": who, "order": None, "file_problem": None}
+    order, _ = pay_journal.order_state(db, company, month, todo.slip_ids, checker.object_id)
+    why = gates.check("T11", who["name"], actor.object_id == checker.object_id, order)
+    return {"checker": who, "order": {"state": order.state, "document": order.number}, "file_problem": why}
 
 
 def person(db: Session, actor: UserProfile, who: UserProfile) -> dict:

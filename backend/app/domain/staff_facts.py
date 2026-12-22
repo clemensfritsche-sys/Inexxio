@@ -258,6 +258,13 @@ class Bvg(_Value):
         "bis der echte Betrag eingetragen ist, z. B. true."))
 
 
+class CompanyCar(_Value):
+    price: Decimal = Field(title="Kaufpreis ohne MWST", ge=Decimal("1000"), le=Decimal("500000"), decimal_places=2, description=(
+        "Kaufpreis des Geschäftsautos ohne MWST (bei Leasing: der Barkaufpreis im Vertrag), z. B. 43000.00 – die Person "
+        "fährt es auch privat, ohne dafür zu bezahlen. Der Lohn rechnet daraus 0.9 % je Monat, mindestens CHF 150 "
+        "(Lohnausweis Ziffer 2.2, MWST inbegriffen). Gibt sie das Auto zurück, wird die Angabe beendet."))
+
+
 #: Tarife, die Durchlauf 1/2 rechnet (Ansässige ohne Sonderfall).
 QST_LETTERS = "ABCH"
 
@@ -361,6 +368,7 @@ CATALOG: dict[str, Kind] = {k.key: k for k in (
     Kind("allowance", "Familienzulage", Allowance, ADMIN, keyed=True,
          words={"kind": ALLOWANCES}),
     Kind("bvg", "Beitrag Pensionskasse", Bvg, ADMIN),
+    Kind("company_car", "Geschäftsauto, auch privat", CompanyCar, ADMIN),
     Kind("qst_tariff", "Quellensteuer-Tarif", QstTariff, ADMIN),
     Kind("notice", "Kündigung", Notice, ADMIN, words={"by": NOTICE_BY}),
 )}

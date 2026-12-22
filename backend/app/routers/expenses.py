@@ -14,8 +14,8 @@ from ..core.auth import require_employee
 from ..core.database import DB
 from ..models import UserProfile
 from ..schemas.expenses import (BillIn, BillPreviewOut, CompanyBillIn, CompanyExpensesOut, CompanyImportIn,
-                                ExpenseVoucherOut, ImportIn, OutReverseIn, PayablesOut)
-from ..schemas.money import KeepIn, MoneyOut, PaymentIn, WriteOffIn
+                                ExpenseVoucherOut, ImportIn, LineOrderIn, OutReverseIn, PayablesOut)
+from ..schemas.money import KeepIn, MoneyOut, PaymentOutIn, WriteOffIn
 from ..services import expenses, money, payments
 
 router = APIRouter(prefix="/api/v1/erp", tags=["money"])
@@ -83,12 +83,13 @@ def company_payables(object_id: int, after: Optional[str] = None, db: Session = 
 
 
 @router.post("/money/vouchers/{voucher_id}/payments", response_model=ExpenseVoucherOut)
-def out_payment(voucher_id: int, data: PaymentIn, db: Session = DB,
+def out_payment(voucher_id: int, data: PaymentOutIn, db: Session = DB,
                 user: UserProfile = Depends(require_employee)):
-    """Eine Zahlung an einen Lieferanten erfassen (Betrag brutto, Valuta, Weg, Referenz) – verteilt nach den Sätzen seiner Rechnungen; nie online, nie vor der Lieferantenrechnung."""
+    """Eine Zahlung an einen Lieferanten erfassen (Betrag brutto, Valuta, Weg, Referenz) – an eine bestimmte seiner Rechnungen oder der Reihe nach, verteilt nach ihren Sätzen; nie online, nie vor der Lieferantenrechnung."""
     voucher = expenses.voucher_by_id(db, voucher_id)
     payments.record(db, user, voucher, day=data.day or clock.today(), amount=payments.amount_of(data.amount),
-                    method=data.method, payer=data.payer, reference=data.reference, chf=payments.chf_of(data.chf))
+                    method=data.method, payer=data.payer, reference=data.reference, chf=payments.chf_of(data.chf),
+                    pays=expenses.open_bill(db, voucher, data.pays))
     return expenses.voucher_view(db, voucher, user)
 
 
@@ -112,8 +113,17 @@ def out_keep(voucher_id: int, data: KeepIn, db: Session = DB, user: UserProfile 
 @router.post("/money/vouchers/{voucher_id}/reverse", response_model=ExpenseVoucherOut)
 def out_reverse(voucher_id: int, data: OutReverseIn, db: Session = DB,
                 user: UserProfile = Depends(require_employee)):
-    """Eine falsch erfasste Zahlung, Ausbuchung oder Überzahlung an einem Lieferanten gegenbuchen – genau einmal, mit Grund."""
+    """Eine falsch erfasste Zahlung, Ausbuchung, Überzahlung oder Einfuhr an einem Lieferanten gegenbuchen – genau einmal, mit Grund; eine Lieferantenrechnung nie (Gutschrift des Lieferanten)."""
     voucher = expenses.voucher_by_id(db, voucher_id)
     expenses.event_of(db, voucher, data.event)
     payments.reverse(db, user, data.event, reason=data.reason)
+    return expenses.voucher_view(db, voucher, user)
+
+
+@router.post("/money/vouchers/{voucher_id}/lines/{line_id}/order", response_model=ExpenseVoucherOut)
+def out_line_order(voucher_id: int, line_id: int, data: LineOrderIn, db: Session = DB,
+                   user: UserProfile = Depends(require_employee)):
+    """Eine gebuchte Position einer Lieferantenrechnung einem anderen Auftrag zuordnen – nur die Kosten wandern, Rechnung und Zahlung bleiben."""
+    voucher = expenses.voucher_by_id(db, voucher_id)
+    expenses.move_line(db, user, voucher, line_id, data.order)
     return expenses.voucher_view(db, voucher, user)

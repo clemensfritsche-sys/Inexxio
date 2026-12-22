@@ -1,0 +1,159 @@
+"""Das Stück – was hinein- und herausgeht (``services/pieces``; Neubau E9). Jedes Feld sagt selbst, was es braucht."""
+
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Literal, Optional
+
+from pydantic import BaseModel, Field
+
+from ..domain import piece as dp
+from .common import NamedRef
+
+_NR = "Objektnummer (9-stellig)"
+
+
+def _words(table: dict[str, str]) -> str:
+    return ", ".join(f"{k} = {w}" for k, w in table.items())
+
+
+# ─── Hinein ────────────────────────────────────────────────────────────────────────────────────────
+
+class PieceIn(BaseModel):
+    """Stücke entstehen lassen – am Artikel (Eingang vom Lieferanten, vom Kunden, gefunden)."""
+    origin: Literal["supplier", "customer", "found"] = Field(description="Woher – " + _words(dp.ORIGINS))
+    count: int = Field(1, description="Wie viele Stücke – je eines mit eigener Nummer (1 bis 500).")
+    content: Optional[str] = Field(None, max_length=20, description=(
+        "Der Inhalt je Stück in der Einheit des Artikels, z. B. «6» bei einer Stange zu 6 m; leer = 1."))
+    n: Optional[int] = Field(None, ge=1, description="Die Fassung des Artikels; leer = die gültige (R27).")
+    lot: Optional[str] = Field(None, max_length=100, description=(
+        "«Los / Charge-Nr.» des Lieferanten – Pflicht, wenn der Artikel nach Los verfolgt wird (R12)."))
+    company: Optional[int] = Field(None, description=f"{_NR} unserer Gesellschaft, bei der es eingeht; leer = der Betreiber.")
+    party: Optional[int] = Field(None, description=(
+        f"{_NR} des Lieferanten bzw. Kunden (Person oder Firma) – Pflicht ausser bei «gefunden»."))
+    line: Optional[int] = Field(None, description=(
+        "Die Ware-Zeile der Lieferantenrechnung (Id) – daraus der Einstand; leer = «ohne Preis»."))
+    holder: Optional[int] = Field(None, description=(
+        f"{_NR} des Orts: ein Lagerplatz (Stück), eine Person oder Firma; leer = die Gesellschaft."))
+    certificate: Optional[int] = Field(None, description=(
+        f"{_NR} des Zeugnisses (Dokument) – Pflicht bei Rückverfolgung Los, und Einzeln mit sicherheitsrelevant."))
+    reason: Optional[str] = Field(None, max_length=500, description="Bei «gefunden» Pflicht, z. B. «Anfangsbestand».")
+
+
+class MoveIn(BaseModel):
+    holder: int = Field(description=f"{_NR} des neuen Orts: ein Stück (Lagerplatz), eine Person oder eine Firma.")
+    scanned: bool = Field(False, description="Mit Ziel-Scan bestätigt.")
+
+
+class ReasonIn(BaseModel):
+    reason: str = Field(min_length=1, max_length=500, description="Der Grund (Pflicht).")
+
+
+class GripIn(BaseModel):
+    piece: int = Field(description=f"{_NR} des Stücks.")
+    reason: Optional[str] = Field(None, max_length=500, description=(
+        "Pflicht, wenn das Stück gesperrt ist – wer es greift, hebt die Sperre damit auf (R17)."))
+
+
+# ─── Heraus ────────────────────────────────────────────────────────────────────────────────────────
+
+class PieceRow(BaseModel):
+    """Ein Stück in einer Liste."""
+    object_id: int = Field(description=f"{_NR} des Stücks.")
+    version_nr: str = Field(description="Die Fassung des Artikels, nach der es entstand (R25).")
+    content: Decimal
+    rest: Decimal = Field(description="Der Rest (E12, R11): Inhalt − Σ entnommen.")
+    unit: str
+    lot: Optional[str] = None
+    origin: str = Field(description=_words(dp.ORIGIN_WORDS))
+    state: str = Field(description=_words(dp.STATES))
+    holder: Optional[NamedRef] = Field(None, description="Wo es liegt (der direkte Halter).")
+    version_locked: bool = Field(False, description=(
+        "Unser Stück, dessen Fassung gesperrt ist: es zählt nicht als Bestand und geht in keinen Auftrag (T10)."))
+    cost: Optional[Decimal] = Field(None, description="Einstand in CHF; leer = ohne Preis.")
+    created_at: datetime
+
+
+class PieceHit(PieceRow):
+    """Ein Treffer der Suche der Stücke – mit seinem Namen («Nr-n Name»)."""
+    name: str = Field(description="Der Name des Stücks: die Fassung seines Artikels und deren Name.")
+
+
+class LinkOut(BaseModel):
+    """Eine Entnahme von einer Seite gesehen (E12): das andere Stück (leer: am Auftrag), Menge, Auftrag."""
+    piece: Optional[NamedRef] = None
+    quantity: Optional[Decimal] = Field(None, description="Die Menge – leer: ein Betriebsmittel, belegt.")
+    unit: str = ""
+    order: NamedRef
+    at: datetime
+
+
+class PieceOut(PieceRow):
+    """Ein Stück mit Ort, Herkunft, Sperre und dem Schloss «Verschrotten» (T12)."""
+    name: str
+    article: NamedRef
+    chain: list[NamedRef] = Field(description="Die Kette der Halter, vom direkten bis zur Person oder Firma.")
+    company: Optional[NamedRef] = None
+    party: Optional[NamedRef] = Field(None, description="Lieferant bzw. Kunde.")
+    owner: Optional[NamedRef] = Field(None, description="Wem es gehört (R15): uns bzw. dem Kunden.")
+    order: Optional[NamedRef] = Field(None, description="Der laufende Auftrag, in dem es steckt.")
+    reason: Optional[str] = Field(None, description="Der Grund des Entstehens (bei «gefunden»).")
+    mark_reason: Optional[str] = Field(None, description="Der Grund der Sperre bzw. des Verschrottens.")
+    certificate: Optional[NamedRef] = Field(None, description="Das Zeugnis (Dokument im Feld piece.certificate).")
+    needs_certificate: bool = False
+    delivered: Optional[date] = Field(None, description="Geliefert am (E13: der Schluss «zum Kunden»).")
+    legal_until: Optional[date] = Field(None, description="Gewährleistung bis (ab der Lieferung).")
+    warranty_until: Optional[date] = Field(None, description="Garantie bis, mit Verlängerungen – leer: keine.")
+    line: Optional[str] = Field(None, description="Die Belegzeile, aus der der Einstand kommt.")
+    rented: Optional[NamedRef] = Field(None, description="Der Mietvertrag, unter dem es gerade vermietet ist (E15).")
+    rented_since: Optional[date] = Field(None, description="Seit wann es vermietet ist.")
+    bill: Optional[NamedRef] = Field(None, description=(
+        "Die Lieferantenrechnung dieser Belegzeile: das Dokument, Name «Lieferantenrechnung <Nummer des Lieferanten>»."))
+    may_block: bool = False
+    may_unblock: bool = False
+    unblock_problem: Optional[str] = Field(None, description=(
+        "Warum ich die Sperre nicht aufhebe: sicherheitsrelevant – das macht die zweite Person, der Satz nennt sie."))
+    release_note: Optional[str] = Field(None, description=(
+        "Der Befund hinter der Sperre gilt nicht mehr (berichtigt oder zurückgenommen) – von wem und warum."))
+    may_scrap: bool = False
+    scrap_problem: Optional[str] = Field(None, description="Warum (noch) nicht verschrotten – Tor T12.")
+    may_paper: bool = Field(False, description="Kann ich den Auftrag zum Verschrotten für die zweite Person erstellen?")
+    paper: Optional[NamedRef] = Field(None, description="Der jüngste Auftrag zum Verschrotten.")
+    paper_state: str = Field("none", description="none, waiting, signed, declined.")
+    inside: list[LinkOut] = Field([], description="Steckt in (E12): wohin aus diesem Stück genommen wurde.")
+    contains: list[LinkOut] = Field([], description="Enthält (E12): was in dieses Stück verbaut bzw. dabei belegt wurde.")
+    lot_inside: list[LinkOut] = Field([], description=(
+        "Wo steckt das Los? (E12): wohin aus irgendeinem Stück desselben Loses genommen wurde – nur mit Los."))
+    removed: list[LinkOut] = Field([], description="Ausgebaut (E14): was aus diesem Stück herauskam.")
+    removed_from: list[LinkOut] = Field([], description="Ausgebaut aus (E14): das Gerät, aus dem es kam.")
+
+
+class OpenLineOut(BaseModel):
+    """Eine Ware-Zeile einer gebuchten Lieferantenrechnung, auf der noch etwas eingehen kann."""
+    id: int = Field(description="Die Id der Belegzeile – so in ``line`` des Eingangs.")
+    bill: str = Field(description="Die Nummer der Lieferantenrechnung, wie gedruckt.")
+    text: str
+    quantity: Decimal
+    unit: str
+    left: Decimal = Field(description="Was noch offen ist: in der Einheit des Artikels, sonst in Stücken.")
+    same_unit: bool = Field(description="Gleiche Einheit wie der Artikel? Sonst zählt die Zeile Stücke.")
+
+
+class StockOut(BaseModel):
+    """Der Bestand am Artikel: «frei bei uns» (R14) und die Stücke."""
+    free: Decimal = Field(description="Frei bei uns – der Rest der freien Stücke.")
+    unit: str
+    min_stock: Optional[Decimal] = None
+    below: bool = Field(False, description="Unter dem Mindestbestand – dann ist «Nachbestellen» eine Aufgabe.")
+    by_state: dict[str, int] = Field(description="Wie viele Stücke je Zustand.")
+    pieces: list[PieceRow] = Field(description="Die Stücke, die jüngsten zuerst (höchstens 200).")
+    may_receive: bool = Field(description="Hat der Artikel eine Fassung, nach der Stücke entstehen können?")
+    receive_problem: Optional[str] = None
+    needs_lot: bool = False
+    needs_certificate: bool = False
+
+
+class SplitIn(BaseModel):
+    """Einen Teil eines Stücks abteilen (E13)."""
+    quantity: str = Field(max_length=20, description=(
+        "Wie viel abgeteilt wird – in der Einheit des Artikels, über 0 und weniger als der Rest, höchstens drei "
+        "Nachkommastellen («2.5»)."))

@@ -2,13 +2,19 @@
 buchen (Neubau E3, Soll ``docs/konzept/neubau/e3-geld-herein.md`` «Bankdatei»). ◄◄◄
 
 * ``preview`` – je Gutschrift *zugeordnet* (``matched``: Rechnung, Partei, offen), *schon erfasst*
-  (``known``: die Referenz der Bank kennt das ERP) oder *ohne Zuordnung* (``unmatched`` mit Satz);
+  (``known``: die Referenz der Bank kennt das ERP, oder ein Mensch hat die Bankzeile erklärt), *vielleicht schon erfasst* (``maybe``: am selben Beleg steht
+  von Hand derselbe Betrag ohne Referenz der Bank, höchstens ``NEAR_DAYS`` daneben – gebucht nur, wenn ein Mensch
+  sie wählt, nie abgewiesen) oder *ohne Zuordnung* (``unmatched`` mit Satz);
   schreibt nichts.
 * ``book`` – dieselbe Zuordnung, frisch gerechnet; bucht jede zugeordnete Gutschrift über
   ``payments.record`` (die EINE Stelle, Weg ``bank``, Referenz = die der Bank, Quelle
   ``payments.BANK_FILE``) und legt die Datei als Dokument «Bankauszug» an die Gesellschaft – in
   derselben Anfrage. Dieselbe Datei zweimal bucht nichts doppelt (die Referenz ist je Gesellschaft
   eindeutig) und legt kein zweites Dokument an (dieselbe Datei ist dasselbe Dokument).
+
+**Ein Kontoauszug** (camt.053) wird dabei **ganz** übernommen: jede Zeile und der Stand (``services/bank``, Buchhaltung 2a) –
+auch wenn keine Zahlung zuzuordnen ist. Ein fremdes Konto oder ein Auszug, der nicht aufgeht, wird abgewiesen, bevor
+irgendetwas gebucht ist.
 
 Gelesen wird die Datei rein in ``domain/camt``; zugeordnet über die strukturierte Referenz
 (``RF…`` oder QR-Referenz → Rechnungsnummer → Beleg, ``payments.voucher_by_invoice_number``).
@@ -24,19 +30,23 @@ eine Lieferantenrechnung derselben Gesellschaft mit dieser QR- bzw. RF-Referenz)
 from __future__ import annotations
 
 from decimal import Decimal
-from typing import Any, Optional
+from typing import Any, Callable, Iterable, Optional
 
 from sqlalchemy.orm import Session
 
 from ..core import clock
 from ..domain import camt, money, policy
 from ..domain import currency as cur
+from ..domain import iban as ib
 from ..models import Document, MoneyEvent, UserProfile, Voucher
-from . import documents, expenses, objects, payments, record_labels, sites
+from . import bank, bank_explain, documents, expenses, objects, payments, record_labels, sites
 
 #: Die Art des Dokuments einer eingelesenen Bankdatei.
 ART = "Bankauszug"
-MATCHED, KNOWN, UNMATCHED = "matched", "known", "unmatched"
+MATCHED, MAYBE, KNOWN, UNMATCHED = "matched", "maybe", "known", "unmatched"
+
+#: So viele Tage neben der Valuta gilt eine Zahlung von Hand als vielleicht dieselbe.
+NEAR_DAYS = 7
 
 
 def _invoice_of(db: Session, voucher: Voucher) -> Optional[int]:
@@ -64,6 +74,57 @@ def paid_of(c: camt.Credit | camt.Debit, voucher: Voucher) -> Optional[tuple[Dec
     if c.instructed is None or c.instructed[1] != voucher.currency:
         return None
     return c.instructed[0], c.amount
+
+
+class _ByHand:
+    """►► **«Vielleicht schon von Hand erfasst»** ◄◄ – dieselbe Zahlung einmal von Hand (ohne Referenz der Bank) und
+    noch einmal aus der Datei stünde doppelt im Journal. Je Zeile höchstens eine Zahlung von Hand, jede Zahlung von
+    Hand höchstens einmal; mehr als eine Warnung ist es nie."""
+
+    def __init__(self, db: Session, chosen: Iterable[str]) -> None:
+        self.db, self.chosen, self.used = db, set(chosen), set[int]()
+        #: Was in einer erklärten Bankzeile steckt, kam von der Bank (nur die erste ihrer Zahlungen trägt die Referenz).
+        self.banked: Optional[set[int]] = None
+
+    def why(self, row: camt.Credit | camt.Debit, voucher: Voucher, amount: Decimal) -> Optional[str]:
+        if self.banked is None:
+            self.banked = {i for x in bank_explain.explanations(self.db, voucher.company_object_id) for i in x.event_ids}
+        events = payments.events_of(self.db, voucher)
+        undone = {e.reverses_id for e in events if e.reverses_id is not None}
+        lines = payments.lines_by_event(self.db, events)
+        for e in events:
+            if (e.kind == money.PAYMENT and not e.reference and e.id not in undone | self.used | self.banked
+                    and e.method != money.ONLINE and abs((e.doc_date - row.day).days) <= NEAR_DAYS
+                    and payments.gross_of(lines[e.id]) == amount):
+                self.used.add(e.id)
+                if row.key in self.chosen:
+                    return None
+                return (f"Vielleicht schon erfasst: am {clock.day(e.doc_date)} ist von Hand derselbe Betrag gebucht "
+                        f"(Journal {e.journal_no}).")
+        return None
+
+
+def more_than_open(paid: Optional[tuple[Decimal, Optional[Decimal]]], open_: Optional[Decimal], printed: Callable[[], Decimal],
+                   code: str, what: str) -> Optional[str]:
+    """►► **Mehr Geld, als an der Rechnung offen ist** – dann bezahlt es vermutlich mehrere: der Satz, sonst ``None``. ◄◄ Still an
+    eine gebucht, bliebe die andere offen und würde gemahnt. Genau der gedruckte Betrag gehört dagegen zu ihr: jemand zahlte
+    nach einer Gutschrift oder Teilzahlung noch einmal das ganze Papier – eine Überzahlung."""
+    if paid is None or open_ is None or paid[0] - open_ <= money.TOLERANCE or abs(paid[0] - printed()) <= money.TOLERANCE:
+        return None
+    return (f"{code} {cur.shown(paid[0], code)} sind mehr, als an {what} offen ist ({code} {cur.shown(open_, code)}). Vermutlich "
+            f"sind es mehrere Rechnungen: unter «Bank» auf die Rechnungen verteilen, sobald der Kontoauszug eingelesen ist, oder "
+            f"jede Zahlung von Hand erfassen.")
+
+
+def _gross(db: Session, event: MoneyEvent) -> Decimal:
+    return payments.gross_of(payments.lines_by_event(db, [event])[event.id])
+
+
+def _printed(db: Session, reference: str) -> Decimal:
+    """Der Betrag der Rechnung, die die Referenz nennt – wie er auf dem Papier steht."""
+    found = db.query(MoneyEvent).join(Document, Document.id == MoneyEvent.document_id).filter(
+        Document.object_id == payments.invoice_number_of(reference), MoneyEvent.kind.in_(list(money.INVOICE_KINDS))).first()
+    return _gross(db, found) if found is not None else Decimal(0)
 
 
 def _unmatched_why(db: Session, company: int, c: camt.Credit, voucher: Optional[Voucher],
@@ -96,14 +157,15 @@ def _unmatched_why(db: Session, company: int, c: camt.Credit, voucher: Optional[
         why = payments.chf_problem(db, voucher, "bank", payments.BANK_FILE, paid[1], amount=paid[0], day=c.day)
         if why:
             return why
-    return None
+    return more_than_open(paid, open_, lambda: _printed(db, c.reference), voucher.currency, f"Rechnung {nr}")
 
 
-def _rows(db: Session, company: int, credits: list[camt.Credit]
+def _rows(db: Session, company: int, credits: list[camt.Credit], hand: _ByHand
           ) -> list[tuple[dict[str, Any], Optional[Voucher]]]:
     """Je Gutschrift die Zeile – und der Beleg, wenn sie gebucht werden soll. Was offen ist, zählt
     die Gutschriften davor in derselben Datei mit (zwei Zahlungen auf eine Rechnung)."""
     open_left: dict[int, Decimal] = {}
+    said = bank_explain.explained_keys(db, company, [c.key for c in credits])
     out: list[tuple[dict[str, Any], Optional[Voucher]]] = []
     for c in credits:
         voucher = payments.voucher_by_invoice_number(db, c.reference) if c.reference else None
@@ -114,9 +176,12 @@ def _rows(db: Session, company: int, credits: list[camt.Credit]
             if voucher.id not in open_left:
                 open_left[voucher.id] = payments.balance_of(db, voucher).open
             open_ = open_left[voucher.id]
-        known = payments.reference_problem(db, company, c.key) is not None
+        known = c.key in said or payments.reference_problem(db, company, c.key) is not None
         why = None if known else _unmatched_why(db, company, c, voucher, open_)
         state = KNOWN if known else UNMATCHED if why else MATCHED
+        if state == MATCHED and voucher is not None and paid is not None:
+            why = hand.why(c, voucher, paid[0])
+            state = MAYBE if why else MATCHED
         row = {"key": c.key, "day": c.day, "amount": f"{c.amount:.2f}", "currency": c.currency,
                "instructed": (f"{c.instructed[0]:.2f} {c.instructed[1]}" if c.instructed else None),
                "reference": c.reference, "debtor": c.debtor, "state": state, "reason": why,
@@ -165,8 +230,10 @@ def _debit_why(db: Session, d: camt.Debit, voucher: Voucher, bill: MoneyEvent, o
         return f"Lieferantenrechnung {bill.supplier_number} ist schon bezahlt."
     paid = paid_of(d, voucher)
     if paid is not None and paid[1] is not None:
-        return payments.chf_problem(db, voucher, "bank", payments.BANK_FILE, paid[1], amount=paid[0], day=d.day)
-    return None
+        why = payments.chf_problem(db, voucher, "bank", payments.BANK_FILE, paid[1], amount=paid[0], day=d.day)
+        if why:
+            return why
+    return more_than_open(paid, open_, lambda: _gross(db, bill), code, f"Lieferantenrechnung {bill.supplier_number}")
 
 
 def _bill_out(db: Session, voucher: Voucher, bill: MoneyEvent, open_: Decimal) -> dict[str, Any]:
@@ -177,14 +244,15 @@ def _bill_out(db: Session, voucher: Voucher, bill: MoneyEvent, open_: Decimal) -
             "open": cur.money(open_, voucher.currency), "currency": voucher.currency}
 
 
-def _debit_rows(db: Session, company: int, debits: list[camt.Debit]
+def _debit_rows(db: Session, company: int, debits: list[camt.Debit], hand: _ByHand
                 ) -> list[tuple[dict[str, Any], Optional[Voucher], Optional[MoneyEvent]]]:
     """Je Belastung die Zeile – und der Ausgabe-Beleg, wenn sie gebucht werden soll. Was offen ist, ist der Rest
     **dieser** Lieferantenrechnung (``expenses.bills_of``) abzüglich der Belastungen davor in derselben Datei."""
     open_left: dict[int, Decimal] = {}
+    said = bank_explain.explained_keys(db, company, [d.key for d in debits])
     out: list[tuple[dict[str, Any], Optional[Voucher], Optional[MoneyEvent]]] = []
     for d in debits:
-        known = payments.reference_problem(db, company, d.key) is not None
+        known = d.key in said or payments.reference_problem(db, company, d.key) is not None
         bill, why = (None, None) if known else _bill_of(db, company, d)
         voucher = db.get(Voucher, bill.voucher_id) if bill is not None and bill.voucher_id else None
         if not known and why is None and d.currency != money.HOME_CURRENCY:
@@ -199,41 +267,59 @@ def _debit_rows(db: Session, company: int, debits: list[camt.Debit]
             open_ = open_left[bill.id]
             why = why or _debit_why(db, d, voucher, bill, open_)
         state = KNOWN if known else UNMATCHED if why else MATCHED
+        paid = paid_of(d, voucher) if voucher is not None else None
+        if state == MATCHED and voucher is not None and paid is not None:
+            why = hand.why(d, voucher, paid[0])
+            state = MAYBE if why else MATCHED
         row = {"key": d.key, "day": d.day, "amount": f"{d.amount:.2f}", "currency": d.currency,
                "instructed": (f"{d.instructed[0]:.2f} {d.instructed[1]}" if d.instructed else None),
                "reference": d.reference, "creditor": d.creditor, "state": state, "reason": why,
                "bill": _bill_out(db, voucher, bill, open_) if bill is not None and voucher is not None
                and open_ is not None else None}
-        paid = paid_of(d, voucher) if voucher is not None else None
         if state == MATCHED and bill is not None and paid is not None:
             open_left[bill.id] -= paid[0]
         out.append((row, voucher if state == MATCHED else None, bill if state == MATCHED else None))
     return out
 
 
+def _statements_out(found: bank.Plan) -> dict[str, Any]:
+    """Die Auszüge der Datei und was dazu zu sagen ist – leer bei einer Anzeige (camt.054)."""
+    return {"statements": [{"iban": ib.grouped(p.statement.iban), "currency": p.statement.currency,
+                            "start": p.statement.start, "end": p.statement.end, "opening": p.statement.opening,
+                            "closing": p.statement.closing, "lines": len(p.statement.lines), "new": len(p.new),
+                            "seen": p.seen} for p in found.parts],
+            "notes": [*found.gaps, *bank.reversals(found)]}
+
+
 def preview(db: Session, actor: UserProfile, company: int, raw: bytes) -> dict[str, Any]:
-    """►► **Die Vorschau** – je Gutschrift und je Belastung die Zuordnung; schreibt nichts. ◄◄"""
+    """►► **Die Vorschau** – je Gutschrift und je Belastung die Zuordnung, dazu der Auszug; schreibt nichts. ◄◄"""
     policy.require(actor, "money.payment")
-    sites.require_own(db, company)
+    found = bank.plan(db, sites.require_own(db, company), raw)
     credits, debits = camt.both(raw)
-    rows = _rows(db, company, credits)
-    out = _debit_rows(db, company, debits)
-    return {"rows": [r for r, _ in rows], "debits": [r for r, _, _ in out], "booked": 0, "document_object_id": None}
+    hand = _ByHand(db, ())
+    rows = _rows(db, company, credits, hand)
+    out = _debit_rows(db, company, debits, hand)
+    return {"rows": [r for r, _ in rows], "debits": [r for r, _, _ in out], "booked": 0, "document_object_id": None,
+            **_statements_out(found)}
 
 
 def book(db: Session, actor: UserProfile, company: int, raw: bytes,
-         filename: Optional[str]) -> dict[str, Any]:
+         filename: Optional[str], also: Iterable[str] = ()) -> dict[str, Any]:
     """►►► **«Übernehmen»** – jede zugeordnete Gutschrift und Belastung als Zahlung (``payments.record``, Weg
     ``bank``, Referenz der Bank, Valuta), die Datei als Dokument «Bankauszug» an der Gesellschaft;
-    ganz oder gar nicht, in einer Anfrage. ◄◄◄
+    ganz oder gar nicht, in einer Anfrage. ◄◄◄ Was vielleicht schon von Hand erfasst ist (``MAYBE``), bucht sie nur,
+    wenn ein Mensch die Zeile wählte (``also``: ihre Referenzen der Bank).
 
     Der Bankauszug zeigt jede Bewegung des Kontos – auch Löhne: er trägt das Schloss (wer ihn
     einliest; der Admin sieht ihn ohnehin)."""
     policy.require(actor, "money.payment")
-    sites.require_own(db, company)
+    owner = sites.require_own(db, company)
+    bank.lock(db, company)
+    found = bank.plan(db, owner, raw)
     credits, debits = camt.both(raw)
-    rows = _rows(db, company, credits)
-    out = _debit_rows(db, company, debits)
+    hand = _ByHand(db, also)
+    rows = _rows(db, company, credits, hand)
+    out = _debit_rows(db, company, debits, hand)
     booked = 0
     pairs: list[tuple[Optional[Voucher], Optional[MoneyEvent], camt.Credit | camt.Debit]] = [
         *((v, None, c) for (_, v), c in zip(rows, credits)), *((v, b, d) for (_, v, b), d in zip(out, debits))]
@@ -245,7 +331,8 @@ def book(db: Session, actor: UserProfile, company: int, raw: bytes,
         payments.record(db, actor, voucher, day=c.day, amount=amount, method="bank",
                         reference=c.key, source=payments.BANK_FILE, chf=chf, pays=bill)
         booked += 1
-    days = sorted({c.day for c in [*credits, *debits]})
+    days = sorted({d for p in found.parts for d in (p.statement.start, p.statement.end)}
+                  or {c.day for c in [*credits, *debits]})
     span = (f"{clock.day(days[0])}–{clock.day(days[-1])}" if len(days) > 1
             else clock.day(days[0]) if days else clock.day(clock.today()))
     doc, _ = documents.file(
@@ -253,5 +340,6 @@ def book(db: Session, actor: UserProfile, company: int, raw: bytes,
         name=f"Bankauszug {span}", source="bank", actor=actor,
         refs=[documents.RefIn(object_id=company)], viewers=[actor.object_id],
         facts={"Gutschriften": str(len(credits)), "Belastungen": str(len(debits))})
+    bank.store(db, actor, owner, found, doc)
     return {"rows": [r for r, _ in rows], "debits": [r for r, _, _ in out], "booked": booked,
-            "document_object_id": doc.object_id}
+            "document_object_id": doc.object_id, **_statements_out(found)}

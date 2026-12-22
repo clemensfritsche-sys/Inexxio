@@ -21,7 +21,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 // In node_modules, damit `react` sich von dort auflöst wie im Bauteil.
 const out = resolve(here, '../node_modules/.cache/autosave-test');
 mkdirSync(out, { recursive: true });
-for (const name of ['saver', 'notice', 'use-autosave']) {
+for (const name of ['saver', 'notice', 'leaving', 'use-autosave']) {
   const js = ts.transpileModule(readFileSync(resolve(here, `../src/lib/${name}.ts`), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
   }).outputText.replace(/from '\.\/([\w-]+)'/g, "from './$1.mjs'");

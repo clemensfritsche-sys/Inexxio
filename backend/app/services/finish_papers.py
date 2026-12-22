@@ -1,0 +1,497 @@
+"""►►► **Die Papiere des Schlusses** (Neubau E13; Zielbild R43, R48; Entscheide S4–S6). ◄◄◄
+
+Drei Papiere, je ein A4 aus derselben Vorlage (``a4.written``), freigegeben vom Menschen («… erstellen»), als
+Dokument im Pflichtfeld – von Hand legt sie niemand ab:
+
+* **Lieferschein** (``order.delivery``, Teil ``order:delivery-<n>``): die gut zum Kunden abgeschlossenen Stücke dieses
+  Auftrags, die auf keinem Lieferschein stehen – Nummer, Artikel «Nr-n», Name, Los, Inhalt, Lieferdatum.
+* **Prüfprotokoll** (``order.protocol``, Teil ``order:protocol-<n>``): je Stück, das durch ist, die Schritte mit wer und
+  wann und die Antworten mit Werten und Urteil, Abweichungen und Befunde (ISO 9001 8.7). Verlangt die Vorlage es
+  (``finish.papers``), geht kein Stück ohne es zum Kunden (T6).
+* **Konformitätserklärung** (``piece.conformity``, am Stück, Teil ``piece:conformity-<n>``): feste Sätze nach der
+  Verordnung (EU) 2023/1230, Anhang V Teil A, gefüllt aus der Mappe des Stücks (``services/conformity``) – nie von der KI
+  geschrieben. Erst, wenn in der Mappe nichts mehr fehlt; ein Block für die Person der Gesellschaft
+  (``company_settings.conformity_signer_object_id``, leer = der Admin) mit ihrer Funktion. Gilt nur unterschrieben, auf
+  genau diesem Papier, und nur für die Mappe, aus der sie entstand (Prüfsumme). Nie für ein Muster (R27), nie für ein
+  Stück, das nicht durch ist (R43). Verlangt wird sie von der Vorlage (``finish.papers``), von einem Prüfpunkt Ja/Nein mit
+  ``paper_if`` (R48) oder von der Mappe selbst, sobald das Stück eingeordnet ist.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any, Optional
+
+from sqlalchemy.orm import Session
+
+from ..core import clock, locks
+from ..domain import checks as dc
+from ..domain import conformity as dk
+from ..domain import steps as ds
+from ..domain import policy
+from ..domain import template as tpl
+from ..domain.errors import Invalid, NotFound
+from ..domain.words import joined
+from ..models import CompanySettings, Document, DocumentRef, Order, Piece, UserProfile
+from . import conformity, documents, objects, people, pieces, sites
+
+DELIVERY_FIELD, PROTOCOL_FIELD, CONFORMITY_FIELD = "order.delivery", "order.protocol", "piece.conformity"
+DELIVERY_ART, PROTOCOL_ART, CONFORMITY_ART = "Lieferschein", "Prüfprotokoll", "Konformitätserklärung"
+#: Die Stelle am Dokument (``data-todo``) – die Liste der Unterschriften.
+SIGN_PART = "unterschriften"
+_PARTS = {DELIVERY_FIELD: "order:delivery", PROTOCOL_FIELD: "order:protocol", CONFORMITY_FIELD: "piece:conformity"}
+
+
+@dataclass(frozen=True)
+class Paper:
+    """Ein Papier des Schlusses: Dokument, laufende Nummer, die Stücke darauf (``pieces.id``)."""
+
+    doc: Document
+    n: int
+    pieces: list[int]
+
+
+def papers_of(db: Session, object_id: int, field: str) -> list[Paper]:
+    """Die Papiere eines Felds an einem Datensatz (Auftrag oder Stück), nicht gelöscht, das jüngste zuletzt."""
+    rows = (db.query(Document, DocumentRef.part).join(DocumentRef, DocumentRef.document_id == Document.id)
+            .filter(DocumentRef.object_id == object_id, DocumentRef.field == field, DocumentRef.is_active.is_(True),
+                    Document.deleted_at.is_(None)).order_by(DocumentRef.id).all())
+    return [Paper(d, int((part or "-0").rsplit("-", 1)[-1]), [int(i) for i in (d.facts or {}).get("piece_ids", [])])
+            for d, part in rows]
+
+
+def _count(db: Session, object_id: int, field: str) -> int:
+    """Wie viele Papiere dieses Felds es je gab (auch gelöschte) – die nächste Nummer ist eins mehr."""
+    return db.query(DocumentRef.id).filter(DocumentRef.object_id == object_id, DocumentRef.field == field).count()
+
+
+def on_delivery(db: Session, order: Order) -> set[int]:
+    """Die Stücke (``pieces.id``), die auf einem Lieferschein dieses Auftrags stehen."""
+    return {p for paper in papers_of(db, order.object_id, DELIVERY_FIELD) for p in paper.pieces}
+
+
+def _file(db: Session, actor: UserProfile, *, html: str, art: str, name: str, at: int, field: str, n: int,
+          facts: dict[str, Any]) -> Document:
+    doc, _ = documents.file(db, raw=html.encode("utf-8"), filename=f"{field.split('.')[-1]}-{at}-{n}.html",
+                            mime="text/html", art=art, name=name, source="order", refs=[], actor=actor,
+                            facts={**facts, "n": n})
+    documents.set_field(db, document_object_id=doc.object_id, object_id=at, part=f"{_PARTS[field]}-{n}", field=field)
+    return doc
+
+
+def _firm(db: Session, order: Order) -> Optional[CompanySettings]:
+    return sites.by_object_id(db, order.company_object_id)
+
+
+def _sender(firm: Optional[CompanySettings]) -> str:
+    from . import legal
+    return legal.sender_line(legal.values_of(firm)) if firm is not None else ""
+
+
+def _article(db: Session, found: Piece) -> tuple[str, dict[str, Any]]:
+    """«Nr-n Name» und der Inhalt der Fassung des Stücks."""
+    from . import versions
+    v = versions.by_n(db, found.article_object_id, found.version_n)
+    label = objects.version_nr(found.article_object_id, found.version_n)
+    return (f"{label} {v.name}" if v is not None and v.name else label), dict(v.content or {}) if v else {}
+
+
+def _piece_line(db: Session, found: Piece, day: Optional[Any] = None) -> str:
+    art, content = _article(db, found)
+    unit = content.get("unit") or ""
+    bits = [f"Stück {objects.obj_nr(found.object_id)}", art]
+    if found.lot:
+        bits.append(f"Los {found.lot}")
+    if found.content != 1 or unit not in ("", "C62"):
+        bits.append(f"{found.content.normalize():f} {unit}".strip())
+    if day is not None:
+        bits.append(f"geliefert {clock.day(day)}")
+    return " | ".join(bits)
+
+
+# ─── Lieferschein ───────────────────────────────────────────────────────────────────────────────────
+
+def delivery_due(db: Session, order: Order) -> list[Piece]:
+    """Die Stücke, die gut zum Kunden abgeschlossen sind und auf keinem Lieferschein stehen."""
+    from . import finish
+    done = finish.finished_customer(db, order)
+    left = [i for i, d in done.items() if d.outcome == "good" and i not in on_delivery(db, order)]
+    return db.query(Piece).filter(Piece.id.in_(left)).order_by(Piece.id).all() if left else []
+
+
+def make_delivery(db: Session, actor: UserProfile, order: Order) -> Document:
+    """►► **«Lieferschein erstellen»** – über die gelieferten Stücke, die auf keinem stehen. ◄◄"""
+    from . import a4, finish, legal
+    from . import money as beleg
+    locks.xact(db, locks.STEP, order.object_id)
+    rows = delivery_due(db, order)
+    if not rows:
+        raise Invalid("Kein gutes Stück ist zum Kunden abgeschlossen, das nicht schon auf einem Lieferschein steht.",
+                      field="order")
+    done = finish.finished_customer(db, order)
+    firm = _firm(db, order)
+    # Wohin es geht: Firma, z. H., Strasse, Ort der Lieferadresse – aufbereitet wie auf jedem Papier.
+    bill = beleg.billing(db, order)
+    to = beleg.addressee({**bill, "address": bill["delivery_address"]})
+    n = _count(db, order.object_id, DELIVERY_FIELD) + 1
+    title = f"Auftrag {objects.obj_nr(order.object_id)}" + (f" ({n})" if n > 1 else "")
+    w = a4.Writing(word=DELIVERY_ART, title=title, day=clock.day(clock.today()),
+                   intro=to,
+                   sections=[legal.Section(title="Geliefert", blocks=[("li", _piece_line(db, p, done[p.id].day))
+                                                                      for p in rows])])
+    html = a4.written(w, sender=_sender(firm), signers=[])
+    return _file(db, actor, html=html, art=DELIVERY_ART, name=title, at=order.object_id, field=DELIVERY_FIELD, n=n,
+                 facts={"piece_ids": [p.id for p in rows]})
+
+
+# ─── Prüfprotokoll ──────────────────────────────────────────────────────────────────────────────────
+
+def _through(db: Session, order: Order, got: Any) -> list[Piece]:
+    """Die Stücke, die durch jeden Schritt sind und nicht gesperrt (ohne Befund ohne Nachweis)."""
+    from ..domain import finish as dfin
+    from . import finish, proofs
+    found = proofs.findings(db, order, got)
+    return [p for p in finish.steps_pieces(db, got) if not got.prog.blocked(p.id)
+            and dfin.open_step(got.steps, got.prog, p.id) is None and not any(f.piece == p.id for f in found)]
+
+
+def _protocol_blocks(db: Session, got: Any, found: Piece) -> list[tuple[str, str]]:
+    from . import steps
+    facts = {f.id: f for f in got.facts}
+    who = steps.names(db, {f.created_by for f in got.facts} | {a.created_by for a in got.answers})
+    used = {a.tool_piece_id for a in got.answers if a.tool_piece_id}
+    tools = {p.id: p.object_id for p in db.query(Piece).filter(Piece.id.in_(used))} if used else {}
+    out: list[tuple[str, str]] = [("p", _piece_line(db, found))]
+    for n, step in enumerate(got.steps, start=1):
+        fact = facts.get(got.prog.done.get((found.id, n)))
+        if fact is None:
+            out.append(("li", f"{n}. {step.get('what') or ''}: nicht nötig"))
+            continue
+        out.append(("li", f"{n}. {step.get('what') or ''}: {who.get(fact.created_by, '')} | "
+                          f"{clock.day(clock.local_day(fact.created_at))}"))
+        points = dc.of_step(step)
+        for (f_id, j), a in got.prog.answers.items():
+            if f_id != fact.id or j >= len(points):
+                continue
+            row = next((x for x in got.answers if x.id == a.id), None)
+            out.append(("li", _answer_line(points[j], row, a.good, who.get(a.by, ""), tools)))
+    for d in got.devs:
+        if d.piece_id in (None, found.id) and d.kind in ("early", "drop", "skip", "other", "proof"):
+            at = f"Schritt {d.step}" if d.step else None
+            out.append(("li", joined([f"Abweichung: {ds.DEVIATIONS[d.kind]}", at, d.reason])))
+    return out
+
+
+def _answer_line(check: dict[str, Any], row: Any, good: Optional[bool], who: str, tools: dict[int, int]) -> str:
+    """Ein Prüfpunkt im Protokoll: Frage, Wert mit Einheit, Soll, Urteil, womit gemessen, wer."""
+    unit = f" {check['unit']}" if check.get("form") == "number" and check.get("unit") else ""
+    values = ", ".join("Ja" if v is True else "Nein" if v is False else f"{v}{unit}" for v in (row.values or [])) \
+        if row is not None else ""
+    soll = dc.soll_text(check)
+    tool = tools.get(row.tool_piece_id) if row is not None else None
+    return joined([f"{check.get('ask') or ''}: {values or 'Foto'}", f"Soll {soll}" if soll else None,
+                   None if good is None else "gut" if good else "nicht gut",
+                   f"gemessen mit {objects.obj_nr(tool)}" if tool else None, who])
+
+
+def make_protocol(db: Session, actor: UserProfile, order: Order) -> Document:
+    """►► **«Prüfprotokoll erstellen»** – über jedes Stück, das durch ist. ◄◄"""
+    from . import a4, legal, steps
+    locks.xact(db, locks.STEP, order.object_id)
+    got = steps.load(db, order)
+    rows = _through(db, order, got)
+    if not rows:
+        raise Invalid("Kein Stück ist durch jeden Schritt – das Prüfprotokoll folgt danach.", field="order")
+    n = _count(db, order.object_id, PROTOCOL_FIELD) + 1
+    title = f"Auftrag {objects.obj_nr(order.object_id)}" + (f" ({n})" if n > 1 else "")
+    w = a4.Writing(word=PROTOCOL_ART, title=title, day=clock.day(clock.today()),
+                   sections=[legal.Section(title=f"Stück {objects.obj_nr(p.object_id)}",
+                                           blocks=_protocol_blocks(db, got, p)) for p in rows])
+    html = a4.written(w, sender=_sender(_firm(db, order)), signers=[])
+    return _file(db, actor, html=html, art=PROTOCOL_ART, name=title, at=order.object_id, field=PROTOCOL_FIELD, n=n,
+                 facts={"piece_ids": [p.id for p in rows]})
+
+
+# ─── Konformitätserklärung ──────────────────────────────────────────────────────────────────────────
+
+def needs_conformity(got: Any, found: Piece) -> bool:
+    """►► **Verlangt der Schluss eine KE für dieses Stück?** – die Vorlage wählt sie, oder ein Prüfpunkt Ja/Nein mit
+    ``paper_if`` wurde so beantwortet (R48). ◄◄"""
+    content = dict(got.version.content or {}) if got.version is not None else {}
+    if "conformity" in tpl.finish_papers(content):
+        return True
+    for n, step in enumerate(got.steps, start=1):
+        fact = got.prog.done.get((found.id, n))
+        for j, check in enumerate(dc.of_step(step)):
+            want = check.get("paper_if")
+            live = got.prog.answers.get((fact, j)) if fact else None
+            row = next((a for a in got.answers if live is not None and a.id == live.id), None)
+            if isinstance(want, bool) and row is not None and want in (row.values or []):
+                return True
+    return False
+
+
+def conformity_wanted(db: Session, got: Any, found: Piece) -> bool:
+    """Gehört zu diesem Stück eine Erklärung? Die Vorlage oder ein Prüfpunkt verlangt sie, oder das Stück ist so eingeordnet."""
+    mappe = conformity.folder(db, found)
+    return (needs_conformity(got, found) or "case" in mappe.entries) and mappe.paper.kind != "none"
+
+
+def signer_of(db: Session, firm: Optional[CompanySettings]) -> Optional[UserProfile]:
+    """Wer die KE unterschreibt – die hinterlegte Person, sonst der Admin (der älteste)."""
+    oid = firm.conformity_signer_object_id if firm is not None else None
+    if oid:
+        return people.by_object_id(db, oid)
+    return db.query(UserProfile).filter(UserProfile.role == policy.ADMIN_ROLE).order_by(UserProfile.id).first()
+
+
+def set_signer(db: Session, actor: UserProfile, company: int, person: Optional[int],
+               function: Optional[str] = None) -> CompanySettings:
+    """►► **Wer Konformitätserklärungen unterschreibt** (S4), mit Funktion – nur der Admin; leer heisst: der Admin. ◄◄"""
+    policy.require(actor, "company.own")
+    firm = sites.require_own(db, company)
+    who = None
+    if person is not None:
+        who = people.by_object_id(db, person)
+        if who is None or not policy.is_staff(who):
+            raise Invalid(f"«{objects.obj_nr(person)}» ist keine Person des Personals.", field="person")
+    firm.conformity_signer_object_id = who.object_id if who else None
+    firm.conformity_signer_function = " ".join((function or "").split()) or None
+    db.flush()
+    return firm
+
+
+@dataclass(frozen=True)
+class Conformity:
+    """Der Stand der KE eines Stücks: ``none`` · ``waiting`` · ``signed`` · ``declined`` · ``outdated`` (die Mappe hat sich
+    danach geändert)."""
+
+    state: str
+    number: Optional[int] = None
+    signer: Optional[str] = None
+
+
+def conformity_of(db: Session, found: Piece) -> Conformity:
+    """Die jüngste KE am Stück – gilt nur mit der Unterschrift ihres Blocks auf genau diesem Papier."""
+    papers = papers_of(db, found.object_id, CONFORMITY_FIELD)
+    if not papers:
+        return Conformity("none")
+    doc = papers[-1].doc
+    state, name = _state(doc, documents.signatures_of(db, [doc.id])[doc.id])
+    if state == "waiting" and not policy.is_staff(people.by_object_id(db, (doc.facts or {}).get("signer") or 0)):
+        return Conformity("none")            # wer unterschreiben sollte, arbeitet nicht mehr hier: neu erstellen
+    if (doc.facts or {}).get("folder") != conformity.folder(db, found).stamp:
+        return Conformity("outdated", doc.object_id, name)
+    return Conformity(state, doc.object_id, name)
+
+
+def _state(doc: Document, sigs: list[Any]) -> tuple[str, Optional[str]]:
+    """``waiting`` · ``signed`` · ``declined`` und wer – aus dem Block der Person auf genau diesem Papier."""
+    signer = (doc.facts or {}).get("signer")
+    sig = next((s for s in sigs if s.person_object_id == signer), None)
+    name = sig.name if sig is not None else (doc.facts or {}).get("signer_name")
+    if sig is not None and sig.declined_at is not None:
+        return "declined", name
+    if sig is not None and sig.signed_at is not None and sig.sha256 == doc.sha256:
+        return "signed", name
+    return "waiting", name
+
+
+def _protocol_missing(db: Session, order: Order, got: Any, found: Piece) -> bool:
+    """Verlangt die Vorlage ein Prüfprotokoll, und dieses Stück steht auf keinem?"""
+    content = dict(got.version.content or {}) if got.version is not None else {}
+    return "protocol" in tpl.finish_papers(content) and not any(
+        found.id in p.pieces for p in papers_of(db, order.object_id, PROTOCOL_FIELD))
+
+
+def conformity_problem(db: Session, order: Order, got: Any, found: Piece) -> Optional[str]:
+    """►► **Warum für dieses Stück (noch) keine KE erstellt wird** – ``None``: es geht. ◄◄"""
+    from . import finish
+    word = objects.obj_nr(found.object_id)
+    if _article(db, found)[1].get("maturity") == "sample":
+        return f"Das Stück {word} ist ein Muster – ein Muster bekommt keine Konformitätserklärung (R27)."
+    mappe = conformity.folder(db, found)
+    if mappe.paper.kind not in ("own", "open"):
+        return mappe.paper.sentence
+    if mappe.paper.kind == "own" and clock.today() < dk.LAW_FROM:
+        return (f"Das neue Recht gilt ab dem {clock.day(dk.LAW_FROM)}, erst dann entsteht die Konformitätserklärung. Wird das Stück vorher "
+                "geliefert: in der Mappe zur Konformität bei der Einordnung sagen.")
+    if mappe.missing:
+        rest = len(mappe.missing) - 1
+        return (f"In der Mappe zur Konformität des Stücks {word} fehlt noch etwas. {mappe.missing[0]}"
+                + (f" Dazu {rest} weitere{'r Punkt' if rest == 1 else ' Punkte'}." if rest else ""))
+    if found.id not in got.prog.units:
+        return f"Das Stück {word} gehört nicht zu diesem Auftrag."
+    if finish.is_blocked(got, pieces.seen(db, found)) or found.id not in {p.id for p in _through(db, order, got)}:
+        return f"Das Stück {word} ist nicht durch jeden Schritt – die Konformitätserklärung folgt danach."
+    if _protocol_missing(db, order, got, found):
+        return (f"Zuerst das Prüfprotokoll mit dem Stück {word} – auf ihm beruht die Konformitätserklärung.")
+    if conformity_of(db, found).state in ("waiting", "signed"):
+        return f"Für das Stück {word} gibt es die Konformitätserklärung schon."
+    firm = _firm(db, order)
+    if signer_of(db, firm) is None:
+        return "Niemand ist hinterlegt, der die Konformitätserklärung unterschreibt."
+    if firm is None or not firm.conformity_signer_function:
+        return ("Die Funktion der Person fehlt, die unterschreibt. Der Admin trägt sie an der Gesellschaft ein, z. B. "
+                "«Geschäftsführung».")
+    return None
+
+
+def make_conformity(db: Session, actor: UserProfile, order: Order, piece_nr: int) -> Document:
+    """►► **«Konformitätserklärung erstellen»** – am Stück, mit einem Block für die bevollmächtigte Person. ◄◄"""
+    from . import a4, steps
+    locks.xact(db, locks.STEP, order.object_id)
+    found = db.query(Piece).filter(Piece.object_id == piece_nr).one_or_none()
+    if found is None:
+        raise NotFound(f"Ein Stück {objects.obj_nr(piece_nr)} gibt es nicht.", field="piece")
+    got = steps.load(db, order)
+    why = conformity_problem(db, order, got, found)
+    if why:
+        raise Invalid(why, field="piece")
+    firm = _firm(db, order)
+    signer = signer_of(db, firm)
+    mappe = conformity.folder(db, found)
+    n = _count(db, found.object_id, CONFORMITY_FIELD) + 1
+    nr = f"{objects.obj_nr(found.object_id)}" + (f"/{n}" if n > 1 else "")
+    data = mappe.value("data") or {}
+    w = a4.Writing(word=f"EU-{CONFORMITY_ART}" if data.get("eu") else CONFORMITY_ART, title=f"Nr. {nr}",
+                   day=clock.day(clock.today()), sections=_declaration(db, found, firm, mappe))
+    html = a4.written(w, sender=_sender(firm), signers=[a4.Sign(
+        object_id=signer.object_id, name=signer.display_name or signer.email or "", party="Für den Hersteller",
+        firm=sites.legal_name(firm), function=firm.conformity_signer_function or "")])
+    return _file(db, actor, html=html, art=CONFORMITY_ART, name=f"{data['product']}, Stück {nr}", at=found.object_id,
+                 field=CONFORMITY_FIELD, n=n,
+                 facts={"piece_ids": [found.id], "order": order.object_id, "signer": signer.object_id,
+                        "signer_name": signer.display_name, "folder": mappe.stamp})
+
+
+def _declaration(db: Session, found: Piece, firm: CompanySettings, mappe: "conformity.Folder") -> list[Any]:
+    """►►► **Der Text der Erklärung** ◄◄◄ – Verordnung (EU) 2023/1230, Anhang V Teil A, Nummer für Nummer; die Pflichtsätze
+    wörtlich (in Schweizer Schreibweise). Werte nur aus der Mappe, nie frei geschrieben."""
+    from . import legal
+    data, case = mappe.value("data") or {}, mappe.value("case") or {}
+    seat = legal.values_of(firm)
+    place = " ".join(x for x in (seat.get("plz"), seat.get("ort")) if x)
+    machine = [("li", f"Produkt: {data['product']}"), ("li", f"Typ: {_article(db, found)[0]}"),
+               ("li", f"Seriennummer: {objects.obj_nr(found.object_id)}"), ("li", f"Baujahr: {data['year']}")]
+    if data.get("lifts"):
+        machine.append(("li", f"Tragfähigkeit: {dk.plain(dk.Decimal(data['capacity_kg']))} kg"))
+    if case.get("kind") == "change":
+        machine.append(("li", f"Wesentlich veränderte Maschine: {case['reason']}"))
+    norms = [("li", x) for x in data.get("norms") or []] or [
+        ("p", "Keine. Wie die Anforderungen erfüllt sind, steht in den technischen Unterlagen.")]
+    union, swiss = dk.acts_of(data)
+    fulfils = "Der unter Nummer 5 genannte Gegenstand der Erklärung erfüllt die folgenden"
+    acts = ([("p", f"{fulfils} Harmonisierungsrechtsvorschriften der Union:"), *(("li", x) for x in union),
+             ("p", "Ebenso erfüllt er die folgenden Vorschriften der Schweiz:")] if union else [("p", f"{fulfils} Vorschriften:")])
+    rows: list[tuple[str, list[tuple[str, str]]]] = [
+        ("Maschine", machine),
+        ("Hersteller", [("p", ", ".join(x for x in (seat.get("firma"), seat.get("strasse"), place) if x))]),
+        ("Ort des Einbaus", [("p", data.get("site") or "Nicht fest in ein Gebäude eingebaut.")]),
+        ("Verantwortung", [("p", "Die alleinige Verantwortung für die Ausstellung dieser Konformitätserklärung trägt der "
+                                 "Hersteller.")]),
+        ("Gegenstand der Erklärung", [("p", f"{data['product']}, Seriennummer {objects.obj_nr(found.object_id)}. "
+                                            f"{data['description']}")]),
+        ("Vorschriften", [*acts, *(("li", x) for x in swiss), ("p", "Die Erfüllung der anwendbaren grundlegenden Sicherheits- und "
+                          "Gesundheitsschutzanforderungen nach Anhang III der Verordnung (EU) 2023/1230 wurde nachgewiesen.")]),
+        ("Angewandte Normen und andere technische Spezifikationen", norms),
+        ("Notifizierte Stelle", [("p", "Keine beteiligt.")]),
+        ("Verfahren", [("p", "Die Maschine oder das dazugehörige Produkt unterliegt dem Konformitätsbewertungsverfahren auf der "
+                             "Grundlage einer internen Fertigungskontrolle (Modul A).")]),
+        ("Unterschrift", [("p", f"Unterzeichnet für und im Namen von: {seat.get('firma')}."),
+                          ("p", f"Ort und Datum der Ausstellung: {seat.get('ort')}, {clock.day(clock.today())}.")])]
+    return [legal.Section(title=f"{i}. {title}", blocks=blocks) for i, (title, blocks) in enumerate(rows, start=1)]
+
+
+# ─── Was T6 beim Kunden verlangt ────────────────────────────────────────────────────────────────────
+
+def papers_problem(db: Session, order: Order, got: Any, found: Piece) -> Optional[str]:
+    """►► **Fehlt ein Papier, bevor dieses Stück zum Kunden geht?** (R48, S6) – das Prüfprotokoll, wenn die Vorlage
+    es wählt; die unterschriebene KE, wenn die Vorlage oder ein Prüfpunkt sie verlangt. ◄◄"""
+    word = objects.obj_nr(found.object_id)
+    if _protocol_missing(db, order, got, found):
+        return f"Das Prüfprotokoll mit dem Stück {word} fehlt – «Prüfprotokoll erstellen»."
+    mappe = conformity.folder(db, found)
+    if conformity_wanted(db, got, found):
+        if mappe.paper.kind in ("maker", "outside"):          # das Papier kommt von aussen: es liegt in der Mappe, oder nicht
+            return f"Mappe zur Konformität des Stücks {word}: {mappe.missing[0]}" if mappe.missing else None
+        ke = conformity_of(db, found)
+        if ke.state in ("none", "declined", "outdated"):
+            return (conformity_problem(db, order, got, found)
+                    or f"Die Konformitätserklärung des Stücks {word} fehlt – «Konformitätserklärung erstellen».")
+        if ke.state == "waiting":
+            return (f"Die Konformitätserklärung {objects.obj_nr(ke.number)} wartet auf die Unterschrift von "
+                    f"{ke.signer or 'der bevollmächtigten Person'}.")
+    return None
+
+
+# ─── Die Aufgabe «unterschreiben» ───────────────────────────────────────────────────────────────────
+
+def _tasks(db: Session, staff: list[UserProfile]) -> list[Any]:
+    """►► **Aufgabe «Konformitätserklärung unterschreiben»** (N5) – ``conformity:<Dokument>`` am Papier, nur für die
+    Person ihres Blocks, solange die jüngste Erklärung eines Stücks auf sie wartet. ◄◄ Arbeitet sie nicht mehr hier,
+    gilt das Papier nicht (``conformity_of``) und das Lager erstellt es neu."""
+    from . import tasks
+    rows = (db.query(DocumentRef.object_id, Document).join(Document, DocumentRef.document_id == Document.id)
+            .filter(DocumentRef.field == CONFORMITY_FIELD, DocumentRef.is_active.is_(True),
+                    Document.deleted_at.is_(None)).order_by(DocumentRef.id).all())
+    latest = {piece: doc for piece, doc in rows}              # je Stück gilt die jüngste
+    ids = [d.id for d in latest.values()]
+    signed, hangs = documents.signatures_of(db, ids), documents.hanging_at(db, ids)
+    here = {p.object_id for p in staff}
+    out = []
+    for doc in latest.values():
+        if _state(doc, signed[doc.id])[0] != "waiting" or hangs.get(doc.id):
+            continue
+        signer = (doc.facts or {}).get("signer")
+        if signer in here:
+            out.append(tasks.Task(key=f"conformity:{doc.object_id}", object_id=doc.object_id, part=SIGN_PART,
+                                  competence=None, since=doc.created_at, only=signer))
+    return out
+
+
+# ─── Von Hand legt diese Papiere niemand ab ─────────────────────────────────────────────────────────
+
+def _refuse(word: str):
+    def handler(db: Session, actor: UserProfile, doc: Document, object_id: int, part: Optional[str],
+                extra: dict[str, Any]) -> Optional[str]:
+        raise Invalid(f"{word} erstellt das ERP am Auftrag («{word} erstellen»).", field="field")
+    return handler
+
+
+def _frozen(db: Session, doc: Document) -> Optional[str]:
+    """Eine unterschriebene Konformitätserklärung bleibt zehn Jahre (Verordnung (EU) 2023/1230, Art. 10 Abs. 3)."""
+    if doc.art != CONFORMITY_ART or "folder" not in (doc.facts or {}):
+        return None
+    state = _state(doc, documents.signatures_of(db, [doc.id])[doc.id])[0]
+    if state == "signed":
+        return "Eine unterschriebene Konformitätserklärung bleibt, wie sie ist (Aufbewahrung zehn Jahre)."
+    if state == "waiting" and _spent(db, doc) is None:
+        return "Diese Konformitätserklärung wird im ERP unterschrieben, nicht mit einem Scan ersetzt."
+    return None
+
+
+def _spent(db: Session, doc: Document) -> Optional[str]:
+    """Die Erklärung gilt nicht mehr: ihre Mappe hat sich geändert. Das Etikett am Papier, und niemand unterschreibt sie noch."""
+    facts = doc.facts or {}
+    if doc.art != CONFORMITY_ART or "folder" not in facts:
+        return None
+    found = db.get(Piece, (facts.get("piece_ids") or [0])[0])
+    return "Gilt nicht mehr, die Mappe wurde geändert" if found and conformity.folder(db, found).stamp != facts["folder"] else None
+
+
+documents.FROZEN.append(_frozen)
+documents.SPENT.append(_spent)
+documents.STAMPS.append(_spent)
+
+
+def _register() -> None:
+    from . import fields
+    from . import tasks
+    tasks.source(lambda db, staff, now: _tasks(db, staff))
+    fields.handler(DELIVERY_FIELD, _refuse(DELIVERY_ART))
+    fields.handler(PROTOCOL_FIELD, _refuse(PROTOCOL_ART))
+    fields.handler(CONFORMITY_FIELD, _refuse(CONFORMITY_ART))
+
+
+_register()

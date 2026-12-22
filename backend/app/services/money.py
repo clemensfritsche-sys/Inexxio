@@ -23,15 +23,15 @@
 from __future__ import annotations
 
 from decimal import Decimal
-from typing import Any, Optional
+from typing import Any, Iterable, Optional
 
 from sqlalchemy.orm import Session
 
-from ..core import clock, locks
-from ..domain import hs, incoterms, money, number, vat_place
+from ..core import clock, locks, reading
+from ..domain import hs, incoterms, money, number, policy, vat_place, warranty
 from ..domain import voucher as vo
 from ..domain.errors import Conflict, Invalid, NotFound
-from ..models import Cancellation, MoneyEvent, Order, Version, Voucher, VoucherLine
+from ..models import Cancellation, MoneyEvent, MoneyLine, Order, Version, Voucher, VoucherLine
 from ..schemas.money import LineIn, LinePatch
 from . import address, address_book, objects, people, sites
 
@@ -49,9 +49,25 @@ def order_of(db: Session, object_id: int) -> Order:
     return order
 
 
+def expect(orders: Iterable[Order]) -> None:
+    """Nach diesen Aufträgen wird gleich gefragt (``core/reading.expect``) – sie selbst, ihre Fassung, ihre Partei."""
+    rows = list(orders)
+    reading.expect("order", (o.id for o in rows))
+    reading.expect("version", (o.version_id for o in rows))
+    reading.expect("person", (o.party_object_id for o in rows))
+
+
+def version_of(db: Session, version_id: int) -> Optional[Version]:
+    """Eine Fassung nach ``versions.id`` (im Lesedurchgang alle erwarteten zusammen)."""
+    if not reading.active():
+        return db.get(Version, version_id)
+    return reading.one("version", "row", version_id, lambda ids: {
+        v.id: v for v in db.query(Version).filter(Version.id.in_(ids))})
+
+
 def content_of(db: Session, order: Order) -> dict[str, Any]:
     """Der Inhalt der Fassung, nach der der Auftrag läuft (R24)."""
-    version = db.get(Version, order.version_id)
+    version = version_of(db, order.version_id)
     return dict(version.content or {}) if version is not None else {}
 
 
@@ -59,9 +75,13 @@ def voucher_of(db: Session, order: Order, *, create: bool = False) -> Optional[V
     """Der Beleg des Auftrags (Einnahme, an seine Partei) – mit ``create`` angelegt, in der Währung aus dem
     Land der Rechnungsanschrift (E5b-1, W1: ``money.sale_currency`` – die Währung der Gesellschaft entscheidet
     nicht mehr; geändert wird bis zum ersten Papier mit ``set_currency``)."""
-    row = (db.query(Voucher).filter(Voucher.order_id == order.id,
-                                    Voucher.party_object_id == order.party_object_id,
-                                    Voucher.direction == vo.IN).first())
+    def many(ids: list[int]) -> dict[Any, Voucher]:
+        rows = {v.order_id: v for v in db.query(Voucher).join(Order, Order.id == Voucher.order_id).filter(
+            Voucher.order_id.in_(ids), Voucher.party_object_id == Order.party_object_id, Voucher.direction == vo.IN)}
+        reading.expect("voucher", (v.id for v in rows.values()))
+        return rows
+
+    row = reading.one("order", "voucher", order.id, many)
     if row is None and create:
         sites.require_own(db, order.company_object_id)
         country = billing(db, order).get("country")
@@ -78,9 +98,25 @@ def lines_of(db: Session, voucher: Optional[Voucher]) -> list[VoucherLine]:
     """Die gültigen Positionen eines Belegs, in ihrer Reihenfolge."""
     if voucher is None:
         return []
-    return (db.query(VoucherLine).filter(VoucherLine.voucher_id == voucher.id,
-                                         VoucherLine.is_active.is_(True))
-            .order_by(VoucherLine.pos, VoucherLine.id).all())
+    return list(reading.one("voucher", "lines", voucher.id, lambda ids: reading.grouped(
+        db.query(VoucherLine).filter(VoucherLine.voucher_id.in_(ids), VoucherLine.is_active.is_(True))
+        .order_by(VoucherLine.pos, VoucherLine.id), "voucher_id")) or [])
+
+
+def free(db: Session, voucher: Optional[Voucher]) -> bool:
+    """►► **Alles gratis** – es gibt Positionen, und ihr Total ist 0 (Garantie, Kulanz): dann ist nichts anzuzahlen
+    und nichts zu bezahlen. Ohne eine Position ist noch nichts erfasst – ``False``. ◄◄"""
+    from . import payments
+    if voucher is None or not lines_of(db, voucher):
+        return False
+    split = payments.positions(db, voucher, clock.today())
+    return Decimal(money.totals(split, voucher.currency)["gross"]) == 0
+
+
+def gratis(db: Session, voucher: Optional[Voucher]) -> bool:
+    """►► **Es gibt nichts zu verrechnen** – alles gratis (``free``) und nichts davon wird ausgeführt (die Proforma für
+    den Zoll bleibt nötig). EINE Lesart für den Zustand des Auftrags, «Als Nächstes» und die Aufgabe. ◄◄"""
+    return free(db, voucher) and not any(r.tax_code == vo.EXPORT_VAT for r in lines_of(db, voucher))
 
 
 def issued(db: Session, voucher: Optional[Voucher]) -> list[MoneyEvent]:
@@ -93,9 +129,21 @@ def billed(db: Session, voucher: Optional[Voucher]) -> list[MoneyEvent]:
     (``money.INVOICE_KINDS``), älteste zuerst. ◄◄"""
     if voucher is None:
         return []
-    return (db.query(MoneyEvent).filter(MoneyEvent.voucher_id == voucher.id,
-                                        MoneyEvent.kind.in_(list(money.INVOICE_KINDS)))
-            .order_by(MoneyEvent.id).all())
+    return [e for e in events_of(db, voucher) if e.kind in money.INVOICE_KINDS]
+
+
+def events_of(db: Session, voucher: Optional[Voucher]) -> list[MoneyEvent]:
+    """Die Geldereignisse eines Belegs, in ihrer Reihenfolge."""
+    if voucher is None:
+        return []
+
+    def many(ids: list[int]) -> dict[int, list[MoneyEvent]]:
+        rows = db.query(MoneyEvent).filter(MoneyEvent.voucher_id.in_(ids)).order_by(MoneyEvent.id).all()
+        reading.expect("event", (e.id for e in rows))
+        reading.expect("document", (e.document_id for e in rows if e.document_id))
+        return reading.grouped(rows, "voucher_id")
+
+    return list(reading.one("voucher", "events", voucher.id, many) or [])
 
 
 # ---------------------------------------------------------------------------
@@ -105,7 +153,7 @@ def billed(db: Session, voucher: Optional[Voucher]) -> list[MoneyEvent]:
 def firm_of(db: Session, order: Order) -> Optional[Any]:
     """Die Firma, der die Person des Auftrags zugeordnet ist – ``None``, wenn sie keine hat."""
     u = people.by_object_id(db, order.party_object_id)
-    return u.company if people.is_business(u) else None
+    return people.buying_firm(u)
 
 
 def billing(db: Session, order: Order, business: Optional[bool] = None) -> dict[str, Any]:
@@ -119,7 +167,7 @@ def billing(db: Session, order: Order, business: Optional[bool] = None) -> dict[
     if u is None:
         raise NotFound(f"Eine Person {objects.obj_nr(party)} gibt es nicht.")
     wants = order.business if business is None else business
-    firm = u.company if (wants and people.is_business(u)) else None
+    firm = people.buying_firm(u) if wants else None
     account = address_book.BUSINESS if firm is not None else address_book.PRIVATE
     billed = address_book.pick(db, u.id, None, "billing", account)
     shipped = address_book.pick(db, u.id, None, "delivery", account) or billed
@@ -133,6 +181,7 @@ def billing(db: Session, order: Order, business: Optional[bool] = None) -> dict[
         "country": billed.country if billed is not None else None,
         "delivery_country": shipped.country if shipped is not None else None,
         "delivery_zip": shipped.zip if shipped is not None else None,
+        "delivery_address": address_book.lines(shipped),
         "business": firm is not None,
         "uid": sites.uid_of(firm),
     }
@@ -162,7 +211,7 @@ def buyer_problem(db: Session, order: Order, business: Optional[bool] = None) ->
                 "privat bestellt wird, steht darauf fest.")
     firm = firm_of(db, order)
     if firm is None:
-        return f"Die Person des Auftrags {nr} ist keiner Firma zugeordnet – sie bestellt privat."
+        return f"Die Person des Auftrags {nr} bestellt privat – sie ist keiner fremden Firma zugeordnet."
     if business is None or business == order.business:
         return None
     bill = billing(db, order, business)
@@ -204,8 +253,9 @@ HOME_LINES = ("CH", "Schweiz")
 
 def addressee(bill: dict[str, Any]) -> list[str]:
     """►► **Die Anschrift der Partei, wie sie auf dem Papier steht** – EINE Stelle für Offerte,
-    Rechnungen und Quittung (und den Fingerabdruck der Offerte). ◄◄"""
-    return [x for x in (*bill.get("lines", []), *(bill.get("address") or [])[1:])
+    Rechnungen und Quittung (und den Fingerabdruck der Offerte): die Namen, dann jede Zeile der Anschrift –
+    Strasse, PLZ und Ort (``address.lines`` nennt keinen Namen). ◄◄"""
+    return [x for x in (*bill.get("lines", []), *(bill.get("address") or []))
             if x and x not in HOME_LINES]
 
 
@@ -300,11 +350,26 @@ def lock(db: Session, order: Order) -> None:
     locks.xact(db, locks.JOURNAL, order.company_object_id)
 
 
+def event_lines(db: Session, ids: list[int]) -> dict[int, list[MoneyLine]]:
+    """Die Geldzeilen je Geldereignis (``money_events.id``) – EINE Abfrage."""
+    reading.expect("event", ids)
+
+    def many(wanted: list[int]) -> dict[int, list[MoneyLine]]:
+        return reading.grouped(db.query(MoneyLine).filter(MoneyLine.money_event_id.in_(wanted)).order_by(MoneyLine.id),
+                               "money_event_id")
+
+    if len(ids) > 1 and not reading.active():
+        found = many(ids)
+        return {i: found.get(i, []) for i in ids}
+    return {i: list(reading.one("event", "lines", i, many) or []) for i in ids}
+
+
 def cancellation_of(db: Session, voucher: Optional[Voucher]) -> Optional[Cancellation]:
     """Der Storno eines Belegs (E5a) – höchstens einer; ``None``: nicht storniert."""
     if voucher is None or voucher.id is None:
         return None
-    return db.query(Cancellation).filter(Cancellation.voucher_id == voucher.id).first()
+    return reading.one("voucher", "cancelled", voucher.id, lambda ids: {
+        c.voucher_id: c for c in db.query(Cancellation).filter(Cancellation.voucher_id.in_(ids))})
 
 
 def cancelled_words(row: Cancellation) -> str:
@@ -393,16 +458,64 @@ def _apply(db: Session, order: Order, voucher: Voucher, line: VoucherLine, field
     if "zero_reason" in fields:
         line.zero_reason = fields["zero_reason"]
     _customs(line, fields)
+    _warranty(line, fields)
     others = [ln for ln in lines_of(db, voucher) if ln.id != line.id]
     choices = allowed(billing(db, order), line.kind, line.work_place, voucher=voucher, rows=[*others, line])
     if fields.get("tax_code") is not None:
         line.tax_code = fields["tax_code"]
+    elif line.warranty_months is not None and warranty.EXTENSION_CODE in choices:
+        line.tax_code = warranty.EXTENSION_CODE
     elif not line.tax_code or line.tax_code not in choices:
         line.tax_code = choices[0]
     problem = money.line_problem(kind=line.kind, code=line.tax_code, price=line.price,
-                                 zero_reason=line.zero_reason, allowed=choices, work_place=line.work_place)
+                                 zero_reason=line.zero_reason, allowed=choices,
+                                 work_place=line.work_place) or extension_problem(db, order, voucher, line)
+    if problem is None:
+        from . import finish
+        if "claim_piece" in fields:
+            line.claim_piece_object_id = fields["claim_piece"]
+        problem = finish.claim_problem(db, line, clock.local_day(line.created_at) if line.created_at
+                                       else clock.today())
     if problem:
         raise Invalid(problem[1], field=problem[0])
+
+
+def _warranty(line: VoucherLine, fields: dict[str, Any]) -> None:
+    """Stück und Monate einer Garantieverlängerung (E10b) – beide oder keins; leer (``null``) nimmt sie weg."""
+    if "warranty_piece" in fields:
+        line.warranty_piece_object_id = fields["warranty_piece"]
+    if "warranty_months" in fields:
+        line.warranty_months = fields["warranty_months"]
+    if (line.warranty_piece_object_id is None) != (line.warranty_months is None):
+        field = "warranty_months" if line.warranty_months is None else "warranty_piece"
+        raise Invalid("Eine Garantieverlängerung braucht das Stück und die Monate – beides oder keins.", field=field)
+
+
+def extension_problem(db: Session, order: Order, voucher: Optional[Voucher],
+                      line: VoucherLine) -> Optional[tuple[str, str]]:
+    """►► **Darf diese Position die Garantie verlängern?** (E10b) – die Regel ``domain/warranty.extension_problem``
+    mit dem Stück (in diesem Auftrag, uns gehörend – oder, E13, geliefert und noch gedeckt) und dem Ort (Sitz und Lieferadresse); (Feld, Satz) oder
+    ``None``. Geprüft beim Speichern der Position und vor jedem Papier. ◄◄"""
+    if line.warranty_piece_object_id is None:
+        return None
+    from ..models import Piece
+    from . import pieces
+    nr = objects.obj_nr(line.warranty_piece_object_id)
+    found = db.query(Piece).filter(Piece.object_id == line.warranty_piece_object_id).one_or_none()
+    if found is None:
+        return "warranty_piece", f"Ein Stück {nr} gibt es nicht."
+    bill = billing(db, order)
+    from . import finish
+    here = pieces.running_order(db, found.object_id) == order.object_id or found.id in finish.live_of(db, order)
+    if not here:
+        until = finish.cover(db, found).until
+        here = until is not None and until >= clock.today()
+    return warranty.extension_problem(
+        months=line.warranty_months, code=line.tax_code,
+        piece_here=here,
+        piece_ours=pieces.ours(db, [found])[found.id],
+        countries=(address.iso2(bill["country"]) if bill.get("country") else None,
+                   address.iso2(bill["delivery_country"]) if bill.get("delivery_country") else None))
 
 
 #: Die Zollangaben einer Ware (E5b-2) – die Felder der Position.
@@ -596,6 +709,7 @@ def abroad_view(db: Session, order: Order, voucher: Optional[Voucher], bill: dic
     return {"incoterm": voucher.incoterm if voucher is not None else None,
             "incoterm_place": voucher.incoterm_place if voucher is not None else None,
             "assembly": voucher.assembly if voucher is not None else None,
+            "assembly_choices": list(vat_place.assembly_choices(place, kinds)),
             "needs_assembly": vat_place.needs_assembly(place, kinds),
             "abroad": vat_place.foreign(place),
             "place_hints": vat_place.hints(codes, place, kinds),
@@ -656,10 +770,12 @@ def view(db: Session, order_nr: int, viewer: Optional[Any] = None) -> dict[str, 
                                    allowed=allowed(bill, ln.kind, ln.work_place, voucher=voucher, rows=rows),
                                    work_place=ln.work_place)
         customs = money.customs_problem(ln)
+        ext = extension_problem(db, order, voucher, ln)
         problem = (found[1] if found else vat_place.where_problem(ln.kind, ln.work_place, place_of(bill, voucher))
-                   or money.zero_problem(line_dict(ln)) or (customs[1] if customs else None))
+                   or money.zero_problem(line_dict(ln)) or (customs[1] if customs else None)
+                   or (ext[1] if ext else None))
         lines.append({"id": ln.id, "pos": ln.pos, "kind": ln.kind, "work_place": ln.work_place,
-                      "text": ln.text, "quantity": f"{ln.quantity.normalize():f}", "unit": ln.unit,
+                      "text": ln.text, "quantity": money.qty_text(ln.quantity), "unit": ln.unit,
                       "price": f"{ln.price:.2f}", "tax_code": ln.tax_code,
                       "tax_word": money.CODES[ln.tax_code].word if ln.tax_code in money.CODES
                       else ln.tax_code, "zero_reason": ln.zero_reason,
@@ -667,8 +783,14 @@ def view(db: Session, order_nr: int, viewer: Optional[Any] = None) -> dict[str, 
                       "customs": money.needs_customs(ln.kind, ln.tax_code), "hs_code": ln.hs_code,
                       "origin": ln.origin,
                       "customs_value": f"{ln.customs_value:.2f}" if ln.customs_value is not None else None,
-                      "problem": problem,
-                      "problem_field": customs[0] if customs and problem == customs[1] else None})
+                      "warranty_piece": ln.warranty_piece_object_id, "warranty_months": ln.warranty_months,
+                      "claim_piece": ln.claim_piece_object_id, "problem": problem,
+                      "problem_field": (customs[0] if customs and problem == customs[1]
+                                        else ext[0] if ext and problem == ext[1] else None)})
+    from . import finish
+    held = finish.line_pieces(db, [ln.id for ln in rows])
+    for out in lines:
+        out["pieces"] = [p.object_id for p in held.get(out["id"], [])]
     split = money.split([(ln.tax_code, money.line_net(ln.quantity, ln.price, currency))
                          for ln in rows if ln.tax_code in money.CODES], currency, today)
     kinds = [(k, None) for k in money.LINE_KINDS] + [(vat_place.WORK, w) for w in vat_place.WORK_PLACES]
@@ -676,7 +798,8 @@ def view(db: Session, order_nr: int, viewer: Optional[Any] = None) -> dict[str, 
                                         "rate": f"{money.rate_of(c, today):.2f}", "note": money.CODES[c].note}
                                        for c in allowed(bill, k, w, voucher=voucher, rows=rows)]
              for k, w in kinds}
-    why = invoices.issue_problem(db, order, voucher, today)
+    who = policy.problem(viewer, "money.issue")      # wer es tut – erst, wenn sonst nichts fehlt
+    why = invoices.issue_problem(db, order, voucher, today) or who
     from . import credits, expenses, offers
     return {"order": order.object_id, "company": order.company_object_id,
             "party": order.party_object_id, "currency": currency, **currency_view(db, voucher, currency, today),
@@ -688,6 +811,21 @@ def view(db: Session, order_nr: int, viewer: Optional[Any] = None) -> dict[str, 
             "pay_word": money.pay_word(bool(billed(db, voucher))),
             "may_edit": edit_problem(db, order, voucher) is None, "may_issue": why is None,
             "why": why, **payments.view(db, voucher, viewer),
-            **offers.view(db, order, voucher, viewer, may_issue=why is None),
+            **offers.view(db, order, voucher, viewer),
             **credits.view(db, order, voucher, viewer),
             "expenses": expenses.place_view(db, order.object_id, viewer, at_order=True)}
+
+
+#: Was ein Beleg aus einer Wiederholung (E15) von der Wurzel übernimmt – am Beleg und je Position.
+TERMS = ("currency", "due_days", "ownership", "incoterm", "incoterm_place", "assembly")
+COPIED = ("kind", "text", "quantity", "unit", "price", "tax_code", "zero_reason", "work_place", "hs_code", "origin",
+          "customs_value")
+
+
+def repeat(db: Session, old: Voucher, new: Voucher, rows: list[VoucherLine]) -> None:
+    """►► **Derselbe Beleg für den nächsten Termin** (R74) – Bedingungen und diese Positionen, unverändert. ◄◄"""
+    for name in TERMS:
+        setattr(new, name, getattr(old, name))
+    for pos, ln in enumerate(rows, start=1):
+        db.add(VoucherLine(voucher_id=new.id, pos=pos, **{k: getattr(ln, k) for k in COPIED}))
+    db.flush()

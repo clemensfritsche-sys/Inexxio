@@ -22,9 +22,17 @@
 | E5 Runde 2 G · Ort der Leistung | gebaut (Backend und Oberfläche) – Soll `docs/konzept/neubau/mwst-ort-und-codes.md`, `e5-runde2-entscheide.md` §G/§H: Positionsart Ware · Arbeit an einem Gegenstand (Ort nur mit Auslandsbezug; Dienstleistung seit R1 nicht mehr wählbar), Codes `abroad` und `damages`, Entscheidungstabelle `domain/vat_place`, Lieferbedingung und Montage, Halt «Registrierung DE/AT nötig», Ausfuhrnachweis, Quittung «Für: …», AGB Ziff. 12.2 (ohne Prüfung, R1) – Migration 225, gelockert mit 226 |
 | E5b · Ausland | **E5b-1 «Währung und Kurs» gebaut** (Backend und Oberfläche) – Soll `docs/konzept/neubau/e5b-e6-ausland-ausgaben.md` §2: Verkauf in CHF oder EUR, Kurs je Monat (ESTV) mit Halt und Aufgabe, Franken je Geldzeile, Zahlung in EUR mit dem Betrag der Bank, offene Posten je Währung – Migration 227; **E5b-2 «Zoll, Proforma, Ausfuhrnachweis» gebaut** (§3): Zolltarifnummer, Ursprung und Zollwert je Ware mit Export (Halt nur an Schlussrechnung und Proforma), Lieferbedingung mit Ort Pflicht auf jedem Papier mit Export, Proforma = Rechnung über 0 mit «Wert für Zollzwecke», Aufgabe Ausfuhrnachweis auch nach der Proforma, die KI liest die Verfügung, I28; dazu der Betrag der Bank in CHF plausibel zum Monatskurs (±10 %) und die Quelle «Kasse» bei bar – Migration 228 |
 | E6 · Ausgaben | **E6-1 «Lieferantenrechnung» gebaut** (Backend und Oberfläche) – Soll `docs/konzept/neubau/e5b-e6-ausland-ausgaben.md` §4 und §6: Ausgabe-Beleg am Auftrag oder an der Gesellschaft mit Kostenart (15 Arten, vorläufig), Lieferantenrechnung nur aus einem Dokument der Art «Lieferantenrechnung» (Steuer je Satz wie gedruckt, Gutschrift des Lieferanten mit Minus und Grund, Fremdwährung mit Monatskurs), Journal, Periode, eingefrorenes Dokument im Feld `money.bill`, Aufgaben «buchen» (ab 1.1.2027) und «bezahlen», Zahlung von Hand, Ausbuchung (Skonto), offene Lieferantenrechnungen, I34 · I35 – Migration 229. **E6-2 «Einfuhr, Bezugsteuer, Einstand» gebaut**: Einfuhr aus der Veranlagungsverfügung (Code `import`, Netto 0, Einfuhrsteuer in CHF), Bezugsteuer (`acquisition`) abgeleitet nie gedruckt, Bezugskosten (`landed`) am Auftrag, Einstand je Ware als Ableitung (`money.landed`, `expenses.landed_of`), I36 · I37 – Migration 230. **E6-3 «Belastungen aus der Bankdatei» gebaut**: Zahlungsreferenz an der Lieferantenrechnung (QRR/RF, die KI liest, der Code prüft die Prüfziffer), camt `DBIT`, Gruppe «Belastungen» in der Vorschau, Zuordnung nur über die Referenz, gebucht über `payments.record` am Ausgabe-Beleg, I38 – Migration 231 |
-| E7 – E15 | offen |
+| E7 · Lohn als Geldereignis | gebaut (Backend und Oberfläche) – Freigeben des Lohnlaufs schreibt EIN Geldereignis `payroll` je Gesellschaft und Freigabe (Datum = Zahltag, Journalnummer, Periode, T13), die Zahlungsdatei `payment_file` (am Dokument), die bestätigte Quittung `expenses` (an der Person und der Quittung) – **ohne Beträge**: keine Geldzeilen, die Beträge bleiben in `wage_slips` und `pay_lines` (geheim im Log); die Abrechnung zeigt auf ihr Ereignis (`wage_slips.money_event_id`); **die zweite Person** (T11, R69) wählbar je Gesellschaft – hinterlegt: Zahlungsauftrag mit ihrer Unterschrift vor jeder Datei – Migration 232, `services/pay_journal` |
+| E8 · Artikel mit Fassung | gebaut (Backend und Oberfläche) – der Artikel mit Fassungen `<Nr>-<n>` (dieselbe Tabelle `versions` wie die Vorlage): Rückverfolgung, sicherheitsrelevant und Reifegrad Pflichtwahl ohne Vorbelegung (R9), Einheit, Spezifikation, Zoll, Betriebsmittel; Freigabe mit Grund und ohne Lücke (T1); «Passt das neue Teil überall?» (R20: Ja → nächste Fassung mit «aufbrauchen» (Tag freiwillig) oder «gesperrt», Nein → neuer Artikel, der den alten ersetzt); **die zweite Person** (T9, R22 Teil): sicherheitsrelevant und «Ja» → wartet, bis eine andere interne Person mit «Konstruieren» oder der Admin bestätigt, bis dahin gilt die vorherige; Onshape: Teil wählen, «STEP holen» (Abzug eingefroren je Fassung), nach dem Speichern die Nummer zurück ans Teil; Etikett 62 × 29 mm mit QR – Migration 233, `services/articles` |
+| E9 · Stück, Ort, Lager | gebaut (Backend und Oberfläche) – **das Stück** mit eigener Nummer (R2), entstanden am Artikel: vom Lieferanten (Los und Zeugnis nach Rückverfolgung, die Ware-Zeile der Lieferantenrechnung → Einstand), vom Kunden (bleibt seins, R15) oder gefunden (mit Grund) – nur nach einer freigegebenen Fassung, die es trägt (R25, R27); **der Ort** als Zeiger auf einen Halter (Lagerplatz = ein Stück eines Betriebsmittels, Person, Firma), ohne Zyklus (R13); «frei bei uns» abgeleitet (R14, R18); sperren · aufheben · verschrotten mit Grund, verschrottet endgültig per Trigger (R6, R7); im Auftrag greifen und loslassen, nie in zwei laufenden (R8, R17); **Verlust ab CHF 500 oder ohne Preis** mit der zweiten Person wie beim Lohn (T12); Aufgabe «Nachbestellen» unter dem Mindestbestand; «aufbrauchen» ohne Tag endet, wenn kein Stück der alten Fassung mehr frei ist; Etikett je Stück; Suche über Nummer oder Artikel (`pieces.search`, frei bzw. Lagerplätze zuerst, ohne verschrottete), am Stück seine Lieferantenrechnung – Migration 234, `services/pieces` |
+| E10 · Schritte, Aufgaben, Zeit | **E10a gebaut** (Backend und Oberfläche) – die Vorlage mit **Start** (ohne Stück · neue Stücke · vorhandene Stücke) und **Schritten** (Was, Text, Wer = Fähigkeiten, Wo, immer · manchmal); am Auftrag je Stück der Reihe nach «‹Schritt› erledigen» mit Scan oder ohne Scan mit Grund, «Nicht nötig» an «manchmal» mit Grund, Zurücknehmen (gleich danach ohne Grund, sonst mit), Protokoll; «fertig» abgeleitet; je Auftrag und Schritt EINE Aufgabe, «Nehmen» nur am Datensatz (R78); die Stunden aus «Nehmen» und den Stempeln (R50, R51); «Jetzt» statt der leeren Seite; neue Stücke am Start des Auftrags (Herkunft «gemacht») – Migration 235. **E10b gebaut**: «aufbrauchen, bis Auftrag N fertig ist», die Stunden je Auftrag für ein ganzes Jahr (R51) und die **Garantieverlängerung** als Position (Stück + Monate, nur CH und LI, immer 8.1 %) – Migration 236. Die Garantie selbst (Lieferdatum, Garantiefall, Daten am Stück) kommt mit E13 |
+| E11 · Prüfen | **gebaut** (Backend und Oberfläche) – Prüfpunkte am Schritt der Vorlage (Frage, Form Ja/Nein · Zahl · Text · Foto · Unterschrift, Soll, wer prüft, wenn nicht gut, Werte am Los); erledigen nur mit den Antworten (R29–R31), Nacharbeit und Sperren (R32, T4), die zweite Person (R33, T3), Foto statt vor Ort (R35), Berichtigen mit Grund (R30); Abweichungen mit Grund und Namen – vor der Prüfung gemacht, weggelassen, nicht nötig, anders gemacht, mit «Verrechnen?» (R34, R36–R38, T8); die Fassung einer Vorlage, die Prüfungen ändert, gilt erst mit der zweiten Person (R22, T9); eine neuere Fassung als Vorschlag am Auftrag (R24) – Migration 237 |
+| E12 · Womit | **gebaut** (Backend und Oberfläche) – «Womit» am Schritt der Vorlage (Material mit Menge je Stück, Betriebsmittel ohne Menge); beim «erledigt» die Quellen gescannt (ohne Scan mit Grund, ein vorbelegtes Betriebsmittel ohne), der Rest bleibt im Stück (R11), fehlt Material eine Zeile «gebraucht \| frei \| fehlt» (R39), Vorschlag der ältesten (R40), Betriebsmittel belegt, nie verbraucht (R18); Eigentumswechsel (R16): Rechnung am Schluss hält bis «Verrechnen» oder «Im Preis enthalten», Material des Kunden als Aufgabe «Anrechnen» oder «Beigestellt»; der Wert aus dem Einstand (R72); am Stück «Steckt in», «Enthält», «Wo steckt das Los» – Migration 238 |
+| E13 · Schluss als Tor | **gebaut** (Backend und Oberfläche) – Soll `docs/konzept/neubau/e13-schluss.md`: der **Schluss je Stück** (R41): gute nach der Vorlage «ins Lager» oder «zum Kunden» (Pflichtwahl ohne Vorbelegung), gesperrte «bleibt» oder «zurück zum Kunden» (nur seine); hinaus nur, wenn jeder Schritt durch, jede Prüfung gut, kein Befund (T6, R42), nie gesperrt (T5), nie eine Fassung, die gesperrt oder noch nicht gültig ist (T10, R26 – auch beim Greifen und beim Entnehmen); Zurücknehmen mit Grund; **Papiere** Lieferschein (immer zum Kunden), Prüfprotokoll und Konformitätserklärung (unterschrieben von der hinterlegten Person, sonst dem Admin; nie für ein Muster; ein Prüfpunkt kann sie verlangen, R43, R48); **Positionen tragen Stücke** (S3, R62, T7: Rechnung am Schluss nur über abgeschlossene, gute; ein Muster nur gratis); **Nachweis der Fähigkeit** (R47); **Garantie am Stück** (Lieferdatum, Gewährleistung bis, Garantie bis, Garantiefall an der Position); «Abteilen» am Stück – Migration 239 |
+| E14 · Termine, Fristen, Kosten | **gebaut** (Backend und Oberfläche) – Soll `docs/konzept/neubau/e14-termine-kosten.md`: Termin je Schritt mit freiwilligen Namen, die **Woche** unter «Jetzt» mit Warnungen, nie Sperren (R52, R53); **Fristen** aus «gültig bis» mit «Starten» und «Nicht mehr erinnern» (R54–R56); **«gehört zu»** jederzeit änderbar, ohne Kreis (R46); **Ausbau** als Start «Aus einem Stück»; **Kosten** je Auftrag und Jahr, **Anlagen** am Stück mit Abschreibung (nur Admin) |
+| E15 · Wiederholung: Lieferabo und Miete | **gebaut** (Backend und Oberfläche) – Soll `docs/konzept/neubau/e15-wiederholung-miete.md` |
 
-Es gibt heute **keinen Artikel, kein Stück und keine Schritte**. Die Regeln und Tore mit ihrem
+Die Schritte stehen seit E10a, der Artikel seit E8, das Stück seit E9. Die Regeln und Tore mit ihrem
 Stand: `SYSTEM_LOGIC.md`.
 
 ## Was E2 gebaut hat – wo es steht
@@ -52,7 +60,7 @@ Soll: `docs/konzept/neubau/e3-geld-herein.md`.
 | Quittung (R65) | `payments._receipt`: Zahlung vor jeder Rechnung → Papier «Quittung» (Feld `money.receipt`, eingefroren über `documents.FROZEN`), Steuerpunkt = Valuta, verteilt nach den Positionen (ohne Positionen abgewiesen); eine Rückzahlung vor jeder Rechnung gibt je Quittung (neueste zuerst) ein Papier «Gutschrift zur Quittung <Nr> vom <Datum>» mit Netto und Steuer je Satz (`payments.refund` · `receipt_left`, Feld `money.credit`, `credits_id` → die Zahlung, I32); danach oder nach einer Doppelzahlung keines; die Rechnung danach zeigt «Bereits erhalten» und «Noch zu bezahlen» (`invoices._received`, `a4.Doc.received` · `rest`), der Zahlteil trägt den Rest |
 | Lesen | `payments.balance_of` (vor der Rechnung gilt das Total der Positionen als Forderung) · `due_of` · `view` (im Abschnitt «Geld»: Saldo, Zustand, fällig, Ereignisse, `may_*`) · `open_items` (EINE Abfrage, die ältesten fälligen zuerst, Seiten zu 30) · `voucher_by_invoice_number` (Nummer, `RF…`, QR-Referenz) |
 | Aufgabe | «fällig» `money-due:<Beleg>` – seit E5a die Aufgabe «mahnen» in `reminders._tasks` (Quelle in `tasks.SOURCES`): eine Rechnung kann die nächste Mahnstufe bekommen → am Auftrag, Abschnitt «Geld», «Büro» |
-| Bankdatei | `domain/camt.py` (rein: nur Gutschriften `CRDT`, gebucht, nicht storniert; je `TxDtls` eine Zeile; Betrag, Valuta sonst Buchungsdatum, `RF…`/QRR, Zahler; Referenz der Bank `TxDtls/Refs/AcctSvcrRef`, sonst `Ntry/AcctSvcrRef`-Stelle, sonst `NtryRef`-Stelle; ≤ 5 MB, kein DOCTYPE/ENTITY, auf lokale Namen – jede Fassung von camt.054/053) · `services/bank_file.py` (`preview` schreibt nichts: `matched` · `known` · `unmatched` mit Satz – Fremdwährung, keine Referenz, Rechnung unbekannt, andere Gesellschaft, Valuta in der Zukunft, schon beglichen (auch durch eine Gutschrift davor in derselben Datei); `book` bucht jede zugeordnete über `payments.record` – Weg `bank`, Referenz der Bank, Quelle `BANK_FILE` – und legt die Datei als Dokument «Bankauszug» (Quelle `bank`, mit Schloss: wer einliest; der Admin) an die Gesellschaft; dieselbe Datei zweimal bucht nichts) |
+| Bankdatei | `domain/camt.py` (rein: nur Gutschriften `CRDT`, gebucht, nicht storniert; je `TxDtls` eine Zeile; Betrag, Valuta sonst Buchungsdatum, `RF…`/QRR, Zahler; Referenz der Bank `TxDtls/Refs/AcctSvcrRef`, sonst `Ntry/AcctSvcrRef`-Stelle, sonst eine Prüfsumme – nie `NtryRef`, dort steht oft die QR-IBAN; ≤ 5 MB, kein DOCTYPE/ENTITY, auf lokale Namen – jede Fassung von camt.054/053) · `services/bank_file.py` (`preview` schreibt nichts: `matched` · `known` · `unmatched` mit Satz – Fremdwährung, keine Referenz, Rechnung unbekannt, andere Gesellschaft, Valuta in der Zukunft, schon beglichen (auch durch eine Gutschrift davor in derselben Datei); `book` bucht jede zugeordnete über `payments.record` – Weg `bank`, Referenz der Bank, Quelle `BANK_FILE` – und legt die Datei als Dokument «Bankauszug» (Quelle `bank`, mit Schloss: wer einliest; der Admin) an die Gesellschaft; dieselbe Datei zweimal bucht nichts) |
 | Karte online | `services/stripe_pay.py`: `pay_problem` ↔ `assert_pay` (ein Rechnungspapier, Zahlungsdienst bereit, offen > 0.05; `offer` = `pay` je Dokument auf der Seite des Links), `checkout` (Stripe Checkout über den offenen Betrag, eine Zeile «Rechnung <Nr>», Metadaten Gesellschaft · Beleg · Rechnung, zurück auf `/dokument?t=…`, Ereignis `money.checkout`), `handle_webhook` (Signatur; `checkout.session.completed` + `paid` → `payments.record` ohne Person, Weg `online`, Referenz = `payment_intent`, heute; schon gebucht: `known`; passt nicht zusammen: Meldung `error`, nichts gebucht; neu gebucht → genau eine Zahlungsbestätigung `_thank` → `payments.confirm` über `outbox.deliver`, nur mit Postfach und E-Mail der Partei) |
 | Routen | `routers/money.py`: `POST /erp/orders/{nr}/money/payments` · `/writeoff` · `/keep`, `POST /erp/money/events/{id}/reverse`, `GET /erp/companies/{nr}/open-items?after=`, `POST /erp/companies/{nr}/bank-file/preview` · `/bank-file` (multipart `file`); `routers/public_documents.py`: `POST /public/document/{token}/{nr}/pay`; `routers/payments.py`: `POST /payments/webhook` |
 
@@ -100,6 +108,17 @@ Entscheidungstabelle als Fälle in `backend/tests/money_cases/mwst_soll.json` (`
 | Tabellen | Migration 225: Art `work`, `voucher_lines.work_place`, `vouchers.incoterm` · `incoterm_place` · `assembly`; Migration 226: `work_place` nur bei `work`, aber nicht mehr Pflicht (gefragt nur mit Auslandsbezug, `vat_place.where_problem`) |
 | Oberfläche | `order/order-lines.tsx` (Ware · Arbeit, «Wo und woran?» nur mit Auslandsbezug, Steuer nur bei mehr als einer Wahl), `order/order-place.tsx` (Lieferbedingung, Montage, Halt, Hinweise, «Ausfuhrnachweis ablegen»), `order/order-correct.tsx` (Rechtsgrund aus `vocab.FEE_KINDS`, Codes aus `fee_codes`) |
 
+## Was R4 am Geld geändert hat (22.12.2026)
+
+| Teil | Code |
+|---|---|
+| Widerruf | `domain/withdrawal` · `services/withdrawal` (Migration 247): nach der Zusage per Link kann eine Privatperson mit Rechnungsanschrift EU/EWR widerrufen; der Auftrag bleibt, wie er ist, bis das Büro storniert und innert 14 Tagen zurückzahlt |
+| Vorauszahlung in EUR | mit Schweizer MWST der ESTV-Kurs (`money.official_rate`), der Betrag der Bank steht im Ereignis; ohne Steuer der Bankkurs |
+| Einfuhr gegenbuchen | `payments.reverse_problem`, Route `POST /erp/money/vouchers/{id}/reverse`; danach ist das Papier neu buchbar (`booking_no`, Migration 246) |
+| Montage | `domain/vat_place` (Migration 248): `deliver` · `attach` · `build` · `install`; nur `install` ist `abroad`, `build` hält in DE und AT |
+| Zahlung von Hand | «Für welche Rechnung?» (`pays`); die Bankdatei fragt bei möglicher Doppelbuchung nach (`maybe`) |
+| Zustand des Auftrags | `services/order_status`: Storniert, Rechnung offen, Zahlung offen, Abgeschlossen |
+
 ## Was E5b-1 gebaut hat – Währung und Kurs
 
 Soll: `docs/konzept/neubau/e5b-e6-ausland-ausgaben.md` §2 (W1–W10) und §6; Rundenbericht
@@ -142,6 +161,10 @@ Soll: `docs/konzept/neubau/e5b-e6-ausland-ausgaben.md` §4 (L1–L11, L15, L17) 
 | Oberfläche | `order/order-expenses.tsx` (Teil «Ausgaben» unter den Einnahmen: wartende Papiere mit «Buchen», je Lieferant eine Zeile mit Stand, aufklappbar zu Rechnungen, Zahlung, Ausbuchung, Gegenbuchung; leiser Knopf «Lieferantenrechnung buchen»), `order/bill-sheet.tsx` (das Blatt: Papier links, Lieferant, Kostenart als Suchblatt, Nummer, Datum, Fällig, Währung, Positionen, MWST je Satz wie gedruckt, Vorschau → Buchen; Abweisung am Feld), `company-expenses.tsx` (Teil «Ausgaben» an der Gesellschaft je Kostenart und «Offene Lieferantenrechnungen»), `document-detail.tsx` (Etikett `stamp`) |
 | Invarianten | `tests/invariants.py`: I34 (ein Ort je Beleg, Kostenart aus der Liste), I35 (Lieferantenrechnung mit Dokument im Feld `money.bill` und eindeutiger Nummer); I19 rechnet die Lieferantenrechnung mit |
 
+**Eine Rechnung für mehrere Aufträge** (Änderungsakte U50, Migration 258): `voucher_lines.order_id` sagt, zu welchem Auftrag
+eine Position gehört (leer: zu dem ihres Belegs). Geld bleibt am Beleg, die Kosten liest `expenses.order_lines`; umhängen
+`expenses.move_line`. Tests `test_rechnung_mehrere_auftraege.py`, Invariante I37.
+
 ## Was E6-2 gebaut hat – Einfuhr, Bezugsteuer, Einstand
 
 Soll: `docs/konzept/neubau/e5b-e6-ausland-ausgaben.md` §4 und §6 (Zeile E6-2); Rundenbericht
@@ -170,6 +193,224 @@ neuen Fälle im MWST-Soll.
 | Tabellen | Migration 231: `money_events.pay_reference` (varchar 35), Check `ck_money_events_pay_reference` (nur an `supplier_invoice`), Index `ix_money_events_pay_reference` (Gesellschaft, Referenz; nicht eindeutig); `money_events.pays_id` (die Zahlung zeigt auf die Lieferantenrechnung, die sie bezahlt; Check `ck_money_events_pays` nur an `payment`, Index `ix_money_events_pays`) |
 | Oberfläche | `order/bill-sheet.tsx` (Feld «Zahlungsreferenz», vorbelegt aus dem Gelesenen, Abweisung am Feld), `order/order-expenses.tsx` («Ref. …» an der Rechnung), `company-money.tsx` (Bankdatei: eigene Gruppe «Belastungen» mit zugeordnet · schon erfasst · ohne Zuordnung, je Zeile Lieferantenrechnung, Lieferant, Ort; «n Zahlungen übernehmen» zählt beide Seiten) |
 | Invarianten | `tests/invariants.py`: I38 (jede Zahlungsreferenz gültig, kompakt, nur an einer Lieferantenrechnung; eine Zahlung mit `pays_id` zeigt auf eine Lieferantenrechnung ihres Belegs) |
+
+## Was E7 gebaut hat – Lohn als Geldereignis
+
+Soll: `docs/konzept/neubau/bauplan.md` §E7 (Abnahme: dieselben Prüfsummen · Ereignis ohne Beträge · zweite Person ·
+Spesen im Journal); Entscheid des Inhabers 21.12.2026: die zweite Person ist **wählbar** – hinterlegt = nie allein,
+niemand hinterlegt = allein; Rundenbericht `docs/history/2026-12-21-neubau-e7.md`. Steuerlich ändert sich nichts.
+
+| Teil | Code |
+|---|---|
+| Rein | `domain/pay_check.py` – Tor **T11** `second_problem(checker, maker_is_checker, order)`: niemand hinterlegt → offen; wer die Datei macht, ist die zweite Person → Satz; Zahlungsauftrag fehlt · wartet · abgelehnt · veraltet → Satz; unterschrieben → offen (`ORDER_STATES`) |
+| Anwenden | `services/pay_journal.py`: `payroll_event` (je Freigabe EIN Geldereignis `payroll`, Datum = Zahltag) · `file_event` (`payment_file` am Dokument der Datei) · `expense_event` (`expenses` an der Person und der Quittung) – Journalnummer, Periode (T13 bzw. nächste offene), CHF, **keine Geldzeilen**; `set_checker` · `checker_of` (die zweite Person der Gesellschaft, nur Admin, mit E-Mail); `make_order` (das Papier «Zahlungsauftrag» je Monat: jede Auszahlung mit maskierter IBAN, Summe, Ausführung, ein Unterschriftsblock der zweiten Person; Schloss Admin + sie; Feld `pay.order`, Teil `pay:<JJJJ-MM>-order-<n>`; Ereignis `pay.order` mit den Abrechnungen); `order_state` (veraltet, sobald sich die Abrechnungen oder die Person ändern; unterschrieben nur mit stimmender Prüfsumme des Papiers); `require_second` vor jeder Datei. `services/payroll.py`: `pending` (was in die nächste Datei kommt – EINE Stelle für Datei, Auftrag und Ansicht), `release` setzt `wage_slips.money_event_id`, `make_file` verlangt T11; `services/payroll_time.confirm_expense` schreibt das Ereignis |
+| Routen | `POST /erp/pay/companies/{nr}/runs/{JJJJ-MM}/order` (Zahlungsauftrag) · `PUT /erp/pay/companies/{nr}/checker` (die zweite Person, leer = keine); `RunView` dazu `checker` · `order` · `file_problem` · `journal_no`, `RunFileOut.journal_no` |
+| Tabellen | Migration 232: `company_settings.pay_checker_object_id`; `wage_slips.money_event_id` (Index); Checks: `payment_file` und `expenses` tragen ein Dokument, Lohn-Ereignisse keinen Beleg |
+| Oberfläche | `pay/pay-second.tsx` im Lohnlauf: «Zweite Person» (Auswahl, leer = allein), Zahlungsauftrag erstellen, sein Stand, der Satz des Tors als Schloss; die Journalnummern an Lauf und Datei |
+| Tests | `tests/test_e7_lohn_journal.py` (Abnahme 1–4, Gegenprobe des Tors mit `gates.off`) |
+
+## Was E8 gebaut hat – Artikel mit Fassung
+
+Soll: `docs/konzept/neubau/bauplan.md` §E8, Zielbild §5.5 (R9, R19–R23, T1, T9). Entscheide des Inhabers 21.12.2026:
+die zweite Person ist **eine andere interne Person** (Fähigkeit «Konstruieren» oder Admin, nie wer freigab, immer
+verlangt, nicht wählbar; extern per Link mit E11) · Onshape **schreibt die Nummer zurück** (scheitert es, steht es im
+Verlauf, die Freigabe gilt) · Etikett als **PDF 62 × 29 mm** über den Druck des Browsers. Rundenbericht
+`docs/history/2026-12-21-neubau-e8.md`.
+
+| Teil | Code |
+|---|---|
+| Rein | `domain/article.py` – Inhalt `clean` (nur bekannte Teile, sonst abgewiesen; Spezifikation = Merkmale als Liste, höchstens 40 zu je 120 Zeichen, am Merkmal abgewiesen (`clean_tags`; alte Texte liest `tags` am Komma), Onshape-Werte ≤ 500 – nie gekürzt), Lücken `gaps` (Rückverfolgung `single` · `lot` · `none`, sicherheitsrelevant, Reifegrad `sample` · `series`, zum Onshape-Teil der STEP-Abzug), der Wechsel `Change` · `change_gaps` (austauschbar `yes` · `no` – «unsicher» ist «Nein»; bei Ja die Vorfassung `use_up` mit freiwilligem Tag ab heute oder `blocked`), `needs_new_number`, `needs_second` (sicherheitsrelevant vorher ODER jetzt und Ja), `diff`, `same_problem` ↔ `assert_changed`, Zustände `states` (gültig · wartet · aufbrauchen bis · gesperrt · ersetzt), Tor T1 `release_problem` ↔ `assert_release` (`gate_T1`), Tor T9 `pending_problem`, `confirm_problem` |
+| Anwenden | `services/articles.py`: `create` (Name), `update` (Name nur vor der ersten Fassung, `name_problem`; Mindestbestand, Prüfintervall in Monaten, Garantie; dazu seit E14 Zähler-Intervall, Vorlauf und Vorlage einer Frist; die Anlage steht am Stück), `check` (Prüfen ohne zu schreiben), `release` unter `locks.VERSION` (Nein → `_replace`: ein neuer Artikel mit Fassung 1, `replaces_object_id`), `confirm` (die zweite Person, genau einmal), `fetch_step` (Onshape → Dokument «3D-Modell» am Artikel, `outside.now`), nach der Freigabe der Abzug im Feld `article.step` (Teil `article:<n>`, danach eingefroren, `documents.FROZEN`) und die Nummer nach Onshape (`outside.after` → `onshape.write_number`, Ereignis `article.onshape` bzw. `article.onshape_failed` – auch ohne Schlüssel mit Satz; `onshape_states` zeigt den Stand je Fassung, `rewrite` holt es nach, `POST …/versions/{n}/onshape`, `rewrite_problem`), `tags_in_use` (Merkmale, die schon an Artikeln stehen, `GET /erp/articles/tags`), `label_html` (QR «Nr-n», gross die Nummer, der Name); Pflichtfeld `article.purchase` (Beleg der Anschaffung, nur aktiviert) |
+| Routen | `GET · POST /erp/articles` · `GET · PATCH /erp/articles/{nr}` · `POST …/check` (`x-draft`) · `POST …/versions` (Fähigkeit «Konstruieren» · Admin) · `POST …/versions/{n}/confirm` · `POST …/step` · `GET …/label?n=` (HTML) |
+| Tabellen | Migration 233: `articles` (Objektnummer, Name des Entwurfs, `replaces_object_id` eindeutig, Mindestbestand, Prüfintervall, Garantie, aktiviert, Anschaffungswert und -datum, Checks) · `version_confirmations` (je Fassung einmal, append-only); der Inhalt einer Fassung in `versions.content` |
+| Oberfläche | `components/erp/article/`: `article-detail` (Kopf mit gültiger Fassung, «Ersetzt durch» · «Ersetzt», Abschnitte Entwurf · Fassungen · Stammdaten · Verlauf; je Fassung Zustand, STEP, «bestätigt von», «Bestätigen» bzw. der Satz, «Etikett»), `article-content` (Einheit, Pflichtwahlen ohne Vorbelegung, Spezifikation, Zoll, Onshape mit «Lesen» · «STEP holen» · «Ohne Onshape»), `article-release` (die Frage R20, Vergleich, Folge «neue Nummer» bzw. «zweite Person», Schloss mit dem Satz des Servers), `article-books` (Stammdaten, aktiviert mit Beleg), `new-article`; Zustand `lib/article-draft`; der Artikel im Feed («Artikel», Farbe `--type-article`), im «+» und im Scan |
+| Garantie | `domain/warranty.py` (21.12.2026): die gesetzliche Gewährleistung abgeleitet (`legal_months`: privat 24, gebraucht 12, Firma 12 nur mit AGB, sonst 24; `legal_until`), die Garantie am Artikel zusätzlich (`warranty_until`), beides ab Lieferung bzw. Abnahme; gelesen ab E9 am Stück |
+| Tests | `tests/test_e8_artikel.py` (35: Pflichtwahlen, T1, R20 Ja/Nein, «unsicher» abgewiesen, Aufbrauchen ohne Tag, Merkmale, T9 mit Gegenprobe `gates.off`, nie wer freigab, eingefrorener Abzug, Onshape nach dem Speichern, beim Fehlschlag und ohne Schlüssel mit Nachholen, Etikett, aktiviert und Beleg, nie gekürzt) · `tests/test_e8_garantie.py` · `frontend/scripts/article-draft.test.mjs` |
+
+## Was E10a gebaut hat – Schritte, Aufgaben, Zeit, «Jetzt»
+
+Soll: `docs/konzept/neubau/bauplan.md` §E10, Zielbild Teil 4 und 5 (R10, R25, R28, R29, R36, R44, R49–R51, R57, R78).
+Entscheide des Inhabers 21.12.2026: **E10 in zwei Teilen** (E10a jetzt, E10b Garantie · Jahresauswertung · «aufbrauchen
+ab Auftrag» später) · **die Stunden aus «Nehmen» abgeleitet** (jede gestempelte Minute gehört der Aufgabe, die die Person
+gerade hatte; Stempel und Lohn bleiben unberührt) · **jede Person auf ihrem eigenen Gerät** (angemeldet wie heute) ·
+**«Jetzt» statt der leeren Seite** (am Handy oben in der Liste; ohne Aufgabe die Haltung). Dazu: **eine Aufgabe je
+Auftrag und Schritt, nicht je Stück** – sonst zehn gleiche Aufgaben für zehn Stücke. Rundenbericht
+`docs/history/2026-12-21-neubau-e10a.md`, Testanleitung `docs/testanleitung-e10.md` (mit den Tests von E9).
+
+| Teil | Code |
+|---|---|
+| Rein | `domain/template.py` – `start` (`none` · `new` · `existing`) und `steps` (Was, Text, Wer, Wo, `sometimes`, Dokumente) mit Lücken je Feld (`content.steps.<i>.<feld>`); `domain/steps.py` (nicht `domain/step.py` – das ist der STEP-Leser!) – Tatsachen `Fact`, Stand `progress` → `Progress` (je Einheit und Schritt erledigt · nicht nötig · ist dran · später, `finished`, `count`), `done_problem` (der Reihe nach, R28), `skip_problem` (nur «manchmal», R36), `undo_problem` · `undo_needs_reason` (60 s, R57), `scan_problem` (Grund ohne Scan bei «einzeln» und «Los», R10/R57), `assign` (Minuten je Aufgabe aus Stempeln und «Nehmen», Summe = gestempelt, I39) |
+| Anwenden | `services/steps.py` – `view` (Stand, Aufgabe je Schritt, Protokoll, Stunden), `done` · `skip` · `undo` unter `locks.STEP`, T2 über `offers.order_lock` (`gate_T2`); Aufgaben `step:<Auftrag>:<n>` (Teil `step:<n>`, Fähigkeit: eine aus «Wer» genügt – `Task.competence` als Liste); `services/tasks.take` schreibt jedes «Nehmen» in `task_takes`, `let_go` «Loslassen»; `services/task_time.py` (Stunden je Person und Monat bzw. je Auftrag); `services/now.py` («Jetzt»: meine Aufgabe, die nächsten drei, meine laufenden Aufträge der letzten 30 Tage); `services/orders.create` mit Start «neue Stücke»: Artikel und Anzahl (≤ 500) → `pieces.receive(made=True)` und greifen |
+| Routen | `GET /erp/orders/{nr}/steps` · `POST …/steps/{n}/done` · `…/steps/{n}/skip` · `…/steps/facts/{id}/undo` · `POST /erp/tasks/let-go` · `GET /erp/time/{nr}/orders?month=` (selbst · Admin) |
+| Tabellen | Migration 235: `step_facts` (Auftrag, Schritt, Stück, Art erledigt · nicht nötig · zurückgenommen, gescannt, Grund, wer, wann; append-only, eine Tatsache höchstens einmal zurückgenommen) · `task_takes` (wer, welche Aufgabe, Datensatz, wann; leer = losgelassen; append-only); Herkunft `made` an `pieces` |
+| Oberfläche | `template/template-steps.tsx` (Start als drei Kacheln, Schritte mit Was, Text, Wer als Knöpfe, Wo, immer · manchmal ohne Vorbelegung, verschieben, entfernen; die Abweisung am Feld des Schritts), `order/new-order` (bei «neue Stücke» Artikel und Anzahl), `order/order-steps.tsx` (Abschnitt «Schritte»: je Schritt wer dran ist, das Zeichen der Aufgabe mit «Nehmen», der Stand je Stück, «‹Schritt› erledigen» mit Scan, «Ohne Scan» mit Stück und Grund, «Nicht nötig» mit Grund; Protokoll mit «Rückgängig» bzw. «Zurücknehmen»; Stunden), `now.tsx` («Jetzt» mit «Loslassen», ohne «Nehmen»), `time/time-orders.tsx` (Stunden je Auftrag im Monat der Zeitkarte), `detail-frame.TakeTask` (das einzige «Nehmen»; aus dem Feed entfernt) |
+| Tests | `tests/test_e10_schritte.py` (Lücken der Vorlage, Reihenfolge, Auftrag ohne Stück, Stück ausserhalb, fertig, Grund ohne Scan mit Gegenprobe, «Nicht nötig», Zurücknehmen, append-only, T2 mit Gegenprobe, Aufgaben und Fähigkeit, «Nehmen» · «Loslassen» · Stunden, «Jetzt», neue Stücke am Start); `frontend/scripts/nehmen.test.mjs` (R78 mit Gegenprobe) |
+
+**Seit R4 (22.12.2026):** «Jetzt» ist Teil von `GET /erp/tasks`. «Mitmachen» am Schritt, «erledigt» ohne Aufgabe nimmt den
+Schritt mit, «Zuordnen» am Tag der Zeitkarte (Migration 249), EINE Reihenfolge `domain/task_order`, `money-next` und «nicht
+gesendet» (`services/order_next`, `unsent`). Bericht: `docs/history/2026-12-22-aufgaben-kern-expertenrunde.md`.
+
+**Grenzen in E10a:** keine Prüfpunkte (E11), kein «auf -n bringen» (R25), Dokumente am Schritt nur im Inhalt (keine
+Auswahl in der Oberfläche), keine Garantie im Auftrag, keine Jahresauswertung der Stunden (E10b); offline geht nichts
+(R57 – ohne Netz kein Schritt).
+
+## Was E11 gebaut hat – Prüfen
+
+Entscheide des Inhabers 21.12.2026: **alles auf einmal** (T8, Wegfall eines Prüfpunkts, T9 an der Vorlage, der
+Vorschlag einer neuen Fassung und «Verrechnen?») · **am Los n Werte je Prüfpunkt** (die Stichprobe; einer nicht gut =
+der Prüfpunkt nicht gut) · **die zweite Person hat eine Fähigkeit aus «Wer» des Schritts** (oder ist der Admin), nie wer
+es machte · **das Prüfmittel freiwillig scannen**. Rundenbericht `docs/history/2026-12-21-neubau-e11.md`.
+
+| Teil | Code |
+|---|---|
+| Prüfpunkt | rein `domain/checks` (`clean_check` – nur die Teile der Form, nie still verworfen –, `gap_fields` (T1), `values_needed`, `clean_values`, `judge`, `soll_text`, `remote_problem`, `changed`); am Schritt `content.steps.<i>.checks` (`domain/template.clean_step`) |
+| Antworten | Tabelle `check_answers` (append-only, Migration 237): je «erledigt» die Antworten, Werte als JSON, gut · nicht gut · ohne Soll, Foto als Dokument, Unterschrift als Bild, am Foto, Prüfmittel (ein Stück), Berichtigung `corrects_id` mit Grund; geprüft **vor** dem «erledigt» (`checking.prepare`), geschrieben danach (`write_answers`) |
+| Stand | `domain/steps.progress` mit Antworten und Abweichungen: `check` (wartet auf die zweite Person), `rework` («Nacharbeit k von n»), `blocked`, `confirm` (nicht nötig wartet), `wait`; `answers_problem`, `early`, Tore `second_problem` (T3), `rework_problem` (T4), `skip_second_problem` (T8) |
+| Zweite Person | `checking.second` (`POST …/steps/{n}/check`), `skilled`, `check_problem`; Aufgabe `check:<Auftrag>:<n>` (Teil `step:<n>`), nie für wer die wartenden Stücke machte (`tasks.Task.not_for`) |
+| Abweichungen | Tabelle `order_deviations` (append-only): `early` · `drop` · `skip` · `other` · `adopt` · `keep`, Bestätigung `confirm`, Verrechnung `bill` als eigene Zeile; `checking.drop` · `confirm` (T8) · `other` · `bill` (`money.add_line`, Preis 0 = Kulanz); Aufgaben `deviation:<Id>` (Fähigkeit des Schritts, nie wer verlangte) und `deviation-bill:<Id>` (Büro, Teil `abweichungen`) |
+| Fassung der Vorlage (T9) | `domain/template.version_states` (gilt · abgelöst · wartet · nie gültig), `services/templates.states` · `valid` · `usable_problem` · `confirm` (`POST /erp/templates/{nr}/versions/{n}/confirm`, Tabelle `version_confirmations` wie am Artikel); Aufgabe `template-confirm:<Vorlage>:<n>` (Konstruieren, nie wer freigab); ein neuer Auftrag läuft nach der gültigen Fassung, eine wartende: 409 `gate_T9` |
+| Vorschlag (R24) | `checking.proposal` · `adopt_problem` · `decide` (`POST /erp/orders/{nr}/version`): übernehmen nur vor dem ersten «erledigt» (nur die Schritte, nie das Geld), sonst behalten mit Grund; Aufgabe `order-version:<Auftrag>:<n>` (Büro, Teil `fassung`); `steps.effective` liest die übernommene Fassung |
+| Oberfläche | `template/template-steps` (Prüfpunkte je Schritt), `template/template-detail` (Zustand je Fassung, «Bestätigen»), `order/order-steps` (Antworten beim Erledigen, «Prüfen» an der wartenden Einheit, Antworten im Protokoll mit «Berichtigen»), `order/order-checks` (Eingabe je Form, Foto als Dokument, Unterschrift, Prüfmittel, «Weglassen»), `order/order-deviations` (Abweichungen, «Anders gemacht», «Verrechnen?», der Vorschlag); rein `lib/check-answers` · `lib/template-draft` |
+| Tests | `tests/test_e11_pruefen.py` (je Regel ein Test, je Tor die Gegenprobe mit `gates.off`, die Ansicht), `frontend/scripts/check-answers.test.mjs`, `template-draft.test.mjs` |
+
+**Grenzen in E11:** am Artikel gibt es noch keine Aufgabe «Bestätigen» (die Vorlage hat sie); ein Vorschlag erreicht nur
+einen Auftrag, der noch nicht fertig ist, und hält «fertig» nicht auf; übernommen wird nur vor dem ersten «erledigt» und
+nur der Ablauf, nie das Geld; die zweite Person von aussen (per Link) gibt es nicht; ein Abschnitt «Prüfungen» am Stück
+fehlt (die Antworten stehen im Protokoll des Auftrags); offline geht nichts.
+
+## Was E15 gebaut hat – Wiederholung: Lieferabo, Wartung, Miete
+
+Entscheide des Inhabers 22.12.2026 im Soll `docs/konzept/neubau/e15-wiederholung-miete.md`. Rundenbericht
+`docs/history/2026-12-22-neubau-e15.md`.
+
+| Teil | Code |
+|---|---|
+| Die Kette | Tabelle `order_loops` (append-only, Migration 241, die jüngste Zeile gilt) an der Wurzel; Nachfolger `orders.loop_order_id` · `loop_on` · `loop_to`, eindeutig je Wurzel und Termin; `services/loops` (`start`, `create`, `create_next`, `skip`, `end`, `keep`, `run_due` im Takt), rein `domain/loop` |
+| Beleg | `money.repeat` kopiert Bedingungen und Positionen der Wurzel (bei Miete nur «Vermietung»); die Zusage der Wurzel gilt für die Kette |
+| Wann | `services/leadtime`: Läufe je Vorlage und Artikel, Lieferzeit je Artikel, Arbeitstage mit Feiertagen und Abwesenden; `domain/loop.usual` · `before` · `RESERVE` |
+| Ware fehlt | `services/supply` über `loops.outlook` (alle Ketten nach Datum): Aufgabe `article-supply:<Artikel>` (Büro, Teil `bestand`), «Bestellt» `POST /erp/articles/{nr}/ordered`, Satz `supply.sentence` |
+| Miete | Steuercode `rent` «Vermietung» (nur Ware, nur Inland), Einheit «Monat»; Zustand «vermietet» am Stück (`loops.rented`, abgeleitet), keine Gewährleistung (`finish.cover`); Zeiträume sind Aufträge ohne Schritte und Stücke |
+| Aufgaben | `loop-missed` (verpasst oder dreimal gescheitert) · `loop-stop` (R75) · `loop-return` (14 Tage vor dem Ende), je `:<Wurzel>`, Büro, Teil `wiederholung` |
+| Oberfläche | `order/order-loop` (Abschnitt «Wiederholen» bzw. «Miete» an jedem Auftrag der Kette), `piece/article-stock` («Ware fehlt», «Bestellt»), Stück «vermietet seit», Zeitraum in der Rechnung vorbelegt |
+| Tests | `tests/test_e15_wiederholung.py`, `tests/test_e15_miete.py` |
+
+**Grenzen in E15:** keine Kapazitätsplanung, die Menge zählt nicht bei der Dauer, ohne «Bestellt» keine gelernte Lieferzeit;
+keine Kaution, kein Index, keine Miete ins Ausland, keine Anzahlung über eine Kette.
+
+## Was E14 gebaut hat – Termine, Woche, Fristen, «gehört zu», Ausbau, Kosten
+
+Entscheide des Inhabers 21.12.2026 (P1–P10 in `docs/konzept/neubau/e14-termine-kosten.md`). Rundenbericht
+`docs/history/2026-12-21-neubau-e14.md`.
+
+| Teil | Code |
+|---|---|
+| Termin am Schritt | Tabelle `step_dates` (append-only, Migration 240, der jüngste gilt); `services/planning.set_date` (Tag, bis, Personen freiwillig), rein `domain/planning` (`span_problem`, `warnings`: doppelt belegt, abwesend, ohne Nachweis, Betriebsmittel zu oft verplant). Der Termin gibt der Aufgabe ihr Datum (`since_of`), sperrt nie. Aufgabe `order-due:<Auftrag>` (Büro, Teil `termine`), wenn «Fertig bis» vorbei ist |
+| Die Woche | `planning.week` (`GET /erp/week`): je Tag die Schritte mit Namen oder «noch niemand», was fertig sein soll, wer abwesend ist – nie der Grund |
+| Fristen | `services/deadlines`, rein `domain/deadline`: je Ding und Art das Dokument, das am längsten gilt; Aufgabe `deadline:<Dokument>:<Ding>` (Büro, Teil `fristen`) ab dem Vorlauf des Artikels (`articles.deadline_lead_days`, leer = 30); «Starten» füllt den Auftrag vor (`articles.deadline_template_id`, Stück), solange er läuft (`orders.deadline`), ruht sie; `drop` mit Grund, nur für dieses Datum |
+| Prüfintervall | `articles.check_months` · `check_meter`; Vorschlag `deadlines.proposal` (Monate oder Zähler, das frühere, aus den Prüfpunkten `meter`), nie still gesetzt |
+| Gehört zu | `orders.update` unter Sperre, ohne Kreis (R46); am Auftrag `parts`; Stunden und Kosten rechnen hinauf |
+| Ausbau | Start `start.pieces = from`; `services/removals`, Tabelle `piece_removals` (append-only): eine ganze Entnahme kommt mit ihrer Nummer zurück, ein Teil oder ein nie erfasstes Teil wird ein neues Stück (Herkunft «Ausgebaut»); das Eigentum folgt dem Gerät (R16) |
+| Anlagen | Tabellen `piece_assets` · `asset_bookings`; `services/assets` (`enter`, `retire`, `void`, `register`), rein `domain/assets` (Klassen, Sätze, `cumulated`); gebucht mit «abgeschlossen bis» (`assets.book` aus `periods`), Geldereignis `depreciation` |
+| Kosten | `services/costing` (`rate`, `of_order`, `result`), rein `domain/costing`; nur der Admin, `PRIVATE_ROUTE` |
+| Zeit | `tasks.settle`: endet eine genommene Aufgabe, endet ihre Zeit – vorher lief sie auf dem fertigen Auftrag weiter |
+| Oberfläche | `week` (unter «Jetzt»), `order/order-dates` (Termin am Schritt), `order/order-parts` («Gehört zu», «Gehört dazu»), `order/order-costs`, `order/new-order-removals`, `deadlines` (an Stück, Person, Firma), `piece/piece-asset`, `company-year` (Jahr, Anlagen), `article/article-books` |
+| Tests | `tests/test_e14_termine.py`, `tests/test_e14_kosten.py` (die Fälle des Gutachtens), `frontend/scripts/removal-draft.test.mjs` |
+
+**Grenzen in E14:** «gültig bis» wird am Dokument von Hand gesetzt, der Vorschlag steht im Abschnitt «Fristen» am Stück;
+selbst gemachte Stücke haben keinen Wert (sie stehen als Lücke in den Kosten); das Jahr zeigt keine Lagerveränderung, keine
+Zinsen und Steuern.
+
+## Was E13 gebaut hat – Schluss als Tor
+
+Entscheide des Inhabers 21.12.2026 (S1–S8 in `docs/konzept/neubau/e13-schluss.md`). Rundenbericht
+`docs/history/2026-12-21-neubau-e13.md`.
+
+| Teil | Code |
+|---|---|
+| Schluss in der Vorlage | `content.finish` = `{good, papers}` (`domain/template.clean_finish`): `good` Pflichtwahl `stock` · `customer` (Lücke `content.finish.good`, nur mit Stücken), `papers` aus `protocol` · `conformity`; am Prüfpunkt Ja/Nein `paper_if` (`domain/checks`) |
+| Schluss je Stück | Tabelle `order_finishes` (append-only, Migration 239): Stück, Ziel, Tag, Halter, gescannt oder Grund, Rücknahme mit Grund; `services/finish.finish` · `undo` unter `locks.STEP`; Ziele `domain/finish.TARGETS` (`targets`, `target_problem`), Tore T5 `blocked_problem`, T6 `out_problem`, T10 `version_problem` (auch in `pieces.grip` und `uses._take`); Aufgabe `finish:<Auftrag>` (Lager, Teil `schluss`); «erledigt» zurücknehmen geht nicht mehr, solange das Stück einen Schluss hat |
+| Papiere | `services/finish_papers`: Lieferschein (Feld `order.delivery`, nur gelieferte, jedes einmal), Prüfprotokoll (`order.protocol`, wenn jedes Stück durch ist), Konformitätserklärung (`piece.conformity`, aus der Mappe am Stück, CLAUDE.md «Konformität»; Block für `company_settings.conformity_signer_object_id`, leer = der Admin; gilt nur unterschrieben); `papers_problem` hält den Schluss «zum Kunden» |
+| Positionen | Tabelle `voucher_line_pieces` (Migration 239): `finish.assign` · `remove` (`domain/finish.line_piece_problem`: nur abgeschlossen zum Kunden, unser, nie gesperrt, höchstens auf einer Position, ein Muster nur gratis mit Grund «Muster»); Vorschlag `finish.unbilled`; Halt der Schlussrechnung `finish.halt_problem` (T7, in `invoices.issue_problem`); auf Lieferschein und Rechnung die Stücknummern |
+| Nachweis (R47) | `company_settings.proof_skills` (Fähigkeit → Art des Dokuments), `documents.valid_until`; `services/proofs`: ohne gültigen Nachweis bietet die Aufgabe des Schritts sich nicht an (`unfit` → `Task.not_for`), eine Antwort trotzdem ist ein **Befund** (`findings`), der den Schluss hält, bis jemand anderes ihn bestätigt (`confirm`, Abweichung `proof`, Aufgabe `proof:<Auftrag>:<Tatsache>`) |
+| Garantie | `finish.cover` → `PieceOut.delivered` · `legal_until` · `warranty_until` (`domain/warranty`); Garantiefall `voucher_lines.claim_piece_object_id` (`finish.claim_problem`), Liste je Jahr `finish.claims` (`GET /erp/companies/{nr}/claims`); die Verlängerung nimmt auch ein geliefertes Stück unter Deckung |
+| Abteilen | `pieces.split` (`origin = split`, `pieces.parent_id`, `POST /erp/pieces/{nr}/split`): ein Teil eines freien Stücks wird ein neues Stück; der Einstand über die Ware-Zeile der Wurzel. Der Verkauf ab Lager ist eine Vorlage des Betriebs (Start vorhandene Stücke, Schluss «zum Kunden»), kein eigener Weg |
+| Oberfläche | `order/order-finish` (Abschnitt «Schluss»: je Stück das Ziel als Knöpfe, «Abschliessen» mit Scan oder ohne Scan mit Grund, der Satz des Servers, «Zurücknehmen» mit Grund, KE erstellen, Befunde bestätigen, Lieferschein und Prüfprotokoll), `order/order-lines` (Stücke an einer Position, Vorschläge, Garantiefall), `template/template-steps` (`FinishChoice`, «Konformitätserklärung, wenn» am Ja/Nein-Prüfpunkt), `article/article-content` (Konformität), `piece/piece-detail` (Garantie, «Abteilen»), `company-finish` (Nachweise, Unterzeichner, Garantiefälle), `document-detail` («Gültig bis») |
+| Tests | `tests/test_e13_schluss.py` (je Regel ein Test, je Tor die Gegenprobe), `frontend/scripts/template-draft.test.mjs` |
+
+**Grenzen in E13:** ein gesperrtes Stück unseres «bleibt» und ist danach eine Sache des Lagers; der
+Garantiefall ist eine Angabe an der Position, keine eigene Abrechnung.
+
+## Was E12 gebaut hat – Womit
+
+Entscheide des Inhabers 21.12.2026: **immer Scan der Quelle** (ohne Scan nur mit Grund) · **fehlt Material: abgewiesen mit
+Zeile** (wirklich vorhandenes zuerst als Eingang «gefunden») · **Verrechnen nach der Expertenrunde** (nur bei «Rechnung am
+Schluss» eine Frage; Kundenmaterial immer eine Aufgabe) · **Ausbau später** (E13/E14). Rundenbericht
+`docs/history/2026-12-21-neubau-e12.md`.
+
+| Teil | Code |
+|---|---|
+| «Womit» in der Vorlage | `content.steps.<i>.uses` = `[{article, quantity}]` (rein `domain/uses.clean_uses`, höchstens 20, jeder Artikel einmal); beim Freigeben prüft `uses.assert_release`: Material mit Menge, Betriebsmittel ohne, nur Artikel mit gültiger Fassung – die Abweisung am Feld `content.steps.<i>.uses.<j>.article|quantity` |
+| Entnahme | Tabelle `step_uses` (append-only, Migration 238): je «erledigt» (`fact_id`), je Eintrag (`use`) und Quellstück die Menge (Material) bzw. leer (Betriebsmittel), gescannt oder Grund (die DB verlangt den Grund nur bei Material); gilt, solange ihre Tatsache gilt (zurückgenommen → das Material ist wieder da). Geschrieben in `steps.done` nach den Antworten (`uses.prepare` prüft vorher, `uses.write` danach) |
+| Quelle | `uses._source_problem`: derselbe Artikel, nicht verschrottet, gesperrt oder aufgebraucht; Material «frei bei uns» oder in diesem Auftrag gegriffen; ein Betriebsmittel ist unseres (nie ein gemietetes); Material über mehrere Stücke der Reihe nach, je bis zu seinem Rest (`domain/uses.allocate`); ein Stück, das nicht gebraucht wird: abgewiesen |
+| Rest | `pieces.taken` (Σ geltende Entnahmen), `Seen.rest`, Zustand `used` «aufgebraucht» (`domain/piece.state`); Bestand und «frei» zählen den Rest |
+| Zeile und Vorschlag | `uses.plans` → `OrderStepOut.uses`: «gebraucht \| frei \| fehlt» (`domain/uses.need_line`), die ältesten zuerst (`uses.suggest`) |
+| Eigentum (R16) | `domain/uses.direction` · `asks`; `uses.to_decide` · `halt_problem` (in `invoices.issue_problem` nach T7) · `bill` (Position Ware über `money.add_line`, Verrechnen > 0, Anrechnen < 0; `POST /erp/orders/{nr}/uses/{id}/bill`) · `include` («Im Preis enthalten» bzw. «Beigestellt», `POST …/uses/included`) – gespeichert in `order_deviations` mit `use_id` (Arten `bill` · `included`, je Entnahme genau einmal); danach kein Zurücknehmen; Aufgabe `material:<Auftrag>` (Büro, Teil `material`) nur für Material des Kunden |
+| Am Stück | `uses.inside` · `contains` · `lot_pieces` → `PieceOut.inside` · `contains` · `lot_inside` |
+| Oberfläche | `template/template-uses` (je Schritt «Womit»: Artikel, Menge je Stück), `order/order-uses` (die Zeile je Schritt, die Quellen beim Erledigen mit Scan, «Weiteres Stück», Grund ohne Scan; die Entnahmen im Protokoll; der Abschnitt «Material» mit «Verrechnen» bzw. «Anrechnen» – vorbelegt mit dem Einstand – und «Im Preis enthalten» bzw. «Beigestellt», «Alle im Preis enthalten»), `piece/piece-detail` (Rest, «Verbaut»), `piece/piece-ui` (Rest in der Zeile); rein `lib/template-draft.useOut` |
+| Tests | `tests/test_e12_womit.py` (je Regel ein Test, je Wächter die Gegenprobe), `frontend/scripts/template-draft.test.mjs` |
+
+**Grenzen in E12:** «am Ort» ist «frei bei uns» oder im
+Auftrag gegriffen, nicht die Halter-Kette bis zum Arbeitsplatz; die Menge gilt je «erledigt», also je Stück (ein Los als
+Ganzes kennt sie nicht); Mehrverbrauch und Verschnitt sind eine Abweichung «Anders gemacht» (E11), eine zweite
+Entnahme am selben «erledigt» gibt es nicht; bei Offerte steckt das Material im Preis, Mehrmaterial ist eine
+Abweichung; offline geht nichts.
+
+## Was E10b gebaut hat – aufbrauchen bis Auftrag, Jahresstunden, Garantieverlängerung
+
+Entscheide des Inhabers 21.12.2026: **die Garantie erst mit E13** (Lieferdatum, Garantiefall, Garantiedaten am Stück
+und ihre Jahresauswertung – E13 baut die Lieferung ohnehin) · **der Garantiefall an der Position** (Preis 0 mit Grund
+«Garantie» zeigt auf das Ursprungs-Stück, das ERP prüft die Frist, sonst Kulanz – mit E13) · **die Garantieverlängerung
+jetzt**, die offenen Punkte durch eine Expertenrunde (`docs/history/2026-12-21-garantieverlaengerung-expertenrunde.md`) ·
+**aufbrauchen, bis der Auftrag fertig ist**. Rundenbericht `docs/history/2026-12-21-neubau-e10b.md`.
+
+| Teil | Code |
+|---|---|
+| Aufbrauchen bis Auftrag | `domain/article.Change.use_up_order` (nur bei «aufbrauchen», sonst `change_gaps` am Feld), `State.order`, `use_up_orders`; `states(…, finished=…)`: die Vorfassung ist aufgebraucht, sobald der Auftrag fertig ist (`steps.finished`, R44); `services/articles.use_up_order_problem` ↔ `assert_use_up_order` (den Auftrag gibt es, er läuft noch) in `check` und `release`; an der Fassung «bis Auftrag N fertig ist» (`until_order`) |
+| Jahresstunden (R51) | `services/task_time.year`; `GET /erp/time/{nr}/orders?year=` (Monat oder Jahr, nie beides); Zeitkarte mit Monat \| Jahr und «Total gestempelt» |
+| Garantieverlängerung | `voucher_lines.warranty_piece_object_id` · `warranty_months` (beides oder keins, 1–120 Monate, Migration 236); rein `domain/warranty.extension_problem` (Monate, das Stück steckt in **diesem** Auftrag, gehört uns, Kunde in CH oder LI – Büsingen nicht, darum nicht `vat_place.inland` –, Code Normalsatz); `services/money.extension_problem` an der Position und vor jedem Papier (`invoices._common_problem`); der Code wird `normal`, wo er wählbar ist; auf dem Papier «Garantie + n Monate \| Stück Nr» (`invoices.extension_parts`, auch in der Offerte) |
+| Oberfläche | `article/article-release` («Bis Auftrag fertig ist (freiwillig)»), `article/article-detail` (Zustand der Fassung), `time/time-orders` (Monat \| Jahr), `order/order-lines` («Garantieverlängerung»: Stück und Monate, der Satz des Servers am Feld) |
+| Tests | `tests/test_e10b.py` (aufbrauchen mit Gegenprobe, Auftrag fehlt oder fertig, nur bei «aufbrauchen», Route; Jahr mit Gegenprobe, nie Monat und Jahr; Verlängerung CH und LI, DE · AT · Büsingen abgewiesen, Stück fremd oder nicht im Auftrag, nur ein Feld, Papier hält, wenn das Stück den Auftrag verlässt, die reine Regel) |
+
+**Grenzen in E10b:** die Verlängerung wird nur zusammen mit dem Stück im selben Auftrag verkauft (später separat mit
+E13, wenn das Lieferdatum feststeht); «Garantie bis» rechnet das ERP erst mit E13; keine Abgrenzung über die Laufzeit
+(Buchhaltung, beim Treuhänder offen); die Garantie im Auftrag und der Garantiefall mit E13.
+
+## Was E9 gebaut hat – Stück, Ort, Lager
+
+Soll: `docs/konzept/neubau/bauplan.md` §E9, Zielbild Teil 4 (R2, R6–R8, R12–R15, R17, R18, R25, R27, T12). Entscheide
+des Inhabers 21.12.2026: Stücke entstehen **am Artikel** (der Weg über den Auftrag – Start einer Vorlage – kommt mit E10
+und nutzt dieselbe Schreibstelle `pieces.receive`) · **ein Lagerplatz ist ein Stück** (eines Betriebsmittels) · die
+**zweite Person beim Verschrotten ist die des Lohns** (`company_settings.pay_checker_object_id`; hinterlegt = nie allein,
+niemand = allein) · **Mindestbestand als Aufgabe** «Nachbestellen» (Büro). Rundenbericht
+`docs/history/2026-12-21-neubau-e9.md`, Testanleitung `docs/testanleitung-e9.md`.
+
+| Teil | Code |
+|---|---|
+| Rein | `domain/piece.py` – Herkunft `ORIGINS` (supplier · customer · found), Zustände `STATES` (frei bei uns · gesperrt · im Auftrag · verbaut · bei einer Person · beim Kunden · bei uns, nicht frei · verschrottet), `where` (aus der Kette der Halter), `state`, `owned_by_us`, `move_problem` ↔ `assert_move` (kein Zyklus, am Feld `holder`), `mark_problem`, `unit_cost` (Einstand je Stück), Tor T12 `loss_problem` (`gate_T12`, ab `LOSS_LIMIT` = 500 oder ohne Preis) |
+| Anwenden | `services/pieces.py`: `receive` (die EINE Schreibstelle, unter `locks.PIECE`: Fassung `_version_for` (R27), Los und Zeugnis `trace_needs` (R12), Ware-Zeile `_check_line` – nie mehr, als sie zählt, `open_lines` zur Wahl), `facts_of` (die eine Lesestelle: jüngster Halter und jüngste Marke je Stück mit `DISTINCT ON`, die Kette ebenenweise – ohne N+1), `seen` · `of_article` · `stock` · `free_by_version` (für «aufgebraucht», `article.states`), `costs` (Einstand aus `expenses.landed_of`, je Auftrag einmal), `move`, `block` · `unblock`, `scrap` (T12; lässt einen laufenden Auftrag los), `scrap_paper` (Papier «Auftrag zum Verschrotten» im Feld `piece.scrap`, Teil `piece:scrap-<n>`, ein Block für die zweite Person), `grip` (R8, R17) · `let_go` · `of_order` · `running_order`, `label_html`; Aufgabe `article-stock:<Artikel>` (Teil `bestand`, Büro); `payroll_exit.HOLDS` (ein Stück liegt bei einer Person → Rückgabe beim Austritt); Pflichtfeld `piece.certificate` |
+| Routen | `GET /erp/pieces/{nr}` · `POST …/move` · `…/block` · `…/unblock` · `…/scrap` · `…/scrap/paper` · `GET …/label` (HTML); `GET · POST /erp/articles/{nr}/pieces` · `GET …/pieces/lines?party=` (offene Ware-Zeilen); `GET · POST /erp/orders/{nr}/pieces` · `POST …/pieces/{stück}/release`; der Scan einer Stücknummer in einem laufenden Auftrag öffnet den Auftrag (`GET /erp/objects/{nr}` → `opens`) |
+| Tabellen | Migration 234: `pieces` (Objektnummer, Artikel, Fassung, Inhalt > 0, Los, Herkunft, Gesellschaft, Partei, Belegzeile, Grund; append-only) · `piece_moves` (Halter, gescannt) · `piece_marks` (gesperrt · aufgehoben · verschrottet, Grund Pflicht) · `order_pieces` (laufend = ohne `released_at`, eindeutig je Stück); Trigger `piece_final` (nach «verschrottet» nichts mehr) |
+| Oberfläche | `components/erp/piece/`: `piece-detail` (Kopf mit Zustand und «Etikett»; Abschnitte Stück (Artikel, Fassung, Inhalt, Los, Herkunft, Lieferant bzw. Kunde, gehört, Einstand, Zeugnis) · Ort (Kette, «Umlagern» mit Scan) · Sperren und verschrotten (Grund, die Knöpfe nach `may_*`, das Papier und sein Stand, sonst der Satz des Tors) · Verlauf), `article-stock` (Abschnitt «Bestand» am Artikel: frei bei uns, Mindestbestand, je Zustand, die Stücke, «Eingang» mit Woher ohne Vorbelegung, Belegzeile zur Wahl), `order-pieces` (Abschnitt «Stücke» am Auftrag: greifen mit Scan, Grund bei gesperrt, loslassen), `piece-ui` (Zustand als Etikett, die Suchen); Art-Farbe `--type-piece`; kein Eintrag im Feed – erreicht über Artikel, Auftrag, Scan und Referenzsuche |
+| Tests | `tests/test_e9_stueck.py` (Nummer und Fassung, kein Suffix-Feld, R27, R12, Einstand und offene Zeilen, Mietgerät beim Kunden nie Bestand mit Gegenprobe, Kundenstück, Lagerplatz, kein Zyklus, gleich viele Abfragen bei mehr Stücken, R17, R8 mit Gegenprobe der Datenbank, Scan öffnet den Auftrag, R7-Trigger, T12 mit Papier und Unterschrift und Gegenprobe `gates.off`, Nachbestellen, HOLDS, aufgebraucht, Gewährleistung DE · AT · LI, die KI liest ein Stück) |
+
+**Grenzen in E9:** Stücke entstehen nur am Artikel (Start einer Vorlage mit E10); Einstand nur aus Ware an einem
+Auftrag – an der Gesellschaft tragen Lieferantenrechnungen nur Kosten, dort gekaufte Stücke sind «ohne Preis»; keine
+Lieferung an den Kunden und darum keine Gewährleistungs- und Garantiedaten am Stück (E10/E13; `domain/warranty` kennt
+die Regel DE · AT · LI schon, U31); kein «auf -n bringen» (R25, E10); keine Liste der Stücke im Feed; Inventur nur als
+«gefunden» mit Grund.
+
+**Grenzen in E8:** keine Prüfpunkte (R22 «ändert eine Prüfung» mit E11), keine externe zweite Person, kein
+«Ablehnen» einer wartenden Fassung (eine neue Fassung ersetzt sie), Prüfintervall nur in Monaten (nicht «oder x h/km»).
 
 **Grenzen in E2:** nur Hauswährung CHF (seit E5b-1 auch EUR; Ware ins Ausland geht seit E5 Runde 2 G); eine Rechnung je
 Auftrag und Partei (Einzelrechnung); Storno und Gutschrift seit E5a; keine Schritte, keine

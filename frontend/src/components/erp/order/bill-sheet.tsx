@@ -7,7 +7,7 @@ import { api, assetUrl, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
 import { day, parseDay, today } from '@/lib/when';
-import { BILL_KINDS, COST_KINDS, PURCHASE_CODES, PURCHASE_RATES, type BillKind, type PurchaseCode } from '@/lib/vocab';
+import { BILL_KINDS, COST_KINDS, MONEY_UNITS, PURCHASE_CODES, PURCHASE_RATES, type BillKind, type PurchaseCode } from '@/lib/vocab';
 import { SEP } from '@/lib/words';
 import { Label, Segmented } from '@/components/erp/controls';
 import { DocumentPaper } from '@/components/erp/document-detail';
@@ -18,6 +18,7 @@ import { SearchSelect } from '@/components/erp/search-select';
 import { Skeleton } from '@/components/erp/skeleton';
 import { Amount, LedgerRow } from '@/components/erp/ui/ledger';
 import { DayField, Field } from '@/components/form/field';
+import { findOrders, type OrderChoice } from './find-orders';
 import { HOME, findPayers, type Choice } from './order-payments';
 import type { BillIn, BillPreview, OpenBillDoc } from '@/types';
 
@@ -25,7 +26,11 @@ import type { BillIn, BillPreview, OpenBillDoc } from '@/types';
 export interface BillPlace { objectId: number; label: string; order: boolean }
 
 /** Eine Position, wie getippt. */
-interface LineDraft { kind: string; text: string; quantity: string; price: string; tax_code: string }
+interface LineDraft { kind: string; text: string; quantity: string; unit: string; price: string; tax_code: string;
+  /** Gehört sie zu einem anderen Auftrag als dem, an dem gebucht wird? `undefined` = nicht gefragt. */
+  order?: OrderChoice | null }
+/** Die Einheit einer Position – dieselbe feste Liste wie am Verkauf; der Eingang am Artikel liest Menge in ihr. */
+const UNIT_OPTIONS = Object.keys(MONEY_UNITS).map((u) => ({ value: u, label: u }));
 
 /** Die Währungen als Etiketten – CHF zuerst; eine gelesene andere kommt dazu. */
 const CURRENCIES = [HOME, 'EUR', 'USD'];
@@ -43,13 +48,13 @@ const isoOf = (t?: string | null) => (!t ? '' : /^\d{4}-\d{2}-\d{2}$/.test(t) ? 
 function seeded(doc: OpenBillDoc, order: boolean) {
   const r = doc.read as Record<string, string | null | undefined>;
   const lines: LineDraft[] = CODES.filter((c) => r[`net_${c}`])
-    .map((c) => ({ kind: 'cost', text: doc.name, quantity: '1', price: r[`net_${c}`] ?? '', tax_code: c }));
+    .map((c) => ({ kind: 'cost', text: doc.name, quantity: '1', unit: 'Stk', price: r[`net_${c}`] ?? '', tax_code: c }));
   const taxes: Record<string, string> = {};
   for (const c of CODES) if (r[`tax_${c}`]) taxes[c] = r[`tax_${c}`]!;
   return {
     number: r.reference ?? '', day: isoOf(r.billed_on), due: isoOf(r.due_on), currency: r.currency ?? HOME, taxes,
     payRef: r.pay_reference ?? '',
-    lines: lines.length ? lines : [{ kind: order ? 'goods' : 'cost', text: doc.name, quantity: '1', price: '', tax_code: 'normal' }],
+    lines: lines.length ? lines : [{ kind: order ? 'goods' : 'cost', text: doc.name, quantity: '1', unit: 'Stk', price: '', tax_code: 'normal' }],
   };
 }
 
@@ -73,7 +78,7 @@ export function BillSheet({ place, doc, onClose }: { place: BillPlace; doc: Open
     due_on: form.due || null, currency: form.currency, reason: form.reason.trim() || null,
     pay_reference: form.payRef.trim() || null,
     cost_kind: place.order ? null : form.costKind || null,
-    lines: form.lines.map((l) => ({ ...l, kind: place.order ? l.kind : 'cost', unit: null })),
+    lines: form.lines.map((l) => ({ ...l, kind: place.order ? l.kind : 'cost', order: l.order?.object_id ?? null })),
     taxes: Object.entries(form.taxes).filter(([c, t]) => t.trim() && form.lines.some((l) => l.tax_code === c))
       .map(([code, tax]) => ({ code, tax: tax.trim() })),
   };
@@ -103,7 +108,7 @@ export function BillSheet({ place, doc, onClose }: { place: BillPlace; doc: Open
           <DocPreview nr={doc.object_id} />
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>
             <h2 style={{ margin: 0, font: '600 20px var(--font-display)', color: 'var(--fg-1)' }}>Lieferantenrechnung buchen</h2>
-            <BillHead place={place} form={form} change={change} at={at} uid={doc.read.party_uid} />
+            <BillHead place={place} form={form} change={change} at={at} uid={doc.read.party_uid} hint={shown?.party_hint} />
             <BillLines place={place} billed={form.day} lines={form.lines} change={(lines) => change({ lines })} refusal={refusal} />
             <BillTaxes lines={form.lines} taxes={form.taxes} currency={form.currency} at={at}
               change={(taxes) => change({ taxes })} />
@@ -141,9 +146,9 @@ export function DocPreview({ nr }: { nr: number }) {
 
 type Form = ReturnType<typeof seeded> & { party: number | null; costKind: string; reason: string };
 
-function BillHead({ place, form, change, at, uid }: {
+function BillHead({ place, form, change, at, uid, hint }: {
   place: BillPlace; form: Form; change: (p: Partial<Form>) => void; at: (f: string) => string | null;
-  uid?: string | null;
+  uid?: string | null; hint?: string | null;
 }) {
   const [party, setParty] = useState<Choice | null>(null);
   const currencies = CURRENCIES.includes(form.currency) ? CURRENCIES : [...CURRENCIES, form.currency];
@@ -156,6 +161,7 @@ function BillHead({ place, form, change, at, uid }: {
           onChange={(id, opt) => { setParty(opt); change({ party: id }); }} />
         {uid && !form.party && <Quiet>Gelesen: MWST-Nummer {uid} – danach suchen.</Quiet>}
         {at('party') && <ErrorText msg={at('party')!} />}
+        {hint && <p style={{ margin: '6px 0 0', fontSize: 12.5, color: 'var(--warning)' }}>{hint}</p>}
       </div>
       {!place.order && (
         <div>
@@ -226,6 +232,8 @@ function BillLines({ place, billed, lines, change, refusal }: {
             )}
           </div>
           {(at(i, 'kind') || at(i, 'tax_code')) && <ErrorText msg={(at(i, 'kind') || at(i, 'tax_code'))!} />}
+          <Segmented value={l.unit} onChange={(unit) => set(i, { unit })} options={UNIT_OPTIONS} />
+          {at(i, 'unit') && <ErrorText msg={at(i, 'unit')!} />}
           <Field name={`text-${i}`} label="Text" value={l.text} onChange={(text) => set(i, { text })} maxLength={500}
             required error={at(i, 'text')} />
           <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 2fr)' }}>
@@ -234,11 +242,19 @@ function BillLines({ place, billed, lines, change, refusal }: {
             <Field name={`price-${i}`} label="Preis netto" value={l.price} onChange={(price) => set(i, { price })}
               decimals={2} required error={at(i, 'price')} info="Je Einheit, ohne MWST; negativ für einen Rabatt." />
           </div>
+          {place.order && (l.order === undefined ? (
+            <div><button type="button" className="erp-linkbtn" data-tip="Eine Rechnung für mehrere Aufträge: jede Position kostet dort, wo sie hingehört"
+              onClick={() => set(i, { order: null })}>Gehört zu einem anderen Auftrag</button></div>
+          ) : (
+            <ObjectSelect<OrderChoice> label="Gehört zu Auftrag" value={l.order?.object_id ?? null} selected={l.order}
+              onChange={(_, o) => set(i, { order: o })} find={findOrders} kind="object" scanLabel="Auftrag" emptyOption={l.kind === 'landed' ? 'Nach der Ware verteilt' : 'Zu diesem Auftrag'}
+              placeholder="Nummer oder Name" error={at(i, 'order')} />
+          ))}
         </div>
       ))}
       <div>
         <button type="button" className="erp-linkbtn"
-          onClick={() => change([...lines, { kind: place.order ? 'goods' : 'cost', text: '', quantity: '1', price: '',
+          onClick={() => change([...lines, { kind: place.order ? 'goods' : 'cost', text: '', quantity: '1', unit: 'Stk', price: '',
             tax_code: lines[lines.length - 1]?.tax_code ?? 'normal' }])}><Plus size={13} /> Position</button>
       </div>
     </div>

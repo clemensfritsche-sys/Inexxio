@@ -23,13 +23,13 @@ export const MESSAGES_CHANGED = 'inexxio:messages';
  *  Neuladen der Seite (Testlauf 29.11.2026, B13). */
 export const HANDGRIFF_TAKEN = 'inexxio:handgriff-taken';
 
-const FEED_LISTS = ['people', 'companies', 'documents', 'todo', 'templates', 'orders'] as const;
+const FEED_LISTS = ['people', 'companies', 'documents', 'todo', 'templates', 'orders', 'articles'] as const;
 type FeedList = (typeof FEED_LISTS)[number];
 
 /** Die Bereiche der Detailansichten – je einer ist das erste Glied ihrer Schlüssel. */
 export const DETAILS = ['document', 'documentsOf', 'history', 'senders', 'mailboxes',
   'newsletter', 'access', 'company', 'pins', 'talks', 'recordings', 'time', 'catalog', 'siteStats',
-  'held', 'pay', 'template', 'order'] as const;
+  'held', 'pay', 'template', 'order', 'article', 'piece', 'now'] as const;
 export type Detail = (typeof DETAILS)[number];
 type Area = FeedList | Detail;
 const AREAS: readonly Area[] = [...FEED_LISTS, ...DETAILS];
@@ -83,6 +83,10 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   ['=auth/me/email-check', []],
   ['auth/passkeys', []],
   ['public', []],
+  // Ein Dokument, das ein Feld setzt, kann die AGB einer Gesellschaft sein: der Knopf «Neue Vorlage …
+  // übernehmen» (`legal_updates`) steht an ihrem Datensatz.
+  ...(['=erp/documents', '=erp/documents/template', '=erp/documents/*/field'] as const).map((rule) =>
+    [rule, ['companies', 'documents', 'todo', 'document', 'documentsOf', 'pay', 'order', ...LOGGED]] as const),
   // Ein Dokument im Feld des Lohns (Spesenquittung, Anmeldung EO/Suva) bzw. des Geldes (Zahlungsbefehl im
   // Feld «Betreibung») ändert dessen Ansicht.
   ['erp/documents', ['documents', 'todo', 'document', 'documentsOf', 'pay', 'order', ...LOGGED]],
@@ -109,24 +113,67 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   ['erp/inquiries', ['held', 'people', 'todo', ...LOGGED]],
   // «Freigeben und senden» stellt mit der Mail die Rechnung eines Auftrags (ein Dokument daran).
   ['erp/messages', ['people', 'todo', 'order', 'documents', 'documentsOf', ...LOGGED]],
-  ['erp/time', ['todo', 'time', 'pay', ...LOGGED]],
-  ['erp/tasks', ['todo']],
+  ['erp/time', ['todo', 'time', 'pay', 'order', 'now', ...LOGGED]],
+  // E10a: Nehmen und Loslassen ändern «Jetzt», wer am Schritt dran ist und die Stunden am Auftrag.
+  ['erp/tasks', ['todo', 'now', 'order', 'time']],
   // Neubau E2: eine Vorlage (Name, Fassung) steht auch an ihren Aufträgen; ein Auftrag nur an sich.
-  ['erp/templates', ['templates', 'orders', 'template', 'order', ...LOGGED]],
+  // E11: eine Fassung wartet auf die zweite Person (Aufgabe) – «Bestätigen» nimmt sie weg.
+  ['erp/templates', ['templates', 'orders', 'template', 'order', 'todo', ...LOGGED]],
+  // Neubau E8: Prüfen speichert nichts; eine Fassung kann einen neuen Artikel anlegen (R20), «STEP holen» ein
+  // Dokument am Artikel.
+  ['erp/articles/*/check', []],
+  // Neubau E9: Stücke entstehen am Artikel (Bestand, «zu tun» Nachbestellen), ziehen um, werden gesperrt,
+  // verschrottet (ein Papier für die zweite Person) und stecken in Aufträgen.
+  ['erp/articles/*/pieces', ['article', 'piece', 'order', 'todo', 'documents', 'documentsOf', ...LOGGED]],
+  // E14: eine Anlage ändert Buchwert, Verzeichnis und das Jahr der Gesellschaft; eine Frist, an die nicht mehr
+  // erinnert wird, nimmt ihre Aufgabe weg.
+  ['erp/pieces/*/asset', ['piece', 'company', ...LOGGED]],
+  // Die Mappe zur Konformität: ihre Dokumente hängen am Stück, der Schluss des Auftrags liest sie.
+  ['erp/pieces/*/conformity', ['piece', 'order', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
+  ['erp/deadlines', ['documentsOf', 'todo', 'now', ...LOGGED]],
+  ['erp/pieces', ['article', 'piece', 'order', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
+  ['erp/orders/*/pieces', ['article', 'piece', 'order', 'todo', 'now', ...LOGGED]],
+  // Neubau E10a: ein Schritt erledigt, «nicht nötig» oder zurückgenommen – der Ablauf, die Aufgaben, «Jetzt».
+  // E11: eine Antwort «nicht gut» sperrt das Stück (T4), die zweite Person nimmt die Aufgabe «Prüfen» weg.
+  // Eine Wiederholung (E15) legt Aufträge an und ändert, was an den Artikeln fehlt.
+  ['erp/orders/*/loop', ['orders', 'order', 'article', 'piece', 'todo', 'now', ...LOGGED]],
+  ['erp/articles/*/ordered', ['article', 'order', 'todo', ...LOGGED]],
+  ['erp/orders/*/steps', ['order', 'piece', 'article', 'todo', 'now', ...LOGGED]],
+  // E11: eine Abweichung ist eine Aufgabe (bestätigen, verrechnen); «Verrechnen» legt eine Position an;
+  // eine neue Fassung übernehmen ändert die Schritte des Auftrags.
+  ['erp/orders/*/deviations', ['orders', 'order', 'piece', 'todo', 'now', ...LOGGED]],
+  // E12: eine Entnahme verrechnen legt eine Position an; entschieden nimmt sie die Aufgabe «Material» weg.
+  ['erp/orders/*/uses', ['orders', 'order', 'piece', 'todo', 'now', ...LOGGED]],
+  // Der Schluss (E13): Stücke gehen hinaus, Papiere entstehen, Positionen tragen Stücke.
+  ['erp/orders/*/finish', ['orders', 'order', 'piece', 'article', 'todo', 'now', 'documents', 'documentsOf', 'document', ...LOGGED]],
+  ['erp/companies/*/finish', ['company', 'todo', 'order', ...LOGGED]],
+  ['erp/orders/*/proofs', ['order', 'todo', 'now', ...LOGGED]],
+  ['erp/orders/*/lines/*/pieces', ['order', 'piece', ...LOGGED]],
+  ['erp/orders/*/version', ['orders', 'order', 'todo', 'now', ...LOGGED]],
+  ['erp/articles', ['articles', 'article', 'documents', 'documentsOf', ...LOGGED]],
   // Rechnung stellen legt das Papier als Dokument am Auftrag an.
   ['erp/orders/*/invoice', ['orders', 'order', 'documents', 'documentsOf', 'document', ...LOGGED]],
   // Geld kommt herein (E3): eine Zahlung vor der Rechnung legt eine Quittung an; jede ändert die
   // offenen Posten der Gesellschaft und «zu tun» (fällig). E4: Offerte, Zusage, Anzahlungs- und
   // Teilrechnung legen ihr Papier an und ändern das Schloss des Auftrags (`OrderOut.lock`).
   ['erp/orders/*/money', ['orders', 'order', 'company', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
+  // Eine Position gehört zu einem anderen Auftrag: Kosten beider Aufträge und der Einstand ihrer Stücke.
+  ['erp/money/vouchers/*/lines', ['orders', 'order', 'piece', ...LOGGED]],
   ['erp/money', ['orders', 'order', 'company', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
-  ['erp/orders', ['orders', 'order', ...LOGGED]],
+  // Ein Auftrag bringt Aufgaben, greift oder erzeugt Stücke und lässt eine Frist ruhen (E14); «gehört zu» ändert auch
+  // den anderen Auftrag.
+  ['erp/orders', ['orders', 'order', 'piece', 'article', 'documentsOf', 'todo', 'now', ...LOGGED]],
   // Ein Kurs (E5b-1) nimmt die Aufgabe «Kurs eintragen» weg und gibt Papieren in Fremdwährung den Weg frei.
   ['erp/rates', ['company', 'orders', 'order', 'todo', ...LOGGED]],
-  // Bücher abschliessen ändert nur die Gesellschaft.
-  ['erp/companies/*/periods', ['company', ...LOGGED]],
+  // Bücher abschliessen bucht auch die Abschreibung der Anlagen (E14) und schreibt den Monat fest (Buchhaltung 3).
+  ['erp/companies/*/periods', ['company', 'piece', ...LOGGED]],
+  // Umbuchen, festschreiben.
+  ['erp/companies/*/ledger', ['company', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
   // Eine Lieferantenrechnung an der Gesellschaft buchen (E6-1): Ausgaben, Dokument eingefroren, Aufgabe weg.
   ['erp/companies/*/money', ['company', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
+  // Eine Bankzeile erklären (Buchhaltung 2b) kann eine Rechnung bezahlen und nimmt die Aufgabe «Bankzeilen» weg; ihr Beleg
+  // und der Kaufvertrag des Betriebs sind danach eingefroren.
+  ['erp/companies/*/bank', ['company', 'orders', 'order', 'todo', 'documentsOf', 'document', ...LOGGED]],
   // Eine Bankdatei prüfen speichert nichts; übernehmen bucht Zahlungen und legt den Bankauszug ab.
   ['=erp/companies/*/bank-file/preview', []],
   ['erp/companies/*/bank-file', ['company', 'orders', 'order', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
@@ -166,6 +213,19 @@ export function touchedBy(path: string): readonly Area[] {
   return AREAS;
 }
 
+/** So lange muss ein Datensatz offen sein, bevor ein Klick auf seine Zeile ihn wieder schliesst (B22) – ein
+ *  Doppelklick oder ein zweiter Klick, während er lädt, schliesst ihn nie. */
+export const CLOSE_AFTER_MS = 500;
+
+/** ►► **Ein Klick auf eine Zeile im Feed**: auf die offene, die schon lange genug offen ist, schliesst sie (dann
+ *  steht «Jetzt» da); sonst öffnet er. `shown` = der Datensatz steht gerade sichtbar daneben. ◄◄ */
+export function rowClick(shown: boolean, openedAt: number, now: number): 'close' | 'open' {
+  return shown && now - openedAt >= CLOSE_AFTER_MS ? 'close' : 'open';
+}
+
+/** Der Satz an der offenen Zeile. */
+export const CLOSE_TIP = 'Nochmals klicken: schliessen';
+
 /** Seitengrösse jeder Liste, die der Server blättert und durchsucht (Dokumente – `search`,
  *  `limit`, `offset`). */
 export const FEED_PAGE = 100;
@@ -177,4 +237,16 @@ export const FEED_PAGE = 100;
  */
 export function nextOffset(last: readonly unknown[], pages: readonly (readonly unknown[])[]): number | undefined {
   return last.length < FEED_PAGE ? undefined : pages.reduce((n, p) => n + p.length, 0);
+}
+
+/**
+ * **Eine getippte Objektnummer** (B14): neun Ziffern im Nummernkreis, Apostroph, Punkt und Leerzeichen
+ * dazwischen erlaubt – sonst `null`. Findet die Suche nichts, bietet der Feed «<Nr> öffnen» an; ob es sie
+ * gibt, sagt der Server beim Öffnen.
+ */
+export function typedNumber(search: string): number | null {
+  const bare = search.trim().replace(/[\s'’.]/g, '');
+  if (!/^\d{9}$/.test(bare)) return null;
+  const n = Number(bare);
+  return n >= 100000001 ? n : null;
 }

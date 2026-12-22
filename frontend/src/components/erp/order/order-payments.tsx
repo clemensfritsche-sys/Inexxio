@@ -144,15 +144,15 @@ export const HOME = 'CHF';
  * dem Auszug), bar oder mit Karte am Terminal freiwillig – leer gilt der Monatskurs.
  */
 export function chfInfo(method: string, way: 'in' | 'out'): string {
-  if (method === 'bank') return way === 'in' ? 'Was die Bank in Franken gutschrieb – er steht auf dem Auszug.'
+  if (method === 'bank') return way === 'in' ? 'Was die Bank in Franken gutschrieb, wie auf dem Auszug. Eine Vorauszahlung mit MWST rechnet zum Kurs der ESTV.'
     : 'Was die Bank in Franken belastete – er steht auf dem Auszug.';
   if (method === 'card') return 'Der Betrag in Franken auf dem Beleg des Terminals; leer = Monatskurs.';
   return 'Freiwillig – leer gilt der Monatskurs.';
 }
 
-/** Die Wege, die von Hand gehen – online bucht nur der Zahlungsdienst selbst. */
+/** Die Wege, die von Hand gehen – online bucht nur der Zahlungsdienst selbst, privat bezahlt ist nur eine Lieferantenrechnung. */
 export const HAND_METHODS = Object.entries(PAYMENT_METHODS)
-  .filter(([k]) => k !== 'online').map(([value, label]) => ({ value, label }));
+  .filter(([k]) => k !== 'online' && k !== 'private').map(([value, label]) => ({ value, label }));
 
 /**
  * **Zahlung erfassen** – Betrag (vorbelegt: was offen ist), Valuta (heute), Weg, Zahler (vorbelegt: die

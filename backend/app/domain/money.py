@@ -103,7 +103,7 @@ UNITS: dict[str, Unit] = {u.sign: u for u in (
     Unit("Stk", "Stück", "H87"), Unit("h", "Stunde", "HUR"), Unit("m", "Meter", "MTR"),
     Unit("m²", "Quadratmeter", "MTK"), Unit("m³", "Kubikmeter", "MTQ"),
     Unit("kg", "Kilogramm", "KGM"), Unit("l", "Liter", "LTR"), Unit("km", "Kilometer", "KMT"),
-    Unit("Pauschal", "Pauschal", "LS"),
+    Unit("Monat", "Monat", "MON"), Unit("Pauschal", "Pauschal", "LS"),
 )}
 #: Ohne Wahl: Stück.
 DEFAULT_UNIT = "Stk"
@@ -151,6 +151,8 @@ DAMAGES = "damages"
 #: ►► **Lieferung im Ausland** (G): Ort der Lieferung ausserhalb der Schweiz (MWSTG Art. 7 Abs. 1 Bst. a) –
 #: Werklieferung, Arbeit beim Kunden, Montage mit Einbau. In der Abrechnung Ziffer 221. ◄◄
 ABROAD = "abroad"
+#: ►► E15 (R73): der Code der **Vermietung** (``vat_place.RENT``). ◄◄
+RENT = vp.RENT
 #: ►►► **Die Steuercodes unseres Verkaufs.** ◄◄◄ Wort und Pflichtsatz aus der Bibliothek
 #: (``voucher.VAT_RATES``, eine Stelle für die Wörter); dazu die Lieferung im Ausland und der Schadenersatz.
 CODES: dict[str, Code] = {
@@ -159,6 +161,7 @@ CODES: dict[str, Code] = {
 } | {ABROAD: Code(key=ABROAD, word="Lieferung im Ausland",
                   note="Ort der Lieferung im Ausland (Art. 7 Abs. 1 Bst. a MWSTG) – in der Schweiz nicht steuerbar.",
                   domestic=False),
+     RENT: Code(key=RENT, word="Vermietung", note="Vermietung – das Mietobjekt bleibt Eigentum der Vermieterin."),
      DAMAGES: Code(key=DAMAGES, word="Nicht steuerbar (Schadenersatz)", note=None, taxable=False)}
 
 #: ►►► **Die Sätze je Stichtag – der ganze Satz** (R63). ◄◄◄ Ein neuer Satz ist eine neue Zeile;
@@ -167,11 +170,11 @@ RATES: dict[date, dict[str, Decimal]] = {
     # MWSTG Art. 25, gültig 1.1.2018–31.12.2023 (Ablauf der IV-Zusatzfinanzierung).
     date(2018, 1, 1): {"normal": D("7.70"), "reduced": D("2.50"), "lodging": D("3.70"),
                        "export": D("0.00"), "reverse": D("0.00"), "outside": D("0.00"),
-                       ABROAD: D("0.00"), DAMAGES: D("0.00")},
+                       ABROAD: D("0.00"), DAMAGES: D("0.00"), RENT: D("7.70")},
     # MWSTG Art. 25, gültig ab 1.1.2024 (Zusatzfinanzierung AHV 21, Volksabstimmung 25.9.2022).
     date(2024, 1, 1): {"normal": D("8.10"), "reduced": D("2.60"), "lodging": D("3.80"),
                        "export": D("0.00"), "reverse": D("0.00"), "outside": D("0.00"),
-                       ABROAD: D("0.00"), DAMAGES: D("0.00")},
+                       ABROAD: D("0.00"), DAMAGES: D("0.00"), RENT: D("8.10")},
 }
 
 
@@ -329,6 +332,26 @@ def spread_chf(rows: list[dict[str, Any]], chf: Decimal, rate: Decimal) -> list[
         _, i, j = max(cells)
         out[i][j] += diff
     return [(a, b) for a, b in out]
+
+
+def official_rate(rows: Iterable[dict[str, Any]], *, prepaid: bool) -> bool:
+    """►►► **Rechnet dieses Geld die Steuer zum Kurs der ESTV?** (MWSTV 45 Abs. 1, 3 und 5) ◄◄◄ – ja, wo mit ihm die
+    Steuer entsteht: eine Vorauszahlung vor der Rechnung (``prepaid``, MWSTG 40 Abs. 1 Bst. c) mit einem Satz über 0,
+    und die Rückzahlung, die sie korrigiert. Der Franken-Betrag der Bank ist dafür kein Kurs – er bleibt als Tatsache
+    im Ereignis. Nach der Rechnung (die Steuer steht schon fest) und ohne Steuer (Ausfuhr) gilt der Betrag der Bank."""
+    return prepaid and any(D(r["rate"]) != 0 for r in rows)
+
+
+def rest_chf(rows: Iterable[dict[str, Any]], base: Iterable[tuple[Decimal, Decimal]],
+             left: dict[str, tuple[Decimal, Decimal, Decimal, Decimal]]) -> list[tuple[Decimal, Decimal]]:
+    """►► **Wer den Rest nimmt, nimmt ihn auch in Franken** – je Zeile ``base``; ist sie genau, was von ihrem Code
+    noch steht (``left`` = Netto, Steuer, beides in Franken), der Rest in Franken: so heben sich Papier und Korrekturen
+    in CHF genau auf. ◄◄"""
+    out = []
+    for row, pair in zip(rows, base):
+        rest = left.get(row["code"])
+        out.append(rest[2:] if rest is not None and (D(row["net"]), D(row["tax"])) == rest[:2] else pair)
+    return out
 
 
 def bank_rate(chf: Decimal, amount: Decimal) -> Decimal:
@@ -545,6 +568,11 @@ SUPPLIER_INVOICE = "supplier_invoice"
 #: E6-2: die **Einfuhr** – die Einfuhrsteuer aus der Veranlagungsverfügung, belastet vom Spediteur oder vom BAZG
 #: (``money_events.kind``); eine Zeile mit dem Code ``import`` (derselbe Schlüssel), Netto 0, Steuer = Betrag.
 IMPORT = "import"
+#: Buchhaltung 2b: was eine Bankzeile ohne Rechnung ist (``domain/bank_words``), und der Kauf des Betriebs – ohne Geldzeilen,
+#: die Beträge stehen an der Bankzeile bzw. in ``takeovers`` (nur der Admin sieht sie).
+BANK_ENTRY, TAKEOVER = "bank", "takeover"
+#: Buchhaltung 3b: die Freigabe der MWST und die Umbuchung zwischen zwei Konten – auch ohne Geldzeilen.
+VAT_RELEASE, REBOOK = "vat", "rebook"
 #: ►► **Was fordert** – jede Rechnungsart unseres Verkaufs, die Lieferantenrechnung (E6-1) und die Einfuhr (E6-2).
 #: Am Beleg ``in`` schuldet uns die Partei, am Beleg ``out`` schulden wir; der Saldo rechnet in beiden gleich
 #: (``balance``). ◄◄
@@ -562,8 +590,10 @@ SIGN: dict[str, int] = {INVOICE: 1, DEPOSIT: 1, PARTIAL: 1, FEE: 1, OVERPAYMENT:
 MINUS: tuple[str, ...] = (CREDIT, REFUND)
 
 #: Was sich gegenbuchen lässt (eine Gegenbuchung nie – sie selbst wäre das Original; eine Gutschrift
-#: nie – falsch gutgeschrieben ist eine neue Rechnung, G7).
-REVERSIBLE: tuple[str, ...] = (PAYMENT, WRITEOFF, OVERPAYMENT, REFUND)
+#: nie – falsch gutgeschrieben ist eine neue Rechnung, G7). Die Einfuhr auch: sie hat kein Gegenpapier (22.12.2026);
+#: die Lieferantenrechnung nicht – an ihr hängen Positionen, Einstand und Stücke, sie korrigiert die Gutschrift des
+#: Lieferanten.
+REVERSIBLE: tuple[str, ...] = (PAYMENT, WRITEOFF, OVERPAYMENT, REFUND, IMPORT)
 
 #: Die Wörter der Geldereignisse – für Liste und Verlauf.
 EVENT_WORDS: dict[str, str] = {INVOICE: "Rechnung", DEPOSIT: "Anzahlungsrechnung",
@@ -571,12 +601,16 @@ EVENT_WORDS: dict[str, str] = {INVOICE: "Rechnung", DEPOSIT: "Anzahlungsrechnung
                                PAYMENT: "Zahlung", WRITEOFF: "Ausbuchung",
                                OVERPAYMENT: "Überzahlung behalten", OFFSET: "Gegenbuchung",
                                CREDIT: "Gutschrift", REFUND: "Rückzahlung",
-                               SUPPLIER_INVOICE: "Lieferantenrechnung", IMPORT: "Einfuhr"}
+                               SUPPLIER_INVOICE: "Lieferantenrechnung", IMPORT: "Einfuhr",
+                               BANK_ENTRY: "Bankbuchung", TAKEOVER: "Kauf des Betriebs",
+                               VAT_RELEASE: "MWST freigegeben", REBOOK: "Umbuchung"}
 
 #: ►► **Der Weg einer Zahlung** (``money_events.method``). ◄◄ ``online`` bucht nur der Zahlungsdienst.
 ONLINE = "online"
+#: Jemand hat privat bezahlt (nur beim Lieferanten): die Rechnung ist beglichen, die Firma schuldet es dieser Person.
+PRIVATE = "private"
 METHODS: dict[str, str] = {"bank": "Überweisung", "cash": "Bar", "card": "Karte am Terminal",
-                           ONLINE: "Online mit Karte"}
+                           ONLINE: "Online mit Karte", PRIVATE: "Privat bezahlt"}
 
 #: ►► **Der Knopf «Zahlung erfassen»** – vor der ersten Rechnung ist es eine Vorauszahlung (sie
 #: bekommt eine Quittung), danach eine Zahlung an die Rechnung. ◄◄
@@ -800,6 +834,18 @@ def ownership_problem(kinds: Iterable[str], ownership: Optional[str]) -> Optiona
     return None
 
 
+def owned_kinds(rows: Iterable[Any]) -> list[str]:
+    """Die Arten der Positionen, die nach dem Eigentum fragen – was vermietet wird, bleibt immer unser (R73)."""
+    return [ln.kind for ln in rows if ln.tax_code != RENT]
+
+
+def rent_problem(codes: Iterable[str], due_days: int) -> Optional[str]:
+    """►► **Eine Miete läuft auf Rechnung** (T7, R73) – die Zahlungsfrist ist länger als 0 Tage. ◄◄"""
+    if RENT in set(codes) and due_days <= 0:
+        return "Eine Miete läuft auf Rechnung – die Zahlungsfrist ist länger als 0 Tage."
+    return None
+
+
 def assert_ownership(kinds: Iterable[str], ownership: Optional[str]) -> None:
     """Dieselbe Regel als Tor – ``Invalid`` am Feld ``ownership``."""
     why = ownership_problem(kinds, ownership)
@@ -984,15 +1030,17 @@ def rate_change_problem(rates: dict[str, Decimal], earlier: Iterable[dict[str, A
     """►► **Ein Satzwechsel zwischen den Rechnungen eines Belegs** – oder ``None``. ``rates`` = Code →
     Satz dieser Rechnung, ``earlier`` = die früheren (``word``, ``number``, ``rows`` mit ``code`` und
     ``rate``). Rechnet eine frühere einen Code mit einem anderen Satz, geht der Abzug je Satz nicht auf –
-    das klärt der Treuhänder (Backlog «Aus E4»). ◄◄"""
+    der Satz folgt dem Tag der Leistung (MWST-Info 19 Ziff. 2.1). Nur gutschreiben genügt nicht: die Schlussrechnung
+    zieht die frühere weiter ab – darum Storno und ein neuer Auftrag. ◄◄"""
     for e in earlier:
         for row in e["rows"]:
             now = rates.get(row["code"])
             if now is not None and D(now) != D(row["rate"]):
                 word = CODES[row["code"]].word if row["code"] in CODES else row["code"]
                 return (f"Die {e['word']} {e['number']} rechnet «{word}» mit {D(row['rate']):.2f} %, die "
-                        f"{what} mit {D(now):.2f} % – Satzwechsel zwischen den Rechnungen – mit dem "
-                        f"Treuhänder klären.")
+                        f"{what} mit {D(now):.2f} %. Es gilt der Satz am Tag der Leistung: "
+                        f"stimmt der Leistungszeitraum, den Auftrag stornieren (das schreibt die {e['word']} gut) und "
+                        f"in einem neuen Auftrag mit dem Satz des Leistungstags neu stellen.")
     return None
 
 
@@ -1042,23 +1090,25 @@ def _receipt_part(rows: dict[str, dict[str, Any]], take: Decimal, have: Decimal,
 def fingerprint(lines: Iterable[dict[str, Any]], ownership: Optional[str], currency: str, *,
                 due_days: Optional[int] = None, to: Iterable[str] = (),
                 codes: Iterable[dict[str, Any]] = (),
-                deposit: Optional[tuple[Optional[int], Optional[Decimal]]] = None) -> str:
+                deposit: Optional[tuple[Optional[int], Optional[Decimal]]] = None,
+                loop: Optional[str] = None) -> str:
     """►► **Der Fingerabdruck einer Offerte** – die Prüfsumme der Positionen (Art, Text, Menge,
     Einheit, Preis, Steuercode, Grund), der Eigentumswahl, der Zahlungsfrist (``due_days``), der
     Anschrift der Partei, wie sie auf dem Papier steht (``to``), der Steuercodes mit ihrem Satz
     (``codes`` = ``split``) und der Anzahlung, die die Offerte nennt (``deposit`` = Prozent, Betrag –
-    D4; ohne Anzahlung nicht im Text, so bleibt der Abdruck älterer Offerten gleich). Ändert sich eins
-    davon, gilt die Offerte nicht mehr. ◄◄"""
+    D4; ohne Anzahlung nicht im Text, so bleibt der Abdruck älterer Offerten gleich); dazu die Wiederholung, wie sie
+    auf dem Papier steht (``loop``, E15). Ändert sich eins davon, gilt die Offerte nicht mehr. ◄◄"""
     import hashlib
     import json
-    rows = [[str(ln["kind"]), str(ln["text"]), f"{D(ln['quantity']).normalize():f}",
+    rows = [[str(ln["kind"]), str(ln["text"]), qty_text(ln['quantity']),
              ln.get("unit") or "", f"{D(ln['price']):.2f}", str(ln["tax_code"]),
              ln.get("zero_reason") or ""] for ln in lines]
     body = json.dumps({"lines": rows, "ownership": ownership, "currency": currency,
                        "due_days": due_days, "to": list(to),
                        "codes": [[str(c["code"]), f"{D(c['rate']):.2f}"] for c in codes],
                        **({"deposit": [deposit[0], None if deposit[1] is None else f"{D(deposit[1]):.2f}"]}
-                          if deposit is not None and deposit != (None, None) else {})},
+                          if deposit is not None and deposit != (None, None) else {}),
+                       **({"loop": loop} if loop else {})},
                       ensure_ascii=False, separators=(",", ":"))
     return hashlib.sha256(body.encode("utf-8")).hexdigest()
 
@@ -1364,7 +1414,9 @@ class LineLeft:
     net: Decimal
 
 
-def _qty(value: Decimal) -> str:
+def qty_text(value: Decimal) -> str:
+    """►► **Eine Menge als Text** – ohne Nullen hinten, nie wissenschaftlich: 2.000 → «2», 100 →
+    «100», 0.50 → «0.5». EINE Form für Papiere, Abweisungen und Antworten (Befund B5). ◄◄"""
     return f"{D(value).normalize():f}"
 
 
@@ -1375,7 +1427,7 @@ def line_credit_problem(left: LineLeft, quantity: Optional[Decimal], net: Option
     Satz nennt den Rest («Position 1 «Kran»: gutschreibbar sind noch 2 Stk, 640.00 netto zu
     8.1 %»). ◄◄◄"""
     head = f"Position {left.pos} «{left.text}»"
-    rest = (f"{head}: gutschreibbar sind noch {_qty(left.quantity)} {left.unit}, "
+    rest = (f"{head}: gutschreibbar sind noch {qty_text(left.quantity)} {left.unit}, "
             f"{cur.shown(left.net, currency)} netto zu {left.rate:.1f} %.")
     if (quantity is None) == (net is None):
         return "lines", f"{head}: entweder eine Menge oder einen Betrag netto – genau eins von beiden."
@@ -1665,11 +1717,13 @@ def purchase_rate(code: str, day: date) -> Decimal:
 def purchase_choices(supplier_country: Optional[str], kind: str = COST) -> tuple[str, ...]:
     """►► **Welche Codes an einer Position des Lieferanten wählbar sind** (L6) – entscheidet **sein** Sitz und die
     Art: im Inland normal · reduced · lodging · none; im Ausland Ware nur none (die Einfuhrsteuer kommt mit der
-    Veranlagungsverfügung), Kosten und Bezugskosten die Bezugsteuer oder none (eine steuerfreie Leistung, z. B.
-    die Fracht über die Grenze). Die Einfuhrsteuer ist nie wählbar – sie ist die Einfuhr (``import_rows``). ◄◄"""
+    Veranlagungsverfügung), Kosten zuerst die Bezugsteuer, Bezugskosten zuerst none (die Fracht über die Grenze ist
+    befreit, MWSTG Art. 23 Abs. 2 Ziff. 5 und 45a). Die Einfuhrsteuer ist nie wählbar – sie ist die Einfuhr (``import_rows``). ◄◄"""
     if not vo.abroad(supplier_country):
         return vo.purchase_vat_choices(supplier_country)
-    return (NONE,) if kind == GOODS else (ACQUISITION, NONE)
+    if kind == GOODS:
+        return (NONE,)
+    return (NONE, ACQUISITION) if kind == LANDED else (ACQUISITION, NONE)
 
 
 def purchase_code_problem(code: Any, choices: Iterable[str]) -> Optional[str]:
@@ -1687,7 +1741,8 @@ def purchase_code_problem(code: Any, choices: Iterable[str]) -> Optional[str]:
         return (f"Bezugsteuer gilt für eine Leistung eines Lieferanten im Ausland – nicht für Ware (sie kommt über "
                 f"die Einfuhr) und nicht im Inland (möglich: {possible}).")
     return (f"«{PURCHASE_CODES[code]}» steht auf der Rechnung dieses Lieferanten nicht – ein Lieferant im "
-            f"Ausland stellt keine Schweizer MWST (möglich: {possible}).")
+            f"Ausland stellt keine Schweizer MWST, ausser er hat eine Schweizer MWST-Nummer (CHE-…), dann diese an der "
+            f"Firma eintragen (möglich: {possible}).")
 
 
 def assert_purchase_code(code: Any, choices: Iterable[str], field: str = "tax_code") -> str:
@@ -1818,7 +1873,8 @@ def import_problem(tax: Optional[Decimal]) -> Optional[str]:
     if tax is None:
         return "Die Einfuhrsteuer fehlt – der Betrag «Mehrwertsteuer» auf der Veranlagungsverfügung, in Franken."
     if D(tax) <= 0:
-        return "Die Einfuhrsteuer ist grösser als 0 – eine Verfügung ohne Steuer bucht man nicht."
+        return ("Die Einfuhrsteuer ist grösser als 0 – eine Verfügung ohne Steuer bucht man nicht, und eine falsch "
+                "gebuchte Einfuhr wird gegengebucht, nie mit Minus erfasst.")
     if D(tax) != cur.round_to(D(tax), HOME_CURRENCY):
         return f"«{tax}» hat mehr als zwei Nachkommastellen – die Verfügung nennt Franken und Rappen."
     return None
@@ -1844,6 +1900,19 @@ def import_rows(tax: Decimal, day: date) -> list[dict[str, str]]:
 LANDED_WITHOUT_GOODS = "Bezugskosten ohne Ware – sie gehen in keinen Einstand."
 
 
+def spread(amount: Decimal, weights: list[Decimal]) -> list[Decimal]:
+    """►► **Einen Franken-Betrag nach Gewichten verteilen** – auf den Rappen, der Rest an das grösste Gewicht, bei
+    Gleichstand an das erste: Σ Teile = Betrag. Ein Gewicht ≤ 0 trägt nichts; trägt keines etwas, geht alles ans erste. ◄◄"""
+    amount, weights = D(amount), [max(D(w), D(0)) for w in weights]
+    total = sum(weights, D(0))
+    if total == 0:
+        return [amount if i == 0 else D(0) for i in range(len(weights))]
+    shares = [cur.round_to(amount * w / total, HOME_CURRENCY) for w in weights]
+    top = max(range(len(weights)), key=lambda i: (weights[i], -i))
+    shares[top] += amount - sum(shares, D(0))
+    return shares
+
+
 def landed(goods: list[Decimal], costs: Decimal) -> list[Decimal]:
     """►►► **Der Einstand je Ware in Franken – rein** (L14, D14): je Ware ihr Netto in Franken plus ihr Anteil an den
     Bezugskosten (``costs``, Netto in Franken), verteilt **nach Wert**, auf den Rappen gerundet; der Rest geht an
@@ -1853,16 +1922,7 @@ def landed(goods: list[Decimal], costs: Decimal) -> list[Decimal]:
     if not goods:
         return []
     values = [D(g) for g in goods]
-    weights = [max(v, D(0)) for v in values]
-    total = sum(weights, D(0))
-    costs = D(costs)
-    if total == 0:
-        shares = [costs if i == 0 else D(0) for i in range(len(values))]
-    else:
-        shares = [cur.round_to(costs * w / total, HOME_CURRENCY) for w in weights]
-        top = max(range(len(weights)), key=lambda i: (weights[i], -i))
-        shares[top] += costs - sum(shares, D(0))
-    return [cur.round_to(v + s, HOME_CURRENCY) for v, s in zip(values, shares)]
+    return [cur.round_to(v + s, HOME_CURRENCY) for v, s in zip(values, spread(costs, values))]
 
 
 def acquisition_words(net_chf: Decimal, rate: Decimal) -> str:

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { formatObjectId } from '@/lib/utils';
 import { TYPE_META } from '@/lib/erp-record';
 import { absentOn404, api } from '@/lib/api';
@@ -9,7 +9,9 @@ import { ErpNavContext } from '@/components/erp/obj-id';
 import { useScan } from '@/components/scan/scan-provider';
 import type { ScanCandidate } from '@/lib/scan';
 import { tell } from '@/lib/notice';
-import { type Row, feedMatch, isSearched, rowTitle, toCandidate, useFeedLists } from '@/lib/use-feed-lists';
+import { rowClick } from '@/lib/feed';
+import { type Row, feedMatch, isPaged, rowTitle, toCandidate, useFeedLists } from '@/lib/use-feed-lists';
+import { jumpWhenThere } from '@/lib/jump';
 import { useMailSync } from '@/lib/use-mail-sync';
 import { TodoContext } from '@/lib/todo';
 import { useUrlParams } from '@/lib/use-url-params';
@@ -66,7 +68,10 @@ export default function ErpPage() {
   const scan = useScan();
 
   useMailSync(staff);
+  /** Wann der offene Datensatz geöffnet wurde – ein zweiter Klick schliesst erst danach (B22). */
+  const openedAt = useRef(0);
   const open = (type: ErpRecordType, objectId: number) => {
+    openedAt.current = Date.now();
     setCreating(null);
     setSel({ type, objectId });
     setMobileView('detail');
@@ -91,9 +96,9 @@ export default function ErpPage() {
   const count = (t: ErpRecordType): number => counts[t] ?? 0;
   const filtered = rows.filter((r) => {
     if (typeFilter && r.type !== typeFilter) return false;
-    // Dokumente, Vorlagen und Aufträge sind auf dem Server durchsucht – aber nur, wenn sie zu
+    // Dokumente, Vorlagen, Aufträge und Artikel sind auf dem Server durchsucht – aber nur, wenn sie zu
     // DIESER Suche gehören.
-    if (isSearched(r.type)) return current;
+    if (isPaged(r.type)) return current;
     return !search || feedMatch(r, search.toLowerCase());
   });
 
@@ -105,12 +110,15 @@ export default function ErpPage() {
 
   // Klick/Scan auf eine Objektnummer → Datensatz öffnen. Ist er nicht im geladenen Feed,
   // wird der Typ auf dem Server aufgelöst; was nichts öffnet, sagt warum.
-  async function openByObjectId(objectId: number) {
-    const row = rows.find((r) => r.objectId === objectId);
+  // **Der Scan** öffnet, was die Suche öffnet (Zielbild 7.1.3): ein Stück in einem laufenden Auftrag den Auftrag
+  // (`opens`). Ein Klick auf die Nummer öffnet immer den Datensatz selbst – sonst käme man vom Auftrag nie zum Stück.
+  async function openByObjectId(objectId: number, scanned = false) {
+    const row = scanned ? null : rows.find((r) => r.objectId === objectId);
     if (row) { open(row.type, objectId); return; }
     try {
       const r = await api.resolveObject(objectId);
-      open(r.object_type as ErpRecordType, objectId);
+      if (scanned && r.opens != null && r.opens_type) open(r.opens_type as ErpRecordType, r.opens);
+      else open(r.object_type as ErpRecordType, objectId);
     } catch (e) {
       tell(formatObjectId(objectId), 'Nicht geöffnet')(e);
     }
@@ -118,25 +126,27 @@ export default function ErpPage() {
 
   /**
    * **Die Suche des Feeds – für den Scanner.** Derselbe Aufruf, nicht nachgebaut: die
-   * geladenen Zeilen durch `feedMatch`, Dokumente durch dieselbe Server-Suche wie die Liste.
+   * geladenen Zeilen durch `feedMatch`, die geblätterten Listen durch dieselbe Server-Suche wie im Feed.
    */
   async function suggestFromFeed(q: string): Promise<ScanCandidate[]> {
     const needle = q.trim().toLowerCase();
     if (!needle) return [];
     const local = rows
-      .filter((r) => r.objectId != null && !isSearched(r.type) && feedMatch(r, needle))
+      .filter((r) => r.objectId != null && !isPaged(r.type) && feedMatch(r, needle))
       .slice(0, SUGGEST_LIMIT)
       .map(toCandidate);
     // Fällt die Abfrage aus, bleibt der Rest – gemeldet.
-    const [documents, orders, templates] = await Promise.all([
+    const [documents, orders, templates, articles] = await Promise.all([
       api.getDocuments(needle, SUGGEST_LIMIT).catch((e: unknown) => { tell('Dokumente')(e); return []; }),
-      api.orders(needle).catch((e: unknown) => { tell('Aufträge')(e); return []; }),
-      api.templates(needle).catch((e: unknown) => { tell('Vorlagen')(e); return []; }),
+      api.orders(needle, { limit: SUGGEST_LIMIT }).catch((e: unknown) => { tell('Aufträge')(e); return []; }),
+      api.templates(needle, { limit: SUGGEST_LIMIT }).catch((e: unknown) => { tell('Vorlagen')(e); return []; }),
+      api.articles(needle, { limit: SUGGEST_LIMIT }).catch((e: unknown) => { tell('Artikel')(e); return []; }),
     ]);
     const found = [
-      ...orders.slice(0, SUGGEST_LIMIT).map((o): Row => ({ type: 'order', key: `o${o.object_id}`, objectId: o.object_id, data: o })),
+      ...orders.map((o): Row => ({ type: 'order', key: `o${o.object_id}`, objectId: o.object_id, data: o })),
       ...documents.map((d): Row => ({ type: 'document', key: `d${d.object_id}`, objectId: d.object_id, data: d })),
-      ...templates.slice(0, SUGGEST_LIMIT).map((t): Row => ({ type: 'template', key: `t${t.object_id}`, objectId: t.object_id, data: t })),
+      ...templates.map((t): Row => ({ type: 'template', key: `t${t.object_id}`, objectId: t.object_id, data: t })),
+      ...articles.map((a): Row => ({ type: 'article', key: `a${a.object_id}`, objectId: a.object_id, data: a })),
     ];
     return [...local, ...found.map(toCandidate)];
   }
@@ -153,7 +163,7 @@ export default function ErpPage() {
         exists: (id) => api.resolveObject(id).then(() => true, absentOn404),
         suggest: suggestFromFeed,
       }],
-      onComplete: ([objectId]) => { void openByObjectId(objectId); },
+      onComplete: ([objectId]) => { void openByObjectId(objectId, true); },
     });
   }
 
@@ -173,6 +183,15 @@ export default function ErpPage() {
     objectId: sel.objectId,
     label: (activeRow && rowTitle(activeRow)) || TYPE_META[sel.type]?.label || '',
   } : null;
+  /** **Was «Neu anlegen» vom offenen Datensatz mitnimmt**: ein Dokument hängt an ihm, ein Auftrag läuft nach der
+   *  offenen Vorlage (wenn sie schon eine Fassung hat) – beides änderbar im Entwurf. */
+  const seedHere = (type: Creatable): { draft?: DraftSeed; record?: Record<string, string> } => {
+    if (type === 'document' && hint) return { draft: { refs: [{ object_id: hint.objectId, label: hint.label }] } };
+    if (type === 'order' && activeRow?.type === 'template' && activeRow.data.versions.length) {
+      return { record: { template: String(activeRow.objectId) } };
+    }
+    return {};
+  };
   /** «Entwurf öffnen» aus einem Handgriff – der Anlege-Entwurf des ERP mit dem **ganzen**
    *  Vorschlag: Person und Firma mit ihren Werten, ein Dokument mit der Datei aus dem Gespräch (`values.file`), Art,
    *  Name und seinen Referenzen (`refs`, auch die Nummer, die ein Vorschlag davor anlegte). */
@@ -211,7 +230,10 @@ export default function ErpPage() {
     setSeeds((s) => ({ ...s, handgriff: null }));
     api.handgriffDone(id, objectId ?? null).catch(tell(`Handgriff ${id}`, 'Nicht als erledigt vermerkt'));
   };
-  const captureActions: CaptureActions = { openDraft: (d) => void openDraft(d) };
+  const captureActions: CaptureActions = {
+    openDraft: (d) => void openDraft(d),
+    startOrder: (values) => startCreate('order', { record: values }),
+  };
   const select = (s: { type: ErpRecordType; objectId: number | null }) => {
     setCreating(null);
     // Wer den Entwurf eines Handgriffs verlässt, lässt ihn offen – eine spätere Anlage erledigt
@@ -234,18 +256,24 @@ export default function ErpPage() {
   };
 
   return (
-    <ErpNavContext.Provider value={openByObjectId}>
+    <ErpNavContext.Provider value={(id, part) => void openByObjectId(id).then(() => { if (part) jumpWhenThere(part); })}>
      <TodoContext.Provider value={todos}>
       <CaptureContext.Provider value={captureActions}>
         {/* 100dvh statt 100vh: auf Mobile zählt die Browser-Leiste mit – sonst rutscht «+»
             unter die Adressleiste. */}
-        <div style={{ display: 'flex', flexDirection: 'column', height: 'calc(100dvh - var(--site-header-h))' }}>
+        <div className="erp-area" style={{ display: 'flex', flexDirection: 'column', height: 'calc(100dvh - var(--site-header-h, 64px))' }}>
           <div className="flex overflow-hidden" style={{ flex: 1, minHeight: 0 }}>
             <FeedPanel show={mobileView === 'list'} search={search} onSearch={setSearch}
               typeFilter={typeFilter} onTypeFilter={setTypeFilter} rows={filtered} count={count}
-              loading={feed.loading} more={more} onMore={loadMore}
+              loading={feed.loading} pending={!!search.trim() && (!current || feed.searching)}
+              onNumber={(nr) => void openByObjectId(nr)} more={more} onMore={loadMore}
               isSelected={(r) => !creating && !!sel && sel.type === r.type && sel.objectId === r.objectId}
-              onSelect={(r) => { if (r.objectId != null) open(r.type, r.objectId); }}
+              onSelect={(r) => {
+                if (r.objectId == null) return;
+                const shown = mobileView === 'detail' && !creating && sel?.type === r.type && sel.objectId === r.objectId;
+                if (rowClick(shown, openedAt.current, Date.now()) === 'close') handlers.onReset();
+                else open(r.type, r.objectId);
+              }}
               todos={todos} mine={mine} offered={offered} selected={creating ? null : sel?.objectId ?? null}
               onOpen={open} staff={staff} onScan={openScanner}
               onCapture={() => setCapture(true)} />
@@ -254,7 +282,7 @@ export default function ErpPage() {
           </div>
         </div>
         {capture && (
-          <CaptureSheet hint={hint} onClose={() => setCapture(false)} onCreate={(t) => startCreate(t)} />
+          <CaptureSheet hint={hint} onClose={() => setCapture(false)} onCreate={(t) => startCreate(t, seedHere(t))} />
         )}
       </CaptureContext.Provider>
      </TodoContext.Provider>

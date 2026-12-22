@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CameraOff, AlertTriangle, Flashlight, Search } from 'lucide-react';
+import { CameraOff, AlertTriangle, Flashlight, Search, X } from 'lucide-react';
 import {
   objectCodes, offersFor, scanKindLabel,
   type ScanCandidate, type ScanStep, type ScanRequest, type ScanVia,
@@ -138,11 +138,12 @@ export function ScanDialog({ steps, onComplete, onClose, reading = objectCodes }
   // erwartete Nummer. Die Vorschlagsmenge ist die Gültigkeitsmenge.
   const known = useMemo<ScanCandidate[]>(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return [];
+    // Ohne Kamera steht gleich da, was dieser Schritt annimmt – eine Verifikation nennt ihre Nummer nie von sich aus.
+    if (!q) return cameraLive ? [] : (step?.candidates ?? []).slice(0, SUGGEST_MAX);
     return offersFor(step)
       .filter((c) => formatObjectId(c.objectId).includes(q) || c.label.toLowerCase().includes(q))
       .slice(0, SUGGEST_MAX);
-  }, [query, step]);
+  }, [query, step, cameraLive]);
 
   // Teil 2: die gesuchte Menge (`step.suggest`) für den freien Lookup – nie bei einem
   // eingeschränkten oder verifizierenden Schritt.
@@ -211,6 +212,12 @@ export function ScanDialog({ steps, onComplete, onClose, reading = objectCodes }
           </div>
         )}
 
+        {/* Schliessen – am Handy füllt das Bild den Schirm, daneben klicken geht dort nicht. */}
+        <button type="button" onClick={onClose} aria-label="Schliessen"
+          style={{ ...roundBtn, left: 14, background: 'color-mix(in srgb, var(--bg-dark) 50%, transparent)', color: '#fff' }}>
+          <X size={17} />
+        </button>
+
         {/* Taschenlampe – nur, wo das Gerät sie hat. */}
         {torch !== null && (
           <button
@@ -218,7 +225,7 @@ export function ScanDialog({ steps, onComplete, onClose, reading = objectCodes }
             onClick={() => void setTorch(!torch)}
             aria-label={torch ? 'Licht aus' : 'Licht an'}
             aria-pressed={torch}
-            style={{ ...torchBtn, background: torch ? '#fff' : 'color-mix(in srgb, var(--bg-dark) 50%, transparent)', color: torch ? 'var(--fg-1)' : '#fff' }}
+            style={{ ...roundBtn, right: 14, background: torch ? '#fff' : 'color-mix(in srgb, var(--bg-dark) 50%, transparent)', color: torch ? 'var(--fg-1)' : '#fff' }}
           >
             <Flashlight size={17} />
           </button>
@@ -302,8 +309,8 @@ const cameraOff: React.CSSProperties = {
 const progressBar: React.CSSProperties = {
   position: 'absolute', top: 10, left: 14, right: 14, display: 'flex', gap: 5,
 };
-const torchBtn: React.CSSProperties = {
-  position: 'absolute', top: 14, right: 14, width: 38, height: 38, borderRadius: 999,
+const roundBtn: React.CSSProperties = {
+  position: 'absolute', top: 14, zIndex: 1, width: 38, height: 38, borderRadius: 999,
   border: '1px solid rgba(255,255,255,.22)', display: 'flex', alignItems: 'center',
   justifyContent: 'center', cursor: 'pointer', backdropFilter: 'blur(10px)',
 };

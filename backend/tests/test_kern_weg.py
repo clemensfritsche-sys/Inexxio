@@ -6,7 +6,8 @@ still zurückkommt: keine Datei des alten Kerns, kein Modell auf seine Tabellen,
 in den Registries (Aufgaben, Pflichtfelder, Anforderungen, Referenzen, Ort). Der Neubau trägt
 neue Namen bzw. meldet sich neu an; was er wieder unter einem alten Namen baut (E2: ``orders``,
 ``vouchers``, ``voucher_lines`` – neue Tabellen aus Migration 217; die Dateien ``services/orders``,
-``routers/orders``, ``schemas/process``), nimmt er hier heraus.
+``routers/orders``, ``schemas/process``; E8: ``articles`` – neue Tabelle aus Migration 233, die Dateien
+``services/articles``, ``routers/articles``, ``schemas/article``), nimmt er hier heraus.
 
 Gegenprobe (von Hand, Dezember 2026): ``services/kern.py`` mit einer Aufgabenquelle wieder
 angelegt und importiert → rot.
@@ -19,24 +20,24 @@ APP = pathlib.Path(__file__).resolve().parents[1] / "app"
 #: ►► **Der alte Kern** – was E1 entfernt hat (bestandsaufnahme-code §1.2/§1.3). ◄◄
 GONE_FILES = [f"services/{n}.py" for n in """
     process order_state order_view release consumption bom genealogy materialize places
-    instances articles article_process article_names flow journey record workstep capture
+    instances article_process article_names flow journey record workstep capture
     sampling loop kern payment_list voucher voucher_head voucher_money voucher_rules
     voucher_input voucher_offer voucher_billing voucher_actions voucher_view voucher_docs
 """.split()] + [f"domain/{n}.py" for n in """
-    modules statuses loop order_date chain content sampling
+    modules statuses order_date chain content sampling
 """.split()] + ["domain/capture_types"] + [f"routers/{n}.py" for n in """
-    articles instances places payments_list
-""".split()] + [f"schemas/{n}.py" for n in "article instance order place voucher".split()]
+    instances places payments_list
+""".split()] + [f"schemas/{n}.py" for n in "instance order place voucher".split()]
 
 #: Die Modelle des alten Kerns, die der Neubau nicht unter demselben Namen wieder baut.
 GONE_MODELS = """
-    Article ArticleProcessStep OrderLine OrderUnit ProcessStep ProcessEvent Instance
+    ArticleProcessStep OrderLine OrderUnit ProcessStep ProcessEvent Instance
     InstanceUnit Capture VoucherQuote VoucherEntry
 """.split()
 
 #: Die Tabellen des alten Kerns, die Migration 216 entfernte und kein Neubau wieder anlegt.
 GONE_TABLES = """
-    article_process_steps articles captures instance_units instances order_lines order_units
+    article_process_steps captures instance_units instances order_lines order_units
     process_steps voucher_entries voucher_quotes
 """.split()
 
@@ -71,15 +72,19 @@ def test_the_old_tables_are_gone(db):
 
 def test_nothing_of_the_old_core_is_registered():
     """Die Registries sind ohne Kern: keine Pflichtfelder des Belegs, der Erfassung oder des
-    Schritts; keine Referenz-, Papier- oder Ort-Quelle; ``tick`` ohne Wiederholung."""
+    Schritts; keine Referenz-, Papier- oder Ort-Quelle. Die Wiederholung ist seit E15 neu gebaut
+    (``domain/loop``, ``services/loops``): der Takt kennt nur sie, die alte Datei ``services/loop`` bleibt weg."""
     import app.main  # noqa: F401 – alles, was sich anmeldet, hat sich angemeldet
     from app.domain import documents as dd
     from app.services import fields, payroll_exit, reading, tick
 
     old = {"voucher.original", "voucher.export", "voucher.doc", "capture.photo", "step.document"}
     assert not old & (set(fields.HANDLERS) | set(dd.FIELDS))
-    assert not reading.REFERENCES and not payroll_exit.HOLDS
-    assert "loop" not in {t.name for t in tick.TASKS}
+    assert not reading.REFERENCES
+    # E9: der Ort der Stücke meldet sich wieder an – nur der neue (``services/pieces``), kein alter
+    assert all(fn.__module__ == "app.services.pieces" for fn in payroll_exit.HOLDS)
+    assert {t.name for t in tick.TASKS} == {"seal", "site", "loop", "mail", "voice", "ai", "files"}
+    assert not (APP / "services" / "loop.py").exists()
 
 
 def test_the_guard_sees_a_file_that_comes_back(tmp_path):

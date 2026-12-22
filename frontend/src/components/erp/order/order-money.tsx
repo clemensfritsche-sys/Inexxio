@@ -7,7 +7,8 @@ import { qk } from '@/lib/queries';
 import { useAutosaveValue } from '@/lib/use-autosave';
 import { OWNERSHIP, type Ownership } from '@/lib/vocab';
 import { WORDS, joined } from '@/lib/words';
-import { Card } from '@/components/erp/detail-frame';
+import { useTodoAt } from '@/lib/todo';
+import { Card, TodoChip } from '@/components/erp/detail-frame';
 import { Skeleton } from '@/components/erp/skeleton';
 import { Amount, LedgerRow } from '@/components/erp/ui/ledger';
 import { Field } from '@/components/form/field';
@@ -16,12 +17,12 @@ import { LineList } from './order-lines';
 import { OwnershipChoice } from './order-offer';
 import { MoneyNotes } from './order-correct';
 import { MoneyFormHost } from './order-form';
-import { PlaceChoice, PlaceNotes, assemblyMissing, assemblyWord, placeShown, termWord } from './order-place';
-import { MoneyStand } from './order-stand';
+import { PlaceChoice, PlaceNotes, assemblyAsked, assemblyMissing, assemblyWord, placeShown, termWord } from './order-place';
+import { MoneyStand, moneyText } from './order-stand';
 import { CurrencyChoice, RateLine } from './order-currency';
 import { NextStep } from './order-next';
 import { Timeline } from './order-timeline';
-import { OrderExpenses } from './order-expenses';
+import { EXPENSES_PART, OrderExpenses } from './order-expenses';
 import type { Order, OrderMoney as Money } from '@/types';
 
 /** **Das Sprungziel des Abschnitts «Geld»** (`data-todo`). */
@@ -47,8 +48,10 @@ export function useOrderMoney(order: number) {
  */
 export function OrderMoney({ order }: { order: Order }) {
   const money = useOrderMoney(order.object_id);
+  const todo = useTodoAt(ORDER_MONEY_PART, order.object_id);
   return (
-    <Card title={WORDS.voucher} jump anchor={ORDER_MONEY_PART}
+    <Card title={WORDS.voucher} jump anchor={ORDER_MONEY_PART} extra={<TodoChip items={todo} />}
+      fold={{ line: money ? moneyText(money) : 'wird geladen' }}
       info="Was der Kunde uns zahlt: Offerte, Rechnungen, Zahlungen. Was der Auftrag uns kostet, steht unter «Ausgaben».">
 
       {!money ? <Skeleton lines={4} /> : (
@@ -82,10 +85,19 @@ export function OrderSpend({ order }: { order: Order }) {
   const money = useOrderMoney(order.object_id);
   if (money && !money.expenses) return null;
   return (
-    <Card title="Ausgaben" jump info={SPEND_INFO}>
+    <Card title="Ausgaben" jump info={SPEND_INFO} fold={{ line: spendText(money), parts: [EXPENSES_PART] }}>
       {!money ? <Skeleton lines={2} /> : <OrderExpenses order={order} money={money} />}
     </Card>
   );
+}
+
+/** Der Stand der Ausgaben in einer Zeile: was wartet, sonst wie viele Lieferanten. */
+function spendText(money: Money | undefined): string {
+  if (!money?.expenses) return 'wird geladen';
+  const { vouchers = [], documents = [], elsewhere = [] } = money.expenses;
+  return joined([documents.length ? `${documents.length} zu buchen` : null,
+    vouchers.length ? `${vouchers.length} ${vouchers.length === 1 ? 'Lieferant' : 'Lieferanten'}` : null,
+    elsewhere.length ? `${elsewhere.length} aus anderen Aufträgen` : null]) || 'Keine';
 }
 
 const SPEND_INFO = 'Was dieser Auftrag uns kostet: Rechnungen der Lieferanten, Einfuhr, Einstand je Ware. '
@@ -132,7 +144,7 @@ function Conditions({ order, money }: { order: number; money: Money }) {
     `Zahlungsfrist ${money.due_days === 0 ? 'sofort' : `${money.due_days} Tage`}`,
     owned ? `Eigentum ${chosen ? OWNERSHIP[chosen] : 'nicht gewählt'}` : null,
     shown ? `Lieferbedingung ${termWord(money) ?? 'keine'}` : null,
-    money.needs_assembly ? `Montage ${assemblyWord(money)}` : null,
+    assemblyAsked(money) ? `Montage ${assemblyWord(money)}` : null,
   ]);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -148,7 +160,7 @@ function Conditions({ order, money }: { order: number; money: Money }) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {money.may_edit && <Terms order={order} money={money} />}
           {owned && money.may_own && <OwnershipChoice order={order} money={money} />}
-          {money.may_edit && (shown || money.needs_assembly) && <PlaceChoice order={order} money={money} />}
+          {money.may_edit && shown && <PlaceChoice order={order} money={money} />}
         </div>
       )}
       <PlaceNotes order={order} money={money} />

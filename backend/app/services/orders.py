@@ -10,18 +10,23 @@ Ein Auftrag läuft nach einer **freigegebenen Fassung einer Vorlage**; **Anlegen
   Gesellschaft der handelnden Person (``sites.company_of_person``: ihre Firma, sonst der Betreiber).
 * **Termine** (R52): «nicht vor» am Start, «fertig bis» am Schluss – sie gehören dem Auftrag.
 * **Gehört zu** (R46): ein anderer Auftrag; beim Anlegen kann kein Zyklus entstehen (der neue hat
-  noch keine Kinder), geändert wird es danach nicht.
+  noch keine Kinder); danach jederzeit änderbar (Inhaber 21.12.2026), unter einer Sperre und nie im Kreis
+  (``set_parent``). ``below`` sind alle Aufträge darunter.
+* **Frist** (R54, E14): ein Auftrag, der für ein Dokument mit «gültig bis» gestartet wurde, merkt es sich.
 """
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import date
 from typing import Any, Optional
 
 from sqlalchemy.orm import Session
 
-from ..domain.errors import Invalid, NotFound
-from ..models import Order, Template, UserProfile, Version
+from ..core import clock, locks
+from ..domain import words
+from ..domain.errors import Conflict, Invalid, NotFound
+from ..models import Document, Order, OrderPiece, Piece, Template, UserProfile, Version
 from . import lookup, objects, people, sites, templates, versions
 from . import money as beleg
 
@@ -34,10 +39,10 @@ def get(db: Session, object_id: int) -> Order:
     return found
 
 
-def listing(db: Session, q: str = "", limit: int = 200) -> list[Order]:
+def listing(db: Session, q: str = "", limit: int = 200, offset: int = 0) -> list[Order]:
     """Die Aufträge, der jüngste zuerst – mit ``q`` nur, was die Nummer oder den Titel trifft."""
     return (db.query(Order).filter(lookup.matches(q, Order.object_id, Order.title))
-            .order_by(Order.id.desc()).limit(limit).all())
+            .order_by(Order.id.desc()).offset(offset).limit(limit).all())
 
 
 def version_of(db: Session, order: Order) -> tuple[Version, Template]:
@@ -49,8 +54,15 @@ def version_of(db: Session, order: Order) -> tuple[Version, Template]:
 def _version(db: Session, template_object_id: int, n: Optional[int]) -> tuple[Template, Version]:
     found = templates.get(db, template_object_id)
     version = (versions.by_n(db, found.object_id, n) if n is not None
-               else versions.latest(db, found.object_id))
+               else templates.valid(db, found.object_id))
+    if version is not None and n is not None:
+        why = templates.usable_problem(db, found.object_id, n)
+        if why:
+            raise Conflict(why, code="gate_T9", field="version")
     if version is None:
+        if n is None and versions.latest(db, found.object_id) is not None:
+            raise Invalid(f"Die Vorlage «{templates.name_of(db, found)}» hat noch keine gültige Fassung – die "
+                          "erste wartet auf die zweite Person.", field="template")
         if n is not None:
             raise Invalid(f"«{objects.version_nr(found.object_id, n)}» gibt es nicht.",
                           field="version")
@@ -95,13 +107,59 @@ def _belongs_to(db: Session, object_id: Optional[int]) -> Optional[int]:
     return object_id
 
 
+def parents_problem(db: Session, order: Order, parent: int) -> Optional[str]:
+    """►► **Warum dieser Auftrag nicht dazugehören kann** – er selbst oder einer, der schon zu ihm gehört (R46: ohne
+    Kreis); ``None`` = es geht. ◄◄"""
+    if parent == order.object_id:
+        return "Ein Auftrag gehört nicht zu sich selbst."
+    if parent in below(db, order.object_id):
+        return f"{objects.obj_nr(parent)} gehört schon zu diesem Auftrag – im Kreis geht es nicht."
+    return None
+
+
+def set_parent(db: Session, order: Order, parent: Optional[int]) -> None:
+    """«Gehört zu» setzen, ändern oder entfernen – einer nach dem anderen (``locks.BELONGS``)."""
+    locks.xact(db, locks.BELONGS)
+    wanted = _belongs_to(db, parent)
+    why = parents_problem(db, order, wanted) if wanted is not None else None
+    if why:
+        raise Invalid(why, field="belongs_to")
+    order.belongs_to = wanted
+    db.flush()
+
+
+def children(db: Session, object_id: int) -> list[Order]:
+    """Die Aufträge, die direkt zu diesem gehören, der älteste zuerst."""
+    return db.query(Order).filter(Order.belongs_to == object_id).order_by(Order.id).all()
+
+
+def below(db: Session, object_id: int) -> set[int]:
+    """►► **Alle Aufträge darunter** (Nummern, jede Ebene) – Stunden und Kosten rollen darüber auf (R46). ◄◄"""
+    out: set[int] = set()
+    level = {object_id}
+    while level:
+        level = {i for (i,) in db.query(Order.object_id).filter(Order.belongs_to.in_(level))} - out - {object_id}
+        out |= level
+    return out
+
+
+def _deadline(db: Session, number: Optional[int]) -> Optional[int]:
+    if number is None:
+        return None
+    doc = db.query(Document).filter(Document.object_id == number, Document.deleted_at.is_(None)).one_or_none()
+    if doc is None or doc.valid_until is None:
+        raise Invalid(f"«{objects.obj_nr(number)}» ist kein Dokument mit «gültig bis».", field="deadline")
+    return doc.id
+
+
 def _business(party: UserProfile, wanted: Optional[bool]) -> bool:
-    """Für die Firma oder privat – ohne Wahl «Firma», wenn die Person einer zugeordnet ist."""
-    firm = people.is_business(party)
+    """Für die Firma oder privat – ohne Wahl «Firma», wenn die Person einer fremden Firma
+    zugeordnet ist (`people.buying_firm`)."""
+    firm = people.buying_firm(party) is not None
     if wanted is None:
         return firm
     if wanted and not firm:
-        raise Invalid(f"«{people.name(party)}» ist keiner Firma zugeordnet – sie bestellt privat.",
+        raise Invalid(f"«{people.name(party)}» bestellt privat – sie ist keiner fremden Firma zugeordnet.",
                       field="business")
     return bool(wanted)
 
@@ -123,19 +181,103 @@ def create(db: Session, actor: UserProfile, data: dict[str, Any]) -> Order:
                   party_object_id=party.object_id, company_object_id=company,
                   title=_text(data.get("title")), business=business,
                   not_before=data.get("not_before"), due=data.get("due"),
-                  belongs_to=belongs, created_by=actor.id)
+                  belongs_to=belongs, deadline_document_id=_deadline(db, data.get("deadline")),
+                  created_by=actor.id)
     db.add(order)
     db.flush()
+    _start(db, actor, order, version, data)
     return order
 
 
-#: Was sich an einem Auftrag ändern lässt – die Fassung nie (R24), Partei und Gesellschaft nicht;
+@dataclass(frozen=True)
+class System:
+    """Kein Mensch: der Takt legt an (E15) – im Log steht das System, an den Zeilen niemand."""
+
+    id: None = None
+    object_id: None = None
+
+
+def successor(db: Session, actor: UserProfile | System, root: Order, version: Version, *, on: date,
+              to: Optional[date]) -> Order:
+    """►► **Der nächste Auftrag einer Wiederholung** (E15, R74) – für dieselbe Person, von derselben Gesellschaft, nach
+    ``version``; mit «neuen Stücken» entstehen gleich viele desselben Artikels wie an der Wurzel. ``to`` nur bei einer
+    Mietperiode: sie hat keinen Start. Vorhandene Stücke greift erst, wer sie holt. ◄◄"""
+    order = Order(object_id=objects.next_object_id(db, "order"), version_id=version.id,
+                  party_object_id=root.party_object_id, company_object_id=root.company_object_id,
+                  title=_loop_title(root, on), business=root.business, due=on if to is None else None,
+                  loop_order_id=root.id, loop_on=on, loop_to=to, created_by=actor.id)
+    db.add(order)
+    db.flush()
+    if to is None:
+        _start(db, actor, order, version, _same_start(db, root, version))
+    return order
+
+
+def _loop_title(root: Order, on: date) -> Optional[str]:
+    """«Miete Funkfernsteuerung | 01.05.2027» – sonst hiessen in der Liste alle Aufträge einer Kette gleich."""
+    if not (root.title or "").strip():
+        return None
+    tail = words.SEP + clock.day(on)
+    return root.title.strip()[:200 - len(tail)] + tail
+
+
+def _same_start(db: Session, root: Order, version: Version) -> dict[str, Any]:
+    """Womit die Wurzel begann – Artikel und Anzahl, wenn sie mit neuen Stücken begann."""
+    from ..domain import piece as dp
+    from ..domain import template as tpl
+    if tpl.start_pieces(dict(version.content or {})) != "new":
+        return {}
+    made = (db.query(Piece).join(OrderPiece, OrderPiece.piece_id == Piece.id)
+            .filter(OrderPiece.order_id == root.id, Piece.origin == dp.MADE).distinct().all())
+    return {"article": made[0].article_object_id, "count": len(made)} if made else {}
+
+
+#: So viele neue Stücke entstehen höchstens mit einem Auftrag (wie ein Eingang, ``pieces``).
+NEW_MAX = 500
+
+
+def _start(db: Session, actor: UserProfile | System, order: Order, version: Version, data: dict[str, Any]) -> None:
+    """►► **Der Start der Vorlage** (E10a, R25): «Neue Stücke» – sie entstehen mit dem Auftrag am Artikel
+    (Herkunft «Im Auftrag entstanden», ``pieces.receive(made=True)``) und stecken gleich darin; sonst nimmt der
+    Auftrag weder Artikel noch Anzahl. ◄◄"""
+    from ..domain import piece as dp
+    from ..domain import template as tpl
+    from . import articles, pieces, removals
+    article, count = data.get("article"), data.get("count")
+    begin = tpl.start_pieces(dict(version.content or {}))
+    if begin == "from":
+        removals.start(db, actor, order, data.get("device"), data.get("removals"))
+    elif data.get("device") is not None or data.get("removals"):
+        raise Invalid("Diese Vorlage beginnt nicht mit «Aus einem Stück» – ein Gerät gibt es hier nicht.",
+                      field="device" if data.get("device") is not None else "removals")
+    if data.get("piece") is not None:
+        if begin != "existing":
+            raise Invalid("Diese Vorlage beginnt nicht mit vorhandenen Stücken – ein Stück greift sie nicht.",
+                          field="piece")
+        pieces.grip(db, actor, order, pieces.get(db, data["piece"]))
+    if begin != "new":
+        if article is not None or count is not None:
+            raise Invalid("Diese Vorlage beginnt nicht mit neuen Stücken – Artikel und Anzahl gibt es hier nicht.",
+                          field="article" if article is not None else "count")
+        return
+    if article is None:
+        raise Invalid("Welcher Artikel? Die Vorlage beginnt mit neuen Stücken.", field="article")
+    if count is None or not 1 <= int(count) <= NEW_MAX:
+        raise Invalid(f"Wie viele Stücke? 1 bis {NEW_MAX}.", field="count")
+    found = articles.get(db, article)
+    made = pieces.receive(db, actor, found, pieces.Incoming(origin=dp.MADE, count=int(count),
+                                                            company=order.company_object_id), made=True)
+    for p in made:
+        pieces.grip(db, actor, order, p)
+
+
+#: Was sich an einem Auftrag ändern lässt – die Fassung nie (R24), Partei und Gesellschaft nicht; «gehört zu» jederzeit;
 #: «für die Firma · privat» nur bis zum ersten Papier (``money.buyer_problem``).
-EDITABLE = ("title", "not_before", "due", "business")
+EDITABLE = ("title", "not_before", "due", "business", "belongs_to")
 
 
 def update(db: Session, order: Order, fields: dict[str, Any]) -> Order:
-    """Titel, Termine und «für die Firma · privat» ändern – nichts sonst (``EDITABLE``)."""
+    """Titel, Termine, «gehört zu» und «für die Firma · privat» ändern – nichts sonst (``EDITABLE``)."""
     unknown = set(fields) - set(EDITABLE)
     if unknown:
         raise Invalid(f"Das lässt sich an einem Auftrag nicht ändern: {', '.join(sorted(unknown))}.",
@@ -148,5 +290,7 @@ def update(db: Session, order: Order, fields: dict[str, Any]) -> Order:
     order.not_before, order.due = not_before, due
     if fields.get("business") is not None:
         beleg.set_buyer(db, order, bool(fields["business"]))
+    if "belongs_to" in fields:
+        set_parent(db, order, fields["belongs_to"])
     db.flush()
     return order

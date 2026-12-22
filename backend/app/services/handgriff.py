@@ -123,9 +123,14 @@ def _routes(reading: bool) -> tuple[Operation, ...]:
             continue
         # Das Gespräch selbst, die Anmeldung von Claude, der Zugang einer Person (Passkeys,
         # Verbindungen) und Onshape (liefert die rohe STEP-Datei – die KI liest nur die
-        # Zusammenfassung eines Dokuments) sind keine Handlungen der KI.
+        # Zusammenfassung eines Dokuments; «Nummer nach Onshape» an einer Fassung geht nach
+        # aussen und lässt sich nicht proben) sind keine Handlungen der KI.
         if route.endpoint.__module__.endswith(("routers.assistant", "routers.mcp", "routers.access",
-                                               "routers.passkey", "routers.onshape")):
+                                               "routers.passkey", "routers.onshape")) \
+                or c.path.endswith("/onshape"):
+            continue
+        # Was eine Maschine ist, ob ihre Unterlagen stimmen und die Erklärung selbst: das sagt ein Mensch.
+        if not reading and "/conformity" in c.path:
             continue
         calls = _calls(route.dependant)
         # Lesen darf die KI, was jedes Personal darf – nur Admin ist für sie nicht lesbar. Eine

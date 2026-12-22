@@ -33,11 +33,14 @@ Soll: `docs/konzept/neubau/mwst-ort-und-codes.md`, Inhaber H3. Je Position die A
 Gegenstand mit **Ort der Arbeit** · Dienstleistung = «nur Planung, Beratung, Schulung»); im Inland (Lieferadresse
 **und** Sitz) ist eine Arbeit ohne Ort richtig, mit Bezug zum Ausland hält sie, bis «Wo und woran?» beantwortet ist
 (R1 Korrekturen, Inhaber 20.12.2026); Spesen, Reise und Transport bekommen die Art der
-Hauptleistung. Inland = CH, LI und Büsingen (DE 78266). Die Montage («nur aufstellen, anschliessen,
-Probelauf» · «eingebaut, angepasst oder Abnahme vor Ort») ist eine **Pflichtwahl ohne Vorgabe**, sobald der
-Auftrag Ware und Arbeit beim Kunden im Ausland hat; sie gilt für alle Waren und Arbeiten des Auftrags. Eine
+Hauptleistung. Inland = CH, LI und Büsingen (DE 78266). Die Montage ist **eine Frage ohne Vorgabe**, sobald Ware ins
+Ausland geht; die Antwort gilt für alle Waren und Arbeiten des Auftrags (22.12.2026, UStAE 3.12 Abs. 4):
+«bei uns fertig gebaut und gelaufen, dort nur aufgestellt» (`attach`) → `export` · «erst beim Kunden zusammengebaut,
+nicht fest verbunden» (`build`) → `abroad`, in DE/AT ein **Halt** (Montagelieferung: der Kunde schuldet die Steuer
+nicht) · «fest mit Boden, Gebäude oder Gerät des Kunden verbunden» (`install`) → `abroad`. Mit Arbeit beim Kunden ist
+sie Pflicht; ohne solche Arbeit gibt es dazu «nur geliefert» (`deliver`), und ohne Antwort gilt genau das. Eine
 Registrierung in DE/AT ist nicht geplant: was sie verlangte, hält an (Aufgabe `money-register`, nur Admin).
-Codes: Inland `normal/reduced/lodging` (wählbar) · `export` (0 %, «Steuerfreie Ausfuhr (Art. 23 Abs. 2
+Codes: Inland `normal/reduced/lodging` (wählbar; an einer Ware dazu `rent` «Vermietung», Normalsatz, E15) · `export` (0 %, «Steuerfreie Ausfuhr (Art. 23 Abs. 2
 MWSTG)», Ausfuhrnachweis Pflicht – ohne ihn 8.1 % im Hundert, keine Umbuchung) · `abroad` (0 %, «Ort der
 Lieferung im Ausland (Art. 7 Abs. 1 Bst. a MWSTG) – in der Schweiz nicht steuerbar.», Ziffer 221; an ein
 Unternehmen in DE/AT dazu «Steuerschuldnerschaft des Leistungsempfängers» und seine UID) · `reverse` ·
@@ -45,9 +48,9 @@ Unternehmen in DE/AT dazu «Steuerschuldnerschaft des Leistungsempfängers» und
 
 | Fall | Positionen | Lieferadresse | Käufer | Bedingung | Codes | Halt | Vermerk | Recht |
 |---|---|---|---|---|---|---|---|---|
-| `ort_ware_inland` | Ware | CH | Firma ohne UID | – | normal/reduced/lodging | – | – | MWSTG Art. 7 Abs. 1 |
-| `ort_ware_liechtenstein` | Ware | LI | Firma ohne UID | – | normal/reduced/lodging | – | – | MWSTG Art. 3 Bst. a (Inland mit LI) |
-| `ort_ware_buesingen` | Ware | DE 78266 | privat | – | normal/reduced/lodging | – | – | MWSTG Art. 3 Bst. a (Büsingen) |
+| `ort_ware_inland` | Ware | CH | Firma ohne UID | – | normal/reduced/lodging/rent | – | – | MWSTG Art. 7 Abs. 1 |
+| `ort_ware_liechtenstein` | Ware | LI | Firma ohne UID | – | normal/reduced/lodging/rent | – | – | MWSTG Art. 3 Bst. a (Inland mit LI) |
+| `ort_ware_buesingen` | Ware | DE 78266 | privat | – | normal/reduced/lodging/rent | – | – | MWSTG Art. 3 Bst. a (Büsingen) |
 | `ort_ware_export_dap` | Ware | DE 78462 | Firma DE123456789 | DAP | export | – | – | MWSTG Art. 23 Abs. 2 Ziff. 1; Ausfuhrnachweis Pflicht |
 | `ort_ware_export_privat` | Ware | DE | privat | – | export | – | – | MWSTG Art. 23 Abs. 2 Ziff. 1 |
 | `ort_ware_ddp_de` | Ware | DE | Firma DE123456789 | DDP | export | **Halt** `incoterm` + Aufgabe `money-register` | – | Inhaber H3; INEXXIO wäre Einführerin (EUSt) |
@@ -55,11 +58,18 @@ Unternehmen in DE/AT dazu «Steuerschuldnerschaft des Leistungsempfängers» und
 | `ort_ware_ddp_fr` | Ware | FR | Firma ohne UID | DDP | export | – | – | Inhaber H3 nennt DE/AT |
 | `ort_arbeit_bei_inexxio_ch` | Arbeit (bei INEXXIO) | CH | Firma ohne UID | – | normal/reduced/lodging | – | – | MWSTG Art. 7 Abs. 1 |
 | `ort_arbeit_bei_inexxio_ausgefuehrt` | Arbeit (bei INEXXIO) | DE | Firma DE123456789 | – | export | – | – | MWSTG Art. 23 Abs. 2 Ziff. 1; 48-h-Regel (MWST-Info 04 Ziff. 8.2.2.3) |
-| `ort_montage_ch` | Ware + Arbeit (beim Kunden) | CH | Firma ohne UID | – | normal/reduced/lodging · normal/reduced/lodging | – | – | MWSTG Art. 7 Abs. 1 |
+| `ort_montage_ch` | Ware + Arbeit (beim Kunden) | CH | Firma ohne UID | – | normal/reduced/lodging/rent · normal/reduced/lodging | – | – | MWSTG Art. 7 Abs. 1 |
 | `ort_montage_de_ohne_wahl` | Ware + Arbeit (beim Kunden) | DE | Firma DE123456789 | – | export · export | **Halt** `assembly` | – | MWST-Info 06 Ziff. 2.3, 3.1, 3.3 |
 | `ort_montage_de_aufstellen` | Ware + Arbeit (beim Kunden) | DE | Firma DE123456789 | aufstellen | export · export | – | – | MWST-Info 06 Ziff. 3.1 |
 | `ort_montage_de_einbau_firma` | Ware + Arbeit (beim Kunden) | DE | Firma DE123456789 | Einbau | abroad · abroad | – | «Steuerschuldnerschaft des Leistungsempfängers» | MWSTG Art. 7 Abs. 1 Bst. a; § 13b UStG |
 | `ort_montage_de_einbau_privat` | Ware + Arbeit (beim Kunden) | DE | privat | Einbau | abroad · abroad | **Halt** `business` + Aufgabe `money-register` | – | Inhaber H3 |
+| `ort_montage_de_bau_firma` | Ware + Arbeit (beim Kunden) | DE | Firma DE123456789 | Zusammenbau dort | abroad · abroad | **Halt** `assembly` + Aufgabe `money-register` | «Steuerschuldnerschaft des Leistungsempfängers» | UStAE 3.12 Abs. 4 Satz 5, 6 |
+| `ort_montage_at_bau_firma` | Ware + Arbeit (beim Kunden) | AT | Firma ATU12345678 | Zusammenbau dort | abroad · abroad | **Halt** `assembly` + Aufgabe `money-register` | «Steuerschuldnerschaft des Leistungsempfängers» | § 3 Abs. 7, § 19 Abs. 1 UStG AT |
+| `ort_montage_fr_bau_firma` | Ware + Arbeit (beim Kunden) | FR | Firma ohne UID | Zusammenbau dort | abroad · abroad | – | – | MWSTG Art. 7 Abs. 1 Bst. a |
+| `ort_montage_de_nur_geliefert_mit_arbeit` | Ware + Arbeit (beim Kunden) | DE | Firma DE123456789 | nur geliefert | export · export | **Halt** `assembly` | – | widerspricht sich |
+| `ort_ware_de_nur_geliefert` | Ware | DE | Firma DE123456789 | nur geliefert | export | – | – | MWSTG Art. 23 Abs. 2 Ziff. 1 |
+| `ort_ware_de_montage_im_preis_einbau` | Ware (Montage im Preis) | DE | Firma DE123456789 | Einbau | abroad | – | «Steuerschuldnerschaft des Leistungsempfängers» | UStAE 3.12 Abs. 4 Satz 6; § 13b UStG |
+| `ort_ware_de_montage_im_preis_bau` | Ware (Montage im Preis) | DE | Firma DE123456789 | Zusammenbau dort | abroad | **Halt** `assembly` + Aufgabe `money-register` | «Steuerschuldnerschaft des Leistungsempfängers» | UStAE 3.12 Abs. 4 Satz 5, 6 |
 | `ort_pruefung_vor_ort_de_firma` | Arbeit (beim Kunden) | DE | Firma DE123456789 | – | abroad | – | «Steuerschuldnerschaft des Leistungsempfängers» | MWSTG Art. 7 Abs. 1 Bst. a; § 13b UStG |
 | `ort_arbeit_vor_ort_at_privat` | Arbeit (beim Kunden) | AT | privat | – | abroad | **Halt** `business` + Aufgabe `money-register` | – | Inhaber H3 |
 | `ort_arbeit_vor_ort_at_ohne_uid` | Arbeit (beim Kunden) | AT | Firma ohne UID | – | abroad | **Halt** `uid` | «Steuerschuldnerschaft des Leistungsempfängers» | § 11 Abs. 1a UStG AT |
@@ -144,6 +154,9 @@ dem Tag nach «Zahlbar bis».
 Verkauft wird in CHF oder EUR (die Währung aus dem Land der Rechnungsanschrift, änderbar bis zum ersten Papier).
 Jedes Geldereignis in EUR trägt seinen Kurs (Monatsmittel der ESTV, bei einer Zahlung der Betrag der Bank), jede
 Zeile ihre Franken (`net_chf` · `tax_chf`, kaufmännisch gerundet). Eine Gutschrift nimmt den Kurs ihrer Rechnung.
+**Wo mit dem Geld die Steuer entsteht** (Vorauszahlung vor der Rechnung mit Steuer, MWSTG 40 Abs. 1 Bst. c), gilt der
+Kurs der ESTV, nie der der Bank (MWSTV 45 Abs. 1, 3, 5); ihre Gutschrift nimmt den Kurs der Quittung (MWST-Info 07
+Ziff. 1.3.2.2). Der Betrag der Bank bleibt im Ereignis (`chf`), die Differenz ist eine Kursdifferenz.
 Fehlt der Kurs des Monats, hält das Papier mit Satz, und der Admin hat die Aufgabe `money-rate:<Währung>:<Monat>`.
 Gefahren rein über `neu.py` (Art `kurs`); die Wege am Auftrag (Aufgabe Ausfuhrnachweis, Halt, Bankdatei, Karte)
 prüft `tests/test_kurs.py`.
@@ -156,7 +169,9 @@ prüft `tests/test_kurs.py`.
 | `kurs_gutschrift_rechnung` | Rechnung März (0.94000), Gutschrift April (0.93000) über 500.00 netto (8.1) | 500.00 / 40.50 EUR; CHF **470.00 / 38.07** (Kurs der Rechnung) |
 | `kurs_zahlung_bank` | Rechnung 899.85 EUR; Zahlung 899.85 EUR, gutgeschrieben CHF 838.12 | offen 0.00 / beglichen; Kurs 0.931400 «Bank»; Σ CHF der Zeilen 838.12; keine Kursdifferenz |
 | `kurs_fehlt` | Rechnung EUR am 3.5.2027, kein Kurs Mai | **Halt** «Kurs EUR Mai 2027 fehlt – der Admin trägt ihn ein (ESTV-Monatsmittel).», Aufgabe `money-rate:EUR:2027-05` |
-| `kurs_anzahlung_schluss` | CH-Kunde in EUR, 10'000.00 netto (8.1); Anzahlung 30 % im Januar (0.95000), Schluss im März (0.94000) | Anzahlung 3'000.00 / 243.00 EUR = CHF 2'850.00 / 230.85; Schluss 7'000.00 / 567.00 EUR = CHF 6'580.00 / 532.98; Σ CHF-Steuer **763.83** (≠ 810.00 × 0.94 = 761.40 – **Treuhänder abnicken**, TH7) |
+| `kurs_anzahlung_schluss` | CH-Kunde in EUR, 10'000.00 netto (8.1); Anzahlung 30 % im Januar (0.95000), Schluss im März (0.94000) | Anzahlung 3'000.00 / 243.00 EUR = CHF 2'850.00 / 230.85; Schluss 7'000.00 / 567.00 EUR = CHF 6'580.00 / 532.98; Σ CHF-Steuer **763.83** (≠ 810.00 × 0.94 = 761.40 – bestätigt, TH7: jede Rechnung zum Kurs ihres Tages, MWSTV 45) |
+| `kurs_vorauszahlung_steuer` | CH-Kunde, 1'000.00 netto (8.1) in EUR; 1'081.00 EUR vor der Rechnung im März (0.94000), Bank CHF 1'006.41; zurück im April (0.93000) 317.00, dann 764.00 | Quittung Kurs 0.94000 «ESTV-Monatsmittel», CHF **940.00 / 76.14** (nicht der Bankkurs 0.931000: 931.00 / 75.41); Bankbetrag 1'006.41 im Ereignis; Gutschriften zur Quittung mit **ihrem** Kurs: 275.66 / 22.33, der Rest 664.34 / 53.81 – zusammen genau 940.00 / 76.14 |
+| `kurs_vorauszahlung_ausfuhr` | dasselbe als Ausfuhr (0 %), 1'000.00 EUR, Bank CHF 931.00 | keine Steuer, also der Betrag der Bank: Kurs 0.931000 «Bank», CHF 931.00 / 0.00 |
 | `kurs_karte_online` | Rechnung 500.00 EUR, Karte online, Kurs März 0.94000 | Kurs 0.94000 «ESTV-Monatsmittel», CHF 470.00 |
 | `kurs_karte_ohne_kurs` | wie oben, ohne Kurs März | kein «Mit Karte bezahlen»: der Satz «Kurs EUR März 2027 fehlt …» |
 
@@ -207,10 +222,18 @@ Einfuhrsteuer, immer CHF (`money.import_rows`). Die Bezugsteuer wird nie gespeic
 `acquisition`), sondern abgeleitet (`money.acquisition_tax`). Der Einstand je Ware ist Netto CHF + Anteil der
 Bezugskosten nach Wert, der Rest an die grösste, bei Gleichstand an die erste (`money.landed`).
 
+**Eine falsch gebuchte Einfuhr wird gegengebucht** (22.12.2026, MWST-Info 09: die Vorsteuer folgt der gültigen
+Verfügung): mit Grund, genau einmal, heute gebucht; danach ist dasselbe Papier und dieselbe Nummer wieder frei. Eine
+Einfuhr mit Minus gibt es nicht. Ist sie schon bezahlt oder ausgebucht, zuerst die Zahlung gegenbuchen (der Satz nennt
+sie), sonst stünde Bezahltes ohne Rechnung da. Eine Berichtigung des BAZG mit neuer Verfügung: die alte gegenbuchen,
+die neue buchen. Gefahren am Dienst in `tests/test_ausgaben.py`.
+
 | Fall | Eingabe | Erwartet |
 |---|---|---|
 | `einfuhr_hubwerk` | Verfügung 82.42; Spediteur Fracht 120.00 Bezugskosten zu 8.1 %, gedruckt 9.72 | Einfuhr `import` 0.00 / 82.42; Spediteur offen **212.14**; Vorsteuer 92.14 |
 | `einfuhr_ohne_steuer` | Verfügung mit 0 | abgewiesen am Feld `tax` |
+| `einfuhr_mit_minus` | Verfügung mit −82.42 | abgewiesen am Feld `tax` – gegengebucht wird, nie mit Minus |
+| `einfuhr_gegengebucht` | 82.42 gebucht, gegengebucht, mit 28.42 neu gebucht; Spediteur wie oben | offen **158.14**; Vorsteuer 38.14 |
 | `einstand_hubwerk` | Hubwerk 1'000.00 EUR (0.94), Fracht 120.00, Zoll 0 | Einstand **1'060.00** – die Einfuhrsteuer nicht darin |
 | `einstand_verteilt` | Ware 600.00 und 400.00, Fracht 50.00 | **630.00** · **420.00** |
 | `einstand_drittel` | 3 × 100.00, Fracht 10.00 | **103.34** · 103.33 · 103.33, Σ 310.00 |
@@ -218,6 +241,7 @@ Bezugskosten nach Wert, der Rest an die grösste, bei Gleichstand an die erste (
 | `bezugsteuer_onshape` | Onshape (US) 2'500.00 USD `acquisition`, Kurs 0.88 | 2'500.00 / 0.00 USD, CHF 2'200.00 / 0.00; Bezugsteuer abgeleitet **178.20**; offen 2'500.00 |
 | `bezugsteuer_gedruckt` | `acquisition` mit gedruckter Steuer 8.10 | abgewiesen am Feld `taxes.0.tax` |
 | `bezugskosten_an_gesellschaft` | Bezugskosten ohne Auftrag | abgewiesen am Feld `lines.0.kind` |
+| `fracht_ueber_die_grenze` | Fracht DE–CH 300.00 (Bezugskosten) eines Lieferanten aus DE, ohne MWST | 300.00 / 0.00, keine Bezugsteuer: die Einfuhrfracht ist befreit (MWSTG Art. 23 Abs. 2 Ziff. 5, 45a); bei Bezugskosten steht «Ohne MWST» zuerst, bei Kosten die Bezugsteuer |
 | `ware_ausland_bezugsteuer` | Ware aus DE mit `acquisition` | abgewiesen am Feld `lines.0.tax_code` |
 
 Gegenprobe (gemacht): in `money.landed` den Rest nicht an die grösste Ware → `einstand_drittel` rot (103.33 · 103.33 ·

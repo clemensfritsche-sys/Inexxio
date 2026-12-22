@@ -9,7 +9,8 @@
  */
 import { createContext, useContext } from 'react';
 import type { Todo, TodoItem } from '@/types';
-import { SEP } from '@/lib/words';
+import { jumpToPart } from '@/lib/jump';
+import { joined } from '@/lib/words';
 
 /** Etwas, das die Aufgaben ändern kann, ist geschehen – der Feed lädt sie neu. */
 export const TODO_CHANGED = 'erp:todo-changed';
@@ -33,17 +34,17 @@ export function sectionItems(todo: Todo | null | undefined, ...sections: string[
   return (todo?.items ?? []).filter((i) => sections.includes(i.part));
 }
 
-/** Der Hover: «Zu tun» – oder, wenn niemand im Personal es kann (Recht und Kompetenz), das. Der
- *  Admin sieht dazu, wer sie genommen hat (`holder_name` kommt nur zu ihm). */
+/** Der Hover: «Zu tun» mit dem Grund für den Platz («Fertig bis morgen») – oder, wenn niemand im Personal es kann (Recht und Kompetenz), das. Der
+ *  Admin sieht dazu, wer sie genommen hat (`holder_names` kommt nur zu ihm). */
 export function todoTip(items: TodoItem[]): string {
   if (items.length && items.every((i) => i.orphan && !i.mine)) return 'Niemand im Personal kann das';
-  const who = [...new Set(items.map((i) => i.holder_name).filter(Boolean))];
-  return who.length ? `Zu tun${SEP}genommen von ${who.join(', ')}` : 'Zu tun';
+  const who = [...new Set(items.flatMap((i) => i.holder_names))];
+  // Die erste ist die dringendste (`domain/task_order` am Server) – ihr Satz sagt, warum sie dort steht.
+  return joined(['Zu tun', who.length ? `genommen von ${who.join(', ')}` : items[0]?.why]);
 }
 
 /** Zur Stelle springen – zuerst meine Aufgabe; steht eine nicht auf der Seite, die nächste. */
 export function jumpToTodo(items: TodoItem[]): void {
   const sorted = [...items].sort((a, b) => Number(!!b.mine) - Number(!!a.mine));
-  const el = sorted.map((i) => document.querySelector(`[data-todo="${i.part}"]`)).find(Boolean);
-  el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  jumpToPart(...sorted.map((i) => i.part));
 }

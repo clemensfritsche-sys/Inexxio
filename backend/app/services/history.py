@@ -31,7 +31,7 @@ from typing import Any, Optional
 from sqlalchemy import text, tuple_
 from sqlalchemy.orm import Session
 
-from ..domain import policy
+from ..domain import door_links, policy
 from ..domain.log import EVENTS_HIDDEN, TABLE_WORDS
 from ..models import Document, DocumentRef, UserProfile
 from ..schemas.history import (ChangeBlock, DocumentEntry, FieldChange, HistoryEntry,
@@ -44,18 +44,24 @@ from ..domain.errors import Invalid, NotFound
 #:   Zeilen im Log wären dieselbe Sache ein zweites Mal.
 #: * ``objects`` – die Vergabe einer Nummer: Rauschen (die Zeile des Datensatzes sagt es).
 #: * ``webauthn_challenges`` – je Anmeldung eine Wegwerf-Frage: Rauschen.
+#: * ``task_focus``, ``task_takes`` – wer gerade welche Aufgabe hat: Rauschen; die Stunden zeigt der Auftrag.
+#: * ``bank_lines`` – je Kontoauszug viele; der Auszug steht da, die Zeilen zeigt der Abschnitt «Bank».
+#: * ``ledger_posts`` – je festgeschriebenem Monat viele; der Monat steht da, die Buchungen zeigt «Bilanz und Gewinn».
 #: ``documents``/``document_refs`` stehen im Log an der Nummer des **Dokuments** (nicht am
 #: Datensatz, an dem es hängt) – dort sind sie seine eigenen Änderungen, keine Doppelung.
 #: Ereignisse (``action = 'event'``) zeigt er – ausser denen der KI (``domain/log.EVENTS_HIDDEN``).
-HIDDEN = frozenset({"messages", "message_parties", "mail_links", "objects", "webauthn_challenges", "task_focus"})
+HIDDEN = frozenset({"messages", "message_parties", "mail_links", "objects", "webauthn_challenges", "task_focus",
+                    "task_takes", "bank_lines", "ledger_posts"})
 _EVENTS = sorted(EVENTS_HIDDEN)
 #: Zeiterfassung, Anstellung und Personalangaben einer Person sieht nur sie selbst und der Admin.
 PRIVATE = frozenset({"time_entries", "time_contracts", "staff_facts", "wage_slips", "pay_lines"})
-#: Die Sätze einer Gesellschaft (Lohn) und ihr AHV-Akonto (mit Betrag) sieht nur der Admin.
-ADMIN_ONLY = frozenset({"pay_rates", "pay_akontos"})
-#: Die Ereignisse des Lohns (``pay.*``: Freigabe, Datei, bezahlt, Akonto, Spesen …) ebenso – EINE
+#: Die Sätze einer Gesellschaft (Lohn), ihr AHV-Akonto, die MWST-Abrechnung und die Bank sieht nur der Admin.
+ADMIN_ONLY = frozenset({"pay_rates", "pay_akontos", "vat_entries", "vat_releases", "bank_accounts",
+                        "bank_statements", "bank_lines", "bank_explanations", "takeovers",
+                        "ledger_moves", "ledger_closings", "ledger_posts", "year_entries"})
+#: Die Ereignisse des Lohns (``pay.*``: Freigabe, Datei, bezahlt, Akonto, Spesen …) und der MWST (``vat.*``) ebenso – EINE
 #: Regel über das Präfix, kein Verzeichnis, das ein neues Ereignis vergessen könnte.
-ADMIN_EVENT_PREFIX = "pay."
+ADMIN_EVENT_PREFIX = ("pay.", "vat.", "books.")
 
 #: Die Art eines Eintrags und ihr Rang bei gleicher Zeit (höher = weiter unten, neuer).
 RANK = {"change": 0, "document": 1, "message": 2}
@@ -99,7 +105,8 @@ def _bound(before: Optional[Key], kind: str) -> Optional[tuple[datetime, int]]:
 def _text(v: Any) -> Optional[str]:
     if v is None:
         return None
-    s = v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)
+    # Ohne Links, die für jemanden handeln – vor dem Kürzen, sonst bliebe ein halber stehen.
+    s = door_links.strip(v if isinstance(v, str) else json.dumps(v, ensure_ascii=False))
     return s if len(s) <= _CUT else s[:_CUT] + "…"
 
 
@@ -265,7 +272,7 @@ def page(db: Session, oid: int, viewer: UserProfile, *, before: Optional[str] = 
     like: tuple[str, ...] = ()
     if not policy.is_admin(viewer):
         hidden |= ADMIN_ONLY
-        like = (ADMIN_EVENT_PREFIX.replace("_", r"\_") + "%",)
+        like = tuple(f"{p}%" for p in ADMIN_EVENT_PREFIX)
     n = limit + 1
     merged = ((_changes(db, oid, sorted(hidden), cursor, n, like=like) if changes else [])
               + _documents(db, oid, viewer, cursor, n)

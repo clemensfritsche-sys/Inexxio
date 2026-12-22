@@ -3,10 +3,11 @@
 import { createContext, useContext } from 'react';
 import { formatObjectId } from '@/lib/utils';
 
-/** Stellt eine Funktion bereit, um per Objektnummer den zugehörigen Datensatz zu öffnen. */
-export const ErpNavContext = createContext<((objectId: number) => void) | null>(null);
+/** Den Datensatz zu einer Objektnummer öffnen – mit `part` (`data-todo`) gleich an dieser Stelle. */
+type Nav = (objectId: number, part?: string) => void;
+export const ErpNavContext = createContext<Nav | null>(null);
 
-export function useErpNav(): ((objectId: number) => void) | null {
+export function useErpNav(): Nav | null {
   return useContext(ErpNavContext);
 }
 
@@ -15,7 +16,7 @@ export function useErpNav(): ((objectId: number) => void) | null {
  * (ERP-Feed) und ist die Nummer vorhanden, wird sie zum klickbaren Link, der den
  * referenzierten Datensatz öffnet.
  */
-export function ObjId({ value, mono = true, label, still = false, style }: {
+export function ObjId({ value, mono = true, label, still = false, part, style }: {
   value: number | null | undefined;
   mono?: boolean;
   /** **Wie die Nummer heisst**, wenn sie genauer ist als der Datensatz (Einzelinstanz
@@ -24,6 +25,8 @@ export function ObjId({ value, mono = true, label, still = false, style }: {
   /** Die Zeile darum ist schon der Weg zum Datensatz – die Nummer ist nur Kennung (kein Knopf
    *  im Knopf), sieht aber gleich aus und leuchtet mit der Zeile (`.erp-objid`). */
   still?: boolean;
+  /** Gleich an diese Stelle des Datensatzes springen (`data-todo`). */
+  part?: string;
   style?: React.CSSProperties;
 }) {
   const nav = useErpNav();
@@ -43,7 +46,7 @@ export function ObjId({ value, mono = true, label, still = false, style }: {
     <button
       type="button"
       className="erp-objid"
-      onClick={(e) => { e.stopPropagation(); nav(value); }}
+      onClick={(e) => { e.stopPropagation(); nav(value, part); }}
       data-tip="Datensatz öffnen"
       style={baseStyle}
     >

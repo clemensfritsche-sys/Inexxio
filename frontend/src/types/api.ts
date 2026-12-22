@@ -528,7 +528,8 @@ export interface paths {
         };
         /**
          * Resolve Object
-         * @description Typ einer Objektnummer in O(1) auflösen (zentrale Registry, Fallback Scan).
+         * @description Typ einer Objektnummer in O(1) auflösen (zentrale Registry, Fallback Scan) – ein Stück in einem laufenden
+         *     Auftrag nennt dazu den Auftrag, den die Suche öffnet.
          */
         get: operations["resolve_object_api_v1_erp_objects__object_id__get"];
         put?: never;
@@ -761,6 +762,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/records/{object_id}/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Contact Email
+         * @description Die E-Mail einer Person berichtigen, die sich noch nie angemeldet hat – nur der Admin.
+         */
+        post: operations["change_contact_email_api_v1_erp_records__object_id__email_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/attachments": {
         parameters: {
             query?: never;
@@ -793,28 +814,6 @@ export interface paths {
          * @description Ein abgelegtes Bild ausliefern – über seinen unerratbaren Schlüssel.
          */
         get: operations["serve_attachment_api_v1_attachments__token__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/attachments/{token}/preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Serve Preview
-         * @description **Das Vorschaubild** – abgeleitet aus der Datei, bei jedem Abruf neu (der Browser hält
-         *     es fest, die Datei ändert sich nie). Gibt es keins, 404 – die Kachel zeigt die Sorte.
-         *     Zwischengespeichert wie die Datei selbst (``attachments.serve_headers``).
-         */
-        get: operations["serve_preview_api_v1_attachments__token__preview_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1035,6 +1034,47 @@ export interface paths {
          *     freigegeben hat, und der Admin (``services/viewers``).
          */
         post: operations["set_viewers_api_v1_erp_documents__object_id__viewers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/documents/{object_id}/handed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hand Over
+         * @description **«Von Hand übergeben»** – eine Offerte oder Rechnung, die ohne Mail zur Partei kam (gedruckt, per Post); danach
+         *     ist «Senden» keine Aufgabe mehr. Nur wer Papiere des Geldes stellt («Büro» oder der Admin).
+         */
+        post: operations["hand_over_api_v1_erp_documents__object_id__handed_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/documents/{object_id}/valid-until": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Valid Until
+         * @description **«Gültig bis» setzen** – etwa am Nachweis einer Fähigkeit (Schweisszeugnis); leer = ohne Ende.
+         */
+        post: operations["set_valid_until_api_v1_erp_documents__object_id__valid_until_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1365,6 +1405,27 @@ export interface paths {
          *     der Zusage (``offers.reject_problem``). Bei uns wird daraus eine offene Nachricht.
          */
         post: operations["reject_api_v1_public_document__token___nr__refuse_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/document/{token}/{nr}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw
+         * @description **Vertrag widerrufen** («Widerruf bestätigen») – mit dem eigenen Namen, genau einmal; der Eingang wird sofort
+         *     per Mail bestätigt (``withdrawal.withdraw``). Gebremst nur je Link: ein Ansturm auf andere Links hält keine Frist auf.
+         */
+        post: operations["withdraw_api_v1_public_document__token___nr__withdraw_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1813,6 +1874,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/time/{object_id}/work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assign Work
+         * @description Zeit zuordnen: von, bis, Auftrag – nur die eigene, gestempelte Zeit der letzten 7 Tage; Stempel und Lohn bleiben.
+         */
+        post: operations["assign_work_api_v1_erp_time__object_id__work_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/time/{object_id}/contracts": {
         parameters: {
             query?: never;
@@ -2075,6 +2156,46 @@ export interface paths {
          * @description Die Zahlungsdatei (pain.001) eines Monats erstellen – nur mit den Abrechnungen, die noch in keiner Datei stehen; ein Dokument an der Gesellschaft mit Schloss, das man im E-Banking hochlädt (nur Admin).
          */
         post: operations["make_pay_file_api_v1_erp_pay_companies__object_id__runs__month__file_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pay/companies/{object_id}/runs/{month}/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Pay Order
+         * @description Den Zahlungsauftrag eines Monats für die zweite Person erstellen – ein Papier mit je Auszahlung Name, Konto und Betrag und einem Block für ihre Unterschrift; die Zahlungsdatei entsteht erst, wenn sie unterschrieben hat (Tor T11, nur Admin).
+         */
+        post: operations["make_pay_order_api_v1_erp_pay_companies__object_id__runs__month__order_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pay/companies/{object_id}/checker": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Pay Checker
+         * @description Wer an einer eigenen Gesellschaft jede Zahlungsdatei als zweite Person freigibt – leer: die Datei entsteht allein (nur Admin).
+         */
+        put: operations["set_pay_checker_api_v1_erp_pay_companies__object_id__checker_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2394,7 +2515,8 @@ export interface paths {
         };
         /**
          * Read Tasks
-         * @description Meine Aufgabe und jede, die ich nehmen kann – das früheste Datum zuerst (``tasks.view``).
+         * @description Meine Aufgabe und jede, die ich nehmen kann – das früheste Datum zuerst (``tasks.view``) –, und «Jetzt»: meine
+         *     Aufgabe, die nächsten drei Stellen, meine laufenden Aufträge (``now``).
          */
         get: operations["read_tasks_api_v1_erp_tasks_get"];
         put?: never;
@@ -2419,6 +2541,26 @@ export interface paths {
          * @description Eine Aufgabe nehmen – sie ersetzt meine bisherige; hat sie schon jemand, 409.
          */
         post: operations["take_task_api_v1_erp_tasks__key__take_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/tasks/let-go": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Let Go
+         * @description Meine Aufgabe loslassen – die gestempelte Zeit läuft danach auf keine Aufgabe.
+         */
+        post: operations["let_go_api_v1_erp_tasks_let_go_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3027,6 +3169,2176 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/templates/{object_id}/versions/{n}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Version
+         * @description Eine Fassung, die eine Prüfung ändert, als zweite Person bestätigen (T9) – nie, wer sie freigab; erst dann gilt
+         *     sie für neue Aufträge.
+         */
+        post: operations["confirm_version_api_v1_erp_templates__object_id__versions__n__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/articles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Articles
+         * @description Die Artikel, der jüngste zuerst – mit ``q`` nur, was Nummer oder Name trifft.
+         */
+        get: operations["list_articles_api_v1_erp_articles_get"];
+        put?: never;
+        /**
+         * Create Article
+         * @description Einen Artikel anlegen – noch ohne Fassung; die erste gibt «Fassung freigeben» frei.
+         */
+        post: operations["create_article_api_v1_erp_articles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/articles/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Article Tags
+         * @description Merkmale, die Artikel schon tragen – die häufigsten zuerst, damit man sie überall gleich schreibt.
+         */
+        get: operations["article_tags_api_v1_erp_articles_tags_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/articles/{object_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Article
+         * @description Ein Artikel mit seinen Fassungen (Zustand je Fassung), dem Entwurf und dem Schloss «Freigeben».
+         */
+        get: operations["get_article_api_v1_erp_articles__object_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Article
+         * @description Was am Artikel ohne Fassung steht ändern: Mindestbestand, Prüfintervall, Garantie, aktiviert – den Namen nur
+         *     vor der ersten Fassung.
+         */
+        patch: operations["update_article_api_v1_erp_articles__object_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/erp/articles/{object_id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Version
+         * @description Einen Entwurf prüfen, ohne zu speichern: Lücken, Vergleich zur Vorfassung, neue Nummer, zweite Person.
+         */
+        post: operations["check_version_api_v1_erp_articles__object_id__check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/articles/{object_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Release Version
+         * @description Die nächste Fassung eines Artikels freigeben – mit Grund und ohne Lücke (T1), ab der zweiten mit «austauschbar?»
+         *     (R20: Nein oder Unsicher legt einen neuen Artikel an, die Antwort ist dann er); nur wer «Konstruieren» kann oder der
+         *     Admin (R23).
+         */
+        post: operations["release_version_api_v1_erp_articles__object_id__versions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/articles/{object_id}/versions/{n}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Version
+         * @description Als zweite Person eine wartende Fassung bestätigen (T9) – nie, wer sie freigab; danach gilt sie.
+         */
+        post: operations["confirm_version_api_v1_erp_articles__object_id__versions__n__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/articles/{object_id}/versions/{n}/onshape": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rewrite Onshape
+         * @description Die Nummer der gültigen Fassung noch einmal ans Teil in Onshape schreiben – wie es ausging, steht an der Fassung.
+         */
+        post: operations["rewrite_onshape_api_v1_erp_articles__object_id__versions__n__onshape_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/articles/{object_id}/step": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fetch Step
+         * @description Den STEP-Abzug eines Teils aus Onshape holen – er wird ein Dokument «3D-Modell» am Artikel; seine Nummer gehört
+         *     in den Entwurf (`step`).
+         */
+        post: operations["fetch_step_api_v1_erp_articles__object_id__step_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/articles/{object_id}/label": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Label
+         * @description Das Etikett einer Fassung (62 × 29 mm): QR, gross «Nummer-n» und der Name – zum Drucken im Browser.
+         */
+        get: operations["label_api_v1_erp_articles__object_id__label_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pieces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Pieces
+         * @description Stücke suchen, zu einem Zweck – je Treffer der Zustand; verschrottete nicht (``pieces.search``).
+         */
+        get: operations["search_pieces_api_v1_erp_pieces_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pieces/{object_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Piece
+         * @description Ein Stück: Artikel und Fassung, Ort mit der Kette der Halter, Herkunft, Einstand, Zustand, Sperre.
+         */
+        get: operations["get_piece_api_v1_erp_pieces__object_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/articles/{object_id}/pieces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Article Stock
+         * @description Der Bestand eines Artikels: «frei bei uns» (R14), je Zustand, die Stücke – und ob Stücke entstehen können.
+         */
+        get: operations["article_stock_api_v1_erp_articles__object_id__pieces_get"];
+        put?: never;
+        /**
+         * Receive
+         * @description Stücke eines Artikels entstehen lassen: Eingang vom Lieferanten (Los und Zeugnis nach Rückverfolgung, die
+         *     Belegzeile für den Einstand), vom Kunden oder gefunden (mit Grund) – je Stück eine Nummer.
+         */
+        post: operations["receive_api_v1_erp_articles__object_id__pieces_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/articles/{object_id}/pieces/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open Lines
+         * @description Die Ware-Zeilen der gebuchten Lieferantenrechnungen dieses Lieferanten, auf denen noch etwas eingehen kann –
+         *     zur Wahl beim Eingang (daraus der Einstand).
+         */
+        get: operations["open_lines_api_v1_erp_articles__object_id__pieces_lines_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pieces/{object_id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move Piece
+         * @description Ein Stück umlagern – an einen Lagerplatz (Stück), zu einer Person oder Firma; ohne Zyklus.
+         */
+        post: operations["move_piece_api_v1_erp_pieces__object_id__move_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pieces/{object_id}/block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Block Piece
+         * @description Ein Stück mit Grund sperren – es zählt nicht mehr als frei.
+         */
+        post: operations["block_piece_api_v1_erp_pieces__object_id__block_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pieces/{object_id}/split": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Split Piece
+         * @description Einen Teil eines freien Stücks abteilen – ein neues Stück am selben Ort; der Rest bleibt im Stück.
+         */
+        post: operations["split_piece_api_v1_erp_pieces__object_id__split_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pieces/{object_id}/unblock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unblock Piece
+         * @description Die Sperre eines Stücks mit Grund aufheben.
+         */
+        post: operations["unblock_piece_api_v1_erp_pieces__object_id__unblock_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pieces/{object_id}/scrap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Scrap Piece
+         * @description Ein Stück verschrotten – endgültig; ab CHF 500 oder ohne Preis nur mit dem unterschriebenen Auftrag der zweiten
+         *     Person (T12).
+         */
+        post: operations["scrap_piece_api_v1_erp_pieces__object_id__scrap_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pieces/{object_id}/scrap/paper": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Scrap Paper
+         * @description Den Auftrag zum Verschrotten für die zweite Person erstellen – ein Papier mit ihrem Unterschriftsblock; um die
+         *     Unterschrift bittet eine Mail.
+         */
+        post: operations["scrap_paper_api_v1_erp_pieces__object_id__scrap_paper_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pieces/{object_id}/label": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Piece Label
+         * @description Das Etikett eines Stücks (62 × 29 mm): QR mit der Nummer, Artikel und Los – zum Drucken im Browser.
+         */
+        get: operations["piece_label_api_v1_erp_pieces__object_id__label_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/pieces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Order Pieces
+         * @description Die Stücke, die in einem Auftrag stecken.
+         */
+        get: operations["order_pieces_api_v1_erp_orders__object_id__pieces_get"];
+        put?: never;
+        /**
+         * Grip Piece
+         * @description Ein Stück in den Auftrag nehmen – in höchstens einem laufenden (R8); ein gesperrtes nur mit Grund (R17).
+         */
+        post: operations["grip_piece_api_v1_erp_orders__object_id__pieces_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/pieces/{piece}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Let Go
+         * @description Ein Stück aus dem Auftrag nehmen.
+         */
+        post: operations["let_go_api_v1_erp_orders__object_id__pieces__piece__release_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Steps
+         * @description Der Ablauf eines Auftrags: je Schritt der Stand je Stück, wer dran ist, das Protokoll, die Stunden.
+         */
+        get: operations["read_steps_api_v1_erp_orders__object_id__steps_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/steps/{n}/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Step Done
+         * @description Einen Schritt an einem Stück erledigen – der Reihe nach, mit den Antworten auf seine Prüfpunkte und den
+         *     gescannten Quellen für «Womit»; ohne Scan mit Grund.
+         */
+        post: operations["step_done_api_v1_erp_orders__object_id__steps__n__done_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/steps/{n}/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Step Skip
+         * @description Einen «manchmal»-Schritt als «nicht nötig» vermerken – mit Grund, für alle Stücke, die ihn noch nicht haben.
+         */
+        post: operations["step_skip_api_v1_erp_orders__object_id__steps__n__skip_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/steps/facts/{fact_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Step Undo
+         * @description Ein «erledigt» oder «nicht nötig» zurücknehmen – gleich danach ohne Grund, sonst mit Grund.
+         */
+        post: operations["step_undo_api_v1_erp_orders__object_id__steps_facts__fact_id__undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/steps/{n}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Step Check
+         * @description Die zweite Prüfung an einem Stück (T3) – nie, wer den Schritt dort gemacht hat; mit einer Fähigkeit des Schritts
+         *     oder als Admin.
+         */
+        post: operations["step_check_api_v1_erp_orders__object_id__steps__n__check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/steps/answers/{answer_id}/correct": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer Correct
+         * @description Eine Antwort auf einen Prüfpunkt berichtigen – mit Grund; die alte bleibt im Protokoll sichtbar.
+         */
+        post: operations["answer_correct_api_v1_erp_orders__object_id__steps_answers__answer_id__correct_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/steps/{n}/drop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Drop
+         * @description Einen Prüfpunkt für diesen Auftrag weglassen – mit Grund; er fällt erst weg, wenn eine zweite Person bestätigt.
+         */
+        post: operations["check_drop_api_v1_erp_orders__object_id__steps__n__drop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/deviations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deviation Other
+         * @description «Anders gemacht» festhalten – mit Grund; berührt es Geld, folgt «verrechnen?».
+         */
+        post: operations["deviation_other_api_v1_erp_orders__object_id__deviations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/deviations/{deviation_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deviation Confirm
+         * @description Eine Abweichung als zweite Person bestätigen (T8) – ein Prüfpunkt fällt weg bzw. «nicht nötig» gilt.
+         */
+        post: operations["deviation_confirm_api_v1_erp_orders__object_id__deviations__deviation_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/deviations/{deviation_id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deviation Withdraw
+         * @description Das Weglassen eines Prüfpunkts zurückziehen (wer es verlangte) oder ablehnen (die zweite Person), mit Grund.
+         */
+        post: operations["deviation_withdraw_api_v1_erp_orders__object_id__deviations__deviation_id__withdraw_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/deviations/{deviation_id}/bill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deviation Bill
+         * @description «Verrechnen?» zu «anders gemacht» entscheiden – eine Position am Auftrag, mit Preis verrechnet, 0 als Kulanz.
+         */
+        post: operations["deviation_bill_api_v1_erp_orders__object_id__deviations__deviation_id__bill_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/uses/{use_id}/bill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use Bill
+         * @description Eine Entnahme mit Eigentumswechsel als Position: unser Material beim Kunden verrechnen, Material des Kunden
+         *     anrechnen (Minus) – genau einmal.
+         */
+        post: operations["use_bill_api_v1_erp_orders__object_id__uses__use_id__bill_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/uses/included": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use Included
+         * @description Entnahmen sind im Preis enthalten (unser Material) bzw. beigestellt (Material des Kunden) – je genau einmal.
+         */
+        post: operations["use_included_api_v1_erp_orders__object_id__uses_included_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Order Version
+         * @description Eine neuere Fassung der Vorlage übernehmen (nur, solange nichts erledigt ist) oder die bisherige behalten (mit
+         *     Grund).
+         */
+        post: operations["order_version_api_v1_erp_orders__object_id__version_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/time/{object_id}/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Time Orders
+         * @description Stunden einer Person in einem Monat oder Jahr je Auftrag (aus «Nehmen» abgeleitet) – nur sie selbst und der Admin.
+         */
+        get: operations["time_orders_api_v1_erp_time__object_id__orders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/dates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Dates
+         * @description Die Termine eines Auftrags, je Schritt höchstens einer.
+         */
+        get: operations["read_dates_api_v1_erp_orders__object_id__dates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/steps/{n}/date": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Date
+         * @description Den Termin eines offenen Schritts setzen, ändern oder (ohne Tag) entfernen – er ordnet nur, gesperrt wird nichts.
+         */
+        put: operations["set_date_api_v1_erp_orders__object_id__steps__n__date_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/week": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Week
+         * @description Die Woche: je Tag die geplanten Schritte mit Hinweisen, wer fehlt, was fertig sein soll.
+         */
+        get: operations["read_week_api_v1_erp_week_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/deadlines/{object_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Deadlines
+         * @description Die Fristen an einem Stück, einer Person oder einer Firma – aus den Dokumenten mit «gültig bis».
+         */
+        get: operations["read_deadlines_api_v1_erp_deadlines__object_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/deadlines/{object_id}/drop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Drop Deadline
+         * @description An eine Frist nicht mehr erinnern – mit Grund, nur für dieses «gültig bis».
+         */
+        post: operations["drop_deadline_api_v1_erp_deadlines__object_id__drop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pieces/{object_id}/next-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Next Check
+         * @description Was das Prüfintervall des Artikels als nächstes «gültig bis» vorschlägt.
+         */
+        get: operations["next_check_api_v1_erp_pieces__object_id__next_check_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pieces/{object_id}/inside": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Inside
+         * @description Was laut ERP noch in einem Gerät steckt – daraus wählt man beim Ausbau.
+         */
+        get: operations["read_inside_api_v1_erp_pieces__object_id__inside_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/costs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Costs
+         * @description Was ein Auftrag kostet und was bleibt – mit allen, die zu ihm gehören.
+         */
+        get: operations["read_costs_api_v1_erp_orders__object_id__costs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Result
+         * @description Das Jahr einer eigenen Gesellschaft: Umsatz, Kosten, was bleibt, und die Zeit ohne Auftrag.
+         */
+        get: operations["read_result_api_v1_erp_companies__object_id__result_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Register
+         * @description Das Verzeichnis der Anlagen einer eigenen Gesellschaft an einem Stichtag.
+         */
+        get: operations["read_register_api_v1_erp_companies__object_id__assets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pieces/{object_id}/asset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Asset
+         * @description Die Anlage an einem Betriebsmittel: Anschaffung, Buchwert, Abschreibung, Abgang.
+         */
+        get: operations["read_asset_api_v1_erp_pieces__object_id__asset_get"];
+        put?: never;
+        /**
+         * Enter Asset
+         * @description Eine Anschaffung oder Investition eintragen – mit `replaces` eine berichtigen.
+         */
+        post: operations["enter_asset_api_v1_erp_pieces__object_id__asset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pieces/{object_id}/asset/retire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retire Asset
+         * @description Den Abgang einer Anlage eintragen (verkauft, eingetauscht, verloren) – verschrottet geht sie von selbst ab.
+         */
+        post: operations["retire_asset_api_v1_erp_pieces__object_id__asset_retire_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pieces/{object_id}/asset/{row_id}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Void Asset
+         * @description Einen Eintrag einer Anlage entfernen – mit Grund.
+         */
+        post: operations["void_asset_api_v1_erp_pieces__object_id__asset__row_id__void_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pieces/{object_id}/conformity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Conformity
+         * @description Die Mappe zur Konformität eines Stücks: Einordnung, Angaben, je Punkt die Dokumente und was fehlt.
+         */
+        get: operations["read_conformity_api_v1_erp_pieces__object_id__conformity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pieces/{object_id}/conformity/case": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Case
+         * @description Einordnen, was das Stück ist.
+         */
+        put: operations["set_case_api_v1_erp_pieces__object_id__conformity_case_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pieces/{object_id}/conformity/data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Data
+         * @description Die Angaben der Maschine.
+         */
+        put: operations["set_data_api_v1_erp_pieces__object_id__conformity_data_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pieces/{object_id}/conformity/points/{point}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Point
+         * @description Einen Punkt der Mappe beantworten.
+         */
+        put: operations["set_point_api_v1_erp_pieces__object_id__conformity_points__point__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pieces/{object_id}/conformity/confirm/{point}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm
+         * @description Eine übernommene Antwort für dieses Stück bestätigen.
+         */
+        post: operations["confirm_api_v1_erp_pieces__object_id__conformity_confirm__point__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pieces/{object_id}/conformity/take-over": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take Over
+         * @description Antworten von einem anderen Stück übernehmen – jede ist danach zu bestätigen.
+         */
+        post: operations["take_over_api_v1_erp_pieces__object_id__conformity_take_over_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/vat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Vat
+         * @description Die MWST eines Quartals: jede Ziffer mit ihren Papieren, was zu bezahlen ist und was noch fehlt.
+         */
+        get: operations["read_vat_api_v1_erp_companies__object_id__vat_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/vat/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enter Vat
+         * @description Einen Betrag von Hand eintragen (Ziffer 410, 415 oder 420) – mit Grund und Beleg.
+         */
+        post: operations["enter_vat_api_v1_erp_companies__object_id__vat_entries_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/vat/entries/{entry_id}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Void Vat
+         * @description Einen Eintrag von Hand zurücknehmen – mit Grund; er bleibt im Verlauf.
+         */
+        post: operations["void_vat_api_v1_erp_companies__object_id__vat_entries__entry_id__void_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/vat/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Release Vat
+         * @description Ein Quartal freigeben: Zahlen einfrieren, Datei für die ESTV ablegen, Bücher bis dahin abschliessen.
+         */
+        post: operations["release_vat_api_v1_erp_companies__object_id__vat_releases_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/vat/releases/{release_id}/submitted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit Vat
+         * @description Vermerken, dass die Abrechnung im Portal der ESTV eingereicht ist – genau einmal.
+         */
+        post: operations["submit_vat_api_v1_erp_companies__object_id__vat_releases__release_id__submitted_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/vat/releases/{release_id}/package": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Vat Package File
+         * @description Das Paket einer Freigabe als ZIP: Datei der ESTV, Posten, Journal, Belege und Prüfsummen.
+         */
+        get: operations["vat_package_file_api_v1_erp_companies__object_id__vat_releases__release_id__package_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/bank": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Bank
+         * @description Die Bankkonten einer eigenen Gesellschaft: Stand laut jüngstem Auszug, und welcher Auszug fehlt.
+         */
+        get: operations["read_bank_api_v1_erp_companies__object_id__bank_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/bank/accounts/{account_id}/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Bank Lines
+         * @description Die Zeilen eines Bankkontos in einem Monat, die jüngste zuerst – je Zeile, was sie ist, sonst ein Vorschlag.
+         */
+        get: operations["read_bank_lines_api_v1_erp_companies__object_id__bank_accounts__account_id__lines_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/bank/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Bank Account
+         * @description Ein Bankkonto hinterlegen (IBAN und Währung) – ab dann nimmt die Gesellschaft seine Auszüge an.
+         */
+        post: operations["add_bank_account_api_v1_erp_companies__object_id__bank_accounts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/bank/accounts/{account_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Bank Account
+         * @description Ein Bankkonto entfernen – seine Auszüge bleiben gespeichert, zählen aber nicht mehr.
+         */
+        delete: operations["remove_bank_account_api_v1_erp_companies__object_id__bank_accounts__account_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/bank/lines/{line_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Bank Choices
+         * @description Was zu einer Bankzeile zur Wahl steht: Wörter, erfasste Zahlungen, offene Rechnungen, Kartenzahlungen, Gegenzeilen.
+         */
+        get: operations["read_bank_choices_api_v1_erp_companies__object_id__bank_lines__line_id__get"];
+        put?: never;
+        /**
+         * Explain Bank Line
+         * @description Sagen, was eine Bankzeile ist – verknüpft, was schon gebucht ist, sonst bucht es. Genau einmal je Zeile.
+         */
+        post: operations["explain_bank_line_api_v1_erp_companies__object_id__bank_lines__line_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/bank/explanations/{explanation_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo Bank Explanation
+         * @description Eine Erklärung zurücknehmen, mit Grund: was dabei gebucht wurde, wird gegengebucht; die Zeile ist wieder offen.
+         */
+        post: operations["undo_bank_explanation_api_v1_erp_companies__object_id__bank_explanations__explanation_id__undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/bank/takeover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enter Takeover
+         * @description Den Kauf des Betriebs erfassen: Preis, Aufteilung und Vertrag – einmal je Gesellschaft.
+         */
+        post: operations["enter_takeover_api_v1_erp_companies__object_id__bank_takeover_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/bank/takeover/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo Takeover
+         * @description Den erfassten Kauf des Betriebs zurücknehmen, mit Grund – danach lässt er sich neu erfassen.
+         */
+        post: operations["undo_takeover_api_v1_erp_companies__object_id__bank_takeover_undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Ledger
+         * @description Bilanz und Gewinn am Ende eines Monats: verdient, auf der Bank, eigenes Geld, jede Zeile mit ihren Konten.
+         */
+        get: operations["read_ledger_api_v1_erp_companies__object_id__ledger_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/ledger/accounts/{account}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Ledger Account
+         * @description Ein Konto in einem Monat: Anfangsstand, jede Buchung mit ihrem Datensatz, Endstand.
+         */
+        get: operations["read_ledger_account_api_v1_erp_companies__object_id__ledger_accounts__account__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/ledger/moves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rebook Ledger
+         * @description Umbuchen: ein Betrag von einem Konto auf ein anderes, mit Grund – z. B. eine falsche Kostenart oder das Inventar.
+         */
+        post: operations["rebook_ledger_api_v1_erp_companies__object_id__ledger_moves_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/ledger/moves/{move_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo Ledger Move
+         * @description Eine Umbuchung zurücknehmen – mit Grund; sie wird gegengebucht.
+         */
+        post: operations["undo_ledger_move_api_v1_erp_companies__object_id__ledger_moves__move_id__undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/ledger/post": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Ledger
+         * @description Abgeschlossene Monate festschreiben, die es noch nicht sind – danach ändern sie sich nie mehr.
+         */
+        post: operations["post_ledger_api_v1_erp_companies__object_id__ledger_post_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/ledger/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Ledger
+         * @description Ein Jahr als ZIP für den Treuhänder: Buchungen, Salden, Kontenplan, Prüfsummen.
+         */
+        get: operations["export_ledger_api_v1_erp_companies__object_id__ledger_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/year": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Year
+         * @description Der Jahresabschluss: jeder Punkt mit Vorschlag, was noch fehlt, Gewinn und eigenes Geld.
+         */
+        get: operations["read_year_api_v1_erp_companies__object_id__year_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/year/first": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set First Year
+         * @description Das erste Geschäftsjahr festlegen, wenn es kein Kalenderjahr ist.
+         */
+        post: operations["set_first_year_api_v1_erp_companies__object_id__year_first_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/year/{year}/cards/{item}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide Year Card
+         * @description Einen Punkt des Jahresabschlusses entscheiden: der Vorschlag stimmt, oder ein eigener Betrag mit Grund.
+         */
+        post: operations["decide_year_card_api_v1_erp_companies__object_id__year__year__cards__item__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/year/{year}/rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Year Row
+         * @description Eine Rechnung über Neujahr oder eine Buchung des Treuhänders erfassen.
+         */
+        post: operations["add_year_row_api_v1_erp_companies__object_id__year__year__rows_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/year/{year}/rows/{row_id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove Year Row
+         * @description Eine erfasste Zeile wieder entfernen.
+         */
+        post: operations["remove_year_row_api_v1_erp_companies__object_id__year__year__rows__row_id__remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/year/{year}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Year Notes
+         * @description Die Angaben zum Anhang der Jahresrechnung.
+         */
+        post: operations["set_year_notes_api_v1_erp_companies__object_id__year__year__notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/year/{year}/paper": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Year Paper
+         * @description Jahresrechnung und Inventar als Papier erstellen – zum Unterschreiben von Hand.
+         */
+        post: operations["make_year_paper_api_v1_erp_companies__object_id__year__year__paper_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/year/{year}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen Year
+         * @description Eine unterschriebene, noch nicht genehmigte Jahresrechnung mit Grund neu öffnen.
+         */
+        post: operations["reopen_year_api_v1_erp_companies__object_id__year__year__reopen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/year/{year}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Year
+         * @description Die Jahresrechnung ist von der Gesellschafterversammlung genehmigt; die gesetzliche Reserve wird gebucht.
+         */
+        post: operations["approve_year_api_v1_erp_companies__object_id__year__year__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/year/{year}/counting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Counting List
+         * @description Die Zählliste zum Lager am Jahresende – mit einer leeren Spalte zum Ausfüllen.
+         */
+        get: operations["read_counting_list_api_v1_erp_companies__object_id__year__year__counting_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/loop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Loop
+         * @description Die Wiederholung eines Auftrags bzw. der Mietvertrag: Takt, Termine, wann der nächste entsteht und warum.
+         */
+        get: operations["read_loop_api_v1_erp_orders__object_id__loop_get"];
+        put?: never;
+        /**
+         * Start Loop
+         * @description Einen Auftrag wiederholen (Lieferabo, Wartung; mit einer Position «Vermietung» ein Mietvertrag).
+         */
+        post: operations["start_loop_api_v1_erp_orders__object_id__loop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/loop/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Next Loop
+         * @description Den nächsten Auftrag einer Wiederholung jetzt anlegen, auch wenn es früh ist oder Ware fehlt.
+         */
+        post: operations["next_loop_api_v1_erp_orders__object_id__loop_next_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/loop/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Skip Loop
+         * @description Den nächsten Termin einer Wiederholung auslassen, mit Grund (nie bei einer Miete).
+         */
+        post: operations["skip_loop_api_v1_erp_orders__object_id__loop_skip_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/loop/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End Loop
+         * @description Eine Wiederholung oder Miete kündigen zum Datum, mit Grund; was schon angelegt ist, bleibt.
+         */
+        post: operations["end_loop_api_v1_erp_orders__object_id__loop_end_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/loop/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep Loop
+         * @description Trotz Mahnung weiterliefern bzw. weitervermieten, mit Grund – gilt bis zur nächsten Mahnung.
+         */
+        post: operations["keep_loop_api_v1_erp_orders__object_id__loop_keep_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/articles/{object_id}/supply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Supply
+         * @description Was von einem Artikel für die nächsten Wiederholungen fehlt, bis wann bestellen, was unterwegs ist.
+         */
+        get: operations["read_supply_api_v1_erp_articles__object_id__supply_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/articles/{object_id}/ordered": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Ordered
+         * @description «Bestellt»: eine Menge ist unterwegs – die Meldung ruht, bis sie da sein müsste.
+         */
+        post: operations["mark_ordered_api_v1_erp_articles__object_id__ordered_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Finish
+         * @description Der Schluss eines Auftrags: je Stück der Stand, wohin es kann und warum nicht, die Papiere, die Befunde.
+         */
+        get: operations["read_finish_api_v1_erp_orders__object_id__finish_get"];
+        put?: never;
+        /**
+         * Do Finish
+         * @description Ein Stück abschliessen – gut dorthin, wo die Vorlage es will, gesperrt bleibt es oder geht zum Kunden zurück;
+         *     ohne Scan mit Grund.
+         */
+        post: operations["do_finish_api_v1_erp_orders__object_id__finish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/finish/{finish_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo Finish
+         * @description Einen Schluss zurücknehmen – mit Grund; nur, solange das Stück auf keiner Position und keinem Lieferschein
+         *     steht und die Schlussrechnung nicht gestellt ist.
+         */
+        post: operations["undo_finish_api_v1_erp_orders__object_id__finish__finish_id__undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/finish/delivery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Delivery
+         * @description Den Lieferschein erstellen – über die gelieferten Stücke, die auf keinem stehen.
+         */
+        post: operations["make_delivery_api_v1_erp_orders__object_id__finish_delivery_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/finish/protocol": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Protocol
+         * @description Das Prüfprotokoll erstellen – über jedes Stück, das durch jeden Schritt ist.
+         */
+        post: operations["make_protocol_api_v1_erp_orders__object_id__finish_protocol_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/finish/conformity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Conformity
+         * @description Die Konformitätserklärung eines Stücks erstellen – mit einem Block für die bevollmächtigte Person; sie gilt
+         *     erst unterschrieben.
+         */
+        post: operations["make_conformity_api_v1_erp_orders__object_id__finish_conformity_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/proofs/{fact_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Proof
+         * @description Einen Befund ohne Nachweis bestätigen – eine Person mit gültigem Nachweis (nie, wer es machte) oder der Admin,
+         *     mit Grund.
+         */
+        post: operations["confirm_proof_api_v1_erp_orders__object_id__proofs__fact_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/lines/{line_id}/pieces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Line Piece
+         * @description Ein geliefertes Stück auf eine Position – nie gesperrt, höchstens auf einer, die Menge reicht; bis zur
+         *     Schlussrechnung.
+         */
+        post: operations["add_line_piece_api_v1_erp_orders__object_id__lines__line_id__pieces_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/lines/{line_id}/pieces/{piece}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Drop Line Piece
+         * @description Ein Stück von einer Position nehmen – bis zur Schlussrechnung.
+         */
+        delete: operations["drop_line_piece_api_v1_erp_orders__object_id__lines__line_id__pieces__piece__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Company Finish
+         * @description Die Fähigkeiten mit Nachweis und wer Konformitätserklärungen unterschreibt – an einer eigenen Gesellschaft.
+         */
+        get: operations["read_company_finish_api_v1_erp_companies__object_id__finish_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/finish/proofs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Proof Rules
+         * @description Welche Fähigkeit einen Nachweis braucht und welche Art von Dokument ihn trägt – nur der Admin.
+         */
+        put: operations["set_proof_rules_api_v1_erp_companies__object_id__finish_proofs_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/finish/signer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Signer
+         * @description Wer Konformitätserklärungen unterschreibt – nur der Admin; leer = der Admin.
+         */
+        put: operations["set_signer_api_v1_erp_companies__object_id__finish_signer_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/claims": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Claims
+         * @description Die Garantiefälle eines Jahres an einer eigenen Gesellschaft – Auftrag, Stück, Tag, Stunden des Auftrags.
+         */
+        get: operations["read_claims_api_v1_erp_companies__object_id__claims_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/orders": {
         parameters: {
             query?: never;
@@ -3070,7 +5382,7 @@ export interface paths {
         head?: never;
         /**
          * Update Order
-         * @description Titel, Termine oder «für die Firma · privat» eines Auftrags ändern – die Fassung bleibt (R24).
+         * @description Titel, Termine, «gehört zu» oder «für die Firma · privat» eines Auftrags ändern – die Fassung bleibt (R24).
          */
         patch: operations["update_order_api_v1_erp_orders__object_id__patch"];
         trace?: never;
@@ -3246,7 +5558,7 @@ export interface paths {
         put?: never;
         /**
          * Out Payment
-         * @description Eine Zahlung an einen Lieferanten erfassen (Betrag brutto, Valuta, Weg, Referenz) – verteilt nach den Sätzen seiner Rechnungen; nie online, nie vor der Lieferantenrechnung.
+         * @description Eine Zahlung an einen Lieferanten erfassen (Betrag brutto, Valuta, Weg, Referenz) – an eine bestimmte seiner Rechnungen oder der Reihe nach, verteilt nach ihren Sätzen; nie online, nie vor der Lieferantenrechnung.
          */
         post: operations["out_payment_api_v1_erp_money_vouchers__voucher_id__payments_post"];
         delete?: never;
@@ -3306,9 +5618,29 @@ export interface paths {
         put?: never;
         /**
          * Out Reverse
-         * @description Eine falsch erfasste Zahlung, Ausbuchung oder Überzahlung an einem Lieferanten gegenbuchen – genau einmal, mit Grund.
+         * @description Eine falsch erfasste Zahlung, Ausbuchung, Überzahlung oder Einfuhr an einem Lieferanten gegenbuchen – genau einmal, mit Grund; eine Lieferantenrechnung nie (Gutschrift des Lieferanten).
          */
         post: operations["out_reverse_api_v1_erp_money_vouchers__voucher_id__reverse_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/money/vouchers/{voucher_id}/lines/{line_id}/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Out Line Order
+         * @description Eine gebuchte Position einer Lieferantenrechnung einem anderen Auftrag zuordnen – nur die Kosten wandern, Rechnung und Zahlung bleiben.
+         */
+        post: operations["out_line_order_api_v1_erp_money_vouchers__voucher_id__lines__line_id__order_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4012,9 +6344,9 @@ export interface components {
             incoterm_place?: string | null;
             /**
              * Assembly
-             * @description Nur wenn der Auftrag Ware hat und Arbeit beim Kunden im Ausland – die Montage: 'attach' (nur aufstellen, anschliessen, Probelauf), 'install' (eingebaut, angepasst oder Abnahme vor Ort); leer = noch nicht gewählt (dann geht kein Papier). Gilt für alle Waren und Arbeiten des Auftrags.
+             * @description Nur mit Ware ins Ausland – montieren wir dort: 'deliver' (nur geliefert), 'attach' (bei uns fertig gebaut und gelaufen, dort nur aufgestellt), 'build' (erst beim Kunden zusammengebaut, nicht fest verbunden), 'install' (fest mit Boden, Gebäude oder Gerät des Kunden verbunden). Mit einer Arbeit beim Kunden Pflicht (leer oder `deliver` hält jedes Papier); ohne solche Arbeit heisst leer «nur geliefert» – steckt die Montage im Warenpreis, hier sagen. `build` hält in DE/AT jedes Papier. Gilt für alle Waren und Arbeiten des Auftrags.
              */
-            assembly?: ("attach" | "install") | null;
+            assembly?: ("deliver" | "attach" | "build" | "install") | null;
         };
         /** AbsenceOut */
         AbsenceOut: {
@@ -4139,6 +6471,16 @@ export interface components {
              * @description Ab wann diese Fassung der AGB gilt.
              */
             agb_valid_from?: string | null;
+            /**
+             * Withdrawn At
+             * @description Wann die Kundschaft den Vertrag widerrief – leer: nie.
+             */
+            withdrawn_at?: string | null;
+            /**
+             * Withdrawn By
+             * @description Wer widerrief (Name).
+             */
+            withdrawn_by?: string | null;
         };
         /**
          * AddressIn
@@ -4243,6 +6585,103 @@ export interface components {
              */
             amount: string;
         };
+        /**
+         * AnswerIn
+         * @description Die Antwort auf einen Prüfpunkt (E11, R29–R31).
+         */
+        AnswerIn: {
+            /**
+             * Point
+             * @description Welcher Prüfpunkt des Schritts – die Nummer ab 0, in der Reihe der Fassung.
+             */
+            point: number;
+            /**
+             * Values
+             * @description Die Werte: «Ja/Nein» true oder false; «Zahl» eine Zahl (Punkt oder Komma); «Text» ein Satz (höchstens 500 Zeichen); «Unterschrift» der Name, wer unterschreibt. An einem Stück mit Rückverfolgung «Los» so viele Werte, wie die Stichprobe des Prüfpunkts verlangt. «Foto»: keine Werte, das Foto ist ``document``.
+             * @default []
+             */
+            values: unknown[];
+            /**
+             * Document
+             * @description 9-stellige Objektnummer des Fotos (ein Dokument): bei «Foto» die Antwort selbst; am Foto geprüft (``remote``) das Bild, an dem geprüft wurde.
+             */
+            document?: number | null;
+            /**
+             * Image
+             * @description Nur bei «Unterschrift»: der Schlüssel der gezeichneten Unterschrift aus ``POST /erp/attachments``.
+             */
+            image?: string | null;
+            /**
+             * Tool
+             * @description Freiwillig: 9-stellige Objektnummer des Prüfmittels (ein Stück, z. B. der Messschieber) – steht im Protokoll.
+             */
+            tool?: number | null;
+            /**
+             * Remote
+             * @description Am Foto geprüft statt vor Ort (R35) – nur, wenn der Prüfpunkt es erlaubt und der Artikel nicht sicherheitsrelevant ist; dann mit ``document``.
+             * @default false
+             */
+            remote: boolean;
+        };
+        /**
+         * AnswerOut
+         * @description Eine Antwort im Protokoll – Wert, Soll, gut, wer, am Foto, Prüfmittel, Berichtigung.
+         */
+        AnswerOut: {
+            /** Id */
+            id: number;
+            /** Fact */
+            fact: number;
+            /** Point */
+            point: number;
+            /** Ask */
+            ask: string;
+            /** Form */
+            form: string;
+            /** Values */
+            values: unknown[];
+            /** Soll */
+            soll?: string | null;
+            /** Good */
+            good?: boolean | null;
+            /** Document */
+            document?: number | null;
+            /** Image */
+            image?: string | null;
+            /**
+             * Remote
+             * @default false
+             */
+            remote: boolean;
+            /** Tool */
+            tool?: number | null;
+            /** By */
+            by?: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Second
+             * @default false
+             */
+            second: boolean;
+            /** Corrects */
+            corrects?: number | null;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Replaced
+             * @default false
+             */
+            replaced: boolean;
+            /**
+             * May Correct
+             * @default false
+             */
+            may_correct: boolean;
+        };
         /** ApproveIn */
         ApproveIn: {
             /** R */
@@ -4278,6 +6717,345 @@ export interface components {
             proof_from?: number | null;
         };
         /**
+         * ArticleCheckIn
+         * @description Dasselbe wie das Freigeben – nur geprüft, nichts gespeichert.
+         */
+        ArticleCheckIn: {
+            /**
+             * Interchangeable
+             * @description «Passt das neue Teil überall, wo das alte hinging?» – yes = Ja, no = Nein. Ab der zweiten Fassung Pflicht ohne Vorbelegung; no ergibt einen neuen Artikel, yes die nächste Fassung. Im Zweifel no.
+             */
+            interchangeable?: ("yes" | "no") | null;
+            /**
+             * Previous
+             * @description Nur bei yes: was mit der Vorfassung geschieht – use_up = aufbrauchen (bis kein Stück mehr da ist; mit `use_up_until` spätestens bis zu diesem Tag), blocked = gesperrt.
+             */
+            previous?: ("use_up" | "blocked") | null;
+            /**
+             * Use Up Until
+             * @description Bei use_up freiwillig: spätestens bis zu diesem Tag (JJJJ-MM-TT, ab heute); leer = bis kein Stück mehr da ist.
+             */
+            use_up_until?: string | null;
+            /**
+             * Use Up Order
+             * @description Bei use_up freiwillig: die Objektnummer eines laufenden Auftrags – die Vorfassung gilt, bis er fertig ist (jeder Schritt jedes Stücks erledigt oder nicht nötig), dann «aufgebraucht». Mit `use_up_until` endet sie, was zuerst kommt.
+             */
+            use_up_order?: number | null;
+            /**
+             * Content
+             * @description Der Inhalt der Fassung als Objekt mit genau diesen Teilen: unit (Einheit: Stk, h, m, m², m³, kg, l, km, Monat, Pauschal; Vorgabe Stk), trace (Rückverfolgung: single = Einzeln, lot = Los, none = Ohne – Pflichtwahl ohne Vorbelegung), safety (sicherheitsrelevant: true oder false – Pflichtwahl ohne Vorbelegung), asset (Betriebsmittel: true = wir nutzen oder vermieten es selbst, nie verkauft, nie verbraucht; Vorgabe false), maturity (Reifegrad: sample = Muster, series = Serie – Pflichtwahl ohne Vorbelegung), spec (die Spezifikation als Liste von Merkmalen, je Merkmal ein kurzer Text bis 120 Zeichen, höchstens 40, keines doppelt – z. B. ["S355", "verzinkt", "Blech 5 mm"]; nie ein Text mit Kommas), hs_code (Zolltarifnummer, 6 bis 8 Ziffern, z. B. 8431.49), origin (Ursprungsland ISO-2, z. B. CH), onshape (das Teil in Onshape: url, version, part – dazu document, version_name, part_name zum Lesen), step (Objektnummer des STEP-Abzugs, ein Dokument – Pflicht, sobald onshape steht; «STEP holen» legt ihn an). Beispiel: {"unit": "Stk", "trace": "single", "safety": true, "asset": false, "maturity": "series", "spec": ["S355", "verzinkt"]}.
+             */
+            content: {
+                [key: string]: unknown;
+            };
+            /**
+             * Name
+             * @description Der Name, den der Artikel mit dieser Fassung trägt (höchstens 200 Zeichen); leer = der bisherige.
+             */
+            name?: string | null;
+            /**
+             * Reason
+             * @description Der Grund, so weit getippt (darf hier leer sein).
+             * @default
+             */
+            reason: string;
+        };
+        /**
+         * ArticleCheckOut
+         * @description Was «Fassung freigeben» mit diesem Entwurf täte – nichts gespeichert.
+         */
+        ArticleCheckOut: {
+            /**
+             * Gaps
+             * @description Die Lücken (T1), je Feld ein Satz.
+             */
+            gaps: components["schemas"]["GapOut"][];
+            /**
+             * Diff
+             * @description Was sich gegenüber der jüngsten Fassung ändert.
+             */
+            diff: components["schemas"]["DiffOut"][];
+            /**
+             * Asks Change
+             * @description Wird «austauschbar?» gefragt (ab der zweiten Fassung)?
+             */
+            asks_change: boolean;
+            /**
+             * New Number
+             * @description Ergibt der Entwurf einen neuen Artikel (Nein/Unsicher)?
+             */
+            new_number: boolean;
+            /**
+             * Needs Second
+             * @description Gilt die Fassung erst nach einer zweiten Person (T9)?
+             */
+            needs_second: boolean;
+            /**
+             * Problem
+             * @description Der erste Satz, der die Freigabe anhält; leer = frei.
+             */
+            problem?: string | null;
+            /**
+             * Problem Field
+             * @description Das Feld dieses Satzes.
+             */
+            problem_field?: string | null;
+        };
+        /**
+         * ArticleIn
+         * @description Einen Artikel anlegen – noch ohne Fassung.
+         */
+        ArticleIn: {
+            /**
+             * Name
+             * @description Der Name des Artikels, z. B. «Konsole Heckkran» (Pflicht, höchstens 200 Zeichen).
+             */
+            name: string;
+        };
+        /**
+         * ArticleOut
+         * @description Ein Artikel mit seinen Fassungen, dem Entwurf, was ohne Fassung an ihm steht, und dem Schloss «Freigeben».
+         */
+        ArticleOut: {
+            /**
+             * Object Id
+             * @description Objektnummer (9-stellig) des Artikels.
+             */
+            object_id: number;
+            /**
+             * Name
+             * @description Der Name – der seiner jüngsten Fassung, ohne Fassung der des Entwurfs.
+             */
+            name: string;
+            /**
+             * Version Nr
+             * @description Die gültige Fassung, z. B. «100000245-2»; leer = keine.
+             */
+            version_nr?: string | null;
+            /**
+             * Rename Problem
+             * @description Warum sich der Name nicht frei ändern lässt.
+             */
+            rename_problem?: string | null;
+            /**
+             * Versions
+             * @description Die Fassungen, die erste zuerst.
+             */
+            versions: components["schemas"]["ArticleVersionOut"][];
+            /**
+             * Draft
+             * @description Wovon der nächste Entwurf ausgeht.
+             */
+            draft: {
+                [key: string]: unknown;
+            };
+            /**
+             * May Release
+             * @description Darf ich eine Fassung freigeben (R23)?
+             */
+            may_release: boolean;
+            /**
+             * Release Problem
+             * @description Warum nicht – Recht oder «ersetzt durch».
+             */
+            release_problem?: string | null;
+            /** @description Den Artikel, den dieser ersetzt (R20). */
+            replaces?: components["schemas"]["NamedRef"] | null;
+            /** @description «Ersetzt durch» – der Nachfolger. */
+            replaced_by?: components["schemas"]["NamedRef"] | null;
+            /** Min Stock */
+            min_stock?: string | null;
+            /** Check Months */
+            check_months?: number | null;
+            /**
+             * Check Meter
+             * @description Prüfintervall am Zähler (Betriebsstunden, Kilometer).
+             */
+            check_meter?: number | null;
+            /** @description Die Vorlage für «Starten» an einer Frist. */
+            deadline_template?: components["schemas"]["NamedRef"] | null;
+            /**
+             * Deadline Lead Days
+             * @description Vorlauf einer Frist in Tagen; leer = 30.
+             */
+            deadline_lead_days?: number | null;
+            /** Warranty Months */
+            warranty_months?: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * ArticlePatch
+         * @description Was am Artikel ohne Fassung steht – was fehlt, bleibt.
+         */
+        ArticlePatch: {
+            /**
+             * Name
+             * @description Der Name des Artikels, z. B. «Konsole Heckkran» (Pflicht, höchstens 200 Zeichen). Nur vor der ersten Fassung – danach ändert ihn nur eine neue Fassung (`name` beim Freigeben).
+             */
+            name?: string | null;
+            /**
+             * Min Stock
+             * @description Mindestbestand in der Einheit des Artikels (ab 0); leer = keiner.
+             */
+            min_stock?: number | string | null;
+            /**
+             * Check Months
+             * @description Prüfintervall in Monaten (1–240); leer = keins.
+             */
+            check_months?: number | null;
+            /**
+             * Check Meter
+             * @description Prüfintervall am Zähler (Betriebsstunden, Kilometer; 1–1'000'000) – mit den Monaten gilt das frühere; leer = keins.
+             */
+            check_meter?: number | null;
+            /**
+             * Deadline Template
+             * @description Objektnummer (9-stellig) der Vorlage, mit der «Starten» an einer Frist eines Stücks den Auftrag öffnet; leer = keine.
+             */
+            deadline_template?: number | null;
+            /**
+             * Deadline Lead Days
+             * @description Wie viele Tage vor «gültig bis» sich eine Frist an einem Stück meldet (0–365); leer = 30.
+             */
+            deadline_lead_days?: number | null;
+            /**
+             * Warranty Months
+             * @description Garantie in Monaten (1–240) – freiwillig, ZUSÄTZLICH zur gesetzlichen Gewährleistung (die gilt immer, domain/warranty); gerechnet ab Lieferung bzw. Abnahme. Leer = keine Garantie, nur die Gewährleistung.
+             */
+            warranty_months?: number | null;
+        };
+        /**
+         * ArticleVersionIn
+         * @description Die nächste Fassung eines Artikels freigeben (Tor T1: Grund und keine Lücke).
+         */
+        ArticleVersionIn: {
+            /**
+             * Interchangeable
+             * @description «Passt das neue Teil überall, wo das alte hinging?» – yes = Ja, no = Nein. Ab der zweiten Fassung Pflicht ohne Vorbelegung; no ergibt einen neuen Artikel, yes die nächste Fassung. Im Zweifel no.
+             */
+            interchangeable?: ("yes" | "no") | null;
+            /**
+             * Previous
+             * @description Nur bei yes: was mit der Vorfassung geschieht – use_up = aufbrauchen (bis kein Stück mehr da ist; mit `use_up_until` spätestens bis zu diesem Tag), blocked = gesperrt.
+             */
+            previous?: ("use_up" | "blocked") | null;
+            /**
+             * Use Up Until
+             * @description Bei use_up freiwillig: spätestens bis zu diesem Tag (JJJJ-MM-TT, ab heute); leer = bis kein Stück mehr da ist.
+             */
+            use_up_until?: string | null;
+            /**
+             * Use Up Order
+             * @description Bei use_up freiwillig: die Objektnummer eines laufenden Auftrags – die Vorfassung gilt, bis er fertig ist (jeder Schritt jedes Stücks erledigt oder nicht nötig), dann «aufgebraucht». Mit `use_up_until` endet sie, was zuerst kommt.
+             */
+            use_up_order?: number | null;
+            /**
+             * Content
+             * @description Der Inhalt der Fassung als Objekt mit genau diesen Teilen: unit (Einheit: Stk, h, m, m², m³, kg, l, km, Monat, Pauschal; Vorgabe Stk), trace (Rückverfolgung: single = Einzeln, lot = Los, none = Ohne – Pflichtwahl ohne Vorbelegung), safety (sicherheitsrelevant: true oder false – Pflichtwahl ohne Vorbelegung), asset (Betriebsmittel: true = wir nutzen oder vermieten es selbst, nie verkauft, nie verbraucht; Vorgabe false), maturity (Reifegrad: sample = Muster, series = Serie – Pflichtwahl ohne Vorbelegung), spec (die Spezifikation als Liste von Merkmalen, je Merkmal ein kurzer Text bis 120 Zeichen, höchstens 40, keines doppelt – z. B. ["S355", "verzinkt", "Blech 5 mm"]; nie ein Text mit Kommas), hs_code (Zolltarifnummer, 6 bis 8 Ziffern, z. B. 8431.49), origin (Ursprungsland ISO-2, z. B. CH), onshape (das Teil in Onshape: url, version, part – dazu document, version_name, part_name zum Lesen), step (Objektnummer des STEP-Abzugs, ein Dokument – Pflicht, sobald onshape steht; «STEP holen» legt ihn an). Beispiel: {"unit": "Stk", "trace": "single", "safety": true, "asset": false, "maturity": "series", "spec": ["S355", "verzinkt"]}.
+             */
+            content: {
+                [key: string]: unknown;
+            };
+            /**
+             * Name
+             * @description Der Name, den der Artikel mit dieser Fassung trägt (höchstens 200 Zeichen); leer = der bisherige.
+             */
+            name?: string | null;
+            /**
+             * Reason
+             * @description Warum diese Fassung (Pflicht, nicht leer, höchstens 2000 Zeichen), z. B. «Erste Fassung» oder «Blech 6 statt 5 mm».
+             */
+            reason: string;
+        };
+        /** ArticleVersionOut */
+        ArticleVersionOut: {
+            /**
+             * N
+             * @description Die Fassung n (1, 2, …).
+             */
+            n: number;
+            /**
+             * Version Nr
+             * @description Nummer mit Fassung, z. B. «100000245-2» (R4).
+             */
+            version_nr: string;
+            /**
+             * Name
+             * @description Der Name mit dieser Fassung.
+             */
+            name: string;
+            /**
+             * Reason
+             * @description Warum diese Fassung.
+             */
+            reason: string;
+            /** @description Wer freigab. */
+            released_by?: components["schemas"]["NamedRef"] | null;
+            /**
+             * Released At
+             * Format: date-time
+             * @description Wann (UTC).
+             */
+            released_at: string;
+            /**
+             * Content
+             * @description Der eingefrorene Inhalt, ab der zweiten mit `change`.
+             */
+            content: {
+                [key: string]: unknown;
+            };
+            /**
+             * State
+             * @description gültig, wartet, aufbrauchen, gesperrt, nie gültig – valid = gültig, waiting = wartet auf zweite Person, use_up = aufbrauchen, used_up = aufgebraucht, blocked = gesperrt, skipped = nie gültig
+             */
+            state: string;
+            /**
+             * Until
+             * @description Bei aufbrauchen: spätestens bis zu diesem Tag; leer = bis kein Stück mehr da ist.
+             */
+            until?: string | null;
+            /**
+             * Until Order
+             * @description Bei aufbrauchen: bis dieser Auftrag fertig ist (Objektnummer).
+             */
+            until_order?: number | null;
+            /**
+             * Onshape
+             * @description Was mit der Nummer in Onshape geschah: written = geschrieben, failed = nicht geschrieben (Grund in `onshape_note`), leer = kein Teil aus Onshape oder noch unterwegs.
+             */
+            onshape?: string | null;
+            /**
+             * Onshape Note
+             * @description Der Satz dazu – bei failed der Grund.
+             */
+            onshape_note?: string | null;
+            /**
+             * May Rewrite
+             * @description Kann ich die Nummer noch einmal nach Onshape schreiben?
+             * @default false
+             */
+            may_rewrite: boolean;
+            /** @description Die zweite Person, die bestätigte (T9). */
+            confirmed_by?: components["schemas"]["NamedRef"] | null;
+            /**
+             * May Confirm
+             * @description Kann ich diese Fassung als zweite Person bestätigen?
+             * @default false
+             */
+            may_confirm: boolean;
+            /**
+             * Confirm Problem
+             * @description Warum nicht – nur an einer wartenden Fassung.
+             */
+            confirm_problem?: string | null;
+            /** @description Der STEP-Abzug dieser Fassung (Dokument). */
+            step?: components["schemas"]["NamedRef"] | null;
+        };
+        /**
          * AskOut
          * @description Welcher Claude-Client verbunden werden will – und wohin er zurückkehrt.
          */
@@ -4299,6 +7077,120 @@ export interface components {
              */
             production: boolean;
         };
+        /**
+         * AssetIn
+         * @description Eine Anschaffung oder eine spätere Investition an einem Betriebsmittel.
+         */
+        AssetIn: {
+            /**
+             * Asset Class
+             * @description Die Klasse: machine (Maschine, Apparat, höchstens 15 %), trailer (Anhänger, höchstens 15 %), vehicle (Motorfahrzeug, höchstens 20 %), it (Büromaschine, Computer, Software, höchstens 20 %), measuring (Mess- und Prüfgerät, höchstens 20 %), tool (Werkzeug, Gerät, Gerüst, höchstens 22.5 %), furniture (Mobiliar, Einrichtung, höchstens 12.5 %), building (Gewerbebau (ohne Land), höchstens 4 %).
+             */
+            asset_class: string;
+            /**
+             * Day
+             * Format: date
+             * @description In Betrieb ab (JJJJ-MM-TT; der Monat zählt ganz) – mit `opening` der Stichtag, der Erste eines Monats.
+             */
+            day: string;
+            /**
+             * Value
+             * @description Der Anschaffungswert in Franken, netto; leer = der Einstand aus der Lieferantenrechnung des Stücks.
+             */
+            value?: string | null;
+            /**
+             * Rate
+             * @description Prozent vom Anschaffungswert im Jahr; leer = der höchste Satz der Klasse. Ein tieferer braucht einen Grund.
+             */
+            rate?: string | null;
+            /**
+             * Reason
+             * @description Der Grund für einen tieferen Satz.
+             */
+            reason?: string | null;
+            /**
+             * Opening
+             * @description Nur beim Anfangsbestand: der Buchwert am Stichtag aus der letzten Bilanz, in Franken.
+             */
+            opening?: string | null;
+            /**
+             * Replaces
+             * @description Der Eintrag, den dieser berichtigt; leer = ein neuer.
+             */
+            replaces?: number | null;
+        };
+        /**
+         * AssetOut
+         * @description Die Anlage an einem Stück. Nur der Admin.
+         */
+        AssetOut: {
+            /**
+             * Problem
+             * @description Warum dieses Stück keine Anlage sein kann.
+             */
+            problem?: string | null;
+            /**
+             * Proposal
+             * @description Der Einstand aus der Lieferantenrechnung.
+             */
+            proposal?: string | null;
+            /**
+             * Rows
+             * @description Anschaffung und Investitionen, die früheste zuerst.
+             */
+            rows: components["schemas"]["AssetRowOut"][];
+            /** Book Value */
+            book_value?: string | null;
+            /**
+             * Month
+             * @description Abschreibung in diesem Monat.
+             */
+            month?: string | null;
+            /**
+             * Until
+             * @description Der letzte Monat der Abschreibung.
+             */
+            until?: string | null;
+            /**
+             * End
+             * @description Der Tag des Abgangs.
+             */
+            end?: string | null;
+            /**
+             * Out
+             * @description Der Eintrag des Abgangs (leer, wenn verschrottet).
+             */
+            out?: number | null;
+            /** Proceeds */
+            proceeds?: string | null;
+            /**
+             * Result
+             * @description Gewinn oder Verlust beim Abgang.
+             */
+            result?: string | null;
+        };
+        /** AssetRowOut */
+        AssetRowOut: {
+            /** Id */
+            id: number;
+            /** Asset Class */
+            asset_class: string;
+            /** Word */
+            word: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Value */
+            value: string;
+            /** Rate */
+            rate: string;
+            /** Opening */
+            opening?: string | null;
+            /** Reason */
+            reason?: string | null;
+        };
         /** Attachment */
         Attachment: {
             /** Name */
@@ -4316,6 +7208,76 @@ export interface components {
             document_object_id?: number | null;
             /** Document Name */
             document_name?: string | null;
+        };
+        /**
+         * BankAccountIn
+         * @description Ein Bankkonto hinterlegen.
+         */
+        BankAccountIn: {
+            /**
+             * Iban
+             * @description Die IBAN des Kontos, wie sie im Kontoauszug steht – nicht die QR-IBAN. Mit oder ohne Leerzeichen.
+             */
+            iban: string;
+            /**
+             * Currency
+             * @description Die Währung, in der die Bank das Konto führt.
+             * @enum {string}
+             */
+            currency: "CHF" | "EUR";
+        };
+        /**
+         * BankAccountOut
+         * @description Ein Konto mit dem Stand, den die Bank zuletzt nannte.
+         */
+        BankAccountOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /**
+             * Iban
+             * @description In Vierergruppen.
+             */
+            iban: string;
+            /** Currency */
+            currency: string;
+            /**
+             * Balance
+             * @description Schlussstand des jüngsten Auszugs; leer = noch keiner gelesen.
+             */
+            balance?: string | null;
+            /**
+             * Closed On
+             * @description Bei der Bank aufgelöst: der letzte Tag – danach wird kein Auszug mehr erwartet.
+             */
+            closed_on?: string | null;
+            /**
+             * Kept
+             * @description Zeilen sind festgeschrieben: «Entfernen» löst das Konto nur auf (letzter Auszug mit Stand 0).
+             * @default false
+             */
+            kept: boolean;
+            /**
+             * Since
+             * @description Ab wann Auszüge da sind.
+             */
+            since?: string | null;
+            /**
+             * Until
+             * @description Bis wann Auszüge da sind – der Tag des Standes.
+             */
+            until?: string | null;
+            /**
+             * Gaps
+             * @description Je fehlendem Auszug ein Satz.
+             */
+            gaps: string[];
+            /**
+             * Months
+             * @description Die Monate mit Zeilen, der jüngste zuerst.
+             */
+            months: components["schemas"]["BankMonthOut"][];
         };
         /**
          * BankBillOut
@@ -4344,6 +7306,27 @@ export interface components {
              * @description Die Währung der Lieferantenrechnung.
              */
             currency: string;
+        };
+        /**
+         * BankChoicesOut
+         * @description Was zu einer Bankzeile zur Wahl steht.
+         */
+        BankChoicesOut: {
+            /** Words */
+            words: components["schemas"]["WordOut"][];
+            /** Payments */
+            payments: components["schemas"]["ChoiceOut"][];
+            /** Cards */
+            cards: components["schemas"]["ChoiceOut"][];
+            /**
+             * Payroll
+             * @description Es passt eine Zahlungsdatei der Löhne.
+             */
+            payroll: boolean;
+            /** Invoices */
+            invoices: components["schemas"]["InvoiceChoiceOut"][];
+            /** Lines */
+            lines: components["schemas"]["ChoiceOut"][];
         };
         /**
          * BankDebitRow
@@ -4388,13 +7371,13 @@ export interface components {
             creditor?: string | null;
             /**
              * State
-             * @description 'matched' (zugeordnet – wird gebucht) · 'known' (schon erfasst) · 'unmatched' (ohne Zuordnung, Grund in `reason`).
+             * @description 'matched' (zugeordnet – wird gebucht) · 'maybe' (zugeordnet, aber vielleicht schon von Hand erfasst – gebucht nur, wenn gewählt) · 'known' (schon erfasst) · 'unmatched' (ohne Zuordnung, Grund in `reason`).
              * @enum {string}
              */
-            state: "matched" | "known" | "unmatched";
+            state: "matched" | "maybe" | "known" | "unmatched";
             /**
              * Reason
-             * @description Warum ohne Zuordnung – ein Satz.
+             * @description Warum ohne Zuordnung bzw. warum vielleicht schon erfasst – ein Satz.
              */
             reason?: string | null;
             /** @description Die Lieferantenrechnung mit dieser Zahlungsreferenz, wenn es genau eine gibt. */
@@ -4427,6 +7410,16 @@ export interface components {
              * @description Das Dokument «Bankauszug» an der Gesellschaft (Vorschau: leer).
              */
             document_object_id?: number | null;
+            /**
+             * Statements
+             * @description Die Kontoauszüge der Datei – leer bei einer Anzeige (camt.054), sie nennt keinen Stand.
+             */
+            statements?: components["schemas"]["BankStatementOut"][];
+            /**
+             * Notes
+             * @description Was ein Mensch wissen muss: ein fehlender Auszug, ein Storno der Bank – je ein Satz.
+             */
+            notes?: string[];
         };
         /**
          * BankInvoiceOut
@@ -4450,6 +7443,105 @@ export interface components {
              * @description Was vor dieser Gutschrift offen ist, in CHF (Gutschriften davor in derselben Datei abgezogen).
              */
             open: string;
+        };
+        /**
+         * BankLineOut
+         * @description Eine Zeile des Kontoauszugs.
+         */
+        BankLineOut: {
+            /** Id */
+            id: number;
+            /**
+             * Day
+             * Format: date
+             * @description Buchungsdatum.
+             */
+            day: string;
+            /**
+             * Value Day
+             * Format: date
+             * @description Valuta.
+             */
+            value_day: string;
+            /**
+             * Amount
+             * @description In der Währung des Kontos; Minus = Belastung.
+             */
+            amount: string;
+            /**
+             * Party
+             * @description Wer bezahlt hat bzw. wer das Geld bekam, wie in der Datei.
+             */
+            party?: string | null;
+            /**
+             * Reference
+             * @description Die Zahlungsreferenz, wie in der Datei.
+             */
+            reference?: string | null;
+            /**
+             * Text
+             * @description Mitteilung oder Text der Bank.
+             */
+            text?: string | null;
+            /**
+             * Reversal
+             * @description Ein Storno der Bank.
+             */
+            reversal: boolean;
+            /**
+             * Journal No
+             * @description Die Journalnummer der Zahlung, die daraus gebucht ist.
+             */
+            journal_no?: number | null;
+            /**
+             * Document
+             * @description Objektnummer der Bankdatei.
+             */
+            document: number;
+            /**
+             * Open
+             * @description Noch nicht erklärt.
+             */
+            open: boolean;
+            suggestion?: components["schemas"]["SuggestionOut"] | null;
+            explained?: components["schemas"]["ExplainedOut"] | null;
+        };
+        /**
+         * BankLinesOut
+         * @description Die Zeilen eines Kontos in einem Monat, die jüngste zuerst.
+         */
+        BankLinesOut: {
+            /** Lines */
+            lines: components["schemas"]["BankLineOut"][];
+        };
+        /**
+         * BankMonthOut
+         * @description Ein Monat eines Kontos.
+         */
+        BankMonthOut: {
+            /**
+             * Month
+             * @description JJJJ-MM.
+             */
+            month: string;
+            /**
+             * Open
+             * @description So viele Zeilen sind noch nicht erklärt.
+             */
+            open: number;
+        };
+        /**
+         * BankOut
+         * @description Die Bankkonten der Gesellschaft und was daneben liegt.
+         */
+        BankOut: {
+            /** Accounts */
+            accounts: components["schemas"]["BankAccountOut"][];
+            /** Pockets */
+            pockets: components["schemas"]["PocketOut"][];
+            /** Unseen */
+            unseen: components["schemas"]["UnseenOut"][];
+            takeover?: components["schemas"]["TakeoverOut"] | null;
         };
         /**
          * BankRow
@@ -4494,74 +7586,65 @@ export interface components {
             debtor?: string | null;
             /**
              * State
-             * @description 'matched' (zugeordnet – wird gebucht) · 'known' (schon erfasst) · 'unmatched' (ohne Zuordnung, Grund in `reason`).
+             * @description 'matched' (zugeordnet – wird gebucht) · 'maybe' (zugeordnet, aber vielleicht schon von Hand erfasst – gebucht nur, wenn gewählt) · 'known' (schon erfasst) · 'unmatched' (ohne Zuordnung, Grund in `reason`).
              * @enum {string}
              */
-            state: "matched" | "known" | "unmatched";
+            state: "matched" | "maybe" | "known" | "unmatched";
             /**
              * Reason
-             * @description Warum ohne Zuordnung – ein Satz.
+             * @description Warum ohne Zuordnung bzw. warum vielleicht schon erfasst – ein Satz.
              */
             reason?: string | null;
             /** @description Die Rechnung der Referenz, wenn es sie bei dieser Gesellschaft gibt. */
             invoice?: components["schemas"]["BankInvoiceOut"] | null;
         };
         /**
-         * BillIn
-         * @description **Eine Lieferantenrechnung buchen** – aus dem abgelegten Papier (Art «Lieferantenrechnung»).
+         * BankStatementOut
+         * @description Ein Kontoauszug der Datei (camt.053) – was er abdeckt und wie viel davon neu ist.
          */
-        BillIn: {
+        BankStatementOut: {
             /**
-             * Document
-             * @description Die Objektnummer des Dokuments «Lieferantenrechnung» – abgelegt, nicht gelöscht, noch nicht gebucht. Liegt es erst im Vorschlag «Dokument ablegen» bereit, dessen Nummer als `{"$handgriff": n}`.
+             * Iban
+             * @description Das Konto, in Vierergruppen.
              */
-            document?: number | null;
-            /**
-             * Party
-             * @description Die Objektnummer des Lieferanten – eine fremde Firma (zuerst über ihre MWST-Nummer suchen) oder eine Person; nie eine unserer Gesellschaften.
-             */
-            party?: number | null;
-            /**
-             * Number
-             * @description Die Nummer der Rechnung, wie der Lieferant sie druckt (höchstens 60 Zeichen) – je Lieferant nur einmal (sonst 409 `duplicate`).
-             */
-            number: string;
-            /**
-             * Day
-             * @description Das Datum der Rechnung (Steuerpunkt), nicht in der Zukunft.
-             */
-            day?: string | null;
-            /**
-             * Due On
-             * @description Fällig am – wie auf der Rechnung; leer = Datum + 30 Tage.
-             */
-            due_on?: string | null;
-            /**
-             * Currency
-             * @description Die Währung der Rechnung (ISO, z. B. CHF, EUR, USD). In Fremdwährung gilt der Monatskurs des Rechnungsdatums – fehlt er, 409 `rate`.
-             * @default CHF
-             */
+            iban: string;
+            /** Currency */
             currency: string;
             /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /**
+             * Opening
+             * @description Anfangsstand der Bank.
+             */
+            opening: string;
+            /**
+             * Closing
+             * @description Schlussstand der Bank.
+             */
+            closing: string;
+            /**
              * Lines
-             * @description Die Positionen (mindestens eine).
+             * @description Wie viele Zeilen der Auszug hat.
              */
-            lines?: components["schemas"]["BillLineIn"][];
+            lines: number;
             /**
-             * Taxes
-             * @description Die gedruckte MWST je Satz; ein Satz ohne Eintrag wird gerechnet.
+             * New
+             * @description Wie viele davon noch nicht gespeichert waren.
              */
-            taxes?: components["schemas"]["BillTaxIn"][];
+            new: number;
             /**
-             * Reason
-             * @description Der Grund – Pflicht, wenn die Summe unter 0 ist (Gutschrift des Lieferanten: Rücksendung, Preisnachlass).
+             * Seen
+             * @description Diesen Auszug gibt es schon.
              */
-            reason?: string | null;
-            /**
-             * Pay Reference
-             * @description Die Zahlungsreferenz aus dem Zahlteil der Rechnung: eine QR-Referenz (27 Ziffern, die letzte ist die Prüfziffer, z. B. «21 00000 00003 13947 14300 09017») oder eine Creditor Reference («RF18 5390 0754 7034»); Leerzeichen gleich. Die Prüfziffer wird geprüft. Über sie findet die Belastung der Bankdatei diese Rechnung; leer = keine (dann bezahlt man von Hand). Eine Mitteilung wie «Rechnung 4711» ist keine Referenz.
-             */
-            pay_reference?: string | null;
+            seen: boolean;
         };
         /**
          * BillLineIn
@@ -4586,7 +7669,7 @@ export interface components {
             quantity: string;
             /**
              * Unit
-             * @description Die Einheit: Stk, h, m, m², m³, kg, l, km oder Pauschal; leer = Stk.
+             * @description Die Einheit: Stk, h, m, m², m³, kg, l, km, Monat oder Pauschal; leer = Stk.
              */
             unit?: string | null;
             /**
@@ -4596,9 +7679,14 @@ export interface components {
             price: string;
             /**
              * Tax Code
-             * @description Der Steuersatz auf der Rechnung: `normal` (Normalsatz), `reduced` (Reduziert), `lodging` (Beherbergung), `none` (Ohne MWST), `acquisition` (Bezugsteuer). Ein Lieferant im Ausland stellt keine Schweizer MWST: Ware `none` (die Einfuhrsteuer kommt mit der Veranlagungsverfügung), eine Leistung `acquisition` (Bezugsteuer, abgeleitet, Steuer 0) oder `none`.
+             * @description Der Steuersatz auf der Rechnung: `normal` (Normalsatz), `reduced` (Reduziert), `lodging` (Beherbergung), `none` (Ohne MWST), `acquisition` (Bezugsteuer). Ein Lieferant im Ausland stellt keine Schweizer MWST (ausser an der Firma steht seine Schweizer MWST-Nummer CHE-…, dann gilt sie): Ware `none` (die Einfuhrsteuer kommt mit der Veranlagungsverfügung), eine Leistung `acquisition` (Bezugsteuer, abgeleitet, Steuer 0) oder `none`, die Fracht über die Grenze `none` (sie ist befreit).
              */
             tax_code: string;
+            /**
+             * Order
+             * @description Nur an einem Auftrag: die Objektnummer des Auftrags, zu dem diese Position gehört, wenn die Rechnung mehrere Aufträge betrifft (dieselbe Gesellschaft); leer = der Auftrag, an dem gebucht wird. Bezugskosten ohne Angabe folgen der Ware dieser Rechnung nach Wert.
+             */
+            order?: number | null;
         };
         /**
          * BillOut
@@ -4647,6 +7735,32 @@ export interface components {
             reason?: string | null;
             /** Rate Line */
             rate_line?: string | null;
+            /**
+             * Lines
+             * @description Die Positionen – nur an einem Auftrag.
+             */
+            lines?: components["schemas"]["BillPositionOut"][];
+        };
+        /**
+         * BillPositionOut
+         * @description Eine gebuchte Position einer Lieferantenrechnung.
+         */
+        BillPositionOut: {
+            /** Line */
+            line: number;
+            /** Kind */
+            kind: string;
+            /** Word */
+            word: string;
+            /** Text */
+            text: string;
+            /**
+             * Net
+             * @description Netto in der Währung der Rechnung.
+             */
+            net: string;
+            /** @description Der Auftrag, zu dem sie gehört – leer: der, an dem die Rechnung gebucht ist. */
+            order?: components["schemas"]["LineOrderOut"] | null;
         };
         /**
          * BillPreviewOut
@@ -4668,6 +7782,11 @@ export interface components {
              * @description Hinweise: gedruckte MWST weicht ab, Total weicht vom gelesenen Gesamtbetrag ab.
              */
             hints?: string[];
+            /**
+             * Party Hint
+             * @description Ein Hinweis zum Lieferanten: sein Sitz ist unbekannt (keine MWST-Nummer bzw. Anschrift) – keine Sperre.
+             */
+            party_hint?: string | null;
             /**
              * Due On
              * Format: date
@@ -4768,6 +7887,11 @@ export interface components {
              * @description Die Bankdatei: camt.054 (Gutschriftsanzeige) oder camt.053 (Kontoauszug) als XML, höchstens 5 MB.
              */
             file: string;
+            /**
+             * Also
+             * @description Die `key` der Zeilen «vielleicht schon erfasst» (`maybe`), die trotzdem gebucht werden; leer = keine davon.
+             */
+            also?: string[];
         };
         /** Body_bank_file_preview_api_v1_erp_companies__object_id__bank_file_preview_post */
         Body_bank_file_preview_api_v1_erp_companies__object_id__bank_file_preview_post: {
@@ -4814,7 +7938,7 @@ export interface components {
             name: string;
             /**
              * Source
-             * @description Woher die Datei kommt: 'file' (Datei), 'scan' (Scan), 'compose' (Verfasst), 'mail' (Mail), 'form' (Kontaktformular), 'pay' (Lohn), 'invoice' (Rechnung), 'payment' (Zahlung), 'bank' (Bankdatei), 'offer' (Offerte).
+             * @description Woher die Datei kommt: 'file' (Datei), 'scan' (Scan), 'compose' (Verfasst), 'mail' (Mail), 'form' (Kontaktformular), 'pay' (Lohn), 'books' (Buchhaltung), 'vat' (MWST), 'invoice' (Rechnung), 'payment' (Zahlung), 'bank' (Bankdatei), 'offer' (Offerte), 'onshape' (Onshape), 'piece' (Stück), 'order' (Auftrag).
              * @default file
              */
             source: string;
@@ -4991,6 +8115,47 @@ export interface components {
             key: string;
         };
         /**
+         * CaseIn
+         * @description Die Einordnung – sie trifft ein Mensch.
+         */
+        CaseIn: {
+            /**
+             * Kind
+             * @description Was es ist: built = Selbst gebaut, change = Umgebaut, foreign = Fertige Maschine eines anderen montiert, service = Repariert, gleiches Teil oder Service, partly = Baugruppe zum Einbau, no = Keine Maschine.
+             */
+            kind: string;
+            /**
+             * Excluded
+             * @description Ist es eine Hebebühne für Fahrzeuge, eine Maschine, die Personen hebt, eine Presse mit Handbeschickung, eine Säge für Holz, ein Müllsammelwagen, eine abnehmbare Gelenkwelle, ein Überrollschutz oder ein Bauteil für die Sicherheitssteuerung? Leer = weiss nicht (hält an).
+             */
+            excluded?: boolean | null;
+            /**
+             * Before
+             * @description Nur gefragt vor dem 20.1.2027: Wird sie vor diesem Tag geliefert? Dann gilt das alte Recht. Leer = weiss nicht (hält an).
+             */
+            before?: boolean | null;
+            /**
+             * Unforeseen
+             * @description Nur beim Umbau: Der Hersteller hat diesen Umbau nicht vorgesehen. Leer = weiss nicht.
+             */
+            unforeseen?: boolean | null;
+            /**
+             * Risk
+             * @description Nur beim Umbau: Es entsteht eine neue Gefahr oder ein höheres Risiko. Leer = weiss nicht.
+             */
+            risk?: boolean | null;
+            /**
+             * Measure
+             * @description Nur beim Umbau: Darum braucht es eine Schutzeinrichtung mit Eingriff in die Sicherheitssteuerung oder eine Massnahme für Festigkeit oder Standsicherheit. Leer = weiss nicht.
+             */
+            measure?: boolean | null;
+            /**
+             * Reason
+             * @description Warum es so eingeordnet ist, ein Satz – Pflicht ausser bei «Selbst gebaut»; bei einem wesentlichen Umbau steht er auf der Erklärung.
+             */
+            reason?: string | null;
+        };
+        /**
          * CertificateIn
          * @description ►► **Lohnausweis prüfen und freigeben** – mit der Prüfsumme der Vorschau. ◄◄ Geändert seit
          *     der Vorschau → 409 ``stale``; schon so freigegeben → 409 ``released``.
@@ -5087,6 +8252,74 @@ export interface components {
              */
             signature: string[];
         };
+        /**
+         * CheckIn
+         * @description Die zweite Prüfung an einem Stück (T3) – nie, wer den Schritt dort gemacht hat.
+         */
+        CheckIn: {
+            /**
+             * Piece
+             * @description 9-stellige Objektnummer des Stücks – leer nur an einem Auftrag ohne Stücke.
+             */
+            piece?: number | null;
+            /**
+             * Answers
+             * @description Die Antworten auf die Prüfpunkte «jemand anderes» dieses Schritts – jeder ist Pflicht.
+             */
+            answers: components["schemas"]["AnswerIn"][];
+        };
+        /** CheckerIn */
+        CheckerIn: {
+            /**
+             * Person
+             * @description Objektnummer der Person, die jede Zahlungsdatei als zweite Person freigibt (mit E-Mail); leer: die Datei entsteht allein.
+             */
+            person?: number | null;
+        };
+        /**
+         * ChoiceOut
+         * @description Eine Zahlung oder eine Gegenzeile zur Auswahl.
+         */
+        ChoiceOut: {
+            /** Id */
+            id: number;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** About */
+            about: string;
+            /**
+             * Amount
+             * @description In der Währung des Kontos (Gegenzeile: `currency`); Minus = hinaus.
+             */
+            amount: string;
+            /** Currency */
+            currency?: string | null;
+        };
+        /**
+         * ClaimOut
+         * @description Ein Garantiefall eines Jahres.
+         */
+        ClaimOut: {
+            /** Order */
+            order: number;
+            /** Piece */
+            piece: number;
+            /** Label */
+            label: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Minutes
+             * @description Die Minuten des Auftrags.
+             */
+            minutes: number;
+        };
         /** CodeOut */
         CodeOut: {
             /** Code */
@@ -5097,6 +8330,31 @@ export interface components {
             rate: string;
             /** Note */
             note?: string | null;
+        };
+        /** ComingOut */
+        ComingOut: {
+            /**
+             * Day
+             * Format: date
+             * @description Wann bestellt.
+             */
+            day: string;
+            /**
+             * Quantity
+             * @description Wie viel.
+             */
+            quantity: string;
+            /**
+             * Expected
+             * Format: date
+             * @description Wann die Ware üblicherweise da ist (ohne Erfahrung nach 30 Tagen).
+             */
+            expected: string;
+            /**
+             * Late
+             * @description Überfällig?
+             */
+            late: boolean;
         };
         /**
          * CompanyBillIn
@@ -5207,6 +8465,26 @@ export interface components {
              * @default false
              */
             may_book: boolean;
+        };
+        /**
+         * CompanyFinishOut
+         * @description Die Einstellungen des Schlusses an einer eigenen Gesellschaft.
+         */
+        CompanyFinishOut: {
+            /** Rules */
+            rules: components["schemas"]["ProofRuleIn"][];
+            /**
+             * Signer
+             * @description Wer die KE unterschreibt – leer = der Admin.
+             */
+            signer?: number | null;
+            /** Signer Name */
+            signer_name?: string | null;
+            /**
+             * Signer Function
+             * @description Ihre Funktion auf der Erklärung – ohne sie entsteht keine.
+             */
+            signer_function?: string | null;
         };
         /**
          * CompanyImportIn
@@ -5358,6 +8636,13 @@ export interface components {
              * @default []
              */
             people: components["schemas"]["CompanyPerson"][];
+            /**
+             * Legal Updates
+             * @default {}
+             */
+            legal_updates: {
+                [key: string]: string;
+            };
         };
         /**
          * CompanySettingsUpdate
@@ -5500,6 +8785,8 @@ export interface components {
             contract?: number | null;
             /** @description Nur der Admin, für ein Arbeitszeugnis (OR 330a): Person und Sorte – ihre Fakten (ohne Lohn, Absenzen und Grund des Austritts) und die Regeln eines Zeugnisses gehen als Vorgabe ins Verfassen; Aufgaben und Beurteilung kommen aus dem Gespräch. */
             reference?: components["schemas"]["ReferenceIn"] | null;
+            /** @description Für Risikobeurteilung oder Betriebsanleitung einer Maschine: das Stück und welches Papier – Angaben, Normen und Dokumente seiner Mappe gehen als Vorgabe ins Verfassen. Eine Norm ausserhalb der Mappe und ein Wert ohne Quelle werden mit «[prüfen: …]» markiert; so ein Papier kommt nicht in die Mappe. */
+            machine?: components["schemas"]["MachineIn"] | null;
         };
         /**
          * ComposeOut
@@ -5551,6 +8838,69 @@ export interface components {
             again: boolean;
         };
         /**
+         * ConformityOut
+         * @description Die Mappe eines Stücks.
+         */
+        ConformityOut: {
+            /**
+             * Paper
+             * @enum {string}
+             */
+            paper: "own" | "maker" | "outside" | "none" | "open";
+            /**
+             * Sentence
+             * @description Was die Einordnung ergibt.
+             */
+            sentence: string;
+            case?: components["schemas"]["CaseIn"] | null;
+            case_entry?: components["schemas"]["EntryOut"] | null;
+            data?: components["schemas"]["DataIn"] | null;
+            data_entry?: components["schemas"]["EntryOut"] | null;
+            /** Points */
+            points: components["schemas"]["app__schemas__conformity__PointOut"][];
+            /**
+             * Missing
+             * @description Wie viele Punkte noch fehlen.
+             */
+            missing: number;
+            /**
+             * State
+             * @description Die Erklärung am Stück.
+             * @enum {string}
+             */
+            state: "none" | "waiting" | "signed" | "declined" | "outdated";
+            /**
+             * Paper Doc
+             * @description Die jüngste Erklärung.
+             */
+            paper_doc?: number | null;
+            /**
+             * Locked
+             * @description Warum sich die Mappe nicht mehr ändert – leer: offen.
+             */
+            locked?: string | null;
+            /**
+             * Alone
+             * @description Nur die Person, die unterschreibt, hat an der Mappe gearbeitet.
+             */
+            alone: boolean;
+            /**
+             * Order
+             * @description Der laufende Auftrag des Stücks: dort entsteht die Erklärung.
+             */
+            order?: number | null;
+            /**
+             * Asks Before
+             * @description Vor dem 20.1.2027: die Einordnung fragt nach dem Tag der Lieferung.
+             */
+            asks_before: boolean;
+            /**
+             * Norms
+             * @description Vorschlag aus dem Artikel, solange die Angaben fehlen.
+             */
+            norms: string[];
+        };
+        /**
          * ConsentRow
          * @description Eine An- oder Abmeldung – der Nachweis.
          */
@@ -5566,6 +8916,17 @@ export interface components {
             at: string;
             /** Wording */
             wording?: string | null;
+        };
+        /**
+         * ContactEmailIn
+         * @description Die neue E-Mail einer Person ohne Anmeldekonto.
+         */
+        ContactEmailIn: {
+            /**
+             * Email
+             * @description Die neue E-Mail-Adresse («name@firma.ch») – frei, bei keiner anderen Person.
+             */
+            email: string;
         };
         /**
          * ContractIn
@@ -5723,6 +9084,32 @@ export interface components {
             /** Closing Vacation */
             closing_vacation?: number | null;
         };
+        /**
+         * CorrectIn
+         * @description Eine Antwort berichtigen (R30) – eine neue Antwort mit Grund, die alte bleibt sichtbar.
+         */
+        CorrectIn: {
+            /** @description Die richtige Antwort (derselbe Prüfpunkt). */
+            answer: components["schemas"]["AnswerIn"];
+            /**
+             * Reason
+             * @description Warum berichtigt (höchstens 2000 Zeichen).
+             */
+            reason: string;
+        };
+        /**
+         * CostGapOut
+         * @description Eine Lücke in den Kosten: welcher Zeile sie fehlt, und was.
+         */
+        CostGapOut: {
+            /**
+             * Line
+             * @enum {string}
+             */
+            line: "price" | "material" | "labour";
+            /** Text */
+            text: string;
+        };
         /** CostKindOut */
         CostKindOut: {
             /** Kind */
@@ -5733,6 +9120,68 @@ export interface components {
             hint?: string | null;
             /** Vouchers */
             vouchers: components["schemas"]["ExpenseVoucherOut"][];
+        };
+        /**
+         * CostOut
+         * @description Was ein Auftrag kostet – mit allen, die zu ihm gehören; alles in Franken, netto. Nur der Admin.
+         */
+        CostOut: {
+            /** Price */
+            price: string;
+            /** Material */
+            material: string;
+            /**
+             * Outside
+             * @description Fremdleistungen.
+             */
+            outside: string;
+            /**
+             * Labour
+             * @description Stunden × Arbeitssatz.
+             */
+            labour: string;
+            /** Minutes */
+            minutes: number;
+            /**
+             * Left
+             * @description Was bleibt: Preis − Material − Fremdleistung − Arbeit.
+             */
+            left: string;
+            /**
+             * Per Hour
+             * @description Was je Stunde hereinkommt, bevor die Arbeit bezahlt ist.
+             */
+            per_hour?: string | null;
+            /**
+             * Rate
+             * @description Der Arbeitssatz je Stunde.
+             */
+            rate?: string | null;
+            /**
+             * Rate Months
+             * @description Aus wie vielen Monaten er gemessen ist.
+             */
+            rate_months: number;
+            /**
+             * Provisional
+             * @description Weniger als zwölf Monate?
+             */
+            provisional: boolean;
+            /**
+             * Final
+             * @description Abgeschlossen und verrechnet? Vorher ist es ein Zwischenstand.
+             */
+            final: boolean;
+            /**
+             * Orders
+             * @description Wie viele Aufträge darin stecken.
+             */
+            orders: number;
+            /**
+             * Gaps
+             * @description Was keinen Preis hat – es fehlt in den Kosten.
+             */
+            gaps: components["schemas"]["CostGapOut"][];
         };
         /**
          * CreditIn
@@ -5795,7 +9244,7 @@ export interface components {
         CreditRateIn: {
             /**
              * Code
-             * @description Der Steuercode der Rechnung: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar), 'abroad' (Lieferung im Ausland).
+             * @description Der Steuercode der Rechnung: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar), 'abroad' (Lieferung im Ausland), 'rent' (Vermietung).
              */
             code: string;
             /**
@@ -5816,6 +9265,106 @@ export interface components {
              * @enum {string}
              */
             currency: "CHF" | "EUR";
+        };
+        /**
+         * DataIn
+         * @description Die Angaben der Maschine.
+         */
+        DataIn: {
+            /**
+             * Product
+             * @description Die Bezeichnung, wie sie auf der Erklärung steht, z. B. «Säulenschwenkkran».
+             */
+            product: string;
+            /**
+             * Description
+             * @description Was sie tut und wofür sie gedacht ist, ein bis drei Sätze.
+             */
+            description: string;
+            /**
+             * Year
+             * @description Das Baujahr, z. B. 2027.
+             */
+            year?: number | null;
+            /**
+             * Lifts
+             * @description Hebt sie Lasten? Pflicht.
+             */
+            lifts?: boolean | null;
+            /**
+             * Capacity Kg
+             * @description Die Tragfähigkeit in kg, z. B. «1000» oder «0.5»; Pflicht, wenn sie Lasten hebt.
+             */
+            capacity_kg?: string | null;
+            /**
+             * Moment Nm
+             * @description Das Kippmoment in Nm (Last mal Ausladung, 1 kg = 9.81 N); Pflicht unter 1000 kg, ausser von Hand betrieben.
+             */
+            moment_nm?: string | null;
+            /**
+             * Hand
+             * @description Von Hand betrieben (kein Motor), oder ein Greifer, eine Traverse: die statische Prüflast ist dann 1.5 statt 1.25 mal.
+             * @default false
+             */
+            hand: boolean;
+            /**
+             * Mobile
+             * @description Fährt sie selbst oder wird sie gezogen?
+             * @default false
+             */
+            mobile: boolean;
+            /**
+             * Fixed
+             * @description Wird sie fest in ein Gebäude eingebaut und erst dort zusammengebaut? Pflicht.
+             */
+            fixed?: boolean | null;
+            /**
+             * Site
+             * @description Nur wenn fest eingebaut: die Anschrift dieses Ortes, dann Pflicht.
+             */
+            site?: string | null;
+            /**
+             * Eu
+             * @description Geht sie in die EU oder den EWR? Dann nennt die Erklärung EU-Recht, und das Schild trägt CE.
+             * @default false
+             */
+            eu: boolean;
+            /**
+             * Acts
+             * @description Weitere Vorschriften: emc = Elektromagnetische Verträglichkeit, radio = Funkanlage, rohs = Gefährliche Stoffe in Elektrogeräten.
+             */
+            acts?: string[];
+            /**
+             * More Acts
+             * @description Seltene weitere Vorschriften, je Zeile eine mit Nummer und Datum, z. B. Richtlinie 2000/14/EG (Lärm im Freien).
+             */
+            more_acts?: string[];
+            /**
+             * Norms
+             * @description Die angewandten Normen, je Zeile eine mit Ausgabe, z. B. «EN 16851:2017+A1:2020». Nur Teile angewandt: dazuschreiben, welche. Leer = keine Norm.
+             */
+            norms?: string[];
+        };
+        /**
+         * DateIn
+         * @description Der Termin eines Schritts – ohne `day` wird er entfernt.
+         */
+        DateIn: {
+            /**
+             * Day
+             * @description Der Tag, an dem der Schritt geplant ist (JJJJ-MM-TT); leer = kein Termin.
+             */
+            day?: string | null;
+            /**
+             * Until
+             * @description Der letzte Tag, wenn es mehrere sind (höchstens 60 Tage); leer = nur `day`.
+             */
+            until?: string | null;
+            /**
+             * People
+             * @description Objektnummern der Personen (Personal), die dafür vorgesehen sind; leer = noch niemand. Nehmen kann die Aufgabe trotzdem jeder, der sie kann.
+             */
+            people?: number[];
         };
         /** DayOut */
         DayOut: {
@@ -5880,6 +9429,60 @@ export interface components {
              */
             stamps: components["schemas"]["StampOut"][];
             absence?: components["schemas"]["AbsenceOut"] | null;
+            /**
+             * Work
+             * @default []
+             */
+            work: components["schemas"]["WorkOut"][];
+            /**
+             * May Assign
+             * @default false
+             */
+            may_assign: boolean;
+        };
+        /**
+         * DeadlineOut
+         * @description Eine Frist: ein Dokument mit «gültig bis» an einem Stück, einer Person oder einer Firma.
+         */
+        DeadlineOut: {
+            /**
+             * Document
+             * @description Die Objektnummer des Dokuments.
+             */
+            document: number;
+            /** Name */
+            name?: string | null;
+            /** Art */
+            art: string;
+            /**
+             * Until
+             * Format: date
+             * @description Gültig bis.
+             */
+            until: string;
+            /**
+             * Since
+             * Format: date
+             * @description Ab wann sie eine Aufgabe ist.
+             */
+            since: string;
+            /**
+             * State
+             * @description later (noch Zeit), due (fällig), over (abgelaufen), running (ein Auftrag läuft dafür), dropped (nicht mehr erinnern), ended (das Stück gibt es nicht mehr).
+             */
+            state: string;
+            /**
+             * Order
+             * @description Der laufende Auftrag dafür.
+             */
+            order?: number | null;
+            /**
+             * Template
+             * @description Die Vorlage für «Starten» (am Artikel).
+             */
+            template?: number | null;
+            /** Template Name */
+            template_name?: string | null;
         };
         /** DeathPayOut */
         DeathPayOut: {
@@ -5906,6 +9509,22 @@ export interface components {
              */
             art: string;
         };
+        /**
+         * DecideIn
+         * @description Eine neuere Fassung der Vorlage übernehmen oder beim Auftrag die bisherige behalten (R24).
+         */
+        DecideIn: {
+            /**
+             * Adopt
+             * @description true = die neue Fassung übernehmen (nur, solange am Auftrag nichts erledigt ist); false = die bisherige behalten, mit Grund.
+             */
+            adopt: boolean;
+            /**
+             * Reason
+             * @description Warum (höchstens 2000 Zeichen) – Pflicht beim Behalten.
+             */
+            reason?: string | null;
+        };
         /** DeclineIn */
         DeclineIn: {
             /** Reason */
@@ -5918,6 +9537,92 @@ export interface components {
              * @description Warum gelöscht wird – Pflicht, steht im Log.
              */
             reason: string;
+        };
+        /**
+         * DeviationOut
+         * @description Eine Abweichung im Auftrag mit ihren Entscheiden (E11).
+         */
+        DeviationOut: {
+            /** Id */
+            id: number;
+            /** Kind */
+            kind: string;
+            /** Step */
+            step?: number | null;
+            /** Point */
+            point?: number | null;
+            /** Piece */
+            piece?: number | null;
+            /** What */
+            what?: string | null;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Money
+             * @default false
+             */
+            money: boolean;
+            /** By */
+            by?: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Needs Confirm
+             * @default false
+             */
+            needs_confirm: boolean;
+            /** Confirmed By */
+            confirmed_by?: string | null;
+            /**
+             * May Confirm
+             * @default false
+             */
+            may_confirm: boolean;
+            /** Confirm Problem */
+            confirm_problem?: string | null;
+            /** Billed */
+            billed?: string | null;
+            /**
+             * May Bill
+             * @default false
+             */
+            may_bill: boolean;
+            /**
+             * Void
+             * @default false
+             */
+            void: boolean;
+            /**
+             * May Withdraw
+             * @default false
+             */
+            may_withdraw: boolean;
+            /** Withdrawn By */
+            withdrawn_by?: string | null;
+            /** Withdrawn Reason */
+            withdrawn_reason?: string | null;
+        };
+        /** DiffOut */
+        DiffOut: {
+            /** Field */
+            field: string;
+            /**
+             * Word
+             * @description Das Wort des Teils, z. B. «Rückverfolgung».
+             */
+            word: string;
+            /** Old */
+            old?: string | null;
+            /** New */
+            new?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "new" | "gone" | "changed";
         };
         /** DocumentDetail */
         DocumentDetail: {
@@ -5938,8 +9643,6 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
-            /** Preview Url */
-            preview_url?: string | null;
             /** Snippet */
             snippet?: string | null;
             /**
@@ -5968,7 +9671,10 @@ export interface components {
              * @default 0
              */
             byte_size: number;
-            /** Pages */
+            /**
+             * Pages
+             * @description Wie viele Seiten das PDF hat – leer, bis der Takt sie gelesen hat.
+             */
             pages?: number | null;
             /**
              * Refs
@@ -6006,6 +9712,9 @@ export interface components {
              * @default false
              */
             may_lock: boolean;
+            unsent_to?: components["schemas"]["NamedRef"] | null;
+            /** Valid Until */
+            valid_until?: string | null;
         };
         /**
          * DocumentEntry
@@ -6074,8 +9783,6 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
-            /** Preview Url */
-            preview_url?: string | null;
             /** Snippet */
             snippet?: string | null;
             /**
@@ -6092,14 +9799,6 @@ export interface components {
             lock?: number[] | null;
         };
         /**
-         * DoneIn
-         * @description Im Entwurf erledigt (freigegeben) – was dabei entstand.
-         */
-        DoneIn: {
-            /** Result */
-            result?: number | null;
-        };
-        /**
          * DoorOut
          * @description Die direkte Adresse des Dienstes für das Gespräch live – leer: dieselbe wie sonst.
          */
@@ -6109,6 +9808,60 @@ export interface components {
              * @default
              */
             url: string;
+        };
+        /** DropDeadlineIn */
+        DropDeadlineIn: {
+            /**
+             * Document
+             * @description Die Objektnummer des Dokuments, an das nicht mehr erinnert wird.
+             */
+            document: number;
+            /**
+             * Reason
+             * @description Der Grund.
+             */
+            reason: string;
+        };
+        /**
+         * DropIn
+         * @description Einen Prüfpunkt für diesen Auftrag weglassen (R37) – gilt erst, wenn eine zweite Person bestätigt (T8).
+         */
+        DropIn: {
+            /**
+             * Point
+             * @description Welcher Prüfpunkt des Schritts – die Nummer ab 0.
+             */
+            point: number;
+            /**
+             * Reason
+             * @description Warum er wegfällt (höchstens 2000 Zeichen).
+             */
+            reason: string;
+        };
+        /**
+         * ElsewhereOut
+         * @description Eine Position, die zu diesem Auftrag gehört, deren Rechnung aber an einem anderen gebucht ist.
+         */
+        ElsewhereOut: {
+            /** Line */
+            line: number;
+            /** Text */
+            text: string;
+            /**
+             * Chf
+             * @description Was davon zu diesem Auftrag gehört, netto in Franken.
+             */
+            chf: string;
+            /**
+             * Order
+             * @description Der Auftrag, an dem die Rechnung gebucht ist.
+             */
+            order: number;
+            /** Number */
+            number?: string | null;
+            /** Document Object Id */
+            document_object_id?: number | null;
+            party: components["schemas"]["PartyOut"];
         };
         /**
          * EmailCheck
@@ -6201,6 +9954,32 @@ export interface components {
              * @description Id des Eintrags, den dieser ersetzt oder zurücknimmt.
              */
             replaces_id?: number | null;
+        };
+        /**
+         * EntryOut
+         * @description Wer eine Antwort gab, und ob sie für dieses Stück gilt.
+         */
+        EntryOut: {
+            /** By */
+            by?: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Confirmed
+             * @description Falsch: von einem anderen Stück übernommen, noch nicht bestätigt.
+             */
+            confirmed: boolean;
+            /** From Piece */
+            from_piece?: number | null;
+            /**
+             * Again
+             * @description Noch zu bestätigen: übernommen, oder die Angaben haben sich seither geändert.
+             * @default false
+             */
+            again: boolean;
         };
         /**
          * EntryPreview
@@ -6397,6 +10176,11 @@ export interface components {
              * @description Bei «other» Pflicht: wofür, z. B. Fachbuch.
              */
             word?: string | null;
+            /**
+             * Vat
+             * @description Die MWST auf der Quittung in CHF, alle Sätze zusammen, z. B. 6.47 – sie kommt als Vorsteuer zurück; steht keine darauf, leer.
+             */
+            vat?: string | null;
         };
         /**
          * ExpenseOut
@@ -6433,6 +10217,11 @@ export interface components {
              * @description Gesamtbetrag in CHF mit zwei Stellen, z. B. 86.40.
              */
             amount?: string | null;
+            /**
+             * Vat
+             * @description Die MWST darauf in CHF mit zwei Stellen, z. B. 6.47.
+             */
+            vat?: string | null;
             /**
              * Day
              * @description Datum der Quittung.
@@ -6484,6 +10273,12 @@ export interface components {
              * @default false
              */
             may_keep: boolean;
+            /**
+             * May Move
+             * @description Darf eine Position zu einem anderen Auftrag.
+             * @default false
+             */
+            may_move: boolean;
         };
         /**
          * ExpensesOut
@@ -6497,11 +10292,171 @@ export interface components {
             /** Imports */
             imports?: components["schemas"]["OpenImportDocOut"][];
             landed?: components["schemas"]["LandedOut"] | null;
+            /** Elsewhere */
+            elsewhere?: components["schemas"]["ElsewhereOut"][];
             /**
              * May Book
              * @default false
              */
             may_book: boolean;
+        };
+        /**
+         * ExplainIn
+         * @description **Sagen, was diese Bankzeile ist** – ein Wort, dazu je nach Wort die Zahlungen, die Rechnung oder die Gegenzeile.
+         */
+        ExplainIn: {
+            /**
+             * Word
+             * @description Was es ist. Schon im Journal bzw. mit Rechnung: 'payment' (Zahlung, schon erfasst), 'payroll' (Lohnlauf), 'invoice' (Rechnung bezahlt), 'payout' (Kartenauszahlung), 'transfer' (Anderes Bankkonto). Ohne Rechnung: 'fee' (Bankgebühr, Zins), 'social' (AHV, Unfall, Pensionskasse, Familienkasse), 'vat' (MWST bezahlt oder erhalten), 'withholding' (Quellensteuer), 'tax' (Steuern an Kanton oder Bund), 'cash' (Bargeld (Kasse)), 'credit_card' (Kreditkarte bezahlt), 'private_back' (Privat Bezahltes zurückbezahlt), 'advance' (Lohnvorschuss), 'private_draw' (Privat bezogen), 'capital' (Stammkapital), 'contribution' (Zuschuss), 'owner_loan' (Darlehen von Beteiligten), 'loan' (Darlehen von Bank oder Dritten), 'takeover' (Kaufpreis des Betriebs), 'taken_claim' (Übernommenes Guthaben erhalten), 'taken_debt' (Übernommene Schuld bezahlt), 'accident' (Unfalltaggeld erhalten), 'benefit' (Taggeld erhalten (EO, Krankheit)), 'deposit' (Kaution), 'interest' (Zins erhalten), 'income' (Übriger Ertrag).
+             */
+            word: string;
+            /**
+             * Events
+             * @description Bei 'payment' die schon erfassten Zahlungen (`id` aus `payments` der Auswahl), zusammen genau der Betrag der Zeile; bei 'payout' die Kartenzahlungen, die darin stecken (`id` aus `cards`) – die Gebühr ist der Unterschied.
+             */
+            events?: number[];
+            /**
+             * Pays
+             * @description Bei 'invoice': die Rechnungen, die diese Zeile bezahlt, eine oder mehrere. Sie werden in dieser Reihenfolge gefüllt; reicht das Geld nicht, bleibt der Rest an der letzten offen.
+             */
+            pays?: components["schemas"]["PaysIn"][];
+            /**
+             * Over
+             * @description Bei 'invoice', wenn mehr bezahlt ist, als offen ist: 'true' = der Rest bleibt als Guthaben an der letzten Rechnung stehen. Sonst wird abgewiesen – vielleicht fehlt eine Rechnung.
+             * @default false
+             */
+            over: boolean;
+            /**
+             * Line
+             * @description Bei 'transfer': die Zeile auf dem anderen Konto (`id` aus `lines` der Auswahl).
+             */
+            line?: number | null;
+            /**
+             * Amount
+             * @description Nur wenn eine Rechnung in EUR vom CHF-Konto bezahlt ist: wie viel EUR.
+             */
+            amount?: string | null;
+            /**
+             * Note
+             * @description Ein Satz dazu: wer, und wofür. Pflicht bei «Privat Bezahltes zurückbezahlt», «Lohnvorschuss», «Privat bezogen», «Zuschuss», «Darlehen von Beteiligten», «Darlehen von Bank oder Dritten», «Übernommenes Guthaben erhalten», «Übernommene Schuld bezahlt», «Kaution», «Übriger Ertrag».
+             */
+            note?: string | null;
+            /**
+             * Document
+             * @description Der Beleg: die Objektnummer eines abgelegten Dokuments; freiwillig.
+             */
+            document?: number | null;
+        };
+        /**
+         * ExplainedOut
+         * @description Was ein Mensch zu dieser Zeile gesagt hat.
+         */
+        ExplainedOut: {
+            /** Id */
+            id: number;
+            /** Word */
+            word: string;
+            /** Label */
+            label: string;
+            /** Note */
+            note?: string | null;
+            /**
+             * Document
+             * @description Der Beleg (Objektnummer).
+             */
+            document?: number | null;
+            /**
+             * Fee
+             * @description Nur bei der Kartenauszahlung: was der Kartendienst behielt.
+             */
+            fee?: string | null;
+            /**
+             * Journal
+             * @description Die Journalnummern dahinter.
+             */
+            journal: number[];
+        };
+        /**
+         * FactOut
+         * @description Eine Zeile im Protokoll – wer, wann, woran, mit oder ohne Scan, Grund.
+         */
+        FactOut: {
+            /** Id */
+            id: number;
+            /** Step */
+            step: number;
+            /** What */
+            what: string;
+            /** Piece */
+            piece?: number | null;
+            /** Kind */
+            kind: string;
+            /** Scanned */
+            scanned: boolean;
+            /** Reason */
+            reason?: string | null;
+            /** By */
+            by?: string | null;
+            /**
+             * Mine
+             * @default false
+             */
+            mine: boolean;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * May Undo
+             * @default false
+             */
+            may_undo: boolean;
+            /**
+             * Undo Needs Reason
+             * @default true
+             */
+            undo_needs_reason: boolean;
+            /** Undone By */
+            undone_by?: string | null;
+            /** Undone Reason */
+            undone_reason?: string | null;
+            /**
+             * Uses
+             * @default []
+             */
+            uses: components["schemas"]["FactUseOut"][];
+        };
+        /**
+         * FactUseOut
+         * @description Was ein «erledigt» genommen oder belegt hat.
+         */
+        FactUseOut: {
+            /** Id */
+            id: number;
+            /** Use */
+            use: number;
+            /** Piece */
+            piece: number;
+            /** Quantity */
+            quantity?: string | null;
+            /**
+             * Unit
+             * @default
+             */
+            unit: string;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * Scanned
+             * @default false
+             */
+            scanned: boolean;
+            /** Reason */
+            reason?: string | null;
         };
         /**
          * FeeIn
@@ -6525,7 +10480,7 @@ export interface components {
             kind?: string | null;
             /**
              * Tax Code
-             * @description Nur bei der Vergütung (`remuneration`) und dort Pflicht – ein Code der Positionen des Auftrags (`fee_codes`): 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar), 'abroad' (Lieferung im Ausland). Bei der Annullierungsentschädigung leer.
+             * @description Nur bei der Vergütung (`remuneration`) und dort Pflicht – ein Code der Positionen des Auftrags (`fee_codes`): 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar), 'abroad' (Lieferung im Ausland), 'rent' (Vermietung). Bei der Annullierungsentschädigung leer.
              */
             tax_code?: string | null;
         };
@@ -6564,8 +10519,6 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
-            /** Preview Url */
-            preview_url?: string | null;
             /** Snippet */
             snippet?: string | null;
             /**
@@ -6594,7 +10547,10 @@ export interface components {
              * @default 0
              */
             byte_size: number;
-            /** Pages */
+            /**
+             * Pages
+             * @description Wie viele Seiten das PDF hat – leer, bis der Takt sie gelesen hat.
+             */
             pages?: number | null;
             /**
              * Refs
@@ -6632,6 +10588,9 @@ export interface components {
              * @default false
              */
             may_lock: boolean;
+            unsent_to?: components["schemas"]["NamedRef"] | null;
+            /** Valid Until */
+            valid_until?: string | null;
             /**
              * Values
              * @default {}
@@ -6670,6 +10629,236 @@ export interface components {
             existed: boolean;
         };
         /**
+         * FindingOut
+         * @description Ein Befund ohne Nachweis (R47).
+         */
+        FindingOut: {
+            /** Fact */
+            fact: number;
+            /** Step */
+            step: number;
+            /** What */
+            what: string;
+            /**
+             * Piece
+             * @description Das Stück.
+             */
+            piece?: number | null;
+            /**
+             * By
+             * @description Wer es ohne gültigen Nachweis machte.
+             */
+            by: string;
+        };
+        /**
+         * FinishIn
+         * @description «Abschliessen» – ein Stück verlässt den Auftrag.
+         */
+        FinishIn: {
+            /**
+             * Piece
+             * @description 9-stellige Objektnummer des Stücks, das abgeschlossen wird.
+             */
+            piece: number;
+            /**
+             * Target
+             * @description Wohin: `stock` «Ins Lager», `customer` «Zum Kunden», `stay` «Bleibt bei uns», `back` «Zurück zum Kunden». Ein gutes Stück geht dorthin, wo die Vorlage es will; ein gesperrtes bleibt oder geht (nur ein Stück des Kunden) zu ihm zurück.
+             * @enum {string}
+             */
+            target: "stock" | "customer" | "stay" | "back";
+            /**
+             * Holder
+             * @description Nur «ins Lager»: 9-stellige Objektnummer des Lagerplatzes (ein Stück) – leer = die Gesellschaft des Auftrags.
+             */
+            holder?: number | null;
+            /**
+             * Scanned
+             * @description Das Stück wurde eben gescannt (true) – sonst braucht ein Stück mit Rückverfolgung einen Grund.
+             * @default false
+             */
+            scanned: boolean;
+            /**
+             * Reason
+             * @description Warum ohne Scan (höchstens 500 Zeichen).
+             */
+            reason?: string | null;
+        };
+        /**
+         * FinishOut
+         * @description ►► **Der Schluss eines Auftrags** – je Stück der Stand, die Papiere, die Befunde. ◄◄
+         */
+        FinishOut: {
+            /**
+             * Applies
+             * @description Der Auftrag hat Stücke – sonst keinen Schluss je Stück.
+             */
+            applies: boolean;
+            /**
+             * Good
+             * @description Wohin die Vorlage gute Stücke schickt (`stock` · `customer`).
+             */
+            good?: string | null;
+            /**
+             * Papers
+             * @description Welche Papiere die Vorlage wählt (`protocol` · `conformity`).
+             */
+            papers: string[];
+            /** Units */
+            units: components["schemas"]["FinishUnitOut"][];
+            /** Deliveries */
+            deliveries: components["schemas"]["FinishPaperOut"][];
+            /** Protocols */
+            protocols: components["schemas"]["FinishPaperOut"][];
+            /**
+             * Delivery Due
+             * @description Geliefert, auf keinem Lieferschein.
+             */
+            delivery_due: number[];
+            /**
+             * Protocol Problem
+             * @description Warum kein Prüfprotokoll erstellt wird.
+             */
+            protocol_problem?: string | null;
+            /** Findings */
+            findings: components["schemas"]["FindingOut"][];
+            /**
+             * Unbilled
+             * @description Geliefert, unser, auf keiner Position – der Vorschlag für Positionen.
+             */
+            unbilled: number[];
+        };
+        /**
+         * FinishPaperOut
+         * @description Ein Papier des Schlusses am Auftrag.
+         */
+        FinishPaperOut: {
+            /**
+             * Number
+             * @description Die Nummer des Dokuments.
+             */
+            number: number;
+            /**
+             * N
+             * @description Die laufende Nummer am Auftrag.
+             */
+            n: number;
+            /**
+             * Pieces
+             * @description Die Stücke darauf.
+             */
+            pieces: number[];
+        };
+        /**
+         * FinishUndoIn
+         * @description Einen Schluss zurücknehmen.
+         */
+        FinishUndoIn: {
+            /**
+             * Reason
+             * @description Warum zurücknehmen (1–500 Zeichen).
+             */
+            reason: string;
+        };
+        /**
+         * FinishUnitOut
+         * @description Ein Stück am Schluss.
+         */
+        FinishUnitOut: {
+            /**
+             * Piece
+             * @description 9-stellige Objektnummer des Stücks.
+             */
+            piece: number;
+            /**
+             * Label
+             * @description Artikel «Nr-n» und Name.
+             */
+            label: string;
+            /**
+             * Origin
+             * @description Woher das Stück kommt (`domain/piece.ORIGINS`, dazu `made`, `split`).
+             */
+            origin: string;
+            /**
+             * Blocked
+             * @description Gesperrt – es geht nicht als gut hinaus (T5).
+             */
+            blocked: boolean;
+            /**
+             * Targets
+             * @description Wohin es gehen kann (Schlüssel aus «Wohin»).
+             */
+            targets: string[];
+            /**
+             * Problem
+             * @description Warum es (noch) nicht gut hinausgeht (T6, T10) – sonst leer.
+             */
+            problem?: string | null;
+            /**
+             * Hold
+             * @description Der Befund gilt nicht mehr, und die Sperre wartet auf die zweite Person (`piece_release.waits`) – zuerst sie, dann abschliessen. Sonst leer.
+             */
+            hold?: string | null;
+            /**
+             * Trace
+             * @description Die Rückverfolgung (`single` · `lot`): ohne Scan mit Grund.
+             */
+            trace?: string | null;
+            /**
+             * Finish
+             * @description Der gültige Schluss (Id) – leer: noch nicht abgeschlossen.
+             */
+            finish?: number | null;
+            /**
+             * Target
+             * @description Wohin es ging.
+             */
+            target?: string | null;
+            /**
+             * Day
+             * @description Der Tag des Schlusses – beim Kunden das Lieferdatum.
+             */
+            day?: string | null;
+            /**
+             * By
+             * @description Wer abschloss.
+             */
+            by?: string | null;
+            /**
+             * Undo Problem
+             * @description Warum der Schluss nicht mehr zurückgenommen wird.
+             */
+            undo_problem?: string | null;
+            /**
+             * Conformity
+             * @description Die Konformitätserklärung am Stück.
+             * @enum {string}
+             */
+            conformity: "none" | "waiting" | "signed" | "declined" | "outdated";
+            /**
+             * Conformity Doc
+             * @description Die jüngste Konformitätserklärung.
+             */
+            conformity_doc?: number | null;
+            /**
+             * Conformity Needed
+             * @description Der Schluss verlangt sie (Vorlage, Prüfpunkt R48 oder die Mappe).
+             */
+            conformity_needed: boolean;
+            /**
+             * Conformity Problem
+             * @description Warum sie (noch) nicht erstellt wird.
+             */
+            conformity_problem?: string | null;
+        };
+        /** GapOut */
+        GapOut: {
+            /** Field */
+            field: string;
+            /** Sentence */
+            sentence: string;
+        };
+        /**
          * GrantOut
          * @description Eine offene Verbindung mit Claude – je erlaubtem Client eine (``mcp.grants``).
          */
@@ -6688,6 +10877,19 @@ export interface components {
             used: string;
             /** Client */
             client: string;
+        };
+        /** GripIn */
+        GripIn: {
+            /**
+             * Piece
+             * @description Objektnummer (9-stellig) des Stücks.
+             */
+            piece: number;
+            /**
+             * Reason
+             * @description Pflicht, wenn das Stück gesperrt ist – wer es greift, hebt die Sperre damit auf (R17).
+             */
+            reason?: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -6918,6 +11120,15 @@ export interface components {
              */
             holidays: components["schemas"]["HolidayIn"][];
         };
+        /** HoursOut */
+        HoursOut: {
+            /** Person */
+            person: number;
+            /** Name */
+            name: string;
+            /** Minutes */
+            minutes: number;
+        };
         /**
          * ImportIn
          * @description **Eine Einfuhr buchen** – aus der Veranlagungsverfügung (Art «Veranlagungsverfügung Einfuhr»): die
@@ -6966,6 +11177,59 @@ export interface components {
             date?: string | null;
             /** Import Tax */
             import_tax?: string | null;
+        };
+        /**
+         * IncludeIn
+         * @description Entnahmen sind im Preis enthalten (unser Material) bzw. beigestellt (Material des Kunden) – je genau einmal.
+         */
+        IncludeIn: {
+            /**
+             * Uses
+             * @description Die Ids der Entnahmen (``material[].id``).
+             */
+            uses: number[];
+        };
+        /**
+         * InsideOut
+         * @description Was laut ERP noch in einem Gerät steckt – wählbar beim Ausbau.
+         */
+        InsideOut: {
+            /**
+             * Use
+             * @description Die Entnahme – so in `removals[].use` eines Auftrags.
+             */
+            use: number;
+            piece: components["schemas"]["NamedRef"];
+            /**
+             * Quantity
+             * @description Wie viel noch darin steckt.
+             */
+            quantity: string;
+            /** Unit */
+            unit: string;
+            /**
+             * Whole
+             * @description Steckt das ganze Stück darin? Dann kommt es mit seiner Nummer zurück.
+             */
+            whole: boolean;
+        };
+        /** InvoiceChoiceOut */
+        InvoiceChoiceOut: {
+            /** Voucher */
+            voucher: number;
+            /** Bill */
+            bill?: number | null;
+            /** About */
+            about: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Open */
+            open: string;
+            /** Currency */
+            currency: string;
         };
         /**
          * InvoiceIn
@@ -7205,6 +11469,273 @@ export interface components {
             latest: number;
         };
         /**
+         * LedgerAccountOut
+         * @description Eine Zeile: ein Konto mit seinem Stand.
+         */
+        LedgerAccountOut: {
+            /** Account */
+            account: number;
+            /** Name */
+            name: string;
+            /** Hint */
+            hint?: string | null;
+            /** Amount */
+            amount: string;
+        };
+        /**
+         * LedgerChoiceOut
+         * @description Ein Konto, das eine Umbuchung nehmen darf.
+         */
+        LedgerChoiceOut: {
+            /** Account */
+            account: number;
+            /** Name */
+            name: string;
+        };
+        /**
+         * LedgerGroupOut
+         * @description Eine Gruppe von Konten, wie sie im Abschluss zusammenstehen.
+         */
+        LedgerGroupOut: {
+            /** Key */
+            key: string;
+            /** Word */
+            word: string;
+            /**
+             * Law
+             * @description So heisst die Zeile im Gesetz (OR 959a, 959b).
+             */
+            law: string;
+            /** Amount */
+            amount: string;
+            /** Lines */
+            lines: components["schemas"]["LedgerAccountOut"][];
+        };
+        /**
+         * LedgerMoveIn
+         * @description Umbuchen: ein Betrag von einem Konto auf ein anderes.
+         */
+        LedgerMoveIn: {
+            /**
+             * Day
+             * Format: date
+             * @description Der Tag, für den es gilt – nicht in der Zukunft; ist der Monat zu, zählt es im nächsten offenen.
+             */
+            day: string;
+            /**
+             * Debit
+             * @description Auf dieses Konto (Soll). Möglich: 103 = Kasse, 112 = Beteiligte schulden uns, 119 = Wohl nicht mehr bezahlt, 125 = Übrige Guthaben, 131 = Lager, 132 = Angefangene Arbeiten und selbst Gemachtes, 141 = Im Voraus bezahlt, 151 = Kautionen und Ausgeliehenes, 161 = Maschinen, Fahrzeuge, Einrichtung, 171 = Goodwill, 216 = Kreditkarte, 223 = Sozialversicherungen, 224 = Quellensteuer, 226 = Privat Bezahltes, noch zurückzuzahlen, 227 = Gewinn- und Kapitalsteuer geschuldet, 229 = Übernommene Schulden, 231 = Noch nicht bezahlt, gehört ins alte Jahr, 241 = Darlehen von Bank und Dritten, 242 = Restkaufpreis des Betriebs, 243 = Darlehen von Beteiligten, 251 = Rückstellungen, 301 = Stammkapital, 302 = Kapitalreserve, 303 = Gewinnreserve, 305 = Gewinn oder Verlust aus Vorjahren, 401 = Verkauf und Arbeit, 403 = Übrige Erträge, 408 = Skonto, Kulanz, Rappen, 409 = Verlorene Forderungen, 411 = Veränderung angefangene Arbeiten, 501 = Material, Waren, Fracht, 502 = Arbeiten von Dritten, 601 = Löhne, 602 = Sozialversicherungen der Firma, 603 = Spesen, Kurse, übriges Personal, 609 = Taggelder von Versicherungen, 701 = Räume und Energie, 702 = Unterhalt und Leasing von Maschinen, 703 = Fahrzeuge, 704 = Versicherungen und Gebühren, 705 = Büro und Informatik, 706 = Treuhand und Beratung, 707 = Werbung, 708 = Garantie und Rückstellungen, 709 = Übriges, 801 = Abschreibungen, 821 = Zinsen, Bank- und Kartengebühren, 822 = Kursdifferenzen, 823 = Zinsertrag, 831 = Betriebsfremd, 841 = Einmalig oder aus Vorjahren, 901 = Gewinn- und Kapitalsteuer.
+             */
+            debit: number;
+            /**
+             * Credit
+             * @description Von diesem Konto (Haben). Dieselben Konten wie bei «debit».
+             */
+            credit: number;
+            /**
+             * Amount
+             * @description Der Betrag in CHF, über 0, z. B. 120.50.
+             */
+            amount: string;
+            /**
+             * Reason
+             * @description Warum, höchstens 200 Zeichen.
+             */
+            reason: string;
+        };
+        /**
+         * LedgerMoveOut
+         * @description Eine Umbuchung, die gilt.
+         */
+        LedgerMoveOut: {
+            /** Id */
+            id: number;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Journal No */
+            journal_no: number;
+            /**
+             * Origin
+             * @description Von diesem Konto.
+             */
+            origin: string;
+            /**
+             * To
+             * @description Auf dieses Konto.
+             */
+            to: string;
+            /** Amount */
+            amount: string;
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * LedgerOut
+         * @description ►► Der Stand am Ende eines Monats, in Franken – abgeleitet; was abgeschlossen und festgeschrieben ist, steht dabei. ◄◄
+         */
+        LedgerOut: {
+            /**
+             * Month
+             * @description JJJJ-MM.
+             */
+            month: string;
+            /**
+             * Months
+             * @description Die Monate zur Wahl, der neuste zuerst.
+             */
+            months: string[];
+            /**
+             * Profit
+             * @description Verdient seit dem Anfang des Geschäftsjahrs; mit Minus ein Verlust.
+             */
+            profit: string;
+            /**
+             * Bank
+             * @description Auf den Bankkonten laut Auszug.
+             */
+            bank: string;
+            /**
+             * Own
+             * @description Eigenes Geld: was bliebe, wenn alles verkauft und jede Schuld bezahlt wäre.
+             */
+            own: string;
+            /**
+             * Before
+             * @description Gewinn oder Verlust aus Vorjahren.
+             */
+            before: string;
+            /** Parts */
+            parts: components["schemas"]["LedgerPartOut"][];
+            /**
+             * Warning
+             * @description Kapitalverlust oder Überschuldung.
+             */
+            warning?: string | null;
+            /**
+             * Since
+             * @description Ab hier zählt «verdient» – der Anfang des Geschäftsjahrs.
+             */
+            since?: string | null;
+            /**
+             * From Last Year
+             * @description So viel davon sind Rückbuchungen aus dem Jahresabschluss davor; ihre Rechnungen heben sie auf.
+             */
+            from_last_year?: string | null;
+            /**
+             * Final
+             * @description Die Jahresrechnung dieses Dezembers ist unterschrieben – nichts ist mehr vorläufig.
+             */
+            final: boolean;
+            /**
+             * Left Out
+             * @description Was in den Zahlen noch fehlt.
+             */
+            left_out: string[];
+            /**
+             * Unclear
+             * @description So viele Bankzeilen bis dahin haben noch keine Erklärung.
+             */
+            unclear: number;
+            /**
+             * Differences
+             * @description Kontrollen, die nicht aufgehen – je ein Satz.
+             */
+            differences: string[];
+            /** Moves */
+            moves: components["schemas"]["LedgerMoveOut"][];
+            /** Accounts */
+            accounts: components["schemas"]["LedgerChoiceOut"][];
+            /**
+             * Closed
+             * @description Abgeschlossen bis.
+             */
+            closed?: string | null;
+            /**
+             * Written
+             * @description Festgeschrieben bis.
+             */
+            written?: string | null;
+            /**
+             * Due
+             * @description So viele abgeschlossene Monate sind noch nicht festgeschrieben.
+             */
+            due: number;
+            /**
+             * Halt
+             * @description Was das Festschreiben anhält; leer = nichts.
+             */
+            halt?: string | null;
+        };
+        /**
+         * LedgerPartOut
+         * @description Ein Teil: Gewinn oder Verlust, was wir haben, was wir schulden, eigenes Geld.
+         */
+        LedgerPartOut: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "profit" | "assets" | "debts" | "equity";
+            /** Amount */
+            amount: string;
+            /** Groups */
+            groups: components["schemas"]["LedgerGroupOut"][];
+        };
+        /**
+         * LedgerReasonIn
+         * @description Eine Umbuchung zurücknehmen.
+         */
+        LedgerReasonIn: {
+            /**
+             * Reason
+             * @description Warum, höchstens 200 Zeichen.
+             */
+            reason: string;
+        };
+        /**
+         * LedgerRowOut
+         * @description Eine Buchung auf einem Konto.
+         */
+        LedgerRowOut: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Text */
+            text: string;
+            /** Journal No */
+            journal_no?: number | null;
+            /**
+             * Object Id
+             * @description Der Datensatz dahinter.
+             */
+            object_id?: number | null;
+            /** Amount */
+            amount: string;
+        };
+        /**
+         * LedgerSheetOut
+         * @description Ein Konto in einem Monat.
+         */
+        LedgerSheetOut: {
+            /** Account */
+            account: number;
+            /** Name */
+            name: string;
+            /** Month */
+            month: string;
+            /** Opening */
+            opening: string;
+            /** Rows */
+            rows: components["schemas"]["LedgerRowOut"][];
+            /** Closing */
+            closing: string;
+        };
+        /**
          * LeftOut
          * @description Was je Steuercode einer Rechnung noch gutschreibbar ist.
          */
@@ -7273,7 +11804,7 @@ export interface components {
             quantity: string;
             /**
              * Unit
-             * @description Die Einheit, genau eine aus der Liste: «Stk» (Stück), «h» (Stunde), «m» (Meter), «m²» (Quadratmeter), «m³» (Kubikmeter), «kg» (Kilogramm), «l» (Liter), «km» (Kilometer), «Pauschal» (Pauschal); leer = «Stk».
+             * @description Die Einheit, genau eine aus der Liste: «Stk» (Stück), «h» (Stunde), «m» (Meter), «m²» (Quadratmeter), «m³» (Kubikmeter), «kg» (Kilogramm), «l» (Liter), «km» (Kilometer), «Monat» (Monat), «Pauschal» (Pauschal); leer = «Stk».
              */
             unit?: string | null;
             /**
@@ -7283,7 +11814,7 @@ export interface components {
             price: string;
             /**
              * Tax Code
-             * @description Der Steuercode: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar), 'abroad' (Lieferung im Ausland). Er folgt dem Ort der Leistung (Art der Position, Ort der Arbeit, Lieferadresse, für die Firma oder privat, Lieferbedingung, Montage): im Inland die Sätze zur Wahl, sonst steht er fest. Leer = der Vorschlag.
+             * @description Der Steuercode: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar), 'abroad' (Lieferung im Ausland), 'rent' (Vermietung). Er folgt dem Ort der Leistung (Art der Position, Ort der Arbeit, Lieferadresse, für die Firma oder privat, Lieferbedingung, Montage): im Inland die Sätze zur Wahl, sonst steht er fest. Leer = der Vorschlag.
              */
             tax_code?: string | null;
             /**
@@ -7306,6 +11837,21 @@ export interface components {
              * @description Nur an einer Ware mit Ausfuhr und Preis 0: der Wert je Einheit für den Zoll in der Währung des Belegs, zwei Nachkommastellen («150.00»). Leer = keiner; bei Preis 0 Pflicht für das Papier.
              */
             customs_value?: string | null;
+            /**
+             * Warranty Piece
+             * @description E10b, nur bei einer Garantieverlängerung: die Objektnummer des Stücks, dessen Garantie diese Position verlängert – es steckt in diesem Auftrag und gehört uns; zusammen mit `warranty_months`. Nur an Kunden in CH und LI, Steuercode Normalsatz.
+             */
+            warranty_piece?: number | null;
+            /**
+             * Warranty Months
+             * @description E10b, nur bei einer Garantieverlängerung: um wie viele Monate (1–120), zusammen mit `warranty_piece`.
+             */
+            warranty_months?: number | null;
+            /**
+             * Claim Piece
+             * @description E13, nur bei einem Garantiefall (Preis 0, Grund «Garantie»): die Nummer des gelieferten Stücks, das die Garantie oder Gewährleistung deckt – am Tag der Position muss sie noch laufen, sonst «Kulanz».
+             */
+            claim_piece?: number | null;
         };
         /**
          * LineLeftOut
@@ -7333,6 +11879,24 @@ export interface components {
              * @description Das noch gutschreibbare Netto.
              */
             net: string;
+        };
+        /**
+         * LineOrderIn
+         * @description **Eine Position gehört zu einem anderen Auftrag** – nur die Kosten wandern, die Rechnung bleibt.
+         */
+        LineOrderIn: {
+            /**
+             * Order
+             * @description Die Objektnummer des Auftrags derselben Gesellschaft; leer = wieder der Auftrag, an dem die Rechnung gebucht ist.
+             */
+            order?: number | null;
+        };
+        /** LineOrderOut */
+        LineOrderOut: {
+            /** Object Id */
+            object_id: number;
+            /** Name */
+            name?: string | null;
         };
         /** LineOut */
         LineOut: {
@@ -7370,7 +11934,7 @@ export interface components {
             problem?: string | null;
             /**
              * Problem Field
-             * @description Das Feld zum Satz, wo es eines gibt (`hs_code`, `origin`, `customs_value` – E5b-2); sonst leer.
+             * @description Das Feld zum Satz, wo es eines gibt (`hs_code`, `origin`, `customs_value` – E5b-2; `warranty_piece`, `warranty_months`, `tax_code` – E10b); sonst leer.
              */
             problem_field?: string | null;
             /**
@@ -7394,6 +11958,26 @@ export interface components {
              * @description Der Zollwert je Einheit (nur bei Preis 0).
              */
             customs_value?: string | null;
+            /**
+             * Warranty Piece
+             * @description Garantieverlängerung (E10b): das Stück.
+             */
+            warranty_piece?: number | null;
+            /**
+             * Warranty Months
+             * @description Garantieverlängerung (E10b): um wie viele Monate.
+             */
+            warranty_months?: number | null;
+            /**
+             * Claim Piece
+             * @description Garantiefall (E13): das gelieferte Stück, das die Position deckt.
+             */
+            claim_piece?: number | null;
+            /**
+             * Pieces
+             * @description Die Stücke auf dieser Position (E13, S3) – ihre Nummern.
+             */
+            pieces?: number[];
         };
         /**
          * LinePatch
@@ -7422,7 +12006,7 @@ export interface components {
             quantity?: string | null;
             /**
              * Unit
-             * @description Die Einheit, genau eine aus der Liste: «Stk» (Stück), «h» (Stunde), «m» (Meter), «m²» (Quadratmeter), «m³» (Kubikmeter), «kg» (Kilogramm), «l» (Liter), «km» (Kilometer), «Pauschal» (Pauschal); leer = «Stk».
+             * @description Die Einheit, genau eine aus der Liste: «Stk» (Stück), «h» (Stunde), «m» (Meter), «m²» (Quadratmeter), «m³» (Kubikmeter), «kg» (Kilogramm), «l» (Liter), «km» (Kilometer), «Monat» (Monat), «Pauschal» (Pauschal); leer = «Stk».
              */
             unit?: string | null;
             /**
@@ -7432,7 +12016,7 @@ export interface components {
             price?: string | null;
             /**
              * Tax Code
-             * @description Der Steuercode: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar), 'abroad' (Lieferung im Ausland). Er folgt dem Ort der Leistung (Art der Position, Ort der Arbeit, Lieferadresse, für die Firma oder privat, Lieferbedingung, Montage): im Inland die Sätze zur Wahl, sonst steht er fest. Leer = der Vorschlag.
+             * @description Der Steuercode: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar), 'abroad' (Lieferung im Ausland), 'rent' (Vermietung). Er folgt dem Ort der Leistung (Art der Position, Ort der Arbeit, Lieferadresse, für die Firma oder privat, Lieferbedingung, Montage): im Inland die Sätze zur Wahl, sonst steht er fest. Leer = der Vorschlag.
              */
             tax_code?: string | null;
             /**
@@ -7455,6 +12039,44 @@ export interface components {
              * @description Nur an einer Ware mit Ausfuhr und Preis 0: der Wert je Einheit für den Zoll in der Währung des Belegs, zwei Nachkommastellen («150.00»). Leer = keiner; bei Preis 0 Pflicht für das Papier. Leer ("") löscht.
              */
             customs_value?: string | null;
+            /**
+             * Warranty Piece
+             * @description E10b, nur bei einer Garantieverlängerung: die Objektnummer des Stücks, dessen Garantie diese Position verlängert – es steckt in diesem Auftrag und gehört uns; zusammen mit `warranty_months`. Nur an Kunden in CH und LI, Steuercode Normalsatz. null nimmt die Verlängerung weg.
+             */
+            warranty_piece?: number | null;
+            /**
+             * Warranty Months
+             * @description E10b, nur bei einer Garantieverlängerung: um wie viele Monate (1–120), zusammen mit `warranty_piece`. null nimmt sie weg.
+             */
+            warranty_months?: number | null;
+            /**
+             * Claim Piece
+             * @description E13, nur bei einem Garantiefall (Preis 0, Grund «Garantie»): die Nummer des gelieferten Stücks, das die Garantie oder Gewährleistung deckt – am Tag der Position muss sie noch laufen, sonst «Kulanz». null nimmt das Stück weg.
+             */
+            claim_piece?: number | null;
+        };
+        /**
+         * LinkOut
+         * @description Eine Entnahme von einer Seite gesehen (E12): das andere Stück (leer: am Auftrag), Menge, Auftrag.
+         */
+        LinkOut: {
+            piece?: components["schemas"]["NamedRef"] | null;
+            /**
+             * Quantity
+             * @description Die Menge – leer: ein Betriebsmittel, belegt.
+             */
+            quantity?: string | null;
+            /**
+             * Unit
+             * @default
+             */
+            unit: string;
+            order: components["schemas"]["NamedRef"];
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
         };
         /**
          * LogRow
@@ -7513,6 +12135,258 @@ export interface components {
              */
             sent: boolean;
         };
+        /** LoopDeviceOut */
+        LoopDeviceOut: {
+            /** @description Das vermietete Gerät (ein Stück). */
+            piece: components["schemas"]["NamedRef"];
+            /**
+             * Since
+             * Format: date
+             * @description Seit wann es beim Mieter ist.
+             */
+            since: string;
+        };
+        /**
+         * LoopEndIn
+         * @description **Kündigen zum** – was schon angelegt ist, bleibt.
+         */
+        LoopEndIn: {
+            /**
+             * On
+             * Format: date
+             * @description Der letzte Tag, frühestens heute; bei einer Miete einer aus `ends`.
+             */
+            on: string;
+            /**
+             * Reason
+             * @description Der Grund – steht im Verlauf.
+             */
+            reason: string;
+        };
+        /**
+         * LoopIn
+         * @description **Einen Auftrag wiederholen** – er selbst deckt den ersten Termin ab, jeder weitere wird ein eigener Auftrag.
+         *     Mit einer Position «Vermietung» (Code `rent`) wird er der Mietvertrag.
+         */
+        LoopIn: {
+            /**
+             * Every
+             * @description Der Takt: 'week' (wöchentlich), 'month' (monatlich), 'quarter' (vierteljährlich), 'half' (halbjährlich), 'year' (jährlich).
+             */
+            every: string;
+            /**
+             * First On
+             * Format: date
+             * @description Der erste Termin: «Erste Lieferung am» bzw. «Miete ab».
+             */
+            first_on: string;
+            /**
+             * Until
+             * @description Das vereinbarte Ende; leer = bis auf Widerruf. Eine Miete endet am letzten Tag eines Zeitraums.
+             */
+            until?: string | null;
+        };
+        /** LoopNextOut */
+        LoopNextOut: {
+            /**
+             * On
+             * Format: date
+             * @description Der Termin des nächsten Auftrags.
+             */
+            on: string;
+            /**
+             * Create On
+             * Format: date
+             * @description Wann er entsteht (gelernt, `services/leadtime`).
+             */
+            create_on: string;
+            /**
+             * Sentence
+             * @description Wann und warum – ein Satz.
+             */
+            sentence: string;
+            /**
+             * Missed
+             * @description Ein Mensch entscheidet: nachliefern oder auslassen.
+             */
+            missed: boolean;
+            /**
+             * Waiting
+             * @description Heute fehlt noch Ware dafür.
+             */
+            waiting: boolean;
+        };
+        /**
+         * LoopOut
+         * @description Die Wiederholung eines Auftrags – an jedem Auftrag der Kette dieselbe.
+         */
+        LoopOut: {
+            /**
+             * Root
+             * @description Der erste Auftrag der Kette; leer = er wiederholt sich nicht.
+             */
+            root?: number | null;
+            /**
+             * Rent
+             * @description Eine Miete (eine Position mit dem Code «Vermietung»)?
+             */
+            rent: boolean;
+            /**
+             * May Start
+             * @description Lässt sich jetzt eine Wiederholung beginnen?
+             * @default false
+             */
+            may_start: boolean;
+            /**
+             * Why
+             * @description Warum nicht – der Satz.
+             */
+            why?: string | null;
+            /**
+             * Every
+             * @description Der Takt: 'week' (wöchentlich), 'month' (monatlich), 'quarter' (vierteljährlich), 'half' (halbjährlich), 'year' (jährlich).
+             */
+            every?: string | null;
+            /**
+             * First On
+             * @description Der erste Termin.
+             */
+            first_on?: string | null;
+            /**
+             * Until
+             * @description Das Ende; leer = bis auf Widerruf.
+             */
+            until?: string | null;
+            /**
+             * Reason
+             * @description Der Grund der Kündigung.
+             */
+            reason?: string | null;
+            /**
+             * Ended
+             * @description Ist sie zu Ende?
+             * @default false
+             */
+            ended: boolean;
+            /**
+             * Ends
+             * @description Die nächsten möglichen Enden einer Miete.
+             */
+            ends?: string[];
+            /** @description Der nächste Auftrag; leer = keiner mehr. */
+            next?: components["schemas"]["LoopNextOut"] | null;
+            /**
+             * Later
+             * @description Die Termine nach dem nächsten (höchstens zwei).
+             */
+            later?: string[];
+            /**
+             * Missed
+             * @description Wie viele verpasste Termine auf eine Entscheidung warten.
+             * @default 0
+             */
+            missed: number;
+            /**
+             * Rows
+             * @description Die Termine, der jüngste zuerst.
+             */
+            rows?: components["schemas"]["LoopRowOut"][];
+            /**
+             * Devices
+             * @description Was gerade beim Mieter ist.
+             */
+            devices?: components["schemas"]["LoopDeviceOut"][];
+            /**
+             * Stop
+             * @description Die Mahnstufe, über die zu entscheiden ist: weiterliefern oder kündigen bzw. das Gerät zurückholen.
+             */
+            stop?: number | null;
+            /**
+             * Return Due
+             * @description Ist die Rückgabe zu vereinbaren (14 Tage vor dem Ende)?
+             * @default false
+             */
+            return_due: boolean;
+        };
+        /**
+         * LoopReasonIn
+         * @description Eine Entscheidung an der Wiederholung – mit Grund.
+         */
+        LoopReasonIn: {
+            /**
+             * Reason
+             * @description Der Grund – steht im Verlauf.
+             */
+            reason: string;
+        };
+        /** LoopRowOut */
+        LoopRowOut: {
+            /**
+             * On
+             * Format: date
+             * @description Der Termin bzw. der Beginn der Mietperiode.
+             */
+            on: string;
+            /**
+             * To
+             * @description Das Ende der Mietperiode.
+             */
+            to?: string | null;
+            /**
+             * Order
+             * @description Der Auftrag; leer = ausgelassen.
+             */
+            order?: number | null;
+            /**
+             * State
+             * @description 'open' · 'done' · 'billed' · 'cancelled' · 'skipped'.
+             */
+            state: string;
+            /**
+             * Invoice
+             * @description Die Nummer der gestellten Rechnung.
+             */
+            invoice?: string | null;
+            /**
+             * Reason
+             * @description Warum ausgelassen.
+             */
+            reason?: string | null;
+        };
+        /**
+         * LoopSkipIn
+         * @description **Einen Termin auslassen** – immer den nächsten.
+         */
+        LoopSkipIn: {
+            /**
+             * On
+             * Format: date
+             * @description Der Termin, der ausfällt: der nächste (`next.on`) – sonst abgewiesen.
+             */
+            on: string;
+            /**
+             * Reason
+             * @description Der Grund – steht im Verlauf.
+             */
+            reason: string;
+        };
+        /**
+         * MachineIn
+         * @description Ein Papier für die Mappe zur Konformität: für welches Stück und welches.
+         */
+        MachineIn: {
+            /**
+             * Piece
+             * @description Objektnummer des Stücks (9-stellig), dessen Mappe die Fakten liefert.
+             */
+            piece: number;
+            /**
+             * Kind
+             * @description «risk» Risikobeurteilung, «manual» Betriebsanleitung.
+             * @enum {string}
+             */
+            kind: "risk" | "manual";
+        };
         /**
          * MailPreview
          * @description Die Mail, wie sie hinausginge (HTML der einen Vorlage) – nichts gespeichert.
@@ -7555,6 +12429,52 @@ export interface components {
             label: string;
             /** Tip */
             tip: string;
+        };
+        /**
+         * MaterialOut
+         * @description Eine Entnahme, bei der Eigentum wechselt (E12, R16) – mit Entscheid.
+         */
+        MaterialOut: {
+            /** Id */
+            id: number;
+            /** Step */
+            step: number;
+            /** Source */
+            source: number;
+            /** Name */
+            name: string;
+            /** Quantity */
+            quantity: string;
+            /** Unit */
+            unit: string;
+            /**
+             * Carrier
+             * @description Das Stück, in das verbaut wurde – leer: am Auftrag.
+             */
+            carrier?: number | null;
+            /**
+             * Way
+             * @description to_customer = unser Material beim Kunden (verrechnen oder im Preis) | from_customer = Material des Kunden in unserem Stück (anrechnen oder beigestellt).
+             * @enum {string}
+             */
+            way: "to_customer" | "from_customer";
+            /**
+             * Value
+             * @description Der Einstand der Entnahme in CHF (R72) – leer: ohne Preis.
+             */
+            value?: string | null;
+            /** Decision */
+            decision?: ("bill" | "included") | null;
+            /**
+             * Line
+             * @description Die Position, wenn verrechnet bzw. angerechnet.
+             */
+            line?: string | null;
+            /**
+             * May Decide
+             * @default false
+             */
+            may_decide: boolean;
         };
         /**
          * MessageIn
@@ -7746,6 +12666,50 @@ export interface components {
              */
             may_lock: boolean;
         };
+        /** MissOut */
+        MissOut: {
+            /**
+             * Short
+             * @description Wie viel fehlt.
+             */
+            short: string;
+            /**
+             * On
+             * Format: date
+             * @description Für welchen Termin.
+             */
+            on: string;
+            /**
+             * Since
+             * @description Bis wann bestellen bzw. produzieren.
+             */
+            since?: string | null;
+            /**
+             * Made
+             * @description Wir machen ihn selbst (sonst bestellen).
+             */
+            made: boolean;
+            /**
+             * Late
+             * @description Bestellt, aber überfällig.
+             */
+            late: boolean;
+            /**
+             * Due
+             * @description Ist jetzt etwas zu tun?
+             */
+            due: boolean;
+            /**
+             * Order
+             * @description Der Auftrag, dessen Wiederholung ihn braucht.
+             */
+            order: number;
+            /**
+             * Sentence
+             * @description Wie viel, wofür, bis wann und warum – ein Satz.
+             */
+            sentence: string;
+        };
         /**
          * MissingField
          * @description Eine fehlende Pflichtangabe: welches Feld, wie es heisst, wo es steht.
@@ -7906,9 +12870,14 @@ export interface components {
             incoterm_field?: string | null;
             /**
              * Assembly
-             * @description Die Montage im Ausland: 'attach' (nur aufstellen, anschliessen, Probelauf), 'install' (eingebaut, angepasst oder Abnahme vor Ort).
+             * @description Die Montage im Ausland: 'deliver' (nur geliefert), 'attach' (bei uns fertig gebaut und gelaufen, dort nur aufgestellt), 'build' (erst beim Kunden zusammengebaut, nicht fest verbunden), 'install' (fest mit Boden, Gebäude oder Gerät des Kunden verbunden).
              */
             assembly?: string | null;
+            /**
+             * Assembly Choices
+             * @description Die Antworten auf «Montieren wir dort?» (Schlüssel der Montage); leer: die Frage gibt es nicht (keine Ware ins Ausland). Ohne Antwort und ohne Arbeit beim Kunden gilt «nur geliefert».
+             */
+            assembly_choices?: string[];
             /**
              * Needs Assembly
              * @description Die Wahl der Montage gilt (Ware und Arbeit beim Kunden im Ausland) – ohne sie geht kein Papier.
@@ -7923,7 +12892,7 @@ export interface components {
             abroad: boolean;
             /**
              * Place Hints
-             * @description Was zum Ort der Leistung zu wissen ist (Ausfuhrnachweis, EXW, 48-h-Regel, Unternehmerbescheinigung).
+             * @description Was zum Ort der Leistung zu wissen ist (Ausfuhrnachweis, EXW, 48-h-Regel, Unternehmerbescheinigung, fester Einbau, Meldungen vor der Fahrt).
              */
             place_hints?: string[];
             /**
@@ -8237,11 +13206,30 @@ export interface components {
             billable: string;
             /**
              * Next
-             * @description Der Hauptknopf: 'offer' · 'accept' · 'deposit' · 'invoice'; leer = keiner.
+             * @description Der Hauptknopf: 'offer' · 'accept' · 'deposit' · 'invoice' · 'cancel' (die Kundschaft hat widerrufen); leer = keiner.
              */
             next?: string | null;
+            /**
+             * Waits
+             * @description Worauf die Rechnung wartet, z. B. «Die Rechnung ist ab dem 1.5.2027 dran.» – leer: sie ist dran oder die Arbeit läuft noch.
+             */
+            waits?: string | null;
             /** @description E6-1: der Teil «Ausgaben» – je Lieferant der Saldo, Lieferantenrechnungen, die auf das Buchen warten. */
             expenses?: components["schemas"]["ExpensesOut"] | null;
+        };
+        /** MoveIn */
+        MoveIn: {
+            /**
+             * Holder
+             * @description Objektnummer (9-stellig) des neuen Orts: ein Stück (Lagerplatz), eine Person oder eine Firma.
+             */
+            holder: number;
+            /**
+             * Scanned
+             * @description Mit Ziel-Scan bestätigt.
+             * @default false
+             */
+            scanned: boolean;
         };
         /**
          * MySignature
@@ -8326,6 +13314,34 @@ export interface components {
              * @default []
              */
             history: components["schemas"]["ConsentRow"][];
+        };
+        /**
+         * NextCheckOut
+         * @description Der Vorschlag für das nächste «gültig bis» eines Stücks.
+         */
+        NextCheckOut: {
+            /**
+             * Until
+             * @description Der Vorschlag; leer = kein Prüfintervall am Artikel.
+             */
+            until?: string | null;
+            /**
+             * By
+             * @description months (Monate) oder meter (Zählerstand).
+             */
+            by?: string | null;
+            /**
+             * At Meter
+             * @description Oder bei diesem Zählerstand.
+             */
+            at_meter?: string | null;
+            /**
+             * Meter
+             * @description Der letzte Zählerstand.
+             */
+            meter?: string | null;
+            /** Meter Day */
+            meter_day?: string | null;
         };
         /**
          * NextReminderOut
@@ -8437,6 +13453,56 @@ export interface components {
             source: string;
         };
         /**
+         * NowOut
+         * @description ►►► **«Jetzt»** – meine Aufgabe, die nächsten drei, die ich nehmen kann, meine laufenden Aufträge. ◄◄◄
+         */
+        NowOut: {
+            mine?: components["schemas"]["NowTaskOut"] | null;
+            /** Next */
+            next: components["schemas"]["NowTaskOut"][];
+            /** Orders */
+            orders: components["schemas"]["NowTaskOut"][];
+        };
+        /**
+         * NowTaskOut
+         * @description Eine Aufgabe in «Jetzt» – kein Knopf: «Nehmen» steht am Datensatz (R78).
+         */
+        NowTaskOut: {
+            /** Key */
+            key: string;
+            /** Object Id */
+            object_id: number;
+            /** Part */
+            part: string;
+            /** Type */
+            type?: string | null;
+            /** Name */
+            name?: string | null;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /**
+             * Why
+             * @default
+             */
+            why: string;
+            /** What */
+            what?: string | null;
+            /** Count */
+            count?: string | null;
+            /** Day */
+            day?: string | null;
+            /** Until */
+            until?: string | null;
+            /**
+             * N
+             * @default 1
+             */
+            n: number;
+        };
+        /**
          * ObjectResolution
          * @description Auflösung einer universellen Objektnummer auf ihren Typ (für Scan/Quer-Refs).
          */
@@ -8445,6 +13511,10 @@ export interface components {
             object_id: number;
             /** Object Type */
             object_type: string;
+            /** Opens */
+            opens?: number | null;
+            /** Opens Type */
+            opens_type?: string | null;
         };
         /**
          * OfferIn
@@ -8677,6 +13747,38 @@ export interface components {
             /** Next */
             next?: string | null;
         };
+        /**
+         * OpenLineOut
+         * @description Eine Ware-Zeile einer gebuchten Lieferantenrechnung, auf der noch etwas eingehen kann.
+         */
+        OpenLineOut: {
+            /**
+             * Id
+             * @description Die Id der Belegzeile – so in ``line`` des Eingangs.
+             */
+            id: number;
+            /**
+             * Bill
+             * @description Die Nummer der Lieferantenrechnung, wie gedruckt.
+             */
+            bill: string;
+            /** Text */
+            text: string;
+            /** Quantity */
+            quantity: string;
+            /** Unit */
+            unit: string;
+            /**
+             * Left
+             * @description Was noch offen ist: in der Einheit des Artikels, sonst in Stücken.
+             */
+            left: string;
+            /**
+             * Same Unit
+             * @description Gleiche Einheit wie der Artikel? Sonst zählt die Zeile Stücke.
+             */
+            same_unit: boolean;
+        };
         /** OpenSumOut */
         OpenSumOut: {
             /** Currency */
@@ -8685,6 +13787,18 @@ export interface components {
             open: string;
             /** Count */
             count: number;
+        };
+        /**
+         * OrderHoursOut
+         * @description Stunden einer Person in einem Monat je Auftrag – ``object_id`` leer: ohne Aufgabe.
+         */
+        OrderHoursOut: {
+            /** Object Id */
+            object_id?: number | null;
+            /** Name */
+            name?: string | null;
+            /** Minutes */
+            minutes: number;
         };
         /**
          * OrderIn
@@ -8736,6 +13850,36 @@ export interface components {
              * @description Bestellt die Person für ihre Firma (true) oder privat (false)? Nur mit Firma wählbar; leer = für die Firma, wenn die Person einer zugeordnet ist, sonst privat.
              */
             business?: boolean | null;
+            /**
+             * Article
+             * @description Objektnummer (9-stellig) des Artikels, dessen Stücke mit dem Auftrag entstehen – nur, wenn die Vorlage mit «Neue Stücke» beginnt (dort Pflicht).
+             */
+            article?: number | null;
+            /**
+             * Count
+             * @description Wie viele neue Stücke (1–500) – nur mit «Neue Stücke» am Start der Vorlage (dort Pflicht).
+             */
+            count?: number | null;
+            /**
+             * Piece
+             * @description Objektnummer (9-stellig) eines vorhandenen Stücks, das der Auftrag gleich greift – nur, wenn die Vorlage mit «Vorhandene Stücke» beginnt; leer = später am Auftrag greifen.
+             */
+            piece?: number | null;
+            /**
+             * Device
+             * @description Objektnummer (9-stellig) des Stücks (Gerät), aus dem ausgebaut wird – nur, wenn die Vorlage mit «Aus einem Stück» beginnt (dort Pflicht).
+             */
+            device?: number | null;
+            /**
+             * Removals
+             * @description Was aus dem Gerät kommt (1–50 Teile) – nur mit «Aus einem Stück» am Start der Vorlage (dort Pflicht).
+             */
+            removals?: components["schemas"]["RemovalIn"][] | null;
+            /**
+             * Deadline
+             * @description Objektnummer (9-stellig) des Dokuments, dessen Frist («gültig bis») dieser Auftrag erledigt – solange er läuft, ruht sie; leer = keine.
+             */
+            deadline?: number | null;
         };
         /**
          * OrderOut
@@ -8804,6 +13948,37 @@ export interface components {
             /** @description Der Auftrag, zu dem er gehört. */
             belongs_to?: components["schemas"]["NamedRef"] | null;
             /**
+             * Parts
+             * @description Die Aufträge, die zu diesem gehören (in der Liste immer leer).
+             */
+            parts?: components["schemas"]["SubOrderOut"][];
+            /** @description Das Dokument, dessen Frist dieser Auftrag erledigt (in der Liste immer leer). */
+            deadline?: components["schemas"]["NamedRef"] | null;
+            /** @description Das Gerät, aus dem ausgebaut wurde (in der Liste immer leer). */
+            device?: components["schemas"]["NamedRef"] | null;
+            /** @description Der erste Auftrag der Wiederholung bzw. der Mietvertrag, aus dem dieser entstand; leer = keiner. */
+            loop?: components["schemas"]["NamedRef"] | null;
+            /**
+             * Loop On
+             * @description Für welchen Termin er entstand (nur aus einer Wiederholung).
+             */
+            loop_on?: string | null;
+            /**
+             * Rent From
+             * @description Nur bei einer Miete: der Beginn des Zeitraums seiner Rechnung.
+             */
+            rent_from?: string | null;
+            /**
+             * Rent To
+             * @description Nur bei einer Miete: das Ende dieses Zeitraums. Zusammen mit `loop` ist es ein Mietmonat – er hat keine Schritte und keine Stücke, nur die Rechnung.
+             */
+            rent_to?: string | null;
+            /**
+             * State
+             * @description Der Zustand: 'rechnung_offen' = Fertig, Rechnung offen, 'zahlung_offen' = Fertig, Zahlung offen, 'abgeschlossen' = Abgeschlossen, 'storniert' = Storniert; leer = er läuft noch.
+             */
+            state?: string | null;
+            /**
              * Created At
              * Format: date-time
              * @description Wann angelegt (= freigegeben, UTC).
@@ -8840,15 +14015,96 @@ export interface components {
              * @description Bestellt die Person für ihre Firma (true) oder privat (false)? Nur mit Firma wählbar; änderbar, solange kein Papier (Offerte, Rechnung, Quittung) freigegeben ist.
              */
             business?: boolean | null;
+            /**
+             * Belongs To
+             * @description Objektnummer (9-stellig) des Auftrags, zu dem dieser gehört – jederzeit änderbar, nie im Kreis; null = keiner.
+             */
+            belongs_to?: number | null;
+        };
+        /** OrderStepOut */
+        OrderStepOut: {
+            /** N */
+            n: number;
+            /** What */
+            what: string;
+            /** Text */
+            text?: string | null;
+            /** Who */
+            who: string[];
+            /** Where */
+            where?: ("here" | "customer" | "away") | null;
+            /** Sometimes */
+            sometimes?: boolean | null;
+            /**
+             * Documents
+             * @default []
+             */
+            documents: number[];
+            /** Units */
+            units: components["schemas"]["UnitOut"][];
+            task?: components["schemas"]["StepTaskOut"] | null;
+            check_task?: components["schemas"]["StepTaskOut"] | null;
+            /**
+             * May Skip
+             * @default false
+             */
+            may_skip: boolean;
+            /**
+             * Checks
+             * @default []
+             */
+            checks: components["schemas"]["app__schemas__step__PointOut"][];
+            /**
+             * Uses
+             * @default []
+             */
+            uses: components["schemas"]["UsePlanOut"][];
+        };
+        /**
+         * OrderedIn
+         * @description **«Bestellt»** – die Meldung ruht, bis die Ware da sein müsste; die Lieferzeit lernt daraus.
+         */
+        OrderedIn: {
+            /**
+             * Quantity
+             * @description Die bestellte Menge in der Einheit des Artikels («10», «2.5»).
+             */
+            quantity: string;
+        };
+        /**
+         * OtherIn
+         * @description «Anders gemacht» (R38) – eine Abweichung mit Grund; berührt sie Geld, fragt das System «verrechnen?».
+         */
+        OtherIn: {
+            /**
+             * Step
+             * @description Welcher Schritt (ab 1) – leer: der Auftrag als Ganzes.
+             */
+            step?: number | null;
+            /**
+             * Piece
+             * @description 9-stellige Objektnummer des Stücks – leer: alle bzw. ohne Stück.
+             */
+            piece?: number | null;
+            /**
+             * Reason
+             * @description Was anders war (höchstens 2000 Zeichen), z. B. «Zusätzliche Verstärkung eingeschweisst».
+             */
+            reason: string;
+            /**
+             * Money
+             * @description Berührt es Geld (mehr Arbeit, mehr Material)? Dann folgt «verrechnen?».
+             */
+            money: boolean;
         };
         /**
          * OutReverseIn
-         * @description **Gegenbuchen** an einem Ausgabe-Beleg – eine falsch erfasste Zahlung, Ausbuchung oder Überzahlung.
+         * @description **Gegenbuchen** an einem Ausgabe-Beleg – eine falsch erfasste Zahlung, Ausbuchung, Überzahlung oder Einfuhr.
          */
         OutReverseIn: {
             /**
              * Event
-             * @description Die Nummer des Geldereignisses (aus `events`), das aufgehoben wird.
+             * @description Die Nummer des Geldereignisses (aus `events`), das aufgehoben wird – eine Zahlung, Ausbuchung, Überzahlung oder Einfuhr; ist die Einfuhr schon bezahlt, zuerst die Zahlung. Danach lässt sich dieselbe Veranlagungsverfügung neu buchen.
              */
             event: number;
             /**
@@ -9270,9 +14526,66 @@ export interface components {
             reference?: string | null;
             /**
              * Chf
-             * @description Nur in Fremdwährung (EUR): der Betrag, den die Bank in CHF gutschrieb bzw. belastete («838.12») – Pflicht bei einer Überweisung, bei bar und Karte am Terminal, wenn bekannt (sonst gilt der Monatskurs); daraus der Kurs der Zahlung (CHF ÷ Betrag, Quelle «Bank» bzw. «Karte»). In CHF leer.
+             * @description Nur in Fremdwährung (EUR): der Betrag, den die Bank in CHF gutschrieb bzw. belastete («838.12») – Pflicht bei einer Überweisung, bei bar und Karte am Terminal, wenn bekannt (sonst gilt der Monatskurs); daraus der Kurs der Zahlung (CHF ÷ Betrag, Quelle «Bank» bzw. «Karte») – eine Vorauszahlung mit Schweizer MWST rechnet immer mit dem Monatskurs der ESTV, der Betrag bleibt festgehalten. In CHF leer.
              */
             chf?: string | null;
+        };
+        /**
+         * PaymentOutIn
+         * @description **Eine Zahlung an einen Lieferanten erfassen** – auf Wunsch an eine bestimmte Lieferantenrechnung.
+         */
+        PaymentOutIn: {
+            /**
+             * Amount
+             * @description Der Betrag BRUTTO in der Währung des Auftrags (`currency`), grösser als 0, zwei Nachkommastellen («1037.76», «1'000.00»); vorbelegt ist, was offen ist.
+             */
+            amount: string;
+            /**
+             * Day
+             * @description Valuta – der Tag, an dem das Geld einging, nicht in der Zukunft; leer = heute. Ist seine Periode abgeschlossen, gilt die nächste offene.
+             */
+            day?: string | null;
+            /**
+             * Method
+             * @description Der Weg: 'bank' (Überweisung), 'cash' (Bar), 'card' (Karte am Terminal), dazu 'private' (Privat bezahlt): jemand hat aus der eigenen Tasche bezahlt – dann nennt `payer`, wer.
+             */
+            method: string;
+            /**
+             * Payer
+             * @description Die Objektnummer, wer bezahlt hat – eine Person oder eine Firma; leer = die Partei des Auftrags.
+             */
+            payer?: number | null;
+            /**
+             * Reference
+             * @description Die Referenz der Bank bzw. der Gutschrift (höchstens 80 Zeichen), eindeutig je Gesellschaft; leer = keine.
+             */
+            reference?: string | null;
+            /**
+             * Chf
+             * @description Nur in Fremdwährung (EUR): der Betrag, den die Bank in CHF gutschrieb bzw. belastete («838.12») – Pflicht bei einer Überweisung, bei bar und Karte am Terminal, wenn bekannt (sonst gilt der Monatskurs); daraus der Kurs der Zahlung (CHF ÷ Betrag, Quelle «Bank» bzw. «Karte») – eine Vorauszahlung mit Schweizer MWST rechnet immer mit dem Monatskurs der ESTV, der Betrag bleibt festgehalten. In CHF leer.
+             */
+            chf?: string | null;
+            /**
+             * Pays
+             * @description Die Lieferantenrechnung oder Einfuhr, die sie bezahlt – ihr `id` aus den `bills` dieses Lieferanten; leer = der Reihe nach, die älteste zuerst.
+             */
+            pays?: number | null;
+        };
+        /**
+         * PaysIn
+         * @description Eine offene Rechnung, die eine Bankzeile bezahlt.
+         */
+        PaysIn: {
+            /**
+             * Voucher
+             * @description `voucher` der Rechnung aus `invoices` der Auswahl.
+             */
+            voucher: number;
+            /**
+             * Bill
+             * @description Bei einem Lieferanten: `bill` aus derselben Zeile.
+             */
+            bill?: number | null;
         };
         /**
          * PeriodIn
@@ -9412,6 +14725,339 @@ export interface components {
             /** Email */
             email?: string | null;
         };
+        /** PersonRefOut */
+        PersonRefOut: {
+            /** Object Id */
+            object_id: number;
+            /** Name */
+            name: string;
+        };
+        /**
+         * PieceHit
+         * @description Ein Treffer der Suche der Stücke – mit seinem Namen («Nr-n Name»).
+         */
+        PieceHit: {
+            /**
+             * Object Id
+             * @description Objektnummer (9-stellig) des Stücks.
+             */
+            object_id: number;
+            /**
+             * Version Nr
+             * @description Die Fassung des Artikels, nach der es entstand (R25).
+             */
+            version_nr: string;
+            /** Content */
+            content: string;
+            /**
+             * Rest
+             * @description Der Rest (E12, R11): Inhalt − Σ entnommen.
+             */
+            rest: string;
+            /** Unit */
+            unit: string;
+            /** Lot */
+            lot?: string | null;
+            /**
+             * Origin
+             * @description supplier = Vom Lieferanten, customer = Vom Kunden, found = Gefunden, made = Im Auftrag entstanden, split = Abgeteilt, removed = Ausgebaut
+             */
+            origin: string;
+            /**
+             * State
+             * @description free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, rented = vermietet, elsewhere = bei uns, nicht frei, used = aufgebraucht
+             */
+            state: string;
+            /** @description Wo es liegt (der direkte Halter). */
+            holder?: components["schemas"]["NamedRef"] | null;
+            /**
+             * Version Locked
+             * @description Unser Stück, dessen Fassung gesperrt ist: es zählt nicht als Bestand und geht in keinen Auftrag (T10).
+             * @default false
+             */
+            version_locked: boolean;
+            /**
+             * Cost
+             * @description Einstand in CHF; leer = ohne Preis.
+             */
+            cost?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Name
+             * @description Der Name des Stücks: die Fassung seines Artikels und deren Name.
+             */
+            name: string;
+        };
+        /**
+         * PieceOut
+         * @description Ein Stück mit Ort, Herkunft, Sperre und dem Schloss «Verschrotten» (T12).
+         */
+        PieceOut: {
+            /**
+             * Object Id
+             * @description Objektnummer (9-stellig) des Stücks.
+             */
+            object_id: number;
+            /**
+             * Version Nr
+             * @description Die Fassung des Artikels, nach der es entstand (R25).
+             */
+            version_nr: string;
+            /** Content */
+            content: string;
+            /**
+             * Rest
+             * @description Der Rest (E12, R11): Inhalt − Σ entnommen.
+             */
+            rest: string;
+            /** Unit */
+            unit: string;
+            /** Lot */
+            lot?: string | null;
+            /**
+             * Origin
+             * @description supplier = Vom Lieferanten, customer = Vom Kunden, found = Gefunden, made = Im Auftrag entstanden, split = Abgeteilt, removed = Ausgebaut
+             */
+            origin: string;
+            /**
+             * State
+             * @description free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, rented = vermietet, elsewhere = bei uns, nicht frei, used = aufgebraucht
+             */
+            state: string;
+            /** @description Wo es liegt (der direkte Halter). */
+            holder?: components["schemas"]["NamedRef"] | null;
+            /**
+             * Version Locked
+             * @description Unser Stück, dessen Fassung gesperrt ist: es zählt nicht als Bestand und geht in keinen Auftrag (T10).
+             * @default false
+             */
+            version_locked: boolean;
+            /**
+             * Cost
+             * @description Einstand in CHF; leer = ohne Preis.
+             */
+            cost?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Name */
+            name: string;
+            article: components["schemas"]["NamedRef"];
+            /**
+             * Chain
+             * @description Die Kette der Halter, vom direkten bis zur Person oder Firma.
+             */
+            chain: components["schemas"]["NamedRef"][];
+            company?: components["schemas"]["NamedRef"] | null;
+            /** @description Lieferant bzw. Kunde. */
+            party?: components["schemas"]["NamedRef"] | null;
+            /** @description Wem es gehört (R15): uns bzw. dem Kunden. */
+            owner?: components["schemas"]["NamedRef"] | null;
+            /** @description Der laufende Auftrag, in dem es steckt. */
+            order?: components["schemas"]["NamedRef"] | null;
+            /**
+             * Reason
+             * @description Der Grund des Entstehens (bei «gefunden»).
+             */
+            reason?: string | null;
+            /**
+             * Mark Reason
+             * @description Der Grund der Sperre bzw. des Verschrottens.
+             */
+            mark_reason?: string | null;
+            /** @description Das Zeugnis (Dokument im Feld piece.certificate). */
+            certificate?: components["schemas"]["NamedRef"] | null;
+            /**
+             * Needs Certificate
+             * @default false
+             */
+            needs_certificate: boolean;
+            /**
+             * Delivered
+             * @description Geliefert am (E13: der Schluss «zum Kunden»).
+             */
+            delivered?: string | null;
+            /**
+             * Legal Until
+             * @description Gewährleistung bis (ab der Lieferung).
+             */
+            legal_until?: string | null;
+            /**
+             * Warranty Until
+             * @description Garantie bis, mit Verlängerungen – leer: keine.
+             */
+            warranty_until?: string | null;
+            /**
+             * Line
+             * @description Die Belegzeile, aus der der Einstand kommt.
+             */
+            line?: string | null;
+            /** @description Der Mietvertrag, unter dem es gerade vermietet ist (E15). */
+            rented?: components["schemas"]["NamedRef"] | null;
+            /**
+             * Rented Since
+             * @description Seit wann es vermietet ist.
+             */
+            rented_since?: string | null;
+            /** @description Die Lieferantenrechnung dieser Belegzeile: das Dokument, Name «Lieferantenrechnung <Nummer des Lieferanten>». */
+            bill?: components["schemas"]["NamedRef"] | null;
+            /**
+             * May Block
+             * @default false
+             */
+            may_block: boolean;
+            /**
+             * May Unblock
+             * @default false
+             */
+            may_unblock: boolean;
+            /**
+             * Unblock Problem
+             * @description Warum ich die Sperre nicht aufhebe: sicherheitsrelevant – das macht die zweite Person, der Satz nennt sie.
+             */
+            unblock_problem?: string | null;
+            /**
+             * Release Note
+             * @description Der Befund hinter der Sperre gilt nicht mehr (berichtigt oder zurückgenommen) – von wem und warum.
+             */
+            release_note?: string | null;
+            /**
+             * May Scrap
+             * @default false
+             */
+            may_scrap: boolean;
+            /**
+             * Scrap Problem
+             * @description Warum (noch) nicht verschrotten – Tor T12.
+             */
+            scrap_problem?: string | null;
+            /**
+             * May Paper
+             * @description Kann ich den Auftrag zum Verschrotten für die zweite Person erstellen?
+             * @default false
+             */
+            may_paper: boolean;
+            /** @description Der jüngste Auftrag zum Verschrotten. */
+            paper?: components["schemas"]["NamedRef"] | null;
+            /**
+             * Paper State
+             * @description none, waiting, signed, declined.
+             * @default none
+             */
+            paper_state: string;
+            /**
+             * Inside
+             * @description Steckt in (E12): wohin aus diesem Stück genommen wurde.
+             * @default []
+             */
+            inside: components["schemas"]["LinkOut"][];
+            /**
+             * Contains
+             * @description Enthält (E12): was in dieses Stück verbaut bzw. dabei belegt wurde.
+             * @default []
+             */
+            contains: components["schemas"]["LinkOut"][];
+            /**
+             * Lot Inside
+             * @description Wo steckt das Los? (E12): wohin aus irgendeinem Stück desselben Loses genommen wurde – nur mit Los.
+             * @default []
+             */
+            lot_inside: components["schemas"]["LinkOut"][];
+            /**
+             * Removed
+             * @description Ausgebaut (E14): was aus diesem Stück herauskam.
+             * @default []
+             */
+            removed: components["schemas"]["LinkOut"][];
+            /**
+             * Removed From
+             * @description Ausgebaut aus (E14): das Gerät, aus dem es kam.
+             * @default []
+             */
+            removed_from: components["schemas"]["LinkOut"][];
+        };
+        /**
+         * PieceRow
+         * @description Ein Stück in einer Liste.
+         */
+        PieceRow: {
+            /**
+             * Object Id
+             * @description Objektnummer (9-stellig) des Stücks.
+             */
+            object_id: number;
+            /**
+             * Version Nr
+             * @description Die Fassung des Artikels, nach der es entstand (R25).
+             */
+            version_nr: string;
+            /** Content */
+            content: string;
+            /**
+             * Rest
+             * @description Der Rest (E12, R11): Inhalt − Σ entnommen.
+             */
+            rest: string;
+            /** Unit */
+            unit: string;
+            /** Lot */
+            lot?: string | null;
+            /**
+             * Origin
+             * @description supplier = Vom Lieferanten, customer = Vom Kunden, found = Gefunden, made = Im Auftrag entstanden, split = Abgeteilt, removed = Ausgebaut
+             */
+            origin: string;
+            /**
+             * State
+             * @description free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, rented = vermietet, elsewhere = bei uns, nicht frei, used = aufgebraucht
+             */
+            state: string;
+            /** @description Wo es liegt (der direkte Halter). */
+            holder?: components["schemas"]["NamedRef"] | null;
+            /**
+             * Version Locked
+             * @description Unser Stück, dessen Fassung gesperrt ist: es zählt nicht als Bestand und geht in keinen Auftrag (T10).
+             * @default false
+             */
+            version_locked: boolean;
+            /**
+             * Cost
+             * @description Einstand in CHF; leer = ohne Preis.
+             */
+            cost?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * PieceUnitOut
+         * @description Ein Stück im Auftrag – mit Rückverfolgung (``single`` · ``lot`` · ``none``) für «ohne Scan».
+         */
+        PieceUnitOut: {
+            /** Object Id */
+            object_id: number;
+            /** Article */
+            article: number;
+            /** Version */
+            version: number;
+            /** Trace */
+            trace?: string | null;
+            /** Release Problem */
+            release_problem?: string | null;
+            /**
+             * Release Waits
+             * @default false
+             */
+            release_waits: boolean;
+        };
         /**
          * PinnedOut
          * @description **Auf einen Blick** – offene Vorschläge am Datensatz (zuerst), dann das Wissen, das jetzt
@@ -9436,6 +15082,100 @@ export interface components {
             mark: number;
             /** Problem */
             problem?: string | null;
+        };
+        /**
+         * PocketOut
+         * @description Was neben der Bank liegt, in Franken – abgeleitet.
+         */
+        PocketOut: {
+            /**
+             * Key
+             * @description cash, cards, credit_card, private oder takeover.
+             */
+            key: string;
+            /** Word */
+            word: string;
+            /** Amount */
+            amount: string;
+            /**
+             * Warning
+             * @description Ein Satz, wenn der Betrag so nicht stimmen kann (Minus).
+             */
+            warning?: string | null;
+        };
+        /**
+         * PointIn
+         * @description Die Antwort zu einem Punkt.
+         */
+        PointIn: {
+            /**
+             * Documents
+             * @description Objektnummern der Dokumente dazu.
+             */
+            documents?: number[];
+            /**
+             * Note
+             * @description Ein Satz dazu; ohne Dokument sagt er, warum es keines braucht.
+             */
+            note?: string | null;
+            /**
+             * Static Kg
+             * @description Nur Lastprobe: die statische Prüflast in kg, z. B. «1000» oder «0.5».
+             */
+            static_kg?: string | null;
+            /**
+             * Dynamic Kg
+             * @description Nur Lastprobe: die dynamische Prüflast in kg, z. B. «1000» oder «0.5».
+             */
+            dynamic_kg?: string | null;
+            /**
+             * Capacity Kg
+             * @description Nur Typenschild: die Tragfähigkeit auf dem Schild in kg, z. B. «1000» oder «0.5».
+             */
+            capacity_kg?: string | null;
+            /**
+             * Ce
+             * @description Nur Typenschild: trägt es das CE-Zeichen?
+             */
+            ce?: boolean | null;
+        };
+        /**
+         * ProofConfirmIn
+         * @description Einen Befund ohne Nachweis bestätigen (R47).
+         */
+        ProofConfirmIn: {
+            /**
+             * Reason
+             * @description Warum es trotzdem gut ist (1–500 Zeichen).
+             */
+            reason: string;
+        };
+        /**
+         * ProofRuleIn
+         * @description Eine Fähigkeit mit Nachweis.
+         */
+        ProofRuleIn: {
+            /**
+             * Skill
+             * @description Die Fähigkeit (`domain/competences`).
+             */
+            skill: string;
+            /**
+             * Art
+             * @description Die Art des Dokuments, das sie nachweist («Schweisszeugnis»).
+             */
+            art: string;
+        };
+        /**
+         * ProofRulesIn
+         * @description Welche Fähigkeit einen Nachweis braucht (R47) – die ganze Liste.
+         */
+        ProofRulesIn: {
+            /**
+             * Rules
+             * @description Je Fähigkeit höchstens ein Eintrag.
+             */
+            rules: components["schemas"]["ProofRuleIn"][];
         };
         /**
          * ProposalOut
@@ -9652,6 +15392,16 @@ export interface components {
              */
             rejected_at?: string | null;
             /**
+             * Staff
+             * @description Angemeldetes Personal handelt hier nicht für die Kundschaft: der Satz statt der Knöpfe; sonst leer.
+             */
+            staff?: string | null;
+            /**
+             * Order
+             * @description Der Auftrag, an dem das Personal es einträgt – nur mit 'staff'.
+             */
+            order?: number | null;
+            /**
              * May Reject
              * @description «Offerte ablehnen» geht (offen, abgelaufen oder verändert).
              * @default false
@@ -9667,6 +15417,8 @@ export interface components {
              * @description Das Telefon der Gesellschaft – für «rufen Sie uns an».
              */
             phone?: string | null;
+            /** @description «Vertrag widerrufen» bzw. der Widerruf – leer, wo es dieses Recht nicht (mehr) gibt. */
+            withdrawal?: components["schemas"]["PublicWithdrawal"] | null;
             /**
              * Why
              * @description Warum sie sich nicht annehmen lässt (deutsch, der Satz des ERP); leer = annehmbar.
@@ -9697,6 +15449,39 @@ export interface components {
             signed_at?: string | null;
             /** Declined At */
             declined_at?: string | null;
+        };
+        /**
+         * PublicWithdrawal
+         * @description Der Widerruf eines online geschlossenen Vertrags (Richtlinie 2011/83/EU Art. 11a).
+         */
+        PublicWithdrawal: {
+            /**
+             * May
+             * @description «Vertrag widerrufen» geht – die Frist läuft.
+             */
+            may: boolean;
+            /**
+             * At
+             * @description Wann der Widerruf einging – leer: keiner.
+             */
+            at?: string | null;
+            /**
+             * By
+             * @description Wer widerrief (Name).
+             */
+            by?: string | null;
+            /**
+             * Statement
+             * @description Die Erklärung im Wortlaut, je Sprache der Seite (de, fr, en, it).
+             */
+            statement: {
+                [key: string]: string;
+            };
+            /**
+             * Mail To
+             * @description Wohin die Bestätigung geht, verdeckt («a…@example.com»); leer: keine Adresse.
+             */
+            mail_to: string;
         };
         /**
          * QstCanton
@@ -10109,9 +15894,46 @@ export interface components {
             reference?: string | null;
             /**
              * Chf
-             * @description Nur in Fremdwährung (EUR): der Betrag, den die Bank in CHF gutschrieb bzw. belastete («838.12») – Pflicht bei einer Überweisung, bei bar und Karte am Terminal, wenn bekannt (sonst gilt der Monatskurs); daraus der Kurs der Zahlung (CHF ÷ Betrag, Quelle «Bank» bzw. «Karte»). In CHF leer.
+             * @description Nur in Fremdwährung (EUR): der Betrag, den die Bank in CHF gutschrieb bzw. belastete («838.12») – Pflicht bei einer Überweisung, bei bar und Karte am Terminal, wenn bekannt (sonst gilt der Monatskurs); daraus der Kurs der Rückzahlung (CHF ÷ Betrag, Quelle «Bank» bzw. «Karte») – geht eine Vorauszahlung mit Schweizer MWST zurück, gilt der Kurs ihrer Quittung. In CHF leer.
              */
             chf?: string | null;
+        };
+        /**
+         * RegisterOut
+         * @description Das Verzeichnis der Anlagen an einem Stichtag. Nur der Admin.
+         */
+        RegisterOut: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Rows */
+            rows: components["schemas"]["RegisterRow"][];
+            /** Cost */
+            cost: string;
+            /** Book Value */
+            book_value: string;
+        };
+        /** RegisterRow */
+        RegisterRow: {
+            /** Piece */
+            piece: number;
+            /** Name */
+            name: string;
+            /** Word */
+            word: string;
+            /**
+             * Since
+             * Format: date
+             */
+            since: string;
+            /** Cost */
+            cost: string;
+            /** Depreciated */
+            depreciated: string;
+            /** Book Value */
+            book_value: string;
         };
         /**
          * RegistrationOut
@@ -10293,6 +16115,32 @@ export interface components {
             /** Document Object Id */
             document_object_id?: number | null;
         };
+        /**
+         * RemovalIn
+         * @description Ein Teil, das aus dem Gerät kommt – eine Entnahme (`use`) oder ein nie erfasstes Teil (`article`).
+         */
+        RemovalIn: {
+            /**
+             * Use
+             * @description Die Entnahme, die laut ERP im Gerät steckt (`use` aus GET /erp/pieces/{nr}/inside) – oder leer, dann `article`.
+             */
+            use?: number | null;
+            /**
+             * Article
+             * @description Objektnummer (9-stellig) des Artikels eines Teils, das nie erfasst wurde (älteres Gerät) – statt `use`.
+             */
+            article?: number | null;
+            /**
+             * Quantity
+             * @description Wie viel herauskommt, in der Einheit des Artikels; leer = alles, was drinsteckt (bei `article`: 1).
+             */
+            quantity?: number | string | null;
+            /**
+             * Count
+             * @description Wie viele Stücke (1–50) – nur bei `article`; leer = 1.
+             */
+            count?: number | null;
+        };
         /** RequirementOut */
         RequirementOut: {
             /** Key */
@@ -10309,6 +16157,52 @@ export interface components {
             part?: string | null;
             /** Field */
             field: string;
+        };
+        /**
+         * ResultOut
+         * @description Die gestempelten Stunden der Firma in einem Jahr und der Arbeitssatz. Nur der Admin.
+         */
+        ResultOut: {
+            /** Year */
+            year: number;
+            /**
+             * Minutes Orders
+             * @description Gestempelte Minuten an Aufträgen.
+             */
+            minutes_orders: number;
+            /**
+             * Minutes Other
+             * @description Gestempelte Minuten ohne Auftrag.
+             */
+            minutes_other: number;
+            /** Rate */
+            rate?: string | null;
+            /** Rate Months */
+            rate_months: number;
+            /** Provisional */
+            provisional: boolean;
+        };
+        /**
+         * RetireIn
+         * @description Der Abgang einer Anlage.
+         */
+        RetireIn: {
+            /**
+             * Day
+             * Format: date
+             * @description Der Tag des Abgangs (JJJJ-MM-TT) – in diesem Monat wird nicht mehr abgeschrieben.
+             */
+            day: string;
+            /**
+             * Proceeds
+             * @description Der Nettoerlös in Franken; 0, wenn nichts hereinkam.
+             */
+            proceeds: string;
+            /**
+             * Replaces
+             * @description Der Abgang, den dieser berichtigt; leer = ein neuer.
+             */
+            replaces?: number | null;
         };
         /**
          * ReverseIn
@@ -10356,6 +16250,27 @@ export interface components {
              * @default false
              */
             final: boolean;
+            /**
+             * Journal No
+             * @description Die Journalnummer des Geldereignisses «Zahlungsdatei» (E7; ältere Dateien: leer)
+             */
+            journal_no?: number | null;
+        };
+        /**
+         * RunOrderOut
+         * @description Der jüngste Zahlungsauftrag des Monats für die zweite Person (Tor T11, E7).
+         */
+        RunOrderOut: {
+            /**
+             * State
+             * @description none · waiting · signed · declined · changed (``domain/pay_check.ORDER_STATES``)
+             */
+            state: string;
+            /**
+             * Document
+             * @description Objektnummer des Papiers «Zahlungsauftrag»
+             */
+            document?: number | null;
         };
         /** RunOut */
         RunOut: {
@@ -10452,6 +16367,19 @@ export interface components {
              */
             qst: components["schemas"]["RunQstOut"][];
             akonto?: components["schemas"]["RunAkontoOut"] | null;
+            checker?: components["schemas"]["PersonRefOut"] | null;
+            order?: components["schemas"]["RunOrderOut"] | null;
+            /**
+             * File Problem
+             * @description Warum die Zahlungsdatei jetzt nicht entsteht (Tor T11) – leer: sie entsteht
+             */
+            file_problem?: string | null;
+            /**
+             * Journal No
+             * @description Die Journalnummern der Lohnläufe dieses Monats (E7)
+             * @default []
+             */
+            journal_no: number[];
         };
         /** Section */
         Section: {
@@ -10520,6 +16448,22 @@ export interface components {
              * @default
              */
             function: string;
+        };
+        /**
+         * SignerIn
+         * @description Wer Konformitätserklärungen unterschreibt.
+         */
+        SignerIn: {
+            /**
+             * Person
+             * @description 9-stellige Objektnummer einer Person des Personals – leer = der Admin.
+             */
+            person?: number | null;
+            /**
+             * Function
+             * @description Ihre Funktion, wie sie auf der Erklärung steht (Pflichtangabe), z. B. «Geschäftsführung».
+             */
+            function?: string | null;
         };
         /**
          * SignerOut
@@ -10669,6 +16613,17 @@ export interface components {
             /** Mails */
             mails: number;
         };
+        /**
+         * SkipIn
+         * @description «Nicht nötig» an einem «manchmal»-Schritt – für alle Stücke, die ihn noch nicht erledigt haben.
+         */
+        SkipIn: {
+            /**
+             * Reason
+             * @description Warum der Schritt nicht nötig ist (höchstens 2000 Zeichen), z. B. «Kein Rost am Träger».
+             */
+            reason: string;
+        };
         /** SlipOut */
         SlipOut: {
             /** Id */
@@ -10704,6 +16659,34 @@ export interface components {
                 [key: string]: unknown;
             } | null;
         };
+        /**
+         * SourceOut
+         * @description Ein Stück, aus dem genommen werden kann (bzw. das belegt werden kann) – mit Rest und Ort.
+         */
+        SourceOut: {
+            /** Object Id */
+            object_id: number;
+            /** Rest */
+            rest?: string | null;
+            /** Lot */
+            lot?: string | null;
+            /**
+             * Where
+             * @description Der direkte Halter (Lagerplatz, Person, Firma) als Name.
+             */
+            where?: string | null;
+        };
+        /**
+         * SplitIn
+         * @description Einen Teil eines Stücks abteilen (E13).
+         */
+        SplitIn: {
+            /**
+             * Quantity
+             * @description Wie viel abgeteilt wird – in der Einheit des Artikels, über 0 und weniger als der Rest, höchstens drei Nachkommastellen («2.5»).
+             */
+            quantity: string;
+        };
         /** SplitOut */
         SplitOut: {
             /** Code */
@@ -10727,10 +16710,10 @@ export interface components {
         StaffFactIn: {
             /**
              * Kind
-             * @description Welche Angabe: 'ahv_nr' = AHV-Nummer; 'sex' = Geschlecht; 'civil_status' = Zivilstand; 'nationality' = Staatsangehörigkeit; 'permit' = Ausländerausweis; 'church' = Kirchensteuer; 'iban' = Lohnkonto; 'child' = Kind – mit key; 'spouse' = Ehegatte; 'other_employment' = Weitere Erwerbstätigkeit; 'allowance' = Familienzulage (nur Admin) – mit key; 'bvg' = Beitrag Pensionskasse (nur Admin); 'qst_tariff' = Quellensteuer-Tarif (nur Admin); 'notice' = Kündigung (nur Admin).
+             * @description Welche Angabe: 'ahv_nr' = AHV-Nummer; 'sex' = Geschlecht; 'civil_status' = Zivilstand; 'nationality' = Staatsangehörigkeit; 'permit' = Ausländerausweis; 'church' = Kirchensteuer; 'iban' = Lohnkonto; 'child' = Kind – mit key; 'spouse' = Ehegatte; 'other_employment' = Weitere Erwerbstätigkeit; 'allowance' = Familienzulage (nur Admin) – mit key; 'bvg' = Beitrag Pensionskasse (nur Admin); 'company_car' = Geschäftsauto, auch privat (nur Admin); 'qst_tariff' = Quellensteuer-Tarif (nur Admin); 'notice' = Kündigung (nur Admin).
              * @enum {string}
              */
-            kind: "ahv_nr" | "sex" | "civil_status" | "nationality" | "permit" | "church" | "iban" | "child" | "spouse" | "other_employment" | "allowance" | "bvg" | "qst_tariff" | "notice";
+            kind: "ahv_nr" | "sex" | "civil_status" | "nationality" | "permit" | "church" | "iban" | "child" | "spouse" | "other_employment" | "allowance" | "bvg" | "company_car" | "qst_tariff" | "notice";
             /**
              * Value
              * @description Der Wert als Objekt – die Felder je Art stehen in x-value-by-kind (z. B. ahv_nr: {"number": "756.1234.5678.97"}). null = gibt es nicht: ab valid_from nicht mehr (Scheidung des Ehegatten …), mit correction=true gar nie (ein irrtümlich erfasstes Kind) – nur, wenn es die Angabe schon gibt.
@@ -10855,6 +16838,196 @@ export interface components {
              */
             missing_out: boolean;
         };
+        /** StepDateOut */
+        StepDateOut: {
+            /**
+             * Step
+             * @description Die Nummer des Schritts (ab 1).
+             */
+            step: number;
+            /**
+             * Day
+             * Format: date
+             * @description Der Tag.
+             */
+            day: string;
+            /**
+             * Until
+             * @description Der letzte Tag.
+             */
+            until?: string | null;
+            /**
+             * People
+             * @description Wer vorgesehen ist.
+             */
+            people?: components["schemas"]["NamedRef"][];
+        };
+        /**
+         * StepIn
+         * @description Den STEP-Abzug eines Teils aus Onshape holen.
+         */
+        StepIn: {
+            /**
+             * Url
+             * @description Link des Part Studios in Onshape.
+             */
+            url: string;
+            /**
+             * Version
+             * @description Die Version in Onshape (Kennung, 24 Zeichen).
+             */
+            version: string;
+            /**
+             * Part
+             * @description Die Kennung des Teils im Part Studio.
+             */
+            part: string;
+            /**
+             * Name
+             * @description Der Name des Teils – wird der Name des Dokuments.
+             */
+            name?: string | null;
+        };
+        /** StepOut */
+        StepOut: {
+            /** @description Das Dokument «3D-Modell» am Artikel – seine Nummer gehört in `step`. */
+            document: components["schemas"]["NamedRef"];
+        };
+        /**
+         * StepTaskOut
+         * @description Die Aufgabe an einem Schritt – wer dran ist.
+         */
+        StepTaskOut: {
+            /** Key */
+            key: string;
+            /**
+             * Holders
+             * @default []
+             */
+            holders: number[];
+            /**
+             * Holder Names
+             * @default []
+             */
+            holder_names: string[];
+            /**
+             * Mine
+             * @default false
+             */
+            mine: boolean;
+            /**
+             * Offered
+             * @default false
+             */
+            offered: boolean;
+            /**
+             * Join
+             * @default false
+             */
+            join: boolean;
+            /** Join Note */
+            join_note?: string | null;
+        };
+        /**
+         * StepsOut
+         * @description ►►► **Der Ablauf eines Auftrags** – je Schritt der Stand je Stück, die Aufgabe, das Protokoll, die Stunden. ◄◄◄
+         */
+        StepsOut: {
+            /** Start */
+            start: string;
+            /** Steps */
+            steps: components["schemas"]["OrderStepOut"][];
+            /** Pieces */
+            pieces: components["schemas"]["PieceUnitOut"][];
+            /** Facts */
+            facts: components["schemas"]["FactOut"][];
+            /** Finished */
+            finished: boolean;
+            /** Done */
+            done: number;
+            /** Total */
+            total: number;
+            /**
+             * Blocked
+             * @default 0
+             */
+            blocked: number;
+            /** Lock */
+            lock?: string | null;
+            /**
+             * Hours
+             * @default []
+             */
+            hours: components["schemas"]["HoursOut"][];
+            /**
+             * Answers
+             * @default []
+             */
+            answers: components["schemas"]["AnswerOut"][];
+            /**
+             * Deviations
+             * @default []
+             */
+            deviations: components["schemas"]["DeviationOut"][];
+            proposal?: components["schemas"]["VersionProposalOut"] | null;
+            /** Version Nr */
+            version_nr?: string | null;
+            /**
+             * Material
+             * @default []
+             */
+            material: components["schemas"]["MaterialOut"][];
+        };
+        /**
+         * StockOut
+         * @description Der Bestand am Artikel: «frei bei uns» (R14) und die Stücke.
+         */
+        StockOut: {
+            /**
+             * Free
+             * @description Frei bei uns – der Rest der freien Stücke.
+             */
+            free: string;
+            /** Unit */
+            unit: string;
+            /** Min Stock */
+            min_stock?: string | null;
+            /**
+             * Below
+             * @description Unter dem Mindestbestand – dann ist «Nachbestellen» eine Aufgabe.
+             * @default false
+             */
+            below: boolean;
+            /**
+             * By State
+             * @description Wie viele Stücke je Zustand.
+             */
+            by_state: {
+                [key: string]: number;
+            };
+            /**
+             * Pieces
+             * @description Die Stücke, die jüngsten zuerst (höchstens 200).
+             */
+            pieces: components["schemas"]["PieceRow"][];
+            /**
+             * May Receive
+             * @description Hat der Artikel eine Fassung, nach der Stücke entstehen können?
+             */
+            may_receive: boolean;
+            /** Receive Problem */
+            receive_problem?: string | null;
+            /**
+             * Needs Lot
+             * @default false
+             */
+            needs_lot: boolean;
+            /**
+             * Needs Certificate
+             * @default false
+             */
+            needs_certificate: boolean;
+        };
         /**
          * StopIn
          * @description **Stopp** – wie viele Abschnitte (je 5 Minuten, ab 0 gezählt) es gab.
@@ -10865,6 +17038,91 @@ export interface components {
              * @description Wie viele Abschnitte (je 5 Minuten, ab 0 gezählt) es gab.
              */
             segments: number;
+        };
+        /**
+         * SubOrderOut
+         * @description Ein Auftrag, der zu diesem gehört – wie weit er ist.
+         */
+        SubOrderOut: {
+            /**
+             * Object Id
+             * @description Objektnummer (9-stellig) des Auftrags.
+             */
+            object_id: number;
+            /**
+             * Title
+             * @description Der Titel.
+             */
+            title?: string | null;
+            /**
+             * Done
+             * @description Erledigte Schritte (über alle Stücke).
+             */
+            done: number;
+            /**
+             * Total
+             * @description Alle Schritte (über alle Stücke); 0 = ohne Schritte.
+             */
+            total: number;
+            /**
+             * State
+             * @description Der Zustand: 'rechnung_offen' = Fertig, Rechnung offen, 'zahlung_offen' = Fertig, Zahlung offen, 'abgeschlossen' = Abgeschlossen, 'storniert' = Storniert; leer = er läuft noch.
+             */
+            state?: string | null;
+            /**
+             * Due
+             * @description Fertig bis.
+             */
+            due?: string | null;
+        };
+        /**
+         * SuggestionOut
+         * @description Was diese Zeile wahrscheinlich ist – gebucht wird erst, wenn ein Mensch es bestätigt.
+         */
+        SuggestionOut: {
+            /**
+             * Word
+             * @description So wie bei `ExplainIn.word`.
+             */
+            word: string;
+            /** Label */
+            label: string;
+            /**
+             * About
+             * @description Welche Zahlung oder Rechnung, oder «wie letztes Mal».
+             */
+            about: string;
+            /** Events */
+            events: number[];
+            /** Pays */
+            pays: components["schemas"]["PaysIn"][];
+            /** Line */
+            line?: number | null;
+            /** Note */
+            note?: string | null;
+        };
+        /**
+         * SupplyOut
+         * @description Was an einem Artikel zu beschaffen ist – aus den Wiederholungen der nächsten Monate.
+         */
+        SupplyOut: {
+            /**
+             * Unit
+             * @description Die Einheit des Artikels.
+             */
+            unit: string;
+            /**
+             * Lead Days
+             * @description Die gelernte Lieferzeit in Tagen; leer = noch keine Erfahrung.
+             */
+            lead_days?: number | null;
+            /** @description Was zuerst fehlt; leer = es reicht. */
+            miss?: components["schemas"]["MissOut"] | null;
+            /**
+             * Coming
+             * @description Was bestellt und noch nicht da ist.
+             */
+            coming?: components["schemas"]["ComingOut"][];
         };
         /**
          * SwipeIn
@@ -10883,6 +17141,108 @@ export interface components {
              * @description Ein zufälliger Schlüssel je Wisch – zweimal derselbe schreibt nur einmal.
              */
             key: string;
+        };
+        /** TakeOverIn */
+        TakeOverIn: {
+            /**
+             * Source
+             * @description Objektnummer des Stücks, von dem übernommen wird.
+             */
+            source: number;
+        };
+        /**
+         * TakeoverIn
+         * @description **Den Kauf des Betriebs erfassen** (Meldeverfahren, ohne MWST) – die Teile ergeben auf den Rappen den Preis:
+         *     Maschinen + Waren + Guthaben + Goodwill − Schulden.
+         */
+        TakeoverIn: {
+            /**
+             * Day
+             * Format: date
+             * @description Der Tag der Übergabe laut Vertrag, nicht in der Zukunft.
+             */
+            day: string;
+            /**
+             * Seller
+             * @description Von wem gekauft ist – Name der Person oder Firma.
+             */
+            seller: string;
+            /**
+             * Price
+             * @description Der ganze Kaufpreis in CHF («90000.00»), ob schon bezahlt oder nicht.
+             */
+            price: string;
+            /**
+             * Assets
+             * @description Davon Maschinen, Fahrzeuge, Einrichtung, in CHF.
+             * @default 0
+             */
+            assets: string;
+            /**
+             * Goods
+             * @description Davon Material und Waren, in CHF.
+             * @default 0
+             */
+            goods: string;
+            /**
+             * Claims
+             * @description Davon übernommene Guthaben, zum Beispiel offene Rechnungen an Kunden, in CHF.
+             * @default 0
+             */
+            claims: string;
+            /**
+             * Goodwill
+             * @description Davon Goodwill (Kunden, Name), in CHF.
+             * @default 0
+             */
+            goodwill: string;
+            /**
+             * Debts
+             * @description Übernommene Schulden in CHF, ohne Minus – sie gehen vom Preis ab.
+             * @default 0
+             */
+            debts: string;
+            /**
+             * Document
+             * @description Der Kaufvertrag: die Objektnummer eines abgelegten Dokuments.
+             */
+            document: number;
+        };
+        /**
+         * TakeoverOut
+         * @description Der erfasste Kauf des Betriebs.
+         */
+        TakeoverOut: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Journal No */
+            journal_no: number;
+            /** Seller */
+            seller: string;
+            /** Price */
+            price: string;
+            /**
+             * Document
+             * @description Der Vertrag (Objektnummer).
+             */
+            document: number;
+            /** Parts */
+            parts: components["schemas"]["TakeoverPartOut"][];
+        };
+        /** TakeoverPartOut */
+        TakeoverPartOut: {
+            /** Key */
+            key: string;
+            /** Word */
+            word: string;
+            /**
+             * Amount
+             * @description In CHF; übernommene Schulden mit Minus.
+             */
+            amount: string;
         };
         /**
          * TalkIn
@@ -10996,6 +17356,11 @@ export interface components {
              * Format: date-time
              */
             since: string;
+            /**
+             * Why
+             * @default
+             */
+            why: string;
             /** Type */
             type?: string | null;
             /** Name */
@@ -11015,10 +17380,16 @@ export interface components {
              * @default false
              */
             orphan: boolean;
-            /** Holder */
-            holder?: number | null;
-            /** Holder Name */
-            holder_name?: string | null;
+            /**
+             * Holders
+             * @default []
+             */
+            holders: number[];
+            /**
+             * Holder Names
+             * @default []
+             */
+            holder_names: string[];
         };
         /** TaskOut */
         TaskOut: {
@@ -11036,13 +17407,14 @@ export interface components {
         };
         /**
          * TasksOut
-         * @description ►►► **Was eine Person sieht** – ihre Aufgabe und jede, die sie nehmen kann, das früheste
-         *     Datum zuerst; beim Admin alle (mit wem sie hat), bei allen die, die niemand kann. ◄◄◄
+         * @description ►►► **Was eine Person sieht** – ihre Aufgabe und jede, die sie nehmen kann, was heute
+         *     nötig ist zuerst; beim Admin alle (mit wem sie hat), bei allen die, die niemand kann. ◄◄◄
          */
         TasksOut: {
             mine?: components["schemas"]["TaskMark"] | null;
             /** Visible */
             visible: components["schemas"]["TaskMark"][];
+            now?: components["schemas"]["NowOut"] | null;
         };
         /**
          * TemplateOut
@@ -11353,12 +17725,171 @@ export interface components {
              */
             text: string;
         };
+        /**
+         * UndoIn
+         * @description Eine Tatsache zurücknehmen – wer es eben selbst tat, ohne Grund; sonst mit Grund.
+         */
+        UndoIn: {
+            /**
+             * Reason
+             * @description Warum zurücknehmen (höchstens 2000 Zeichen) – leer nur gleich nach dem eigenen Tipp.
+             */
+            reason?: string | null;
+        };
+        /**
+         * UnitOut
+         * @description Ein Stück am Schritt – ``piece`` leer: der Auftrag ohne Stück.
+         */
+        UnitOut: {
+            /** Piece */
+            piece?: number | null;
+            /** State */
+            state: string;
+            /** Rework */
+            rework?: string | null;
+            /**
+             * Passes
+             * @default 0
+             */
+            passes: number;
+            /**
+             * May Do
+             * @default false
+             */
+            may_do: boolean;
+            /** Early */
+            early?: string | null;
+            /**
+             * May Check
+             * @default false
+             */
+            may_check: boolean;
+            /** Check Problem */
+            check_problem?: string | null;
+        };
+        /**
+         * UnseenOut
+         * @description Eine erfasste Überweisung, die auf dem Kontoauszug stehen müsste und dort nicht steht.
+         */
+        UnseenOut: {
+            /** Id */
+            id: number;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** About */
+            about: string;
+            /** Journal No */
+            journal_no: number;
+            /**
+             * Amount
+             * @description In Franken; Minus = bezahlt.
+             */
+            amount: string;
+        };
         /** UploadResult */
         UploadResult: {
             /** Id */
             id: number;
             /** Url */
             url: string;
+        };
+        /**
+         * UseBillIn
+         * @description Eine Entnahme verrechnen (unser Material beim Kunden) oder anrechnen (Material des Kunden bei uns) – eine
+         *     Position am Auftrag (E12, R16).
+         */
+        UseBillIn: {
+            /**
+             * Text
+             * @description Die Bezeichnung der Position (1–500 Zeichen).
+             */
+            text: string;
+            /**
+             * Quantity
+             * @description Die Menge, grösser als 0 – z. B. «0.6».
+             * @default 1
+             */
+            quantity: string;
+            /**
+             * Unit
+             * @description Die Einheit wie an jeder Position; leer = Stück.
+             */
+            unit?: string | null;
+            /**
+             * Price
+             * @description Der Preis je Einheit NETTO in CHF: verrechnen über 0, anrechnen mit Minus («-12.50») – nie 0 (dann «im Preis enthalten» bzw. «beigestellt»).
+             */
+            price: string;
+        };
+        /**
+         * UseIn
+         * @description Womit ein Eintrag «Womit» des Schritts gemacht ist (E12): die gescannten Quellen.
+         */
+        UseIn: {
+            /**
+             * Use
+             * @description Welcher Eintrag «Womit» des Schritts – die Nummer ab 0, in der Reihe der Fassung.
+             */
+            use: number;
+            /**
+             * Pieces
+             * @description 9-stellige Objektnummern der Stücke, aus denen genommen wird (Material, der Reihe nach, jedes höchstens bis zu seinem Rest) bzw. genau eines, das belegt wird (Betriebsmittel).
+             * @default []
+             */
+            pieces: number[];
+            /**
+             * Scanned
+             * @description Die Quellen wurden eben gescannt (true) – sonst braucht Material einen Grund (ein Betriebsmittel nicht).
+             * @default false
+             */
+            scanned: boolean;
+            /**
+             * Reason
+             * @description Warum ohne Scan (höchstens 2000 Zeichen) – nur nötig, wenn nicht gescannt.
+             */
+            reason?: string | null;
+        };
+        /**
+         * UsePlanOut
+         * @description Ein Eintrag «Womit» am Schritt (E12) – Material mit Menge oder ein Betriebsmittel, mit der Zeile (R39).
+         */
+        UsePlanOut: {
+            /** J */
+            j: number;
+            /** Article */
+            article: number;
+            /** Name */
+            name: string;
+            /** Unit */
+            unit: string;
+            /** Asset */
+            asset: boolean;
+            /** Quantity */
+            quantity?: string | null;
+            /**
+             * Free
+             * @description Frei bei uns und in diesem Auftrag – der Rest der möglichen Quellen.
+             */
+            free: string;
+            /**
+             * Line
+             * @description «gebraucht … | frei … | fehlt …» für alle Stücke, an denen der Schritt noch zu machen ist – beim Betriebsmittel, wie viele es gibt; leer, wenn nichts mehr zu tun ist.
+             */
+            line: string;
+            /**
+             * Missing
+             * @default false
+             */
+            missing: boolean;
+            /**
+             * Suggest
+             * @description Die Stücke, die der Server vorschlägt: die ältesten zuerst, bis die Menge gedeckt ist (R40) – beim Betriebsmittel die Stücke, die belegt werden können.
+             * @default []
+             */
+            suggest: components["schemas"]["SourceOut"][];
         };
         /** UserProfileResponse */
         UserProfileResponse: {
@@ -11424,10 +17955,6 @@ export interface components {
             missing_fields: components["schemas"]["MissingField"][];
             /** Language */
             language: string;
-            /** Notification Email */
-            notification_email: boolean;
-            /** Notification Inapp */
-            notification_inapp: boolean;
             /** Last Login At */
             last_login_at: string | null;
             /**
@@ -11440,6 +17967,11 @@ export interface components {
              * @default false
              */
             may_access: boolean;
+            /**
+             * May Email
+             * @default false
+             */
+            may_email: boolean;
         };
         /**
          * UserProfileUpdate
@@ -11527,6 +18059,17 @@ export interface components {
             /** Free */
             free: number;
         };
+        /**
+         * ValidUntilIn
+         * @description «Gültig bis» eines Dokuments.
+         */
+        ValidUntilIn: {
+            /**
+             * Valid Until
+             * @description Der letzte Tag, an dem es gilt – leer = ohne Ende.
+             */
+            valid_until?: string | null;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -11541,13 +18084,278 @@ export interface components {
             ctx?: Record<string, never>;
         };
         /**
+         * VatEntryIn
+         * @description Ein Betrag, den das ERP nicht aus Belegen ableiten kann.
+         */
+        VatEntryIn: {
+            /**
+             * Quarter
+             * @description Das Quartal, z. B. 2027-Q1.
+             */
+            quarter: string;
+            /**
+             * Box
+             * @description Die Ziffer: 410 = Einlageentsteuerung (erhöht die Vorsteuer), 415 = Vorsteuerkorrektur (mindert die Vorsteuer), 420 = Vorsteuerkürzung (mindert die Vorsteuer).
+             */
+            box: string;
+            /**
+             * Amount
+             * @description Die Steuer in CHF, über 0, z. B. 81.00.
+             */
+            amount: string;
+            /**
+             * Reason
+             * @description Warum, höchstens 200 Zeichen.
+             */
+            reason: string;
+            /**
+             * Document
+             * @description Objektnummer des Dokuments, das den Betrag zeigt.
+             */
+            document: number;
+            /**
+             * Cost Kind
+             * @description Wofür die Vorsteuer ist: material = Material und Waren, subcontract = Fremdarbeiten, rent = Miete und Nebenkosten, repair = Unterhalt und Reparaturen, leasing = Leasing, vehicle = Fahrzeuge, insurance = Versicherungen und Gebühren, energy = Energie und Entsorgung, office = Büro und Kommunikation, it = Informatik und Software, advice = Treuhand und Beratung, marketing = Werbung, staff_other = Weiterbildung und Personal, asset = Anschaffung (Anlage), other = Übriges.
+             */
+            cost_kind: string;
+        };
+        /**
+         * VatItemOut
+         * @description Ein Posten einer Ziffer – ein Papier, eine Quittung, ein Monat.
+         */
+        VatItemOut: {
+            /** Word */
+            word: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Object Id
+             * @description Der Datensatz dahinter: das Papier, sonst Auftrag, Gesellschaft oder Person.
+             */
+            object_id?: number | null;
+            /**
+             * Entry
+             * @description Nur bei einem Eintrag von Hand: seine Id, zum Zurücknehmen.
+             */
+            entry?: number | null;
+            /** Net */
+            net: string;
+            /** Tax */
+            tax: string;
+            /**
+             * Note
+             * @description Z. B. «Vorauszahlung schon abgerechnet» oder «Beleg vom …» aus einem früheren Quartal.
+             */
+            note?: string | null;
+        };
+        /**
+         * VatLineOut
+         * @description Eine Ziffer des Formulars der ESTV.
+         */
+        VatLineOut: {
+            /** Box */
+            box: string;
+            /** Word */
+            word: string;
+            /** Hint */
+            hint?: string | null;
+            /**
+             * Shows
+             * @enum {string}
+             */
+            shows: "net" | "tax" | "both";
+            /** Net */
+            net: string;
+            /** Tax */
+            tax: string;
+            /** Rate */
+            rate?: string | null;
+            /** Items */
+            items: components["schemas"]["VatItemOut"][];
+        };
+        /**
+         * VatMissingOut
+         * @description Was für das Quartal noch fehlt – und wo man es erledigt.
+         */
+        VatMissingOut: {
+            /** Word */
+            word: string;
+            /** Name */
+            name: string;
+            /** Object Id */
+            object_id: number;
+            /** Day */
+            day?: string | null;
+        };
+        /**
+         * VatReleaseIn
+         * @description Ein Quartal freigeben: die Zahlen stehen fest, die Datei für die ESTV entsteht, die Bücher sind bis dahin zu.
+         */
+        VatReleaseIn: {
+            /**
+             * Quarter
+             * @description Das Quartal, z. B. 2027-Q1.
+             */
+            quarter: string;
+            /**
+             * Checksum
+             * @description Die Prüfsumme aus der Ansicht des Quartals (checksum).
+             */
+            checksum: string;
+        };
+        /**
+         * VatReleaseOut
+         * @description Eine Freigabe des Quartals – eingefroren, mit ihrer Datei für die ESTV.
+         */
+        VatReleaseOut: {
+            /** Id */
+            id: number;
+            /**
+             * N
+             * @description Die wievielte Freigabe dieses Quartals.
+             */
+            n: number;
+            /**
+             * Correction
+             * @description Korrekturabrechnung: ersetzt bei der ESTV die schon eingereichte ganz.
+             */
+            correction: boolean;
+            /** Payable */
+            payable: string;
+            /**
+             * Day
+             * Format: date
+             * @description Wann freigegeben.
+             */
+            day: string;
+            /**
+             * Document
+             * @description Objektnummer der Datei für die ESTV.
+             */
+            document: number;
+            /**
+             * Submitted
+             * @description Wann eingereicht; leer = noch nicht.
+             */
+            submitted?: string | null;
+        };
+        /**
+         * VatReturnOut
+         * @description Die MWST-Abrechnung eines Quartals in Franken – abgeleitet, dazu was davon freigegeben ist. Nur der Admin.
+         */
+        VatReturnOut: {
+            /** Quarter */
+            quarter: string;
+            /**
+             * Quarters
+             * @description Die Quartale zur Wahl, das neuste zuerst.
+             */
+            quarters: string[];
+            /**
+             * Due
+             * Format: date
+             * @description Bis dann einreichen und bezahlen.
+             */
+            due: string;
+            /**
+             * Provisional
+             * @description Das Quartal läuft noch.
+             */
+            provisional: boolean;
+            /** Lines */
+            lines: components["schemas"]["VatLineOut"][];
+            /**
+             * Payable
+             * @description Zu bezahlen; mit Minus ein Guthaben.
+             */
+            payable: string;
+            /**
+             * Booked
+             * @description Dasselbe aus unseren Papieren, je Rechnung gerundet.
+             */
+            booked: string;
+            /**
+             * Difference
+             * @description Papiere minus Formular – nur Runden, solange «too_far» nicht gilt.
+             */
+            difference: string;
+            /**
+             * Too Far
+             * @description Der Unterschied ist grösser als CHF 1.00 – dann stimmt etwas nicht.
+             */
+            too_far: boolean;
+            /** Missing */
+            missing: components["schemas"]["VatMissingOut"][];
+            /**
+             * Checksum
+             * @description Diese Zahlen – mit ihr gibt man genau das frei, was man sah.
+             */
+            checksum: string;
+            /**
+             * Problem
+             * @description Warum sich das Quartal jetzt nicht freigeben lässt; leer = es geht.
+             */
+            problem?: string | null;
+            /**
+             * Changed
+             * @description Seit der letzten Freigabe rechnet das Quartal anders.
+             */
+            changed: boolean;
+            /**
+             * Correction
+             * @description Die nächste Freigabe ist eine Korrekturabrechnung.
+             */
+            correction: boolean;
+            /**
+             * Closes
+             * @description Bis dahin schliesst die Freigabe die Bücher; leer = sie sind schon zu.
+             */
+            closes?: string | null;
+            /**
+             * Releases
+             * @description Die Freigaben, die neuste zuerst.
+             */
+            releases: components["schemas"]["VatReleaseOut"][];
+        };
+        /**
+         * VatSubmitIn
+         * @description Eine Freigabe als eingereicht vermerken.
+         */
+        VatSubmitIn: {
+            /**
+             * Day
+             * Format: date
+             * @description Der Tag, an dem sie im Portal der ESTV eingereicht wurde, z. B. 2027-04-20; nicht in der Zukunft.
+             */
+            day: string;
+        };
+        /**
+         * VatVoidIn
+         * @description Einen Eintrag von Hand zurücknehmen.
+         */
+        VatVoidIn: {
+            /**
+             * Quarter
+             * @description Das Quartal, das danach gezeigt wird, z. B. 2027-Q1.
+             */
+            quarter: string;
+            /**
+             * Reason
+             * @description Warum, höchstens 200 Zeichen.
+             */
+            reason: string;
+        };
+        /**
          * VersionIn
          * @description Die nächste Fassung einer Vorlage freigeben (Tor T1: Grund und keine Lücke).
          */
         VersionIn: {
             /**
              * Content
-             * @description Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück; Vorgabe none), billing (none = Keine Rechnung, at_end = Rechnung am Schluss, offer = Offerte → Schlussrechnung, deposit = Offerte → Anzahlung → Schlussrechnung; die Verrechnung – Pflichtwahl ohne Vorbelegung, fehlt sie, lässt sich die Fassung nicht freigeben; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der bezahlten Anzahlung; bei none gibt es keine Rechnung), deposit_percent (ganze Zahl 1–100, der Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen; vorbelegt in der Offerte), steps (leere Liste – Schritte kommen mit E3). Beispiel: {"start": {"pieces": "none"}, "billing": "at_end", "steps": []}.
+             * @description Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück, new = Neue Stücke, existing = Vorhandene Stücke, from = Aus einem Stück; Vorgabe none – new: neue Stücke eines Artikels entstehen beim Anlegen des Auftrags, existing: vorhandene werden im Auftrag gegriffen, from: der Auftrag nennt beim Anlegen das Gerät und was daraus ausgebaut wird), billing (none = Keine Rechnung, at_end = Rechnung am Schluss, offer = Offerte → Schlussrechnung, deposit = Offerte → Anzahlung → Schlussrechnung; die Verrechnung – Pflichtwahl ohne Vorbelegung, fehlt sie, lässt sich die Fassung nicht freigeben; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der bezahlten Anzahlung; bei none gibt es keine Rechnung), deposit_percent (ganze Zahl 1–100, der Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen; vorbelegt in der Offerte), steps (die Schritte der Reihe nach, je Schritt what = Titel bis 120 Zeichen, text = Anleitung bis 4000 Zeichen, who = Liste von Fähigkeiten (Büro, Lager, Bauen, Schweissen, Elektrik, Konstruieren, Kranprüfung), where (here = Bei uns, customer = Beim Kunden, away = Auswärts), sometimes (false = immer, true = manchmal – Pflichtwahl ohne Vorbelegung), documents = Liste von Objektnummern von Dokumenten (Unterlagen, höchstens 20), checks = die Prüfpunkte (höchstens 20), je ask = Frage bis 120 Zeichen, form (yesno = Ja/Nein, number = Zahl, text = Text, photo = Foto, signature = Unterschrift), das Soll freiwillig (ohne Soll nur festhalten): bei yesno expect (true = Ja ist gut, false = Nein ist gut), bei number nominal mit minus und plus (Toleranz ≥ 0, als Text «12.5») und unit (Pflicht bei number), by (doer = wer es macht, other = jemand anderes – Pflichtwahl), photo_ok (nur bei other: am Foto prüfen erlaubt, Vorgabe false = nur vor Ort), if_bad (nur mit Soll, Pflicht: rework = nacharbeiten mit rework_max 1–9, block = sperren), sample (nur yesno und number: so viele Werte an einem Los, 1–50, Vorgabe 1), uses = Womit (höchstens 20), je article = Objektnummer eines Artikels und quantity = Menge je Stück in der Einheit des Artikels als Text («0.4») – Pflicht bei Material, weglassen bei einem Betriebsmittel (es wird belegt, nie verbraucht); höchstens 50 Schritte), finish = der Schluss: good (stock = Ins Lager, customer = Zum Kunden; Pflichtwahl ohne Vorbelegung, wenn der Start Stücke hat), papers = Liste aus protocol = Prüfprotokoll, conformity = Konformitätserklärung (freiwillig; der Lieferschein gehört zu customer); ein Prüfpunkt Ja/Nein kann paper_if tragen (true/false: fällt die Antwort so aus, verlangt der Schluss die Konformitätserklärung), ein Prüfpunkt number kann meter tragen (true: er ist der Zählerstand des Stücks, etwa Betriebsstunden – daraus kommt der Vorschlag für die nächste Prüfung). Beispiel: {"start": {"pieces": "new"}, "billing": "at_end", "steps": [{"what": "Schweissen", "text": "", "who": ["Schweissen"], "where": "here", "sometimes": false, "documents": [], "checks": [{"ask": "Naht i. O.?", "form": "yesno", "expect": true, "by": "other", "photo_ok": false, "if_bad": "rework", "rework_max": 2}], "uses": [{"article": 100000123, "quantity": "0.4"}]}]}.
              */
             content: {
                 [key: string]: unknown;
@@ -11603,6 +18411,49 @@ export interface components {
             content: {
                 [key: string]: unknown;
             };
+            /**
+             * State
+             * @description Der Zustand (abgeleitet, E11): ``valid`` gilt · ``old`` abgelöst · ``waiting`` wartet auf die zweite Person (sie ändert eine Prüfung, T9) · ``skipped`` nie gültig.
+             * @default valid
+             */
+            state: string;
+            /**
+             * Second
+             * @description Diese Fassung ändert eine Prüfung – eine zweite Person bestätigt (R22).
+             * @default false
+             */
+            second: boolean;
+            /** @description Wer sie als zweite Person bestätigte. */
+            confirmed_by?: components["schemas"]["NamedRef"] | null;
+            /**
+             * May Confirm
+             * @description Ich kann sie jetzt als zweite Person bestätigen.
+             * @default false
+             */
+            may_confirm: boolean;
+            /**
+             * Confirm Problem
+             * @description Warum ich sie nicht bestätigen kann (nur an einer wartenden Fassung).
+             */
+            confirm_problem?: string | null;
+        };
+        /**
+         * VersionProposalOut
+         * @description Eine neuere gültige Fassung der Vorlage (R24) – übernehmen oder behalten.
+         */
+        VersionProposalOut: {
+            /** Version Nr */
+            version_nr: string;
+            /** Name */
+            name: string;
+            /** Reason */
+            reason: string;
+            /** Checks Changed */
+            checks_changed: boolean;
+            /** May Adopt */
+            may_adopt: boolean;
+            /** Adopt Problem */
+            adopt_problem?: string | null;
         };
         /**
          * ViewersIn
@@ -11615,16 +18466,171 @@ export interface components {
              */
             viewers: number[] | null;
         };
+        /** WeekDay */
+        WeekDay: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Items */
+            items: components["schemas"]["WeekItem"][];
+            /**
+             * Absent
+             * @description Wer fehlt – nie, warum.
+             */
+            absent: string[];
+            /**
+             * Due
+             * @description Aufträge, die an diesem Tag fertig sein sollen.
+             */
+            due: components["schemas"]["NamedRef"][];
+        };
+        /** WeekItem */
+        WeekItem: {
+            /**
+             * Order
+             * @description Die Objektnummer des Auftrags.
+             */
+            order: number;
+            /**
+             * Name
+             * @description Der Name des Auftrags.
+             */
+            name: string;
+            /**
+             * Step
+             * @description Die Nummer des Schritts.
+             */
+            step: number;
+            /**
+             * What
+             * @description Was zu tun ist.
+             */
+            what: string;
+            /**
+             * Who
+             * @description Die Fähigkeiten, von denen eine genügt.
+             */
+            who: string[];
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Until */
+            until?: string | null;
+            /**
+             * Done
+             * @description Ist der Schritt erledigt?
+             */
+            done: boolean;
+            /**
+             * People
+             * @description Wer vorgesehen ist; leer = noch niemand.
+             */
+            people: components["schemas"]["NamedRef"][];
+            /**
+             * Warnings
+             * @description Was nicht aufgeht – nur ein Hinweis, gesperrt wird nichts.
+             */
+            warnings: string[];
+        };
+        /** WeekOut */
+        WeekOut: {
+            /**
+             * Monday
+             * Format: date
+             */
+            monday: string;
+            /** Days */
+            days: components["schemas"]["WeekDay"][];
+        };
         /**
-         * VoidIn
-         * @description Eine Zeile von Hand zurücknehmen (append-only: eine Gegenzeile).
+         * WithdrawIn
+         * @description Ein verlangtes Weglassen zurückziehen (wer es verlangte) bzw. ablehnen (die zweite Person).
          */
-        VoidIn: {
+        WithdrawIn: {
             /**
              * Reason
-             * @description Warum die Zeile falsch war.
+             * @description Warum der Prüfpunkt doch bleibt (höchstens 2000 Zeichen).
              */
             reason: string;
+        };
+        /**
+         * WithdrawLinkIn
+         * @description **Einen online geschlossenen Vertrag widerrufen** – «Widerruf bestätigen».
+         */
+        WithdrawLinkIn: {
+            /**
+             * Name
+             * @description Ihr Name (Pflicht, 1–200 Zeichen).
+             */
+            name: string;
+            /**
+             * Lang
+             * @description Die Sprache der Seite – die der Erklärung und der Bestätigung; leer = Deutsch.
+             */
+            lang?: ("de" | "fr" | "en" | "it") | null;
+        };
+        /** WordOut */
+        WordOut: {
+            /** Key */
+            key: string;
+            /** Word */
+            word: string;
+            /** Hint */
+            hint: string;
+            /**
+             * Note
+             * @description Braucht einen Satz.
+             */
+            note: boolean;
+        };
+        /**
+         * WorkIn
+         * @description ►► **Zeit zuordnen** – eine Spanne der eigenen, gestempelten Zeit zu einem Auftrag (``task_time.assign``). ◄◄
+         */
+        WorkIn: {
+            /**
+             * Day
+             * Format: date
+             * @description Der Tag, JJJJ-MM-TT – der Tag des «Kommens», höchstens 7 Tage zurück.
+             */
+            day: string;
+            /**
+             * Start
+             * @description Von, eine Uhrzeit wie «09:10» – in der gestempelten Zeit des Tages.
+             */
+            start: string;
+            /**
+             * End
+             * @description Bis, eine Uhrzeit wie «11:00» – in der gestempelten Zeit des Tages.
+             */
+            end: string;
+            /**
+             * Order
+             * @description Objektnummer des Auftrags, an dem die Person war; leer = ohne Auftrag.
+             */
+            order?: number | null;
+        };
+        /**
+         * WorkOut
+         * @description Ein Stück der gestempelten Zeit und woran die Person war – ``object_id`` leer: ohne Auftrag.
+         */
+        WorkOut: {
+            /** Start */
+            start: string;
+            /** End */
+            end: string;
+            /** Object Id */
+            object_id?: number | null;
+            /** Name */
+            name?: string | null;
+            /** Minutes */
+            minutes: number;
+            /** Guess */
+            guess?: number | null;
         };
         /**
          * WriteOffIn
@@ -11643,6 +18649,135 @@ export interface components {
             day?: string | null;
         };
         /**
+         * YearAnswer
+         * @description Eine Antwort für den Anhang.
+         */
+        YearAnswer: {
+            /**
+             * Yes
+             * @description Ja oder nein.
+             */
+            yes: boolean;
+            /**
+             * Text
+             * @description Bei Ja ein Satz, der im Anhang steht; höchstens 500 Zeichen.
+             * @default
+             */
+            text: string;
+        };
+        /**
+         * YearApproveIn
+         * @description Die Genehmigung an der Gesellschafterversammlung.
+         */
+        YearApproveIn: {
+            /**
+             * Day
+             * Format: date
+             * @description Der Tag der Versammlung, nach dem Jahresende und nicht in der Zukunft.
+             */
+            day: string;
+            /**
+             * Review
+             * @description Objektnummer des Berichts des zugelassenen Revisors – Pflicht bei Kapitalverlust.
+             */
+            review?: number | null;
+        };
+        /**
+         * YearCardOut
+         * @description Ein Punkt der Liste.
+         */
+        YearCardOut: {
+            /** Item */
+            item: string;
+            /** Word */
+            word: string;
+            /**
+             * Text
+             * @description Ein Satz: worum es geht.
+             */
+            text: string;
+            /**
+             * State
+             * @description again = das ERP rechnet seither anders.
+             * @enum {string}
+             */
+            state: "open" | "again" | "done";
+            /**
+             * Amount
+             * @description Was gilt (beim Kurs: CHF je EUR).
+             */
+            amount?: string | null;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Proposal
+             * @description Was das ERP heute rechnet; leer = kein Vorschlag.
+             */
+            proposal?: string | null;
+            /**
+             * Stands
+             * @description Was dazu heute schon in den Büchern steht; leer = kein eigenes Konto.
+             */
+            stands?: string | null;
+            /**
+             * Sources
+             * @description Woraus der Vorschlag besteht.
+             */
+            sources: components["schemas"]["YearSourceOut"][];
+            /**
+             * Gaps
+             * @description Was darin fehlt.
+             */
+            gaps: string[];
+            /**
+             * Rows
+             * @description Die erfassten Zeilen (Rechnungen über Neujahr, Treuhänder).
+             */
+            rows: components["schemas"]["YearRowOut"][];
+        };
+        /**
+         * YearCheckOut
+         * @description Der Umsatz der Buchhaltung neben dem der MWST, wo sie nicht gleich sind.
+         */
+        YearCheckOut: {
+            /** Books */
+            books: string;
+            /** Vat */
+            vat: string;
+        };
+        /**
+         * YearDecideIn
+         * @description Einen Punkt entscheiden.
+         */
+        YearDecideIn: {
+            /**
+             * Amount
+             * @description Der Betrag in CHF (beim Kurs: CHF je EUR); leer = der Vorschlag des ERP stimmt. Ein Minus nur bei den Sozialversicherungen (die Firma bekommt Geld zurück).
+             */
+            amount?: string | null;
+            /**
+             * Reason
+             * @description Woher der Betrag ist – Pflicht, wenn er nicht der Vorschlag ist; höchstens 200 Zeichen.
+             */
+            reason?: string | null;
+        };
+        /**
+         * YearFirstIn
+         * @description Das erste Geschäftsjahr, wenn es kein Kalenderjahr ist – beides leer: jedes Jahr ist ein Kalenderjahr.
+         */
+        YearFirstIn: {
+            /**
+             * Start
+             * @description Der Eintrag im Handelsregister.
+             */
+            start?: string | null;
+            /**
+             * End
+             * @description Ein 31. Dezember, im Jahr der Gründung oder im Jahr danach.
+             */
+            end?: string | null;
+        };
+        /**
          * YearListIn
          * @description ►► **Eine Jahresliste prüfen und freigeben** – mit der Prüfsumme der Vorschau. ◄◄
          */
@@ -11657,6 +18792,132 @@ export interface components {
              * @description Nur Suva-Lohnsummen: die erwartete UVG-Lohnsumme des Folgejahres in CHF, z. B. 90000.00 – leer = der Vorschlag aus den Verträgen am 1.1. (``data.expected.proposal``).
              */
             expected?: string | null;
+        };
+        /**
+         * YearLoanOut
+         * @description Ein Darlehen am Jahresende.
+         */
+        YearLoanOut: {
+            /** Account */
+            account: number;
+            /** Name */
+            name: string;
+            /** Amount */
+            amount: string;
+        };
+        /**
+         * YearNotes
+         * @description Die Angaben zum Anhang – immer alle zusammen.
+         */
+        YearNotes: {
+            /**
+             * Staff
+             * @description Vollzeitstellen im Jahresdurchschnitt: 10 = nicht über 10, 50 = über 10, nicht über 50, 250 = über 50, nicht über 250.
+             * @enum {string}
+             */
+            staff: "10" | "50" | "250";
+            /**
+             * Audit
+             * @description Verzichtet die Firma auf eine Revisionsstelle (so im Handelsregister eingetragen)?
+             */
+            audit: boolean;
+            /**
+             * Answers
+             * @description Je Frage eine Antwort: leasing = Läuft ein Leasing oder Mietvertrag noch länger als zwölf Monate?; pledged = Ist etwas verpfändet oder unter Eigentumsvorbehalt gekauft?; liable = Haftet die Firma für Schulden anderer (Bürgschaft)?; dispute = Gibt es Streit oder Forderungen gegen die Firma, die noch in keiner Zahl stehen?; shares = Besitzt die Firma Anteile an anderen Firmen oder eigene Stammanteile?; pension = Schuldet die Firma der Pensionskasse am Jahresende etwas? Wenn ja, wie viel?; special = Gab es etwas Einmaliges oder aus Vorjahren?; reserves = Wurden stille Reserven aufgelöst (sagt der Treuhänder)?; after = Ist seit dem Jahresende etwas Wichtiges geschehen?; doubt = Ist unsicher, ob es die Firma in zwölf Monaten noch gibt?
+             */
+            answers: {
+                [key: string]: components["schemas"]["YearAnswer"];
+            };
+            /**
+             * Short
+             * @description Je Darlehenskonto (241, 242, 243) der Teil in CHF, der innert zwölf Monaten zurückzuzahlen ist (auch 0), z. B. {"242": "12000"}.
+             */
+            short?: {
+                [key: string]: string;
+            };
+        };
+        /**
+         * YearOut
+         * @description ►► Der Jahresabschluss einer Gesellschaft – ``year`` leer: es gibt noch keinen. ◄◄
+         */
+        YearOut: {
+            /** Year */
+            year?: number | null;
+            /**
+             * Years
+             * @description Die Geschäftsjahre zur Wahl, das neuste zuerst.
+             */
+            years: number[];
+            /** End */
+            end?: string | null;
+            /**
+             * Over
+             * @description Das Geschäftsjahr ist vorbei.
+             * @default false
+             */
+            over: boolean;
+            /**
+             * First
+             * @description Es ist das erste Geschäftsjahr.
+             * @default false
+             */
+            first: boolean;
+            /**
+             * First Start
+             * @description Beginn des ersten Geschäftsjahrs, wenn es kein Kalenderjahr ist.
+             */
+            first_start?: string | null;
+            /** First End */
+            first_end?: string | null;
+            /**
+             * Due
+             * @description Bis dann genehmigt die Gesellschafterversammlung die Jahresrechnung.
+             */
+            due?: string | null;
+            /** Cards */
+            cards: components["schemas"]["YearCardOut"][];
+            /**
+             * Halts
+             * @description Was ausser der Liste noch fehlt, bevor sich die Jahresrechnung erstellen lässt.
+             */
+            halts: string[];
+            /** Profit */
+            profit?: string | null;
+            /** Own */
+            own?: string | null;
+            /** Tax */
+            tax?: string | null;
+            /**
+             * Capital Loss
+             * @description Mehr als die Hälfte des Kapitals ist weg (OR 725a).
+             * @default false
+             */
+            capital_loss: boolean;
+            /**
+             * Reserve
+             * @description Geht mit der Genehmigung in die gesetzliche Reserve.
+             */
+            reserve?: string | null;
+            notes?: components["schemas"]["YearNotes"] | null;
+            /**
+             * Notes Done
+             * @default false
+             */
+            notes_done: boolean;
+            /** Loans */
+            loans: components["schemas"]["YearLoanOut"][];
+            vat_check?: components["schemas"]["YearCheckOut"] | null;
+            paper?: components["schemas"]["YearReportOut"] | null;
+            /**
+             * Accounts
+             * @description Die Konten für eine Buchung des Treuhänders.
+             */
+            accounts: components["schemas"]["LedgerChoiceOut"][];
+            /**
+             * Costs
+             * @description Die Kosten zur Wahl bei Rechnungen über Neujahr.
+             */
+            costs: components["schemas"]["LedgerChoiceOut"][];
         };
         /**
          * YearPaperOut
@@ -11693,6 +18954,202 @@ export interface components {
             current: boolean;
         };
         /**
+         * YearReasonIn
+         * @description Eine unterschriebene Jahresrechnung neu öffnen.
+         */
+        YearReasonIn: {
+            /**
+             * Reason
+             * @description Warum, höchstens 200 Zeichen.
+             */
+            reason: string;
+        };
+        /**
+         * YearReportOut
+         * @description Die Jahresrechnung auf Papier.
+         */
+        YearReportOut: {
+            /**
+             * State
+             * @description waiting = liegt zum Unterschreiben da, changed = seither ist etwas anders, bitte neu drucken.
+             * @enum {string}
+             */
+            state: "none" | "waiting" | "changed" | "signed" | "approved";
+            /** Document */
+            document?: number | null;
+            /**
+             * Signed
+             * @description Das von Hand unterschriebene Papier.
+             */
+            signed?: number | null;
+            /**
+             * Approved
+             * @description Genehmigt an diesem Tag.
+             */
+            approved?: string | null;
+        };
+        /**
+         * YearRowIn
+         * @description Eine Zeile über Neujahr oder eine Buchung des Treuhänders.
+         */
+        YearRowIn: {
+            /**
+             * Kind
+             * @description Was es ist: late = Kosten im alten Jahr, Rechnung kommt im neuen, prepaid = Schon bezahlt, gilt fürs neue Jahr, unbilled = Arbeit geliefert, noch nicht verrechnet, ahead = Schon verrechnet, gilt fürs neue Jahr, free = eine Buchung des Treuhänders.
+             * @enum {string}
+             */
+            kind: "late" | "prepaid" | "unbilled" | "ahead" | "free";
+            /**
+             * Amount
+             * @description Der Betrag in CHF ohne MWST, über 0.
+             */
+            amount: string;
+            /**
+             * Reason
+             * @description Was es ist, höchstens 200 Zeichen, z. B. «Strom Dezember».
+             */
+            reason: string;
+            /**
+             * Account
+             * @description Bei «late» und «prepaid»: welche Kosten (aus der Liste «costs»).
+             */
+            account?: number | null;
+            /**
+             * Debit
+             * @description Nur bei «free»: auf dieses Konto (Soll). Möglich: 103 = Kasse, 112 = Beteiligte schulden uns, 119 = Wohl nicht mehr bezahlt, 125 = Übrige Guthaben, 131 = Lager, 132 = Angefangene Arbeiten und selbst Gemachtes, 141 = Im Voraus bezahlt, 151 = Kautionen und Ausgeliehenes, 161 = Maschinen, Fahrzeuge, Einrichtung, 171 = Goodwill, 216 = Kreditkarte, 223 = Sozialversicherungen, 224 = Quellensteuer, 226 = Privat Bezahltes, noch zurückzuzahlen, 227 = Gewinn- und Kapitalsteuer geschuldet, 229 = Übernommene Schulden, 231 = Noch nicht bezahlt, gehört ins alte Jahr, 241 = Darlehen von Bank und Dritten, 242 = Restkaufpreis des Betriebs, 243 = Darlehen von Beteiligten, 251 = Rückstellungen, 301 = Stammkapital, 302 = Kapitalreserve, 303 = Gewinnreserve, 305 = Gewinn oder Verlust aus Vorjahren, 401 = Verkauf und Arbeit, 403 = Übrige Erträge, 408 = Skonto, Kulanz, Rappen, 409 = Verlorene Forderungen, 411 = Veränderung angefangene Arbeiten, 501 = Material, Waren, Fracht, 502 = Arbeiten von Dritten, 601 = Löhne, 602 = Sozialversicherungen der Firma, 603 = Spesen, Kurse, übriges Personal, 609 = Taggelder von Versicherungen, 701 = Räume und Energie, 702 = Unterhalt und Leasing von Maschinen, 703 = Fahrzeuge, 704 = Versicherungen und Gebühren, 705 = Büro und Informatik, 706 = Treuhand und Beratung, 707 = Werbung, 708 = Garantie und Rückstellungen, 709 = Übriges, 801 = Abschreibungen, 821 = Zinsen, Bank- und Kartengebühren, 822 = Kursdifferenzen, 823 = Zinsertrag, 831 = Betriebsfremd, 841 = Einmalig oder aus Vorjahren, 901 = Gewinn- und Kapitalsteuer.
+             */
+            debit?: number | null;
+            /**
+             * Credit
+             * @description Nur bei «free»: von diesem Konto (Haben).
+             */
+            credit?: number | null;
+            /**
+             * Back
+             * @description Nur bei «free»: am 1. Januar zurückbuchen (eine Abgrenzung).
+             * @default false
+             */
+            back: boolean;
+            /**
+             * Ref
+             * @description Der Vorschlag, den diese Zeile übernimmt (aus «sources»).
+             */
+            ref?: string | null;
+        };
+        /**
+         * YearRowOut
+         * @description Eine erfasste Zeile.
+         */
+        YearRowOut: {
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "late" | "prepaid" | "unbilled" | "ahead" | "free";
+            /** Word */
+            word: string;
+            /** Amount */
+            amount: string;
+            /** Text */
+            text: string;
+            /**
+             * Back
+             * @description Geht am 1. Januar zurück.
+             */
+            back: boolean;
+        };
+        /**
+         * YearSourceOut
+         * @description Eine Zeile hinter einem Vorschlag.
+         */
+        YearSourceOut: {
+            /** Text */
+            text: string;
+            /** Amount */
+            amount?: string | null;
+            /**
+             * Object Id
+             * @description Der Datensatz dahinter.
+             */
+            object_id?: number | null;
+            /**
+             * Kind
+             * @description Nur bei «Rechnungen über Neujahr»: welche Zeile daraus würde.
+             */
+            kind?: ("late" | "prepaid" | "unbilled" | "ahead" | "free") | null;
+            /**
+             * Ref
+             * @description Damit wird der Vorschlag übernommen.
+             */
+            ref?: string | null;
+            /** Account */
+            account?: number | null;
+        };
+        /**
+         * DoneIn
+         * @description Im Entwurf erledigt (freigegeben) – was dabei entstand.
+         */
+        app__schemas__assistant__DoneIn: {
+            /** Result */
+            result?: number | null;
+        };
+        /**
+         * ReasonIn
+         * @description Zurücknehmen.
+         */
+        app__schemas__bank__ReasonIn: {
+            /**
+             * Reason
+             * @description Der Grund (Pflicht, höchstens 200 Zeichen).
+             */
+            reason: string;
+        };
+        /** PointOut */
+        app__schemas__conformity__PointOut: {
+            /** Key */
+            key: string;
+            /** Word */
+            word: string;
+            /** Hint */
+            hint: string;
+            /**
+             * Must
+             * @description Ein Dokument ist Pflicht; sonst genügt ein Satz.
+             */
+            must: boolean;
+            /**
+             * Draft
+             * @description Dieses Papier kann die KI entwerfen.
+             */
+            draft?: ("risk" | "manual") | null;
+            /**
+             * Documents
+             * @default []
+             */
+            documents: components["schemas"]["NamedRef"][];
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Static Kg */
+            static_kg?: string | null;
+            /** Dynamic Kg */
+            dynamic_kg?: string | null;
+            /** Capacity Kg */
+            capacity_kg?: string | null;
+            /** Ce */
+            ce?: boolean | null;
+            /**
+             * Problem
+             * @description Was fehlt oder nicht zusammenpasst – leer: beantwortet.
+             */
+            problem?: string | null;
+            entry?: components["schemas"]["EntryOut"] | null;
+        };
+        /**
          * TemplateIn
          * @description «Aus Vorlage»: welche Gesellschaft, welcher Rechtstext (``agb`` · ``datenschutz``).
          */
@@ -11709,6 +19166,164 @@ export interface components {
             kind: string;
         };
         /**
+         * BillIn
+         * @description **Eine Lieferantenrechnung buchen** – aus dem abgelegten Papier (Art «Lieferantenrechnung»).
+         */
+        app__schemas__expenses__BillIn: {
+            /**
+             * Document
+             * @description Die Objektnummer des Dokuments «Lieferantenrechnung» – abgelegt, nicht gelöscht, noch nicht gebucht. Liegt es erst im Vorschlag «Dokument ablegen» bereit, dessen Nummer als `{"$handgriff": n}`.
+             */
+            document?: number | null;
+            /**
+             * Party
+             * @description Die Objektnummer des Lieferanten – eine fremde Firma (zuerst über ihre MWST-Nummer suchen) oder eine Person; nie eine unserer Gesellschaften.
+             */
+            party?: number | null;
+            /**
+             * Number
+             * @description Die Nummer der Rechnung, wie der Lieferant sie druckt (höchstens 60 Zeichen) – je Lieferant nur einmal (sonst 409 `duplicate`).
+             */
+            number: string;
+            /**
+             * Day
+             * @description Das Datum der Rechnung (Steuerpunkt), nicht in der Zukunft.
+             */
+            day?: string | null;
+            /**
+             * Due On
+             * @description Fällig am – wie auf der Rechnung; leer = Datum + 30 Tage.
+             */
+            due_on?: string | null;
+            /**
+             * Currency
+             * @description Die Währung der Rechnung (ISO, z. B. CHF, EUR, USD). In Fremdwährung gilt der Monatskurs des Rechnungsdatums – fehlt er, 409 `rate`.
+             * @default CHF
+             */
+            currency: string;
+            /**
+             * Lines
+             * @description Die Positionen (mindestens eine).
+             */
+            lines?: components["schemas"]["BillLineIn"][];
+            /**
+             * Taxes
+             * @description Die gedruckte MWST je Satz; ein Satz ohne Eintrag wird gerechnet.
+             */
+            taxes?: components["schemas"]["BillTaxIn"][];
+            /**
+             * Reason
+             * @description Der Grund – Pflicht, wenn die Summe unter 0 ist (Gutschrift des Lieferanten: Rücksendung, Preisnachlass).
+             */
+            reason?: string | null;
+            /**
+             * Pay Reference
+             * @description Die Zahlungsreferenz aus dem Zahlteil der Rechnung: eine QR-Referenz (27 Ziffern, die letzte ist die Prüfziffer, z. B. «21 00000 00003 13947 14300 09017») oder eine Creditor Reference («RF18 5390 0754 7034»); Leerzeichen gleich. Die Prüfziffer wird geprüft. Über sie findet die Belastung der Bankdatei diese Rechnung; leer = keine (dann bezahlt man von Hand). Eine Mitteilung wie «Rechnung 4711» ist keine Referenz.
+             */
+            pay_reference?: string | null;
+        };
+        /**
+         * PieceIn
+         * @description Ein Stück – für ein Papier am Stück oder eine Position.
+         */
+        app__schemas__finish__PieceIn: {
+            /**
+             * Piece
+             * @description 9-stellige Objektnummer des Stücks.
+             */
+            piece: number;
+        };
+        /**
+         * VoidIn
+         * @description Eine Zeile von Hand zurücknehmen (append-only: eine Gegenzeile).
+         */
+        app__schemas__payroll__VoidIn: {
+            /**
+             * Reason
+             * @description Warum die Zeile falsch war.
+             */
+            reason: string;
+        };
+        /**
+         * PieceIn
+         * @description Stücke entstehen lassen – am Artikel (Eingang vom Lieferanten, vom Kunden, gefunden).
+         */
+        app__schemas__piece__PieceIn: {
+            /**
+             * Origin
+             * @description Woher – supplier = Vom Lieferanten, customer = Vom Kunden, found = Gefunden
+             * @enum {string}
+             */
+            origin: "supplier" | "customer" | "found";
+            /**
+             * Count
+             * @description Wie viele Stücke – je eines mit eigener Nummer (1 bis 500).
+             * @default 1
+             */
+            count: number;
+            /**
+             * Content
+             * @description Der Inhalt je Stück in der Einheit des Artikels, z. B. «6» bei einer Stange zu 6 m; leer = 1.
+             */
+            content?: string | null;
+            /**
+             * N
+             * @description Die Fassung des Artikels; leer = die gültige (R27).
+             */
+            n?: number | null;
+            /**
+             * Lot
+             * @description «Los / Charge-Nr.» des Lieferanten – Pflicht, wenn der Artikel nach Los verfolgt wird (R12).
+             */
+            lot?: string | null;
+            /**
+             * Company
+             * @description Objektnummer (9-stellig) unserer Gesellschaft, bei der es eingeht; leer = der Betreiber.
+             */
+            company?: number | null;
+            /**
+             * Party
+             * @description Objektnummer (9-stellig) des Lieferanten bzw. Kunden (Person oder Firma) – Pflicht ausser bei «gefunden».
+             */
+            party?: number | null;
+            /**
+             * Line
+             * @description Die Ware-Zeile der Lieferantenrechnung (Id) – daraus der Einstand; leer = «ohne Preis».
+             */
+            line?: number | null;
+            /**
+             * Holder
+             * @description Objektnummer (9-stellig) des Orts: ein Lagerplatz (Stück), eine Person oder Firma; leer = die Gesellschaft.
+             */
+            holder?: number | null;
+            /**
+             * Certificate
+             * @description Objektnummer (9-stellig) des Zeugnisses (Dokument) – Pflicht bei Rückverfolgung Los, und Einzeln mit sicherheitsrelevant.
+             */
+            certificate?: number | null;
+            /**
+             * Reason
+             * @description Bei «gefunden» Pflicht, z. B. «Anfangsbestand».
+             */
+            reason?: string | null;
+        };
+        /** ReasonIn */
+        app__schemas__piece__ReasonIn: {
+            /**
+             * Reason
+             * @description Der Grund (Pflicht).
+             */
+            reason: string;
+        };
+        /** VoidIn */
+        app__schemas__planning__VoidIn: {
+            /**
+             * Reason
+             * @description Der Grund.
+             */
+            reason: string;
+        };
+        /**
          * TemplateIn
          * @description Eine Vorlage anlegen – noch ohne Fassung.
          */
@@ -11718,6 +19333,119 @@ export interface components {
              * @description Der Name der Vorlage, z. B. «Service Regie» (Pflicht, höchstens 200 Zeichen).
              */
             name: string;
+        };
+        /**
+         * BillIn
+         * @description «Verrechnen?» zu einer Abweichung (R38) – eine Position am Auftrag: mit Preis verrechnet, 0 als Kulanz.
+         */
+        app__schemas__step__BillIn: {
+            /**
+             * Text
+             * @description Die Bezeichnung der Position (1–500 Zeichen).
+             */
+            text: string;
+            /**
+             * Quantity
+             * @description Die Menge, grösser als 0 – z. B. «2.5».
+             * @default 1
+             */
+            quantity: string;
+            /**
+             * Unit
+             * @description Die Einheit wie an jeder Position; leer = Stück.
+             */
+            unit?: string | null;
+            /**
+             * Price
+             * @description Der Preis je Einheit NETTO in CHF – «0» heisst Kulanz (die Position steht mit Preis 0 und Grund Kulanz).
+             */
+            price: string;
+            /**
+             * Kind
+             * @description Ware (goods) oder Arbeit (work).
+             * @default work
+             * @enum {string}
+             */
+            kind: "goods" | "work";
+        };
+        /**
+         * DoneIn
+         * @description «‹Schritt› erledigen» an einem Stück (oder am Auftrag ohne Stück).
+         */
+        app__schemas__step__DoneIn: {
+            /**
+             * Uses
+             * @description Womit (E12): je Eintrag «Womit» des Schritts die gescannten Quellen – jeder ist Pflicht. Reicht der Rest nicht, geht «erledigt» nicht (die Zeile «gebraucht | frei | fehlt»).
+             * @default []
+             */
+            uses: components["schemas"]["UseIn"][];
+            /**
+             * Answers
+             * @description Die Antworten auf die Prüfpunkte, die beantwortet, wer den Schritt macht – jeder ist Pflicht (R31).
+             * @default []
+             */
+            answers: components["schemas"]["AnswerIn"][];
+            /**
+             * Piece
+             * @description 9-stellige Objektnummer des Stücks, an dem der Schritt erledigt ist – leer nur an einem Auftrag ohne Stücke.
+             */
+            piece?: number | null;
+            /**
+             * Scanned
+             * @description Das Stück wurde eben gescannt (true). Ohne Scan nachgetragen braucht ein Stück mit Rückverfolgung «einzeln» oder «Los» einen Grund.
+             * @default false
+             */
+            scanned: boolean;
+            /**
+             * Reason
+             * @description Warum ohne Scan (höchstens 2000 Zeichen) – nur nötig, wenn nicht gescannt.
+             */
+            reason?: string | null;
+        };
+        /**
+         * PointOut
+         * @description Ein Prüfpunkt, wie er am Schritt gilt.
+         */
+        app__schemas__step__PointOut: {
+            /** J */
+            j: number;
+            /** Ask */
+            ask: string;
+            /** Form */
+            form: string;
+            /** By */
+            by: string;
+            /** Soll */
+            soll?: string | null;
+            /** Unit */
+            unit?: string | null;
+            /**
+             * Photo Ok
+             * @default false
+             */
+            photo_ok: boolean;
+            /** Sample */
+            sample?: number | null;
+            /** If Bad */
+            if_bad?: string | null;
+            /** Rework Max */
+            rework_max?: number | null;
+            /**
+             * Dropped
+             * @default false
+             */
+            dropped: boolean;
+            /**
+             * Drop Waiting
+             * @default false
+             */
+            drop_waiting: boolean;
+            /** Expect */
+            expect?: boolean | null;
+            /** Low */
+            low?: string | null;
+            /** High */
+            high?: string | null;
         };
     };
     responses: never;
@@ -13008,6 +20736,39 @@ export interface operations {
             };
         };
     };
+    change_contact_email_api_v1_erp_records__object_id__email_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContactEmailIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     upload_attachment_api_v1_erp_attachments_post: {
         parameters: {
             query?: never;
@@ -13042,37 +20803,6 @@ export interface operations {
         };
     };
     serve_attachment_api_v1_attachments__token__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                token: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    serve_preview_api_v1_attachments__token__preview_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -13427,6 +21157,72 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ViewersIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hand_over_api_v1_erp_documents__object_id__handed_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_valid_until_api_v1_erp_documents__object_id__valid_until_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ValidUntilIn"];
             };
         };
         responses: {
@@ -13969,6 +21765,42 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RejectLinkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicMail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdraw_api_v1_public_document__token___nr__withdraw_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+                nr: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithdrawLinkIn"];
             };
         };
         responses: {
@@ -14677,6 +22509,43 @@ export interface operations {
             };
         };
     };
+    assign_work_api_v1_erp_time__object_id__work_post: {
+        parameters: {
+            query?: {
+                month?: string | null;
+            };
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     add_contract_api_v1_erp_time__object_id__contracts_post: {
         parameters: {
             query?: {
@@ -15187,6 +23056,73 @@ export interface operations {
             };
         };
     };
+    make_pay_order_api_v1_erp_pay_companies__object_id__runs__month__order_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_pay_checker_api_v1_erp_pay_companies__object_id__checker_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonRefOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     mark_paid_api_v1_erp_pay_companies__object_id__runs__month__paid_post: {
         parameters: {
             query?: never;
@@ -15540,7 +23476,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["VoidIn"];
+                "application/json": components["schemas"]["app__schemas__payroll__VoidIn"];
             };
         };
         responses: {
@@ -15751,6 +23687,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    let_go_api_v1_erp_tasks_let_go_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TasksOut"];
                 };
             };
         };
@@ -16117,7 +24073,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DoneIn"];
+                "application/json": components["schemas"]["app__schemas__assistant__DoneIn"];
             };
         };
         responses: {
@@ -16535,6 +24491,10 @@ export interface operations {
             query?: {
                 /** @description Nummer oder Name (Teil). */
                 q?: string;
+                /** @description Höchstens so viele. */
+                limit?: number;
+                /** @description Ab dem wievielten. */
+                offset?: number;
             };
             header?: never;
             path?: never;
@@ -16696,11 +24656,3886 @@ export interface operations {
             };
         };
     };
+    confirm_version_api_v1_erp_templates__object_id__versions__n__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_articles_api_v1_erp_articles_get: {
+        parameters: {
+            query?: {
+                /** @description Nummer oder Name (Teil). */
+                q?: string;
+                /** @description Höchstens so viele. */
+                limit?: number;
+                /** @description Ab dem wievielten. */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_article_api_v1_erp_articles_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArticleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    article_tags_api_v1_erp_articles_tags_get: {
+        parameters: {
+            query?: {
+                /** @description Ein Teil des Merkmals; leer = die häufigsten. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_article_api_v1_erp_articles__object_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_article_api_v1_erp_articles__object_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArticlePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_version_api_v1_erp_articles__object_id__check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArticleCheckIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleCheckOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    release_version_api_v1_erp_articles__object_id__versions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArticleVersionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_version_api_v1_erp_articles__object_id__versions__n__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rewrite_onshape_api_v1_erp_articles__object_id__versions__n__onshape_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    fetch_step_api_v1_erp_articles__object_id__step_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StepIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    label_api_v1_erp_articles__object_id__label_get: {
+        parameters: {
+            query?: {
+                /** @description Die Fassung; leer = die gültige. */
+                n?: number | null;
+            };
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_pieces_api_v1_erp_pieces_get: {
+        parameters: {
+            query: {
+                /** @description Nummer des Stücks, Nummer oder Name seines Artikels (Teil). */
+                q?: string;
+                /** @description Wozu: grip = im Auftrag greifen (frei bei uns zuerst) | place = Ort zum Umlagern (Lagerplätze zuerst). */
+                for: "grip" | "place";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PieceHit"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_piece_api_v1_erp_pieces__object_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PieceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    article_stock_api_v1_erp_articles__object_id__pieces_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    receive_api_v1_erp_articles__object_id__pieces_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__schemas__piece__PieceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PieceRow"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_lines_api_v1_erp_articles__object_id__pieces_lines_get: {
+        parameters: {
+            query: {
+                party: number;
+                company?: number | null;
+            };
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenLineOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_piece_api_v1_erp_pieces__object_id__move_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PieceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    block_piece_api_v1_erp_pieces__object_id__block_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__schemas__piece__ReasonIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PieceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    split_piece_api_v1_erp_pieces__object_id__split_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SplitIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PieceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unblock_piece_api_v1_erp_pieces__object_id__unblock_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__schemas__piece__ReasonIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PieceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    scrap_piece_api_v1_erp_pieces__object_id__scrap_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__schemas__piece__ReasonIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PieceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    scrap_paper_api_v1_erp_pieces__object_id__scrap_paper_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__schemas__piece__ReasonIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NamedRef"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    piece_label_api_v1_erp_pieces__object_id__label_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    order_pieces_api_v1_erp_orders__object_id__pieces_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PieceRow"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    grip_piece_api_v1_erp_orders__object_id__pieces_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GripIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PieceRow"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    let_go_api_v1_erp_orders__object_id__pieces__piece__release_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                piece: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PieceRow"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_steps_api_v1_erp_orders__object_id__steps_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    step_done_api_v1_erp_orders__object_id__steps__n__done_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__schemas__step__DoneIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    step_skip_api_v1_erp_orders__object_id__steps__n__skip_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkipIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    step_undo_api_v1_erp_orders__object_id__steps_facts__fact_id__undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                fact_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UndoIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    step_check_api_v1_erp_orders__object_id__steps__n__check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_correct_api_v1_erp_orders__object_id__steps_answers__answer_id__correct_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                answer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_drop_api_v1_erp_orders__object_id__steps__n__drop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DropIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deviation_other_api_v1_erp_orders__object_id__deviations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OtherIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deviation_confirm_api_v1_erp_orders__object_id__deviations__deviation_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                deviation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deviation_withdraw_api_v1_erp_orders__object_id__deviations__deviation_id__withdraw_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                deviation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithdrawIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deviation_bill_api_v1_erp_orders__object_id__deviations__deviation_id__bill_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                deviation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__schemas__step__BillIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    use_bill_api_v1_erp_orders__object_id__uses__use_id__bill_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                use_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UseBillIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    use_included_api_v1_erp_orders__object_id__uses_included_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IncludeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    order_version_api_v1_erp_orders__object_id__version_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    time_orders_api_v1_erp_time__object_id__orders_get: {
+        parameters: {
+            query?: {
+                /** @description Ein Monat, JJJJ-MM. */
+                month?: string | null;
+                /** @description Statt des Monats ein ganzes Jahr (JJJJ) – die Jahresauswertung; nie beides. */
+                year?: number | null;
+            };
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderHoursOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_dates_api_v1_erp_orders__object_id__dates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepDateOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_date_api_v1_erp_orders__object_id__steps__n__date_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepDateOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_week_api_v1_erp_week_get: {
+        parameters: {
+            query?: {
+                /** @description Ein Tag der Woche; leer = heute. */
+                day?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeekOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_deadlines_api_v1_erp_deadlines__object_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeadlineOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    drop_deadline_api_v1_erp_deadlines__object_id__drop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DropDeadlineIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeadlineOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    next_check_api_v1_erp_pieces__object_id__next_check_get: {
+        parameters: {
+            query?: {
+                /** @description Geprüft am; leer = heute. */
+                day?: string | null;
+            };
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NextCheckOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_inside_api_v1_erp_pieces__object_id__inside_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InsideOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_costs_api_v1_erp_orders__object_id__costs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CostOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_result_api_v1_erp_companies__object_id__result_get: {
+        parameters: {
+            query?: {
+                /** @description Das Jahr; leer = dieses. */
+                year?: number | null;
+            };
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_register_api_v1_erp_companies__object_id__assets_get: {
+        parameters: {
+            query?: {
+                /** @description Der Stichtag; leer = heute. */
+                day?: string | null;
+            };
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_asset_api_v1_erp_pieces__object_id__asset_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enter_asset_api_v1_erp_pieces__object_id__asset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retire_asset_api_v1_erp_pieces__object_id__asset_retire_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RetireIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    void_asset_api_v1_erp_pieces__object_id__asset__row_id__void_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                row_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__schemas__planning__VoidIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_conformity_api_v1_erp_pieces__object_id__conformity_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConformityOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_case_api_v1_erp_pieces__object_id__conformity_case_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConformityOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_data_api_v1_erp_pieces__object_id__conformity_data_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DataIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConformityOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_point_api_v1_erp_pieces__object_id__conformity_points__point__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                point: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PointIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConformityOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_api_v1_erp_pieces__object_id__conformity_confirm__point__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                point: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConformityOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    take_over_api_v1_erp_pieces__object_id__conformity_take_over_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TakeOverIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConformityOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_vat_api_v1_erp_companies__object_id__vat_get: {
+        parameters: {
+            query?: {
+                /** @description Das Quartal, z. B. 2027-Q1. Leer = das älteste noch einzureichende, sonst das laufende. */
+                quarter?: string | null;
+            };
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VatReturnOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enter_vat_api_v1_erp_companies__object_id__vat_entries_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VatEntryIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VatReturnOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    void_vat_api_v1_erp_companies__object_id__vat_entries__entry_id__void_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                entry_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VatVoidIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VatReturnOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    release_vat_api_v1_erp_companies__object_id__vat_releases_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VatReleaseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VatReturnOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submit_vat_api_v1_erp_companies__object_id__vat_releases__release_id__submitted_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                release_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VatSubmitIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VatReturnOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    vat_package_file_api_v1_erp_companies__object_id__vat_releases__release_id__package_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                release_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_bank_api_v1_erp_companies__object_id__bank_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_bank_lines_api_v1_erp_companies__object_id__bank_accounts__account_id__lines_get: {
+        parameters: {
+            query: {
+                /** @description Der Monat, JJJJ-MM. */
+                month: string;
+            };
+            header?: never;
+            path: {
+                object_id: number;
+                account_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankLinesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_bank_account_api_v1_erp_companies__object_id__bank_accounts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BankAccountIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_bank_account_api_v1_erp_companies__object_id__bank_accounts__account_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                account_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_bank_choices_api_v1_erp_companies__object_id__bank_lines__line_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                line_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankChoicesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    explain_bank_line_api_v1_erp_companies__object_id__bank_lines__line_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                line_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExplainIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_bank_explanation_api_v1_erp_companies__object_id__bank_explanations__explanation_id__undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                explanation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__schemas__bank__ReasonIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enter_takeover_api_v1_erp_companies__object_id__bank_takeover_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TakeoverIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_takeover_api_v1_erp_companies__object_id__bank_takeover_undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__schemas__bank__ReasonIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_ledger_api_v1_erp_companies__object_id__ledger_get: {
+        parameters: {
+            query?: {
+                /** @description Der Monat, JJJJ-MM; leer = jetzt. */
+                month?: string | null;
+            };
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_ledger_account_api_v1_erp_companies__object_id__ledger_accounts__account__get: {
+        parameters: {
+            query?: {
+                /** @description Der Monat, JJJJ-MM; leer = jetzt. */
+                month?: string | null;
+            };
+            header?: never;
+            path: {
+                object_id: number;
+                account: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerSheetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rebook_ledger_api_v1_erp_companies__object_id__ledger_moves_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerMoveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_ledger_move_api_v1_erp_companies__object_id__ledger_moves__move_id__undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                move_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerReasonIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_ledger_api_v1_erp_companies__object_id__ledger_post_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_ledger_api_v1_erp_companies__object_id__ledger_export_get: {
+        parameters: {
+            query: {
+                /** @description Das Jahr. */
+                year: number;
+            };
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_year_api_v1_erp_companies__object_id__year_get: {
+        parameters: {
+            query?: {
+                /** @description Das Geschäftsjahr; leer = das älteste offene. */
+                year?: number | null;
+            };
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_first_year_api_v1_erp_companies__object_id__year_first_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["YearFirstIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_year_card_api_v1_erp_companies__object_id__year__year__cards__item__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                year: number;
+                item: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["YearDecideIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_year_row_api_v1_erp_companies__object_id__year__year__rows_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["YearRowIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_year_row_api_v1_erp_companies__object_id__year__year__rows__row_id__remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                year: number;
+                row_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_year_notes_api_v1_erp_companies__object_id__year__year__notes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["YearNotes"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_year_paper_api_v1_erp_companies__object_id__year__year__paper_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reopen_year_api_v1_erp_companies__object_id__year__year__reopen_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["YearReasonIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_year_api_v1_erp_companies__object_id__year__year__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["YearApproveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_counting_list_api_v1_erp_companies__object_id__year__year__counting_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_loop_api_v1_erp_orders__object_id__loop_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoopOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_loop_api_v1_erp_orders__object_id__loop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoopIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoopOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    next_loop_api_v1_erp_orders__object_id__loop_next_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoopOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    skip_loop_api_v1_erp_orders__object_id__loop_skip_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoopSkipIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoopOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    end_loop_api_v1_erp_orders__object_id__loop_end_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoopEndIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoopOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keep_loop_api_v1_erp_orders__object_id__loop_keep_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoopReasonIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoopOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_supply_api_v1_erp_articles__object_id__supply_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_ordered_api_v1_erp_articles__object_id__ordered_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_finish_api_v1_erp_orders__object_id__finish_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinishOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    do_finish_api_v1_erp_orders__object_id__finish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinishIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinishOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_finish_api_v1_erp_orders__object_id__finish__finish_id__undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                finish_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinishUndoIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinishOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_delivery_api_v1_erp_orders__object_id__finish_delivery_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinishOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_protocol_api_v1_erp_orders__object_id__finish_protocol_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinishOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_conformity_api_v1_erp_orders__object_id__finish_conformity_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__schemas__finish__PieceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinishOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_proof_api_v1_erp_orders__object_id__proofs__fact_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                fact_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProofConfirmIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinishOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_line_piece_api_v1_erp_orders__object_id__lines__line_id__pieces_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                line_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__schemas__finish__PieceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    drop_line_piece_api_v1_erp_orders__object_id__lines__line_id__pieces__piece__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                line_id: number;
+                piece: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_company_finish_api_v1_erp_companies__object_id__finish_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyFinishOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_proof_rules_api_v1_erp_companies__object_id__finish_proofs_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProofRulesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyFinishOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_signer_api_v1_erp_companies__object_id__finish_signer_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyFinishOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_claims_api_v1_erp_companies__object_id__claims_get: {
+        parameters: {
+            query?: {
+                year?: number | null;
+            };
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_orders_api_v1_erp_orders_get: {
         parameters: {
             query?: {
                 /** @description Nummer oder Titel (Teil). */
                 q?: string;
+                /** @description Höchstens so viele. */
+                limit?: number;
+                /** @description Ab dem wievielten. */
+                offset?: number;
             };
             header?: never;
             path?: never;
@@ -16838,7 +28673,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["BillIn"];
+                "application/json": components["schemas"]["app__schemas__expenses__BillIn"];
             };
         };
         responses: {
@@ -16873,7 +28708,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["BillIn"];
+                "application/json": components["schemas"]["app__schemas__expenses__BillIn"];
             };
         };
         responses: {
@@ -17112,7 +28947,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PaymentIn"];
+                "application/json": components["schemas"]["PaymentOutIn"];
             };
         };
         responses: {
@@ -17218,6 +29053,42 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["OutReverseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseVoucherOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    out_line_order_api_v1_erp_money_vouchers__voucher_id__lines__line_id__order_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                voucher_id: number;
+                line_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LineOrderIn"];
             };
         };
         responses: {

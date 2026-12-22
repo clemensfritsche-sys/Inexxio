@@ -31,8 +31,9 @@ from app.main import app
 from app.models import (Acceptance, Document, MailLink, Message, MoneyEvent, MoneyLine, Offer,
                         UserProfile)
 from app.schemas.communication import MessageIn
-from app.schemas.money import AcceptIn, LinePatch, PartIn, ServiceIn
-from app.services import communication, invoices, mail_link, offers, payments, reminders, tasks, visitor
+from app.schemas.money import AcceptIn, CancelIn, LinePatch, PartIn, ServiceIn
+from app.services import (communication, credits, invoices, mail_link, offers, order_next, payments, reminders, tasks,
+                          visitor)
 from app.services import money as beleg
 from tests import invariants
 from tests.factories import house, new_person
@@ -250,9 +251,9 @@ def test_an_expired_offer_is_a_task_and_can_not_be_accepted(db, staff, monkeypat
     annehmen geht nicht mehr. Gegenproben: am letzten Tag keine Aufgabe; mit Zusage keine."""
     order = _order(db, staff, before="offer")
     offer, doc = offers.release(db, staff, order.object_id, clock.today() + timedelta(days=3))
-    key = f"offer-due:{offer.voucher_id}"
+    key = f"money-next:{order.object_id}:offer"
     monkeypatch.setattr(clock, "today", lambda: offer.valid_until)
-    assert key not in {t.key for t in offers._due_tasks(db)}
+    assert key not in {t.key for t in order_next._tasks(db)}
     assert offers.state_of(db, offer) == "open"
     monkeypatch.setattr(clock, "today", lambda: offer.valid_until + timedelta(days=1))
     [task] = [t for t in tasks.collect(db) if t.key == key]
@@ -264,7 +265,7 @@ def test_an_expired_offer_is_a_task_and_can_not_be_accepted(db, staff, monkeypat
     monkeypatch.setattr(clock, "today", lambda: offer.valid_until)
     _accept(db, staff, order)
     monkeypatch.setattr(clock, "today", lambda: offer.valid_until + timedelta(days=1))
-    assert key not in {t.key for t in offers._due_tasks(db)}
+    assert key not in {t.key for t in order_next._tasks(db)}
 
 
 # ---------------------------------------------------------------------------
@@ -378,6 +379,24 @@ def test_t2_with_deposit_waits_for_the_paid_deposit(db, staff):
     _pay(db, staff, v, "11.33")
     assert offers.order_lock(db, order) is None
     assert beleg.view(db, order.object_id, staff)["next"] == "invoice"
+
+
+def test_t2_free_work_never_waits_for_a_deposit(db, staff):
+    """►► Ist alles gratis (Garantie), gibt es nichts anzuzahlen: nach der Zusage beginnt die Arbeit. ◄◄ Bug-Form: sie
+    wartete auf eine Anzahlungsrechnung über 0, die niemand stellen kann. Gegenproben: ohne Zusage wartet sie weiter;
+    kommt eine Position mit Preis dazu, ist die Anzahlung wieder nötig."""
+    order = _order(db, staff, line(quantity="1", price="0", zero_reason="garantie"), before="deposit", percent=30)
+    assert offers.order_lock(db, order) == "Wartet auf die Zusage."
+    offers.release(db, staff, order.object_id, None)
+    _accept(db, staff, order)
+    assert offers.order_lock(db, order) is None
+    # Nichts zu verrechnen: weder Knopf noch Aufgabe – derselbe Satz wie der Zustand (``money.gratis``).
+    assert beleg.view(db, order.object_id, staff)["next"] is None
+    paid = _order(db, staff, line(quantity="1", price="0", zero_reason="garantie"), line(price="10.00"),
+                  before="deposit", percent=30)
+    offers.release(db, staff, paid.object_id, None)
+    _accept(db, staff, paid)
+    assert "noch nicht gestellt" in offers.order_lock(db, paid)
 
 
 # ---------------------------------------------------------------------------
@@ -867,8 +886,8 @@ def test_a_receipt_bigger_than_the_deposit_goes_on_to_the_next(db, staff, monkey
 
 def test_a_partial_checks_its_span_and_the_final_refuses_a_rate_switch(db, staff):
     """Eine Teilrechnung über den Satzwechsel 2023/2024 wird abgewiesen (Feld ``service_to``); rechnet eine
-    frühere 7.7 %, die Schlussrechnung 8.1 %, wird die Schlussrechnung abgewiesen («mit dem Treuhänder
-    klären»). Gegenprobe: mit Leistung im selben Satz geht sie."""
+    frühere 7.7 %, die Schlussrechnung 8.1 %, wird die Schlussrechnung abgewiesen, und der Satz sagt, was zu tun
+    ist. Gegenprobe: mit Leistung im selben Satz geht sie."""
     order = _order(db, staff, line(quantity="1", price="1000.00"))
     with pytest.raises(Invalid) as e:
         invoices.part_release(db, staff, order.object_id, "partial", PartIn(
@@ -878,14 +897,28 @@ def test_a_partial_checks_its_span_and_the_final_refuses_a_rate_switch(db, staff
         percent=10, service_from=date(2023, 6, 1), service_to=date(2023, 6, 30)))
     with pytest.raises(Invalid) as e:
         invoices.release(db, staff, order.object_id, ServiceIn())
-    assert "Treuhänder" in e.value.detail and e.value.field == "service_to"
+    assert "Satz am Tag der Leistung" in e.value.detail and e.value.field == "service_to"
     with pytest.raises(Invalid) as e:
         invoices.part_release(db, staff, order.object_id, "partial", PartIn(percent=10))
-    assert "Treuhänder" in e.value.detail
+    assert "stornieren" in e.value.detail
     event, _doc = invoices.release(db, staff, order.object_id, ServiceIn(
         service_from=date(2023, 7, 1), service_to=date(2023, 12, 31)))
     assert {ln.rate for ln in db.query(MoneyLine).filter(MoneyLine.money_event_id == event.id)} \
         == {D("7.70")}
+
+
+def test_the_way_out_of_a_rate_switch_works(db, staff):
+    """Was der Satz verspricht, geht: der Storno schreibt die frühere Rechnung mit ihrem Satz gut, ein neuer Auftrag
+    rechnet mit dem Satz des Leistungstags. Nur gutschreiben genügt nicht – der Auftrag zieht sie weiter ab."""
+    order = _order(db, staff, line(quantity="1", price="1000.00"))
+    part, _doc = invoices.part_release(db, staff, order.object_id, "partial", PartIn(
+        percent=10, service_from=date(2023, 6, 1), service_to=date(2023, 6, 30)))
+    credits.cancel(db, staff, order.object_id, CancelIn(reason="Satzwechsel"))
+    back = db.query(MoneyEvent).filter(MoneyEvent.credits_id == part.id).one()
+    assert {ln.rate for ln in db.query(MoneyLine).filter(MoneyLine.money_event_id == back.id)} == {D("7.70")}
+    event, _doc = invoices.release(db, staff, _order(db, staff, line(quantity="1", price="1000.00")).object_id,
+                                   ServiceIn())
+    assert {ln.rate for ln in db.query(MoneyLine).filter(MoneyLine.money_event_id == event.id)} == {D("8.10")}
 
 
 # ---------------------------------------------------------------------------
@@ -980,12 +1013,57 @@ def test_the_fingerprint_covers_terms_address_and_codes(db, staff, monkeypatch):
     beleg.set_terms(db, order.object_id, beleg.DUE_DAYS)
     assert offers.state_of(db, offer) == "open"
     real = beleg.billing
-    monkeypatch.setattr(beleg, "billing", lambda db_, p: {**real(db_, p), "address": ["", "Neue Gasse 1"]})
+    monkeypatch.setattr(beleg, "billing", lambda db_, p: {**real(db_, p), "address": ["Neue Gasse 1"]})
     assert offers.state_of(db, offer) == "changed"
     monkeypatch.setattr(money, "RATES", {**money.RATES, clock.today(): {
         **money.RATES[max(money.RATES)], "normal": D("9.00")}})
     monkeypatch.setattr(beleg, "billing", real)
     assert offers.state_of(db, offer) == "changed"
+
+
+def test_the_street_is_on_the_paper_and_an_offer_sent_before_stays_open(db, staff, monkeypatch):
+    """Bug-Form (Klickprüfung 22.12.2026): ``addressee`` liess die erste Zeile der Anschrift weg – die Strasse fehlte
+    auf Offerte, Rechnung und Quittung. Eine Offerte aus der Zeit davor (alter Fingerabdruck) gilt weiter, solange
+    sich nichts änderte; gegen die alte Form allein hiesse sie «Der Beleg hat sich geändert»."""
+    order = _order(db, staff, before="offer")
+    voucher = _voucher(db, order)
+    bill = beleg.billing_of(db, voucher)
+    street, town = bill["address"][0], bill["address"][1]
+    assert beleg.addressee(bill)[-2:] == [street, town]
+    assert escape(street) in offers.preview(db, order.object_id, None)["html"]
+    real = offers.fingerprint_of
+    with monkeypatch.context() as m:                    # so hielt sie die Fassung davor fest
+        m.setattr(offers, "fingerprint_of", lambda d, v, p=None, **_kw: real(d, v, p, before=True))
+        offer, _doc = offers.release(db, staff, order.object_id, None)
+    assert offer.fingerprint != real(db, voucher, offers.deposit_pair(offer))
+    assert offers.state_of(db, offer) == "open"
+    beleg.set_terms(db, order.object_id, 10)
+    assert offers.state_of(db, offer) == "changed"
+
+
+def test_papers_that_ask_for_money_need_the_office(db, staff, make_person):
+    """G9 (Inhaber 22.12.2026): Offerte, Rechnung, Anzahlung, Gutschrift, Storno, Mahnung stellt «Büro» oder der
+    Admin – auch über die Mail; sehen und Positionen erfassen darf jedes Personal, und «Als Nächstes» nennt, wer
+    es tut. Bug-Form: jedes Personal stellte Rechnungen, eine Zahlung erfassen durfte es nicht."""
+    from app.services import credits
+    hall, office = make_person("employee"), make_person("employee", competences=[comp.BUERO])
+    order = _order(db, staff, before="offer")
+    nr = order.object_id
+    seen = beleg.view(db, nr, hall)
+    assert seen["next"] == "offer" and not seen["may_offer"] and "«Büro»" in seen["why_offer"]
+    assert seen["may_edit"] and seen["lines"]
+    calls = [lambda who: offers.release(db, who, nr, None), lambda who: invoices.release(db, who, nr, ServiceIn()),
+             lambda who: invoices.part_release(db, who, nr, "partial", PartIn(percent=10)),
+             lambda who: credits.assert_credit(db, who, None, None, "full"), lambda who: credits.assert_cancel(db, who, order, None),
+             lambda who: reminders.release(db, who, nr, None),
+             lambda who: communication.create(db, MessageIn(
+                 channel=_channel(db, staff), to=[order.party_object_id], subject="Offerte", body="x",
+                 invoice={"order": nr, "paper": "offer"}), who)]
+    for call in calls:
+        with pytest.raises(Forbidden):
+            call(hall)
+    assert beleg.view(db, nr, office)["may_offer"]
+    assert offers.release(db, office, nr, None)
 
 
 # ---------------------------------------------------------------------------

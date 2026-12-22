@@ -45,8 +45,6 @@ class DocumentSummary(BaseModel):
     source: str
     mime: str
     created_at: datetime
-    #: Das kleine Bild der ersten Seite (abgeleitet) – leer, wenn es keins gibt.
-    preview_url: Optional[str] = None
     #: Wo das Gesuchte im gelesenen Text steht (nur bei einer Suche).
     snippet: Optional[str] = None
     #: Welche Pflichtfelder des gefragten Datensatzes es füllt (nur an einem Datensatz).
@@ -84,7 +82,7 @@ class DocumentDetail(DocumentSummary):
     file_url: Optional[str] = None
     filename: Optional[str] = None
     byte_size: int = 0
-    pages: Optional[int] = None
+    pages: Optional[int] = Field(None, description="Wie viele Seiten das PDF hat – leer, bis der Takt sie gelesen hat.")
     refs: list[DocumentRefOut] = []
     created_by: Optional[str] = None
     deleted_at: Optional[datetime] = None
@@ -106,6 +104,10 @@ class DocumentDetail(DocumentSummary):
     #: (wer es freigegeben hat, und der Admin).
     viewers: Optional[list[ViewerOut]] = None
     may_lock: bool = False
+    #: Eine Offerte oder Rechnung, die noch niemand bekam (``services/unsent``) – die Partei, an die sie geht.
+    unsent_to: Optional[ViewerOut] = None
+    #: «Gültig bis» (E13) – etwa der Nachweis einer Fähigkeit; leer = ohne Ende.
+    valid_until: Optional[date] = None
 
 
 class FieldOut(DocumentDetail):
@@ -201,10 +203,16 @@ class ReferenceIn(BaseModel):
         "der Anstellung) · «confirmation» Arbeitsbestätigung (nur Art und Dauer, OR 330a Abs. 2)"))
 
 
+class MachineIn(BaseModel):
+    """Ein Papier für die Mappe zur Konformität: für welches Stück und welches."""
+    piece: int = Field(description="Objektnummer des Stücks (9-stellig), dessen Mappe die Fakten liefert.")
+    kind: Literal["risk", "manual"] = Field(description="«risk» Risikobeurteilung, «manual» Betriebsanleitung.")
+
+
 class ComposeIn(BaseModel):
     """Eine Runde Verfassen: das Gespräch und der letzte Stand (lebt im Browser) – oder, ohne
     Gespräch, ein **fertiges Papier**, das nur gesetzt wird (ohne KI)."""
-    turns: list[TurnIn] = Field(default_factory=list, max_length=40, description=(
+    turns: list[TurnIn] = Field(default_factory=list, max_length=100, description=(
         "Das Gespräch bisher, älteste zuerst – die KI schreibt daraus das Papier. Leer, wenn "
         "`current` schon das fertige Papier ist: dann wird es nur gesetzt, Wort für Wort."))
     current: Optional[Paper] = Field(None, description=(
@@ -231,6 +239,10 @@ class ComposeIn(BaseModel):
         "Nur der Admin, für ein Arbeitszeugnis (OR 330a): Person und Sorte – ihre Fakten (ohne Lohn, "
         "Absenzen und Grund des Austritts) und die Regeln eines Zeugnisses gehen als Vorgabe ins "
         "Verfassen; Aufgaben und Beurteilung kommen aus dem Gespräch."))
+    machine: Optional[MachineIn] = Field(None, description=(
+        "Für Risikobeurteilung oder Betriebsanleitung einer Maschine: das Stück und welches Papier – Angaben, Normen und "
+        "Dokumente seiner Mappe gehen als Vorgabe ins Verfassen. Eine Norm ausserhalb der Mappe und ein Wert ohne Quelle "
+        "werden mit «[prüfen: …]» markiert; so ein Papier kommt nicht in die Mappe."))
 
 
 class ComposeOut(BaseModel):
@@ -256,6 +268,15 @@ class PublicPay(BaseModel):
     currency: str = Field(description="Die Währung (ISO 4217).")
 
 
+class PublicWithdrawal(BaseModel):
+    """Der Widerruf eines online geschlossenen Vertrags (Richtlinie 2011/83/EU Art. 11a)."""
+    may: bool = Field(description="«Vertrag widerrufen» geht – die Frist läuft.")
+    at: Optional[datetime] = Field(None, description="Wann der Widerruf einging – leer: keiner.")
+    by: Optional[str] = Field(None, description="Wer widerrief (Name).")
+    statement: dict[str, str] = Field(description="Die Erklärung im Wortlaut, je Sprache der Seite (de, fr, en, it).")
+    mail_to: str = Field(description="Wohin die Bestätigung geht, verdeckt («a…@example.com»); leer: keine Adresse.")
+
+
 class PublicOffer(BaseModel):
     """Was ``/dokument`` zu einer Offerte zeigt – die Wörter sagt die Seite in ihrer Sprache."""
     state: str = Field(description="'open' (annehmbar: Knopf «Offerte annehmen»), 'accepted', "
@@ -270,10 +291,15 @@ class PublicOffer(BaseModel):
     replaced_by: Optional[str] = Field(None, description="Die neuere Offerte – nur bei 'superseded'.")
     rejected_by: Optional[str] = Field(None, description="Abgelehnt von (Name) – nur bei 'rejected'.")
     rejected_at: Optional[datetime] = Field(None, description="Abgelehnt am – nur bei 'rejected'.")
+    staff: Optional[str] = Field(None, description=(
+        "Angemeldetes Personal handelt hier nicht für die Kundschaft: der Satz statt der Knöpfe; sonst leer."))
+    order: Optional[int] = Field(None, description="Der Auftrag, an dem das Personal es einträgt – nur mit 'staff'.")
     may_reject: bool = Field(False, description="«Offerte ablehnen» geht (offen, abgelaufen oder verändert).")
     reasons: list[str] = Field(default_factory=list, description=(
         "Die Gründe einer Ablehnung (Schlüssel; die Wörter sagt die Seite in ihrer Sprache)."))
     phone: Optional[str] = Field(None, description="Das Telefon der Gesellschaft – für «rufen Sie uns an».")
+    withdrawal: Optional[PublicWithdrawal] = Field(None, description=(
+        "«Vertrag widerrufen» bzw. der Widerruf – leer, wo es dieses Recht nicht (mehr) gibt."))
     why: Optional[str] = Field(None, description="Warum sie sich nicht annehmen lässt (deutsch, der Satz "
                                "des ERP); leer = annehmbar.")
 

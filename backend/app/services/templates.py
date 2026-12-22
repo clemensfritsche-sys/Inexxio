@@ -22,8 +22,9 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..domain import template as tpl
-from ..domain.errors import Invalid, NotFound
-from ..models import Template, UserProfile, Version
+from ..domain.errors import Conflict, Invalid, NotFound
+from ..core import reading
+from ..models import Template, UserProfile, Version, VersionConfirmation
 from . import lookup, objects, versions
 
 #: Höchstens so lang ist ein Name.
@@ -63,13 +64,13 @@ def name_of(db: Session, found: Template) -> str:
     return last.name if last is not None else (found.name or "")
 
 
-def listing(db: Session, q: str = "", limit: int = 200) -> list[Template]:
+def listing(db: Session, q: str = "", limit: int = 200, offset: int = 0) -> list[Template]:
     """Die Vorlagen, die jüngste zuerst – mit ``q`` nur, was die Nummer oder den Namen trifft
     («100000202-2» sucht die Vorlage 100000202)."""
     hit = _VERSION_NR.match(q or "")
     return (db.query(Template).filter(lookup.matches(hit.group(1) if hit else q,
                                                      Template.object_id, NAME))
-            .order_by(Template.id.desc()).limit(limit).all())
+            .order_by(Template.id.desc()).offset(offset).limit(limit).all())
 
 
 def create(db: Session, actor: UserProfile, name: Any) -> Template:
@@ -124,3 +125,116 @@ def draft(db: Session, found: Template) -> dict[str, Any]:
     """Wovon der nächste Entwurf ausgeht: der Inhalt der jüngsten Fassung, sonst der leere."""
     last = versions.latest(db, found.object_id)
     return dict(last.content) if last is not None else tpl.empty()
+
+
+# ─── Tor T9: eine geänderte Prüfung gilt erst mit der zweiten Person (R22, E11) ────────────────────
+
+def confirmed_ids(db: Session, version_ids: list[int]) -> dict[int, int]:
+    """Fassung (``versions.id``) → wer bestätigte (``user_profiles.id``)."""
+    if not version_ids:
+        return {}
+    return {c.version_id: c.confirmed_by for c in
+            db.query(VersionConfirmation).filter(VersionConfirmation.version_id.in_(version_ids))}
+
+
+def _confirmed_of(db: Session, ids: list[int]) -> dict[Any, set[int]]:
+    """Je Vorlage die bestätigten Fassungen (``versions.id``) – eine Abfrage."""
+    out: dict[Any, set[int]] = {}
+    for nr, v in db.query(Version.thing_object_id, Version.id).join(
+            VersionConfirmation, VersionConfirmation.version_id == Version.id).filter(Version.thing_object_id.in_(ids)):
+        out.setdefault(nr, set()).add(v)
+    return out
+
+
+def states(db: Session, object_id: int) -> dict[int, str]:
+    """►► **Der Zustand jeder Fassung einer Vorlage** – abgeleitet (``template.version_states``). ◄◄"""
+    rows = versions.of(db, object_id)
+    ok = reading.one("thing", "confirmed", object_id, lambda ids: _confirmed_of(db, ids)) or set()
+    return tpl.version_states(objects.obj_nr(object_id),
+                              [(v.n, versions.cleaned(v.content), v.id in ok) for v in rows])
+
+
+def needs_second(db: Session, object_id: int) -> dict[int, bool]:
+    """Je Fassung: braucht sie eine zweite Person (sie ändert eine Prüfung)?"""
+    rows = versions.of(db, object_id)
+    out, prev = {}, None
+    for v in rows:
+        content = versions.cleaned(v.content)
+        out[v.n] = tpl.needs_second(prev, content)
+        prev = content
+    return out
+
+
+def valid(db: Session, object_id: int) -> Optional[Version]:
+    """►► **Die Fassung, die gilt** – die jüngste ohne offene zweite Person (T9); ``None`` ohne gültige. ◄◄"""
+    got = states(db, object_id)
+    n = next((k for k, s in got.items() if s == "valid"), None)
+    return next((v for v in versions.of(db, object_id) if v.n == n), None)
+
+
+def usable_problem(db: Session, object_id: int, n: int) -> Optional[str]:
+    """Warum ein Auftrag nicht nach Fassung ``n`` laufen kann – sie wartet auf die zweite Person (T9) oder galt nie."""
+    st = states(db, object_id).get(n)
+    nr = objects.version_nr(object_id, n)
+    if st == "waiting":
+        from ..domain import article as art
+        return art.pending_problem(nr, True, False)
+    if st == "skipped":
+        return f"Fassung {nr} galt nie – sie wurde abgelöst, bevor eine zweite Person sie bestätigte."
+    return None
+
+
+def confirm(db: Session, actor: UserProfile, found: Template, n: int) -> Version:
+    """►► **Die zweite Person bestätigt Fassung ``n``** (R22, T9) – nur eine wartende, nie wer sie freigab; genau
+    einmal. Dieselbe Regel wie am Artikel (``article.confirm_problem``). ◄◄"""
+    from ..core import locks
+    from ..domain import article as art
+    from ..domain import policy
+    policy.require(actor, "version.release")
+    locks.xact(db, locks.VERSION, found.object_id)
+    version = versions.by_n(db, found.object_id, n)
+    if version is None:
+        raise NotFound(f"Fassung {objects.version_nr(found.object_id, n)} gibt es nicht.")
+    why = art.confirm_problem(objects.version_nr(found.object_id, n), states(db, found.object_id).get(n),
+                              version.released_by == actor.id)
+    if why:
+        raise Conflict(why, code="gate_T9")
+    db.add(VersionConfirmation(version_id=version.id, confirmed_by=actor.id))
+    db.flush()
+    return version
+
+
+def _confirm_tasks(db: Session) -> list:
+    """►► **Aufgabe «Fassung bestätigen»** (T9) – je wartende Fassung einer Vorlage eine, für «Konstruieren», nie für
+    wer sie freigab. Nur Vorlagen mit mehr als einer Fassung können warten (die erste ändert keine Prüfung); alles in
+    drei Abfragen gelesen. ◄◄"""
+    from ..domain import competences
+    from ..models import UserProfile as Person
+    from . import tasks
+    multi = (db.query(Version.thing_object_id).join(Template, Template.object_id == Version.thing_object_id)
+             .filter(Version.n > 1).distinct().subquery())
+    rows = db.query(Version).filter(Version.thing_object_id.in_(db.query(multi))).order_by(Version.n).all()
+    if not rows:
+        return []
+    ok = confirmed_ids(db, [v.id for v in rows])
+    by_thing: dict[int, list[Version]] = {}
+    for v in rows:
+        by_thing.setdefault(v.thing_object_id, []).append(v)
+    waiting: list[Version] = []
+    for object_id, vs in by_thing.items():
+        got = tpl.version_states(objects.obj_nr(object_id),
+                                 [(v.n, versions.cleaned(v.content), v.id in ok) for v in vs])
+        waiting += [v for v in vs if got[v.n] == "waiting"]
+    ids = {v.released_by for v in waiting if v.released_by}
+    who = {p.id: p.object_id for p in db.query(Person).filter(Person.id.in_(ids))} if ids else {}
+    return [tasks.Task(key=f"template-confirm:{v.thing_object_id}:{v.n}", object_id=v.thing_object_id,
+                       part="fassungen", competence=competences.KONSTRUIEREN, since=v.created_at, second=True,
+                       not_for=(who[v.released_by],) if v.released_by in who else ()) for v in waiting]
+
+
+def _register() -> None:
+    from . import tasks
+    tasks.source(lambda db, staff, now: _confirm_tasks(db))
+
+
+_register()

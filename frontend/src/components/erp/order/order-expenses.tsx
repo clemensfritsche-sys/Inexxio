@@ -1,11 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 import { Banknote, FilePlus2, Landmark, ReceiptText, Undo2, XCircle } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAction } from '@/lib/use-action';
 import { day, today } from '@/lib/when';
-import { EXPENSE_STATES, WRITEOFF_REASONS, lookup, type ExpenseState } from '@/lib/vocab';
+import { EXPENSE_STATES, PAYMENT_METHODS, WRITEOFF_REASONS, lookup, type ExpenseState } from '@/lib/vocab';
 import { TONE, type StatusCfg } from '@/lib/status-tone';
 import { formatAmount } from '@/lib/utils';
 import { SEP, joined } from '@/lib/words';
@@ -17,9 +17,12 @@ import { ErrorText, Quiet } from '@/components/erp/hints';
 import { ObjId } from '@/components/erp/obj-id';
 import { Amount, LedgerRow } from '@/components/erp/ui/ledger';
 import { DayField, Field } from '@/components/form/field';
+import { SearchSelect } from '@/components/erp/search-select';
 import { BillSheet, type BillPlace } from './bill-sheet';
 import { IMPORT_ART, ImportSheet, LandedTable } from './import-sheet';
+import { findOrders, type OrderChoice } from './find-orders';
 import { BackButton } from './order-offer';
+import { ObjectSelect } from '@/components/erp/object-select';
 import { HAND_METHODS, HOME, chfInfo, refusalOf, type Refusal } from './order-payments';
 import { Row } from './order-timeline';
 import type { ExpenseVoucher, MoneyEvent, OpenBillDoc, OpenImportDoc, Order, OrderMoney as Money } from '@/types';
@@ -108,9 +111,25 @@ export function OrderExpenses({ order, money }: { order: Order; money: Money }) 
         <ExpensePlace place={{ objectId: order.object_id, label: joined([`Auftrag ${order.object_id}`, order.title]),
           order: true }} vouchers={x.vouchers ?? []} documents={x.documents ?? []} imports={x.imports ?? []}
           mayBook={!!x.may_book} />
+        <Elsewhere rows={x.elsewhere ?? []} />
         {x.landed && <LandedTable landed={x.landed} />}
       </div>
     </TodoAt>
+  );
+}
+
+/** **Aus Rechnungen an anderen Aufträgen** – Positionen, die zu diesem gehören; bezahlt wird dort. */
+function Elsewhere({ rows }: { rows: NonNullable<NonNullable<Money['expenses']>['elsewhere']> }) {
+  if (!rows.length) return null;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <span className="ix-micro is-quiet" data-tip="Gehört zu diesem Auftrag; die Rechnung ist am genannten Auftrag gebucht und wird dort bezahlt">
+        Aus Rechnungen an anderen Aufträgen</span>
+      {rows.map((r) => (
+        <LedgerRow key={r.line} ident={<span style={{ display: 'inline-flex', gap: 6, alignItems: 'baseline' }}><ObjId value={r.order} mono={false} /> {r.text}</span>}
+          meta={joined([r.party.name, r.number ? `Rechnung ${r.number}` : null])} amount={<Amount value={r.chf} currency={HOME} />} />
+      ))}
+    </div>
   );
 }
 
@@ -159,9 +178,9 @@ function WaitingImport({ doc, may, onBook }: { doc: OpenImportDoc; may: boolean;
 /** **Ein Lieferant** – Kopf wie eine Zeile der Zeitlinie, aufklappbar. */
 function VoucherRow({ v }: { v: ExpenseVoucher }) {
   return (
-    <Row word={v.party.name ?? 'Lieferant'} nr={v.party.object_id} badge={expenseBadge(v.state)}
+    <Row word={v.party.name ?? 'Lieferant'} nr={v.party.object_id} badge={v.bills.length ? expenseBadge(v.state) : null}
       date={v.due_on ?? ''} amount={<Amount value={v.open} currency={v.currency} />}
-      meta={joined([v.bills.length === 1 ? '1 Rechnung' : `${v.bills.length} Rechnungen`,
+      meta={joined([!v.bills.length ? 'alles gegengebucht' : v.bills.length === 1 ? '1 Rechnung' : `${v.bills.length} Rechnungen`,
         Number(v.paid) ? `bezahlt ${formatAmount(v.paid)}` : null])}>
       <VoucherBody v={v} />
     </Row>
@@ -173,12 +192,14 @@ type Open = 'pay' | 'off' | null;
 function VoucherBody({ v }: { v: ExpenseVoucher }) {
   const [open, setOpen] = useState<Open>(null);
   const keep = useAction('Nicht gebucht.');
-  const moves = v.events.filter((e) => !['supplier_invoice', 'import'].includes(e.kind) && e.reverses == null);
+  // Eine gegengebuchte Einfuhr steht durchgestrichen bei den Bewegungen, die gültigen oben als Rechnung.
+  const moves = v.events.filter((e) => e.reverses == null
+    && (e.reversed_by != null || !['supplier_invoice', 'import'].includes(e.kind)));
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ display: 'flex', flexDirection: 'column' }}>
         {v.bills.map((b) => (
-          <LedgerRow key={b.id}
+          <BillRow key={b.id} v={v} lines={b.lines} e={v.events.find((e) => e.id === b.id && e.can_reverse)}
             ident={<span style={{ display: 'inline-flex', gap: 6, alignItems: 'baseline' }}>
               {b.kind === 'import' ? 'Einfuhr' : 'Rechnung'} {b.number}
               {b.document_object_id != null && <ObjId value={b.document_object_id} mono={false} />}
@@ -202,6 +223,46 @@ function VoucherBody({ v }: { v: ExpenseVoucher }) {
         </div>
       )}
       {keep.error && <ErrorText msg={keep.error} />}
+    </div>
+  );
+}
+
+/** Eine Rechnung oder Einfuhr des Lieferanten – an einer Einfuhr (`e`) mit «Gegenbuchen», solange es geht. */
+function BillRow({ v, e, lines = [], ...row }: { v: ExpenseVoucher; e?: MoneyEvent; lines?: Position[] } & Omit<ComponentProps<typeof LedgerRow>, 'actions'>) {
+  const [undo, setUndo] = useState(false);
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column' }}>
+      <LedgerRow {...row} actions={e && !undo ? (
+        <button type="button" className="erp-linkbtn" data-tip="Danach lässt sich dieselbe Verfügung neu buchen"
+          onClick={() => setUndo(true)}>Gegenbuchen</button>) : undefined} />
+      {e && undo && <ReverseOut v={v} e={e} onDone={() => setUndo(false)} />}
+      {lines.map((l) => <PositionRow key={l.line} v={v} line={l} />)}
+    </div>
+  );
+}
+
+type Position = NonNullable<ExpenseVoucher['bills'][number]['lines']>[number];
+
+/** Eine Position der Rechnung – und zu welchem Auftrag sie gehört; das lässt sich jederzeit ändern (nur die Kosten wandern). */
+function PositionRow({ v, line: l }: { v: ExpenseVoucher; line: Position }) {
+  const [open, setOpen] = useState(false);
+  const { busy, error, run } = useAction('Nicht geändert.');
+  const move = async (order: number | null) => { if (await run(() => api.moveBillLine(v.voucher, l.line, order))) setOpen(false); };
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingLeft: 16 }}>
+      <LedgerRow ident={l.text} meta={l.order ? <>zu <ObjId value={l.order.object_id} mono={false} /></> : l.word}
+        actions={v.may_move && !open ? (
+          <button type="button" className="erp-linkbtn" data-tip="Nur die Kosten wandern – Rechnung und Zahlung bleiben hier"
+            onClick={() => setOpen(true)}>Anderer Auftrag</button>) : undefined}
+        amount={<Amount value={l.net} currency={v.currency} weight={400} />} />
+      {open && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingBottom: 6 }}>
+          <ObjectSelect<OrderChoice> label="Gehört zu Auftrag" value={l.order?.object_id ?? null}
+            selected={l.order ? { object_id: l.order.object_id, name: l.order.name ?? '' } : null} onChange={(id) => { if (!busy) void move(id); }}
+            find={findOrders} kind="object" scanLabel="Auftrag" emptyOption={l.kind === 'landed' ? 'Nach der Ware verteilt' : 'Zu diesem Auftrag'} placeholder="Nummer oder Name" error={error} />
+          <div><BackButton onClick={() => setOpen(false)} /></div>
+        </div>
+      )}
     </div>
   );
 }
@@ -239,11 +300,24 @@ function ReverseOut({ v, e, onDone }: { v: ExpenseVoucher; e: MoneyEvent; onDone
   );
 }
 
+const findPeople = (q: string): Promise<{ object_id: number; name: string }[]> => api.searchPeople(q)
+  .then((rows) => rows.map((p) => ({ object_id: p.object_id, name: p.name ?? '' })));
+
+/** Beim Lieferanten dazu «Privat bezahlt»: jemand hat die Rechnung aus der eigenen Tasche bezahlt, die Firma schuldet es dieser Person. */
+const OUT_METHODS = [...HAND_METHODS, { value: 'private', label: PAYMENT_METHODS.private }];
+
 /** **Zahlung an den Lieferanten** – Betrag (vorbelegt: was offen ist), in Fremdwährung was die Bank belastete. */
 function PayOutForm({ v, onDone }: { v: ExpenseVoucher; onDone: () => void }) {
-  const [amount, setAmount] = useState(v.pay_amount ?? '');
+  // Mehrere offene Rechnungen: welche bezahlt wird, wählt der Mensch – vorbelegt die zuerst fällige.
+  const bills = v.bills.filter((b) => Number(b.open) > 0)
+    .sort((a, b) => (a.due_on ?? '').localeCompare(b.due_on ?? '') || a.id - b.id);
+  const many = v.bills.filter((b) => Number(b.open) > 0).length > 1;
+  const [pays, setPays] = useState(many && bills.length ? String(bills[0].id) : '');
+  const [amount, setAmount] = useState(many && bills.length ? bills[0].open : v.pay_amount ?? '');
+  const choose = (id: string) => { setPays(id); setAmount(bills.find((b) => String(b.id) === id)?.open ?? v.pay_amount ?? ''); };
   const [when, setWhen] = useState(today());
   const [method, setMethod] = useState('bank');
+  const [payer, setPayer] = useState<number | null>(null);
   const [reference, setReference] = useState('');
   const [chf, setChf] = useState('');
   const [refusal, setRefusal] = useState<Refusal>(null);
@@ -252,13 +326,22 @@ function PayOutForm({ v, onDone }: { v: ExpenseVoucher; onDone: () => void }) {
   const foreign = v.currency !== HOME;
   const save = async () => {
     setRefusal(null);
-    const res = await run(() => api.payOut(v.voucher, { amount: amount.trim(), day: when || null, method, payer: null,
-      reference: reference.trim() || null, chf: foreign ? chf.trim() || null : null }), (e) => setRefusal(refusalOf(e)));
+    const res = await run(() => api.payOut(v.voucher, { amount: amount.trim(), day: when || null, method, payer: method === 'private' ? payer : null,
+      reference: reference.trim() || null, chf: foreign ? chf.trim() || null : null,
+      pays: pays ? Number(pays) : null }), (e) => setRefusal(refusalOf(e)));
     if (res) onDone();
   };
   const grid = { display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))' } as const;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {many && bills.length > 0 && (
+        <div>
+          <SearchSelect label="Für welche Rechnung?" value={pays} onChange={choose} emptyOption="Alle, die älteste zuerst"
+            options={bills.map((b) => ({ value: String(b.id),
+              label: joined([`${b.kind === 'import' ? 'Einfuhr' : 'Rechnung'} ${b.number}`, b.due_on ? `fällig ${day(b.due_on)}` : null, `offen ${formatAmount(b.open)}`]) }))} />
+          {at('pays') && <ErrorText msg={at('pays')!} />}
+        </div>
+      )}
       <div style={grid}>
         <Field name="amount" label="Betrag" value={amount} onChange={setAmount} decimals={2} currency={v.currency}
           required error={at('amount')} onEnter={() => void save()} info="Brutto, wie er hinausging – mit Skonto weniger." />
@@ -269,14 +352,18 @@ function PayOutForm({ v, onDone }: { v: ExpenseVoucher; onDone: () => void }) {
       </div>
       <div>
         <Label>Weg</Label>
-        <Segmented value={method} onChange={setMethod} options={HAND_METHODS} />
+        <Segmented value={method} onChange={setMethod} options={OUT_METHODS} />
         {at('method') && <ErrorText msg={at('method')!} />}
       </div>
+      {method === 'private' && (
+        <ObjectSelect label="Wer hat bezahlt?" value={payer} onChange={setPayer} find={findPeople} kind="user" scanLabel="Person"
+          required error={at('payer')} />
+      )}
       <Field name="reference" label="Referenz" value={reference} onChange={setReference} maxLength={80}
         placeholder="Referenz der Bank" error={at('reference')} onEnter={() => void save()} />
-      {refusal && !['amount', 'chf', 'day', 'method', 'reference'].includes(refusal.field ?? '') && <ErrorText msg={refusal.msg} />}
+      {refusal && !['amount', 'chf', 'day', 'method', 'payer', 'reference', 'pays'].includes(refusal.field ?? '') && <ErrorText msg={refusal.msg} />}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy || !amount.trim()}
+        <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy || !amount.trim() || (method === 'private' && !payer)}
           onClick={() => void save()}><Banknote size={14} /> Zahlung buchen</button>
         <BackButton onClick={onDone} />
       </div>

@@ -415,8 +415,7 @@ def test_the_final_invoice_is_due_after_the_end_date_with_an_acceptance(db, staf
     """«Fertig bis» vorbei, Zusage da, keine Schlussrechnung → Aufgabe am Auftrag (Büro, «geld»). Gegenproben:
     vor dem Termin keine, ohne Zusage keine, nach der Schlussrechnung keine."""
     order = _order(db, staff, before="offer")
-    v = beleg.voucher_of(db, order)
-    key = f"final-due:{v.id}"
+    key = f"money-next:{order.object_id}:invoice"
     order.due = clock.today() - timedelta(days=1)
     db.flush()
     offers.release(db, staff, order.object_id, None)
@@ -441,7 +440,7 @@ def test_a_deposit_invoice_also_makes_the_final_invoice_due(db, staff):
     invoices.part_release(db, staff, order.object_id, "deposit", PartIn())
     order.due = clock.today() - timedelta(days=1)
     db.flush()
-    assert f"final-due:{beleg.voucher_of(db, order).id}" in _keys(db)
+    assert f"money-next:{order.object_id}:invoice" in _keys(db)
 
 
 # ---------------------------------------------------------------------------
@@ -586,21 +585,23 @@ def test_one_rejection_per_offer_by_service_and_by_index(db, staff):
         sp.rollback()
 
 
-def test_rejecting_by_hand_leaves_a_note_and_drops_the_follow_up(db, staff):
-    """Von Hand: eine Notiz an der Partei (keine offene Nachricht), nur «Büro» oder der Admin. Eine
-    abgelaufene, abgelehnte Offerte braucht kein «nachfassen». Gegenprobe: ohne Ablehnung steht es da."""
+def test_rejecting_by_hand_leaves_a_note_and_the_order_with_us(db, staff):
+    """Von Hand: eine Notiz an der Partei (keine offene Nachricht), nur «Büro» oder der Admin. Nach der Ablehnung
+    liegt es an uns – neue Offerte oder Storno –, seit der Ablehnung; der Storno beendet es (Runde A)."""
     order = _order(db, staff, before="offer")
     offer, _ = offers.release(db, staff, order.object_id, clock.today())
-    v = beleg.voucher_of(db, order)
     real = clock.today
     clock.today = lambda: real() + timedelta(days=2)
     try:
-        assert f"offer-due:{v.id}" in _keys(db)
+        assert f"money-next:{order.object_id}:offer" in _keys(db)
         with pytest.raises(Forbidden):
             _reject(db, new_person(db, "employee", first_name="Ohne", last_name="Büro"), order)
         _reject(db, staff, order, reason="postponed", note="nächstes Jahr")
         assert offers.state_of(db, offer) == "rejected"
-        assert f"offer-due:{v.id}" not in _keys(db)
+        [task] = [t for t in tasks.collect(db) if t.key == f"money-next:{order.object_id}:offer"]
+        assert task.since == offers.rejection_of(db, offer).at
+        credits.cancel(db, staff, order.object_id, CancelIn(reason="Abgelehnt"))
+        assert f"money-next:{order.object_id}:offer" not in _keys(db)
     finally:
         clock.today = real
     note = db.query(Message).filter(Message.subject.like("Offerte %"), Message.channel == "note").one()

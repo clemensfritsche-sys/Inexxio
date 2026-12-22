@@ -2,6 +2,7 @@
 Perioden der Gesellschaft (``services/money`` · ``invoices`` · ``periods``)."""
 
 from datetime import date, datetime
+from decimal import Decimal
 from typing import TYPE_CHECKING, Literal, Optional
 
 from pydantic import BaseModel, Field
@@ -18,14 +19,14 @@ _KINDS = ", ".join(f"'{k}' ({w})" for k, w in _m.LINE_KINDS.items())
 _CODES = ", ".join(f"'{c.key}' ({c.word})" for c in _m.CODES.values() if c.taxable)
 _FEE_KINDS = ", ".join(f"'{k}' ({w})" for k, w in _m.FEE_KINDS.items())
 _REASONS = ", ".join(f"'{k}' ({w})" for k, w in _m.ZERO_REASONS.items())
-_METHODS = ", ".join(f"'{k}' ({w})" for k, w in _m.METHODS.items() if k != _m.ONLINE)
+_METHODS = ", ".join(f"'{k}' ({w})" for k, w in _m.METHODS.items() if k not in (_m.ONLINE, _m.PRIVATE))
 _STATES = ", ".join(f"'{k}' ({w})" for k, w in _m.STATES.items())
 
 _UNITS = ", ".join(f"«{u.sign}» ({u.word})" for u in _m.UNITS.values())
 ZeroReason = Literal["garantie", "kulanz", "muster", "geschenk"]
 LineKind = Literal["goods", "work", "service"]
 WorkPlace = Literal["workshop", "site"]
-Assembly = Literal["attach", "install"]
+Assembly = Literal["deliver", "attach", "build", "install"]
 _PLACES = ", ".join(f"'{k}' ({w})" for k, w in _vp.WORK_PLACES.items())
 _ASSEMBLY = ", ".join(f"'{k}' ({w})" for k, w in _vp.ASSEMBLY.items())
 _INCOTERMS = ", ".join(f"'{t.key}' ({t.label})" for t in _inco.INCOTERMS)
@@ -45,6 +46,12 @@ _HS_HELP = (f"Nur an einer Ware mit Ausfuhr (Code `export`): die Zolltarifnummer
             "keine; ohne sie hält das Papier (Rechnung, Proforma-Rechnung).")
 _ORIGIN_HELP = ("Nur an einer Ware mit Ausfuhr: das Ursprungsland, wo die Ware hergestellt ist – ISO-2 in "
                 "Grossbuchstaben (CH, DE, AT, IT, FR …). Keine Vorbelegung: ohne Ursprung hält das Papier.")
+_WARRANTY_PIECE_HELP = ("E10b, nur bei einer Garantieverlängerung: die Objektnummer des Stücks, dessen Garantie "
+                        "diese Position verlängert – es steckt in diesem Auftrag und gehört uns; zusammen mit "
+                        "`warranty_months`. Nur an Kunden in CH und LI, Steuercode Normalsatz.")
+_WARRANTY_MONTHS_HELP = "E10b, nur bei einer Garantieverlängerung: um wie viele Monate (1–120), zusammen mit `warranty_piece`."
+_CLAIM_HELP = ("E13, nur bei einem Garantiefall (Preis 0, Grund «Garantie»): die Nummer des gelieferten Stücks, das "
+               "die Garantie oder Gewährleistung deckt – am Tag der Position muss sie noch laufen, sonst «Kulanz».")
 _CUSTOMS_HELP = ("Nur an einer Ware mit Ausfuhr und Preis 0: der Wert je Einheit für den Zoll in der Währung des "
                  "Belegs, zwei Nachkommastellen («150.00»). Leer = keiner; bei Preis 0 Pflicht für das Papier.")
 
@@ -68,6 +75,9 @@ class LineIn(BaseModel):
     hs_code: Optional[str] = Field(None, max_length=20, description=_HS_HELP)
     origin: Optional[str] = Field(None, max_length=2, description=_ORIGIN_HELP)
     customs_value: Optional[str] = Field(None, max_length=20, description=_CUSTOMS_HELP)
+    warranty_piece: Optional[int] = Field(None, ge=100_000_001, le=999_999_999, description=_WARRANTY_PIECE_HELP)
+    warranty_months: Optional[int] = Field(None, ge=1, le=120, description=_WARRANTY_MONTHS_HELP)
+    claim_piece: Optional[int] = Field(None, ge=100_000_001, le=999_999_999, description=_CLAIM_HELP)
 
 
 class LinePatch(BaseModel):
@@ -88,6 +98,11 @@ class LinePatch(BaseModel):
     hs_code: Optional[str] = Field(None, max_length=20, description=_HS_HELP + " Leer (\"\") löscht.")
     origin: Optional[str] = Field(None, max_length=2, description=_ORIGIN_HELP + " Leer (\"\") löscht.")
     customs_value: Optional[str] = Field(None, max_length=20, description=_CUSTOMS_HELP + " Leer (\"\") löscht.")
+    warranty_piece: Optional[int] = Field(None, ge=100_000_001, le=999_999_999,
+                                          description=_WARRANTY_PIECE_HELP + " null nimmt die Verlängerung weg.")
+    warranty_months: Optional[int] = Field(None, ge=1, le=120, description=_WARRANTY_MONTHS_HELP + " null nimmt sie weg.")
+    claim_piece: Optional[int] = Field(None, ge=100_000_001, le=999_999_999,
+                                       description=_CLAIM_HELP + " null nimmt das Stück weg.")
 
 
 class AbroadIn(BaseModel):
@@ -101,8 +116,9 @@ class AbroadIn(BaseModel):
         "Der benannte Ort der Lieferbedingung («Konstanz», «Rorschach»), höchstens 100 Zeichen; nur mit "
         "`incoterm`, mit Ausfuhr Pflicht."))
     assembly: Optional[Assembly] = Field(None, description=(
-        f"Nur wenn der Auftrag Ware hat und Arbeit beim Kunden im Ausland – die Montage: {_ASSEMBLY}; leer = "
-        "noch nicht gewählt (dann geht kein Papier). Gilt für alle Waren und Arbeiten des Auftrags."))
+        f"Nur mit Ware ins Ausland – montieren wir dort: {_ASSEMBLY}. Mit einer Arbeit beim Kunden Pflicht (leer oder "
+        "`deliver` hält jedes Papier); ohne solche Arbeit heisst leer «nur geliefert» – steckt die Montage im "
+        "Warenpreis, hier sagen. `build` hält in DE/AT jedes Papier. Gilt für alle Waren und Arbeiten des Auftrags."))
 
 
 class TermsIn(BaseModel):
@@ -245,7 +261,8 @@ class RefundIn(BaseModel):
     chf: Optional[str] = Field(None, max_length=20, description="Nur in Fremdwährung (EUR): der Betrag, den die "
                                "Bank in CHF gutschrieb bzw. belastete («838.12») – Pflicht bei einer Überweisung, bei "
                                "bar und Karte am Terminal, wenn bekannt (sonst gilt der Monatskurs); daraus der Kurs der "
-                               "Zahlung (CHF ÷ Betrag, Quelle «Bank» bzw. «Karte»). In CHF leer.")
+                               "Rückzahlung (CHF ÷ Betrag, Quelle «Bank» bzw. «Karte») – geht eine Vorauszahlung mit "
+                               "Schweizer MWST zurück, gilt der Kurs ihrer Quittung. In CHF leer.")
 
 
 class CardRefundIn(BaseModel):
@@ -349,6 +366,14 @@ class AcceptLinkIn(BaseModel):
                       "mit ihm nehmen Sie die Offerte an.")
 
 
+class WithdrawLinkIn(BaseModel):
+    """**Einen online geschlossenen Vertrag widerrufen** – «Widerruf bestätigen»."""
+
+    name: str = Field(min_length=1, max_length=200, description="Ihr Name (Pflicht, 1–200 Zeichen).")
+    lang: Optional[Literal["de", "fr", "en", "it"]] = Field(
+        None, description="Die Sprache der Seite – die der Erklärung und der Bestätigung; leer = Deutsch.")
+
+
 class RejectLinkIn(BaseModel):
     """**Eine Offerte über ihren Link ablehnen** – der Grund ist freiwillig."""
 
@@ -394,7 +419,18 @@ class PaymentIn(BaseModel):
     chf: Optional[str] = Field(None, max_length=20, description="Nur in Fremdwährung (EUR): der Betrag, den die "
                                "Bank in CHF gutschrieb bzw. belastete («838.12») – Pflicht bei einer Überweisung, bei "
                                "bar und Karte am Terminal, wenn bekannt (sonst gilt der Monatskurs); daraus der Kurs der "
-                               "Zahlung (CHF ÷ Betrag, Quelle «Bank» bzw. «Karte»). In CHF leer.")
+                               "Zahlung (CHF ÷ Betrag, Quelle «Bank» bzw. «Karte») – eine Vorauszahlung mit Schweizer "
+                               "MWST rechnet immer mit dem Monatskurs der ESTV, der Betrag bleibt festgehalten. In CHF leer.")
+
+
+class PaymentOutIn(PaymentIn):
+    """**Eine Zahlung an einen Lieferanten erfassen** – auf Wunsch an eine bestimmte Lieferantenrechnung."""
+
+    method: str = Field(max_length=10, description=f"Der Weg: {_METHODS}, dazu '{_m.PRIVATE}' ({_m.METHODS[_m.PRIVATE]}): "
+                        "jemand hat aus der eigenen Tasche bezahlt – dann nennt `payer`, wer.")
+
+    pays: Optional[int] = Field(None, description="Die Lieferantenrechnung oder Einfuhr, die sie bezahlt – ihr `id` aus den "
+                                "`bills` dieses Lieferanten; leer = der Reihe nach, die älteste zuerst.")
 
 
 class WriteOffIn(BaseModel):
@@ -520,11 +556,17 @@ class LineOut(BaseModel):
     #: Der Satz, der an der Position hält (Preis 0 ohne Grund, Code passt nicht, Zollangaben fehlen) – sonst leer.
     problem: Optional[str] = None
     problem_field: Optional[str] = Field(None, description="Das Feld zum Satz, wo es eines gibt (`hs_code`, "
-                                         "`origin`, `customs_value` – E5b-2); sonst leer.")
+                                         "`origin`, `customs_value` – E5b-2; `warranty_piece`, `warranty_months`, `tax_code` – E10b); sonst leer.")
     customs: bool = Field(False, description="Die Position fragt nach Zollangaben (Ware mit Ausfuhr, `export`).")
     hs_code: Optional[str] = Field(None, description="Die Zolltarifnummer, wie sie auf dem Papier steht (8426.19).")
     origin: Optional[str] = Field(None, description="Das Ursprungsland (ISO-2).")
     customs_value: Optional[str] = Field(None, description="Der Zollwert je Einheit (nur bei Preis 0).")
+    warranty_piece: Optional[int] = Field(None, description="Garantieverlängerung (E10b): das Stück.")
+    warranty_months: Optional[int] = Field(None, description="Garantieverlängerung (E10b): um wie viele Monate.")
+    claim_piece: Optional[int] = Field(None, description="Garantiefall (E13): das gelieferte Stück, das die Position "
+                                       "deckt.")
+    pieces: list[int] = Field(default_factory=list, description="Die Stücke auf dieser Position (E13, S3) – ihre "
+                              "Nummern.")
 
 
 class SplitOut(BaseModel):
@@ -649,6 +691,8 @@ class AcceptanceOut(BaseModel):
         None, description="Die AGB, die die angenommene Offerte nannte – das Dokument der Gesellschaft "
                           "(leer: die Offerte nannte keine).")
     agb_valid_from: Optional[date] = Field(None, description="Ab wann diese Fassung der AGB gilt.")
+    withdrawn_at: Optional[datetime] = Field(None, description="Wann die Kundschaft den Vertrag widerrief – leer: nie.")
+    withdrawn_by: Optional[str] = Field(None, description="Wer widerrief (Name).")
 
 
 class MoneyOut(BaseModel):
@@ -675,12 +719,16 @@ class MoneyOut(BaseModel):
                                          "der Satz, solange sie oder ihr Ort fehlt; sonst leer.")
     incoterm_field: Optional[str] = Field(None, description="Das Feld zum Satz: `incoterm` oder `incoterm_place`.")
     assembly: Optional[str] = Field(None, description=f"Die Montage im Ausland: {_ASSEMBLY}.")
+    assembly_choices: list[str] = Field(default_factory=list, description="Die Antworten auf «Montieren wir dort?» "
+                                        "(Schlüssel der Montage); leer: die Frage gibt es nicht (keine Ware ins "
+                                        "Ausland). Ohne Antwort und ohne Arbeit beim Kunden gilt «nur geliefert».")
     needs_assembly: bool = Field(False, description="Die Wahl der Montage gilt (Ware und Arbeit beim Kunden "
                                  "im Ausland) – ohne sie geht kein Papier.")
     abroad: bool = Field(False, description="Lieferadresse oder Sitz liegen ausserhalb des Inlands (CH, LI, "
                          "Büsingen) – dann zeigt der Abschnitt die Lieferbedingung, und eine Arbeit fragt «Wo und woran?».")
     place_hints: list[str] = Field(default_factory=list, description="Was zum Ort der Leistung zu wissen ist "
-                                   "(Ausfuhrnachweis, EXW, 48-h-Regel, Unternehmerbescheinigung).")
+                                   "(Ausfuhrnachweis, EXW, 48-h-Regel, Unternehmerbescheinigung, fester Einbau, "
+                                   "Meldungen vor der Fahrt).")
     place_halt: Optional[str] = Field(None, description="Warum kein Papier geht (Montage wählen, Registrierung "
                                       "DE/AT nötig, UID in AT) – sonst leer.")
     export_proof_open: bool = Field(False, description="Eine Rechnung mit Ausfuhr ist gestellt, der "
@@ -772,7 +820,9 @@ class MoneyOut(BaseModel):
     billable: str = Field("0.00", description="Was Anzahlung und Teilrechnungen noch stellen dürfen: "
                           "Total − frühere (brutto).")
     next: Optional[str] = Field(None, description="Der Hauptknopf: 'offer' · 'accept' · 'deposit' · "
-                                "'invoice'; leer = keiner.")
+                                "'invoice' · 'cancel' (die Kundschaft hat widerrufen); leer = keiner.")
+    waits: Optional[str] = Field(None, description="Worauf die Rechnung wartet, z. B. «Die Rechnung ist ab dem "
+                                 "1.5.2027 dran.» – leer: sie ist dran oder die Arbeit läuft noch.")
     expenses: Optional["ExpensesOut"] = Field(None, description="E6-1: der Teil «Ausgaben» – je Lieferant der Saldo, "
                                               "Lieferantenrechnungen, die auf das Buchen warten.")
 
@@ -811,7 +861,7 @@ class PeriodOut(BaseModel):
 # Bankdatei (E3) – camt.054 / camt.053
 # ---------------------------------------------------------------------------
 
-BankState = Literal["matched", "known", "unmatched"]
+BankState = Literal["matched", "maybe", "known", "unmatched"]
 
 
 class BankInvoiceOut(BaseModel):
@@ -836,9 +886,10 @@ class BankRow(BaseModel):
     reference: Optional[str] = Field(None, description="Die strukturierte Referenz (RF… oder QR-Referenz), "
                                                        "wie in der Datei.")
     debtor: Optional[str] = Field(None, description="Der Name des Zahlers aus der Datei.")
-    state: BankState = Field(description="'matched' (zugeordnet – wird gebucht) · 'known' (schon "
-                                         "erfasst) · 'unmatched' (ohne Zuordnung, Grund in `reason`).")
-    reason: Optional[str] = Field(None, description="Warum ohne Zuordnung – ein Satz.")
+    state: BankState = Field(description="'matched' (zugeordnet – wird gebucht) · 'maybe' (zugeordnet, aber "
+                                         "vielleicht schon von Hand erfasst – gebucht nur, wenn gewählt) · 'known' "
+                                         "(schon erfasst) · 'unmatched' (ohne Zuordnung, Grund in `reason`).")
+    reason: Optional[str] = Field(None, description="Warum ohne Zuordnung bzw. warum vielleicht schon erfasst – ein Satz.")
     invoice: Optional[BankInvoiceOut] = Field(None, description="Die Rechnung der Referenz, wenn es sie "
                                                                 "bei dieser Gesellschaft gibt.")
 
@@ -865,11 +916,25 @@ class BankDebitRow(BaseModel):
                                       "in CHF ist `amount`.")
     reference: Optional[str] = Field(None, description="Die Zahlungsreferenz (QRR oder RF…), wie in der Datei.")
     creditor: Optional[str] = Field(None, description="Der Name des Empfängers aus der Datei.")
-    state: BankState = Field(description="'matched' (zugeordnet – wird gebucht) · 'known' (schon erfasst) · "
-                                         "'unmatched' (ohne Zuordnung, Grund in `reason`).")
-    reason: Optional[str] = Field(None, description="Warum ohne Zuordnung – ein Satz.")
+    state: BankState = Field(description="'matched' (zugeordnet – wird gebucht) · 'maybe' (zugeordnet, aber "
+                                         "vielleicht schon von Hand erfasst – gebucht nur, wenn gewählt) · 'known' "
+                                         "(schon erfasst) · 'unmatched' (ohne Zuordnung, Grund in `reason`).")
+    reason: Optional[str] = Field(None, description="Warum ohne Zuordnung bzw. warum vielleicht schon erfasst – ein Satz.")
     bill: Optional[BankBillOut] = Field(None, description="Die Lieferantenrechnung mit dieser Zahlungsreferenz, "
                                                           "wenn es genau eine gibt.")
+
+
+class BankStatementOut(BaseModel):
+    """Ein Kontoauszug der Datei (camt.053) – was er abdeckt und wie viel davon neu ist."""
+    iban: str = Field(description="Das Konto, in Vierergruppen.")
+    currency: str
+    start: date
+    end: date
+    opening: Decimal = Field(description="Anfangsstand der Bank.")
+    closing: Decimal = Field(description="Schlussstand der Bank.")
+    lines: int = Field(description="Wie viele Zeilen der Auszug hat.")
+    new: int = Field(description="Wie viele davon noch nicht gespeichert waren.")
+    seen: bool = Field(description="Diesen Auszug gibt es schon.")
 
 
 class BankFileOut(BaseModel):
@@ -881,6 +946,10 @@ class BankFileOut(BaseModel):
     booked: int = Field(0, description="Wie viele Gutschriften und Belastungen eben gebucht wurden (Vorschau: 0).")
     document_object_id: Optional[int] = Field(None, description="Das Dokument «Bankauszug» an der "
                                                                 "Gesellschaft (Vorschau: leer).")
+    statements: list[BankStatementOut] = Field(default_factory=list, description="Die Kontoauszüge der Datei – leer bei "
+                                               "einer Anzeige (camt.054), sie nennt keinen Stand.")
+    notes: list[str] = Field(default_factory=list, description="Was ein Mensch wissen muss: ein fehlender Auszug, ein "
+                                                               "Storno der Bank – je ein Satz.")
 
 
 # E6-1, wechselseitig: ``schemas/expenses`` braucht ``EventOut`` und baut ``MoneyOut`` fertig, sobald es

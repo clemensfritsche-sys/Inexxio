@@ -23,7 +23,7 @@ ausgaben.md`` §4, L1–L17; R58, R59). ◄◄◄
   eine Belastung nur über sie zu (``services/bank_file``); die Referenz liest die KI ab, der Code prüft sie
   (``domain/pay_reference``) und speichert sie kompakt am Geldereignis (``pay_reference``).
 * ``place_view`` · ``company_view`` · ``payables`` – was die Oberfläche zeigt; die Aufgaben ``money-bill:<Dokument>``
-  (buchen) und ``money-pay:<Geldereignis>`` (bezahlen).
+  · ``money-import:<Dokument>`` (buchen) und ``money-pay:<Geldereignis>`` (bezahlen).
 
 **Geldereignisse schreiben nur ``services/invoices``, ``services/payments`` und dieses Modul; Positionen nur
 ``services/money`` und dieses Modul** (R59).
@@ -34,9 +34,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
-from typing import Any, Optional
+from typing import Any, Container, Optional
 
-from sqlalchemy import text
+from sqlalchemy import and_, func, or_, text
 from sqlalchemy.orm import Session
 
 from ..core import clock, locks
@@ -183,13 +183,40 @@ def supplier_country(db: Session, party: int) -> Optional[str]:
     return None
 
 
+def country_hint(db: Session, party: int) -> Optional[str]:
+    """►► **Sitz unbekannt** – dann rechnet das ERP wie im Inland (``supplier_country``); das steht als Hinweis am
+    Lieferanten, mit dem, was ihn behebt: an einer Firma die MWST-Nummer (eine fremde Firma trägt keine Anschrift),
+    an einer Person die Rechnungsanschrift. Keine Sperre. ◄◄"""
+    if supplier_country(db, party) is not None:
+        return None
+    what = "die MWST-Nummer" if sites.by_object_id(db, party) is not None else "die Rechnungsanschrift"
+    return (f"Sitz unbekannt: {what} dieses Lieferanten fehlt – gerechnet wird wie im Inland. Sitzt er im Ausland, "
+            f"zuerst {what} am Lieferanten eintragen, sonst fehlt die Bezugsteuer.")
+
+
 def document_of(db: Session, nr: Optional[int]) -> Optional[Document]:
     return db.query(Document).filter(Document.object_id == nr).first() if nr is not None else None
 
 
 def booked_event(db: Session, doc: Document) -> Optional[MoneyEvent]:
-    """Das Geldereignis, zu dem ein Dokument gehört – oder ``None``."""
-    return db.query(MoneyEvent).filter(MoneyEvent.document_id == doc.id).first()
+    """Das Geldereignis, zu dem ein Dokument gehört – oder ``None``; eine gegengebuchte Einfuhr zählt nicht (ihr
+    Papier ist wieder frei)."""
+    return db.query(MoneyEvent).filter(MoneyEvent.document_id == doc.id, MoneyEvent.id.notin_(_reversed(db))).first()
+
+
+def _reversed(db: Session) -> Any:
+    """Die gegengebuchten Geldereignisse (Unterabfrage)."""
+    return db.query(MoneyEvent.reverses_id).filter(MoneyEvent.reverses_id.isnot(None))
+
+
+def _booking_no(db: Session, company: int, party: int, nr: str, doc: Document) -> int:
+    """►► **Die wievielte Buchung** dieses Papiers bzw. dieser Nummer das ist – 1, nach einer Gegenbuchung 2 … ◄◄ Damit
+    halten die eindeutigen Indizes (Dokument · Nummer je Lieferant) weiter jede Doppelbuchung ab."""
+    last = db.query(func.max(MoneyEvent.booking_no)).filter(or_(
+        MoneyEvent.document_id == doc.id,
+        and_(MoneyEvent.company_object_id == company, MoneyEvent.party_object_id == party,
+             MoneyEvent.supplier_number == nr, MoneyEvent.kind.in_([money.SUPPLIER_INVOICE, money.IMPORT])))).scalar()
+    return (last or 0) + 1
 
 
 def document_problem(db: Session, nr: Optional[int], art: str = ART) -> Optional[str]:
@@ -225,10 +252,12 @@ def assert_document(db: Session, nr: Optional[int], viewer: UserProfile, art: st
 
 def duplicate_problem(db: Session, company: int, party: int, nr: str) -> Optional[str]:
     """►► **Ist diese Nummer des Lieferanten schon gebucht?** (L5) – der Satz nennt Nummer, Lieferant und Journal;
-    sonst ``None``. Dieselbe Regel hält der eindeutige Index ``uq_money_events_supplier_number``. ◄◄"""
+    sonst ``None``; eine gegengebuchte Einfuhr gibt ihre Nummer wieder frei. Dieselbe Regel hält der eindeutige Index
+    ``uq_money_events_supplier_number``. ◄◄"""
     known = (db.query(MoneyEvent).filter(MoneyEvent.company_object_id == company,
                                          MoneyEvent.party_object_id == party, MoneyEvent.supplier_number == nr,
-                                         MoneyEvent.kind.in_([money.SUPPLIER_INVOICE, "import"])).first())
+                                         MoneyEvent.kind.in_([money.SUPPLIER_INVOICE, money.IMPORT]),
+                                         MoneyEvent.id.notin_(_reversed(db))).first())
     if known is None:
         return None
     named = record_labels.labels(db, [party]).get(party)
@@ -286,7 +315,30 @@ def _decimal(value: Any, field: str, places: int) -> Decimal:
     return found
 
 
-def _lines(data: Any, *, at_order: bool, country: Optional[str], currency: str) -> list[dict[str, Any]]:
+def line_order_problem(db: Session, place: Place, nr: int) -> Optional[str]:
+    """►► **Warum eine Position nicht zu diesem Auftrag gehören kann** – oder ``None``: nur an einer Rechnung am Auftrag, und nur
+    zu einem Auftrag derselben Gesellschaft. ◄◄"""
+    if place.order is None:
+        return "Hier stehen Kosten ohne Auftrag – was zu einem Auftrag gehört, dort buchen."
+    order = db.query(Order).filter(Order.object_id == nr).first()
+    if order is None:
+        return f"Einen Auftrag {objects.obj_nr(nr)} gibt es nicht."
+    if order.company_object_id != place.company:
+        return f"Der Auftrag {objects.obj_nr(nr)} gehört zu einer anderen Gesellschaft."
+    return None
+
+
+def assert_line_order(db: Session, place: Place, nr: Optional[int], field: str) -> Optional[int]:
+    """Dieselbe Regel als Tor – der Auftrag (``orders.id``), leer bleibt leer."""
+    if nr is None:
+        return None
+    why = line_order_problem(db, place, nr)
+    if why:
+        raise Invalid(why, field=field)
+    return db.query(Order.id).filter(Order.object_id == nr).scalar()
+
+
+def _lines(db: Session, place: Place, data: Any, *, country: Optional[str], currency: str) -> list[dict[str, Any]]:
     if not data.lines:
         raise Invalid("Eine Lieferantenrechnung hat mindestens eine Position.", field="lines")
     out = []
@@ -297,7 +349,8 @@ def _lines(data: Any, *, at_order: bool, country: Optional[str], currency: str) 
         if len(row["text"]) > TEXT_MAX:
             raise Invalid(f"Der Text ist zu lang ({len(row['text'])} Zeichen, höchstens {TEXT_MAX}).",
                           field=f"lines.{i}.text")
-        money.assert_bill_line(row, at_order=at_order, supplier_country=country, at=f"lines.{i}.")
+        money.assert_bill_line(row, at_order=place.order is not None, supplier_country=country, at=f"lines.{i}.")
+        row["order_id"] = assert_line_order(db, place, ln.order, f"lines.{i}.order")
         out.append(row)
     return out
 
@@ -333,7 +386,7 @@ def prepare(db: Session, actor: UserProfile, object_id: int, data: Any, *, at_or
     party = assert_party(db, data.party)
     doc = assert_document(db, data.document, actor)
     nr, day, due, code = _head(db, data, place)
-    lines = _lines(data, at_order=at_order, country=supplier_country(db, party), currency=code)
+    lines = _lines(db, place, data, country=supplier_country(db, party), currency=code)
     rows, hints = money.bill_rows(lines, [{"code": t.code, "tax": _decimal(t.tax, f"taxes.{i}.tax", 2)}
                                           for i, t in enumerate(data.taxes or [])], code, day)
     if not rows:
@@ -379,6 +432,7 @@ def _bill_out(db: Session, bill: Bill) -> dict[str, Any]:
     taken = [(r, n) for r, (n, _) in zip(bill.rows, chf) if r["code"] == money.ACQUISITION]
     acquisition = money.acquisition_words(taken[0][1], Decimal(taken[0][0]["rate"])) if taken else None
     return {"rows": bill.rows, **totals, "currency": code, "hints": hints, "due_on": bill.due_on,
+            "party_hint": country_hint(db, bill.party),
             "acquisition": acquisition,
             "rate_line": money.rate_line(code, bill.rate.rate, bill.rate.source, bill.rate.day) if bill.rate else None,
             "chf": cur.money(total, money.HOME_CURRENCY) if bill.rate else None}
@@ -404,7 +458,11 @@ def book(db: Session, actor: UserProfile, object_id: int, data: Any, *, at_order
     for i, ln in enumerate(bill.lines, 1):
         db.add(VoucherLine(voucher_id=voucher.id, pos=pos + i, kind=ln["kind"], text=ln["text"],
                            quantity=ln["quantity"], unit=ln["unit"], price=ln["price"], tax_code=ln["tax_code"],
-                           money_event_id=event.id))
+                           money_event_id=event.id, order_id=ln["order_id"]))
+        if ln["order_id"]:
+            db.flush()
+            _say_moved(db, voucher, db.query(VoucherLine).filter(VoucherLine.money_event_id == event.id).order_by(
+                VoucherLine.pos.desc()).first(), {ln["order_id"]})
     _file(db, bill.doc, bill.place, bill.party, f"money:bill-{jno}", FIELD)
     log.event(db, f"money.{money.SUPPLIER_INVOICE}", place.object_id,
               {"journal_no": jno, "period": event.period.isoformat(), "document": bill.doc.object_id,
@@ -444,6 +502,7 @@ def _event(db: Session, actor: UserProfile, place: Place, voucher: Voucher, kind
                        currency=voucher.currency, rate=rate.rate if rate else None,
                        rate_source=rate.source if rate else None, rate_date=rate.day if rate else None,
                        supplier_number=number, due_on=due_on, reason=reason, pay_reference=pay_reference,
+                       booking_no=_booking_no(db, place.company, party, number, doc),
                        created_by=actor.id)
     db.add(event)
     db.flush()
@@ -553,26 +612,28 @@ documents.STAMPS.append(booked_words)
 #: ►►► **Die Dokumente «Lieferantenrechnung» (bzw. «Veranlagungsverfügung Einfuhr»), die in keinem Geldereignis stehen** – je mit ihrem Ort (``home``: die
 #: erste Referenz auf einen Auftrag oder eine unserer Gesellschaften) und ob sie überhaupt irgendwo hängen. Ein
 #: Papier, das an einem anderen Dokument hängt (abgelöst durch einen Scan, ``documents.replace``), wartet nicht –
-#: gebucht wird das neue. ◄◄◄
+#: gebucht wird das neue. Eine gegengebuchte Einfuhr wartet wieder – dort, wo ihr Papier neu hängt, sonst am alten Ort
+#: (das Pflichtfeld der ersten Buchung bleibt stehen, R60). ◄◄◄
 _UNBOOKED_SQL = """
 SELECT d.id, d.object_id AS doc, d.name, d.created_at, d.facts, d.viewers,
        (SELECT r.object_id FROM document_refs r
           LEFT JOIN orders o ON o.object_id = r.object_id
           LEFT JOIN company_settings c ON c.object_id = r.object_id AND c.is_own
          WHERE r.document_id = d.id AND r.is_active AND (o.id IS NOT NULL OR c.id IS NOT NULL)
-         ORDER BY r.id LIMIT 1) AS home,
+         ORDER BY (r.field IS NOT NULL), r.id LIMIT 1) AS home,
        EXISTS (SELECT 1 FROM document_refs r WHERE r.document_id = d.id AND r.is_active) AS hangs
   FROM documents d
  WHERE d.art = :art AND d.deleted_at IS NULL
    AND d.created_at >= CAST(:since AS timestamptz)
-   AND NOT EXISTS (SELECT 1 FROM money_events e WHERE e.document_id = d.id)
+   AND NOT EXISTS (SELECT 1 FROM money_events e WHERE e.document_id = d.id
+                      AND NOT EXISTS (SELECT 1 FROM money_events o WHERE o.reverses_id = e.id))
    AND NOT EXISTS (SELECT 1 FROM document_refs r JOIN documents n ON n.object_id = r.object_id
                     WHERE r.document_id = d.id AND r.is_active AND n.deleted_at IS NULL)
  ORDER BY d.created_at, d.id
 """
 
 
-def _unbooked(db: Session, since: Optional[date] = None, art: str = ART) -> list[dict[str, Any]]:
+def unbooked(db: Session, since: Optional[date] = None, art: str = ART) -> list[dict[str, Any]]:
     """Die offenen Dokumente mit ihrem Ort: ``home`` – sonst der Betreiber, wenn sie nur an etwas anderem hängen
     (einer Person, einer fremden Firma); ohne jede Referenz keiner (dann greift «ohne Referenz»)."""
     start = tasks.start_of(since) if since else tasks.start_of(date(1970, 1, 1))
@@ -586,15 +647,15 @@ def _unbooked(db: Session, since: Optional[date] = None, art: str = ART) -> list
 
 
 def _home(db: Session, doc_id: int, art: str = ART) -> Optional[int]:
-    """Der Ort eines offenen Dokuments (``_unbooked``)."""
-    return next((r["home"] for r in _unbooked(db, art=art) if r["id"] == doc_id), None)
+    """Der Ort eines offenen Dokuments (``unbooked``)."""
+    return next((r["home"] for r in unbooked(db, art=art) if r["id"] == doc_id), None)
 
 
 def documents_at(db: Session, place: int, viewer: Optional[UserProfile], art: str = ART) -> list[dict[str, Any]]:
     """►► **Die Lieferantenrechnungen (bzw. Veranlagungsverfügungen), die an diesem Ort auf das Buchen warten** – mit
     dem Gelesenen (Nummer, Datum, Betrag, MWST je Satz … – ``reading.bill_read`` bzw. ``reading.import_read``, die
     Vorbelegung des Dialogs); nur, was ``viewer`` sieht. ◄◄"""
-    rows = [r for r in _unbooked(db, art=art) if r["home"] == place]
+    rows = [r for r in unbooked(db, art=art) if r["home"] == place]
     if not rows:
         return []
     seen = {d.id for d in access.visible(db.query(Document).filter(Document.id.in_([r["id"] for r in rows])),
@@ -605,10 +666,12 @@ def documents_at(db: Session, place: int, viewer: Optional[UserProfile], art: st
 
 
 def _bill_tasks(db: Session) -> list[tasks.Task]:
-    """Aufgabe «buchen» (``money-bill:<Dokument>``): ein Dokument «Lieferantenrechnung» ab 1.1.2027, in keinem
-    Geldereignis – am Ort (Auftrag bzw. Gesellschaft), «Büro», Datum = Anlage; ohne Altersfilter."""
-    return [tasks.Task(key=f"money-bill:{r['doc']}", object_id=r["home"], part=PART, competence=comp.BUERO,
-                       since=r["created_at"], viewers=r["viewers"]) for r in _unbooked(db, TASKS_FROM)]
+    """Aufgabe «buchen» (``money-bill:<Dokument>`` · ``money-import:<Dokument>``): ein Dokument «Lieferantenrechnung»
+    bzw. «Veranlagungsverfügung Einfuhr» ab 1.1.2027, in keinem Geldereignis – am Ort (Auftrag bzw. Gesellschaft),
+    «Büro», Datum = Anlage; ohne Altersfilter. Eine vergessene Verfügung ist verlorene Vorsteuer."""
+    return [tasks.Task(key=f"{key}:{r['doc']}", object_id=r["home"], part=PART, competence=comp.BUERO,
+                       since=r["created_at"], viewers=r["viewers"])
+            for key, art in (("money-bill", ART), ("money-import", IMPORT_ART)) for r in unbooked(db, TASKS_FROM, art)]
 
 
 # ---------------------------------------------------------------------------
@@ -620,11 +683,12 @@ def bills_of(db: Session, voucher: Voucher, today: Optional[date] = None) -> lis
     bestimmte Rechnung (``pays_id``, die Belastung der Bankdatei, E6-3) zuerst dieser, alles andere der Reihe nach,
     die älteste zuerst (``money.open_per_invoice``, wie beim Verkauf); je Rechnung der Stand (``money.EXPENSE_STATES``),
     die Art (``kind`` · ``word``) und bei einer Leistung aus dem Ausland die abgeleitete Bezugsteuer
-    (``acquisition``, nie gespeichert – L13). ◄◄◄"""
+    (``acquisition``, nie gespeichert – L13). Eine gegengebuchte Einfuhr steht nur noch in der Zeitlinie. ◄◄◄"""
     today = today or clock.today()
     events = payments.events_of(db, voucher)
     lines = payments.lines_by_event(db, events)
-    bills = [e for e in events if e.kind in (money.SUPPLIER_INVOICE, money.IMPORT)]
+    undone = payments.undone_ids(events)
+    bills = [e for e in events if e.kind in (money.SUPPLIER_INVOICE, money.IMPORT) and e.id not in undone]
     grosses = [payments.gross_of(lines[e.id]) for e in bills]
     # Eine Gutschrift des Lieferanten (Summe unter 0) ist keine Forderung: sie mindert, wie eine Zahlung, was
     # der Reihe nach angerechnet ist – offen hat sie nie etwas (sonst summierten die Rechnungen über den Saldo).
@@ -648,9 +712,22 @@ def bills_of(db: Session, voucher: Voucher, today: Optional[date] = None) -> lis
             for e, g, o in zip(bills, grosses, opens)]
 
 
+def open_bill(db: Session, voucher: Voucher, event_id: Optional[int]) -> Optional[MoneyEvent]:
+    """Die Lieferantenrechnung oder Einfuhr, die eine Zahlung bezahlt (``pays``) – eine dieses Belegs, noch offen; sonst
+    am Feld ``pays`` abgewiesen. Leer = der Reihe nach."""
+    if event_id is None:
+        return None
+    bill = next((b for b in bills_of(db, voucher) if b["id"] == event_id), None)
+    if bill is None:
+        raise Invalid("Diese Lieferantenrechnung gehört nicht zu diesem Lieferanten an diesem Ort.", field="pays")
+    if Decimal(bill["open"]) <= money.TOLERANCE:
+        raise Invalid(f"Lieferantenrechnung {bill['number']} ist schon bezahlt.", field="pays")
+    return db.get(MoneyEvent, event_id)
+
+
 def _aimed(events: list[MoneyEvent], lines: dict[int, list[MoneyLine]]) -> dict[int, Decimal]:
     """Je Lieferantenrechnung, was Zahlungen **an sie** (``pays_id``, E6-3) brutto zahlten – ohne gegengebuchte."""
-    undone = {e.reverses_id for e in events if e.reverses_id is not None}
+    undone = payments.undone_ids(events)
     out: dict[int, Decimal] = {}
     for e in events:
         if e.kind == money.PAYMENT and e.pays_id is not None and e.id not in undone:
@@ -684,25 +761,67 @@ def voucher_view(db: Session, voucher: Voucher, viewer: Optional[UserProfile]) -
             "cost_kind": voucher.cost_kind, "cost_word": ck.word_of(voucher.cost_kind), "currency": code,
             "open": cur.money(b.open, code), "paid": cur.money(b.paid, code), "state": state,
             "state_word": money.EXPENSE_STATES[state], "due_on": min(open_due) if open_due else None,
-            "bills": bills, "events": payments.events_out(db, voucher, viewer),
+            "bills": _with_lines(db, voucher, bills) if voucher.order_id else bills,
+            "may_move": allowed and voucher.order_id is not None, "events": payments.events_out(db, voucher, viewer),
             "may_pay": allowed and b.owed, "pay_amount": cur.money(b.open, code) if b.owed else None,
             "may_write_off": allowed and money.settle_kind(b) == money.WRITEOFF,
             "may_keep": allowed and money.settle_kind(b) == money.OVERPAYMENT}
+
+
+def _with_lines(db: Session, voucher: Voucher, bills: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Je Rechnung ihre Positionen und der Auftrag, zu dem eine gehört (leer: der des Belegs)."""
+    rows = db.query(VoucherLine, Order).outerjoin(Order, Order.id == VoucherLine.order_id).filter(
+        VoucherLine.voucher_id == voucher.id).order_by(VoucherLine.pos).all()
+    names = record_labels.labels(db, {o.object_id for _, o in rows if o is not None})
+    of: dict[Optional[int], list[dict[str, Any]]] = {}
+    for ln, order in rows:
+        net = money.line_net(ln.quantity, ln.price, voucher.currency)
+        of.setdefault(ln.money_event_id, []).append({
+            "line": ln.id, "kind": ln.kind, "word": money.BILL_KINDS[ln.kind], "text": ln.text, "net": cur.money(net, voucher.currency),
+            "order": {"object_id": order.object_id, "name": names[order.object_id].name if order.object_id in names else None}
+            if order is not None else None})
+    return [b | {"lines": of.get(b["id"], [])} for b in bills]
+
+
+def move_line(db: Session, actor: UserProfile, voucher: Voucher, line_id: int, order: Optional[int]) -> None:
+    """►►► **Eine gebuchte Position gehört zu einem anderen Auftrag** – leer: wieder zu dem ihres Belegs. ◄◄◄ Nur die Kosten
+    wandern; Rechnung, Zahlung und Journal bleiben, wo sie sind. Wer und wann steht im Log."""
+    policy.require(actor, "money.payment")
+    locks.xact(db, locks.JOURNAL, voucher.company_object_id)
+    line = db.query(VoucherLine).filter(VoucherLine.id == line_id, VoucherLine.voucher_id == voucher.id).with_for_update().first()
+    if line is None:
+        raise NotFound(f"Diese Position ({line_id}) steht nicht auf einer Rechnung dieses Lieferanten hier.")
+    home = db.get(Order, voucher.order_id) if voucher.order_id else None
+    place = Place(home.object_id if home else voucher.company_object_id, voucher.company_object_id, home)
+    if home is None:
+        raise Invalid("Eine Position an der Gesellschaft gehört zu keinem Auftrag.", field="order")
+    before, line.order_id = line.order_id, assert_line_order(db, place, order, "order")
+    db.flush()
+    _say_moved(db, voucher, line, {before, line.order_id})
+
+
+def _say_moved(db: Session, voucher: Voucher, line: VoucherLine, ids: set[Optional[int]]) -> None:
+    """Im Verlauf jedes anderen Auftrags, dessen Kosten sich damit ändern – am Auftrag der Rechnung steht die Zeile selbst."""
+    nr = dict(db.query(Order.id, Order.object_id).filter(Order.id.in_({i for i in (*ids, voucher.order_id) if i})).all())
+    for i in ids - {None, voucher.order_id}:
+        log.event(db, "money.line_moved", nr[i], {"text": line.text, "bill_at": nr[voucher.order_id],
+                                                  "order": nr[line.order_id or voucher.order_id]})
 
 
 # ---------------------------------------------------------------------------
 # Der Einstand je Ware (E6-2, L14) – abgeleitet, nie gespeichert
 # ---------------------------------------------------------------------------
 
-def _priced_lines(db: Session, vouchers: list[Voucher]) -> list[tuple[Voucher, VoucherLine, Decimal]]:
-    """Die Positionen Ware und Bezugskosten der Lieferantenrechnungen dieser Belege – je mit ihrem Netto in Franken
+def priced_lines(db: Session, vouchers: list[Voucher],
+                 kinds: tuple[str, ...] = (money.GOODS, money.LANDED)) -> list[tuple[Voucher, VoucherLine, Decimal]]:
+    """Die Positionen (ohne Angabe Ware und Bezugskosten) der Lieferantenrechnungen dieser Belege – je mit ihrem Netto in Franken
     (Netto in der Währung des Belegs × Kurs ihrer Rechnung, ``money.to_chf``). Eine Lieferantenrechnung wird nie
     gegengebucht (das tut die Gutschrift des Lieferanten, eine Position mit Minus)."""
     ids = [v.id for v in vouchers]
     if not ids:
         return []
     rows = (db.query(VoucherLine, MoneyEvent).join(MoneyEvent, MoneyEvent.id == VoucherLine.money_event_id)
-            .filter(VoucherLine.voucher_id.in_(ids), VoucherLine.kind.in_((money.GOODS, money.LANDED)))
+            .filter(VoucherLine.voucher_id.in_(ids), VoucherLine.kind.in_(kinds))
             .order_by(MoneyEvent.id, VoucherLine.pos).all())
     by_id = {v.id: v for v in vouchers}
     out = []
@@ -713,19 +832,75 @@ def _priced_lines(db: Session, vouchers: list[Voucher]) -> list[tuple[Voucher, V
     return out
 
 
+def order_lines(db: Session, order: Order, kinds: tuple[str, ...] = (money.GOODS, money.LANDED), *,
+                known: Optional[Container[int]] = None) -> list[tuple[Voucher, VoucherLine, Decimal]]:
+    """►►► **Was ein Auftrag von Lieferanten trägt** – die EINE Lesart für Einstand und Kosten: jede Position seiner Rechnungen, die
+    nicht einem anderen Auftrag gehört, und jede Position fremder Rechnungen, die ihm gehört; je mit ihrem Betrag in Franken.
+    ◄◄◄ Bezugskosten ohne eigenen Auftrag folgen der Ware ihrer Rechnung: geht diese auf mehrere Aufträge, verteilen sie sich
+    darauf nach Wert (``money.spread``, kein Rappen verloren). ``known`` = die Aufträge, die es an einem Stichtag schon gab: was zu
+    einem späteren gehört, zählt dann noch beim Auftrag seiner Rechnung (Jahresende)."""
+    events = [i for (i,) in db.query(VoucherLine.money_event_id).join(Voucher, Voucher.id == VoucherLine.voucher_id).filter(
+        Voucher.direction == vo.OUT, VoucherLine.money_event_id.isnot(None),
+        or_(Voucher.order_id == order.id, VoucherLine.order_id == order.id)).distinct()]
+    if not events:
+        return []
+    vouchers = db.query(Voucher).join(MoneyEvent, MoneyEvent.voucher_id == Voucher.id).filter(MoneyEvent.id.in_(events)).all()
+    of: dict[Optional[int], list[tuple[Voucher, VoucherLine, Decimal]]] = {}
+    for row in priced_lines(db, vouchers, tuple(money.BILL_KINDS)):
+        if row[1].money_event_id in events:
+            of.setdefault(row[1].money_event_id, []).append(row)
+    return [(v, ln, part) for rows in of.values() for v, ln, chf in rows if ln.kind in kinds
+            for part in [_part_of(order.id, v, ln, chf, rows, known)] if part is not None]
+
+
+def _part_of(order: int, voucher: Voucher, line: VoucherLine, chf: Decimal,
+             bill: list[tuple[Voucher, VoucherLine, Decimal]], known: Optional[Container[int]]) -> Optional[Decimal]:
+    """Was von einer Position dieser Rechnung zu ``order`` gehört – ``None``: nichts."""
+    def own(ln: VoucherLine) -> Optional[int]:
+        return ln.order_id if known is None or ln.order_id in known else None
+
+    if line.kind != money.LANDED or own(line) is not None:
+        return chf if (own(line) or voucher.order_id) == order else None
+    goods: dict[int, Decimal] = {}
+    for v, ln, value in bill:
+        if ln.kind == money.GOODS:
+            to = own(ln) or v.order_id
+            goods[to] = goods.get(to, Decimal(0)) + value
+    if not goods:
+        return chf if voucher.order_id == order else None
+    # Eine Gutschrift trägt nur Minus: verteilt wird nach dem Betrag, sonst höbe sie ihre Rechnung je Auftrag nicht auf.
+    sign = -1 if sum(goods.values(), Decimal(0)) < 0 else 1
+    parts = dict(zip(goods, money.spread(chf, [sign * w for w in goods.values()])))
+    return parts.get(order) or None
+
+
+def _from_elsewhere(db: Session, order: Order) -> list[dict[str, Any]]:
+    """Die Positionen aus Rechnungen, die an einem anderen Auftrag gebucht sind."""
+    rows = [(v, ln, chf) for v, ln, chf in order_lines(db, order, tuple(money.BILL_KINDS)) if v.order_id != order.id]
+    if not rows:
+        return []
+    events = {e.id: e for e in db.query(MoneyEvent).filter(MoneyEvent.id.in_({ln.money_event_id for _, ln, _ in rows}))}
+    papers = dict(db.query(Document.id, Document.object_id).filter(Document.id.in_({e.document_id for e in events.values()})).all())
+    homes = dict(db.query(Order.id, Order.object_id).filter(Order.id.in_({v.order_id for v, _, _ in rows})).all())
+    names = record_labels.labels(db, {v.party_object_id for v, _, _ in rows})
+    return [{"line": ln.id, "text": ln.text, "chf": cur.money(chf, money.HOME_CURRENCY), "order": homes[v.order_id],
+             "number": events[ln.money_event_id].supplier_number, "document_object_id": papers.get(events[ln.money_event_id].document_id),
+             "party": {"object_id": v.party_object_id, "name": names[v.party_object_id].name if v.party_object_id in names else None}}
+            for v, ln, chf in rows]
+
+
 def landed_of(db: Session, order_object_id: int) -> dict[str, Any]:
     """►►► **Der Einstand je Ware eines Auftrags** (L14, D14) – je Position Ware aller Ausgabe-Belege des Auftrags ihr
-    Netto in Franken plus ihr Anteil an den Bezugskosten (alle Lieferanten des Auftrags), nach Wert verteilt
+    Netto in Franken plus ihr Anteil an den Bezugskosten (alle Lieferanten des Auftrags, ``order_lines``), nach Wert verteilt
     (``money.landed``). Die Einfuhrsteuer geht nie hinein (sie ist Vorsteuer). Bezugskosten ohne Ware: der Satz
     ``money.LANDED_WITHOUT_GOODS``. ◄◄◄"""
-    where = place_of(db, order_object_id, at_order=True)
-    priced = _priced_lines(db, vouchers_at(db, where))
+    priced = order_lines(db, place_of(db, order_object_id, at_order=True).order)
     goods = [(v, ln, chf) for v, ln, chf in priced if ln.kind == money.GOODS]
     costs = sum((chf for _, ln, chf in priced if ln.kind == money.LANDED), Decimal(0))
     values = money.landed([chf for _, _, chf in goods], costs)
     names = record_labels.labels(db, {v.party_object_id for v, _, _ in goods})
     home = money.HOME_CURRENCY
-    rows = [{"line": ln.id, "text": ln.text, "quantity": f"{ln.quantity:f}", "unit": ln.unit,
+    rows = [{"line": ln.id, "text": ln.text, "quantity": money.qty_text(ln.quantity), "unit": ln.unit,
              "party": {"object_id": v.party_object_id,
                        "name": names[v.party_object_id].name if v.party_object_id in names else None},
              "net_chf": cur.money(chf, home), "share": cur.money(value - chf, home), "landed": cur.money(value, home)}
@@ -743,6 +918,7 @@ def place_view(db: Session, place: int, viewer: Optional[UserProfile], *, at_ord
             "documents": documents_at(db, place, viewer),
             "imports": documents_at(db, place, viewer, IMPORT_ART),
             "landed": landed_of(db, place) if at_order else None,
+            "elsewhere": _from_elsewhere(db, where.order) if where.order is not None else [],
             "may_book": viewer is not None and policy.may(viewer, "money.payment")}
 
 
@@ -766,6 +942,7 @@ def company_view(db: Session, company: int, viewer: Optional[UserProfile]) -> di
 # ---------------------------------------------------------------------------
 
 #: Die Ausgabe-Belege mit offenem Saldo (wir schulden mehr als die Toleranz) – der Saldo in SQL wie beim Verkauf.
+_OPEN_SUM = f"sum(({payments.SIGN_SQL}) * coalesce(l.net + l.tax, 0))"
 _OWED_SQL = f"""
 SELECT v.id FROM vouchers v
   JOIN money_events e ON e.voucher_id = v.id
@@ -773,19 +950,30 @@ SELECT v.id FROM vouchers v
   LEFT JOIN money_lines l ON l.money_event_id = e.id
  WHERE v.direction = '{vo.OUT}' AND (CAST(:company AS bigint) IS NULL OR v.company_object_id = :company)
  GROUP BY v.id
-HAVING sum(({payments.SIGN_SQL}) * coalesce(l.net + l.tax, 0)) > :tolerance
+HAVING CASE WHEN :back THEN -{_OPEN_SUM} ELSE {_OPEN_SUM} END > :tolerance
  ORDER BY v.id
 """
 
 
-def _open_bills(db: Session, company: Optional[int] = None) -> list[tuple[Voucher, dict[str, Any]]]:
+def _unsettled(db: Session, company: Optional[int], *, back: bool) -> list[Voucher]:
+    """Die Ausgabe-Belege, an denen wir noch schulden – mit ``back`` die, an denen der Lieferant uns schuldet."""
+    ids = [r[0] for r in db.execute(text(_OWED_SQL), {"company": company, "tolerance": money.TOLERANCE, "back": back})]
+    return db.query(Voucher).filter(Voucher.id.in_(ids)).order_by(Voucher.id).all() if ids else []
+
+
+def open_bills(db: Session, company: Optional[int] = None) -> list[tuple[Voucher, dict[str, Any]]]:
     """Jede Lieferantenrechnung mit offenem Rest – je mit ihrem Beleg."""
-    ids = [r[0] for r in db.execute(text(_OWED_SQL), {"company": company, "tolerance": money.TOLERANCE})]
     out = []
     today = clock.today()
-    for v in db.query(Voucher).filter(Voucher.id.in_(ids)).order_by(Voucher.id) if ids else []:
+    for v in _unsettled(db, company, back=False):
         out += [(v, b) for b in bills_of(db, v, today) if Decimal(b["open"]) > money.TOLERANCE]
     return out
+
+
+def credits_left(db: Session, company: int) -> list[tuple[Voucher, Decimal]]:
+    """Was uns Lieferanten zurückzahlen: zu viel bezahlt, meist nach ihrer Gutschrift – je Beleg der Betrag."""
+    found = [(v, money.refundable(payments.balance_of(db, v))) for v in _unsettled(db, company, back=True)]
+    return [(v, left) for v, left in found if left > money.TOLERANCE]
 
 
 def _pay_tasks(db: Session) -> list[tasks.Task]:
@@ -793,7 +981,7 @@ def _pay_tasks(db: Session) -> list[tasks.Task]:
     des Belegs, «Büro», Datum = Fälligkeit − 5 Tage; ohne Altersfilter."""
     today = clock.today()
     out = []
-    for v, b in _open_bills(db):
+    for v, b in open_bills(db):
         start = b["due_on"] - timedelta(days=PAY_AHEAD)
         if today >= start:
             out.append(tasks.Task(key=f"money-pay:{b['id']}", object_id=payments.place_of(db, v), part=PART,
@@ -816,7 +1004,7 @@ def payables(db: Session, company: int, *, after: Optional[str] = None) -> dict[
     """►► **Offene Lieferantenrechnungen einer Gesellschaft** – die fälligen zuerst (nach Fälligkeit), 30 je Seite
     (``next``), je Rechnung Lieferant, Ort, offen in ihrer Währung; die Summen je Währung über alle. ◄◄"""
     sites.require_own(db, company)
-    rows = sorted(_open_bills(db, company), key=lambda x: (x[1]["due_on"], x[1]["id"]))
+    rows = sorted(open_bills(db, company), key=lambda x: (x[1]["due_on"], x[1]["id"]))
     start = _cursor(after)
     page = [x for x in rows if start is None or (x[1]["due_on"], x[1]["id"]) > start]
     more = len(page) > PAGE
@@ -852,10 +1040,9 @@ def bills_by_reference(db: Session, company: int, reference: Optional[str]) -> l
     ref = pay_reference.compact(reference)
     if not ref:
         return []
-    reversed_ = db.query(MoneyEvent.reverses_id).filter(MoneyEvent.reverses_id.isnot(None))
     return (db.query(MoneyEvent).filter(MoneyEvent.company_object_id == company,
                                         MoneyEvent.kind == money.SUPPLIER_INVOICE,
-                                        MoneyEvent.pay_reference == ref, MoneyEvent.id.notin_(reversed_))
+                                        MoneyEvent.pay_reference == ref, MoneyEvent.id.notin_(_reversed(db)))
             .order_by(MoneyEvent.id).all())
 
 

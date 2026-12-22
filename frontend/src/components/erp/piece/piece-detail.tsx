@@ -1,0 +1,311 @@
+'use client';
+
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowRightLeft, Ban, FileSignature, Printer, Scissors, Trash2, Unlock } from 'lucide-react';
+import { api } from '@/lib/api';
+import { qk } from '@/lib/queries';
+import { useAction } from '@/lib/use-action';
+import { printHtml } from '@/lib/print-paper';
+import { PIECE_WORDS, lookup } from '@/lib/vocab';
+import { joined, SEP } from '@/lib/words';
+import { NOTHING, day, formatWhen } from '@/lib/when';
+import { formatAmount } from '@/lib/utils';
+import { Card, DetailBody, DetailHeader, ReadField, RecordPane, TodoChip } from '@/components/erp/detail-frame';
+import { DocumentField } from '@/components/erp/document-field';
+import { GateLock } from '@/components/erp/gate-lock';
+import { HistoryCard } from '@/components/erp/history';
+import { useTodoAt } from '@/lib/todo';
+import { ErrorText, Quiet } from '@/components/erp/hints';
+import { ObjId } from '@/components/erp/obj-id';
+import { ObjectSelect } from '@/components/erp/object-select';
+import { DetailSkeleton } from '@/components/erp/skeleton';
+import { ActionButton, ACT_H, Steady } from '@/components/erp/ui/action';
+import { Field } from '@/components/form/field';
+import { Deadlines } from '@/components/erp/deadlines';
+import { PieceAssetCard } from './piece-asset';
+import { PieceConformityCard } from './piece-conformity';
+import { findHolder, pieceStatus } from './piece-ui';
+import { byUse } from '@/lib/step-work';
+import type { Piece } from '@/types';
+
+/**
+ * ►►► **Ein Stück** – ein Ding mit eigener Nummer (Neubau E9, Zielbild Teil 4): was es ist (Artikel, Fassung, Inhalt,
+ * Los), woher (Lieferant, Kunde, gefunden), was es kostete (Einstand), wo es ist (die Kette der Halter) – und was man
+ * mit ihm tun kann: umlagern, sperren, verschrotten (ab einem Verlust mit der zweiten Person, T12). ◄◄◄
+ */
+export function PieceDetail({ objectId, isAdmin, me, onBack }: { objectId: number; isAdmin: boolean; me: number | null; onBack: () => void }) {
+  const query = useQuery({
+    queryKey: qk.piece(objectId),
+    queryFn: ({ signal }) => api.piece(objectId, { signal }),
+    meta: { what: 'Stück' },
+  });
+  if (!query.data) {
+    return query.error
+      ? <div className="flex-1 flex items-center justify-center text-sm" style={{ color: 'var(--danger)' }}>{query.error.message}</div>
+      : <DetailSkeleton />;
+  }
+  return <PiecePage key={objectId} piece={query.data} isAdmin={isAdmin} me={me} onBack={onBack} />;
+}
+
+/** Was «Starten» vorbelegt: das Stück – und an einem, das uns gehört, mich («Für», änderbar). */
+const startOf = (piece: Piece, me: number | null): Record<string, string> =>
+  ({ piece: String(piece.object_id), ...(me && piece.owner?.object_id === piece.company?.object_id ? { party: String(me) } : {}) });
+
+function PiecePage({ piece, isAdmin, me, onBack }: { piece: Piece; isAdmin: boolean; me: number | null; onBack: () => void }) {
+  const qc = useQueryClient();
+  const put = (p: Piece) => qc.setQueryData(qk.piece(p.object_id), p);
+  const label = useAction('Etikett nicht gedruckt.');
+  return (
+    <div className="flex-1 flex flex-col min-h-0">
+      <DetailHeader type="piece" title={piece.name} objectId={piece.object_id} onBack={onBack}
+        status={pieceStatus(piece.state)}
+        actions={(
+          <Steady>
+            <ActionButton icon={Printer} label="Etikett" disabled={label.busy}
+              onClick={() => void label.run(async () => printHtml(await api.pieceLabel(piece.object_id)))} />
+          </Steady>
+        )} />
+      <RecordPane>
+        <DetailBody>
+          {label.error && <ErrorText msg={label.error} />}
+          <Card title="Stück" jump>
+            <Facts piece={piece} />
+          </Card>
+          <Card title="Ort" jump info="Wo das Stück liegt – der direkte Halter, bis zur Person oder Firma. Ein Lagerplatz ist selbst ein Stück.">
+            <Place piece={piece} onChanged={put} />
+          </Card>
+          <PieceConformityCard piece={piece.object_id} name={piece.name} />
+          <Deadlines objectId={piece.object_id} piece start={startOf(piece, me)} />
+          {(piece.inside.length > 0 || piece.contains.length > 0 || piece.lot_inside.length > 0
+            || piece.removed.length > 0 || piece.removed_from.length > 0) && (
+            <Card title="Verbaut" jump info="Woraus dieses Stück genommen wurde und was in ihm steckt – aus den erledigten Schritten; dazu, was ausgebaut wurde.">
+              <Links piece={piece} />
+            </Card>
+          )}
+          {piece.state === 'free' && Number(piece.rest) > 1 && (
+            <Card title="Abteilen" jump info="Einen Teil eines freien Stücks als eigenes Stück abteilen – etwa für den Verkauf ab Lager. Der Rest bleibt in diesem Stück, das neue liegt am selben Ort.">
+              <Split piece={piece} onChanged={put} />
+            </Card>
+          )}
+          {(piece.may_block || piece.may_unblock || piece.may_scrap || piece.scrap_problem || piece.mark_reason) && (
+            <Card title="Sperren und verschrotten" jump>
+              <Marks piece={piece} onChanged={put} />
+            </Card>
+          )}
+          {isAdmin && <PieceAssetCard piece={piece.object_id} />}
+          <HistoryCard objectId={piece.object_id} />
+        </DetailBody>
+      </RecordPane>
+    </div>
+  );
+}
+
+/** Was es ist und woher – nur gelesen; das Zeugnis als Dokument im Feld `piece.certificate`. */
+function Facts({ piece }: { piece: Piece }) {
+  const origin = lookup(PIECE_WORDS.origin_all, piece.origin) ?? piece.origin;
+  const w = formatWhen(piece.created_at);
+  return (
+    <div className="kt-grid2">
+      <ReadField label="Artikel" value={<span><ObjId value={piece.article.object_id} /> {piece.article.name}</span>} />
+      <ReadField label="Fassung" value={piece.version_nr} mono
+        autoHint="Nach dieser Fassung entstand das Stück – sie bleibt seine (R25)." />
+      {piece.version_locked && (
+        <ReadField label="Fassung gesperrt" value="Zählt nicht als Bestand"
+          autoHint="Diese Fassung ist gesperrt: das Stück geht in keinen Auftrag und wird nicht verbaut (T10). Verschrotten oder als Muster behalten." />
+      )}
+      <ReadField label="Inhalt" value={String(Number(piece.content))} unit={piece.unit} mono />
+      {Number(piece.rest) !== Number(piece.content) && (
+        <ReadField label="Rest" value={String(Number(piece.rest))} unit={piece.unit} mono
+          autoHint="Inhalt weniger, was Schritte daraus genommen haben (E12). Bei 0 ist das Stück aufgebraucht." />
+      )}
+      <ReadField label="Los / Charge-Nr." value={piece.lot ?? NOTHING} />
+      <ReadField label="Herkunft" value={[origin, piece.reason].filter(Boolean).join(SEP)} />
+      <ReadField label={piece.origin === 'customer' ? 'Kunde' : 'Lieferant'}
+        value={piece.party ? <span><ObjId value={piece.party.object_id} /> {piece.party.name}</span> : NOTHING} />
+      <ReadField label="Gehört" value={piece.owner?.name ?? NOTHING}
+        autoHint="Ein Stück vom Kunden bleibt seins, auch bei uns (R15) – es zählt nie zum Bestand." />
+      <ReadField label="Eingang" value={<span data-tip={w.title}>{w.text}</span>} />
+      <ReadField label="Einstand" value={piece.cost == null ? 'Ohne Preis' : `CHF ${formatAmount(piece.cost)}`} mono
+        autoHint={piece.line ? `Aus der Belegzeile: ${piece.line}` : 'Ohne Belegzeile einer Lieferantenrechnung – kein Einstand.'} />
+      {piece.bill && (
+        <ReadField label="Lieferantenrechnung" value={<span><ObjId value={piece.bill.object_id} /> {piece.bill.name}</span>}
+          autoHint="Das Papier, aus dessen Ware-Zeile das Stück eingegangen ist." />
+      )}
+      {piece.delivered && <ReadField label="Geliefert" value={day(piece.delivered)} />}
+      {piece.legal_until && (
+        <ReadField label="Gewährleistung bis" value={day(piece.legal_until)}
+          autoHint="Die gesetzliche Gewährleistung, ab der Lieferung." />
+      )}
+      {piece.warranty_until && (
+        <ReadField label="Garantie bis" value={day(piece.warranty_until)}
+          autoHint="Unsere Garantie, zusätzlich zur Gewährleistung – mit Verlängerungen." />
+      )}
+      {piece.rented && (
+        <ReadField label="Vermietet seit" value={<span><ObjId value={piece.rented.object_id} /> {joined([piece.rented.name, piece.rented_since ? day(piece.rented_since) : null])}</span>}
+          autoHint="Der Mietvertrag ist der Auftrag, unter dem das Gerät zum Kunden ging." />
+      )}
+      {piece.order && (
+        <ReadField label="Im Auftrag" value={<span><ObjId value={piece.order.object_id} /> {piece.order.name}</span>} />
+      )}
+      <DocumentField value={piece.certificate?.object_id ?? null} label="Zeugnis" field="Zeugnis"
+        required={piece.needs_certificate} seed={{ art: 'Zeugnis' }}
+        target={{ object_id: piece.object_id, field: 'piece.certificate', extra: {}, label: 'Stück' }} />
+    </div>
+  );
+}
+
+/** **Abteilen** – eine Menge wird ein neues Stück (gleicher Artikel, gleiche Fassung, gleiches Los). */
+function Split({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => void }) {
+  const [quantity, setQuantity] = useState('');
+  const [made, setMade] = useState<number | null>(null);
+  const act = useAction('Nicht abgeteilt.');
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ maxWidth: 200 }}>
+        <Field name="quantity" label={`Menge (${piece.unit})`} value={quantity} onChange={setQuantity}
+          info="Weniger als der Rest – das neue Stück bekommt diese Menge." />
+      </div>
+      <Steady>
+        <ActionButton icon={Scissors} label="Abteilen" disabled={act.busy || !quantity.trim()}
+          onClick={() => void act.run(async () => {
+            const made = await api.splitPiece(piece.object_id, quantity.trim());
+            setMade(made.object_id);
+            setQuantity('');
+            onChanged(await api.piece(piece.object_id));
+          })} />
+      </Steady>
+      {made != null && <Quiet>Abgeteilt als <ObjId value={made} />.</Quiet>}
+      {act.error && <ErrorText msg={act.error} />}
+    </div>
+  );
+}
+
+/** **Der Ort**: die Kette der Halter, darunter «Umlagern» – ein Lagerplatz (Stück), eine Person oder Firma. */
+function Place({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => void }) {
+  const [to, setTo] = useState<number | null>(null);
+  const { busy, error, run } = useAction('Nicht umgelagert.');
+  const final = piece.state === 'scrapped';
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {piece.chain.length ? (
+        <div style={{ fontSize: 13, color: 'var(--fg-2)', display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'baseline' }}>
+          {piece.chain.map((h, i) => (
+            <span key={h.object_id} style={{ display: 'inline-flex', gap: 6, alignItems: 'baseline' }}>
+              {i > 0 && <span style={{ color: 'var(--fg-4)' }}>in</span>}
+              <ObjId value={h.object_id} /> <span style={{ color: 'var(--fg-1)' }}>{h.name}</span>
+            </span>
+          ))}
+        </div>
+      ) : <Quiet>Noch an keinem Ort.</Quiet>}
+      {!final && (
+        <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+          <div style={{ flex: '1 1 260px', minWidth: 0 }}>
+            <ObjectSelect label="Umlagern nach" value={to} onChange={(id) => setTo(id)} find={findHolder} kind="object"
+              placeholder="Lagerplatz, Person oder Firma – Nummer oder Name" scanLabel="Ort" />
+          </div>
+          <Steady>
+            <ActionButton icon={ArrowRightLeft} label="Umlagern" tone="primary" height={ACT_H.main}
+              disabled={busy || to == null}
+              onClick={() => void run(async () => { onChanged(await api.movePiece(piece.object_id, { holder: to as number, scanned: false })); setTo(null); })} />
+          </Steady>
+        </div>
+      )}
+      {error && <ErrorText msg={error} />}
+    </div>
+  );
+}
+
+/**
+ * **Sperren, Sperre aufheben, verschrotten** – je mit Grund. Verschrotten ist endgültig (R7); ab einem Verlust über der
+ * Grenze braucht es die zweite Person (T12, wie beim Lohn): der Auftrag zum Verschrotten als Papier, das sie
+ * unterschreibt – bis dahin steht der Satz des Servers statt des Knopfs.
+ */
+function Marks({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => void }) {
+  const [reason, setReason] = useState('');
+  const act = useAction('Nicht gespeichert.');
+  const go = (fn: (why: string) => Promise<Piece>) =>
+    void act.run(async () => { onChanged(await fn(reason.trim())); setReason(''); });
+  const paper = () => void act.run(async () => {
+    await api.scrapPaper(piece.object_id, reason.trim());
+    onChanged(await api.piece(piece.object_id));
+  });
+  const final = piece.state === 'scrapped';
+  const todo = useTodoAt('sperre', piece.object_id);
+  return (
+    <div data-todo="sperre" style={{ display: 'flex', flexDirection: 'column', gap: 12, scrollMarginTop: 16 }}>
+      {todo.length > 0 && <div><TodoChip items={todo} size={20} /></div>}
+      {piece.mark_reason && (
+        <div style={{ fontSize: 13, color: 'var(--fg-2)' }}>
+          {final ? 'Verschrottet' : 'Gesperrt'}: {piece.mark_reason}
+        </div>
+      )}
+      {piece.release_note && <Quiet>{piece.release_note}</Quiet>}
+      {piece.unblock_problem && <GateLock sentence={piece.unblock_problem} />}
+      {piece.paper && (
+        <div style={{ fontSize: 13, color: 'var(--fg-2)' }}>
+          Auftrag zum Verschrotten <ObjId value={piece.paper.object_id} />
+          {SEP}{PAPER_WORDS[piece.paper_state] ?? piece.paper_state}
+        </div>
+      )}
+      {!final && (
+        <>
+          <Field name="reason" label="Grund" value={reason} onChange={setReason} maxLength={500}
+            info="Pflicht – steht am Stück und im Verlauf (dort mit «Änderungen zeigen»)." />
+          <Steady>
+            <div className="ix-actions" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {piece.may_block && <ActionButton icon={Ban} label="Sperren" worded height={ACT_H.inline}
+                disabled={act.busy || !reason.trim()} onClick={() => go((r) => api.blockPiece(piece.object_id, r))} />}
+              {piece.may_unblock && <ActionButton icon={Unlock} label="Sperre aufheben" worded height={ACT_H.inline}
+                disabled={act.busy || !reason.trim()} onClick={() => go((r) => api.unblockPiece(piece.object_id, r))} />}
+              {piece.may_paper && <ActionButton icon={FileSignature} label="Auftrag zum Verschrotten erstellen" worded
+                height={ACT_H.inline} disabled={act.busy || !reason.trim()} onClick={paper} />}
+              {piece.may_scrap && <ActionButton icon={Trash2} label="Verschrotten" worded tone="danger" height={ACT_H.inline}
+                tip="Endgültig – danach ändert sich am Stück nichts mehr."
+                disabled={act.busy || !reason.trim()} onClick={() => go((r) => api.scrapPiece(piece.object_id, r))} />}
+            </div>
+          </Steady>
+          {!piece.may_scrap && piece.scrap_problem && <GateLock sentence={piece.scrap_problem} />}
+        </>
+      )}
+      {act.error && <ErrorText msg={act.error} />}
+    </div>
+  );
+}
+
+const PAPER_WORDS: Record<string, string> = {
+  none: NOTHING, waiting: 'wartet auf die Unterschrift', signed: 'unterschrieben', declined: 'abgelehnt',
+};
+
+type Link = Piece['inside'][number];
+
+/** **Steckt in · Enthält · Wo steckt das Los** (R11, R72) – je Entnahme das andere Stück (oder der Auftrag), Menge, wann. */
+function Links({ piece }: { piece: Piece }) {
+  // Ein Betriebsmittel steckt in nichts: es hat geholfen (ohne Menge, `lib/step-work.byUse`).
+  const [inside, contains] = [byUse(piece.inside), byUse(piece.contains)];
+  const groups: [string, Link[]][] = [['Steckt in', inside.material], ['Gebraucht für', inside.tools],
+    ['Enthält', contains.material], ['Gemacht mit', contains.tools],
+    ['Ausgebaut', piece.removed], ['Ausgebaut aus', piece.removed_from],
+    [`Wo steckt das Los ${piece.lot ?? ''}`.trim(), piece.lot_inside]];
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {groups.filter(([, rows]) => rows.length).map(([title, rows]) => (
+        <div key={title} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <span className="ix-micro">{title}</span>
+          {rows.map((l, k) => {
+            const w = formatWhen(l.at);
+            return (
+              <div key={k} style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', fontSize: 12.5 }}>
+                {l.piece ? <span><ObjId value={l.piece.object_id} /> {l.piece.name}</span> : <span>am Auftrag</span>}
+                <span style={{ color: 'var(--fg-3)' }}>
+                  {[l.quantity != null ? `${Number(l.quantity)} ${l.unit}` : 'belegt', `Auftrag ${String(l.order.object_id).padStart(9, '0')}`].join(SEP)}
+                </span>
+                <span style={{ color: 'var(--fg-3)', fontSize: 11.5 }} data-tip={w.title}>{w.text}</span>
+              </div>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}

@@ -13,6 +13,11 @@ import { Segmented } from '@/components/erp/controls';
 import { DocumentTiles } from '@/components/erp/documents';
 import { LegalTexts } from '@/components/erp/legal-texts';
 import { CompanyBooks } from '@/components/erp/company-books';
+import { CompanyFinish } from '@/components/erp/company-finish';
+import { CompanyLedger } from './company-ledger';
+import { CompanyVat } from '@/components/erp/company-vat';
+import { CompanyYear } from '@/components/erp/company-year';
+import { Deadlines } from '@/components/erp/deadlines';
 import { CompanyTime } from '@/components/erp/time/company-time';
 import { PayRates } from '@/components/erp/pay/pay-rates';
 import { PayPayments, PayRun } from '@/components/erp/pay/pay-run';
@@ -292,8 +297,8 @@ export function OrganizationDetail({ record, isAdmin, onBack, todo }: {
         <DetailBody>
         {record.object_id != null && <CompanyHistory company={record.object_id} own={own} />}
         <fieldset disabled={!canEdit} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
-          {/* ── 1. Allgemeine Angaben ────────────────────────────────────────── */}
-          <Card title="Allgemeine Angaben" right={saveIndicator} jump="Firma">
+          {/* ── 1. Firma ─────────────────────────────────────────────────────── */}
+          <Card title="Firma" right={saveIndicator} jump>
             <CompanyIdentity country={form.country} isAdmin={isAdmin} ownBusy={opBusy} onEnter={saveNow}
               name={form.company_name} onName={str('company_name')}
               legalForm={form.legal_form} onLegalForm={str('legal_form')}
@@ -372,7 +377,7 @@ export function OrganizationDetail({ record, isAdmin, onBack, todo }: {
           </Card>
           {record.object_id != null && (
             <TodoAt part="dokumente" objectId={record.object_id}>
-              <LegalTexts company={record.object_id} isAdmin={isAdmin} />
+              <LegalTexts company={record.object_id} isAdmin={isAdmin} updates={record.legal_updates ?? {}} />
             </TodoAt>
           )}
           </>)}
@@ -409,8 +414,17 @@ export function OrganizationDetail({ record, isAdmin, onBack, todo }: {
           <PayPayments company={record.object_id} />
           <PayRates company={record.object_id} todo={sectionItems(todo, 'lohn-saetze')} />
         </>}
-        {/* ►►► **Geld** – offene Posten, Bankdatei, Bücher (Tor T13; abschliessen nur der Admin); nur für eine eigene. */}
+        {/* ►►► **Geld** – offene Posten, Bank, Bankdatei; nur für eine eigene. */}
         {own && record.object_id != null && <CompanyBooks company={record.object_id} name={organizationName(record) ?? `Gesellschaft ${record.object_id}`} isAdmin={isAdmin} operator={isOperator} />}
+        {/* ►►► **MWST** (Buchhaltung 1a) – das Quartal wie auf dem Formular; nur der Admin. */}
+        {own && isAdmin && record.object_id != null && <CompanyVat company={record.object_id} />}
+        {/* ►►► **Bilanz und Gewinn** (Buchhaltung 3) – was die Firma hat, schuldet, verdient; abschliessen und festschreiben; nur der Admin. */}
+        {own && isAdmin && record.object_id != null && <CompanyLedger company={record.object_id} />}
+        {/* ►►► **Schluss** (E13) – Nachweise der Fähigkeiten, wer die Konformitätserklärung unterschreibt, Garantiefälle. */}
+        {own && record.object_id != null && <CompanyFinish company={record.object_id} isAdmin={isAdmin} />}
+        {/* ►►► **Stunden und Anlagen** (E14) – nur der Admin. */}
+        {own && isAdmin && record.object_id != null && <CompanyYear company={record.object_id} />}
+        {record.object_id != null && <Deadlines objectId={record.object_id} />}
         <DocumentTiles objectId={record.object_id} />
         {/* Die Statistik der Website steht am Betreiber – er betreibt sie; sie fragt erst,
             wenn man zu ihr hinunterscrollt. */}

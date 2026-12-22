@@ -48,9 +48,21 @@ FROZEN: list[Callable[[Session, Document], Optional[str]]] = []
 STAMPS: list[Callable[[Session, Document], Optional[str]]] = []
 
 
+#: ►► **Papiere, die niemand mehr unterschreibt**, weil sie nicht mehr gelten – je Bereich eine Satz-Funktion. ◄◄
+SPENT: list[Callable[[Session, Document], Optional[str]]] = []
+
+
+def spent(db: Session, doc: Document) -> bool:
+    return any(fn(db, doc) for fn in SPENT)
+
+
 def stamp_of(db: Session, doc: Document) -> Optional[str]:
     """Das Etikett eines Moduls an ``doc`` – oder ``None``."""
     return next((said for fn in STAMPS if (said := fn(db, doc))), None)
+
+
+#: Wer wissen muss, dass ein Papier abgelöst wird (alt, neu, wer) – prüft und wirft, bevor sich etwas ändert.
+ON_REPLACE: list[Callable[[Session, Document, Document, UserProfile], None]] = []
 
 
 def frozen_problem(db: Session, doc: Document) -> Optional[str]:
@@ -85,12 +97,26 @@ def signatures_of(db: Session, doc_ids: Iterable[int]) -> dict[int, list[Documen
     return out
 
 
-def status_of(doc: Document, sigs: list[DocumentSignature], at: Optional[int] = None) -> str:
-    """Der Zustand; ``at`` = das Dokument, an dem es hängt (``hanging_at``)."""
+#: Die Personen mit einem Unterschriftsblock auf einem Papier, in seinen Angaben (``facts``) – mit der Freigabe
+#: gelesen (``file``): das Papier ändert sich nie, eine Liste muss es darum nie öffnen.
+SIGNERS_FACT = "signers"
+
+
+def _blocks_on(raw: bytes, mime: str) -> list[int]:
+    from . import a4
+    return a4.signers_on(raw.decode("utf-8", "replace")) if mime == "text/html" else []
+
+
+def status_of(doc: Document, sigs: list[DocumentSignature], at: Optional[int] = None,
+              blocks: Optional[list[int]] = None) -> str:
+    """Der Zustand; ``at`` = das Dokument, an dem es hängt (``hanging_at``); ``blocks`` = wer einen Block auf dem
+    Papier hat, wenn es ohnehin offen liegt (sonst aus den Angaben)."""
+    if blocks is None:
+        blocks = list((doc.facts or {}).get(SIGNERS_FACT) or [])
     return dd.status(dd.Facts(
         deleted=doc.deleted_at is not None, requested=len(sigs),
         signed=sum(1 for s in sigs if s.signed_at), declined=sum(1 for s in sigs if s.declined_at),
-        hangs=at is not None))
+        hangs=at is not None, open=len(set(blocks) - {s.person_object_id for s in sigs})))
 
 
 def hanging_at(db: Session, doc_ids: Iterable[int]) -> dict[int, Optional[int]]:
@@ -270,6 +296,8 @@ def file(db: Session, *, raw: bytes, filename: Optional[str], mime: str, art: st
         raise Invalid(f"Die Nummer {objects.obj_nr(object_id)} ist keine freie Dokumentnummer.")
     refs = check_refs(db, refs)
     mime = sniff(raw, mime)
+    if blocks := _blocks_on(raw, mime):
+        facts = {**(facts or {}), SIGNERS_FACT: blocks}
     by = actor.id if actor is not None else None
     att = attachments.store_raw(db, raw, filename, mime)
     doc = Document(object_id=object_id or objects.next_object_id(db, "document"), art=art, name=name,
@@ -371,6 +399,8 @@ def replace(db: Session, new: Document, old_object_id: int, actor: UserProfile) 
     if at is not None:
         raise Conflict(f"Das Dokument {objects.obj_nr(old.object_id)} hängt schon an "
                        f"{objects.obj_nr(at)}.", field="replaces")
+    for check in ON_REPLACE:
+        check(db, old, new, actor)
     moving = [r for r in refs_of(db, [old.id])[old.id] if not r.field]
     add_refs(db, new, [RefIn(object_id=r.object_id, part=r.part) for r in moving])
     for r in moving:
@@ -445,39 +475,6 @@ def delete(db: Session, doc: Document, reason: str, actor: UserProfile) -> None:
         db.flush()
         attachments.discard(db, att)
     db.flush()
-
-
-# ---------------------------------------------------------------------------
-# Vorschaubild – abgeleitet, nie gespeichert
-# ---------------------------------------------------------------------------
-
-def pdf_pages(raw: bytes) -> Optional[int]:
-    try:
-        import pypdfium2 as pdfium
-        return len(pdfium.PdfDocument(raw))
-    except Exception:
-        return None
-
-
-def preview_png(raw: bytes, mime: str, width: int = 360) -> Optional[bytes]:
-    """**Die erste Seite als kleines Bild** – für die Kacheln. Bei Bildern das Bild selbst,
-    bei einem PDF die erste Seite; sonst nichts (die Kachel zeigt dann die Sorte)."""
-    try:
-        from PIL import Image
-        if mime == "application/pdf":
-            import pypdfium2 as pdfium
-            page = pdfium.PdfDocument(raw)[0]
-            img = page.render(scale=width / max(page.get_width(), 1)).to_pil()
-        elif mime.startswith("image/") and mime != "image/svg+xml":
-            img = Image.open(io.BytesIO(raw))
-            img.thumbnail((width, width * 2))
-        else:
-            return None
-        buf = io.BytesIO()
-        img.convert("RGB").save(buf, format="PNG", optimize=True)
-        return buf.getvalue()
-    except Exception:
-        return None
 
 
 def label_refs(db: Session, refs: list[DocumentRef]) -> dict[int, record_labels.Record]:

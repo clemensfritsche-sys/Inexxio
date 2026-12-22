@@ -14,14 +14,16 @@ Angaben des Auftrags) und die Arten seiner Positionen.
 * **Inland** = Schweiz, Liechtenstein und Büsingen (PLZ 78266) – ``inland``.
 * ``decide`` – **die Entscheidungstabelle als EINE Funktion**: je Position die wählbaren Codes (der erste ist der
   Vorschlag; ausser im Inland steht genau einer fest) und, wo kein Papier gehen darf, der Halt mit Satz und Feld.
-  Wo der Mensch wählen muss (**Montage ausserhalb der Schweiz**: «nur aufstellen, anschliessen, Probelauf» →
-  ``export`` · «eingebaut, angepasst oder Abnahme vor Ort» → ``abroad``), ist es eine Pflichtwahl ohne Vorgabe
-  am Auftrag (``ASSEMBLY``), und sie gilt für alle Waren und Arbeiten des Auftrags.
+  **Montieren wir dort?** (``ASSEMBLY``, ohne Vorgabe, für alle Waren und Arbeiten des Auftrags): bei uns fertig
+  gebaut, dort nur aufgestellt → ``export`` · erst beim Kunden zusammengebaut → ``abroad`` (DE/AT: Halt) · fest
+  verbunden → ``abroad``. Pflicht mit Arbeit beim Kunden; steckt die Montage im Warenpreis, steht dieselbe Frage da
+  (``assembly_choices``) – ohne Antwort gilt «nur geliefert», und kein Papier wartet darauf.
 * **Halt «Registrierung DE/AT nötig»** (``register``, Aufgabe ``money-register``): Privatkunde in DE/AT mit
-  Lieferung im Ausland (Arbeit beim Kunden, Werklieferung) und DDP mit Ware nach DE/AT. Halt ohne Registrierung:
+  Lieferung im Ausland (Arbeit beim Kunden, Werklieferung), Montagelieferung (``build``) und DDP mit Ware nach
+  DE/AT. Halt ohne Registrierung:
   ein Unternehmer in AT ohne UID.
 * ``notes`` – was ausser dem Pflichtsatz des Codes auf das Papier gehört; ``hints`` – was der Mensch wissen muss
-  (Ausfuhrnachweis, EXW, 48-h-Regel, Unternehmerbescheinigung DE).
+  (Ausfuhrnachweis, EXW, 48-h-Regel, Unternehmerbescheinigung DE, fester Einbau, Meldungen vor der Fahrt).
 """
 
 from __future__ import annotations
@@ -49,14 +51,24 @@ WHERE: dict[str, tuple[str, str]] = {
                                                   "einem Gegenstand."),
 }
 
-#: ►► **Die Montage ausserhalb der Schweiz** (``vouchers.assembly``) – Pflichtwahl ohne Vorgabe, sobald der
-#: Auftrag Ware hat und Arbeit beim Kunden im Ausland (MWST-Info 06 Ziff. 2.3, 3.1, 3.3). ◄◄
-ATTACH, INSTALL = "attach", "install"
-ASSEMBLY: dict[str, str] = {ATTACH: "nur aufstellen, anschliessen, Probelauf",
-                            INSTALL: "eingebaut, angepasst oder Abnahme vor Ort"}
+#: ►► **Montieren wir im Ausland?** (``vouchers.assembly``) – ohne Vorgabe (MWST-Info 06 Ziff. 2.3, 3.1, 3.3). ◄◄
+#: Die Grenzen zieht DE in UStAE 3.12 Abs. 4: fertig gebaut mit Probelauf bei uns und nur für den Transport zerlegt =
+#: Lieferung ab hier (Satz 7–9) · erst beim Kunden eine fertige Maschine = Ort dort, gleich ob die Montage einzeln
+#: verrechnet wird (Satz 5, 6). Fest verbunden ist es eine Werklieferung (§ 3 Abs. 4 UStG) – nur für sie schuldet der
+#: Kunde die Steuer (§ 13b Abs. 2 Nr. 1), und ein gemeinsamer Irrtum schützt nicht (Abs. 5 Satz 8 nennt Nr. 1 nicht).
+DELIVER, ATTACH, BUILD, INSTALL = "deliver", "attach", "build", "install"
+ASSEMBLY: dict[str, str] = {DELIVER: "nur geliefert",
+                            ATTACH: "bei uns fertig gebaut und gelaufen, dort nur aufgestellt",
+                            BUILD: "erst beim Kunden zusammengebaut, nicht fest verbunden",
+                            INSTALL: "fest mit Boden, Gebäude oder Gerät des Kunden verbunden"}
+#: Die Montagen, die zur Arbeit beim Kunden passen («nur geliefert» widerspräche ihr).
+MOUNTED: tuple[str, ...] = (ATTACH, BUILD, INSTALL)
 
 #: Die Codes, um die es hier geht (Wörter und Sätze in ``domain/money.CODES``).
 NORMAL, REDUCED, LODGING = "normal", "reduced", "lodging"
+#: ►► E15 (R73): die **Vermietung** eines Betriebsmittels – der Normalsatz, eigener Code für Vermerk und Regeln (nur im
+#: Inland, Zahlungsfrist über 0, keine Eigentumswahl). ◄◄
+RENT = "rent"
 EXPORT, ABROAD, REVERSE, OUTSIDE = "export", "abroad", "reverse", "outside"
 #: Was im Inland wählbar ist – die drei Sätze wie bisher (das Gremium nennt die Beherbergung «nicht
 #: angeboten»; sie bleibt wählbar, bis der Inhaber sie wegnimmt – eine bestehende Position soll nicht still
@@ -74,9 +86,11 @@ DDP, EXW = "DDP", "EXW"
 #: ►► **Die Sätze der Halte und Hinweise** – eine Stelle. ◄◄
 NEED_WHERE = ("Wo und woran wird gearbeitet? Der Auftrag hat Bezug zum Ausland – wählen: "
               + " oder ".join(f"«{w}»" for w, _ in WHERE.values()) + ".")
-NEED_ASSEMBLY = ("Montage im Ausland: wählen, ob nur aufgestellt, angeschlossen und probegelaufen wird "
-                 "(Ausfuhr) oder ob eingebaut, angepasst oder vor Ort abgenommen wird (Lieferung im Ausland) – "
-                 "die Wahl gilt für alle Waren und Arbeiten des Auftrags.")
+NEED_ASSEMBLY = ("Montage im Ausland wählen: " + " oder ".join(f"«{ASSEMBLY[k]}»" for k in MOUNTED)
+                 + " – die Wahl gilt für alle Waren und Arbeiten des Auftrags.")
+REGISTER_BUILD = ("Registrierung {country} nötig: was erst beim Kunden zusammengebaut wird und nicht fest verbunden "
+                  "ist, müsste INEXXIO in {country} selbst versteuern, auch bei einer Firma. Das geht: bei uns fertig "
+                  "bauen und probelaufen lassen, dann «" + ASSEMBLY[ATTACH] + "» wählen – oder zuerst steuerlich klären.")
 REGISTER_PRIVATE = ("Registrierung {country} nötig: eine Lieferung im Ausland an eine Privatperson in {country} "
                     "müsste INEXXIO dort selbst versteuern – so wird kein Papier gestellt.")
 REGISTER_DDP = ("Registrierung {country} nötig: mit DDP wäre INEXXIO Einführerin in {country} und schuldete dort "
@@ -85,7 +99,9 @@ NEED_UID = ("Für eine Lieferung oder Arbeit an ein Unternehmen in Österreich s
             "Papier (§ 11 Abs. 1a UStG AT) – zuerst die UID der Firma erfassen.")
 NOTE_SHIFT = "Steuerschuldnerschaft des Leistungsempfängers"
 HINT_PROOF = ("Ausfuhr: ohne Ausfuhrnachweis schuldet INEXXIO die MWST von 8.1 % im Hundert (8.1/108.1) – "
-              "die Veranlagungsverfügung Export im Feld «Ausfuhrnachweis» ablegen.")
+              "die Veranlagungsverfügung Export im Feld «Ausfuhrnachweis» ablegen. Fehlt sie, beim Spediteur "
+              "nachfragen: spätestens 60 Tage nach der Ausfuhr, danach geht es beim Zoll nicht mehr. Kommt eine "
+              "XML-Datei dazu, sie mit ablegen – sie ist das Original.")
 NEED_INCOTERM = ("Mit Ausfuhr braucht das Papier eine Lieferbedingung mit Ort (z. B. DAP Konstanz) – Spediteur "
                  "und Zoll lesen sie.")
 NEED_INCOTERM_PLACE = "Die Lieferbedingung braucht ihren benannten Ort (z. B. «DAP Konstanz»)."
@@ -94,6 +110,23 @@ HINT_48H = ("Arbeit bei INEXXIO, danach ausgeführt: steuerfrei nur bei direkter
             "Rädern innert 48 Stunden nach der Übergabe (MWST-Info 04 Ziff. 8.2.2.3); der Ausfuhrnachweis ist Pflicht.")
 HINT_DE = ("Lieferung im Ausland an ein Unternehmen in Deutschland: Steuernummer oder Unternehmerbescheinigung "
            "des Kunden einholen (§ 13b UStG).")
+#: ►► **Der feste Einbau in DE/AT** – kein Halt, aber vor dem ersten Mal zu klären (``docs/history/
+#: 2026-12-22-montage-de-at.md``); je Land eine Zeile. ◄◄
+_FIRST = ("Fester Einbau in {country}, vor dem ersten Mal steuerlich klären: gilt die Befestigung als fest verbunden "
+          "(angeschraubt ist unsicher)? ")
+_SELF = "Landwirt und Kleinunternehmer zahlen die Steuer selbst, meist ohne Abzug – vor der Offerte sagen."
+HINT_INSTALL: dict[str, str] = {
+    "DE": _FIRST.format(country="Deutschland") + "Der Kunde behält über EUR 5'000 im Jahr 15 % Bauabzug zurück, ausser "
+          "wir geben ihm eine Freistellungsbescheinigung. " + _SELF,
+    "AT": _FIRST.format(country="Österreich") + "Eine eigene Rechnung über die eingeführten Teile, sonst verliert der "
+          "Kunde den Abzug der Einfuhrsteuer. Seine UID vor der Rechnung prüfen: wir haften mit. " + _SELF,
+}
+#: Die Meldungen vor der Fahrt – sobald jemand von uns dort arbeitet.
+HINT_TRAVEL: dict[str, str] = {
+    "DE": "Vor der Fahrt: A1 bei der Ausgleichskasse, Zollpapiere für Material und Werkzeug, auf Baustellen die "
+          "Meldung beim deutschen Zoll.",
+    "AT": "Vor der Fahrt: A1 bei der Ausgleichskasse, Meldung ZKO 3 vor Beginn, Zollpapiere für Material und Werkzeug.",
+}
 
 
 @dataclass(frozen=True)
@@ -159,27 +192,39 @@ def site_abroad(place: Place, lines: Iterable[tuple[str, Optional[str]]]) -> boo
 
 
 def needs_assembly(place: Place, lines: Iterable[tuple[str, Optional[str]]]) -> bool:
-    """►► **Gilt die Pflichtwahl «Montage»?** – Ware und Arbeit beim Kunden im Ausland am selben Auftrag. ◄◄"""
+    """►► **Ist die Antwort auf «Montieren wir dort?» Pflicht?** – Ware und Arbeit beim Kunden im Ausland. ◄◄"""
     rows = list(lines)
     return site_abroad(place, rows) and any(k == GOODS for k, _ in rows)
+
+
+def assembly_choices(place: Place, lines: Iterable[tuple[str, Optional[str]]]) -> tuple[str, ...]:
+    """►► **Was auf «Montieren wir dort?» zu antworten ist** – leer: die Frage gibt es nicht (keine Ware ins Ausland).
+    Ohne Arbeit beim Kunden auch «nur geliefert»: so sagt man, dass die Montage im Warenpreis steckt. ◄◄"""
+    rows = list(lines)
+    if inland(place.delivery_country, place.delivery_zip) or not any(k == GOODS for k, _ in rows):
+        return ()
+    return MOUNTED if site_abroad(place, rows) else (DELIVER, *MOUNTED)
 
 
 def _object_code(place: Place, rows: list[tuple[str, Optional[str]]]) -> Decision:
     """Der Code für Ware und Arbeit an einem Gegenstand im Ausland – für alle gleich (die Wahl der Montage gilt
     für den ganzen Auftrag)."""
-    if not site_abroad(place, rows):
-        return Decision((EXPORT,))
-    if not any(k == GOODS for k, _ in rows):
+    choices = assembly_choices(place, rows)
+    if not choices:                                 # nur Arbeit
+        return Decision((ABROAD,) if site_abroad(place, rows) else (EXPORT,))
+    if place.assembly in (BUILD, INSTALL):
         return Decision((ABROAD,))
-    if place.assembly not in ASSEMBLY:
+    if place.assembly not in choices and DELIVER not in choices:
         return Decision((EXPORT,), halt=NEED_ASSEMBLY, field="assembly")
-    return Decision((EXPORT,) if place.assembly == ATTACH else (ABROAD,))
+    return Decision((EXPORT,))
 
 
 def _halt(place: Place, found: Decision, country: str, *, goods: bool = False) -> Decision:
-    """Die Halte nach dem Code: Registrierung DE/AT (privat mit ``abroad``; DDP, sobald Ware nach DE/AT geht –
+    """Die Halte nach dem Code: Registrierung DE/AT (Montagelieferung ``build``, auch an eine Firma; privat mit ``abroad``; DDP, sobald Ware nach DE/AT geht –
     gleich mit welchem Code, auch als Werklieferung ``abroad``: die Einfuhr wäre unsere), UID in AT."""
     code = found.codes[0]
+    if goods and place.assembly == BUILD and country in REGISTER_COUNTRIES:
+        return Decision(found.codes, halt=REGISTER_BUILD.format(country=country), field="assembly", register=True)
     if code == ABROAD and not place.business and country in REGISTER_COUNTRIES:
         return Decision(found.codes, halt=REGISTER_PRIVATE.format(country=country), field="business",
                         register=True)
@@ -199,7 +244,8 @@ def decide(kind: str, work_place: Optional[str], place: Place,
     (mit dieser). Dienstleistung: Empfänger im Inland → Inland, Unternehmer im Ausland → ``reverse``, privat →
     ``outside``. Ware und Arbeit: Lieferadresse im Inland → Inland (auch Arbeit beim Kunden, Montage in CH, LI,
     Büsingen); sonst ``export`` (Versand, Arbeit bei INEXXIO mit Ausfuhr) – oder mit Arbeit beim Kunden im Ausland
-    ``abroad`` bzw. nach der Wahl der Montage. Danach die Halte (``_halt``). Eine Arbeit ohne Ort mit Bezug zum
+    ``abroad`` bzw. nach der Wahl der Montage. Danach die Halte (``_halt``). Vermieten lässt sich nur eine
+    Ware im Inland (E15, R73). Eine Arbeit ohne Ort mit Bezug zum
     Ausland hält am Feld ``work_place`` (``where_problem``) – mit dem Code, den Ware dort hätte."""
     rows = list(lines)
     where = where_problem(kind, work_place, place)
@@ -212,7 +258,7 @@ def decide(kind: str, work_place: Optional[str], place: Place,
         found = Decision((REVERSE,) if place.business else (OUTSIDE,))
         return _halt(place, found, _country(place.seat_country))
     if inland(place.delivery_country, place.delivery_zip):
-        return Decision(DOMESTIC)
+        return Decision((*DOMESTIC, RENT) if kind == GOODS else DOMESTIC)
     return _halt(place, _object_code(place, rows), _country(place.delivery_country),
                  goods=any(k == GOODS for k, _ in rows))
 
@@ -242,8 +288,9 @@ def notes(codes: Iterable[str], place: Place) -> list[str]:
 
 def hints(codes: Iterable[str], place: Place, lines: Iterable[tuple[str, Optional[str]]]) -> list[str]:
     """►► **Was der Mensch wissen muss** – nie ein Halt: Ausfuhrnachweis (und EXW), die 48-h-Regel bei Arbeit
-    bei INEXXIO mit Ausfuhr, die Unternehmerbescheinigung in DE. ◄◄"""
+    bei INEXXIO mit Ausfuhr, die Unternehmerbescheinigung in DE, der feste Einbau und die Meldungen vor der Fahrt. ◄◄"""
     found, rows = set(codes), list(lines)
+    country, answers = _country(place.delivery_country), assembly_choices(place, rows)
     out: list[str] = []
     if EXPORT in found:
         out.append(HINT_PROOF)
@@ -251,8 +298,12 @@ def hints(codes: Iterable[str], place: Place, lines: Iterable[tuple[str, Optiona
             out.append(HINT_EXW)
         if any(k == WORK and w == WORKSHOP for k, w in rows):
             out.append(HINT_48H)
-    if ABROAD in found and place.business and _country(place.delivery_country) == "DE":
+    if ABROAD in found and place.business and country == "DE":
         out.append(HINT_DE)
+    if answers and place.assembly == INSTALL and country in HINT_INSTALL:
+        out.append(HINT_INSTALL[country])
+    if country in HINT_TRAVEL and (site_abroad(place, rows) or (answers and place.assembly in MOUNTED)):
+        out.append(HINT_TRAVEL[country])
     return out
 
 

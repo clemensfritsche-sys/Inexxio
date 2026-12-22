@@ -1,6 +1,8 @@
+from datetime import date
 from typing import Optional
 
-from sqlalchemy import JSON, BigInteger, Boolean, Index, Integer, String, Text, text
+from sqlalchemy import JSON, BigInteger, Boolean, Date, Index, Integer, String, Text, text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..core.database import Base
@@ -41,6 +43,16 @@ class CompanySettings(Base):
     # **Funktionswährung** (ISO-3), vorbelegt aus dem Land (``sites.currency_for_country``).
     currency: Mapped[str] = mapped_column(
         String(3), default="CHF", server_default="CHF", nullable=False)
+    #: E7 (Tor T11): **wer eine Zahlungsdatei als zweite Person freigibt** – eine Person, gesetzt nur vom Admin
+    #: (``services/pay_journal.set_checker``). Leer: die Zahlungsdatei entsteht allein.
+    pay_checker_object_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+    #: E13 (R47): **die Fähigkeiten mit Nachweis** – je Eintrag ``{"skill": …, "art": …}``: die Fähigkeit gilt nur an
+    #: Tagen, an denen ein Dokument dieser Art mit «gültig bis» an der Person hängt. Leer: jede gilt immer.
+    proof_skills: Mapped[Optional[list]] = mapped_column(JSONB)
+    #: E13 (R43): **wer die Konformitätserklärung unterschreibt** – eine Person, gesetzt nur vom Admin; leer: der Admin.
+    conformity_signer_object_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+    #: Ihre Funktion auf der Erklärung (Pflichtangabe), z. B. «Geschäftsführung» (Migration 257).
+    conformity_signer_function: Mapped[Optional[str]] = mapped_column(String(80))
     # Der Name, zugleich das Halter-Label; ohne Vorgabewert.
     company_name: Mapped[str] = mapped_column(String(255))
     legal_form: Mapped[str] = mapped_column(String(50), default="AG")
@@ -67,6 +79,11 @@ class CompanySettings(Base):
     #: Nachweis nötig ist – ``{"canton": "TG", "proof": {"krank": 3}}``. Was fehlt, ist die
     #: Vorgabe aus ``domain/timekeeping``.
     time_rules: Mapped[Optional[dict]] = mapped_column(JSON)
+
+    #: ►► **Das erste Geschäftsjahr** (Buchhaltung 4) – vom Eintrag im Handelsregister bis zu seinem 31. Dezember; es darf länger
+    #: sein als ein Kalenderjahr. Leer: jedes Geschäftsjahr ist ein Kalenderjahr. ◄◄
+    first_year_start: Mapped[Optional[date]] = mapped_column(Date)
+    first_year_end: Mapped[Optional[date]] = mapped_column(Date)
 
 
 class CompanyTerritory(Base):

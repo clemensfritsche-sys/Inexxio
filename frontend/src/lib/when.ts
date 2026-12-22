@@ -162,6 +162,27 @@ export function happened(value: string | Date | null | undefined, what: string,
 
 // ─── Kalendertage als Text (Zeiterfassung) ───────────────────────────────────────────
 
+/** Ein Tag im Satz: «gestern», «heute», «morgen», sonst «2. Dez.» – nie «vor 3 Tagen», das passt nach keinem Vorwort. */
+export function dayInText(value: string | Date, now: Date = new Date()): string {
+  const d = parse(value);
+  if (!d) return NOTHING;
+  const n = calendarDays(now, d);
+  if (Math.abs(n) <= 1) return ['gestern', 'heute', 'morgen'][n + 1];
+  const short = `${d.getDate()}. ${MONTHS[d.getMonth()]}`;
+  return d.getFullYear() === now.getFullYear() ? short : `${short} ${d.getFullYear()}`;
+}
+
+/** **Seit wann, ab wann** – das Datum einer Aufgabe mit seinem Wort: «seit gestern», «seit 2. Dez.», «ab 3. Jan.». */
+export function sinceDay(value: string | Date | null | undefined, now: Date = new Date()): string | null {
+  const d = parse(value);
+  return d && value ? `${calendarDays(now, d) > 0 ? 'ab' : 'seit'} ${dayInText(value, now)}` : null;
+}
+
+/** **Der Termin eines Schritts** – «Termin heute», «Termin 23. Dez.», «Termin 23. Dez. bis 24. Dez.». */
+export function planned(from: string, to: string | null | undefined, now: Date = new Date()): string {
+  return `Termin ${dayInText(from, now)}${to ? ` bis ${dayInText(to, now)}` : ''}`;
+}
+
 const WEEKDAYS_LONG = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
 const MONTHS_LONG = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August',
   'September', 'Oktober', 'November', 'Dezember'];
@@ -204,6 +225,12 @@ export function nextMonthFirst(now: Date = new Date()): string {
 export function monthTitle(month: string): string {
   const [y, m] = month.split('-').map(Number);
   return `${MONTHS_LONG[m - 1] ?? ''} ${y}`;
+}
+
+/** **Ein Tag, n Tage später** (oder früher) als «JJJJ-MM-TT» – ohne Wert der heutige. */
+export function addDays(iso: string, n: number): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  return today(new Date(y, m - 1, d + n));
 }
 
 /** **Heute als «JJJJ-MM-TT»** (Kalendertag hier, nicht UTC) – z. B. die Grenze eines Datumsfelds. */

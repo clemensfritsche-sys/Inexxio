@@ -159,6 +159,9 @@ class ExpenseConfirmIn(BaseModel):
         "(13.1.2, mit «word»)."))
     day: date = Field(description="Datum der Quittung (JJJJ-MM-TT), nicht in der Zukunft.")
     word: Optional[str] = Field(None, max_length=80, description="Bei «other» Pflicht: wofür, z. B. Fachbuch.")
+    vat: Optional[str] = Field(None, max_length=16, pattern=r"^[0-9]+(\.[0-9]{1,2})?$", description=(
+        "Die MWST auf der Quittung in CHF, alle Sätze zusammen, z. B. 6.47 – sie kommt als Vorsteuer zurück; steht "
+        "keine darauf, leer."))
 
 
 class VoidIn(BaseModel):
@@ -272,6 +275,8 @@ class RunFileOut(BaseModel):
     paid: Optional[str] = None
     final: bool = Field(False, description="Die Datei enthält Schlussabrechnungen (eigene Datei, "
                                            "ausgeführt am Tag der Datei)")
+    journal_no: Optional[int] = Field(None, description="Die Journalnummer des Geldereignisses «Zahlungsdatei» "
+                                      "(E7; ältere Dateien: leer)")
 
 
 class RunQstOut(BaseModel):
@@ -300,6 +305,22 @@ class RunAkontoOut(BaseModel):
     problem: Optional[str] = None
 
 
+class PersonRefOut(BaseModel):
+    object_id: int
+    name: str
+
+
+class RunOrderOut(BaseModel):
+    """Der jüngste Zahlungsauftrag des Monats für die zweite Person (Tor T11, E7)."""
+    state: str = Field(description="none · waiting · signed · declined · changed (``domain/pay_check.ORDER_STATES``)")
+    document: Optional[int] = Field(None, description="Objektnummer des Papiers «Zahlungsauftrag»")
+
+
+class CheckerIn(BaseModel):
+    person: Optional[int] = Field(None, description="Objektnummer der Person, die jede Zahlungsdatei als zweite "
+                                  "Person freigibt (mit E-Mail); leer: die Datei entsteht allein.")
+
+
 class RunView(BaseModel):
     """Der Lohnlauf eines Monats (nur Admin) – Vorschau, Freigegebenes, Zahlungsdatei."""
     company_object_id: int
@@ -315,12 +336,20 @@ class RunView(BaseModel):
     #: Je Kanton der Sätze im Monat: Tarifdatei, Abrechnung, Grund.
     qst: list[RunQstOut] = []
     akonto: Optional[RunAkontoOut] = None
+    #: E7 (Tor T11): wer Zahlungsdateien als zweite Person freigibt – leer: allein.
+    checker: Optional[PersonRefOut] = None
+    #: Der jüngste Zahlungsauftrag des Monats (nur mit zweiter Person und offener Auszahlung).
+    order: Optional[RunOrderOut] = None
+    file_problem: Optional[str] = Field(None, description="Warum die Zahlungsdatei jetzt nicht entsteht (Tor T11) – "
+                                        "leer: sie entsteht")
+    journal_no: list[int] = Field([], description="Die Journalnummern der Lohnläufe dieses Monats (E7)")
     #: Wessen Anmeldung bei der Quellensteuer heute offen ist.
 
 
 class ExpenseReadOut(BaseModel):
     """Betrag und Tag einer Quittung, wie die KI sie las (``payroll_time.expense_read``)."""
     amount: Optional[str] = Field(None, description="Gesamtbetrag in CHF mit zwei Stellen, z. B. 86.40.")
+    vat: Optional[str] = Field(None, description="Die MWST darauf in CHF mit zwei Stellen, z. B. 6.47.")
     day: Optional[date] = Field(None, description="Datum der Quittung.")
 
 

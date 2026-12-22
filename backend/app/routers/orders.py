@@ -1,24 +1,28 @@
 """Aufträge (Neubau E2, ``services/orders``) – Anlegen ist Freigeben (R24)."""
 
+from typing import Any, Optional
+
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from ..core.auth import require_employee
 from ..core.database import DB
 from ..domain import template as tpl
-from ..models import Order, UserProfile
+from ..models import Document, Order, UserProfile
 from ..schemas.common import NamedRef
-from ..schemas.process import OrderIn, OrderOut, OrderPatch
+from ..schemas.process import OrderIn, OrderOut, OrderPatch, SubOrderOut
 from ..services import money as beleg
-from ..services import offers, orders, record_labels, sites
+from ..services import loops, offers, order_status, orders, record_labels, removals, sites, steps
+from ..services import order_next  # noqa: F401 – meldet die Aufgaben am Geld und an den Stücken an
 from ..services.objects import version_nr
 
 router = APIRouter(prefix="/api/v1/erp", tags=["orders"])
 
 
-def view(db: Session, order: Order, *, detail: bool = True) -> OrderOut:
+def view(db: Session, order: Order, *, detail: bool = True, state: Optional[str] = None) -> OrderOut:
     """Der Auftrag, wie man ihn sieht – Partei, Gesellschaft, Vorlage mit Fassung, Termine; einzeln
-    dazu das Schloss von T2 (in der Liste nicht – keine Abfrage je Zeile)."""
+    dazu das Schloss von T2 (in der Liste nicht – keine Abfrage je Zeile). ``state`` gibt die Liste mit, einzeln
+    liest es ``order_status``."""
     version, found = orders.version_of(db, order)
     ids = [order.party_object_id, order.company_object_id, order.belongs_to]
     names = record_labels.labels(db, [i for i in ids if i])
@@ -30,6 +34,7 @@ def view(db: Session, order: Order, *, detail: bool = True) -> OrderOut:
     firm = beleg.firm_of(db, order) if detail else None
     why = beleg.buyer_problem(db, order) if detail else None
 
+    more = _more(db, order) if detail else {}
     return OrderOut(
         object_id=order.object_id, title=order.title,
         party=ref(order.party_object_id), company=ref(order.company_object_id),
@@ -41,15 +46,48 @@ def view(db: Session, order: Order, *, detail: bool = True) -> OrderOut:
         billing=tpl.billing(version.content),
         not_before=order.not_before, due=order.due,
         belongs_to=ref(order.belongs_to) if order.belongs_to else None,
-        created_at=order.created_at,
-        lock=offers.order_lock(db, order) if detail else None)
+        loop=_loop(db, order) if detail else None, loop_on=order.loop_on, **(_rent(db, order) if detail else {}),
+        created_at=order.created_at, state=order_status.of(db, [order])[order.id] if detail else state,
+        lock=offers.order_lock(db, order) if detail else None, **more)
+
+
+def _rent(db: Session, order: Order) -> dict[str, Any]:
+    span = loops.rent_period(db, order)
+    return {} if span is None else {"rent_from": span[0], "rent_to": span[1]}
+
+
+def _loop(db: Session, order: Order) -> Optional[NamedRef]:
+    if order.loop_order_id is None:
+        return None
+    root = db.get(Order, order.loop_order_id)
+    return NamedRef(object_id=root.object_id, name=root.title or orders.version_of(db, root)[0].name)
+
+
+def _more(db: Session, order: Order) -> dict[str, Any]:
+    """Was dazugehört, wofür er läuft, woraus ausgebaut wurde (E14) – nur einzeln."""
+    parts = []
+    children = orders.children(db, order.object_id)
+    states = order_status.of(db, children)
+    for o in children:
+        done, total = steps.load(db, o).prog.count()
+        parts.append(SubOrderOut(object_id=o.object_id, title=o.title or orders.version_of(db, o)[0].name, done=done,
+                                 total=total, state=states[o.id], due=o.due))
+    doc = db.get(Document, order.deadline_document_id) if order.deadline_document_id else None
+    device = removals.device_of(db, order)
+    return {"parts": parts, "deadline": NamedRef(object_id=doc.object_id, name=doc.name or doc.art) if doc else None,
+            "device": NamedRef(object_id=device.object_id, name=record_labels.labels(db, [device.object_id])[
+                device.object_id].name) if device else None}
 
 
 @router.get("/orders", response_model=list[OrderOut])
 def list_orders(q: str = Query("", max_length=200, description="Nummer oder Titel (Teil)."),
+                limit: int = Query(200, ge=1, le=200, description="Höchstens so viele."),
+                offset: int = Query(0, ge=0, description="Ab dem wievielten."),
                 db: Session = DB, _: UserProfile = Depends(require_employee)):
     """Die Aufträge, der jüngste zuerst – mit ``q`` nur, was Nummer oder Titel trifft."""
-    return [view(db, o, detail=False) for o in orders.listing(db, q)]
+    found = orders.listing(db, q, limit, offset)
+    states = order_status.of(db, found)
+    return [view(db, o, detail=False, state=states[o.id]) for o in found]
 
 
 @router.post("/orders", response_model=OrderOut, status_code=201)
@@ -67,6 +105,6 @@ def get_order(object_id: int, db: Session = DB, _: UserProfile = Depends(require
 @router.patch("/orders/{object_id}", response_model=OrderOut)
 def update_order(object_id: int, body: OrderPatch, db: Session = DB,
                  _: UserProfile = Depends(require_employee)):
-    """Titel, Termine oder «für die Firma · privat» eines Auftrags ändern – die Fassung bleibt (R24)."""
+    """Titel, Termine, «gehört zu» oder «für die Firma · privat» eines Auftrags ändern – die Fassung bleibt (R24)."""
     found = orders.get(db, object_id)
     return view(db, orders.update(db, found, body.model_dump(exclude_unset=True)))

@@ -65,8 +65,10 @@ Scanner:   OpenCV.js (Paket @techstark/opencv-js, als /vendor/opencv-<Version>.j
            ausgeliefert) + Three.js, geladen erst, wenn ein 3D-Modell geöffnet wird
 Onshape:   API-Schlüssel des Unternehmenskontos (ONSHAPE_ACCESS_KEY · _SECRET_KEY, Secret
            Manager). services/onshape liest ein Teil und holt seine STEP-Datei
-           (GET /erp/onshape · POST /erp/onshape/step); keine Artikelbindung, write_number
-           ruft niemand. Das Feld «Onshape» im Artikel-Entwurf kommt mit E8 (Artikel mit Fassung)
+           (GET /erp/onshape · POST /erp/onshape/step); am Artikel (E8): Teil wählen, «STEP holen»
+           als Dokument «3D-Modell», nach der Freigabe schreibt articles die Artikelnummer ans Teil
+           (onshape.write_number nach dem Speichern; scheitert es, steht es im Verlauf). Der
+           Schlüssel braucht dafür das Recht «Write»
 ```
 
 **Geplant, aber NICHT verdrahtet** (keine Zeile Code): Typesense (Suche) ·
@@ -89,7 +91,7 @@ inexxio/
 │                       Arbeiten an Kommentaren)
 └── docs/             ← adr/ (gültige, mit Kopfstatus; historische in history/adr/) · attic.md · backlog.md (offen, auch die Befunde)
                          · design-system/ (README = Regeln, reference/assets/logo) · konzept/neubau/ (Zielbild, Bauplan) · gmail-setup.md · stripe-setup.md
-                         · passkeys.md · dokumente.md · history/
+                         · passkeys.md · dokumente.md · verfahrensdokumentation.md (wie gebucht wird, GeBüV) · history/
 ```
 Messwerkzeug: `backend/scripts/deadcode.py` – «was liest eigentlich niemand mehr?» für
 Backend und Frontend (Erreichbarkeit + Exporte ohne Leser).
@@ -98,7 +100,7 @@ Backend und Frontend (Erreichbarkeit + Exporte ohne Leser).
 
 **Der Kern ist im Neubau** (Prozess, Artikel, Stück, Auftrag, Geld): verbindlich ist das Zielbild
 `docs/konzept/neubau/zielbild-fassung-9.md`, gebaut wird nach `docs/konzept/neubau/bauplan.md`; was davon
-steht, sagen `PROCESS_CORE.md` und `SYSTEM_LOGIC.md`. **Gebaut sind E2 «Rechnung stellen», E3 «Geld kommt herein», E4 «Offerte, Zusage, Anzahlung, Schlussrechnung», E5a «Korrigieren und mahnen», E5b-1 «Währung und Kurs», E5b-2 «Zoll, Proforma, Ausfuhrnachweis», E6-1 «Lieferantenrechnung», E6-2 «Einfuhr, Bezugsteuer, Einstand» und E6-3 «Belastungen aus der Bankdatei»** (E6-3: die Lieferantenrechnung trägt ihre **Zahlungsreferenz** (`money_events.pay_reference`, QR-Referenz oder `RF…`, kompakt; die KI liest sie im Feld «Zahlungsreferenz», der Code prüft die Prüfziffer – EINE Stelle `domain/pay_reference`, Migration 231); die Bankdatei liest auch **Belastungen** (`camt.debits`, `DBIT`) und zeigt sie als eigene Gruppe «Belastungen»: zugeordnet **nur über die Referenz** (`expenses.bills_by_reference`: genau eine Lieferantenrechnung der Gesellschaft, nie über Betrag oder Name), sonst «ohne Zuordnung» mit Satz – bezahlt wird dann von Hand; gebucht über `payments.record` am Ausgabe-Beleg **an genau die Rechnung der Referenz** (`money_events.pays_id`; eine Zahlung von Hand bleibt der Reihe nach angerechnet), Invariante I38; E6-2: **die Einfuhr** ist ein eigenes Geldereignis `import` aus dem Dokument «Veranlagungsverfügung Einfuhr» (Feld `money.import`, Teil `money:import-<Journalnr>`, danach eingefroren) am Beleg dessen, der sie belastet (Spediteur oder BAZG) – EINE Zeile `import`, Netto 0, Steuer = Einfuhrsteuer, immer CHF (`money.import_rows` ↔ `assert_import`, am Beleg in fremder Währung `expenses.import_problem` am Feld `party`; `POST …/money/imports` an Auftrag und Gesellschaft, an der Gesellschaft mit Kostenart; die KI liest Nummer, Datum und Einfuhrsteuer, `reading.IMPORT_FIELDS`); **die Bezugsteuer** (`acquisition`, Leistung aus dem Ausland) wird nie gespeichert – Steuer 0 an der Zeile, gedruckte Steuer abgewiesen, abgeleitet `money.acquisition_tax` und gezeigt «Bezugsteuer 8.1 % CHF 178.20, gleich hoch als Vorsteuer»; Zahlung und Ausbuchung verteilen je Code über `money.held_tax` (ohne Steuer · ganz Steuer · aus dem Brutto); Lieferant im Ausland: Ware nur `none`, sonst `acquisition` oder `none` (`money.purchase_choices`); **Bezugskosten** (`landed`, nur am Auftrag) und **der Einstand je Ware** – Netto in Franken (Kurs ihrer Rechnung) + Anteil der Bezugskosten aller Lieferanten des Auftrags nach Wert, Rest an die grösste, bei Gleichstand an die erste (`money.landed`, gelesen `expenses.landed_of`, abgeleitet, nie gespeichert; die Einfuhrsteuer nie darin); jede Position kennt ihre Rechnung (`voucher_lines.money_event_id`, Migration 230); Invarianten I36 · I37; E6-1: Geld geht hinaus – der Ausgabe-Beleg (`direction = out`) am Auftrag je Lieferant oder an der eigenen Gesellschaft je Lieferant und **Kostenart** (`domain/cost_kinds`, 15 Arten, vorläufig bis zum Treuhänder, generiert als `vocab.COST_KINDS`); eine Lieferantenrechnung entsteht nur aus einem Dokument der Art «Lieferantenrechnung» (die KI liest Nummer, Datum, Fälligkeit, Betrag, MWST je Satz in `facts`, `reading.BILL_FIELDS`), Steuer je Satz **wie gedruckt** (Hinweis über 0.05, `money.bill_rows`), Codes `money.PURCHASE_CODES` (Lieferant im Ausland nur «Ohne MWST»), Positionen Ware · Kosten, eine Gutschrift des Lieferanten mit Minus und Grund, Nummer je Gesellschaft und Lieferant einmal (409 `duplicate`), Journal, Periode, Kurs; das Dokument danach eingefroren im Feld `money.bill`; Aufgaben `money-bill:<Dokument>` (ab Dokumenten vom 1.1.2027) und `money-pay:<Geldereignis>`; Zahlung von Hand, Ausbuchung (Skonto), Gegenbuchung über `services/payments` – nie online, nie vor der Rechnung; Teil «Ausgaben» an Auftrag und Gesellschaft, «Offene Lieferantenrechnungen» – `services/expenses`, `routers/expenses`, Migration 229, Invarianten I34 · I35; E5b-2: Ware mit Code `export` trägt Zolltarifnummer, Ursprung und – bei Preis 0 – den Zollwert je Einheit (`voucher_lines.hs_code` · `origin` · `customs_value`, `money.customs_problem`; Halt nur an Schlussrechnung und Proforma, am Feld `lines.{i}.…`), jedes Papier mit Export verlangt Lieferbedingung und Ort (`vat_place.incoterm_problem`); **die Proforma** ist eine Rechnung über 0 mit Export: Papier «Proforma-Rechnung» mit «Wert für Zollzwecke», ohne Zahlteil und MWST-Summen, Geldzeile `export` 0.00/0.00, Knopf «Proforma stellen»; die Aufgabe `money-export-proof` kommt auch nach ihr, die KI liest Nummer und Datum der Veranlagungsverfügung (Anforderung `money.export_proof:<Auftrag>`), Invariante I28; dazu der Betrag der Bank in CHF höchstens 10 % neben dem Monatskurs (`money.bank_rate_problem` in `payments.chf_problem`, Feld `chf`) und bar mit CHF die Kursquelle «Kasse» – Migration 228; E5b-1: verkauft wird in CHF oder EUR – vorbelegt aus dem Land der Rechnungsanschrift (`money.sale_currency`), änderbar bis zum ersten Papier (`PUT …/money/currency`, `money.currency_change_problem`); jedes Geldereignis in EUR friert seinen Kurs ein (`rate` · `rate_source` · `rate_date`: Monatsmittel der ESTV aus `fx_rates` – nur der Admin trägt ein, im Teil «Kurse» am Betreiber, `GET · POST /erp/rates`; eine Zahlung mit dem Betrag der Bank in CHF, Pflicht bei Überweisung; die Gutschrift mit dem Kurs ihrer Rechnung, die den Rest nimmt mit dem Rest in Franken – `credits.francs`), jede Geldzeile ihre Franken (`net_chf` · `tax_chf`, kaufmännisch über `money.to_chf`), das Papier «Kurs … CHF/EUR | ESTV-Monatsmittel MM.JJJJ» und «MWST 8.1 % in CHF …»; fehlt der Kurs, hält das Papier mit Satz und der Admin hat die Aufgabe `money-rate:<Währung>:<Monat>`; Bankdatei mit `InstdAmt`, Karte online nur mit dem Kurs des Monats, offene Posten je Währung – `services/fx`, Migration 227, Invarianten I29 · I33; E5a: Gutschrift ganz · je Position · je Satz, Storno mit Stornogebühr – **Rechtsgrund Pflicht, ohne Vorbelegung**: Vergütung mit dem Code der Leistung oder Annullierungsentschädigung ohne MWST und ohne Vermerk (`money.fee_problem` ↔ `assert_fee`, `cancellations.fee_kind`; eine Prüfung der AGB gibt es nicht, Inhaber 20.12.2026) –; eine Gutschrift auf eine Rechnung mit Restbetrag (mehr als `money.TOLERANCE`, `credits.carries_slip`) trägt auf ihrem Papier einen QR-Zahlteil über den neuen offenen Betrag mit der Referenz der Rechnung (`credits.paper`, Betrag aus `reminders.open_after_credit`); `credits.credit_note` baut nur den Satz auf `/dokument` der Rechnung – und nur, solange der offene Rest dem Zahlteil der jüngsten Gutschrift entspricht (sonst «Offen sind noch …» ohne Zahlteil, ohne Zahlteil kein Satz) –, Rückzahlung – Karte ausgelöst im ERP mit «Mit Karte erstatten» (`stripe_pay.card_refund`, Obergrenze ohne ausgelöste `payments.card_refundable`, an der Zahlung «Erstattung ausgelöst, wird gebucht»), gebucht nur über den Webhook `charge.refunded`; an einer Vorauszahlung «Quittung senden» (die Mail mit dem Papier, die Quittung mit MWST gibt es nur bei Vorauszahlung); **an jeder Zahlung und Rückzahlung «Bestätigung senden»** – eine Mail ohne MWST über `outbox` (`payments.confirm` ↔ `confirm_problem`, Ereignis `money.confirmed`, `POST /erp/money/events/{id}/confirm`; die Karte bestätigt von selbst); vor jeder Rechnung je Quittung ein Papier «Gutschrift zur Quittung <Nr> vom <Datum>» mit Netto und Steuer je Satz (`payments.refund`, `money_events.credits_id` → die Zahlung, I32) –, Mahnung 1–3 ohne Gebühr und Zins, Lieferstopp als Hinweis; **Ort der Leistung** (E5 Runde 2 G): Positionsart Ware · Arbeit (der Ort «Wo und woran?» nur mit Auslandsbezug, sonst ein Halt mit Satz am Feld, `vat_place.where_problem`; «Dienstleistung» ist keine Wahl der Bedienung mehr, Migration 226), Lieferbedingung und Montage am Beleg (`PUT …/money/abroad`), Codes nach `domain/vat_place`, Halt mit Satz, Aufgaben `money-register` · `money-export-proof` (`services/place`), Quittung mit Pflichtzeile «Für: … gemäss Offerte <Nr> vom <Datum>», AGB-Vorlage `2027-01-01` mit Ziff. 12.2 (ältere Rechtstexte: Admin-Aufgabe, die neue Vorlage zu übernehmen – `legal.outdated`) – `services/credits`, `reminders`, `place`, Migrationen 222 · 223 · 225, Oberfläche im Abschnitt «Geld» des Auftrags – Stand mit Stufenleiste · «Als Nächstes» mit genau einer Handlung, der Rest unter «Weitere» · Papiere und Zahlungen als Zeitlinie · Positionen · Summen · Bedingungen (`order/order-money.tsx`), `docs/konzept/neubau/e5-korrigieren-mahnen-ausland.md`; Offerte mit Zusage oder Ablehnung per Link (oder von Hand, genau eins je Offerte, eine Ablehnung von aussen wird eine offene Nachricht, `offer_rejections`), «gültig bis» mit 14 · 30 · 60 Tagen, die Anzahlung in der Offerte (im Fingerabdruck, vorbelegt in der Anzahlungsrechnung), **die Verrechnung als EINE Frage der Vorlage** (`billing`: keine Rechnung · Rechnung am Schluss · Offerte → Schlussrechnung · Offerte → Anzahlung x % → Schlussrechnung; «Geld vorher» daraus abgeleitet, Tor T2; bei «keine Rechnung» weist T7 jede Rechnung ab – Migration 224), Aufgabe «Schlussrechnung stellen», Anzahlungs-, Teil- und Schlussrechnung mit Abzug je Satz, Eigentumswahl – `services/offers`, `docs/konzept/neubau/e4-offerte-schluss.md`; E3: Zahlung, Ausbuchung je Satz, Überzahlung, Gegenbuchung, Quittung vor der Rechnung, offene Posten, Bankdatei camt.054/053, Karte über Stripe Checkout – `services/payments`, `bank_file`, `docs/konzept/neubau/e3-geld-herein.md`). E2: Vorlage mit
+steht, sagen `PROCESS_CORE.md` und `SYSTEM_LOGIC.md`. **Gebaut sind E2 «Rechnung stellen», E3 «Geld kommt herein», E4 «Offerte, Zusage, Anzahlung, Schlussrechnung», E5a «Korrigieren und mahnen», E5b-1 «Währung und Kurs», E5b-2 «Zoll, Proforma, Ausfuhrnachweis», E6-1 «Lieferantenrechnung», E6-2 «Einfuhr, Bezugsteuer, Einstand», E6-3 «Belastungen aus der Bankdatei», E7 «Lohn als Geldereignis», E8 «Artikel mit Fassung», E9 «Stück, Ort, Lager», E10a «Schritte, Aufgaben, Zeit, Jetzt», E10b «aufbrauchen bis Auftrag, Jahresstunden, Garantieverlängerung», E11 «Prüfen», E12 «Womit» E13 «Schluss als Tor», E14 «Termine, Fristen, Kosten» und E15 «Wiederholung: Lieferabo und Miete»** (E15: **ein Auftrag wiederholt sich** (Takt, erster Termin, bis; `order_loops` append-only, je Termin genau ein Auftrag, die Zusage des ersten trägt die Kette); der nächste entsteht im Takt so früh, wie die letzten Läufe wirklich dauerten plus eine Woche (`domain/loop.RESERVE`), nie ein gepflegtes Feld; fehlt Ware, wartet er, und am Artikel steht früh genug «bestellen» oder «produzieren» mit «Bestellt» und Menge – daraus lernt das ERP die Lieferzeit; **mit einer Position «Vermietung» ist der Auftrag der Mietvertrag**: je Zeitraum ein Auftrag ohne Schritte nur mit der Rechnung, das Gerät heisst «vermietet» (abgeleitet, ohne Gewährleistung), Ende nur am Ende eines Zeitraums; Aufgaben `article-supply` · `loop-missed` · `loop-stop` (ab der 2., Miete ab der 3. Mahnung) · `loop-return`; jede Rechnung gibt ein Mensch frei – `services/loops` · `leadtime` · `supply`, Migration 241; E14: **Termin je Schritt** mit freiwilligen Namen (`step_dates` append-only), **die Woche** unter «Jetzt» – Warnungen (doppelt belegt, abwesend, ohne Nachweis, Betriebsmittel), nie eine Sperre; «Fertig bis» vorbei → Aufgabe `order-due:<Auftrag>`; **Fristen** aus `documents.valid_until` (je Ding und Art das längste, Vorlauf und Vorlage am Artikel, Aufgabe `deadline:<Dokument>:<Ding>`, «Starten» füllt den Auftrag vor und greift das Stück, «Nicht mehr erinnern» mit Grund nur für dieses Datum), Vorschlag aus dem Prüfintervall (Monate oder Zählerstand); **«Gehört zu»** jederzeit änderbar, ohne Kreis, Stunden und Kosten rechnen hinauf; **Ausbau** als Start «Aus einem Stück» (`piece_removals`; ein ganzes Stück behält seine Nummer, das Eigentum folgt dem Gerät); **die Anlage am Stück** (`piece_assets`: linear, höchstens der halbe Satz des Merkblatts der ESTV, gebucht mit «abgeschlossen bis» als `depreciation`); **Kosten nur für den Admin** – Arbeitssatz = Lohnkosten ÷ gestempelte Stunden der letzten 12 Monate, je Auftrag Preis − Material − Fremdleistungen − Arbeit, je Gesellschaft die Stunden im Jahr, eine Lücke wird genannt, nie 0 – `services/planning` · `deadlines` · `removals` · `assets` · `costing`, Migration 240; E13: **der Schluss je Stück** – gute nach der Vorlage «ins Lager» oder «zum Kunden» (`content.finish.good`, Pflichtwahl), gesperrte «bleibt» oder «zurück zum Kunden»; hinaus nur durch und gut (T6), nie gesperrt (T5), nie eine gesperrte oder noch nicht gültige Fassung (T10, auch beim Greifen und Entnehmen); `order_finishes` append-only, Zurücknehmen mit Grund, Aufgabe `finish:<Auftrag>` (Lager, Teil `schluss`); **Papiere** Lieferschein (`order.delivery`), Prüfprotokoll (`order.protocol`), Konformitätserklärung am Stück (`piece.conformity`, siehe «Konformität», unterschrieben von der hinterlegten Person der Gesellschaft, sonst dem Admin; ein Ja/Nein-Prüfpunkt kann sie verlangen, `paper_if`); **Positionen tragen Stücke** (`voucher_line_pieces`, Schlussrechnung nur über abgeschlossene gute Stücke, T7); **Nachweis einer Fähigkeit** (`company_settings.proof_skills`, `documents.valid_until`: ohne gültigen Nachweis kein Angebot der Aufgabe, eine Antwort trotzdem ist ein Befund, der den Schluss bis zur Bestätigung hält, `services/proofs`); **Garantie am Stück** (Lieferdatum, Gewährleistung bis, Garantie bis, Garantiefall `claim_piece` an der Position, Liste je Jahr an der Gesellschaft); **«Abteilen»** am Stück (`pieces.split`) – `services/finish` · `finish_papers`, Migration 239, `PROCESS_CORE.md`; E12: **«Womit» am Schritt** der Vorlage – Material mit Menge je Stück, ein Betriebsmittel ohne (`content.steps.<i>.uses`, `domain/uses`, beim Freigeben geprüft `uses.assert_release`); jedes «erledigt» nimmt aus **gescannten** Stücken (ohne Scan mit Grund; ein Betriebsmittel ist vorbelegt, wenn es genau eines gibt), als Tatsache in `step_uses` (append-only, gilt mit ihrem «erledigt», zurückgenommen ist das Material wieder da); **der Rest bleibt im Stück** – abgeleitet `pieces.taken`, bei 0 «aufgebraucht» (R11); fehlt Material, weist es ab mit der Zeile «gebraucht | frei | fehlt» (R39), die ältesten schlägt der Server vor (R40, «am Ort» = frei bei uns oder im Auftrag gegriffen); ein Betriebsmittel wird belegt, nie verbraucht (R18); **wechselt das Eigentum** (R16): unser Material im Stück des Kunden hält bei «Rechnung am Schluss» die Schlussrechnung, bis je Entnahme «Verrechnen» (Position, vorbelegt mit dem Einstand, R72) oder «Im Preis enthalten» entschieden ist – bei Offerte und ohne Rechnung keine Frage –, Material des Kunden in unserem Stück ist immer eine Aufgabe für das Büro (`material:<Auftrag>`: «Anrechnen» mit Minus oder «Beigestellt»), gespeichert in `order_deviations.use_id`; am Stück «Steckt in», «Enthält», «Wo steckt das Los» – `services/uses`, Migration 238, `PROCESS_CORE.md`; E11: **Prüfpunkte am Schritt** der Vorlage – Frage, Form Ja/Nein · Zahl · Text · Foto · Unterschrift, Soll mit Toleranz, wer prüft (wer es macht · jemand anderes, am Foto erlaubt), wenn nicht gut (nacharbeiten höchstens n-mal · sperren), am Los n Werte (Stichprobe) – `domain/checks`; erledigt nur mit den Antworten (`check_answers`, append-only, Berichtigen mit Grund), nicht gut → «Nacharbeit k von n» bzw. das Stück gesperrt (T4); **die zweite Person** (T3: eine Fähigkeit aus «Wer» oder der Admin, nie wer es machte; Aufgabe `check:<Auftrag>:<n>`); **Abweichungen** mit Grund und Namen (`order_deviations`, append-only: vor der Prüfung gemacht · Prüfpunkt weggelassen · nicht nötig mit Prüfpunkten – beides gilt erst mit der zweiten Person, T8 – · anders gemacht mit «Verrechnen?» → Position, 0 = Kulanz); **die Fassung einer Vorlage, die Prüfpunkte ändert, gilt erst mit der zweiten Person** (T9, `templates.confirm`), eine neuere gültige Fassung erscheint am Auftrag als Vorschlag – übernehmen nur vor dem ersten «erledigt», sonst behalten mit Grund (R24) – `services/checking`, Migration 237, `PROCESS_CORE.md`; E10b: «aufbrauchen, bis Auftrag N fertig ist» (`articles.use_up_order_problem`, abgeleitet über `steps.finished`), die Stunden je Auftrag auch für ein Jahr (`task_time.year`, `?year=`), die **Garantieverlängerung** als Position mit Stück und Monaten – nur mit dem Stück im selben Auftrag, nur CH und LI, immer 8.1 % (`domain/warranty.extension_problem`, `money.extension_problem`, Migration 236, Änderungsakte U41); die Garantie selbst mit E13; E10a: **die Vorlage mit Start** – ohne Stück · neue Stücke (am Auftrag Artikel und Anzahl, `pieces.receive` mit Herkunft «gemacht») · vorhandene Stücke – **und Schritten** (Was, Text, Wer = Fähigkeiten, Wo, immer · manchmal, `domain/template`); am Auftrag je Stück der Reihe nach «‹Schritt› erledigen» mit Scan oder ohne Scan mit Grund (bei Rückverfolgung), «Nicht nötig» an «manchmal» mit Grund, Zurücknehmen (60 s ohne Grund, sonst mit), alles als Tatsache in `step_facts` (append-only), «fertig» abgeleitet (`domain/steps` – nicht `domain/step`, der STEP-Leser); **je Auftrag und Schritt EINE Aufgabe** `step:<Auftrag>:<n>` (eine Fähigkeit aus «Wer» genügt, T2 hält sie zurück), **«Nehmen» nur am Datensatz** (R78, `detail-frame.TakeTask`, Wächter `nehmen.test.mjs`); jedes «Nehmen» und «Loslassen» mit Zeitpunkt (`task_takes`) – **die Stunden je Auftrag sind abgeleitet**: jede gestempelte Minute gehört der Aufgabe, die die Person gerade hatte (`domain/steps.assign`, Stempel und Lohn unberührt), am Auftrag und in der Zeitkarte; **«Jetzt»** statt der leeren Seite (meine Aufgabe mit «Loslassen», die nächsten drei, meine Aufträge; ohne Aufgabe die Haltung) – `services/steps` · `task_time` · `now`, Migration 235, `PROCESS_CORE.md`; E9: **das Stück** mit eigener Nummer (R2), entstanden am Artikel – vom Lieferanten mit Los und Zeugnis nach der Rückverfolgung und der Ware-Zeile seiner Lieferantenrechnung (Einstand, `pieces.costs`), vom Kunden (bleibt seins) oder «gefunden» mit Grund –, nur nach einer freigegebenen Fassung, die es trägt (R25, R27); EINE Schreibstelle `pieces.receive` (auch für den Start einer Vorlage, E10); **der Ort** ist ein Zeiger auf einen Halter – ein Stück (Lagerplatz = ein Stück eines Betriebsmittels), eine Person, eine Firma –, ohne Kreis; «frei bei uns» abgeleitet (`domain/piece.state`, R14, R18), gespeichert nur Tatsachen (`pieces` · `piece_moves` · `piece_marks` append-only, verschrottet endgültig per Trigger `piece_final`); im Auftrag greifen und loslassen, nie in zwei laufenden (`order_pieces`, R8), ein gesperrtes nur mit Grund (R17); **Verschrotten ab CHF 500 oder ohne Preis** mit der zweiten Person des Lohns (T12, Papier «Auftrag zum Verschrotten» im Feld `piece.scrap`); Aufgabe «Nachbestellen» (`article-stock:<Artikel>`, Büro) unter dem Mindestbestand; «aufbrauchen» ohne Tag endet als «aufgebraucht», wenn kein Stück der Fassung mehr frei ist; der Scan eines Stücks in einem laufenden Auftrag öffnet den Auftrag; gesucht wird ein Stück über seine Nummer oder Nummer und Name seines Artikels (`pieces.search`, `GET /erp/pieces?for=grip|place`: zum Greifen die freien zuerst, zum Umlagern die Lagerplätze, je mit Zustand, verschrottete nie); das Stück nennt seine Lieferantenrechnung (`PieceOut.bill`) – `services/pieces`, Migration 234, `PROCESS_CORE.md`; E8: der Artikel mit Fassungen `<Nr>-<n>` in derselben Tabelle `versions` wie die Vorlage – Rückverfolgung, sicherheitsrelevant und Reifegrad Pflichtwahl ohne Vorbelegung (R9), Freigabe mit Grund und ohne Lücke (T1), «Passt das neue Teil überall?» (R20: Ja → nächste Fassung, Vorfassung «aufbrauchen» (Tag freiwillig, «spätestens bis») oder «gesperrt»; Nein → ein neuer Artikel – «unsicher» heisst «Nein», der den alten ersetzt, `articles.replaces_object_id`), **die zweite Person** bei sicherheitsrelevant und «Ja» (T9: eine andere interne Person mit «Konstruieren» oder der Admin, nie wer freigab; bis dahin gilt die vorherige – `version_confirmations`), die Spezifikation als Merkmale (Liste, Vorschläge aus den Merkmalen im Gebrauch), der STEP-Abzug aus Onshape je Fassung eingefroren (Feld `article.step`), an jeder Fassung ob die Nummer in Onshape steht (sonst warum, «Nummer nach Onshape» holt nach), Stammdaten (Mindestbestand, Prüfintervall, Vorlauf und Vorlage einer Frist, Garantie – freiwillig und zusätzlich zur gesetzlichen Gewährleistung, beide ab Lieferung bzw. Abnahme, `domain/warranty`), Etikett 62 × 29 mm mit QR «Nr-n» – `services/articles`, `domain/article`, Migration 233, `PROCESS_CORE.md`; E7: siehe «Lohn»; E6-3: die Lieferantenrechnung trägt ihre **Zahlungsreferenz** (`money_events.pay_reference`, QR-Referenz oder `RF…`, kompakt; die KI liest sie im Feld «Zahlungsreferenz», der Code prüft die Prüfziffer – EINE Stelle `domain/pay_reference`, Migration 231); die Bankdatei liest auch **Belastungen** (`camt.debits`, `DBIT`) und zeigt sie als eigene Gruppe «Belastungen»: zugeordnet **nur über die Referenz** (`expenses.bills_by_reference`: genau eine Lieferantenrechnung der Gesellschaft, nie über Betrag oder Name), sonst «ohne Zuordnung» mit Satz – bezahlt wird dann von Hand; gebucht über `payments.record` am Ausgabe-Beleg **an genau die Rechnung der Referenz** (`money_events.pays_id`; eine Zahlung von Hand bleibt der Reihe nach angerechnet), Invariante I38; E6-2: **die Einfuhr** ist ein eigenes Geldereignis `import` aus dem Dokument «Veranlagungsverfügung Einfuhr» (Feld `money.import`, Teil `money:import-<Journalnr>`, danach eingefroren) am Beleg dessen, der sie belastet (Spediteur oder BAZG) – EINE Zeile `import`, Netto 0, Steuer = Einfuhrsteuer, immer CHF (`money.import_rows` ↔ `assert_import`, am Beleg in fremder Währung `expenses.import_problem` am Feld `party`; `POST …/money/imports` an Auftrag und Gesellschaft, an der Gesellschaft mit Kostenart; die KI liest Nummer, Datum und Einfuhrsteuer, `reading.IMPORT_FIELDS`); **die Bezugsteuer** (`acquisition`, Leistung aus dem Ausland) wird nie gespeichert – Steuer 0 an der Zeile, gedruckte Steuer abgewiesen, abgeleitet `money.acquisition_tax` und gezeigt «Bezugsteuer 8.1 % CHF 178.20, gleich hoch als Vorsteuer»; Zahlung und Ausbuchung verteilen je Code über `money.held_tax` (ohne Steuer · ganz Steuer · aus dem Brutto); Lieferant im Ausland: Ware nur `none`, sonst `acquisition` oder `none` (`money.purchase_choices`); **Bezugskosten** (`landed`, nur am Auftrag) und **der Einstand je Ware** – Netto in Franken (Kurs ihrer Rechnung) + Anteil der Bezugskosten aller Lieferanten des Auftrags nach Wert, Rest an die grösste, bei Gleichstand an die erste (`money.landed`, gelesen `expenses.landed_of`, abgeleitet, nie gespeichert; die Einfuhrsteuer nie darin); jede Position kennt ihre Rechnung (`voucher_lines.money_event_id`, Migration 230); Invarianten I36 · I37; E6-1: Geld geht hinaus – der Ausgabe-Beleg (`direction = out`) am Auftrag je Lieferant oder an der eigenen Gesellschaft je Lieferant und **Kostenart** (`domain/cost_kinds`, 15 Arten, vorläufig bis zum Treuhänder, generiert als `vocab.COST_KINDS`); eine Lieferantenrechnung entsteht nur aus einem Dokument der Art «Lieferantenrechnung» (die KI liest Nummer, Datum, Fälligkeit, Betrag, MWST je Satz in `facts`, `reading.BILL_FIELDS`), Steuer je Satz **wie gedruckt** (Hinweis über 0.05, `money.bill_rows`), Codes `money.PURCHASE_CODES` (Lieferant im Ausland nur «Ohne MWST»), Positionen Ware · Kosten, eine Gutschrift des Lieferanten mit Minus und Grund, Nummer je Gesellschaft und Lieferant einmal (409 `duplicate`), Journal, Periode, Kurs; das Dokument danach eingefroren im Feld `money.bill`; Aufgaben `money-bill:<Dokument>` (ab Dokumenten vom 1.1.2027) und `money-pay:<Geldereignis>`; Zahlung von Hand, Ausbuchung (Skonto), Gegenbuchung über `services/payments` – nie online, nie vor der Rechnung; Teil «Ausgaben» an Auftrag und Gesellschaft, «Offene Lieferantenrechnungen» – `services/expenses`, `routers/expenses`, Migration 229, Invarianten I34 · I35; E5b-2: Ware mit Code `export` trägt Zolltarifnummer, Ursprung und – bei Preis 0 – den Zollwert je Einheit (`voucher_lines.hs_code` · `origin` · `customs_value`, `money.customs_problem`; Halt nur an Schlussrechnung und Proforma, am Feld `lines.{i}.…`), jedes Papier mit Export verlangt Lieferbedingung und Ort (`vat_place.incoterm_problem`); **die Proforma** ist eine Rechnung über 0 mit Export: Papier «Proforma-Rechnung» mit «Wert für Zollzwecke», ohne Zahlteil und MWST-Summen, Geldzeile `export` 0.00/0.00, Knopf «Proforma stellen»; die Aufgabe `money-export-proof` kommt auch nach ihr, die KI liest Nummer und Datum der Veranlagungsverfügung (Anforderung `money.export_proof:<Auftrag>`), Invariante I28; dazu der Betrag der Bank in CHF höchstens 10 % neben dem Monatskurs (`money.bank_rate_problem` in `payments.chf_problem`, Feld `chf`) und bar mit CHF die Kursquelle «Kasse» – Migration 228; E5b-1: verkauft wird in CHF oder EUR – vorbelegt aus dem Land der Rechnungsanschrift (`money.sale_currency`), änderbar bis zum ersten Papier (`PUT …/money/currency`, `money.currency_change_problem`); jedes Geldereignis in EUR friert seinen Kurs ein (`rate` · `rate_source` · `rate_date`: Monatsmittel der ESTV aus `fx_rates` – nur der Admin trägt ein, im Teil «Kurse» am Betreiber, `GET · POST /erp/rates`; eine Zahlung mit dem Betrag der Bank in CHF, Pflicht bei Überweisung; die Gutschrift mit dem Kurs ihrer Rechnung, die den Rest nimmt mit dem Rest in Franken – `credits.francs`), jede Geldzeile ihre Franken (`net_chf` · `tax_chf`, kaufmännisch über `money.to_chf`), das Papier «Kurs … CHF/EUR | ESTV-Monatsmittel MM.JJJJ» und «MWST 8.1 % in CHF …»; fehlt der Kurs, hält das Papier mit Satz und der Admin hat die Aufgabe `money-rate:<Währung>:<Monat>`; Bankdatei mit `InstdAmt`, Karte online nur mit dem Kurs des Monats, offene Posten je Währung – `services/fx`, Migration 227, Invarianten I29 · I33; E5a: Gutschrift ganz · je Position · je Satz, Storno mit Stornogebühr – **Rechtsgrund Pflicht, ohne Vorbelegung**: Vergütung mit dem Code der Leistung oder Annullierungsentschädigung ohne MWST und ohne Vermerk (`money.fee_problem` ↔ `assert_fee`, `cancellations.fee_kind`; eine Prüfung der AGB gibt es nicht, Inhaber 20.12.2026) –; eine Gutschrift auf eine Rechnung mit Restbetrag (mehr als `money.TOLERANCE`, `credits.carries_slip`) trägt auf ihrem Papier einen QR-Zahlteil über den neuen offenen Betrag mit der Referenz der Rechnung (`credits.paper`, Betrag aus `reminders.open_after_credit`); `credits.credit_note` baut nur den Satz auf `/dokument` der Rechnung – und nur, solange der offene Rest dem Zahlteil der jüngsten Gutschrift entspricht (sonst «Offen sind noch …» ohne Zahlteil, ohne Zahlteil kein Satz) –, Rückzahlung – Karte ausgelöst im ERP mit «Mit Karte erstatten» (`stripe_pay.card_refund`, Obergrenze ohne ausgelöste `payments.card_refundable`, an der Zahlung «Erstattung ausgelöst, wird gebucht»), gebucht nur über den Webhook `charge.refunded`; an einer Vorauszahlung «Quittung senden» (die Mail mit dem Papier, die Quittung mit MWST gibt es nur bei Vorauszahlung); **an jeder Zahlung und Rückzahlung «Bestätigung senden»** – eine Mail ohne MWST über `outbox` (`payments.confirm` ↔ `confirm_problem`, Ereignis `money.confirmed`, `POST /erp/money/events/{id}/confirm`; die Karte bestätigt von selbst); vor jeder Rechnung je Quittung ein Papier «Gutschrift zur Quittung <Nr> vom <Datum>» mit Netto und Steuer je Satz (`payments.refund`, `money_events.credits_id` → die Zahlung, I32) –, Mahnung 1–3 ohne Gebühr und Zins, Lieferstopp als Hinweis; **Ort der Leistung** (E5 Runde 2 G): Positionsart Ware · Arbeit (der Ort «Wo und woran?» nur mit Auslandsbezug, sonst ein Halt mit Satz am Feld, `vat_place.where_problem`; «Dienstleistung» ist keine Wahl der Bedienung mehr, Migration 226), Lieferbedingung und Montage am Beleg (`PUT …/money/abroad`), Codes nach `domain/vat_place`, Halt mit Satz, Aufgaben `money-register` · `money-export-proof` (`services/place`), Quittung mit Pflichtzeile «Für: … gemäss Offerte <Nr> vom <Datum>», AGB-Vorlage `2027-01-01` mit Ziff. 12.2 (ältere Rechtstexte: Admin-Aufgabe, die neue Vorlage zu übernehmen – `legal.outdated`) – `services/credits`, `reminders`, `place`, Migrationen 222 · 223 · 225, Oberfläche im Abschnitt «Geld» des Auftrags – Stand mit Stufenleiste · «Als Nächstes» mit genau einer Handlung, der Rest unter «Weitere» · Papiere und Zahlungen als Zeitlinie · Positionen · Summen · Bedingungen (`order/order-money.tsx`), `docs/konzept/neubau/e5-korrigieren-mahnen-ausland.md`; Offerte mit Zusage oder Ablehnung per Link (oder von Hand, genau eins je Offerte, eine Ablehnung von aussen wird eine offene Nachricht, `offer_rejections`), «gültig bis» mit 14 · 30 · 60 Tagen, die Anzahlung in der Offerte (im Fingerabdruck, vorbelegt in der Anzahlungsrechnung), **die Verrechnung als EINE Frage der Vorlage** (`billing`: keine Rechnung · Rechnung am Schluss · Offerte → Schlussrechnung · Offerte → Anzahlung x % → Schlussrechnung; «Geld vorher» daraus abgeleitet, Tor T2; bei «keine Rechnung» weist T7 jede Rechnung ab – Migration 224), Aufgabe «Schlussrechnung stellen», Anzahlungs-, Teil- und Schlussrechnung mit Abzug je Satz, Eigentumswahl – `services/offers`, `docs/konzept/neubau/e4-offerte-schluss.md`; E3: Zahlung, Ausbuchung je Satz, Überzahlung, Gegenbuchung, Quittung vor der Rechnung, offene Posten, Bankdatei camt.054/053, Karte über Stripe Checkout – `services/payments`, `bank_file`, `docs/konzept/neubau/e3-geld-herein.md`). E2: Vorlage mit
 Fassungen (eine neue nur mit einer Änderung, `template.same_problem` ↔ `assert_changed`; `<Nr>-<n>`, `objects.version_nr` – an der Vorlage selbst nur «Fassung n», sonst überall nur «Nr-n»; **der Name gehört zur Fassung**: frei nur vor der ersten, danach nur mit einer neuen, `templates.name_problem` ↔ `assert_name`, `versions.name`), Auftrag (Anlegen = Freigeben, Fassung fest; **für die Firma oder privat** `orders.business`, vorbelegt «Firma», fest ab dem ersten Papier – `money.buyer_problem` ↔ `assert_buyer`, `billing` liest es), Beleg mit Positionen
 am Auftrag (Einheit aus der festen Liste `domain/money.UNITS` mit UN/ECE-Code, als Knöpfe), Rechnung (Nummer = Objektnummer des Papiers, Geldereignis mit lückenloser Journalnummer je
 Gesellschaft, QR, Mail aus der Eingabe), Perioden («abgeschlossen bis»), Tore `domain/gates` (T1, T7, T13).
@@ -112,7 +114,7 @@ wird mit einem senkrechten Strich (`a4.SEP` · `joined`), nie mit «·»; **AGB 
 Offerte nennt sie in einem Satz mit Fassung und Link auf `/agb` und hält das Dokument fest
 (`offers.terms_document_id`, Migration 221; die Zusage zeigt die Fassung). Name eines Papiers «<Wort> <Nr>
 <Name>», Betreff seiner Mail «<Wort> <Nr>» (`sending.paper_subject`; die Eingabe zeigt keinen Betreff).
-**Es gibt noch keinen Artikel, kein Stück und keine Schritte.** Der alte Kern ist mit E1 (Code) und E2
+Die Schritte gibt es seit E10a, den Artikel seit E8 neu, das Stück seit E9. Der alte Kern ist mit E1 (Code) und E2
 (Tabellen, Migration 216) entfernt. Der alte Stand: `docs/history/2026-12-neubau-e1-process-core.md`
 und `…-system-logic.md`; was darin entschieden war: `docs/attic.md` («Der alte Kern»).
 
@@ -129,13 +131,16 @@ und `…-system-logic.md`; was darin entschieden war: `docs/attic.md` («Der alt
   Je abgeschlossenem Tag ein verkettetes Siegel (`log_seal`, `log.seal_due` beim Start und im Takt,
   `log.verify`). Alte `process.*`-Ereignisse bleiben im Log; keine neue Ableitung liest sie
   (Bauplan L5).
+- **Ein PDF öffnet nur `services/pdf`** (Seiten zählen, Text, Bild einer Seite): ein kleiner Prozess je Frage, einer zur Zeit, mit Zeit-
+  und Speichergrenze – PDFium im Dienst liess den ganzen Server abstürzen. Vorschaubilder gibt es nicht. Im Browser geht ein `POST` nie von
+  selbst zweimal hinaus (`lib/api`, ausser der Wisch mit Schlüssel).
 - **Dokument** (`docs/dokumente.md`): Datei + Art + Name + Referenz(en), eigene
   Objektnummer. Neun Regeln; die wichtigsten: dieselbe Datei ist dasselbe Dokument, vorher gibt
   es nichts (Entwurf im Browser, «Freigeben» legt an), es erscheint genau dort, wohin seine
   Referenz zeigt – **auch an einem anderen Dokument** (die abgelöste Fassung am neuen, die Anlage
   an ihrem Vertrag; nie an sich selbst), ein **Pflichtfeld** (`domain/documents.FIELDS`) ist änderbar, nie leer,
   gelöscht wird nur, was nirgends hängt; die Angaben (`facts`) sind ein JSON-Objekt bis 64 KB
-  (`domain/documents.clean_facts`). Zustand abgeleitet: Freigegeben · Unterschrift
+  (`domain/documents.clean_facts`). Zustand abgeleitet: Freigegeben · Unterschrift offen · Unterschrift
   angefragt · Abgelehnt · Gelöscht. **Senden ist eine Mail an der Person** (`services/sending`, Änderungsakte U20): die Dokumente
   stehen als «Betrifft» an ihr, vertraulich nur, wenn jeder Empfänger im Schloss steht (`send_problem` ↔
   `assert_send`), die Mail erbt das Schloss. **Um eine Unterschrift gebeten wird, wer einen Block auf dem
@@ -167,6 +172,31 @@ und `…-system-logic.md`; was darin entschieden war: `docs/attic.md` («Der alt
 Im Neubau: der Schritt mit Start und Schluss (Zielbild Teil 5), gebaut ab E2. Die fünf Module des alten
 Kerns (Datenerfassung, Aussondern, Verbrauch, Bewegen, Zahlung), der Arbeitsschritt, die Stichprobe,
 die Kette, die Wiederholung, der Beleg und die Zahlungen-Liste sind entfernt (`docs/attic.md`).
+**Papiere, die Geld fordern oder mindern** (Offerte, jede Rechnung samt Proforma, Gutschrift, Storno, Mahnung) stellt nur
+«Büro» oder der Admin (`policy` `money.issue`, Inhaber 22.12.2026); sehen und Positionen erfassen darf jedes Personal.
+**Der Ablauf kennt den Schluss und die Sperre von Hand** (`Progress.ended` · `barred`): beide halten den Auftrag nie auf; wo
+erledigt werden kann, sagt der Server je Stück (`UnitOut.may_do`, auch Nacharbeit); fällt der Befund einer Prüfung weg, fällt
+ihre Sperre (`checking.lift_if_gone`). Eine Nachweis-Regel gilt ab dem Moment, in dem sie eingetragen wird (`since`). **Der Entwurf
+einer Fassung** (Vorlage, Artikel) bleibt im Browser bis «Freigeben» oder «Verwerfen» (`lib/version-draft`); kam inzwischen eine
+Fassung dazu, heisst er veraltet. Eine Offerte von vor dem 22.12.2026 gilt mit dem alten Fingerabdruck weiter (`offers.same`).
+**Geld und Auftrag, Einzelheiten:** Der Auftrag trägt seinen Zustand aus EINER Ableitung (`services/order_status`,
+`domain/order_states`): Storniert, Rechnung offen, Zahlung offen, Abgeschlossen. **Widerruf** (RL 2011/83/EU Art. 11a, `domain/withdrawal`,
+`services/withdrawal`, Migration 247): Privatpersonen mit Rechnungsanschrift EU/EWR, die per Link annahmen, sehen auf
+`/dokument` «Vertrag widerrufen» → «Widerruf bestätigen»; append-only `withdrawals`, genau einmal, Bestätigung mit Datum und
+Uhrzeit über `outbox`, offene Nachricht ans Büro; das ERP führt nichts aus, Personal hat den Knopf nicht. **Links, die für die
+Kundschaft handeln**, stehen nie im Verlauf, bei der KI oder in Claude; Personal sagt über den Link nie für sie zu. **Eine Zahlung
+von Hand** nennt ihre Lieferantenrechnung (`pays`); die Bankdatei fragt nach, wenn dieselbe Zahlung schon erfasst sein könnte
+(`maybe`); eine angefochtene Kartenzahlung meldet sich, gebucht wird nichts. **Eine Vorauszahlung in EUR mit Schweizer MWST**
+rechnet zum ESTV-Kurs (`money.official_rate`), der Bankbetrag steht im Ereignis; ohne Steuer gilt der Bankkurs. **Eine Einfuhr**
+wird mit Grund gegengebucht (bezahlt: zuerst die Zahlung), danach ist ihr Papier neu buchbar (`booking_no`, Migration 246); eine
+Lieferantenrechnung nicht. **Die Sperre an einem sicherheitsrelevanten Stück** hebt eine zweite Person auf
+(`domain/piece.release_problem` ↔ `assert_release`, `services/piece_release`; Fähigkeit des Schritts oder Admin, bei einer Sperre von
+Hand jedes andere Personal; nie wer sperrte oder den Befund gab), Aufgabe `piece-release:<Stück>`; sonst allein mit Grund. Ein
+zurückgenommener Schluss lässt die Sperre stehen. Ein verlangtes Weglassen lässt sich zurückziehen (`withdraw`, Migration 243).
+Arbeit ohne gestempelte Zeit ist eine Kostenlücke. **Uneinbringlich ausbuchen** darf eine Person allein, mit Grund.
+**Eine Lieferantenrechnung für mehrere Aufträge**: gebucht und bezahlt an EINEM Auftrag, jede Position trägt auf Wunsch ihren eigenen
+(`voucher_lines.order_id`, Migration 258; dieselbe Gesellschaft, auch nachträglich: «Anderer Auftrag», `expenses.move_line`). Es wandern nur die Kosten. Kosten,
+Einstand und Inventar lesen EINE Stelle (`expenses.order_lines`); Bezugskosten ohne eigenen Auftrag folgen der Ware ihrer Rechnung nach Wert.
 Eine Rechnung stellt seit E2 der Auftrag (`services/invoices`, `PROCESS_CORE.md`), Offerte, Zusage, Anzahlungs-, Teil- und
 Schlussrechnung seit E4 (`services/offers`); Zahlungseingang steht seit E3 (`services/payments`); Gutschrift, Storno, Rückzahlung und Mahnung seit E5a (`services/credits`, `reminders`). Als Bibliothek bleiben `services/a4.py` (A4-Vorlage), `qrbill`,
 `domain/currency`, `domain/incoterms` und der Kern von `stripe_pay`.
@@ -179,7 +209,7 @@ Schlussrechnung seit E4 (`services/offers`); Zahlungseingang steht seit E3 (`ser
   `test_policy`: kein Rollenvergleich daneben). **Kundendaten ändert jedes Personal**, Rollen und
   Mitarbeitende nur der Admin (`person.edit` · `person.staff`; die Oberfläche fragt `may_edit`). **Lieferant ↔ Kunde ist eine Eigenschaft des Vorgangs**, nicht
   der Person. **Admin wird nur `initial_admin_email`** (beim Login), nie «wer zuerst
-  kommt». Personen werden nicht deaktiviert; Personal kann eine Person anlegen
+  kommt». Personen werden nicht deaktiviert; die E-Mail eines nie angemeldeten Kontakts berichtigt der Admin (`person.email`); Personal kann eine Person anlegen
   (`POST /erp/records`; die Anlegemaske hat **dieselben Abschnitte wie der Datensatz** – Person,
   Adressen, Firma mit Geschäftskonto, Rolle –, Pflicht nur Name und E-Mail, alles andere kommt mit
   «Anlegen» in einem Aufruf, die Anschriften über `address_book.add`; das Anmeldekonto
@@ -198,7 +228,7 @@ Schlussrechnung seit E4 (`services/offers`); Zahlungseingang steht seit E3 (`ser
   Person ändert sie im Konto (die Sprachwahl dort merkt sie sich), das Personal im ERP (Stammdaten,
   «Sprache»). Automatische Mails mit übersetztem Text folgen ihr (Bestätigung und Newsletter-Bitte in
   der Sprache der Seite bzw. der Person); Belege und Antworten von Hand sind noch deutsch.
-- **Es bestellt immer eine Person**; die Firma ist höchstens Rechnungsempfänger «z. H.».
+- **Es bestellt immer eine Person**; die Firma ist höchstens Rechnungsempfänger «z. H.». Personal einer eigenen Gesellschaft bestellt privat (`people.buying_firm`: nur eine fremde Firma bestellt mit).
   **Eine fremde Firma ist ihre Identität** – Name, Rechtsform, UID (`sites.EXTERNAL_FIELDS`).
   Eigene Gesellschaften (`is_own`, nur Admin) tragen Anschrift, Bank, Währung, Gebiete und
   stellen Belege; genau eine ist **Betreiber** der Website (`sites.find_operator`). Die
@@ -262,6 +292,7 @@ Schlussrechnung seit E4 (`services/offers`); Zahlungseingang steht seit E3 (`ser
   Gesellschaft**: automatische Mails (Bestätigung, Newsletter-Bitte) und was direkt
   in Gmail hinausging, haben die Gesellschaft als Absenderin, nicht den Admin des Postfachs. Ist
   das Postfach einer Mail getrennt, wählt die Antwort ihres von Hand – nie still ein anderes.
+  **Eine eigene Mail mit Anmelde-Code holt der Abgleich nie herein** (`login_link.carries_code`, Migration 242).
   **Nie verloren**: dasselbe Postfach neu verbunden macht weiter, wo es aufhörte; ist Gmails Stand zu
   alt, kommen alle Mails seit dem letzten Abgleich (seitenweise). Erledigt im ERP =
   gelesen in Gmail. **Ein Anhang** bleibt in Gmail, bis ihn jemand öffnet – dann geht er in den
@@ -352,9 +383,9 @@ Schlussrechnung seit E4 (`services/offers`); Zahlungseingang steht seit E3 (`ser
 
 Cloud Scheduler ruft alle 5 Minuten, Tag und Nacht, `POST /api/v1/internal/tick` – was nicht
 von einem offenen Browser abhängen darf. **Die Aufgaben stehen an einer Stelle**
-(`services/tick.TASKS`): Siegel des Logs · Website-Statistik aufräumen (`site`: Schlüssel des Vortags weg) · Mails holen und senden · Aufnahmen
+(`services/tick.TASKS`): Siegel des Logs · Website-Statistik aufräumen (`site`: Schlüssel des Vortags weg) · fällige Wiederholungen anlegen (`loop`, E15) · Mails holen und senden · Aufnahmen
 (`voice`) · die KI (Gespräche nachholen, auf die sie nicht antwortete, Vorschläge aus Mails,
-jede Seite gescannter PDF abschreiben (`services/pages`), Bedeutungs-Zahlen für «im Wissen suchen»; alles unter 50 s, `ai.until`). Je Aufgabe eigene Sitzung
+jede Seite gescannter PDF abschreiben (`services/pages`), Bedeutungs-Zahlen für «im Wissen suchen»; alles unter 50 s, `ai.until`) · Prüfsummen der Dateien (`files`, `services/file_check`, jede einmal im Monat; verändert oder weg → Fehlermeldung). Je Aufgabe eigene Sitzung
 (das System, `job`), Advisory-Lock (läuft sie anderswo: übersprungen), Zeitgrenze, ein
 Fehlschlag hält die übrigen nicht auf (Antwort 500 → Alarm); **ein kaputter Eintrag auch nicht**:
 jede Schleife über Einträge läuft durch `tick.each` (je Eintrag gespeichert, eine Ausnahme wird
@@ -536,7 +567,7 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   `Book.ends`), `time_entries` (Stempel, Absenz,
   Buchung, Rücknahme – eine Änderung **ersetzt** per `replaces_id`), `holidays`,
   `company_settings.time_rules`. Verträge und Einträge sind **append-only per DB-Trigger**.
-  Stundenkonto, Ferien, Hinweise und Aufgaben sind Ableitungen (`time_ledger.ledger`). **Ferien sind ein
+  Stundenkonto, Ferien, Hinweise und Aufgaben sind Ableitungen (`time_ledger.ledger`). Ein Tag ohne Vertrag behält seine Stempel, zählt aber nie aufs Konto (Hinweis «Ohne Vertrag – zählt nicht»). **Ferien sind ein
   Jahresanspruch**: am 1. Januar (bzw. Eintritt) steht der ganze Anspruch da, anteilig bei Ein- oder
   Austritt im Jahr, je Vertragsabschnitt; frei = Übertrag aus dem Vorjahr (verfällt nicht) + Anspruch ±
   Buchungen − bezogen − geplant (`time_ledger.vacation_year`), gezeigt in Tagen, die Stunden im Hover.
@@ -704,7 +735,7 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   Aufgabe `pay-late`); die Differenz rechnet das ERP noch nicht. Aufgaben am Austritt (nur Admin,
   `payroll_exit.due`): Schlussabrechnung · PK-/FAK-/Suva-Abmeldung (`staff.registration`, Teile
   `staff:pk-out` …) · **Abredeversicherung** (Papier aus fester Vorlage, `POST …/pay/uvg`, Feld `staff.uvg`, ohne
-  Betrag) · Rückgabe (ein Stück liegt bei der Person – `payroll_exit.HOLDS`, seit E1 meldet sich dort niemand an) · Zugang beenden (Rolle → `user`) · Arbeitszeugnis ·
+  Betrag) · Rückgabe (ein Stück liegt bei der Person – `payroll_exit.HOLDS`, seit E9 meldet sich `pieces` dort an) · Zugang beenden (Rolle → `user`) · Arbeitszeugnis ·
   Lohnnachgenuss beim Tod (`leaving.death_due`, an `PersonPayView.death_pay`). **Arbeitszeugnis**: verfasst wie
   der Vertrag (`compose` `reference`: Person + Sorte, Fakten `composing.reference_facts` ohne Lohn, Absenzen und
   Grund, Regeln `assets/ai/arbeitszeugnis.md`), Feld `staff.reference`, unterschrieben = der Scan löst ab.
@@ -724,7 +755,119 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   nicht im Ereignis). Aufgaben am Jahresende (Admin, ohne Beträge): Lohnausweis je Person (31.1.), AHV (30.1.),
   Suva (31.1.), ab 1.12. PK, Sätze und Tarifdatei des neuen Jahres. Der Lohnausweis wartet, solange ein
   Nachlauf offen ist (`payroll_exit.correction_open`). Invariante I16: Liste = Σ Abrechnungen.
+- **Lohn im Journal** (E7, `services/pay_journal`, Migration 232): Freigeben schreibt je Gesellschaft und Freigabe EIN
+  Geldereignis `payroll` (Zahltag, Journalnummer, Periode), die Zahlungsdatei `payment_file`, die bestätigte Quittung
+  `expenses` – **ohne Beträge** (keine Geldzeilen; die Beträge bleiben in `wage_slips` · `pay_lines`), die Abrechnung
+  zeigt auf ihr Ereignis (`wage_slips.money_event_id`). **Die zweite Person** (Tor T11, R69; Inhaber 21.12.2026: wählbar)
+  hinterlegt der Admin an der Gesellschaft (`company_settings.pay_checker_object_id`, mit E-Mail, auch von aussen,
+  `PUT /erp/pay/companies/{nr}/checker`); **hinterlegt = nie allein**: vor jeder Datei der Zahlungsauftrag (Papier mit
+  jeder Auszahlung, Feld `pay.order`, `POST …/runs/{JJJJ-MM}/order`), unterschrieben von ihr – veraltet, sobald sich die
+  Abrechnungen oder die Person ändern; wer sie ist, macht die Datei nie selbst (`domain/pay_check.second_problem`, 409
+  `gate_T11`); **niemand hinterlegt = allein** wie bisher. Oberfläche `pay/pay-second.tsx` im Lohnlauf.
 - Noch nicht gebaut: Mutterschaft, der Nachlauf als Differenz, QST anderer Kantone, ELM, Rentenbescheinigung «Besoldungsnachgenuss».
+
+## MWST-Abrechnung (Buchhaltung 1a – Plan `docs/konzept/buchhaltung-start.md` §5)
+
+- Abschnitt «MWST» an der eigenen Gesellschaft (`components/erp/company-vat`, **nur Admin**, `GET /erp/companies/{nr}/vat?quarter=`):
+  je Quartal die Ziffern des Formulars der ESTV mit den Papieren dahinter, zu bezahlen mit Frist, «Was noch fehlt». **Alles
+  abgeleitet.** Rein gerechnet in `domain/vat_return`, zusammengetragen in `services/vat_returns`; massgebend ist
+  Umsatz × Satz, der Unterschied zu den Papieren ist Runden (über CHF 1: ein Fehler). Eine Vorauszahlung zählt in ihrem Quartal,
+  die Rechnung danach nur mit dem Rest.
+- Von Hand nur 410, 415 und 420 (`vat_entries`, append-only, Grund und Beleg Pflicht, Migration 250). Die MWST einer Spesenquittung
+  steht an ihrer Lohnzeile (`pay_lines.vat`).
+- **Privatanteil Geschäftsauto**: Personalangabe `company_car` (Kaufpreis ohne MWST, nur Admin) → im Lohn 0.9 % je Monat, mindestens
+  CHF 150 (`payroll.car_benefit`): im Bruttolohn (`benefit_car`), nach dem Netto wieder ab (`benefit_back`, kein Geld); Lohnausweis
+  Ziffer 2.2 und Feld F.
+- **Freigeben** (1b, `services/vat_release`, `vat_releases` append-only, Migration 251; 409 `early` · `stale` · `released` · `halt`): unter der
+  Sperre des Journals mit der Prüfsumme der Ansicht; schliesst die Bücher bis Quartalsende (`periods.close` – Späteres steht im nächsten
+  Quartal), friert die Ziffern ein und legt die Datei der ESTV ab (`domain/vat_file`, eCH-0217 2.0.0, geprüft gegen das amtliche Schema in
+  `tests/ech0217`; Feld `vat.return`, Teil `vat:<JJJJ>-Q<n>-<k>`, eingefroren, nur Admin). Hochladen tut ein Mensch; «Eingereicht» mit Tag
+  (`vat.submitted`, nur die letzte, genau einmal). Rechnet das Quartal danach anders, gibt man neu frei; war die vorige eingereicht, ist es eine
+  **Korrekturabrechnung mit allen Zahlen** (ersetzt ganz, nie eine Differenz).
+- Aufgabe `vat-return:<Gesellschaft>:<Quartal>` (Admin, Teil `mwst`, Frist der ESTV) bis «Eingereicht»; ohne Wahl zeigt die Ansicht das älteste
+  offene Quartal. **Paket** (ZIP, `services/vat_package`): Datei, Abrechnung, Posten, Journal, Belege, Prüfsummen; Löhne ohne Betrag, Fehlendes heisst «fehlt».
+- Noch nicht gebaut: Jahresabstimmung, Zahlung an die ESTV.
+
+## Konformität (Variante B, Inhaber 22.12.2026, U49 – `docs/konzept/konformitaet.md`)
+
+- **Die Mappe am Stück** (`domain/conformity` rein, `services/conformity`, `piece/piece-conformity.tsx`, `conformity_entries` append-only, Migration 257): einordnen
+  (selbst gebaut, umgebaut mit den drei Fragen des Gesetzes, fertige Maschine eines anderen, Reparatur, Baugruppe, keine Maschine) → Angaben → je Punkt ein Dokument oder ein
+  Satz. Der Code sagt, was fehlt, und vergleicht Prüflasten, Traglast auf dem Schild und Normen (nur mit Ausgabe). «Weiss nicht» hält an.
+- **Recht ab 20.1.2027** (`LAW_FROM`; MaschV, SR 819.14, mit der Verordnung (EU) 2023/1230): es zählt der Tag der Lieferung, bis dahin fragt die Einordnung danach. Vorher geliefert, bei Anhang I und bei einer Baugruppe entsteht die Erklärung
+  ausserhalb und wird abgelegt; bei der fertigen Maschine eines anderen gehört die des Herstellers hinein.
+- **Die Erklärung schreibt nie die KI**: feste Sätze nach Anhang V Teil A, Werte nur aus der Mappe (`finish_papers.make_conformity`, am Schluss des Auftrags),
+  erst wenn nichts fehlt und die Funktion der unterschreibenden Person hinterlegt ist. Ändert sich die Mappe, ist sie «veraltet» (`Folder.stamp`) und
+  lässt sich nicht mehr unterschreiben (`documents.SPENT`); eine wartende ersetzt kein Scan. Ändern sich Last, Moment, Einbau oder Normen, sind Zeichnung, Rechnung,
+  Risikobeurteilung und Anleitung neu zu bestätigen (`conformity.basis`). Geliefert =
+  eingefroren; ein neuer Auftrag am Stück öffnet die Mappe wieder.
+- **Die KI entwirft Risikobeurteilung und Betriebsanleitung** (`compose` `machine`, direkt am Dienst, `assets/ai/risikobeurteilung.md` · `betriebsanleitung.md`), nur aus
+  der Mappe. Jede Norm, Zahl und Bezeichnung, die in keiner Quelle steht (Angaben, Dokumente, was der Mensch schreibt), wird zu «[prüfen: …]», ein fehlender Teil zu «[fehlt: …]»; so ein Papier kommt nicht in die Mappe.
+  Einordnen und Beantworten ist keine Handlung der KI. Der Entwurf liegt im Browser (`lib/machine-draft`).
+- Von einem gleichen Stück übernehmen: jede Antwort danach einzeln bestätigen. Das ERP sagt nie «in Ordnung», nur «vollständig». Ob jemand von aussen nachrechnet,
+  entscheidet der Inhaber, das ERP hält dort nicht an.
+
+## Bank (Buchhaltung 2a · 2b – Plan `docs/konzept/buchhaltung-start.md` §5)
+
+- **Ein Kontoauszug (camt.053) wird ganz übernommen**, mit derselben Handlung «Bankdatei einlesen» (`services/bank_file` → `services/bank`,
+  rein `domain/bank`, Migration 252): jede gebuchte Zeile und der Stand. Anfangsstand + Zeilen ≠ Schlussstand, ein fremdes Konto (auch bei camt.054) oder ein
+  Auszug, der nicht zu den früheren passt, wird abgewiesen; eine Lücke ist ein Satz, kein Halt. Dieselbe Buchung steht je Konto einmal (`bank_lines.entry`).
+- `bank_statements` · `bank_lines` append-only, Beträge und Namen geheim im Log; die Datei eingefroren. Ein Storno der Bank ist eine eigene Zeile und bucht nie.
+- **Konten** nur CHF und EUR: das mit der IBAN der Gesellschaft entsteht mit dem ersten Auszug, weitere fügt der Admin hinzu; entfernt = von vorn einlesen.
+- Einlesen darf, wer Zahlungen erfasst; Stand und Zeilen sieht nur der Admin (`policy` «bank», Teil «Bank» im Abschnitt «Geld», `company-bank.tsx`).
+- **Jede Zeile wird erklärt** (2b, `services/bank_explain`, rein `domain/bank_words`, `bank_explanations` append-only, Migration 253): der Mensch wählt ein
+  **Wort**, nie ein Konto. Schon Gebuchtes wird nur verknüpft (Zahlung, Lohnlauf – EINE Zeile ohne Namen), eine offene Rechnung über `payments.record`
+  bezahlt; Kartenauszahlung (die Gebühr ist der Unterschied), Übertrag und freie Buchung geben ein Geldereignis `bank` ohne Geldzeilen.
+  **Höchstens ein Vorschlag je Zeile, gebucht erst mit «Bestätigen».** Zurücknehmen mit Grund = Gegenbuchung.
+- **Eine Bankzeile bezahlt eine oder mehrere offene Rechnungen** (`Ask.pays`, `bank_words.fill`): der gewählten Reihe nach gefüllt, an der letzten bleibt
+  der Rest offen; mehr als offen nur mit Haken «bleibt als Guthaben» (`over`). Ergeben die offenen Rechnungen EINER Partei genau den Betrag, schlägt das ERP sie
+  zusammen vor. Ihre Zahlungen nimmt man nur mit der Erklärung zurück. **Die Bankdatei ordnet nie still zu, wenn mehr kommt, als an der Rechnung offen ist**
+  (`bank_file.more_than_open`; ausser es ist genau der gedruckte Betrag: dann eine Überzahlung).
+- **Neben der Bank**, abgeleitet: Kasse, Kartengeld unterwegs, Kreditkarte, privat Bezahltes (Weg `private`, nur beim Lieferanten, mit Person), Restkaufpreis.
+- **Kauf des Betriebs** (`services/takeover`): einmal, mit Vertrag, die Aufteilung ergibt genau den Preis; nur Meldeverfahren (ohne MWST).
+- **«Abschliessen» hält an**, solange ein Auszug oder eine Erklärung fehlt (`bank_explain.close_problem`); die MWST-Freigabe wartet nicht darauf, sie zeigt es
+  unter «Was noch fehlt». Aufgaben (Admin, Teil `bank`): `bank-statement:<Konto>:<Monat>` ab dem 5. Tag, `bank-lines:<Gesellschaft>`.
+- Ein Geldereignis ohne Geldzeilen entsteht nur in `journal.event`. Invarianten I39 (Stand = Summe der Zeilen), I40 (nichts doppelt erklärt).
+- Noch nicht gebaut: Lieferanten aus dem ERP bezahlen, Kreditkarten-Datei.
+
+## Bilanz und Gewinn (Buchhaltung 3a · 3b – Plan `docs/konzept/buchhaltung-start.md` §3, §5)
+
+- **Niemand bucht: das ERP übersetzt.** Konten und Tabellen stehen im Code (`domain/accounts`, Kostenart/Steuercode/Bankwort/Lohnart → Konto; was
+  keine Tabelle kennt, hält an, nie still auf «Übriges»), gerechnet rein in `domain/ledger` (Plus = Soll, Minus = Haben), zusammengetragen von
+  `services/ledger.Book` aus Journal, Bank, Lohn, Handeinträgen der MWST und Umbuchungen. Bis zum Festschreiben ist alles eine Ableitung.
+- **190 «Unterwegs zur Bank oder zu klären»**: eine erfasste Überweisung und ihre Bankzeile treffen sich dort und heben sich auf; 101/102 sind immer der Auszug.
+- **Abschnitt «Bilanz und Gewinn»** an der eigenen Gesellschaft (`company-ledger.tsx`, `services/ledger_view`, nur Admin, Routen privat): verdient, auf der
+  Bank, eigenes Geld; darunter Gruppen → Konto → Buchungen → Beleg, ohne Soll und Haben. Was fehlt (Lager, Ferien, 13., Steuern), nicht aufgeht oder nach
+  OR 725a/b warnt, steht als Satz da. Eine zweite Gewinnrechnung gibt es nicht («Stunden im Jahr» zeigt nur Stunden und Arbeitssatz).
+- **Umbuchen** (`ledger_moves`, Ereignis `rebook`, append-only): von Zeile zu Zeile mit Grund, nie an Bank, offenen Rechnungen oder MWST
+  (`accounts.hand_problem`); zurück nur mit Gegenbuchung.
+- **Festschreiben** (`services/ledger_close.post_due`, `ledger_closings` · `ledger_posts` append-only, Migration 254): mit «Abschliessen» und der MWST-Freigabe,
+  Monat für Monat ohne Lücke, je Monat eine Prüfsumme über den Monat davor. **Hält nie das Abschliessen oder die MWST auf**; was fehlt, steht als Satz. Was
+  danach kommt, steht im nächsten Monat. Halt: Bank nicht vollständig, Soll ≠ Haben, Festgeschriebenes rechnet heute anders.
+- **Der Kontenplan braucht keine Unterschrift** (Inhaber 22.12.2026). Seine Prüfsumme (`ledger_plan.checksum` über Konten, Tabellen und Beispielfirma; ein Test hält sie
+  fest; wer nur eine Regel in `domain/ledger` ändert, zählt `RULES` hoch) steht an jedem Monat, der Plan selbst im Log (`books.plan`). **Gleicher Plan, anderes Ergebnis:
+  Halt. Geänderter Plan: das ERP berichtigt den Unterschied im nächsten Monat** (`Book.corrected`, Quelle `<Quelle>:c<Monat>`) und sagt es.
+- **EUR-Konto**: am Monatsende zum Kurs des Monats, der Unterschied auf Kursdifferenzen; der Kurs eines festgeschriebenen Monats bleibt, ein fehlender ist
+  eine Aufgabe. **Anlagen**: weicht 161 von den Anlagen an den Stücken ab, steht es da; ist ein Kauf als Aufwand gebucht, hält das Festschreiben.
+- **Ein festgeschriebenes Bankkonto** wird aufgelöst statt entfernt (`bank_accounts.closed_on`, letzter Auszug mit Stand 0). **Zahlt ein Lieferant zurück**,
+  erklärt man die Bankzeile (`payments.refund` nur aus der Bank). Eine zurückgenommene Spesenquittung lässt sich neu bestätigen (`booking_no`).
+- Die MWST-Freigabe ist ein Geldereignis `vat` (222); ein Handeintrag der MWST trägt eine Kostenart. Export je Jahr als ZIP (Soll und Haben, Salden, Konten, Prüfsummen).
+- Invarianten I41 (Soll = Haben, offene Posten, Bank), I42 (Festgeschriebenes unverändert). Noch nicht gebaut: das Vorjahr neben dem Stand am Bildschirm (auf der Jahresrechnung steht es).
+
+## Jahresabschluss (Buchhaltung 4 – Bericht mit Soll `docs/history/2026-12-22-buchhaltung-4.md`)
+
+- **Eine eigene Schicht neben der Monatskette** (`year_entries` append-only, Migration 255; rein gerechnet `domain/year`, `Book.layers` · `Book.shown`):
+  festgeschriebene Monate ändern sich nie. Rechnungen über Neujahr gehen am 1. Januar zurück, Lager und Rückstellungen bleiben bis zum nächsten Abschluss.
+- **Eine Liste, ein Punkt nach dem andern** (`services/year_close`, `company-year-end.tsx`, nur Admin, Routen privat): Lager und angefangene Aufträge am
+  31.12. (`services/inventory`, abgeleitet, mit Zählliste), Rechnungen über Neujahr, Ferien und Stunden, Sozialversicherungen, Garantie, unsichere Kunden,
+  EUR-Kurs, Buchungen des Treuhänders, Steuern. «Stimmt» übernimmt den Vorschlag, «Ändern» nimmt einen Betrag mit Grund; ändern = neue Zeile mit `replaces_id`.
+  Rechnet das ERP danach anders, heisst der Punkt «Noch einmal ansehen».
+- **Jahresrechnung und Inventar** (`services/year_paper`, OR 957a bis 959c, Felder der Gesellschaft, nur Admin): erst, wenn alle Monate festgeschrieben, die vier
+  MWST-Quartale freigegeben, das Vorjahr unterschrieben und jeder Punkt samt Anhang entschieden ist. Von Hand unterschrieben (der Scan löst ab) → alles
+  gesperrt. **Unterschrieben ist ein geprüftes Ereignis** (`books.year_signed`, `documents.ON_REPLACE`), nie eine Referenz: nur für genau die Zahlen von
+  heute; Papier und Scan bleiben für immer; «Neu öffnen» mit Grund nur vor der Genehmigung und solange kein späteres Jahr unterschrieben ist. **Genehmigt** (OR 804) bucht 5 % in die
+  Reserve; bei Kapitalverlust nur mit dem Bericht des Revisors (OR 725a).
+- Das erste Geschäftsjahr darf länger sein (`company_settings.first_year_start` · `_end`). Aufgabe `books-year:<Gesellschaft>:<Jahr>` (Admin, Teil `abschluss`).
+  Der Export des Jahres trägt Jahresabschluss, offene Rechnungen, Anlagen, MWST-Abgleich und jeden Beleg. Invariante I43.
 
 ## Aufgaben – wer macht was (Projektakte `docs/konzept/aufgaben.md`, gebaut)
 
@@ -744,12 +887,16 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   verlieren** (`competences.drop_problem` ↔ `assert_drop`).
 - **Eine Liste, kein Zuteilen** (Inhaber 06.12.2026, `tasks.view`): jedes Personal sieht **jede
   Aufgabe, die es darf und kann** (Recht und Kompetenz, `tasks.may`; Eigenes nur die Person, Admin-
-  Rechtliches nur der Admin), **das früheste Datum zuerst** (Arztpraxis-Modell). **Wer eine nimmt,
-  hat sie** («Nehmen», `POST /erp/tasks/{key}/take`, `tasks.take`): **eine Person, eine Aufgabe;
-  eine Aufgabe, eine Person** (`task_focus`: eine Zeile je Person, `task_key` eindeutig) – eine
-  neue ersetzt die bisherige, eine genommene wird anderen nicht mehr angeboten (409, wer zu spät
+  Rechtliches nur der Admin), **was heute nötig ist, zuerst** (EINE Reihenfolge `domain/task_order` für
+  Feed und «Jetzt», mit Grund im Hover; fehlt die Dauer, zählt das Datum). **Wer eine nimmt,
+  hat sie** («Nehmen», `POST /erp/tasks/{key}/take`, `tasks.take`): **eine Person, eine Aufgabe**
+  (`task_focus`). An einem Schritt (`step:…`) dürfen mehrere sein («Mitmachen», auch ohne die Fähigkeit; allein nehmen nicht),
+  an jeder anderen Aufgabe eine Person (Teilindex, Migration 249). Wer mitmachte, prüft den Schritt nicht. «Erledigt» ohne
+  Aufgabe nimmt den Schritt mit (`tasks.along`, nur eingestempelt). **Zuordnen** (`POST /erp/time/{nr}/work`): nur die Person
+  selbst, 7 Tage, nur gestempelte Zeit, `task_takes.until` append-only; der Lohn bleibt unberührt, die Kosten folgen. Eine
+  neue Aufgabe ersetzt die bisherige, eine genommene wird anderen nicht mehr angeboten (409, wer zu spät
   kommt), eine erledigte zählt nicht mehr (`tasks._holders`: beim Lesen nur ausgeblendet,
-  freigegeben beim nächsten «Nehmen»). **Lesen schreibt nichts** (`tasks.view`: keine Sperre).
+  aufgeräumt an EINER Stelle beim Speichern, `tasks.settle`). **Lesen schreibt nichts** (`tasks.view`: keine Sperre).
   Sicher bei Gleichzeitigkeit: «Nehmen» unter `locks.TASKS`, dazu der eindeutige Schlüssel (ein Savepoint macht aus
   ihm 409). Keine Anwesenheit, kein Abgeben, nichts im Takt.
 - **Was man sieht** (`GET /erp/tasks`): zuoberst im Feed (ohne Filter und Suche) **EINE
@@ -759,8 +906,10 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   **rote Zeichen** am Symbol und an der Stelle (`TodoChip`, `TodoAt`) –
   Hover «Zu tun». Der Admin sieht jede Aufgabe, dazu wer sie genommen hat (im Hover); alle sehen
   «!», wo **niemand im Personal** sie kann (keine Kompetenz).
-- Aufgaben am Kern (Schritt, Zahlung, Wiederholung, das Datum am Auftrag) sind mit E1 entfernt; sie
-  kommen mit dem Neubau zurück (Aufgaben am Datensatz nehmen, Zielbild R49; E10).
+- **Kein Auftrag verstummt** (`services/order_next`, `unsent`): EINE Aufgabe am Geld aus der Stufe der Verrechnung (`money-next`), «gestellt, aber
+  nicht gesendet» am Papier, «Konformitätserklärung unterschreiben» für die Person des Blocks.
+- **Aufgaben am Kern** (E10a): je Auftrag und Schritt eine (`step:<Auftrag>:<n>`, Fähigkeit aus «Wer», Teil `step:<n>`); E11 dazu «Prüfen» (`check:<Auftrag>:<n>`), eine Abweichung bestätigen (`deviation:<Id>`), «Verrechnen?» (`deviation-bill:<Id>`, Büro), eine neuere Fassung (`order-version:…`, Büro) und eine Fassung der Vorlage bestätigen (`template-confirm:…`, Konstruieren); E12 Material des Kunden anrechnen oder beigestellt (`material:<Auftrag>`, Büro, Teil `material`); E13 «Abschliessen» (`finish:<Auftrag>`, Lager, Teil `schluss`) und ein Befund ohne Nachweis (`proof:<Auftrag>:<Tatsache>`); E14 «Fertig bis» vorbei (`order-due:<Auftrag>`, Büro) und eine Frist (`deadline:<Dokument>:<Ding>`, Büro); E15 «Ware fehlt» (`article-supply:<Artikel>`) und an der Wurzel `loop-missed` · `loop-stop` · `loop-return` (alle Büro); endet eine genommene Aufgabe, endet ihre Zeit (`tasks.settle`) – eine Aufgabe kann Personen ausnehmen (`tasks.Task.not_for`: nie, wer es machte oder verlangte); «Nehmen» steht nur am Datensatz, am roten Zeichen der Stelle (R78) – der Feed und «Jetzt» öffnen nur. Die alten Aufgaben am Kern (Zahlung, Wiederholung, das Datum am Auftrag) sind mit E1 entfernt; sie
+  kommen, wo der Neubau sie braucht.
 
 ## Website-Statistik (`services/site_stats` · `site_stats_view`, `domain/site_sources`)
 
@@ -899,8 +1048,9 @@ Oberfläche und Dienst garantiert dasselbe.
   ohne MWST und ohne Vermerk (nur die Annullierungsentschädigung) – je mit Pflichtsatz auf dem Papier; in EUR dazu die Steuer in CHF (E5b-1). **Der
   Code folgt dem Ort der Leistung** (E5 Runde 2 G): EINE reine Funktion `domain/vat_place.decide` aus der Art
   der Position (Ware · Arbeit an einem Gegenstand mit Ort «bei INEXXIO» · «beim Kunden» – gefragt nur mit Auslandsbezug; Dienstleistung nur noch in alten Positionen),
-  Lieferadresse, Sitz, Firma/privat, UID, Lieferbedingung (Incoterm) und Montage (Pflichtwahl ohne Vorgabe,
-  nur bei Ware mit Arbeit beim Kunden im Ausland); Inland = CH, LI, Büsingen 78266; gewählt wird nur bei mehr
+  Lieferadresse, Sitz, Firma/privat, UID, Lieferbedingung (Incoterm) und «Montieren wir dort?» (`vouchers.assembly`, ohne
+  Vorgabe, bei Ware ins Ausland): nur geliefert | dort nur aufgestellt → `export`; erst beim Kunden zusammengebaut → in DE/AT ein
+  Halt; fest verbunden → `abroad` – Pflicht nur mit Arbeit beim Kunden (Migration 248); Inland = CH, LI, Büsingen 78266; gewählt wird nur bei mehr
   als einem Code. Was in DE/AT eine Registrierung verlangte (privat mit Lieferung im Ausland, DDP), hält an
   (Satz am Feld, Aufgabe `money-register`, Admin); Unternehmer in AT ohne UID ebenso. Die Entscheidungstabelle
   steht als Fälle im MWST-Soll; dazu «Ohne MWST», «Bezugsteuer» (`acquisition`, Steuer 0, abgeleitet) und «Einfuhrsteuer» (`import`, nur mit der Veranlagungsverfügung) nur im Einkauf.
@@ -1186,12 +1336,16 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
 - **Verlauf** an jedem Datensatz (Nachrichten, Notizen, Dokumente, Änderungen aus dem Log – in
   Seiten); Notiz an jedem Datensatz (ohne eigene Eingabe ausser an der Person).
 - **ERP-Feed** (Master-Detail, eine Route `/erp`): Benutzer · Unternehmen · Dokumente; Objektnummer und Kamera-Scan an jedem Datensatz. **Jeder
-  Datensatz ist EINE Seite** (keine Reiter, mittig die Sprungleiste, `detail-frame.RecordPane`; ein Sprung
-  bewegt nur die Fläche, die Überschrift landet 56 px unter der Leiste wie die erste in Ruhe). Ist
-  nichts geöffnet, steht dort **unsere Haltung** («Qualität in allem, was wir tun.» als Bühne mit
-  Funktioniert · Einfach · Günstig – `components/erp/haltung.tsx`; am Handy oben in der Liste, alle drei auf einmal).
+  Datensatz ist EINE Seite** (keine Reiter, mittig die Sprungleiste, `detail-frame.RecordPane`; ein zweiter Klick auf die gewählte Zeile schliesst ihn wieder – `feed.rowClick`; findet die Suche nichts und ist sie eine Objektnummer, bietet der Feed «<Nr> öffnen» an, solange sie läuft, steht die graue Form; ein Sprung
+  bewegt nur die Fläche, die Überschrift landet 56 px unter der Leiste wie die erste in Ruhe). **Der Auftrag beginnt mit der
+  Arbeit** (`lib/order-sections`: Schritte, Stücke, Schluss, Geld, Ausgaben, Kosten, dann Nachschlagen; ist jeder Schritt
+  fertig, rücken Schluss bzw. Geld nach oben; einmal beim Öffnen bestimmt); am Handy steht nur dieser Abschnitt offen, die
+  übrigen sind eine Zeile mit Stand. Eine Seite für alle, keine eigene Oberfläche für die Halle. Ist
+  nichts geöffnet, steht dort **«Jetzt»** (meine Aufgabe, die nächsten – je Stelle EINE Zeile mit der Zahl ihrer Aufgaben –, meine Aufträge, die Woche – `components/erp/now.tsx`, E10a;
+  am Handy oben in der Liste); ohne Aufgabe **unsere Haltung** («Qualität in allem, was wir tun.» als Bühne mit
+  Funktioniert · Einfach · Günstig – `components/erp/haltung.tsx`).
 - **Der Kern im Neubau** (Zielbild Fassung 9, `docs/konzept/neubau/`): E0 Vorarbeiten, E1 «Alter
-  Kern weg», E2 «Rechnung stellen», E3 «Geld kommt herein», E4 «Offerte bis Schlussrechnung», E5a «Korrigieren und mahnen», E5b-1 «Währung und Kurs» (CHF · EUR), E5b-2 «Zoll, Proforma, Ausfuhrnachweis», E6-1 «Lieferantenrechnung», E6-2 «Einfuhr, Bezugsteuer, Einstand» und E6-3 «Belastungen aus der Bankdatei» sind gebaut – Vorlagen und Aufträge im Feed, Offerte mit Zusage per Link, Anzahlung, Teil- und Schlussrechnung, eine Rechnung aus dem
+  Kern weg», E2 «Rechnung stellen», E3 «Geld kommt herein», E4 «Offerte bis Schlussrechnung», E5a «Korrigieren und mahnen», E5b-1 «Währung und Kurs» (CHF · EUR), E5b-2 «Zoll, Proforma, Ausfuhrnachweis», E6-1 «Lieferantenrechnung», E6-2 «Einfuhr, Bezugsteuer, Einstand», E6-3 «Belastungen aus der Bankdatei», E7 «Lohn als Geldereignis», E8 «Artikel mit Fassung», E9 «Stück, Ort, Lager», E10a «Schritte, Aufgaben, Zeit, Jetzt», E10b «aufbrauchen bis Auftrag, Jahresstunden, Garantieverlängerung», E11 «Prüfen», E12 «Womit», E13 «Schluss als Tor», E14 «Termine, Fristen, Kosten» und E15 «Wiederholung: Lieferabo und Miete» sind gebaut – Artikel, Vorlagen und Aufträge im Feed, Offerte mit Zusage per Link, Anzahlung, Teil- und Schlussrechnung, eine Rechnung aus dem
   Auftrag per Mail mit QR, Journalnummer lückenlos, Perioden; Zahlungen von Hand, aus der Bankdatei und mit
   Karte, Saldo je Auftrag, offene Posten je Gesellschaft; Lieferantenrechnungen aus dem abgelegten Papier am Auftrag oder an der Gesellschaft mit Kostenart, bezahlt von Hand oder aus der Bankdatei über ihre Zahlungsreferenz; Einfuhr aus der Veranlagungsverfügung, Bezugsteuer abgeleitet, Einstand je Ware (siehe `PROCESS_CORE.md`); der alte Kern ist
   ganz weg (alter Stand `docs/history/2026-12-neubau-e1-*.md`, Entscheide `docs/attic.md`).
@@ -1219,8 +1373,8 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   feste Kennung aus dem CAD, Art, Wert, Toleranz, Grafik – Einheit am Wert gelesen, alles mm;
   `GET …/documents/{nr}/model`, im Entwurf `POST …/documents/model`); ein Mass ist im Modell und
   in der Liste anklickbar. **Die KI liest nie die rohe Datei**, nur die Zusammenfassung
-  (`step.summary`: Teil, Teile, Masse, weitere Angaben). Das Feld **Onshape** im Artikel-Entwurf ist mit
-  dem Artikel entfernt und kommt mit E8 wieder.
+  (`step.summary`: Teil, Teile, Masse, weitere Angaben). Am Artikel holt «STEP holen» das Teil aus
+  **Onshape** als solches Dokument (E8).
 - **Der Assistent** (Bauplan-Phasen 3–5): das «+» als Gespräch wie bei Claude (Schreiben, Aufnehmen im
   Feld, Foto, Datei, Stecknadel; auch auf der Website für Personal); die Antwort live, Wort für
   Wort, als Markdown; Diktieren ins Feld mit Auto-Stopp nach 30 s Stille; die KI bereitet Vorschläge vor – alles, was das ERP kann, mit Probelauf; im Gespräch nur
@@ -1239,10 +1393,10 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
 Beschaffen/Verkauf/Ausliefern, «Zahlung (alt)», der alte Kern (Artikel, Auftrag, Instanz, fünf Module,
 Beleg; E1), das alte Dokumentmodul (neu gebaut, siehe
 oben), der alte KI-Assistent (neu gebaut als «Der Assistent»), Versand-Anbindung, Ereignis-Strom, Feature-Schalter, Kontotyp,
-Plausible (ersetzt durch die eigene Statistik). Nie gebaut: Typesense-Suche, Buchhaltung, HR.
+Plausible (ersetzt durch die eigene Statistik). Nie gebaut: Typesense-Suche, HR.
 
 **Offen**
-- Der Kern: Etappen E7–E15 nach `docs/konzept/neubau/bauplan.md` (Stand je Regel in `SYSTEM_LOGIC.md`).
+- Der Kern: die Buchhaltung nach `docs/konzept/buchhaltung-plan.md` und `buchhaltung-start.md` (Weg entschieden: das ERP führt, ein Treuhänder prüft; MWST vierteljährlich) (Stand je Regel in `SYSTEM_LOGIC.md`); die Einbauerklärung für eine Baugruppe zum Einbau entsteht noch ausserhalb des ERP.
 - Newsletter-Versand über einen Dienst (heute Gmail, 20 je Abgleich), Rückläufer;
   Google Workspace, zentrale Gmail-Signatur, persönliche Postfächer – verschoben.
 - Zeiterfassung: Export für die Lohnbuchhaltung, Schichtpläne (`docs/zeiterfassung-spezifikation.md` §12).

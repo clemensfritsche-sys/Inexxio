@@ -15,7 +15,7 @@ from sqlalchemy.exc import IntegrityError
 from app.core import clock
 from app.domain import money
 from app.domain.errors import Conflict, Forbidden, Invalid
-from app.models import FxRate, MoneyEvent, MoneyLine
+from app.models import FxRate, MoneyEvent, MoneyLine, Order
 from app.schemas.money import CreditIn, ServiceIn
 from app.services import bank_file, credits, documents, fx, invoices, offers, payments, sites, tasks
 from app.services import money as beleg
@@ -335,6 +335,62 @@ def test_bank_payment_takes_the_bank_francs(db, staff, monkeypatch):
         payments.record(db, staff, beleg.voucher_of(db, chf_order), day=MARCH, amount=D("10.00"),
                         method="bank", chf=D("10.00"))
     assert e.value.field == "chf"
+
+
+def test_a_prepayment_with_tax_takes_the_official_rate(db, staff, monkeypatch):
+    """►► ``kurs_vorauszahlung_steuer`` (MWSTV 45): 1'081.00 EUR vor der Rechnung, Bank CHF 1'006.41 (0.931) – die Steuer
+    entsteht mit dem Geld, also zum Kurs der ESTV: CHF 940.00 / 76.14, auch auf der Quittung; der Betrag der Bank steht
+    im Ereignis. Die Rückzahlungen im April (0.93) nehmen den Kurs der Quittung, die letzte den Rest in Franken. Ohne den
+    Betrag der Bank weiter abgewiesen am Feld ``chf``. Gegenprobe: die Bug-Form (Kurs der Bank) → I29 rot. ◄◄"""
+    from sqlalchemy import text
+
+    from app.models import Document
+    _today(monkeypatch, MARCH)
+    _rate(db, staff, "EUR", date(2027, 3, 1), "0.94")
+    voucher = beleg.voucher_of(db, _eur_order(db, staff))
+    with pytest.raises(Invalid) as e:
+        payments.record(db, staff, voucher, day=MARCH, amount=D("1081.00"), method="bank")
+    assert e.value.field == "chf"
+    pay = payments.record(db, staff, voucher, day=MARCH, amount=D("1081.00"), method="bank", chf=D("1006.41"))
+    assert (pay.rate, pay.rate_source, pay.rate_date) == (D("0.940000"), "ESTV-Monatsmittel", date(2027, 3, 1))
+    assert [(ln.net_chf, ln.tax_chf) for ln in _lines(db, pay)] == [(D("940.00"), D("76.14"))]
+    paper = documents.raw_of(db, db.get(Document, pay.document_id)).decode()
+    assert "MWST 8.1 % in CHF 76.14" in paper and "ESTV-Monatsmittel 03.2027" in paper
+    said = "SELECT payload->>'chf' FROM log WHERE event = :e AND payload->>'journal_no' = :n ORDER BY id DESC LIMIT 1"
+    assert db.execute(text(said), {"e": "money.payment", "n": str(pay.journal_no)}).scalar() == "1006.41"
+    _today(monkeypatch, APRIL)
+    _rate(db, staff, "EUR", date(2027, 4, 1), "0.93")
+    from app.schemas.money import CancelIn
+    credits.cancel(db, staff, db.get(Order, voucher.order_id).object_id, CancelIn(reason="Kunde zieht zurück"))
+    a = payments.refund(db, staff, voucher, day=APRIL, amount=D("317.00"), method="bank", chf=D("295.00"))
+    b = payments.refund(db, staff, voucher, day=APRIL, amount=D("764.00"), method="bank", chf=D("710.00"))
+    assert {r.rate for r in (a, b)} == {D("0.940000")} and {r.rate_date for r in (a, b)} == {date(2027, 3, 1)}
+    assert [(ln.net_chf, ln.tax_chf) for r in (a, b) for ln in _lines(db, r)] == [
+        (D("275.66"), D("22.33")), (D("664.34"), D("53.81"))]
+    assert db.execute(text(said), {"e": "money.refund", "n": str(b.journal_no)}).scalar() == "710.00"
+    assert payments.balance_of(db, voucher).state == "settled"
+    _ok(db, "I24", "I29", "I31", "I32", "I33")
+    monkeypatch.setattr(money, "official_rate", lambda rows, prepaid: False)                      # Bug-Form
+    other = beleg.voucher_of(db, _eur_order(db, staff))
+    payments.record(db, staff, other, day=APRIL, amount=D("1081.00"), method="bank", chf=D("1006.41"))
+    [i29] = invariants.run(db, only={"I29"})
+    assert not i29.ok and "statt ESTV" in " ".join(i29.violations)
+
+
+def test_an_old_receipt_at_the_bank_rate_keeps_it(db, staff, monkeypatch):
+    """Eine Quittung von vorher trägt den Kurs der Bank – sie bleibt, und ihre Gutschrift nimmt genau ihn."""
+    _today(monkeypatch, MARCH)
+    _rate(db, staff, "EUR", date(2027, 3, 1), "0.94")
+    voucher = beleg.voucher_of(db, _eur_order(db, staff))
+    real = money.official_rate
+    monkeypatch.setattr(money, "official_rate", lambda rows, prepaid: False)
+    pay = payments.record(db, staff, voucher, day=MARCH, amount=D("1181.00"), method="bank", chf=D("1100.00"))
+    monkeypatch.setattr(money, "official_rate", real)
+    back = payments.refund(db, staff, voucher, day=MARCH, amount=D("100.00"), method="bank", chf=D("94.50"))
+    assert (back.rate, back.rate_source) == (pay.rate, "Bank")
+    assert [(ln.net_chf, ln.tax_chf) for ln in _lines(db, back)] == [
+        (money.to_chf(ln.net, pay.rate), money.to_chf(ln.tax, pay.rate)) for ln in _lines(db, back)]
+    _ok(db, "I33")
 
 
 def test_the_bank_francs_must_fit_the_month_rate(db, staff, monkeypatch):

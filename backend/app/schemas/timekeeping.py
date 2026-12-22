@@ -141,6 +141,26 @@ class AbsenceOut(BaseModel):
     end_note: Optional[str] = None
 
 
+class WorkIn(BaseModel):
+    """►► **Zeit zuordnen** – eine Spanne der eigenen, gestempelten Zeit zu einem Auftrag (``task_time.assign``). ◄◄"""
+    day: date = Field(description="Der Tag, JJJJ-MM-TT – der Tag des «Kommens», höchstens 7 Tage zurück.")
+    start: str = Field(max_length=5, description="Von, eine Uhrzeit wie «09:10» – in der gestempelten Zeit des Tages.")
+    end: str = Field(max_length=5, description="Bis, eine Uhrzeit wie «11:00» – in der gestempelten Zeit des Tages.")
+    order: Optional[int] = Field(None, ge=100_000_001, le=999_999_999, description=(
+        "Objektnummer des Auftrags, an dem die Person war; leer = ohne Auftrag."))
+
+
+class WorkOut(BaseModel):
+    """Ein Stück der gestempelten Zeit und woran die Person war – ``object_id`` leer: ohne Auftrag."""
+    start: str
+    end: str
+    object_id: Optional[int] = None
+    name: Optional[str] = None
+    minutes: int
+    #: Ohne Auftrag: der Auftrag, an dem die Person in dieser Zeit etwas erledigte – vorbelegt, nie von selbst zugeordnet.
+    guess: Optional[int] = None
+
+
 class DayOut(BaseModel):
     day: date
     workday: bool
@@ -166,6 +186,10 @@ class DayOut(BaseModel):
     hints: list[str] = []
     stamps: list[StampOut] = []
     absence: Optional[AbsenceOut] = None
+    #: Woran die Person war – die gestempelte Zeit je Auftrag, der Reihe nach; Lücken sind «ohne Auftrag».
+    work: list[WorkOut] = []
+    #: Die Person selbst darf diesen Tag noch zuordnen (``task_time.assign``).
+    may_assign: bool = False
 
 
 class ContractOut(BaseModel):

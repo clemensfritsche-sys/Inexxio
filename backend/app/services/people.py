@@ -14,8 +14,8 @@ den Schlüssel **im Namen**.
 import re
 from typing import Any, Optional
 
-from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy import func, or_, select
+from sqlalchemy.orm import Session, selectinload
 
 from ..models import CompanySettings, UserProfile
 from . import lookup, sites
@@ -80,6 +80,13 @@ def is_business(u: Optional[UserProfile]) -> bool:
     ist. Die Firma ist ein eigener Datensatz (CRM Schritt 1); ohne sie ist die Person
     privat."""
     return u is not None and u.company is not None
+
+
+def buying_firm(u: Optional[UserProfile]) -> Optional[Any]:
+    """►► **Für welche Firma bestellt diese Person?** – ihre Firma, aber nie eine unserer eigenen
+    Gesellschaften: wer bei uns angestellt ist und einen Auftrag hat, bestellt privat (eine
+    Gesellschaft stellt sich keine Rechnung). ``None`` = privat. ◄◄"""
+    return u.company if is_business(u) and not u.company.is_own else None
 
 
 def billing_name(u: Optional[UserProfile], *, firm: bool = True) -> list[str]:
@@ -263,8 +270,16 @@ def by_object_id(db: Session, object_id: Optional[int]) -> Optional[UserProfile]
     if object_id is None:
         return None
     from ..core import reading
-    return reading.cached(("person", object_id), lambda: db.query(UserProfile).filter(
-        UserProfile.object_id == object_id).first())
+
+    def many(ids: list[int]) -> dict[int, UserProfile]:
+        q = db.query(UserProfile).filter(UserProfile.object_id.in_(ids))
+        if len(ids) > 1:
+            q = q.options(selectinload(UserProfile.company))
+        rows = {u.object_id: u for u in q}
+        reading.expect("user", (u.id for u in rows.values()))
+        return rows
+
+    return reading.one("person", "row", object_id, many)
 
 
 def get(db: Session, object_id: int) -> UserProfile:
@@ -287,8 +302,8 @@ def search(db: Session, q: str = "", *, staff: bool = False,
            limit: int = 20) -> list[UserProfile]:
     """►►► **Welche Person ist gemeint?** – die EINE Personensuche. ◄◄◄
 
-    Nummer, Firma, Vorname, Nachname oder E-Mail (``services/lookup``): wer «Muster»
-    tippt, findet die Personen der Muster AG – in jedem Feld, das nach Personen fragt
+    Nummer, Firma (Name oder Nummer), Vorname, Nachname oder E-Mail (``services/lookup``): wer «Muster»
+    oder die Nummer der Muster AG tippt, findet ihre Personen – in jedem Feld, das nach Personen fragt
     (Gegenpartei, Halter, Empfänger). **Ohne Rollenfilter**; ``staff`` engt auf das
     Personal ein (die Empfänger einer internen Nachricht).
     """
@@ -301,8 +316,9 @@ def search(db: Session, q: str = "", *, staff: bool = False,
     return (
         query
         .filter(UserProfile.object_id.isnot(None),
-                lookup.matches(q, UserProfile.object_id, firm, UserProfile.first_name,
-                               UserProfile.last_name, UserProfile.email))
+                or_(lookup.matches(q, UserProfile.object_id, firm, UserProfile.first_name,
+                                   UserProfile.last_name, UserProfile.email),
+                    lookup.matches(q, UserProfile.company_object_id)))   # die Nummer der Firma (B26)
         .order_by(UserProfile.object_id.desc())
         .limit(limit)
         .all()
@@ -359,6 +375,46 @@ def create_person(db: Session, data, actor: UserProfile) -> UserProfile:
 #: Datensatz (``core/auth._resolve_user``).
 def contact_uid(email: str) -> str:
     return f"mail:{normalize_email(email)}"[:128]
+
+
+def has_login(user: UserProfile) -> bool:
+    """Hat sich diese Person schon einmal angemeldet? Sonst trägt sie nur ``mail:<adresse>``."""
+    return not user.firebase_uid.startswith("mail:")
+
+
+def contact_email_problem(db: Session, user: UserProfile, email: Optional[str]) -> Optional[str]:
+    """►► **Darf das ERP die E-Mail dieser Person ändern?** ``None`` = ja. ◄◄ Nur ohne Anmeldekonto: wer sich schon
+    angemeldet hat, ändert sie selbst im Konto (bestätigt über einen Link an die neue Adresse) – sonst öffnete eine
+    vertippte oder fremde Adresse jemandem sein Konto. Die Adresse muss frei sein."""
+    if has_login(user):
+        return ("Diese Person hat sich schon angemeldet – ihre E-Mail ändert sie selbst im Konto, unter «Sicherheit».")
+    key = normalize_email(email)
+    if not is_email(key):
+        return f"«{email}» ist keine E-Mail-Adresse."
+    if key == normalize_email(user.email):
+        return "Das ist bereits die E-Mail dieser Person."
+    other = by_email(db, key) or db.query(UserProfile).filter(UserProfile.firebase_uid == contact_uid(key)).first()
+    if other is not None:
+        return f"«{key}» gehört bereits zu {other.object_id:09d} {other.display_name}."
+    return None
+
+
+def assert_contact_email(db: Session, user: UserProfile, email: Optional[str]) -> str:
+    problem = contact_email_problem(db, user, email)
+    if problem:
+        raise Conflict(problem, code="login", field="email") if has_login(user) else Invalid(problem, field="email")
+    return normalize_email(email)
+
+
+def change_contact_email(db: Session, user: UserProfile, email: Optional[str]) -> None:
+    """►►► **Die E-Mail eines Kontakts berichtigen** (vertippt, gewechselt) – Adresse und Kennung ``mail:<adresse>``
+    zusammen, sonst fände die erste Anmeldung ihren Datensatz nicht. ◄◄◄ Eine Newsletter-Anmeldung galt der alten
+    Adresse: sie endet, die neue hat niemand bestätigt."""
+    from . import newsletter
+    key = assert_contact_email(db, user, email)
+    user.email, user.firebase_uid = key, contact_uid(key)
+    db.flush()
+    newsletter.set_state(db, user.object_id, False, "erp")
 
 
 def split_name(name: str) -> Optional[tuple[str, str]]:

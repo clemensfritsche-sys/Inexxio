@@ -95,7 +95,7 @@ buchbar – und dabei so einfach, dass der Inhaber eine Vorlage ohne Schulung ba
 | Ding | Nummer | Gespeichert (neu gebaut) | Abgeleitet |
 |---|---|---|---|
 | Person, Firma, Gesellschaft, Dokument | 9-stellig (bleibt) | bleibt wie heute; Dokument dazu «gültig bis» | Fähigkeit am Tag, fällige Fristen |
-| **Artikel** | 9-stellig | Name, Einheit, Rückverfolgung, sicherheitsrelevant, Betriebsmittel (dazu «aktiviert» der Buchhaltung mit Anschaffungswert, -datum, Beleg), Prüfintervall (Monate, optional «oder x h/km»), Garantiedauer, Mindestbestand | aktuelle Fassung, Bestand je Fassung, Garantie bis |
+| **Artikel** | 9-stellig | Name, Einheit, Rückverfolgung, sicherheitsrelevant, Betriebsmittel (dazu «aktiviert» der Buchhaltung mit Anschaffungswert, -datum, Beleg), Prüfintervall (Monate, optional «oder x h/km»), Garantiedauer, Mindestbestand | aktuelle Fassung, Bestand je Fassung (Garantie bis und Gewährleistung bis stehen am Stück, ab Lieferung bzw. Abnahme – korrigiert 21.12.2026) |
 | **Artikel-Fassung** | `<Nummer>-<n>` | Spezifikation, Reifegrad (Muster · Serie), austauschbar (Ja/Nein), Grund, wer, zweite Person, gilt ab, Vorfassung «aufbrauchen bis \| gesperrt», Onshape-Abzug als Dokument | Etikett des Fachs |
 | **Vorlage** | 9-stellig | Name (Sparte: weggelassen, Inhaber 19.12.2026 – später prüfen, ob es sie braucht (Auswertung evtl. per KI)) | aktuelle Fassung |
 | **Vorlage-Fassung** | `<Nummer>-<n>` | Start, Schritte, Schluss (eine Datenform mit JSON-Schema), Grund, wer, zweite Person | Vergleich zur Vorfassung |
@@ -246,7 +246,7 @@ Vorschläge für den Neubau.
 | R66 | In einer gesperrten Periode entsteht kein Geldereignis; ein verspätetes behält sein Belegdatum und bekommt die nächste offene Buchungsperiode. | Tor T13 |
 | R67 | Der Zahler darf eine andere Partei sein als der Rechnungsempfänger (Versicherung); Empfänger bleibt der Leistungsempfänger. | Datenform |
 | R68 | Preis 0 verlangt einen Grund: Garantie · Kulanz · Muster · Geschenk. | Tor T7 |
-| R69 | Zu zweit, wenn Geld hinausgeht (Zahlungsdatei), wenn eine Prüfung wegfällt oder sich ändert, oder wenn ein Wert ab CHF 500 verloren geht. | Tore T9, T11, T12 |
+| R69 | Zu zweit, wenn Geld hinausgeht (Zahlungsdatei), wenn eine Prüfung wegfällt oder sich ändert, oder wenn Ware ab CHF 500 verschrottet wird. Eine verlorene Forderung bucht eine Person allein aus, mit Grund (Inhaber 22.12.2026). | Tore T9, T11, T12 |
 | R70 | Ein Papier geht nur durch einen Menschen hinaus (Vorschau → Freigeben); die KI bereitet vor und zählt nie als Person. | Dienst; `handgriff` |
 | R71 | Ein Buchungsbeleg ist nie löschbar; der Datei-Bucket hält ≥ 11 Jahre. | Dienst `documents`; Infra |
 | R72 | Der Einstand in CHF hängt am Stück aus der Belegzeile (inkl. Bezugskosten); fehlt er, heisst es «ohne Preis», nie 0. | Ableitung |
@@ -340,7 +340,7 @@ bleiben Lücken). Alle drei Wege schreiben **eine** Form.
 | T9 | `fassung2` | Wer eine Prüfung ändert, braucht eine zweite Person – bis dahin gilt die alte Fassung. | zweite Person bestätigt |
 | T10 | `fassung_scan` | Dieses Stück ist Fassung -2 und gesperrt (bzw. noch nicht gültig) – nimm -3 aus Fach A4. | anderes Stück scannen |
 | T11 | `zahlungsdatei` | Eine Zahlungsdatei geht erst hinaus, wenn eine zweite Person sie freigibt. | zweite Person |
-| T12 | `verlust` | Ein Verlust ab CHF 500 (verschrotten, Inventurdifferenz, Ausbuchung) bestätigt eine zweite Person. | zweite Person |
+| T12 | `verlust` | Ein Verlust von Ware ab CHF 500 (verschrotten, Inventurdifferenz) bestätigt eine zweite Person. | zweite Person |
 | T13 | `periode` | In einer abgeschlossenen Periode entsteht nichts mehr. | nächste offene Periode |
 
 Jedes Tor ist in einer Konstante abschaltbar, damit der Wächter die **Gegenprobe** fährt (Tor aus → Test rot).
@@ -417,14 +417,20 @@ Zusage. Am Schluss liest das System sie (verkauft ↔ frei bei uns). Verbautes f
 Vorlage z. B. «Lieferung ab Lager» (Rüsten · Liefern mit Unterschrift · Schluss zum Kunden, Rechnung am Schluss), am
 Auftrag Zeilen «aus dem Lager / FIFO» oder «gleiche Stücke», Karte «Wiederholen» (Takt, ab, bis auf Widerruf).
 - Die Zusage des **ersten** Auftrags trägt die Kette; je Periode nur die Rechnung (keine Offerte, keine AB).
-- Fehlt Ware: der Nachfolger wartet; **Vorwarnung** 14 Tage vorher als Aufgabe.
+- Fehlt Ware: der Nachfolger wartet; **Vorwarnung** als Aufgabe am Artikel, so früh wie die gelernte Liefer- oder
+  Bauzeit es verlangt (Inhaber 22.12.2026, statt fest 14 Tage; `e15-wiederholung-miete.md`).
 - Nach einem Halt nur die **älteste** verpasste Lieferung + Aufgabe (R74).
 - **Lieferstopp** nur als Aufgabe ab 2. Mahnung (R75); Vorauszahlung (Frist 0) hält von selbst.
 - Menge einmal weniger: Zeile «nicht nötig»; dauernd anders oder neuer Preis: «Kündigen zum» + neue Kette.
 - Zahlen: Normalfall Rechnung je Lieferung; Vorauszahlung je Lieferung für unsichere Kunden; jährlich im Voraus nur
   ohne neuen Code; Anzahlung über eine Kette wird nicht gebaut.
 
-### 6.6 Miete = Mietvertrag als Halter
+### 6.6 Miete = der Auftrag ist der Mietvertrag
+
+> **Geändert (Inhaber 22.12.2026, E15):** der Auftrag mit seiner Wiederholung **ist** der Mietvertrag. Es gibt keinen Artikel
+> «Miete», kein Stück «Mietvertrag» und keine Vorlage «Mietperiode». Das Gerät geht zum Kunden und heisst «vermietet»,
+> ein Tausch ist ein Auftrag mit «Gehört zu». Wo unten vom Mietvertrag als Stück oder Halter die Rede ist, gilt das;
+> das Übrige (Mietkauf, Mahnung, Kündigung, nicht Gebautes) bleibt. Soll: `e15-wiederholung-miete.md`.
 
 - Artikel «Miete <Gerät> (Monat)»; **je Vertrag ein Stück** (in der Oberfläche «Mietvertrag 100004711»). Das Mietgerät
   (Betriebsmittel) **liegt im Mietvertrag**, der Mietvertrag beim Kunden – Anzeige «vermietet an Keller seit 1.4.2027».
@@ -586,7 +592,7 @@ Disziplin · **L** Lücke, nicht im Neubau · **A** gehört nicht ins ERP.
 | 5 | Kundenrabatt, Preisliste | Preis am Beleg von Hand | H |
 | 6 | Storno nach Anzahlung | feste Handlung: Gutschrift Anzahlung + Rechnung Stornogebühr | R |
 | 7 | Offerte EUR nach DE | Anschrift entscheidet; Kurs eingefroren | ✓ |
-| 8 | Inzahlungnahme Altkran | zwei Belege, Zahlungsart «Verrechnung mit Beleg»; Margenbesteuerung mit Treuhänder | H |
+| 8 | Inzahlungnahme Altkran | zwei Belege, Zahlungsart «Verrechnung mit Beleg»; der Ankauf ohne MWST (von privat) bringt die **fiktive Vorsteuer** 8.1/108.1 vom Preis (MWSTG Art. 28a), der Verkauf ist gewöhnlich steuerbar – keine Margenbesteuerung (nur Sammlerstücke), nicht für Alteisen; gebaut beim ersten Fall | H |
 | 9 | Material bestellen | Einkaufsauftrag «gehört zu», Start vom Lieferanten; Schritt wartet auf Material | ✓ |
 | 10 | Drei Lieferanten-Offerten | Dokumente am Einkaufsauftrag, nur die gewählte wird Beleg | ✓ |
 | 11 | Teillieferung | Eingang je Lieferung; offen = bestellt − eingegangen (Ableitung) | R |
@@ -628,7 +634,7 @@ Disziplin · **L** Lücke, nicht im Neubau · **A** gehört nicht ins ERP.
 | 47 | Teil ohne Scan verbaut | Nachtrag mit Grund, «ohne Scan» sichtbar | R |
 | 48 | Kran nach 8 Jahren zurück | Start «vom Kunden», ganze Akte | ✓ |
 | 49 | Fremdgerät zur Reparatur | Artikel «Fremdgerät» (Rückverfolgung ohne), Prüfpunkt Text Seriennummer | R |
-| 50 | Reklamation in Garantie | Garantie bis = Verkauf + Dauer am Artikel; Rechnung Preis 0, Grund «Garantie» | R |
+| 50 | Reklamation in Garantie | Garantie bis = Lieferung bzw. Abnahme + Dauer am Artikel (korrigiert 21.12.2026, vorher «Verkauf»); daneben gilt immer die gesetzliche Gewährleistung (`domain/warranty`); Rechnung Preis 0, Grund «Garantie» nur innerhalb einer der beiden Fristen, sonst «Kulanz» | R |
 | 51 | Kulanz halbe Kosten | Teilbetrag mit Grund | ✓ |
 | 52 | Bedienfehler | Befund → Leistungszeile (Pauschale aus der Vorlage des Betriebs) | ✓ |
 | 53 | Hubwerk Garantie beim Lieferanten | Start «aus einem Stück», Rücksendung, Gutschrift; Herkunft nennt Bestellung | ✓ |

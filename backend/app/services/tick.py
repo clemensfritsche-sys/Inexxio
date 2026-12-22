@@ -159,6 +159,12 @@ def _seal(db, deadline: float) -> dict[str, int]:
     return {"days": log.seal_due(db)}
 
 
+def _loop(db, deadline: float) -> dict[str, int]:
+    """Die Wiederholungen (E15): der nächste Auftrag, wenn sein Tag gekommen ist (``loops.run_due``)."""
+    from . import loops
+    return loops.run_due(db, deadline)
+
+
 def _mail(db, deadline: float) -> dict[str, int]:
     """Die Postfächer abgleichen und Fälliges senden (``mailbox.sync_all``) – das Netz unter
     Gmails Meldungen (``mailbox.push``); ein Browser gleicht nichts ab."""
@@ -234,19 +240,28 @@ def _site(db, deadline: float) -> dict[str, int]:
     return site_stats.prune(db)
 
 
+def _files(db, deadline: float) -> dict[str, int]:
+    """**Stimmt noch jede abgelegte Datei?** – einmal im Monat je Datei die Prüfsumme (``file_check``)."""
+    from . import file_check
+    return file_check.run(db, deadline)
+
+
 #: ►► **Die Aufgaben des Takts, in dieser Reihenfolge.** Das Siegel zuerst: es dauert
 #:    Millisekunden und darf nie hinter einem langsamen Postfach warten; ebenso das Aufräumen der
 #:    Website-Statistik (``site``: der Schlüssel des Vortags muss weg). Dann die Aufnahmen
 #:    (``voice``): eine eigene Aufgabe mit eigener Sperre – das Aufräumen läuft auch, wenn die KI
 #:    scheitert, und ein Mensch wartet auf seinen Text; vor der KI, weil ein langes Ablegen oder
-#:    Folgen sonst jeden Lauf die Zeit nähme. Die KI zuletzt: sie braucht am längsten, wartet auf
-#:    die Mails, die der Abgleich eben holte, und legt ab, was ``voice`` eben erfasste.
+#:    Folgen sonst jeden Lauf die Zeit nähme. Dann die KI: sie braucht am längsten, wartet auf
+#:    die Mails, die der Abgleich eben holte, und legt ab, was ``voice`` eben erfasste. Zuletzt der Vergleich der
+#:    Prüfsummen (``files``): er hat den ganzen Monat Zeit.
 TASKS: tuple[Task, ...] = (
     Task("seal", _seal),
     Task("site", _site),
+    Task("loop", _loop),
     Task("mail", _mail),
     Task("voice", _voice),
     Task("ai", _ai),
+    Task("files", _files),
 )
 
 

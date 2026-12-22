@@ -41,8 +41,16 @@ SECRET_BY_TABLE: dict[str, tuple[str, ...]] = {
     "staff_facts": ("value",),
     "pay_rates": ("rates",),
     "wage_slips": ("slip", "checksum"),
-    "pay_lines": ("amount", "reason"),
+    "pay_lines": ("amount", "reason", "vat"),
     "pay_akontos": ("amount",),
+    "vat_entries": ("amount", "reason"),
+    "vat_releases": ("payable", "data"),
+    "bank_statements": ("opening", "closing"), "bank_lines": ("amount", "party", "reference", "text"),
+    "bank_explanations": ("note",), "takeovers": ("seller", "price", "assets", "goods", "claims", "goodwill", "debts"),
+    "ledger_moves": ("debit", "credit", "amount", "reason"), "ledger_posts": ("account", "chf", "text"),
+    "year_entries": ("amount", "debit", "credit", "reason", "data"),
+    # E14: Kosten sieht nur der Admin.
+    "piece_assets": ("value", "opening"), "asset_bookings": ("depreciation", "retired"),
     # Alles, was nicht reine Zeiterfassung ist (Wochenstunden, Tage, Ferien, Gesellschaft).
     "time_contracts": _payroll.CONTRACT_COLUMNS,
 }
@@ -58,10 +66,38 @@ APPEND_ONLY = ("time_entries", "time_contracts", "staff_facts", "pay_rates", "wa
                "offers", "acceptances",
                # E5 Runde 2 (D5): die Ablehnung einer Offerte
                "offer_rejections",
+               # Der Widerruf einer Zusage (Richtlinie 2011/83/EU Art. 11a)
+               "withdrawals",
                # Neubau E5a: Gutschrift je Position, Storno (kein Zurück), Mahnung
                "credit_lines", "cancellations", "reminders",
                # Neubau E5b-1: der Kurs je Währung und Monat (eine Korrektur ist eine neue Zeile)
-               "fx_rates")
+               "fx_rates",
+               # Neubau E8: die Bestätigung einer Artikel-Fassung durch die zweite Person (R22, T9)
+               "version_confirmations",
+               # Neubau E9: das Stück, sein Ort, seine Sperre (R6, R7, R13) – Tatsachen, nie geändert
+               "pieces", "piece_moves", "piece_marks",
+               # Neubau E10a: was an einem Schritt geschah (R29, R36) und jedes «Nehmen» (R50)
+               "step_facts", "task_takes",
+               # Neubau E11: die Antworten auf Prüfpunkte (R30) und die Abweichungen mit ihren Entscheiden (R38)
+               "check_answers", "order_deviations",
+               # Neubau E12: was ein «erledigt» genommen hat – Material verbraucht, Betriebsmittel belegt (R11, R18)
+               "step_uses",
+               # Neubau E13: der Schluss je Stück (R41) – Zurücknehmen ist eine neue Zeile
+               "order_finishes",
+               # Neubau E14: der Termin eines Schritts (R52) und der Ausbau (W15)
+               "step_dates", "piece_removals", "piece_assets", "asset_bookings",
+               # Neubau E15: die Wiederholung eines Auftrags (R74, R76)
+               "order_loops",
+               # Buchhaltung 1a · 1b: was in der MWST-Abrechnung von Hand dazukommt, und jede Freigabe
+               "vat_entries", "vat_releases",
+               # Buchhaltung 2a: der Auszug der Bank und jede seiner Zeilen
+               "bank_statements", "bank_lines",
+               # Buchhaltung 2b: was eine Zeile ist, und der Kauf des Betriebs
+               "bank_explanations", "takeovers",
+               # Buchhaltung 3a · 3b: die Umbuchung, der festgeschriebene Monat und seine Buchungen
+               "ledger_moves", "ledger_closings", "ledger_posts", "year_entries",
+               # Konformität: die Antworten in der Mappe eines Stücks
+               "conformity_entries")
 
 
 def append_only_sql() -> str:
@@ -141,6 +177,18 @@ OBJECT: dict[str, str | None] = {
     "wage_slips": _own("person_object_id"),
     "pay_lines": _own("person_object_id"),
     "pay_akontos": _own("company_object_id"),
+    "vat_entries": _own("company_object_id"),
+    "vat_releases": _own("company_object_id"),
+    "bank_accounts": _own("company_object_id"),
+    "bank_statements": _via("account_id", "bank_accounts", number="company_object_id"),
+    "bank_lines": ("SELECT a.company_object_id FROM bank_statements s JOIN bank_accounts a ON a.id = s.account_id "
+                   "WHERE s.id = ($1->>'statement_id')::bigint"),
+    "bank_explanations": _own("company_object_id"),
+    "takeovers": _own("company_object_id"),
+    "ledger_moves": _own("company_object_id"),
+    "ledger_closings": _own("company_object_id"),
+    "ledger_posts": _via("closing_id", "ledger_closings", number="company_object_id"),
+    "year_entries": _own("company_object_id"),
     "time_contracts": _own("person_object_id"),
     "time_entries": _own("person_object_id"),
     "task_focus": _own("person_object_id"),
@@ -150,7 +198,28 @@ OBJECT: dict[str, str | None] = {
     # Neubau E2 (Migration 217): Vorlage, Fassung, Auftrag, Beleg, Geldereignis, Periode.
     "templates": _own("object_id"),
     "versions": _own("thing_object_id"),
+    "articles": _own("object_id"),
+    "version_confirmations": ("SELECT thing_object_id FROM versions WHERE id = ($1->>'version_id')::bigint"),
     "orders": _own("object_id"),
+    "pieces": _own("object_id"),
+    "piece_moves": "SELECT object_id FROM pieces WHERE id = ($1->>'piece_id')::bigint",
+    "conformity_entries": "SELECT object_id FROM pieces WHERE id = ($1->>'piece_id')::bigint",
+    "piece_marks": "SELECT object_id FROM pieces WHERE id = ($1->>'piece_id')::bigint",
+    "order_pieces": "SELECT object_id FROM pieces WHERE id = ($1->>'piece_id')::bigint",
+    # Neubau E10a (Migration 235): der Schritt steht am Auftrag, das «Nehmen» an der Person.
+    "step_facts": "SELECT object_id FROM orders WHERE id = ($1->>'order_id')::bigint",
+    "task_takes": _own("person_object_id"),
+    # Neubau E11 (Migration 237): Prüfung und Abweichung stehen am Auftrag.
+    "check_answers": "SELECT object_id FROM orders WHERE id = ($1->>'order_id')::bigint",
+    "order_deviations": "SELECT object_id FROM orders WHERE id = ($1->>'order_id')::bigint",
+    "step_uses": "SELECT object_id FROM orders WHERE id = ($1->>'order_id')::bigint",
+    "order_finishes": "SELECT object_id FROM orders WHERE id = ($1->>'order_id')::bigint",
+    "step_dates": "SELECT object_id FROM orders WHERE id = ($1->>'order_id')::bigint",
+    "order_loops": "SELECT object_id FROM orders WHERE id = ($1->>'order_id')::bigint",
+    "piece_assets": "SELECT object_id FROM pieces WHERE id = ($1->>'piece_id')::bigint",
+    "asset_bookings": "SELECT object_id FROM pieces WHERE id = ($1->>'piece_id')::bigint",
+    "piece_removals": "SELECT object_id FROM pieces WHERE id = ($1->>'carrier_id')::bigint",
+    "voucher_line_pieces": "SELECT object_id FROM pieces WHERE id = ($1->>'piece_id')::bigint",
     # Der Beleg hängt an seinem Ort: am Auftrag, sonst an der Gesellschaft (R58).
     "vouchers": ("SELECT COALESCE((SELECT object_id FROM orders WHERE id = ($1->>'order_id')::bigint), "
                  "($1->>'company_object_id')::bigint)"),
@@ -173,6 +242,8 @@ OBJECT: dict[str, str | None] = {
     "offer_rejections": ("SELECT COALESCE(o.object_id, v.company_object_id) FROM vouchers v "
                          "LEFT JOIN orders o ON o.id = v.order_id "
                          "WHERE v.id = ($1->>'voucher_id')::bigint"),
+    "withdrawals": ("SELECT COALESCE(o.object_id, v.company_object_id) FROM vouchers v "
+                    "LEFT JOIN orders o ON o.id = v.order_id WHERE v.id = ($1->>'voucher_id')::bigint"),
     # Neubau E5a (Migration 222): Gutschrift je Position, Storno, Mahnung – am Ort ihres Belegs.
     "credit_lines": ("SELECT COALESCE(o.object_id, v.company_object_id, e.company_object_id) "
                      "FROM money_events e LEFT JOIN vouchers v ON v.id = e.voucher_id "
@@ -226,11 +297,33 @@ TABLE_WORDS: dict[str, str] = {
     "wage_slips": "Lohnabrechnung",
     "pay_lines": "Lohnzeile",
     "pay_akontos": "AHV-Akonto",
+    "vat_entries": "MWST von Hand",
+    "vat_releases": "MWST-Abrechnung",
+    "bank_accounts": "Bankkonto", "bank_statements": "Kontoauszug", "bank_lines": "Bankzeile",
+    "bank_explanations": "Bankzeile erklärt", "takeovers": "Kauf des Betriebs",
+    "ledger_moves": "Umbuchung", "ledger_closings": "Monat festgeschrieben", "ledger_posts": "Buchung",
+    "year_entries": "Jahresabschluss",
     "time_contracts": "Vertrag",
     "time_entries": "Zeiteintrag",
     "templates": "Vorlage",
     "versions": "Fassung",
+    "articles": "Artikel",
+    "version_confirmations": "Bestätigung einer Fassung",
     "orders": "Auftrag",
+    "pieces": "Stück",
+    "piece_moves": "Ort eines Stücks",
+    "conformity_entries": "Mappe zur Konformität",
+    "piece_marks": "Sperre eines Stücks",
+    "order_pieces": "Stück im Auftrag",
+    "step_facts": "Schritt",
+    "task_takes": "Aufgabe genommen",
+    "check_answers": "Prüfung",
+    "order_deviations": "Abweichung",
+    "step_uses": "Entnahme",
+    "order_finishes": "Schluss",
+    "step_dates": "Termin", "order_loops": "Wiederholung",
+    "piece_removals": "Ausbau", "piece_assets": "Anlage", "asset_bookings": "Abschreibung",
+    "voucher_line_pieces": "Stück an einer Position",
     "vouchers": "Beleg",
     "voucher_lines": "Position",
     "money_events": "Geldereignis",
@@ -239,6 +332,7 @@ TABLE_WORDS: dict[str, str] = {
     "offers": "Offerte",
     "acceptances": "Zusage",
     "offer_rejections": "Ablehnung",
+    "withdrawals": "Widerruf",
     "credit_lines": "Gutschrift je Position",
     "cancellations": "Storno",
     "reminders": "Mahnung",

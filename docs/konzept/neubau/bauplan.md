@@ -88,7 +88,7 @@ ERP legt sie nur als Dokument an der Person ab (Art «Rechnung (extern)»), ohne
 | E12 | Womit | Material mit Inhalt und Rest, Los, Plan «älteste zuerst, am Ort», Betriebsmittel belegen, «steckt in». | Werkstatt | 7–10 | E10 | Mai |
 | E13 | Schluss als Tor | Hinaus nur Gutes; Lieferschein, Prüfprotokoll, Konformitätserklärung; Rechnung über gute Stücke; Fassung beim Scan. | Werkstatt | 7–10 | E11, E12, E4 | Juni |
 | E14 | Termine, Fristen, Kosten | Termin an Start, Schritt und Schluss, Woche, «gültig bis» → «Starten», «gehört zu», Kosten und Marge. | Planung | 7–10 | E10 (E13 für Fristen am Stück) | Juni/Juli |
-| E15 | Wiederholung | Lieferabo und Miete mit Mietvertrag als Halter. | Planung | 7–10 | E13, E14 | Juli/Aug. |
+| E15 | Wiederholung | Lieferabo und Miete; der Auftrag ist der Mietvertrag (gebaut 22.12.2026). | Planung | 7–10 | E13, E14 | Juli/Aug. |
 | B1–B6 | Buchhaltung | Journal-Export bis Archiv (Zielbild 6.8 «E1–E6»), nicht detailliert. | Buchhaltung | 50–80 | E2–E7 | ab Q3 |
 
 ---
@@ -323,7 +323,7 @@ und einer Mitarbeiterin ist die zweite Person knapp; der Weg «extern per Link»
 **Abnahme auf Dev:**
 1. Einen echten Artikel aus Onshape anlegen (z. B. Konsole). Rückverfolgung und «sicherheitsrelevant» sind Pflicht
    ohne Vorbelegung. Fassung «-1» freigeben; der STEP-Abzug liegt als Dokument bei.
-2. Zeichnung ändern → Entwurf «-2», Vergleich zur Vorfassung, «austauschbar: Ja», Vorfassung «aufbrauchen bis …».
+2. Zeichnung ändern → Entwurf «-2», Vergleich zur Vorfassung, «austauschbar: Ja», Vorfassung «aufbrauchen» (Tag freiwillig, «spätestens bis …»).
 3. Ist der Artikel sicherheitsrelevant und «austauschbar: Ja», gilt die Fassung erst nach Bestätigung durch die zweite Person
    (T9).
 4. «austauschbar: Nein» → neue Nummer, die alte zeigt «ersetzt durch».
@@ -362,6 +362,11 @@ Ort-Abfrage.
 Fassung), T12.
 **Wächter:** Projektion = Neuberechnung aus dem Log. «Ein Mietgerät beim Kunden ist nie Bestand». Gegenprobe: Filter
 nur auf Status → rot. Kein Stück in zwei laufenden Aufträgen. Kein Suffix-Feld.
+**Nachtrag 21.12.2026 (E8-Korrektur):** «Aufbrauchen» ohne Tag endet, wenn kein Stück der Vorfassung mehr frei bei uns
+ist – dann gilt die neue von selbst (abgeleitet). Am Stück abgeleitet «Gewährleistung bis» und «Garantie bis» ab Lieferung
+bzw. Abnahme (`domain/warranty.legal_until` · `warranty_until`; privat oder Firma, gebraucht, AGB angenommen) – dazu das
+Land des Kunden: gebraucht an Private in DE/AT/LI 24 Monate, ausser gesondert vereinbart; «gebraucht» nie bei Arbeit an
+einer Sache (Änderungsakte U31).
 **Risiken:** «Frei bei uns» trifft Bestand, FIFO und später Verbrauch; diese Gegenprobe ist Pflicht (r13-abo R4).
 Die Leistung der Halter-Kette bei vielen Stücken; Wächter gegen N+1. **Schätzung:** 8–12 AT. **Abhängigkeiten:** E8
 (E6 für Einstand, sonst «ohne Preis»).
@@ -386,6 +391,13 @@ Prozessbild als gerade Linie, Hallen-Bedienung (7.4).
 **Regeln/Tore:** R10 (einzeln/ohne), R28, R29, R36 (ohne Prüfpunkte), R44, R49–R51, R57.
 **Wächter:** Σ zugeordnet ≤ gestempelt (Invariante). R78: kein Knopf in Liste, Feed oder «Jetzt». Gegenprobe:
 «Nehmen» in der Feed-Zeile → rot. Kopf auf 390 × 844 ohne Scrollen.
+**Nachtrag 21.12.2026 (E8-Korrektur):** «Aufbrauchen ab Auftrag» (die Vorfassung gilt bis zu einem gewählten Auftrag).
+Garantie im Auftrag: Preis 0 mit Grund «Garantie» nur innerhalb der Gewährleistung oder Garantie des Stücks, sonst
+«Kulanz»; ein Geschenk über CHF 500 gibt einen Hinweis (Eigenverbrauch); die **Garantieverlängerung** ist ein Artikel,
+dessen Position auf das Stück zeigt und den Steuercode der Hauptleistung erbt – nur CH und LI, sonst ein Halt mit Satz
+(Versicherungsteuer DE/AT); dazu jeder Garantiefall mit Grund (Gewährleistung · Garantie · Verlängerung · Kulanz), Kosten und Ursprungs-Stück
+und eine Jahresauswertung (garantiepflichtiger Umsatz, Garantiekosten, Quote über die Jahre, Abgrenzung) – die
+Grundlage einer Rückstellung aus Erfahrungswerten (keine Pauschale, U31).
 **Risiken:** Berührt `time_entries` (append-only, Lohn liest sie). Darum ist die Spalte additiv, die Lohn-Prüfsummen
 bleiben gleich, und kein Release rund um einen Lohnlauf. **Schätzung:** 8–11 AT. **Abhängigkeiten:** E9.
 
@@ -445,6 +457,10 @@ geht über die guten Stücke.
    Befund und der Schluss hält.
 5. «Verkauf ab Lager» im «+» in einem Zug (Schrauben am Schalter).
 
+**Dazu aus E10b verschoben (Inhaber 21.12.2026, Änderungsakte U41):** das Lieferdatum am Stück, «Garantie bis» (mit
+einer verkauften Verlängerung), der Garantiefall an der Position (Preis 0 «Garantie» → Ursprungs-Stück, Frist geprüft,
+sonst Kulanz), die Verlängerung auch separat und die Jahresauswertung der Garantiefälle.
+
 **Umfang:** `finish` je Stück, Eigentum aus dem Beleg (R15 vollständig), Lieferpositionen aus Stücken, Papiere
 Lieferschein, Prüfprotokoll und Konformitätserklärung (A4, Dokument), «gültig bis» als Angabe eines Dokuments
 (Fähigkeit mit Nachweis), Fassungsprüfung beim Scan, Prüfpunkt verlangt Papier im Schluss (R48; «wesentliche Veränderung?» nur als Prüfpunkt in
@@ -475,6 +491,9 @@ Recht).
 **Schätzung:** 7–10 AT. **Abhängigkeiten:** E10 (E13 für Fristen an Prüfprotokollen).
 
 ### E15 · Wiederholung: Lieferabo und Miete
+
+**Gebaut 22.12.2026** nach `e15-wiederholung-miete.md`; geändert: der Auftrag selbst ist der Mietvertrag, die Vorwarnung
+folgt der gelernten Liefer- und Bauzeit statt fest 14 Tagen.
 
 **Ziel:** Ein Auftrag mit vereinbartem Geld legt seinen Nachfolger im Takt an, für Lieferabo und Miete.
 

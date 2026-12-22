@@ -354,6 +354,30 @@ def _kurs_anzahlung_schluss(e: dict) -> dict:
             "steuer_chf_summe": cur.money(sum((t for _, t in dep_chf + fin_chf), Decimal(0)), "CHF")}
 
 
+def _kurs_vorauszahlung(e: dict) -> dict:
+    """Vor der Rechnung: mit Steuer der Kurs der ESTV, ohne der Betrag der Bank (``money.official_rate``); jede
+    Rückzahlung zum Kurs der Quittung, die letzte nimmt den Rest auch in Franken (``money.rest_chf``)."""
+    from app.services import fx
+    code, day = e["waehrung"], clock.today()
+    whole = {r["code"]: Decimal(r["net"]) + Decimal(r["tax"])
+             for r in money.split(_nets(e["positionen"], None, code), code, day)}
+    rows = money.allocate(Decimal(e["zahlung"]), whole, code, day)
+    rate = _fx(e["kurs"]) if money.official_rate(rows, prepaid=True) else fx.given(
+        Decimal(e["zahlung"]), Decimal(e["zahlung_chf"]), money.BANK, day)
+    chf = rate.lines(rows)
+    left = {r["code"]: (Decimal(r["net"]), Decimal(r["tax"]), *pair) for r, pair in zip(rows, chf)}
+    back = []
+    for amount in e["zurueck"]:
+        part = money.allocate(Decimal(amount), {c: v[0] + v[1] for c, v in left.items()}, code, day)
+        francs = money.rest_chf(part, rate.lines(part), left)
+        for r, pair in zip(part, francs):
+            left[r["code"]] = tuple(a - b for a, b in zip(left[r["code"]], (Decimal(r["net"]), Decimal(r["tax"]), *pair)))
+        back.append(francs)
+    shown = lambda pairs: [[cur.money(n, "CHF"), cur.money(t, "CHF")] for n, t in pairs]      # noqa: E731
+    return {"kurs": f"{rate.rate:.6f}", "quelle": rate.source, "quittung": shown(chf),
+            "zurueck": [shown(p) for p in back]}
+
+
 def _kurs_karte(e: dict) -> dict:
     """Online mit Karte: zum Monatskurs (ESTV) des Zahltags; ohne ihn bietet die Seite die Karte nicht an."""
     from datetime import date
@@ -369,6 +393,7 @@ def _kurs_karte(e: dict) -> dict:
 
 _KURS = {"rechnung": _kurs_rechnung, "betrag": _kurs_betrag, "gutschrift": _kurs_gutschrift,
          "zahlung": _kurs_zahlung, "fehlt": _kurs_fehlt, "anzahlung_schluss": _kurs_anzahlung_schluss,
+         "vorauszahlung": _kurs_vorauszahlung,
          "karte": _kurs_karte}
 
 
@@ -399,6 +424,8 @@ def _lieferant(e: dict) -> dict:
         return {"halt": err.field}
     out: dict[str, Any] = {"halt": None, "zeilen": [[r["code"], r["net"], r["tax"]] for r in rows],
                            "hinweise": hints, "offen": cur.money(gross, code)}
+    if "waehlbar" in e:
+        out["waehlbar"] = {k: list(money.purchase_choices(e["land"], k)) for k in e["waehlbar"]}
     if "kurs" in e:
         out["chf"] = [[cur.money(n, "CHF"), cur.money(t, "CHF")]
                       for n, t in money.chf_rows(rows, Decimal(e["kurs"]))]
@@ -431,7 +458,12 @@ def _einfuhr(e: dict) -> dict:
     spediteur = _lieferant({**e, "land": "CH"})
     if spediteur["halt"]:
         return spediteur
-    offen = Decimal(spediteur["offen"]) + Decimal(imp[0]["gross"])
+    events = [money.Entry(money.SUPPLIER_INVOICE, Decimal(spediteur["offen"]))]
+    if e.get("gegengebucht"):                               # die falsche Einfuhr und ihre Gegenbuchung
+        falsch = Decimal(money.import_rows(Decimal(e["gegengebucht"]), day)[0]["gross"])
+        assert money.IMPORT in money.REVERSIBLE
+        events += [money.Entry(money.IMPORT, falsch), money.Entry(money.OFFSET, -falsch, money.IMPORT)]
+    offen = money.balance([*events, money.Entry(money.IMPORT, Decimal(imp[0]["gross"]))]).open
     vorsteuer = sum((Decimal(t) for _, _, t in spediteur["zeilen"]), Decimal(0)) + Decimal(imp[0]["tax"])
     return {"halt": None, "einfuhr": [[r["code"], r["net"], r["tax"]] for r in imp],
             "offen": cur.money(offen, "CHF"), "vorsteuer": cur.money(vorsteuer, "CHF")}

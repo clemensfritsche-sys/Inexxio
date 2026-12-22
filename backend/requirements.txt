@@ -28,8 +28,8 @@ stripe==16.0.0
 # Systembibliothek – und **nur** die Matrix: Nutzlast, Schweizerkreuz und SVG schreiben
 # wir selbst, weil die einunddreissig Zeilen der Spezifikation unsere Sache sind.
 segno==1.6.6
-# pypdfium2: zählt die Seiten eines PDF und zeichnet die erste als Vorschaubild
-# (services/documents). Ein Wheel ohne Systembibliothek.
+# pypdfium2: Seiten zählen, Text und Bild einer Seite – nie im Dienst, nur im kleinen Prozess
+# (services/pdf). Ein Wheel ohne Systembibliothek.
 pypdfium2==5.14.0
 # anthropic: das KI-Tor (services/ai) – Lesen und Verfassen von Dokumenten. **Optional zur
 # Laufzeit**: ohne ANTHROPIC_API_KEY ruft niemand die KI, und alles andere läuft weiter.

@@ -281,7 +281,7 @@ def test_expenses_are_confirmed_once_and_paid_after_net(db, office, clock):  # n
         payroll_time.confirm_expense(db, admin, anna, doc.object_id, payroll_time.ExpenseIn(
             D("86.40"), "travel", date(2027, 1, 18)))
     [event] = db.query(Log).filter(Log.event == "pay.expense_ok").all()
-    assert "86" not in str(event.payload) and event.payload["kind"] == "travel"
+    assert "86.4" not in str(event.payload) and "amount" not in event.payload and event.payload["kind"] == "travel"
     pm = _one(db, admin, company, JAN)
     [exp] = [ln for ln in pm.slip["after_net"] if ln["kind"] == "expenses"]
     assert (exp["amount"], exp["la"]) == ("86.40", "13.1.1")
@@ -580,20 +580,21 @@ def test_a_receipt_keeps_what_was_read_in_a_fixed_form(db, office, monkeypatch):
         return reading.Read(art="Spesenquittung", name="SBB", text="", keywords_de=[], keywords_en=[],
                             numbers=[], facts=[reading.Fact(label="Zug", value="Bern")],
                             requirement=1, values=[reading.Fact(label="Gesamtbetrag", value="CHF 86.40"),
+                                                   reading.Fact(label="MWST-Betrag", value="CHF 6.47"),
                                                    reading.Fact(label="Datum", value="18.01.2027")])
     monkeypatch.setattr(ai, "ask", ask)
     p = reading.propose(db, raw=b"%PDF-1.4\n", mime="application/pdf", actor=anna,
                         hint=f"pay.expense:{anna.object_id}")
     assert "Quittung für Auslagen" in got["prompt"] and p.requirement == f"pay.expense:{anna.object_id}"
-    assert payroll_time.expense_read(p.facts) == {"amount": "86.40", "day": date(2027, 1, 18)}
+    assert payroll_time.expense_read(p.facts) == {"amount": "86.40", "vat": "6.47", "day": date(2027, 1, 18)}
     assert p.facts["Zug"] == "Bern"                                   # das Freie bleibt
     # Gegenprobe: ohne Hinweis keine Quittung; wer Annas Zeit nicht sieht, bekommt keine Form
     p = reading.propose(db, raw=b"%PDF-1.4\n", mime="application/pdf", actor=anna, hint=None)
     assert not (p.requirement or "").startswith("pay.expense") and "Gesamtbetrag" not in p.facts
     other = new_person(db, "employee")
     assert requirements.expense(db, other, f"pay.expense:{anna.object_id}") is None
-    assert payroll_time.expense_read(None) == {"amount": None, "day": None}
-    assert payroll_time.expense_read({"Datum": "kein Tag"}) == {"amount": None, "day": None}
+    assert payroll_time.expense_read(None) == {"amount": None, "vat": None, "day": None}
+    assert payroll_time.expense_read({"Datum": "kein Tag"}) == {"amount": None, "vat": None, "day": None}
 
 
 @pytest.mark.parametrize("end, karenz", [("2027-12-31", False), ("2027-04-30", True)])

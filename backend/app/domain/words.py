@@ -48,7 +48,7 @@ WORDS: tuple[Word, ...] = (
     Word("TORE", "Schloss mit Satz", avoid=("Tor",)),
     Word("skill", "Fähigkeit", never=("Kompetenz", "Prüfer"), avoid=("Modul",)),
     Word("piece.rental", "Mietvertrag", never=("Mietstück",)),
-    Word("asset", "Anlagegut", never=("Betriebsmittel", "Hilfsmittel")),
+    Word("asset", "Betriebsmittel", never=("Anlagegut", "Hilfsmittel")),   # Entscheid Inhaber E-3 (18.12.2026)
     Word("date", "Termin", avoid=("ab | bis am Auftrag",)),
     Word("voucher", "Geld", avoid=("Zahlung als Datensatz", "Modul «Zahlung»")),
 )
@@ -62,7 +62,9 @@ NEVER: tuple[str, ...] = tuple(n for w in WORDS for n in w.never)
 #: Was trotz eines verbotenen Wortes so heisst – das Feld am Zeugnis (Zielbild, Glossar 24).
 ALLOWED: tuple[str, ...] = ("Los / Charge-Nr.",
                           # der Fachbegriff der MWST (MWSTG Art. 45) – kein Los
-                          "Reverse Charge")
+                          "Reverse Charge",
+                          # der Fachbegriff des Gesetzes (OR 727a) – keine Fassung
+                          "Revisionsstelle")
 
 #: ►► **Ein verbotenes Wort in einem Text** – als ganzer Wortanfang, auch gebeugt und
 #: zusammengesetzt («Instanzen», «Chargennummer», «Kompetenzen»), Gross-/Kleinschreibung wie

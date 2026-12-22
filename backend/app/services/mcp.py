@@ -57,7 +57,7 @@ from ..core.actor import act
 from ..core.config import get_settings
 from ..models import UserProfile
 from . import ai, ai_tools, attachments, handgriff, log, people, talk
-from ..domain import policy
+from ..domain import door_links, policy
 from ..domain.errors import Conflict, Forbidden, Invalid, NotFound
 
 PROTOCOLS = ("2025-11-25", "2025-06-18", "2025-03-26")
@@ -513,7 +513,7 @@ def handle(db: Session, person: UserProfile, grant: int, msg: Any) -> Optional[d
         args = params.get("arguments") or {}
         try:
             with db.begin_nested():
-                out = found.run(args if isinstance(args, dict) else {})
+                out = door_links.strip(found.run(args if isinstance(args, dict) else {}))
             failed = False
         except Exception as e:      # ein Werkzeug scheitert als Antwort, nie als Absturz
             out, failed = f"Geht nicht: {getattr(e, 'detail', None) or e}", True

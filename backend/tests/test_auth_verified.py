@@ -86,6 +86,25 @@ def test_the_last_login_comes_from_the_token(db):
     assert u.last_login_at == datetime.fromtimestamp(at, timezone.utc)
 
 
+def test_two_browsers_never_flip_the_last_login_back(db):
+    """Zwei Browser, je eine Anmeldung (Google, später Passkey): die jüngste zählt, und eine
+    Anfrage mit dem älteren Token ändert nichts – sonst schrieb jede Anfrage hin und her (N1)."""
+    db.commit = db.flush
+    n = _n()
+    u = UserProfile(firebase_uid=f"fb-{n}", email=f"t{n}@x.ch", role="user", object_id=n)
+    db.add(u)
+    db.flush()
+    old = _token(u.firebase_uid, u.email, True, auth_time=1_790_000_000,
+                 firebase={"sign_in_provider": "google.com"})
+    new = _token(u.firebase_uid, u.email, True, auth_time=1_790_000_600,
+                 firebase={"sign_in_provider": "custom"})
+    auth._sync_user_profile(db, u, u.email, new)
+    auth._sync_user_profile(db, u, u.email, old)
+    assert u.last_login_at == datetime.fromtimestamp(1_790_000_600, timezone.utc)
+    assert u.last_sign_in_provider == "custom"
+    assert not db.dirty
+
+
 def test_passkey_challenges_are_limited_like_every_public_door(db, monkeypatch):
     """Jede Challenge ist eine Zeile – ohne Grenze füllte eine Schleife die Tabelle. Dieselbe
     Begrenzung wie Anfrage und Newsletter (``services/visitor``)."""

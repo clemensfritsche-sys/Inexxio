@@ -31,6 +31,54 @@ export const qk = {
   /** Neubau E2: eine Vorlage (mit Fassungen und Schloss), ein Auftrag. */
   template: (id: number) => key('template', id),
   order: (id: number) => key('order', id),
+  /** Neubau E8: ein Artikel (mit Fassungen, Zustand je Fassung, Schloss). */
+  article: (id: number) => key('article', id),
+  /** Die Merkmale, die Artikel schon tragen – Vorschläge beim Tippen. */
+  articleTags: (q: string) => key('article', 'tags', q),
+  /** Neubau E9: der Bestand am Artikel (unter dem Artikel, lädt mit ihm nach), ein Stück, die Stücke eines Auftrags. */
+  stock: (article: number) => key('article', article, 'stock'),
+  /** Die offenen Ware-Zeilen eines Lieferanten für den Eingang – unter dem Artikel, ein Eingang lädt sie nach. */
+  openLines: (article: number, party: number | null) => key('article', article, 'lines', party),
+  piece: (id: number) => key('piece', id),
+  orderPieces: (order: number) => key('order', order, 'pieces'),
+  /** Der Ablauf eines Auftrags (E10a): Schritte, wer dran ist, Protokoll, Stunden. */
+  orderSteps: (order: number) => key('order', order, 'steps'),
+  /** Der Schluss eines Auftrags (E13): je Stück, Papiere, Befunde. */
+  orderFinish: (order: number) => key('order', order, 'finish'),
+  /** Termine je Schritt, Kosten (E14) – unter dem Auftrag. */
+  orderDates: (order: number) => key('order', order, 'dates'),
+  orderCosts: (order: number) => key('order', order, 'costs'),
+  /** Die Wiederholung bzw. der Mietvertrag (E15) – unter dem Auftrag. */
+  orderLoop: (order: number) => key('order', order, 'loop'),
+  /** Was am Artikel fehlt und unterwegs ist (E15). */
+  supply: (article: number) => key('article', article, 'supply'),
+  /** Die Woche (E14) – unter «Jetzt»; ohne Tag die laufende. */
+  week: (day: string | null) => key('now', 'week', day),
+  /** Die Fristen an einem Ding (E14) – sie kommen aus seinen Dokumenten und laden mit ihnen nach. */
+  deadlines: (id: number) => key('documentsOf', id, 'deadlines'),
+  nextCheck: (piece: number) => key('piece', piece, 'next-check'),
+  inside: (piece: number) => key('piece', piece, 'inside'),
+  asset: (piece: number) => key('piece', piece, 'asset'),
+  conformity: (piece: number) => key('piece', piece, 'conformity'),
+  /** Die Stunden des Jahres und das Verzeichnis der Anlagen einer Gesellschaft (E14, nur Admin). */
+  companyResult: (company: number, year: number) => key('company', company, 'result', year),
+  companyAssets: (company: number, day: string | null) => key('company', company, 'assets', day),
+  /** Die MWST eines Quartals (nur Admin); ohne Quartal das älteste, das noch einzureichen ist, sonst das laufende. */
+  companyVat: (company: number, quarter: string | null) => key('company', company, 'vat', quarter),
+  /** Bilanz und Gewinn, ein Konto in einem Monat (Buchhaltung 3, nur Admin). */
+  companyLedger: (company: number, month: string | null) => key('company', company, 'ledger', month),
+  ledgerSheet: (company: number, account: number, month: string) => key('company', company, 'ledger', month, account),
+  /** Der Jahresabschluss (Buchhaltung 4, nur Admin); ohne Jahr das älteste, das noch nicht genehmigt ist. */
+  yearEnd: (company: number, year: number | null) => key('company', company, 'year-end', year),
+  /** Die Bankkonten und ihre Zeilen je Monat (Buchhaltung 2a, nur Admin). */
+  companyBank: (company: number) => key('company', company, 'bank'),
+  bankChoices: (company: number, line: number) => key('company', company, 'bank', 'line', line),
+  bankLines: (company: number, account: number, month: string) => key('company', company, 'bank', account, month),
+  /** Nachweise und wer die KE unterschreibt (E13) – unter der Gesellschaft. */
+  companyFinish: (company: number) => key('company', company, 'finish'),
+  claims: (company: number, year: number) => key('company', company, 'claims', year),
+  /** Stunden einer Person je Auftrag in einem Monat (E10a, aus «Nehmen» abgeleitet). */
+  timeOrders: (person: number, period: string) => key('time', person, 'orders', period),
   /** Der Abschnitt «Geld» eines Auftrags – unter dem Auftrag, lädt mit ihm nach. */
   orderMoney: (id: number) => key('order', id, 'money'),
   /** «Bücher abgeschlossen bis» einer eigenen Gesellschaft. */

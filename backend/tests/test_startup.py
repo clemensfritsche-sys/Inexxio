@@ -69,13 +69,21 @@ def test_the_start_runs_twice_without_harm():
     from fastapi.testclient import TestClient
 
     from app.models import CompanySettings
+    from app.services import sites
     session()   # Schema herrichten
+    seen = []
     for _ in range(2):
         with TestClient(main.app):
             pass
+        db = session()
+        try:
+            seen.append((sites.find_operator(db).id, db.query(CompanySettings).count()))
+        finally:
+            db.close()
+    assert seen[0] == seen[1], "der zweite Start hat eine Gesellschaft angelegt oder den Betreiber gewechselt"
     db = session()
     try:
-        assert db.query(CompanySettings).filter(CompanySettings.is_operator).count() == 1
+        assert db.query(CompanySettings).filter(CompanySettings.is_operator).count() <= 1
         trigger = db.execute(text("SELECT count(*) FROM pg_trigger WHERE tgname = 'trg_log_row' "
                                   "AND tgrelid = 'messages'::regclass")).scalar()
         assert trigger == 1

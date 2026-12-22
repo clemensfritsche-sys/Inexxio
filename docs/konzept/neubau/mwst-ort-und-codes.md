@@ -24,6 +24,9 @@ Abnahme vor Ort: Heukrananlage, fest montierter Kran, Aufbau beim Kunden) → `a
 AT: § 19 Abs. 1 UStG, § 11 Abs. 1a: UID des Kunden Pflicht. Privatkunde in DE/AT oder DDP bei Ware → INEXXIO
 müsste sich dort registrieren → Halt.
 
+> **Seit 22.12.2026** drei Arten der Montage statt zwei, dazu «nur geliefert», wenn sie im Warenpreis stecken könnte:
+> `docs/history/2026-12-22-montage-de-at.md`, `backend/tests/money_cases/mwst_soll.md`. Das Folgende ist der erste Stand.
+
 ERP: Pflichtwahl ohne Vorgabe an jedem Auftrag mit Montage ausserhalb CH («nur aufstellen, anschliessen, Probelauf»
 → `export` · «eingebaut, angepasst oder Abnahme vor Ort» → `abroad`). Halt + Aufgabe `money-register`
 «Registrierung DE/AT nötig» bei Privatkunde DE/AT mit `abroad`/`work` beim Kunden und bei DDP mit Ware nach DE/AT

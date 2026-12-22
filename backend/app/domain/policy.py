@@ -61,6 +61,10 @@ RULES: dict[str, Rule] = {
     # Geld (Neubau E3): Zahlung erfassen, Rest ausbuchen, Überzahlung behalten, gegenbuchen
     "money.payment": Rule(STAFF, f"Geld erfasst und bucht aus, wer «{BUERO}» kann – oder der Admin.",
                           skill=BUERO),
+    # Papiere, die Geld fordern oder mindern (Inhaber 22.12.2026, G9): Offerte, jede Rechnung, Gutschrift, Storno,
+    # Mahnung. Sehen und Positionen erfassen darf jedes Personal.
+    "money.issue": Rule(STAFF, f"Offerten, Rechnungen, Gutschriften und Mahnungen stellt, wer «{BUERO}» kann – oder "
+                               "der Admin.", skill=BUERO),
     # Zeiterfassung
     "time.see": Rule(SELF, "Die Zeiterfassung führt nur die Person selbst oder der Admin."),
     "time.contract": Rule(ADMIN, "Verträge pflegt nur der Admin."),
@@ -70,12 +74,18 @@ RULES: dict[str, Rule] = {
     "pay.admin": Rule(ADMIN, "Lohnangaben bestätigt und pflegt nur der Admin."),
     # Der Zugang einer Person: Passkeys, Verbindungen mit Claude (``routers/access``)
     "person.access": Rule(SELF, "Den Zugang einer Person sieht und ändert nur sie selbst oder der Admin."),
+    # Die E-Mail eines Kontakts, der sich noch nie angemeldet hat (``people.change_contact_email``)
+    "person.email": Rule(ADMIN, "Die E-Mail einer Person ändert nur der Admin."),
     # Privates: Gespräche, Aufnahmen, Handgriffe aus dem eigenen Claude, private Dokumentteile
     "private": Rule(SELF, "Das sieht nur die Person selbst und der Admin."),
     # Das Schloss an Dokument und Nachricht (``services/viewers``): wer es angelegt hat, und der Admin
     "lock": Rule(SELF, "Das Schloss ändert nur, wer es angelegt hat, und der Admin."),
     # Überblick, den nur der Admin braucht
     "overview": Rule(ADMIN, "Diesen Überblick hat nur der Admin."),
+    # E14: was ein Auftrag kostet und bringt, Anlagen und Abschreibung, das Ergebnis der Firma
+    "costs": Rule(ADMIN, "Kosten, Marge und Anlagen sieht nur der Admin."),
+    # Buchhaltung 2a: Kontostand und jede Zeile der Bank – darunter die Löhne. Einlesen darf, wer Zahlungen erfasst.
+    "bank": Rule(ADMIN, "Die Bank sieht nur der Admin."),
     # Der Kern (Neubau): eine Fassung einer Vorlage freigeben (R23) – wer «Konstruieren» kann
     "version.release": Rule(STAFF, f"Eine Fassung gibt frei, wer «{RELEASE}» kann – oder der Admin.",
                             skill=RELEASE),
@@ -108,7 +118,8 @@ SELF_SERVICE: dict[str, Any] = {
     "PATCH /api/v1/auth/me": f"PATCH {_REC}",
     "POST /api/v1/auth/me/email-check": SelfOnly(
         "Die Anmelde-E-Mail wechselt erst mit dem Klick auf den Link an die neue Adresse – nur die "
-        "Person kann zeigen, dass sie ihr gehört. Das ERP zeigt die Adresse am Datensatz."),
+        "Person kann zeigen, dass sie ihr gehört. Das ERP zeigt die Adresse am Datensatz; hat sie sich noch "
+        "nie angemeldet, ändert sie dort der Admin (POST …/email)."),
     "POST /api/v1/auth/me/addresses": f"POST {_REC}/addresses",
     "PATCH /api/v1/auth/me/addresses/{address_id}": f"PATCH {_REC}/addresses/{{address_id}}",
     "DELETE /api/v1/auth/me/addresses/{address_id}": f"DELETE {_REC}/addresses/{{address_id}}",

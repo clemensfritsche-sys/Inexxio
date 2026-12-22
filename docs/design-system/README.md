@@ -39,7 +39,11 @@ gelesen** – ein Token, das niemand liest, wird gelöscht, nicht gepflegt.
    (`fields.StatusBadge`, Feed und Kopf), in einer Zeile als Punkt + Wort (`fields.StatusDot`); ein
    Fehler ist ein Satz an der Stelle.
 4. **Symbol vor Text** im ERP: Lucide-Symbole, der Name im Hover (`data-tip`). Keine Emoji, kein
-   zweites Icon-Set.
+   zweites Icon-Set. **Ausnahme: die eine schwarze Handlung eines Blocks trägt ihr Wort** (Symbol und Name,
+   `ActionButton tone="primary"`, Inhaber 21.12.2026) – am Handy gibt es kein Hover. **Ebenso die Knöpfe der Halle**
+   (`worded`, Klickprüfung 22.12.2026): «Nehmen», «Loslassen», «Ohne Scan», «Nicht nötig», «Prüfen», «Stück wählen»,
+   der Termin. **Ohne Maus ist jede Fläche zum Tippen mindestens 44 px** (`@media (hover: none)` in `globals.css`,
+   eine Stelle); Ja und Nein beim Prüfen sind zwei grosse Knöpfe (`.erp-yesno`).
 5. **Ruhig.** Flach, kurze Bewegungen, bei «weniger Bewegung» steht alles.
 6. **Was nicht feststeht, steht nicht da** – keine Platzhalter, keine erfundenen Zahlen.
 
@@ -177,7 +181,20 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
   Bestand und der Prozess stehen breit (`wide`). **Ein Entwurf ist dieselbe Seite wie der Datensatz
   danach** (dieselbe Fläche, dieselben Abschnitte – bei der Firma derselbe Baustein); **kein
   «Abbrechen», kein «Verwerfen»** im Kopf: einen Entwurf verlässt man wie jeden Datensatz, ein Blatt
-  über der Seite (`Sheet`) schliesst sich selbst mit ×. Wächter `frontend/scripts/record-page.test.mjs`.
+  über der Seite (`Sheet`) schliesst sich selbst mit ×. **Neben der Liste schliesst ein ✕ im Kopf den Datensatz**
+  (ab 768 px, `DetailClose`; am Handy «Zurück»); Escape tut nichts. Wächter `frontend/scripts/record-page.test.mjs`.
+- **Der Auftrag: zuerst die Arbeit** (Klickprüfung H15, Inhaber 22.12.2026): Schritte, Stücke, Schluss, Geld, Ausgaben,
+  Kosten, dann das Nachschlagen; ist jeder Schritt fertig, rückt der Schluss nach oben, danach das Geld
+  (`lib/order-sections`). Dieselbe Seite für alle, bestimmt **einmal beim Öffnen** – ein Neuladen ordnet nie um.
+- **Zuklappen – EINE Stelle** (`Card fold`, `useFold`; heute nur der Auftrag): am Handy steht nur der Abschnitt der
+  Arbeit offen, jeder andere ist eine Zeile mit seinem Stand und seinem roten Zeichen; ein Schritt, an dem gerade nichts
+  zu tun ist, ist überall eine Zeile. Der Kopf ist ein Knopf (`aria-expanded`), zugeklappt ist nur Darstellung: der Inhalt
+  bleibt im Baum, keine Eingabe geht verloren. **Ein Sprung geht nie ins Leere** (`lib/jump`, der eine Weg für
+  Sprungleiste, rotes Zeichen, «Jetzt», Feld einer Abweisung): er öffnet zuerst, was um sein Ziel zu ist, und bewegt nur die
+  Fläche – nie `scrollIntoView`. Wächter `frontend/scripts/jump.test.mjs` · `order-sections.test.mjs`.
+- **Was in der Seite nach etwas fragt, ist ein grauer Kasten** (`.erp-box`), die Felder darin weiss. Derselbe Knopf, der ihn
+  öffnet, schliesst ihn («Schliessen» mit ✕ – nie «Abbrechen», es ist noch nichts begonnen). Seltenes steht hinter «Mehr»
+  mit dem, was davon gewählt ist, nie eine Pflichtwahl. Wächter `frontend/scripts/order-page.test.mjs`.
 - **Am Handy (360–430 px) trägt jede Seite** (Dezember 2026): nichts ragt über den Rand, die Fläche
   schiebt sich nie seitwärts; was breiter ist (Tabelle, Sprungleiste), wischt in seinem eigenen
   Kasten. Zwei Regeln für alles: **jede Rasterspur `fr` ist `minmax(0, …fr)`** (eine nackte `1fr`

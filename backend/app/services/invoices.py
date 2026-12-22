@@ -33,13 +33,13 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Optional, Sequence
 
 from sqlalchemy.orm import Session
 
-from ..core import clock
+from ..core import clock, reading
 from ..domain import currency as cur
-from ..domain import gates, incoterms, money, vat_place
+from ..domain import gates, incoterms, money, policy, vat_place
 from ..domain import voucher as vo
 from ..domain import template as tpl
 from ..domain.errors import Conflict, Invalid
@@ -129,7 +129,8 @@ def issue_problem(db: Session, order: Order, voucher: Optional[Voucher], day: da
     """►► **Warum «Rechnung stellen» nicht geht** – oder ``None`` (R84: der Knopf sagt seinen
     Grund). Eine Rechnung am Schluss je Beleg, Positionen, Tor T7, Hauswährung, Eigentumswahl bei Ware
     (R15), Steuercodes nach Anschrift, Sätze über den Leistungszeitraum, kein Minus, Tor T2 (E4); an einem
-    stornierten Auftrag nichts mehr (E5a, S3). ◄◄"""
+    stornierten Auftrag nichts mehr (E5a, S3); unser Material beim Kunden entschieden (E12, R16); jedes Stück
+    abgeschlossen und geliefert unser auf einer Position (E13, T7). ◄◄"""
     nr = objects.obj_nr(order.object_id)
     gone = beleg.cancelled_problem(db, order, voucher)
     if gone:
@@ -142,6 +143,14 @@ def issue_problem(db: Session, order: Order, voucher: Optional[Voucher], day: da
     gate = gates.check("T7", beleg.content_of(db, order), [beleg.line_dict(ln) for ln in rows])
     if gate:
         return gate
+    from . import uses
+    material = uses.halt_problem(db, order)
+    if material:
+        return material
+    from . import finish
+    end = finish.halt_problem(db, order, voucher)
+    if end:
+        return end
     customs = money.customs_halt(rows)
     return _common_problem(db, order, voucher, rows, day, service) or (customs[1] if customs else None) or \
         switch_problem(db, voucher, rows, _span(service, day)[1], "Schlussrechnung") or \
@@ -163,13 +172,15 @@ def switch_problem(db: Session, voucher: Voucher, rows: list[Any], tax_day: date
 
 
 def work_state(db: Session, voucher: Optional[Voucher]) -> dict[str, Any]:
-    """Was Tor T2 liest (``money.work_problem``): gibt es die Zusage, die Anzahlung, ist sie bezahlt?"""
+    """Was Tor T2 liest (``money.work_problem``): gibt es die Zusage, die Anzahlung, ist sie bezahlt?
+    Ist alles gratis (Positionen mit Total 0), gibt es nichts anzuzahlen – die Arbeit wartet nur auf die Zusage."""
     from . import offers, payments
     events = beleg.billed(db, voucher)
     deposits = [e for e in events if e.kind == money.DEPOSIT]
-    accepted = offers.acceptance_of(db, voucher) is not None
+    accepted = offers.agreed(db, voucher)
     if not deposits or voucher is None:
-        return {"accepted": accepted, "deposit": None, "deposited": False}
+        return {"accepted": accepted, "deposit": None,
+                "deposited": voucher is not None and beleg.free(db, voucher)}
     b = payments.balance_of(db, voucher)
     total = sum((Decimal(issued_out(db, e)["gross"]) for e in deposits), Decimal(0))
     left = money.deposit_open(total, b.claimed, b.open)
@@ -186,7 +197,10 @@ def _common_problem(db: Session, order: Order, voucher: Voucher, rows: list[Any]
     problem = money.currency_problem(voucher.currency)
     if problem:
         return problem
-    problem = money.ownership_problem((ln.kind for ln in rows), voucher.ownership)
+    problem = money.ownership_problem(money.owned_kinds(rows), voucher.ownership)
+    if problem:
+        return problem
+    problem = money.rent_problem((ln.tax_code for ln in rows), voucher.due_days)
     if problem:
         return problem
     bill = beleg.billing(db, order)
@@ -194,6 +208,7 @@ def _common_problem(db: Session, order: Order, voucher: Voucher, rows: list[Any]
         found = money.line_problem(kind=ln.kind, code=ln.tax_code, price=ln.price, zero_reason=ln.zero_reason,
                                    allowed=beleg.allowed(bill, ln.kind, ln.work_place, voucher=voucher, rows=rows),
                                    work_place=ln.work_place)
+        found = found or beleg.extension_problem(db, order, voucher, ln)
         if found:
             return f"Position {ln.pos} «{ln.text}»: {found[1]}"
     halt = beleg.place_problem(db, order, voucher, bill)
@@ -220,7 +235,7 @@ def common_field(db: Session, order: Order, voucher: Voucher, why: str) -> Optio
     (``incoterm`` · ``incoterm_place``, E5b-2) oder die Zollangaben einer Position (``lines.{i}.hs_code`` …);
     sonst ``None``. ◄◄"""
     rows = beleg.lines_of(db, voucher)
-    if money.ownership_problem((ln.kind for ln in rows), voucher.ownership) == why:
+    if money.ownership_problem(money.owned_kinds(rows), voucher.ownership) == why:
         return "ownership"
     halt = beleg.place_problem(db, order, voucher)
     if halt is not None and halt.halt == why:
@@ -268,11 +283,21 @@ def _span(service: Optional[ServiceIn], day: date) -> tuple[date, date]:
     return service.service_from, last
 
 
+def service_of(db: Session, order: Order, service: ServiceIn) -> ServiceIn:
+    """►► **Der Leistungszeitraum** – wie angegeben; ohne Angabe bei einer Miete ihre Periode (E15, R73). ◄◄"""
+    from . import loops
+    if service.service_from is not None or service.service_to is not None:
+        return service
+    span = loops.rent_period(db, order)
+    return ServiceIn(service_from=span[0], service_to=span[1]) if span else service
+
+
 def _draft(db: Session, order_nr: int, service: ServiceIn) -> Draft:
     """Alles, was die Rechnung braucht – oder die Abweisung mit dem Satz von ``issue_problem``."""
     order = beleg.order_of(db, order_nr)
     voucher = beleg.voucher_of(db, order)
     day = clock.today()
+    service = service_of(db, order, service)
     why = issue_problem(db, order, voucher, day, service)
     if why:
         beleg.assert_not_cancelled(db, order, voucher)
@@ -343,10 +368,33 @@ def _facts(d: Draft) -> list[tuple[str, str]]:
     return facts
 
 
-def customs_sub(ln: Any) -> str:
-    """►► **Die leise zweite Zeile einer Position** (E5b-2, §3.3): der Grund bei Preis 0 und – an einer Ware mit
-    Ausfuhr – «Zolltarif 8426.19 | Ursprung CH»; getrennt mit dem Strich der Vorlage, maskiert (``a4.joined``). ◄◄"""
-    parts = [money.ZERO_REASONS.get(ln.zero_reason or "", "")]
+def extension_parts(ln: Any) -> list[str]:
+    """Eine Garantieverlängerung (E10b) nennt auf dem Papier Stück und Monate: «Garantie + 24 Monate | Stück 1…»
+    (Teile für ``a4.joined``)."""
+    months = getattr(ln, "warranty_months", None)
+    if not months:
+        return []
+    return [f"Garantie + {months} Monate", f"Stück {objects.obj_nr(ln.warranty_piece_object_id)}"]
+
+
+#: So viele Stücke nennt eine Position auf der Rechnung; der Rest steht auf dem Lieferschein.
+PIECES_SHOWN = 5
+
+
+def pieces_part(held: Sequence[Any]) -> str:
+    """Welche Stücke eine Position verrechnet (R62): «Stück 1…, 1…» – ab dem sechsten «und n weitere (Lieferschein)»."""
+    if not held:
+        return ""
+    more = len(held) - PIECES_SHOWN
+    return ("Stück " + ", ".join(objects.obj_nr(p.object_id) for p in held[:PIECES_SHOWN])
+            + (f" und {more} weitere (Lieferschein)" if more > 0 else ""))
+
+
+def customs_sub(ln: Any, held: Sequence[Any] = ()) -> str:
+    """►► **Die leise zweite Zeile einer Position** (E5b-2, §3.3): der Grund bei Preis 0, die Stücke (``held``) und –
+    an einer Ware mit Ausfuhr – «Zolltarif 8426.19 | Ursprung CH»; getrennt mit dem Strich der Vorlage, maskiert
+    (``a4.joined``). ◄◄"""
+    parts = [money.ZERO_REASONS.get(ln.zero_reason or "", ""), pieces_part(held), *extension_parts(ln)]
     if money.needs_customs(ln.kind, ln.tax_code):
         parts += [f"Zolltarif {ln.hs_code}" if ln.hs_code else "", f"Ursprung {ln.origin}" if ln.origin else ""]
     return a4.joined(parts)
@@ -447,9 +495,14 @@ def sender_of(company: Any) -> list[str]:
 
 def thread_of(db: Session, order: Order, voucher: Optional[Voucher]) -> list[tuple[str, str]]:
     """►► **Der rote Faden eines Papiers am Auftrag** (Inhaber 20.12.2026) – unter Nummer und Datum:
-    der Auftrag und, wo es eine gibt, die angenommene Offerte. ◄◄"""
-    from . import offers
+    der Auftrag und, wo es eine gibt, die angenommene Offerte; aus einer
+    Wiederholung dazu der erste Auftrag, den die Partei kennt (E15). ◄◄"""
+    from . import loops, offers
     refs = [("Auftrag", objects.obj_nr(order.object_id))]
+    root = loops.root_of(db, order)
+    if root.id != order.id:
+        refs.append(("Mietvertrag" if order.loop_to else "Wiederholung von", objects.obj_nr(root.object_id)))
+        voucher = beleg.voucher_of(db, root)
     yes = offers.acceptance_of(db, voucher)
     if yes is not None:
         refs.append(("Offerte", offers.number_of(db, yes.offer_id) or ""))
@@ -471,8 +524,10 @@ def paper(db: Session, d: Draft, number: Optional[str]) -> str:
     MWST-Zeilen und ohne Zahlteil. ◄◄◄"""
     company = sites.require_own(db, d.order.company_object_id)
     code = d.voucher.currency
-    lines = [a4.Line(qty=f"{ln.quantity.normalize():f}" + (f" {ln.unit}" if ln.unit else ""),
-                     name=ln.text, sub=customs_sub(ln),
+    from . import finish
+    held = finish.line_pieces(db, [ln.id for ln in d.lines])
+    lines = [a4.Line(qty=money.qty_text(ln.quantity) + (f" {ln.unit}" if ln.unit else ""),
+                     name=ln.text, sub=customs_sub(ln, held.get(ln.id, [])),
                      price=_shown(money.customs_unit(ln) if d.proforma else ln.price, code),
                      amount=_shown(money.line_net(ln.quantity, money.customs_unit(ln) if d.proforma else ln.price,
                                                   code), code))
@@ -513,6 +568,8 @@ def release(db: Session, actor: Optional[UserProfile], order_nr: int,
     nächste offene (R66); das Tor T13 hält, was dennoch in eine geschlossene fiele. Nach Anzahlungs-
     oder Teilrechnungen sind die Geldzeilen je Satz ``ganz − Σ frühere`` (R61). Geprüft wird unter der
     Sperre des Belegs (``money.lock``) – zwei gleichzeitige sehen einander. ◄◄◄"""
+    if actor is not None:
+        policy.require(actor, "money.issue")
     beleg.lock(db, beleg.order_of(db, order_nr))
     d = _draft(db, order_nr, service)
     return _issue(db, actor, d.order, d.voucher, kind=money.INVOICE,
@@ -582,8 +639,9 @@ def part_of(kind: str, number: str) -> Optional[str]:
 
 def issued_out(db: Session, event: MoneyEvent) -> dict[str, Any]:
     """Eine gestellte Rechnung, wie der Abschnitt sie zeigt – aus dem Geldereignis."""
-    doc = db.get(Document, event.document_id) if event.document_id else None
-    rows = db.query(MoneyLine).filter(MoneyLine.money_event_id == event.id).all()
+    doc = reading.one("document", "row", event.document_id, lambda ids: {
+        d.id: d for d in db.query(Document).filter(Document.id.in_(ids))}) if event.document_id else None
+    rows = beleg.event_lines(db, [event.id])[event.id]
     gross = sum((ln.net + ln.tax for ln in rows), Decimal(0))
     word = (doc.art if doc is not None and event.kind == money.INVOICE
             else money.EVENT_WORDS.get(event.kind, "Rechnung"))
@@ -600,9 +658,11 @@ def issued_out(db: Session, event: MoneyEvent) -> dict[str, Any]:
 def _frozen(db: Session, doc: Document) -> Optional[str]:
     """R60: das Papier eines Geldereignisses (Rechnung, Gutschrift, Quittung) wird nie abgelöst und nie
     gelöscht."""
-    kind = db.query(MoneyEvent.kind).filter(MoneyEvent.document_id == doc.id).scalar()
-    if kind is None:
+    event = (db.query(MoneyEvent).filter(MoneyEvent.document_id == doc.id)
+             .order_by(MoneyEvent.booking_no.desc()).first())
+    if event is None:
         return None
+    kind = event.kind
     if kind == money.REFUND:
         return (f"Die Gutschrift zur Quittung {objects.obj_nr(doc.object_id)} gehört zu einer Rückzahlung – "
                 f"ihr Papier wird nie abgelöst und nie gelöscht.")
@@ -610,9 +670,10 @@ def _frozen(db: Session, doc: Document) -> Optional[str]:
         return (f"Die Lieferantenrechnung {objects.obj_nr(doc.object_id)} ist gebucht – ihr Papier wird nie "
                 f"abgelöst und nie gelöscht; falsch Gebuchtes korrigiert eine Gutschrift des Lieferanten.")
     if kind == money.IMPORT:
-        return (f"Die Einfuhr aus {objects.obj_nr(doc.object_id)} ist gebucht – ihr Papier wird nie abgelöst und "
-                f"nie gelöscht; eine Einfuhr wird nicht gegengebucht, eine Berichtigung des BAZG bucht das ERP "
-                f"noch nicht – dem Treuhänder melden.")
+        undone = db.query(MoneyEvent.id).filter(MoneyEvent.reverses_id == event.id).first() is not None
+        return (f"Die Einfuhr aus {objects.obj_nr(doc.object_id)} ist {'gegengebucht' if undone else 'gebucht'} – ihr "
+                f"Papier wird nie abgelöst und nie gelöscht; falsch Gebuchtes wird gegengebucht und neu gebucht, zu "
+                f"einer Berichtigung des BAZG wird die neue Verfügung abgelegt und gebucht.")
     if kind == money.CREDIT:
         return (f"Die Gutschrift {objects.obj_nr(doc.object_id)} ist gestellt – ihr Papier wird nie "
                 f"abgelöst und nie gelöscht; falsch gutgeschrieben wird mit einer neuen Rechnung.")
@@ -628,7 +689,8 @@ def paper_for_mail(db: Session, actor: UserProfile, order_nr: int, data: Any,
     """«Freigeben und senden»: freigeben und das Papier zurückgeben – in der Vorschau der Mail
     nur ein Papier ohne Nummer, das nie gespeichert wird (kein Dokument, keine Nummer). ``data.paper``
     sagt, welches: Rechnung (Vorgabe), Offerte, Anzahlungs- oder Teilrechnung (E4); Gutschrift, Storno
-    (alle seine Papiere) und Mahnung (E5a)."""
+    (alle seine Papiere) und Mahnung (E5a). Auch die Vorschau nur für den, der sie stellen darf."""
+    policy.require(actor, "money.issue")
     kind = getattr(data, "paper", "invoice") or "invoice"
     if kind in ("credit", "cancel"):
         from . import credits
@@ -831,6 +893,8 @@ def part_release(db: Session, actor: Optional[UserProfile], order_nr: int, kind:
     """►►► **Anzahlungs- bzw. Teilrechnung stellen** – wie die Rechnung (``_issue``): Journalnummer,
     Periode, T13, Papier, Geldereignis ``deposit`` · ``partial`` mit den Zeilen je Satz. Geprüft (Betrag
     ≤ Rest) wird unter der Sperre des Belegs (``money.lock``) – zwei gleichzeitige sehen einander. ◄◄◄"""
+    if actor is not None:
+        policy.require(actor, "money.issue")
     beleg.lock(db, beleg.order_of(db, order_nr))
     p = _part_draft(db, order_nr, kind, data)
     return _issue(db, actor, p.order, p.voucher, kind=kind, art=money.EVENT_WORDS[kind], bill=p.bill,

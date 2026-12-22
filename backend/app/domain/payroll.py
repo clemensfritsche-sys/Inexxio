@@ -370,6 +370,9 @@ WAGE_KINDS: dict[str, WageKind] = {k.key: k for k in (
     _k("holiday_pay", "Ferienentschädigung", "±", True, True, True, "P", False, "1", True, "3"),
     _k("time_debit", "Minusstunden", "-", True, True, True, "P", False, "1", True, "3"),
     _k("benefit_car", "Privatanteil Geschäftsauto", "+", True, True, True, "P", False, "2.2", True, "2b"),
+    # Der Privatanteil ist kein Geld: er steht im Bruttolohn (Beiträge, Steuer) und geht nach dem Netto wieder ab.
+    _k("benefit_back", "Privatanteil Geschäftsauto, schon bezogen", "-", False, False, False, "-", False, "-", True,
+       "2b", after_net=True),
     _k("expenses", "Spesen", "+", False, False, False, "-", False, "13.1", False, "2b", after_net=True),
     _k("flat_expenses", "Pauschalspesen", "±", False, False, False, "-", False, "13.2", True, "2b",
        after_net=True),
@@ -407,6 +410,16 @@ if (_why := kinds_problem(WAGE_KINDS)) is not None:
 
 
 # ─── Tage und Alter (Soll §1.3, §1.5) ─────────────────────────────────────────────────────
+
+#: Privatanteil Geschäftsauto (Wegleitung zum Lohnausweis Rz 21, MWST-Info 08 Ziff. 1.5.2): Prozent des Kaufpreises
+#: ohne MWST je Monat, und mindestens so viel.
+CAR_PERCENT, CAR_MIN = Decimal("0.9"), Decimal("150")
+
+
+def car_benefit(price: Decimal) -> Decimal:
+    """►► **Was die private Nutzung im Monat wert ist** – MWST inbegriffen; ein angebrochener Monat zählt ganz. ◄◄"""
+    return max(round5(price * CAR_PERCENT / 100), CAR_MIN)
+
 
 def month_end(month: date) -> date:
     return month.replace(day=calendar.monthrange(month.year, month.month)[1])
@@ -589,6 +602,8 @@ class MonthIn:
     time: Any = None
     #: Die Schlussabrechnung (Lohn 3): der Monat des Austritts – ``None``: eine gewöhnliche.
     final: Optional["FinalIn"] = None
+    #: Der Kaufpreis des auch privat gefahrenen Geschäftsautos ohne MWST (``staff_facts`` «company_car»).
+    car: Optional[Decimal] = None
 
     @property
     def fed(self):
@@ -999,9 +1014,14 @@ def calc(m: MonthIn) -> dict:
                                              until=f"{nbu_until(m.final.exit_day, lost):%d.%m.%Y}"))
     hand = [Line(h.art, _cents(h.amount), h.reason, la=h.la) for h in m.hand]
     earn += [ln for ln in hand if not WAGE_KINDS[ln.kind].after_net]
+    car = _cents(car_benefit(m.car)) if m.car else None
+    if car:
+        earn.append(Line("benefit_car", car, f"{CAR_PERCENT} % von CHF {m.car:.2f}" if car > CAR_MIN else "Mindestbetrag"))
     base13 = _base_13(m, earn)
     earn += _thirteenth(m, base13)
     after = [ln for ln in hand if WAGE_KINDS[ln.kind].after_net] + t.after
+    if car:
+        after.append(Line("benefit_back", -car))
     warnings += t.warnings
     gross = _total(earn)
     b = _bases(m, earn, days)

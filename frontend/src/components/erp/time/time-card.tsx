@@ -24,6 +24,7 @@ import { TimeCalendar } from './time-calendar';
 import { Bookings } from './time-contracts';
 import { type Capture, TimeDayDetail, usePreview } from './time-day';
 import { TimeSwipe } from './time-swipe';
+import { TimeOrders } from './time-orders';
 import { daysLabel, hm, hours, sgn, vacationText } from './time-ui';
 import { tell } from '@/lib/notice';
 import { useAction } from '@/lib/use-action';
@@ -264,10 +265,11 @@ export function TimeCard({ person, todo }: {
             <div style={{ minWidth: 0 }}>
               {selDay
                 ? <TimeDayDetail key={selDay.day} view={view} d={selDay} cap={cap} setCap={setCap} preview={preview}
-                    onEntry={entry} onProof={setProofFor} />
+                    onEntry={entry} onProof={setProofFor} onAssigned={show} />
                 : <Quiet>Einen Tag wählen.</Quiet>}
             </div>
           </div>
+          <TimeOrders person={person} month={view.month} />
         </>
       )}
       {proofFor && (

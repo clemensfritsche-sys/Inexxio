@@ -3,13 +3,13 @@
 import { useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { HANDGRIFF_TAKEN } from '@/lib/feed';
-import { Haltung } from '@/components/erp/haltung';
+import { Now } from '@/components/erp/now';
 import type { Row } from '@/lib/use-feed-lists';
 import { ErpNavContext } from '@/components/erp/obj-id';
 import { ErrorBoundary } from '@/components/erp/error-boundary';
 import dynamic from 'next/dynamic';
 import type { DraftSeed } from '@/components/erp/document-draft';
-import { DETAIL_HOST } from '@/components/erp/detail-frame';
+import { DETAIL_HOST, DetailClose } from '@/components/erp/detail-frame';
 import { DetailSkeleton } from '@/components/erp/skeleton';
 import type { Creatable } from '@/components/erp/feed-panel';
 import type { ErpRecordType, Todo } from '@/types';
@@ -25,10 +25,13 @@ const TemplateDetail = dynamic(() => import('@/components/erp/template/template-
 const NewTemplate = dynamic(() => import('@/components/erp/template/new-template').then((m) => m.NewTemplate), { loading: () => <DetailSkeleton />, ssr: false });
 const OrderDetail = dynamic(() => import('@/components/erp/order/order-detail').then((m) => m.OrderDetail), { loading: () => <DetailSkeleton />, ssr: false });
 const NewOrder = dynamic(() => import('@/components/erp/order/new-order').then((m) => m.NewOrder), { loading: () => <DetailSkeleton />, ssr: false });
+const ArticleDetail = dynamic(() => import('@/components/erp/article/article-detail').then((m) => m.ArticleDetail), { loading: () => <DetailSkeleton />, ssr: false });
+const NewArticle = dynamic(() => import('@/components/erp/article/new-article').then((m) => m.NewArticle), { loading: () => <DetailSkeleton />, ssr: false });
+const PieceDetail = dynamic(() => import('@/components/erp/piece/piece-detail').then((m) => m.PieceDetail), { loading: () => <DetailSkeleton />, ssr: false });
 const DocumentDraft = dynamic(() => import('@/components/erp/document-draft').then((m) => m.DocumentDraft), { loading: () => <DetailSkeleton />, ssr: false });
 
 /** Was sich über seine Nummer selbst lädt (nicht über die Zeile des Feeds). */
-const SELF_LOADING: readonly ErpRecordType[] = ['document', 'template', 'order'];
+const SELF_LOADING: readonly ErpRecordType[] = ['document', 'template', 'order', 'article', 'piece'];
 
 /** Was der Feed nach einer Anlage tut – an EINER Stelle (Feed-Seite). Nach einer Änderung tut
  *  er nichts: die Listen lädt `lib/use-feed` nach (`DATA_CHANGED`). */
@@ -77,6 +80,7 @@ export function DetailPane({ show, creating, sel, activeRow, seeds, isAdmin, me,
   return (
     <div id={DETAIL_HOST} className={cn('relative flex-1 overflow-hidden flex-col', show ? 'flex' : 'hidden md:flex')}>
       <ErrorBoundary resetKey={creating ?? (sel ? `${sel.type}-${sel.objectId}` : 'none')} onReset={h.onReset}>
+       <DetailClose.Provider value={creating ? h.onCancelCreate : h.onReset}>
         <ErpNavContext.Provider value={null}>
           {creating === 'person' && (
             <NewPerson key={`new-person-${seeds.no}`} isAdmin={isAdmin} initial={seeds.record} proposal={seeds.body} onSaved={(u) => h.onCreated('user', u.object_id)} onBack={h.onCancelCreate} />
@@ -87,6 +91,10 @@ export function DetailPane({ show, creating, sel, activeRow, seeds, isAdmin, me,
           {creating === 'template' && (
             <NewTemplate key={`new-template-${seeds.no}`} initial={seeds.record}
               onSaved={(t) => h.onCreated('template', t.object_id)} onBack={h.onCancelCreate} />
+          )}
+          {creating === 'article' && (
+            <NewArticle key={`new-article-${seeds.no}`} initial={seeds.record}
+              onSaved={(a) => h.onCreated('article', a.object_id)} onBack={h.onCancelCreate} />
           )}
           {creating === 'order' && (
             <NewOrder key={`new-order-${seeds.no}`} initial={seeds.record}
@@ -109,9 +117,16 @@ export function DetailPane({ show, creating, sel, activeRow, seeds, isAdmin, me,
           <TemplateDetail key={`t-${sel.objectId}:${taken}`} objectId={sel.objectId}
             initial={row?.type === 'template' ? row.data : null} onBack={h.onBack} />
         )}
+        {!creating && sel?.type === 'article' && (
+          <ArticleDetail key={`a-${sel.objectId}:${taken}`} objectId={sel.objectId}
+            initial={row?.type === 'article' ? row.data : null} onBack={h.onBack} />
+        )}
+        {!creating && sel?.type === 'piece' && (
+          <PieceDetail key={`p-${sel.objectId}:${taken}`} objectId={sel.objectId} isAdmin={isAdmin} me={me?.object_id ?? null} onBack={h.onBack} />
+        )}
         {!creating && sel?.type === 'order' && (
-          <OrderDetail key={`o-${sel.objectId}:${taken}`} objectId={sel.objectId}
-            initial={row?.type === 'order' ? row.data : null} onBack={h.onBack} />
+          <OrderDetail key={`o-${sel.objectId}:${taken}`} objectId={sel.objectId} isAdmin={isAdmin}
+            todo={todoOf(sel.objectId)} onBack={h.onBack} />
         )}
         {row?.type === 'organization' && (
           <OrganizationDetail key={row.key} record={row.data} isAdmin={isAdmin}
@@ -120,10 +135,12 @@ export function DetailPane({ show, creating, sel, activeRow, seeds, isAdmin, me,
         {/* Gewählt, aber die Zeile ist noch nicht da (eben angelegt, die Liste lädt nach). */}
         {!hasDetail && sel && <DetailSkeleton />}
         {!hasDetail && !sel && (
-          <div className="flex-1 flex flex-col items-center justify-center bg-bg-2 overflow-y-auto px-8 py-9">
-            <Haltung />
+          // Mittig, solange es Platz hat (`my-auto`) – mit `justify-center` stünde bei viel Inhalt der Anfang über dem Rand.
+          <div className="flex-1 flex flex-col items-center bg-bg-2 overflow-y-auto px-8 py-9">
+            <div className="my-auto w-full flex flex-col items-center"><Now /></div>
           </div>
         )}
+       </DetailClose.Provider>
       </ErrorBoundary>
     </div>
   );

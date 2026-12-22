@@ -18,6 +18,9 @@ FREIGEGEBEN = "freigegeben"
 #: Freigegeben, aber es fehlt noch mindestens eine verlangte Unterschrift.
 UNTERSCHRIFT_ANGEFRAGT = "unterschrift_angefragt"
 
+#: Auf dem Papier steht ein Unterschriftsblock, den noch niemand unterschrieben hat und um den niemand gebeten ist.
+UNTERSCHRIFT_OFFEN = "unterschrift_offen"
+
 #: Eine verlangte Unterschrift wurde abgelehnt – endgültig.
 ABGELEHNT = "abgelehnt"
 
@@ -27,7 +30,7 @@ GELOESCHT = "geloescht"
 
 @dataclass(frozen=True)
 class State:
-    """Ein Zustand eines Dokuments: Wert, Wort, Ampelton (die drei des Design-Systems)."""
+    """Ein Zustand eines Dokuments: Wert, Wort, Ampelton (die des Design-Systems, ``closed`` = grau)."""
 
     value: str
     label: str
@@ -37,12 +40,13 @@ class State:
 #: **Die eine Liste.** Reihenfolge = Anzeige-Reihenfolge.
 CATALOG: tuple[State, ...] = (
     State(FREIGEGEBEN, "Freigegeben", "done"),
+    State(UNTERSCHRIFT_OFFEN, "Unterschrift offen", "pending"),
     State(UNTERSCHRIFT_ANGEFRAGT, "Unterschrift angefragt", "pending"),
     State(ABGELEHNT, "Abgelehnt", "danger"),
     State(GELOESCHT, "Gelöscht", "danger"),
 )
 
-_TONES = ("done", "pending", "danger")
+_TONES = ("done", "pending", "danger", "closed")
 
 
 def _check(catalog: tuple[State, ...] = CATALOG) -> None:

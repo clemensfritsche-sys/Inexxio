@@ -3,6 +3,7 @@
 import { AlertCircle, ArrowRight, Check, Clock, Loader2, Sparkles, SquareArrowOutUpRight, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { jumpTo } from '@/lib/jump';
 import { api } from '@/lib/api';
 import { HANDGRIFF_TAKEN } from '@/lib/feed';
 import { useAction } from '@/lib/use-action';
@@ -127,7 +128,7 @@ function useWanted(id: number, on: boolean) {
       const fresh = Date.now() - wanted.at < 15_000;
       wanted = null;
       if (!fresh) return;
-      ref.current.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      jumpTo(ref.current, 'center');
       setLit(true);
     };
     look();

@@ -7,7 +7,7 @@ import { FileText, Loader2, PenLine, ScanLine, Sparkles, TriangleAlert, Upload, 
 import { api } from '@/lib/api';
 import { useAction } from '@/lib/use-action';
 import { useDialog } from '@/lib/use-dialog';
-import { Card, DETAIL_HOST, DETAIL_PANE, DetailBody, DetailHeader, HeaderAction } from '@/components/erp/detail-frame';
+import { Card, DETAIL_HOST, DETAIL_PANE, DetailBody, DetailClose, DetailHeader, HeaderAction } from '@/components/erp/detail-frame';
 import { ErrorText } from '@/components/erp/hints';
 import { Label } from '@/components/erp/controls';
 import { Field } from '@/components/form/field';
@@ -85,6 +85,8 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
     : seed?.files?.length ? (seed.source ?? 'file') : null);
   const [art, setArt] = useState(seed?.art ?? '');
   const [name, setName] = useState(seed?.name ?? '');
+  /** Was die Person selbst getippt hat, behält sie – das Papier der KI schreibt nur hinein, was sie nicht schrieb. */
+  const [typed, setTyped] = useState({ art: false, name: false });
   const [refs, setRefs] = useState<DraftRef[]>(seed?.target
     ? [{ object_id: seed.target.object_id, label: seed.target.label ?? String(seed.target.object_id), target: seed.target }]
     : (seed?.refs ?? []).map((r) => ({ object_id: r.object_id, label: r.label })));
@@ -216,10 +218,10 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
                 <ReadState reading={reading} proposal={proposal} error={readError} />
               )}
               <Field name="art" label="Art" required value={art} maxLength={80} placeholder="z. B. Lieferantenrechnung"
-                onChange={setArt} />
+                onChange={(v) => { setArt(v); setTyped((x) => ({ ...x, art: !!v.trim() })); }} />
               <Field name="name" label="Name" required value={name} maxLength={200}
                 placeholder="was es von anderen derselben Art unterscheidet"
-                onChange={setName} />
+                onChange={(v) => { setName(v); setTyped((x) => ({ ...x, name: !!v.trim() })); }} />
               <RefEditor count={refs.length}
                 onAdd={(id, label) => {
                   if (!refs.some((r) => r.object_id === id)) setRefs((rs) => [...rs, { object_id: id, label }]);
@@ -249,8 +251,8 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
                   <ComposeChat seed={seed?.compose} signers={signers.map((x) => x.object_id)} onPaper={(p) => {
                     setComposed(p.html);
                     setFiles([new File([p.html], `${p.art || 'Dokument'}.html`, { type: 'text/html' })]);
-                    if (p.art) setArt(p.art);
-                    if (p.name) setName(p.name);
+                    if (p.art && !typed.art) setArt(p.art);
+                    if (p.name && !typed.name) setName(p.name);
                     setSigners(p.signers);
                   }} />
                 </div>
@@ -403,7 +405,8 @@ export function Sheet({ label, onClose, children }: {
         style={{ position: 'absolute', top: host ? 12 : 'calc(env(safe-area-inset-top, 0px) + 12px)', right: 12, zIndex: 1 }}>
         <X size={15} />
       </button>
-      {children}
+      {/* Das Blatt hat sein eigenes ✕ – das des Kopfs schlösse den Datensatz darunter. */}
+      <DetailClose.Provider value={null}>{children}</DetailClose.Provider>
     </div>,
     host ?? document.body,
   );

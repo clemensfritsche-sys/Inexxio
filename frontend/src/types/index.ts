@@ -35,12 +35,30 @@ export type CompanyRef = components['schemas']['CompanyRef'];
 export type AddressEntry = components['schemas']['AddressOut'];
 export type AddressInput = components['schemas']['AddressIn'];
 export type NewCompany = components['schemas']['NewCompany'];
-export type ErpRecordType = 'user' | 'organization' | 'document' | 'template' | 'order';
+export type ErpRecordType = 'user' | 'organization' | 'document' | 'template' | 'order' | 'article' | 'piece';
 
 /** **Eine Vorlage** mit ihren Fassungen und dem Schloss «Fassung freigeben» (Neubau E2). */
 export type Template = components['schemas']['TemplateOut'];
 /** Eine freigegebene Fassung einer Vorlage – eingefroren. */
 export type TemplateVersion = components['schemas']['VersionOut'];
+/** **Ein Artikel** mit seinen Fassungen (Zustand je Fassung), dem Entwurf und dem Schloss «Freigeben» (Neubau E8). */
+export type Article = components['schemas']['ArticleOut'];
+/** Eine Fassung eines Artikels – eingefroren, mit Zustand (gültig · wartet · aufbrauchen · gesperrt). */
+export type ArticleVersion = components['schemas']['ArticleVersionOut'];
+/** Neubau E9: ein Stück, eine Zeile davon, der Bestand am Artikel. */
+export type Piece = components['schemas']['PieceOut'];
+export type PieceRow = components['schemas']['PieceRow'];
+export type PieceHit = components['schemas']['PieceHit'];
+export type Stock = components['schemas']['StockOut'];
+export type OpenLine = components['schemas']['OpenLineOut'];
+/** Was «Fassung freigeben» täte – Lücken, Vergleich, neue Nummer, zweite Person (nichts gespeichert). */
+export type ArticleCheck = components['schemas']['ArticleCheckOut'];
+/** Neubau E10a: der Ablauf eines Auftrags, ein Schritt, eine Zeile im Protokoll, «Jetzt». */
+export type OrderSteps = components['schemas']['StepsOut'];
+export type OrderStep = components['schemas']['OrderStepOut'];
+export type StepFact = components['schemas']['FactOut'];
+export type NowView = components['schemas']['NowOut'];
+export type NowTask = components['schemas']['NowTaskOut'];
 /** **Ein Auftrag** – nach welcher Fassung, für wen, bis wann (Neubau E2). */
 export type Order = components['schemas']['OrderOut'];
 /** **Der Abschnitt «Geld» am Auftrag** – Positionen, Summen, Rechnungen (Neubau E2). */
@@ -56,6 +74,12 @@ export type CancelIn = components['schemas']['CancelIn'];
 /** Ein offener Posten einer eigenen Gesellschaft (E3). */
 export type OpenItem = components['schemas']['OpenItemOut'];
 export type BankFileOut = components['schemas']['BankFileOut'];
+/** Ein Bankkonto mit Stand und eine Zeile seines Auszugs (Buchhaltung 2a, nur Admin). */
+export type BankAccount = components['schemas']['BankAccountOut'];
+export type BankLine = components['schemas']['BankLineOut'];
+export type BankView = components['schemas']['BankOut'];
+export type BankChoices = components['schemas']['BankChoicesOut'];
+export type Takeover = components['schemas']['TakeoverOut'];
 export type BankRow = components['schemas']['BankRow'];
 /** Eine Belastung der Bankdatei (E6-3) – zugeordnet nur über die Zahlungsreferenz der Lieferantenrechnung. */
 export type BankDebitRow = components['schemas']['BankDebitRow'];
@@ -112,6 +136,7 @@ export interface Todo { object_id: number; count: number; orphan: boolean; items
 /** Zeiterfassung (docs/zeiterfassung-spezifikation.md) – jede Zahl in Minuten. */
 export type TimeView = components['schemas']['TimeView'];
 export type TimeDay = components['schemas']['DayOut'];
+export type TimeWork = components['schemas']['WorkOut'];
 export type TimeStamp = components['schemas']['StampOut'];
 export type TimeAbsence = components['schemas']['AbsenceOut'];
 export type TimeContract = components['schemas']['ContractOut'];
@@ -139,6 +164,17 @@ export type PersonPayView = components['schemas']['PersonPayView'];
 // Lohn (Durchlauf 2b): eine Spesenquittung und ihre Bestätigung.
 export type PayExpense = components['schemas']['ExpenseOut'];
 export type PayExpenseIn = components['schemas']['ExpenseConfirmIn'];
+// Die MWST-Abrechnung (Buchhaltung 1a).
+export type Ledger = components['schemas']['LedgerOut'];
+export type LedgerPart = components['schemas']['LedgerPartOut'];
+export type LedgerGroup = components['schemas']['LedgerGroupOut'];
+export type LedgerMove = components['schemas']['LedgerMoveOut'];
+export type YearEnd = components['schemas']['YearOut'];
+export type YearCard = components['schemas']['YearCardOut'];
+export type YearSource = components['schemas']['YearSourceOut'];
+export type YearNotes = components['schemas']['YearNotes'];
+export type VatReturn = components['schemas']['VatReturnOut'];
+export type VatLine = components['schemas']['VatLineOut'];
 export type PayRegistration = components['schemas']['RegistrationOut'];
 export type PayPaymentsView = components['schemas']['PayPaymentsView'];
 export type HolidayOut = components['schemas']['HolidayOut'];
@@ -168,3 +204,19 @@ export type Pinned = components['schemas']['PinnedOut'];
 /** Eine **Aufnahme** (Phase 4): Nummer = Log-Id von `recording.start`; `talk`, sobald der Text
  *  im Gespräch steht (`docs/konzept/phase4-bauplan.md`). */
 export type Recording = components['schemas']['Recording'];
+
+/** **Der Schluss** (E13) – je Stück wohin, Papiere, Befunde ohne Nachweis. */
+export type OrderFinish = components['schemas']['FinishOut'];
+export type FinishUnit = components['schemas']['FinishUnitOut'];
+
+// ─── Neubau E14: Termine, Fristen, Kosten, Anlagen (`schemas/planning.py`) ────
+export type Loop = components['schemas']['LoopOut'];
+export type Supply = components['schemas']['SupplyOut'];
+export type StepDate = components['schemas']['StepDateOut'];
+export type WeekDay = components['schemas']['WeekDay'];
+export type WeekItem = components['schemas']['WeekItem'];
+export type Deadline = components['schemas']['DeadlineOut'];
+export type Inside = components['schemas']['InsideOut'];
+export type PieceAsset = components['schemas']['AssetOut'];
+/** Die Mappe zur Konformität an einem Stück. */
+export type PieceConformity = components['schemas']['ConformityOut'];

@@ -1,8 +1,8 @@
 import { AlertTriangle, Ban, Briefcase, CheckCircle2, Clock, Shield, Trash2, UserCircle, XCircle } from 'lucide-react';
-import type { CompanySettings, Template, UserProfile } from '@/types';
+import type { Article, CompanySettings, Order, Template, UserProfile } from '@/types';
 import { WORDS } from '@/lib/words';
 import { TONE, type StatusCfg } from '@/lib/status-tone';
-import { DOCUMENT_STATE_CATALOG, type DocumentState } from '@/lib/status-catalog';
+import { DOCUMENT_STATE_CATALOG, ORDER_STATE_CATALOG, type DocumentState } from '@/lib/status-catalog';
 import { STAFF_ROLES, lookup, type Role } from '@/lib/vocab';
 
 /**
@@ -12,7 +12,9 @@ import { STAFF_ROLES, lookup, type Role } from '@/lib/vocab';
  * - **Benutzer** → seine **Rolle** (grün: ein Datensatz in Betrieb ist gültig).
  * - **Unternehmen** → Freigegeben · Inaktiv.
  * - **Dokument** → sein abgeleiteter Zustand, aus dem eigenen Katalog (`DOCUMENT_STATE_CATALOG`).
+ * - **Auftrag** → sein abgeleiteter Zustand (`ORDER_STATE_CATALOG`); läuft er noch, kein Etikett.
  * - **Vorlage** → nur die Ausnahme: noch ohne Fassung (kein Auftrag kann nach ihr laufen).
+ * - **Artikel** → nur die Ausnahme: ersetzt · eine Fassung wartet auf die zweite Person · ohne gültige Fassung.
  */
 
 /**
@@ -54,6 +56,7 @@ export function organizationStatus(c: Pick<CompanySettings, 'is_active'>): Statu
  *  Backend ist hier ein Typfehler, bis er sein Symbol hat. */
 const DOCUMENT_ICONS: Record<DocumentState, StatusCfg['icon']> = {
   freigegeben: CheckCircle2,
+  unterschrift_offen: Clock,
   unterschrift_angefragt: Clock,
   abgelehnt: XCircle,
   geloescht: Trash2,
@@ -72,10 +75,29 @@ export function documentStatus(d: { status: string }): StatusCfg {
   return DOCUMENT_CFG[d.status] ?? { label: d.status, ...TONE.danger, icon: AlertTriangle };
 }
 
+/** **Ein Auftrag zeigt nur, was vom Laufen abweicht**: fertig (Rechnung oder Zahlung offen), abgeschlossen,
+ *  storniert – der Server leitet es ab (`services/order_state`), das Wort steht im Katalog. */
+export function orderStatus(o: Pick<Order, 'state'>): StatusCfg | null {
+  const s = ORDER_STATE_CATALOG.find((x) => x.value === o.state);
+  return s ? { label: s.label, ...TONE[s.tone] } : null;
+}
+
 const NO_VERSION: StatusCfg = { label: `Ohne ${WORDS.version}`, ...TONE.pending, icon: Clock };
 
 /** **Eine Vorlage zeigt nur die Ausnahme** (Zielbild 7.3): ohne Fassung läuft kein Auftrag nach
  *  ihr – sonst kein Etikett. */
 export function templateStatus(t: Pick<Template, 'versions'>): StatusCfg | null {
   return t.versions.length ? null : NO_VERSION;
+}
+
+const WAITING: StatusCfg = { label: 'Wartet auf zweite Person', ...TONE.pending, icon: Clock };
+/** Ersetzt ist ein ruhiger Endzustand – grau, ohne Symbol; der Weg zum Nachfolger steht am Datensatz. */
+const REPLACED: StatusCfg = { label: 'Ersetzt', ...TONE.closed };
+
+/** **Ein Artikel zeigt nur die Ausnahme** (E8): ersetzt (R20), eine Fassung wartet auf die zweite Person (T9) oder
+ *  es gilt noch keine Fassung – sonst kein Etikett. */
+export function articleStatus(a: Pick<Article, 'versions' | 'replaced_by' | 'version_nr'>): StatusCfg | null {
+  if (a.replaced_by) return REPLACED;
+  if (a.versions.some((v) => v.state === 'waiting')) return WAITING;
+  return a.version_nr ? null : NO_VERSION;
 }

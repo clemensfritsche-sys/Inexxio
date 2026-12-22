@@ -20,21 +20,16 @@ from ..schemas.documents import (
     TemplateIn, ComposeIn, ComposeOut, ViewerOut, ModelOut, ModelDim, PageOut,
 )
 from ..schemas.communication import ViewersIn
+from ..schemas.finish import ValidUntilIn
 from ..services import log
 from ..services import (access, ai, communication, composing, a4, documents as docs, fields, legal,
                         people, reading, record_labels, signing, sites)
-from ..services import pages, requirements as reqs
+from ..services import conformity, pages, pieces, requirements as reqs, unsent
 from ..services import viewers as lock
 from ..domain.errors import Conflict, Invalid
 from ..domain import policy
 
 router = APIRouter(prefix="/api/v1/erp/documents", tags=["documents"])
-
-
-def _preview_url(doc: Document, url: Optional[str]) -> Optional[str]:
-    if url is None or not (doc.mime == "application/pdf" or doc.mime.startswith("image/")):
-        return None
-    return f"{url}/preview"
 
 
 def _refs_out(refs: list, names: dict) -> list[DocumentRefOut]:
@@ -47,23 +42,19 @@ def _refs_out(refs: list, names: dict) -> list[DocumentRefOut]:
         for r in refs]
 
 
-def summary(db: Session, doc: Document, status: str, q: str = "", *,
-            urls: Optional[dict[int, str]] = None) -> DocumentSummary:
-    url = (urls if urls is not None else docs.file_urls(db, [doc])).get(doc.id)
+def summary(doc: Document, status: str, q: str = "") -> DocumentSummary:
     return DocumentSummary(object_id=doc.object_id, art=doc.art, name=doc.name, status=status,
                            source=doc.source, mime=doc.mime, created_at=doc.created_at,
-                           preview_url=_preview_url(doc, url),
                            snippet=docs.snippet(doc, q) if q else None,
                            locked=doc.viewers is not None,
                            lock=list(doc.viewers) if doc.viewers is not None else None)
 
 
 def summaries(db: Session, found: list[Document], q: str = "") -> list[DocumentSummary]:
-    """Die Kacheln – Unterschriften und Datei-Links je in EINER Abfrage für alle."""
+    """Die Kacheln – Unterschriften je in EINER Abfrage für alle."""
     sigs = docs.signatures_of(db, (d.id for d in found))
     at = docs.hanging_at(db, (d.id for d in found))
-    urls = docs.file_urls(db, found)
-    return [summary(db, d, docs.status_of(d, sigs[d.id], at[d.id]), q, urls=urls) for d in found]
+    return [summary(d, docs.status_of(d, sigs[d.id], at[d.id]), q) for d in found]
 
 
 def _legal_html(db: Session, doc: Document) -> Optional[str]:
@@ -85,24 +76,30 @@ def _blocks(raw: Optional[bytes], doc: Document) -> list[int]:
     return a4.signers_on(raw.decode("utf-8", "replace"))
 
 
+def _unsent_to(db: Session, doc: Document) -> Optional[ViewerOut]:
+    paper = unsent.of(db, doc)
+    return ViewerOut(object_id=paper.party, name=people.name(people.by_object_id(db, paper.party))) if paper else None
+
+
 def detail(db: Session, doc: Document, viewer: Optional[UserProfile] = None) -> DocumentDetail:
     refs = docs.refs_of(db, [doc.id])[doc.id]
     sigs = docs.signatures_of(db, [doc.id])[doc.id]
     names = docs.label_refs(db, refs)
     raw = None
-    if doc.file_id is not None and (doc.mime == "text/html" or doc.mime == "application/pdf"):
+    if doc.file_id is not None and doc.mime == "text/html":
         raw = docs.raw_of(db, doc)
     at = docs.hanging_at(db, [doc.id])[doc.id]
-    base = summary(db, doc, docs.status_of(doc, sigs, at))
+    blocks = _blocks(raw, doc)
+    base = summary(doc, docs.status_of(doc, sigs, at, blocks))
     return DocumentDetail(
         **base.model_dump(), refs=_refs_out(refs, names),
         file_url=docs.file_url(db, doc), filename=doc.filename, byte_size=doc.byte_size,
-        pages=docs.pdf_pages(raw) if raw and doc.mime == "application/pdf" else None,
+        pages=pages.count(doc.text),
         created_by=people.name_by_id(db, doc.created_by),
         deleted_at=doc.deleted_at, deleted_by=people.name_by_id(db, doc.deleted_by),
         delete_reason=doc.delete_reason, delete_problem=docs.delete_problem(db, doc),
         signers=[SignerState(**x) for x in signing.signers(
-            db, doc, sigs, _blocks(raw, doc), at, viewer.object_id if viewer else None)],
+            db, doc, sigs, blocks, at, viewer.object_id if viewer else None)],
         hangs_at=at,
         html=(signing.signed_html(raw.decode("utf-8", "replace"), sigs, doc.object_id)
               if raw and doc.mime == "text/html" else _legal_html(db, doc)),
@@ -111,7 +108,7 @@ def detail(db: Session, doc: Document, viewer: Optional[UserProfile] = None) -> 
         viewers=None if doc.viewers is None else [
             ViewerOut(object_id=i, name=n) for i, n in lock.names(db, doc.viewers)],
         may_lock=viewer is not None and lock.change_problem(db, viewer, doc.created_by) is None,
-        stamp=docs.stamp_of(db, doc),
+        stamp=docs.stamp_of(db, doc), valid_until=doc.valid_until, unsent_to=_unsent_to(db, doc),
     )
 
 
@@ -310,14 +307,16 @@ def compose(data: ComposeIn, db: Session = DB,
         paper = data.current
         composing.assert_title(paper, field="current.title")
     else:
-        if data.contract is not None and data.reference is not None:
-            raise Invalid("Entweder ein Arbeitsvertrag oder ein Arbeitszeugnis – nicht beides.",
+        if sum(x is not None for x in (data.contract, data.reference, data.machine)) > 1:
+            raise Invalid("Nur eine Vorgabe: Arbeitsvertrag, Arbeitszeugnis oder ein Papier für eine Maschine.",
                           field="reference")
+        machine = (conformity.draft(db, user, pieces.get(db, data.machine.piece), data.machine.kind)
+                   if data.machine is not None else None)
         facts = (composing.employment_facts(db, user, data.contract) if data.contract is not None
                  else composing.reference_facts(db, user, data.reference.person, data.reference.sort)
                  if data.reference is not None else None)
         paper = composing.compose(db, actor=user, turns=[composing.Turn(**t.model_dump()) for t in data.turns],
-                                  current=data.current, chosen=chosen, facts=facts)
+                                  current=data.current, chosen=chosen, facts=facts, machine=machine)
     db.flush()
     if paper is None:
         return ComposeOut(ai=ai.available(db), reply=ai.problem() or (
@@ -348,7 +347,30 @@ def set_viewers(object_id: int, data: ViewersIn, db: Session = DB,
     """**Das Schloss ändern** – wer das Dokument sehen darf (``null`` = offen); nur wer es
     freigegeben hat, und der Admin (``services/viewers``)."""
     doc = docs.readable(db, object_id, user)
+    if data.viewers is not None and (why := conformity.lock_problem(db, doc)) is not None:
+        raise Invalid(why, field="viewers")
     lock.change(db, doc, data.viewers, user)
+    db.flush()
+    return detail(db, doc, user)
+
+
+@router.post("/{object_id}/handed", response_model=DocumentDetail)
+def hand_over(object_id: int, db: Session = DB, user: UserProfile = Depends(require_employee)):
+    """**«Von Hand übergeben»** – eine Offerte oder Rechnung, die ohne Mail zur Partei kam (gedruckt, per Post); danach
+    ist «Senden» keine Aufgabe mehr. Nur wer Papiere des Geldes stellt («Büro» oder der Admin)."""
+    doc = docs.readable(db, object_id, user)
+    unsent.hand_over(db, user, doc)
+    return detail(db, doc, user)
+
+
+@router.post("/{object_id}/valid-until", response_model=DocumentDetail)
+def set_valid_until(object_id: int, data: ValidUntilIn, db: Session = DB,
+                    user: UserProfile = Depends(require_employee)):
+    """**«Gültig bis» setzen** – etwa am Nachweis einer Fähigkeit (Schweisszeugnis); leer = ohne Ende."""
+    doc = docs.readable(db, object_id, user)
+    if doc.deleted_at is not None:
+        raise Conflict("Das Dokument ist gelöscht.", code="deleted")
+    doc.valid_until = data.valid_until
     db.flush()
     return detail(db, doc, user)
 

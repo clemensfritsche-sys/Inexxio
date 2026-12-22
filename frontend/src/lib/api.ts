@@ -8,6 +8,7 @@ import type {
   AuthenticationResponseJSON,
 } from '@simplewebauthn/browser';
 import { DATA_CHANGED } from '@/lib/feed';
+import { outlives } from '@/lib/leaving';
 
 /** Ein Fehler der API – mit **Status** und dem rohen `detail`; `message` ist der lesbare Text. */
 /** **Eine Abweisung des Servers** – überall dieselbe Form (`domain/errors`): der Satz
@@ -59,6 +60,14 @@ function aborted(options: RequestInit): boolean {
  *  `e.code === 'offline'`, nie den Wortlaut. */
 function offline(): ApiError {
   return new ApiError('Keine Verbindung zum Server', 0, 'offline');
+}
+
+/** Schreibende Wege mit eigenem Schlüssel je Handlung – der Server nimmt sie nur einmal an (`time_entries.swipe`). */
+const KEYED = /^\/api\/v1\/erp\/time\/\d+\/swipe$/;
+
+/** Keine Antwort auf etwas, das anlegt: vielleicht ist es schon gespeichert. */
+function unsure(status = 0): ApiError {
+  return new ApiError('Keine Antwort vom Server. Bitte zuerst nachsehen, ob es schon gespeichert ist, dann noch einmal.', status, 'unsure');
 }
 
 /** `fetch`, dessen Netzfehler `offline()` ist; ein Abbruch bleibt ein Abbruch. */
@@ -180,9 +189,11 @@ class ApiClient {
     this.me = null;
   }
 
-  // 502/503 und abgewiesene Verbindungen erreichen die App nie → auch schreibende Anfragen
-  // werden wiederholt; 500/504 nur lesende (idempotente).
-  private async request<T>(path: string, options: RequestInit = {}, as: 'json' | 'blob' = 'json'): Promise<T> {
+  // Bei 502/503 und einer abgerissenen Verbindung weiss niemand, ob der Server schon gespeichert hat (er kann danach
+  // gestorben sein). Ein `POST` legt etwas an und geht darum **nie von selbst ein zweites Mal** hinaus (sonst stünde es
+  // doppelt da) – ausser der Wisch, der seinen Schlüssel trägt. Setzen und Entfernen (`PATCH`, `PUT`, `DELETE`) bewirkt zweimal dasselbe.
+  // Direkt am Dienst (`base`) arbeitet die KI minutenlang: dort wird nichts still wiederholt.
+  private async request<T>(path: string, options: RequestInit = {}, as: 'json' | 'blob' = 'json', base = API_BASE): Promise<T> {
     // Eine Datei geht als `FormData` – den Typ samt Grenze setzt dann der Browser selbst.
     const headers: Record<string, string> = {
       ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
@@ -194,17 +205,19 @@ class ApiClient {
     const method = (options.method ?? 'GET').toUpperCase();
     const idempotent = method === 'GET' || method === 'HEAD';
     const MAX_ATTEMPTS = 3;
+    const again = base === API_BASE && (method !== 'POST' || KEYED.test(path));
     let lastError: Error = offline();
     let refreshed = false;   // Token-Erneuerung: höchstens EINMAL je Anfrage
 
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       let response: Response;
       try {
-        response = await fetch(`${API_BASE}${path}`, { ...options, headers });
+        response = await fetch(`${base}${path}`,
+          { ...options, headers, ...(outlives(method, options.body) && { keepalive: true }) });
       } catch (e) {
         if (aborted(options)) throw e;
-        lastError = offline();
-        if (attempt < MAX_ATTEMPTS) { await this.backoff(attempt); continue; }
+        lastError = again ? offline() : unsure();
+        if (again && attempt < MAX_ATTEMPTS) { await this.backoff(attempt); continue; }
         throw lastError;
       }
 
@@ -226,12 +239,13 @@ class ApiClient {
 
       const retriable = response.status === 502 || response.status === 503
         || (idempotent && response.status >= 500);
-      if (retriable && attempt < MAX_ATTEMPTS && !aborted(options)) {
+      if (again && retriable && attempt < MAX_ATTEMPTS && !aborted(options)) {
         lastError = new Error(`Server nicht erreichbar (HTTP ${response.status})`);
         await this.backoff(attempt);
         continue;
       }
-      throw await this.apiError(response);
+      const said = await this.apiError(response);
+      throw !again && retriable && !said.code ? unsure(response.status) : said;
     }
     throw lastError;
   }
@@ -372,6 +386,11 @@ class ApiClient {
       ? this.call('delete', '/api/v1/auth/passkeys/{passkey_id}', { path: { passkey_id: id } })
       : this.call('delete', '/api/v1/erp/records/{object_id}/passkeys/{passkey_id}',
         { path: { object_id: owner, passkey_id: id } });
+  }
+
+  /** Die E-Mail einer Person, die sich noch nie angemeldet hat (nur der Admin, `may_email`). */
+  changeContactEmail(objectId: number, email: string) {
+    return this.call('post', '/api/v1/erp/records/{object_id}/email', { path: { object_id: objectId }, body: { email } });
   }
 
   /** Die offenen Verbindungen mit Claude (zuletzt benutzt vor höchstens 30 Tagen) – auch im
@@ -527,8 +546,15 @@ class ApiClient {
   composeDocument(turns: In<'post', '/api/v1/erp/documents/compose'>['turns'],
                   current: In<'post', '/api/v1/erp/documents/compose'>['current'],
                   signers?: number[], contract?: number,
-                  reference?: In<'post', '/api/v1/erp/documents/compose'>['reference']) {
-    return this.call('post', '/api/v1/erp/documents/compose', { body: { turns, current, signers, contract, reference } });
+                  reference?: In<'post', '/api/v1/erp/documents/compose'>['reference'],
+                  machine?: In<'post', '/api/v1/erp/documents/compose'>['machine']) {
+    const body: In<'post', '/api/v1/erp/documents/compose'> = { turns, current, signers, contract, reference, machine };
+    // Risikobeurteilung und Anleitung dauern ein, zwei Minuten: direkt am Dienst, nicht durch das Hosting (60 s).
+    if (machine && turns?.length) {
+      return this.talkDoor().then((base) => this.request<Res<'post', '/api/v1/erp/documents/compose'>>(
+        '/api/v1/erp/documents/compose', { method: 'POST', body: JSON.stringify(body) }, 'json', base));
+    }
+    return this.call('post', '/api/v1/erp/documents/compose', { body });
   }
 
   /** «Aus Vorlage»: AGB oder Datenschutz einer eigenen Gesellschaft (nur Admin). */
@@ -562,7 +588,7 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/messages/preview', { body });
   }
 
-  /** Meine Aufgabe und jede, die ich nehmen kann – die Liste im Feed und die roten Zeichen. */
+  /** Meine Aufgabe und jede, die ich nehmen kann – die Liste im Feed, die roten Zeichen und «Jetzt» (`now`). */
   tasks() {
     return this.call('get', '/api/v1/erp/tasks');
   }
@@ -749,6 +775,12 @@ class ApiClient {
       { path: { object_id: person }, query: { month: month || undefined }, body: { direction, key } });
   }
 
+  /** Zeit einem Auftrag zuordnen (`task_time.assign`) – nur die eigene, gestempelte, 7 Tage. */
+  assignWork(person: number, body: In<'post', '/api/v1/erp/time/{object_id}/work'>, month?: string) {
+    return this.call('post', '/api/v1/erp/time/{object_id}/work',
+      { path: { object_id: person }, query: { month: month || undefined }, body });
+  }
+
   timeEntry(person: number, body: In<'post', '/api/v1/erp/time/{object_id}/entries'>, month?: string) {
     return this.call('post', '/api/v1/erp/time/{object_id}/entries',
       { path: { object_id: person }, query: { month: month || undefined }, body });
@@ -822,6 +854,18 @@ class ApiClient {
   payFile(company: number, month: string) {
     return this.call('post', '/api/v1/erp/pay/companies/{object_id}/runs/{month}/file',
       { path: { object_id: company, month } });
+  }
+
+  /** Der Zahlungsauftrag des Monats für die zweite Person (E7, Tor T11) – ein Papier, das sie unterschreibt. */
+  payOrder(company: number, month: string) {
+    return this.call('post', '/api/v1/erp/pay/companies/{object_id}/runs/{month}/order',
+      { path: { object_id: company, month } });
+  }
+
+  /** Die zweite Person der Lohnzahlungen setzen – leer: die Zahlungsdatei entsteht allein. */
+  setPayChecker(company: number, person: number | null) {
+    return this.call('put', '/api/v1/erp/pay/companies/{object_id}/checker',
+      { path: { object_id: company }, body: { person } });
   }
 
   /** Die jüngste Zahlungsdatei des Monats ist ausgeführt. */
@@ -1015,8 +1059,8 @@ class ApiClient {
 
   // ─── Vorlagen und Aufträge (Neubau E2, `routers/templates` · `routers/orders`) ──────
   /** Der Feed «Vorlage» – die jüngste zuerst, durchsucht auf dem Server (Nummer oder Name). */
-  templates(q = '', req?: Req) {
-    return this.call('get', '/api/v1/erp/templates', { query: { q } }, req);
+  templates(q = '', page: { limit?: number; offset?: number } = {}, req?: Req) {
+    return this.call('get', '/api/v1/erp/templates', { query: { q, ...page } }, req);
   }
 
   template(objectId: number, req?: Req) {
@@ -1038,9 +1082,557 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/templates/{object_id}/versions', { path: { object_id: objectId }, body });
   }
 
+  // ─── Artikel (Neubau E8, `routers/articles`) ─────────────────────────────────────────────
+  /** Der Feed «Artikel» – der jüngste zuerst, durchsucht auf dem Server (Nummer, «Nr-n» oder Name). */
+  articles(q = '', page: { limit?: number; offset?: number } = {}, req?: Req) {
+    return this.call('get', '/api/v1/erp/articles', { query: { q, ...page } }, req);
+  }
+
+  article(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/articles/{object_id}', { path: { object_id: objectId } }, req);
+  }
+
+  /** Einen Artikel anlegen – noch ohne Fassung. */
+  createArticle(body: In<'post', '/api/v1/erp/articles'>) {
+    return this.call('post', '/api/v1/erp/articles', { body });
+  }
+
+  /** Was ohne Fassung am Artikel steht: Mindestbestand, Prüfintervall, Garantie, aktiviert – den Namen nur vor der ersten. */
+  updateArticle(objectId: number, body: In<'patch', '/api/v1/erp/articles/{object_id}'>) {
+    return this.call('patch', '/api/v1/erp/articles/{object_id}', { path: { object_id: objectId }, body });
+  }
+
+  /** **Prüfen** – Lücken, Vergleich zur Vorfassung, neue Nummer, zweite Person; nichts gespeichert. */
+  checkArticle(objectId: number, body: In<'post', '/api/v1/erp/articles/{object_id}/check'>, req?: Req) {
+    return this.call('post', '/api/v1/erp/articles/{object_id}/check', { path: { object_id: objectId }, body }, req);
+  }
+
+  /** **Die nächste Fassung freigeben** (T1, R20: Nein legt einen neuen Artikel an – die Antwort ist er). */
+  releaseArticleVersion(objectId: number, body: In<'post', '/api/v1/erp/articles/{object_id}/versions'>) {
+    return this.call('post', '/api/v1/erp/articles/{object_id}/versions', { path: { object_id: objectId }, body });
+  }
+
+  /** **Als zweite Person bestätigen** (T9) – nie, wer freigab. */
+  confirmArticleVersion(objectId: number, n: number) {
+    return this.call('post', '/api/v1/erp/articles/{object_id}/versions/{n}/confirm', { path: { object_id: objectId, n } });
+  }
+
+  /** **Noch einmal nach Onshape** – die Nummer der gültigen Fassung ans Teil; wie es ausging, steht an der Fassung. */
+  rewriteArticleOnshape(objectId: number, n: number) {
+    return this.call('post', '/api/v1/erp/articles/{object_id}/versions/{n}/onshape', { path: { object_id: objectId, n } });
+  }
+
+  /** **Merkmale, die Artikel schon tragen** – die häufigsten zuerst. */
+  articleTags(q: string, req?: Req) {
+    return this.call('get', '/api/v1/erp/articles/tags', { query: { q } }, req);
+  }
+
+  /** **STEP holen** – das Teil aus Onshape wird ein Dokument «3D-Modell» am Artikel. */
+  articleStep(objectId: number, body: In<'post', '/api/v1/erp/articles/{object_id}/step'>) {
+    return this.call('post', '/api/v1/erp/articles/{object_id}/step', { path: { object_id: objectId }, body });
+  }
+
+  /** **Das Etikett** einer Fassung (62 × 29 mm) als HTML – zum Drucken im Browser. */
+  async articleLabel(objectId: number, n: number): Promise<string> {
+    const route: Route<'get'> = '/api/v1/erp/articles/{object_id}/label';
+    const blob = await this.request<Blob>(fill(route, { path: { object_id: objectId }, query: { n } }), {}, 'blob');
+    return blob.text();
+  }
+
+  /** **Der Bestand am Artikel** (E9): «frei bei uns», die Stücke, ob unter dem Mindestbestand. */
+  articleStock(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/articles/{object_id}/pieces', { path: { object_id: objectId } }, req);
+  }
+
+  /** **Stücke suchen, zu einem Zweck** – greifen (frei zuerst) oder Ort zum Umlagern (Lagerplätze zuerst); je Treffer der
+   *  Zustand, verschrottete nicht. */
+  searchPieces(q: string, purpose: 'grip' | 'place') {
+    return this.call('get', '/api/v1/erp/pieces', { query: { q, for: purpose } });
+  }
+
+  /** Die Ware-Zeilen der Lieferantenrechnungen eines Lieferanten, auf denen noch etwas eingehen kann (Einstand). */
+  openLines(objectId: number, party: number, company?: number | null) {
+    return this.call('get', '/api/v1/erp/articles/{object_id}/pieces/lines',
+      { path: { object_id: objectId }, query: { party, company: company ?? undefined } });
+  }
+
+  /** **Stücke entstehen lassen** am Artikel – vom Lieferanten, vom Kunden oder gefunden; je Stück eine Nummer. */
+  receivePieces(objectId: number, body: In<'post', '/api/v1/erp/articles/{object_id}/pieces'>) {
+    return this.call('post', '/api/v1/erp/articles/{object_id}/pieces', { path: { object_id: objectId }, body });
+  }
+
+  /** Ein Stück: Ort, Kette, Herkunft, Sperre, das Schloss «Verschrotten» (T12). */
+  piece(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/pieces/{object_id}', { path: { object_id: objectId } }, req);
+  }
+
+  /** **Umlagern** – an einen Lagerplatz, eine Person oder Firma. */
+  movePiece(objectId: number, body: In<'post', '/api/v1/erp/pieces/{object_id}/move'>) {
+    return this.call('post', '/api/v1/erp/pieces/{object_id}/move', { path: { object_id: objectId }, body });
+  }
+
+  /** **Sperren** mit Grund (R17). */
+  blockPiece(objectId: number, reason: string) {
+    return this.call('post', '/api/v1/erp/pieces/{object_id}/block', { path: { object_id: objectId }, body: { reason } });
+  }
+
+  /** **Sperre aufheben** mit Grund. */
+  unblockPiece(objectId: number, reason: string) {
+    return this.call('post', '/api/v1/erp/pieces/{object_id}/unblock', { path: { object_id: objectId }, body: { reason } });
+  }
+
+  /** **Verschrotten** mit Grund – endgültig (R7); ab dem Verlust des Tors T12 erst nach der zweiten Person. */
+  scrapPiece(objectId: number, reason: string) {
+    return this.call('post', '/api/v1/erp/pieces/{object_id}/scrap', { path: { object_id: objectId }, body: { reason } });
+  }
+
+  /** **Auftrag zum Verschrotten** – das Papier, das die zweite Person unterschreibt (T12). */
+  scrapPaper(objectId: number, reason: string) {
+    return this.call('post', '/api/v1/erp/pieces/{object_id}/scrap/paper', { path: { object_id: objectId }, body: { reason } });
+  }
+
+  /** **Das Etikett** eines Stücks (62 × 29 mm, QR mit seiner Nummer) als HTML. */
+  async pieceLabel(objectId: number): Promise<string> {
+    const route: Route<'get'> = '/api/v1/erp/pieces/{object_id}/label';
+    const blob = await this.request<Blob>(fill(route, { path: { object_id: objectId } }), {}, 'blob');
+    return blob.text();
+  }
+
+  /** Die Stücke, die gerade in einem Auftrag stecken. */
+  orderPieces(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/orders/{object_id}/pieces', { path: { object_id: objectId } }, req);
+  }
+
+  /** **Ein Stück greifen** für den Auftrag (R8: nie in zwei laufenden; gesperrt nur mit Grund, R17). */
+  gripPiece(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/pieces'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/pieces', { path: { object_id: objectId }, body });
+  }
+
+  /** **Loslassen** – das Stück ist wieder frei für andere Aufträge. */
+  releasePiece(objectId: number, piece: number) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/pieces/{piece}/release', { path: { object_id: objectId, piece } });
+  }
+
+  // ─── Neubau E10a: Schritte, «Jetzt», Stunden (`routers/steps`) ─────────────────────────
+
+  /** Der Ablauf eines Auftrags – je Schritt der Stand je Stück, wer dran ist, das Protokoll, die Stunden. */
+  orderSteps(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/orders/{object_id}/steps', { path: { object_id: objectId } }, req);
+  }
+
+  /** **«‹Schritt› erledigen»** an einem Stück – der Reihe nach; ohne Scan mit Grund (R57). */
+  stepDone(objectId: number, n: number, body: In<'post', '/api/v1/erp/orders/{object_id}/steps/{n}/done'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/steps/{n}/done', { path: { object_id: objectId, n }, body });
+  }
+
+  /** **«Nicht nötig»** an einem «manchmal»-Schritt, mit Grund (R36). */
+  stepSkip(objectId: number, n: number, reason: string) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/steps/{n}/skip', { path: { object_id: objectId, n }, body: { reason } });
+  }
+
+  /** Zurücknehmen – gleich danach ohne Grund, sonst mit Grund. */
+  stepUndo(objectId: number, fact: number, reason: string | null) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/steps/facts/{fact_id}/undo',
+      { path: { object_id: objectId, fact_id: fact }, body: { reason } });
+  }
+
+  // ─── Neubau E14: Termine, Woche, Fristen, Kosten, Anlagen (`routers/planning`) ─────────
+  /** Die Termine eines Auftrags – je Schritt höchstens einer. */
+  orderDates(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/orders/{object_id}/dates', { path: { object_id: objectId } }, req);
+  }
+
+  /** Den Termin eines Schritts setzen; ohne Tag entfernen. Er ordnet nur, gesperrt wird nichts (R52). */
+  setStepDate(objectId: number, n: number, body: In<'put', '/api/v1/erp/orders/{object_id}/steps/{n}/date'>) {
+    return this.call('put', '/api/v1/erp/orders/{object_id}/steps/{n}/date', { path: { object_id: objectId, n }, body });
+  }
+
+  /** **Die Woche** (R53) – Geplantes mit Hinweisen, wer fehlt, was fertig sein soll. */
+  week(day: string | null, req?: Req) {
+    return this.call('get', '/api/v1/erp/week', { query: { day } }, req);
+  }
+
+  // ─── Neubau E15: Wiederholung, Miete, «Ware fehlt» (`routers/loops`) ─────────
+  /** Die Wiederholung eines Auftrags bzw. der Mietvertrag – an jedem Auftrag der Kette derselbe. */
+  orderLoop(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/orders/{object_id}/loop', { path: { object_id: objectId } }, req);
+  }
+
+  /** **Wiederholen** – Takt, erster Termin, Ende; mit einer Position «Vermietung» ein Mietvertrag. */
+  startLoop(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/loop'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/loop', { path: { object_id: objectId }, body });
+  }
+
+  /** Den nächsten Auftrag jetzt anlegen. */
+  nextLoop(objectId: number) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/loop/next', { path: { object_id: objectId } });
+  }
+
+  /** Den nächsten Termin auslassen, mit Grund. */
+  skipLoop(objectId: number, on: string, reason: string) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/loop/skip', { path: { object_id: objectId }, body: { on, reason } });
+  }
+
+  /** **Kündigen zum** (R76). */
+  endLoop(objectId: number, on: string, reason: string) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/loop/end', { path: { object_id: objectId }, body: { on, reason } });
+  }
+
+  /** Trotz Mahnung weiterliefern bzw. weitervermieten, mit Grund (R75). */
+  keepLoop(objectId: number, reason: string) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/loop/keep', { path: { object_id: objectId }, body: { reason } });
+  }
+
+  /** Was von einem Artikel für die nächsten Wiederholungen fehlt und was unterwegs ist. */
+  articleSupply(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/articles/{object_id}/supply', { path: { object_id: objectId } }, req);
+  }
+
+  /** **«Bestellt»** – die Meldung ruht, bis die Ware da sein müsste. */
+  markOrdered(objectId: number, quantity: string) {
+    return this.call('post', '/api/v1/erp/articles/{object_id}/ordered', { path: { object_id: objectId }, body: { quantity } });
+  }
+
+  /** Die Fristen an einem Stück, einer Person oder einer Firma (R54). */
+  deadlines(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/deadlines/{object_id}', { path: { object_id: objectId } }, req);
+  }
+
+  /** **«Nicht mehr erinnern»** – mit Grund, nur für dieses «gültig bis». */
+  dropDeadline(objectId: number, document: number, reason: string) {
+    return this.call('post', '/api/v1/erp/deadlines/{object_id}/drop', { path: { object_id: objectId }, body: { document, reason } });
+  }
+
+  /** Der Vorschlag für das nächste «gültig bis» eines Stücks (R55). */
+  nextCheck(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/pieces/{object_id}/next-check', { path: { object_id: objectId } }, req);
+  }
+
+  /** Was laut ERP noch in einem Gerät steckt – wählbar beim Ausbau. */
+  pieceInside(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/pieces/{object_id}/inside', { path: { object_id: objectId } }, req);
+  }
+
+  /** Was ein Auftrag kostet (R72) – nur der Admin. */
+  orderCosts(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/orders/{object_id}/costs', { path: { object_id: objectId } }, req);
+  }
+
+  /** Die Stunden einer eigenen Gesellschaft in einem Jahr und der Arbeitssatz – nur der Admin. */
+  companyResult(objectId: number, year: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/companies/{object_id}/result', { path: { object_id: objectId }, query: { year } }, req);
+  }
+
+  /** Die MWST eines Quartals: Ziffern mit ihren Papieren, was zu bezahlen ist, was fehlt – nur der Admin. */
+  companyVat(objectId: number, quarter: string | null, req?: Req) {
+    return this.call('get', '/api/v1/erp/companies/{object_id}/vat', { path: { object_id: objectId }, query: { quarter } }, req);
+  }
+
+  enterVat(objectId: number, body: In<'post', '/api/v1/erp/companies/{object_id}/vat/entries'>) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/vat/entries', { path: { object_id: objectId }, body });
+  }
+
+  voidVat(objectId: number, entry: number, body: In<'post', '/api/v1/erp/companies/{object_id}/vat/entries/{entry_id}/void'>) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/vat/entries/{entry_id}/void',
+      { path: { object_id: objectId, entry_id: entry }, body });
+  }
+
+  /** Ein Quartal freigeben: Zahlen fest, Datei für die ESTV, Bücher zu. */
+  releaseVat(objectId: number, body: In<'post', '/api/v1/erp/companies/{object_id}/vat/releases'>) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/vat/releases', { path: { object_id: objectId }, body });
+  }
+
+  /** Vermerken, dass eine Freigabe bei der ESTV eingereicht ist. */
+  submitVat(objectId: number, release: number, body: In<'post', '/api/v1/erp/companies/{object_id}/vat/releases/{release_id}/submitted'>) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/vat/releases/{release_id}/submitted',
+      { path: { object_id: objectId, release_id: release }, body });
+  }
+
+  /** Das Paket einer Freigabe (ZIP) – für den Treuhänder. */
+  vatPackage(objectId: number, release: number) {
+    const route: Route<'get'> = '/api/v1/erp/companies/{object_id}/vat/releases/{release_id}/package';
+    return this.request<Blob>(fill(route, { path: { object_id: objectId, release_id: release } }), {}, 'blob');
+  }
+
+  /** Bilanz und Gewinn am Ende eines Monats (leer = jetzt) – nur der Admin. */
+  companyLedger(objectId: number, month: string | null, req?: Req) {
+    return this.call('get', '/api/v1/erp/companies/{object_id}/ledger', { path: { object_id: objectId }, query: { month } }, req);
+  }
+
+  /** Ein Konto in einem Monat: Anfangsstand, Buchungen, Endstand. */
+  ledgerSheet(objectId: number, account: number, month: string, req?: Req) {
+    return this.call('get', '/api/v1/erp/companies/{object_id}/ledger/accounts/{account}',
+      { path: { object_id: objectId, account }, query: { month } }, req);
+  }
+
+  rebookLedger(objectId: number, body: In<'post', '/api/v1/erp/companies/{object_id}/ledger/moves'>) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/ledger/moves', { path: { object_id: objectId }, body });
+  }
+
+  undoLedgerMove(objectId: number, move: number, body: In<'post', '/api/v1/erp/companies/{object_id}/ledger/moves/{move_id}/undo'>) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/ledger/moves/{move_id}/undo',
+      { path: { object_id: objectId, move_id: move }, body });
+  }
+
+  /** Abgeschlossene Monate festschreiben, die es noch nicht sind. */
+  postLedger(objectId: number) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/ledger/post', { path: { object_id: objectId } });
+  }
+
+  /** Ein Jahr der Buchhaltung als ZIP – für den Treuhänder. */
+  ledgerExport(objectId: number, year: number) {
+    const route: Route<'get'> = '/api/v1/erp/companies/{object_id}/ledger/export';
+    return this.request<Blob>(`${fill(route, { path: { object_id: objectId } })}?year=${year}`, {}, 'blob');
+  }
+
+  /** Der Jahresabschluss (leer = das älteste offene Jahr) – nur der Admin. */
+  yearEnd(objectId: number, year: number | null, req?: Req) {
+    return this.call('get', '/api/v1/erp/companies/{object_id}/year', { path: { object_id: objectId }, query: { year } }, req);
+  }
+
+  setFirstYear(objectId: number, body: In<'post', '/api/v1/erp/companies/{object_id}/year/first'>) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/year/first', { path: { object_id: objectId }, body });
+  }
+
+  decideYearCard(objectId: number, year: number, item: string, body: In<'post', '/api/v1/erp/companies/{object_id}/year/{year}/cards/{item}'>) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/year/{year}/cards/{item}', { path: { object_id: objectId, year, item }, body });
+  }
+
+  addYearRow(objectId: number, year: number, body: In<'post', '/api/v1/erp/companies/{object_id}/year/{year}/rows'>) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/year/{year}/rows', { path: { object_id: objectId, year }, body });
+  }
+
+  removeYearRow(objectId: number, year: number, row: number) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/year/{year}/rows/{row_id}/remove', { path: { object_id: objectId, year, row_id: row } });
+  }
+
+  setYearNotes(objectId: number, year: number, body: In<'post', '/api/v1/erp/companies/{object_id}/year/{year}/notes'>) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/year/{year}/notes', { path: { object_id: objectId, year }, body });
+  }
+
+  /** Jahresrechnung und Inventar als Papier – zum Unterschreiben von Hand. */
+  makeYearPaper(objectId: number, year: number) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/year/{year}/paper', { path: { object_id: objectId, year } });
+  }
+
+  reopenYear(objectId: number, year: number, body: In<'post', '/api/v1/erp/companies/{object_id}/year/{year}/reopen'>) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/year/{year}/reopen', { path: { object_id: objectId, year }, body });
+  }
+
+  approveYear(objectId: number, year: number, body: In<'post', '/api/v1/erp/companies/{object_id}/year/{year}/approve'>) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/year/{year}/approve', { path: { object_id: objectId, year }, body });
+  }
+
+  /** Die Zählliste zum Lager am Jahresende (Tabelle). */
+  countingList(objectId: number, year: number) {
+    const route: Route<'get'> = '/api/v1/erp/companies/{object_id}/year/{year}/counting';
+    return this.request<Blob>(fill(route, { path: { object_id: objectId, year } }), {}, 'blob');
+  }
+
+  /** Das Verzeichnis der Anlagen an einem Stichtag – nur der Admin. */
+  companyAssets(objectId: number, day: string | null, req?: Req) {
+    return this.call('get', '/api/v1/erp/companies/{object_id}/assets', { path: { object_id: objectId }, query: { day } }, req);
+  }
+
+  /** Die Anlage an einem Stück: Einträge, Buchwert, Abgang – nur der Admin. */
+  pieceConformity(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/pieces/{object_id}/conformity', { path: { object_id: objectId } }, req);
+  }
+
+  setConformityCase(objectId: number, body: In<'put', '/api/v1/erp/pieces/{object_id}/conformity/case'>) {
+    return this.call('put', '/api/v1/erp/pieces/{object_id}/conformity/case', { path: { object_id: objectId }, body });
+  }
+
+  setConformityData(objectId: number, body: In<'put', '/api/v1/erp/pieces/{object_id}/conformity/data'>) {
+    return this.call('put', '/api/v1/erp/pieces/{object_id}/conformity/data', { path: { object_id: objectId }, body });
+  }
+
+  setConformityPoint(objectId: number, point: string, body: In<'put', '/api/v1/erp/pieces/{object_id}/conformity/points/{point}'>) {
+    return this.call('put', '/api/v1/erp/pieces/{object_id}/conformity/points/{point}', { path: { object_id: objectId, point }, body });
+  }
+
+  /** Eine übernommene Antwort für dieses Stück bestätigen. */
+  confirmConformity(objectId: number, point: string) {
+    return this.call('post', '/api/v1/erp/pieces/{object_id}/conformity/confirm/{point}', { path: { object_id: objectId, point } });
+  }
+
+  /** Antworten von einem anderen Stück übernehmen. */
+  takeOverConformity(objectId: number, source: number) {
+    return this.call('post', '/api/v1/erp/pieces/{object_id}/conformity/take-over', { path: { object_id: objectId }, body: { source } });
+  }
+
+  pieceAsset(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/pieces/{object_id}/asset', { path: { object_id: objectId } }, req);
+  }
+
+  enterAsset(objectId: number, body: In<'post', '/api/v1/erp/pieces/{object_id}/asset'>) {
+    return this.call('post', '/api/v1/erp/pieces/{object_id}/asset', { path: { object_id: objectId }, body });
+  }
+
+  retireAsset(objectId: number, body: In<'post', '/api/v1/erp/pieces/{object_id}/asset/retire'>) {
+    return this.call('post', '/api/v1/erp/pieces/{object_id}/asset/retire', { path: { object_id: objectId }, body });
+  }
+
+  voidAsset(objectId: number, row: number, reason: string) {
+    return this.call('post', '/api/v1/erp/pieces/{object_id}/asset/{row_id}/void',
+      { path: { object_id: objectId, row_id: row }, body: { reason } });
+  }
+
+  // ─── Neubau E13: der Schluss (`routers/finish`) ───────────────────────────────────────
+  /** Der Schluss eines Auftrags – je Stück wohin, die Papiere, die Befunde ohne Nachweis. */
+  orderFinish(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/orders/{object_id}/finish', { path: { object_id: objectId } }, req);
+  }
+
+  /** **«Abschliessen»** – ein Stück verlässt den Auftrag (T5, T6, T10). */
+  finishPiece(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/finish'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/finish', { path: { object_id: objectId }, body });
+  }
+
+  /** Einen Schluss mit Grund zurücknehmen. */
+  undoFinish(objectId: number, finish: number, reason: string) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/finish/{finish_id}/undo',
+      { path: { object_id: objectId, finish_id: finish }, body: { reason } });
+  }
+
+  /** Ein Papier des Schlusses am Auftrag erstellen: Lieferschein oder Prüfprotokoll. */
+  finishPaper(objectId: number, paper: 'delivery' | 'protocol') {
+    return paper === 'delivery'
+      ? this.call('post', '/api/v1/erp/orders/{object_id}/finish/delivery', { path: { object_id: objectId } })
+      : this.call('post', '/api/v1/erp/orders/{object_id}/finish/protocol', { path: { object_id: objectId } });
+  }
+
+  /** Die Konformitätserklärung eines Stücks erstellen – sie gilt erst unterschrieben (R48). */
+  makeConformity(objectId: number, piece: number) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/finish/conformity', { path: { object_id: objectId }, body: { piece } });
+  }
+
+  /** **Befund ohne Nachweis bestätigen** (R47) – nie, wer es machte. */
+  confirmProof(objectId: number, fact: number, reason: string) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/proofs/{fact_id}/confirm',
+      { path: { object_id: objectId, fact_id: fact }, body: { reason } });
+  }
+
+  /** Ein geliefertes Stück auf eine Position setzen bzw. wegnehmen (S3). */
+  linePiece(objectId: number, line: number, piece: number) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/lines/{line_id}/pieces',
+      { path: { object_id: objectId, line_id: line }, body: { piece } });
+  }
+
+  dropLinePiece(objectId: number, line: number, piece: number) {
+    return this.call('delete', '/api/v1/erp/orders/{object_id}/lines/{line_id}/pieces/{piece}',
+      { path: { object_id: objectId, line_id: line, piece } });
+  }
+
+  /** Nachweise und Unterzeichner der KE einer eigenen Gesellschaft. */
+  companyFinish(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/companies/{object_id}/finish', { path: { object_id: objectId } }, req);
+  }
+
+  setProofRules(objectId: number, rules: { skill: string; art: string }[]) {
+    return this.call('put', '/api/v1/erp/companies/{object_id}/finish/proofs', { path: { object_id: objectId }, body: { rules } });
+  }
+
+  setConformitySigner(objectId: number, person: number | null, role: string | null) {
+    return this.call('put', '/api/v1/erp/companies/{object_id}/finish/signer', { path: { object_id: objectId }, body: { person, function: role } });
+  }
+
+  /** Die Garantiefälle einer eigenen Gesellschaft in einem Jahr (Positionen mit gedecktem Stück). */
+  companyClaims(objectId: number, year: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/companies/{object_id}/claims', { path: { object_id: objectId }, query: { year } }, req);
+  }
+
+  /** **Abteilen** – ein Teil eines freien Stücks wird ein eigenes Stück. */
+  splitPiece(objectId: number, quantity: string) {
+    return this.call('post', '/api/v1/erp/pieces/{object_id}/split', { path: { object_id: objectId }, body: { quantity } });
+  }
+
+  /** Eine Offerte oder Rechnung kam ohne Mail zur Partei – gedruckt oder per Post. */
+  handOver(objectId: number) {
+    return this.call('post', '/api/v1/erp/documents/{object_id}/handed', { path: { object_id: objectId } });
+  }
+
+  /** «Gültig bis» eines Dokuments (ein Nachweis, R47). */
+  setValidUntil(objectId: number, validUntil: string | null) {
+    return this.call('post', '/api/v1/erp/documents/{object_id}/valid-until',
+      { path: { object_id: objectId }, body: { valid_until: validUntil } });
+  }
+
+  // ─── Neubau E11: Prüfen, Abweichungen, neue Fassung (`routers/steps`) ─────────────────
+  /** **Als zweite Person prüfen** (R33, T3) – die Prüfpunkte «jemand anderes» an einem Stück. */
+  stepCheck(objectId: number, n: number, body: In<'post', '/api/v1/erp/orders/{object_id}/steps/{n}/check'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/steps/{n}/check', { path: { object_id: objectId, n }, body });
+  }
+
+  /** **Eine Antwort berichtigen** – mit Grund, die alte bleibt im Protokoll. */
+  correctAnswer(objectId: number, answer: number, body: In<'post', '/api/v1/erp/orders/{object_id}/steps/answers/{answer_id}/correct'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/steps/answers/{answer_id}/correct',
+      { path: { object_id: objectId, answer_id: answer }, body });
+  }
+
+  /** **Einen Prüfpunkt weglassen** (R37) – mit Grund, gilt erst mit der Bestätigung (T8). */
+  dropCheck(objectId: number, n: number, body: In<'post', '/api/v1/erp/orders/{object_id}/steps/{n}/drop'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/steps/{n}/drop', { path: { object_id: objectId, n }, body });
+  }
+
+  /** Ein verlangtes Weglassen **zurückziehen** bzw. ablehnen – mit Grund. */
+  withdrawDeviation(objectId: number, deviation: number, reason: string) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/deviations/{deviation_id}/withdraw',
+      { path: { object_id: objectId, deviation_id: deviation }, body: { reason } });
+  }
+
+  /** **Anders gemacht** (R38) – eine Abweichung mit Grund, mit Geld oder ohne. */
+  addDeviation(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/deviations'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/deviations', { path: { object_id: objectId }, body });
+  }
+
+  /** **Eine Abweichung bestätigen** (T8) – nie, wer sie verlangte. */
+  confirmDeviation(objectId: number, deviation: number) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/deviations/{deviation_id}/confirm',
+      { path: { object_id: objectId, deviation_id: deviation } });
+  }
+
+  /** **Verrechnen?** – eine Position am Auftrag, Preis 0 = Kulanz. */
+  billDeviation(objectId: number, deviation: number, body: In<'post', '/api/v1/erp/orders/{object_id}/deviations/{deviation_id}/bill'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/deviations/{deviation_id}/bill',
+      { path: { object_id: objectId, deviation_id: deviation }, body });
+  }
+
+  /** **Eine Entnahme verrechnen bzw. anrechnen** (E12, R16) – eine Position am Auftrag. */
+  useBill(objectId: number, use: number, body: In<'post', '/api/v1/erp/orders/{object_id}/uses/{use_id}/bill'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/uses/{use_id}/bill',
+      { path: { object_id: objectId, use_id: use }, body });
+  }
+
+  /** **Im Preis enthalten** bzw. **beigestellt** – je Entnahme genau einmal (E12). */
+  usesIncluded(objectId: number, uses: number[]) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/uses/included', { path: { object_id: objectId }, body: { uses } });
+  }
+
+  /** **Neue Fassung der Vorlage** übernehmen oder die bisherige behalten (R24). */
+  decideVersion(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/version'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/version', { path: { object_id: objectId }, body });
+  }
+
+  /** **Fassung einer Vorlage bestätigen** als zweite Person (T9) – nie, wer freigab. */
+  confirmTemplateVersion(objectId: number, n: number) {
+    return this.call('post', '/api/v1/erp/templates/{object_id}/versions/{n}/confirm', { path: { object_id: objectId, n } });
+  }
+
+  /** Meine Aufgabe loslassen – die Zeit läuft danach auf keine Aufgabe. */
+  letGo() {
+    return this.call('post', '/api/v1/erp/tasks/let-go');
+  }
+
+  /** Stunden einer Person je Auftrag (aus «Nehmen» abgeleitet) – in einem Monat «JJJJ-MM» oder einem Jahr «JJJJ». */
+  timeOrders(person: number, period: string, req?: Req) {
+    const query = period.length === 4 ? { year: Number(period) } : { month: period };
+    return this.call('get', '/api/v1/erp/time/{object_id}/orders', { path: { object_id: person }, query }, req);
+  }
+
   /** Der Feed «Auftrag» – der jüngste zuerst, durchsucht auf dem Server (Nummer oder Titel). */
-  orders(q = '', req?: Req) {
-    return this.call('get', '/api/v1/erp/orders', { query: { q } }, req);
+  orders(q = '', page: { limit?: number; offset?: number } = {}, req?: Req) {
+    return this.call('get', '/api/v1/erp/orders', { query: { q, ...page } }, req);
   }
 
   order(objectId: number, req?: Req) {
@@ -1270,6 +1862,12 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/money/vouchers/{voucher_id}/writeoff', { path: { voucher_id: voucher }, body });
   }
 
+  /** Eine gebuchte Position gehört zu einem anderen Auftrag (leer: zu dem ihrer Rechnung) – nur die Kosten wandern. */
+  moveBillLine(voucher: number, line: number, order: number | null) {
+    return this.call('post', '/api/v1/erp/money/vouchers/{voucher_id}/lines/{line_id}/order',
+      { path: { voucher_id: voucher, line_id: line }, body: { order } });
+  }
+
   /** Zu viel an einen Lieferanten Bezahltes behalten. */
   keepOut(voucher: number) {
     return this.call('post', '/api/v1/erp/money/vouchers/{voucher_id}/keep', { path: { voucher_id: voucher }, body: {} });
@@ -1286,6 +1884,52 @@ class ApiClient {
       { path: { object_id: objectId }, query: { after: after || undefined } }, req);
   }
 
+  /** Die Bankkonten einer eigenen Gesellschaft mit Stand – nur der Admin. */
+  companyBank(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/companies/{object_id}/bank', { path: { object_id: objectId } }, req);
+  }
+
+  bankLines(objectId: number, account: number, month: string, req?: Req) {
+    return this.call('get', '/api/v1/erp/companies/{object_id}/bank/accounts/{account_id}/lines',
+      { path: { object_id: objectId, account_id: account }, query: { month } }, req);
+  }
+
+  addBankAccount(objectId: number, body: In<'post', '/api/v1/erp/companies/{object_id}/bank/accounts'>) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/bank/accounts', { path: { object_id: objectId }, body });
+  }
+
+  removeBankAccount(objectId: number, account: number) {
+    return this.call('delete', '/api/v1/erp/companies/{object_id}/bank/accounts/{account_id}',
+      { path: { object_id: objectId, account_id: account } });
+  }
+
+  /** Was zu einer Bankzeile zur Wahl steht (Buchhaltung 2b). */
+  bankChoices(objectId: number, line: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/companies/{object_id}/bank/lines/{line_id}',
+      { path: { object_id: objectId, line_id: line } }, req);
+  }
+
+  /** **Sagen, was eine Bankzeile ist** – genau einmal. */
+  explainBankLine(objectId: number, line: number, body: In<'post', '/api/v1/erp/companies/{object_id}/bank/lines/{line_id}'>) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/bank/lines/{line_id}',
+      { path: { object_id: objectId, line_id: line }, body });
+  }
+
+  undoBankExplanation(objectId: number, explanation: number, reason: string) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/bank/explanations/{explanation_id}/undo',
+      { path: { object_id: objectId, explanation_id: explanation }, body: { reason } });
+  }
+
+  /** **Den Kauf des Betriebs erfassen** – Preis, Aufteilung, Vertrag. */
+  enterTakeover(objectId: number, body: In<'post', '/api/v1/erp/companies/{object_id}/bank/takeover'>) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/bank/takeover', { path: { object_id: objectId }, body });
+  }
+
+  undoTakeover(objectId: number, reason: string) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/bank/takeover/undo',
+      { path: { object_id: objectId }, body: { reason } });
+  }
+
   /** **Eine Bankdatei prüfen** (camt.054/053) – schreibt nichts. */
   bankFilePreview(objectId: number, file: File) {
     const form = new FormData();
@@ -1293,10 +1937,12 @@ class ApiClient {
     return this.upload('/api/v1/erp/companies/{object_id}/bank-file/preview', form, { object_id: objectId });
   }
 
-  /** **Die zugeordneten Zahlungen einer Bankdatei buchen** – dieselbe Datei; doppelt bucht nichts. */
-  bankFileBook(objectId: number, file: File) {
+  /** **Die zugeordneten Zahlungen einer Bankdatei buchen** – dieselbe Datei; doppelt bucht nichts.
+   *  `also` = die Zeilen «vielleicht schon erfasst», die trotzdem gebucht werden. */
+  bankFileBook(objectId: number, file: File, also: string[] = []) {
     const form = new FormData();
     form.append('file', file);
+    also.forEach((key) => form.append('also', key));
     return this.upload('/api/v1/erp/companies/{object_id}/bank-file', form, { object_id: objectId });
   }
 
@@ -1321,6 +1967,11 @@ class ApiClient {
     return this.call('post', '/api/v1/public/document/{token}/{nr}/refuse', { path: { token, nr }, body });
   }
 
+  /** **Vertrag widerrufen** (öffentlich, `/dokument`) – «Widerruf bestätigen»; die Antwort ist die Seite. */
+  withdrawDocument(token: string, nr: number, body: In<'post', '/api/v1/public/document/{token}/{nr}/withdraw'>) {
+    return this.call('post', '/api/v1/public/document/{token}/{nr}/withdraw', { path: { token, nr }, body });
+  }
+
   /** Bis wann die Bücher einer eigenen Gesellschaft abgeschlossen sind. */
   companyPeriod(objectId: number, req?: Req) {
     return this.call('get', '/api/v1/erp/companies/{object_id}/periods', { path: { object_id: objectId } }, req);
@@ -1333,8 +1984,8 @@ class ApiClient {
 
   // ─── Dokumente (`services/documents`) ───────────────────────────────────────
   /** Der Feed «Dokument» – seitenweise, durchsucht auf dem Server (wie jede Liste des Feeds). */
-  getDocuments(search = '', limit = 100, offset = 0) {
-    return this.call('get', '/api/v1/erp/documents', { query: { search, limit, offset } });
+  getDocuments(search = '', limit = 100, offset = 0, req?: Req) {
+    return this.call('get', '/api/v1/erp/documents', { query: { search, limit, offset } }, req);
   }
 
   getDocument(objectId: number, req?: Req) {

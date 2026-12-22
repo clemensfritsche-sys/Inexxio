@@ -128,14 +128,18 @@ def _sync_user_profile(db: Session, user: UserProfile, email: str, decoded: dict
     if new_photo and user.photo_url != new_photo:
         user.photo_url = new_photo
         changed = True
+    # Die jüngste Anmeldung zählt, nur vorwärts: zwei Browser mit je eigener Anmeldung
+    # schreiben sonst bei jeder Anfrage hin und her – jede eine Zeile im Log (Befund N1).
     # google.com | emailLink | custom (= Passkey, ein Custom Token von uns)
     provider = (decoded.get("firebase") or {}).get("sign_in_provider")
-    if provider and user.last_sign_in_provider != provider:
-        user.last_sign_in_provider = provider
-        changed = True
     login = _login_time(decoded)
-    if login is not None and user.last_login_at != login:
+    if login is not None and (user.last_login_at is None or login > user.last_login_at):
         user.last_login_at = login
+        if provider:
+            user.last_sign_in_provider = provider
+        changed = True
+    elif login is None and provider and user.last_sign_in_provider is None:
+        user.last_sign_in_provider = provider
         changed = True
     if changed:
         db.flush()

@@ -109,6 +109,7 @@
   "Adress-Suche nicht verfügbar (Google «Places API» nicht freigeschaltet) – bitte manuell erfassen.": "Recherche d'adresse indisponible (Google «Places API» non activée) – veuillez saisir manuellement.",
   "Strasse und Hausnummer": "Rue et numéro",
   "Adresszusatz": "Complément d'adresse",
+  "Noch nicht gespeichert – es fehlt: {was}": "Pas encore enregistré – il manque: {was}",
   "PLZ": "NPA",
   "Ort": "Localité",
   "Region": "Région",
@@ -333,5 +334,9 @@
   "Offerte ablehnen": "Refuser l’offre",
   "Schade. Wenn Sie mögen, sagen Sie uns warum – freiwillig.": "Dommage. Si vous le souhaitez, dites-nous pourquoi – c’est facultatif.",
   "Grund": "Raison",
-  "Ein Satz dazu (freiwillig)": "Une phrase à ce sujet (facultatif)"
+  "Ein Satz dazu (freiwillig)": "Une phrase à ce sujet (facultatif)",
+  "Vertrag widerrufen": "Renoncer au contrat ici",
+  "Der Widerruf von {name} ist eingegangen: {zeit}.": "La rétractation de {name} est arrivée: {zeit}.",
+  "Die Bestätigung geht an {adresse}.": "La confirmation est envoyée à {adresse}.",
+  "Widerruf bestätigen": "Confirmer la rétractation"
 }
