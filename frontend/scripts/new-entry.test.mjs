@@ -146,6 +146,7 @@ test('die Seite geht zu: sie geht noch hinaus – und beim Abbau nicht noch einm
   const m = await mount({});
   await typeAll(m);
   await React.act(async () => { for (const f of [...listeners.pagehide]) f(); });
+  assert.equal(calls, 1, 'beim Verlassen, nicht erst beim Abbau');
   await m.leave();
   await tick();
   assert.equal(calls, 1);

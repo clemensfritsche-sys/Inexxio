@@ -7,7 +7,9 @@ import { ChevronDown, Search } from 'lucide-react';
 import { useSearch } from '@/lib/use-search';
 import { useOutside } from '@/lib/use-outside';
 import { FieldAction, inputCls } from '@/components/erp/controls';
+import { ErrorText } from '@/components/erp/hints';
 import { FieldFrame } from '@/components/form/field';
+import { enterHit, unchosen } from '@/lib/unchosen';
 import { SEP } from '@/lib/words';
 
 /**
@@ -47,6 +49,7 @@ const LIST_MAX = 240;
 const LIST_Z = 70;
 const LIST_FLOOR = 96;  // so wenig Platz es auch hat: drei Zeilen
 const LIFT_TOP = 16;    // am Handy: so weit unter dem oberen Rand des Sichtbaren steht das Feld
+const TELL_WAIT = 300;  // ms: so lange wartet «… ist nicht gewählt», bis der Klick daneben angekommen ist
 const LIFT_WAIT = 400;  // ms: so lange wartet das Feld höchstens auf die Tastatur
 
 /**
@@ -167,6 +170,18 @@ export function SearchSelect({ label, value, onChange, options, required, placeh
   const selected = all.find((o) => o.value === value);
   const ordered = newestFirst(all);
 
+  // ►► **Getippt ist nicht gewählt – und verschwindet nie still** (`lib/unchosen`). ◄◄ Der Text bleibt beim Klick
+  // daneben stehen, darunter der Satz. Er kommt einen Augenblick später: erschiene er mit dem Druck, rückte der
+  // Knopf darunter weg, bevor der Klick ankommt.
+  const [told, setTold] = useState(false);
+  const left = !open && query.trim() !== '';
+  useEffect(() => {
+    if (!left) { setTold(false); return; }
+    const timer = setTimeout(() => setTold(true), TELL_WAIT);
+    return () => clearTimeout(timer);
+  }, [left]);
+  const problem = told && left ? unchosen(query, value !== '' && selected ? optionText(selected) : null) : null;
+
   // Entprellt, mit Veralterungs-Schutz – die eine Suche des Hauses (`useSearch`).
   const { hits: found, pending } = useSearch(query, search);
 
@@ -174,7 +189,7 @@ export function SearchSelect({ label, value, onChange, options, required, placeh
 
   // Die Liste ist kein Nachfahre des Feldes – darum zählt sie mit, sonst schlösse der Druck
   // sie, bevor der Klick auf eine Zeile ankommt.
-  useOutside(open, () => { setOpen(false); setQuery(''); }, [ref, listRef]);
+  useOutside(open, () => setOpen(false), [ref, listRef]);
 
   // Esc schliesst – wie überall im Haus.
   useEffect(() => {
@@ -198,8 +213,18 @@ export function SearchSelect({ label, value, onChange, options, required, placeh
   // Gewählt ist gewählt: die Liste zu, und das Feld gibt den Fokus ab (am Handy geht die Tastatur).
   function pick(v: string) { onChange(v); setOpen(false); setQuery(''); input.current?.blur(); }
 
+  // Enter wählt den einen Treffer – nie einen von mehreren und nie, solange die Antwort noch aussteht. Tab geht weiter.
+  function onKey(e: React.KeyboardEvent) {
+    if (e.key === 'Tab') setOpen(false);
+    if (e.key !== 'Enter' || !q) return;
+    e.preventDefault();
+    const hit = pending ? null : enterHit(filtered);
+    if (hit) pick(hit.value);
+  }
+
+  // Ein stehen gebliebener Text bleibt: wer zurückkommt, sieht seine Treffer wieder.
   function opened() {
-    setOpen(true); setQuery('');
+    setOpen(true);
     if (touchScreen() && ref.current) liftSoon(ref.current);
   }
 
@@ -209,11 +234,12 @@ export function SearchSelect({ label, value, onChange, options, required, placeh
       <input
         id={id}
         ref={input}
-        value={open ? query : (selected ? optionText(selected) : '')}
+        value={open || left ? query : (selected ? optionText(selected) : '')}
+        onKeyDown={onKey}
         placeholder={placeholder ?? '— wählen —'}
         onFocus={opened}
         // Schon im Fokus (nach einer Wahl, nach «daneben»): ein Tipp öffnet die Liste wieder.
-        onClick={() => { if (!open) { setOpen(true); setQuery(''); } }}
+        onClick={() => { if (!open) setOpen(true); }}
         onChange={(e) => { setQuery(e.target.value); if (!open) setOpen(true); }}
         className={label ? 'kt-input' : inputCls}
         style={{ paddingRight: label ? 48 : action ? 34 : 28 }}
@@ -231,7 +257,8 @@ export function SearchSelect({ label, value, onChange, options, required, placeh
 
   return (
     <div ref={ref} style={{ position: 'relative' }}>
-      {label ? <FieldFrame label={label} mark={required && !value && 'missing'}>{control}</FieldFrame> : control()}
+      {label ? <FieldFrame label={label} mark={required && !value && 'missing'}
+        note={problem ? { text: problem, tone: 'danger' } : null}>{control}</FieldFrame> : <>{control()}{problem && <ErrorText msg={problem} />}</>}
       {open && box && createPortal(
         // `onMouseDown`: der Druck auf eine Zeile nimmt dem Feld den Fokus nicht – sonst ginge am
         // Handy die Tastatur zu, alles verschöbe sich, und der Tipp träfe daneben.
