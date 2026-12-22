@@ -16,7 +16,8 @@ import { DocLink } from '@/components/erp/document-field';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { ObjId } from '@/components/erp/obj-id';
 import { Amount, LedgerRow } from '@/components/erp/ui/ledger';
-import { DayField, Field, SelectField } from '@/components/form/field';
+import { DayField, Field } from '@/components/form/field';
+import { SearchSelect } from '@/components/erp/search-select';
 import { BillSheet, type BillPlace } from './bill-sheet';
 import { IMPORT_ART, ImportSheet, LandedTable } from './import-sheet';
 import { BackButton } from './order-offer';
@@ -267,10 +268,12 @@ function PayOutForm({ v, onDone }: { v: ExpenseVoucher; onDone: () => void }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {many && bills.length > 0 && (
-        <SelectField name="pays" label="Für welche Rechnung?" value={pays} onChange={choose} error={at('pays')}
-          options={[...bills.map((b) => ({ value: String(b.id),
-            label: joined([`Rechnung ${b.number}`, b.due_on ? `fällig ${day(b.due_on)}` : null, `offen ${formatAmount(b.open)}`]) })),
-          { value: '', label: 'Alle, die älteste zuerst' }]} />
+        <div>
+          <SearchSelect label="Für welche Rechnung?" value={pays} onChange={choose} emptyOption="Alle, die älteste zuerst"
+            options={bills.map((b) => ({ value: String(b.id),
+              label: joined([`Rechnung ${b.number}`, b.due_on ? `fällig ${day(b.due_on)}` : null, `offen ${formatAmount(b.open)}`]) }))} />
+          {at('pays') && <ErrorText msg={at('pays')!} />}
+        </div>
       )}
       <div style={grid}>
         <Field name="amount" label="Betrag" value={amount} onChange={setAmount} decimals={2} currency={v.currency}
