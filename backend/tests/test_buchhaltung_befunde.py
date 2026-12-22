@@ -18,7 +18,7 @@ from app.core import report
 from app.domain import accounts as ac
 from app.domain import ledger as lg
 from app.domain.errors import Conflict, Invalid
-from app.models import BankAccount, BankLine, LedgerPost, Log, MoneyEvent, PayLine, Voucher
+from app.models import BankAccount, BankLine, LedgerPost, Log, MoneyEvent, PayLine, Period, Voucher
 from app.schemas.expenses import BillLineIn
 from app.schemas.money import ServiceIn
 from app.services import (assets, bank, bank_explain, expenses, fx, history, invoices, ledger_close, ledger_view, payments, payroll,
@@ -130,23 +130,24 @@ def test_the_rate_of_a_written_month_stays(db, staff, euros, on):
 
 
 def test_a_late_line_of_a_written_month_never_moves_its_rate(db, staff, euros, on):
-    """Bug-Form: der Auszug endete am 29.3., der März ist festgeschrieben, die Zeile vom 31.3. kommt danach – neu gerechnet hielt
-    der März für immer an."""
+    """Bug-Form: der April ist mit seiner Kursdifferenz festgeschrieben, danach kommen noch Zeilen vom 30.4. – neu gerechnet war
+    die Differenz einen Rappen anders, und das Festschreiben hielt für immer an."""
     nr = euros.object_id
-    rate(db, staff, MAR, "0.93")
-    ledger_close.close(db, staff, nr, date(2027, 3, 31))
-    assert Book(db, euros).last == MAR
-    on(date(2027, 4, 5))
+    on(date(2027, 5, 5))
     rate(db, staff, APR, "0.95")
-    acc = db.query(BankLine.account_id).join(BankAccount, BankAccount.id == BankLine.account_id).filter(BankAccount.currency == "EUR").first()[0]
-    first = db.query(BankLine).filter(BankLine.account_id == acc).first()
+    read(db, staff, euros, auszug("2027-04-01", "2027-04-30", "1081", "1081", iban=OTHER, ccy="EUR", nr=2))
+    ledger_close.close(db, staff, nr, date(2027, 4, 30))
+    assert db.query(LedgerPost).filter(LedgerPost.source.like("r%:2027-04"), LedgerPost.chf == D("21.62")).count() == 1
+    first = db.query(BankLine).join(BankAccount, BankAccount.id == BankLine.account_id).filter(BankAccount.currency == "EUR").first()
     for n in range(4):
-        db.add(BankLine(account_id=acc, statement_id=first.statement_id, booked_on=date(2027, 3, 31), amount=D("1.05"),
-                        entry=f"spät-{n}", key=f"spät-{n}", text="Zins", position=n + 90, value_on=date(2027, 3, 31), reversal=False))
+        db.add(BankLine(account_id=first.account_id, statement_id=first.statement_id, booked_on=date(2027, 4, 30), amount=D("1.05"),
+                        entry=f"spät-{n}", key=f"spät-{n}", text="Zins", position=n + 90, value_on=date(2027, 4, 30), reversal=False))
     db.flush()
-    book = Book(db, euros)
-    assert ledger_close.differs(book) is None
-    periods.close(db, staff, nr, date(2027, 4, 30), bank=False)
+    assert ledger_close.differs(Book(db, euros)) is None
+    on(date(2027, 6, 5))
+    rate(db, staff, date(2027, 5, 1), "0.95")
+    db.add(Period(company_object_id=nr, closed_until=date(2027, 5, 31)))
+    db.flush()
     assert saldo(db, euros)[ac.BANK_EUR] == D("1030.94")                     # 1'085.20 EUR zu 0.95
 
 
