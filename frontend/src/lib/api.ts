@@ -8,6 +8,7 @@ import type {
   AuthenticationResponseJSON,
 } from '@simplewebauthn/browser';
 import { DATA_CHANGED } from '@/lib/feed';
+import { outlives } from '@/lib/leaving';
 
 /** Ein Fehler der API – mit **Status** und dem rohen `detail`; `message` ist der lesbare Text. */
 /** **Eine Abweisung des Servers** – überall dieselbe Form (`domain/errors`): der Satz
@@ -200,7 +201,8 @@ class ApiClient {
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       let response: Response;
       try {
-        response = await fetch(`${API_BASE}${path}`, { ...options, headers });
+        response = await fetch(`${API_BASE}${path}`,
+          { ...options, headers, ...(outlives(method, options.body) && { keepalive: true }) });
       } catch (e) {
         if (aborted(options)) throw e;
         lastError = offline();
