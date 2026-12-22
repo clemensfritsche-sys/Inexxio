@@ -228,13 +228,15 @@ def facts_of(db: Session, pieces: list[Piece]) -> dict[int, Seen]:
     gone = taken(db, ids)
     owner = sold(db, ids)
     nodes = _nodes(db, set(holders.values()))
+    from . import loops
+    let = loops.rented(db, [p for p in pieces if assets.get(p.id) and dp.where(_chain(nodes, holders.get(p.id))) == "customer"])
     out: dict[int, Seen] = {}
     for p in pieces:
         rest = du.rest(p.content, [gone.get(p.id, Decimal(0))])
         asset = assets.get(p.id, False)
         out[p.id] = Seen(p, dp.Facts(origin=p.origin, asset=asset, mark=marks.get(p.id), in_order=p.id in running,
                                      chain=_chain(nodes, holders.get(p.id)), used=not asset and rest <= 0,
-                                     sold=owner.get(p.id)),
+                                     sold=owner.get(p.id), rented=p.id in let),
                          holders.get(p.id), running.get(p.id), rest)
     return out
 
@@ -751,6 +753,9 @@ def grip(db: Session, actor: UserProfile, order: Order, found: Piece, reason: An
     """►► **Ein Stück in einen Auftrag nehmen** – in höchstens einem laufenden (R8); ein gesperrtes nur mit Grund,
     und das hebt die Sperre auf (R17); ein Stück von uns einer gesperrten Fassung nie (T10, E13 – ausser der Schluss
     wird zurückgenommen, ``check_version``). ◄◄"""
+    if order.loop_to is not None:
+        raise Conflict("Eine Mietperiode trägt nur Zeitraum und Rechnung – ein Stück greift ein eigener Auftrag, der "
+                       "zum Mietvertrag gehört.", code="loop", field="piece")
     locks.xact(db, locks.PIECE, found.article_object_id)
     _scrapped(db, found)
     if check_version:
@@ -834,13 +839,14 @@ def _holds(db: Session, person: int) -> bool:
 
 
 def _reorder(db: Session, staff: list, now) -> list:
-    """►► **Nachbestellen** (Inhaber 21.12.2026): eine Aufgabe «Büro» am Artikel, solange «frei bei uns» unter dem
-    Mindestbestand liegt. ◄◄"""
+    """►► **Nachbestellen** (Inhaber 21.12.2026): eine Aufgabe «Büro» am Artikel, solange «frei bei uns» (und was als
+    «Bestellt» unterwegs ist, E15) unter dem Mindestbestand liegt. ◄◄"""
     from . import tasks
     rows = db.query(Article).filter(Article.min_stock.isnot(None), Article.min_stock > 0).all()
     if not rows:
         return []
-    have = stock(db, [a.object_id for a in rows])
+    from . import leadtime
+    have = {a: q + leadtime.coming(db, a).due for a, q in stock(db, [a.object_id for a in rows]).items()}
     return [tasks.Task(key=f"article-stock:{a.object_id}", object_id=a.object_id, part="bestand",
                        competence=comp.BUERO, since=a.created_at)
             for a in rows if have.get(a.object_id, Decimal(0)) < (a.min_stock or 0)]

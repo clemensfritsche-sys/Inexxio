@@ -176,7 +176,7 @@ def work_state(db: Session, voucher: Optional[Voucher]) -> dict[str, Any]:
     from . import offers, payments
     events = beleg.billed(db, voucher)
     deposits = [e for e in events if e.kind == money.DEPOSIT]
-    accepted = offers.acceptance_of(db, voucher) is not None
+    accepted = offers.agreed(db, voucher)
     if not deposits or voucher is None:
         return {"accepted": accepted, "deposit": None, "deposited": False}
     b = payments.balance_of(db, voucher)
@@ -195,7 +195,10 @@ def _common_problem(db: Session, order: Order, voucher: Voucher, rows: list[Any]
     problem = money.currency_problem(voucher.currency)
     if problem:
         return problem
-    problem = money.ownership_problem((ln.kind for ln in rows), voucher.ownership)
+    problem = money.ownership_problem(money.owned_kinds(rows), voucher.ownership)
+    if problem:
+        return problem
+    problem = money.rent_problem((ln.tax_code for ln in rows), voucher.due_days)
     if problem:
         return problem
     bill = beleg.billing(db, order)
@@ -230,7 +233,7 @@ def common_field(db: Session, order: Order, voucher: Voucher, why: str) -> Optio
     (``incoterm`` · ``incoterm_place``, E5b-2) oder die Zollangaben einer Position (``lines.{i}.hs_code`` …);
     sonst ``None``. ◄◄"""
     rows = beleg.lines_of(db, voucher)
-    if money.ownership_problem((ln.kind for ln in rows), voucher.ownership) == why:
+    if money.ownership_problem(money.owned_kinds(rows), voucher.ownership) == why:
         return "ownership"
     halt = beleg.place_problem(db, order, voucher)
     if halt is not None and halt.halt == why:
@@ -278,11 +281,21 @@ def _span(service: Optional[ServiceIn], day: date) -> tuple[date, date]:
     return service.service_from, last
 
 
+def service_of(db: Session, order: Order, service: ServiceIn) -> ServiceIn:
+    """►► **Der Leistungszeitraum** – wie angegeben; ohne Angabe bei einer Miete ihre Periode (E15, R73). ◄◄"""
+    from . import loops
+    if service.service_from is not None or service.service_to is not None:
+        return service
+    span = loops.rent_period(db, order)
+    return ServiceIn(service_from=span[0], service_to=span[1]) if span else service
+
+
 def _draft(db: Session, order_nr: int, service: ServiceIn) -> Draft:
     """Alles, was die Rechnung braucht – oder die Abweisung mit dem Satz von ``issue_problem``."""
     order = beleg.order_of(db, order_nr)
     voucher = beleg.voucher_of(db, order)
     day = clock.today()
+    service = service_of(db, order, service)
     why = issue_problem(db, order, voucher, day, service)
     if why:
         beleg.assert_not_cancelled(db, order, voucher)
@@ -466,9 +479,14 @@ def sender_of(company: Any) -> list[str]:
 
 def thread_of(db: Session, order: Order, voucher: Optional[Voucher]) -> list[tuple[str, str]]:
     """►► **Der rote Faden eines Papiers am Auftrag** (Inhaber 20.12.2026) – unter Nummer und Datum:
-    der Auftrag und, wo es eine gibt, die angenommene Offerte. ◄◄"""
-    from . import offers
+    der Auftrag und, wo es eine gibt, die angenommene Offerte; aus einer
+    Wiederholung dazu der erste Auftrag, den die Partei kennt (E15). ◄◄"""
+    from . import loops, offers
     refs = [("Auftrag", objects.obj_nr(order.object_id))]
+    root = loops.root_of(db, order)
+    if root.id != order.id:
+        refs.append(("Mietvertrag" if order.loop_to else "Wiederholung von", objects.obj_nr(root.object_id)))
+        voucher = beleg.voucher_of(db, root)
     yes = offers.acceptance_of(db, voucher)
     if yes is not None:
         refs.append(("Offerte", offers.number_of(db, yes.offer_id) or ""))

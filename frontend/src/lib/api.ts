@@ -1220,6 +1220,47 @@ class ApiClient {
     return this.call('get', '/api/v1/erp/week', { query: { day } }, req);
   }
 
+  // ─── Neubau E15: Wiederholung, Miete, «Ware fehlt» (`routers/loops`) ─────────
+  /** Die Wiederholung eines Auftrags bzw. der Mietvertrag – an jedem Auftrag der Kette derselbe. */
+  orderLoop(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/orders/{object_id}/loop', { path: { object_id: objectId } }, req);
+  }
+
+  /** **Wiederholen** – Takt, erster Termin, Ende; mit einer Position «Vermietung» ein Mietvertrag. */
+  startLoop(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/loop'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/loop', { path: { object_id: objectId }, body });
+  }
+
+  /** Den nächsten Auftrag jetzt anlegen. */
+  nextLoop(objectId: number) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/loop/next', { path: { object_id: objectId } });
+  }
+
+  /** Den nächsten Termin auslassen, mit Grund. */
+  skipLoop(objectId: number, reason: string) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/loop/skip', { path: { object_id: objectId }, body: { reason } });
+  }
+
+  /** **Kündigen zum** (R76). */
+  endLoop(objectId: number, on: string, reason: string) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/loop/end', { path: { object_id: objectId }, body: { on, reason } });
+  }
+
+  /** Trotz Mahnung weiterliefern bzw. weitervermieten, mit Grund (R75). */
+  keepLoop(objectId: number, reason: string) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/loop/keep', { path: { object_id: objectId }, body: { reason } });
+  }
+
+  /** Was von einem Artikel für die nächsten Wiederholungen fehlt und was unterwegs ist. */
+  articleSupply(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/articles/{object_id}/supply', { path: { object_id: objectId } }, req);
+  }
+
+  /** **«Bestellt»** – die Meldung ruht, bis die Ware da sein müsste. */
+  markOrdered(objectId: number, quantity: string) {
+    return this.call('post', '/api/v1/erp/articles/{object_id}/ordered', { path: { object_id: objectId }, body: { quantity } });
+  }
+
   /** Die Fristen an einem Stück, einer Person oder einer Firma (R54). */
   deadlines(objectId: number, req?: Req) {
     return this.call('get', '/api/v1/erp/deadlines/{object_id}', { path: { object_id: objectId } }, req);

@@ -747,3 +747,18 @@ def view(db: Session, order_nr: int, viewer: Optional[Any] = None) -> dict[str, 
             **offers.view(db, order, voucher, viewer, may_issue=why is None),
             **credits.view(db, order, voucher, viewer),
             "expenses": expenses.place_view(db, order.object_id, viewer, at_order=True)}
+
+
+#: Was ein Beleg aus einer Wiederholung (E15) von der Wurzel übernimmt – am Beleg und je Position.
+TERMS = ("currency", "due_days", "ownership", "incoterm", "incoterm_place", "assembly")
+COPIED = ("kind", "text", "quantity", "unit", "price", "tax_code", "zero_reason", "work_place", "hs_code", "origin",
+          "customs_value")
+
+
+def repeat(db: Session, old: Voucher, new: Voucher, rows: list[VoucherLine]) -> None:
+    """►► **Derselbe Beleg für den nächsten Termin** (R74) – Bedingungen und diese Positionen, unverändert. ◄◄"""
+    for name in TERMS:
+        setattr(new, name, getattr(old, name))
+    for pos, ln in enumerate(rows, start=1):
+        db.add(VoucherLine(voucher_id=new.id, pos=pos, **{k: getattr(ln, k) for k in COPIED}))
+    db.flush()

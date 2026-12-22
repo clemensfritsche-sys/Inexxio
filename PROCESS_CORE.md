@@ -30,7 +30,7 @@
 | E12 · Womit | **gebaut** (Backend und Oberfläche) – «Womit» am Schritt der Vorlage (Material mit Menge je Stück, Betriebsmittel ohne Menge); beim «erledigt» die Quellen gescannt (ohne Scan mit Grund, ein vorbelegtes Betriebsmittel ohne), der Rest bleibt im Stück (R11), fehlt Material eine Zeile «gebraucht \| frei \| fehlt» (R39), Vorschlag der ältesten (R40), Betriebsmittel belegt, nie verbraucht (R18); Eigentumswechsel (R16): Rechnung am Schluss hält bis «Verrechnen» oder «Im Preis enthalten», Material des Kunden als Aufgabe «Anrechnen» oder «Beigestellt»; der Wert aus dem Einstand (R72); am Stück «Steckt in», «Enthält», «Wo steckt das Los» – Migration 238 |
 | E13 · Schluss als Tor | **gebaut** (Backend und Oberfläche) – Soll `docs/konzept/neubau/e13-schluss.md`: der **Schluss je Stück** (R41): gute nach der Vorlage «ins Lager» oder «zum Kunden» (Pflichtwahl ohne Vorbelegung), gesperrte «bleibt» oder «zurück zum Kunden» (nur seine); hinaus nur, wenn jeder Schritt durch, jede Prüfung gut, kein Befund (T6, R42), nie gesperrt (T5), nie eine Fassung, die gesperrt oder noch nicht gültig ist (T10, R26 – auch beim Greifen und beim Entnehmen); Zurücknehmen mit Grund; **Papiere** Lieferschein (immer zum Kunden), Prüfprotokoll und Konformitätserklärung (unterschrieben von der hinterlegten Person, sonst dem Admin; nie für ein Muster; ein Prüfpunkt kann sie verlangen, R43, R48); **Positionen tragen Stücke** (S3, R62, T7: Rechnung am Schluss nur über abgeschlossene, gute; ein Muster nur gratis); **Nachweis der Fähigkeit** (R47); **Garantie am Stück** (Lieferdatum, Gewährleistung bis, Garantie bis, Garantiefall an der Position); «Abteilen» am Stück – Migration 239 |
 | E14 · Termine, Fristen, Kosten | **gebaut** (Backend und Oberfläche) – Soll `docs/konzept/neubau/e14-termine-kosten.md`: Termin je Schritt mit freiwilligen Namen, die **Woche** unter «Jetzt» mit Warnungen, nie Sperren (R52, R53); **Fristen** aus «gültig bis» mit «Starten» und «Nicht mehr erinnern» (R54–R56); **«gehört zu»** jederzeit änderbar, ohne Kreis (R46); **Ausbau** als Start «Aus einem Stück»; **Kosten** je Auftrag und Jahr, **Anlagen** am Stück mit Abschreibung (nur Admin) |
-| E15 | offen |
+| E15 · Wiederholung: Lieferabo und Miete | **gebaut** (Backend und Oberfläche) – Soll `docs/konzept/neubau/e15-wiederholung-miete.md` |
 
 Die Schritte stehen seit E10a, der Artikel seit E8, das Stück seit E9. Die Regeln und Tore mit ihrem
 Stand: `SYSTEM_LOGIC.md`.
@@ -259,6 +259,25 @@ einen Auftrag, der noch nicht fertig ist, und hält «fertig» nicht auf; übern
 nur der Ablauf, nie das Geld; die zweite Person von aussen (per Link) gibt es nicht; ein Abschnitt «Prüfungen» am Stück
 fehlt (die Antworten stehen im Protokoll des Auftrags); offline geht nichts.
 
+## Was E15 gebaut hat – Wiederholung: Lieferabo, Wartung, Miete
+
+Entscheide des Inhabers 22.12.2026 im Soll `docs/konzept/neubau/e15-wiederholung-miete.md`. Rundenbericht
+`docs/history/2026-12-22-neubau-e15.md`.
+
+| Teil | Code |
+|---|---|
+| Die Kette | Tabelle `order_loops` (append-only, Migration 241, die jüngste Zeile gilt) an der Wurzel; Nachfolger `orders.loop_order_id` · `loop_on` · `loop_to`, eindeutig je Wurzel und Termin; `services/loops` (`start`, `create`, `create_next`, `skip`, `end`, `keep`, `run_due` im Takt), rein `domain/loop` |
+| Beleg | `money.repeat` kopiert Bedingungen und Positionen der Wurzel (bei Miete nur «Vermietung»); die Zusage der Wurzel gilt für die Kette |
+| Wann | `services/leadtime`: Läufe je Vorlage und Artikel, Lieferzeit je Artikel, Arbeitstage mit Feiertagen und Abwesenden; `domain/loop.usual` · `before` · `RESERVE` |
+| Ware fehlt | `services/supply` über `loops.outlook` (alle Ketten nach Datum): Aufgabe `article-supply:<Artikel>` (Büro, Teil `bestand`), «Bestellt» `POST /erp/articles/{nr}/ordered`, Satz `supply.sentence` |
+| Miete | Steuercode `rent` «Vermietung» (nur Ware, nur Inland), Einheit «Monat»; Zustand «vermietet» am Stück (`loops.rented`, abgeleitet), keine Gewährleistung (`finish.cover`); Zeiträume sind Aufträge ohne Schritte und Stücke |
+| Aufgaben | `loop-missed` (verpasst oder dreimal gescheitert) · `loop-stop` (R75) · `loop-return` (14 Tage vor dem Ende), je `:<Wurzel>`, Büro, Teil `wiederholung` |
+| Oberfläche | `order/order-loop` (Abschnitt «Wiederholen» bzw. «Miete» an jedem Auftrag der Kette), `piece/article-stock` («Ware fehlt», «Bestellt»), Stück «vermietet seit», Zeitraum in der Rechnung vorbelegt |
+| Tests | `tests/test_e15_wiederholung.py`, `tests/test_e15_miete.py` |
+
+**Grenzen in E15:** keine Kapazitätsplanung, die Menge zählt nicht bei der Dauer, ohne «Bestellt» keine gelernte Lieferzeit;
+keine Kaution, kein Index, keine Miete ins Ausland, keine Anzahlung über eine Kette.
+
 ## Was E14 gebaut hat – Termine, Woche, Fristen, «gehört zu», Ausbau, Kosten
 
 Entscheide des Inhabers 21.12.2026 (P1–P10 in `docs/konzept/neubau/e14-termine-kosten.md`). Rundenbericht
@@ -280,7 +299,7 @@ Entscheide des Inhabers 21.12.2026 (P1–P10 in `docs/konzept/neubau/e14-termine
 
 **Grenzen in E14:** «gültig bis» wird am Dokument von Hand gesetzt, der Vorschlag steht im Abschnitt «Fristen» am Stück;
 selbst gemachte Stücke haben keinen Wert (sie stehen als Lücke in den Kosten); das Jahr zeigt keine Lagerveränderung, keine
-Zinsen und Steuern; eine Miete ist E15.
+Zinsen und Steuern.
 
 ## Was E13 gebaut hat – Schluss als Tor
 

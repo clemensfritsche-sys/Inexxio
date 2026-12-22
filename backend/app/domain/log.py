@@ -77,7 +77,9 @@ APPEND_ONLY = ("time_entries", "time_contracts", "staff_facts", "pay_rates", "wa
                # Neubau E13: der Schluss je Stück (R41) – Zurücknehmen ist eine neue Zeile
                "order_finishes",
                # Neubau E14: der Termin eines Schritts (R52) und der Ausbau (W15)
-               "step_dates", "piece_removals", "piece_assets", "asset_bookings")
+               "step_dates", "piece_removals", "piece_assets", "asset_bookings",
+               # Neubau E15: die Wiederholung eines Auftrags (R74, R76)
+               "order_loops")
 
 
 def append_only_sql() -> str:
@@ -182,6 +184,7 @@ OBJECT: dict[str, str | None] = {
     "step_uses": "SELECT object_id FROM orders WHERE id = ($1->>'order_id')::bigint",
     "order_finishes": "SELECT object_id FROM orders WHERE id = ($1->>'order_id')::bigint",
     "step_dates": "SELECT object_id FROM orders WHERE id = ($1->>'order_id')::bigint",
+    "order_loops": "SELECT object_id FROM orders WHERE id = ($1->>'order_id')::bigint",
     "piece_assets": "SELECT object_id FROM pieces WHERE id = ($1->>'piece_id')::bigint",
     "asset_bookings": "SELECT object_id FROM pieces WHERE id = ($1->>'piece_id')::bigint",
     "piece_removals": "SELECT object_id FROM pieces WHERE id = ($1->>'carrier_id')::bigint",
@@ -278,7 +281,7 @@ TABLE_WORDS: dict[str, str] = {
     "order_deviations": "Abweichung",
     "step_uses": "Entnahme",
     "order_finishes": "Schluss",
-    "step_dates": "Termin",
+    "step_dates": "Termin", "order_loops": "Wiederholung",
     "piece_removals": "Ausbau", "piece_assets": "Anlage", "asset_bookings": "Abschreibung",
     "voucher_line_pieces": "Stück an einer Position",
     "vouchers": "Beleg",

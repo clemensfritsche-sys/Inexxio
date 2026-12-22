@@ -48,6 +48,10 @@ export const qk = {
   /** Termine je Schritt, Kosten (E14) – unter dem Auftrag. */
   orderDates: (order: number) => key('order', order, 'dates'),
   orderCosts: (order: number) => key('order', order, 'costs'),
+  /** Die Wiederholung bzw. der Mietvertrag (E15) – unter dem Auftrag. */
+  orderLoop: (order: number) => key('order', order, 'loop'),
+  /** Was am Artikel fehlt und unterwegs ist (E15). */
+  supply: (article: number) => key('article', article, 'supply'),
   /** Die Woche (E14) – unter «Jetzt»; ohne Tag die laufende. */
   week: (day: string | null) => key('now', 'week', day),
   /** Die Fristen an einem Ding (E14) – sie kommen aus seinen Dokumenten und laden mit ihnen nach. */

@@ -691,7 +691,7 @@
       "art": "ort_der_leistung",
       "recht": "MWSTG Art. 7 Abs. 1",
       "eingabe": {"positionen": [{"art": "goods"}], "lieferland": "CH", "firma": true},
-      "soll": {"codes": [["normal", "reduced", "lodging"]], "halt": null, "registrierung": false, "vermerke": []}
+      "soll": {"codes": [["normal", "reduced", "lodging", "rent"]], "halt": null, "registrierung": false, "vermerke": []}
     },
     {
       "id": "ort_ware_liechtenstein",
@@ -699,7 +699,7 @@
       "art": "ort_der_leistung",
       "recht": "MWSTG Art. 3 Bst. a (Inland mit LI)",
       "eingabe": {"positionen": [{"art": "goods"}], "lieferland": "LI", "firma": true},
-      "soll": {"codes": [["normal", "reduced", "lodging"]], "halt": null, "registrierung": false, "vermerke": []}
+      "soll": {"codes": [["normal", "reduced", "lodging", "rent"]], "halt": null, "registrierung": false, "vermerke": []}
     },
     {
       "id": "ort_ware_buesingen",
@@ -707,7 +707,7 @@
       "art": "ort_der_leistung",
       "recht": "MWSTG Art. 3 Bst. a (Büsingen)",
       "eingabe": {"positionen": [{"art": "goods"}], "lieferland": "DE", "lieferplz": "78266", "firma": false},
-      "soll": {"codes": [["normal", "reduced", "lodging"]], "halt": null, "registrierung": false, "vermerke": []}
+      "soll": {"codes": [["normal", "reduced", "lodging", "rent"]], "halt": null, "registrierung": false, "vermerke": []}
     },
     {
       "id": "ort_ware_export_dap",
@@ -771,7 +771,7 @@
       "art": "ort_der_leistung",
       "recht": "MWSTG Art. 7 Abs. 1",
       "eingabe": {"positionen": [{"art": "goods"}, {"art": "work", "ort": "site"}], "lieferland": "CH", "firma": true},
-      "soll": {"codes": [["normal", "reduced", "lodging"], ["normal", "reduced", "lodging"]], "halt": null, "registrierung": false, "vermerke": []}
+      "soll": {"codes": [["normal", "reduced", "lodging", "rent"], ["normal", "reduced", "lodging"]], "halt": null, "registrierung": false, "vermerke": []}
     },
     {
       "id": "ort_montage_de_ohne_wahl",

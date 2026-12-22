@@ -318,7 +318,7 @@ def proposal(db: Session, order: Order, got: steps.Loaded) -> Optional[Version]:
     """►► **Gibt es eine neuere gültige Fassung?** – die gültige Fassung der Vorlage, jünger als die, nach der der
     Auftrag läuft, und noch nicht entschieden. Nur, solange der Auftrag nicht fertig ist. ◄◄"""
     from . import templates
-    if got.version is None or (got.steps and got.prog.finished):
+    if got.version is None or got.bare or (got.steps and got.prog.finished):
         return None
     current = templates.valid(db, got.version.thing_object_id)
     if current is None or current.n <= got.version.n:

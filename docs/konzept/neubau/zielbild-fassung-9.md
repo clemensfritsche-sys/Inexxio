@@ -417,14 +417,20 @@ Zusage. Am Schluss liest das System sie (verkauft ↔ frei bei uns). Verbautes f
 Vorlage z. B. «Lieferung ab Lager» (Rüsten · Liefern mit Unterschrift · Schluss zum Kunden, Rechnung am Schluss), am
 Auftrag Zeilen «aus dem Lager / FIFO» oder «gleiche Stücke», Karte «Wiederholen» (Takt, ab, bis auf Widerruf).
 - Die Zusage des **ersten** Auftrags trägt die Kette; je Periode nur die Rechnung (keine Offerte, keine AB).
-- Fehlt Ware: der Nachfolger wartet; **Vorwarnung** 14 Tage vorher als Aufgabe.
+- Fehlt Ware: der Nachfolger wartet; **Vorwarnung** als Aufgabe am Artikel, so früh wie die gelernte Liefer- oder
+  Bauzeit es verlangt (Inhaber 22.12.2026, statt fest 14 Tage; `e15-wiederholung-miete.md`).
 - Nach einem Halt nur die **älteste** verpasste Lieferung + Aufgabe (R74).
 - **Lieferstopp** nur als Aufgabe ab 2. Mahnung (R75); Vorauszahlung (Frist 0) hält von selbst.
 - Menge einmal weniger: Zeile «nicht nötig»; dauernd anders oder neuer Preis: «Kündigen zum» + neue Kette.
 - Zahlen: Normalfall Rechnung je Lieferung; Vorauszahlung je Lieferung für unsichere Kunden; jährlich im Voraus nur
   ohne neuen Code; Anzahlung über eine Kette wird nicht gebaut.
 
-### 6.6 Miete = Mietvertrag als Halter
+### 6.6 Miete = der Auftrag ist der Mietvertrag
+
+> **Geändert (Inhaber 22.12.2026, E15):** der Auftrag mit seiner Wiederholung **ist** der Mietvertrag. Es gibt keinen Artikel
+> «Miete», kein Stück «Mietvertrag» und keine Vorlage «Mietperiode». Das Gerät geht zum Kunden und heisst «vermietet»,
+> ein Tausch ist ein Auftrag mit «Gehört zu». Wo unten vom Mietvertrag als Stück oder Halter die Rede ist, gilt das;
+> das Übrige (Mietkauf, Mahnung, Kündigung, nicht Gebautes) bleibt. Soll: `e15-wiederholung-miete.md`.
 
 - Artikel «Miete <Gerät> (Monat)»; **je Vertrag ein Stück** (in der Oberfläche «Mietvertrag 100004711»). Das Mietgerät
   (Betriebsmittel) **liegt im Mietvertrag**, der Mietvertrag beim Kunden – Anzeige «vermietet an Keller seit 1.4.2027».

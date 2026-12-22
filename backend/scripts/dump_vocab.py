@@ -21,7 +21,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 from app.domain import communication, competences, countries, payroll, payroll_federal, policy  # noqa: E402
 from app.domain import template  # noqa: E402
-from app.domain import article, assets, checks, finish, piece, steps  # noqa: E402
+from app.domain import article, assets, checks, finish, loop, piece, steps  # noqa: E402
 from app.domain import staff_facts, timekeeping  # noqa: E402
 from app.domain import cost_kinds, hs, incoterms, money, vat_place  # noqa: E402
 
@@ -99,6 +99,8 @@ def build() -> str:
                    "previous": article.PREVIOUS, "state": article.STATES, "fields": article.FIELDS})
     lines += _map("PIECE_WORDS", "Die Wörter des Stücks (E9, `domain/piece`): Teil → Wert → Wort.",
                   {"origin": piece.ORIGINS, "origin_all": piece.ORIGIN_WORDS, "state": piece.STATES, "mark": piece.MARKS})
+    lines += _map("LOOP_WORDS", "Die Wörter der Wiederholung (E15, `domain/loop`): Teil → Wert → Wort.",
+                  {"every": loop.EVERY_WORDS})
     lines += _map("FINISH_WORDS", "Die Wörter des Schlusses (E13, `domain/finish`): Teil → Wert → Wort.",
                   {"target": finish.TARGETS})
     lines += _map("STEP_WORDS", "Die Wörter der Schritte (E10a, `domain/steps`): Teil → Wert → Wort.",

@@ -1,6 +1,6 @@
 """Aufträge (Neubau E2, ``services/orders``) – Anlegen ist Freigeben (R24)."""
 
-from typing import Any
+from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
@@ -12,7 +12,7 @@ from ..models import Document, Order, UserProfile
 from ..schemas.common import NamedRef
 from ..schemas.process import OrderIn, OrderOut, OrderPatch, SubOrderOut
 from ..services import money as beleg
-from ..services import offers, orders, planning, record_labels, removals, sites, steps
+from ..services import loops, offers, orders, planning, record_labels, removals, sites, steps
 from ..services.objects import version_nr
 
 router = APIRouter(prefix="/api/v1/erp", tags=["orders"])
@@ -44,8 +44,21 @@ def view(db: Session, order: Order, *, detail: bool = True) -> OrderOut:
         billing=tpl.billing(version.content),
         not_before=order.not_before, due=order.due,
         belongs_to=ref(order.belongs_to) if order.belongs_to else None,
+        loop=_loop(db, order) if detail else None, loop_on=order.loop_on, **(_rent(db, order) if detail else {}),
         created_at=order.created_at,
         lock=offers.order_lock(db, order) if detail else None, **more)
+
+
+def _rent(db: Session, order: Order) -> dict[str, Any]:
+    span = loops.rent_period(db, order)
+    return {} if span is None else {"rent_from": span[0], "rent_to": span[1]}
+
+
+def _loop(db: Session, order: Order) -> Optional[NamedRef]:
+    if order.loop_order_id is None:
+        return None
+    root = db.get(Order, order.loop_order_id)
+    return NamedRef(object_id=root.object_id, name=root.title or orders.version_of(db, root)[0].name)
 
 
 def _more(db: Session, order: Order) -> dict[str, Any]:

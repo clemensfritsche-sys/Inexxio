@@ -102,6 +102,8 @@ class PieceOut(PieceRow):
     legal_until: Optional[date] = Field(None, description="Gewährleistung bis (ab der Lieferung).")
     warranty_until: Optional[date] = Field(None, description="Garantie bis, mit Verlängerungen – leer: keine.")
     line: Optional[str] = Field(None, description="Die Belegzeile, aus der der Einstand kommt.")
+    rented: Optional[NamedRef] = Field(None, description="Der Mietvertrag, unter dem es gerade vermietet ist (E15).")
+    rented_since: Optional[date] = Field(None, description="Seit wann es vermietet ist.")
     bill: Optional[NamedRef] = Field(None, description=(
         "Die Lieferantenrechnung dieser Belegzeile: das Dokument, Name «Lieferantenrechnung <Nummer des Lieferanten>»."))
     may_block: bool = False
