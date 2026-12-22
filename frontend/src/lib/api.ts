@@ -374,6 +374,11 @@ class ApiClient {
         { path: { object_id: owner, passkey_id: id } });
   }
 
+  /** Die E-Mail einer Person, die sich noch nie angemeldet hat (nur der Admin, `may_email`). */
+  changeContactEmail(objectId: number, email: string) {
+    return this.call('post', '/api/v1/erp/records/{object_id}/email', { path: { object_id: objectId }, body: { email } });
+  }
+
   /** Die offenen Verbindungen mit Claude (zuletzt benutzt vor höchstens 30 Tagen) – auch im
    *  Konto über den eigenen Datensatz (`policy` «person.access» lässt sie selbst zu). */
   mcpGrants(owner: number) {

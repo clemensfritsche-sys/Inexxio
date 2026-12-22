@@ -762,6 +762,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/records/{object_id}/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Contact Email
+         * @description Die E-Mail einer Person berichtigen, die sich noch nie angemeldet hat – nur der Admin.
+         */
+        post: operations["change_contact_email_api_v1_erp_records__object_id__email_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/attachments": {
         parameters: {
             query?: never;
@@ -7689,6 +7709,17 @@ export interface components {
             at: string;
             /** Wording */
             wording?: string | null;
+        };
+        /**
+         * ContactEmailIn
+         * @description Die neue E-Mail einer Person ohne Anmeldekonto.
+         */
+        ContactEmailIn: {
+            /**
+             * Email
+             * @description Die neue E-Mail-Adresse («name@firma.ch») – frei, bei keiner anderen Person.
+             */
+            email: string;
         };
         /**
          * ContractIn
@@ -15907,6 +15938,11 @@ export interface components {
              * @default false
              */
             may_access: boolean;
+            /**
+             * May Email
+             * @default false
+             */
+            may_email: boolean;
         };
         /**
          * UserProfileUpdate
@@ -17812,6 +17848,39 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["GrantOut"][];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_contact_email_api_v1_erp_records__object_id__email_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContactEmailIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

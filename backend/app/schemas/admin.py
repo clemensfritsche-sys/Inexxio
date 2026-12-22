@@ -284,6 +284,8 @@ class UserProfileResponse(BaseModel):
     #: Darf, wer fragt, den Zugang dieser Person sehen und ändern (Passkeys, Verbindungen mit
     #: Claude)? (``domain/policy`` «person.access»: sie selbst und der Admin.)
     may_access: bool = False
+    #: Darf, wer fragt, die E-Mail ändern? (``people.contact_email_problem``: nur der Admin, nur ohne Anmeldekonto.)
+    may_email: bool = False
 
 
 class UserProfileUpdate(BaseModel):

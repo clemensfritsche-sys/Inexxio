@@ -1941,6 +1941,57 @@
         }
       }
     },
+    "/api/v1/erp/records/{object_id}/email": {
+      "post": {
+        "tags": [
+          "erp"
+        ],
+        "summary": "Change Contact Email",
+        "description": "Die E-Mail einer Person berichtigen, die sich noch nie angemeldet hat – nur der Admin.",
+        "operationId": "change_contact_email_api_v1_erp_records__object_id__email_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactEmailIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/attachments": {
       "post": {
         "tags": [
@@ -20422,6 +20473,22 @@
         "title": "ConsentRow",
         "description": "Eine An- oder Abmeldung – der Nachweis."
       },
+      "ContactEmailIn": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 160,
+            "title": "Email",
+            "description": "Die neue E-Mail-Adresse («name@firma.ch») – frei, bei keiner anderen Person."
+          }
+        },
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "ContactEmailIn",
+        "description": "Die neue E-Mail einer Person ohne Anmeldekonto."
+      },
       "ContractIn": {
         "properties": {
           "valid_from": {
@@ -38138,6 +38205,11 @@
           "may_access": {
             "type": "boolean",
             "title": "May Access",
+            "default": false
+          },
+          "may_email": {
+            "type": "boolean",
+            "title": "May Email",
             "default": false
           }
         },
