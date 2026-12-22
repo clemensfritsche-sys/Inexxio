@@ -27,7 +27,7 @@ from typing import Any, Iterable, Optional
 from sqlalchemy.orm import Session
 
 from ..core import clock, locks
-from ..domain import competences, gates
+from ..domain import competences, gates, policy
 from ..domain import finish as dfin
 from ..domain import steps as ds
 from ..domain import template as tpl
@@ -433,7 +433,7 @@ def halt_problem(db: Session, order: Order, voucher: Optional[Voucher]) -> Optio
 
 # ─── Die Aufgabe ────────────────────────────────────────────────────────────────────────────────────
 
-def _tasks(db: Session) -> list[tasks.Task]:
+def _tasks(db: Session, staff: list) -> list[tasks.Task]:
     """►► **«Abschliessen»** (Lager) – je Auftrag EINE, solange ein Stück durch ist (oder gesperrt) und keinen Schluss
     hat. ◄◄"""
     from . import offers, steps
@@ -450,25 +450,31 @@ def _tasks(db: Session) -> list[tasks.Task]:
             since = max((f.created_at for f in got.facts), default=order.created_at)
             out.append(tasks.Task(key=KEY.format(order=order.object_id), object_id=order.object_id, part=PART,
                                   competence=competences.LAGER, since=since))
-        out += _proof_tasks(db, order, got)
+        out += _proof_tasks(db, order, got, staff)
     return out
 
 
-def _proof_tasks(db: Session, order: Order, got: Any) -> list[tasks.Task]:
+def _proof_tasks(db: Session, order: Order, got: Any, staff: list) -> list[tasks.Task]:
     """R47: je Befund ohne Nachweis eine Aufgabe «bestätigen» – für die Fähigkeiten des Schritts, nie für wer es
-    machte."""
+    machte, und nur für wen sie auch bestätigen kann (``proofs.confirm``: gültiger Nachweis – oder der Admin)."""
     from . import proofs, steps
     found = proofs.findings(db, order, got)
     who = steps._object_ids(db, {f.by for f in found})
     facts = {f.id: f for f in got.facts}
+    admins = {p.object_id for p in staff if policy.is_admin(p)}
+
+    def skills(f: Any) -> tuple[str, ...]:
+        return tuple(got.steps[f.step - 1].get("who") or [])
+
     return [tasks.Task(key=f"proof:{order.object_id}:{f.fact}", object_id=order.object_id, part=PART,
-                       competence=tuple(got.steps[f.step - 1].get("who") or []) or None,
+                       competence=skills(f) or None, second=True,
                        since=facts[f.fact].created_at if f.fact in facts else order.created_at,
-                       not_for=(who[f.by],) if f.by in who else ())
+                       not_for=((who[f.by],) if f.by in who else ())
+                       + tuple(o for o in proofs.unfit(db, order, skills(f), staff) if o not in admins))
             for f in found]
 
 
-tasks.source(lambda db, staff, now: _tasks(db))
+tasks.source(lambda db, staff, now: _tasks(db, staff))
 
 
 # ─── Garantie und Gewährleistung am Stück (E13, U41) ────────────────────────────────────────────────

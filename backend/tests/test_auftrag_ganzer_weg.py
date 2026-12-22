@@ -63,7 +63,7 @@ def _unit(view, n, piece):
 
 def _keys(db, order):
     """Die Aufgaben dieses Auftrags."""
-    rows = steps._tasks(db, []) + finish._tasks(db)
+    rows = steps._tasks(db, []) + finish._tasks(db, [])
     return {t.key for t in rows if t.object_id == order.object_id}
 
 

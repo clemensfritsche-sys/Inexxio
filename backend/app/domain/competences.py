@@ -55,6 +55,15 @@ def clean_list(raw: Iterable[object] | None) -> list[str]:
     return [c for c in COMPETENCES if c in given]
 
 
+def able(have: Iterable[str] | None, wanted: Iterable[str] | str | None, *, admin: bool = False) -> bool:
+    """►►► **Kann diese Person das?** – eine der verlangten Fähigkeiten genügt; ohne Verlangtes kann es jede. ◄◄◄
+
+    EINE Regel für «darf prüfen» (T3, T8, T9) und «bekommt die Aufgabe» (``tasks.may``). ``admin``: der Admin kann es
+    immer – so bei der **zweiten Person**: bei zwei Leuten bliebe die Prüfung sonst liegen."""
+    need = {wanted} if isinstance(wanted, str) else set(wanted or ())
+    return admin or not need or bool(need & set(have or ()))
+
+
 def drop_problem(competence: str, holders_after: int) -> Optional[str]:
     """►► **Warum diese Kompetenz nicht entzogen werden kann** – oder ``None``. ◄◄
 

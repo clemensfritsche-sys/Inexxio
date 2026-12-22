@@ -55,6 +55,8 @@ class Task:
     viewers: Optional[tuple[int, ...]] = None
     #: Nie diese Personen (Objektnummern) – die zweite Person ist nie, wer es tat (T3, T8, T9; E11).
     not_for: tuple[int, ...] = ()
+    #: Die zweite Person (T3, T8, T9, Nachweis): der Admin kann es auch ohne die Fähigkeit – wie am Schritt selbst.
+    second: bool = False
 
 
 def start_of(d: date) -> datetime:
@@ -335,10 +337,7 @@ def may(person: UserProfile, task: Task) -> bool:
         return person.object_id == task.only
     if not policy.may(person, task.rule):
         return False
-    if task.competence is None:
-        return True
-    wanted = (task.competence,) if isinstance(task.competence, str) else task.competence
-    return any(c in (person.competences or []) for c in wanted)
+    return comp.able(person.competences, task.competence, admin=task.second and policy.is_admin(person))
 
 
 def _order(tasks: Iterable[Task]) -> list[Task]:
