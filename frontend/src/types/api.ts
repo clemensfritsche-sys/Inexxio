@@ -4773,7 +4773,7 @@ export interface paths {
         put?: never;
         /**
          * Out Payment
-         * @description Eine Zahlung an einen Lieferanten erfassen (Betrag brutto, Valuta, Weg, Referenz) – verteilt nach den Sätzen seiner Rechnungen; nie online, nie vor der Lieferantenrechnung.
+         * @description Eine Zahlung an einen Lieferanten erfassen (Betrag brutto, Valuta, Weg, Referenz) – an eine bestimmte seiner Rechnungen oder der Reihe nach, verteilt nach ihren Sätzen; nie online, nie vor der Lieferantenrechnung.
          */
         post: operations["out_payment_api_v1_erp_money_vouchers__voucher_id__payments_post"];
         delete?: never;
@@ -6465,13 +6465,13 @@ export interface components {
             creditor?: string | null;
             /**
              * State
-             * @description 'matched' (zugeordnet – wird gebucht) · 'known' (schon erfasst) · 'unmatched' (ohne Zuordnung, Grund in `reason`).
+             * @description 'matched' (zugeordnet – wird gebucht) · 'maybe' (zugeordnet, aber vielleicht schon von Hand erfasst – gebucht nur, wenn gewählt) · 'known' (schon erfasst) · 'unmatched' (ohne Zuordnung, Grund in `reason`).
              * @enum {string}
              */
-            state: "matched" | "known" | "unmatched";
+            state: "matched" | "maybe" | "known" | "unmatched";
             /**
              * Reason
-             * @description Warum ohne Zuordnung – ein Satz.
+             * @description Warum ohne Zuordnung bzw. warum vielleicht schon erfasst – ein Satz.
              */
             reason?: string | null;
             /** @description Die Lieferantenrechnung mit dieser Zahlungsreferenz, wenn es genau eine gibt. */
@@ -6571,13 +6571,13 @@ export interface components {
             debtor?: string | null;
             /**
              * State
-             * @description 'matched' (zugeordnet – wird gebucht) · 'known' (schon erfasst) · 'unmatched' (ohne Zuordnung, Grund in `reason`).
+             * @description 'matched' (zugeordnet – wird gebucht) · 'maybe' (zugeordnet, aber vielleicht schon von Hand erfasst – gebucht nur, wenn gewählt) · 'known' (schon erfasst) · 'unmatched' (ohne Zuordnung, Grund in `reason`).
              * @enum {string}
              */
-            state: "matched" | "known" | "unmatched";
+            state: "matched" | "maybe" | "known" | "unmatched";
             /**
              * Reason
-             * @description Warum ohne Zuordnung – ein Satz.
+             * @description Warum ohne Zuordnung bzw. warum vielleicht schon erfasst – ein Satz.
              */
             reason?: string | null;
             /** @description Die Rechnung der Referenz, wenn es sie bei dieser Gesellschaft gibt. */
@@ -6788,6 +6788,11 @@ export interface components {
              * @description Die Bankdatei: camt.054 (Gutschriftsanzeige) oder camt.053 (Kontoauszug) als XML, höchstens 5 MB.
              */
             file: string;
+            /**
+             * Also
+             * @description Die `key` der Zeilen «vielleicht schon erfasst» (`maybe`), die trotzdem gebucht werden; leer = keine davon.
+             */
+            also?: string[];
         };
         /** Body_bank_file_preview_api_v1_erp_companies__object_id__bank_file_preview_post */
         Body_bank_file_preview_api_v1_erp_companies__object_id__bank_file_preview_post: {
@@ -12681,6 +12686,47 @@ export interface components {
              * @description Nur in Fremdwährung (EUR): der Betrag, den die Bank in CHF gutschrieb bzw. belastete («838.12») – Pflicht bei einer Überweisung, bei bar und Karte am Terminal, wenn bekannt (sonst gilt der Monatskurs); daraus der Kurs der Zahlung (CHF ÷ Betrag, Quelle «Bank» bzw. «Karte»). In CHF leer.
              */
             chf?: string | null;
+        };
+        /**
+         * PaymentOutIn
+         * @description **Eine Zahlung an einen Lieferanten erfassen** – auf Wunsch an eine bestimmte Lieferantenrechnung.
+         */
+        PaymentOutIn: {
+            /**
+             * Amount
+             * @description Der Betrag BRUTTO in der Währung des Auftrags (`currency`), grösser als 0, zwei Nachkommastellen («1037.76», «1'000.00»); vorbelegt ist, was offen ist.
+             */
+            amount: string;
+            /**
+             * Day
+             * @description Valuta – der Tag, an dem das Geld einging, nicht in der Zukunft; leer = heute. Ist seine Periode abgeschlossen, gilt die nächste offene.
+             */
+            day?: string | null;
+            /**
+             * Method
+             * @description Der Weg: 'bank' (Überweisung), 'cash' (Bar), 'card' (Karte am Terminal). Online mit Karte bucht nur der Zahlungsdienst selbst – von Hand abgewiesen.
+             */
+            method: string;
+            /**
+             * Payer
+             * @description Die Objektnummer, wer bezahlt hat – eine Person oder eine Firma; leer = die Partei des Auftrags.
+             */
+            payer?: number | null;
+            /**
+             * Reference
+             * @description Die Referenz der Bank bzw. der Gutschrift (höchstens 80 Zeichen), eindeutig je Gesellschaft; leer = keine.
+             */
+            reference?: string | null;
+            /**
+             * Chf
+             * @description Nur in Fremdwährung (EUR): der Betrag, den die Bank in CHF gutschrieb bzw. belastete («838.12») – Pflicht bei einer Überweisung, bei bar und Karte am Terminal, wenn bekannt (sonst gilt der Monatskurs); daraus der Kurs der Zahlung (CHF ÷ Betrag, Quelle «Bank» bzw. «Karte»). In CHF leer.
+             */
+            chf?: string | null;
+            /**
+             * Pays
+             * @description Die Lieferantenrechnung, die sie bezahlt – ihr `id` aus den `bills` dieses Lieferanten; leer = der Reihe nach, die älteste zuerst.
+             */
+            pays?: number | null;
         };
         /**
          * PeriodIn
@@ -24589,7 +24635,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PaymentIn"];
+                "application/json": components["schemas"]["PaymentOutIn"];
             };
         };
         responses: {

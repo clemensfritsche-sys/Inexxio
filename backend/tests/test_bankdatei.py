@@ -495,3 +495,56 @@ def test_pay_reference_outside_ascii_is_a_sentence_not_a_crash():
         with pytest.raises(Invalid) as err:
             pay_reference.of(bad)
         assert err.value.field == "pay_reference", bad
+
+
+def test_a_payment_entered_by_hand_makes_the_file_ask_instead_of_booking_twice(db, staff, company):
+    """►► Eine Teilzahlung von Hand (ohne Referenz der Bank), dann dieselbe in der Datei: «vielleicht schon erfasst»,
+    nicht gebucht – ausser ein Mensch wählt sie. ◄◄ Bug-Form: sie stand doppelt im Journal. Gegenproben: anderer
+    Betrag, zehn Tage daneben, gegengebucht – jede ist gewöhnlich zugeordnet."""
+    voucher, nr = _invoice(db, staff)
+    today = clock.today()
+    hand = payments.record(db, staff, voucher, day=today - timedelta(days=3), amount=Decimal("400.00"), method="bank")
+    file = lambda amount, key, day=today: _camt054(  # noqa: E731
+        _entry(amount, [_tx(amount, _qrr(nr), acct_ref=key)], ref=key, day=day))
+    [row] = bank_file.preview(db, staff, company, file("400.00", "K1"))["rows"]
+    assert row["state"] == "maybe" and "von Hand" in row["reason"] and row["invoice"]
+    assert bank_file.book(db, staff, company, file("400.00", "K1"), None)["booked"] == 0
+    assert bank_file.preview(db, staff, company, file("401.00", "K2"))["rows"][0]["state"] == "matched"
+    far = file("400.00", "K3", today - timedelta(days=11))
+    assert bank_file.preview(db, staff, company, far)["rows"][0]["state"] == "matched"
+    # Zwei gleiche Gutschriften, eine Zahlung von Hand: nur eine ist fraglich.
+    two = _camt054(_entry("800.00", [_tx("400.00", _qrr(nr), acct_ref="Z1"), _tx("400.00", _qrr(nr), acct_ref="Z2")]))
+    assert [r["state"] for r in bank_file.preview(db, staff, company, two)["rows"]] == ["maybe", "matched"]
+    assert bank_file.book(db, staff, company, file("400.00", "K1"), None, also=["K1"])["booked"] == 1
+    assert payments.balance_of(db, voucher).open == Decimal("237.76")
+    payments.reverse(db, staff, hand.id, reason="Doppelt")
+    assert bank_file.preview(db, staff, company, file("400.00", "K4"))["rows"][0]["state"] == "matched"
+
+
+def test_a_payment_by_hand_pays_the_chosen_bill(db, staff, company, monkeypatch):
+    """►► «Für welche Rechnung?» – von Hand gilt dasselbe wie aus der Datei. ◄◄ Bug-Form: bezahlt war immer die
+    älteste. Gegenproben: ohne Wahl die älteste; eine bezahlte oder fremde Rechnung weist am Feld ``pays`` ab."""
+    a = _supplier_bill(db, staff, "Verzinkerei Rheintal", number="A-1")
+    voucher = db.get(Voucher, a.voucher_id)
+    doc = _paper(db, payments.place_of(db, voucher), name="B-1")
+    b = expenses.book(db, staff, payments.place_of(db, voucher), BillIn(
+        document=doc.object_id, party=voucher.party_object_id, number="B-1", day=clock.today(),
+        lines=[BillLineIn(kind="cost", text="Verzinken", price="395.00", tax_code="normal")]), at_order=True)
+    monkeypatch.setattr(db, "commit", db.flush)
+    app.dependency_overrides[get_db] = lambda: db
+    app.dependency_overrides[get_current_user] = lambda: staff
+    url = f"/api/v1/erp/money/vouchers/{voucher.id}/payments"
+    http = TestClient(app)
+    try:
+        res = http.post(url, json={"amount": "427.00", "method": "bank", "pays": b.id})
+        assert res.status_code == 200, res.text
+        assert {r["number"]: r["open"] for r in expenses.bills_of(db, voucher)} == {"A-1": "427.00", "B-1": "0.00"}
+        foreign = _supplier_bill(db, staff, "Laser AG")
+        for wrong in (b.id, foreign.id):
+            res = http.post(url, json={"amount": "10.00", "method": "bank", "pays": wrong})
+            assert res.status_code == 400 and res.json()["field"] == "pays", res.text
+        assert http.post(url, json={"amount": "427.00", "method": "bank"}).status_code == 200
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+        app.dependency_overrides.pop(get_current_user, None)
+    assert all(r["open"] == "0.00" for r in expenses.bills_of(db, voucher))

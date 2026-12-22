@@ -411,6 +411,13 @@ class PaymentIn(BaseModel):
                                "Zahlung (CHF ÷ Betrag, Quelle «Bank» bzw. «Karte»). In CHF leer.")
 
 
+class PaymentOutIn(PaymentIn):
+    """**Eine Zahlung an einen Lieferanten erfassen** – auf Wunsch an eine bestimmte Lieferantenrechnung."""
+
+    pays: Optional[int] = Field(None, description="Die Lieferantenrechnung, die sie bezahlt – ihr `id` aus den "
+                                "`bills` dieses Lieferanten; leer = der Reihe nach, die älteste zuerst.")
+
+
 class WriteOffIn(BaseModel):
     """**Den Rest ausbuchen** – der offene Rest je Steuersatz (Entgeltsminderung)."""
 
@@ -831,7 +838,7 @@ class PeriodOut(BaseModel):
 # Bankdatei (E3) – camt.054 / camt.053
 # ---------------------------------------------------------------------------
 
-BankState = Literal["matched", "known", "unmatched"]
+BankState = Literal["matched", "maybe", "known", "unmatched"]
 
 
 class BankInvoiceOut(BaseModel):
@@ -856,9 +863,10 @@ class BankRow(BaseModel):
     reference: Optional[str] = Field(None, description="Die strukturierte Referenz (RF… oder QR-Referenz), "
                                                        "wie in der Datei.")
     debtor: Optional[str] = Field(None, description="Der Name des Zahlers aus der Datei.")
-    state: BankState = Field(description="'matched' (zugeordnet – wird gebucht) · 'known' (schon "
-                                         "erfasst) · 'unmatched' (ohne Zuordnung, Grund in `reason`).")
-    reason: Optional[str] = Field(None, description="Warum ohne Zuordnung – ein Satz.")
+    state: BankState = Field(description="'matched' (zugeordnet – wird gebucht) · 'maybe' (zugeordnet, aber "
+                                         "vielleicht schon von Hand erfasst – gebucht nur, wenn gewählt) · 'known' "
+                                         "(schon erfasst) · 'unmatched' (ohne Zuordnung, Grund in `reason`).")
+    reason: Optional[str] = Field(None, description="Warum ohne Zuordnung bzw. warum vielleicht schon erfasst – ein Satz.")
     invoice: Optional[BankInvoiceOut] = Field(None, description="Die Rechnung der Referenz, wenn es sie "
                                                                 "bei dieser Gesellschaft gibt.")
 
@@ -885,9 +893,10 @@ class BankDebitRow(BaseModel):
                                       "in CHF ist `amount`.")
     reference: Optional[str] = Field(None, description="Die Zahlungsreferenz (QRR oder RF…), wie in der Datei.")
     creditor: Optional[str] = Field(None, description="Der Name des Empfängers aus der Datei.")
-    state: BankState = Field(description="'matched' (zugeordnet – wird gebucht) · 'known' (schon erfasst) · "
-                                         "'unmatched' (ohne Zuordnung, Grund in `reason`).")
-    reason: Optional[str] = Field(None, description="Warum ohne Zuordnung – ein Satz.")
+    state: BankState = Field(description="'matched' (zugeordnet – wird gebucht) · 'maybe' (zugeordnet, aber "
+                                         "vielleicht schon von Hand erfasst – gebucht nur, wenn gewählt) · 'known' "
+                                         "(schon erfasst) · 'unmatched' (ohne Zuordnung, Grund in `reason`).")
+    reason: Optional[str] = Field(None, description="Warum ohne Zuordnung bzw. warum vielleicht schon erfasst – ein Satz.")
     bill: Optional[BankBillOut] = Field(None, description="Die Lieferantenrechnung mit dieser Zahlungsreferenz, "
                                                           "wenn es genau eine gibt.")
 

@@ -4,7 +4,7 @@ offene Posten und die Bankdatei der Gesellschaft (``services/money`` · ``invoic
 
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, File, UploadFile
+from fastapi import APIRouter, Depends, File, Form, UploadFile
 from sqlalchemy.orm import Session
 
 from ..core.auth import require_admin, require_employee
@@ -323,7 +323,10 @@ def bank_file_preview(object_id: int, file: UploadFile = BANK_FILE, db: Session 
 
 
 @router.post("/companies/{object_id}/bank-file", response_model=BankFileOut)
-def bank_file_book(object_id: int, file: UploadFile = BANK_FILE, db: Session = DB,
+def bank_file_book(object_id: int, file: UploadFile = BANK_FILE,
+                   also: list[str] = Form(default_factory=list, description="Die `key` der Zeilen «vielleicht schon "
+                                          "erfasst» (`maybe`), die trotzdem gebucht werden; leer = keine davon."),
+                   db: Session = DB,
                    user: UserProfile = Depends(require_employee)):
     """Eine Bankdatei übernehmen: jede zugeordnete Gutschrift als Zahlung (Überweisung, Referenz der Bank) buchen und die Datei als Dokument «Bankauszug» an die Gesellschaft legen – dieselbe Datei zweimal bucht nichts doppelt."""
-    return bank_file.book(db, user, object_id, _read(file), file.filename)
+    return bank_file.book(db, user, object_id, _read(file), file.filename, also)

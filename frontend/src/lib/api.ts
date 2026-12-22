@@ -1715,10 +1715,12 @@ class ApiClient {
     return this.upload('/api/v1/erp/companies/{object_id}/bank-file/preview', form, { object_id: objectId });
   }
 
-  /** **Die zugeordneten Zahlungen einer Bankdatei buchen** – dieselbe Datei; doppelt bucht nichts. */
-  bankFileBook(objectId: number, file: File) {
+  /** **Die zugeordneten Zahlungen einer Bankdatei buchen** – dieselbe Datei; doppelt bucht nichts.
+   *  `also` = die Zeilen «vielleicht schon erfasst», die trotzdem gebucht werden. */
+  bankFileBook(objectId: number, file: File, also: string[] = []) {
     const form = new FormData();
     form.append('file', file);
+    also.forEach((key) => form.append('also', key));
     return this.upload('/api/v1/erp/companies/{object_id}/bank-file', form, { object_id: objectId });
   }
 

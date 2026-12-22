@@ -648,6 +648,19 @@ def bills_of(db: Session, voucher: Voucher, today: Optional[date] = None) -> lis
             for e, g, o in zip(bills, grosses, opens)]
 
 
+def open_bill(db: Session, voucher: Voucher, event_id: Optional[int]) -> Optional[MoneyEvent]:
+    """Die Lieferantenrechnung, die eine Zahlung von Hand bezahlt (``pays``) – eine dieses Belegs, noch offen; sonst
+    am Feld ``pays`` abgewiesen. Leer = der Reihe nach."""
+    if event_id is None:
+        return None
+    bill = next((b for b in bills_of(db, voucher) if b["id"] == event_id and b["kind"] == money.SUPPLIER_INVOICE), None)
+    if bill is None:
+        raise Invalid("Diese Lieferantenrechnung gehört nicht zu diesem Lieferanten an diesem Ort.", field="pays")
+    if Decimal(bill["open"]) <= money.TOLERANCE:
+        raise Invalid(f"Lieferantenrechnung {bill['number']} ist schon bezahlt.", field="pays")
+    return db.get(MoneyEvent, event_id)
+
+
 def _aimed(events: list[MoneyEvent], lines: dict[int, list[MoneyLine]]) -> dict[int, Decimal]:
     """Je Lieferantenrechnung, was Zahlungen **an sie** (``pays_id``, E6-3) brutto zahlten – ohne gegengebuchte."""
     undone = {e.reverses_id for e in events if e.reverses_id is not None}
