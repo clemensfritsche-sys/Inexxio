@@ -57,7 +57,7 @@ SELECT o.object_id AS order_nr, min(e.doc_date) AS first_day
 """
 
 
-def _proof_tasks(db: Session, order: Optional[int] = None) -> list[tasks.Task]:
+def proof_tasks(db: Session, order: Optional[int] = None) -> list[tasks.Task]:
     """«Ausfuhrnachweis ablegen» – je Auftrag, ab der ersten Rechnung mit Ausfuhr, bis das Dokument da ist
     (mit ``order`` nur dieser Auftrag)."""
     return [tasks.Task(key=f"money-export-proof:{r['order_nr']}", object_id=r["order_nr"], part=PART,
@@ -104,7 +104,7 @@ def _proof(db: Session, actor: UserProfile, doc: Document, object_id: int, part:
 
 def proof_open(db: Session, order: Order) -> bool:
     """Fehlt am Auftrag der Ausfuhrnachweis zu einer gestellten Rechnung mit Ausfuhr? (dieselbe Abfrage)"""
-    return bool(_proof_tasks(db, order.object_id))
+    return bool(proof_tasks(db, order.object_id))
 
 
 #: Der Satz der Anforderung «Ausfuhrnachweis» (E5b-2, A5) – die KI liest Nummer und Datum der Veranlagungsverfügung ab.
@@ -122,9 +122,9 @@ def _proof_requirements(db: Session, viewer: UserProfile) -> list[requirements.R
     return [requirements.Requirement(
         key=f"{EXPORT_PROOF}:{t.object_id}", label="Ausfuhrnachweis fehlt",
         sentence=PROOF_SENTENCE.format(order=objects.obj_nr(t.object_id)), fields=PROOF_FIELDS,
-        object_id=t.object_id, part=None, field=EXPORT_PROOF) for t in _proof_tasks(db)]
+        object_id=t.object_id, part=None, field=EXPORT_PROOF) for t in proof_tasks(db)]
 
 
-tasks.source(lambda db, staff, now: _proof_tasks(db) + _register_tasks(db))
+tasks.source(lambda db, staff, now: proof_tasks(db) + _register_tasks(db))
 requirements.source(_proof_requirements)
 fields.handler(EXPORT_PROOF, _proof)

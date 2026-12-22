@@ -15,7 +15,7 @@ import { SEP } from '@/lib/words';
 /** Ein Dokument zum Wählen – in der Form, die `ObjectSelect` kennt. */
 interface DocumentOption { object_id: number; name: string }
 
-const findDocuments = (q: string): Promise<DocumentOption[]> =>
+export const findDocuments = (q: string): Promise<DocumentOption[]> =>
   api.getDocuments(q, 20).then((rows) => rows.map((d) => ({ object_id: d.object_id, name: `${d.art}${SEP}${d.name}` })));
 
 /**

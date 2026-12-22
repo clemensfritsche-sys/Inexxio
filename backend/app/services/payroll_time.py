@@ -26,6 +26,7 @@ from ..domain import payroll_time as pt
 from ..domain import policy
 from ..domain import staff_facts as sf
 from ..domain import timekeeping as tk
+from ..domain import vat_return
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..models import Document, DocumentRef, Log, PayLine, TimeContract, TimeEntry, UserProfile
 from . import leaving, log, pay_slips, staff_facts, time_book, time_ledger
@@ -257,7 +258,7 @@ def expense_documents(db: Session, person: int) -> list:
 
 
 def expense_read(facts: Optional[dict]) -> dict:
-    """►► **Was von einer Quittung gelesen ist** – Betrag (Text, zwei Stellen) und Tag, aus den
+    """►► **Was von einer Quittung gelesen ist** – Betrag und MWST (Text, zwei Stellen) und Tag, aus den
     Angaben unter den Namen der Felder ``requirements.SENTENCES["pay.expense"]`` und durch denselben
     Leser (``reading.clean``); was fehlt oder sich nicht lesen lässt, ist ``None``. ◄◄"""
     labels = SENTENCES["pay.expense"][2]
@@ -268,7 +269,7 @@ def expense_read(facts: Optional[dict]) -> dict:
             day = datetime.strptime(got["date"], "%d.%m.%Y").date()
         except ValueError:
             day = None
-    return {"amount": got.get("amount"), "day": day}
+    return {"amount": got.get("amount"), "vat": got.get("vat"), "day": day}
 
 
 def confirmed(db: Session, person: int) -> dict[int, int]:
@@ -311,6 +312,7 @@ class ExpenseIn:
     kind: str
     day: date
     word: str = ""
+    vat: Optional[Decimal] = None
 
 
 def expense_problem(data: ExpenseIn, today: date) -> Optional[Invalid]:
@@ -325,7 +327,8 @@ def expense_problem(data: ExpenseIn, today: date) -> Optional[Invalid]:
         return Invalid("Bei übrigen Spesen fehlt das Wort, wofür.", field="word")
     if data.day is None or data.day > today:
         return Invalid("Das Datum der Quittung fehlt oder liegt in der Zukunft.", field="day")
-    return None
+    why = vat_return.vat_problem(Decimal(data.amount), Decimal(data.vat), data.day) if data.vat else None
+    return Invalid(why, field="vat") if why else None
 
 
 def confirm_expense(db: Session, actor: UserProfile, person: UserProfile, document: int,
@@ -347,7 +350,7 @@ def confirm_expense(db: Session, actor: UserProfile, person: UserProfile, docume
     pay_slips.not_filed(db, person, month)
     word = EXPENSE_KINDS[data.kind][0] if data.kind == "travel" else data.word.strip()
     row = PayLine(person_object_id=person.object_id, month=month, art="expenses",
-                  amount=Decimal(data.amount), document_id=doc.id, created_by=actor.id,
+                  amount=Decimal(data.amount), vat=Decimal(data.vat) if data.vat else None, document_id=doc.id, created_by=actor.id,
                   reason=f"{word}, {clock.day(data.day)} (Dokument {document})")
     db.add(row)
     db.flush()
@@ -462,6 +465,13 @@ def due(db: Session, staff: list[UserProfile]) -> list[Due]:
             if doc.id not in ok:
                 out.append(Due(f"pay-expense:{oid}:{doc.object_id}", oid, doc.created_at))
     return out
+
+
+def open_expenses(db: Session, company: int) -> list[tuple[int, Document]]:
+    """Die Quittungen der Personen dieser Gesellschaft, die niemand bestätigt hat – (Person, Dokument)."""
+    people = db.query(UserProfile).filter(UserProfile.company_object_id == company).order_by(UserProfile.id).all()
+    return [(p.object_id, d) for p in people for docs in (expense_documents(db, p.object_id),) if docs
+            for ok in (confirmed(db, p.object_id),) for d in docs if d.id not in ok]
 
 
 def registration_problem(db: Session, person: UserProfile, part: Optional[str]) -> Optional[str]:

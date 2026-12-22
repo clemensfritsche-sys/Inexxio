@@ -605,7 +605,7 @@ SELECT d.id, d.object_id AS doc, d.name, d.created_at, d.facts, d.viewers,
 """
 
 
-def _unbooked(db: Session, since: Optional[date] = None, art: str = ART) -> list[dict[str, Any]]:
+def unbooked(db: Session, since: Optional[date] = None, art: str = ART) -> list[dict[str, Any]]:
     """Die offenen Dokumente mit ihrem Ort: ``home`` – sonst der Betreiber, wenn sie nur an etwas anderem hängen
     (einer Person, einer fremden Firma); ohne jede Referenz keiner (dann greift «ohne Referenz»)."""
     start = tasks.start_of(since) if since else tasks.start_of(date(1970, 1, 1))
@@ -619,15 +619,15 @@ def _unbooked(db: Session, since: Optional[date] = None, art: str = ART) -> list
 
 
 def _home(db: Session, doc_id: int, art: str = ART) -> Optional[int]:
-    """Der Ort eines offenen Dokuments (``_unbooked``)."""
-    return next((r["home"] for r in _unbooked(db, art=art) if r["id"] == doc_id), None)
+    """Der Ort eines offenen Dokuments (``unbooked``)."""
+    return next((r["home"] for r in unbooked(db, art=art) if r["id"] == doc_id), None)
 
 
 def documents_at(db: Session, place: int, viewer: Optional[UserProfile], art: str = ART) -> list[dict[str, Any]]:
     """►► **Die Lieferantenrechnungen (bzw. Veranlagungsverfügungen), die an diesem Ort auf das Buchen warten** – mit
     dem Gelesenen (Nummer, Datum, Betrag, MWST je Satz … – ``reading.bill_read`` bzw. ``reading.import_read``, die
     Vorbelegung des Dialogs); nur, was ``viewer`` sieht. ◄◄"""
-    rows = [r for r in _unbooked(db, art=art) if r["home"] == place]
+    rows = [r for r in unbooked(db, art=art) if r["home"] == place]
     if not rows:
         return []
     seen = {d.id for d in access.visible(db.query(Document).filter(Document.id.in_([r["id"] for r in rows])),
@@ -643,7 +643,7 @@ def _bill_tasks(db: Session) -> list[tasks.Task]:
     «Büro», Datum = Anlage; ohne Altersfilter. Eine vergessene Verfügung ist verlorene Vorsteuer."""
     return [tasks.Task(key=f"{key}:{r['doc']}", object_id=r["home"], part=PART, competence=comp.BUERO,
                        since=r["created_at"], viewers=r["viewers"])
-            for key, art in (("money-bill", ART), ("money-import", IMPORT_ART)) for r in _unbooked(db, TASKS_FROM, art)]
+            for key, art in (("money-bill", ART), ("money-import", IMPORT_ART)) for r in unbooked(db, TASKS_FROM, art)]
 
 
 # ---------------------------------------------------------------------------

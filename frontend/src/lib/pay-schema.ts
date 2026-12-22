@@ -468,6 +468,16 @@ export const STAFF_FACT_FIELDS = {
       ]
     }
   ],
+  "company_car": [
+    {
+      "key": "price",
+      "type": "number",
+      "required": true,
+      "description": "Kaufpreis des Geschäftsautos ohne MWST (bei Leasing: der Barkaufpreis im Vertrag), z. B. 43000.00 – die Person fährt es auch privat, ohne dafür zu bezahlen. Der Lohn rechnet daraus 0.9 % je Monat, mindestens CHF 150 (Lohnausweis Ziffer 2.2, MWST inbegriffen). Gibt sie das Auto zurück, wird die Angabe beendet.",
+      "min": 1000,
+      "max": 500000
+    }
+  ],
   "iban": [
     {
       "key": "iban",

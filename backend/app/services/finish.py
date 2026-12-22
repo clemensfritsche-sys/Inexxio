@@ -468,11 +468,11 @@ def _tasks(db: Session, staff: list) -> list[tasks.Task]:
             out.append(tasks.Task(key=KEY.format(order=order.object_id), object_id=order.object_id, part=PART,
                                   competence=competences.LAGER, since=since,
                                   timing=Timing(due=order.due, start=order.due)))
-        out += _proof_tasks(db, order, got, staff)
+        out += proof_tasks(db, order, got, staff)
     return out
 
 
-def _proof_tasks(db: Session, order: Order, got: Any, staff: list) -> list[tasks.Task]:
+def proof_tasks(db: Session, order: Order, got: Any, staff: list) -> list[tasks.Task]:
     """R47: je Befund ohne Nachweis eine Aufgabe «bestätigen» – für die Fähigkeiten des Schritts, nie für wer es
     machte, und nur für wen sie auch bestätigen kann (``proofs.confirm``: gültiger Nachweis – oder der Admin)."""
     from . import proofs, steps

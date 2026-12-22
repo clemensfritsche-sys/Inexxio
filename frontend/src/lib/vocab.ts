@@ -197,6 +197,7 @@ export const STAFF_FACT_KINDS = {
   "other_employment": {"label": "Weitere Erwerbstätigkeit", "by": "person", "keyed": false},
   "allowance": {"label": "Familienzulage", "by": "admin", "keyed": true},
   "bvg": {"label": "Beitrag Pensionskasse", "by": "admin", "keyed": false},
+  "company_car": {"label": "Geschäftsauto, auch privat", "by": "admin", "keyed": false},
   "qst_tariff": {"label": "Quellensteuer-Tarif", "by": "admin", "keyed": false},
   "notice": {"label": "Kündigung", "by": "admin", "keyed": false},
 } as const;
@@ -216,6 +217,7 @@ export const STAFF_FACT_TITLES = {
   "other_employment": {"pensum": "Pensum anderswo (%)", "replacement_pensum": "Ersatzeinkommen (%)"},
   "allowance": {"kind": "Art", "amount": "Differenzbetrag je Monat", "until": "Bis", "disabled": "Erwerbsunfähig", "document_id": "Verfügung (Dokument)"},
   "bvg": {"employee": "Anteil Person je Monat", "employer": "Anteil Firma je Monat", "provisional": "Vorläufig"},
+  "company_car": {"price": "Kaufpreis ohne MWST"},
   "qst_tariff": {"code": "Tarifcode", "canton": "Kanton"},
   "notice": {"by": "Wie es endet", "immediate": "Fristlos", "requested_exit": "Genannter Termin", "bans_checked": "Übrige Sperrgründe geprüft", "document_id": "Schreiben (Dokument)", "deduct_ok": "Abzug bestätigt"},
 } as const;

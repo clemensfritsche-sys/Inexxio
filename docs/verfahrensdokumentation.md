@@ -13,7 +13,7 @@ Geldereignisse** je Gesellschaft. Es gibt zwei getrennte Umgebungen: die Testumg
 Produktion mit den echten Büchern.
 
 **Noch nicht:** Das ERP ist heute ein Nebenbuch, keine Finanzbuchhaltung. Es kennt keine Konten, keine Bilanz, keine
-Erfolgsrechnung, keine MWST-Abrechnung und keinen Export für den Treuhänder. Kontierung und Abschluss geschehen
+Erfolgsrechnung und keinen Export für den Treuhänder. Kontierung und Abschluss geschehen
 ausserhalb, aufgrund der Belege aus dem ERP.
 
 ## 2 Wer was darf
@@ -105,7 +105,12 @@ FROM money_events GROUP BY company_object_id;   -- in Ordnung: erste = 1 und let
   steht daneben im Protokoll. Übrige Zahlungen tragen den Betrag der Bank. Eine Gutschrift nimmt den Kurs ihrer Rechnung.
 - **Lieferantenrechnung:** Die Steuer wird übernommen, wie sie gedruckt ist; weicht sie ab, erscheint ein Hinweis.
 
-**Noch nicht:** die MWST-Abrechnung selbst (Umsatz, Vorsteuer, Bezugsteuer je Quartal). Kursdifferenzen werden nicht gebucht.
+- **MWST-Abrechnung je Quartal:** Das ERP rechnet jede Ziffer des Formulars aus den Belegen in Franken; hinter jeder
+  Ziffer stehen ihre Papiere. Einlageentsteuerung, Korrektur und Kürzung der Vorsteuer (410, 415, 420) trägt der Admin
+  von Hand ein, mit Grund und Beleg; zurückgenommen wird mit einer Gegenzeile. Der Privatanteil eines Geschäftsautos kommt
+  aus der Lohnabrechnung (0.9 % des Kaufpreises ohne MWST je Monat, mindestens CHF 150). Runden zwischen Formular und Belegen wird gezeigt.
+
+**Noch nicht:** die Abrechnung freigeben, einfrieren und als Datei einreichen. Kursdifferenzen werden nicht gebucht.
 
 ## 6 Korrekturen und Abschluss eines Monats
 

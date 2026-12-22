@@ -53,8 +53,8 @@ HIDDEN = frozenset({"messages", "message_parties", "mail_links", "objects", "web
 _EVENTS = sorted(EVENTS_HIDDEN)
 #: Zeiterfassung, Anstellung und Personalangaben einer Person sieht nur sie selbst und der Admin.
 PRIVATE = frozenset({"time_entries", "time_contracts", "staff_facts", "wage_slips", "pay_lines"})
-#: Die Sätze einer Gesellschaft (Lohn) und ihr AHV-Akonto (mit Betrag) sieht nur der Admin.
-ADMIN_ONLY = frozenset({"pay_rates", "pay_akontos"})
+#: Die Sätze einer Gesellschaft (Lohn) ihr AHV-Akonto und die MWST von Hand (mit Betrag) sieht nur der Admin.
+ADMIN_ONLY = frozenset({"pay_rates", "pay_akontos", "vat_entries"})
 #: Die Ereignisse des Lohns (``pay.*``: Freigabe, Datei, bezahlt, Akonto, Spesen …) ebenso – EINE
 #: Regel über das Präfix, kein Verzeichnis, das ein neues Ereignis vergessen könnte.
 ADMIN_EVENT_PREFIX = "pay."

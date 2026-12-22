@@ -279,7 +279,7 @@ def confirm_expense(object_id: int, document: int, data: ExpenseConfirmIn, db: S
     """Eine Spesenquittung bestätigen – Betrag in CHF, Art, Datum; ausbezahlt mit der nächsten Abrechnung nach Netto (nur Admin)."""
     person = _person(db, actor, object_id)
     payroll_time.confirm_expense(db, actor, person, document, payroll_time.ExpenseIn(
-        Decimal(data.amount), data.kind, data.day, data.word or ""))
+        Decimal(data.amount), data.kind, data.day, data.word or "", Decimal(data.vat) if data.vat else None))
     return payroll_view.person(db, actor, person)
 
 

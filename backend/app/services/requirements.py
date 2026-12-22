@@ -47,8 +47,8 @@ SENTENCES = {
     "pay.expense": (
         "Spesenquittung",
         "Eine Quittung für Auslagen von {party} (Bahn, Hotel, Essen, Material) – mit dem "
-        "Gesamtbetrag und dem Datum der Quittung.",
-        ("Gesamtbetrag", "Datum")),
+        "Gesamtbetrag, der MWST in Franken (alle Sätze zusammen; steht keine darauf, leer) und dem Datum der Quittung.",
+        ("Gesamtbetrag", "MWST-Betrag", "Datum")),
 }
 
 
@@ -57,7 +57,7 @@ SENTENCES = {
 #: ``reference``). Abgelesen wird nach der Beschriftung, vorbelegt nach dem Schlüssel.
 FIELD_KEYS = {
     "Rechnungsnummer": "reference", "Rechnungsdatum": "billed_on", "MWST-Nummer": "party_uid",
-    "Gesamtbetrag": "amount", "Fälligkeit": "due_on",
+    "Gesamtbetrag": "amount", "MWST-Betrag": "vat", "Fälligkeit": "due_on",
     "Nummer der Veranlagungsverfügung": "reference", "Datum": "date",
     "Gültig von": "from", "Gültig bis": "to",
 }

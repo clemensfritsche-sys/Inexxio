@@ -41,8 +41,9 @@ SECRET_BY_TABLE: dict[str, tuple[str, ...]] = {
     "staff_facts": ("value",),
     "pay_rates": ("rates",),
     "wage_slips": ("slip", "checksum"),
-    "pay_lines": ("amount", "reason"),
+    "pay_lines": ("amount", "reason", "vat"),
     "pay_akontos": ("amount",),
+    "vat_entries": ("amount", "reason"),
     # E14: Kosten sieht nur der Admin.
     "piece_assets": ("value", "opening"), "asset_bookings": ("depreciation", "retired"),
     # Alles, was nicht reine Zeiterfassung ist (Wochenstunden, Tage, Ferien, Gesellschaft).
@@ -81,7 +82,9 @@ APPEND_ONLY = ("time_entries", "time_contracts", "staff_facts", "pay_rates", "wa
                # Neubau E14: der Termin eines Schritts (R52) und der Ausbau (W15)
                "step_dates", "piece_removals", "piece_assets", "asset_bookings",
                # Neubau E15: die Wiederholung eines Auftrags (R74, R76)
-               "order_loops")
+               "order_loops",
+               # Buchhaltung 1a: was in der MWST-Abrechnung von Hand dazukommt
+               "vat_entries")
 
 
 def append_only_sql() -> str:
@@ -161,6 +164,7 @@ OBJECT: dict[str, str | None] = {
     "wage_slips": _own("person_object_id"),
     "pay_lines": _own("person_object_id"),
     "pay_akontos": _own("company_object_id"),
+    "vat_entries": _own("company_object_id"),
     "time_contracts": _own("person_object_id"),
     "time_entries": _own("person_object_id"),
     "task_focus": _own("person_object_id"),
@@ -268,6 +272,7 @@ TABLE_WORDS: dict[str, str] = {
     "wage_slips": "Lohnabrechnung",
     "pay_lines": "Lohnzeile",
     "pay_akontos": "AHV-Akonto",
+    "vat_entries": "MWST von Hand",
     "time_contracts": "Vertrag",
     "time_entries": "Zeiteintrag",
     "templates": "Vorlage",

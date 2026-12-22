@@ -159,6 +159,9 @@ class ExpenseConfirmIn(BaseModel):
         "(13.1.2, mit «word»)."))
     day: date = Field(description="Datum der Quittung (JJJJ-MM-TT), nicht in der Zukunft.")
     word: Optional[str] = Field(None, max_length=80, description="Bei «other» Pflicht: wofür, z. B. Fachbuch.")
+    vat: Optional[str] = Field(None, max_length=16, pattern=r"^[0-9]+(\.[0-9]{1,2})?$", description=(
+        "Die MWST auf der Quittung in CHF, alle Sätze zusammen, z. B. 6.47 – sie kommt als Vorsteuer zurück; steht "
+        "keine darauf, leer."))
 
 
 class VoidIn(BaseModel):
@@ -346,6 +349,7 @@ class RunView(BaseModel):
 class ExpenseReadOut(BaseModel):
     """Betrag und Tag einer Quittung, wie die KI sie las (``payroll_time.expense_read``)."""
     amount: Optional[str] = Field(None, description="Gesamtbetrag in CHF mit zwei Stellen, z. B. 86.40.")
+    vat: Optional[str] = Field(None, description="Die MWST darauf in CHF mit zwei Stellen, z. B. 6.47.")
     day: Optional[date] = Field(None, description="Datum der Quittung.")
 
 

@@ -21,8 +21,9 @@ from .piece import OrderFinish, OrderPiece, Piece, PieceMark, PieceMove, PieceRe
 from .step import CheckAnswer, OrderDeviation, StepDate, StepFact, StepUse, TaskTake
 from .money import (Acceptance, Cancellation, CreditLine, FxRate, MoneyEvent, MoneyLine, Offer, Period, Rejection, Reminder, Withdrawal,
                     Voucher, VoucherLine, VoucherLinePiece)
+from .vat import VatEntry
 
-__all__ = ["OrderLoop", "PieceRemoval", "PieceAsset", "AssetBooking", "StepDate",
+__all__ = ["VatEntry", "OrderLoop", "PieceRemoval", "PieceAsset", "AssetBooking", "StepDate",
     "TimestampMixin", "CompanySettings", "CompanyTerritory", "UserProfile", "Address",
     "Attachment", "Document", "DocumentRef", "DocumentSignature",
     "WebAuthnCredential", "WebAuthnChallenge",

@@ -527,7 +527,7 @@ def i33(db: Session) -> list[str]:
         "E5b-2 A5 – jeder Auftrag mit einer gestellten Rechnung, deren Geldzeile ``export`` steht (Netto 0 wie die "
         "Proforma-Rechnung, oder über dem, was ihre Gutschriften zu diesem Code nehmen), der nicht storniert ist "
         "und kein Dokument im Feld ``money.export_proof`` trägt, hat die Aufgabe ``money-export-proof:<Auftrag>`` "
-        "(SQL gegen ``place._proof_tasks``).")
+        "(SQL gegen ``place.proof_tasks``).")
 def i28(db: Session) -> list[str]:
     from app.services import place
     want = db.execute(text("""
@@ -542,7 +542,7 @@ def i28(db: Session) -> list[str]:
                  SELECT sum(g.net) FROM money_events c JOIN money_lines g ON g.money_event_id = c.id
                   WHERE c.kind = 'credit' AND c.credits_id = e.id AND g.tax_code = 'export'), 0))
          ORDER BY 1""")).scalars().all()
-    have = {t.object_id for t in place._proof_tasks(db)}
+    have = {t.object_id for t in place.proof_tasks(db)}
     return [f"Auftrag {nr}: Rechnung mit Ausfuhr ohne Nachweis, aber keine Aufgabe «Ausfuhrnachweis»"
             for nr in want if nr not in have]
 

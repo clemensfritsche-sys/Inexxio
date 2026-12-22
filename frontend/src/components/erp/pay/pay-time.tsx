@@ -117,10 +117,11 @@ function ConfirmExpense({ e, onConfirm, onClose }: {
   const [kind, setKind] = useState<Kind>('travel');
   const [on, setOn] = useState(() => e.read?.day ?? e.created_at.slice(0, 10));
   const [word, setWord] = useState('');
+  const [vat, setVat] = useState(e.read?.vat ?? '');
   const [err, setErr] = useState<Rejection>(NO_ERROR);
   const fe = (k: string) => err.fields[k] ?? null;
   const go = async () => {
-    const x = await onConfirm({ amount: amount.trim(), kind, day: on, word: kind === 'other' ? word.trim() : null });
+    const x = await onConfirm({ amount: amount.trim(), kind, day: on, word: kind === 'other' ? word.trim() : null, vat: vat.trim() || null });
     setErr(x ? rejection(x, OFFLINE) : NO_ERROR);
     if (!x) onClose();
   };
@@ -131,6 +132,8 @@ function ConfirmExpense({ e, onConfirm, onClose }: {
       <div style={ROW}>
         <Field name="amount" label="Betrag" value={amount} onChange={setAmount} decimals={2} currency="CHF" required
           info="In Franken – eine Fremdwährung hier umrechnen." error={fe('amount')} />
+        <Field name="vat" label="Davon MWST" value={vat} onChange={setVat} decimals={2} currency="CHF"
+          info="Wie auf der Quittung, alle Sätze zusammen – die Firma holt sie zurück. Steht keine darauf, leer lassen." error={fe('vat')} />
         <DayField name="day" label="Datum der Quittung" value={on} onChange={setOn} max={today()} required error={fe('day')} />
         {kind === 'other' && (
           <Field name="word" label="Wofür" value={word} onChange={setWord} required maxLength={80}
@@ -143,7 +146,7 @@ function ConfirmExpense({ e, onConfirm, onClose }: {
         <button type="button" className="erp-actbtn erp-actbtn-neutral" onClick={onClose}>Abbrechen</button>
       </div>
       {err.msg && <ErrorText msg={err.msg} />}
-      {Object.entries(err.fields).filter(([k]) => !['amount', 'day', 'word', 'kind'].includes(k))
+      {Object.entries(err.fields).filter(([k]) => !['amount', 'vat', 'day', 'word', 'kind'].includes(k))
         .map(([k, m]) => <ErrorText key={k} msg={m} />)}
     </div>
   );

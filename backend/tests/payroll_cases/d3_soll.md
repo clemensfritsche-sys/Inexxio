@@ -204,7 +204,7 @@ Gründe:
 | C | AHV-Nr. (756.xxxx.xxxx.xx) · Geburtsdatum | `staff_facts.at` `ahv_number`, Person `date_of_birth` | [Q] Rz 6 |
 | D | Kalenderjahr | Jahr | [Q] Rz 7 |
 | E | Lohnperiode **von – bis**: genaues Ein- und Austrittsdatum, sonst 1.1./31.12. | erster Vertrag mit Lohn im Jahr bzw. 1.1. · A bzw. 31.12. | [Q] Rz 8 |
-| F | Unentgeltliche Beförderung Wohn–Arbeitsort: Kreuz | heute **nie** (kein Geschäftsauto, `benefit_car` ohne Eingabe) | [Q] Rz 9; [Frage 5] |
+| F | Unentgeltliche Beförderung Wohn–Arbeitsort: Kreuz | angekreuzt, sobald Ziffer 2.2 einen Betrag trägt (Geschäftsauto, seit Buchhaltung 1a) | [Q] Rz 9; [Frage 5] |
 | G | Kantine/Lunch-Checks: Kreuz | heute **nie** | [Q] Rz 10; [Frage 5] |
 | H | Name, Vorname, Adresse der Person | private Standardanschrift am Tag der Freigabe | [Q] Rz 11 |
 | I | Ort und Datum, Arbeitgeber (Name, genaue Anschrift), zuständige Person und Telefon; **keine Unterschrift** (vollautomatisch) | eigene Gesellschaft der Anstellung; zuständige Person = wer freigibt; Telefon der Gesellschaft | [Q] Rz 12; [E] |
