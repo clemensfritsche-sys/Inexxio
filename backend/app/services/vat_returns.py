@@ -1,8 +1,8 @@
 """►►► **Die MWST-Abrechnung einer Gesellschaft – EINE Stelle** (Buchhaltung 1a; gerechnet rein in ``domain/vat_return``). ◄◄◄
 
 Hier wird nur zusammengetragen: die Geldereignisse der Belege, die Spesenquittungen, der Privatanteil Geschäftsauto aus den
-Lohnabrechnungen und was von Hand dazukommt (``vat_entries``). **Nichts davon wird als Ergebnis gespeichert** – einreichen
-und einfrieren kommt mit 1b.
+Lohnabrechnungen und was von Hand dazukommt (``vat_entries``). **Nichts davon wird als Ergebnis gespeichert** –
+freigegeben und eingefroren wird in ``services/vat_release``.
 
 **Welches Quartal zählt, sagt die Buchungsperiode** (``money_events.period``): was nach «abgeschlossen bis» für ein altes
 Quartal kommt, steht im nächsten offenen, mit einem Hinweis. Darum ändert auch eine spätere Rücknahme (eine Spesenzeile,
@@ -13,6 +13,8 @@ Nur der Admin (``policy`` «costs»).
 
 from __future__ import annotations
 
+import hashlib
+import json
 from collections import defaultdict
 from dataclasses import dataclass, replace
 from datetime import date
@@ -22,10 +24,10 @@ from typing import Any, Iterable, Optional
 from sqlalchemy.orm import Session, aliased
 
 from ..core import clock
-from ..domain import money, policy, words
+from ..domain import money, policy, uid, words
 from ..domain import vat_return as vr
 from ..domain.errors import Conflict, Invalid, NotFound
-from ..models import (Document, MoneyEvent, MoneyLine, Order, PayLine, UserProfile, VatEntry, Voucher, WageSlip)
+from ..models import (CompanySettings, Document, MoneyEvent, MoneyLine, Order, PayLine, UserProfile, VatEntry, Voucher, WageSlip)
 from . import documents, expenses, objects, payroll_time, periods, place, record_labels, sites
 
 #: Die erste Abrechnung: die Gesellschaft arbeitet ab dem 1.1.2027.
@@ -156,15 +158,24 @@ def _of_cars(db: Session, company: int, first: date) -> Found:
     return out
 
 
-def _entries(db: Session, company: int, first: date) -> list[VatEntry]:
-    rows = db.query(VatEntry).filter(VatEntry.company_object_id == company, VatEntry.quarter == first).order_by(
-        VatEntry.id).all()
+def entries(db: Session, company: int, first: date) -> list[VatEntry]:
+    """Die Einträge von Hand eines Quartals, die gelten."""
+    return active_entries(db, [company]).get((company, first), [])
+
+
+def active_entries(db: Session, companies: Iterable[int]) -> dict[tuple[int, date], list[VatEntry]]:
+    """(Gesellschaft, Quartal) → ihre geltenden Einträge von Hand – ohne die zurückgenommenen; eine Abfrage für alle."""
+    rows = db.query(VatEntry).filter(VatEntry.company_object_id.in_(list(companies))).order_by(VatEntry.id).all()
     gone = {r.voids_id for r in rows}
-    return [r for r in rows if r.voids_id is None and r.id not in gone]
+    out: dict[tuple[int, date], list[VatEntry]] = {}
+    for r in rows:
+        if r.voids_id is None and r.id not in gone:
+            out.setdefault((r.company_object_id, r.quarter), []).append(r)
+    return out
 
 
 def _by_hand(db: Session, company: int, first: date) -> Found:
-    rows = _entries(db, company, first)
+    rows = entries(db, company, first)
     docs = dict(db.query(Document.id, Document.object_id).filter(
         Document.id.in_([r.document_id for r in rows])).all()) if rows else {}
     return [(vr.Item(r.box, first, tax=r.amount, source=r.id),
@@ -218,25 +229,66 @@ def _line(line: vr.Line, sources: dict[int, Source]) -> dict[str, Any]:
                        "tax": i.tax, "note": i.note or None} for i in line.items for s in (sources[id(i)],)]}
 
 
-def view(db: Session, actor: UserProfile, object_id: int, quarter: Optional[str]) -> dict[str, Any]:
-    """►►► **Ein Quartal**: jede Ziffer mit ihren Papieren, was zu bezahlen ist, bis wann, und was noch fehlt. ◄◄◄
-    Ohne Quartal das, in dem wir sind (vor 2027 das erste)."""
-    policy.require(actor, "costs")
-    company = sites.require_own(db, object_id)
-    now = max(vr.quarter_start(vr.quarter_of(clock.today())), FIRST)
-    first = vr.quarter_start(quarter) if quarter else now
+@dataclass(frozen=True)
+class Quarter:
+    """Ein gerechnetes Quartal: die Abrechnung und woher jeder Posten kommt."""
+
+    company: CompanySettings
+    first: date
+    result: vr.Return
+    lines: list[dict[str, Any]]
+    checksum: str
+
+
+def start_of(quarter: str) -> date:
+    """Der erste Tag des Quartals – vor 2027 gibt es keine Abrechnung."""
+    first = vr.quarter_start(quarter)
     if first < FIRST:
         raise Invalid(f"Die MWST-Abrechnung beginnt mit {vr.quarter_of(FIRST)}.", field="quarter")
+    return first
+
+
+def _checksum(company: CompanySettings, got: vr.Return, sources: dict[int, Source]) -> str:
+    """►► **Woran man merkt, dass sich etwas geändert hat**: jede Ziffer mit ihren Posten und die MWST-Nummer – nicht die
+    Namen, die daneben stehen. ◄◄"""
+    items = sorted([i.box, i.period.isoformat(), str(i.net), str(i.tax), str(i.rate), str(i.source),
+                    sources[id(i)].day.isoformat()] for ln in got.lines.values() for i in ln.items)
+    raw = json.dumps({"uid": uid.normalize(company.vat_number), "payable": str(got.payable), "items": items},
+                     separators=(",", ":"))
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+
+def compute(db: Session, company: CompanySettings, first: date) -> Quarter:
+    """►► **Ein Quartal rechnen** – für die Ansicht und für die Freigabe dieselbe Stelle. ◄◄"""
     nr = company.object_id
     found = [*_of_vouchers(db, nr, first), *_of_expenses(db, nr, first), *_of_cars(db, nr, first),
              *_by_hand(db, nr, first)]
     got = vr.result(i for i, _ in found)
     sources = {id(i): s for i, s in found}
+    return Quarter(company, first, got, [_line(ln, sources) for ln in got.lines.values()],
+                   _checksum(company, got, sources))
+
+
+def view(db: Session, actor: UserProfile, object_id: int, quarter: Optional[str]) -> dict[str, Any]:
+    """►►► **Ein Quartal**: jede Ziffer mit ihren Papieren, was zu bezahlen ist, bis wann, was noch fehlt – und was davon
+    freigegeben und eingereicht ist (``vat_release.state``). ◄◄◄ Ohne Quartal das
+    älteste, das noch einzureichen ist, sonst das laufende (vor 2027 das erste)."""
+    from . import vat_release
+    policy.require(actor, "costs")
+    company = sites.require_own(db, object_id)
+    now = max(vr.quarter_start(vr.quarter_of(clock.today())), FIRST)
+    first = start_of(quarter) if quarter else next(iter(vat_release.open_quarters(db, [company])[object_id]), now)
+    q = compute(db, company, first)
+    got = q.result
     return {"quarter": vr.quarter_of(first), "quarters": _quarters(max(now, first)), "due": vr.due_day(first),
-            "provisional": vr.next_start(first) > clock.today(),
-            "lines": [_line(ln, sources) for ln in got.lines.values()], "payable": got.payable,
-            "booked": got.booked, "difference": got.difference, "too_far": abs(got.difference) > vr.DIFFERENCE_MAX,
-            "missing": _missing(db, company, first)}
+            "provisional": vr.next_start(first) > clock.today(), "lines": q.lines, "payable": got.payable,
+            "booked": got.booked, "difference": got.difference, "too_far": too_far(got),
+            "missing": _missing(db, company, first), **vat_release.state(db, q)}
+
+
+def too_far(got: vr.Return) -> bool:
+    """Papiere und Formular liegen weiter auseinander, als Runden es erklärt."""
+    return abs(got.difference) > vr.DIFFERENCE_MAX
 
 
 def _quarters(last: date) -> list[str]:
@@ -254,9 +306,7 @@ def enter(db: Session, actor: UserProfile, object_id: int, *, quarter: str, box:
     """►► **Einen Betrag in 410, 415 oder 420 eintragen** – mit Grund und dem Beleg, der ihn zeigt. ◄◄"""
     policy.require(actor, "costs")
     company = sites.require_own(db, object_id)
-    first = vr.quarter_start(quarter)
-    if first < FIRST:
-        raise Invalid(f"Die MWST-Abrechnung beginnt mit {vr.quarter_of(FIRST)}.", field="quarter")
+    first = start_of(quarter)
     vr.assert_hand(box, amount, reason)
     try:
         doc = documents.readable(db, document, actor)

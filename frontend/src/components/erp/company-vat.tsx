@@ -16,6 +16,7 @@ import { ErrorText, InfoHint, Quiet } from '@/components/erp/hints';
 import { ObjId } from '@/components/erp/obj-id';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { findDocuments } from '@/components/erp/document-field';
+import { VatRelease } from '@/components/erp/vat-release';
 import { Skeleton } from '@/components/erp/skeleton';
 import { Field } from '@/components/form/field';
 
@@ -25,8 +26,8 @@ const quarterWord = (q: string) => `${q.slice(5)} ${q.slice(0, 4)}`;
 const QUARTERS = 5;
 
 /**
- * ►►► **Die MWST einer Gesellschaft je Quartal** (Buchhaltung 1a) – nur für den Admin. ◄◄◄ Zuerst, was zu bezahlen ist
- * und bis wann, dann was noch fehlt, dann die Ziffern wie auf dem Formular der ESTV: ein Klick zeigt die Papiere dahinter.
+ * ►►► **Die MWST einer Gesellschaft je Quartal** (Buchhaltung 1a und 1b) – nur für den Admin. ◄◄◄ Zuerst, was zu bezahlen ist
+ * und bis wann, was noch fehlt, der nächste Schritt (`vat-release`), dann die Ziffern wie auf dem Formular der ESTV: ein Klick zeigt die Papiere dahinter.
  * Alles ist aus den Belegen gerechnet; von Hand kommen nur 410, 415 und 420 dazu, je mit Grund und Beleg.
  */
 export function CompanyVat({ company }: { company: number }) {
@@ -42,14 +43,21 @@ export function CompanyVat({ company }: { company: number }) {
     void qc.invalidateQueries({ queryKey: qk.companyVat(company, null) });
     setAdding(false);
   };
+  /** Freigeben und «Eingereicht» ändern auch die Aufgaben, die Bücher und die Dokumente; das Quartal bleibt stehen. */
+  const released = (got: VatReturn) => {
+    setQuarter(got.quarter);
+    qc.setQueryData(qk.companyVat(company, got.quarter), got);
+    void qc.invalidateQueries();
+  };
   return (
-    <Card title="MWST" jump wide info="Nur für den Admin. Gerechnet aus den Belegen in Franken – hier wird noch nichts eingereicht.">
+    <Card title="MWST" jump wide anchor="mwst" info="Nur für den Admin. Gerechnet aus den Belegen in Franken. Eingereicht wird im ESTV-Portal, von dir.">
       {!r ? <Skeleton lines={8} /> : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
           <Segmented value={r.quarter} onChange={setQuarter}
             options={r.quarters.slice(0, QUARTERS).map((q) => ({ value: q, label: quarterWord(q) }))} />
           <Owed r={r} />
           {r.missing.length > 0 && <Missing rows={r.missing} />}
+          <VatRelease r={r} company={company} onDone={released} />
           <div>{r.lines.map((l) => <BoxRow key={`${r.quarter}:${l.box}`} line={l} company={company} quarter={r.quarter} onDone={took} />)}</div>
           {adding
             ? <ByHand company={company} quarter={r.quarter} onDone={took} onCancel={() => setAdding(false)} />
@@ -76,10 +84,11 @@ function Owed({ r }: { r: VatReturn }) {
   );
 }
 
+/** Was noch fehlt – wird freigegeben, ohne darauf zu warten, kommt es ins nächste Quartal. */
 function Missing({ rows }: { rows: VatReturn['missing'] }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      <span className="ix-micro is-quiet">Was noch fehlt</span>
+      <span className="ix-micro is-quiet">Was noch fehlt<InfoHint text="Was erst nach der Freigabe erfasst wird, kommt ins nächste Quartal." /></span>
       {rows.map((m) => (
         <div key={`${m.word}:${m.object_id}:${m.name}`} style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', fontSize: 13 }}>
           <ObjId value={m.object_id} /><span>{m.word}</span>

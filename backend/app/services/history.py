@@ -53,11 +53,11 @@ HIDDEN = frozenset({"messages", "message_parties", "mail_links", "objects", "web
 _EVENTS = sorted(EVENTS_HIDDEN)
 #: Zeiterfassung, Anstellung und Personalangaben einer Person sieht nur sie selbst und der Admin.
 PRIVATE = frozenset({"time_entries", "time_contracts", "staff_facts", "wage_slips", "pay_lines"})
-#: Die Sätze einer Gesellschaft (Lohn) ihr AHV-Akonto und die MWST von Hand (mit Betrag) sieht nur der Admin.
-ADMIN_ONLY = frozenset({"pay_rates", "pay_akontos", "vat_entries"})
-#: Die Ereignisse des Lohns (``pay.*``: Freigabe, Datei, bezahlt, Akonto, Spesen …) ebenso – EINE
+#: Die Sätze einer Gesellschaft (Lohn) ihr AHV-Akonto und die MWST-Abrechnung sieht nur der Admin.
+ADMIN_ONLY = frozenset({"pay_rates", "pay_akontos", "vat_entries", "vat_releases"})
+#: Die Ereignisse des Lohns (``pay.*``: Freigabe, Datei, bezahlt, Akonto, Spesen …) und der MWST (``vat.*``) ebenso – EINE
 #: Regel über das Präfix, kein Verzeichnis, das ein neues Ereignis vergessen könnte.
-ADMIN_EVENT_PREFIX = "pay."
+ADMIN_EVENT_PREFIX = ("pay.", "vat.")
 
 #: Die Art eines Eintrags und ihr Rang bei gleicher Zeit (höher = weiter unten, neuer).
 RANK = {"change": 0, "document": 1, "message": 2}
@@ -268,7 +268,7 @@ def page(db: Session, oid: int, viewer: UserProfile, *, before: Optional[str] = 
     like: tuple[str, ...] = ()
     if not policy.is_admin(viewer):
         hidden |= ADMIN_ONLY
-        like = (ADMIN_EVENT_PREFIX.replace("_", r"\_") + "%",)
+        like = tuple(f"{p}%" for p in ADMIN_EVENT_PREFIX)
     n = limit + 1
     merged = ((_changes(db, oid, sorted(hidden), cursor, n, like=like) if changes else [])
               + _documents(db, oid, viewer, cursor, n)

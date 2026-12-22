@@ -11975,10 +11975,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Das Quartal, z. B. 2027-Q1. Leer = dieses.",
+              "description": "Das Quartal, z. B. 2027-Q1. Leer = das älteste noch einzureichende, sonst das laufende.",
               "title": "Quarter"
             },
-            "description": "Das Quartal, z. B. 2027-Q1. Leer = dieses."
+            "description": "Das Quartal, z. B. 2027-Q1. Leer = das älteste noch einzureichende, sonst das laufende."
           }
         ],
         "responses": {
@@ -12118,6 +12118,184 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/vat/releases": {
+      "post": {
+        "tags": [
+          "vat"
+        ],
+        "summary": "Release Vat",
+        "description": "Ein Quartal freigeben: Zahlen einfrieren, Datei für die ESTV ablegen, Bücher bis dahin abschliessen.",
+        "operationId": "release_vat_api_v1_erp_companies__object_id__vat_releases_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VatReleaseIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VatReturnOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/vat/releases/{release_id}/submitted": {
+      "post": {
+        "tags": [
+          "vat"
+        ],
+        "summary": "Submit Vat",
+        "description": "Vermerken, dass die Abrechnung im Portal der ESTV eingereicht ist – genau einmal.",
+        "operationId": "submit_vat_api_v1_erp_companies__object_id__vat_releases__release_id__submitted_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "release_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Release Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VatSubmitIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VatReturnOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/vat/releases/{release_id}/package": {
+      "get": {
+        "tags": [
+          "vat"
+        ],
+        "summary": "Vat Package File",
+        "description": "Das Paket einer Freigabe als ZIP: Datei der ESTV, Posten, Journal, Belege und Prüfsummen.",
+        "operationId": "vat_package_file_api_v1_erp_companies__object_id__vat_releases__release_id__package_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "release_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Release Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
           },
           "422": {
             "description": "Validation Error",
@@ -19275,7 +19453,7 @@
           "source": {
             "type": "string",
             "title": "Source",
-            "description": "Woher die Datei kommt: 'file' (Datei), 'scan' (Scan), 'compose' (Verfasst), 'mail' (Mail), 'form' (Kontaktformular), 'pay' (Lohn), 'invoice' (Rechnung), 'payment' (Zahlung), 'bank' (Bankdatei), 'offer' (Offerte), 'onshape' (Onshape), 'piece' (Stück), 'order' (Auftrag).",
+            "description": "Woher die Datei kommt: 'file' (Datei), 'scan' (Scan), 'compose' (Verfasst), 'mail' (Mail), 'form' (Kontaktformular), 'pay' (Lohn), 'vat' (MWST), 'invoice' (Rechnung), 'payment' (Zahlung), 'bank' (Bankdatei), 'offer' (Offerte), 'onshape' (Onshape), 'piece' (Stück), 'order' (Auftrag).",
             "default": "file"
           },
           "refs": {
@@ -39526,6 +39704,86 @@
         "title": "VatMissingOut",
         "description": "Was für das Quartal noch fehlt – und wo man es erledigt."
       },
+      "VatReleaseIn": {
+        "properties": {
+          "quarter": {
+            "type": "string",
+            "maxLength": 7,
+            "title": "Quarter",
+            "description": "Das Quartal, z. B. 2027-Q1."
+          },
+          "checksum": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Checksum",
+            "description": "Die Prüfsumme aus der Ansicht des Quartals (checksum)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "quarter",
+          "checksum"
+        ],
+        "title": "VatReleaseIn",
+        "description": "Ein Quartal freigeben: die Zahlen stehen fest, die Datei für die ESTV entsteht, die Bücher sind bis dahin zu."
+      },
+      "VatReleaseOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "n": {
+            "type": "integer",
+            "title": "N",
+            "description": "Die wievielte Freigabe dieses Quartals."
+          },
+          "correction": {
+            "type": "boolean",
+            "title": "Correction",
+            "description": "Korrekturabrechnung: ersetzt bei der ESTV die schon eingereichte ganz."
+          },
+          "payable": {
+            "type": "string",
+            "title": "Payable"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day",
+            "description": "Wann freigegeben."
+          },
+          "document": {
+            "type": "integer",
+            "title": "Document",
+            "description": "Objektnummer der Datei für die ESTV."
+          },
+          "submitted": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted",
+            "description": "Wann eingereicht; leer = noch nicht."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "n",
+          "correction",
+          "payable",
+          "day",
+          "document"
+        ],
+        "title": "VatReleaseOut",
+        "description": "Eine Freigabe des Quartals – eingefroren, mit ihrer Datei für die ESTV."
+      },
       "VatReturnOut": {
         "properties": {
           "quarter": {
@@ -39584,6 +39842,54 @@
             },
             "type": "array",
             "title": "Missing"
+          },
+          "checksum": {
+            "type": "string",
+            "title": "Checksum",
+            "description": "Diese Zahlen – mit ihr gibt man genau das frei, was man sah."
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "Warum sich das Quartal jetzt nicht freigeben lässt; leer = es geht."
+          },
+          "changed": {
+            "type": "boolean",
+            "title": "Changed",
+            "description": "Seit der letzten Freigabe rechnet das Quartal anders."
+          },
+          "correction": {
+            "type": "boolean",
+            "title": "Correction",
+            "description": "Die nächste Freigabe ist eine Korrekturabrechnung."
+          },
+          "closes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closes",
+            "description": "Bis dahin schliesst die Freigabe die Bücher; leer = sie sind schon zu."
+          },
+          "releases": {
+            "items": {
+              "$ref": "#/components/schemas/VatReleaseOut"
+            },
+            "type": "array",
+            "title": "Releases",
+            "description": "Die Freigaben, die neuste zuerst."
           }
         },
         "type": "object",
@@ -39597,10 +39903,30 @@
           "booked",
           "difference",
           "too_far",
-          "missing"
+          "missing",
+          "checksum",
+          "changed",
+          "correction",
+          "releases"
         ],
         "title": "VatReturnOut",
-        "description": "Die MWST-Abrechnung eines Quartals in Franken – abgeleitet, noch nicht eingereicht. Nur der Admin."
+        "description": "Die MWST-Abrechnung eines Quartals in Franken – abgeleitet, dazu was davon freigegeben ist. Nur der Admin."
+      },
+      "VatSubmitIn": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day",
+            "description": "Der Tag, an dem sie im Portal der ESTV eingereicht wurde, z. B. 2027-04-20; nicht in der Zukunft."
+          }
+        },
+        "type": "object",
+        "required": [
+          "day"
+        ],
+        "title": "VatSubmitIn",
+        "description": "Eine Freigabe als eingereicht vermerken."
       },
       "VatVoidIn": {
         "properties": {

@@ -410,16 +410,17 @@ runden je Rechnung. Regel: Es gilt die Rechnung der Datei, der Unterschied geht 
 | A7 Privatanteil Auto, Kaufpreis 43'000 exkl. | 387.00 im Monat inkl. MWST, Steuer 29.00; im Jahr 4'644 und 348.00 (Zahlen der ESTV, Info 08 Ziff. 1.5.2) |
 | A8 Fremde Person ohne Admin | 403 |
 
-### Etappe 1b – MWST freigeben
-**Bau:** Freigeben mit Prüfsumme (wie Lohnlauf), Abrechnung nur anfügen, jedes Ereignis gehört dann fest zu einer Abrechnung; Datei eCH-0217 2.0.0; Berichtigung = zweite Abrechnung mit Differenz;
+### Etappe 1b – MWST freigeben – gebaut 22.12.2026 (`docs/history/2026-12-22-buchhaltung-1b.md`)
+**Bau:** Freigeben mit Prüfsumme (wie Lohnlauf), Abrechnung nur anfügen, jedes Ereignis gehört dann fest zu einer Abrechnung; Datei eCH-0217 2.0.0; Berichtigung = zweite Abrechnung **mit allen Zahlen**, sie ersetzt die erste ganz
+(eCH-0217 Ziff. 3.1; die frühere Fassung dieses Plans sagte «Differenz», das war falsch);
 Knopf «eingereicht»; Paket (Journal CSV, Belege, Prüfsummen); Aufgabe «MWST Q1 bis 31.5.».
 | Fall | Soll |
 |---|---|
 | B-a Datei der Beispielfirma | besteht das Schema, Zahlen wie Soll A |
 | B-b Zwischen Vorschau und Freigabe kommt eine Rechnung dazu | 409 `stale` |
 | B-c Zweimal freigeben | 409 |
-| B-d Rechnung im eingereichten Quartal nachträglich | abgewiesen oder nächste Periode, nie still |
-| B-e Kurs fehlt, Ausfuhrnachweis fehlt | Halt bzw. Hinweis mit Satz |
+| B-d Rechnung im freigegebenen Quartal nachträglich | nächstes Quartal, mit Hinweis «Beleg vom …» – die Freigabe schliesst die Bücher |
+| B-e Kurs fehlt, Ausfuhrnachweis fehlt | Kurs: das Papier hält schon an, bevor es entsteht; Ausfuhrnachweis: Hinweis unter «Was noch fehlt» |
 
 ### Etappe 2a – Auszug vollständig
 **Bau:** Geldkonten (101–105, 216) mit IBAN und Währung; Tabelle der Bankzeilen (nur anfügen, Schlüssel der Bank eindeutig je Konto); `camt` liest Stände, Seiten, IBAN, Storno.

@@ -4304,6 +4304,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/companies/{object_id}/vat/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Release Vat
+         * @description Ein Quartal freigeben: Zahlen einfrieren, Datei für die ESTV ablegen, Bücher bis dahin abschliessen.
+         */
+        post: operations["release_vat_api_v1_erp_companies__object_id__vat_releases_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/vat/releases/{release_id}/submitted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit Vat
+         * @description Vermerken, dass die Abrechnung im Portal der ESTV eingereicht ist – genau einmal.
+         */
+        post: operations["submit_vat_api_v1_erp_companies__object_id__vat_releases__release_id__submitted_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/vat/releases/{release_id}/package": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Vat Package File
+         * @description Das Paket einer Freigabe als ZIP: Datei der ESTV, Posten, Journal, Belege und Prüfsummen.
+         */
+        get: operations["vat_package_file_api_v1_erp_companies__object_id__vat_releases__release_id__package_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/orders/{object_id}/loop": {
         parameters: {
             query?: never;
@@ -6997,7 +7057,7 @@ export interface components {
             name: string;
             /**
              * Source
-             * @description Woher die Datei kommt: 'file' (Datei), 'scan' (Scan), 'compose' (Verfasst), 'mail' (Mail), 'form' (Kontaktformular), 'pay' (Lohn), 'invoice' (Rechnung), 'payment' (Zahlung), 'bank' (Bankdatei), 'offer' (Offerte), 'onshape' (Onshape), 'piece' (Stück), 'order' (Auftrag).
+             * @description Woher die Datei kommt: 'file' (Datei), 'scan' (Scan), 'compose' (Verfasst), 'mail' (Mail), 'form' (Kontaktformular), 'pay' (Lohn), 'vat' (MWST), 'invoice' (Rechnung), 'payment' (Zahlung), 'bank' (Bankdatei), 'offer' (Offerte), 'onshape' (Onshape), 'piece' (Stück), 'order' (Auftrag).
              * @default file
              */
             source: string;
@@ -16447,8 +16507,60 @@ export interface components {
             day?: string | null;
         };
         /**
+         * VatReleaseIn
+         * @description Ein Quartal freigeben: die Zahlen stehen fest, die Datei für die ESTV entsteht, die Bücher sind bis dahin zu.
+         */
+        VatReleaseIn: {
+            /**
+             * Quarter
+             * @description Das Quartal, z. B. 2027-Q1.
+             */
+            quarter: string;
+            /**
+             * Checksum
+             * @description Die Prüfsumme aus der Ansicht des Quartals (checksum).
+             */
+            checksum: string;
+        };
+        /**
+         * VatReleaseOut
+         * @description Eine Freigabe des Quartals – eingefroren, mit ihrer Datei für die ESTV.
+         */
+        VatReleaseOut: {
+            /** Id */
+            id: number;
+            /**
+             * N
+             * @description Die wievielte Freigabe dieses Quartals.
+             */
+            n: number;
+            /**
+             * Correction
+             * @description Korrekturabrechnung: ersetzt bei der ESTV die schon eingereichte ganz.
+             */
+            correction: boolean;
+            /** Payable */
+            payable: string;
+            /**
+             * Day
+             * Format: date
+             * @description Wann freigegeben.
+             */
+            day: string;
+            /**
+             * Document
+             * @description Objektnummer der Datei für die ESTV.
+             */
+            document: number;
+            /**
+             * Submitted
+             * @description Wann eingereicht; leer = noch nicht.
+             */
+            submitted?: string | null;
+        };
+        /**
          * VatReturnOut
-         * @description Die MWST-Abrechnung eines Quartals in Franken – abgeleitet, noch nicht eingereicht. Nur der Admin.
+         * @description Die MWST-Abrechnung eines Quartals in Franken – abgeleitet, dazu was davon freigegeben ist. Nur der Admin.
          */
         VatReturnOut: {
             /** Quarter */
@@ -16493,6 +16605,48 @@ export interface components {
             too_far: boolean;
             /** Missing */
             missing: components["schemas"]["VatMissingOut"][];
+            /**
+             * Checksum
+             * @description Diese Zahlen – mit ihr gibt man genau das frei, was man sah.
+             */
+            checksum: string;
+            /**
+             * Problem
+             * @description Warum sich das Quartal jetzt nicht freigeben lässt; leer = es geht.
+             */
+            problem?: string | null;
+            /**
+             * Changed
+             * @description Seit der letzten Freigabe rechnet das Quartal anders.
+             */
+            changed: boolean;
+            /**
+             * Correction
+             * @description Die nächste Freigabe ist eine Korrekturabrechnung.
+             */
+            correction: boolean;
+            /**
+             * Closes
+             * @description Bis dahin schliesst die Freigabe die Bücher; leer = sie sind schon zu.
+             */
+            closes?: string | null;
+            /**
+             * Releases
+             * @description Die Freigaben, die neuste zuerst.
+             */
+            releases: components["schemas"]["VatReleaseOut"][];
+        };
+        /**
+         * VatSubmitIn
+         * @description Eine Freigabe als eingereicht vermerken.
+         */
+        VatSubmitIn: {
+            /**
+             * Day
+             * Format: date
+             * @description Der Tag, an dem sie im Portal der ESTV eingereicht wurde, z. B. 2027-04-20; nicht in der Zukunft.
+             */
+            day: string;
         };
         /**
          * VatVoidIn
@@ -24242,7 +24396,7 @@ export interface operations {
     read_vat_api_v1_erp_companies__object_id__vat_get: {
         parameters: {
             query?: {
-                /** @description Das Quartal, z. B. 2027-Q1. Leer = dieses. */
+                /** @description Das Quartal, z. B. 2027-Q1. Leer = das älteste noch einzureichende, sonst das laufende. */
                 quarter?: string | null;
             };
             header?: never;
@@ -24332,6 +24486,107 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["VatReturnOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    release_vat_api_v1_erp_companies__object_id__vat_releases_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VatReleaseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VatReturnOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submit_vat_api_v1_erp_companies__object_id__vat_releases__release_id__submitted_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                release_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VatSubmitIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VatReturnOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    vat_package_file_api_v1_erp_companies__object_id__vat_releases__release_id__package_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                release_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

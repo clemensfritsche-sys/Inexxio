@@ -44,6 +44,7 @@ SECRET_BY_TABLE: dict[str, tuple[str, ...]] = {
     "pay_lines": ("amount", "reason", "vat"),
     "pay_akontos": ("amount",),
     "vat_entries": ("amount", "reason"),
+    "vat_releases": ("payable", "data"),
     # E14: Kosten sieht nur der Admin.
     "piece_assets": ("value", "opening"), "asset_bookings": ("depreciation", "retired"),
     # Alles, was nicht reine Zeiterfassung ist (Wochenstunden, Tage, Ferien, Gesellschaft).
@@ -83,8 +84,8 @@ APPEND_ONLY = ("time_entries", "time_contracts", "staff_facts", "pay_rates", "wa
                "step_dates", "piece_removals", "piece_assets", "asset_bookings",
                # Neubau E15: die Wiederholung eines Auftrags (R74, R76)
                "order_loops",
-               # Buchhaltung 1a: was in der MWST-Abrechnung von Hand dazukommt
-               "vat_entries")
+               # Buchhaltung 1a · 1b: was in der MWST-Abrechnung von Hand dazukommt, und jede Freigabe
+               "vat_entries", "vat_releases")
 
 
 def append_only_sql() -> str:
@@ -165,6 +166,7 @@ OBJECT: dict[str, str | None] = {
     "pay_lines": _own("person_object_id"),
     "pay_akontos": _own("company_object_id"),
     "vat_entries": _own("company_object_id"),
+    "vat_releases": _own("company_object_id"),
     "time_contracts": _own("person_object_id"),
     "time_entries": _own("person_object_id"),
     "task_focus": _own("person_object_id"),
@@ -273,6 +275,7 @@ TABLE_WORDS: dict[str, str] = {
     "pay_lines": "Lohnzeile",
     "pay_akontos": "AHV-Akonto",
     "vat_entries": "MWST von Hand",
+    "vat_releases": "MWST-Abrechnung",
     "time_contracts": "Vertrag",
     "time_entries": "Zeiteintrag",
     "templates": "Vorlage",

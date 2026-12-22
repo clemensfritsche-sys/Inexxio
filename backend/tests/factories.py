@@ -118,7 +118,7 @@ def house(db):
     for field, value in (("company_name", "Inexxio"), ("legal_form", "AG"),
                          ("street", "Industriestrasse"), ("street_nr", "12"),
                          ("zip_code", "9430"), ("city", "St. Margrethen"), ("country", "CH"),
-                         ("vat_number", "CHE-100.200.300 MWST"),
+                         ("vat_number", "CHE-123.456.788 MWST"),
                          ("email", "rechnung@inexxio.test"), ("phone", "+41 71 744 00 00"),
                          ("iban", "CH9300762011623852957")):
         if not getattr(home, field):

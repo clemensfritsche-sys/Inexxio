@@ -40,8 +40,19 @@ class VatMissingOut(BaseModel):
     day: Optional[date] = None
 
 
+class VatReleaseOut(BaseModel):
+    """Eine Freigabe des Quartals – eingefroren, mit ihrer Datei für die ESTV."""
+    id: int
+    n: int = Field(description="Die wievielte Freigabe dieses Quartals.")
+    correction: bool = Field(description="Korrekturabrechnung: ersetzt bei der ESTV die schon eingereichte ganz.")
+    payable: Decimal
+    day: date = Field(description="Wann freigegeben.")
+    document: int = Field(description="Objektnummer der Datei für die ESTV.")
+    submitted: Optional[date] = Field(None, description="Wann eingereicht; leer = noch nicht.")
+
+
 class VatReturnOut(BaseModel):
-    """Die MWST-Abrechnung eines Quartals in Franken – abgeleitet, noch nicht eingereicht. Nur der Admin."""
+    """Die MWST-Abrechnung eines Quartals in Franken – abgeleitet, dazu was davon freigegeben ist. Nur der Admin."""
     quarter: str
     quarters: list[str] = Field(description="Die Quartale zur Wahl, das neuste zuerst.")
     due: date = Field(description="Bis dann einreichen und bezahlen.")
@@ -52,6 +63,12 @@ class VatReturnOut(BaseModel):
     difference: Decimal = Field(description="Papiere minus Formular – nur Runden, solange «too_far» nicht gilt.")
     too_far: bool = Field(description=f"Der Unterschied ist grösser als CHF {vr.DIFFERENCE_MAX} – dann stimmt etwas nicht.")
     missing: list[VatMissingOut]
+    checksum: str = Field(description="Diese Zahlen – mit ihr gibt man genau das frei, was man sah.")
+    problem: Optional[str] = Field(None, description="Warum sich das Quartal jetzt nicht freigeben lässt; leer = es geht.")
+    changed: bool = Field(description="Seit der letzten Freigabe rechnet das Quartal anders.")
+    correction: bool = Field(description="Die nächste Freigabe ist eine Korrekturabrechnung.")
+    closes: Optional[date] = Field(None, description="Bis dahin schliesst die Freigabe die Bücher; leer = sie sind schon zu.")
+    releases: list[VatReleaseOut] = Field(description="Die Freigaben, die neuste zuerst.")
 
 
 _BY_HAND = ", ".join(f"{b} = {vr.BOXES[b].word} ({'erhöht' if s > 0 else 'mindert'} die Vorsteuer)" for b, s in vr.BY_HAND.items())
@@ -70,3 +87,14 @@ class VatVoidIn(BaseModel):
     """Einen Eintrag von Hand zurücknehmen."""
     quarter: str = Field(max_length=7, description="Das Quartal, das danach gezeigt wird, z. B. 2027-Q1.")
     reason: str = Field(max_length=vr.REASON_MAX, description=f"Warum, höchstens {vr.REASON_MAX} Zeichen.")
+
+
+class VatReleaseIn(BaseModel):
+    """Ein Quartal freigeben: die Zahlen stehen fest, die Datei für die ESTV entsteht, die Bücher sind bis dahin zu."""
+    quarter: str = Field(max_length=7, description=vr.QUARTER_FORM)
+    checksum: str = Field(max_length=64, description="Die Prüfsumme aus der Ansicht des Quartals (checksum).")
+
+
+class VatSubmitIn(BaseModel):
+    """Eine Freigabe als eingereicht vermerken."""
+    day: date = Field(description="Der Tag, an dem sie im Portal der ESTV eingereicht wurde, z. B. 2027-04-20; nicht in der Zukunft.")

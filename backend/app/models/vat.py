@@ -1,10 +1,12 @@
-"""Was in der MWST-Abrechnung von Hand dazukommt (Buchhaltung 1a, Migration 250) – alles Übrige ist abgeleitet."""
+"""Was in der MWST-Abrechnung von Hand dazukommt (Migration 250) und was freigegeben ist (251) – alles Übrige ist abgeleitet."""
 
 from datetime import date
 from decimal import Decimal
-from typing import Optional
+from typing import Any, Optional
 
-from sqlalchemy import BigInteger, CheckConstraint, Date, ForeignKey, Index, Numeric, String, text
+from sqlalchemy import (BigInteger, Boolean, CheckConstraint, Date, ForeignKey, Index, Integer, Numeric, String,
+                        UniqueConstraint, text)
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..core.database import Base
@@ -37,4 +39,31 @@ class VatEntry(Base, TimestampMixin):
     reason: Mapped[str] = mapped_column(String(200), nullable=False)
     document_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey("documents.id", ondelete="RESTRICT"))
     voids_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey("vat_entries.id", ondelete="RESTRICT"))
+    created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
+
+
+class VatRelease(Base, TimestampMixin):
+    """►► **Eine freigegebene Abrechnung** (Buchhaltung 1b, Migration 251) – eingefroren mit ihrer Datei. ◄◄ Append-only:
+    eine neue Fassung desselben Quartals ist die nächste Nummer (``n``)."""
+
+    __tablename__ = "vat_releases"
+    __table_args__ = (
+        CheckConstraint("n >= 1", name="ck_vat_releases_n"),
+        CheckConstraint("extract(day FROM quarter) = 1 AND extract(month FROM quarter) IN (1, 4, 7, 10)",
+                        name="ck_vat_releases_quarter"),
+        UniqueConstraint("company_object_id", "quarter", "n", name="uq_vat_releases_n"),
+        Index("uq_vat_releases_document", "document_id", unique=True),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    company_object_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    quarter: Mapped[date] = mapped_column(Date, nullable=False)
+    n: Mapped[int] = mapped_column(Integer, nullable=False)
+    #: Korrekturabrechnung: davor war schon eine eingereicht – sie ersetzt sie ganz.
+    correction: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    payable: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    #: Jede Ziffer mit ihren Papieren, wie freigegeben, dazu die Einträge von Hand (``entries``, ihre Ids).
+    data: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    checksum: Mapped[str] = mapped_column(String(64), nullable=False)
+    document_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("documents.id", ondelete="RESTRICT"), nullable=False)
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
