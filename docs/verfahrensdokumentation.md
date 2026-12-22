@@ -133,6 +133,9 @@ Korrigiert wird mit einem neuen Eintrag, der auf den alten zeigt:
 | eine Lieferantenrechnung | die Gutschrift des Lieferanten mit Minus; sie lässt sich nicht gegenbuchen |
 | eine Lohnabrechnung | neu freigeben, solange sie in keiner Zahlungsdatei steht; die neue löst die alte ab |
 
+**Bankauszug:** Jede Zeile eines Kontoauszugs wird mit der Datei der Bank gespeichert und nie geändert. Der Auszug wird nur
+angenommen, wenn Anfangsstand und Zeilen den Schlussstand ergeben. Fehlt ein Auszug dazwischen, sagt es das ERP.
+
 **Monate abschliessen:** Der Admin schliesst je Gesellschaft bis zum Ende eines Monats ab. Ein abgeschlossener Monat
 geht nie wieder auf. Kommt später ein Beleg mit altem Datum, behält er sein Datum und wird im nächsten offenen
 Monat gebucht.

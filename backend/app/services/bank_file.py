@@ -12,6 +12,10 @@ buchen (Neubau E3, Soll ``docs/konzept/neubau/e3-geld-herein.md`` «Bankdatei»)
   derselben Anfrage. Dieselbe Datei zweimal bucht nichts doppelt (die Referenz ist je Gesellschaft
   eindeutig) und legt kein zweites Dokument an (dieselbe Datei ist dasselbe Dokument).
 
+**Ein Kontoauszug** (camt.053) wird dabei **ganz** übernommen: jede Zeile und der Stand (``services/bank``, Buchhaltung 2a) –
+auch wenn keine Zahlung zuzuordnen ist. Ein fremdes Konto oder ein Auszug, der nicht aufgeht, wird abgewiesen, bevor
+irgendetwas gebucht ist.
+
 Gelesen wird die Datei rein in ``domain/camt``; zugeordnet über die strukturierte Referenz
 (``RF…`` oder QR-Referenz → Rechnungsnummer → Beleg, ``payments.voucher_by_invoice_number``).
 
@@ -33,8 +37,9 @@ from sqlalchemy.orm import Session
 from ..core import clock
 from ..domain import camt, money, policy
 from ..domain import currency as cur
+from ..domain import iban as ib
 from ..models import Document, MoneyEvent, UserProfile, Voucher
-from . import documents, expenses, objects, payments, record_labels, sites
+from . import bank, documents, expenses, objects, payments, record_labels, sites
 
 #: Die Art des Dokuments einer eingelesenen Bankdatei.
 ART = "Bankauszug"
@@ -246,15 +251,25 @@ def _debit_rows(db: Session, company: int, debits: list[camt.Debit], hand: _ByHa
     return out
 
 
+def _statements_out(found: bank.Plan) -> dict[str, Any]:
+    """Die Auszüge der Datei und was dazu zu sagen ist – leer bei einer Anzeige (camt.054)."""
+    return {"statements": [{"iban": ib.grouped(p.statement.iban), "currency": p.statement.currency,
+                            "start": p.statement.start, "end": p.statement.end, "opening": p.statement.opening,
+                            "closing": p.statement.closing, "lines": len(p.statement.lines), "new": len(p.new),
+                            "seen": p.seen} for p in found.parts],
+            "notes": [*found.gaps, *bank.reversals(found)]}
+
+
 def preview(db: Session, actor: UserProfile, company: int, raw: bytes) -> dict[str, Any]:
-    """►► **Die Vorschau** – je Gutschrift und je Belastung die Zuordnung; schreibt nichts. ◄◄"""
+    """►► **Die Vorschau** – je Gutschrift und je Belastung die Zuordnung, dazu der Auszug; schreibt nichts. ◄◄"""
     policy.require(actor, "money.payment")
-    sites.require_own(db, company)
+    found = bank.plan(db, sites.require_own(db, company), raw)
     credits, debits = camt.both(raw)
     hand = _ByHand(db, ())
     rows = _rows(db, company, credits, hand)
     out = _debit_rows(db, company, debits, hand)
-    return {"rows": [r for r, _ in rows], "debits": [r for r, _, _ in out], "booked": 0, "document_object_id": None}
+    return {"rows": [r for r, _ in rows], "debits": [r for r, _, _ in out], "booked": 0, "document_object_id": None,
+            **_statements_out(found)}
 
 
 def book(db: Session, actor: UserProfile, company: int, raw: bytes,
@@ -267,7 +282,9 @@ def book(db: Session, actor: UserProfile, company: int, raw: bytes,
     Der Bankauszug zeigt jede Bewegung des Kontos – auch Löhne: er trägt das Schloss (wer ihn
     einliest; der Admin sieht ihn ohnehin)."""
     policy.require(actor, "money.payment")
-    sites.require_own(db, company)
+    owner = sites.require_own(db, company)
+    bank.lock(db, company)
+    found = bank.plan(db, owner, raw)
     credits, debits = camt.both(raw)
     hand = _ByHand(db, also)
     rows = _rows(db, company, credits, hand)
@@ -283,7 +300,8 @@ def book(db: Session, actor: UserProfile, company: int, raw: bytes,
         payments.record(db, actor, voucher, day=c.day, amount=amount, method="bank",
                         reference=c.key, source=payments.BANK_FILE, chf=chf, pays=bill)
         booked += 1
-    days = sorted({c.day for c in [*credits, *debits]})
+    days = sorted({d for p in found.parts for d in (p.statement.start, p.statement.end)}
+                  or {c.day for c in [*credits, *debits]})
     span = (f"{clock.day(days[0])}–{clock.day(days[-1])}" if len(days) > 1
             else clock.day(days[0]) if days else clock.day(clock.today()))
     doc, _ = documents.file(
@@ -291,5 +309,6 @@ def book(db: Session, actor: UserProfile, company: int, raw: bytes,
         name=f"Bankauszug {span}", source="bank", actor=actor,
         refs=[documents.RefIn(object_id=company)], viewers=[actor.object_id],
         facts={"Gutschriften": str(len(credits)), "Belastungen": str(len(debits))})
+    bank.store(db, actor, owner, found, doc)
     return {"rows": [r for r, _ in rows], "debits": [r for r, _, _ in out], "booked": booked,
-            "document_object_id": doc.object_id}
+            "document_object_id": doc.object_id, **_statements_out(found)}

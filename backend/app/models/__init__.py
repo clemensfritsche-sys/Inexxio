@@ -22,8 +22,9 @@ from .step import CheckAnswer, OrderDeviation, StepDate, StepFact, StepUse, Task
 from .money import (Acceptance, Cancellation, CreditLine, FxRate, MoneyEvent, MoneyLine, Offer, Period, Rejection, Reminder, Withdrawal,
                     Voucher, VoucherLine, VoucherLinePiece)
 from .vat import VatEntry, VatRelease
+from .bank import BankAccount, BankLine, BankStatement
 
-__all__ = ["VatEntry", "VatRelease", "OrderLoop", "PieceRemoval", "PieceAsset", "AssetBooking", "StepDate",
+__all__ = ["BankAccount", "BankLine", "BankStatement", "VatEntry", "VatRelease", "OrderLoop", "PieceRemoval", "PieceAsset", "AssetBooking", "StepDate",
     "TimestampMixin", "CompanySettings", "CompanyTerritory", "UserProfile", "Address",
     "Attachment", "Document", "DocumentRef", "DocumentSignature",
     "WebAuthnCredential", "WebAuthnChallenge",

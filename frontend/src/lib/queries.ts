@@ -64,6 +64,9 @@ export const qk = {
   companyAssets: (company: number, day: string | null) => key('company', company, 'assets', day),
   /** Die MWST eines Quartals (nur Admin); ohne Quartal das älteste, das noch einzureichen ist, sonst das laufende. */
   companyVat: (company: number, quarter: string | null) => key('company', company, 'vat', quarter),
+  /** Die Bankkonten und ihre Zeilen je Monat (Buchhaltung 2a, nur Admin). */
+  companyBank: (company: number) => key('company', company, 'bank'),
+  bankLines: (company: number, account: number, month: string) => key('company', company, 'bank', account, month),
   /** Nachweise und wer die KE unterschreibt (E13) – unter der Gesellschaft. */
   companyFinish: (company: number) => key('company', company, 'finish'),
   claims: (company: number, year: number) => key('company', company, 'claims', year),

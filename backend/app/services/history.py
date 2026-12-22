@@ -45,16 +45,18 @@ from ..domain.errors import Invalid, NotFound
 #: * ``objects`` – die Vergabe einer Nummer: Rauschen (die Zeile des Datensatzes sagt es).
 #: * ``webauthn_challenges`` – je Anmeldung eine Wegwerf-Frage: Rauschen.
 #: * ``task_focus``, ``task_takes`` – wer gerade welche Aufgabe hat: Rauschen; die Stunden zeigt der Auftrag.
+#: * ``bank_lines`` – je Kontoauszug viele; der Auszug steht da, die Zeilen zeigt der Abschnitt «Bank».
 #: ``documents``/``document_refs`` stehen im Log an der Nummer des **Dokuments** (nicht am
 #: Datensatz, an dem es hängt) – dort sind sie seine eigenen Änderungen, keine Doppelung.
 #: Ereignisse (``action = 'event'``) zeigt er – ausser denen der KI (``domain/log.EVENTS_HIDDEN``).
 HIDDEN = frozenset({"messages", "message_parties", "mail_links", "objects", "webauthn_challenges", "task_focus",
-                    "task_takes"})
+                    "task_takes", "bank_lines"})
 _EVENTS = sorted(EVENTS_HIDDEN)
 #: Zeiterfassung, Anstellung und Personalangaben einer Person sieht nur sie selbst und der Admin.
 PRIVATE = frozenset({"time_entries", "time_contracts", "staff_facts", "wage_slips", "pay_lines"})
-#: Die Sätze einer Gesellschaft (Lohn) ihr AHV-Akonto und die MWST-Abrechnung sieht nur der Admin.
-ADMIN_ONLY = frozenset({"pay_rates", "pay_akontos", "vat_entries", "vat_releases"})
+#: Die Sätze einer Gesellschaft (Lohn), ihr AHV-Akonto, die MWST-Abrechnung und die Bank sieht nur der Admin.
+ADMIN_ONLY = frozenset({"pay_rates", "pay_akontos", "vat_entries", "vat_releases", "bank_accounts",
+                        "bank_statements", "bank_lines"})
 #: Die Ereignisse des Lohns (``pay.*``: Freigabe, Datei, bezahlt, Akonto, Spesen …) und der MWST (``vat.*``) ebenso – EINE
 #: Regel über das Präfix, kein Verzeichnis, das ein neues Ereignis vergessen könnte.
 ADMIN_EVENT_PREFIX = ("pay.", "vat.")

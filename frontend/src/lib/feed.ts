@@ -165,6 +165,8 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   ['erp/companies/*/periods', ['company', 'piece', ...LOGGED]],
   // Eine Lieferantenrechnung an der Gesellschaft buchen (E6-1): Ausgaben, Dokument eingefroren, Aufgabe weg.
   ['erp/companies/*/money', ['company', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
+  // Ein Bankkonto hinzufügen oder entfernen ändert nur die Bank dieser Gesellschaft.
+  ['erp/companies/*/bank', ['company', ...LOGGED]],
   // Eine Bankdatei prüfen speichert nichts; übernehmen bucht Zahlungen und legt den Bankauszug ab.
   ['=erp/companies/*/bank-file/preview', []],
   ['erp/companies/*/bank-file', ['company', 'orders', 'order', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],

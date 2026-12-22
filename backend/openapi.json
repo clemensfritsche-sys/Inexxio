@@ -12311,6 +12311,242 @@
         "x-private": true
       }
     },
+    "/api/v1/erp/companies/{object_id}/bank": {
+      "get": {
+        "tags": [
+          "bank"
+        ],
+        "summary": "Read Bank",
+        "description": "Die Bankkonten einer eigenen Gesellschaft: Stand laut jüngstem Auszug, und welcher Auszug fehlt.",
+        "operationId": "read_bank_api_v1_erp_companies__object_id__bank_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/bank/accounts/{account_id}/lines": {
+      "get": {
+        "tags": [
+          "bank"
+        ],
+        "summary": "Read Bank Lines",
+        "description": "Die Zeilen eines Bankkontos in einem Monat, die jüngste zuerst.",
+        "operationId": "read_bank_lines_api_v1_erp_companies__object_id__bank_accounts__account_id__lines_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Account Id"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 7,
+              "description": "Der Monat, JJJJ-MM.",
+              "title": "Month"
+            },
+            "description": "Der Monat, JJJJ-MM."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankLinesOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/bank/accounts": {
+      "post": {
+        "tags": [
+          "bank"
+        ],
+        "summary": "Add Bank Account",
+        "description": "Ein Bankkonto hinterlegen (IBAN und Währung) – ab dann nimmt die Gesellschaft seine Auszüge an.",
+        "operationId": "add_bank_account_api_v1_erp_companies__object_id__bank_accounts_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BankAccountIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/bank/accounts/{account_id}": {
+      "delete": {
+        "tags": [
+          "bank"
+        ],
+        "summary": "Remove Bank Account",
+        "description": "Ein Bankkonto entfernen – seine Auszüge bleiben gespeichert, zählen aber nicht mehr.",
+        "operationId": "remove_bank_account_api_v1_erp_companies__object_id__bank_accounts__account_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Account Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
     "/api/v1/erp/orders/{object_id}/loop": {
       "get": {
         "tags": [
@@ -18506,6 +18742,119 @@
         ],
         "title": "Attachment"
       },
+      "BankAccountIn": {
+        "properties": {
+          "iban": {
+            "type": "string",
+            "maxLength": 50,
+            "title": "Iban",
+            "description": "Die IBAN des Kontos, wie sie im Kontoauszug steht – nicht die QR-IBAN. Mit oder ohne Leerzeichen."
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "CHF",
+              "EUR"
+            ],
+            "title": "Currency",
+            "description": "Die Währung, in der die Bank das Konto führt."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "iban",
+          "currency"
+        ],
+        "title": "BankAccountIn",
+        "description": "Ein Bankkonto hinterlegen."
+      },
+      "BankAccountOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "iban": {
+            "type": "string",
+            "title": "Iban",
+            "description": "In Vierergruppen."
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "balance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Balance",
+            "description": "Schlussstand des jüngsten Auszugs; leer = noch keiner gelesen."
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since",
+            "description": "Ab wann Auszüge da sind."
+          },
+          "until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until",
+            "description": "Bis wann Auszüge da sind – der Tag des Standes."
+          },
+          "gaps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Gaps",
+            "description": "Je fehlendem Auszug ein Satz."
+          },
+          "months": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Months",
+            "description": "Die Monate mit Zeilen (JJJJ-MM), der jüngste zuerst."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "iban",
+          "currency",
+          "gaps",
+          "months"
+        ],
+        "title": "BankAccountOut",
+        "description": "Ein Konto mit dem Stand, den die Bank zuletzt nannte."
+      },
       "BankBillOut": {
         "properties": {
           "number": {
@@ -18684,6 +19033,22 @@
             ],
             "title": "Document Object Id",
             "description": "Das Dokument «Bankauszug» an der Gesellschaft (Vorschau: leer)."
+          },
+          "statements": {
+            "items": {
+              "$ref": "#/components/schemas/BankStatementOut"
+            },
+            "type": "array",
+            "title": "Statements",
+            "description": "Die Kontoauszüge der Datei – leer bei einer Anzeige (camt.054), sie nennt keinen Stand."
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes",
+            "description": "Was ein Mensch wissen muss: ein fehlender Auszug, ein Storno der Bank – je ein Satz."
           }
         },
         "type": "object",
@@ -18721,6 +19086,134 @@
         ],
         "title": "BankInvoiceOut",
         "description": "Die Rechnung, der eine Gutschrift zugeordnet ist (bzw. die ihre Referenz nennt)."
+      },
+      "BankLineOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day",
+            "description": "Buchungsdatum."
+          },
+          "value_day": {
+            "type": "string",
+            "format": "date",
+            "title": "Value Day",
+            "description": "Valuta."
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount",
+            "description": "In der Währung des Kontos; Minus = Belastung."
+          },
+          "party": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Party",
+            "description": "Wer bezahlt hat bzw. wer das Geld bekam, wie in der Datei."
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference",
+            "description": "Die Zahlungsreferenz, wie in der Datei."
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text",
+            "description": "Mitteilung oder Text der Bank."
+          },
+          "reversal": {
+            "type": "boolean",
+            "title": "Reversal",
+            "description": "Ein Storno der Bank."
+          },
+          "journal_no": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Journal No",
+            "description": "Die Journalnummer der Zahlung, die daraus gebucht ist."
+          },
+          "document": {
+            "type": "integer",
+            "title": "Document",
+            "description": "Objektnummer der Bankdatei."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "day",
+          "value_day",
+          "amount",
+          "reversal",
+          "document"
+        ],
+        "title": "BankLineOut",
+        "description": "Eine Zeile des Kontoauszugs."
+      },
+      "BankLinesOut": {
+        "properties": {
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/BankLineOut"
+            },
+            "type": "array",
+            "title": "Lines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lines"
+        ],
+        "title": "BankLinesOut",
+        "description": "Die Zeilen eines Kontos in einem Monat, die jüngste zuerst."
+      },
+      "BankOut": {
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/BankAccountOut"
+            },
+            "type": "array",
+            "title": "Accounts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "accounts"
+        ],
+        "title": "BankOut",
+        "description": "Die Bankkonten der Gesellschaft."
       },
       "BankRow": {
         "properties": {
@@ -18826,6 +19319,68 @@
         ],
         "title": "BankRow",
         "description": "Eine Gutschrift der Bankdatei und ihre Zuordnung."
+      },
+      "BankStatementOut": {
+        "properties": {
+          "iban": {
+            "type": "string",
+            "title": "Iban",
+            "description": "Das Konto, in Vierergruppen."
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "title": "End"
+          },
+          "opening": {
+            "type": "string",
+            "title": "Opening",
+            "description": "Anfangsstand der Bank."
+          },
+          "closing": {
+            "type": "string",
+            "title": "Closing",
+            "description": "Schlussstand der Bank."
+          },
+          "lines": {
+            "type": "integer",
+            "title": "Lines",
+            "description": "Wie viele Zeilen der Auszug hat."
+          },
+          "new": {
+            "type": "integer",
+            "title": "New",
+            "description": "Wie viele davon noch nicht gespeichert waren."
+          },
+          "seen": {
+            "type": "boolean",
+            "title": "Seen",
+            "description": "Diesen Auszug gibt es schon."
+          }
+        },
+        "type": "object",
+        "required": [
+          "iban",
+          "currency",
+          "start",
+          "end",
+          "opening",
+          "closing",
+          "lines",
+          "new",
+          "seen"
+        ],
+        "title": "BankStatementOut",
+        "description": "Ein Kontoauszug der Datei (camt.053) – was er abdeckt und wie viel davon neu ist."
       },
       "BillLineIn": {
         "properties": {

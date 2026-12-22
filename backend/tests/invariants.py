@@ -15,7 +15,8 @@ Rechnung, I24 Gutschrift 1:1, I25 = I19 mit Gutschrift, Rückzahlung und Gebühr
 gutgeschrieben bzw. ausgebucht, I27 Mahnstufen, I30 Minderungen ≤ gestellt, I31 Rückzahlungen ≤ Zahlungen, I32 Gutschrift zur Quittung; E5b-1: I29 Kurs,
 I33 Franken je Zeile; E5b-2: I28 Ausfuhrnachweis nie still weg; E6-1: I34 ein Ort je Beleg, I35 die
 Lieferantenrechnung (und seit E6-2 die Einfuhr) mit Dokument und eindeutiger Nummer; E6-2: I36 Einfuhr und
-Bezugsteuer, I37 der Einstand verliert keinen Rappen; E6-3: I38 Zahlungsreferenz gültig).
+Bezugsteuer, I37 der Einstand verliert keinen Rappen; E6-3: I38 Zahlungsreferenz gültig; Buchhaltung 2a: I39 der
+Kontostand ist die Summe seiner Zeilen).
 """
 
 from dataclasses import dataclass, field
@@ -693,4 +694,20 @@ def i38(db: Session) -> list[str]:
                             "WHERE p.pays_id IS NOT NULL AND (b.kind IS DISTINCT FROM 'supplier_invoice' "
                             "OR b.voucher_id IS DISTINCT FROM p.voucher_id) ORDER BY p.id")).scalars()
     out += [f"Zahlung {i}: bezahlt keine Lieferantenrechnung ihres Belegs" for i in aimed]
+    return out
+
+
+@_check("I39", "Der Kontostand ist die Summe seiner Zeilen",
+        "Buchhaltung 2a – je Bankkonto ohne Lücke: Anfangsstand des ersten Auszugs + jede Zeile = Schlussstand des letzten "
+        "(``domain/bank.sum_problem``); jeder Rappen Unterschied hiesse, eine Zeile fehlt oder steht doppelt.")
+def i39(db: Session) -> list[str]:
+    from app.domain import bank as rules
+    from app.models import BankAccount
+    from app.services import bank
+    out = []
+    for a in db.query(BankAccount).order_by(BankAccount.id):
+        chain = rules.chain([bank._extent(r) for r in bank._statements(db, a)], a.currency)
+        why = rules.sum_problem(chain, bank._total(db, a), a.currency) if chain else None
+        if why:
+            out.append(f"Konto {a.id}: {why}")
     return out

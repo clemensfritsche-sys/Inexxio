@@ -4364,6 +4364,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/companies/{object_id}/bank": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Bank
+         * @description Die Bankkonten einer eigenen Gesellschaft: Stand laut jüngstem Auszug, und welcher Auszug fehlt.
+         */
+        get: operations["read_bank_api_v1_erp_companies__object_id__bank_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/bank/accounts/{account_id}/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Bank Lines
+         * @description Die Zeilen eines Bankkontos in einem Monat, die jüngste zuerst.
+         */
+        get: operations["read_bank_lines_api_v1_erp_companies__object_id__bank_accounts__account_id__lines_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/bank/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Bank Account
+         * @description Ein Bankkonto hinterlegen (IBAN und Währung) – ab dann nimmt die Gesellschaft seine Auszüge an.
+         */
+        post: operations["add_bank_account_api_v1_erp_companies__object_id__bank_accounts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/bank/accounts/{account_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Bank Account
+         * @description Ein Bankkonto entfernen – seine Auszüge bleiben gespeichert, zählen aber nicht mehr.
+         */
+        delete: operations["remove_bank_account_api_v1_erp_companies__object_id__bank_accounts__account_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/orders/{object_id}/loop": {
         parameters: {
             query?: never;
@@ -6608,6 +6688,65 @@ export interface components {
             document_name?: string | null;
         };
         /**
+         * BankAccountIn
+         * @description Ein Bankkonto hinterlegen.
+         */
+        BankAccountIn: {
+            /**
+             * Iban
+             * @description Die IBAN des Kontos, wie sie im Kontoauszug steht – nicht die QR-IBAN. Mit oder ohne Leerzeichen.
+             */
+            iban: string;
+            /**
+             * Currency
+             * @description Die Währung, in der die Bank das Konto führt.
+             * @enum {string}
+             */
+            currency: "CHF" | "EUR";
+        };
+        /**
+         * BankAccountOut
+         * @description Ein Konto mit dem Stand, den die Bank zuletzt nannte.
+         */
+        BankAccountOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /**
+             * Iban
+             * @description In Vierergruppen.
+             */
+            iban: string;
+            /** Currency */
+            currency: string;
+            /**
+             * Balance
+             * @description Schlussstand des jüngsten Auszugs; leer = noch keiner gelesen.
+             */
+            balance?: string | null;
+            /**
+             * Since
+             * @description Ab wann Auszüge da sind.
+             */
+            since?: string | null;
+            /**
+             * Until
+             * @description Bis wann Auszüge da sind – der Tag des Standes.
+             */
+            until?: string | null;
+            /**
+             * Gaps
+             * @description Je fehlendem Auszug ein Satz.
+             */
+            gaps: string[];
+            /**
+             * Months
+             * @description Die Monate mit Zeilen (JJJJ-MM), der jüngste zuerst.
+             */
+            months: string[];
+        };
+        /**
          * BankBillOut
          * @description Die Lieferantenrechnung, der eine Belastung zugeordnet ist (über ihre Zahlungsreferenz).
          */
@@ -6717,6 +6856,16 @@ export interface components {
              * @description Das Dokument «Bankauszug» an der Gesellschaft (Vorschau: leer).
              */
             document_object_id?: number | null;
+            /**
+             * Statements
+             * @description Die Kontoauszüge der Datei – leer bei einer Anzeige (camt.054), sie nennt keinen Stand.
+             */
+            statements?: components["schemas"]["BankStatementOut"][];
+            /**
+             * Notes
+             * @description Was ein Mensch wissen muss: ein fehlender Auszug, ein Storno der Bank – je ein Satz.
+             */
+            notes?: string[];
         };
         /**
          * BankInvoiceOut
@@ -6740,6 +6889,77 @@ export interface components {
              * @description Was vor dieser Gutschrift offen ist, in CHF (Gutschriften davor in derselben Datei abgezogen).
              */
             open: string;
+        };
+        /**
+         * BankLineOut
+         * @description Eine Zeile des Kontoauszugs.
+         */
+        BankLineOut: {
+            /** Id */
+            id: number;
+            /**
+             * Day
+             * Format: date
+             * @description Buchungsdatum.
+             */
+            day: string;
+            /**
+             * Value Day
+             * Format: date
+             * @description Valuta.
+             */
+            value_day: string;
+            /**
+             * Amount
+             * @description In der Währung des Kontos; Minus = Belastung.
+             */
+            amount: string;
+            /**
+             * Party
+             * @description Wer bezahlt hat bzw. wer das Geld bekam, wie in der Datei.
+             */
+            party?: string | null;
+            /**
+             * Reference
+             * @description Die Zahlungsreferenz, wie in der Datei.
+             */
+            reference?: string | null;
+            /**
+             * Text
+             * @description Mitteilung oder Text der Bank.
+             */
+            text?: string | null;
+            /**
+             * Reversal
+             * @description Ein Storno der Bank.
+             */
+            reversal: boolean;
+            /**
+             * Journal No
+             * @description Die Journalnummer der Zahlung, die daraus gebucht ist.
+             */
+            journal_no?: number | null;
+            /**
+             * Document
+             * @description Objektnummer der Bankdatei.
+             */
+            document: number;
+        };
+        /**
+         * BankLinesOut
+         * @description Die Zeilen eines Kontos in einem Monat, die jüngste zuerst.
+         */
+        BankLinesOut: {
+            /** Lines */
+            lines: components["schemas"]["BankLineOut"][];
+        };
+        /**
+         * BankOut
+         * @description Die Bankkonten der Gesellschaft.
+         */
+        BankOut: {
+            /** Accounts */
+            accounts: components["schemas"]["BankAccountOut"][];
         };
         /**
          * BankRow
@@ -6795,6 +7015,54 @@ export interface components {
             reason?: string | null;
             /** @description Die Rechnung der Referenz, wenn es sie bei dieser Gesellschaft gibt. */
             invoice?: components["schemas"]["BankInvoiceOut"] | null;
+        };
+        /**
+         * BankStatementOut
+         * @description Ein Kontoauszug der Datei (camt.053) – was er abdeckt und wie viel davon neu ist.
+         */
+        BankStatementOut: {
+            /**
+             * Iban
+             * @description Das Konto, in Vierergruppen.
+             */
+            iban: string;
+            /** Currency */
+            currency: string;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /**
+             * Opening
+             * @description Anfangsstand der Bank.
+             */
+            opening: string;
+            /**
+             * Closing
+             * @description Schlussstand der Bank.
+             */
+            closing: string;
+            /**
+             * Lines
+             * @description Wie viele Zeilen der Auszug hat.
+             */
+            lines: number;
+            /**
+             * New
+             * @description Wie viele davon noch nicht gespeichert waren.
+             */
+            new: number;
+            /**
+             * Seen
+             * @description Diesen Auszug gibt es schon.
+             */
+            seen: boolean;
         };
         /**
          * BillLineIn
@@ -24587,6 +24855,139 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_bank_api_v1_erp_companies__object_id__bank_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_bank_lines_api_v1_erp_companies__object_id__bank_accounts__account_id__lines_get: {
+        parameters: {
+            query: {
+                /** @description Der Monat, JJJJ-MM. */
+                month: string;
+            };
+            header?: never;
+            path: {
+                object_id: number;
+                account_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankLinesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_bank_account_api_v1_erp_companies__object_id__bank_accounts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BankAccountIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_bank_account_api_v1_erp_companies__object_id__bank_accounts__account_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                account_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankOut"];
+                };
             };
             /** @description Validation Error */
             422: {
