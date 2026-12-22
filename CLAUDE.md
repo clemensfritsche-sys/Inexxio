@@ -782,6 +782,16 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   offene Quartal. **Paket** (ZIP, `services/vat_package`): Datei, Abrechnung, Posten, Journal, Belege, Prüfsummen; Löhne ohne Betrag, Fehlendes heisst «fehlt».
 - Noch nicht gebaut: Jahresabstimmung, Zahlung an die ESTV.
 
+## Bank (Buchhaltung 2a – Plan `docs/konzept/buchhaltung-start.md` §5)
+
+- **Ein Kontoauszug (camt.053) wird ganz übernommen**, mit derselben Handlung «Bankdatei einlesen» (`services/bank_file` → `services/bank`,
+  rein `domain/bank`, Migration 252): jede gebuchte Zeile und der Stand. Anfangsstand + Zeilen ≠ Schlussstand, ein fremdes Konto (auch bei camt.054) oder ein
+  Auszug, der nicht zu den früheren passt, wird abgewiesen; eine Lücke ist ein Satz, kein Halt. Dieselbe Buchung steht je Konto einmal (`bank_lines.entry`).
+- `bank_statements` · `bank_lines` append-only, Beträge und Namen geheim im Log; die Datei eingefroren. Ein Storno der Bank ist eine eigene Zeile und bucht nie.
+- **Konten** nur CHF und EUR: das mit der IBAN der Gesellschaft entsteht mit dem ersten Auszug, weitere fügt der Admin hinzu; entfernt = von vorn einlesen.
+- Einlesen darf, wer Zahlungen erfasst; Stand und Zeilen sieht nur der Admin (`policy` «bank», Teil «Bank» im Abschnitt «Geld», `company-bank.tsx`).
+- Noch nicht gebaut (2b): jede Zeile erklären, Kasse, Kartengeld, Kreditkarte, Aufgabe «Bankauszug fehlt». Invariante I39: Stand = Summe der Zeilen.
+
 ## Aufgaben – wer macht was (Projektakte `docs/konzept/aufgaben.md`, gebaut)
 
 - **Eine Aufgabe ist eine Stelle im ERP, an der jemand etwas tun muss** – abgeleitet, nie

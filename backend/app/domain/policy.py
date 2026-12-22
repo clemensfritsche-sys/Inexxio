@@ -84,6 +84,8 @@ RULES: dict[str, Rule] = {
     "overview": Rule(ADMIN, "Diesen Überblick hat nur der Admin."),
     # E14: was ein Auftrag kostet und bringt, Anlagen und Abschreibung, das Ergebnis der Firma
     "costs": Rule(ADMIN, "Kosten, Marge und Anlagen sieht nur der Admin."),
+    # Buchhaltung 2a: Kontostand und jede Zeile der Bank – darunter die Löhne. Einlesen darf, wer Zahlungen erfasst.
+    "bank": Rule(ADMIN, "Die Bank sieht nur der Admin."),
     # Der Kern (Neubau): eine Fassung einer Vorlage freigeben (R23) – wer «Konstruieren» kann
     "version.release": Rule(STAFF, f"Eine Fassung gibt frei, wer «{RELEASE}» kann – oder der Admin.",
                             skill=RELEASE),

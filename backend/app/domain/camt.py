@@ -3,7 +3,8 @@
 
 Gelesen werden **Gutschriften** (``CdtDbtInd`` = ``CRDT``, ``credits``) und – seit E6-3 – **Belastungen**
 (``DBIT``, ``debits``: was wir einem Lieferanten im E-Banking bezahlten), je gebucht (Status nicht ``PDNG`` ·
-``INFO``) und keine Storno-Buchung (``RvslInd``). Beide Seiten lesen dieselben Stellen; verschieden ist nur die
+``INFO``) und keine Storno-Buchung (``RvslInd``). Den **ganzen Auszug** – Stände, jede Zeile, auch Stornos – liest
+``domain/bank`` mit denselben Schlüsseln. Beide Seiten lesen dieselben Stellen; verschieden ist nur die
 Gegenpartei (Gutschrift: ``Dbtr``, der Zahler – Belastung: ``Cdtr``, der Empfänger). Eine Buchung mit mehreren ``TxDtls`` (Sammelgutschrift)
 gibt **je ``TxDtls`` eine Zeile**; ohne ``TxDtls`` ist die Buchung selbst die Zeile.
 
@@ -18,11 +19,11 @@ gibt **je ``TxDtls`` eine Zeile**; ohne ``TxDtls`` ist die Buchung selbst die Ze
 * ►► **Die Referenz der Bank** (``key``, wird ``money_events.reference``) – sie macht dieselbe
   Gutschrift beim zweiten Einlesen wiedererkennbar und muss darum je Gutschrift fest sein:
   ``TxDtls/Refs/AcctSvcrRef`` (die Bank kennzeichnet die einzelne Gutschrift), sonst
-  ``Ntry/AcctSvcrRef`` + «-» + Stelle der Zeile in der Buchung (ab 1), sonst ``NtryRef`` + «-» + Stelle;
-  fehlt alles, eine Prüfsumme über Stelle der Buchung in der Datei, Datum, Betrag, Referenz, Zahler und
-  Stelle der Zeile (``#…``; fest nur für dieselbe Datei – die Banken liefern ``AcctSvcrRef``). Die Stelle
+  ``Ntry/AcctSvcrRef`` + «-» + Stelle der Zeile in der Buchung (ab 1); fehlt beides, eine Prüfsumme über Seite, Datum,
+  Betrag, Referenz, Zahler, ``NtryRef`` und die wievielte gleiche Zeile es in der Datei ist (``#…``). Die Stelle
   hängt immer an, auch bei einer einzigen Zeile – so bleibt der Schlüssel gleich, ob die Bank die
-  Buchung als Sammel- oder Einzelgutschrift liefert. ◄◄
+  Buchung als Sammel- oder Einzelgutschrift liefert. ``NtryRef`` allein ist **kein** Schlüssel: dort steht bei
+  Sammelgutschriften die QR-IBAN (Handbuch der SIX 2.3, 4.1.4) – jeden Tag dieselbe. ◄◄
 
 Gelesen wird **unabhängig vom Namensraum** (auf den lokalen Namen): camt.054.001.04 · .08 und
 camt.053 gehen gleich. **Sicher**: höchstens ``MAX_BYTES``, keine Datei mit ``<!DOCTYPE`` oder
@@ -33,6 +34,7 @@ from __future__ import annotations
 
 import hashlib
 import xml.etree.ElementTree as ET
+from collections import Counter
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, InvalidOperation
@@ -85,31 +87,31 @@ class Debit:
 SIDES = {"CRDT": ("Dbtr", "Gutschrift"), "DBIT": ("Cdtr", "Belastung")}
 
 
-def _local(tag: object) -> str:
+def local(tag: object) -> str:
     return str(tag).rsplit("}", 1)[-1]
 
 
-def _child(el: Optional[ET.Element], *path: str) -> Optional[ET.Element]:
+def child(el: Optional[ET.Element], *path: str) -> Optional[ET.Element]:
     """Das Kind auf dem Pfad ``path`` (lokale Namen) – oder ``None``."""
     for name in path:
         if el is None:
             return None
-        el = next((c for c in el if _local(c.tag) == name), None)
+        el = next((c for c in el if local(c.tag) == name), None)
     return el
 
 
-def _children(el: ET.Element, name: str) -> list[ET.Element]:
-    return [c for c in el if _local(c.tag) == name]
+def children(el: ET.Element, name: str) -> list[ET.Element]:
+    return [c for c in el if local(c.tag) == name]
 
 
-def _text(el: Optional[ET.Element], *path: str) -> Optional[str]:
-    found = _child(el, *path)
+def text(el: Optional[ET.Element], *path: str) -> Optional[str]:
+    found = child(el, *path)
     value = " ".join((found.text or "").split()) if found is not None else ""
     return value or None
 
 
-def _all(el: ET.Element, name: str) -> Iterator[ET.Element]:
-    return (e for e in el.iter() if _local(e.tag) == name)
+def every(el: ET.Element, name: str) -> Iterator[ET.Element]:
+    return (e for e in el.iter() if local(e.tag) == name)
 
 
 def parse(raw: bytes) -> ET.Element:
@@ -126,14 +128,15 @@ def parse(raw: bytes) -> ET.Element:
         root = ET.fromstring(raw)
     except ET.ParseError:
         raise Invalid(NOT_CAMT, field="file") from None
-    if not any(_local(c.tag) in ROOTS for c in root):
+    if not any(local(c.tag) in ROOTS for c in root):
         raise Invalid(NOT_CAMT, field="file")
     return root
 
 
-def _day(entry: ET.Element) -> Optional[date]:
-    for where in ("ValDt", "BookgDt"):
-        value = _text(entry, where, "Dt") or (_text(entry, where, "DtTm") or "")[:10] or None
+def date_in(el: Optional[ET.Element], *places: str) -> Optional[date]:
+    """Der erste lesbare Tag an ``places`` (``Dt``, sonst der Tag von ``DtTm``)."""
+    for where in places:
+        value = text(el, where, "Dt") or (text(el, where, "DtTm") or "")[:10] or None
         if value:
             try:
                 return date.fromisoformat(value[:10])
@@ -142,7 +145,7 @@ def _day(entry: ET.Element) -> Optional[date]:
     return None
 
 
-def _amount(el: Optional[ET.Element]) -> Optional[tuple[Decimal, str]]:
+def amount_in(el: Optional[ET.Element]) -> Optional[tuple[Decimal, str]]:
     if el is None:
         return None
     try:
@@ -151,49 +154,58 @@ def _amount(el: Optional[ET.Element]) -> Optional[tuple[Decimal, str]]:
         return None
 
 
-def _party(tx: Optional[ET.Element], role: str) -> Optional[str]:
+def party_of(tx: Optional[ET.Element], role: str) -> Optional[str]:
     """Der Name der Gegenpartei – ``Dbtr`` (wer uns zahlt) bzw. ``Cdtr`` (wem wir zahlen)."""
-    found = _child(tx, "RltdPties", role)
-    return _text(found, "Nm") or _text(found, "Pty", "Nm")
+    found = child(tx, "RltdPties", role)
+    return text(found, "Nm") or text(found, "Pty", "Nm")
 
 
-def _booked(entry: ET.Element, side: str) -> bool:
-    status = _text(entry, "Sts", "Cd") or _text(entry, "Sts")
-    return (_text(entry, "CdtDbtInd") == side and status not in NOT_BOOKED
-            and (_text(entry, "RvslInd") or "").lower() != "true")
+def is_booked(entry: ET.Element) -> bool:
+    return (text(entry, "Sts", "Cd") or text(entry, "Sts")) not in NOT_BOOKED
 
 
-def _key(entry: ET.Element, tx: Optional[ET.Element], index: int, facts: tuple[object, ...]) -> str:
-    """Die Referenz der Bank – siehe Modultext (``TxDtls`` · ``Ntry`` + Stelle · ``NtryRef`` + Stelle)."""
-    own = _text(tx, "Refs", "AcctSvcrRef")
+def is_reversal(entry: ET.Element) -> bool:
+    return (text(entry, "RvslInd") or "").lower() in ("true", "1")
+
+
+def key_of(entry: ET.Element, tx: Optional[ET.Element], index: int, facts: tuple[object, ...],
+           seen: Counter[str]) -> str:
+    """Die Referenz der Bank – siehe Modultext. ``seen`` zählt gleiche Zeilen ohne Referenz in dieser Datei."""
+    own = text(tx, "Refs", "AcctSvcrRef")
     if own:
         return own
-    for base in (_text(entry, "AcctSvcrRef"), _text(entry, "NtryRef")):
-        if base:
-            return f"{base}-{index}"
-    digest = hashlib.sha256("|".join(str(f) for f in facts).encode()).hexdigest()[:20]
-    return f"#{digest}-{index}"
+    base = text(entry, "AcctSvcrRef")
+    if base:
+        return f"{base}-{index}"
+    parts = (*facts, text(entry, "NtryRef"))
+    digest = hashlib.sha256("|".join(str(f) for f in parts).encode()).hexdigest()[:20]
+    seen[digest] += 1
+    return f"#{digest}-{seen[digest]}"
 
 
-def _rows_of(entry: ET.Element, place: int, side: str) -> Iterator[Credit | Debit]:
+def details(entry: ET.Element) -> list[ET.Element]:
+    """Die Einzelheiten einer Buchung (``TxDtls``) – leer, wenn die Bank keine liefert."""
+    return [tx for d in children(entry, "NtryDtls") for tx in children(d, "TxDtls")]
+
+
+def rows_of(entry: ET.Element, side: str, seen: Counter[str]) -> Iterator[Credit | Debit]:
     """Je ``TxDtls`` eine Zeile – ``Credit`` (``CRDT``) bzw. ``Debit`` (``DBIT``), dieselben Stellen gelesen."""
     role, word = SIDES[side]
-    txs: list[Optional[ET.Element]] = [
-        tx for d in _children(entry, "NtryDtls") for tx in _children(d, "TxDtls")] or [None]
-    day = _day(entry)
+    txs: list[Optional[ET.Element]] = [*details(entry)] or [None]
+    day = date_in(entry, "ValDt", "BookgDt")
     if day is None:
         raise Invalid(f"Eine {word} der Bankdatei hat kein Datum (ValDt bzw. BookgDt).", field="file")
     for index, tx in enumerate(txs, start=1):
-        found = (_amount(_child(tx, "Amt")) or _amount(_child(tx, "AmtDtls", "TxAmt", "Amt"))
-                 or (_amount(_child(entry, "Amt")) if len(txs) == 1 else None))
+        found = (amount_in(child(tx, "Amt")) or amount_in(child(tx, "AmtDtls", "TxAmt", "Amt"))
+                 or (amount_in(child(entry, "Amt")) if len(txs) == 1 else None))
         if found is None:
             raise Invalid(f"Eine {word} vom {clock.day(day)} in der Bankdatei hat keinen lesbaren "
                           f"Betrag.", field="file")
         amount, currency = found
-        ref = _text(tx, "RmtInf", "Strd", "CdtrRefInf", "Ref")
-        party = _party(tx, role)
-        key = _key(entry, tx, index, (place, day, amount, currency, ref, party))
-        instructed = _amount(_child(tx, "AmtDtls", "InstdAmt", "Amt"))
+        ref = text(tx, "RmtInf", "Strd", "CdtrRefInf", "Ref")
+        party = party_of(tx, role)
+        key = key_of(entry, tx, index, (side, day, amount, currency, ref, party), seen)
+        instructed = amount_in(child(tx, "AmtDtls", "InstdAmt", "Amt"))
         if side == "DBIT":
             yield Debit(key=key, day=day, amount=amount, currency=currency, reference=ref, creditor=party,
                         instructed=instructed)
@@ -203,8 +215,10 @@ def _rows_of(entry: ET.Element, place: int, side: str) -> Iterator[Credit | Debi
 
 
 def _side(root: ET.Element, side: str) -> list[Credit | Debit]:
-    return [row for place, entry in enumerate(_all(root, "Ntry"), start=1) if _booked(entry, side)
-            for row in _rows_of(entry, place, side)]
+    seen: Counter[str] = Counter()
+    return [row for entry in every(root, "Ntry")
+            if text(entry, "CdtDbtInd") == side and is_booked(entry) and not is_reversal(entry)
+            for row in rows_of(entry, side, seen)]
 
 
 def credits(raw: bytes) -> list[Credit]:

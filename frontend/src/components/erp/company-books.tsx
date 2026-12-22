@@ -10,6 +10,7 @@ import { dayWritten, today } from '@/lib/when';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { Skeleton } from '@/components/erp/skeleton';
 import { DayField } from '@/components/form/field';
+import { BankAccounts } from './company-bank';
 import { BankFile, OpenItems } from './company-money';
 import { CompanyExpenses, Payables } from './company-expenses';
 import { Rates } from './company-rates';
@@ -30,7 +31,8 @@ function proposal(closed: string | null | undefined): string {
  * einlesen (`company-money`) und die Bücher: «Abgeschlossen bis» und – nur der Admin – «Abschliessen» bis
  * zu einem Monatsende (Tor T13). Endgültig: eine Periode öffnet sich nie wieder, darum fragt der Knopf
  * einmal nach. Welche Tage gehen, sagt der Server (am Feld). Am Betreiber für den Admin dazu die **Kurse** fremder
- * Währungen (E5b-1, `company-rates`) – dort steht die Aufgabe «Kurs eintragen» (Teil `geld`). Seit E6-1 zuoberst die
+ * Währungen (E5b-1, `company-rates`) – dort steht die Aufgabe «Kurs eintragen» (Teil `geld`). Der Admin sieht dazu die **Bank**
+ * mit Stand und Zeilen (`company-bank`). Seit E6-1 zuoberst die
  * **Ausgaben** je Kostenart und nach den offenen Posten die **offenen Lieferantenrechnungen** (`company-expenses`).
  */
 export function CompanyBooks({ company, name, isAdmin, operator }: {
@@ -54,6 +56,12 @@ export function CompanyBooks({ company, name, isAdmin, operator }: {
           <span className="ix-micro is-quiet">Offene Lieferantenrechnungen</span>
           <Payables company={company} />
         </div>
+        {isAdmin && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <span className="ix-micro is-quiet">Bank</span>
+            <BankAccounts company={company} />
+          </div>
+        )}
         {mayBook && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span className="ix-micro is-quiet">Bankdatei</span>

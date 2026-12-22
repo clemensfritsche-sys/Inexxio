@@ -6,7 +6,8 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
-import { day } from '@/lib/when';
+import { day, daySpan } from '@/lib/when';
+import { formatAmount } from '@/lib/utils';
 import { MoreButton } from '@/components/erp/fields';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { ObjId, useErpNav } from '@/components/erp/obj-id';
@@ -86,7 +87,8 @@ const GROUPS: { state: BankRow['state']; title: string }[] = [
 /**
  * ►►► **Bankdatei einlesen** (camt.054 / camt.053, E3). ◄◄◄ Die Datei wählen → die Vorschau des
  * Servers (schreibt nichts): zugeordnet, schon erfasst, ohne Zuordnung (mit Grund) → «<n> Zahlungen
- * übernehmen» bucht die zugeordneten mit derselben Datei; die Datei wird ein Dokument. Eine Zeile ohne
+ * übernehmen» bucht die zugeordneten mit derselben Datei; die Datei wird ein Dokument. Ein **Kontoauszug** (camt.053) wird
+ * dabei ganz übernommen (Buchhaltung 2a) – auch ohne eine einzige Zuordnung. Eine Zeile ohne
  * Zuordnung bucht man von Hand am richtigen Auftrag («Zahlung erfassen»). **Belastungen** (E6-3) stehen als
  * eigene Gruppe darunter – zugeordnet nur über die Zahlungsreferenz der Lieferantenrechnung.
  */
@@ -110,6 +112,8 @@ export function BankFile({ company }: { company: number }) {
     if (res) { setBooked(res); setView(null); setFile(null); }
   };
   const matched = [...(view?.rows ?? []), ...(view?.debits ?? [])].filter((r) => r.state === 'matched').length + also.length;
+  const payments = matched === 1 ? '1 Zahlung' : `${matched} Zahlungen`;
+  const isNew = (view?.statements ?? []).some((s) => !s.seen || s.new > 0);
   const pickRow = (key: string) => setAlso((a) => (a.includes(key) ? a.filter((k) => k !== key) : [...a, key]));
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -118,20 +122,23 @@ export function BankFile({ company }: { company: number }) {
         <input ref={input} type="file" accept=".xml,application/xml,text/xml" hidden
           onChange={(e) => void pick(e.target.files?.[0])} />
         <button type="button" className="erp-actbtn" disabled={busy} onClick={() => input.current?.click()}
-          data-tip="camt.054 oder camt.053 aus dem E-Banking – gelesen werden Gutschriften und Belastungen">
+          data-tip="Kontoauszug camt.053 aus dem E-Banking – oder die Anzeige camt.054, sie nennt keinen Kontostand">
           <FileUp size={14} /> Bankdatei einlesen</button>
         {file && <span style={{ fontSize: 12.5, color: 'var(--fg-3)', overflowWrap: 'anywhere' }}>{file.name}</span>}
       </div>
       {error && <ErrorText msg={error} />}
       {booked && (
         <p style={{ margin: 0, fontSize: 13, display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'baseline' }}>
-          <strong>{booked.booked} gebucht</strong>
+          <strong>{joined([booked.statements?.length ? 'Auszug übernommen' : null,
+            booked.booked || !booked.statements?.length ? `${booked.booked} gebucht` : null])}</strong>
           {booked.document_object_id != null && <>{SEP}Bankauszug <ObjId value={booked.document_object_id} mono={false} /></>}
         </p>
       )}
+      <Notes of={view ?? booked} />
       {view && (
         <>
-          {!view.rows?.length && !view.debits?.length && <Quiet>Die Datei enthält keine Gutschrift und keine Belastung.</Quiet>}
+          {(view.statements ?? []).map((s) => <StatementLine key={`${s.iban}:${s.start}:${s.end}:${s.opening}`} statement={s} />)}
+          {!view.rows?.length && !view.debits?.length && !view.statements?.length && <Quiet>Die Datei enthält keine Gutschrift und keine Belastung.</Quiet>}
           {GROUPS.map((g) => {
             const rows = (view.rows ?? []).filter((r) => r.state === g.state);
             if (!rows.length) return null;
@@ -143,16 +150,36 @@ export function BankFile({ company }: { company: number }) {
             );
           })}
           {!!view.debits?.length && <Debits rows={view.debits} also={also} onPick={pickRow} />}
-          {matched > 0 && (
+          {(matched > 0 || isNew) && (
             <div>
               <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy} onClick={() => void book()}>
-                {matched === 1 ? '1 Zahlung übernehmen' : `${matched} Zahlungen übernehmen`}</button>
+                {isNew ? (matched ? `Auszug übernehmen und ${payments} buchen` : 'Auszug übernehmen') : `${payments} übernehmen`}</button>
             </div>
           )}
         </>
       )}
     </div>
   );
+}
+
+/** Der Kontoauszug der Datei: Zeitraum, Anfangs- und Schlussstand, wie viel davon neu ist. */
+function StatementLine({ statement: s }: { statement: NonNullable<BankFileOut['statements']>[number] }) {
+  const count = s.new === 0 ? 'schon übernommen' : s.new === s.lines ? (s.lines === 1 ? '1 Zeile' : `${s.lines} Zeilen`) : `${s.new} von ${s.lines} Zeilen neu`;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '8px 0', borderBottom: '1px solid var(--border-1)' }}>
+      <LedgerRow ident={<strong style={{ color: 'var(--fg-1)' }}>Auszug {daySpan(s.start, s.end)}</strong>} date="Schlussstand"
+        amount={<Amount value={s.closing} currency={s.currency} />} />
+      <span className="ix-tnum" style={{ fontSize: 12, color: 'var(--fg-3)' }}>
+        {joined([s.iban, `Anfangsstand ${formatAmount(s.opening)}`, count])}</span>
+    </div>
+  );
+}
+
+/** Was ein Mensch wissen muss: ein fehlender Auszug, ein Storno der Bank. */
+function Notes({ of }: { of: BankFileOut | null }) {
+  if (!of?.notes?.length) return null;
+  return <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+    {of.notes.map((n) => <span key={n} style={{ fontSize: 13, color: 'var(--warning)' }}>{n}</span>)}</div>;
 }
 
 /** **Vielleicht schon von Hand erfasst** – die Zeile ist nicht vorgewählt; «Trotzdem buchen» nimmt sie dazu. */

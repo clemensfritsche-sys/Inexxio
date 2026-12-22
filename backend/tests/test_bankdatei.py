@@ -24,7 +24,7 @@ from app.main import app
 from app.models import Document, DocumentRef, MoneyEvent, Voucher
 from app.schemas.expenses import BillIn, BillLineIn
 from app.schemas.money import ServiceIn
-from app.services import bank_file, expenses, fx, invoices, objects, payments, qrbill, reading, sites, tasks
+from app.services import bank, bank_file, expenses, fx, invoices, objects, payments, qrbill, reading, sites, tasks
 from app.services import money as beleg
 from tests.factories import house, new_firm, new_person
 from tests import invariants
@@ -69,6 +69,12 @@ def _invoice(db, staff, price="320.00"):
     return voucher, bank_file._invoice_of(db, voucher)
 
 
+def _own_account(db, staff, firm, raw: bytes) -> bytes:
+    """Dieselbe Datei vom Konto einer anderen Gesellschaft – hinterlegt, sonst wiese sie das fremde Konto ab (2a, B8)."""
+    bank.add_account(db, staff, firm.object_id, "CH5604835012345678009", "CHF")
+    return raw.replace(b"CH9300762011623852957", b"CH5604835012345678009")
+
+
 def _qrr(nr: int) -> str:
     """Eine QR-Referenz (27 Ziffern) mit der Rechnungsnummer vor der Prüfziffer."""
     body = f"{nr:09d}".rjust(26, "0")
@@ -98,7 +104,7 @@ def _entry(total, txs, *, ind="CRDT", ccy="CHF", ref="ENTRY-1", day=None, val=Tr
 def _camt054(*entries) -> bytes:
     return (f"<?xml version=\"1.0\" encoding=\"UTF-8\"?><Document xmlns=\"{NS054}\">"
             f"<BkToCstmrDbtCdtNtfctn><GrpHdr><MsgId>M1</MsgId><CreDtTm>2026-12-19T08:00:00</CreDtTm>"
-            f"</GrpHdr><Ntfctn><Id>N1</Id><Acct><Id><IBAN>CH4431999123000889012</IBAN></Id></Acct>"
+            f"</GrpHdr><Ntfctn><Id>N1</Id><Acct><Id><IBAN>CH9300762011623852957</IBAN></Id></Acct>"
             f"{''.join(entries)}</Ntfctn></BkToCstmrDbtCdtNtfctn></Document>").encode()
 
 
@@ -125,8 +131,7 @@ def test_credits_are_read_per_txdtls_and_debits_are_ignored():
 
 
 def test_namespace_and_version_do_not_matter_and_the_key_is_stable():
-    """camt.053 und camt.054 (beliebiger Namensraum) lesen gleich; ohne AcctSvcrRef die NtryRef +
-    Stelle; zweimal gelesen derselbe Schlüssel. Valuta vor Buchungsdatum, sonst Buchungsdatum."""
+    """camt.053 und camt.054 (beliebiger Namensraum) lesen gleich; ohne AcctSvcrRef eine Prüfsumme; zweimal gelesen derselbe Schlüssel. Valuta vor Buchungsdatum, sonst Buchungsdatum."""
     entry = _entry("10.00", [_tx("10.00")], ref="R1", day=date(2026, 12, 1))
     a, b = camt.credits(_camt054(entry)), camt.credits(_camt053(entry))
     assert [r.key for r in a] == [r.key for r in b] == ["R1-1"]
@@ -135,7 +140,11 @@ def test_namespace_and_version_do_not_matter_and_the_key_is_stable():
     no_val = camt.credits(_camt054(_entry("10.00", [_tx("10.00")], val=False, day=date(2026, 11, 3))))
     assert no_val[0].day == date(2026, 11, 3)
     plain = _camt054(_entry("10.00", [_tx("10.00")], ref="R1").replace("<AcctSvcrRef>R1</AcctSvcrRef>", ""))
-    assert camt.credits(plain)[0].key == "N-R1-1"
+    # Ohne sie eine Prüfsumme – nie ``NtryRef`` allein: dort steht bei Sammelgutschriften die QR-IBAN, jeden Tag dieselbe.
+    assert camt.credits(plain)[0].key.startswith("#")
+    other = _camt054(_entry("10.00", [_tx("10.00")], ref="R1", day=date(2026, 12, 2))
+                     .replace("<AcctSvcrRef>R1</AcctSvcrRef>", ""))
+    assert camt.credits(other)[0].key != camt.credits(plain)[0].key
 
 
 def test_unsafe_or_foreign_files_are_refused_with_a_sentence():
@@ -224,7 +233,7 @@ def test_another_company_and_a_future_value_date_are_not_matched(db, staff, comp
     other = new_firm(db, "Zweite", "GmbH", own=True)
     _, nr = _invoice(db, staff)
     raw = _camt054(_entry("10.00", [_tx("10.00", _qrr(nr), acct_ref="O1")], ref="O1"))
-    row = bank_file.preview(db, staff, other.object_id, raw)["rows"][0]
+    row = bank_file.preview(db, staff, other.object_id, _own_account(db, staff, other, raw))["rows"][0]
     assert row["state"] == "unmatched" and "anderen Gesellschaft" in row["reason"]
     future = _camt054(_entry("10.00", [_tx("10.00", _qrr(nr), acct_ref="Z1")], ref="Z1",
                              day=clock.today() + timedelta(days=3)))
@@ -421,7 +430,7 @@ def test_debit_in_foreign_currency_needs_the_instructed_amount(db, staff, compan
     row = bank_file.preview(db, staff, company, bare)["debits"][0]
     assert row["state"] == "unmatched" and "InstdAmt" in row["reason"]
     other = new_firm(db, "Zweite", "GmbH", own=True)
-    row = bank_file.preview(db, staff, other.object_id, bare)["debits"][0]
+    row = bank_file.preview(db, staff, other.object_id, _own_account(db, staff, other, bare))["debits"][0]
     assert row["state"] == "unmatched" and "Keine Lieferantenrechnung" in row["reason"]
     raw = _camt054(_entry("938.50", [_dbit("938.50", RF_B, acct_ref="F1", instructed=("1000.00", "EUR"))],
                           ind="DBIT", ref="F1"))

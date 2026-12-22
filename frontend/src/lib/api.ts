@@ -1758,6 +1758,25 @@ class ApiClient {
       { path: { object_id: objectId }, query: { after: after || undefined } }, req);
   }
 
+  /** Die Bankkonten einer eigenen Gesellschaft mit Stand – nur der Admin. */
+  companyBank(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/companies/{object_id}/bank', { path: { object_id: objectId } }, req);
+  }
+
+  bankLines(objectId: number, account: number, month: string, req?: Req) {
+    return this.call('get', '/api/v1/erp/companies/{object_id}/bank/accounts/{account_id}/lines',
+      { path: { object_id: objectId, account_id: account }, query: { month } }, req);
+  }
+
+  addBankAccount(objectId: number, body: In<'post', '/api/v1/erp/companies/{object_id}/bank/accounts'>) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/bank/accounts', { path: { object_id: objectId }, body });
+  }
+
+  removeBankAccount(objectId: number, account: number) {
+    return this.call('delete', '/api/v1/erp/companies/{object_id}/bank/accounts/{account_id}',
+      { path: { object_id: objectId, account_id: account } });
+  }
+
   /** **Eine Bankdatei prüfen** (camt.054/053) – schreibt nichts. */
   bankFilePreview(objectId: number, file: File) {
     const form = new FormData();

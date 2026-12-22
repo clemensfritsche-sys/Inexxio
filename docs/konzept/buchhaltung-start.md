@@ -422,8 +422,8 @@ Knopf «eingereicht»; Paket (Journal CSV, Belege, Prüfsummen); Aufgabe «MWST 
 | B-d Rechnung im freigegebenen Quartal nachträglich | nächstes Quartal, mit Hinweis «Beleg vom …» – die Freigabe schliesst die Bücher |
 | B-e Kurs fehlt, Ausfuhrnachweis fehlt | Kurs: das Papier hält schon an, bevor es entsteht; Ausfuhrnachweis: Hinweis unter «Was noch fehlt» |
 
-### Etappe 2a – Auszug vollständig
-**Bau:** Geldkonten (101–105, 216) mit IBAN und Währung; Tabelle der Bankzeilen (nur anfügen, Schlüssel der Bank eindeutig je Konto); `camt` liest Stände, Seiten, IBAN, Storno.
+### Etappe 2a – Auszug vollständig – gebaut 22.12.2026 (`docs/history/2026-12-22-buchhaltung-2a.md`)
+**Bau:** Bankkonten (101 CHF, 102 EUR) mit IBAN und Währung – Kasse, Kartengeld und Kreditkarte (103, 105, 216) haben keinen Bankauszug und kommen mit 2b; Tabelle der Bankzeilen (nur anfügen, Schlüssel der Bank eindeutig je Konto); `camt` liest Stände, Seiten, IBAN, Storno.
 | Fall | Soll |
 |---|---|
 | B1 Stand + Zeilen ≠ Schlussstand | abgewiesen, Differenz im Satz |
@@ -432,13 +432,13 @@ Knopf «eingereicht»; Paket (Journal CSV, Belege, Prüfsummen); Aufgabe «MWST 
 | B4 Zwei Seiten (Handbuch 3.11) | 1'600 am Ende |
 | B5 Sammelbuchung mit drei Zahlungen | drei Zeilen, Summe stimmt |
 | B6 Sammelbuchung ohne Einzelheiten | eine Zeile |
-| B7 Storno der Bank (`RvslInd`) | eigene Zeile. **Heute wird sie übersprungen, damit stimmt der Stand nicht** |
+| B7 Storno der Bank (`RvslInd`) | eigene Zeile. Sie bucht nie eine Zahlung |
 | B8 Fremde IBAN | abgewiesen |
 | B9 Vorgemerkt (`PDNG`) | nicht gebucht |
 | B10 EUR-Konto | eigener Stand in EUR |
 
 ### Etappe 2b – Jede Zeile erklären
-**Bau:** Erkennung nach Referenz, dann **Vorschläge** (schon von Hand erfasst, Lohnlauf, Kartenauszahlung, «wie letztes Mal»); freie Buchung mit Wort, Beleg, Grund; Eröffnung; Kauf des Betriebs.
+**Bau:** Kasse, Kartengeld und Kreditkarte (103, 105, 216); Aufgabe «Bankauszug fehlt»; Erkennung nach Referenz, dann **Vorschläge** (schon von Hand erfasst, Lohnlauf, Kartenauszahlung, «wie letztes Mal»); freie Buchung mit Wort, Beleg, Grund; Eröffnung; Kauf des Betriebs.
 | Fall | Soll |
 |---|---|
 | C1 Zahlung von Hand erfasst, dann in der Datei | verknüpft, nicht zweimal gebucht |

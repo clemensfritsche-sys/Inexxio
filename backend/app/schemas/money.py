@@ -2,6 +2,7 @@
 Perioden der Gesellschaft (``services/money`` · ``invoices`` · ``periods``)."""
 
 from datetime import date, datetime
+from decimal import Decimal
 from typing import TYPE_CHECKING, Literal, Optional
 
 from pydantic import BaseModel, Field
@@ -920,6 +921,19 @@ class BankDebitRow(BaseModel):
                                                           "wenn es genau eine gibt.")
 
 
+class BankStatementOut(BaseModel):
+    """Ein Kontoauszug der Datei (camt.053) – was er abdeckt und wie viel davon neu ist."""
+    iban: str = Field(description="Das Konto, in Vierergruppen.")
+    currency: str
+    start: date
+    end: date
+    opening: Decimal = Field(description="Anfangsstand der Bank.")
+    closing: Decimal = Field(description="Schlussstand der Bank.")
+    lines: int = Field(description="Wie viele Zeilen der Auszug hat.")
+    new: int = Field(description="Wie viele davon noch nicht gespeichert waren.")
+    seen: bool = Field(description="Diesen Auszug gibt es schon.")
+
+
 class BankFileOut(BaseModel):
     """**Die Bankdatei** – je Gutschrift und je Belastung eine Zeile; nach «Übernehmen» wie viele gebucht sind und
     das Dokument «Bankauszug»."""
@@ -929,6 +943,10 @@ class BankFileOut(BaseModel):
     booked: int = Field(0, description="Wie viele Gutschriften und Belastungen eben gebucht wurden (Vorschau: 0).")
     document_object_id: Optional[int] = Field(None, description="Das Dokument «Bankauszug» an der "
                                                                 "Gesellschaft (Vorschau: leer).")
+    statements: list[BankStatementOut] = Field(default_factory=list, description="Die Kontoauszüge der Datei – leer bei "
+                                               "einer Anzeige (camt.054), sie nennt keinen Stand.")
+    notes: list[str] = Field(default_factory=list, description="Was ein Mensch wissen muss: ein fehlender Auszug, ein "
+                                                               "Storno der Bank – je ein Satz.")
 
 
 # E6-1, wechselseitig: ``schemas/expenses`` braucht ``EventOut`` und baut ``MoneyOut`` fertig, sobald es

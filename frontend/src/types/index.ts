@@ -74,6 +74,9 @@ export type CancelIn = components['schemas']['CancelIn'];
 /** Ein offener Posten einer eigenen Gesellschaft (E3). */
 export type OpenItem = components['schemas']['OpenItemOut'];
 export type BankFileOut = components['schemas']['BankFileOut'];
+/** Ein Bankkonto mit Stand und eine Zeile seines Auszugs (Buchhaltung 2a, nur Admin). */
+export type BankAccount = components['schemas']['BankAccountOut'];
+export type BankLine = components['schemas']['BankLineOut'];
 export type BankRow = components['schemas']['BankRow'];
 /** Eine Belastung der Bankdatei (E6-3) – zugeordnet nur über die Zahlungsreferenz der Lieferantenrechnung. */
 export type BankDebitRow = components['schemas']['BankDebitRow'];
