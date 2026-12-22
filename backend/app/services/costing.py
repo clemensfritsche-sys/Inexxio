@@ -123,10 +123,7 @@ def _price(db: Session, order: Order) -> tuple[Decimal, bool, list[str]]:
 
 def _bought(db: Session, order: Order) -> tuple[Decimal, Decimal]:
     """Am Auftrag eingekauft: (Ware und Bezugskosten, die kein Stück wurden · Fremdleistung), in Franken."""
-    vouchers = expenses.vouchers_at(db, expenses.place_of(db, order.object_id, at_order=True))
-    if not vouchers:
-        return ZERO, ZERO
-    outside = sum((chf for _, _, chf in expenses.priced_lines(db, vouchers, (money.COST,))), ZERO)
+    outside = sum((chf for _, _, chf in expenses.order_lines(db, order, (money.COST,))), ZERO)
     landed = expenses.landed_of(db, order.object_id)
     goods = {r["line"]: Decimal(str(r["landed"])) for r in landed["rows"]}
     if not goods:

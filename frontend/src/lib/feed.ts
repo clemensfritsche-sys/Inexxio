@@ -157,6 +157,8 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   // offenen Posten der Gesellschaft und «zu tun» (fällig). E4: Offerte, Zusage, Anzahlungs- und
   // Teilrechnung legen ihr Papier an und ändern das Schloss des Auftrags (`OrderOut.lock`).
   ['erp/orders/*/money', ['orders', 'order', 'company', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
+  // Eine Position gehört zu einem anderen Auftrag: Kosten beider Aufträge und der Einstand ihrer Stücke.
+  ['erp/money/vouchers/*/lines', ['orders', 'order', 'piece', ...LOGGED]],
   ['erp/money', ['orders', 'order', 'company', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
   // Ein Auftrag bringt Aufgaben, greift oder erzeugt Stücke und lässt eine Frist ruhen (E14); «gehört zu» ändert auch
   // den anderen Auftrag.

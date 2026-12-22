@@ -216,9 +216,8 @@ class Inventory:
 
     def _bought(self, order: Order) -> Decimal:
         """Am Auftrag eingekauft und im Jahr gebucht – ohne das, was ein Stück wurde (das zählt im Lager und bei der Entnahme)."""
-        vouchers = expenses.vouchers_at(self.db, expenses.place_of(self.db, order.object_id, at_order=True))
-        rows = [(ln, chf) for _, ln, chf in expenses.priced_lines(self.db, vouchers, (money.GOODS, money.LANDED, money.COST))
-                if self._in_year(ln.money_event_id)] if vouchers else []
+        rows = [(ln, chf) for _, ln, chf in expenses.order_lines(self.db, order, (money.GOODS, money.LANDED, money.COST))
+                if self._in_year(ln.money_event_id)]
         ids = [ln.id for ln, _ in rows]
         stocked = self.db.query(Piece).filter(Piece.voucher_line_id.in_(ids), Piece.origin != dp.SPLIT,
                                               Piece.created_at < self.cut).all() if ids else []

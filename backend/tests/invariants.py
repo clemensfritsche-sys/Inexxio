@@ -657,6 +657,9 @@ def i37(db: Session) -> list[str]:
           JOIN orders o ON o.id = v.order_id
           JOIN money_events e ON e.id = ln.money_event_id
          WHERE ln.kind IN ('goods', 'landed')
+           AND o.id NOT IN (SELECT order_id FROM voucher_lines WHERE order_id IS NOT NULL)
+           AND o.id NOT IN (SELECT x.order_id FROM vouchers x JOIN voucher_lines y ON y.voucher_id = x.id
+                             WHERE y.order_id IS NOT NULL)
          GROUP BY o.object_id HAVING count(*) FILTER (WHERE ln.kind = 'goods') > 0 ORDER BY 1""")).mappings()
     # Eine Position ohne ihre Lieferantenrechnung fiele still aus dem Einstand – und aus der Summe oben (Befund der
     # Prüfung E6-2): jede Position eines Ausgabe-Belegs zeigt auf eine Lieferantenrechnung DESSELBEN Belegs.
@@ -672,7 +675,28 @@ def i37(db: Session) -> list[str]:
         got = Decimal(expenses.landed_of(db, r["nr"])["total"])
         if got != Decimal(r["want"]):
             out.append(f"Auftrag {r['nr']}: Σ Einstand {got} ≠ Σ Ware + Bezugskosten {r['want']}")
-    return out
+    return out + _across_orders(db)
+
+
+def _across_orders(db: Session) -> list[str]:
+    """Rechnungen über mehrere Aufträge: über alle beteiligten Aufträge zusammen steht jede Position genau einmal – auch Kosten."""
+    from decimal import Decimal
+
+    from app.domain import money
+    from app.models import Order
+    from app.services import expenses
+    if not db.execute(text("SELECT 1 FROM voucher_lines WHERE order_id IS NOT NULL LIMIT 1")).first():
+        return []
+    want = db.execute(text("""
+        SELECT coalesce(sum(round(round(ln.quantity * ln.price, 2) * coalesce(e.rate, 1), 2)), 0) FROM voucher_lines ln
+          JOIN vouchers v ON v.id = ln.voucher_id AND v.direction = 'out' AND v.order_id IS NOT NULL
+          JOIN money_events e ON e.id = ln.money_event_id""")).scalar()
+    got = sum((chf for o in db.query(Order) for _, _, chf in expenses.order_lines(db, o, tuple(money.BILL_KINDS))), Decimal(0))
+    stray = db.execute(text("""
+        SELECT ln.id FROM voucher_lines ln JOIN vouchers v ON v.id = ln.voucher_id JOIN orders o ON o.id = ln.order_id
+         WHERE v.direction <> 'out' OR v.order_id IS NULL OR o.company_object_id <> v.company_object_id""")).scalars().all()
+    return ([] if got == want else [f"Über alle Aufträge {got} ≠ Σ der Positionen {want}"]) + [
+        f"Position {i}: gehört zu einem Auftrag, zu dem sie nicht gehören kann" for i in stray]
 
 
 @_check("I38", "Jede Zahlungsreferenz ist gültig, kompakt und nur an einer Lieferantenrechnung; eine Zahlung "

@@ -1851,6 +1851,12 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/money/vouchers/{voucher_id}/writeoff', { path: { voucher_id: voucher }, body });
   }
 
+  /** Eine gebuchte Position gehört zu einem anderen Auftrag (leer: zu dem ihrer Rechnung) – nur die Kosten wandern. */
+  moveBillLine(voucher: number, line: number, order: number | null) {
+    return this.call('post', '/api/v1/erp/money/vouchers/{voucher_id}/lines/{line_id}/order',
+      { path: { voucher_id: voucher, line_id: line }, body: { order } });
+  }
+
   /** Zu viel an einen Lieferanten Bezahltes behalten. */
   keepOut(voucher: number) {
     return this.call('post', '/api/v1/erp/money/vouchers/{voucher_id}/keep', { path: { voucher_id: voucher }, body: {} });

@@ -84,6 +84,8 @@ class VoucherLine(Base, TimestampMixin, SoftDeleteMixin):
         CheckConstraint("kind IN ('service', 'goods', 'work', 'cost', 'landed')", name="voucher_lines_kind_check"),
         # E6-2 (Migration 230): die Position einer Lieferantenrechnung kennt ihr Geldereignis (Kurs je Rechnung).
         Index("ix_voucher_lines_event", "money_event_id"),
+        # Eine Lieferantenrechnung über mehrere Aufträge (Migration 258).
+        Index("ix_voucher_lines_order", "order_id", postgresql_where="order_id IS NOT NULL"),
         CheckConstraint("work_place IN ('workshop', 'site')", name="voucher_lines_work_place_check"),
         CheckConstraint("kind = 'work' OR work_place IS NULL", name="ck_voucher_lines_work_place"),
         CheckConstraint("zero_reason IN ('garantie', 'kulanz', 'muster', 'geschenk')",
@@ -129,6 +131,9 @@ class VoucherLine(Base, TimestampMixin, SoftDeleteMixin):
     #: Franken der Position (Einstand).
     money_event_id: Mapped[Optional[int]] = mapped_column(
         BigInteger, ForeignKey("money_events.id", ondelete="RESTRICT"))
+    #: Zu welchem Auftrag die Position einer Lieferantenrechnung gehört (Kosten, Einstand) – leer: zu dem ihres Belegs. Bezahlt
+    #: und gebucht wird die Rechnung am Beleg; nur die Zuordnung der Kosten lässt sich ändern (``expenses.move_line``).
+    order_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey("orders.id", ondelete="RESTRICT"))
     #: E10b: die Garantieverlängerung – das Stück, dessen Garantie diese Position verlängert …
     warranty_piece_object_id: Mapped[Optional[int]] = mapped_column(BigInteger)
     #: … und um wie viele Monate (1–120).

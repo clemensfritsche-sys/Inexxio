@@ -16,15 +16,18 @@ from app.core import clock
 from app.core.auth import get_current_user
 from app.core.database import get_db
 from app.domain import bank_words as bw
+from app.domain import money
 from app.domain.errors import Conflict, Forbidden, Invalid
 from app.main import app
 from app.models import (BankExplanation, BankLine, FxRate, MoneyEvent, Takeover, Voucher, WageSlip)
+from app.schemas.expenses import BillIn, BillLineIn
 from app.schemas.money import ServiceIn
 from app.services import bank, bank_explain, documents, expenses, history, invoices, log, pay_journal, payments, periods, takeover, tasks
 from app.services import money as beleg
 from tests import invariants
 from tests.factories import document, new_person
 from tests.test_bankauszug import OTHER, account, auszug, db, firm, ntry, read, staff, tx  # noqa: F401
+from tests.test_ausgaben import _paper
 from tests.test_bankdatei import _supplier_bill
 from tests.test_geld import line, make_order
 
@@ -54,7 +57,7 @@ def say(db, staff, firm, row, word, **more):
 def accept(db, staff, firm, row):
     """Den Vorschlag bestätigen, wie die Oberfläche es tut."""
     s = row["suggestion"]
-    return say(db, staff, firm, row, s["word"], events=s["events"], voucher=s["voucher"], bill=s["bill"], line=s["line"],
+    return say(db, staff, firm, row, s["word"], events=s["events"], pays=s["pays"], line=s["line"],
                note=s["note"])
 
 
@@ -391,7 +394,7 @@ def test_the_same_party_is_suggested_like_last_time_and_two_equal_invoices_never
     assert late["suggestion"] is None
     say(db, staff, firm, early, "social")
     assert rows(db, staff, firm)[0]["suggestion"] | {"events": []} == {
-        "word": "social", "label": bw.WORDS["social"].word, "about": "wie letztes Mal", "events": [], "voucher": None, "bill": None,
+        "word": "social", "label": bw.WORDS["social"].word, "about": "wie letztes Mal", "events": [], "pays": [],
         "line": None, "note": None}
     for _ in range(2):
         sold(db, staff, "100.00")
@@ -490,3 +493,104 @@ def test_i40_no_line_and_no_payment_counts_twice(db, staff, firm):
     db.add(BankExplanation(company_object_id=firm.object_id, word="payment", line_ids=[row["id"]], event_ids=[paid.id]))
     db.flush()
     assert len(check.fn(db)) == 2
+
+
+# ── Eine Zahlung für mehrere Rechnungen (Änderungsakte U50) ─────────────────────────────────────────
+
+def _choice(db, staff, firm, row):
+    return bank_explain.options(db, staff, firm.object_id, row["id"])["invoices"]
+
+
+def _pays(found, *vouchers):
+    by = {i["voucher"]: i for i in found}
+    return [{"voucher": v.id, "bill": by[v.id]["bill"]} for v in vouchers]
+
+
+def test_one_receipt_pays_several_invoices_in_the_chosen_order(db, staff, firm):
+    """200 kommen, offen sind 108.10 und 108.10: die erste ist ganz bezahlt, an der zweiten bleiben 16.20 offen."""
+    a, b = sold(db, staff, "100.00"), sold(db, staff, "100.00")
+    read(db, staff, firm, month("0", one("200.00")))
+    row, = rows(db, staff, firm)
+    done = say(db, staff, firm, row, "invoice", pays=_pays(_choice(db, staff, firm, row), b, a))
+    assert payments.balance_of(db, b).open == 0 and payments.balance_of(db, a).open == D("16.20")
+    assert len(done.event_ids) == 2 and not rows(db, staff, firm)[0]["open"]
+    assert [f.violations for f in invariants.run(db, only={"I40", "I41"}) if not f.ok] == []
+
+
+def test_more_money_than_open_asks_first(db, staff, firm):
+    """Bug-Form: 1'000 für eine Rechnung über 108.10 landeten still ganz dort – die vergessene zweite würde gemahnt."""
+    a = sold(db, staff, "100.00")
+    read(db, staff, firm, month("0", one("1000.00")))
+    row, = rows(db, staff, firm)
+    pays = _pays(_choice(db, staff, firm, row), a)
+    with pytest.raises(Invalid, match="Fehlt eine Rechnung") as e:
+        say(db, staff, firm, row, "invoice", pays=pays)
+    assert e.value.field == "over" and payments.balance_of(db, a).open == D("108.10")
+    say(db, staff, firm, row, "invoice", pays=pays, over=True)
+    assert payments.balance_of(db, a).open == D("-891.90")
+
+
+def test_an_invoice_that_would_get_nothing_is_refused(db, staff, firm):
+    a, b = sold(db, staff, "100.00"), sold(db, staff, "100.00")
+    read(db, staff, firm, month("0", one("50.00")))
+    row, = rows(db, staff, firm)
+    with pytest.raises(Invalid, match="nichts mehr übrig") as e:
+        say(db, staff, firm, row, "invoice", pays=_pays(_choice(db, staff, firm, row), a, b))
+    assert e.value.field == "pays"
+
+
+def test_one_debit_pays_several_supplier_bills_and_is_suggested(db, staff, firm):
+    """Zwei Rechnungen EINES Lieferanten ergeben genau die Belastung → vorgeschlagen; ein Klick bezahlt beide."""
+    one_ = db.get(MoneyEvent, _supplier_bill(db, staff, "Verzinkerei Muster", number="R-1").id)
+    two = _again(db, staff, one_, "R-2", "100.00")
+    read(db, staff, firm, month("5000", one("-535.10")))
+    row, = rows(db, staff, firm)
+    assert [p["bill"] for p in row["suggestion"]["pays"]] == [one_.id, two.id] and "R-1, R-2" in row["suggestion"]["about"]
+    accept(db, staff, firm, row)
+    assert all(payments.balance_of(db, db.get(Voucher, e.voucher_id)).open == 0 for e in (one_, two))
+
+
+def _again(db, staff, event, number, price):
+    """Eine zweite Rechnung desselben Lieferanten an einem anderen Auftrag."""
+    order = make_order(db, staff)
+    paper = _paper(db, order.object_id, name=number)
+    return expenses.book(db, staff, order.object_id, BillIn(
+        document=paper.object_id, party=db.get(Voucher, event.voucher_id).party_object_id, number=number, day=event.doc_date,
+        lines=[BillLineIn(kind="cost", text="Verzinken", price=price, tax_code="normal")]), at_order=True)
+
+
+def test_one_of_several_payments_is_undone_only_with_the_explanation(db, staff, firm):
+    a, b = sold(db, staff, "100.00"), sold(db, staff, "100.00")
+    raw = month("0", one("216.20"))
+    read(db, staff, firm, raw)
+    row, = rows(db, staff, firm)
+    done = say(db, staff, firm, row, "invoice", pays=_pays(_choice(db, staff, firm, row), a, b))
+    with pytest.raises(Conflict, match="eine von 2 aus derselben Bankzeile"):
+        payments.reverse(db, staff, done.event_ids[1], reason="falsch")
+    bank_explain.undo(db, staff, firm.object_id, done.id, "Anders verteilen")
+    assert payments.balance_of(db, a).open == payments.balance_of(db, b).open == D("108.10")
+    assert rows(db, staff, firm)[0]["open"]
+    say(db, staff, firm, rows(db, staff, firm)[0], "invoice", pays=_pays(_choice(db, staff, firm, row), b, a))
+    assert payments.balance_of(db, a).open == payments.balance_of(db, b).open == 0
+
+
+def test_removing_the_account_opens_what_one_line_paid_together(db, staff, firm):
+    a, b = sold(db, staff, "100.00"), sold(db, staff, "100.00")
+    raw = month("0", one("216.20"))
+    read(db, staff, firm, raw)
+    row, = rows(db, staff, firm)
+    say(db, staff, firm, row, "invoice", pays=_pays(_choice(db, staff, firm, row), a, b))
+    bank.remove_account(db, staff, firm.object_id, account(db, staff, firm)["id"])
+    assert payments.balance_of(db, a).open == payments.balance_of(db, b).open == D("108.10")
+    read(db, staff, firm, raw)
+    assert rows(db, staff, firm)[0]["open"]
+
+
+def test_the_split_loses_no_rappen():
+    """Rein: der Reihe nach gefüllt, Σ Teile = Betrag; Franken einer Fremdwährung verteilt ohne Rest."""
+    assert bw.fill(D("200"), [D("108.10"), D("108.10")], ["1", "2"], "CHF", over=False) == ([D("108.10"), D("91.90")], None)
+    assert bw.fill(D("300"), [D("108.10"), D("108.10")], ["1", "2"], "CHF", over=False)[1][0] == "over"
+    assert bw.fill(D("300"), [D("108.10"), D("108.10")], ["1", "2"], "CHF", over=True)[0] == [D("108.10"), D("191.90")]
+    assert bw.fill(D("108.12"), [D("108.10")], ["1"], "CHF", over=False) == ([D("108.12")], None), "Rappen halten nicht an"
+    parts = money.spread(D("100.00"), [D("1"), D("1"), D("1")])
+    assert parts == [D("33.34"), D("33.33"), D("33.33")] and sum(parts) == 100

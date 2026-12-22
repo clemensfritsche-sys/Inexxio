@@ -20,6 +20,7 @@ import { DayField, Field } from '@/components/form/field';
 import { SearchSelect } from '@/components/erp/search-select';
 import { BillSheet, type BillPlace } from './bill-sheet';
 import { IMPORT_ART, ImportSheet, LandedTable } from './import-sheet';
+import { findOrders, type OrderChoice } from './find-orders';
 import { BackButton } from './order-offer';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { HAND_METHODS, HOME, chfInfo, refusalOf, type Refusal } from './order-payments';
@@ -110,9 +111,25 @@ export function OrderExpenses({ order, money }: { order: Order; money: Money }) 
         <ExpensePlace place={{ objectId: order.object_id, label: joined([`Auftrag ${order.object_id}`, order.title]),
           order: true }} vouchers={x.vouchers ?? []} documents={x.documents ?? []} imports={x.imports ?? []}
           mayBook={!!x.may_book} />
+        <Elsewhere rows={x.elsewhere ?? []} />
         {x.landed && <LandedTable landed={x.landed} />}
       </div>
     </TodoAt>
+  );
+}
+
+/** **Aus Rechnungen an anderen Aufträgen** – Positionen, die zu diesem gehören; bezahlt wird dort. */
+function Elsewhere({ rows }: { rows: NonNullable<NonNullable<Money['expenses']>['elsewhere']> }) {
+  if (!rows.length) return null;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <span className="ix-micro is-quiet" data-tip="Gehört zu diesem Auftrag; die Rechnung ist am genannten Auftrag gebucht und wird dort bezahlt">
+        Aus Rechnungen an anderen Aufträgen</span>
+      {rows.map((r) => (
+        <LedgerRow key={r.line} ident={<span style={{ display: 'inline-flex', gap: 6, alignItems: 'baseline' }}>{r.text} <ObjId value={r.order} mono={false} /></span>}
+          meta={joined([r.party.name, r.number ? `Rechnung ${r.number}` : null])} amount={<Amount value={r.chf} currency={HOME} />} />
+      ))}
+    </div>
   );
 }
 
@@ -182,7 +199,7 @@ function VoucherBody({ v }: { v: ExpenseVoucher }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ display: 'flex', flexDirection: 'column' }}>
         {v.bills.map((b) => (
-          <BillRow key={b.id} v={v} e={v.events.find((e) => e.id === b.id && e.can_reverse)}
+          <BillRow key={b.id} v={v} lines={b.lines} e={v.events.find((e) => e.id === b.id && e.can_reverse)}
             ident={<span style={{ display: 'inline-flex', gap: 6, alignItems: 'baseline' }}>
               {b.kind === 'import' ? 'Einfuhr' : 'Rechnung'} {b.number}
               {b.document_object_id != null && <ObjId value={b.document_object_id} mono={false} />}
@@ -211,7 +228,7 @@ function VoucherBody({ v }: { v: ExpenseVoucher }) {
 }
 
 /** Eine Rechnung oder Einfuhr des Lieferanten – an einer Einfuhr (`e`) mit «Gegenbuchen», solange es geht. */
-function BillRow({ v, e, ...row }: { v: ExpenseVoucher; e?: MoneyEvent } & Omit<ComponentProps<typeof LedgerRow>, 'actions'>) {
+function BillRow({ v, e, lines = [], ...row }: { v: ExpenseVoucher; e?: MoneyEvent; lines?: Position[] } & Omit<ComponentProps<typeof LedgerRow>, 'actions'>) {
   const [undo, setUndo] = useState(false);
   return (
     <div style={{ display: 'flex', flexDirection: 'column' }}>
@@ -219,6 +236,33 @@ function BillRow({ v, e, ...row }: { v: ExpenseVoucher; e?: MoneyEvent } & Omit<
         <button type="button" className="erp-linkbtn" data-tip="Danach lässt sich dieselbe Verfügung neu buchen"
           onClick={() => setUndo(true)}>Gegenbuchen</button>) : undefined} />
       {e && undo && <ReverseOut v={v} e={e} onDone={() => setUndo(false)} />}
+      {lines.map((l) => <PositionRow key={l.line} v={v} line={l} />)}
+    </div>
+  );
+}
+
+type Position = NonNullable<ExpenseVoucher['bills'][number]['lines']>[number];
+
+/** Eine Position der Rechnung – und zu welchem Auftrag sie gehört; das lässt sich jederzeit ändern (nur die Kosten wandern). */
+function PositionRow({ v, line: l }: { v: ExpenseVoucher; line: Position }) {
+  const [open, setOpen] = useState(false);
+  const { busy, error, run } = useAction('Nicht geändert.');
+  const move = async (order: number | null) => { if (await run(() => api.moveBillLine(v.voucher, l.line, order))) setOpen(false); };
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingLeft: 16 }}>
+      <LedgerRow ident={l.text} meta={<>{l.word}{l.order && <>{SEP}gehört zu <ObjId value={l.order.object_id} mono={false} /></>}</>}
+        actions={v.may_move && !open ? (
+          <button type="button" className="erp-linkbtn" data-tip="Nur die Kosten wandern – Rechnung und Zahlung bleiben hier"
+            onClick={() => setOpen(true)}>Anderer Auftrag</button>) : undefined}
+        amount={<Amount value={l.net} currency={v.currency} weight={400} />} />
+      {open && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingBottom: 6 }}>
+          <ObjectSelect<OrderChoice> label="Gehört zu Auftrag" value={l.order?.object_id ?? null}
+            selected={l.order ? { object_id: l.order.object_id, name: l.order.name ?? '' } : null} onChange={(id) => { if (!busy) void move(id); }}
+            find={findOrders} kind="object" scanLabel="Auftrag" emptyOption="Zu diesem Auftrag" placeholder="Nummer oder Name" error={error} />
+          <div><BackButton onClick={() => setOpen(false)} /></div>
+        </div>
+      )}
     </div>
   );
 }

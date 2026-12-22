@@ -30,7 +30,7 @@ eine Lieferantenrechnung derselben Gesellschaft mit dieser QR- bzw. RF-Referenz)
 from __future__ import annotations
 
 from decimal import Decimal
-from typing import Any, Iterable, Optional
+from typing import Any, Callable, Iterable, Optional
 
 from sqlalchemy.orm import Session
 
@@ -100,6 +100,29 @@ class _ByHand:
         return None
 
 
+def more_than_open(paid: Optional[tuple[Decimal, Optional[Decimal]]], open_: Optional[Decimal], printed: Callable[[], Decimal],
+                   code: str, what: str) -> Optional[str]:
+    """►► **Mehr Geld, als an der Rechnung offen ist** – dann bezahlt es vermutlich mehrere: der Satz, sonst ``None``. ◄◄ Still an
+    eine gebucht, bliebe die andere offen und würde gemahnt. Genau der gedruckte Betrag gehört dagegen zu ihr: jemand zahlte
+    nach einer Gutschrift oder Teilzahlung noch einmal das ganze Papier – eine Überzahlung."""
+    if paid is None or open_ is None or paid[0] - open_ <= money.TOLERANCE or abs(paid[0] - printed()) <= money.TOLERANCE:
+        return None
+    return (f"{code} {cur.shown(paid[0], code)} sind mehr, als an {what} offen ist ({code} {cur.shown(open_, code)}). Vermutlich "
+            f"sind es mehrere Rechnungen: unter «Bank» auf die Rechnungen verteilen, sobald der Kontoauszug eingelesen ist, oder "
+            f"jede Zahlung von Hand erfassen.")
+
+
+def _gross(db: Session, event: MoneyEvent) -> Decimal:
+    return payments.gross_of(payments.lines_by_event(db, [event])[event.id])
+
+
+def _printed(db: Session, reference: str) -> Decimal:
+    """Der Betrag der Rechnung, die die Referenz nennt – wie er auf dem Papier steht."""
+    found = db.query(MoneyEvent).join(Document, Document.id == MoneyEvent.document_id).filter(
+        Document.object_id == payments.invoice_number_of(reference), MoneyEvent.kind.in_(list(money.INVOICE_KINDS))).first()
+    return _gross(db, found) if found is not None else Decimal(0)
+
+
 def _unmatched_why(db: Session, company: int, c: camt.Credit, voucher: Optional[Voucher],
                    open_: Optional[Decimal]) -> Optional[str]:
     """►► Warum diese Gutschrift keiner Rechnung zugeordnet wird – oder ``None``. ◄◄"""
@@ -130,7 +153,7 @@ def _unmatched_why(db: Session, company: int, c: camt.Credit, voucher: Optional[
         why = payments.chf_problem(db, voucher, "bank", payments.BANK_FILE, paid[1], amount=paid[0], day=c.day)
         if why:
             return why
-    return None
+    return more_than_open(paid, open_, lambda: _printed(db, c.reference), voucher.currency, f"Rechnung {nr}")
 
 
 def _rows(db: Session, company: int, credits: list[camt.Credit], hand: _ByHand
@@ -203,8 +226,10 @@ def _debit_why(db: Session, d: camt.Debit, voucher: Voucher, bill: MoneyEvent, o
         return f"Lieferantenrechnung {bill.supplier_number} ist schon bezahlt."
     paid = paid_of(d, voucher)
     if paid is not None and paid[1] is not None:
-        return payments.chf_problem(db, voucher, "bank", payments.BANK_FILE, paid[1], amount=paid[0], day=d.day)
-    return None
+        why = payments.chf_problem(db, voucher, "bank", payments.BANK_FILE, paid[1], amount=paid[0], day=d.day)
+        if why:
+            return why
+    return more_than_open(paid, open_, lambda: _gross(db, bill), code, f"Lieferantenrechnung {bill.supplier_number}")
 
 
 def _bill_out(db: Session, voucher: Voucher, bill: MoneyEvent, open_: Decimal) -> dict[str, Any]:

@@ -103,14 +103,20 @@ class BankOut(BaseModel):
     takeover: Optional[TakeoverOut] = None
 
 
+class PaysIn(BaseModel):
+    """Eine offene Rechnung, die eine Bankzeile bezahlt."""
+    model_config = ConfigDict(extra="forbid")
+    voucher: int = Field(description="`voucher` der Rechnung aus `invoices` der Auswahl.")
+    bill: Optional[int] = Field(None, description="Bei einem Lieferanten: `bill` aus derselben Zeile.")
+
+
 class SuggestionOut(BaseModel):
     """Was diese Zeile wahrscheinlich ist – gebucht wird erst, wenn ein Mensch es bestätigt."""
     word: str = Field(description="So wie bei `ExplainIn.word`.")
     label: str
     about: str = Field(description="Welche Zahlung oder Rechnung, oder «wie letztes Mal».")
     events: list[int]
-    voucher: Optional[int] = None
-    bill: Optional[int] = None
+    pays: list[PaysIn]
     line: Optional[int] = None
     note: Optional[str] = None
 
@@ -156,8 +162,11 @@ class ExplainIn(BaseModel):
     events: list[int] = Field(default_factory=list, max_length=200, description="Bei 'payment' die schon erfassten Zahlungen (`id` "
                               "aus `payments` der Auswahl), zusammen genau der Betrag der Zeile; bei 'payout' die Kartenzahlungen, die "
                               "darin stecken (`id` aus `cards`) – die Gebühr ist der Unterschied.")
-    voucher: Optional[int] = Field(None, description="Bei 'invoice': `voucher` der Rechnung aus `invoices` der Auswahl.")
-    bill: Optional[int] = Field(None, description="Bei 'invoice' eines Lieferanten: `bill` aus derselben Zeile.")
+    pays: list[PaysIn] = Field(default_factory=list, max_length=100, description="Bei 'invoice': die Rechnungen, die diese Zeile "
+                               "bezahlt, eine oder mehrere. Sie werden in dieser Reihenfolge gefüllt; reicht das Geld nicht, "
+                               "bleibt der Rest an der letzten offen.")
+    over: bool = Field(False, description="Bei 'invoice', wenn mehr bezahlt ist, als offen ist: 'true' = der Rest bleibt als "
+                       "Guthaben an der letzten Rechnung stehen. Sonst wird abgewiesen – vielleicht fehlt eine Rechnung.")
     line: Optional[int] = Field(None, description="Bei 'transfer': die Zeile auf dem anderen Konto (`id` aus `lines` der Auswahl).")
     amount: Optional[str] = Field(None, max_length=20, description="Nur wenn eine Rechnung in EUR vom CHF-Konto bezahlt ist: wie viel EUR.")
     note: Optional[str] = Field(None, max_length=_w.NOTE_MAX, description="Ein Satz dazu: wer, und wofür. Pflicht bei "
