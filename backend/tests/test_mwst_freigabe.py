@@ -94,7 +94,7 @@ def test_a_running_quarter_and_a_missing_number_halt(db, staff, quarter, on):  #
 
 
 def _entry(db, staff, amount="81.00"):  # noqa: F811
-    return vat_returns.enter(db, staff, home(db), quarter="2027-Q1", box="410", amount=D(amount), reason="Hebezeug",
+    return vat_returns.enter(db, staff, home(db), quarter="2027-Q1", box="410", amount=D(amount), reason="Hebezeug", cost_kind="repair",
                              document=_paper(db, home(db), art="Beleg", name="Hebezeug").object_id)
 
 

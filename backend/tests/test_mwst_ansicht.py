@@ -112,7 +112,7 @@ def test_what_is_missing_names_the_paper(db, staff, on):  # noqa: F811
 
 def _enter(db, staff, **kw):  # noqa: F811
     data = {"quarter": "2027-Q1", "box": "410", "amount": D("81.00"), "reason": "Hebezeug von vor der Gründung",
-            "document": None, **kw}
+            "document": None, "cost_kind": "office", **kw}
     data["document"] = data["document"] or _paper(db, home(db), art="Quittung", name="Alt").object_id
     return vat_returns.enter(db, staff, home(db), **data)
 

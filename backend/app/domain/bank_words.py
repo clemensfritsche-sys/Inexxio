@@ -55,11 +55,14 @@ WORDS: dict[str, Word] = {
     "private_draw": Word("Privat bezogen", "Geld für Privates, das der Firma geschuldet bleibt – oder dessen Rückzahlung", BOTH, True),
     "capital": Word("Stammkapital", "Das einbezahlte Kapital der GmbH", IN),
     "contribution": Word("Zuschuss", "Geld von Beteiligten, das in der Firma bleibt und nicht geschuldet ist", IN, True),
-    "owner_loan": Word("Darlehen von Beteiligten", "Erhalten, zurückbezahlt oder verzinst", BOTH, True),
+    "owner_loan": Word("Darlehen von Beteiligten", "Erhalten oder zurückbezahlt (den Zins: «Bankgebühr, Zins»)", BOTH, True),
     "loan": Word("Darlehen von Bank oder Dritten", "Erhalten oder zurückbezahlt (den Zins: «Bankgebühr, Zins»)", BOTH, True),
     "takeover": Word("Kaufpreis des Betriebs", "Zahlung an den Verkäufer; der Kauf selbst steht unter «Kauf des Betriebs»", OUT),
-    "benefit": Word("Taggeld erhalten", "Von EO, Unfall- oder Krankenversicherung", IN),
-    "deposit": Word("Kaution", "Hinterlegt oder zurückerhalten, zum Beispiel für die Miete", BOTH, True),
+    "taken_claim": Word("Übernommenes Guthaben erhalten", "Was jemand dem gekauften Betrieb noch schuldete", IN, True),
+    "taken_debt": Word("Übernommene Schuld bezahlt", "Was der gekaufte Betrieb noch schuldete", OUT, True),
+    "accident": Word("Unfalltaggeld erhalten", "Von der Unfallversicherung – im Lohn steht es schon als Guthaben", IN),
+    "benefit": Word("Taggeld erhalten (EO, Krankheit)", "Von der EO oder der Krankentaggeldversicherung", IN),
+    "deposit": Word("Kaution", "Von uns hinterlegt oder zurückerhalten, zum Beispiel für die Miete", BOTH, True),
     "interest": Word("Zins erhalten", "Zinsertrag auf dem Konto", IN),
 }
 

@@ -21,7 +21,7 @@ from .domain import log as log_domain
 from .routers import (
     access, admin, articles, assistant, attachments, auth, communication, contact, documents, erp, legal,
     health, history, internal, website,
-    bank, expenses, mcp, money, newsletter, onshape, orders, passkey, pay, payments, pieces, planning, vat, steps, finish, loops,
+    bank, expenses, ledger, mcp, money, newsletter, onshape, orders, passkey, pay, payments, pieces, planning, vat, steps, finish, loops,
     public_documents, recordings, site_stats, spam, tasks, templates, timekeeping,
 )
 from .core import report
@@ -337,6 +337,7 @@ app.include_router(steps.router)
 app.include_router(planning.router)
 app.include_router(vat.router)
 app.include_router(bank.router)
+app.include_router(ledger.router)
 app.include_router(loops.router)
 app.include_router(finish.router)
 app.include_router(orders.router)

@@ -113,23 +113,9 @@ class CostOut(BaseModel):
     gaps: list[CostGapOut] = Field(description="Was keinen Preis hat – es fehlt in den Kosten.")
 
 
-class CostLine(BaseModel):
-    word: str
-    amount: Decimal
-
-
 class ResultOut(BaseModel):
-    """Das Jahr der Firma in Franken, netto – ohne Veränderung des Lagers, Zinsen und Steuern. Nur der Admin."""
+    """Die gestempelten Stunden der Firma in einem Jahr und der Arbeitssatz. Nur der Admin."""
     year: int
-    revenue: Decimal
-    purchases: Decimal = Field(description="Einkauf für Aufträge.")
-    wages: Decimal = Field(description="Lohn mit den Beiträgen der Firma und Spesen.")
-    wage_months: int = Field(description="Wie viele Monate abgerechnet sind.")
-    kinds: list[CostLine] = Field(description="Je Kostenart, ohne Anschaffungen.")
-    depreciation: Decimal
-    retired: Decimal = Field(description="Buchwert abgegangener Anlagen (der Erlös steht im Umsatz).")
-    bought_assets: Decimal = Field(description="Anschaffungen – zählen nur über die Abschreibung.")
-    result: Decimal
     minutes_orders: int = Field(description="Gestempelte Minuten an Aufträgen.")
     minutes_other: int = Field(description="Gestempelte Minuten ohne Auftrag.")
     rate: Optional[Decimal] = None

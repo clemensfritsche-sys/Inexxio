@@ -21,11 +21,11 @@ from typing import Any, Iterable, Optional
 from sqlalchemy.orm import Session
 
 from ..core import clock, locks
-from ..domain import policy, vat_file
+from ..domain import money, policy, vat_file
 from ..domain import vat_return as vr
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..models import CompanySettings, Document, Log, MoneyEvent, ObjectRef, UserProfile, VatRelease
-from . import address, documents, log, payroll, periods, sites, tasks, vat_returns
+from . import address, documents, journal, log, payroll, periods, sites, tasks, vat_returns
 
 FIELD = "vat.return"
 #: Der Abschnitt an der Gesellschaft (``data-todo``).
@@ -107,6 +107,8 @@ def release(db: Session, actor: UserProfile, object_id: int, quarter: str, check
     problem = release_problem(q, done)
     if problem:
         raise Conflict(problem[1], code=problem[0])
+    # Vor dem Schliessen: die Umbuchung der Steuer auf die Schuld gehört noch in das Quartal (Buchhaltung 3a).
+    event = journal.event(db, actor, nr, money.VAT_RELEASE, end_of(first))
     closed = periods.closed_until(db, nr)
     if closed is None or closed < end_of(first):
         periods.close(db, actor, nr, end_of(first), bank=False)
@@ -115,11 +117,14 @@ def release(db: Session, actor: UserProfile, object_id: int, quarter: str, check
     correction = any(r.id in days for r in done)
     doc = _file(db, actor, q, n, correction)
     row = VatRelease(company_object_id=nr, quarter=first, n=n, correction=correction, payable=q.result.payable,
-                     data=_frozen_data(db, q), checksum=q.checksum, document_id=doc.id, created_by=actor.id)
+                     data=_frozen_data(db, q), checksum=q.checksum, document_id=doc.id, money_event_id=event.id,
+                     created_by=actor.id)
     db.add(row)
     db.flush()
     log.event(db, "vat.released", nr, {"quarter": vr.quarter_of(first), "n": n, "correction": correction,
                                        "document": doc.object_id})
+    from . import ledger_close
+    ledger_close.post_due(db, actor, company)
     return row
 
 

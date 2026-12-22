@@ -28,7 +28,7 @@ from ..domain import gates, policy
 from ..domain import pay_check as pc
 from ..domain import payroll as pr
 from ..domain.errors import Invalid, NotFound
-from ..models import CompanySettings, Document, MoneyEvent, UserProfile
+from ..models import CompanySettings, Document, MoneyEvent, PayLine, UserProfile
 from . import journal, pay_slips, people, sites
 
 #: Das Feld des Zahlungsauftrags an der Gesellschaft (Teil ``pay:<Monat>-order-<n>``).
@@ -61,6 +61,13 @@ def expense_event(db: Session, actor: UserProfile, company: int, person: int, do
                   day: date) -> MoneyEvent:
     """►► **Bestätigte Spesen** – am Tag der Quittung, mit ihrem Dokument, die Person als Partei. ◄◄"""
     return _event(db, actor, company, "expenses", day, document_id=doc.id, party=person)
+
+
+def void_expense(db: Session, actor: UserProfile, line: PayLine) -> None:
+    """Eine zurückgenommene Spesenzeile: die Gegenbuchung zu ihrer Bestätigung – in der Periode von heute."""
+    row = db.query(MoneyEvent).filter(MoneyEvent.kind == "expenses", MoneyEvent.document_id == line.document_id).first()
+    if row is not None:
+        journal.offset(db, actor, row, "Spesenzeile zurückgenommen")
 
 
 def journal_of(db: Session, ids: list[int]) -> dict[int, int]:

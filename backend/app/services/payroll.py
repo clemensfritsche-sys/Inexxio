@@ -621,6 +621,9 @@ def void_line(db: Session, actor: UserProfile, person: UserProfile, line_id: int
                   amount=line.amount, reason=reason, voids_id=line.id, created_by=actor.id)
     db.add(row)
     db.flush()
+    if line.art == "expenses":
+        from . import pay_journal
+        pay_journal.void_expense(db, actor, line)
     return row
 
 

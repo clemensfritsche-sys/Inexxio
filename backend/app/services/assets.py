@@ -235,29 +235,6 @@ def book(db: Session, actor: UserProfile, company: int, until: date) -> list[Mon
     return out
 
 
-def of_year(db: Session, company: int, year: int) -> tuple[Decimal, Decimal]:
-    """►► **Was ein Jahr trägt**: (Abschreibung, Buchwert abgegangener Anlagen) – das Gebuchte und, was bis heute
-    offen dazukommt. ◄◄"""
-    done = away = Decimal(0)
-    for d, r in (db.query(AssetBooking.depreciation, AssetBooking.retired)
-                 .join(MoneyEvent, MoneyEvent.id == AssetBooking.money_event_id)
-                 .filter(MoneyEvent.company_object_id == company, MoneyEvent.period >= date(year, 1, 1),
-                         MoneyEvent.period <= date(year, 12, 1))):
-        done, away = done + d, away + r
-    closed = periods.closed_until(db, company)
-    last = min(date(year, 12, 1), clock.today().replace(day=1))
-    if last.year < year or (closed is not None and last <= closed):
-        return done, away
-    rows = of_company(db, company)
-    have = _booked(db, [a.piece.id for a in rows])
-    before = date(year - 1, 12, 1)
-    for a in rows:
-        now = target(a, last)
-        base = have[a.piece.id] if closed is not None and before <= closed else target(a, before)
-        done, away = done + now[0] - base[0], away + now[1] - base[1]
-    return done, away
-
-
 def view(db: Session, actor: UserProfile, found: Piece) -> dict[str, Any]:
     """►► **Die Anlage an einem Stück** – Einträge, Buchwert heute, Betrag im Monat, der Abgang. ◄◄"""
     policy.require(actor, "costs")

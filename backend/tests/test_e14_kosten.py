@@ -19,7 +19,7 @@ from app.models import AssetBooking, Log, MoneyEvent, OrderPiece, TaskTake
 from app.routers.planning import _asset
 from app.schemas.expenses import BillLineIn
 from app.schemas.step import UseIn
-from app.services import assets, costing, expenses, finish, orders, pay_slips, periods, pieces, steps, task_time
+from app.services import assets, costing, expenses, finish, orders, periods, pieces, steps, task_time
 from app.services import money as beleg
 from tests.factories import new_person, party
 from tests.test_ausgaben import _bill, _home, _paper, _supplier
@@ -120,7 +120,13 @@ def test_closing_books_once_and_a_correction_goes_to_the_next_period(db, staff):
     periods.close(db, staff, home, date(2027, 2, 28))
     booked = [b.depreciation for b in db.query(AssetBooking).order_by(AssetBooking.id)]
     assert booked == [D(600), D(650)]                     # 1'250.00 fällig − 600.00 gebucht
-    assert assets.of_year(db, home, 2027) == (D(1875), D(0))     # der offene März rechnet mit
+
+
+def _booked_in(db, year):  # noqa: F811
+    """(Abschreibung, Buchwert abgegangener Anlagen), wie gebucht."""
+    rows = (db.query(AssetBooking).join(MoneyEvent, MoneyEvent.id == AssetBooking.money_event_id)
+            .filter(MoneyEvent.period >= date(year, 1, 1), MoneyEvent.period <= date(year, 12, 1)).all())
+    return sum((r.depreciation for r in rows), D(0)), sum((r.retired for r in rows), D(0))
 
 
 def test_a_scrapped_machine_leaves_with_its_book_value(db, staff):  # noqa: F811
@@ -129,11 +135,12 @@ def test_a_scrapped_machine_leaves_with_its_book_value(db, staff):  # noqa: F811
     assets.retire(db, staff, p, date(2027, 3, 5), "40000")
     with pytest.raises(Conflict):
         assets.retire(db, staff, p, date(2027, 3, 6), "1")
-    assert assets.of_year(db, home, 2027) == (D(1200), D(46800))
     assert assets.view(db, staff, p)["result"] == D(-6800)
     assert assets.register(db, staff, home)["rows"] == []
     before = assets.register(db, staff, home, date(2027, 2, 28))
     assert before["book_value"] == D(46800) and before["rows"][0]["piece"] == p.object_id
+    periods.close(db, staff, home, date(2027, 3, 31))
+    assert _booked_in(db, 2027) == (D(1200), D(46800))
 
 
 def test_a_year_never_carries_the_cost_of_another(db, staff, monkeypatch):  # noqa: F811
@@ -144,7 +151,7 @@ def test_a_year_never_carries_the_cost_of_another(db, staff, monkeypatch):  # no
     periods.close(db, staff, home, date(2028, 1, 31))
     rows = {e.period: e.id for e in db.query(MoneyEvent).filter(MoneyEvent.kind == "depreciation")}
     assert sorted(rows) == [date(2027, 12, 1), date(2028, 1, 1)]
-    assert assets.of_year(db, home, 2027)[0] == D(7200)
+    assert _booked_in(db, 2027)[0] == D(7200)
 
 
 # ── Der Arbeitssatz ─────────────────────────────────────────────────────────────────────────────────
@@ -287,20 +294,9 @@ def test_the_customers_own_material_costs_nothing(db, staff, monkeypatch):  # no
 
 # ── Die Firma und das Recht ─────────────────────────────────────────────────────────────────────────
 
-def test_the_year_of_the_company(db, staff, monkeypatch):  # noqa: F811
-    home = _home(db)
-    order = make_order(db, staff)
-    expenses.book(db, staff, order.object_id, _bill(_paper(db, order.object_id), _supplier(db).object_id,
-                                                    taxes=[("normal", "32.00")]), at_order=True)
-    for kind, name in (("rent", "Vermieter"), ("asset", "Maschinenhaus")):
-        expenses.book(db, staff, home, _bill(_paper(db, home, name=name), _supplier(db, name).object_id,
-                                             number=name, taxes=[("normal", "32.00")], cost_kind=kind), at_order=False)
-    _enter(db, staff, _press(db, staff))
-    monkeypatch.setattr(pay_slips, "slips", lambda *a, **kw: [])
-    got = costing.result(db, staff, home, 2027)
-    assert got["purchases"] == D(395) and [k["amount"] for k in got["kinds"]] == [D(395)]
-    assert got["bought_assets"] == D(395) and got["depreciation"] == D(1800)
-    assert got["result"] == D(-395 - 395 - 1800)          # die Anschaffung zählt nur über die Abschreibung
+def test_the_hours_of_the_company(db, staff):  # noqa: F811
+    got = costing.result(db, staff, _home(db), 2027)
+    assert set(got) == {"year", "minutes_orders", "minutes_other", "rate", "rate_months", "provisional"}
 
 
 def test_costs_are_for_the_admin_alone(db, staff):  # noqa: F811

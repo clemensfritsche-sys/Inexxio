@@ -38,6 +38,8 @@ class VatEntry(Base, TimestampMixin):
     amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
     reason: Mapped[str] = mapped_column(String(200), nullable=False)
     document_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey("documents.id", ondelete="RESTRICT"))
+    #: Wofür die Vorsteuer ist (Kostenart, ``domain/cost_kinds``) – sagt, welcher Aufwand sich ändert (Migration 254).
+    cost_kind: Mapped[Optional[str]] = mapped_column(String(20))
     voids_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey("vat_entries.id", ondelete="RESTRICT"))
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
 
@@ -53,6 +55,7 @@ class VatRelease(Base, TimestampMixin):
                         name="ck_vat_releases_quarter"),
         UniqueConstraint("company_object_id", "quarter", "n", name="uq_vat_releases_n"),
         Index("uq_vat_releases_document", "document_id", unique=True),
+        Index("uq_vat_releases_event", "money_event_id", unique=True),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
@@ -66,4 +69,6 @@ class VatRelease(Base, TimestampMixin):
     data: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     checksum: Mapped[str] = mapped_column(String(64), nullable=False)
     document_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("documents.id", ondelete="RESTRICT"), nullable=False)
+    #: Das Geldereignis der Freigabe (Migration 254; ältere: leer) – es bucht die Steuer des Quartals auf die Schuld um.
+    money_event_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey("money_events.id", ondelete="RESTRICT"))
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)

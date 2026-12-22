@@ -163,7 +163,7 @@ class MoneyEvent(Base, TimestampMixin):
         CheckConstraint(
             "kind IN ('invoice', 'deposit', 'partial', 'final', 'credit', 'fee', 'payment', 'refund', "
             "'writeoff', 'overpayment', 'offset', 'supplier_invoice', 'import', 'payroll', "
-            "'payment_file', 'expenses', 'depreciation', 'bank', 'takeover')", name="money_events_kind_check"),
+            "'payment_file', 'expenses', 'depreciation', 'bank', 'takeover', 'vat', 'rebook')", name="money_events_kind_check"),
         CheckConstraint("extract(day FROM period) = 1", name="money_events_period_check"),
         CheckConstraint("currency = 'CHF' OR (rate IS NOT NULL AND rate_source IS NOT NULL "
                         "AND rate_date IS NOT NULL)", name="ck_money_events_rate"),
