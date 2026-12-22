@@ -24,8 +24,8 @@ from app.domain import ledger as lg
 from app.domain import ledger_plan as plan
 from app.domain.errors import Conflict, Forbidden, Invalid
 from app.main import app
-from app.models import DocumentSignature, LedgerClosing, LedgerPost, Log, MoneyEvent
-from app.services import bank, bank_explain, history, ledger_close, ledger_view, payments, periods, takeover, tasks
+from app.models import LedgerClosing, LedgerPost, Log, MoneyEvent
+from app.services import bank, bank_explain, history, ledger_close, ledger_view, payments, periods, takeover
 from app.services.ledger import Book
 from tests import invariants
 from tests.factories import document, new_person
@@ -155,64 +155,16 @@ def test_what_cannot_be_rebooked_names_its_field(db, staff, firm, more, field):
     assert e.value.field == field and not db.query(MoneyEvent).filter(MoneyEvent.kind == "rebook").count()
 
 
-# ── E · Gegenlesen und Festschreiben ────────────────────────────────────────────────────────
+# ── E · Festschreiben ────────────────────────────────────────────────────────
 
-def outside(db):
-    return new_person(db, "user", first_name="Vera", last_name="Treuhand")
-
-
-def sign(db, doc, who):
-    db.add(DocumentSignature(document_id=doc.id, person_object_id=who.object_id, name=who.display_name, image=b"x",
-                             signed_at=clock.utcnow(), sha256=doc.sha256))
-    db.flush()
-
-
-@pytest.fixture
-def approved(db, staff, november):
-    who = outside(db)
-    sign(db, ledger_close.make_plan(db, staff, november.object_id, who.object_id), who)
-    return november
-
-
-def test_the_plan_is_read_by_someone_from_outside(db, staff, firm, monkeypatch):
-    nr, who = firm.object_id, outside(db)
-    with pytest.raises(Invalid, match="jemand von aussen"):
-        ledger_close.make_plan(db, staff, nr, staff.object_id)
-    doc = ledger_close.make_plan(db, staff, nr, who.object_id)
-    state = lambda: ledger_view.view(db, staff, nr, None)["plan"]["state"]  # noqa: E731
-    assert state() == "waiting"
-    sign(db, doc, who)
-    assert state() == "signed"
-    with pytest.raises(Conflict, match="schon gegengelesen"):
-        ledger_close.make_plan(db, staff, nr, who.object_id)
-    monkeypatch.setattr(plan, "checksum", lambda: "anders")
-    assert state() == "changed"
-
-
-def test_the_paper_shows_questions_accounts_and_example(db, staff, firm):
-    from app.services import documents
-    raw = documents.raw_of(db, ledger_close.make_plan(db, staff, firm.object_id, outside(db).object_id)).decode()
-    for words in ("Offene Fragen", "Goodwill: linear", "501 Material, Waren, Fracht", "Rechnung A bezahlt"):
-        assert words in raw, words
-    assert "·" not in raw and "&lt;" not in raw
-
-
-def test_e_nothing_is_written_before_the_plan_is_read(db, staff, november):
-    ledger_close.close(db, staff, november.object_id, date(2026, 11, 30))
-    assert periods.closed_until(db, november.object_id) == date(2026, 11, 30) and not db.query(LedgerPost).count()
-    seen = ledger_view.view(db, staff, november.object_id, None)
-    assert seen["due"] == 1 and "Person von aussen" in seen["halt"] and seen["written"] is None
-    with pytest.raises(Conflict, match="Person von aussen"):
-        ledger_close.catch_up(db, staff, november.object_id)
-
-
-def test_e3_closing_writes_the_month_and_the_view_stays_the_same(db, staff, approved):
-    nr = approved.object_id
-    before = saldo(db, approved)
+def test_e3_closing_writes_the_month_and_the_view_stays_the_same(db, staff, november):
+    nr = november.object_id
+    before = saldo(db, november)
     ledger_close.close(db, staff, nr, date(2026, 11, 30))
     [closing] = db.query(LedgerClosing).filter(LedgerClosing.company_object_id == nr).all()
     assert closing.posts == db.query(LedgerPost).filter(LedgerPost.closing_id == closing.id).count() > 5
-    assert saldo(db, approved) == before
+    assert closing.plan == plan.checksum()
+    assert saldo(db, november) == before
     seen = ledger_view.view(db, staff, nr, None)
     assert (seen["written"], seen["due"], seen["halt"]) == (date(2026, 11, 30), 0, None)
     [event] = db.query(Log).filter(Log.event == "books.posted", Log.object_id == nr).all()
@@ -221,26 +173,26 @@ def test_e3_closing_writes_the_month_and_the_view_stays_the_same(db, staff, appr
     assert rows_ and "10810.00" not in str([r.changes for r in rows_])
 
 
-def test_e1_what_comes_later_stands_in_the_next_month(db, staff, approved):
-    nr = approved.object_id
+def test_e1_what_comes_later_stands_in_the_next_month(db, staff, november):
+    nr = november.object_id
     ledger_close.close(db, staff, nr, date(2026, 11, 30))
     ledger_view.rebook(db, staff, nr, day=date(2026, 11, 20), debit=703, credit=705, amount=D("9.00"), reason="Spät")
-    late = [p for p in Book(db, approved).postings if p.account == 703]
+    late = [p for p in Book(db, november).postings if p.account == 703]
     assert [p.period for p in late] == [date(2026, 12, 1)]
     assert db.query(LedgerPost).filter(LedgerPost.account == 703).count() == 0
 
 
-def test_e4_written_rows_never_change(db, staff, approved):
-    ledger_close.close(db, staff, approved.object_id, date(2026, 11, 30))
+def test_e4_written_rows_never_change(db, staff, november):
+    ledger_close.close(db, staff, november.object_id, date(2026, 11, 30))
     for sql in ("UPDATE ledger_posts SET chf = chf + 1", "DELETE FROM ledger_closings", "DELETE FROM ledger_moves"):
         if "moves" in sql:
-            ledger_view.rebook(db, staff, approved.object_id, day=date(2026, 12, 1), debit=703, credit=705, amount=D(1), reason="x")
+            ledger_view.rebook(db, staff, november.object_id, day=date(2026, 12, 1), debit=703, credit=705, amount=D(1), reason="x")
         with pytest.raises(DBAPIError, match="nie geändert"), db.begin_nested():
             db.execute(text(sql))
 
 
-def test_e4_a_changed_translation_or_row_holds(db, staff, approved, monkeypatch):
-    nr = approved.object_id
+def test_e4_a_changed_translation_or_row_holds(db, staff, november, monkeypatch):
+    nr = november.object_id
     ledger_close.close(db, staff, nr, date(2026, 11, 30))
     old = plan.checksum()
     monkeypatch.setattr(plan, "checksum", lambda: old)                     # der Plan gilt als derselbe, bucht aber anders
@@ -248,48 +200,65 @@ def test_e4_a_changed_translation_or_row_holds(db, staff, approved, monkeypatch)
     assert "rechnen heute anders" in ledger_view.view(db, staff, nr, None)["halt"] or "rechnet heute anders" in ledger_view.view(
         db, staff, nr, None)["halt"]
     monkeypatch.undo()
-    book = Book(db, approved)
+    book = Book(db, november)
     p = book.written[0]
     book.written[0] = lg.Posting(p.source, p.period, p.account, p.chf + 1)
     assert "Prüfsumme" in ledger_close.broken(book)
 
 
-def test_a_written_account_cannot_be_removed(db, staff, approved):
-    ledger_close.close(db, staff, approved.object_id, date(2026, 11, 30))
+def test_a_changed_plan_corrects_the_difference_in_the_next_month(db, staff, november, monkeypatch):
+    """Bug-Formen: (a) der Vergleich schaltet sich mit dem neuen Plan still ab, der alte Fehler bleibt für immer stehen; (b) die
+    Berichtigung kommt ein zweites Mal; (c) der alte Plan ist nach der Änderung nirgends mehr zu finden."""
+    from app.services import ledger as buch
+    nr = november.object_id
+    ledger_close.close(db, staff, nr, date(2026, 11, 30))
+    before = saldo(db, november)
+    monkeypatch.setitem(ac.WORDS, "fee", ac.VAT_FIRM)                      # ein Kontrollkonto: umbuchen geht dort nicht
+    monkeypatch.setattr(plan, "checksum", lambda: "b" * 64)
+    seen = ledger_view.view(db, staff, nr, None)
+    assert seen["halt"] is None and any("im nächsten Monat berichtigt" in d for d in seen["differences"])
+    after = saldo(db, november)
+    assert after.get(ac.VAT_FIRM, 0) - before.get(ac.VAT_FIRM, 0) == before[ac.FEES] - after.get(ac.FEES, 0) != 0, "(a)"
+    book = Book(db, november)
+    fixed = book.corrected
+    assert {p.period for p in fixed} == {date(2026, 12, 1)} and all(p.source.endswith(":c2026-12") for p in fixed)
+    assert lg.unbalanced(book.postings) == {} and "Berichtigung der Übersetzung" in book.about[fixed[0].source].text
+    ledger_close._write(db, staff, book, date(2026, 12, 1))
+    book = buch.Book(db, november)
+    assert book.corrected == [] and ledger_close.differs(book) is None and ledger_close.broken(book) is None, "(b)"
+    assert saldo(db, november) == after, "(b)"
+    kept = db.query(Log).filter(Log.event == "books.plan", Log.object_id == nr).order_by(Log.id).all()
+    assert [k.payload["from"] for k in kept] == ["2026-11", "2026-12"] and "Goodwill" in str(kept[0].payload["tables"]), "(c)"
+
+
+def test_a_written_account_cannot_be_removed(db, staff, november):
+    ledger_close.close(db, staff, november.object_id, date(2026, 11, 30))
     with pytest.raises(Conflict, match="festgeschrieben"):
-        bank.remove_account(db, staff, approved.object_id, account(db, staff, approved)["id"])
+        bank.remove_account(db, staff, november.object_id, account(db, staff, november)["id"])
 
 
-def test_the_bank_holds_the_writing_never_the_closing(db, staff, approved):
-    nr = approved.object_id
+def test_the_bank_holds_the_writing_never_the_closing(db, staff, november):
+    nr = november.object_id
     periods.close(db, staff, nr, date(2026, 11, 30), bank=False)
-    row = rows(db, staff, approved)[0]
+    row = rows(db, staff, november)[0]
     bank_explain.undo(db, staff, nr, row["explained"]["id"], "Falsch")
-    assert "ohne Erklärung" in ledger_close.post_due(db, staff, approved)
+    assert "ohne Erklärung" in ledger_close.post_due(db, staff, november)
+    with pytest.raises(Conflict, match="ohne Erklärung"):
+        ledger_close.catch_up(db, staff, nr)
+    seen = ledger_view.view(db, staff, nr, None)
+    assert (seen["due"], seen["written"], seen["closed"]) == (1, None, date(2026, 11, 30))
     assert not db.query(LedgerPost).count()
 
 
 def test_a_first_statement_that_does_not_start_at_zero_holds(db, staff, firm):
     read(db, staff, firm, month("20000", one("-15.00", "2026-11-30", "G1")))
     say(db, staff, firm, rows(db, staff, firm)[0], "fee")
-    who = outside(db)
-    sign(db, ledger_close.make_plan(db, staff, firm.object_id, who.object_id), who)
     ledger_close.close(db, staff, firm.object_id, date(2026, 11, 30))
     seen = ledger_view.view(db, staff, firm.object_id, None)
     assert "ab der Eröffnung des Kontos" in seen["halt"] and len(seen["differences"]) == 1 and seen["written"] is None
 
 
 # ── Aufgabe, Export, Rechte, Routen ─────────────────────────────────────────────────────────
-
-def test_the_task_asks_until_it_is_signed(db, staff, november, monkeypatch):
-    key = f"books-plan:{november.object_id}"
-    keys = lambda: {t.key for t in tasks.collect(db)}  # noqa: E731
-    monkeypatch.setattr(ledger_close, "PLAN_DUE", date(2026, 1, 1))
-    assert key in keys()
-    who = outside(db)
-    sign(db, ledger_close.make_plan(db, staff, november.object_id, who.object_id), who)
-    assert key not in keys()
-
 
 def test_the_export_balances(db, staff, november):
     p = ledger_view.export(db, staff, november.object_id, 2026)
@@ -320,7 +289,6 @@ def test_the_routes(db, staff, november):
         back = http.post(f"{base}/moves/{done.json()['moves'][0]['id']}/undo", json={"reason": "y"})
         assert back.json()["moves"] == []
         assert http.post(f"{base}/post").status_code == 200            # nichts fällig, nichts zu tun
-        assert http.post(f"{base}/plan", json={"person": outside(db).object_id}).json()["plan"]["state"] == "waiting"
         assert http.get(f"{base}/export", params={"year": 2027}).headers["content-type"] == "application/zip"
     finally:
         app.dependency_overrides.clear()

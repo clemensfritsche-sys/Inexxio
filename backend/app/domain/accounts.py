@@ -2,8 +2,8 @@
 (Soll ``docs/konzept/buchhaltung-start.md`` §3)
 
 Eigene dreistellige Nummern, eigene Namen, Reihenfolge aus dem Gesetz (OR 959a, 959b). Es gibt keine Maske zum Pflegen: wer
-etwas ändert, ändert den Code – dann stimmt die Prüfsumme (``domain/ledger_plan.checksum``) nicht mehr, und ein Mensch von
-aussen liest den Plan neu gegen, bevor weiter festgeschrieben wird. Festgeschriebenes bleibt, wie es war.
+etwas ändert, ändert den Code – dann stimmt die Prüfsumme (``domain/ledger_plan.checksum``) nicht mehr, und
+der nächste Monat wird nach dem neuen Plan festgeschrieben. Festgeschriebenes bleibt, wie es war.
 
 Der Mensch wählt sonst nie ein Konto. **Eine Ausnahme ist die Umbuchung** (``HAND``): zwischen zwei Konten, an denen keine
 Kontrolle hängt – Bank, offene Posten und MWST nie.
@@ -186,7 +186,7 @@ WORDS: dict[str, int] = {
     "fee": FEES, "social": SOCIAL, "vat": VAT, "withholding": WITHHELD, "tax": 227, "cash": CASH, "credit_card": 216,
     "private_back": 226, "private_draw": 112, "capital": 301, "contribution": 302, "owner_loan": 243, "loan": 241,
     "takeover": 242, "taken_claim": CLAIMS, "taken_debt": 229, "accident": CLAIMS, "advance": CLAIMS, "benefit": 609, "deposit": 151,
-    "interest": 823}
+    "interest": 823, "income": OTHER_INCOME}
 #: Lohnart → Konto im Soll (ein Abzug: im Haben). ``None``: steht schon anderswo oder ist kein Geld.
 WAGES: dict[str, int | None] = {
     **{k: 601 for k in ("wage", "thirteenth", "bonus", "back_pay", "back_pay_prior", "correction", "overtime", "no_pay",

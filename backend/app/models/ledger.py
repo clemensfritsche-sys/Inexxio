@@ -41,22 +41,20 @@ class LedgerMove(Base, TimestampMixin):
 
 
 class LedgerClosing(Base, TimestampMixin):
-    """►► **Ein festgeschriebener Monat** – nach welchem gegengelesenen Kontenplan, und die Prüfsumme über seine Buchungen und
+    """►► **Ein festgeschriebener Monat** – nach welchem Kontenplan, und die Prüfsumme über seine Buchungen und
     den Monat davor. ◄◄"""
 
     __tablename__ = "ledger_closings"
     __table_args__ = (
         CheckConstraint("extract(day FROM month) = 1", name="ck_ledger_closings_month"),
         UniqueConstraint("company_object_id", "month", name="uq_ledger_closings_month"),
-        Index("ix_ledger_closings_document", "document_id"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     company_object_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     month: Mapped[date] = mapped_column(Date, nullable=False)
-    #: Prüfsumme des Kontenplans (``domain/ledger_plan.checksum``) und das Papier, auf dem ihn jemand gegenlas.
+    #: Prüfsumme des Kontenplans (``domain/ledger_plan.checksum``), nach dem gebucht wurde.
     plan: Mapped[str] = mapped_column(String(64), nullable=False)
-    document_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("documents.id", ondelete="RESTRICT"), nullable=False)
     posts: Mapped[int] = mapped_column(Integer, nullable=False)
     sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     previous: Mapped[Optional[str]] = mapped_column(String(64))

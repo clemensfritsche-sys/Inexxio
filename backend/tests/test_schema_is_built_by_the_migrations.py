@@ -149,6 +149,8 @@ PENDING_DROP: set[str] = {
     "user_profiles.notification_email", "user_profiles.notification_inapp",
     # Anlage und Abschreibung gehören ans Stück (E14, 21.12.2026).
     "articles.activated", "articles.acquisition_value", "articles.acquisition_date",
+    # Das Papier zum Gegenlesen des Kontenplans gibt es nicht mehr (Migration 256).
+    "ledger_closings.document_id",
 }
 
 #: Dasselbe für ganze **Tabellen** (zuletzt ``document_links``: Migration 244).

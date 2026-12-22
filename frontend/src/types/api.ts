@@ -4608,26 +4608,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/erp/companies/{object_id}/ledger/plan": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Make Ledger Plan
-         * @description Den Kontenplan als Papier erstellen, damit ihn eine Person von aussen gegenliest und unterschreibt.
-         */
-        post: operations["make_ledger_plan_api_v1_erp_companies__object_id__ledger_plan_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/erp/companies/{object_id}/ledger/post": {
         parameters: {
             query?: never;
@@ -9930,7 +9910,7 @@ export interface components {
         ExplainIn: {
             /**
              * Word
-             * @description Was es ist. Schon im Journal bzw. mit Rechnung: 'payment' (Zahlung, schon erfasst), 'payroll' (Lohnlauf), 'invoice' (Rechnung bezahlt), 'payout' (Kartenauszahlung), 'transfer' (Anderes Bankkonto). Ohne Rechnung: 'fee' (Bankgebühr, Zins), 'social' (AHV, Unfall, Pensionskasse, Familienkasse), 'vat' (MWST bezahlt oder erhalten), 'withholding' (Quellensteuer), 'tax' (Steuern an Kanton oder Bund), 'cash' (Bargeld (Kasse)), 'credit_card' (Kreditkarte bezahlt), 'private_back' (Privat Bezahltes zurückbezahlt), 'advance' (Lohnvorschuss), 'private_draw' (Privat bezogen), 'capital' (Stammkapital), 'contribution' (Zuschuss), 'owner_loan' (Darlehen von Beteiligten), 'loan' (Darlehen von Bank oder Dritten), 'takeover' (Kaufpreis des Betriebs), 'taken_claim' (Übernommenes Guthaben erhalten), 'taken_debt' (Übernommene Schuld bezahlt), 'accident' (Unfalltaggeld erhalten), 'benefit' (Taggeld erhalten (EO, Krankheit)), 'deposit' (Kaution), 'interest' (Zins erhalten).
+             * @description Was es ist. Schon im Journal bzw. mit Rechnung: 'payment' (Zahlung, schon erfasst), 'payroll' (Lohnlauf), 'invoice' (Rechnung bezahlt), 'payout' (Kartenauszahlung), 'transfer' (Anderes Bankkonto). Ohne Rechnung: 'fee' (Bankgebühr, Zins), 'social' (AHV, Unfall, Pensionskasse, Familienkasse), 'vat' (MWST bezahlt oder erhalten), 'withholding' (Quellensteuer), 'tax' (Steuern an Kanton oder Bund), 'cash' (Bargeld (Kasse)), 'credit_card' (Kreditkarte bezahlt), 'private_back' (Privat Bezahltes zurückbezahlt), 'advance' (Lohnvorschuss), 'private_draw' (Privat bezogen), 'capital' (Stammkapital), 'contribution' (Zuschuss), 'owner_loan' (Darlehen von Beteiligten), 'loan' (Darlehen von Bank oder Dritten), 'takeover' (Kaufpreis des Betriebs), 'taken_claim' (Übernommenes Guthaben erhalten), 'taken_debt' (Übernommene Schuld bezahlt), 'accident' (Unfalltaggeld erhalten), 'benefit' (Taggeld erhalten (EO, Krankheit)), 'deposit' (Kaution), 'interest' (Zins erhalten), 'income' (Übriger Ertrag).
              */
             word: string;
             /**
@@ -9960,7 +9940,7 @@ export interface components {
             amount?: string | null;
             /**
              * Note
-             * @description Ein Satz dazu: wer, und wofür. Pflicht bei «Privat Bezahltes zurückbezahlt», «Lohnvorschuss», «Privat bezogen», «Zuschuss», «Darlehen von Beteiligten», «Darlehen von Bank oder Dritten», «Übernommenes Guthaben erhalten», «Übernommene Schuld bezahlt», «Kaution».
+             * @description Ein Satz dazu: wer, und wofür. Pflicht bei «Privat Bezahltes zurückbezahlt», «Lohnvorschuss», «Privat bezogen», «Zuschuss», «Darlehen von Beteiligten», «Darlehen von Bank oder Dritten», «Übernommenes Guthaben erhalten», «Übernommene Schuld bezahlt», «Kaution», «Übriger Ertrag».
              */
             note?: string | null;
             /**
@@ -11289,7 +11269,6 @@ export interface components {
              * @description Was das Festschreiben anhält; leer = nichts.
              */
             halt?: string | null;
-            plan: components["schemas"]["LedgerPlanOut"];
         };
         /**
          * LedgerPartOut
@@ -11305,36 +11284,6 @@ export interface components {
             amount: string;
             /** Groups */
             groups: components["schemas"]["LedgerGroupOut"][];
-        };
-        /**
-         * LedgerPlanIn
-         * @description Das Papier zum Gegenlesen erstellen.
-         */
-        LedgerPlanIn: {
-            /**
-             * Person
-             * @description Objektnummer der Person von aussen (mit E-Mail), die den Kontenplan gegenliest.
-             */
-            person: number;
-        };
-        /**
-         * LedgerPlanOut
-         * @description Der Kontenplan auf Papier – gegengelesen von einer Person von aussen.
-         */
-        LedgerPlanOut: {
-            /**
-             * State
-             * @description none = noch keiner erstellt, waiting = wartet auf die Unterschrift, changed = der Plan ist seither anders.
-             * @enum {string}
-             */
-            state: "none" | "waiting" | "declined" | "changed" | "signed";
-            /** Person */
-            person?: string | null;
-            /**
-             * Document
-             * @description Objektnummer des Papiers.
-             */
-            document?: number | null;
         };
         /**
          * LedgerReasonIn
@@ -26728,41 +26677,6 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["LedgerReasonIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LedgerOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    make_ledger_plan_api_v1_erp_companies__object_id__ledger_plan_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                object_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LedgerPlanIn"];
             };
         };
         responses: {

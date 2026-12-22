@@ -1,4 +1,4 @@
-"""«Bilanz und Gewinn» einer eigenen Gesellschaft (Buchhaltung 3a · 3b) – der Stand, ein Konto, die Umbuchung, der Kontenplan."""
+"""«Bilanz und Gewinn» einer eigenen Gesellschaft (Buchhaltung 3a · 3b) – der Stand, ein Konto, die Umbuchung."""
 
 from datetime import date
 from decimal import Decimal
@@ -33,14 +33,6 @@ class LedgerPartOut(BaseModel):
     key: Literal["profit", "assets", "debts", "equity"]
     amount: Decimal
     groups: list[LedgerGroupOut]
-
-
-class LedgerPlanOut(BaseModel):
-    """Der Kontenplan auf Papier – gegengelesen von einer Person von aussen."""
-    state: Literal["none", "waiting", "declined", "changed", "signed"] = Field(
-        description="none = noch keiner erstellt, waiting = wartet auf die Unterschrift, changed = der Plan ist seither anders.")
-    person: Optional[str] = None
-    document: Optional[int] = Field(None, description="Objektnummer des Papiers.")
 
 
 class LedgerMoveOut(BaseModel):
@@ -83,7 +75,6 @@ class LedgerOut(BaseModel):
     written: Optional[date] = Field(None, description="Festgeschrieben bis.")
     due: int = Field(description="So viele abgeschlossene Monate sind noch nicht festgeschrieben.")
     halt: Optional[str] = Field(None, description="Was das Festschreiben anhält; leer = nichts.")
-    plan: LedgerPlanOut
 
 
 class LedgerRowOut(BaseModel):
@@ -119,9 +110,3 @@ class LedgerReasonIn(BaseModel):
     """Eine Umbuchung zurücknehmen."""
     model_config = ConfigDict(extra="forbid")
     reason: str = Field(max_length=200, description="Warum, höchstens 200 Zeichen.")
-
-
-class LedgerPlanIn(BaseModel):
-    """Das Papier zum Gegenlesen erstellen."""
-    model_config = ConfigDict(extra="forbid")
-    person: int = Field(description="Objektnummer der Person von aussen (mit E-Mail), die den Kontenplan gegenliest.")

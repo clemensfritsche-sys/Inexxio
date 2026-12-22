@@ -113,9 +113,14 @@ class Voucher:
     def account(self) -> int:
         return ac.CUSTOMERS if self.sale else ac.SUPPLIERS
 
+    @property
+    def rest(self) -> int:
+        """Wohin der letzte Rest geht: in fremder Währung ist es der Kurs, sonst sind es ein paar Rappen."""
+        return ac.RATES if self.foreign else ac.DISCOUNT
+
     def post(self, f: Fact) -> list[Posting]:
         """►► **Was dieses Ereignis bucht** – und der Saldo danach. ◄◄"""
-        moves: Moves = [(self.account, self.settled), (ac.DISCOUNT, -self.settled)]
+        moves: Moves = [(self.account, self.settled), (self.rest, -self.settled)]
         if f.reverses in self.done:
             back, amount = self.done[f.reverses]
             direct, amount = negated(back), -amount
@@ -144,7 +149,8 @@ class Voucher:
         return self.open + (max(ZERO, self.prepaid.paid - self.prepaid.claimed) if self.sale else ZERO)
 
     def _rest(self) -> Moves:
-        """Steht der Beleg auf 0, ist ein Rest in Franken eine Kursdifferenz; ein paar Rappen offen gelten als erledigt."""
+        """Steht der Beleg auf 0, ist ein Rest in Franken eine Kursdifferenz; ein paar Rappen offen gelten als erledigt –
+        in fremder Währung steckt der Kurs auch dann darin."""
         self.settled = ZERO
         left = self.left
         if not self.open_chf or abs(left) > m.TOLERANCE:
@@ -152,7 +158,7 @@ class Voucher:
         rest, self.open_chf = self.open_chf, ZERO
         if left:
             self.settled = rest
-        return [(self.account, -rest), (ac.RATES if self.foreign and not left else ac.DISCOUNT, rest)]
+        return [(self.account, -rest), (self.rest, rest)]
 
     # ─── Verkauf ────────────────────────────────────────────────────────────────────────────────────
 
@@ -401,12 +407,35 @@ def placed(derived: Iterable[Posting], written: Sequence[Posting], last: Optiona
     return [*written, *rest]
 
 
+#: Eine Berichtigung trägt die Quelle, die sie berichtigt, und den Monat, in dem sie steht: ``e12:c2027-05``.
+_CORRECTS = ":c"
+
+
+def _gaps(derived: Iterable[Posting], written: Iterable[Posting]) -> dict[str, dict[int, Decimal]]:
+    """Je festgeschriebener Quelle, was heute anders rechnet – samt dem, was davon schon berichtigt ist."""
+    now: dict[str, dict[int, Decimal]] = defaultdict(lambda: defaultdict(lambda: ZERO))
+    then: dict[str, dict[int, Decimal]] = defaultdict(lambda: defaultdict(lambda: ZERO))
+    for p in written:
+        then[p.source.split(_CORRECTS)[0]][p.account] += p.chf
+    for p in derived:
+        if p.source in then:
+            now[p.source][p.account] += p.chf
+    out = {}
+    for source, moves in sorted(then.items()):
+        left = {a: now[source][a] - moves[a] for a in sorted({*moves, *now[source]})}
+        if any(left.values()):
+            out[source] = {a: chf for a, chf in left.items() if chf}
+    return out
+
+
 def deviations(derived: Iterable[Posting], written: Iterable[Posting]) -> list[str]:
     """►► **Welche festgeschriebenen Quellen heute anders rechnen** ◄◄ – leer, sonst hält das Festschreiben an."""
-    def table(rows: Iterable[Posting]) -> dict[str, dict[int, Decimal]]:
-        out: dict[str, dict[int, Decimal]] = defaultdict(dict)
-        for p in rows:
-            out[p.source][p.account] = p.chf
-        return out
-    now, then = table(derived), table(written)
-    return sorted(s for s, moves in then.items() if now.get(s) != moves)
+    return list(_gaps(derived, written))
+
+
+def corrections(derived: Iterable[Posting], written: Iterable[Posting], last: date) -> list[Posting]:
+    """►►► **Ist die Übersetzung im Code geändert, wird der Unterschied berichtigt** ◄◄◄ – je Quelle eine Buchung im ersten
+    offenen Monat. Das Festgeschriebene bleibt; Kontrollkonten, die niemand umbuchen darf, stimmen danach von selbst."""
+    month = next_month(last)
+    return [Posting(f"{source}{_CORRECTS}{month:%Y-%m}", month, a, chf)
+            for source, moves in _gaps(derived, written).items() for a, chf in moves.items()]

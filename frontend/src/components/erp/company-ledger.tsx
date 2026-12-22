@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { ArrowLeftRight, ChevronDown, ChevronRight, Download, FilePen } from 'lucide-react';
+import { ArrowLeftRight, ChevronDown, ChevronRight, Download } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
@@ -14,8 +14,6 @@ import type { Ledger, LedgerGroup, LedgerMove, LedgerPart } from '@/types';
 import { Card, TodoAt } from '@/components/erp/detail-frame';
 import { ErrorText, InfoHint, Quiet } from '@/components/erp/hints';
 import { ObjId } from '@/components/erp/obj-id';
-import { ObjectSelect } from '@/components/erp/object-select';
-import { DocLink } from '@/components/erp/pay/pay-ui';
 import { Skeleton } from '@/components/erp/skeleton';
 import { DayField, Field, SelectField } from '@/components/form/field';
 import { Books } from './company-books';
@@ -38,7 +36,7 @@ const minus = (v: string) => (Number(v) < 0 ? `−${formatAmount(Math.abs(Number
  * ►►► **Bilanz und Gewinn einer Gesellschaft** (Buchhaltung 3) – nur für den Admin. ◄◄◄ Zuoberst drei Zahlen: verdient, auf der
  * Bank, eigenes Geld; dann, was fehlt oder nicht aufgeht, und die vier Teile. Ein Klick auf eine Zeile zeigt ihre Buchungen, von dort
  * geht es zum Beleg. Kein Soll und Haben: jede Zahl steht mit dem Vorzeichen, das man erwartet. Darunter die Bücher –
- * abschliessen, festschreiben, den Kontenplan gegenlesen lassen – und das Umbuchen.
+ * abschliessen, festschreiben – und das Umbuchen.
  */
 export function CompanyLedger({ company }: { company: number }) {
   const [month, setMonth] = useState<string | null>(null);
@@ -273,7 +271,7 @@ function Rebook({ r, company, onDone }: { r: Ledger; company: number; onDone: ()
   );
 }
 
-// ─── Die Bücher: abschliessen, festschreiben, gegenlesen ────────────────────────────────────────────
+// ─── Die Bücher: abschliessen, festschreiben ────────────────────────────────────────────
 
 /** Abgeschlossen heisst: es kommt nichts mehr hinein. Festgeschrieben: auch die Buchungen stehen fest, mit Prüfsumme. */
 function Writing({ r, company }: { r: Ledger; company: number }) {
@@ -292,43 +290,7 @@ function Writing({ r, company }: { r: Ledger; company: number }) {
           onClick={() => void post.run(() => api.postLedger(company))}>Festschreiben</button></div>}
         {post.error && <ErrorText msg={post.error} />}
       </div>
-      <PlanPart r={r} company={company} />
       <Export r={r} company={company} />
-    </div>
-  );
-}
-
-interface Choice { object_id: number; name: string }
-const findPeople = (q: string): Promise<Choice[]> => api.searchPeople(q)
-  .then((rows) => rows.map((p) => ({ object_id: p.object_id, name: p.name ?? '' })));
-
-/** **Der Kontenplan, gegengelesen von aussen** – vorher wird nichts festgeschrieben. */
-function PlanPart({ r, company }: { r: Ledger; company: number }) {
-  const { state, person, document } = r.plan;
-  const [who, setWho] = useState<Choice | null>(null);
-  const make = useAction('Nicht erstellt.');
-  const word: Record<Ledger['plan']['state'], string> = {
-    none: 'Eine Person von aussen, die Buchhaltung kennt, liest einmal, wie das ERP bucht, und unterschreibt. Vorher wird nichts festgeschrieben.',
-    waiting: `Wartet auf die Unterschrift von «${person}». Im Papier «Anfragen», dann geht die Bitte als Mail hinaus.`,
-    declined: `«${person}» hat abgelehnt. Klären, was nicht stimmt, dann ein neues Papier erstellen.`,
-    changed: 'Der Kontenplan hat sich seither geändert – bitte neu gegenlesen lassen.',
-    signed: `Gegengelesen von «${person}».`,
-  };
-  return (
-    <div style={stack(8)}>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', fontSize: 14 }}>
-        <span>Kontenplan</span>{document != null && <DocLink nr={document} label="Papier" />}
-      </div>
-      <Quiet>{word[state]}</Quiet>
-      {state !== 'signed' && state !== 'waiting' && (
-        <div style={{ ...stack(8), maxWidth: 420 }}>
-          <ObjectSelect<Choice> label="Wer liest gegen" value={who?.object_id ?? null} selected={who} find={findPeople} kind="user"
-            scanLabel="Person" placeholder="Person – Nummer oder Name" onChange={(_, p) => setWho(p)} />
-          <div><button type="button" className="erp-actbtn erp-actbtn-neutral" disabled={make.busy || !who}
-            onClick={() => void make.run(() => api.makeLedgerPlan(company, { person: who!.object_id }))}><FilePen size={15} />Papier erstellen</button></div>
-        </div>
-      )}
-      {make.error && <ErrorText msg={make.error} />}
     </div>
   );
 }

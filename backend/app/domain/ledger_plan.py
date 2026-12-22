@@ -1,10 +1,9 @@
-"""►►► **Der Kontenplan zum Gegenlesen** (Buchhaltung 3b) – rein. ◄◄◄
+"""►►► **Der Kontenplan als Prüfsumme und Beispielfirma** (Buchhaltung 3b) – rein. ◄◄◄
 
 * ``example`` – eine erfundene Firma mit den Vorgängen eines Quartals und einem Jahresabschluss, gebucht mit derselben Übersetzung
-  wie die echten Bücher: wer gegenliest, sieht nicht nur Namen, sondern Buchungen (Soll ``docs/konzept/buchhaltung-start.md`` Etappe 3a).
-* ``checksum`` – über Konten, Übersetzung und diese Buchungen. **Ändert sich eines davon, gilt die Unterschrift nicht mehr** und
-  der Plan wird neu gegengelesen, bevor weiter festgeschrieben wird.
-* ``QUESTIONS`` – was die Person von aussen entscheiden soll.
+  wie die echten Bücher (Soll ``docs/konzept/buchhaltung-start.md`` Etappe 3a).
+* ``checksum`` – über Konten, Übersetzung und diese Buchungen: sie steht an jedem festgeschriebenen Monat und sagt, nach welchem
+  Plan er gebucht ist.
 """
 
 from __future__ import annotations
@@ -16,7 +15,7 @@ from datetime import date
 from decimal import Decimal
 from functools import lru_cache
 from itertools import count
-from typing import Iterator, Optional
+from typing import Iterator
 
 from . import accounts as ac
 from . import ledger as lg
@@ -27,23 +26,6 @@ from . import year as dy
 
 D = Decimal
 _JAN, _MAR = date(2027, 1, 1), date(2027, 3, 1)
-
-#: ►► **Offene Fragen an die Person von aussen** – zuoberst auf dem Papier. ◄◄
-QUESTIONS: tuple[str, ...] = (
-    "Goodwill: linear über fünf Jahre auf 801 – einverstanden?",
-    "Anlagen direkt abgeschrieben auf 161, höchstens der halbe Satz des Merkblatts der ESTV – einverstanden?",
-    "Eine Teilrechnung wird erst mit der Schlussrechnung Ertrag; was im alten Jahr abgenommen ist, grenzt der Jahresabschluss ab "
-    "(141 und 202 an 401) – einverstanden?",
-    "Offene EUR-Posten und das EUR-Konto stehen zum Kurs des 31. Dezembers, Gewinn und Verlust auf 822 – einverstanden?",
-    "Angefangene Arbeiten und selbst gemachte Teile: Material, Fremdarbeit und Stunden, ohne Gewinn, höchstens der Verkaufspreis – "
-    "einverstanden? Auf das Warendrittel verzichten wir.",
-    "Ferien und Überstunden: 100 % des Stundenlohns und die Beiträge der Firma, je Person nie unter 0 – einverstanden?",
-    "Steuern: Rückstellung aus dem Gewinn mit den Sätzen des Kantons, Stand 2026 – stimmt der Satz am Sitz?",
-    "Zins auf Darlehen von Beteiligten geht auf 821 – ist die Verrechnungssteuer zu melden?",
-    "Der Zins eines Darlehens steht oft in derselben Rate wie die Rückzahlung – teilen wir ihn im Abschluss mit einer Umbuchung?",
-    "Verkauf einer Anlage: der Erlös geht zuerst auf 401 und wird auf 841 umgebucht – einverstanden?",
-    "Fehlt ein Konto, das Sie für den Abschluss brauchen?",
-)
 
 #: Eine Buchung des Beispiels: was geschah, welche Konten.
 Story = list[tuple[str, lg.Moves]]
@@ -144,7 +126,7 @@ def _year_end(x: _Example) -> None:
     for text, item, amount, more in (
             ("Lager 18'000", dy.STOCK, "18000", {}), ("Angefangene Aufträge 4'000", dy.WIP, "4000", {}),
             ("Kosten Dezember, Rechnung im Januar", dy.LATE, "300", {"debit": 704}),
-            ("Versicherung bezahlt, gilt fürs neue Jahr", dy.PREPAID, "120", {"credit": 703}),
+            ("Versicherung bezahlt, gilt fürs neue Jahr", dy.PREPAID, "120", {"credit": 704}),
             ("Arbeit im Dezember geliefert, davon 462.53 als Anzahlung", dy.UNBILLED, "2000", {"extra": D("462.53")}),
             ("Miete für Januar schon verrechnet", dy.AHEAD, "150", {}),
             ("Offene Ferien und Stunden 900", dy.HOLIDAY, "900", {}), ("Sozialversicherungen laut Schlussabrechnung 1'300", dy.SOCIAL, "1300", {}),
@@ -167,22 +149,22 @@ def _tables() -> Iterator[tuple[str, dict]]:
     yield "YEAR", {k: [i.account, i.sign, i.against, dy.goes_back(dy.Entry(0, k, D(1)))] for k, i in dy.ITEMS.items()}
 
 
-#: ►► Wer eine Regel in ``domain/ledger`` ändert, die weder in den Tabellen noch in der Beispielfirma steht, zählt hier eins hoch: der
-#: Plan wird neu gegengelesen, und was nach dem alten festgeschrieben ist, bleibt ohne Vergleich stehen. ◄◄
-RULES = 2
+#: ►► Wer eine Regel in ``domain/ledger`` ändert, die weder in den Tabellen noch in der Beispielfirma steht, zählt hier eins hoch:
+#: nur dann wird Festgeschriebenes im nächsten Monat berichtigt, sonst hält das Festschreiben an. ◄◄
+RULES = 3
+
+
+def tables() -> dict[str, dict]:
+    """Konten und Übersetzung zum Aufbewahren (GeBüV Art. 4): so ist ein alter Plan auch nach einer Änderung noch da."""
+    return dict(_tables())
 
 
 @lru_cache(maxsize=1)
 def checksum() -> str:
     """►► **Woran man merkt, dass sich der Plan geändert hat.** ◄◄"""
     story = [[text, [[a, f"{chf:.2f}"] for a, chf in moves]] for text, moves in example()]
-    raw = json.dumps([dict(_tables()), story, lg.GOODWILL_MONTHS, RULES], sort_keys=True, ensure_ascii=False)
+    # Ein geänderter Hinweistext ist kein anderer Plan – sonst gälte ein Fehler im Code als gewollte Änderung.
+    found = tables()
+    found["accounts"] = {n: {k: v for k, v in a.items() if k != "hint"} for n, a in found["accounts"].items()}
+    raw = json.dumps([found, story, lg.GOODWILL_MONTHS, RULES], sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(raw.encode()).hexdigest()
-
-
-def used_for(account: int) -> Optional[str]:
-    """Was von selbst auf dieses Konto geht – für das Papier (die Wörter der Kostenarten und der Bank)."""
-    from . import bank_words, cost_kinds
-    found = [cost_kinds.KINDS[k].word for k, a in ac.COSTS.items() if a == account]
-    found += [bank_words.word_of(k) for k, a in ac.WORDS.items() if a == account]
-    return ", ".join(dict.fromkeys(found)) or None

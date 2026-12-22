@@ -55,7 +55,8 @@ WORDS: dict[str, Word] = {
     "advance": Word("Lohnvorschuss", "Vorschuss an Mitarbeitende – im Lohn wird er mit einer Zeile «Vorschuss» wieder abgezogen", OUT, True),
     "private_draw": Word("Privat bezogen", "Geld für Privates, das der Firma geschuldet bleibt – oder dessen Rückzahlung", BOTH, True),
     "capital": Word("Stammkapital", "Das einbezahlte Kapital der GmbH", IN),
-    "contribution": Word("Zuschuss", "Geld von Beteiligten, das in der Firma bleibt und nicht geschuldet ist", IN, True),
+    "contribution": Word("Zuschuss", "Geld von Beteiligten, das in der Firma bleibt und nicht geschuldet ist. Darauf kann 1 % Emissionsabgabe fällig sein – ein "
+                         "Darlehen von Beteiligten löst keine aus", IN, True),
     "owner_loan": Word("Darlehen von Beteiligten", "Erhalten oder zurückbezahlt (den Zins: «Bankgebühr, Zins»)", BOTH, True),
     "loan": Word("Darlehen von Bank oder Dritten", "Erhalten oder zurückbezahlt (den Zins: «Bankgebühr, Zins»)", BOTH, True),
     "takeover": Word("Kaufpreis des Betriebs", "Zahlung an den Verkäufer; der Kauf selbst steht unter «Kauf des Betriebs»", OUT),
@@ -64,7 +65,9 @@ WORDS: dict[str, Word] = {
     "accident": Word("Unfalltaggeld erhalten", "Von der Unfallversicherung – im Lohn steht es schon als Guthaben", IN),
     "benefit": Word("Taggeld erhalten (EO, Krankheit)", "Von der EO oder der Krankentaggeldversicherung", IN),
     "deposit": Word("Kaution", "Von uns hinterlegt oder zurückerhalten, zum Beispiel für die Miete", BOTH, True),
-    "interest": Word("Zins erhalten", "Zinsertrag auf dem Konto", IN),
+    "interest": Word("Zins erhalten", "Zinsertrag auf dem Konto. Hat die Bank 35 % Verrechnungssteuer abgezogen: diese unter «Umbuchen» von "
+                                      "«Zinsertrag» auf «Übrige Guthaben» buchen, sonst verfällt die Rückerstattung", IN),
+    "income": Word("Übriger Ertrag", "Entschädigung einer Versicherung, Förderbeitrag, Rückvergütung – nie die Zahlung eines Kunden", IN, True),
 }
 
 #: Wie die übrigen Erklärungen heissen.

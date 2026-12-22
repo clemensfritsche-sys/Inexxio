@@ -2,7 +2,7 @@
 
 import { useId } from 'react';
 import { ArrowDown, ArrowUp, Check, ChevronDown, Package, PackageMinus, PackageOpen, PackagePlus, Plus, Trash2, type LucideIcon } from 'lucide-react';
-import { CHECK_WORDS, COMPETENCES, TEMPLATE_WORDS } from '@/lib/vocab';
+import { CHECK_WORDS, COMPETENCES, CONFORMITY_OFF, TEMPLATE_WORDS } from '@/lib/vocab';
 import { Label } from '@/components/erp/controls';
 import { useFold } from '@/components/erp/detail-frame';
 import { Field } from '@/components/form/field';
@@ -67,7 +67,7 @@ export function FinishChoice({ good, papers, onChange, may, start, error }: {
       </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <span style={{ fontSize: 12, color: 'var(--fg-3)' }}>Papiere</span>
-        {PAPER_ORDER.map((k) => <Pick key={k} on={papers.includes(k)} label={TEMPLATE_WORDS.papers[k]} may={may}
+        {PAPER_ORDER.filter((k) => k !== 'conformity' || !CONFORMITY_OFF || papers.includes(k)).map((k) => <Pick key={k} on={papers.includes(k)} label={TEMPLATE_WORDS.papers[k]} may={may}
           onClick={() => toggle(k)}
           tip={k === 'conformity' ? 'Je Stück, unterschrieben von der bevollmächtigten Person – die Richtlinien stehen am Artikel.'
             : 'Ein Protokoll der Prüfpunkte je Stück – erstellt, wenn jedes Stück durch ist.'} />)}
@@ -267,7 +267,7 @@ function CheckMore({ c, base, may, msg, set }: {
                 tip="Betriebsstunden oder Kilometer des Stücks – daraus schlägt das ERP die nächste Prüfung vor." />
             </Row>
           )}
-          {c.form === 'yesno' && (
+          {c.form === 'yesno' && (!CONFORMITY_OFF || c.paper_if !== null) && (
             <Row label="Konformitätserklärung nur, wenn die Antwort … ist">
               <Pick on={c.paper_if === true} label="Ja" may={may} onClick={() => set({ paper_if: c.paper_if === true ? null : true })}
                 tip="Fällt die Antwort so aus, verlangt der Schluss die unterschriebene Konformitätserklärung des Stücks." />

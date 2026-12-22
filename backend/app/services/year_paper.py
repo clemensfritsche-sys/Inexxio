@@ -13,7 +13,6 @@ from ..domain import year as dy
 from ..domain.errors import Conflict
 from ..models import Document, UserProfile
 from . import a4, assets, documents, legal, objects, sites
-from .ledger_close import _money
 from .year_close import Year
 
 ZERO = Decimal(0)
@@ -27,6 +26,10 @@ def file(y: Year, actor: UserProfile, art: str, html: str, n: int, field: str, p
                             name=name, source="books", refs=[], actor=actor, viewers=[actor.object_id], facts={"year": y.year})
     documents.set_field(y.db, document_object_id=doc.object_id, object_id=y.nr, part=part, field=field)
     return doc
+
+
+def _money(chf: Decimal) -> str:
+    return f"{chf:,.2f}".replace(",", "'")
 
 
 def _row(word: str, *amounts: Optional[Decimal], kind: str = "row") -> Block:
@@ -106,6 +109,9 @@ def _notes(y: Year, before: Optional[Year]) -> list[legal.Section]:
     if owed:
         info.append(("p", "Forderungen und Verbindlichkeiten gegenüber Beteiligten und Organen:"))
         info += owed
+    rest, sellers = -y.saldo.get(242, ZERO), {t.seller for t in getattr(y.book, "bought", {}).values()}
+    if rest > 0:
+        info.append(("li", f"Noch geschuldeter Kaufpreis des Betriebs, Verkauf durch {', '.join(sorted(sellers))}: {cur.shown(rest, 'CHF')}"))
     gone = [e for e in y.entries if e.item == dy.RATE]
     if gone:
         info.append(("li", f"Kurs am Bilanzstichtag: {gone[0].data['extra']} CHF je EUR ({gone[0].reason})."))

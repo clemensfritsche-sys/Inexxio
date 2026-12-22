@@ -166,7 +166,6 @@ Der Verkäufer meldet mit seiner Abrechnung für das Quartal der Übergabe. Übe
 **Hat Zeit**
 | Was | bis |
 |---|---|
-| Kontenplan gegenlesen lassen | vor dem ersten abgeschlossenen Monat (Ende Februar) |
 | Kaufpreis im ERP mit Aufteilung | vor der Bilanz (Stufe 3) |
 | Treuhänder für den Abschluss | Herbst 2027; Offerte früher schadet nicht |
 | Lieferanten aus dem ERP bezahlen, Kreditkarten-Datei | bei Bedarf |
@@ -479,11 +478,11 @@ Das ist **vorläufig**: ohne Verbrauch aus dem Lager, ohne Ferien, 13. Lohn und 
 | D5 Rechnung EUR 1'000 zu 0.93, Bank 925 | 822: 5.00 |
 | D6 Eigenkapital unter der Hälfte von 301 bis 303 | Aufgabe für den Admin (OR 725a über 820 gilt für die **Jahresrechnung**; unter dem Jahr nur Warnung) |
 
-### Etappe 3b – Festschreiben und Vergleich (gebaut 22.12.2026; festgeschrieben wird erst mit gegengelesenem Kontenplan)
+### Etappe 3b – Festschreiben und Vergleich (gebaut 22.12.2026; die Unterschrift auf dem Kontenplan ist seit dem 22.12.2026 weg)
 **Bau:** «Abgeschlossen bis» schreibt Buchungen fest (nur anfügen, ins Siegel); MWST-Freigabe bucht auf 222; Export mit Konten.
 | Fall | Soll |
 |---|---|
-| E1 Übersetzung ändert nach dem Festschreiben | alte Buchungen unverändert |
+| E1 Übersetzung ändert nach dem Festschreiben | alte Buchungen unverändert, der Unterschied steht im nächsten Monat |
 | E2 MWST freigegeben | 221, 121, 122 = 0; 222 schuldet 252.92; 408 Ertrag 0.01 |
 | E3 Festgeschriebenes ändern oder löschen | Datenbank weist ab |
 | E4 Schlussstand März = Anfangsstand April | auf den Rappen |
@@ -499,7 +498,7 @@ Das ist **vorläufig**: ohne Verbrauch aus dem Lager, ohne Ferien, 13. Lohn und 
 | Datum | Muss stehen | sonst |
 |---|---|---|
 | **31.1.** | 1a und 1b gebaut; Konto offen, erste Datei gelesen | Stufe 2 mit erzeugten Dateien weiter |
-| **28.2.** | 2a, 2b, 3a gebaut; Kontenplan gegengelesen | nicht festschreiben |
+| **28.2.** | 2a, 2b, 3a gebaut | nicht festschreiben |
 | **31.3.** | 3b; Januar und Februar mit echten Daten abgeschlossen | nur noch Fehler beheben, nichts Neues |
 | **20.4.** | Q1 vollständig, Vergleich läuft | |
 | **30.4.** | **Entscheid:** jeder Saldo gleich, «Zu klären» = 0? | Journal in ein gekauftes Programm |

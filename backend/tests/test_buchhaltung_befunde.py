@@ -18,7 +18,7 @@ from app.core import report
 from app.domain import accounts as ac
 from app.domain import ledger as lg
 from app.domain.errors import Conflict, Invalid
-from app.models import LedgerPost, Log, MoneyEvent, PayLine, Voucher
+from app.models import BankAccount, BankLine, LedgerPost, Log, MoneyEvent, PayLine, Period, Voucher
 from app.schemas.expenses import BillLineIn
 from app.schemas.money import ServiceIn
 from app.services import (assets, bank, bank_explain, expenses, fx, history, invoices, ledger_close, ledger_view, payments, payroll,
@@ -30,7 +30,6 @@ from tests.factories import new_person
 from tests.test_ausgaben import _bill, _paper, _supplier
 from tests.test_bankauszug import OTHER, account, auszug, ntry, read
 from tests.test_bankzeilen import accept, month, one, rows, say
-from tests.test_buchhaltung import outside, sign
 from tests.test_e14_kosten import _press
 from tests.test_geld import line, make_order
 from tests.test_lohn_d2a import _release, clock, office  # noqa: F401
@@ -64,11 +63,6 @@ def bill(db, staff, firm, who, price, *, number, kind="office", code="normal", c
     return expenses.book(db, staff, firm.object_id, _bill(
         _paper(db, firm.object_id, name=number), who.object_id, number=number, cost_kind=kind, currency=currency, reason=reason,
         day=uhr.today(), lines=[BillLineIn(kind="cost", text="x", price=price, tax_code=code)]), at_order=False)
-
-
-def approve(db, staff, firm):
-    who = outside(db)
-    sign(db, ledger_close.make_plan(db, staff, firm.object_id, who.object_id), who)
 
 
 # ── EUR-Konto ───────────────────────────────────────────────────────────────────────────────
@@ -125,7 +119,6 @@ def test_the_euro_account_stands_at_the_rate_of_its_month(db, staff, euros, on):
 
 
 def test_the_rate_of_a_written_month_stays(db, staff, euros, on):
-    approve(db, staff, euros)
     rate(db, staff, MAR, "0.94")                                              # vorher darf er berichtigt werden
     ledger_close.close(db, staff, euros.object_id, date(2027, 3, 31))
     assert db.query(LedgerPost).filter(LedgerPost.account == ac.BANK_EUR).count()
@@ -134,6 +127,28 @@ def test_the_rate_of_a_written_month_stays(db, staff, euros, on):
     assert e.value.field == "rate"
     rate(db, staff, APR, "0.95")
     assert ledger_view.view(db, staff, euros.object_id, None)["halt"] is None
+
+
+def test_a_late_line_of_a_written_month_never_moves_its_rate(db, staff, euros, on):
+    """Bug-Form: der April ist mit seiner Kursdifferenz festgeschrieben, danach kommen noch Zeilen vom 30.4. – neu gerechnet war
+    die Differenz einen Rappen anders, und das Festschreiben hielt für immer an."""
+    nr = euros.object_id
+    on(date(2027, 5, 5))
+    rate(db, staff, APR, "0.95")
+    read(db, staff, euros, auszug("2027-04-01", "2027-04-30", "1081", "1081", iban=OTHER, ccy="EUR", nr=2))
+    ledger_close.close(db, staff, nr, date(2027, 4, 30))
+    assert db.query(LedgerPost).filter(LedgerPost.source.like("r%:2027-04"), LedgerPost.chf == D("21.62")).count() == 1
+    first = db.query(BankLine).join(BankAccount, BankAccount.id == BankLine.account_id).filter(BankAccount.currency == "EUR").first()
+    for n in range(4):
+        db.add(BankLine(account_id=first.account_id, statement_id=first.statement_id, booked_on=date(2027, 4, 30), amount=D("1.05"),
+                        entry=f"spät-{n}", key=f"spät-{n}", text="Zins", position=n + 90, value_on=date(2027, 4, 30), reversal=False))
+    db.flush()
+    assert ledger_close.differs(Book(db, euros)) is None
+    on(date(2027, 6, 5))
+    rate(db, staff, date(2027, 5, 1), "0.95")
+    db.add(Period(company_object_id=nr, closed_until=date(2027, 5, 31)))
+    db.flush()
+    assert saldo(db, euros)[ac.BANK_EUR] == D("1030.94")                     # 1'085.20 EUR zu 0.95
 
 
 def test_a_missing_rate_is_a_task_and_says_so(db, staff, firm, on):
@@ -152,7 +167,6 @@ def test_a_machine_booked_as_cost_is_said_and_holds(db, staff, firm, on):
     assets.enter(db, staff, _press(db, staff), {"asset_class": "machine", "day": MAR, "value": "12000"})
     seen = lambda: ledger_view.view(db, staff, firm.object_id, None)  # noqa: E731
     assert any("doppelt als Aufwand" in d for d in seen()["differences"])
-    approve(db, staff, firm)
     on(date(2027, 4, 10))
     ledger_close.close(db, staff, firm.object_id, date(2027, 3, 31))
     assert "doppelt als Aufwand" in seen()["halt"] and not db.query(LedgerPost).count()
@@ -165,7 +179,6 @@ def test_a_machine_booked_as_cost_is_said_and_holds(db, staff, firm, on):
 
 def test_a_machine_nobody_wears_off_is_said_but_does_not_hold(db, staff, firm, on):
     bill(db, staff, firm, _supplier(db, "Maschinen AG"), "12000.00", number="M-1", kind="asset")
-    approve(db, staff, firm)
     on(date(2027, 4, 10))
     ledger_close.close(db, staff, firm.object_id, date(2027, 3, 31))
     seen = ledger_view.view(db, staff, firm.object_id, None)
@@ -247,7 +260,6 @@ def test_the_migration_books_back_an_expense_taken_back_before(db, office, clock
 def ready(db, staff, firm, on):
     read(db, staff, firm, month("0", one("20000.00", "2027-03-02"), start="2027-03-01", end="2027-03-31"))
     say(db, staff, firm, rows(db, staff, firm, when="2027-03")[0], "capital")
-    approve(db, staff, firm)
     on(date(2027, 4, 10))
     return firm
 

@@ -9,6 +9,9 @@
 export const COMPETENCES = ["Büro", "Lager", "Bauen", "Schweissen", "Elektrik", "Konstruieren", "Kranprüfung"] as const;
 export type Competence = (typeof COMPETENCES)[number];
 
+/** Warum eine Vorlage die Konformitätserklärung (noch) nicht verlangen kann; `null` = frei (`domain/template`). */
+export const CONFORMITY_OFF: string | null = "Die Konformitätserklärung ist im ERP noch nicht freigegeben. Bitte ausserhalb erstellen, unterschreiben und am Stück ablegen.";
+
 /** Die Wahlen im Inhalt einer Vorlage: Teil → Wert → Wort (`domain/template.WORDS`). */
 export const TEMPLATE_WORDS = {
   "pieces": {"none": "Ohne Stück", "new": "Neue Stücke", "existing": "Vorhandene Stücke", "from": "Aus einem Stück"},
