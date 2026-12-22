@@ -31,7 +31,7 @@ from typing import Any, Optional
 from sqlalchemy import text, tuple_
 from sqlalchemy.orm import Session
 
-from ..domain import policy
+from ..domain import door_links, policy
 from ..domain.log import EVENTS_HIDDEN, TABLE_WORDS
 from ..models import Document, DocumentRef, UserProfile
 from ..schemas.history import (ChangeBlock, DocumentEntry, FieldChange, HistoryEntry,
@@ -101,7 +101,8 @@ def _bound(before: Optional[Key], kind: str) -> Optional[tuple[datetime, int]]:
 def _text(v: Any) -> Optional[str]:
     if v is None:
         return None
-    s = v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)
+    # Ohne Links, die für jemanden handeln – vor dem Kürzen, sonst bliebe ein halber stehen.
+    s = door_links.strip(v if isinstance(v, str) else json.dumps(v, ensure_ascii=False))
     return s if len(s) <= _CUT else s[:_CUT] + "…"
 
 

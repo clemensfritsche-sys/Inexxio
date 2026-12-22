@@ -272,6 +272,9 @@ class PublicOffer(BaseModel):
     replaced_by: Optional[str] = Field(None, description="Die neuere Offerte – nur bei 'superseded'.")
     rejected_by: Optional[str] = Field(None, description="Abgelehnt von (Name) – nur bei 'rejected'.")
     rejected_at: Optional[datetime] = Field(None, description="Abgelehnt am – nur bei 'rejected'.")
+    staff: Optional[str] = Field(None, description=(
+        "Angemeldetes Personal handelt hier nicht für die Kundschaft: der Satz statt der Knöpfe; sonst leer."))
+    order: Optional[int] = Field(None, description="Der Auftrag, an dem das Personal es einträgt – nur mit 'staff'.")
     may_reject: bool = Field(False, description="«Offerte ablehnen» geht (offen, abgelaufen oder verändert).")
     reasons: list[str] = Field(default_factory=list, description=(
         "Die Gründe einer Ablehnung (Schlüssel; die Wörter sagt die Seite in ihrer Sprache)."))

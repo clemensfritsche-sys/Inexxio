@@ -325,6 +325,15 @@ function AcceptOffer({ token, view, name, onMail }: {
       </>
     );
   }
+  if (o.staff) {
+    // Der Satz kommt vom Server und ist deutsch – ihn liest nur, wer im ERP arbeitet.
+    return (
+      <div className={css.note}>
+        <p className={css.noteText}>{o.staff}</p>
+        <p className={css.noteText}><a href={`/erp?open=${o.order}`} className={css.link}>Auftrag öffnen</a></p>
+      </div>
+    );
+  }
   const accept = () => run(async () => { onMail(await api.acceptDocument(token, view.object_id, who.trim())); });
   return (
     <div style={{ maxWidth: 460, margin: '40px auto 0', display: 'flex', flexDirection: 'column', gap: 16 }}>

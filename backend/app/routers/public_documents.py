@@ -4,7 +4,8 @@ jede Mail mit Dokumenten: wer den Link hat, sieht ihre offenen Dokumente – ein
 um die Anmeldung (``login``). Je Dokument handelt, wer auf der Seite ist (``mail_link.acting``):
 unterschreiben oder ablehnen, wenn sie als Unterzeichner verlangt ist; eine offene Rechnung **online mit
 Karte bezahlen** (``stripe_pay``: ``pay`` je Dokument, ``…/pay`` → das Zahlfeld auf der Seite, ``…/pay/{session}``
-der Stand nach der Rückkehr; gebucht wird erst durch den Webhook); eine Offerte **annehmen** (``offers.accept_by_link``, Name Pflicht). Ist keins mehr
+der Stand nach der Rückkehr; gebucht wird erst durch den Webhook); eine Offerte **annehmen** (``offers.accept_by_link``, Name Pflicht;
+angemeldetes Personal nie für die Kundschaft, ``offers.link_problem``). Ist keins mehr
 da: 410 mit einem Satz."""
 
 from typing import Any, Optional
@@ -27,12 +28,13 @@ router = APIRouter(prefix="/api/v1/public/document", tags=["public"])
 ACCEPT_LIMIT = 10
 
 
-def _one(db: Session, doc: Document, person: Optional[int]) -> dict[str, Any]:
+def _one(db: Session, doc: Document, person: Optional[int],
+         login: Optional[UserProfile] = None) -> dict[str, Any]:
     """Ein Dokument der Seite – mit seinen Unterschriften, wer handelt, ob es online bezahlt
     werden kann (``stripe_pay.offer``), bei einer gutgeschriebenen Rechnung was noch offen ist
     (``credits.credit_note``) und, bei einer Offerte, ob sie sich annehmen lässt (``offers.public``)."""
     return {**signing.view(db, doc, person), "pay": stripe_pay.offer(db, doc),
-            "credit_note": credits.credit_note(db, doc), "offer": offers.public(db, doc)}
+            "credit_note": credits.credit_note(db, doc), "offer": offers.public(db, doc, login)}
 
 
 #: Wer angemeldet ist – oder niemand (die Seite geht auch ohne).
@@ -63,7 +65,7 @@ class _Seen:
 
 def _page(db: Session, seen: _Seen) -> dict[str, Any]:
     who = people.by_object_id(db, seen.person) if seen.person else None
-    return {"documents": [_one(db, d, seen.person) for d in seen.docs], "person": seen.person,
+    return {"documents": [_one(db, d, seen.person, seen.login) for d in seen.docs], "person": seen.person,
             "person_name": people.name(who) if who else None,
             "login": seen.hidden and seen.login is None}
 
@@ -132,7 +134,7 @@ def accept(token: str, nr: int, data: AcceptLinkIn, db: Session = DB,
     seen = _Seen(db, token, login)                 # ein erfundener Link endet hier (404) …
     if not visitor.allow_all("accept"):            # … und zählt nicht über alle Links
         raise TooMany(busy)
-    offers.accept_by_link(db, seen.doc(nr), name=data.name, person=seen.person)
+    offers.accept_by_link(db, seen.doc(nr), name=data.name, person=seen.person, login=seen.login)
     db.flush()
     return _page(db, seen)
 
@@ -149,6 +151,6 @@ def reject(token: str, nr: int, data: RejectLinkIn, db: Session = DB,
     if not visitor.allow_all("reject"):
         raise TooMany(busy)
     offers.reject_by_link(db, seen.doc(nr), name=data.name, person=seen.person, reason=data.reason,
-                          note=data.note)
+                          note=data.note, login=seen.login)
     db.flush()
     return _page(db, seen)

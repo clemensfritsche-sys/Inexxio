@@ -45,7 +45,7 @@ from ..domain import competences as comp
 from ..domain import currency as cur
 from ..domain import money, policy
 from ..domain import template as tpl
-from ..domain.errors import Conflict, Invalid
+from ..domain.errors import Conflict, Forbidden, Invalid
 from ..models import Acceptance, Document, Message, Offer, Order, Rejection, UserProfile, Voucher
 from . import a4, documents, legal, log, objects, people, record_labels, sites, tasks
 from . import money as beleg
@@ -485,12 +485,35 @@ def beleg_place(db: Session, voucher: Voucher) -> int:
     return order.object_id if order is not None else voucher.company_object_id
 
 
-def accept_by_link(db: Session, doc: Document, *, name: Any, person: Optional[int]) -> Acceptance:
-    """►► **«Offerte annehmen»** auf ``/dokument`` – wer den Link hat, mit seinem Namen (Pflicht). ◄◄"""
+def link_problem(db: Session, offer: Offer, login: Optional[UserProfile]) -> Optional[str]:
+    """►► **Warum diese Person über den Link nicht für die Kundschaft handelt** – Satz oder ``None``. ◄◄ Wer
+    angemeldet und Personal ist, trägt eine Zusage oder Ablehnung am Auftrag ein (mit Weg und Namen, im Log als
+    das Personal) – ausser die Offerte geht an sie selbst. Ohne Anmeldung und für jede Kundin ändert sich nichts."""
+    if not policy.is_staff(login):
+        return None
+    voucher = db.get(Voucher, offer.voucher_id)
+    if login.object_id == voucher.party_object_id:
+        return None
+    return (f"Du bist als Personal angemeldet – was die Kundschaft zur Offerte {number_of(db, offer.id)} sagt, trägst "
+            f"du am Auftrag {objects.obj_nr(beleg_place(db, voucher))} ein.")
+
+
+def assert_link(db: Session, offer: Offer, login: Optional[UserProfile]) -> None:
+    """Dieselbe Regel als Tor (403 ``staff``)."""
+    why = link_problem(db, offer, login)
+    if why:
+        raise Forbidden(why, code="staff")
+
+
+def accept_by_link(db: Session, doc: Document, *, name: Any, person: Optional[int],
+                   login: Optional[UserProfile] = None) -> Acceptance:
+    """►► **«Offerte annehmen»** auf ``/dokument`` – wer den Link hat, mit seinem Namen (Pflicht);
+    angemeldetes Personal nie für die Kundschaft (``assert_link``). ◄◄"""
     offer = offer_of_document(db, doc)
     if offer is None:
         raise Conflict(f"Das Dokument {objects.obj_nr(doc.object_id)} ist keine Offerte.",
                        code="not_offer")
+    assert_link(db, offer, login)
     return _accept(db, None, offer, name=_name(name), person=person, via=money.LINK, document=None)
 
 
@@ -593,12 +616,13 @@ def _reject(db: Session, actor: Optional[UserProfile], offer: Offer, *, name: st
 
 
 def reject_by_link(db: Session, doc: Document, *, name: Any, person: Optional[int], reason: Any = None,
-                   note: Any = None) -> Rejection:
+                   note: Any = None, login: Optional[UserProfile] = None) -> Rejection:
     """►► **«Offerte ablehnen»** auf ``/dokument`` – wer den Link hat, mit seinem Namen; der Grund ist
     freiwillig. ◄◄"""
     offer = offer_of_document(db, doc)
     if offer is None:
         raise Conflict(f"Das Dokument {objects.obj_nr(doc.object_id)} ist keine Offerte.", code="not_offer")
+    assert_link(db, offer, login)
     voucher = db.get(Voucher, offer.voucher_id)
     return _reject(db, None, offer, name=_name(name, "lehnen Sie die Offerte ab"),
                    person=person or voucher.party_object_id, via=money.LINK, reason=reason, note=note)
@@ -639,7 +663,7 @@ documents.FROZEN.append(_frozen)
 # Was die Seite /dokument zeigt
 # ---------------------------------------------------------------------------
 
-def public(db: Session, doc: Document) -> Optional[dict[str, Any]]:
+def public(db: Session, doc: Document, login: Optional[UserProfile] = None) -> Optional[dict[str, Any]]:
     """►► **Was ``/dokument`` zu einer Offerte zeigt** – ``None``, wenn das Dokument keine ist: Zustand
     (``open`` = «Offerte annehmen»), Nummer, Total, gültig bis, wer und wann angenommen, die
     Nachfolgerin, das Telefon der Gesellschaft – die Wörter sagt die Seite in ihrer Sprache. ◄◄"""
@@ -656,13 +680,14 @@ def public(db: Session, doc: Document) -> Optional[dict[str, Any]]:
     company = sites.by_object_id(db, voucher.company_object_id)
     why = accept_problem(db, offer)
     no = rejection_of(db, offer)
-    return {"state": state, "number": objects.obj_nr(doc.object_id),
+    staff = link_problem(db, offer, login)
+    return {"state": state, "staff": staff, "order": beleg_place(db, voucher) if staff else None, "number": objects.obj_nr(doc.object_id),
             "gross": cur.money(offer.gross, voucher.currency), "currency": voucher.currency,
             "valid_until": offer.valid_until, "accepted_by": yes.name if mine else None,
             "accepted_at": yes.at if mine else None, "replaced_by": newer,
             "rejected_by": no.name if no is not None else None,
             "rejected_at": no.at if no is not None else None,
-            "may_reject": reject_problem(db, offer) is None,
+            "may_reject": staff is None and reject_problem(db, offer) is None,
             "reasons": list(money.REJECT_REASONS),
             "phone": getattr(company, "phone", None), "why": why[1] if why else None}
 

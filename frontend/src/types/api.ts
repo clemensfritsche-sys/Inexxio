@@ -13454,6 +13454,16 @@ export interface components {
              */
             rejected_at?: string | null;
             /**
+             * Staff
+             * @description Angemeldetes Personal handelt hier nicht für die Kundschaft: der Satz statt der Knöpfe; sonst leer.
+             */
+            staff?: string | null;
+            /**
+             * Order
+             * @description Der Auftrag, an dem das Personal es einträgt – nur mit 'staff'.
+             */
+            order?: number | null;
+            /**
              * May Reject
              * @description «Offerte ablehnen» geht (offen, abgelaufen oder verändert).
              * @default false

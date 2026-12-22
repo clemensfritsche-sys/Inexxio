@@ -31,7 +31,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from ..models import Message, UserProfile
-from . import ai, log, people
+from . import ai, log, mail_link, people
 from ..domain import policy
 
 #: So viele Mails je Lauf des Takts.
@@ -101,9 +101,10 @@ def _owner(db: Session, msg: Message) -> Optional[UserProfile]:
 
 def _content(db: Session, msg: Message, sender: UserProfile) -> list[dict[str, Any]]:
     from . import ai_tools, memory
-    body = f"Betreff: {msg.subject or ''}\n\n{msg.body or ''}"
-    if msg.quote:               # weitergeleitet: die eigentliche Sache steht im Zitat
-        body += f"\n\nZitat darunter:\n{msg.quote}"
+    said, quote = mail_link.without(db, msg.body, msg.quote)
+    body = f"Betreff: {msg.subject or ''}\n\n{said}"
+    if quote:                   # weitergeleitet: die eigentliche Sache steht im Zitat
+        body += f"\n\nZitat darunter:\n{quote}"
     cases = memory.as_prompt(memory.search(db, body, actor=ai_tools.reader(), kinds=("handgriff",)))
     head = (f"Eine Mail an uns von {sender.display_name} ({sender.object_id}), "
             f"am {msg.at.isoformat(timespec='minutes')}.")

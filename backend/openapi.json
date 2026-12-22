@@ -32434,6 +32434,30 @@
             "title": "Rejected At",
             "description": "Abgelehnt am – nur bei 'rejected'."
           },
+          "staff": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Staff",
+            "description": "Angemeldetes Personal handelt hier nicht für die Kundschaft: der Satz statt der Knöpfe; sonst leer."
+          },
+          "order": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order",
+            "description": "Der Auftrag, an dem das Personal es einträgt – nur mit 'staff'."
+          },
           "may_reject": {
             "type": "boolean",
             "title": "May Reject",
