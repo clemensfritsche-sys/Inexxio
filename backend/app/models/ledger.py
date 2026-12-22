@@ -1,4 +1,4 @@
-"""Buchhaltung 3a · 3b (Migration 254): die Umbuchung und die festgeschriebenen Buchungen – alle append-only.
+"""Buchhaltung 3a · 3b · 4 (Migrationen 254, 255): die Umbuchung, die festgeschriebenen Buchungen, der Jahresabschluss – alle append-only.
 
 Konten stehen nur hier, nie an einem Geldereignis (R77): die Übersetzung liest das Journal, sie ändert es nicht."""
 
@@ -8,8 +8,9 @@ from datetime import date
 from decimal import Decimal
 from typing import Optional
 
-from sqlalchemy import (BigInteger, CheckConstraint, Date, ForeignKey, Index, Integer, Numeric, SmallInteger, String,
+from sqlalchemy import (BigInteger, Boolean, CheckConstraint, Date, ForeignKey, Index, Integer, Numeric, SmallInteger, String,
                         UniqueConstraint)
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..core.database import Base
@@ -82,3 +83,31 @@ class LedgerPost(Base, TimestampMixin):
     journal_no: Mapped[Optional[int]] = mapped_column(Integer)
     text: Mapped[str] = mapped_column(String(200), nullable=False)
     object_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+
+
+class YearEntry(Base, TimestampMixin):
+    """►► **Ein Entscheid des Jahresabschlusses** (Buchhaltung 4, Migration 255) – ein Punkt (``item`` aus ``domain/year.ITEMS``), eine
+    Zeile über Neujahr (``ROWS``) oder die Angaben zum Anhang (``notes``). ◄◄ Geändert wird mit einer neuen Zeile
+    (``replaces_id``), entfernt mit einer, deren ``data`` «gone» sagt."""
+
+    __tablename__ = "year_entries"
+    __table_args__ = (
+        CheckConstraint("year BETWEEN 2026 AND 2100", name="ck_year_entries_year"),
+        Index("ix_year_entries_company", "company_object_id", "year"),
+        Index("uq_year_entries_replaces", "replaces_id", unique=True),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    company_object_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    year: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    item: Mapped[str] = mapped_column(String(20), nullable=False)
+    #: Woraus die Zeile entstand – ``e<Id>`` eine Lieferantenrechnung, ``o<Nummer>`` ein Auftrag.
+    ref: Mapped[Optional[str]] = mapped_column(String(40))
+    amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    debit: Mapped[Optional[int]] = mapped_column(SmallInteger)
+    credit: Mapped[Optional[int]] = mapped_column(SmallInteger)
+    back: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    reason: Mapped[str] = mapped_column(String(300), nullable=False, default="")
+    data: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    replaces_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey("year_entries.id", ondelete="RESTRICT"))
+    created_by: Mapped[Optional[int]] = mapped_column(BigInteger)

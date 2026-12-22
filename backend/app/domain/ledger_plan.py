@@ -1,7 +1,7 @@
 """►►► **Der Kontenplan zum Gegenlesen** (Buchhaltung 3b) – rein. ◄◄◄
 
-* ``example`` – eine erfundene Firma mit siebzehn Vorgängen, gebucht mit derselben Übersetzung wie die echten Bücher: wer
-  gegenliest, sieht nicht nur Namen, sondern Buchungen (Soll ``docs/konzept/buchhaltung-start.md`` Etappe 3a).
+* ``example`` – eine erfundene Firma mit den Vorgängen eines Quartals und einem Jahresabschluss, gebucht mit derselben Übersetzung
+  wie die echten Bücher: wer gegenliest, sieht nicht nur Namen, sondern Buchungen (Soll ``docs/konzept/buchhaltung-start.md`` Etappe 3a).
 * ``checksum`` – über Konten, Übersetzung und diese Buchungen. **Ändert sich eines davon, gilt die Unterschrift nicht mehr** und
   der Plan wird neu gegengelesen, bevor weiter festgeschrieben wird.
 * ``QUESTIONS`` – was die Person von aussen entscheiden soll.
@@ -23,6 +23,7 @@ from . import ledger as lg
 from . import money as m
 from . import vat_place as vp
 from . import vat_return as vr
+from . import year as dy
 
 D = Decimal
 _JAN, _MAR = date(2027, 1, 1), date(2027, 3, 1)
@@ -31,8 +32,13 @@ _JAN, _MAR = date(2027, 1, 1), date(2027, 3, 1)
 QUESTIONS: tuple[str, ...] = (
     "Goodwill: linear über fünf Jahre auf 801 – einverstanden?",
     "Anlagen direkt abgeschrieben auf 161, höchstens der halbe Satz des Merkblatts der ESTV – einverstanden?",
-    "Eine Teilrechnung wird erst mit der Schlussrechnung Ertrag. Genügt es, abgenommene Teile im Jahresabschluss abzugrenzen?",
-    "Kursdifferenzen entstehen erst, wenn eine Rechnung ganz bezahlt ist. Genügt die Bewertung offener EUR-Posten am Jahresende?",
+    "Eine Teilrechnung wird erst mit der Schlussrechnung Ertrag; was im alten Jahr abgenommen ist, grenzt der Jahresabschluss ab "
+    "(141 und 202 an 401) – einverstanden?",
+    "Offene EUR-Posten und das EUR-Konto stehen zum Kurs des 31. Dezembers, Gewinn und Verlust auf 822 – einverstanden?",
+    "Angefangene Arbeiten und selbst gemachte Teile: Material, Fremdarbeit und Stunden, ohne Gewinn, höchstens der Verkaufspreis – "
+    "einverstanden? Auf das Warendrittel verzichten wir.",
+    "Ferien und Überstunden: 100 % des Stundenlohns und die Beiträge der Firma, je Person nie unter 0 – einverstanden?",
+    "Steuern: Rückstellung aus dem Gewinn mit den Sätzen des Kantons, Stand 2026 – stimmt der Satz am Sitz?",
     "Zins auf Darlehen von Beteiligten geht auf 821 – ist die Verrechnungssteuer zu melden?",
     "Der Zins eines Darlehens steht oft in derselben Rate wie die Rückzahlung – teilen wir ihn im Abschluss mit einer Umbuchung?",
     "Verkauf einer Anlage: der Erlös geht zuerst auf 401 und wird auf 841 umgebucht – einverstanden?",
@@ -128,7 +134,24 @@ def example() -> Story:
     x.free("Abschreibung Goodwill, drei Monate", lg.goodwill_moves(lost))
     x.bank("Kontogebühr", "-15")
     x.free("Kontogebühr", lg.bank_word("fee", D(-15)))
+    _year_end(x)
     return x.story
+
+
+def _year_end(x: _Example) -> None:
+    """Jeder Punkt des Jahresabschlusses einmal – die Abgrenzungen gehen am 1. Januar mit derselben Buchung zurück."""
+    before = dy.Before(totals(x.story), foreign={ac.CUSTOMERS: (D(1000), D(940))})
+    for text, item, amount, more in (
+            ("Lager 18'000", dy.STOCK, "18000", {}), ("Angefangene Aufträge 4'000", dy.WIP, "4000", {}),
+            ("Kosten Dezember, Rechnung im Januar", dy.LATE, "300", {"debit": 704}),
+            ("Versicherung bezahlt, gilt fürs neue Jahr", dy.PREPAID, "120", {"credit": 703}),
+            ("Arbeit im Dezember geliefert, davon 462.53 als Anzahlung", dy.UNBILLED, "2000", {"extra": D("462.53")}),
+            ("Miete für Januar schon verrechnet", dy.AHEAD, "150", {}),
+            ("Offene Ferien und Stunden 900", dy.HOLIDAY, "900", {}), ("Sozialversicherungen laut Schlussabrechnung 1'300", dy.SOCIAL, "1300", {}),
+            ("Garantiefälle 500", dy.WARRANTY, "500", {}), ("Unsichere Kunden 400", dy.DOUBTFUL, "400", {}),
+            ("Offene EUR 1'000, im Buch 940, Kurs am Jahresende 0.92", dy.RATE, "0", {"extra": D("0.92")}),
+            ("Steuern geschätzt 700", dy.TAX, "700", {})):
+        x.free(f"Jahresabschluss: {text}", dy.moves_of(dy.Entry(0, item, D(amount), **more), before))
 
 
 def totals(story: Story) -> dict[int, Decimal]:
@@ -141,11 +164,12 @@ def _tables() -> Iterator[tuple[str, dict]]:
     yield "accounts", {str(n): asdict(a) for n, a in ac.ACCOUNTS.items()}
     for name in ("INCOME", "PAID_IN", "PAID_OUT", "COSTS", "BILL_LINES", "WORDS", "WAGES", "TAKEOVER"):
         yield name, {str(k): v for k, v in getattr(ac, name).items()}
+    yield "YEAR", {k: [i.account, i.sign, i.against, dy.goes_back(dy.Entry(0, k, D(1)))] for k, i in dy.ITEMS.items()}
 
 
 #: ►► Wer eine Regel in ``domain/ledger`` ändert, die weder in den Tabellen noch in der Beispielfirma steht, zählt hier eins hoch: der
 #: Plan wird neu gegengelesen, und was nach dem alten festgeschrieben ist, bleibt ohne Vergleich stehen. ◄◄
-RULES = 1
+RULES = 2
 
 
 @lru_cache(maxsize=1)

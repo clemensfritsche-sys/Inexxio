@@ -132,6 +132,9 @@ font-style:normal;font-weight:400;break-inside:avoid;page-break-inside:avoid}
 .legal h3{font:600 13px/1.45 var(--body);margin:16px 0 0}
 .legal p,.legal li{margin:4px 0 0;font-size:12px;line-height:1.55;color:var(--fg-2);
 text-align:justify;hyphens:auto;-webkit-hyphens:auto}
+.legal .money{display:flex;padding:3px 0;border-bottom:1px solid var(--line);font-size:12px;line-height:1.55;color:var(--fg-2)}
+.legal .money span{flex:1}.legal .money b{width:95px;text-align:right;font-weight:inherit;font-variant-numeric:tabular-nums}
+.legal .money.sum{font-weight:600;color:var(--fg-1)}
 .legal .ptitle{font:600 17px/1.3 var(--display);letter-spacing:-.01em;color:var(--fg-1);margin:6mm 0 0}
 .legal ul{margin:4px 0 0;padding-left:18px}
 .legal .intro p{font-size:12.5px;color:var(--fg-2)}
@@ -527,7 +530,7 @@ _WIDTHS = {int(k): v for k, v in json.loads((_ASSETS / "fonts" / "inter-widths.j
 _TEXT_W = 642.5           # Breite des Texts: 210 mm − 2 × 20 mm Rand
 _BULLET = 18              # Einzug einer Aufzählung (``.legal ul``)
 #: Je Art: Schriftgrösse, Gewicht, Zeilenhöhe, Abstand davor (``.legal p`` · ``.intro p`` · ``h3``).
-_TYPE = {"p": (12, 400, 18.6, 4), "li": (12, 400, 18.6, 4),
+_TYPE = {"p": (12, 400, 18.6, 4), "li": (12, 400, 18.6, 4), "row": (12, 400, 18.6, 7), "sum": (12, 600, 18.6, 7),
          "intro": (12.5, 400, 19.375, 4), "h3": (13, 600, 18.85, 16), "title": (17, 600, 22.1, 23)}
 _PAGE_BODY = 815          # Platz für Text je Seite (unter Kopf und Nummer, über dem Fuss, eine Zeile Reserve)
 _SIGN_TOP, _SIGN_ROW, _SIGN_GAP = 46, 146, 38   # Unterschriften: Abstand davor (12 mm), je Reihe (zwei nebeneinander), dazwischen – im Browser gemessen
@@ -536,6 +539,13 @@ _SIGN_TOP, _SIGN_ROW, _SIGN_GAP = 46, 146, 38   # Unterschriften: Abstand davor 
 def _width(text: str, size: float, weight: int) -> float:
     em = _WIDTHS[weight]
     return size * sum(em.get(ch, 0.95) for ch in text)     # unbekannt: breit wie «M» und mehr
+
+
+def _cells(kind: str, text: str) -> str:
+    """Eine Zeile mit Beträgen (Bilanz, Erfolgsrechnung): Wort und je Spalte ein Betrag, im Text mit Tabulator getrennt."""
+    word, *amounts = text.split("\t")
+    return (f'<div class="money {kind}"><span>{escape(word)}</span>'
+            + "".join(f"<b>{escape(a)}</b>" for a in amounts) + "</div>")
 
 
 def _lines(text: str, size: float, weight: int, room: float) -> int:
@@ -553,7 +563,10 @@ def _lines(text: str, size: float, weight: int, room: float) -> int:
 
 def _height(kind: str, text: str) -> float:
     size, weight, line, gap = _TYPE[kind]
-    room = _TEXT_W - (_BULLET if kind == "li" else 0)
+    if kind in ("row", "sum"):
+        text, room = text.split("\t")[0], _TEXT_W - 95 * text.count("\t")
+    else:
+        room = _TEXT_W - (_BULLET if kind == "li" else 0)
     return gap + _lines(text, size, weight, room) * line
 
 
@@ -650,6 +663,8 @@ def _legal_sheet(text: legal.Text, chunk: list[tuple[str, str]], *, sender: str 
             body += f"<h3>{escape(t)}</h3>"
         elif kind == "li":
             items += f"<li>{escape(t)}</li>"
+        elif kind in ("row", "sum"):
+            body += _cells(kind, t)
         elif kind == "sig" and isinstance(text, Writing):
             signs += _sign(text.signers[int(t)])
         elif t:

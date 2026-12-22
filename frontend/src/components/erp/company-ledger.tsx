@@ -19,9 +19,10 @@ import { DocLink } from '@/components/erp/pay/pay-ui';
 import { Skeleton } from '@/components/erp/skeleton';
 import { DayField, Field, SelectField } from '@/components/form/field';
 import { Books } from './company-books';
+import { YearEndPart } from './company-year-end';
 
 const PARTS: Record<LedgerPart['key'], { word: string; sum: string }> = {
-  profit: { word: 'Gewinn oder Verlust seit 1. Januar', sum: 'Verdient' },
+  profit: { word: 'Gewinn oder Verlust im Geschäftsjahr', sum: 'Verdient' },
   assets: { word: 'Was wir haben', sum: 'Zusammen' },
   debts: { word: 'Was wir schulden', sum: 'Zusammen' },
   equity: { word: 'Eigenes Geld', sum: 'Zusammen' },
@@ -29,6 +30,8 @@ const PARTS: Record<LedgerPart['key'], { word: string; sum: string }> = {
 /** Am PC stehen die Gruppen offen, am Handy zu – beim ersten Zeigen entschieden. */
 const wide = () => window.matchMedia('(min-width: 720px)').matches;
 const stack = (gap: number) => ({ display: 'flex', flexDirection: 'column', gap }) as const;
+/** «seit 1. Januar» – oder seit dem ersten Tag, wenn das erste Geschäftsjahr kein Kalenderjahr ist. */
+const since = (r: Ledger) => (r.since ? `seit ${dayWritten(r.since).replace(/ \d{4}$/, '')}` : 'seit dem Anfang');
 const minus = (v: string) => (Number(v) < 0 ? `−${formatAmount(Math.abs(Number(v)))}` : formatAmount(v));
 
 /**
@@ -55,6 +58,7 @@ export function CompanyLedger({ company }: { company: number }) {
           <Top r={r} />
           <div style={stack(20)}>{r.parts.map((p) => <Part key={`${r.month}:${p.key}`} part={p} r={r} company={company} />)}</div>
           <Moves r={r} company={company} />
+          <TodoAt part="abschluss" objectId={company}><YearEndPart company={company} /></TodoAt>
           <TodoAt part="bilanz" objectId={company}><Writing r={r} company={company} /></TodoAt>
         </div>
       )}
@@ -70,21 +74,22 @@ function Top({ r }: { r: Ledger }) {
   return (
     <div style={stack(12)}>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px 40px' }}>
-        <Big word={loss ? 'Verlust seit 1. Januar' : 'Verdient seit 1. Januar'} value={r.profit} note="vorläufig" />
+        <Big word={`${loss ? 'Verlust' : 'Verdient'} ${since(r)}`} value={r.profit} note={r.final ? undefined : 'vorläufig'} />
         <Big word="Auf der Bank" value={r.bank} />
         <Big word="Eigenes Geld" value={r.own} info="Was der Firma bliebe, wenn alles zu diesen Werten verkauft und jede Schuld bezahlt wäre." />
       </div>
       {r.warning && <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}><ErrorText msg={r.warning} />
         <InfoHint text="Kapitalverlust und Überschuldung, OR 725a und 725b." /></div>}
+      {r.from_last_year && <Quiet>Darin sind CHF {minus(r.from_last_year)} aus dem Jahresabschluss davor. Die Rechnungen dazu heben das wieder auf.</Quiet>}
       {r.differences.map((d) => <span key={d} style={{ fontSize: 13, color: 'var(--warning)' }}>{d}</span>)}
       {r.unclear > 0 && <span style={{ fontSize: 13, color: 'var(--warning)' }}>
         {r.unclear === 1 ? 'Eine Bankzeile ist' : `${r.unclear} Bankzeilen sind`} noch zu klären, unter «Geld», Bank.</span>}
-      <div>
+      {r.left_out.length > 0 && <div>
         <button type="button" className="erp-linkbtn" aria-expanded={open} onClick={() => setOpen(!open)}
           style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><Icon size={13} />Noch nicht eingerechnet</button>
         {open && <ul style={{ margin: '6px 0 0', paddingLeft: 32, fontSize: 13, color: 'var(--fg-2)', listStyle: 'disc' }}>
           {r.left_out.map((t) => <li key={t}>{t}</li>)}</ul>}
-      </div>
+      </div>}
     </div>
   );
 }
@@ -131,7 +136,7 @@ function Part({ part, r, company }: { part: LedgerPart; r: Ledger; company: numb
       <span className="ix-micro is-quiet">{PARTS[part.key].word}</span>
       {part.groups.map((g) => <Group key={g.key} group={g} month={r.month} company={company} start={wide()} />)}
       {equity && Number(r.before) !== 0 && <Plain word="Gewinn oder Verlust der Vorjahre" amount={r.before} />}
-      {equity && <Plain word="Verdient seit 1. Januar" amount={r.profit} />}
+      {equity && <Plain word={`Verdient ${since(r)}`} amount={r.profit} />}
       <Plain word={part.key === 'profit' && Number(total) < 0 ? 'Verlust' : PARTS[part.key].sum} amount={total} strong />
     </section>
   );
@@ -331,7 +336,6 @@ function PlanPart({ r, company }: { r: Ledger; company: number }) {
 function Export({ r, company }: { r: Ledger; company: number }) {
   const { busy, error, run } = useAction('Nicht heruntergeladen.');
   const year = Number(r.month.slice(0, 4));
-  if (year < 2027) return null;
   const go = async () => {
     const file = await run(() => api.ledgerExport(company, year));
     if (file) saveFile(file, `Buchhaltung-${year}.zip`);
@@ -339,7 +343,7 @@ function Export({ r, company }: { r: Ledger; company: number }) {
   return (
     <div style={stack(4)}>
       <div><button type="button" className="erp-actbtn erp-actbtn-neutral" disabled={busy} onClick={() => void go()}
-        data-tip="Alle Buchungen mit Soll und Haben, Salden, Kontenplan und Prüfsummen als Tabellen"><Download size={14} />Für den Treuhänder {year}</button></div>
+        data-tip="Alle Buchungen mit Soll und Haben, Salden, Jahresabschluss, offene Rechnungen, Anlagen und jeder Beleg"><Download size={14} />Für den Treuhänder {year}</button></div>
       {error && <ErrorText msg={error} />}
     </div>
   );

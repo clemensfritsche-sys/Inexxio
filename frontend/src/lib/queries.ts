@@ -67,6 +67,8 @@ export const qk = {
   /** Bilanz und Gewinn, ein Konto in einem Monat (Buchhaltung 3, nur Admin). */
   companyLedger: (company: number, month: string | null) => key('company', company, 'ledger', month),
   ledgerSheet: (company: number, account: number, month: string) => key('company', company, 'ledger', month, account),
+  /** Der Jahresabschluss (Buchhaltung 4, nur Admin); ohne Jahr das älteste, das noch nicht genehmigt ist. */
+  yearEnd: (company: number, year: number | null) => key('company', company, 'year-end', year),
   /** Die Bankkonten und ihre Zeilen je Monat (Buchhaltung 2a, nur Admin). */
   companyBank: (company: number) => key('company', company, 'bank'),
   bankChoices: (company: number, line: number) => key('company', company, 'bank', 'line', line),

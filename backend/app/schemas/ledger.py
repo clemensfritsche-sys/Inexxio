@@ -64,12 +64,16 @@ class LedgerOut(BaseModel):
     """►► Der Stand am Ende eines Monats, in Franken – abgeleitet; was abgeschlossen und festgeschrieben ist, steht dabei. ◄◄"""
     month: str = Field(description="JJJJ-MM.")
     months: list[str] = Field(description="Die Monate zur Wahl, der neuste zuerst.")
-    profit: Decimal = Field(description="Verdient seit dem 1. Januar; mit Minus ein Verlust.")
+    profit: Decimal = Field(description="Verdient seit dem Anfang des Geschäftsjahrs; mit Minus ein Verlust.")
     bank: Decimal = Field(description="Auf den Bankkonten laut Auszug.")
     own: Decimal = Field(description="Eigenes Geld: was bliebe, wenn alles verkauft und jede Schuld bezahlt wäre.")
     before: Decimal = Field(description="Gewinn oder Verlust aus Vorjahren.")
     parts: list[LedgerPartOut]
     warning: Optional[str] = Field(None, description="Kapitalverlust oder Überschuldung.")
+    since: Optional[date] = Field(None, description="Ab hier zählt «verdient» – der Anfang des Geschäftsjahrs.")
+    from_last_year: Optional[Decimal] = Field(
+        None, description="So viel davon sind Rückbuchungen aus dem Jahresabschluss davor; ihre Rechnungen heben sie auf.")
+    final: bool = Field(description="Die Jahresrechnung dieses Dezembers ist unterschrieben – nichts ist mehr vorläufig.")
     left_out: list[str] = Field(description="Was in den Zahlen noch fehlt.")
     unclear: int = Field(description="So viele Bankzeilen bis dahin haben noch keine Erklärung.")
     differences: list[str] = Field(description="Kontrollen, die nicht aufgehen – je ein Satz.")

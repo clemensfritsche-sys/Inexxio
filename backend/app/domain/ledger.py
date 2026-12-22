@@ -138,10 +138,15 @@ class Voucher:
             out += [(self.account, r.net + r.tax), (ac.DEPOSITS, -r.net), (ac.VAT_OUT, -r.tax)]
         return out
 
+    @property
+    def left(self) -> Decimal:
+        """Was wirklich offen ist: eine Vorauszahlung ohne Rechnung zählt nicht als Guthaben des Kunden."""
+        return self.open + (max(ZERO, self.prepaid.paid - self.prepaid.claimed) if self.sale else ZERO)
+
     def _rest(self) -> Moves:
         """Steht der Beleg auf 0, ist ein Rest in Franken eine Kursdifferenz; ein paar Rappen offen gelten als erledigt."""
         self.settled = ZERO
-        left = self.open + (max(ZERO, self.prepaid.paid - self.prepaid.claimed) if self.sale else ZERO)
+        left = self.left
         if not self.open_chf or abs(left) > m.TOLERANCE:
             return []
         rest, self.open_chf = self.open_chf, ZERO

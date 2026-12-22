@@ -113,7 +113,7 @@ def _file_name(doc: Document) -> str:
     return f"Belege/{doc.object_id} {' '.join(words.split())[:100].strip(' .')}{end.group() if end else ''}"
 
 
-def _papers(db: Session, events: list[MoneyEvent], lines: list[dict], orders: dict[int, int]) -> list[Paper]:
+def papers_of(db: Session, events: list[MoneyEvent], lines: list[dict], orders: dict[int, int]) -> list[Paper]:
     """Jedes Papier hinter den Posten und den Geldereignissen, dazu die Ausfuhrnachweise ihrer Aufträge."""
     named = {i["object_id"] for ln in lines for i in ln["items"] if i["object_id"]}
     ids = {e.document_id for e in events if e.document_id and e.kind not in WAGES}
@@ -122,6 +122,22 @@ def _papers(db: Session, events: list[MoneyEvent], lines: list[dict], orders: di
     ids |= {i for (i,) in proofs}
     docs = db.query(Document).filter(Document.id.in_(ids) | Document.object_id.in_(named)).order_by(Document.object_id)
     return [Paper(_file_name(d), d.file_id if d.deleted_at is None else None) for d in docs]
+
+
+def papers_in(db: Session, object_id: int, wanted: list[tuple[str, str]]) -> list[Paper]:
+    """Die Papiere in Pflichtfeldern eines Datensatzes – je Feld, dessen Teil so beginnt."""
+    out = []
+    for field, part in wanted:
+        rows = db.query(Document).join(DocumentRef, DocumentRef.document_id == Document.id).filter(
+            DocumentRef.object_id == object_id, DocumentRef.field == field, DocumentRef.is_active, DocumentRef.part.startswith(part),
+            Document.deleted_at.is_(None)).order_by(Document.object_id)
+        out += [Paper(_file_name(d), d.file_id) for d in rows]
+    return out
+
+
+def paper_of(db: Session, object_id: int) -> list[Paper]:
+    """Ein einzelnes Papier, nach seiner Nummer."""
+    return [Paper(_file_name(d), d.file_id) for d in db.query(Document).filter(Document.object_id == object_id, Document.deleted_at.is_(None))]
 
 
 def package(db: Session, actor: UserProfile, object_id: int, release_id: int) -> Package:
@@ -139,7 +155,7 @@ def package(db: Session, actor: UserProfile, object_id: int, release_id: int) ->
     name = f"MWST-{vr.quarter_of(row.quarter)}-{objects.obj_nr(company.object_id)}-{row.n}"
     return Package(name, [("Abrechnung.csv", _boxes(lines)), ("Posten.csv", _items(lines)),
                           ("Journal.csv", _journal(db, events, orders, docs))],
-                   [Paper(f"{name}.xml", file.file_id), *_papers(db, events, lines, orders)])
+                   [Paper(f"{name}.xml", file.file_id), *papers_of(db, events, lines, orders)])
 
 
 # ─── Senden ─────────────────────────────────────────────────────────────────────────────────────────

@@ -7,6 +7,7 @@ Abfragen, und übersetzt es in Buchungen. **Nichts davon wird hier gespeichert**
 **Quellen** (``Posting.source``): ``e<Id>`` Geldereignis · ``l<Id>`` Bankzeile · ``x<Id>`` Kursrest einer erklärten Bankzeile ·
 ``k<Id>`` derselbe Rest, wo die Bankdatei selbst zuordnete · ``v<Id>`` MWST von Hand · ``t<Id>:<Monat>`` Goodwill · ``s<Id>``
 eine Lohnabrechnung von vor dem Journal ·
+``y<Id>`` ein Entscheid des Jahresabschlusses, ``y<Id>:b`` seine Rückbuchung (nur in ``shown``) ·
 ``r<Konto>:<Monat>`` das EUR-Konto zum Kurs seines Monatsendes. Eine Quelle, die endet, bekommt eine zweite mit ``:x`` – die erste bleibt.
 """
 
@@ -27,10 +28,11 @@ from ..domain import bank_words as bw
 from ..domain import ledger as lg
 from ..domain import money, words
 from ..domain import vat_return as vr
+from ..domain import year as dy
 from ..domain.errors import Conflict
 from ..models import (AssetBooking, BankAccount, BankExplanation, BankLine, CompanySettings, Document, LedgerClosing, LedgerMove,
                       LedgerPost, Log, MoneyEvent, MoneyLine, PayLine, Takeover, VatEntry, VatRelease, Voucher, VoucherLine,
-                      WageSlip)
+                      WageSlip, YearEntry)
 from . import fx, periods, vat_returns
 
 ZERO = Decimal(0)
@@ -47,6 +49,18 @@ class About:
     object_id: Optional[int] = None
 
 
+@dataclass(frozen=True)
+class Stand:
+    """Was an einem Beleg offen ist – je Ereignis der Unterschied, zusammen der Stand: in seiner Währung, in Franken (so steht es im
+    Buch), und seine Anzahlungen."""
+
+    voucher: int
+    period: date
+    open: Decimal
+    chf: Decimal
+    deposits: Decimal
+
+
 class Book:
     """►►► **Alle Buchungen einer Gesellschaft.** ◄◄◄"""
 
@@ -57,6 +71,7 @@ class Book:
         self.about: dict[str, About] = {}
         self._moves: dict[int, lg.Moves] = {}
         self.rates: dict[tuple[str, date], Decimal] = {}
+        self.stands: list[Stand] = []
         self.explained                      # vor den Ereignissen gelesen: sonst fehlte das einer eben entstandenen Erklärung
         for part in (self._vouchers, self._bank_lines, self._revalued, self._others, self._explained, self._by_hand, self._goodwill, self._old_slips):
             part()
@@ -108,12 +123,18 @@ class Book:
         for nr, events in of.items():
             v = self.vouchers[nr]
             state = lg.Voucher(v.direction == "in", v.cost_kind, v.currency != money.HOME_CURRENCY)
+            had = (ZERO, ZERO)
             for e in events:
                 fact = lg.Fact(vat_returns.event_of(e, self.lines[e.id], self.by_id.get(e.reverses_id)), e.method, e.credits_id,
                                e.reverses_id, e.reason, tuple(split.get(e.id, ())))
                 s = sources[e.id]
-                self._add(f"e{e.id}", e.period, [(p.account, p.chf) for p in state.post(fact)],
+                moves = [(p.account, p.chf) for p in state.post(fact)]
+                self._add(f"e{e.id}", e.period, moves,
                           About(s.day, s.word, e.journal_no, s.object_id))
+                now = (state.left, state.open_chf)
+                self.stands.append(Stand(nr, e.period, *(a - b for a, b in zip(now, had)),
+                                         -sum((chf for a, chf in moves if a == ac.DEPOSITS), ZERO)))
+                had = now
 
     # ─── Ereignisse ohne Geldzeilen ─────────────────────────────────────────────────────────────────
 
@@ -356,6 +377,7 @@ class Book:
         """Nach dem Festschreiben eines Monats: das Geschriebene neu lesen – das Abgeleitete bleibt."""
         self.__dict__.pop("closings", None)
         self.__dict__.pop("written", None)
+        self.__dict__.pop("layers", None)
 
     @property
     def last(self) -> Optional[date]:
@@ -374,3 +396,82 @@ class Book:
     def postings(self) -> list[lg.Posting]:
         """►► **Was gilt**: Festgeschriebenes, wie es geschrieben ist, danach das Abgeleitete. ◄◄"""
         return lg.placed(self.derived, self.written, self.last)
+
+    # ─── Der Jahresabschluss: eine Schicht neben den Monaten (Buchhaltung 4) ────────────────────────
+
+    def year_of(self, day: date) -> int:
+        """Zu welchem Geschäftsjahr ein Tag gehört – das erste darf länger sein als ein Kalenderjahr."""
+        first = self.company.first_year_end
+        return first.year if first is not None and day <= first else day.year
+
+    def start_of(self, year: int) -> date:
+        """Ab hier zählen Ertrag und Aufwand dieses Geschäftsjahrs."""
+        first = self.company.first_year_end
+        return date.min if first is not None and year <= first.year else date(year, 1, 1)
+
+    @cached_property
+    def entries(self) -> dict[int, list[YearEntry]]:
+        """Je Jahr die Entscheide, die gelten: keine ersetzte Zeile, keine entfernte."""
+        rows = self._rows(YearEntry)
+        gone = {r.replaces_id for r in rows}
+        out: dict[int, list[YearEntry]] = defaultdict(list)
+        for r in rows:
+            if r.id not in gone and not r.data.get("gone"):
+                out[r.year].append(r)
+        return dict(sorted(out.items()))
+
+    def open_at(self, month: date) -> list[Stand]:
+        """►► **Was an jedem Beleg am Ende eines Monats offen ist** ◄◄ – seine Summen sind «Kunden schulden uns» und «Lieferanten»."""
+        sums: dict[int, list[Decimal]] = defaultdict(lambda: [ZERO, ZERO, ZERO])
+        for s in self.stands:
+            if s.period <= month:
+                sums[s.voucher] = [a + b for a, b in zip(sums[s.voucher], (s.open, s.chf, s.deposits))]
+        return [Stand(nr, month, *found) for nr, found in sums.items() if any(found)]
+
+    def foreign_at(self, month: date) -> dict[int, tuple[Decimal, Decimal]]:
+        """Was am Ende eines Monats in EUR offen ist: Bank, Kunden, Lieferanten – in EUR und in Franken, wie gebucht."""
+        sums: dict[int, list[Decimal]] = defaultdict(lambda: [ZERO, ZERO])
+        for rows in self.abroad.values():
+            sums[ac.BANK_EUR][0] += sum((amount for m, amount, _ in rows if m <= month), ZERO)
+        if ac.BANK_EUR in sums:
+            sums[ac.BANK_EUR][1] = lg.balances(self.postings, month).get(ac.BANK_EUR, ZERO)
+        for s in self.open_at(month):
+            v = self.vouchers[s.voucher]
+            if v.currency != money.HOME_CURRENCY and s.chf:
+                found = sums[ac.CUSTOMERS if v.direction == "in" else ac.SUPPLIERS]
+                found[0] += s.open
+                found[1] += s.chf
+        return {a: (eur, chf) for a, (eur, chf) in sums.items() if eur or chf}
+
+    def before(self, year: int, earlier: Iterable[lg.Posting] = ()) -> dy.Before:
+        """Was am Ende eines Geschäftsjahrs ohne seine eigenen Entscheide dasteht."""
+        end, rows = date(year, 12, 1), [*self.postings, *earlier]
+        stock = {a: chf for a, chf in lg.balances(rows, end).items() if ac.side_of(a) != ac.PROFIT}
+        result = {a: chf for a, chf in lg.balances(rows, end, self.start_of(year)).items() if ac.side_of(a) == ac.PROFIT}
+        last = [r.amount for y, found in self.entries.items() if y < year for r in found if r.item == dy.HOLIDAY]
+        return dy.Before({**stock, **result}, last[-1] if last else ZERO, self.foreign_at(end))
+
+    @cached_property
+    def layers(self) -> dict[int, list[lg.Posting]]:
+        """►►► **Die Buchungen jedes Jahresabschlusses** – abgeleitet aus seinen Entscheiden, ein Jahr nach dem anderen. ◄◄◄"""
+        out: dict[int, list[lg.Posting]] = {}
+        for year, rows in self.entries.items():
+            before = self.before(year, [p for found in out.values() for p in found])
+            out[year] = dy.layer(year, [as_entry(r) for r in rows], before)
+            for r in rows:
+                name = dy.ITEMS[r.item].word if r.item in dy.ITEMS else dy.ROWS[r.item].word if r.item in dy.ROWS else ""
+                about = About(dy.end_of(year), words.joined([f"Jahresabschluss {year}", name, r.reason])[:TEXT_MAX], object_id=self.nr)
+                self.about[f"y{r.id}"] = about
+                self.about[f"y{r.id}:b"] = replace(about, day=date(year + 1, 1, 1),
+                                                   text=words.joined([f"Aus dem Jahresabschluss {year} zurück", name, r.reason])[:TEXT_MAX])
+        return out
+
+    @property
+    def shown(self) -> list[lg.Posting]:
+        """►► **Was gezeigt wird**: die Monate und dazu die Jahresabschlüsse. ◄◄ Festschreiben und Kontrollen lesen nur
+        ``postings`` – ein Abschluss hält den laufenden Betrieb nie an."""
+        return [*self.postings, *(p for found in self.layers.values() for p in found)]
+
+
+def as_entry(r: YearEntry) -> dy.Entry:
+    return dy.Entry(r.id, r.item, r.amount, r.debit or 0, r.credit or 0, r.back, Decimal(str(r.data.get("extra") or 0)))

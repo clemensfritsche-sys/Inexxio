@@ -1371,6 +1371,50 @@ class ApiClient {
     return this.request<Blob>(`${fill(route, { path: { object_id: objectId } })}?year=${year}`, {}, 'blob');
   }
 
+  /** Der Jahresabschluss (leer = das älteste offene Jahr) – nur der Admin. */
+  yearEnd(objectId: number, year: number | null, req?: Req) {
+    return this.call('get', '/api/v1/erp/companies/{object_id}/year', { path: { object_id: objectId }, query: { year } }, req);
+  }
+
+  setFirstYear(objectId: number, body: In<'post', '/api/v1/erp/companies/{object_id}/year/first'>) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/year/first', { path: { object_id: objectId }, body });
+  }
+
+  decideYearCard(objectId: number, year: number, item: string, body: In<'post', '/api/v1/erp/companies/{object_id}/year/{year}/cards/{item}'>) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/year/{year}/cards/{item}', { path: { object_id: objectId, year, item }, body });
+  }
+
+  addYearRow(objectId: number, year: number, body: In<'post', '/api/v1/erp/companies/{object_id}/year/{year}/rows'>) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/year/{year}/rows', { path: { object_id: objectId, year }, body });
+  }
+
+  removeYearRow(objectId: number, year: number, row: number) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/year/{year}/rows/{row_id}/remove', { path: { object_id: objectId, year, row_id: row } });
+  }
+
+  setYearNotes(objectId: number, year: number, body: In<'post', '/api/v1/erp/companies/{object_id}/year/{year}/notes'>) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/year/{year}/notes', { path: { object_id: objectId, year }, body });
+  }
+
+  /** Jahresrechnung und Inventar als Papier – zum Unterschreiben von Hand. */
+  makeYearPaper(objectId: number, year: number) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/year/{year}/paper', { path: { object_id: objectId, year } });
+  }
+
+  reopenYear(objectId: number, year: number, body: In<'post', '/api/v1/erp/companies/{object_id}/year/{year}/reopen'>) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/year/{year}/reopen', { path: { object_id: objectId, year }, body });
+  }
+
+  approveYear(objectId: number, year: number, body: In<'post', '/api/v1/erp/companies/{object_id}/year/{year}/approve'>) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/year/{year}/approve', { path: { object_id: objectId, year }, body });
+  }
+
+  /** Die Zählliste zum Lager am Jahresende (Tabelle). */
+  countingList(objectId: number, year: number) {
+    const route: Route<'get'> = '/api/v1/erp/companies/{object_id}/year/{year}/counting';
+    return this.request<Blob>(fill(route, { path: { object_id: objectId, year } }), {}, 'blob');
+  }
+
   /** Das Verzeichnis der Anlagen an einem Stichtag – nur der Admin. */
   companyAssets(objectId: number, day: string | null, req?: Req) {
     return this.call('get', '/api/v1/erp/companies/{object_id}/assets', { path: { object_id: objectId }, query: { day } }, req);

@@ -58,7 +58,7 @@ SLIP = plan.SLIP
 
 def beispielfirma():
     """Die siebzehn Vorgänge des ersten Quartals – dieselben, die auf dem Papier zum Gegenlesen stehen."""
-    return [p for _, moves in plan.example() for p in single(moves)]
+    return [p for text, moves in plan.example() if not text.startswith("Jahresabschluss") for p in single(moves)]
 
 
 SOLL = {101: "22127.69", 111: "6269.80", 121: "286.74", 122: "1077.30", 131: "15000", 161: "74100", 171: "9500",
