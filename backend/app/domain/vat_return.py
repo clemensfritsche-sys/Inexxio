@@ -138,13 +138,20 @@ class Row:
 @dataclass(frozen=True)
 class Event:
     """Ein Geldereignis eines Belegs. ``kind`` ist bei einer Gegenbuchung die Art des Originals (ihre Zeilen tragen das
-    Minus schon); ``prepaid``: eine Vorauszahlung mit Quittung, ihre Rückzahlung oder ihre Gegenbuchung."""
+    Minus schon); ``prepaid``: eine Vorauszahlung mit Quittung, ihre Rückzahlung oder ihre Gegenbuchung; ``gross``: der
+    Betrag in der Währung des Belegs (leer = seine Franken)."""
 
     id: object
     kind: str
     period: date
     rows: tuple[Row, ...]
     prepaid: bool = False
+    gross: Optional[Decimal] = None
+
+    @property
+    def amount(self) -> Decimal:
+        """Der Betrag in der Währung des Belegs."""
+        return sum((r.net + r.tax for r in self.rows), ZERO) if self.gross is None else self.gross
 
 
 @dataclass(frozen=True)
@@ -182,22 +189,34 @@ def _output(event: Event, row: Row, *, minus: bool, note: str = "") -> list[Item
     return [*out, item(_taxed_box(row.code, row.rate), sign * row.net, sign * row.tax)]
 
 
+def _pair() -> list[Decimal]:
+    return [ZERO, ZERO]
+
+
 @dataclass
-class _Prepaid:
-    """Die Vorauszahlungen eines Belegs: was davon noch steht – und was davon schon abgerechnet ist."""
+class Prepaid:
+    """►►► **Die Vorauszahlungen eines Belegs – EINE Anrechnung**, für die MWST und für die Bücher (``domain/ledger``). ◄◄◄
 
-    held: dict[tuple[str, Decimal], list[Decimal]] = field(default_factory=lambda: defaultdict(lambda: [ZERO, ZERO]))
-    counted: dict[tuple[str, Decimal], list[Decimal]] = field(default_factory=lambda: defaultdict(lambda: [ZERO, ZERO]))
+    ``after`` sagt je Ereignis, was sich ändert: eine Vorauszahlung zählt, bis eine Rechnung sie deckt. Auch was nach der
+    Rechnung zurückbezahlt oder behalten wurde, ist keine Vorauszahlung mehr – sonst zählte es zweimal. Gedeckt wird in der
+    Währung des Belegs; eine Kursdifferenz ist keine offene Vorauszahlung."""
 
-    def add(self, rows: Iterable[Row], sign: int) -> None:
-        for r in rows:
-            self.held[r.code, r.rate][0] += sign * r.net
-            self.held[r.code, r.rate][1] += sign * r.tax
+    held: dict[tuple[str, Decimal], list[Decimal]] = field(default_factory=lambda: defaultdict(_pair))
+    counted: dict[tuple[str, Decimal], list[Decimal]] = field(default_factory=lambda: defaultdict(_pair))
+    paid: Decimal = ZERO
+    claimed: Decimal = ZERO
 
-    def step(self, claimed: Decimal) -> list[Row]:
-        """Was sich gegenüber dem schon Abgerechneten ändert: es zählt nur, was die Rechnungen noch nicht decken."""
-        total = sum((n + t for n, t in self.held.values()), ZERO)
-        share = max(ZERO, total - claimed) / total if total > 0 else ZERO
+    def after(self, e: Event) -> list[Row]:
+        """Was mit diesem Ereignis als Vorauszahlung dazukommt oder (Minus) wegfällt."""
+        if e.prepaid:
+            sign = -1 if e.kind == m.REFUND else 1
+            self.paid += sign * e.amount
+            for r in e.rows:
+                self.held[r.code, r.rate][0] += sign * r.net
+                self.held[r.code, r.rate][1] += sign * r.tax
+        elif e.kind in (*m.INVOICE_KINDS, m.OVERPAYMENT, m.REFUND):
+            self.claimed += e.amount
+        share = max(ZERO, self.paid - self.claimed) / self.paid if self.paid > 0 else ZERO
         out = []
         for key in list(self.held):
             want = [(v * share).quantize(CENT, ROUND_HALF_UP) for v in self.held[key]]
@@ -220,19 +239,15 @@ def sale(events: Iterable[Event]) -> list[Item]:
     Vorauszahlungen zählen, soweit keine Rechnung sie deckt. Deckt später eine sie, steht mit ihr ein Posten «Vorauszahlung
     schon abgerechnet» mit Minus – im Quartal der Rechnung; das frühere Quartal bleibt, wie es war."""
     out: list[Item] = []
-    pre, claimed = _Prepaid(), ZERO
+    pre = Prepaid()
     for e in events:
         if e.kind not in (*_CLAIMS, *_REDUCTIONS, *_MONEY_ONLY):
             raise Conflict(f"Das Geldereignis «{e.kind}» kennt die MWST-Abrechnung im Verkauf nicht.")
-        if e.kind in m.INVOICE_KINDS:
-            claimed += sum((r.net + r.tax for r in e.rows), ZERO)
         if e.kind in (*_CLAIMS, *_REDUCTIONS):
             for r in e.rows:
                 out += _output(e, r, minus=e.kind in _REDUCTIONS)
-        elif e.prepaid:
-            pre.add(e.rows, -1 if e.kind == m.REFUND else 1)
-        note = "Vorauszahlung schon abgerechnet" if e.kind in m.INVOICE_KINDS else "Vorauszahlung"
-        for r in pre.step(claimed):
+        note = "Vorauszahlung schon abgerechnet" if e.kind in _CLAIMS else "Vorauszahlung"
+        for r in pre.after(e):
             back = e.kind == m.REFUND
             row = Row(r.code, r.rate, -r.net, -r.tax) if back else r
             out += _output(e, row, minus=back, note="Vorauszahlung zurückbezahlt" if back else note)

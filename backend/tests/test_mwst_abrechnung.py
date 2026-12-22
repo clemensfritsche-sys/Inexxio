@@ -85,6 +85,25 @@ def test_a_refunded_prepayment_is_a_reduction():
     assert (q2.net("200"), q2.net("235"), q2.net("299")) == (D("0"), D("1000"), D("-1000"))
 
 
+def test_what_is_left_of_a_prepayment_after_the_invoice_counts_once():
+    """Mehr vorausbezahlt als verrechnet: zurückbezahlt mindert es, behalten ersetzt es – nie beides."""
+    start = [ev(1, "payment", n81("1000", "81"), prepaid=True), ev(2, "invoice", n81("600", "48.60"))]
+    back = v.result(v.sale([*start, ev(3, "refund", n81("400", "32.40"))]))
+    assert (back.net("299"), back.payable) == (D("600"), D("48.60"))
+    kept = v.result(v.sale([*start, ev(3, "overpayment", n81("400", "32.40"))]))
+    assert (kept.net("299"), kept.payable) == (D("1000"), D("81"))
+    undone = v.result(v.sale([*start, ev(3, "overpayment", n81("400", "32.40")),
+                              ev(4, "overpayment", n81("-400", "-32.40"))]))
+    assert undone.payable == D("81")
+
+
+def test_a_prepayment_in_euro_is_covered_in_euro():
+    """Quittung zu 0.95, Rechnung zu 0.93 – gleich viele Euro: es bleibt der Umsatz der Rechnung, kein Rest vom Kurs."""
+    r = v.result(v.sale([v.Event(1, "payment", MAR, (v.Row("normal", D("8.10"), D("950"), D("76.95")),), True, D("1081")),
+                         v.Event(2, "invoice", MAR, (v.Row("normal", D("8.10"), D("930"), D("75.33")),), False, D("1081"))]))
+    assert (r.net("299"), r.payable) == (D("930"), D("75.33"))
+
+
 def test_a3_damages_are_no_consideration():
     r = v.result(v.sale([ev(1, "fee", ("damages", "0.00", "300", "0"))]))
     assert (r.net("910"), r.net("200"), r.payable) == (D("300"), D("0"), D("0"))

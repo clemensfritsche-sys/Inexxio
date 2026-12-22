@@ -63,12 +63,13 @@ def _vouchers(db: Session, company: int, first: date) -> list[Voucher]:
     return db.query(Voucher).filter(Voucher.id.in_(touched)).order_by(Voucher.id).all()
 
 
-def _event(e: MoneyEvent, rows: Iterable[MoneyLine], original: Optional[MoneyEvent]) -> vr.Event:
+def _event(e: MoneyEvent, rows: list[MoneyLine], original: Optional[MoneyEvent]) -> vr.Event:
     """Das Geldereignis für die Rechnung – eine Gegenbuchung unter der Art ihres Originals."""
     of = original or e
     prepaid = (of.kind == money.PAYMENT and of.document_id is not None
                or of.kind == money.REFUND and of.credits_id is not None)
-    return vr.Event(e.id, of.kind, e.period, tuple(vr.Row(r.tax_code, r.rate, r.net_chf, r.tax_chf) for r in rows), prepaid)
+    return vr.Event(e.id, of.kind, e.period, tuple(vr.Row(r.tax_code, r.rate, r.net_chf, r.tax_chf) for r in rows), prepaid,
+                    sum((r.net + r.tax for r in rows), Decimal(0)))
 
 
 def _late(e: MoneyEvent) -> str:
