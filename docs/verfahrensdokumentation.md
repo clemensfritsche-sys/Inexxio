@@ -12,9 +12,8 @@ entstehen die **Belege** (Offerten, Rechnungen, Gutschriften, Quittungen, Lohnab
 Geldereignisse** je Gesellschaft. Es gibt zwei getrennte Umgebungen: die Testumgebung mit erfundenen Daten und die
 Produktion mit den echten Büchern.
 
-**Noch nicht:** Das ERP ist heute ein Nebenbuch, keine Finanzbuchhaltung. Es kennt keine Konten, keine Bilanz, keine
-Erfolgsrechnung und keinen Export für den Treuhänder. Kontierung und Abschluss geschehen
-ausserhalb, aufgrund der Belege aus dem ERP.
+**Das ERP ist das Hauptbuch:** Aus den Belegen entstehen Buchungen, Bilanz, Erfolgsrechnung und Jahresrechnung (Ziff. 6). Festgeschrieben
+wird, sobald eine Person von aussen den Kontenplan gegengelesen hat. Die Jahresrechnung prüft ein Treuhänder.
 
 ## 2 Wer was darf
 
@@ -122,7 +121,7 @@ FROM money_events GROUP BY company_object_id;   -- in Ordnung: erste = 1 und let
 - **Paket je Freigabe:** eine ZIP-Datei mit Abrechnung, Posten, Journal des Quartals, allen Belegen und den Prüfsummen (SHA-256).
   Löhne stehen darin ohne Betrag; ein fehlender Beleg wird genannt.
 
-**Noch nicht:** die Jahresabstimmung (Finalisierung) und die Zahlung an die ESTV. Kursdifferenzen werden nicht gebucht.
+**Noch nicht:** die Jahresabstimmung (Finalisierung) und die Zahlung an die ESTV.
 
 ## 6 Korrekturen und Abschluss eines Monats
 
