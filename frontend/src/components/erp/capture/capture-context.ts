@@ -91,6 +91,8 @@ function numbersOf(refs: unknown): number[] {
  */
 export interface CaptureActions {
   openDraft: (d: DraftFromHandgriff) => void;
+  /** Den Auftrags-Entwurf mit Werten öffnen – «Starten» an einer Frist (E14); nur im Feed. */
+  startOrder?: (values: Record<string, string>) => void;
 }
 
 export const CaptureContext = createContext<CaptureActions | null>(null);

@@ -121,6 +121,10 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   // Neubau E9: Stücke entstehen am Artikel (Bestand, «zu tun» Nachbestellen), ziehen um, werden gesperrt,
   // verschrottet (ein Papier für die zweite Person) und stecken in Aufträgen.
   ['erp/articles/*/pieces', ['article', 'piece', 'order', 'todo', 'documents', 'documentsOf', ...LOGGED]],
+  // E14: eine Anlage ändert Buchwert, Verzeichnis und das Jahr der Gesellschaft; eine Frist, an die nicht mehr
+  // erinnert wird, nimmt ihre Aufgabe weg.
+  ['erp/pieces/*/asset', ['piece', 'company', ...LOGGED]],
+  ['erp/deadlines', ['documentsOf', 'todo', 'now', ...LOGGED]],
   ['erp/pieces', ['article', 'piece', 'order', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
   ['erp/orders/*/pieces', ['article', 'piece', 'order', 'todo', 'now', ...LOGGED]],
   // Neubau E10a: ein Schritt erledigt, «nicht nötig» oder zurückgenommen – der Ablauf, die Aufgaben, «Jetzt».
@@ -145,11 +149,13 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   // Teilrechnung legen ihr Papier an und ändern das Schloss des Auftrags (`OrderOut.lock`).
   ['erp/orders/*/money', ['orders', 'order', 'company', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
   ['erp/money', ['orders', 'order', 'company', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
-  ['erp/orders', ['orders', 'order', ...LOGGED]],
+  // Ein Auftrag bringt Aufgaben, greift oder erzeugt Stücke und lässt eine Frist ruhen (E14); «gehört zu» ändert auch
+  // den anderen Auftrag.
+  ['erp/orders', ['orders', 'order', 'piece', 'article', 'documentsOf', 'todo', 'now', ...LOGGED]],
   // Ein Kurs (E5b-1) nimmt die Aufgabe «Kurs eintragen» weg und gibt Papieren in Fremdwährung den Weg frei.
   ['erp/rates', ['company', 'orders', 'order', 'todo', ...LOGGED]],
-  // Bücher abschliessen ändert nur die Gesellschaft.
-  ['erp/companies/*/periods', ['company', ...LOGGED]],
+  // Bücher abschliessen bucht auch die Abschreibung der Anlagen (E14).
+  ['erp/companies/*/periods', ['company', 'piece', ...LOGGED]],
   // Eine Lieferantenrechnung an der Gesellschaft buchen (E6-1): Ausgaben, Dokument eingefroren, Aufgabe weg.
   ['erp/companies/*/money', ['company', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
   // Eine Bankdatei prüfen speichert nichts; übernehmen bucht Zahlungen und legt den Bankauszug ab.

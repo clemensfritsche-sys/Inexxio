@@ -12,24 +12,27 @@ import { useErpNav } from '@/components/erp/obj-id';
 import { Skeleton } from '@/components/erp/skeleton';
 import { ActionButton, Steady } from '@/components/erp/ui/action';
 import { Haltung } from '@/components/erp/haltung';
+import { hasContent, useWeek, Week } from '@/components/erp/week';
 import type { NowTask, NowView } from '@/types';
 
 /**
- * ►►► **«Jetzt»** (E10a) – was ich gerade tue, was als Nächstes kommt, meine laufenden Aufträge. Statt der
+ * ►►► **«Jetzt»** (E10a) – was ich gerade tue, was als Nächstes kommt, meine laufenden Aufträge, die Woche (E14). Statt der
  * leeren Seite; am Handy oben in der Liste. **Kein «Nehmen» hier** (R78): ein Klick öffnet den Datensatz,
  * genommen wird dort. «Loslassen» schon – die Zeit läuft danach auf keine Aufgabe. Ohne Aufgabe: die Haltung. ◄◄◄
  */
 export function Now({ compact = false }: { compact?: boolean }) {
   const q = useQuery({ queryKey: qk.now(), queryFn: ({ signal }) => api.now({ signal }), meta: { what: 'Jetzt' } });
+  const week = useWeek(null);
   const data = q.data;
   if (!data) return compact ? null : <div style={{ width: 'min(100%, 560px)' }}><Skeleton lines={4} /></div>;
-  const empty = !data.mine && !data.next.length && !data.orders.length;
+  const empty = !data.mine && !data.next.length && !data.orders.length && !week.data?.days.some(hasContent);
   if (empty) return <Haltung compact={compact} />;
   return (
     <div className={compact ? 'erp-now erp-now-mob' : 'erp-now'}>
       <Mine data={data} />
       <List title="Als Nächstes" items={data.next} />
       <List title="Meine Aufträge" items={data.orders} />
+      <Week compact={compact} />
       {!data.mine && !compact && <div style={{ marginTop: 24 }}><Haltung /></div>}
     </div>
   );

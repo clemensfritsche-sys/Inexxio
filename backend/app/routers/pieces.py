@@ -12,10 +12,10 @@ from sqlalchemy.orm import Session
 from ..core.auth import require_employee
 from ..core.database import DB
 from ..domain import piece as dp
-from ..models import Document, MoneyEvent, Order, Piece, PieceMark, UserProfile
+from ..models import Document, MoneyEvent, Order, Piece, PieceMark, PieceRemoval, UserProfile
 from ..schemas.common import NamedRef
 from ..schemas.piece import GripIn, LinkOut, MoveIn, OpenLineOut, PieceHit, PieceIn, PieceOut, PieceRow, ReasonIn, SplitIn, StockOut
-from ..services import articles, documents, objects, orders, pieces, record_labels, uses, versions
+from ..services import articles, documents, objects, orders, pieces, record_labels, removals, uses, versions
 
 router = APIRouter(prefix="/api/v1/erp", tags=["pieces"])
 
@@ -67,9 +67,7 @@ def view(db: Session, found: Piece, viewer: UserProfile) -> PieceOut:
         and (value is None or value >= dp.LOSS_LIMIT)
     v = versions.by_n(db, found.article_object_id, found.version_n)
     from ..services import finish
-    sold = finish.on_line(db, [found.id]).get(found.id)
-    owner = (found.company_object_id if dp.owned_by_us(found.origin, s.facts.sold)
-             else sold[1].party_object_id if s.facts.sold == "party" and sold else found.party_object_id)
+    owner = _owner(db, found, s.facts.sold)
     cover = finish.cover(db, found)
     return PieceOut(
         **row.model_dump(), name=names[found.object_id].name if found.object_id in names else "",
@@ -89,11 +87,22 @@ def view(db: Session, found: Piece, viewer: UserProfile) -> PieceOut:
         **_links(db, found))
 
 
+def _owner(db: Session, found: Piece, sold: Optional[str]) -> Optional[int]:
+    """►► **Wem es gehört** (R15) – uns, der Partei des Belegs, auf dem es steht, oder nach einem Ausbau dem Kunden
+    des Geräts. ◄◄"""
+    if dp.owned_by_us(found.origin, sold):
+        return found.company_object_id
+    parties = _parties(db, found) if sold == "party" else []
+    return parties[0] if parties else found.party_object_id
+
+
 def _parties(db: Session, found: Piece) -> list[int]:
-    """Die Partei des Belegs, auf dem das Stück steht (E13) – ihr gehört es, wenn das Eigentum an sie geht."""
+    """Die Partei, der das Stück gehören kann: die des Belegs (E13), sonst die des Auftrags, der es ausbaute (E14)."""
     from ..services import finish
     sold = finish.on_line(db, [found.id]).get(found.id)
-    return [sold[1].party_object_id] if sold else []
+    if sold:
+        return [sold[1].party_object_id]
+    return [o.party_object_id for r, _, t, o in removals.of_piece(db, found) if t.id == found.id and not r.ours][-1:]
 
 
 def _links(db: Session, found: Piece) -> dict[str, list[LinkOut]]:
@@ -112,7 +121,21 @@ def _links(db: Session, found: Piece) -> dict[str, list[LinkOut]]:
                         quantity=x.quantity, unit=unit_of.get(x.use.piece_id, ""),
                         order=names.get(x.order, NamedRef(object_id=x.order)), at=x.use.created_at)
                 for x in rows]
-    return {"inside": out(inside), "contains": out(contains), "lot_inside": out(lot)}
+    return {"inside": out(inside), "contains": out(contains), "lot_inside": out(lot), **_removals(db, found)}
+
+
+def _removals(db: Session, found: Piece) -> dict[str, list[LinkOut]]:
+    """Ausgebaut (E14): was aus diesem Stück kam, und das Gerät, aus dem es selbst kam."""
+    rows = removals.of_piece(db, found)
+    names = _names(db, {p.object_id for _, d, t, _ in rows for p in (d, t)} | {o.object_id for *_, o in rows})
+    units = _units(db, [t for _, _, t, _ in rows])
+
+    def out(r: PieceRemoval, other: Piece, part: Piece, order: Order) -> LinkOut:
+        return LinkOut(piece=names.get(other.object_id, NamedRef(object_id=other.object_id)), quantity=r.quantity,
+                       unit=units[(part.article_object_id, part.version_n)],
+                       order=names.get(order.object_id, NamedRef(object_id=order.object_id)), at=r.created_at)
+    return {"removed": [out(r, t, t, o) for r, d, t, o in rows if d.id == found.id],
+            "removed_from": [out(r, d, t, o) for r, d, t, o in rows if t.id == found.id]}
 
 
 def _line_text(db: Session, found: Piece) -> Optional[str]:

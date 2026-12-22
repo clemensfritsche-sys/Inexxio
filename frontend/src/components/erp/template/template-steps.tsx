@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowDown, ArrowUp, Check, Package, PackageOpen, PackagePlus, Plus, Trash2, type LucideIcon } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, Package, PackageMinus, PackageOpen, PackagePlus, Plus, Trash2, type LucideIcon } from 'lucide-react';
 import { CHECK_WORDS, COMPETENCES, TEMPLATE_WORDS } from '@/lib/vocab';
 import { Label } from '@/components/erp/controls';
 import { Field } from '@/components/form/field';
@@ -11,12 +11,13 @@ import { emptyCheck, emptyStep, hasSoll, type CheckForm, type StepForm } from '@
 type Pieces = keyof typeof TEMPLATE_WORDS.pieces;
 type Where = keyof typeof TEMPLATE_WORDS.where;
 
-const PIECES_ORDER: Pieces[] = ['none', 'existing', 'new'];
-const PIECES_ICONS: Record<Pieces, LucideIcon> = { none: Package, existing: PackageOpen, new: PackagePlus };
+const PIECES_ORDER: Pieces[] = ['none', 'existing', 'new', 'from'];
+const PIECES_ICONS: Record<Pieces, LucideIcon> = { none: Package, existing: PackageOpen, new: PackagePlus, from: PackageMinus };
 const PIECES_TIP: Record<Pieces, string> = {
   none: 'Ohne Stück: Arbeit an etwas, das wir nicht führen – etwa Service beim Kunden an seiner Anlage. Je Schritt ein Tipp am Auftrag.',
   existing: 'Vorhandene Stücke: Reparatur oder Umbau an etwas, das schon da ist. Am Auftrag greift man die Stücke (Nummer oder Scan); je Stück läuft jeder Schritt.',
   new: 'Neue Stücke: Fertigung – beim Anlegen entstehen die Stücke am gewählten Artikel («im Auftrag entstanden»); je Stück läuft jeder Schritt.',
+  from: 'Aus einem Stück: Ausbau – am Auftrag nennt man das Gerät und was herauskommt. Ein ganzes Stück behält seine Nummer; je Stück läuft jeder Schritt (prüfen, einlagern).',
 };
 const WHERE_ORDER: Where[] = ['here', 'customer', 'away'];
 
@@ -202,7 +203,7 @@ function CheckEditor({ c, base, may, msg, onChange, onRemove }: {
       </div>
       <Row label="Antwort" missing={!c.form}>
         {FORM_ORDER.map((f) => <Pick key={f} on={c.form === f} label={CHECK_WORDS.form[f]} may={may}
-          onClick={() => set({ form: f, expect: null, nominal: '', minus: '', plus: '', unit: '', if_bad: null, sample: '', paper_if: null })} />)}
+          onClick={() => set({ form: f, expect: null, nominal: '', minus: '', plus: '', unit: '', if_bad: null, sample: '', paper_if: null, meter: false })} />)}
       </Row>
       {c.form === 'yesno' && (
         <Row label="Gut ist">
@@ -267,6 +268,10 @@ function NumberSoll({ c, base, may, msg, set }: {
       {cell('minus', 'Toleranz −')}
       {cell('plus', 'Toleranz +')}
       {cell('unit', 'Einheit')}
+      <div style={{ alignSelf: 'flex-end' }}>
+        <Pick on={c.meter} label="Zählerstand" may={may} onClick={() => set({ meter: !c.meter })}
+          tip="Betriebsstunden oder Kilometer des Stücks – daraus schlägt das ERP die nächste Prüfung vor." />
+      </div>
     </div>
   );
 }

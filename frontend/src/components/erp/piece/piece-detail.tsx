@@ -21,6 +21,8 @@ import { ObjectSelect } from '@/components/erp/object-select';
 import { DetailSkeleton } from '@/components/erp/skeleton';
 import { ActionButton, ACT_H, Steady } from '@/components/erp/ui/action';
 import { Field } from '@/components/form/field';
+import { Deadlines } from '@/components/erp/deadlines';
+import { PieceAssetCard } from './piece-asset';
 import { findHolder, pieceStatus } from './piece-ui';
 import type { Piece } from '@/types';
 
@@ -29,7 +31,7 @@ import type { Piece } from '@/types';
  * Los), woher (Lieferant, Kunde, gefunden), was es kostete (Einstand), wo es ist (die Kette der Halter) – und was man
  * mit ihm tun kann: umlagern, sperren, verschrotten (ab einem Verlust mit der zweiten Person, T12). ◄◄◄
  */
-export function PieceDetail({ objectId, onBack }: { objectId: number; onBack: () => void }) {
+export function PieceDetail({ objectId, isAdmin, me, onBack }: { objectId: number; isAdmin: boolean; me: number | null; onBack: () => void }) {
   const query = useQuery({
     queryKey: qk.piece(objectId),
     queryFn: ({ signal }) => api.piece(objectId, { signal }),
@@ -40,10 +42,14 @@ export function PieceDetail({ objectId, onBack }: { objectId: number; onBack: ()
       ? <div className="flex-1 flex items-center justify-center text-sm" style={{ color: 'var(--danger)' }}>{query.error.message}</div>
       : <DetailSkeleton />;
   }
-  return <PiecePage key={objectId} piece={query.data} onBack={onBack} />;
+  return <PiecePage key={objectId} piece={query.data} isAdmin={isAdmin} me={me} onBack={onBack} />;
 }
 
-function PiecePage({ piece, onBack }: { piece: Piece; onBack: () => void }) {
+/** Was «Starten» vorbelegt: das Stück – und an einem, das uns gehört, mich («Für», änderbar). */
+const startOf = (piece: Piece, me: number | null): Record<string, string> =>
+  ({ piece: String(piece.object_id), ...(me && piece.owner?.object_id === piece.company?.object_id ? { party: String(me) } : {}) });
+
+function PiecePage({ piece, isAdmin, me, onBack }: { piece: Piece; isAdmin: boolean; me: number | null; onBack: () => void }) {
   const qc = useQueryClient();
   const put = (p: Piece) => qc.setQueryData(qk.piece(p.object_id), p);
   const label = useAction('Etikett nicht gedruckt.');
@@ -66,8 +72,10 @@ function PiecePage({ piece, onBack }: { piece: Piece; onBack: () => void }) {
           <Card title="Ort" jump info="Wo das Stück liegt – der direkte Halter, bis zur Person oder Firma. Ein Lagerplatz ist selbst ein Stück.">
             <Place piece={piece} onChanged={put} />
           </Card>
-          {(piece.inside.length > 0 || piece.contains.length > 0 || piece.lot_inside.length > 0) && (
-            <Card title="Verbaut" jump info="Woraus dieses Stück genommen wurde und was in ihm steckt – aus den erledigten Schritten (E12).">
+          <Deadlines objectId={piece.object_id} piece start={startOf(piece, me)} />
+          {(piece.inside.length > 0 || piece.contains.length > 0 || piece.lot_inside.length > 0
+            || piece.removed.length > 0 || piece.removed_from.length > 0) && (
+            <Card title="Verbaut" jump info="Woraus dieses Stück genommen wurde und was in ihm steckt – aus den erledigten Schritten; dazu, was ausgebaut wurde.">
               <Links piece={piece} />
             </Card>
           )}
@@ -81,6 +89,7 @@ function PiecePage({ piece, onBack }: { piece: Piece; onBack: () => void }) {
               <Marks piece={piece} onChanged={put} />
             </Card>
           )}
+          {isAdmin && <PieceAssetCard piece={piece.object_id} />}
           <HistoryCard objectId={piece.object_id} />
         </DetailBody>
       </RecordPane>
@@ -257,6 +266,7 @@ type Link = Piece['inside'][number];
 /** **Steckt in · Enthält · Wo steckt das Los** (R11, R72) – je Entnahme das andere Stück (oder der Auftrag), Menge, wann. */
 function Links({ piece }: { piece: Piece }) {
   const groups: [string, Link[]][] = [['Steckt in', piece.inside], ['Enthält', piece.contains],
+    ['Ausgebaut', piece.removed], ['Ausgebaut aus', piece.removed_from],
     [`Wo steckt das Los ${piece.lot ?? ''}`.trim(), piece.lot_inside]];
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>

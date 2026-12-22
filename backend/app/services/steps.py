@@ -28,7 +28,7 @@ from ..domain import template as tpl
 from ..domain.errors import Conflict, Invalid, NotFound
 from dataclasses import dataclass
 
-from ..models import CheckAnswer, Order, OrderDeviation, OrderPiece, Piece, StepFact, TaskFocus, UserProfile, Version
+from ..models import CheckAnswer, Order, OrderDeviation, OrderPiece, Piece, StepDate, StepFact, TaskFocus, UserProfile, Version
 from ..schemas.step import (AnswerOut, DeviationOut, FactOut, HoursOut, PieceUnitOut, PointOut, OrderStepOut, StepsOut,
                             StepTaskOut, UnitOut, VersionProposalOut)
 from . import objects, people, tasks
@@ -239,6 +239,7 @@ def done(db: Session, actor: UserProfile, order: Order, n: int, piece: Optional[
                               created_by=actor.id))
         db.flush()
     checking.block_if_needed(db, actor, order, n, found)
+    tasks.settle(db, order.object_id)
     return fact
 
 
@@ -261,6 +262,7 @@ def skip(db: Session, actor: UserProfile, order: Order, n: int, reason: Any) -> 
         db.add(OrderDeviation(order_id=order.id, kind="skip", step=n, fact_id=fact.id, reason=text,
                               created_by=actor.id))
         db.flush()
+    tasks.settle(db, order.object_id)
     return fact
 
 
@@ -273,8 +275,9 @@ def undo(db: Session, actor: UserProfile, order: Order, fact_id: int, reason: An
     row = next((f for f in facts if f.id == fact_id), None)
     if row is None:
         raise NotFound("Diesen Eintrag gibt es an diesem Auftrag nicht.")
-    from . import uses
-    why = ds.undo_problem(steps, prog, _as_facts([row])[0]) or uses.undo_problem(db, row.id)
+    from . import removals, uses
+    why = (ds.undo_problem(steps, prog, _as_facts([row])[0]) or uses.undo_problem(db, row.id)
+           or removals.undo_problem(db, row))
     from . import finish
     if why is None and row.piece_id is not None and row.piece_id in finish.live_of(db, order):
         why = "Das Stück ist abgeschlossen – zuerst den Schluss zurücknehmen."
@@ -316,7 +319,7 @@ def _tasks(db: Session, staff: list[UserProfile]) -> list[tasks.Task]:
     Bestätigung einer Abweichung (nie für wer sie wollte), «verrechnen?» und eine neuere Fassung (Büro). Ein Auftrag
     hinter dem Tor T2 hat keine. ◄◄"""
     from sqlalchemy import exists, or_
-    from . import checking, offers
+    from . import checking, offers, planning
     with_steps = (db.query(Version.id).filter(Version.id == Order.version_id,
                                               Version.content["steps"].astext.notin_(["[]", "null"])).exists())
     with_devs = exists().where(OrderDeviation.order_id == Order.id)
@@ -327,6 +330,7 @@ def _tasks(db: Session, staff: list[UserProfile]) -> list[tasks.Task]:
     facts, units, answers, devs = _facts(db, ids), _units(db, ids), _answers(db, ids), _devs(db, ids)
     who = _object_ids(db, {f.created_by for rows in facts.values() for f in rows if f.created_by}
                       | {d.created_by for rows in devs.values() for d in rows if d.created_by})
+    dates = planning.dates_of(db, ids)
     out: list[tasks.Task] = []
     for order in orders:
         version = effective(db, order, devs[order.id])
@@ -340,7 +344,7 @@ def _tasks(db: Session, staff: list[UserProfile]) -> list[tasks.Task]:
             continue
         got = Loaded(version, steps, prog, facts[order.id], answers[order.id], devs[order.id])
         if steps and not prog.finished:
-            out += _step_tasks(db, order, got, who, staff)
+            out += _step_tasks(db, order, got, who, staff, dates[order.id])
         out += _deviation_tasks(db, order, got, who)
         found = checking.proposal(db, order, got)
         if found is not None:
@@ -351,16 +355,18 @@ def _tasks(db: Session, staff: list[UserProfile]) -> list[tasks.Task]:
 
 
 def _step_tasks(db: Session, order: Order, got: Loaded, who: dict[int, int],
-                staff: list[UserProfile]) -> list[tasks.Task]:
-    from . import proofs
+                staff: list[UserProfile], dates: Optional[dict[int, StepDate]] = None) -> list[tasks.Task]:
+    from . import planning, proofs
     out: list[tasks.Task] = []
+    planned = dates or {}
     for n, step in enumerate(got.steps, start=1):
         skills = tuple(step.get("who") or []) or None
         at = got.prog.at(n)
         if at:
             # R47 (E13): wem jede Fähigkeit des Schritts nur ohne gültigen Nachweis bleibt, dem wird sie nicht angeboten.
             out.append(tasks.Task(key=key_of(order, n), object_id=order.object_id, part=f"step:{n}",
-                                  competence=skills, since=_since(order, n, at, got.facts, got.prog),
+                                  competence=skills, since=planning.since_of(order, n, _since(order, n, at, got.facts, got.prog),
+                                                          planned.get(n)),
                                   not_for=proofs.unfit(db, order, skills or (), staff)))
         waiting = got.prog.checking(n)
         if waiting:
@@ -512,8 +518,8 @@ def _proposal_out(db: Session, actor: UserProfile, order: Order, got: Loaded) ->
 def _hours(db: Session, actor: UserProfile, order: Order) -> list[HoursOut]:
     """Stunden je Person an diesem Auftrag (R50) – der Admin sieht alle, jede andere Person nur ihre eigenen."""
     from ..domain import policy
-    from . import task_time
-    got = task_time.of_object(db, order.object_id)
+    from . import orders, task_time
+    got = task_time.of_objects(db, {order.object_id} | orders.below(db, order.object_id))
     if not policy.may(actor, "overview"):
         got = {k: v for k, v in got.items() if k == actor.object_id}
     who = {p.object_id: people.name(p) or "" for p in

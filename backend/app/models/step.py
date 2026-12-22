@@ -10,14 +10,14 @@
 * ``StepUse`` (E12, Migration 238) – was ein «erledigt» genommen hat: Material mit Menge, ein Betriebsmittel belegt.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Optional
 
 from decimal import Decimal
 
-from sqlalchemy import (BigInteger, Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, Numeric, String,
+from sqlalchemy import (BigInteger, Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, Numeric, String,
                         Text)
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..core.clock import utcnow
@@ -182,4 +182,28 @@ class StepUse(Base, TimestampMixin):
     quantity: Mapped[Optional[Decimal]] = mapped_column(Numeric(14, 3))
     scanned: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     reason: Mapped[Optional[str]] = mapped_column(Text)
+    created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
+
+
+class StepDate(Base, TimestampMixin):
+    """►► **Der Termin eines Schritts** (E14, Migration 240; R52): ein Tag oder von–bis, Personen freiwillig. Der
+    jüngste je Auftrag und Schritt gilt; ohne Tag = entfernt. Die Belegung daraus ist Auskunft, nie ein Tor (R53).
+    append-only. ◄◄"""
+
+    __tablename__ = "step_dates"
+    __table_args__ = (
+        CheckConstraint("step >= 1", name="ck_step_dates_step"),
+        CheckConstraint("until IS NULL OR (day IS NOT NULL AND until > day)", name="ck_step_dates_span"),
+        CheckConstraint("day IS NOT NULL OR cardinality(people) = 0", name="ck_step_dates_people"),
+        Index("ix_step_dates_order", "order_id", "step", "id"),
+        Index("ix_step_dates_day", "day"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    order_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("orders.id", ondelete="RESTRICT"), nullable=False)
+    step: Mapped[int] = mapped_column(Integer, nullable=False)
+    day: Mapped[Optional[date]] = mapped_column(Date)
+    until: Mapped[Optional[date]] = mapped_column(Date)
+    #: Wer eingetragen ist (Objektnummern) – leer: noch niemand.
+    people: Mapped[list[int]] = mapped_column(ARRAY(BigInteger), nullable=False, default=list)
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)

@@ -6511,7 +6511,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/VoidIn"
+                "$ref": "#/components/schemas/app__schemas__payroll__VoidIn"
               }
             }
           }
@@ -10796,6 +10796,839 @@
         }
       }
     },
+    "/api/v1/erp/orders/{object_id}/dates": {
+      "get": {
+        "tags": [
+          "planning"
+        ],
+        "summary": "Read Dates",
+        "description": "Die Termine eines Auftrags, je Schritt höchstens einer.",
+        "operationId": "read_dates_api_v1_erp_orders__object_id__dates_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StepDateOut"
+                  },
+                  "title": "Response Read Dates Api V1 Erp Orders  Object Id  Dates Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/steps/{n}/date": {
+      "put": {
+        "tags": [
+          "planning"
+        ],
+        "summary": "Set Date",
+        "description": "Den Termin eines offenen Schritts setzen, ändern oder (ohne Tag) entfernen – er ordnet nur, gesperrt wird nichts.",
+        "operationId": "set_date_api_v1_erp_orders__object_id__steps__n__date_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "n",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "N"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DateIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StepDateOut"
+                  },
+                  "title": "Response Set Date Api V1 Erp Orders  Object Id  Steps  N  Date Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/week": {
+      "get": {
+        "tags": [
+          "planning"
+        ],
+        "summary": "Read Week",
+        "description": "Die Woche: je Tag die geplanten Schritte mit Hinweisen, wer fehlt, was fertig sein soll.",
+        "operationId": "read_week_api_v1_erp_week_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "day",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Ein Tag der Woche; leer = heute.",
+              "title": "Day"
+            },
+            "description": "Ein Tag der Woche; leer = heute."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/deadlines/{object_id}": {
+      "get": {
+        "tags": [
+          "planning"
+        ],
+        "summary": "Read Deadlines",
+        "description": "Die Fristen an einem Stück, einer Person oder einer Firma – aus den Dokumenten mit «gültig bis».",
+        "operationId": "read_deadlines_api_v1_erp_deadlines__object_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DeadlineOut"
+                  },
+                  "title": "Response Read Deadlines Api V1 Erp Deadlines  Object Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/deadlines/{object_id}/drop": {
+      "post": {
+        "tags": [
+          "planning"
+        ],
+        "summary": "Drop Deadline",
+        "description": "An eine Frist nicht mehr erinnern – mit Grund, nur für dieses «gültig bis».",
+        "operationId": "drop_deadline_api_v1_erp_deadlines__object_id__drop_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DropDeadlineIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DeadlineOut"
+                  },
+                  "title": "Response Drop Deadline Api V1 Erp Deadlines  Object Id  Drop Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/pieces/{object_id}/next-check": {
+      "get": {
+        "tags": [
+          "planning"
+        ],
+        "summary": "Next Check",
+        "description": "Was das Prüfintervall des Artikels als nächstes «gültig bis» vorschlägt.",
+        "operationId": "next_check_api_v1_erp_pieces__object_id__next_check_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "day",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Geprüft am; leer = heute.",
+              "title": "Day"
+            },
+            "description": "Geprüft am; leer = heute."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NextCheckOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/pieces/{object_id}/inside": {
+      "get": {
+        "tags": [
+          "planning"
+        ],
+        "summary": "Read Inside",
+        "description": "Was laut ERP noch in einem Gerät steckt – daraus wählt man beim Ausbau.",
+        "operationId": "read_inside_api_v1_erp_pieces__object_id__inside_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InsideOut"
+                  },
+                  "title": "Response Read Inside Api V1 Erp Pieces  Object Id  Inside Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/costs": {
+      "get": {
+        "tags": [
+          "planning"
+        ],
+        "summary": "Read Costs",
+        "description": "Was ein Auftrag kostet und was bleibt – mit allen, die zu ihm gehören.",
+        "operationId": "read_costs_api_v1_erp_orders__object_id__costs_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CostOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/result": {
+      "get": {
+        "tags": [
+          "planning"
+        ],
+        "summary": "Read Result",
+        "description": "Das Jahr einer eigenen Gesellschaft: Umsatz, Kosten, was bleibt, und die Zeit ohne Auftrag.",
+        "operationId": "read_result_api_v1_erp_companies__object_id__result_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2100,
+                  "minimum": 2026
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Das Jahr; leer = dieses.",
+              "title": "Year"
+            },
+            "description": "Das Jahr; leer = dieses."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/assets": {
+      "get": {
+        "tags": [
+          "planning"
+        ],
+        "summary": "Read Register",
+        "description": "Das Verzeichnis der Anlagen einer eigenen Gesellschaft an einem Stichtag.",
+        "operationId": "read_register_api_v1_erp_companies__object_id__assets_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "day",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Der Stichtag; leer = heute.",
+              "title": "Day"
+            },
+            "description": "Der Stichtag; leer = heute."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/pieces/{object_id}/asset": {
+      "get": {
+        "tags": [
+          "planning"
+        ],
+        "summary": "Read Asset",
+        "description": "Die Anlage an einem Betriebsmittel: Anschaffung, Buchwert, Abschreibung, Abgang.",
+        "operationId": "read_asset_api_v1_erp_pieces__object_id__asset_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      },
+      "post": {
+        "tags": [
+          "planning"
+        ],
+        "summary": "Enter Asset",
+        "description": "Eine Anschaffung oder Investition eintragen – mit `replaces` eine berichtigen.",
+        "operationId": "enter_asset_api_v1_erp_pieces__object_id__asset_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/pieces/{object_id}/asset/retire": {
+      "post": {
+        "tags": [
+          "planning"
+        ],
+        "summary": "Retire Asset",
+        "description": "Den Abgang einer Anlage eintragen (verkauft, eingetauscht, verloren) – verschrottet geht sie von selbst ab.",
+        "operationId": "retire_asset_api_v1_erp_pieces__object_id__asset_retire_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetireIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/pieces/{object_id}/asset/{row_id}/void": {
+      "post": {
+        "tags": [
+          "planning"
+        ],
+        "summary": "Void Asset",
+        "description": "Einen Eintrag einer Anlage entfernen – mit Grund.",
+        "operationId": "void_asset_api_v1_erp_pieces__object_id__asset__row_id__void_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "row_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Row Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__schemas__planning__VoidIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
     "/api/v1/erp/orders/{object_id}/finish": {
       "get": {
         "tags": [
@@ -11708,7 +12541,7 @@
           "orders"
         ],
         "summary": "Update Order",
-        "description": "Titel, Termine oder «für die Firma · privat» eines Auftrags ändern – die Fassung bleibt (R24).",
+        "description": "Titel, Termine, «gehört zu» oder «für die Firma · privat» eines Auftrags ändern – die Fassung bleibt (R24).",
         "operationId": "update_order_api_v1_erp_orders__object_id__patch",
         "security": [
           {
@@ -15713,6 +16546,41 @@
             ],
             "title": "Check Months"
           },
+          "check_meter": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check Meter",
+            "description": "Prüfintervall am Zähler (Betriebsstunden, Kilometer)."
+          },
+          "deadline_template": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Die Vorlage für «Starten» an einer Frist."
+          },
+          "deadline_lead_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline Lead Days",
+            "description": "Vorlauf einer Frist in Tagen; leer = 30."
+          },
           "warranty_months": {
             "anyOf": [
               {
@@ -15723,57 +16591,6 @@
               }
             ],
             "title": "Warranty Months"
-          },
-          "activated": {
-            "type": "boolean",
-            "title": "Activated",
-            "default": false
-          },
-          "acquisition_value": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Acquisition Value"
-          },
-          "acquisition_date": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Acquisition Date"
-          },
-          "asset_problem": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Asset Problem",
-            "description": "Warum er nicht aktiviert sein kann (kein Betriebsmittel)."
-          },
-          "purchase": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/NamedRef"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Der Beleg der Anschaffung (Dokument im Feld article.purchase)."
           },
           "created_at": {
             "type": "string",
@@ -15839,6 +16656,46 @@
             "title": "Check Months",
             "description": "Prüfintervall in Monaten (1–240); leer = keins."
           },
+          "check_meter": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check Meter",
+            "description": "Prüfintervall am Zähler (Betriebsstunden, Kilometer; 1–1'000'000) – mit den Monaten gilt das frühere; leer = keins."
+          },
+          "deadline_template": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline Template",
+            "description": "Objektnummer (9-stellig) der Vorlage, mit der «Starten» an einer Frist eines Stücks den Auftrag öffnet; leer = keine."
+          },
+          "deadline_lead_days": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 365.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline Lead Days",
+            "description": "Wie viele Tage vor «gültig bis» sich eine Frist an einem Stück meldet (0–365); leer = 30."
+          },
           "warranty_months": {
             "anyOf": [
               {
@@ -15852,47 +16709,6 @@
             ],
             "title": "Warranty Months",
             "description": "Garantie in Monaten (1–240) – freiwillig, ZUSÄTZLICH zur gesetzlichen Gewährleistung (die gilt immer, domain/warranty); gerechnet ab Lieferung bzw. Abnahme. Leer = keine Garantie, nur die Gewährleistung."
-          },
-          "activated": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Activated",
-            "description": "Aktiviert in der Buchhaltung (Anlagevermögen) – nur an einem Betriebsmittel."
-          },
-          "acquisition_value": {
-            "anyOf": [
-              {
-                "type": "number",
-                "minimum": 0.0
-              },
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Acquisition Value",
-            "description": "Anschaffungswert in CHF (ab 0) – nur bei aktiviert."
-          },
-          "acquisition_date": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Acquisition Date",
-            "description": "Anschaffungsdatum (JJJJ-MM-TT)."
           }
         },
         "type": "object",
@@ -16185,6 +17001,280 @@
         ],
         "title": "AskOut",
         "description": "Welcher Claude-Client verbunden werden will – und wohin er zurückkehrt."
+      },
+      "AssetIn": {
+        "properties": {
+          "asset_class": {
+            "type": "string",
+            "maxLength": 16,
+            "title": "Asset Class",
+            "description": "Die Klasse: machine (Maschine, Apparat, höchstens 15 %), trailer (Anhänger, höchstens 15 %), vehicle (Motorfahrzeug, höchstens 20 %), it (Büromaschine, Computer, Software, höchstens 20 %), measuring (Mess- und Prüfgerät, höchstens 20 %), tool (Werkzeug, Gerät, Gerüst, höchstens 22.5 %), furniture (Mobiliar, Einrichtung, höchstens 12.5 %), building (Gewerbebau (ohne Land), höchstens 4 %)."
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day",
+            "description": "In Betrieb ab (JJJJ-MM-TT; der Monat zählt ganz) – mit `opening` der Stichtag, der Erste eines Monats."
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value",
+            "description": "Der Anschaffungswert in Franken, netto; leer = der Einstand aus der Lieferantenrechnung des Stücks."
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 8
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate",
+            "description": "Prozent vom Anschaffungswert im Jahr; leer = der höchste Satz der Klasse. Ein tieferer braucht einen Grund."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Der Grund für einen tieferen Satz."
+          },
+          "opening": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opening",
+            "description": "Nur beim Anfangsbestand: der Buchwert am Stichtag aus der letzten Bilanz, in Franken."
+          },
+          "replaces": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaces",
+            "description": "Der Eintrag, den dieser berichtigt; leer = ein neuer."
+          }
+        },
+        "type": "object",
+        "required": [
+          "asset_class",
+          "day"
+        ],
+        "title": "AssetIn",
+        "description": "Eine Anschaffung oder eine spätere Investition an einem Betriebsmittel."
+      },
+      "AssetOut": {
+        "properties": {
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "Warum dieses Stück keine Anlage sein kann."
+          },
+          "proposal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposal",
+            "description": "Der Einstand aus der Lieferantenrechnung."
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/AssetRowOut"
+            },
+            "type": "array",
+            "title": "Rows",
+            "description": "Anschaffung und Investitionen, die früheste zuerst."
+          },
+          "book_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Book Value"
+          },
+          "month": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Month",
+            "description": "Abschreibung in diesem Monat."
+          },
+          "until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until",
+            "description": "Der letzte Monat der Abschreibung."
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End",
+            "description": "Der Tag des Abgangs."
+          },
+          "out": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Out",
+            "description": "Der Eintrag des Abgangs (leer, wenn verschrottet)."
+          },
+          "proceeds": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proceeds"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result",
+            "description": "Gewinn oder Verlust beim Abgang."
+          }
+        },
+        "type": "object",
+        "required": [
+          "rows"
+        ],
+        "title": "AssetOut",
+        "description": "Die Anlage an einem Stück. Nur der Admin."
+      },
+      "AssetRowOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "asset_class": {
+            "type": "string",
+            "title": "Asset Class"
+          },
+          "word": {
+            "type": "string",
+            "title": "Word"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          },
+          "rate": {
+            "type": "string",
+            "title": "Rate"
+          },
+          "opening": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opening"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "asset_class",
+          "word",
+          "day",
+          "value",
+          "rate"
+        ],
+        "title": "AssetRowOut"
       },
       "Attachment": {
         "properties": {
@@ -19356,6 +20446,123 @@
         ],
         "title": "CostKindOut"
       },
+      "CostLine": {
+        "properties": {
+          "word": {
+            "type": "string",
+            "title": "Word"
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount"
+          }
+        },
+        "type": "object",
+        "required": [
+          "word",
+          "amount"
+        ],
+        "title": "CostLine"
+      },
+      "CostOut": {
+        "properties": {
+          "price": {
+            "type": "string",
+            "title": "Price"
+          },
+          "material": {
+            "type": "string",
+            "title": "Material"
+          },
+          "outside": {
+            "type": "string",
+            "title": "Outside",
+            "description": "Fremdleistungen."
+          },
+          "labour": {
+            "type": "string",
+            "title": "Labour",
+            "description": "Stunden × Arbeitssatz."
+          },
+          "minutes": {
+            "type": "integer",
+            "title": "Minutes"
+          },
+          "left": {
+            "type": "string",
+            "title": "Left",
+            "description": "Was bleibt: Preis − Material − Fremdleistung − Arbeit."
+          },
+          "per_hour": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Per Hour",
+            "description": "Was je Stunde hereinkommt, bevor die Arbeit bezahlt ist."
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate",
+            "description": "Der Arbeitssatz je Stunde."
+          },
+          "rate_months": {
+            "type": "integer",
+            "title": "Rate Months",
+            "description": "Aus wie vielen Monaten er gemessen ist."
+          },
+          "provisional": {
+            "type": "boolean",
+            "title": "Provisional",
+            "description": "Weniger als zwölf Monate?"
+          },
+          "final": {
+            "type": "boolean",
+            "title": "Final",
+            "description": "Abgeschlossen und verrechnet? Vorher ist es ein Zwischenstand."
+          },
+          "orders": {
+            "type": "integer",
+            "title": "Orders",
+            "description": "Wie viele Aufträge darin stecken."
+          },
+          "gaps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Gaps",
+            "description": "Was keinen Preis hat – es fehlt in den Kosten."
+          }
+        },
+        "type": "object",
+        "required": [
+          "price",
+          "material",
+          "outside",
+          "labour",
+          "minutes",
+          "left",
+          "rate_months",
+          "provisional",
+          "final",
+          "orders",
+          "gaps"
+        ],
+        "title": "CostOut",
+        "description": "Was ein Auftrag kostet – mit allen, die zu ihm gehören; alles in Franken, netto. Nur der Admin."
+      },
       "CreditIn": {
         "properties": {
           "invoice": {
@@ -19490,6 +20697,48 @@
         "title": "CurrencyIn",
         "description": "**Die Währung des Auftrags** (E5b-1) – vorbelegt aus dem Land der Rechnungsanschrift, änderbar bis zum ersten\nPapier."
       },
+      "DateIn": {
+        "properties": {
+          "day": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day",
+            "description": "Der Tag, an dem der Schritt geplant ist (JJJJ-MM-TT); leer = kein Termin."
+          },
+          "until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until",
+            "description": "Der letzte Tag, wenn es mehrere sind (höchstens 60 Tage); leer = nur `day`."
+          },
+          "people": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "People",
+            "description": "Objektnummern der Personen (Personal), die dafür vorgesehen sind; leer = noch niemand. Nehmen kann die Aufgabe trotzdem jeder, der sie kann."
+          }
+        },
+        "type": "object",
+        "title": "DateIn",
+        "description": "Der Termin eines Schritts – ohne `day` wird er entfernt."
+      },
       "DayOut": {
         "properties": {
           "day": {
@@ -19595,6 +20844,92 @@
           "credit"
         ],
         "title": "DayOut"
+      },
+      "DeadlineOut": {
+        "properties": {
+          "document": {
+            "type": "integer",
+            "title": "Document",
+            "description": "Die Objektnummer des Dokuments."
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "art": {
+            "type": "string",
+            "title": "Art"
+          },
+          "until": {
+            "type": "string",
+            "format": "date",
+            "title": "Until",
+            "description": "Gültig bis."
+          },
+          "since": {
+            "type": "string",
+            "format": "date",
+            "title": "Since",
+            "description": "Ab wann sie eine Aufgabe ist."
+          },
+          "state": {
+            "type": "string",
+            "title": "State",
+            "description": "later (noch Zeit), due (fällig), over (abgelaufen), running (ein Auftrag läuft dafür), dropped (nicht mehr erinnern), ended (das Stück gibt es nicht mehr)."
+          },
+          "order": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order",
+            "description": "Der laufende Auftrag dafür."
+          },
+          "template": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template",
+            "description": "Die Vorlage für «Starten» (am Artikel)."
+          },
+          "template_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "document",
+          "art",
+          "until",
+          "since",
+          "state"
+        ],
+        "title": "DeadlineOut",
+        "description": "Eine Frist: ein Dokument mit «gültig bis» an einem Stück, einer Person oder einer Firma."
       },
       "DeathPayOut": {
         "properties": {
@@ -20402,6 +21737,28 @@
         "type": "object",
         "title": "DoorOut",
         "description": "Die direkte Adresse des Dienstes für das Gespräch live – leer: dieselbe wie sonst."
+      },
+      "DropDeadlineIn": {
+        "properties": {
+          "document": {
+            "type": "integer",
+            "title": "Document",
+            "description": "Die Objektnummer des Dokuments, an das nicht mehr erinnert wird."
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason",
+            "description": "Der Grund."
+          }
+        },
+        "type": "object",
+        "required": [
+          "document",
+          "reason"
+        ],
+        "title": "DropDeadlineIn"
       },
       "DropIn": {
         "properties": {
@@ -23012,6 +24369,42 @@
         ],
         "title": "IncludeIn",
         "description": "Entnahmen sind im Preis enthalten (unser Material) bzw. beigestellt (Material des Kunden) – je genau einmal."
+      },
+      "InsideOut": {
+        "properties": {
+          "use": {
+            "type": "integer",
+            "title": "Use",
+            "description": "Die Entnahme – so in `removals[].use` eines Auftrags."
+          },
+          "piece": {
+            "$ref": "#/components/schemas/NamedRef"
+          },
+          "quantity": {
+            "type": "string",
+            "title": "Quantity",
+            "description": "Wie viel noch darin steckt."
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "whole": {
+            "type": "boolean",
+            "title": "Whole",
+            "description": "Steckt das ganze Stück darin? Dann kommt es mit seiner Nummer zurück."
+          }
+        },
+        "type": "object",
+        "required": [
+          "use",
+          "piece",
+          "quantity",
+          "unit",
+          "whole"
+        ],
+        "title": "InsideOut",
+        "description": "Was laut ERP noch in einem Gerät steckt – wählbar beim Ausbau."
       },
       "InvoiceIn": {
         "properties": {
@@ -25978,6 +27371,74 @@
         "title": "NewsletterState",
         "description": "Angemeldet oder nicht – die jüngste Zeile; dazu der Satz, dem man zustimmt."
       },
+      "NextCheckOut": {
+        "properties": {
+          "until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until",
+            "description": "Der Vorschlag; leer = kein Prüfintervall am Artikel."
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By",
+            "description": "months (Monate) oder meter (Zählerstand)."
+          },
+          "at_meter": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At Meter",
+            "description": "Oder bei diesem Zählerstand."
+          },
+          "meter": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meter",
+            "description": "Der letzte Zählerstand."
+          },
+          "meter_day": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meter Day"
+          }
+        },
+        "type": "object",
+        "title": "NextCheckOut",
+        "description": "Der Vorschlag für das nächste «gültig bis» eines Stücks."
+      },
       "NextReminderOut": {
         "properties": {
           "level": {
@@ -27031,6 +28492,58 @@
             ],
             "title": "Count",
             "description": "Wie viele neue Stücke (1–500) – nur mit «Neue Stücke» am Start der Vorlage (dort Pflicht)."
+          },
+          "piece": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Piece",
+            "description": "Objektnummer (9-stellig) eines vorhandenen Stücks, das der Auftrag gleich greift – nur, wenn die Vorlage mit «Vorhandene Stücke» beginnt; leer = später am Auftrag greifen."
+          },
+          "device": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device",
+            "description": "Objektnummer (9-stellig) des Stücks (Gerät), aus dem ausgebaut wird – nur, wenn die Vorlage mit «Aus einem Stück» beginnt (dort Pflicht)."
+          },
+          "removals": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RemovalIn"
+                },
+                "type": "array",
+                "maxItems": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Removals",
+            "description": "Was aus dem Gerät kommt (1–50 Teile) – nur mit «Aus einem Stück» am Start der Vorlage (dort Pflicht)."
+          },
+          "deadline": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline",
+            "description": "Objektnummer (9-stellig) des Dokuments, dessen Frist («gültig bis») dieser Auftrag erledigt – solange er läuft, ruht sie; leer = keine."
           }
         },
         "type": "object",
@@ -27165,6 +28678,42 @@
             ],
             "description": "Der Auftrag, zu dem er gehört."
           },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/SubOrderOut"
+            },
+            "type": "array",
+            "title": "Parts",
+            "description": "Die Aufträge, die zu diesem gehören (in der Liste immer leer)."
+          },
+          "deadline": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Das Dokument, dessen Frist dieser Auftrag erledigt (in der Liste immer leer)."
+          },
+          "device": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Das Gerät, aus dem ausgebaut wurde (in der Liste immer leer)."
+          },
+          "closed": {
+            "type": "boolean",
+            "title": "Closed",
+            "description": "Abgeschlossen oder storniert (in der Liste immer false).",
+            "default": false
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -27250,6 +28799,18 @@
             ],
             "title": "Business",
             "description": "Bestellt die Person für ihre Firma (true) oder privat (false)? Nur mit Firma wählbar; änderbar, solange kein Papier (Offerte, Rechnung, Quittung) freigegeben ist."
+          },
+          "belongs_to": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Belongs To",
+            "description": "Objektnummer (9-stellig) des Auftrags, zu dem dieser gehört – jederzeit änderbar, nie im Kreis; null = keiner."
           }
         },
         "type": "object",
@@ -28608,7 +30169,7 @@
           "origin": {
             "type": "string",
             "title": "Origin",
-            "description": "supplier = Vom Lieferanten, customer = Vom Kunden, found = Gefunden, made = Im Auftrag entstanden, split = Abgeteilt"
+            "description": "supplier = Vom Lieferanten, customer = Vom Kunden, found = Gefunden, made = Im Auftrag entstanden, split = Abgeteilt, removed = Ausgebaut"
           },
           "state": {
             "type": "string",
@@ -28703,7 +30264,7 @@
           "origin": {
             "type": "string",
             "title": "Origin",
-            "description": "supplier = Vom Lieferanten, customer = Vom Kunden, found = Gefunden, made = Im Auftrag entstanden, split = Abgeteilt"
+            "description": "supplier = Vom Lieferanten, customer = Vom Kunden, found = Gefunden, made = Im Auftrag entstanden, split = Abgeteilt, removed = Ausgebaut"
           },
           "state": {
             "type": "string",
@@ -28974,6 +30535,24 @@
             "title": "Lot Inside",
             "description": "Wo steckt das Los? (E12): wohin aus irgendeinem Stück desselben Loses genommen wurde – nur mit Los.",
             "default": []
+          },
+          "removed": {
+            "items": {
+              "$ref": "#/components/schemas/LinkOut"
+            },
+            "type": "array",
+            "title": "Removed",
+            "description": "Ausgebaut (E14): was aus diesem Stück herauskam.",
+            "default": []
+          },
+          "removed_from": {
+            "items": {
+              "$ref": "#/components/schemas/LinkOut"
+            },
+            "type": "array",
+            "title": "Removed From",
+            "description": "Ausgebaut aus (E14): das Gerät, aus dem es kam.",
+            "default": []
           }
         },
         "type": "object",
@@ -29032,7 +30611,7 @@
           "origin": {
             "type": "string",
             "title": "Origin",
-            "description": "supplier = Vom Lieferanten, customer = Vom Kunden, found = Gefunden, made = Im Auftrag entstanden, split = Abgeteilt"
+            "description": "supplier = Vom Lieferanten, customer = Vom Kunden, found = Gefunden, made = Im Auftrag entstanden, split = Abgeteilt, removed = Ausgebaut"
           },
           "state": {
             "type": "string",
@@ -30734,6 +32313,83 @@
         "title": "RefundIn",
         "description": "**Eine Rückzahlung erfassen** – Geld geht an die Partei zurück; nur bei «überzahlt»."
       },
+      "RegisterOut": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/RegisterRow"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "cost": {
+            "type": "string",
+            "title": "Cost"
+          },
+          "book_value": {
+            "type": "string",
+            "title": "Book Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "rows",
+          "cost",
+          "book_value"
+        ],
+        "title": "RegisterOut",
+        "description": "Das Verzeichnis der Anlagen an einem Stichtag. Nur der Admin."
+      },
+      "RegisterRow": {
+        "properties": {
+          "piece": {
+            "type": "integer",
+            "title": "Piece"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "word": {
+            "type": "string",
+            "title": "Word"
+          },
+          "since": {
+            "type": "string",
+            "format": "date",
+            "title": "Since"
+          },
+          "cost": {
+            "type": "string",
+            "title": "Cost"
+          },
+          "depreciated": {
+            "type": "string",
+            "title": "Depreciated"
+          },
+          "book_value": {
+            "type": "string",
+            "title": "Book Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "piece",
+          "name",
+          "word",
+          "since",
+          "cost",
+          "depreciated",
+          "book_value"
+        ],
+        "title": "RegisterRow"
+      },
       "RegistrationOut": {
         "properties": {
           "task": {
@@ -31057,6 +32713,67 @@
         "title": "ReminderOut",
         "description": "Eine gestellte Mahnung."
       },
+      "RemovalIn": {
+        "properties": {
+          "use": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Use",
+            "description": "Die Entnahme, die laut ERP im Gerät steckt (`use` aus GET /erp/pieces/{nr}/inside) – oder leer, dann `article`."
+          },
+          "article": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Article",
+            "description": "Objektnummer (9-stellig) des Artikels eines Teils, das nie erfasst wurde (älteres Gerät) – statt `use`."
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity",
+            "description": "Wie viel herauskommt, in der Einheit des Artikels; leer = alles, was drinsteckt (bei `article`: 1)."
+          },
+          "count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 50.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count",
+            "description": "Wie viele Stücke (1–50) – nur bei `article`; leer = 1."
+          }
+        },
+        "type": "object",
+        "title": "RemovalIn",
+        "description": "Ein Teil, das aus dem Gerät kommt – eine Entnahme (`use`) oder ein nie erfasstes Teil (`article`)."
+      },
       "RequirementOut": {
         "properties": {
           "key": {
@@ -31108,6 +32825,142 @@
           "field"
         ],
         "title": "RequirementOut"
+      },
+      "ResultOut": {
+        "properties": {
+          "year": {
+            "type": "integer",
+            "title": "Year"
+          },
+          "revenue": {
+            "type": "string",
+            "title": "Revenue"
+          },
+          "purchases": {
+            "type": "string",
+            "title": "Purchases",
+            "description": "Einkauf für Aufträge."
+          },
+          "wages": {
+            "type": "string",
+            "title": "Wages",
+            "description": "Lohn mit den Beiträgen der Firma und Spesen."
+          },
+          "wage_months": {
+            "type": "integer",
+            "title": "Wage Months",
+            "description": "Wie viele Monate abgerechnet sind."
+          },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/CostLine"
+            },
+            "type": "array",
+            "title": "Kinds",
+            "description": "Je Kostenart, ohne Anschaffungen."
+          },
+          "depreciation": {
+            "type": "string",
+            "title": "Depreciation"
+          },
+          "retired": {
+            "type": "string",
+            "title": "Retired",
+            "description": "Buchwert abgegangener Anlagen (der Erlös steht im Umsatz)."
+          },
+          "bought_assets": {
+            "type": "string",
+            "title": "Bought Assets",
+            "description": "Anschaffungen – zählen nur über die Abschreibung."
+          },
+          "result": {
+            "type": "string",
+            "title": "Result"
+          },
+          "minutes_orders": {
+            "type": "integer",
+            "title": "Minutes Orders",
+            "description": "Gestempelte Minuten an Aufträgen."
+          },
+          "minutes_other": {
+            "type": "integer",
+            "title": "Minutes Other",
+            "description": "Gestempelte Minuten ohne Auftrag."
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate"
+          },
+          "rate_months": {
+            "type": "integer",
+            "title": "Rate Months"
+          },
+          "provisional": {
+            "type": "boolean",
+            "title": "Provisional"
+          }
+        },
+        "type": "object",
+        "required": [
+          "year",
+          "revenue",
+          "purchases",
+          "wages",
+          "wage_months",
+          "kinds",
+          "depreciation",
+          "retired",
+          "bought_assets",
+          "result",
+          "minutes_orders",
+          "minutes_other",
+          "rate_months",
+          "provisional"
+        ],
+        "title": "ResultOut",
+        "description": "Das Jahr der Firma in Franken, netto – ohne Veränderung des Lagers, Zinsen und Steuern. Nur der Admin."
+      },
+      "RetireIn": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day",
+            "description": "Der Tag des Abgangs (JJJJ-MM-TT) – in diesem Monat wird nicht mehr abgeschrieben."
+          },
+          "proceeds": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Proceeds",
+            "description": "Der Nettoerlös in Franken; 0, wenn nichts hereinkam."
+          },
+          "replaces": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaces",
+            "description": "Der Abgang, den dieser berichtigt; leer = ein neuer."
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "proceeds"
+        ],
+        "title": "RetireIn",
+        "description": "Der Abgang einer Anlage."
       },
       "ReverseIn": {
         "properties": {
@@ -33135,6 +34988,48 @@
         ],
         "title": "StampOut"
       },
+      "StepDateOut": {
+        "properties": {
+          "step": {
+            "type": "integer",
+            "title": "Step",
+            "description": "Die Nummer des Schritts (ab 1)."
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day",
+            "description": "Der Tag."
+          },
+          "until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until",
+            "description": "Der letzte Tag."
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/NamedRef"
+            },
+            "type": "array",
+            "title": "People",
+            "description": "Wer vorgesehen ist."
+          }
+        },
+        "type": "object",
+        "required": [
+          "step",
+          "day"
+        ],
+        "title": "StepDateOut"
+      },
       "StepIn": {
         "properties": {
           "url": {
@@ -33451,6 +35346,64 @@
         ],
         "title": "StopIn",
         "description": "**Stopp** – wie viele Abschnitte (je 5 Minuten, ab 0 gezählt) es gab."
+      },
+      "SubOrderOut": {
+        "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id",
+            "description": "Objektnummer (9-stellig) des Auftrags."
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "Der Titel."
+          },
+          "done": {
+            "type": "integer",
+            "title": "Done",
+            "description": "Erledigte Schritte (über alle Stücke)."
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Alle Schritte (über alle Stücke); 0 = ohne Schritte."
+          },
+          "closed": {
+            "type": "boolean",
+            "title": "Closed",
+            "description": "Abgeschlossen (oder storniert)."
+          },
+          "due": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due",
+            "description": "Fertig bis."
+          }
+        },
+        "type": "object",
+        "required": [
+          "object_id",
+          "done",
+          "total",
+          "closed"
+        ],
+        "title": "SubOrderOut",
+        "description": "Ein Auftrag, der zu diesem gehört – wie weit er ist."
       },
       "SwipeIn": {
         "properties": {
@@ -35177,7 +37130,7 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Content",
-            "description": "Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück, new = Neue Stücke, existing = Vorhandene Stücke; Vorgabe none – new: neue Stücke eines Artikels entstehen beim Anlegen des Auftrags, existing: vorhandene werden im Auftrag gegriffen), billing (none = Keine Rechnung, at_end = Rechnung am Schluss, offer = Offerte → Schlussrechnung, deposit = Offerte → Anzahlung → Schlussrechnung; die Verrechnung – Pflichtwahl ohne Vorbelegung, fehlt sie, lässt sich die Fassung nicht freigeben; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der bezahlten Anzahlung; bei none gibt es keine Rechnung), deposit_percent (ganze Zahl 1–100, der Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen; vorbelegt in der Offerte), steps (die Schritte der Reihe nach, je Schritt what = Titel bis 120 Zeichen, text = Anleitung bis 4000 Zeichen, who = Liste von Fähigkeiten (Büro, Lager, Bauen, Schweissen, Elektrik, Konstruieren, Kranprüfung), where (here = Bei uns, customer = Beim Kunden, away = Auswärts), sometimes (false = immer, true = manchmal – Pflichtwahl ohne Vorbelegung), documents = Liste von Objektnummern von Dokumenten (Unterlagen, höchstens 20), checks = die Prüfpunkte (höchstens 20), je ask = Frage bis 120 Zeichen, form (yesno = Ja/Nein, number = Zahl, text = Text, photo = Foto, signature = Unterschrift), das Soll freiwillig (ohne Soll nur festhalten): bei yesno expect (true = Ja ist gut, false = Nein ist gut), bei number nominal mit minus und plus (Toleranz ≥ 0, als Text «12.5») und unit (Pflicht bei number), by (doer = wer es macht, other = jemand anderes – Pflichtwahl), photo_ok (nur bei other: am Foto prüfen erlaubt, Vorgabe false = nur vor Ort), if_bad (nur mit Soll, Pflicht: rework = nacharbeiten mit rework_max 1–9, block = sperren), sample (nur yesno und number: so viele Werte an einem Los, 1–50, Vorgabe 1), uses = Womit (höchstens 20), je article = Objektnummer eines Artikels und quantity = Menge je Stück in der Einheit des Artikels als Text («0.4») – Pflicht bei Material, weglassen bei einem Betriebsmittel (es wird belegt, nie verbraucht); höchstens 50 Schritte), finish = der Schluss: good (stock = Ins Lager, customer = Zum Kunden; Pflichtwahl ohne Vorbelegung, wenn der Start Stücke hat), papers = Liste aus protocol = Prüfprotokoll, conformity = Konformitätserklärung (freiwillig; der Lieferschein gehört zu customer); ein Prüfpunkt Ja/Nein kann paper_if tragen (true/false: fällt die Antwort so aus, verlangt der Schluss die Konformitätserklärung). Beispiel: {\"start\": {\"pieces\": \"new\"}, \"billing\": \"at_end\", \"steps\": [{\"what\": \"Schweissen\", \"text\": \"\", \"who\": [\"Schweissen\"], \"where\": \"here\", \"sometimes\": false, \"documents\": [], \"checks\": [{\"ask\": \"Naht i. O.?\", \"form\": \"yesno\", \"expect\": true, \"by\": \"other\", \"photo_ok\": false, \"if_bad\": \"rework\", \"rework_max\": 2}], \"uses\": [{\"article\": 100000123, \"quantity\": \"0.4\"}]}]}."
+            "description": "Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück, new = Neue Stücke, existing = Vorhandene Stücke, from = Aus einem Stück; Vorgabe none – new: neue Stücke eines Artikels entstehen beim Anlegen des Auftrags, existing: vorhandene werden im Auftrag gegriffen, from: der Auftrag nennt beim Anlegen das Gerät und was daraus ausgebaut wird), billing (none = Keine Rechnung, at_end = Rechnung am Schluss, offer = Offerte → Schlussrechnung, deposit = Offerte → Anzahlung → Schlussrechnung; die Verrechnung – Pflichtwahl ohne Vorbelegung, fehlt sie, lässt sich die Fassung nicht freigeben; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der bezahlten Anzahlung; bei none gibt es keine Rechnung), deposit_percent (ganze Zahl 1–100, der Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen; vorbelegt in der Offerte), steps (die Schritte der Reihe nach, je Schritt what = Titel bis 120 Zeichen, text = Anleitung bis 4000 Zeichen, who = Liste von Fähigkeiten (Büro, Lager, Bauen, Schweissen, Elektrik, Konstruieren, Kranprüfung), where (here = Bei uns, customer = Beim Kunden, away = Auswärts), sometimes (false = immer, true = manchmal – Pflichtwahl ohne Vorbelegung), documents = Liste von Objektnummern von Dokumenten (Unterlagen, höchstens 20), checks = die Prüfpunkte (höchstens 20), je ask = Frage bis 120 Zeichen, form (yesno = Ja/Nein, number = Zahl, text = Text, photo = Foto, signature = Unterschrift), das Soll freiwillig (ohne Soll nur festhalten): bei yesno expect (true = Ja ist gut, false = Nein ist gut), bei number nominal mit minus und plus (Toleranz ≥ 0, als Text «12.5») und unit (Pflicht bei number), by (doer = wer es macht, other = jemand anderes – Pflichtwahl), photo_ok (nur bei other: am Foto prüfen erlaubt, Vorgabe false = nur vor Ort), if_bad (nur mit Soll, Pflicht: rework = nacharbeiten mit rework_max 1–9, block = sperren), sample (nur yesno und number: so viele Werte an einem Los, 1–50, Vorgabe 1), uses = Womit (höchstens 20), je article = Objektnummer eines Artikels und quantity = Menge je Stück in der Einheit des Artikels als Text («0.4») – Pflicht bei Material, weglassen bei einem Betriebsmittel (es wird belegt, nie verbraucht); höchstens 50 Schritte), finish = der Schluss: good (stock = Ins Lager, customer = Zum Kunden; Pflichtwahl ohne Vorbelegung, wenn der Start Stücke hat), papers = Liste aus protocol = Prüfprotokoll, conformity = Konformitätserklärung (freiwillig; der Lieferschein gehört zu customer); ein Prüfpunkt Ja/Nein kann paper_if tragen (true/false: fällt die Antwort so aus, verlangt der Schluss die Konformitätserklärung), ein Prüfpunkt number kann meter tragen (true: er ist der Zählerstand des Stücks, etwa Betriebsstunden – daraus kommt der Vorschlag für die nächste Prüfung). Beispiel: {\"start\": {\"pieces\": \"new\"}, \"billing\": \"at_end\", \"steps\": [{\"what\": \"Schweissen\", \"text\": \"\", \"who\": [\"Schweissen\"], \"where\": \"here\", \"sometimes\": false, \"documents\": [], \"checks\": [{\"ask\": \"Naht i. O.?\", \"form\": \"yesno\", \"expect\": true, \"by\": \"other\", \"photo_ok\": false, \"if_bad\": \"rework\", \"rework_max\": 2}], \"uses\": [{\"article\": 100000123, \"quantity\": \"0.4\"}]}]}."
           },
           "name": {
             "anyOf": [
@@ -35376,22 +37329,150 @@
         "title": "ViewersIn",
         "description": "**Das Schloss ändern** – an einem Dokument oder einer Nachricht."
       },
-      "VoidIn": {
+      "WeekDay": {
         "properties": {
-          "reason": {
+          "day": {
             "type": "string",
-            "maxLength": 300,
-            "minLength": 1,
-            "title": "Reason",
-            "description": "Warum die Zeile falsch war."
+            "format": "date",
+            "title": "Day"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WeekItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "absent": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Absent",
+            "description": "Wer fehlt – nie, warum."
+          },
+          "due": {
+            "items": {
+              "$ref": "#/components/schemas/NamedRef"
+            },
+            "type": "array",
+            "title": "Due",
+            "description": "Aufträge, die an diesem Tag fertig sein sollen."
           }
         },
         "type": "object",
         "required": [
-          "reason"
+          "day",
+          "items",
+          "absent",
+          "due"
         ],
-        "title": "VoidIn",
-        "description": "Eine Zeile von Hand zurücknehmen (append-only: eine Gegenzeile)."
+        "title": "WeekDay"
+      },
+      "WeekItem": {
+        "properties": {
+          "order": {
+            "type": "integer",
+            "title": "Order",
+            "description": "Die Objektnummer des Auftrags."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Der Name des Auftrags."
+          },
+          "step": {
+            "type": "integer",
+            "title": "Step",
+            "description": "Die Nummer des Schritts."
+          },
+          "what": {
+            "type": "string",
+            "title": "What",
+            "description": "Was zu tun ist."
+          },
+          "who": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Who",
+            "description": "Die Fähigkeiten, von denen eine genügt."
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
+          },
+          "done": {
+            "type": "boolean",
+            "title": "Done",
+            "description": "Ist der Schritt erledigt?"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/NamedRef"
+            },
+            "type": "array",
+            "title": "People",
+            "description": "Wer vorgesehen ist; leer = noch niemand."
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "description": "Was nicht aufgeht – nur ein Hinweis, gesperrt wird nichts."
+          }
+        },
+        "type": "object",
+        "required": [
+          "order",
+          "name",
+          "step",
+          "what",
+          "who",
+          "day",
+          "done",
+          "people",
+          "warnings"
+        ],
+        "title": "WeekItem"
+      },
+      "WeekOut": {
+        "properties": {
+          "monday": {
+            "type": "string",
+            "format": "date",
+            "title": "Monday"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/WeekDay"
+            },
+            "type": "array",
+            "title": "Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "monday",
+          "days"
+        ],
+        "title": "WeekOut"
       },
       "WriteOffIn": {
         "properties": {
@@ -35702,6 +37783,23 @@
         "title": "PieceIn",
         "description": "Ein Stück – für ein Papier am Stück oder eine Position."
       },
+      "app__schemas__payroll__VoidIn": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Reason",
+            "description": "Warum die Zeile falsch war."
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "VoidIn",
+        "description": "Eine Zeile von Hand zurücknehmen (append-only: eine Gegenzeile)."
+      },
       "app__schemas__piece__PieceIn": {
         "properties": {
           "origin": {
@@ -35839,6 +37937,22 @@
         ],
         "title": "PieceIn",
         "description": "Stücke entstehen lassen – am Artikel (Eingang vom Lieferanten, vom Kunden, gefunden)."
+      },
+      "app__schemas__planning__VoidIn": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason",
+            "description": "Der Grund."
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "VoidIn"
       },
       "app__schemas__process__TemplateIn": {
         "properties": {

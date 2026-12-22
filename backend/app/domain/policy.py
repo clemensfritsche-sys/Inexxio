@@ -76,6 +76,8 @@ RULES: dict[str, Rule] = {
     "lock": Rule(SELF, "Das Schloss ändert nur, wer es angelegt hat, und der Admin."),
     # Überblick, den nur der Admin braucht
     "overview": Rule(ADMIN, "Diesen Überblick hat nur der Admin."),
+    # E14: was ein Auftrag kostet und bringt, Anlagen und Abschreibung, das Ergebnis der Firma
+    "costs": Rule(ADMIN, "Kosten, Marge und Anlagen sieht nur der Admin."),
     # Der Kern (Neubau): eine Fassung einer Vorlage freigeben (R23) – wer «Konstruieren» kann
     "version.release": Rule(STAFF, f"Eine Fassung gibt frei, wer «{RELEASE}» kann – oder der Admin.",
                             skill=RELEASE),

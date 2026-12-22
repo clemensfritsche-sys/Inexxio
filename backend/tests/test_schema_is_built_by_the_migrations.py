@@ -156,6 +156,8 @@ PENDING_DROP: set[str] = {
     "time_contracts.company_object_id",
     # Die Sparte fällt weg (Inhaber 19.12.2026): Vorlage und Auftrag tragen keine.
     "templates.branch", "orders.branch",
+    # Anlage und Abschreibung gehören ans Stück (E14, 21.12.2026).
+    "articles.activated", "articles.acquisition_value", "articles.acquisition_date",
 }
 
 #: Dasselbe für ganze **Tabellen** (zuletzt ``audit_log``, ``process_events``: Migration 167).

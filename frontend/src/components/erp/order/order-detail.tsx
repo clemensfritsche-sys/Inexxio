@@ -7,8 +7,9 @@ import { qk } from '@/lib/queries';
 import { orderName } from '@/lib/record-name';
 import { useAutosaveValue } from '@/lib/use-autosave';
 import { day, NOTHING, when } from '@/lib/when';
+import { TONE } from '@/lib/status-tone';
 import { TEMPLATE_WORDS } from '@/lib/vocab';
-import { Card, DetailBody, DetailHeader, ReadField, RecordPane, jumpToPart } from '@/components/erp/detail-frame';
+import { Card, DetailBody, DetailHeader, ReadField, RecordPane, TodoAt, jumpToPart } from '@/components/erp/detail-frame';
 import { HistoryCard } from '@/components/erp/history';
 import { OrderPieces } from '@/components/erp/piece/order-pieces';
 import { ObjId } from '@/components/erp/obj-id';
@@ -20,6 +21,8 @@ import { ORDER_MONEY_PART, OrderMoney, OrderSpend, useOrderMoney } from './order
 import { Buyer } from './order-buyer';
 import { OrderStepsCard } from './order-steps';
 import { OrderFinishCard } from './order-finish';
+import { OrderCosts } from './order-costs';
+import { BelongsTo, OrderParts } from './order-parts';
 import { useOfferPaper } from './order-paper';
 import { openMoneyForm } from './order-form';
 import type { Order } from '@/types';
@@ -30,7 +33,7 @@ import type { Order } from '@/types';
  * selbst). **Nie aus der Zeile des Feeds vorgefüllt**: die Liste ist dünn (ohne Firma, Schloss
  * von T2, `may_buyer`) – sonst stünde 60 s «Privat» und kein Schloss da (Chrome-Befund B19).
  */
-export function OrderDetail({ objectId, onBack }: { objectId: number; onBack: () => void }) {
+export function OrderDetail({ objectId, isAdmin, onBack }: { objectId: number; isAdmin: boolean; onBack: () => void }) {
   const query = useQuery({
     queryKey: qk.order(objectId),
     queryFn: ({ signal }) => api.order(objectId, { signal }),
@@ -41,13 +44,13 @@ export function OrderDetail({ objectId, onBack }: { objectId: number; onBack: ()
       ? <div className="flex-1 flex items-center justify-center text-sm" style={{ color: 'var(--danger)' }}>{query.error.message}</div>
       : <DetailSkeleton />;
   }
-  return <OrderPage key={objectId} order={query.data} onBack={onBack} />;
+  return <OrderPage key={objectId} order={query.data} isAdmin={isAdmin} onBack={onBack} />;
 }
 
 interface OrderForm { title: string; not_before: string; due: string }
 
 /** Die Seite: Kopf mit Türen und dem einen roten Knopf, Zahlen, Ablauf, Geld, Stammdaten, Verlauf. */
-function OrderPage({ order, onBack }: { order: Order; onBack: () => void }) {
+function OrderPage({ order, isAdmin, onBack }: { order: Order; isAdmin: boolean; onBack: () => void }) {
   const qc = useQueryClient();
   const id = order.object_id;
   const [form, setForm] = useState<OrderForm>({
@@ -64,6 +67,7 @@ function OrderPage({ order, onBack }: { order: Order; onBack: () => void }) {
     <div className="flex-1 flex flex-col min-h-0">
       <DetailHeader type="order" title={orderName({ title: form.title, party: order.party })}
         placeholder="Ohne Titel" objectId={id} onBack={onBack}
+        status={order.closed ? { label: 'Abgeschlossen', ...TONE.closed } : undefined}
         actions={<Doors order={order} />}
         right={<>
           <SaveStatusIndicator status={status} errorMsg={errorMsg} />
@@ -81,6 +85,9 @@ function OrderPage({ order, onBack }: { order: Order; onBack: () => void }) {
               </>} />
               <ReadField label="Verrechnung" value={order.billing && order.billing in TEMPLATE_WORDS.billing
                 ? TEMPLATE_WORDS.billing[order.billing as keyof typeof TEMPLATE_WORDS.billing] : NOTHING} />
+              {order.device && <ReadField label="Ausgebaut aus" value={<ObjId value={order.device.object_id} mono={false} label={order.device.name || undefined} />} />}
+              {order.deadline && <ReadField label="Für die Frist aus" value={<ObjId value={order.deadline.object_id} mono={false} label={order.deadline.name || undefined} />}
+                autoHint="Solange dieser Auftrag läuft, ruht die Frist. Erledigt ist sie mit dem neuen Dokument." />}
             </div>
           </Card>
           <Card title="Kunde" jump info="Wer bestellt – immer eine Person; mit Firma: für die Firma oder privat.">
@@ -91,19 +98,20 @@ function OrderPage({ order, onBack }: { order: Order; onBack: () => void }) {
           <OrderFinishCard order={id} />
           <OrderMoney order={order} />
           <OrderSpend order={order} />
+          {isAdmin && <OrderCosts order={id} />}
+          <OrderParts order={order} />
           <Card title="Stammdaten" jump>
             <div className="kt-grid2">
               <Field name="title" label="Titel" value={form.title} onChange={set('title')} maxLength={200}
                 placeholder="Kran Halle 2 prüfen" />
               <DayField name="not_before" label="Nicht vor" value={form.not_before} onChange={set('not_before')}
                 info="Termin am Start: der Auftrag beginnt nicht vor diesem Tag." />
-              <DayField name="due" label="Fertig bis" value={form.due} onChange={set('due')} min={form.not_before || undefined}
-                info="Termin am Schluss." />
+              <TodoAt part="termine" objectId={id}>
+                <DayField name="due" label="Fertig bis" value={form.due} onChange={set('due')} min={form.not_before || undefined}
+                  info="Termin am Schluss. Ist er vorbei und der Auftrag nicht fertig, wird daraus eine Aufgabe." />
+              </TodoAt>
               <ReadField label="Gesellschaft" value={<ObjId value={order.company.object_id} mono={false} label={order.company.name} />} />
-              {order.belongs_to && (
-                <ReadField label="Gehört zu" value={<ObjId value={order.belongs_to.object_id} mono={false}
-                  label={order.belongs_to.name || undefined} />} />
-              )}
+              <BelongsTo order={order} />
             </div>
           </Card>
           <HistoryCard objectId={id} />

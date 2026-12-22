@@ -190,3 +190,11 @@ export type Recording = components['schemas']['Recording'];
 /** **Der Schluss** (E13) – je Stück wohin, Papiere, Befunde ohne Nachweis. */
 export type OrderFinish = components['schemas']['FinishOut'];
 export type FinishUnit = components['schemas']['FinishUnitOut'];
+
+// ─── Neubau E14: Termine, Fristen, Kosten, Anlagen (`schemas/planning.py`) ────
+export type StepDate = components['schemas']['StepDateOut'];
+export type WeekDay = components['schemas']['WeekDay'];
+export type WeekItem = components['schemas']['WeekItem'];
+export type Deadline = components['schemas']['DeadlineOut'];
+export type Inside = components['schemas']['InsideOut'];
+export type PieceAsset = components['schemas']['AssetOut'];

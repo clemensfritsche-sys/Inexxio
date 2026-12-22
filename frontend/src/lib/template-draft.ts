@@ -50,12 +50,14 @@ export interface CheckForm {
   sample: string;
   /** Nur Ja/Nein (E13, R48): fällt die Antwort so aus, verlangt der Schluss die Konformitätserklärung. */
   paper_if: boolean | null;
+  /** Nur eine Zahl (E14, R55): der Zählerstand des Stücks. */
+  meter: boolean;
 }
 
 /** Die Eingabe: alles als Text bzw. die gewählte Verrechnung (`null` = noch keine). */
 export interface TemplateForm {
   name: string;
-  /** Womit der Auftrag beginnt: `none` · `new` · `existing`. */
+  /** Womit der Auftrag beginnt: `none` · `new` · `existing` · `from` (E14). */
   start: string;
   billing: string | null;
   percent: string;
@@ -73,7 +75,7 @@ export function emptyStep(): StepForm {
 /** Ein neuer Prüfpunkt – Form und «wer prüft» sind Pflichtwahlen ohne Vorbelegung. */
 export function emptyCheck(): CheckForm {
   return { ask: '', form: null, expect: null, nominal: '', minus: '', plus: '', unit: '', by: null, photo_ok: false,
-    if_bad: null, rework_max: '', sample: '', paper_if: null };
+    if_bad: null, rework_max: '', sample: '', paper_if: null, meter: false };
 }
 
 const text = (v: unknown) => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '');
@@ -87,6 +89,7 @@ function checkOf(raw: unknown): CheckForm {
     photo_ok: r.photo_ok === true, if_bad: pick(r.if_bad), rework_max: text(r.rework_max),
     sample: typeof r.sample === 'number' && r.sample > 1 ? String(r.sample) : '',
     paper_if: typeof r.paper_if === 'boolean' ? r.paper_if : null,
+    meter: r.meter === true,
   };
 }
 
@@ -106,7 +109,10 @@ export function checkOut(c: CheckForm): Record<string, unknown> {
     out.expect = c.expect;
     if (c.paper_if !== null) out.paper_if = c.paper_if;
   }
-  if (c.form === 'number') Object.assign(out, { nominal: num(c.nominal), minus: num(c.minus), plus: num(c.plus), unit: c.unit.trim() });
+  if (c.form === 'number') {
+    Object.assign(out, { nominal: num(c.nominal), minus: num(c.minus), plus: num(c.plus), unit: c.unit.trim() });
+    if (c.meter) out.meter = true;
+  }
   if (hasSoll(c)) {
     out.if_bad = c.if_bad;
     if (c.if_bad === 'rework') out.rework_max = whole(c.rework_max);

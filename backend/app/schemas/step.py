@@ -355,7 +355,7 @@ class StepsOut(BaseModel):
     total: int
     #: Der Satz von T2 (oder «Storniert am …»), solange nichts getan werden kann.
     lock: Optional[str] = None
-    #: Stunden je Person an diesem Auftrag – der Admin sieht alle, sonst nur die eigenen.
+    #: Stunden je Person an diesem Auftrag und jedem, der zu ihm gehört (R46) – der Admin sieht alle, sonst nur die eigenen.
     hours: list[HoursOut] = []
     #: Die Antworten auf Prüfpunkte, die jüngste zuerst (E11).
     answers: list[AnswerOut] = []

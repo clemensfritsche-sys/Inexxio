@@ -78,9 +78,8 @@ FIELDS: dict[str, str] = {
     # ``money:import-<Journalnr>``), danach eingefroren
     "money.import": "Veranlagungsverfügung Einfuhr",
     # E8: der STEP-Abzug aus Onshape je Artikel-Fassung (Teil ``article:<n>``, gesetzt nur durch die Freigabe, danach
-    # eingefroren) und der Beleg der Anschaffung eines aktivierten Betriebsmittels
+    # eingefroren)
     "article.step": "STEP-Abzug einer Fassung",
-    "article.purchase": "Beleg der Anschaffung",
     # E9: das Zeugnis eines Stücks (R12, nach der Rückverfolgung) und der Auftrag zum Verschrotten für die zweite
     # Person (T12, Teil ``piece:scrap-<n>``)
     "piece.certificate": "Zeugnis",

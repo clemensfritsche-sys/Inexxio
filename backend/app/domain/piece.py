@@ -11,7 +11,7 @@ Sperre, jeder Auftrag –, alles andere ist hier abgeleitet, an EINER Stelle:
   unserer Gesellschaften endet; über ein anderes Stück heisst es *verbaut*; sonst *bei einer Person* oder *beim
   Kunden*.
 * **Eigentum** (R15): zuerst der jüngste nicht stornierte Beleg mit dem Stück auf einer Position (E13: ``party`` →
-  es gehört der Partei, ``us`` → uns), sonst die Herkunft – vom Kunden bleibt es seins, sonst gehört es uns. Der
+  es gehört der Partei, ``us`` → uns) oder, wenn jünger, sein Ausbau (E14: es folgt dem Gerät), sonst die Herkunft – vom Kunden bleibt es seins, sonst gehört es uns. Der
   Schluss allein setzt nie Eigentum.
 * **«Frei bei uns»** (R14) – die EINE Lesestelle für Bestand: uns gehörig, bei uns, nicht gesperrt, in keinem
   laufenden Auftrag – und kein Betriebsmittel (R18). Ein Mietgerät beim Kunden ist nie Bestand, auch wenn sein Zustand
@@ -35,8 +35,10 @@ ORIGINS = {"supplier": "Vom Lieferanten", "customer": "Vom Kunden", "found": "Ge
 SPLIT = "split"
 #: ►► Im Auftrag entstanden (E10a, Start «Neue Stücke») – kein Eingang, darum nicht unter ``ORIGINS``. ◄◄
 MADE = "made"
+#: ►► Ausgebaut (E14, Start «Aus einem Stück»): kam aus einem Gerät; wem es gehört, folgt dem Gerät (R16). ◄◄
+REMOVED = "removed"
 #: Jede Herkunft mit ihrem Wort – zum Zeigen.
-ORIGIN_WORDS = {**ORIGINS, MADE: "Im Auftrag entstanden", SPLIT: "Abgeteilt"}
+ORIGIN_WORDS = {**ORIGINS, MADE: "Im Auftrag entstanden", SPLIT: "Abgeteilt", REMOVED: "Ausgebaut"}
 #: Der abgeleitete Zustand eines Stücks.
 STATES = {"free": "frei bei uns", "scrapped": "verschrottet", "blocked": "gesperrt", "in_order": "im Auftrag",
           "built_in": "verbaut", "person": "bei einer Person", "customer": "beim Kunden",

@@ -694,15 +694,16 @@ def voucher_view(db: Session, voucher: Voucher, viewer: Optional[UserProfile]) -
 # Der Einstand je Ware (E6-2, L14) – abgeleitet, nie gespeichert
 # ---------------------------------------------------------------------------
 
-def _priced_lines(db: Session, vouchers: list[Voucher]) -> list[tuple[Voucher, VoucherLine, Decimal]]:
-    """Die Positionen Ware und Bezugskosten der Lieferantenrechnungen dieser Belege – je mit ihrem Netto in Franken
+def priced_lines(db: Session, vouchers: list[Voucher],
+                 kinds: tuple[str, ...] = (money.GOODS, money.LANDED)) -> list[tuple[Voucher, VoucherLine, Decimal]]:
+    """Die Positionen (ohne Angabe Ware und Bezugskosten) der Lieferantenrechnungen dieser Belege – je mit ihrem Netto in Franken
     (Netto in der Währung des Belegs × Kurs ihrer Rechnung, ``money.to_chf``). Eine Lieferantenrechnung wird nie
     gegengebucht (das tut die Gutschrift des Lieferanten, eine Position mit Minus)."""
     ids = [v.id for v in vouchers]
     if not ids:
         return []
     rows = (db.query(VoucherLine, MoneyEvent).join(MoneyEvent, MoneyEvent.id == VoucherLine.money_event_id)
-            .filter(VoucherLine.voucher_id.in_(ids), VoucherLine.kind.in_((money.GOODS, money.LANDED)))
+            .filter(VoucherLine.voucher_id.in_(ids), VoucherLine.kind.in_(kinds))
             .order_by(MoneyEvent.id, VoucherLine.pos).all())
     by_id = {v.id: v for v in vouchers}
     out = []
@@ -719,7 +720,7 @@ def landed_of(db: Session, order_object_id: int) -> dict[str, Any]:
     (``money.landed``). Die Einfuhrsteuer geht nie hinein (sie ist Vorsteuer). Bezugskosten ohne Ware: der Satz
     ``money.LANDED_WITHOUT_GOODS``. ◄◄◄"""
     where = place_of(db, order_object_id, at_order=True)
-    priced = _priced_lines(db, vouchers_at(db, where))
+    priced = priced_lines(db, vouchers_at(db, where))
     goods = [(v, ln, chf) for v, ln, chf in priced if ln.kind == money.GOODS]
     costs = sum((chf for _, ln, chf in priced if ln.kind == money.LANDED), Decimal(0))
     values = money.landed([chf for _, _, chf in goods], costs)

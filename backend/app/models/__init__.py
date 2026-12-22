@@ -17,12 +17,12 @@ from .recording_chunk import RecordingChunk
 from .task_focus import TaskFocus
 from .site_hit import SiteHit, SiteSalt
 from .process import Article, Order, Template, Version, VersionConfirmation
-from .piece import OrderFinish, OrderPiece, Piece, PieceMark, PieceMove
-from .step import CheckAnswer, OrderDeviation, StepFact, StepUse, TaskTake
+from .piece import OrderFinish, OrderPiece, Piece, PieceMark, PieceMove, PieceRemoval, PieceAsset, AssetBooking
+from .step import CheckAnswer, OrderDeviation, StepDate, StepFact, StepUse, TaskTake
 from .money import (Acceptance, Cancellation, CreditLine, FxRate, MoneyEvent, MoneyLine, Offer, Period, Rejection, Reminder,
                     Voucher, VoucherLine, VoucherLinePiece)
 
-__all__ = [
+__all__ = ["PieceRemoval", "PieceAsset", "AssetBooking", "StepDate",
     "TimestampMixin", "CompanySettings", "CompanyTerritory", "UserProfile", "Address",
     "Attachment", "Document", "DocumentRef", "DocumentSignature",
     "WebAuthnCredential", "WebAuthnChallenge",

@@ -25,7 +25,8 @@ import { AnswerForm, isLot, PointList, SecondCheck } from './order-checks';
 import { answersOut, pointsFor, type AnswerDraft } from '@/lib/check-answers';
 import { AnswerLines, Deviations, VersionProposal } from './order-deviations';
 import { FactUses, initialUses, MaterialBlock, UseInputs, UsePlans, usesOut, type UseDraft } from './order-uses';
-import type { OrderStep, OrderSteps as Steps, StepFact } from '@/types';
+import { StepTermin, useOrderDates } from './order-dates';
+import type { OrderStep, OrderSteps as Steps, StepDate, StepFact } from '@/types';
 
 type Answer = Steps['answers'][number];
 
@@ -53,6 +54,7 @@ export function OrderStepsCard({ order }: { order: number }) {
     queryFn: ({ signal }) => api.orderSteps(order, { signal }),
     meta: { what: 'Schritte' },
   });
+  const dates = useOrderDates(order);
   const data = q.data;
   if (data && !data.steps.length) return null;
   return (
@@ -62,7 +64,7 @@ export function OrderStepsCard({ order }: { order: number }) {
           {data.lock && <GateLock sentence={data.lock} />}
           <Quiet>{data.finished ? 'Fertig – jeder Schritt ist erledigt.' : `${data.done} von ${data.total} erledigt`}</Quiet>
           {data.proposal && <TodoAt part="fassung" objectId={order}><VersionProposal order={order} data={data} /></TodoAt>}
-          {data.steps.map((s) => <StepBlock key={s.n} order={order} step={s} data={data} />)}
+          {data.steps.map((s) => <StepBlock key={s.n} order={order} step={s} data={data} date={dates.find((d) => d.step === s.n)} />)}
           <TodoAt part="abweichungen" objectId={order}><Deviations order={order} data={data} /></TodoAt>
           <TodoAt part="material" objectId={order}><MaterialBlock order={order} data={data} /></TodoAt>
           <Protocol order={order} data={data} />
@@ -73,7 +75,10 @@ export function OrderStepsCard({ order }: { order: number }) {
   );
 }
 
-function StepBlock({ order, step, data }: { order: number; step: OrderStep; data: Steps }) {
+/** An einem Schritt, an dem nichts mehr zu tun ist, gibt es keinen Termin mehr zu setzen. */
+const CLOSED = ['done', 'skipped', 'blocked'];
+
+function StepBlock({ order, step, data, date }: { order: number; step: OrderStep; data: Steps; date?: StepDate }) {
   const meta = joined([step.who.join(', '), step.where ? TEMPLATE_WORDS.where[step.where] : null,
     step.sometimes ? 'manchmal' : null]);
   const open = step.units.filter((u) => u.state === 'next');
@@ -93,6 +98,7 @@ function StepBlock({ order, step, data }: { order: number; step: OrderStep; data
           <Quiet>{step.check_task.mine ? 'Du prüfst diesen Schritt.' : step.check_task.holder_name
             ? `${step.check_task.holder_name} prüft ihn.` : 'Wartet auf die zweite Person.'}</Quiet>
         )}
+        <StepTermin order={order} n={step.n} date={date} open={step.units.some((u) => !CLOSED.includes(u.state))} />
         <UsePlans step={step} />
         <PointList order={order} step={step} finished={data.finished} />
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

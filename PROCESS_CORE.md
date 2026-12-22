@@ -29,7 +29,8 @@
 | E11 · Prüfen | **gebaut** (Backend und Oberfläche) – Prüfpunkte am Schritt der Vorlage (Frage, Form Ja/Nein · Zahl · Text · Foto · Unterschrift, Soll, wer prüft, wenn nicht gut, Werte am Los); erledigen nur mit den Antworten (R29–R31), Nacharbeit und Sperren (R32, T4), die zweite Person (R33, T3), Foto statt vor Ort (R35), Berichtigen mit Grund (R30); Abweichungen mit Grund und Namen – vor der Prüfung gemacht, weggelassen, nicht nötig, anders gemacht, mit «Verrechnen?» (R34, R36–R38, T8); die Fassung einer Vorlage, die Prüfungen ändert, gilt erst mit der zweiten Person (R22, T9); eine neuere Fassung als Vorschlag am Auftrag (R24) – Migration 237 |
 | E12 · Womit | **gebaut** (Backend und Oberfläche) – «Womit» am Schritt der Vorlage (Material mit Menge je Stück, Betriebsmittel ohne Menge); beim «erledigt» die Quellen gescannt (ohne Scan mit Grund, ein vorbelegtes Betriebsmittel ohne), der Rest bleibt im Stück (R11), fehlt Material eine Zeile «gebraucht \| frei \| fehlt» (R39), Vorschlag der ältesten (R40), Betriebsmittel belegt, nie verbraucht (R18); Eigentumswechsel (R16): Rechnung am Schluss hält bis «Verrechnen» oder «Im Preis enthalten», Material des Kunden als Aufgabe «Anrechnen» oder «Beigestellt»; der Wert aus dem Einstand (R72); am Stück «Steckt in», «Enthält», «Wo steckt das Los» – Migration 238 |
 | E13 · Schluss als Tor | **gebaut** (Backend und Oberfläche) – Soll `docs/konzept/neubau/e13-schluss.md`: der **Schluss je Stück** (R41): gute nach der Vorlage «ins Lager» oder «zum Kunden» (Pflichtwahl ohne Vorbelegung), gesperrte «bleibt» oder «zurück zum Kunden» (nur seine); hinaus nur, wenn jeder Schritt durch, jede Prüfung gut, kein Befund (T6, R42), nie gesperrt (T5), nie eine Fassung, die gesperrt oder noch nicht gültig ist (T10, R26 – auch beim Greifen und beim Entnehmen); Zurücknehmen mit Grund; **Papiere** Lieferschein (immer zum Kunden), Prüfprotokoll und Konformitätserklärung (unterschrieben von der hinterlegten Person, sonst dem Admin; nie für ein Muster; ein Prüfpunkt kann sie verlangen, R43, R48); **Positionen tragen Stücke** (S3, R62, T7: Rechnung am Schluss nur über abgeschlossene, gute; ein Muster nur gratis); **Nachweis der Fähigkeit** (R47); **Garantie am Stück** (Lieferdatum, Gewährleistung bis, Garantie bis, Garantiefall an der Position); «Abteilen» am Stück – Migration 239 |
-| E14 – E15 | offen |
+| E14 · Termine, Fristen, Kosten | **gebaut** (Backend und Oberfläche) – Soll `docs/konzept/neubau/e14-termine-kosten.md`: Termin je Schritt mit freiwilligen Namen, die **Woche** unter «Jetzt» mit Warnungen, nie Sperren (R52, R53); **Fristen** aus «gültig bis» mit «Starten» und «Nicht mehr erinnern» (R54–R56); **«gehört zu»** jederzeit änderbar, ohne Kreis (R46); **Ausbau** als Start «Aus einem Stück»; **Kosten** je Auftrag und Jahr, **Anlagen** am Stück mit Abschreibung (nur Admin) |
+| E15 | offen |
 
 Die Schritte stehen seit E10a, der Artikel seit E8, das Stück seit E9. Die Regeln und Tore mit ihrem
 Stand: `SYSTEM_LOGIC.md`.
@@ -204,7 +205,7 @@ Verlauf, die Freigabe gilt) · Etikett als **PDF 62 × 29 mm** über den Druck d
 | Teil | Code |
 |---|---|
 | Rein | `domain/article.py` – Inhalt `clean` (nur bekannte Teile, sonst abgewiesen; Spezifikation = Merkmale als Liste, höchstens 40 zu je 120 Zeichen, am Merkmal abgewiesen (`clean_tags`; alte Texte liest `tags` am Komma), Onshape-Werte ≤ 500 – nie gekürzt), Lücken `gaps` (Rückverfolgung `single` · `lot` · `none`, sicherheitsrelevant, Reifegrad `sample` · `series`, zum Onshape-Teil der STEP-Abzug), der Wechsel `Change` · `change_gaps` (austauschbar `yes` · `no` – «unsicher» ist «Nein»; bei Ja die Vorfassung `use_up` mit freiwilligem Tag ab heute oder `blocked`), `needs_new_number`, `needs_second` (sicherheitsrelevant vorher ODER jetzt und Ja), `diff`, `same_problem` ↔ `assert_changed`, Zustände `states` (gültig · wartet · aufbrauchen bis · gesperrt · ersetzt), Tor T1 `release_problem` ↔ `assert_release` (`gate_T1`), Tor T9 `pending_problem`, `confirm_problem` |
-| Anwenden | `services/articles.py`: `create` (Name), `update` (Name nur vor der ersten Fassung, `name_problem`; Mindestbestand, Prüfintervall in Monaten, Garantie; «aktiviert» mit Anschaffungswert und -datum nur bei einem Betriebsmittel, `asset_problem`), `check` (Prüfen ohne zu schreiben), `release` unter `locks.VERSION` (Nein → `_replace`: ein neuer Artikel mit Fassung 1, `replaces_object_id`), `confirm` (die zweite Person, genau einmal), `fetch_step` (Onshape → Dokument «3D-Modell» am Artikel, `outside.now`), nach der Freigabe der Abzug im Feld `article.step` (Teil `article:<n>`, danach eingefroren, `documents.FROZEN`) und die Nummer nach Onshape (`outside.after` → `onshape.write_number`, Ereignis `article.onshape` bzw. `article.onshape_failed` – auch ohne Schlüssel mit Satz; `onshape_states` zeigt den Stand je Fassung, `rewrite` holt es nach, `POST …/versions/{n}/onshape`, `rewrite_problem`), `tags_in_use` (Merkmale, die schon an Artikeln stehen, `GET /erp/articles/tags`), `label_html` (QR «Nr-n», gross die Nummer, der Name); Pflichtfeld `article.purchase` (Beleg der Anschaffung, nur aktiviert) |
+| Anwenden | `services/articles.py`: `create` (Name), `update` (Name nur vor der ersten Fassung, `name_problem`; Mindestbestand, Prüfintervall in Monaten, Garantie; dazu seit E14 Zähler-Intervall, Vorlauf und Vorlage einer Frist; die Anlage steht am Stück), `check` (Prüfen ohne zu schreiben), `release` unter `locks.VERSION` (Nein → `_replace`: ein neuer Artikel mit Fassung 1, `replaces_object_id`), `confirm` (die zweite Person, genau einmal), `fetch_step` (Onshape → Dokument «3D-Modell» am Artikel, `outside.now`), nach der Freigabe der Abzug im Feld `article.step` (Teil `article:<n>`, danach eingefroren, `documents.FROZEN`) und die Nummer nach Onshape (`outside.after` → `onshape.write_number`, Ereignis `article.onshape` bzw. `article.onshape_failed` – auch ohne Schlüssel mit Satz; `onshape_states` zeigt den Stand je Fassung, `rewrite` holt es nach, `POST …/versions/{n}/onshape`, `rewrite_problem`), `tags_in_use` (Merkmale, die schon an Artikeln stehen, `GET /erp/articles/tags`), `label_html` (QR «Nr-n», gross die Nummer, der Name); Pflichtfeld `article.purchase` (Beleg der Anschaffung, nur aktiviert) |
 | Routen | `GET · POST /erp/articles` · `GET · PATCH /erp/articles/{nr}` · `POST …/check` (`x-draft`) · `POST …/versions` (Fähigkeit «Konstruieren» · Admin) · `POST …/versions/{n}/confirm` · `POST …/step` · `GET …/label?n=` (HTML) |
 | Tabellen | Migration 233: `articles` (Objektnummer, Name des Entwurfs, `replaces_object_id` eindeutig, Mindestbestand, Prüfintervall, Garantie, aktiviert, Anschaffungswert und -datum, Checks) · `version_confirmations` (je Fassung einmal, append-only); der Inhalt einer Fassung in `versions.content` |
 | Oberfläche | `components/erp/article/`: `article-detail` (Kopf mit gültiger Fassung, «Ersetzt durch» · «Ersetzt», Abschnitte Entwurf · Fassungen · Stammdaten · Verlauf; je Fassung Zustand, STEP, «bestätigt von», «Bestätigen» bzw. der Satz, «Etikett»), `article-content` (Einheit, Pflichtwahlen ohne Vorbelegung, Spezifikation, Zoll, Onshape mit «Lesen» · «STEP holen» · «Ohne Onshape»), `article-release` (die Frage R20, Vergleich, Folge «neue Nummer» bzw. «zweite Person», Schloss mit dem Satz des Servers), `article-books` (Stammdaten, aktiviert mit Beleg), `new-article`; Zustand `lib/article-draft`; der Artikel im Feed («Artikel», Farbe `--type-article`), im «+» und im Scan |
@@ -258,6 +259,29 @@ einen Auftrag, der noch nicht fertig ist, und hält «fertig» nicht auf; übern
 nur der Ablauf, nie das Geld; die zweite Person von aussen (per Link) gibt es nicht; ein Abschnitt «Prüfungen» am Stück
 fehlt (die Antworten stehen im Protokoll des Auftrags); offline geht nichts.
 
+## Was E14 gebaut hat – Termine, Woche, Fristen, «gehört zu», Ausbau, Kosten
+
+Entscheide des Inhabers 21.12.2026 (P1–P10 in `docs/konzept/neubau/e14-termine-kosten.md`). Rundenbericht
+`docs/history/2026-12-21-neubau-e14.md`.
+
+| Teil | Code |
+|---|---|
+| Termin am Schritt | Tabelle `step_dates` (append-only, Migration 240, der jüngste gilt); `services/planning.set_date` (Tag, bis, Personen freiwillig), rein `domain/planning` (`span_problem`, `warnings`: doppelt belegt, abwesend, ohne Nachweis, Betriebsmittel zu oft verplant). Der Termin gibt der Aufgabe ihr Datum (`since_of`), sperrt nie. Aufgabe `order-due:<Auftrag>` (Büro, Teil `termine`), wenn «Fertig bis» vorbei ist |
+| Die Woche | `planning.week` (`GET /erp/week`): je Tag die Schritte mit Namen oder «noch niemand», was fertig sein soll, wer abwesend ist – nie der Grund |
+| Fristen | `services/deadlines`, rein `domain/deadline`: je Ding und Art das Dokument, das am längsten gilt; Aufgabe `deadline:<Dokument>:<Ding>` (Büro, Teil `fristen`) ab dem Vorlauf des Artikels (`articles.deadline_lead_days`, leer = 30); «Starten» füllt den Auftrag vor (`articles.deadline_template_id`, Stück), solange er läuft (`orders.deadline`), ruht sie; `drop` mit Grund, nur für dieses Datum |
+| Prüfintervall | `articles.check_months` · `check_meter`; Vorschlag `deadlines.proposal` (Monate oder Zähler, das frühere, aus den Prüfpunkten `meter`), nie still gesetzt |
+| Gehört zu | `orders.update` unter Sperre, ohne Kreis (R46); am Auftrag `parts`; Stunden und Kosten rechnen hinauf |
+| Ausbau | Start `start.pieces = from`; `services/removals`, Tabelle `piece_removals` (append-only): eine ganze Entnahme kommt mit ihrer Nummer zurück, ein Teil oder ein nie erfasstes Teil wird ein neues Stück (Herkunft «Ausgebaut»); das Eigentum folgt dem Gerät (R16) |
+| Anlagen | Tabellen `piece_assets` · `asset_bookings`; `services/assets` (`enter`, `retire`, `void`, `register`), rein `domain/assets` (Klassen, Sätze, `cumulated`); gebucht mit «abgeschlossen bis» (`assets.book` aus `periods`), Geldereignis `depreciation` |
+| Kosten | `services/costing` (`rate`, `of_order`, `result`), rein `domain/costing`; nur der Admin, `PRIVATE_ROUTE` |
+| Zeit | `tasks.settle`: endet eine genommene Aufgabe, endet ihre Zeit – vorher lief sie auf dem fertigen Auftrag weiter |
+| Oberfläche | `week` (unter «Jetzt»), `order/order-dates` (Termin am Schritt), `order/order-parts` («Gehört zu», «Gehört dazu»), `order/order-costs`, `order/new-order-removals`, `deadlines` (an Stück, Person, Firma), `piece/piece-asset`, `company-year` (Jahr, Anlagen), `article/article-books` |
+| Tests | `tests/test_e14_termine.py`, `tests/test_e14_kosten.py` (die Fälle des Gutachtens), `frontend/scripts/removal-draft.test.mjs` |
+
+**Grenzen in E14:** «gültig bis» wird am Dokument von Hand gesetzt, der Vorschlag steht im Abschnitt «Fristen» am Stück;
+selbst gemachte Stücke haben keinen Wert (sie stehen als Lücke in den Kosten); das Jahr zeigt keine Lagerveränderung, keine
+Zinsen und Steuern; eine Miete ist E15.
+
 ## Was E13 gebaut hat – Schluss als Tor
 
 Entscheide des Inhabers 21.12.2026 (S1–S8 in `docs/konzept/neubau/e13-schluss.md`). Rundenbericht
@@ -276,7 +300,7 @@ Entscheide des Inhabers 21.12.2026 (S1–S8 in `docs/konzept/neubau/e13-schluss.
 | Tests | `tests/test_e13_schluss.py` (je Regel ein Test, je Tor die Gegenprobe), `frontend/scripts/template-draft.test.mjs` |
 
 **Grenzen in E13:** die Fachstelle (EN 1090, Maschinenverordnung) prüft Inhalt und Form der Konformitätserklärung noch;
-kein Ausbau eines verbauten Stücks; ein gesperrtes Stück unseres «bleibt» und ist danach eine Sache des Lagers; der
+ein gesperrtes Stück unseres «bleibt» und ist danach eine Sache des Lagers; der
 Garantiefall ist eine Angabe an der Position, keine eigene Abrechnung.
 
 ## Was E12 gebaut hat – Womit
@@ -298,7 +322,7 @@ Schluss» eine Frage; Kundenmaterial immer eine Aufgabe) · **Ausbau später** (
 | Oberfläche | `template/template-uses` (je Schritt «Womit»: Artikel, Menge je Stück), `order/order-uses` (die Zeile je Schritt, die Quellen beim Erledigen mit Scan, «Weiteres Stück», Grund ohne Scan; die Entnahmen im Protokoll; der Abschnitt «Material» mit «Verrechnen» bzw. «Anrechnen» – vorbelegt mit dem Einstand – und «Im Preis enthalten» bzw. «Beigestellt», «Alle im Preis enthalten»), `piece/piece-detail` (Rest, «Verbaut»), `piece/piece-ui` (Rest in der Zeile); rein `lib/template-draft.useOut` |
 | Tests | `tests/test_e12_womit.py` (je Regel ein Test, je Wächter die Gegenprobe), `frontend/scripts/template-draft.test.mjs` |
 
-**Grenzen in E12:** kein Ausbau (ein verbautes Stück wieder herausnehmen – E13/E14); «am Ort» ist «frei bei uns» oder im
+**Grenzen in E12:** «am Ort» ist «frei bei uns» oder im
 Auftrag gegriffen, nicht die Halter-Kette bis zum Arbeitsplatz; die Menge gilt je «erledigt», also je Stück (ein Los als
 Ganzes kennt sie nicht); Mehrverbrauch und Verschnitt sind eine Abweichung «Anders gemacht» (E11), eine zweite
 Entnahme am selben «erledigt» gibt es nicht; bei Offerte steckt das Material im Preis, Mehrmaterial ist eine

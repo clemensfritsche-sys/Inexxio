@@ -313,7 +313,7 @@ def test_r50_hours_per_person_at_an_order(db, staff, builder, monkeypatch):
     db.add(TaskTake(person_object_id=builder.object_id, task_key="x", object_id=order.object_id, at=_at(8)))
     db.flush()
     monkeypatch.setattr(task_time, "_blocks", lambda book, now: [(_at(7), _at(12))])
-    assert task_time.of_object(db, order.object_id) == {builder.object_id: 240}
+    assert task_time.of_objects(db, [order.object_id]) == {builder.object_id: 240}
     hours = steps.view(db, builder, order).hours
     assert [(h.person, h.minutes) for h in hours] == [(builder.object_id, 240)]
 

@@ -45,6 +45,19 @@ export const qk = {
   orderSteps: (order: number) => key('order', order, 'steps'),
   /** Der Schluss eines Auftrags (E13): je Stück, Papiere, Befunde. */
   orderFinish: (order: number) => key('order', order, 'finish'),
+  /** Termine je Schritt, Kosten (E14) – unter dem Auftrag. */
+  orderDates: (order: number) => key('order', order, 'dates'),
+  orderCosts: (order: number) => key('order', order, 'costs'),
+  /** Die Woche (E14) – unter «Jetzt»; ohne Tag die laufende. */
+  week: (day: string | null) => key('now', 'week', day),
+  /** Die Fristen an einem Ding (E14) – sie kommen aus seinen Dokumenten und laden mit ihnen nach. */
+  deadlines: (id: number) => key('documentsOf', id, 'deadlines'),
+  nextCheck: (piece: number) => key('piece', piece, 'next-check'),
+  inside: (piece: number) => key('piece', piece, 'inside'),
+  asset: (piece: number) => key('piece', piece, 'asset'),
+  /** Das Jahr und das Verzeichnis der Anlagen einer Gesellschaft (E14, nur Admin). */
+  companyResult: (company: number, year: number) => key('company', company, 'result', year),
+  companyAssets: (company: number, day: string | null) => key('company', company, 'assets', day),
   /** Nachweise und wer die KE unterschreibt (E13) – unter der Gesellschaft. */
   companyFinish: (company: number) => key('company', company, 'finish'),
   claims: (company: number, year: number) => key('company', company, 'claims', year),

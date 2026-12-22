@@ -97,7 +97,7 @@ def _source_problem(s: pieces.Seen, order: Order, article: int, asset: bool) -> 
     if s.state in ("scrapped", "blocked", "used"):
         return f"Das Stück {nr} ist {dp.STATES[s.state]}."
     if asset:
-        return None if dp.owned_by_us(s.piece.origin) else f"Das Stück {nr} gehört nicht uns."
+        return None if dp.owned_by_us(s.piece.origin, s.facts.sold) else f"Das Stück {nr} gehört nicht uns."
     mine = s.order is not None and s.order.order_id == order.id
     if not (s.free or mine):
         return f"Das Stück {nr} ist {dp.STATES[s.state]} – Material kommt von frei bei uns oder aus diesem Auftrag."
@@ -267,11 +267,11 @@ def to_decide(db: Session, order: Order, rows: Optional[list[StepUse]] = None) -
     carrier = {f.id: f.piece_id for f in db.query(StepFact).filter(StepFact.id.in_({u.fact_id for u in rows}))}
     decisions = {d.use_id: d for d in db.query(OrderDeviation).filter(
         OrderDeviation.use_id.in_([u.id for u in rows]))}
+    owner = pieces.ours(db, by_id.values())
     out: list[Open] = []
     for u in rows:
         held = by_id.get(carrier.get(u.fact_id)) if carrier.get(u.fact_id) else None
-        way = du.direction(dp.owned_by_us(by_id[u.piece_id].origin),
-                           dp.owned_by_us(held.origin) if held is not None else False)
+        way = du.direction(owner[u.piece_id], owner[held.id] if held is not None else False)
         if way and du.asks(way, billing):
             out.append(Open(u, way, decisions.get(u.id)))
     return out
@@ -369,14 +369,19 @@ class Link:
     """Eine Entnahme von einer Seite gesehen: das andere Stück (oder ``None`` am Auftrag), Menge, Auftrag."""
 
     piece: Optional[int]       # Objektnummer
+    #: Wie viel noch darin steckt (E14: ohne das wieder Ausgebaute).
     quantity: Optional[Decimal]
     order: int                 # Objektnummer des Auftrags
     use: StepUse
 
 
 def _links(db: Session, rows: list[StepUse], other: dict[int, Optional[int]]) -> list[Link]:
+    from . import removals
     orders = {o.id: o.object_id for o in db.query(Order).filter(Order.id.in_({u.order_id for u in rows}))}
-    return [Link(other.get(u.id), u.quantity, orders[u.order_id], u) for u in rows]
+    out = removals.gone(db, [u.id for u in rows])
+    left = {u.id: u.quantity if u.quantity is None else u.quantity - out.get(u.id, Decimal(0)) for u in rows}
+    return [Link(other.get(u.id), left[u.id], orders[u.order_id], u) for u in rows
+            if left[u.id] is None or left[u.id] > 0]
 
 
 def inside(db: Session, piece_ids: list[int]) -> list[Link]:
@@ -410,12 +415,12 @@ def lot_pieces(db: Session, piece: Piece) -> list[Piece]:
 
 # ─── Für die Ansicht ────────────────────────────────────────────────────────────────────────────────
 
-def _assets_of(db: Session, article: int) -> list[pieces.Seen]:
+def assets_of(db: Session, article: int) -> list[pieces.Seen]:
     """Die Stücke eines Betriebsmittels, die belegt werden können – unsere, nicht gesperrt oder verschrottet."""
     rows = db.query(Piece).filter(Piece.article_object_id == article).order_by(Piece.id).all()
     seen = pieces.facts_of(db, rows)
     return [seen[p.id] for p in rows if seen[p.id].facts.asset and seen[p.id].state not in ("scrapped", "blocked")
-            and dp.owned_by_us(p.origin)]
+            and dp.owned_by_us(p.origin, seen[p.id].facts.sold)]
 
 
 def plans(db: Session, order: Order, step: dict[str, Any], *, open_step: bool) -> list[Any]:
@@ -427,7 +432,7 @@ def plans(db: Session, order: Order, step: dict[str, Any], *, open_step: bool) -
     out = []
     for j, u in enumerate(planned):
         kind = found.get(u["article"]) or Kind(False, "", "")
-        pool = (_assets_of(db, u["article"]) if kind.asset else candidates(db, order, u["article"])) if open_step else []
+        pool = (assets_of(db, u["article"]) if kind.asset else candidates(db, order, u["article"])) if open_step else []
         names = _holder_names(db, pool)
         if kind.asset:
             line = f"{len(pool)} zum Belegen" if open_step else "belegt"

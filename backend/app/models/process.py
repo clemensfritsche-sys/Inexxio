@@ -61,9 +61,11 @@ class Article(Base, TimestampMixin):
         CheckConstraint("replaces_object_id IS NULL OR replaces_object_id <> object_id", name="ck_articles_replaces"),
         CheckConstraint("min_stock IS NULL OR min_stock >= 0", name="ck_articles_min_stock"),
         CheckConstraint("check_months IS NULL OR check_months BETWEEN 1 AND 240", name="ck_articles_check_months"),
+        CheckConstraint("deadline_lead_days IS NULL OR deadline_lead_days BETWEEN 0 AND 365",
+                        name="ck_articles_lead_days"),
+        CheckConstraint("check_meter IS NULL OR check_meter BETWEEN 1 AND 1000000", name="ck_articles_check_meter"),
         CheckConstraint("warranty_months IS NULL OR warranty_months BETWEEN 1 AND 240",
                         name="ck_articles_warranty_months"),
-        CheckConstraint("acquisition_value IS NULL OR acquisition_value >= 0", name="ck_articles_acquisition_value"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
@@ -76,12 +78,13 @@ class Article(Base, TimestampMixin):
     replaces_object_id: Mapped[Optional[int]] = mapped_column(BigInteger, unique=True)
     min_stock: Mapped[Optional[Decimal]] = mapped_column(Numeric(14, 3))
     check_months: Mapped[Optional[int]] = mapped_column(Integer)
+    #: E14: das Prüfintervall am Zähler (Betriebsstunden, Kilometer) – mit «check_months» gilt das frühere (R55).
+    check_meter: Mapped[Optional[int]] = mapped_column(Integer)
+    #: E14: womit eine Frist an einem Stück startet (Objektnummer der Vorlage) und wie viele Tage vorher sie sich
+    #: meldet (leer = ``domain/deadline.LEAD_DEFAULT``).
+    deadline_template_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+    deadline_lead_days: Mapped[Optional[int]] = mapped_column(Integer)
     warranty_months: Mapped[Optional[int]] = mapped_column(Integer)
-    #: «Aktiviert» der Buchhaltung (Anlagevermögen) – nur an einem Betriebsmittel; der Beleg ist ein Dokument im
-    #: Feld ``article.purchase``.
-    activated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    acquisition_value: Mapped[Optional[Decimal]] = mapped_column(Numeric(14, 2))
-    acquisition_date: Mapped[Optional[date]] = mapped_column(Date)
 
 
 class VersionConfirmation(Base, TimestampMixin):
@@ -102,6 +105,7 @@ class Order(Base, TimestampMixin):
     __table_args__ = (
         Index("ix_orders_party", "party_object_id"),
         Index("ix_orders_belongs_to", "belongs_to"),
+        Index("ix_orders_deadline", "deadline_document_id", postgresql_where="deadline_document_id IS NOT NULL"),
         CheckConstraint("belongs_to IS NULL OR belongs_to <> object_id", name="orders_check"),
     )
 
@@ -122,4 +126,7 @@ class Order(Base, TimestampMixin):
     due: Mapped[Optional[date]] = mapped_column(Date)
     #: «Gehört zu»: Objektnummer eines anderen Auftrags (R46; ohne Zyklus – Dienst).
     belongs_to: Mapped[Optional[int]] = mapped_column(BigInteger)
+    #: E14: die Frist (Dokument mit «gültig bis»), für die er gestartet wurde – solange er läuft, ruht sie (R54).
+    deadline_document_id: Mapped[Optional[int]] = mapped_column(
+        BigInteger, ForeignKey("documents.id", ondelete="RESTRICT"))
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)

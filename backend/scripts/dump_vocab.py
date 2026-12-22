@@ -21,7 +21,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 from app.domain import communication, competences, countries, payroll, payroll_federal, policy  # noqa: E402
 from app.domain import template  # noqa: E402
-from app.domain import article, checks, finish, piece, steps  # noqa: E402
+from app.domain import article, assets, checks, finish, piece, steps  # noqa: E402
 from app.domain import staff_facts, timekeeping  # noqa: E402
 from app.domain import cost_kinds, hs, incoterms, money, vat_place  # noqa: E402
 
@@ -215,6 +215,12 @@ def build() -> str:
                   money.BILL_KINDS, "BillKind")
     lines += _map("EXPENSE_STATES", "Der Stand einer Lieferantenrechnung bzw. eines Lieferanten (E6-1, "
                   "`money.EXPENSE_STATES`).", money.EXPENSE_STATES, "ExpenseState")
+    lines += _map("ASSET_CLASSES", "Die Klassen der Anlagen (E14, `assets.CLASSES`): Wort und höchster Satz in Prozent "
+                  "vom Anschaffungswert im Jahr (die Hälfte des Merkblatts A der ESTV).",
+                  {k: {"word": c.word, "rate": f"{c.rate.normalize():f}"} for k, c in assets.CLASSES.items()},
+                  "AssetClass")
+    lines += ["/** Ab diesem Nettowert (CHF) ist ein Betriebsmittel eine Anlage (`assets.LIMIT`). */",
+              f"export const ASSET_LIMIT = {int(assets.LIMIT)};", ""]
     lines += _list("ROLES", "Die Rollen – die Rolle ist der Zugang (`policy.ROLES`).",
                    list(policy.ROLES), "Role")
     lines += _list("STAFF_ROLES", "Wer ins ERP darf (`policy.STAFF_ROLES`) – gefragt nur über "

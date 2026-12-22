@@ -5,7 +5,8 @@ mit genau diesen Teilen. Was E2 kann, steht hier – jede spätere Etappe fügt 
 eine zweite Form:
 
 - ``start.pieces`` – womit der Auftrag beginnt (E10a): ``none`` (ohne Stück) · ``new`` (neue Stücke eines Artikels
-  entstehen beim Anlegen) · ``existing`` (vorhandene Stücke – aus dem Lager oder vom Kunden – werden gegriffen).
+  entstehen beim Anlegen) · ``existing`` (vorhandene Stücke – aus dem Lager oder vom Kunden – werden gegriffen) ·
+  ``from`` (aus einem Stück, E14: beim Anlegen nennt man das Gerät und was daraus kommt – ``services/removals``).
 - ``billing`` – **die Verrechnung, EINE Frage** (R45, E4; E5 Runde 2, D1): ``none`` (keine Rechnung) ·
   ``at_end`` (Rechnung am Schluss) · ``offer`` (Offerte → Schlussrechnung: die Arbeit beginnt mit der
   Zusage) · ``deposit`` (Offerte → Anzahlung x % → Schlussrechnung) mit ``deposit_percent`` (ganze Zahl
@@ -36,7 +37,7 @@ from . import competences
 from .errors import Invalid
 from .words import either
 
-PIECES = ("none", "new", "existing")
+PIECES = ("none", "new", "existing", "from")
 #: Wo ein Schritt geschieht (E10a) – bei uns · beim Kunden · auswärts.
 WHERE = ("here", "customer", "away")
 #: Höchstens so viele Schritte, Zeichen im Titel und in der Anleitung, Unterlagen je Schritt.
@@ -53,7 +54,8 @@ PAPERS = ("protocol", "conformity")
 
 #: Die Wörter der Wahlen – generiert für die Oberfläche (``dump_vocab``).
 WORDS: dict[str, dict[str, str]] = {
-    "pieces": {"none": "Ohne Stück", "new": "Neue Stücke", "existing": "Vorhandene Stücke"},
+    "pieces": {"none": "Ohne Stück", "new": "Neue Stücke", "existing": "Vorhandene Stücke",
+               "from": "Aus einem Stück"},
     "where": {"here": "Bei uns", "customer": "Beim Kunden", "away": "Auswärts"},
     "sometimes": {"false": "Immer", "true": "Manchmal"},
     "billing": {NONE: "Keine Rechnung", AT_END: "Rechnung am Schluss",
@@ -262,7 +264,7 @@ DESCRIPTION = (
     "Der Inhalt der Fassung als Objekt mit genau diesen Teilen: "
     f"start.pieces ({', '.join(f'{k} = {w}' for k, w in WORDS['pieces'].items())}; "
     "Vorgabe none – new: neue Stücke eines Artikels entstehen beim Anlegen des Auftrags, existing: vorhandene "
-    "werden im Auftrag gegriffen), "
+    "werden im Auftrag gegriffen, from: der Auftrag nennt beim Anlegen das Gerät und was daraus ausgebaut wird), "
     f"billing ({', '.join(f'{k} = {w}' for k, w in WORDS['billing'].items())}; "
     "die Verrechnung – Pflichtwahl ohne Vorbelegung, fehlt sie, lässt sich die Fassung nicht "
     "freigeben; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der "
@@ -287,7 +289,8 @@ DESCRIPTION = (
     "Stücke hat), papers = Liste aus "
     f"{', '.join(f'{k} = {w}' for k, w in WORDS['papers'].items())} (freiwillig; der Lieferschein gehört zu "
     "customer); ein Prüfpunkt Ja/Nein kann paper_if tragen (true/false: fällt die Antwort so aus, verlangt der "
-    "Schluss die Konformitätserklärung). "
+    "Schluss die Konformitätserklärung), ein Prüfpunkt number kann meter tragen (true: er ist der Zählerstand des "
+    "Stücks, etwa Betriebsstunden – daraus kommt der Vorschlag für die nächste Prüfung). "
     'Beispiel: {"start": {"pieces": "new"}, "billing": "at_end", "steps": [{"what": "Schweissen", "text": "", '
     '"who": ["Schweissen"], "where": "here", "sometimes": false, "documents": [], "checks": [{"ask": "Naht i. O.?", '
     '"form": "yesno", "expect": true, "by": "other", "photo_ok": false, "if_bad": "rework", "rework_max": 2}], "uses": [{"article": 100000123, "quantity": "0.4"}]}]}.')

@@ -80,6 +80,8 @@ def close(db: Session, actor: UserProfile, company: int, until: date) -> Period:
     problem = close_problem(closed_until(db, company), until)
     if problem:
         raise Conflict(problem, field="until")
+    from . import assets
+    assets.book(db, actor, company, until)            # die Abschreibung gehört in den Monat, der jetzt schliesst
     row = Period(company_object_id=company, closed_until=until, created_by=actor.id)
     db.add(row)
     db.flush()

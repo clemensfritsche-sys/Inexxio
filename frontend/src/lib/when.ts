@@ -206,6 +206,12 @@ export function monthTitle(month: string): string {
   return `${MONTHS_LONG[m - 1] ?? ''} ${y}`;
 }
 
+/** **Ein Tag, n Tage später** (oder früher) als «JJJJ-MM-TT» – ohne Wert der heutige. */
+export function addDays(iso: string, n: number): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  return today(new Date(y, m - 1, d + n));
+}
+
 /** **Heute als «JJJJ-MM-TT»** (Kalendertag hier, nicht UTC) – z. B. die Grenze eines Datumsfelds. */
 export function today(now: Date = new Date()): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
