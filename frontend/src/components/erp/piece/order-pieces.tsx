@@ -34,7 +34,8 @@ export function OrderPieces({ order }: { order: number }) {
     setPiece(null); setReason(''); setNeedsReason(false);
   }, (e) => { if (e instanceof ApiError && e.field === 'reason') setNeedsReason(true); });
   return (
-    <Card title="Stücke" jump info="Greifen heisst: das Stück gehört jetzt zu diesem Auftrag – es ist nicht mehr frei, steckt nie in zwei laufenden Aufträgen, und die Schritte laufen je Stück. Wer das Etikett scannt, landet hier. Loslassen gibt es wieder frei.">
+    <Card title="Stücke" jump fold={{ line: !list.data ? 'wird geladen' : list.data.length ? `${list.data.length} im Auftrag` : 'Keines im Auftrag' }}
+      info="Greifen heisst: das Stück gehört jetzt zu diesem Auftrag – es ist nicht mehr frei, steckt nie in zwei laufenden Aufträgen, und die Schritte laufen je Stück. Wer das Etikett scannt, landet hier. Loslassen gibt es wieder frei.">
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {!list.data ? <Skeleton lines={2} />
           : list.data.length ? list.data.map((p) => (

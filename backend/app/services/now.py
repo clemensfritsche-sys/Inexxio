@@ -1,8 +1,9 @@
 """►►► **«Jetzt»** (Neubau E10a, Zielbild 7.1; Inhaber 21.12.2026: statt der leeren Seite) – was ich gerade tue. ◄◄◄
 
-Meine Aufgabe, die nächsten drei Stellen, an denen ich etwas nehmen kann (früheste zuerst, ``tasks.view``; je Stelle
-eine Zeile mit Anzahl), und die Aufträge, an denen
-ich in den letzten 30 Tagen war und die noch nicht fertig sind – mit «wie weit». **Kein Knopf** (R78): «Nehmen»
+Meine Aufgabe, die nächsten drei Stellen, an denen ich etwas nehmen kann (**zuerst die Schritte, deren Termin mich
+nennt** – eine Zusage verschwindet nie hinter Älterem –, dann das früheste Datum, ``tasks.view``; je Stelle eine Zeile
+mit Anzahl), und die Aufträge, an denen ich in den letzten 30 Tagen war und die noch nicht fertig sind – mit «wie
+weit», ohne die, die oben schon stehen. **Kein Knopf** (R78): «Nehmen»
 steht am Datensatz. Liest nur.
 """
 
@@ -14,10 +15,10 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from ..core import clock
-from ..models import Order, TaskTake, UserProfile
+from ..models import Order, StepDate, TaskTake, UserProfile
 from ..schemas.step import NowOut, NowTaskOut
 from ..schemas.tasks import TaskMark
-from . import record_labels, steps, tasks
+from . import planning, record_labels, steps, tasks
 
 #: So viele Aufgaben zeigt «Jetzt» unter meiner.
 NEXT = 3
@@ -38,12 +39,23 @@ def _step_of(db: Session, mark: TaskMark) -> tuple[Optional[str], Optional[str]]
     return (str(rows[n - 1].get("what") or "") if 0 < n <= len(rows) else None), f"{done}/{total}"
 
 
-def _out(db: Session, mark: TaskMark, n: int = 1) -> NowTaskOut:
+def _out(db: Session, mark: TaskMark, n: int = 1, at: Optional[StepDate] = None) -> NowTaskOut:
     what, count = _step_of(db, mark)
     if what is None and mark.part.isalpha():
         what = mark.part[:1].upper() + mark.part[1:]      # die Stelle: «Lohn», «Zeiterfassung»
     return NowTaskOut(key=mark.key, object_id=mark.object_id, part=mark.part, type=mark.type, name=mark.name,
-                      since=mark.since, what=what, count=count, n=n)
+                      since=mark.since, what=what, count=count, n=n,
+                      day=at.day if at else None, until=at.until if at else None)
+
+
+def _dates(db: Session, marks: list[TaskMark]) -> dict[str, StepDate]:
+    """Je Aufgabe an einem Schritt sein Termin – eine Abfrage für alle."""
+    at = {m.key: int(m.part.split(":", 1)[1]) for m in marks if m.part.startswith("step:")}
+    nrs = {m.object_id for m in marks if m.key in at}
+    ids = {r.object_id: r.id for r in db.query(Order.object_id, Order.id).filter(Order.object_id.in_(nrs))} if nrs else {}
+    dates = planning.dates_of(db, ids.values())
+    found = {m.key: dates[ids[m.object_id]].get(at[m.key]) for m in marks if m.key in at and m.object_id in ids}
+    return {k: d for k, d in found.items() if d is not None}
 
 
 def _places(marks: list[TaskMark]) -> list[tuple[TaskMark, int]]:
@@ -78,7 +90,12 @@ def _orders(db: Session, actor: UserProfile, skip: set[int]) -> list[NowTaskOut]
 def view(db: Session, actor: UserProfile) -> NowOut:
     """►► **Was ich jetzt tue** – meine Aufgabe, die nächsten, meine laufenden Aufträge. ◄◄"""
     seen = tasks.view(db, actor)
-    mine = _out(db, seen.mine) if seen.mine else None
-    offered = _places([m for m in seen.visible if m.offered and not m.mine])[:NEXT]
-    skip = {mine.object_id} if mine else set()
-    return NowOut(mine=mine, next=[_out(db, m, n) for m, n in offered], orders=_orders(db, actor, skip))
+    free = [m for m in seen.visible if m.offered and not m.mine]
+    dates = _dates(db, free + ([seen.mine] if seen.mine else []))
+    # Stabil sortiert: wessen Termin mich nennt, zuerst; sonst bleibt das früheste Datum vorn.
+    free.sort(key=lambda m: not (m.key in dates and actor.object_id in dates[m.key].people))
+    offered = _places(free)[:NEXT]
+    mine = _out(db, seen.mine, at=dates.get(seen.mine.key)) if seen.mine else None
+    skip = {m.object_id for m, _ in offered} | ({mine.object_id} if mine else set())
+    return NowOut(mine=mine, next=[_out(db, m, n, dates.get(m.key)) for m, n in offered],
+                  orders=_orders(db, actor, skip))

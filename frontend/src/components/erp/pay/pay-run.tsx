@@ -242,7 +242,7 @@ export function PayRun({ company, todo }: { company: number; todo?: TodoItem[] }
     meta: { what: 'Lohnlauf' },
   });
   return (
-    <Card title="Lohnlauf" anchor="lohn" jump="Lohnlauf" wide extra={todo?.length ? <TodoChip items={todo} /> : undefined}
+    <Card title="Lohnlauf" anchor="lohn" jump="Lohn" wide extra={todo?.length ? <TodoChip items={todo} /> : undefined}
       info="Je Monat die Abrechnungen aller Personen mit Lohnvertrag – erst als Vorschau, dann freigegeben als Papier mit dem Schloss der Person, danach Zahlungsdatei und bezahlt.">
       <div style={{ width: 220, maxWidth: '100%' }}>
         <SelectField name="month" label="Monat" value={month} onChange={setMonth} options={monthChoices(today().slice(0, 7))} />
@@ -264,7 +264,7 @@ export function PayPayments({ company }: { company: number }) {
     meta: { what: 'Lohnzahlungen' },
   });
   return (
-    <Card title="Lohnzahlungen" jump="Lohnzahlungen" info="Je Monat die freigegebenen Auszahlungen – in Datei, bezahlt.">
+    <Card title="Lohnzahlungen" info="Je Monat die freigegebenen Auszahlungen – in Datei, bezahlt.">
       {!data ? <Skeleton lines={2} label="Lohnzahlungen werden geladen" />
         : data.months.length ? (
           <div style={{ display: 'grid', gap: 8 }}>

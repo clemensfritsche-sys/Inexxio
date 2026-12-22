@@ -7,7 +7,7 @@ import { FileText, Loader2, PenLine, ScanLine, Sparkles, TriangleAlert, Upload, 
 import { api } from '@/lib/api';
 import { useAction } from '@/lib/use-action';
 import { useDialog } from '@/lib/use-dialog';
-import { Card, DETAIL_HOST, DETAIL_PANE, DetailBody, DetailHeader, HeaderAction } from '@/components/erp/detail-frame';
+import { Card, DETAIL_HOST, DETAIL_PANE, DetailBody, DetailClose, DetailHeader, HeaderAction } from '@/components/erp/detail-frame';
 import { ErrorText } from '@/components/erp/hints';
 import { Label } from '@/components/erp/controls';
 import { Field } from '@/components/form/field';
@@ -405,7 +405,8 @@ export function Sheet({ label, onClose, children }: {
         style={{ position: 'absolute', top: host ? 12 : 'calc(env(safe-area-inset-top, 0px) + 12px)', right: 12, zIndex: 1 }}>
         <X size={15} />
       </button>
-      {children}
+      {/* Das Blatt hat sein eigenes ✕ – das des Kopfs schlösse den Datensatz darunter. */}
+      <DetailClose.Provider value={null}>{children}</DetailClose.Provider>
     </div>,
     host ?? document.body,
   );

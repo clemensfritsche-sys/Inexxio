@@ -6,7 +6,7 @@ import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
 import { joined } from '@/lib/words';
-import { when } from '@/lib/when';
+import { planned, sinceDay } from '@/lib/when';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { useErpNav } from '@/components/erp/obj-id';
 import { Skeleton } from '@/components/erp/skeleton';
@@ -18,7 +18,8 @@ import type { NowTask, NowView } from '@/types';
 /**
  * ►►► **«Jetzt»** (E10a) – was ich gerade tue, was als Nächstes kommt, meine laufenden Aufträge, die Woche (E14). Statt der
  * leeren Seite; am Handy oben in der Liste. **Kein «Nehmen» hier** (R78): ein Klick öffnet den Datensatz,
- * genommen wird dort. «Loslassen» schon – die Zeit läuft danach auf keine Aufgabe. Ohne Aufgabe: die Haltung. ◄◄◄
+ * an der Stelle, genommen wird dort. «Loslassen» schon – die Zeit läuft danach auf keine Aufgabe. Steht
+ * gar nichts da: die Haltung. ◄◄◄
  */
 export function Now({ compact = false }: { compact?: boolean }) {
   const q = useQuery({ queryKey: qk.now(), queryFn: ({ signal }) => api.now({ signal }), meta: { what: 'Jetzt' } });
@@ -33,7 +34,6 @@ export function Now({ compact = false }: { compact?: boolean }) {
       <List title="Als Nächstes" items={data.next} />
       <List title="Meine Aufträge" items={data.orders} />
       <Week compact={compact} />
-      {!data.mine && !compact && <div style={{ marginTop: 24 }}><Haltung /></div>}
     </div>
   );
 }
@@ -46,7 +46,7 @@ function Mine({ data }: { data: NowView }) {
       {data.mine ? <>
         <TaskRow t={data.mine} strong />
         <Steady>
-          <ActionButton icon={Undo2} label="Loslassen" disabled={act.busy}
+          <ActionButton icon={Undo2} label="Loslassen" worded disabled={act.busy}
             tip="Die Aufgabe ist wieder frei; deine Zeit läuft danach auf keine Aufgabe."
             onClick={() => void act.run(() => api.letGo())} />
         </Steady>
@@ -69,9 +69,10 @@ function List({ title, items }: { title: string; items: NowTask[] }) {
 /** Eine Zeile: der Datensatz, was zu tun ist, wie weit – ein Klick öffnet ihn (dort «Nehmen»). */
 function TaskRow({ t, strong = false }: { t: NowTask; strong?: boolean }) {
   const nav = useErpNav();
-  const meta = joined([t.what, (t.n ?? 1) > 1 ? `${t.n} Aufgaben` : null, t.count, when(t.since)]);
+  const meta = joined([t.what, (t.n ?? 1) > 1 ? `${t.n} Aufgaben` : null, t.count?.replace('/', ' von '),
+    t.day ? planned(t.day, t.until) : sinceDay(t.since)]);
   return (
-    <button type="button" className="erp-now-row" onClick={() => nav?.(t.object_id)}
+    <button type="button" className="erp-now-row" onClick={() => nav?.(t.object_id, t.part)}
       data-tip={strong ? undefined : 'Öffnen – nehmen kannst du sie dort.'}>
       {strong ? <Hand size={16} aria-hidden /> : null}
       <span style={{ minWidth: 0, flex: '1 1 auto' }}>

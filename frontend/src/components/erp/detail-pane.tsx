@@ -9,7 +9,7 @@ import { ErpNavContext } from '@/components/erp/obj-id';
 import { ErrorBoundary } from '@/components/erp/error-boundary';
 import dynamic from 'next/dynamic';
 import type { DraftSeed } from '@/components/erp/document-draft';
-import { DETAIL_HOST } from '@/components/erp/detail-frame';
+import { DETAIL_HOST, DetailClose } from '@/components/erp/detail-frame';
 import { DetailSkeleton } from '@/components/erp/skeleton';
 import type { Creatable } from '@/components/erp/feed-panel';
 import type { ErpRecordType, Todo } from '@/types';
@@ -80,6 +80,7 @@ export function DetailPane({ show, creating, sel, activeRow, seeds, isAdmin, me,
   return (
     <div id={DETAIL_HOST} className={cn('relative flex-1 overflow-hidden flex-col', show ? 'flex' : 'hidden md:flex')}>
       <ErrorBoundary resetKey={creating ?? (sel ? `${sel.type}-${sel.objectId}` : 'none')} onReset={h.onReset}>
+       <DetailClose.Provider value={creating ? h.onCancelCreate : h.onReset}>
         <ErpNavContext.Provider value={null}>
           {creating === 'person' && (
             <NewPerson key={`new-person-${seeds.no}`} isAdmin={isAdmin} initial={seeds.record} proposal={seeds.body} onSaved={(u) => h.onCreated('user', u.object_id)} onBack={h.onCancelCreate} />
@@ -124,7 +125,8 @@ export function DetailPane({ show, creating, sel, activeRow, seeds, isAdmin, me,
           <PieceDetail key={`p-${sel.objectId}:${taken}`} objectId={sel.objectId} isAdmin={isAdmin} me={me?.object_id ?? null} onBack={h.onBack} />
         )}
         {!creating && sel?.type === 'order' && (
-          <OrderDetail key={`o-${sel.objectId}:${taken}`} objectId={sel.objectId} isAdmin={isAdmin} onBack={h.onBack} />
+          <OrderDetail key={`o-${sel.objectId}:${taken}`} objectId={sel.objectId} isAdmin={isAdmin}
+            todo={todoOf(sel.objectId)} onBack={h.onBack} />
         )}
         {row?.type === 'organization' && (
           <OrganizationDetail key={row.key} record={row.data} isAdmin={isAdmin}
@@ -133,10 +135,12 @@ export function DetailPane({ show, creating, sel, activeRow, seeds, isAdmin, me,
         {/* Gewählt, aber die Zeile ist noch nicht da (eben angelegt, die Liste lädt nach). */}
         {!hasDetail && sel && <DetailSkeleton />}
         {!hasDetail && !sel && (
-          <div className="flex-1 flex flex-col items-center justify-center bg-bg-2 overflow-y-auto px-8 py-9">
-            <Now />
+          // Mittig, solange es Platz hat (`my-auto`) – mit `justify-center` stünde bei viel Inhalt der Anfang über dem Rand.
+          <div className="flex-1 flex flex-col items-center bg-bg-2 overflow-y-auto px-8 py-9">
+            <div className="my-auto w-full flex flex-col items-center"><Now /></div>
           </div>
         )}
+       </DetailClose.Provider>
       </ErrorBoundary>
     </div>
   );

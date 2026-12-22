@@ -78,7 +78,7 @@ export function PieceLine({ p, actions }: { p: PieceRow; actions?: React.ReactNo
       borderBottom: '1px solid var(--border-1)', flexWrap: 'wrap' }}>
       <ObjId value={p.object_id} />
       {cfg && <StatusBadge cfg={cfg} />}
-      <span style={{ flex: 1, minWidth: 0, fontSize: 12.5, color: 'var(--fg-3)', overflowWrap: 'anywhere' }}>{extra}</span>
+      <span style={{ flex: '1 1 200px', minWidth: 0, fontSize: 12.5, color: 'var(--fg-3)', overflowWrap: 'anywhere' }}>{extra}</span>
       {actions}
       <span className="ix-tnum" style={{ flex: 'none', fontSize: 12, color: 'var(--fg-3)' }} data-tip={w.title}>{w.text}</span>
       <span style={{ flex: 'none' }} data-tip={p.cost == null ? 'Ohne Belegzeile – kein Einstand.' : 'Einstand je Stück in Franken.'}>

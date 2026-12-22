@@ -1,12 +1,14 @@
 'use client';
 
-import { ArrowDown, ArrowUp, Check, Package, PackageMinus, PackageOpen, PackagePlus, Plus, Trash2, type LucideIcon } from 'lucide-react';
+import { useId } from 'react';
+import { ArrowDown, ArrowUp, Check, ChevronDown, Package, PackageMinus, PackageOpen, PackagePlus, Plus, Trash2, type LucideIcon } from 'lucide-react';
 import { CHECK_WORDS, COMPETENCES, TEMPLATE_WORDS } from '@/lib/vocab';
 import { Label } from '@/components/erp/controls';
+import { useFold } from '@/components/erp/detail-frame';
 import { Field } from '@/components/form/field';
 import { ErrorText } from '@/components/erp/hints';
 import { UsesEditor } from './template-uses';
-import { emptyCheck, emptyStep, hasSoll, type CheckForm, type StepForm } from '@/lib/template-draft';
+import { checkExtras, emptyCheck, emptyStep, hasSoll, type CheckForm, type StepForm } from '@/lib/template-draft';
 
 type Pieces = keyof typeof TEMPLATE_WORDS.pieces;
 type Where = keyof typeof TEMPLATE_WORDS.where;
@@ -78,13 +80,7 @@ export function FinishChoice({ good, papers, onChange, may, start, error }: {
 /** Kleine Wahl als Knöpfe (Ort, immer · manchmal, Fähigkeiten). */
 function Pick({ on, label, onClick, may, tip }: { on: boolean; label: string; onClick: () => void; may: boolean; tip?: string }) {
   return (
-    <button type="button" aria-pressed={on} disabled={!may} onClick={onClick} data-tip={tip}
-      style={{
-        display: 'inline-flex', alignItems: 'center', gap: 5, height: 26, padding: '0 10px',
-        borderRadius: 'var(--r-md)', font: '600 12px var(--font-body)', cursor: may ? 'pointer' : 'default',
-        background: on ? 'var(--accent-soft)' : 'transparent', color: on ? 'var(--accent)' : 'var(--fg-3)',
-        border: on ? '1px solid transparent' : '1px dashed var(--border-2)',
-      }}>
+    <button type="button" className="erp-pick" aria-pressed={on} disabled={!may} onClick={onClick} data-tip={tip}>
       {on && <Check size={12} aria-hidden />}{label}
     </button>
   );
@@ -192,7 +188,7 @@ function CheckEditor({ c, base, may, msg, onChange, onRemove }: {
   const set = (part: Partial<CheckForm>) => onChange({ ...c, ...part });
   const err = msg('form') ?? msg('by') ?? msg('expect') ?? msg('if_bad') ?? msg('photo_ok') ?? msg('');
   return (
-    <div style={{ display: 'grid', gap: 8, padding: 10, background: 'var(--bg-2)', borderRadius: 'var(--r-lg)' }} data-field={base}>
+    <div className="erp-box" data-field={base}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
         <div style={{ flex: 1 }}>
           <Field name={`${base}.ask`} label="Frage" value={c.ask} onChange={(ask) => set({ ask })} maxLength={120}
@@ -212,42 +208,81 @@ function CheckEditor({ c, base, may, msg, onChange, onRemove }: {
             tip="Ohne Wahl wird nur festgehalten, nie «nicht gut»." />
         </Row>
       )}
-      {c.form === 'yesno' && (
-        <Row label="Konformitätserklärung, wenn">
-          <Pick on={c.paper_if === true} label="Ja" may={may} onClick={() => set({ paper_if: c.paper_if === true ? null : true })}
-            tip="Fällt die Antwort so aus, verlangt der Schluss die unterschriebene Konformitätserklärung des Stücks." />
-          <Pick on={c.paper_if === false} label="Nein" may={may} onClick={() => set({ paper_if: c.paper_if === false ? null : false })} />
-        </Row>
-      )}
       {c.form === 'number' && <NumberSoll c={c} base={base} may={may} msg={msg} set={set} />}
       <Row label="Wer prüft?" missing={!c.by}>
         {BY_ORDER.map((b) => <Pick key={b} on={c.by === b} label={CHECK_WORDS.by[b]} may={may}
           onClick={() => set({ by: b, photo_ok: b === 'other' && c.photo_ok })}
           tip={b === 'other' ? 'Eine zweite Person mit einer Fähigkeit des Schritts – nie wer es gemacht hat.' : undefined} />)}
-        {c.by === 'other' && <Pick on={c.photo_ok} label="Am Foto erlaubt" may={may} onClick={() => set({ photo_ok: !c.photo_ok })}
-          tip="Die zweite Person darf am Foto prüfen statt vor Ort – bei sicherheitsrelevanten Artikeln nie." />}
       </Row>
       {hasSoll(c) && (
         <Row label="Wenn nicht gut" missing={!c.if_bad}>
           {BAD_ORDER.map((b) => <Pick key={b} on={c.if_bad === b} label={CHECK_WORDS.if_bad[b]} may={may}
             onClick={() => set({ if_bad: b, rework_max: b === 'rework' ? c.rework_max : '' })} />)}
-          {c.if_bad === 'rework' && (
-            <div style={{ width: 150 }}>
-              <Field name={`${base}.rework_max`} label="Höchstens so oft" value={c.rework_max}
-                onChange={(rework_max) => set({ rework_max })} readOnly={!may} error={msg('rework_max')} required
-                info="Danach ist das Stück gesperrt." />
-            </div>
-          )}
         </Row>
       )}
-      {(c.form === 'yesno' || c.form === 'number') && (
-        <div style={{ width: 180 }}>
-          <Field name={`${base}.sample`} label="Werte bei einem Los" value={c.sample} placeholder="1"
-            onChange={(sample) => set({ sample })} readOnly={!may} error={msg('sample')}
-            info="Bei einem Los so viele Werte (Stichprobe); einer nicht gut = der Prüfpunkt nicht gut." />
+      {hasSoll(c) && c.if_bad === 'rework' && (
+        <div style={{ width: 200, maxWidth: '100%' }}>
+          <Field name={`${base}.rework_max`} label="Höchstens so oft" value={c.rework_max}
+            onChange={(rework_max) => set({ rework_max })} readOnly={!may} error={msg('rework_max')} required
+            info="Danach ist das Stück gesperrt." />
         </div>
       )}
+      <CheckMore c={c} base={base} may={may} msg={msg} set={set} />
       {err && <ErrorText msg={err} />}
+    </div>
+  );
+}
+
+/**
+ * **«Mehr»** – was fast nie gilt (Foto statt vor Ort, Zählerstand, Stichprobe am Los, Konformitätserklärung): zu, mit
+ * einer Zeile, was hier vom Normalfall abweicht. Eine Abweisung darin öffnet es (`data-fold`, `lib/jump`). Was Pflicht
+ * ist, steht nie hier.
+ */
+function CheckMore({ c, base, may, msg, set }: {
+  c: CheckForm; base: string; may: boolean; msg: Msg; set: (p: Partial<CheckForm>) => void;
+}) {
+  const { ref, open, toggle } = useFold<HTMLDivElement>(false);
+  const body = useId();
+  if (c.form !== 'yesno' && c.form !== 'number' && c.by !== 'other') return null;
+  const said = checkExtras(c);
+  if (!may && !said) return null;
+  return (
+    <div ref={ref} data-fold={open ? 'open' : 'closed'}>
+      <button type="button" className="erp-more" aria-expanded={open} aria-controls={body} onClick={toggle}>
+        <ChevronDown size={14} aria-hidden className="erp-fold-chev" /> Mehr{said && <span>{said}</span>}
+      </button>
+      <div id={body} hidden={!open}>
+        <div style={{ display: 'grid', gap: 8, paddingTop: 8 }}>
+          {c.by === 'other' && (
+            <Row label="Die zweite Person prüft">
+              <Pick on={!c.photo_ok} label="Vor Ort" may={may} onClick={() => set({ photo_ok: false })} />
+              <Pick on={c.photo_ok} label="Auch am Foto" may={may} onClick={() => set({ photo_ok: true })}
+                tip="Bei sicherheitsrelevanten Artikeln nie." />
+            </Row>
+          )}
+          {c.form === 'number' && (
+            <Row label="Die Zahl ist">
+              <Pick on={!c.meter} label="Ein Messwert" may={may} onClick={() => set({ meter: false })} />
+              <Pick on={c.meter} label="Der Zählerstand" may={may} onClick={() => set({ meter: true })}
+                tip="Betriebsstunden oder Kilometer des Stücks – daraus schlägt das ERP die nächste Prüfung vor." />
+            </Row>
+          )}
+          {c.form === 'yesno' && (
+            <Row label="Konformitätserklärung nur, wenn die Antwort … ist">
+              <Pick on={c.paper_if === true} label="Ja" may={may} onClick={() => set({ paper_if: c.paper_if === true ? null : true })}
+                tip="Fällt die Antwort so aus, verlangt der Schluss die unterschriebene Konformitätserklärung des Stücks." />
+              <Pick on={c.paper_if === false} label="Nein" may={may} onClick={() => set({ paper_if: c.paper_if === false ? null : false })} />
+            </Row>
+          )}
+          {(c.form === 'yesno' || c.form === 'number') && (
+            <div style={{ width: 280, maxWidth: '100%' }}>
+              <Field name={`${base}.sample`} label="Wie viele Stück eines Loses messen" value={c.sample} placeholder="1"
+                onChange={(sample) => set({ sample })} readOnly={!may} error={msg('sample')}
+                info="Die Stichprobe an einem Los. Ist eines nicht gut, ist der Prüfpunkt nicht gut." />
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
@@ -268,10 +303,6 @@ function NumberSoll({ c, base, may, msg, set }: {
       {cell('minus', 'Toleranz −')}
       {cell('plus', 'Toleranz +')}
       {cell('unit', 'Einheit')}
-      <div style={{ alignSelf: 'flex-end' }}>
-        <Pick on={c.meter} label="Zählerstand" may={may} onClick={() => set({ meter: !c.meter })}
-          tip="Betriebsstunden oder Kilometer des Stücks – daraus schlägt das ERP die nächste Prüfung vor." />
-      </div>
     </div>
   );
 }

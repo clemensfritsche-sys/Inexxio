@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Check, GitBranch, Plus, Receipt, ShieldCheck } from 'lucide-react';
+import { Check, GitBranch, Plus, Receipt, ShieldCheck, X } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { useAction } from '@/lib/use-action';
 import { CHECK_WORDS, MONEY_UNITS, lookup, type MoneyUnit } from '@/lib/vocab';
@@ -17,8 +17,6 @@ import type { OrderSteps as Steps } from '@/types';
 type Deviation = Steps['deviations'][number];
 type Answer = Steps['answers'][number];
 
-const box = { display: 'flex', flexDirection: 'column', gap: 8, padding: 12, background: 'var(--bg-2)', borderRadius: 8 } as const;
-
 /**
  * ►►► **Abweichungen** (R34, R37, R38; T8): vor der Prüfung gemacht, Prüfpunkt weggelassen, «nicht nötig» mit
  * Prüfpunkten, anders gemacht – je mit Grund, wer, wann; «Bestätigen» als zweite Person (nie, wer sie verlangte),
@@ -32,8 +30,8 @@ export function Deviations({ order, data }: { order: number; data: Steps }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <span className="ix-micro" data-tip="Was anders lief als in der Vorlage – nachvollziehbar mit Grund.">Abweichungen</span>
         {!data.finished && (
-          <button type="button" className="erp-linkbtn" onClick={() => setAdding(!adding)}>
-            <Plus size={12} aria-hidden /> Anders gemacht
+          <button type="button" className="erp-linkbtn" aria-expanded={adding} onClick={() => setAdding(!adding)}>
+            {adding ? <X size={12} aria-hidden /> : <Plus size={12} aria-hidden />} {adding ? 'schliessen' : 'Anders gemacht'}
           </button>
         )}
       </div>
@@ -61,7 +59,7 @@ function DeviationRow({ order, d, data }: { order: number; d: Deviation; data: S
           <ActionButton icon={ShieldCheck} label="Bestätigen" disabled={act.busy}
             onClick={() => void act.run(() => api.confirmDeviation(order, d.id))} />
         )}
-        {d.may_bill && <ActionButton icon={Receipt} label="Verrechnen?" onClick={() => setBilling(!billing)} />}
+        {d.may_bill && <ActionButton icon={billing ? X : Receipt} label={billing ? 'Schliessen' : 'Verrechnen?'} worded onClick={() => setBilling(!billing)} />}
       </div>
       {d.reason && <Quiet>Grund: {d.reason}</Quiet>}
       {d.confirmed_by && <Quiet>Bestätigt von {d.confirmed_by}</Quiet>}
@@ -81,7 +79,7 @@ function OtherForm({ order, data, onDone }: { order: number; data: Steps; onDone
   const act = useAction('Nicht gespeichert.');
   const options = [{ value: '', label: 'Ganzer Auftrag' }, ...data.steps.map((s) => ({ value: String(s.n), label: `${s.n}. ${s.what}` }))];
   return (
-    <div style={box}>
+    <div className="erp-box">
       {data.steps.length <= 6
         ? <div><Label>Woran?</Label><Segmented value={step} onChange={setStep} options={options} /></div>
         : null}
@@ -123,7 +121,7 @@ function BillForm({ order, d, onDone }: { order: number; d: Deviation; onDone: (
   const [field, setField] = useState<string | null>(null);
   const fieldError = (f: string) => (field === f ? act.error : null);
   return (
-    <div style={box}>
+    <div className="erp-box">
       <Segmented value={kind} onChange={(v) => setKind(v as 'work' | 'goods')}
         options={[{ value: 'work', label: 'Arbeit' }, { value: 'goods', label: 'Ware' }]} />
       <Field name="text" label="Bezeichnung" value={text} onChange={setText} maxLength={500} required error={fieldError('text')} />
@@ -166,7 +164,7 @@ export function VersionProposal({ order, data }: { order: number; data: Steps })
   const p = data.proposal;
   if (!p) return null;
   return (
-    <div style={box}>
+    <div className="erp-box">
       <span style={{ fontSize: 13 }}>
         <strong>Neue Fassung {p.version_nr}</strong>{` ${p.name}`}{data.version_nr ? ` – dieser Auftrag läuft nach ${data.version_nr}.` : ''}
       </span>
@@ -176,7 +174,7 @@ export function VersionProposal({ order, data }: { order: number; data: Steps })
           <ActionButton icon={Check} label="Übernehmen" tone="primary" height={ACT_H.main} disabled={act.busy}
             onClick={() => void act.run(() => api.decideVersion(order, { adopt: true }))} />
         )}
-        <ActionButton icon={GitBranch} label="Bisherige behalten" height={ACT_H.main} disabled={act.busy}
+        <ActionButton icon={keeping ? X : GitBranch} label={keeping ? 'Schliessen' : 'Bisherige behalten'} worded height={ACT_H.main} disabled={act.busy}
           onClick={() => setKeeping(!keeping)} />
       </Steady>
       {!p.may_adopt && p.adopt_problem && <GateLock sentence={p.adopt_problem} />}
@@ -224,7 +222,7 @@ function AnswerLine({ a, onCorrect }: { order: number; a: Answer; onCorrect: (a:
       <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', fontSize: 12 }}>
         <span style={{ color: a.replaced ? 'var(--fg-3)' : a.good === false ? 'var(--danger)' : 'var(--fg-2)',
           textDecoration: a.replaced ? 'line-through' : undefined }}>{line}</span>
-        {a.may_correct && <button type="button" className="erp-linkbtn" onClick={() => setOpen(!open)}>Berichtigen</button>}
+        {a.may_correct && <button type="button" className="erp-linkbtn" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'schliessen' : 'berichtigen'}</button>}
       </div>
       {a.reason && <Quiet>Berichtigt: {a.reason}</Quiet>}
       {open && a.may_correct && onCorrect(a, () => setOpen(false))}

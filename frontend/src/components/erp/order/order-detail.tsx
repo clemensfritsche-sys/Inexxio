@@ -1,32 +1,35 @@
 'use client';
 
-import { useState } from 'react';
+import { Fragment, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { orderName } from '@/lib/record-name';
 import { useAutosaveValue } from '@/lib/use-autosave';
-import { day, NOTHING, when } from '@/lib/when';
+import { day, dayInText, NOTHING } from '@/lib/when';
 import { TONE } from '@/lib/status-tone';
 import { TEMPLATE_WORDS } from '@/lib/vocab';
-import { Card, DetailBody, DetailHeader, ReadField, RecordPane, TodoAt, jumpToPart } from '@/components/erp/detail-frame';
+import { jumpToPart } from '@/lib/jump';
+import { orderSections, type OrderSection } from '@/lib/order-sections';
+import { joined, WORDS } from '@/lib/words';
+import { Card, DetailBody, DetailHeader, FoldPage, ReadField, RecordPane, TodoAt } from '@/components/erp/detail-frame';
 import { HistoryCard } from '@/components/erp/history';
 import { OrderPieces } from '@/components/erp/piece/order-pieces';
 import { ObjId } from '@/components/erp/obj-id';
 import { DayField, Field } from '@/components/form/field';
 import { SaveStatusIndicator } from '@/components/form/save-status';
-import { DetailSkeleton } from '@/components/erp/skeleton';
+import { DetailSkeleton, Skeleton } from '@/components/erp/skeleton';
 import { GateLock } from '@/components/erp/gate-lock';
 import { ORDER_MONEY_PART, OrderMoney, OrderSpend, useOrderMoney } from './order-money';
 import { Buyer } from './order-buyer';
-import { OrderStepsCard } from './order-steps';
-import { OrderFinishCard } from './order-finish';
+import { OrderStepsCard, useOrderSteps } from './order-steps';
+import { OrderFinishCard, useOrderFinish } from './order-finish';
 import { OrderCosts } from './order-costs';
 import { BelongsTo, OrderParts } from './order-parts';
 import { OrderLoop } from './order-loop';
 import { useOfferPaper } from './order-paper';
 import { openMoneyForm } from './order-form';
-import type { Order } from '@/types';
+import type { Order, Todo } from '@/types';
 
 /**
  * ►►► **Ein Auftrag** – einmal nach einer Vorlage-Fassung, für eine Person (Zielbild 7.3, E2). ◄◄◄
@@ -34,7 +37,9 @@ import type { Order } from '@/types';
  * selbst). **Nie aus der Zeile des Feeds vorgefüllt**: die Liste ist dünn (ohne Firma, Schloss
  * von T2, `may_buyer`) – sonst stünde 60 s «Privat» und kein Schloss da (Chrome-Befund B19).
  */
-export function OrderDetail({ objectId, isAdmin, onBack }: { objectId: number; isAdmin: boolean; onBack: () => void }) {
+export function OrderDetail({ objectId, isAdmin, todo, onBack }: {
+  objectId: number; isAdmin: boolean; todo?: Todo | null; onBack: () => void;
+}) {
   const query = useQuery({
     queryKey: qk.order(objectId),
     queryFn: ({ signal }) => api.order(objectId, { signal }),
@@ -45,13 +50,13 @@ export function OrderDetail({ objectId, isAdmin, onBack }: { objectId: number; i
       ? <div className="flex-1 flex items-center justify-center text-sm" style={{ color: 'var(--danger)' }}>{query.error.message}</div>
       : <DetailSkeleton />;
   }
-  return <OrderPage key={objectId} order={query.data} isAdmin={isAdmin} onBack={onBack} />;
+  return <OrderPage key={objectId} order={query.data} isAdmin={isAdmin} todo={todo} onBack={onBack} />;
 }
 
 interface OrderForm { title: string; not_before: string; due: string }
 
-/** Die Seite: Kopf mit Türen und dem einen roten Knopf, Zahlen, Ablauf, Geld, Stammdaten, Verlauf. */
-function OrderPage({ order, isAdmin, onBack }: { order: Order; isAdmin: boolean; onBack: () => void }) {
+/** Die Seite: Kopf mit Türen, Terminen und dem einen roten Knopf, dann die Abschnitte – die Arbeit zuerst (`lib/order-sections`). */
+function OrderPage({ order, isAdmin, todo, onBack }: { order: Order; isAdmin: boolean; todo?: Todo | null; onBack: () => void }) {
   const qc = useQueryClient();
   const id = order.object_id;
   const [form, setForm] = useState<OrderForm>({
@@ -66,10 +71,46 @@ function OrderPage({ order, isAdmin, onBack }: { order: Order; isAdmin: boolean;
   // Ein Mietmonat hat keine Stücke: das Gerät hängt am Mietvertrag.
   const month = Boolean(order.loop && order.rent_from);
   const set = (k: keyof OrderForm) => (val: string) => setForm((f) => ({ ...f, [k]: val }));
+  const plan = useSectionPlan(order);
+  const sections: Record<OrderSection, ReactNode> = {
+    steps: <OrderStepsCard order={id} />,
+    pieces: month ? null : <OrderPieces order={id} />,
+    finish: <OrderFinishCard order={id} />,
+    money: <OrderMoney order={order} />,
+    spend: <OrderSpend order={order} />,
+    costs: isAdmin ? <OrderCosts order={id} /> : null,
+    parts: <OrderParts order={order} />,
+    buyer: (
+      <Card title="Kunde" jump info="Wer bestellt – immer eine Person; mit Firma: für die Firma oder privat."
+        fold={{ line: joined([order.party.name, order.business ? order.firm?.name : null]) || 'Privat' }}>
+        <Buyer order={order} />
+      </Card>
+    ),
+    flow: <Flow order={order} />,
+    loop: <OrderLoop order={order} />,
+    data: (
+      <Card title="Stammdaten" jump fold={{ parts: ['termine'],
+        line: joined([form.title.trim() || null, form.due ? `fertig bis ${dayInText(form.due)}` : null]) || 'Titel und Termine' }}>
+        <div className="kt-grid2">
+          <Field name="title" label="Titel" value={form.title} onChange={set('title')} maxLength={200}
+            placeholder="Kran Halle 2 prüfen" />
+          <DayField name="not_before" label="Nicht vor" value={form.not_before} onChange={set('not_before')}
+            info="Termin am Start: der Auftrag beginnt nicht vor diesem Tag." />
+          <TodoAt part="termine" objectId={id}>
+            <DayField name="due" label="Fertig bis" value={form.due} onChange={set('due')} min={form.not_before || undefined}
+              info="Termin am Schluss. Ist er vorbei und der Auftrag nicht fertig, wird daraus eine Aufgabe." />
+          </TodoAt>
+          <ReadField label="Gesellschaft" value={<ObjId value={order.company.object_id} mono={false} label={order.company.name} />} />
+          <BelongsTo order={order} />
+        </div>
+      </Card>
+    ),
+    history: <HistoryCard objectId={id} />,
+  };
   return (
     <div className="flex-1 flex flex-col min-h-0">
       <DetailHeader type="order" title={orderName({ title: form.title, party: order.party })}
-        placeholder="Ohne Titel" objectId={id} onBack={onBack}
+        placeholder="Ohne Titel" objectId={id} todo={todo} onBack={onBack}
         status={order.closed ? { label: 'Abgeschlossen', ...TONE.closed } : undefined}
         actions={<Doors order={order} />}
         right={<>
@@ -79,49 +120,55 @@ function OrderPage({ order, isAdmin, onBack }: { order: Order; isAdmin: boolean;
       <RecordPane>
         <DetailBody>
           {order.lock && <GateLock sentence={order.lock} />}
-          <Figures order={order} />
-          <Card title="Ablauf" jump>
-            <div className="kt-grid2">
-              <ReadField label="Vorlage" value={<>
-                <ObjId value={order.template.object_id} label={order.version_nr} />
-                {order.template.name && <span style={{ marginLeft: 8 }}>{order.template.name}</span>}
-              </>} />
-              <ReadField label="Verrechnung" value={order.billing && order.billing in TEMPLATE_WORDS.billing
-                ? TEMPLATE_WORDS.billing[order.billing as keyof typeof TEMPLATE_WORDS.billing] : NOTHING} />
-              {order.device && <ReadField label="Ausgebaut aus" value={<ObjId value={order.device.object_id} mono={false} label={order.device.name || undefined} />} />}
-              {order.deadline && <ReadField label="Für die Frist aus" value={<ObjId value={order.deadline.object_id} mono={false} label={order.deadline.name || undefined} />}
-                autoHint="Solange dieser Auftrag läuft, ruht die Frist. Erledigt ist sie mit dem neuen Dokument." />}
-            </div>
-          </Card>
-          <Card title="Kunde" jump info="Wer bestellt – immer eine Person; mit Firma: für die Firma oder privat.">
-            <Buyer order={order} />
-          </Card>
-          {!month && <OrderPieces order={id} />}
-          <OrderStepsCard order={id} />
-          <OrderFinishCard order={id} />
-          <OrderLoop order={order} />
-          <OrderMoney order={order} />
-          <OrderSpend order={order} />
-          {isAdmin && <OrderCosts order={id} />}
-          <OrderParts order={order} />
-          <Card title="Stammdaten" jump>
-            <div className="kt-grid2">
-              <Field name="title" label="Titel" value={form.title} onChange={set('title')} maxLength={200}
-                placeholder="Kran Halle 2 prüfen" />
-              <DayField name="not_before" label="Nicht vor" value={form.not_before} onChange={set('not_before')}
-                info="Termin am Start: der Auftrag beginnt nicht vor diesem Tag." />
-              <TodoAt part="termine" objectId={id}>
-                <DayField name="due" label="Fertig bis" value={form.due} onChange={set('due')} min={form.not_before || undefined}
-                  info="Termin am Schluss. Ist er vorbei und der Auftrag nicht fertig, wird daraus eine Aufgabe." />
-              </TodoAt>
-              <ReadField label="Gesellschaft" value={<ObjId value={order.company.object_id} mono={false} label={order.company.name} />} />
-              <BelongsTo order={order} />
-            </div>
-          </Card>
-          <HistoryCard objectId={id} />
+          {!plan ? <Skeleton block={160} lines={4} label="Auftrag wird geladen" /> : (
+            <FoldPage.Provider value={{ lead: TITLE[plan.lead] ?? null, object: id }}>
+              {plan.order.map((k) => <Fragment key={k}>{sections[k]}</Fragment>)}
+            </FoldPage.Provider>
+          )}
         </DetailBody>
       </RecordPane>
     </div>
+  );
+}
+
+/** Wie der Abschnitt heisst, der am Handy offen steht (`Card.title`). */
+const TITLE: Partial<Record<OrderSection, string>> = { steps: 'Schritte', finish: 'Schluss', money: WORDS.voucher };
+
+/**
+ * **Die Reihenfolge – einmal bestimmt, beim Öffnen** (`lib/order-sections`). Solange Schritte und Schluss noch laden,
+ * steht die graue Form da; danach ordnet kein Neuladen mehr um. Fällt eine der beiden Abfragen aus, gilt, was da ist.
+ */
+function useSectionPlan(order: Order) {
+  const steps = useOrderSteps(order.object_id);
+  const finish = useOrderFinish(order.object_id);
+  const plan = useRef<ReturnType<typeof orderSections> | null>(null);
+  if (!plan.current && !steps.isPending && !finish.isPending) {
+    plan.current = orderSections({
+      steps: { any: !!steps.data?.steps.length, finished: !!steps.data?.finished },
+      finish: { applies: !!finish.data?.applies, open: !!finish.data?.units.some((u) => u.finish == null) },
+      billed: order.billing !== 'none',
+    });
+  }
+  return plan.current;
+}
+
+/** Nach welcher Fassung der Auftrag läuft und wie er verrechnet wird. */
+function Flow({ order }: { order: Order }) {
+  const billing = order.billing && order.billing in TEMPLATE_WORDS.billing
+    ? TEMPLATE_WORDS.billing[order.billing as keyof typeof TEMPLATE_WORDS.billing] : null;
+  return (
+    <Card title="Ablauf" jump fold={{ line: joined([order.version_nr, order.template.name, billing]) }}>
+      <div className="kt-grid2">
+        <ReadField label="Vorlage" value={<>
+          <ObjId value={order.template.object_id} label={order.version_nr} />
+          {order.template.name && <span style={{ marginLeft: 8 }}>{order.template.name}</span>}
+        </>} />
+        <ReadField label="Verrechnung" value={billing ?? NOTHING} />
+        {order.device && <ReadField label="Ausgebaut aus" value={<ObjId value={order.device.object_id} mono={false} label={order.device.name || undefined} />} />}
+        {order.deadline && <ReadField label="Für die Frist aus" value={<ObjId value={order.deadline.object_id} mono={false} label={order.deadline.name || undefined} />}
+          autoHint="Solange dieser Auftrag läuft, ruht die Frist. Erledigt ist sie mit dem neuen Dokument." />}
+      </div>
+    </Card>
   );
 }
 
@@ -164,7 +211,7 @@ function MainButton({ order }: { order: Order }) {
   );
 }
 
-/** **Die Türen im Kopf** – für wen und nach welcher Fassung; ein Klick öffnet (Zielbild 7.3 Nr. 1). */
+/** **Die Türen im Kopf** – für wen und nach welcher Fassung, dazu die gesetzten Termine; ein Klick öffnet (Zielbild 7.3 Nr. 1). */
 function Doors({ order }: { order: Order }) {
   const quiet: React.CSSProperties = { fontSize: 13, color: 'var(--fg-3)' };
   return (
@@ -173,25 +220,8 @@ function Doors({ order }: { order: Order }) {
       <ObjId value={order.party.object_id} mono={false} label={order.party.name || undefined} />
       <span style={quiet}>nach</span>
       <ObjId value={order.template.object_id} label={order.version_nr} />
+      {order.due && <span style={quiet} data-tip={day(order.due)}>fertig bis {dayInText(order.due)}</span>}
+      {order.not_before && <span style={quiet} data-tip={day(order.not_before)}>nicht vor {dayInText(order.not_before)}</span>}
     </>
-  );
-}
-
-/** **Höchstens vier Zahlen** (Zielbild 7.3 Nr. 3) – heute die Termine, nur wenn sie gesetzt sind. */
-function Figures({ order }: { order: Order }) {
-  const items = [
-    order.due && { label: 'Fertig bis', value: when(order.due), tip: day(order.due) },
-    order.not_before && { label: 'Nicht vor', value: when(order.not_before), tip: day(order.not_before) },
-  ].filter((x): x is { label: string; value: string; tip: string } => !!x).slice(0, 4);
-  if (!items.length) return null;
-  return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: 16 }}>
-      {items.map((f) => (
-        <div key={f.label} data-tip={f.tip}>
-          <div className="ix-micro is-quiet">{f.label}</div>
-          <div className="ix-tnum" style={{ font: '700 24px/1.2 var(--font-display)', color: 'var(--fg-1)', marginTop: 4 }}>{f.value}</div>
-        </div>
-      ))}
-    </div>
   );
 }

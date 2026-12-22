@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Ban, Check, PenLine, ScanLine, ShieldCheck, Undo2 } from 'lucide-react';
+import { Ban, Check, ChevronDown, PenLine, ScanLine, ShieldCheck, Undo2, X } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
@@ -10,9 +10,11 @@ import { STEP_WORDS, TEMPLATE_WORDS, lookup } from '@/lib/vocab';
 import { joined } from '@/lib/words';
 import { formatWhen } from '@/lib/when';
 import { formatObjectId } from '@/lib/utils';
-import { checkSentences, initialUses, materialUnscanned, openUnits, progressText, unitLabel, usesOut, type UseDraft } from '@/lib/step-work';
+import { checkSentences, initialUses, materialUnscanned, openUnits, progressText, stepActive, stepState, unitLabel, usesOut, type UseDraft } from '@/lib/step-work';
 import { TONE, type StatusCfg } from '@/lib/status-tone';
-import { Card, TodoAt } from '@/components/erp/detail-frame';
+import { jumpToPart } from '@/lib/jump';
+import { useTodoAt } from '@/lib/todo';
+import { Card, TodoAt, TodoChip, useFold } from '@/components/erp/detail-frame';
 import { StatusBadge } from '@/components/erp/fields';
 import { Segmented } from '@/components/erp/controls';
 import { ErrorText, Quiet } from '@/components/erp/hints';
@@ -45,28 +47,46 @@ const UNIT_CFG: Record<keyof typeof STEP_WORDS.state, StatusCfg> = {
   blocked: { label: STEP_WORDS.state.blocked, ...TONE.danger },
 };
 
+/** Die Schritte als Query – derselbe Schlüssel für den Abschnitt und die Reihenfolge der Seite. */
+export function useOrderSteps(order: number) {
+  return useQuery({
+    queryKey: qk.orderSteps(order),
+    queryFn: ({ signal }) => api.orderSteps(order, { signal }),
+    meta: { what: 'Schritte' },
+  });
+}
+
 /**
  * ►►► **Die Schritte eines Auftrags** (E10a): je Schritt was, wer, wo, der Stand je Stück und wer ihn hat
  * («Nehmen» am Zeichen der Stelle, R49/R78); «‹Schritt› erledigen» mit Scan oder ohne Scan mit Grund (R57),
  * «Nicht nötig» an einem «manchmal»-Schritt (R36), das Protokoll mit «Zurücknehmen» und die Stunden (R50). ◄◄◄
  */
 export function OrderStepsCard({ order }: { order: number }) {
-  const q = useQuery({
-    queryKey: qk.orderSteps(order),
-    queryFn: ({ signal }) => api.orderSteps(order, { signal }),
-    meta: { what: 'Schritte' },
-  });
+  const q = useOrderSteps(order);
+  // Ist der Schritt mit dem eigenen «erledigt» fertig, klappt er zu und der nächste auf: die Seite geht dorthin. Was
+  // jemand anderes erledigt, bewegt sie nicht.
+  const now = q.data?.steps.find(stepActive)?.n ?? null;
+  const from = useRef<number | null>(null);
+  useEffect(() => {
+    if (from.current == null || from.current === now) return;
+    from.current = null;
+    jumpToPart(now == null ? 'schluss' : `step:${now}`);
+  }, [now]);
   const dates = useOrderDates(order);
   const data = q.data;
   if (data && !data.steps.length) return null;
   return (
-    <Card title="Schritte" jump info="Was in diesem Auftrag zu tun ist – der Reihe nach, je Stück. Wer einen Schritt nimmt, hat ihn; seine Zeit läuft auf diesen Auftrag.">
+    <Card title="Schritte" jump fold={{ line: data ? progressText(data) : 'wird geladen', parts: stepParts(data) }}
+      info="Was in diesem Auftrag zu tun ist – der Reihe nach, je Stück. Wer einen Schritt nimmt, hat ihn; seine Zeit läuft auf diesen Auftrag.">
       {!data ? <Skeleton lines={3} /> : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {data.lock && <GateLock sentence={data.lock} />}
           <Quiet>{progressText(data)}</Quiet>
           {data.proposal && <TodoAt part="fassung" objectId={order}><VersionProposal order={order} data={data} /></TodoAt>}
-          {data.steps.map((s) => <StepBlock key={s.n} order={order} step={s} data={data} date={dates.find((d) => d.step === s.n)} />)}
+          <div>
+            {data.steps.map((s) => <StepBlock key={s.n} order={order} step={s} data={data} date={dates.find((d) => d.step === s.n)}
+              onDone={() => { from.current = s.n; }} />)}
+          </div>
           <TodoAt part="abweichungen" objectId={order}><Deviations order={order} data={data} /></TodoAt>
           <TodoAt part="material" objectId={order}><MaterialBlock order={order} data={data} /></TodoAt>
           <Protocol order={order} data={data} />
@@ -77,21 +97,35 @@ export function OrderStepsCard({ order }: { order: number }) {
   );
 }
 
+/** Die Aufgaben-Teile (`data-todo`) in diesem Abschnitt. */
+const stepParts = (d?: Steps) => ['fassung', 'abweichungen', 'material', ...(d?.steps ?? []).map((s) => `step:${s.n}`)];
+
 /** An einem Schritt, an dem nichts mehr zu tun ist, gibt es keinen Termin mehr zu setzen. */
 const CLOSED = ['done', 'skipped', 'blocked'];
 
-function StepBlock({ order, step, data, date }: { order: number; step: OrderStep; data: Steps; date?: StepDate }) {
+function StepBlock({ order, step, data, date, onDone }: {
+  order: number; step: OrderStep; data: Steps; date?: StepDate; onDone: () => void;
+}) {
   const meta = joined([step.who.join(', '), step.where ? TEMPLATE_WORDS.where[step.where] : null,
     step.sometimes ? 'manchmal' : null]);
   const open = openUnits(step);
   const [checking, setChecking] = useState<number | null | undefined>(undefined);
+  const todo = useTodoAt(`step:${step.n}`, order);
+  // Nur woran jetzt etwas zu tun ist, steht offen; der Rest ist eine Zeile und öffnet auf Klick oder Sprung.
+  const { ref, open: shown, toggle } = useFold<HTMLDivElement>(stepActive(step));
+  const body = useId();
   return (
-    <TodoAt part={`step:${step.n}`} objectId={order}>
-      <div style={{ borderTop: '1px solid var(--border-2)', paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
-          <strong style={{ fontSize: 14 }}>{step.n}. {step.what}</strong>
-          {meta && <span style={{ fontSize: 12, color: 'var(--fg-3)' }}>{meta}</span>}
-        </div>
+    <div ref={ref} data-todo={`step:${step.n}`} data-fold={shown ? 'open' : 'closed'} className="erp-step">
+      <div className="erp-step-h">
+        <button type="button" className="erp-step-btn" aria-expanded={shown} aria-controls={body} onClick={toggle}>
+          <ChevronDown size={16} aria-hidden className="erp-fold-chev" />
+          <span className="erp-step-name">{step.n}. {step.what}</span>
+          <span className="erp-step-meta">{shown ? meta : stepState(step)}</span>
+        </button>
+        <TodoChip items={todo} size={20} />
+      </div>
+      <div id={body} hidden={!shown}>
+       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingBottom: 12 }}>
         {step.text && <p style={{ margin: 0, fontSize: 13, color: 'var(--fg-2)', whiteSpace: 'pre-wrap' }}>{step.text}</p>}
         {step.task && (
           <Quiet>{step.task.mine ? 'Du hast diesen Schritt.' : step.task.holder_name ? `${step.task.holder_name} hat ihn.` : 'Noch niemand hat ihn genommen.'}</Quiet>
@@ -111,7 +145,9 @@ function StepBlock({ order, step, data, date }: { order: number; step: OrderStep
                 {cfg && <StatusBadge cfg={cfg} />}
                 {u.rework && <span style={{ fontSize: 12, color: 'var(--fg-3)' }}>{u.rework}</span>}
                 {u.state === 'check' && !data.lock && u.may_check && (
-                  <ActionButton icon={ShieldCheck} label="Prüfen" onClick={() => setChecking(checking === (u.piece ?? null) ? undefined : (u.piece ?? null))} />
+                  <ActionButton icon={checking === (u.piece ?? null) ? X : ShieldCheck} worded
+                    label={checking === (u.piece ?? null) ? 'Schliessen' : 'Prüfen'}
+                    onClick={() => setChecking(checking === (u.piece ?? null) ? undefined : (u.piece ?? null))} />
                 )}
               </span>
             );
@@ -121,9 +157,10 @@ function StepBlock({ order, step, data, date }: { order: number; step: OrderStep
         {checking !== undefined && (
           <SecondCheck order={order} step={step} piece={checking} data={data} onDone={() => setChecking(undefined)} />
         )}
-        {open.length > 0 && <StepActions order={order} step={step} data={data} open={open} />}
+        {open.length > 0 && <StepActions order={order} step={step} data={data} open={open} onDone={onDone} />}
+       </div>
       </div>
-    </TodoAt>
+    </div>
   );
 }
 
@@ -131,8 +168,8 @@ type Unit = OrderStep['units'][number];
 
 /** Erledigen (Scan · ohne Scan · am Auftrag ohne Stück) und «Nicht nötig». Hat der Schritt Prüfpunkte «wer es macht»,
  *  kommt nach der Wahl des Stücks die Eingabe der Antworten (R29–R31) – erledigt wird mit ihnen. */
-function StepActions({ order, step, data, open }: {
-  order: number; step: OrderStep; data: Steps; open: Unit[];
+function StepActions({ order, step, data, open, onDone }: {
+  order: number; step: OrderStep; data: Steps; open: Unit[]; onDone: () => void;
 }) {
   const scan = useScan();
   const act = useAction('Nicht erledigt.');
@@ -146,6 +183,7 @@ function StepActions({ order, step, data, open }: {
     const answers = answersOut(pointsFor(step, false), drafts, isLot(data, piece));
     await api.stepDone(order, step.n, { piece, scanned, reason: scanned ? null : reason, answers, uses: usesOut(used, reason) });
     setPending(null);
+    onDone();
   }, (e) => { if (e instanceof ApiError && e.field === 'reason' && piece != null) setPending({ piece, scanned: false }); });
   // Fragt der Schritt nichts, ist er mit der Wahl erledigt – ausser davor fehlt eine Prüfung: das sagt erst ein Satz (R34).
   const chosen = (piece: number | null, scanned: boolean) => (asks || unitOf(piece)?.early ? setPending({ piece, scanned }) : done(piece, scanned));
@@ -162,14 +200,14 @@ function StepActions({ order, step, data, open }: {
         {pieces.length ? <>
           <ActionButton icon={ScanLine} label={`${step.what} erledigen`} tone="primary" height={ACT_H.main}
             disabled={act.busy} onClick={viaScan} />
-          <ActionButton icon={PenLine} label="Ohne Scan" height={ACT_H.main} disabled={act.busy}
+          <ActionButton icon={pending ? X : PenLine} label={pending ? 'Schliessen' : 'Ohne Scan'} worded height={ACT_H.main} disabled={act.busy}
             onClick={() => setPending(pending ? null : { piece: pieces[0], scanned: false })} />
         </> : (
           <ActionButton icon={Check} label={`${step.what} erledigen`} tone="primary" height={ACT_H.main}
             disabled={act.busy} onClick={() => chosen(null, false)} />
         )}
         {step.may_skip && (
-          <ActionButton icon={Ban} label="Nicht nötig" height={ACT_H.main} disabled={act.busy} onClick={() => setSkip(!skip)} />
+          <ActionButton icon={skip ? X : Ban} label={skip ? 'Schliessen' : 'Nicht nötig'} worded height={ACT_H.main} disabled={act.busy} onClick={() => setSkip(!skip)} />
         )}
       </Steady>
       {pending && (
@@ -203,7 +241,7 @@ function DoneForm({ order, step, open, data, pending, busy, onPiece, onDone }: {
   const unit = open.find((u) => (u.piece ?? null) === piece);
   const loose = materialUnscanned(step, used);
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 12, background: 'var(--bg-2)', borderRadius: 8 }}>
+    <div className="erp-box">
       <strong style={{ fontSize: 13 }}>
         {joined([`${step.what} erledigen`, piece != null ? `Stück ${formatObjectId(piece)}` : null, unit?.rework])}
       </strong>
@@ -232,7 +270,7 @@ function SkipForm({ order, step, onDone }: { order: number; step: OrderStep; onD
   const [reason, setReason] = useState('');
   const act = useAction('Nicht gespeichert.');
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 12, background: 'var(--bg-2)', borderRadius: 8 }}>
+    <div className="erp-box">
       <Field name="reason" label="Warum nicht nötig?" value={reason} onChange={setReason} maxLength={2000} required
         placeholder="Kein Rost am Träger" info="Gilt für alle Stücke, die diesen Schritt noch nicht erledigt haben." />
       <Steady>
@@ -282,7 +320,7 @@ function FactRow({ order, f }: { order: number; f: StepFact }) {
           <ActionButton icon={Undo2} label="Rückgängig" disabled={act.busy} onClick={() => undo(null)} />
         )}
         {f.may_undo && f.undo_needs_reason && (
-          <ActionButton icon={Undo2} label="Zurücknehmen" disabled={act.busy} onClick={() => setAsking(!asking)} />
+          <ActionButton icon={asking ? X : Undo2} label={asking ? 'Schliessen' : 'Zurücknehmen'} disabled={act.busy} onClick={() => setAsking(!asking)} />
         )}
       </div>
       {f.reason && <Quiet>Grund: {f.reason}</Quiet>}
@@ -313,7 +351,7 @@ function CorrectForm({ order, data, f, a, onDone }: { order: number; data: Steps
   if (!point) return null;
   const lot = isLot(data, f.piece ?? null);
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 12, background: 'var(--bg-2)', borderRadius: 8 }}>
+    <div className="erp-box">
       <AnswerForm order={order} points={[point]} lot={lot} drafts={drafts} onChange={setDrafts} remoteOk={a.second} />
       <Field name="reason" label="Warum berichtigen?" value={reason} onChange={setReason} maxLength={2000} required />
       <Steady>

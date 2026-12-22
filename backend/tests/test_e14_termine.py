@@ -17,7 +17,7 @@ from app.domain import planning as dp
 from app.domain import template as tpl
 from app.domain.errors import Conflict, Invalid
 from app.models import StepUse, TaskTake, Version
-from app.services import (articles, deadlines, documents, orders, pieces, planning, removals, steps, tasks, time_book,
+from app.services import (articles, deadlines, documents, now, orders, pieces, planning, removals, steps, tasks, time_book,
                           uses)
 from tests.factories import new_person, party
 from tests.test_e12_womit import PART, _article, _done, _flow, _order, bar, db, staff  # noqa: F401
@@ -64,6 +64,22 @@ def test_anyone_who_can_takes_a_task_planned_for_another(db, staff, worker):  # 
     planning.set_date(db, staff, order, 1, day=DAY, people_nrs=[staff.object_id])
     tasks.take(db, worker, steps.key_of(order, 1))
     assert tasks.view(db, worker)
+
+
+def test_now_shows_the_step_whose_date_names_me_first(db, staff, worker):  # noqa: F811
+    """Klickprüfung H1: das Zugeteilte verschwand hinter älteren, fremden Aufgaben – und der Auftrag stand zweimal da."""
+    older = [_order(db, staff, [], count=1)[0] for _ in range(4)]
+    mine, _ = _order(db, staff, [], count=1)
+    planning.set_date(db, staff, older[0], 1, day=DAY - timedelta(days=5), people_nrs=[staff.object_id])
+    planning.set_date(db, staff, mine, 1, day=DAY + timedelta(days=9), until=DAY + timedelta(days=10),
+                      people_nrs=[worker.object_id])
+    tasks.take(db, worker, steps.key_of(mine, 1))
+    tasks.let_go(db, worker)
+    seen = now.view(db, worker)
+    first = seen.next[0]
+    assert (first.key, first.day, first.until) == (steps.key_of(mine, 1), DAY + timedelta(days=9), DAY + timedelta(days=10))
+    assert len(seen.next) == now.NEXT and seen.next[1].key != first.key
+    assert mine.object_id not in [o.object_id for o in seen.orders]
 
 
 def test_each_wrong_date_names_its_field(db, staff):  # noqa: F811

@@ -8,6 +8,8 @@
  * ohne Änderung weist er ab. Rein, ohne React – getestet in `scripts/template-draft.test.mjs`.
  */
 
+import { joined } from './words';
+
 /** Was die Vorlage dazu braucht – die Form der Antwort (`Template`), nur die gelesenen Teile. */
 export interface TemplateLike {
   name: string;
@@ -96,6 +98,17 @@ function checkOf(raw: unknown): CheckForm {
 /** Hat der Prüfpunkt ein Soll? (dieselbe Frage wie `domain/checks.has_soll`) – erst dann «wenn nicht gut». */
 export function hasSoll(c: CheckForm): boolean {
   return (c.form === 'yesno' && c.expect !== null) || (c.form === 'number' && c.nominal.trim() !== '');
+}
+
+/** **Was an einem Prüfpunkt vom Normalfall abweicht** – die Zeile neben «Mehr»; leer = nichts. */
+export function checkExtras(c: CheckForm): string {
+  const n = Number(c.sample);
+  return joined([
+    c.by === 'other' && c.photo_ok ? 'auch am Foto' : null,
+    c.form === 'number' && c.meter ? 'Zählerstand' : null,
+    c.form === 'yesno' && c.paper_if !== null ? `Konformitätserklärung bei ${c.paper_if ? 'Ja' : 'Nein'}` : null,
+    (c.form === 'yesno' || c.form === 'number') && n > 1 ? `${n} Stück je Los` : null,
+  ]);
 }
 
 const num = (v: string) => (v.trim() ? v.trim() : null);

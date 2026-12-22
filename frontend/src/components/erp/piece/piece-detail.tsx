@@ -247,13 +247,13 @@ function Marks({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => vo
             info="Pflicht – steht am Stück und im Verlauf (dort mit «Änderungen zeigen»)." />
           <Steady>
             <div className="ix-actions" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              {piece.may_block && <ActionButton icon={Ban} label="Sperren" height={ACT_H.inline}
+              {piece.may_block && <ActionButton icon={Ban} label="Sperren" worded height={ACT_H.inline}
                 disabled={act.busy || !reason.trim()} onClick={() => go((r) => api.blockPiece(piece.object_id, r))} />}
-              {piece.may_unblock && <ActionButton icon={Unlock} label="Sperre aufheben" height={ACT_H.inline}
+              {piece.may_unblock && <ActionButton icon={Unlock} label="Sperre aufheben" worded height={ACT_H.inline}
                 disabled={act.busy || !reason.trim()} onClick={() => go((r) => api.unblockPiece(piece.object_id, r))} />}
-              {piece.may_paper && <ActionButton icon={FileSignature} label="Auftrag zum Verschrotten erstellen"
+              {piece.may_paper && <ActionButton icon={FileSignature} label="Auftrag zum Verschrotten erstellen" worded
                 height={ACT_H.inline} disabled={act.busy || !reason.trim()} onClick={paper} />}
-              {piece.may_scrap && <ActionButton icon={Trash2} label="Verschrotten" tone="danger" height={ACT_H.inline}
+              {piece.may_scrap && <ActionButton icon={Trash2} label="Verschrotten" worded tone="danger" height={ACT_H.inline}
                 tip="Endgültig – danach ändert sich am Stück nichts mehr."
                 disabled={act.busy || !reason.trim()} onClick={() => go((r) => api.scrapPiece(piece.object_id, r))} />}
             </div>

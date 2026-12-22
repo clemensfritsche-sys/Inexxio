@@ -112,7 +112,7 @@ function VersionState({ objectId, v }: { objectId: number; v: TemplateVersion })
   const word = lookup(CHECK_WORDS.version, v.state);
   const tone = v.state === 'valid' ? TONE.done : v.state === 'waiting' ? TONE.pending : TONE.closed;
   return (
-    <span style={{ flex: 'none', display: 'inline-flex', gap: 8, alignItems: 'center', fontSize: 12, color: 'var(--fg-3)' }}>
+    <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', fontSize: 12, color: 'var(--fg-3)' }}>
       {word && <StatusBadge cfg={{ label: word, ...tone }} />}
       {v.confirmed_by && <span>bestätigt von {v.confirmed_by.name}</span>}
       {v.state === 'waiting' && (v.may_confirm
@@ -132,12 +132,12 @@ function Versions({ objectId, versions }: { objectId: number; versions: Template
       {[...versions].reverse().map((v) => {
         const w = formatWhen(v.released_at);
         return (
-          <div key={v.n} style={{ display: 'flex', alignItems: 'baseline', gap: 12, padding: '10px 0',
+          <div key={v.n} style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '4px 12px', padding: '10px 0',
             borderBottom: '1px solid var(--border-1)', minWidth: 0 }}>
             <span className="ix-tnum" style={{ flex: 'none', fontWeight: 600, fontSize: 13, color: 'var(--fg-1)' }}>
               {WORDS.version} {v.n}
             </span>
-            <span style={{ flex: 1, minWidth: 0, fontSize: 13, color: 'var(--fg-2)', overflowWrap: 'anywhere' }}>
+            <span style={{ flex: '1 1 220px', minWidth: 0, fontSize: 13, color: 'var(--fg-2)', overflowWrap: 'anywhere' }}>
               <span style={{ color: 'var(--fg-1)' }}>{v.name}</span>{SEP}{v.reason}
             </span>
             <span style={{ flex: 'none', fontSize: 12, color: 'var(--fg-3)' }}>{v.released_by?.name}</span>

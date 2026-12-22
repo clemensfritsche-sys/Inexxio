@@ -193,6 +193,7 @@ export function Segmented({ value, onChange, options, disabled, tip }: {
             <button
               key={o.value}
               type="button"
+              className="erp-seg"
               onClick={() => onChange(o.value)}
               disabled={disabled}
               aria-label={o.label}

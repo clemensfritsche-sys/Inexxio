@@ -50,11 +50,10 @@ function PointInput({ order, p, lot, d, remoteOk, onChange }: {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <Label>{head}</Label>
       {p.form === 'yesno' && Array.from({ length: need }, (_, i) => (
-        <div key={i} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+        <div key={i} className="erp-yesno" role="group" aria-label={need > 1 ? `${p.ask} ${i + 1}` : p.ask}>
           {need > 1 && <span className="ix-tnum" style={{ fontSize: 12, color: 'var(--fg-3)', width: 20 }}>{i + 1}</span>}
           {(['ja', 'nein'] as const).map((v) => (
-            <button key={v} type="button" aria-pressed={d.values[i] === v} className="erp-actbtn erp-actbtn-neutral"
-              style={d.values[i] === v ? { background: 'var(--accent-soft)', color: 'var(--accent)' } : undefined}
+            <button key={v} type="button" aria-pressed={d.values[i] === v} className="erp-choice-tile"
               onClick={() => setValue(i, d.values[i] === v ? '' : v)}>{v === 'ja' ? 'Ja' : 'Nein'}</button>
           ))}
         </div>
@@ -126,7 +125,7 @@ export function SecondCheck({ order, step, piece, data, onDone }: {
   const points = pointsFor(step, true);
   const lot = isLot(data, piece);
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 12, background: 'var(--bg-2)', borderRadius: 8 }}>
+    <div className="erp-box">
       <AnswerForm order={order} points={points} lot={lot} drafts={drafts} onChange={setDrafts} remoteOk />
       <Steady>
         <ActionButton icon={ShieldCheck} label="Geprüft" tone="primary" height={ACT_H.main} disabled={act.busy}
@@ -167,7 +166,7 @@ function PointRow({ order, n, p, finished }: { order: number; n: number; p: Poin
         <span style={{ color: p.dropped ? 'var(--fg-3)' : 'var(--fg-2)', textDecoration: p.dropped ? 'line-through' : undefined }}>{line}</span>
         {p.drop_waiting && <Quiet>Weglassen wartet auf Bestätigung</Quiet>}
         {!p.dropped && !p.drop_waiting && !finished && (
-          <button type="button" className="erp-linkbtn" onClick={() => setAsking(!asking)}>Weglassen</button>
+          <button type="button" className="erp-linkbtn" aria-expanded={asking} onClick={() => setAsking(!asking)}>{asking ? 'schliessen' : 'weglassen'}</button>
         )}
       </div>
       {asking && (

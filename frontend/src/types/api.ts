@@ -11637,6 +11637,10 @@ export interface components {
             what?: string | null;
             /** Count */
             count?: string | null;
+            /** Day */
+            day?: string | null;
+            /** Until */
+            until?: string | null;
             /**
              * N
              * @default 1

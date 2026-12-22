@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { CircleSlash, HandCoins, Handshake, ReceiptSwissFranc, type LucideIcon } from 'lucide-react';
+import { jumpTo } from '@/lib/jump';
 import { api, ApiError } from '@/lib/api';
 import { useAction } from '@/lib/use-action';
 import { TEMPLATE_WORDS } from '@/lib/vocab';
@@ -50,7 +51,7 @@ export function TemplateFlow({ template, form, setForm, draft, onName, onRelease
     if (!error.field) return;
     const names = error.field.split('.').map((_, i, all) => all.slice(0, all.length - i).join('.'));
     const el = names.map((n) => root.current?.querySelector(`[name="${n}"], [data-field="${n}"]`)).find(Boolean);
-    el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    jumpTo(el, 'center');
   }, [error]);
   const may = template.may_release;
   const billing = form.billing && (BILLING_ORDER as string[]).includes(form.billing) ? form.billing as Billing : null;

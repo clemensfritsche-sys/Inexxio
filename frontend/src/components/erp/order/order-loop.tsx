@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Ban, CalendarX2, Check, Plus, Repeat, SkipForward } from 'lucide-react';
+import { CalendarX2, Check, Plus, Repeat, SkipForward, X } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
@@ -42,7 +42,7 @@ export function OrderLoop({ order }: { order: Order }) {
   if (!d) return null;
   const title = d.rent ? 'Miete' : 'Wiederholen';
   return (
-    <Card title={title} jump info={d.rent
+    <Card title={title} jump fold={{ line: loopText(d), parts: ['wiederholung'] }} info={d.rent
       ? 'Der Auftrag ist der Mietvertrag. Je Zeitraum entsteht am ersten Tag ein eigener Auftrag, der nur die Rechnung trägt.'
       : 'Aus diesem Auftrag entsteht vor jedem Termin ein neuer, mit denselben Positionen und Bedingungen.'}>
       <TodoAt part="wiederholung" objectId={d.root ?? id}>
@@ -51,13 +51,18 @@ export function OrderLoop({ order }: { order: Order }) {
             : open ? <Start order={id} rent={d.rent} onDone={() => setOpen(false)} />
               : (
                 <Bar>
-                  <ActionButton icon={Repeat} label={d.rent ? 'Miete beginnen' : 'Auftrag wiederholen'} tone="primary"
-                    height={ACT_H.inline} onClick={() => setOpen(true)} />
+                  <Worded icon={Repeat} label={d.rent ? 'Miete beginnen' : 'Auftrag wiederholen'} onClick={() => setOpen(true)} />
                 </Bar>
               )}
       </TodoAt>
     </Card>
   );
+}
+
+/** Der Stand in einer Zeile: der Takt, sonst ob es geht. */
+function loopText(d: Loop): string {
+  if (d.root == null) return d.rent ? 'Noch nicht begonnen' : 'Einmaliger Auftrag';
+  return joined([d.every ? LOOP_WORDS.every[d.every as Every] : null, d.until ? `bis ${day(d.until)}` : null]);
 }
 
 /** Die Handlungen nebeneinander; am Handy brechen sie um. */
@@ -119,7 +124,7 @@ function Start({ order, rent, onDone }: { order: number; rent: boolean; onDone: 
       <Bar>
         <ActionButton icon={Check} label={rent ? 'Miete beginnen' : 'Wiederholen'} tone="primary" height={ACT_H.main}
           disabled={act.busy || !every || !first} onClick={() => void save()} />
-        <Worded icon={Ban} label="Abbrechen" onClick={onDone} />
+        <Worded icon={X} label="Schliessen" onClick={onDone} />
       </Bar>
       {act.error && <ErrorText msg={act.error} />}
     </div>
@@ -209,7 +214,7 @@ function Reason({ order, d, ask, onDone }: { order: number; d: Loop; ask: Exclud
       <Bar>
         <ActionButton icon={Check} label={word} tone="primary" height={ACT_H.main}
           disabled={act.busy || !reason.trim() || (ask === 'end' && !on)} onClick={() => void save()} />
-        <Worded icon={Ban} label="Abbrechen" onClick={onDone} />
+        <Worded icon={X} label="Schliessen" onClick={onDone} />
       </Bar>
       {act.error && <ErrorText msg={act.error} />}
     </div>
