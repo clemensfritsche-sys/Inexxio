@@ -91,7 +91,7 @@ Nehmen lässt sich **jede**. «Büro» = Fähigkeit. **Admin** = Recht. **R** = 
 
 ## 2 · Die Befunde mit Beleg
 
-Nachgestellt in einer eigenen, leeren Datenbank mit dem Code vom Stand 1a67c3b9; alles zurückgerollt, Datenbank gelöscht.py`, `load.py`. Weder INEXXIO_PROD noch INEXXIO_DEV wurde aufgerufen.
+Nachgestellt in einer eigenen, leeren Datenbank mit dem Code vom Stand 1a67c3b9; alles zurückgerollt, Datenbank gelöscht. Weder INEXXIO_PROD noch INEXXIO_DEV wurde aufgerufen.
 
 **K1 – Der Auftrag verstummt (Geld).**
 - Tatsache: `offers._FINAL_SQL` (offers.py:703–716) verlangt «Fertig bis» vorbei **und** Zusage oder Anzahlung. Bei `at_end` gibt es beides nie. `planning.closed` (:190–206) nennt den Auftrag zu Ende, sobald die Stücke abgeschlossen sind, die Rechnung zählt nicht. Protokoll:
