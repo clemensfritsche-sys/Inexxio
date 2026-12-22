@@ -17,6 +17,8 @@ import type { Order } from '@/types';
 
 /** Leistungsdatum bzw. -zeitraum, wie der Dienst sie nimmt (ISO, leer = das Rechnungsdatum). */
 export interface Service { service_from: string; service_to: string }
+/** Bei einer Miete ist die Leistung ihr Zeitraum (R73) – so schlägt ihn jede Rechnung vor. */
+export const servicePeriod = (order: Order): Service => ({ service_from: order.rent_from ?? '', service_to: order.rent_to ?? '' });
 export const serviceBody = (s: Service) => ({ service_from: s.service_from || null, service_to: s.service_to || null });
 
 /** Der erste Satz der Mail je Papier – die Person ändert ihn in der Eingabe. */
@@ -58,7 +60,8 @@ export function useOfferPaper(order: Order): (paper?: PaperMail) => void {
       body: `${GREETING} ${party.name}\n\n${(lead || MAIL_LEAD[kind]).replace('{name}', name).replace('{invoice}', invoice)}`,
       about: [], documents: [],
       invoice: { ...draft, order: { object_id: order.object_id, name }, paper: kind,
-        service_from: draft.service_from ?? '', service_to: draft.service_to ?? '' },
+        ...(kind === 'invoice' ? servicePeriod(order) : { service_from: '', service_to: '' }),
+        ...(draft.service_from ? { service_from: draft.service_from, service_to: draft.service_to ?? '' } : {}) },
     });
     nav?.(party.object_id);
   };

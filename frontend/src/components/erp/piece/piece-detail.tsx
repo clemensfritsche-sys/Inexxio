@@ -8,7 +8,7 @@ import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
 import { printHtml } from '@/lib/print-paper';
 import { PIECE_WORDS, lookup } from '@/lib/vocab';
-import { SEP } from '@/lib/words';
+import { joined, SEP } from '@/lib/words';
 import { NOTHING, day, formatWhen } from '@/lib/when';
 import { formatAmount } from '@/lib/utils';
 import { Card, DetailBody, DetailHeader, ReadField, RecordPane } from '@/components/erp/detail-frame';
@@ -132,6 +132,10 @@ function Facts({ piece }: { piece: Piece }) {
       {piece.warranty_until && (
         <ReadField label="Garantie bis" value={day(piece.warranty_until)}
           autoHint="Unsere Garantie, zusätzlich zur Gewährleistung – mit Verlängerungen." />
+      )}
+      {piece.rented && (
+        <ReadField label="Vermietet seit" value={<span><ObjId value={piece.rented.object_id} /> {joined([piece.rented.name, piece.rented_since ? day(piece.rented_since) : null])}</span>}
+          autoHint="Der Mietvertrag ist der Auftrag, unter dem das Gerät zum Kunden ging." />
       )}
       {piece.order && (
         <ReadField label="Im Auftrag" value={<span><ObjId value={piece.order.object_id} /> {piece.order.name}</span>} />

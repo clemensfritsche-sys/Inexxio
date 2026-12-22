@@ -24,6 +24,7 @@ const STATE_CFG: Record<keyof typeof PIECE_WORDS.state, StatusCfg> = {
   built_in: { label: PIECE_WORDS.state.built_in, ...TONE.closed },
   person: { label: PIECE_WORDS.state.person, ...TONE.closed },
   customer: { label: PIECE_WORDS.state.customer, ...TONE.closed },
+  rented: { label: PIECE_WORDS.state.rented, ...TONE.pending, icon: Clock },
   elsewhere: { label: PIECE_WORDS.state.elsewhere, ...TONE.closed },
 };
 

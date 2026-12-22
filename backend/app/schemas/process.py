@@ -187,6 +187,13 @@ class OrderOut(BaseModel):
     deadline: Optional[NamedRef] = Field(None, description=(
         "Das Dokument, dessen Frist dieser Auftrag erledigt (in der Liste immer leer)."))
     device: Optional[NamedRef] = Field(None, description="Das Gerät, aus dem ausgebaut wurde (in der Liste immer leer).")
+    loop: Optional[NamedRef] = Field(None, description=(
+        "Der erste Auftrag der Wiederholung bzw. der Mietvertrag, aus dem dieser entstand; leer = keiner."))
+    loop_on: Optional[date] = Field(None, description="Für welchen Termin er entstand (nur aus einer Wiederholung).")
+    rent_from: Optional[date] = Field(None, description="Nur bei einer Miete: der Beginn des Zeitraums seiner Rechnung.")
+    rent_to: Optional[date] = Field(None, description=(
+        "Nur bei einer Miete: das Ende dieses Zeitraums. Zusammen mit `loop` ist es ein Mietmonat – er hat keine "
+        "Schritte und keine Stücke, nur die Rechnung."))
     closed: bool = Field(False, description="Abgeschlossen oder storniert (in der Liste immer false).")
     created_at: datetime = Field(description="Wann angelegt (= freigegeben, UTC).")
     lock: Optional[str] = Field(None, description=(

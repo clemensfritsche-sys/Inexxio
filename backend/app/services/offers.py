@@ -81,6 +81,20 @@ def acceptance_of(db: Session, voucher: Optional[Voucher]) -> Optional[Acceptanc
     return db.query(Acceptance).filter(Acceptance.voucher_id == voucher.id).first()
 
 
+def agreed(db: Session, voucher: Optional[Voucher]) -> bool:
+    """►► **Gibt es die Zusage?** – die eigene, oder bei einem Auftrag aus einer Wiederholung die der Wurzel: sie trägt
+    die ganze Kette, je Termin gibt es nur die Rechnung (E15, Zielbild 6.5). ◄◄"""
+    if acceptance_of(db, voucher) is not None:
+        return True
+    if voucher is None or voucher.order_id is None:
+        return False
+    order = db.get(Order, voucher.order_id)
+    if order is None or order.loop_order_id is None:
+        return False
+    root = db.get(Order, order.loop_order_id)
+    return acceptance_of(db, beleg.voucher_of(db, root)) is not None
+
+
 def number_of(db: Session, offer_id: int) -> Optional[str]:
     """Die Offertnummer – die Objektnummer ihres Papiers."""
     row = (db.query(Document.object_id).join(Offer, Offer.document_id == Document.id)
@@ -102,8 +116,8 @@ def fingerprint_of(db: Session, voucher: Voucher,
                    deposit: Optional[tuple[Optional[int], Optional[Decimal]]] = None) -> str:
     """Der Fingerabdruck des Belegs, wie er jetzt ist: Positionen, Eigentumswahl, Zahlungsfrist, die
     Anschrift der Partei, wie sie aufs Papier kommt (``money.addressee``), und die Steuercodes mit ihrem
-    Satz von heute – dazu die Anzahlung der Offerte (``deposit``, D4)."""
-    from . import payments
+    Satz von heute – dazu die Anzahlung der Offerte (``deposit``, D4) und die Wiederholung (E15)."""
+    from . import loops, payments
     rows = beleg.lines_of(db, voucher)
     bill = beleg.billing_of(db, voucher)
     return money.fingerprint(
@@ -111,7 +125,8 @@ def fingerprint_of(db: Session, voucher: Voucher,
           "price": ln.price, "tax_code": ln.tax_code, "zero_reason": ln.zero_reason} for ln in rows),
         voucher.ownership, voucher.currency, due_days=voucher.due_days,
         to=[*beleg.addressee(bill), bill.get("uid") or ""],
-        codes=payments.positions(db, voucher, clock.today()), deposit=deposit)
+        codes=payments.positions(db, voucher, clock.today()), deposit=deposit,
+        loop=loops.words(db, db.get(Order, voucher.order_id)) if voucher.order_id is not None else None)
 
 
 def state_of(db: Session, offer: Offer, voucher: Optional[Voucher] = None) -> str:
@@ -174,6 +189,10 @@ def offer_problem(db: Session, order: Order, voucher: Optional[Voucher]) -> Opti
     gone = beleg.cancelled_problem(db, order, voucher)
     if gone:
         return gone
+    if order.loop_order_id is not None:
+        root = db.get(Order, order.loop_order_id)
+        return (f"Der Auftrag {nr} gehört zur Wiederholung von {objects.obj_nr(root.object_id)} – eine Offerte gibt es "
+                "nur dort, hier nur die Rechnung.")
     if acceptance_of(db, voucher) is not None:
         return f"Der Auftrag {nr} ist zugesagt – eine neue Offerte gibt es nicht; Nachträge kommen mit E10."
     if beleg.billed(db, voucher):
@@ -257,10 +276,13 @@ def _after(d: Draft) -> str:
 def paper(db: Session, d: Draft, number: Optional[str]) -> str:
     """►►► **Das Papier der Offerte** – ``number`` ``None`` = Vorschau; dieselbe Funktion für Vorschau
     und Freigabe. Die Eigentumswahl steht nicht darauf (R15). ◄◄◄"""
-    from . import invoices
+    from . import invoices, loops
     company = sites.require_own(db, d.order.company_object_id)
     code = d.voucher.currency
     facts = [("Gültig bis", clock.day(d.valid_until)), ("Zahlungsbedingung", _terms(d))]
+    again = loops.words(db, d.order)
+    if again:
+        facts.append(("Wiederholung", again))
     if d.bill.get("uid"):
         facts.append(("Ihre UID", d.bill["uid"]))
     sums, notes = invoices._sums(d)  # type: ignore[arg-type] – dieselben Summen wie die Rechnung
@@ -662,13 +684,15 @@ tasks.source(lambda db, staff, now: _due_tasks(db))
 
 
 #: ►► **«Schlussrechnung stellen» ist fällig** (D2) – «Fertig bis» des Auftrags ist vorbei, es gibt die
-#: Zusage oder eine Anzahlungsrechnung, aber keine Schlussrechnung, und der Auftrag ist nicht storniert. ◄◄
+#: Zusage oder eine Anzahlungsrechnung, aber keine Schlussrechnung, und der Auftrag ist nicht storniert. Ein Auftrag aus
+#: einer Wiederholung braucht keine eigene Zusage; eine Mietperiode ist ab ihrem ersten Tag dran (E15). ◄◄
 _FINAL_SQL = text("""
-SELECT v.id AS voucher_id, ord.due, ord.object_id AS order_nr
+SELECT v.id AS voucher_id, COALESCE(ord.due, ord.loop_on - 1) AS due, ord.object_id AS order_nr
   FROM orders ord
   JOIN vouchers v ON v.order_id = ord.id AND v.party_object_id = ord.party_object_id AND v.direction = 'in'
- WHERE ord.due < :today
-   AND (EXISTS (SELECT 1 FROM acceptances a WHERE a.voucher_id = v.id)
+ WHERE (ord.due < :today OR (ord.loop_to IS NOT NULL AND ord.loop_on <= :today))
+   AND (ord.loop_order_id IS NOT NULL
+        OR EXISTS (SELECT 1 FROM acceptances a WHERE a.voucher_id = v.id)
         OR EXISTS (SELECT 1 FROM money_events d WHERE d.voucher_id = v.id AND d.kind = :deposit))
    AND NOT EXISTS (SELECT 1 FROM money_events e WHERE e.voucher_id = v.id AND e.kind = :final)
    AND NOT EXISTS (SELECT 1 FROM cancellations c WHERE c.voucher_id = v.id)
@@ -750,7 +774,6 @@ def view(db: Session, order: Order, voucher: Optional[Voucher], viewer: Optional
     from . import invoices
     today = clock.today()
     content = beleg.content_of(db, order)
-    yes = acceptance_of(db, voucher)
     final = bool(beleg.issued(db, voucher))
     work = invoices.work_state(db, voucher)
     gate = money.work_problem(content, **work)
@@ -767,14 +790,14 @@ def view(db: Session, order: Order, voucher: Optional[Voucher], viewer: Optional
     why_reject = reject_problem(db, latest)[1] if latest is not None and reject_problem(db, latest) \
         else (None if latest is not None else "Es gibt keine Offerte.")
     nxt = None if beleg.cancellation_of(db, voucher) is not None else _next(
-        choice=choice, accepted=yes is not None, has_deposit=has_deposit, final=final,
+        choice=choice, accepted=work["accepted"], has_deposit=has_deposit, final=final,
         may_offer=why_offer is None, offer_open=why_accept is None)
     gone = beleg.cancellation_of(db, voucher)
     dep_percent, dep_amount = deposit_of(db, order, voucher)
-    return {"stage": money.stage(final=final, accepted=yes is not None,
+    return {"stage": money.stage(final=final, accepted=work["accepted"],
                                  offer_valid=offer_valid(db, voucher), cancelled=gone is not None),
             "ownership": voucher.ownership if voucher is not None else None,
-            "needs_ownership": any(ln.kind == money.GOODS for ln in rows),
+            "needs_ownership": money.GOODS in money.owned_kinds(rows),
             "may_own": voucher is None or beleg.edit_problem(db, order, voucher) is None,
             "offers": _offers_out(db, voucher), "acceptance": _acceptance_out(db, voucher),
             "work": gate, "billing": choice,

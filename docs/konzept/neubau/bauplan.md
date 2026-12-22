@@ -88,7 +88,7 @@ ERP legt sie nur als Dokument an der Person ab (Art «Rechnung (extern)»), ohne
 | E12 | Womit | Material mit Inhalt und Rest, Los, Plan «älteste zuerst, am Ort», Betriebsmittel belegen, «steckt in». | Werkstatt | 7–10 | E10 | Mai |
 | E13 | Schluss als Tor | Hinaus nur Gutes; Lieferschein, Prüfprotokoll, Konformitätserklärung; Rechnung über gute Stücke; Fassung beim Scan. | Werkstatt | 7–10 | E11, E12, E4 | Juni |
 | E14 | Termine, Fristen, Kosten | Termin an Start, Schritt und Schluss, Woche, «gültig bis» → «Starten», «gehört zu», Kosten und Marge. | Planung | 7–10 | E10 (E13 für Fristen am Stück) | Juni/Juli |
-| E15 | Wiederholung | Lieferabo und Miete mit Mietvertrag als Halter. | Planung | 7–10 | E13, E14 | Juli/Aug. |
+| E15 | Wiederholung | Lieferabo und Miete; der Auftrag ist der Mietvertrag (gebaut 22.12.2026). | Planung | 7–10 | E13, E14 | Juli/Aug. |
 | B1–B6 | Buchhaltung | Journal-Export bis Archiv (Zielbild 6.8 «E1–E6»), nicht detailliert. | Buchhaltung | 50–80 | E2–E7 | ab Q3 |
 
 ---
@@ -491,6 +491,9 @@ Recht).
 **Schätzung:** 7–10 AT. **Abhängigkeiten:** E10 (E13 für Fristen an Prüfprotokollen).
 
 ### E15 · Wiederholung: Lieferabo und Miete
+
+**Gebaut 22.12.2026** nach `e15-wiederholung-miete.md`; geändert: der Auftrag selbst ist der Mietvertrag, die Vorwarnung
+folgt der gelernten Liefer- und Bauzeit statt fest 14 Tagen.
 
 **Ziel:** Ein Auftrag mit vereinbartem Geld legt seinen Nachfolger im Takt an, für Lieferabo und Miete.
 

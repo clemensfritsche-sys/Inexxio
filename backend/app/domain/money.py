@@ -103,7 +103,7 @@ UNITS: dict[str, Unit] = {u.sign: u for u in (
     Unit("Stk", "Stück", "H87"), Unit("h", "Stunde", "HUR"), Unit("m", "Meter", "MTR"),
     Unit("m²", "Quadratmeter", "MTK"), Unit("m³", "Kubikmeter", "MTQ"),
     Unit("kg", "Kilogramm", "KGM"), Unit("l", "Liter", "LTR"), Unit("km", "Kilometer", "KMT"),
-    Unit("Pauschal", "Pauschal", "LS"),
+    Unit("Monat", "Monat", "MON"), Unit("Pauschal", "Pauschal", "LS"),
 )}
 #: Ohne Wahl: Stück.
 DEFAULT_UNIT = "Stk"
@@ -151,6 +151,8 @@ DAMAGES = "damages"
 #: ►► **Lieferung im Ausland** (G): Ort der Lieferung ausserhalb der Schweiz (MWSTG Art. 7 Abs. 1 Bst. a) –
 #: Werklieferung, Arbeit beim Kunden, Montage mit Einbau. In der Abrechnung Ziffer 221. ◄◄
 ABROAD = "abroad"
+#: ►► E15 (R73): der Code der **Vermietung** (``vat_place.RENT``). ◄◄
+RENT = vp.RENT
 #: ►►► **Die Steuercodes unseres Verkaufs.** ◄◄◄ Wort und Pflichtsatz aus der Bibliothek
 #: (``voucher.VAT_RATES``, eine Stelle für die Wörter); dazu die Lieferung im Ausland und der Schadenersatz.
 CODES: dict[str, Code] = {
@@ -159,6 +161,7 @@ CODES: dict[str, Code] = {
 } | {ABROAD: Code(key=ABROAD, word="Lieferung im Ausland",
                   note="Ort der Lieferung im Ausland (Art. 7 Abs. 1 Bst. a MWSTG) – in der Schweiz nicht steuerbar.",
                   domestic=False),
+     RENT: Code(key=RENT, word="Vermietung", note="Vermietung – das Mietobjekt bleibt Eigentum der Vermieterin."),
      DAMAGES: Code(key=DAMAGES, word="Nicht steuerbar (Schadenersatz)", note=None, taxable=False)}
 
 #: ►►► **Die Sätze je Stichtag – der ganze Satz** (R63). ◄◄◄ Ein neuer Satz ist eine neue Zeile;
@@ -167,11 +170,11 @@ RATES: dict[date, dict[str, Decimal]] = {
     # MWSTG Art. 25, gültig 1.1.2018–31.12.2023 (Ablauf der IV-Zusatzfinanzierung).
     date(2018, 1, 1): {"normal": D("7.70"), "reduced": D("2.50"), "lodging": D("3.70"),
                        "export": D("0.00"), "reverse": D("0.00"), "outside": D("0.00"),
-                       ABROAD: D("0.00"), DAMAGES: D("0.00")},
+                       ABROAD: D("0.00"), DAMAGES: D("0.00"), RENT: D("7.70")},
     # MWSTG Art. 25, gültig ab 1.1.2024 (Zusatzfinanzierung AHV 21, Volksabstimmung 25.9.2022).
     date(2024, 1, 1): {"normal": D("8.10"), "reduced": D("2.60"), "lodging": D("3.80"),
                        "export": D("0.00"), "reverse": D("0.00"), "outside": D("0.00"),
-                       ABROAD: D("0.00"), DAMAGES: D("0.00")},
+                       ABROAD: D("0.00"), DAMAGES: D("0.00"), RENT: D("8.10")},
 }
 
 
@@ -800,6 +803,18 @@ def ownership_problem(kinds: Iterable[str], ownership: Optional[str]) -> Optiona
     return None
 
 
+def owned_kinds(rows: Iterable[Any]) -> list[str]:
+    """Die Arten der Positionen, die nach dem Eigentum fragen – was vermietet wird, bleibt immer unser (R73)."""
+    return [ln.kind for ln in rows if ln.tax_code != RENT]
+
+
+def rent_problem(codes: Iterable[str], due_days: int) -> Optional[str]:
+    """►► **Eine Miete läuft auf Rechnung** (T7, R73) – die Zahlungsfrist ist länger als 0 Tage. ◄◄"""
+    if RENT in set(codes) and due_days <= 0:
+        return "Eine Miete läuft auf Rechnung – die Zahlungsfrist ist länger als 0 Tage."
+    return None
+
+
 def assert_ownership(kinds: Iterable[str], ownership: Optional[str]) -> None:
     """Dieselbe Regel als Tor – ``Invalid`` am Feld ``ownership``."""
     why = ownership_problem(kinds, ownership)
@@ -1042,13 +1057,14 @@ def _receipt_part(rows: dict[str, dict[str, Any]], take: Decimal, have: Decimal,
 def fingerprint(lines: Iterable[dict[str, Any]], ownership: Optional[str], currency: str, *,
                 due_days: Optional[int] = None, to: Iterable[str] = (),
                 codes: Iterable[dict[str, Any]] = (),
-                deposit: Optional[tuple[Optional[int], Optional[Decimal]]] = None) -> str:
+                deposit: Optional[tuple[Optional[int], Optional[Decimal]]] = None,
+                loop: Optional[str] = None) -> str:
     """►► **Der Fingerabdruck einer Offerte** – die Prüfsumme der Positionen (Art, Text, Menge,
     Einheit, Preis, Steuercode, Grund), der Eigentumswahl, der Zahlungsfrist (``due_days``), der
     Anschrift der Partei, wie sie auf dem Papier steht (``to``), der Steuercodes mit ihrem Satz
     (``codes`` = ``split``) und der Anzahlung, die die Offerte nennt (``deposit`` = Prozent, Betrag –
-    D4; ohne Anzahlung nicht im Text, so bleibt der Abdruck älterer Offerten gleich). Ändert sich eins
-    davon, gilt die Offerte nicht mehr. ◄◄"""
+    D4; ohne Anzahlung nicht im Text, so bleibt der Abdruck älterer Offerten gleich); dazu die Wiederholung, wie sie
+    auf dem Papier steht (``loop``, E15). Ändert sich eins davon, gilt die Offerte nicht mehr. ◄◄"""
     import hashlib
     import json
     rows = [[str(ln["kind"]), str(ln["text"]), qty_text(ln['quantity']),
@@ -1058,7 +1074,8 @@ def fingerprint(lines: Iterable[dict[str, Any]], ownership: Optional[str], curre
                        "due_days": due_days, "to": list(to),
                        "codes": [[str(c["code"]), f"{D(c['rate']):.2f}"] for c in codes],
                        **({"deposit": [deposit[0], None if deposit[1] is None else f"{D(deposit[1]):.2f}"]}
-                          if deposit is not None and deposit != (None, None) else {})},
+                          if deposit is not None and deposit != (None, None) else {}),
+                       **({"loop": loop} if loop else {})},
                       ensure_ascii=False, separators=(",", ":"))
     return hashlib.sha256(body.encode("utf-8")).hexdigest()
 

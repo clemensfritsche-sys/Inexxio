@@ -89,7 +89,7 @@ def applies(content: dict[str, Any]) -> bool:
 # ─── Was ein Stück am Schluss darf ──────────────────────────────────────────────────────────────────
 
 def _content(got: Any) -> dict[str, Any]:
-    return dict(got.version.content or {}) if got.version is not None else {}
+    return dict(got.version.content or {}) if got.version is not None and not got.bare else {}
 
 
 def is_blocked(got: Any, seen: pieces.Seen) -> bool:
@@ -496,12 +496,14 @@ def cover(db: Session, found: Piece) -> Cover:
     ``domain/warranty``: privat oder Firma aus dem Auftrag der Lieferung, die AGB gelten mit einer angenommenen
     Offerte, die Garantie des Artikels plus jede Verlängerung. Nie geliefert: leer. ◄◄"""
     from ..domain import warranty
-    from . import money, offers
+    from . import loops, money, offers
     row = (db.query(OrderFinish).filter(OrderFinish.piece_id == found.id).order_by(OrderFinish.id.desc()).all())
     gone = {r.undoes_id for r in row if r.outcome == "undone"}
     last = next((r for r in row if r.outcome == "good" and r.target == "customer" and r.id not in gone), None)
     if last is None:
         return Cover()
+    if found.id in loops.rented(db, [found]):
+        return Cover(last.day)  # E15: vermietet ist nicht verkauft – es bleibt unseres, wir halten es instand
     order = db.get(Order, last.order_id)
     accepted = offers.acceptance_of(db, money.voucher_of(db, order)) is not None
     country = (money.billing(db, order).get("country") or None)

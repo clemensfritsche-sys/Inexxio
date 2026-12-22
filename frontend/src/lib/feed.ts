@@ -129,6 +129,9 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   ['erp/orders/*/pieces', ['article', 'piece', 'order', 'todo', 'now', ...LOGGED]],
   // Neubau E10a: ein Schritt erledigt, «nicht nötig» oder zurückgenommen – der Ablauf, die Aufgaben, «Jetzt».
   // E11: eine Antwort «nicht gut» sperrt das Stück (T4), die zweite Person nimmt die Aufgabe «Prüfen» weg.
+  // Eine Wiederholung (E15) legt Aufträge an und ändert, was an den Artikeln fehlt.
+  ['erp/orders/*/loop', ['orders', 'order', 'article', 'piece', 'todo', 'now', ...LOGGED]],
+  ['erp/articles/*/ordered', ['article', 'order', 'todo', ...LOGGED]],
   ['erp/orders/*/steps', ['order', 'piece', 'article', 'todo', 'now', ...LOGGED]],
   // E11: eine Abweichung ist eine Aufgabe (bestätigen, verrechnen); «Verrechnen» legt eine Position an;
   // eine neue Fassung übernehmen ändert die Schritte des Auftrags.

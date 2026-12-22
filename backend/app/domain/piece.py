@@ -42,6 +42,7 @@ ORIGIN_WORDS = {**ORIGINS, MADE: "Im Auftrag entstanden", SPLIT: "Abgeteilt", RE
 #: Der abgeleitete Zustand eines Stücks.
 STATES = {"free": "frei bei uns", "scrapped": "verschrottet", "blocked": "gesperrt", "in_order": "im Auftrag",
           "built_in": "verbaut", "person": "bei einer Person", "customer": "beim Kunden",
+          "rented": "vermietet",
           "elsewhere": "bei uns, nicht frei", "used": "aufgebraucht"}
 #: Die Marken (gespeichert, R6): gesperrt · aufgehoben · verschrottet.
 MARKS = {"blocked": "Gesperrt", "released": "Sperre aufgehoben", "scrapped": "Verschrottet"}
@@ -73,6 +74,7 @@ class Facts:
     chain: tuple[Holder, ...]  # vom direkten Halter bis zur Person oder Firma
     used: bool = False         # E12: Material, dessen Rest 0 ist (Inhalt − Σ entnommen, R11)
     sold: Optional[str] = None  # E13: die Eigentumswahl des jüngsten Belegs mit dem Stück (party · us)
+    rented: bool = False       # E15: unser Betriebsmittel, geliefert unter einem Mietvertrag
 
 
 def owned_by_us(origin: str, sold: Optional[str] = None) -> bool:
@@ -113,7 +115,7 @@ def state(f: Facts) -> str:
     at = where(f.chain)
     if at == "free" and (f.asset or not owned_by_us(f.origin, f.sold)):
         return "elsewhere"
-    return at
+    return "rented" if at == "customer" and f.rented else at
 
 
 def free_at_us(f: Facts) -> bool:

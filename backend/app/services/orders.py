@@ -17,14 +17,16 @@ Ein Auftrag läuft nach einer **freigegebenen Fassung einer Vorlage**; **Anlegen
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import date
 from typing import Any, Optional
 
 from sqlalchemy.orm import Session
 
-from ..core import locks
+from ..core import clock, locks
+from ..domain import words
 from ..domain.errors import Conflict, Invalid, NotFound
-from ..models import Document, Order, Template, UserProfile, Version
+from ..models import Document, Order, OrderPiece, Piece, Template, UserProfile, Version
 from . import lookup, objects, people, sites, templates, versions
 from . import money as beleg
 
@@ -187,11 +189,54 @@ def create(db: Session, actor: UserProfile, data: dict[str, Any]) -> Order:
     return order
 
 
+@dataclass(frozen=True)
+class System:
+    """Kein Mensch: der Takt legt an (E15) – im Log steht das System, an den Zeilen niemand."""
+
+    id: None = None
+    object_id: None = None
+
+
+def successor(db: Session, actor: UserProfile | System, root: Order, version: Version, *, on: date,
+              to: Optional[date]) -> Order:
+    """►► **Der nächste Auftrag einer Wiederholung** (E15, R74) – für dieselbe Person, von derselben Gesellschaft, nach
+    ``version``; mit «neuen Stücken» entstehen gleich viele desselben Artikels wie an der Wurzel. ``to`` nur bei einer
+    Mietperiode: sie hat keinen Start. Vorhandene Stücke greift erst, wer sie holt. ◄◄"""
+    order = Order(object_id=objects.next_object_id(db, "order"), version_id=version.id,
+                  party_object_id=root.party_object_id, company_object_id=root.company_object_id,
+                  title=_loop_title(root, on), business=root.business, due=on if to is None else None,
+                  loop_order_id=root.id, loop_on=on, loop_to=to, created_by=actor.id)
+    db.add(order)
+    db.flush()
+    if to is None:
+        _start(db, actor, order, version, _same_start(db, root, version))
+    return order
+
+
+def _loop_title(root: Order, on: date) -> Optional[str]:
+    """«Miete Funkfernsteuerung | 01.05.2027» – sonst hiessen in der Liste alle Aufträge einer Kette gleich."""
+    if not (root.title or "").strip():
+        return None
+    tail = words.SEP + clock.day(on)
+    return root.title.strip()[:200 - len(tail)] + tail
+
+
+def _same_start(db: Session, root: Order, version: Version) -> dict[str, Any]:
+    """Womit die Wurzel begann – Artikel und Anzahl, wenn sie mit neuen Stücken begann."""
+    from ..domain import piece as dp
+    from ..domain import template as tpl
+    if tpl.start_pieces(dict(version.content or {})) != "new":
+        return {}
+    made = (db.query(Piece).join(OrderPiece, OrderPiece.piece_id == Piece.id)
+            .filter(OrderPiece.order_id == root.id, Piece.origin == dp.MADE).distinct().all())
+    return {"article": made[0].article_object_id, "count": len(made)} if made else {}
+
+
 #: So viele neue Stücke entstehen höchstens mit einem Auftrag (wie ein Eingang, ``pieces``).
 NEW_MAX = 500
 
 
-def _start(db: Session, actor: UserProfile, order: Order, version: Version, data: dict[str, Any]) -> None:
+def _start(db: Session, actor: UserProfile | System, order: Order, version: Version, data: dict[str, Any]) -> None:
     """►► **Der Start der Vorlage** (E10a, R25): «Neue Stücke» – sie entstehen mit dem Auftrag am Artikel
     (Herkunft «Im Auftrag entstanden», ``pieces.receive(made=True)``) und stecken gleich darin; sonst nimmt der
     Auftrag weder Artikel noch Anzahl. ◄◄"""

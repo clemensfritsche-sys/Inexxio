@@ -37,7 +37,7 @@ Hauptleistung. Inland = CH, LI und Büsingen (DE 78266). Die Montage («nur aufs
 Probelauf» · «eingebaut, angepasst oder Abnahme vor Ort») ist eine **Pflichtwahl ohne Vorgabe**, sobald der
 Auftrag Ware und Arbeit beim Kunden im Ausland hat; sie gilt für alle Waren und Arbeiten des Auftrags. Eine
 Registrierung in DE/AT ist nicht geplant: was sie verlangte, hält an (Aufgabe `money-register`, nur Admin).
-Codes: Inland `normal/reduced/lodging` (wählbar) · `export` (0 %, «Steuerfreie Ausfuhr (Art. 23 Abs. 2
+Codes: Inland `normal/reduced/lodging` (wählbar; an einer Ware dazu `rent` «Vermietung», Normalsatz, E15) · `export` (0 %, «Steuerfreie Ausfuhr (Art. 23 Abs. 2
 MWSTG)», Ausfuhrnachweis Pflicht – ohne ihn 8.1 % im Hundert, keine Umbuchung) · `abroad` (0 %, «Ort der
 Lieferung im Ausland (Art. 7 Abs. 1 Bst. a MWSTG) – in der Schweiz nicht steuerbar.», Ziffer 221; an ein
 Unternehmen in DE/AT dazu «Steuerschuldnerschaft des Leistungsempfängers» und seine UID) · `reverse` ·
@@ -45,9 +45,9 @@ Unternehmen in DE/AT dazu «Steuerschuldnerschaft des Leistungsempfängers» und
 
 | Fall | Positionen | Lieferadresse | Käufer | Bedingung | Codes | Halt | Vermerk | Recht |
 |---|---|---|---|---|---|---|---|---|
-| `ort_ware_inland` | Ware | CH | Firma ohne UID | – | normal/reduced/lodging | – | – | MWSTG Art. 7 Abs. 1 |
-| `ort_ware_liechtenstein` | Ware | LI | Firma ohne UID | – | normal/reduced/lodging | – | – | MWSTG Art. 3 Bst. a (Inland mit LI) |
-| `ort_ware_buesingen` | Ware | DE 78266 | privat | – | normal/reduced/lodging | – | – | MWSTG Art. 3 Bst. a (Büsingen) |
+| `ort_ware_inland` | Ware | CH | Firma ohne UID | – | normal/reduced/lodging/rent | – | – | MWSTG Art. 7 Abs. 1 |
+| `ort_ware_liechtenstein` | Ware | LI | Firma ohne UID | – | normal/reduced/lodging/rent | – | – | MWSTG Art. 3 Bst. a (Inland mit LI) |
+| `ort_ware_buesingen` | Ware | DE 78266 | privat | – | normal/reduced/lodging/rent | – | – | MWSTG Art. 3 Bst. a (Büsingen) |
 | `ort_ware_export_dap` | Ware | DE 78462 | Firma DE123456789 | DAP | export | – | – | MWSTG Art. 23 Abs. 2 Ziff. 1; Ausfuhrnachweis Pflicht |
 | `ort_ware_export_privat` | Ware | DE | privat | – | export | – | – | MWSTG Art. 23 Abs. 2 Ziff. 1 |
 | `ort_ware_ddp_de` | Ware | DE | Firma DE123456789 | DDP | export | **Halt** `incoterm` + Aufgabe `money-register` | – | Inhaber H3; INEXXIO wäre Einführerin (EUSt) |
@@ -55,7 +55,7 @@ Unternehmen in DE/AT dazu «Steuerschuldnerschaft des Leistungsempfängers» und
 | `ort_ware_ddp_fr` | Ware | FR | Firma ohne UID | DDP | export | – | – | Inhaber H3 nennt DE/AT |
 | `ort_arbeit_bei_inexxio_ch` | Arbeit (bei INEXXIO) | CH | Firma ohne UID | – | normal/reduced/lodging | – | – | MWSTG Art. 7 Abs. 1 |
 | `ort_arbeit_bei_inexxio_ausgefuehrt` | Arbeit (bei INEXXIO) | DE | Firma DE123456789 | – | export | – | – | MWSTG Art. 23 Abs. 2 Ziff. 1; 48-h-Regel (MWST-Info 04 Ziff. 8.2.2.3) |
-| `ort_montage_ch` | Ware + Arbeit (beim Kunden) | CH | Firma ohne UID | – | normal/reduced/lodging · normal/reduced/lodging | – | – | MWSTG Art. 7 Abs. 1 |
+| `ort_montage_ch` | Ware + Arbeit (beim Kunden) | CH | Firma ohne UID | – | normal/reduced/lodging/rent · normal/reduced/lodging | – | – | MWSTG Art. 7 Abs. 1 |
 | `ort_montage_de_ohne_wahl` | Ware + Arbeit (beim Kunden) | DE | Firma DE123456789 | – | export · export | **Halt** `assembly` | – | MWST-Info 06 Ziff. 2.3, 3.1, 3.3 |
 | `ort_montage_de_aufstellen` | Ware + Arbeit (beim Kunden) | DE | Firma DE123456789 | aufstellen | export · export | – | – | MWST-Info 06 Ziff. 3.1 |
 | `ort_montage_de_einbau_firma` | Ware + Arbeit (beim Kunden) | DE | Firma DE123456789 | Einbau | abroad · abroad | – | «Steuerschuldnerschaft des Leistungsempfängers» | MWSTG Art. 7 Abs. 1 Bst. a; § 13b UStG |

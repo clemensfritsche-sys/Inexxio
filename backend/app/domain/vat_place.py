@@ -57,6 +57,9 @@ ASSEMBLY: dict[str, str] = {ATTACH: "nur aufstellen, anschliessen, Probelauf",
 
 #: Die Codes, um die es hier geht (Wörter und Sätze in ``domain/money.CODES``).
 NORMAL, REDUCED, LODGING = "normal", "reduced", "lodging"
+#: ►► E15 (R73): die **Vermietung** eines Betriebsmittels – der Normalsatz, eigener Code für Vermerk und Regeln (nur im
+#: Inland, Zahlungsfrist über 0, keine Eigentumswahl). ◄◄
+RENT = "rent"
 EXPORT, ABROAD, REVERSE, OUTSIDE = "export", "abroad", "reverse", "outside"
 #: Was im Inland wählbar ist – die drei Sätze wie bisher (das Gremium nennt die Beherbergung «nicht
 #: angeboten»; sie bleibt wählbar, bis der Inhaber sie wegnimmt – eine bestehende Position soll nicht still
@@ -199,7 +202,8 @@ def decide(kind: str, work_place: Optional[str], place: Place,
     (mit dieser). Dienstleistung: Empfänger im Inland → Inland, Unternehmer im Ausland → ``reverse``, privat →
     ``outside``. Ware und Arbeit: Lieferadresse im Inland → Inland (auch Arbeit beim Kunden, Montage in CH, LI,
     Büsingen); sonst ``export`` (Versand, Arbeit bei INEXXIO mit Ausfuhr) – oder mit Arbeit beim Kunden im Ausland
-    ``abroad`` bzw. nach der Wahl der Montage. Danach die Halte (``_halt``). Eine Arbeit ohne Ort mit Bezug zum
+    ``abroad`` bzw. nach der Wahl der Montage. Danach die Halte (``_halt``). Vermieten lässt sich nur eine
+    Ware im Inland (E15, R73). Eine Arbeit ohne Ort mit Bezug zum
     Ausland hält am Feld ``work_place`` (``where_problem``) – mit dem Code, den Ware dort hätte."""
     rows = list(lines)
     where = where_problem(kind, work_place, place)
@@ -212,7 +216,7 @@ def decide(kind: str, work_place: Optional[str], place: Place,
         found = Decision((REVERSE,) if place.business else (OUTSIDE,))
         return _halt(place, found, _country(place.seat_country))
     if inland(place.delivery_country, place.delivery_zip):
-        return Decision(DOMESTIC)
+        return Decision((*DOMESTIC, RENT) if kind == GOODS else DOMESTIC)
     return _halt(place, _object_code(place, rows), _country(place.delivery_country),
                  goods=any(k == GOODS for k, _ in rows))
 

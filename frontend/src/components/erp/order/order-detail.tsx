@@ -23,6 +23,7 @@ import { OrderStepsCard } from './order-steps';
 import { OrderFinishCard } from './order-finish';
 import { OrderCosts } from './order-costs';
 import { BelongsTo, OrderParts } from './order-parts';
+import { OrderLoop } from './order-loop';
 import { useOfferPaper } from './order-paper';
 import { openMoneyForm } from './order-form';
 import type { Order } from '@/types';
@@ -62,6 +63,8 @@ function OrderPage({ order, isAdmin, onBack }: { order: Order; isAdmin: boolean;
       not_before: v.not_before || null, due: v.due || null,
     }));
   });
+  // Ein Mietmonat hat keine Stücke: das Gerät hängt am Mietvertrag.
+  const month = Boolean(order.loop && order.rent_from);
   const set = (k: keyof OrderForm) => (val: string) => setForm((f) => ({ ...f, [k]: val }));
   return (
     <div className="flex-1 flex flex-col min-h-0">
@@ -93,9 +96,10 @@ function OrderPage({ order, isAdmin, onBack }: { order: Order; isAdmin: boolean;
           <Card title="Kunde" jump info="Wer bestellt – immer eine Person; mit Firma: für die Firma oder privat.">
             <Buyer order={order} />
           </Card>
-          <OrderPieces order={id} />
+          {!month && <OrderPieces order={id} />}
           <OrderStepsCard order={id} />
           <OrderFinishCard order={id} />
+          <OrderLoop order={order} />
           <OrderMoney order={order} />
           <OrderSpend order={order} />
           {isAdmin && <OrderCosts order={id} />}

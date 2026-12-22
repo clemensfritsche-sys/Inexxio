@@ -51,8 +51,14 @@ def effective(db: Session, order: Order, devs: Optional[list[OrderDeviation]] = 
 
 def steps_of(db: Session, order: Order) -> list[dict[str, Any]]:
     """Die Schritte der wirksamen Fassung (R24: fest seit dem Anlegen, ausser übernommen)."""
-    version = effective(db, order)
-    return tpl.steps(dict(version.content or {})) if version is not None else []
+    return _steps_in(order, effective(db, order))
+
+
+def _steps_in(order: Order, version: Optional[Version]) -> list[dict[str, Any]]:
+    """Die Schritte einer Fassung an diesem Auftrag – eine Mietperiode (E15) hat keine, nur Zeitraum und Rechnung."""
+    if version is None or order.loop_to is not None:
+        return []
+    return tpl.steps(dict(version.content or {}))
 
 
 def _facts(db: Session, order_ids: list[int]) -> dict[int, list[StepFact]]:
@@ -117,6 +123,8 @@ class Loaded:
     facts: list[StepFact]
     answers: list[CheckAnswer]
     devs: list[OrderDeviation]
+    #: Eine Mietperiode (E15): weder Schritte noch Stücke noch Schluss, was auch die Vorlage sagt.
+    bare: bool = False
 
 
 def _progress(steps: list[dict[str, Any]], units: list[int], facts: list[StepFact], answers: list[CheckAnswer],
@@ -128,11 +136,11 @@ def load(db: Session, order: Order) -> Loaded:
     """►►► **Der Stand eines Auftrags** – Fassung, Schritte, Stand je Stück, Tatsachen, Antworten, Abweichungen. ◄◄◄"""
     devs = _devs(db, [order.id])[order.id]
     version = effective(db, order, devs)
-    steps = tpl.steps(dict(version.content or {})) if version is not None else []
+    steps = _steps_in(order, version)
     facts = _facts(db, [order.id])[order.id]
     answers = _answers(db, [order.id])[order.id]
     prog = _progress(steps, _units(db, [order.id])[order.id], facts, answers, devs)
-    return Loaded(version, steps, prog, facts, answers, devs)
+    return Loaded(version, steps, prog, facts, answers, devs, bare=order.loop_to is not None)
 
 
 def _units(db: Session, order_ids: list[int]) -> dict[int, list[int]]:
@@ -323,7 +331,7 @@ def _tasks(db: Session, staff: list[UserProfile]) -> list[tasks.Task]:
     with_steps = (db.query(Version.id).filter(Version.id == Order.version_id,
                                               Version.content["steps"].astext.notin_(["[]", "null"])).exists())
     with_devs = exists().where(OrderDeviation.order_id == Order.id)
-    orders = db.query(Order).filter(or_(with_steps, with_devs)).all()
+    orders = db.query(Order).filter(or_(with_steps, with_devs), Order.loop_to.is_(None)).all()
     if not orders:
         return []
     ids = [o.id for o in orders]
@@ -334,7 +342,7 @@ def _tasks(db: Session, staff: list[UserProfile]) -> list[tasks.Task]:
     out: list[tasks.Task] = []
     for order in orders:
         version = effective(db, order, devs[order.id])
-        steps = tpl.steps(dict(version.content or {})) if version is not None else []
+        steps = _steps_in(order, version)
         if not steps and not any(d.kind == "other" for d in devs[order.id]):
             continue
         prog = _progress(steps, units[order.id], facts[order.id], answers[order.id], devs[order.id])
@@ -582,7 +590,7 @@ def view(db: Session, actor: UserProfile, order: Order) -> StepsOut:
     neuere Fassung. ◄◄◄"""
     from . import offers, uses
     got = load(db, order)
-    content = dict(got.version.content or {}) if got.version is not None else {}
+    content = dict(got.version.content or {}) if got.version is not None and not got.bare else {}
     unit_ids = [u for u in got.prog.units if u is not None]
     rows = piece_rows(db, unit_ids + [f.piece_id for f in got.facts if f.piece_id]
                       + [d.piece_id for d in got.devs if d.piece_id])

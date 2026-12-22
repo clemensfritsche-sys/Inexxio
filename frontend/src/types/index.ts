@@ -192,6 +192,8 @@ export type OrderFinish = components['schemas']['FinishOut'];
 export type FinishUnit = components['schemas']['FinishUnitOut'];
 
 // ─── Neubau E14: Termine, Fristen, Kosten, Anlagen (`schemas/planning.py`) ────
+export type Loop = components['schemas']['LoopOut'];
+export type Supply = components['schemas']['SupplyOut'];
 export type StepDate = components['schemas']['StepDateOut'];
 export type WeekDay = components['schemas']['WeekDay'];
 export type WeekItem = components['schemas']['WeekItem'];

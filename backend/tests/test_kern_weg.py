@@ -24,7 +24,7 @@ GONE_FILES = [f"services/{n}.py" for n in """
     sampling loop kern payment_list voucher voucher_head voucher_money voucher_rules
     voucher_input voucher_offer voucher_billing voucher_actions voucher_view voucher_docs
 """.split()] + [f"domain/{n}.py" for n in """
-    modules statuses loop order_date chain content sampling
+    modules statuses order_date chain content sampling
 """.split()] + ["domain/capture_types"] + [f"routers/{n}.py" for n in """
     instances places payments_list
 """.split()] + [f"schemas/{n}.py" for n in "instance order place voucher".split()]
@@ -72,7 +72,8 @@ def test_the_old_tables_are_gone(db):
 
 def test_nothing_of_the_old_core_is_registered():
     """Die Registries sind ohne Kern: keine Pflichtfelder des Belegs, der Erfassung oder des
-    Schritts; keine Referenz-, Papier- oder Ort-Quelle; ``tick`` ohne Wiederholung."""
+    Schritts; keine Referenz-, Papier- oder Ort-Quelle. Die Wiederholung ist seit E15 neu gebaut
+    (``domain/loop``, ``services/loops``): der Takt kennt nur sie, die alte Datei ``services/loop`` bleibt weg."""
     import app.main  # noqa: F401 – alles, was sich anmeldet, hat sich angemeldet
     from app.domain import documents as dd
     from app.services import fields, payroll_exit, reading, tick
@@ -82,7 +83,8 @@ def test_nothing_of_the_old_core_is_registered():
     assert not reading.REFERENCES
     # E9: der Ort der Stücke meldet sich wieder an – nur der neue (``services/pieces``), kein alter
     assert all(fn.__module__ == "app.services.pieces" for fn in payroll_exit.HOLDS)
-    assert "loop" not in {t.name for t in tick.TASKS}
+    assert {t.name for t in tick.TASKS} == {"seal", "site", "loop", "mail", "voice", "ai"}
+    assert not (APP / "services" / "loop.py").exists()
 
 
 def test_the_guard_sees_a_file_that_comes_back(tmp_path):

@@ -33,8 +33,13 @@ export const ARTICLE_WORDS = {
 export const PIECE_WORDS = {
   "origin": {"supplier": "Vom Lieferanten", "customer": "Vom Kunden", "found": "Gefunden"},
   "origin_all": {"supplier": "Vom Lieferanten", "customer": "Vom Kunden", "found": "Gefunden", "made": "Im Auftrag entstanden", "split": "Abgeteilt", "removed": "Ausgebaut"},
-  "state": {"free": "frei bei uns", "scrapped": "verschrottet", "blocked": "gesperrt", "in_order": "im Auftrag", "built_in": "verbaut", "person": "bei einer Person", "customer": "beim Kunden", "elsewhere": "bei uns, nicht frei", "used": "aufgebraucht"},
+  "state": {"free": "frei bei uns", "scrapped": "verschrottet", "blocked": "gesperrt", "in_order": "im Auftrag", "built_in": "verbaut", "person": "bei einer Person", "customer": "beim Kunden", "rented": "vermietet", "elsewhere": "bei uns, nicht frei", "used": "aufgebraucht"},
   "mark": {"blocked": "Gesperrt", "released": "Sperre aufgehoben", "scrapped": "Verschrottet"},
+} as const;
+
+/** Die Wörter der Wiederholung (E15, `domain/loop`): Teil → Wert → Wort. */
+export const LOOP_WORDS = {
+  "every": {"week": "wöchentlich", "month": "monatlich", "quarter": "vierteljährlich", "half": "halbjährlich", "year": "jährlich"},
 } as const;
 
 /** Die Wörter des Schlusses (E13, `domain/finish`): Teil → Wert → Wort. */
@@ -309,6 +314,7 @@ export const MONEY_UNITS = {
   "kg": {"word": "Kilogramm", "code": "KGM"},
   "l": {"word": "Liter", "code": "LTR"},
   "km": {"word": "Kilometer", "code": "KMT"},
+  "Monat": {"word": "Monat", "code": "MON"},
   "Pauschal": {"word": "Pauschal", "code": "LS"},
 } as const;
 export type MoneyUnit = keyof typeof MONEY_UNITS;
@@ -340,6 +346,7 @@ export const TAX_CODES = {
   "reverse": {"word": "Reverse Charge", "note": "Steuerschuldnerschaft des Leistungsempfängers"},
   "outside": {"word": "Nicht im Inland steuerbar", "note": "Ort der Dienstleistung im Ausland (MWSTG Art. 8 Abs. 1) – nicht im Inland steuerbar"},
   "abroad": {"word": "Lieferung im Ausland", "note": "Ort der Lieferung im Ausland (Art. 7 Abs. 1 Bst. a MWSTG) – in der Schweiz nicht steuerbar."},
+  "rent": {"word": "Vermietung", "note": "Vermietung – das Mietobjekt bleibt Eigentum der Vermieterin."},
   "damages": {"word": "Nicht steuerbar (Schadenersatz)", "note": null},
 } as const;
 export type TaxCode = keyof typeof TAX_CODES;

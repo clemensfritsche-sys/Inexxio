@@ -21,7 +21,7 @@ import { Amount } from '@/components/erp/ui/ledger';
 import { DraftSheet, Sheet } from '@/components/erp/document-draft';
 import { Paper } from '@/components/beleg/paper';
 import { DayField, Field } from '@/components/form/field';
-import { ServiceDate, serviceBody, useOfferPaper, type Service } from './order-paper';
+import { ServiceDate, serviceBody, servicePeriod, useOfferPaper, type Service } from './order-paper';
 import type { Order, OrderMoney as Money } from '@/types';
 import { SEP } from '@/lib/words';
 
@@ -431,7 +431,7 @@ export const issueLabel = (money: Money) =>
   (money.invoice_word && money.invoice_word !== PAPER_WORDS.invoice ? 'Proforma stellen' : `${PAPER_WORDS.invoice} stellen`);
 
 export function IssueForm({ order, money, onDone }: { order: Order; money: Money; onDone: () => void }) {
-  const [service, setService] = useState<Service>({ service_from: '', service_to: '' });
+  const [service, setService] = useState<Service>(() => servicePeriod(order));
   const [paper, setPaper] = useState<string | null>(null);
   const { busy, error, run } = useAction('Nicht gestellt.');
   const offer = useOfferPaper(order);

@@ -15,7 +15,7 @@ from ..domain import piece as dp
 from ..models import Document, MoneyEvent, Order, Piece, PieceMark, PieceRemoval, UserProfile
 from ..schemas.common import NamedRef
 from ..schemas.piece import GripIn, LinkOut, MoveIn, OpenLineOut, PieceHit, PieceIn, PieceOut, PieceRow, ReasonIn, SplitIn, StockOut
-from ..services import articles, documents, objects, orders, pieces, record_labels, removals, uses, versions
+from ..services import articles, documents, loops, objects, orders, pieces, record_labels, removals, uses, versions
 
 router = APIRouter(prefix="/api/v1/erp", tags=["pieces"])
 
@@ -69,7 +69,10 @@ def view(db: Session, found: Piece, viewer: UserProfile) -> PieceOut:
     from ..services import finish
     owner = _owner(db, found, s.facts.sold)
     cover = finish.cover(db, found)
+    let = loops.rented(db, [found]).get(found.id) if s.state == "rented" else None
     return PieceOut(
+        rented=_names(db, [let.root.object_id])[let.root.object_id] if let else None,
+        rented_since=let.since if let else None,
         **row.model_dump(), name=names[found.object_id].name if found.object_id in names else "",
         article=names.get(found.article_object_id, NamedRef(object_id=found.article_object_id)),
         chain=[names.get(h.object_id, NamedRef(object_id=h.object_id)) for h in s.facts.chain],

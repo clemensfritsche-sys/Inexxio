@@ -4161,6 +4161,150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/orders/{object_id}/loop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Loop
+         * @description Die Wiederholung eines Auftrags bzw. der Mietvertrag: Takt, Termine, wann der nächste entsteht und warum.
+         */
+        get: operations["read_loop_api_v1_erp_orders__object_id__loop_get"];
+        put?: never;
+        /**
+         * Start Loop
+         * @description Einen Auftrag wiederholen (Lieferabo, Wartung; mit einer Position «Vermietung» ein Mietvertrag).
+         */
+        post: operations["start_loop_api_v1_erp_orders__object_id__loop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/loop/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Next Loop
+         * @description Den nächsten Auftrag einer Wiederholung jetzt anlegen, auch wenn es früh ist oder Ware fehlt.
+         */
+        post: operations["next_loop_api_v1_erp_orders__object_id__loop_next_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/loop/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Skip Loop
+         * @description Den nächsten Termin einer Wiederholung auslassen, mit Grund (nie bei einer Miete).
+         */
+        post: operations["skip_loop_api_v1_erp_orders__object_id__loop_skip_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/loop/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End Loop
+         * @description Eine Wiederholung oder Miete kündigen zum Datum, mit Grund; was schon angelegt ist, bleibt.
+         */
+        post: operations["end_loop_api_v1_erp_orders__object_id__loop_end_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/loop/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep Loop
+         * @description Trotz Mahnung weiterliefern bzw. weitervermieten, mit Grund – gilt bis zur nächsten Mahnung.
+         */
+        post: operations["keep_loop_api_v1_erp_orders__object_id__loop_keep_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/articles/{object_id}/supply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Supply
+         * @description Was von einem Artikel für die nächsten Wiederholungen fehlt, bis wann bestellen, was unterwegs ist.
+         */
+        get: operations["read_supply_api_v1_erp_articles__object_id__supply_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/articles/{object_id}/ordered": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Ordered
+         * @description «Bestellt»: eine Menge ist unterwegs – die Meldung ruht, bis sie da sein müsste.
+         */
+        post: operations["mark_ordered_api_v1_erp_articles__object_id__ordered_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/orders/{object_id}/finish": {
         parameters: {
             query?: never;
@@ -5784,7 +5928,7 @@ export interface components {
             use_up_order?: number | null;
             /**
              * Content
-             * @description Der Inhalt der Fassung als Objekt mit genau diesen Teilen: unit (Einheit: Stk, h, m, m², m³, kg, l, km, Pauschal; Vorgabe Stk), trace (Rückverfolgung: single = Einzeln, lot = Los, none = Ohne – Pflichtwahl ohne Vorbelegung), safety (sicherheitsrelevant: true oder false – Pflichtwahl ohne Vorbelegung), asset (Betriebsmittel: true = wir nutzen oder vermieten es selbst, nie verkauft, nie verbraucht; Vorgabe false), maturity (Reifegrad: sample = Muster, series = Serie – Pflichtwahl ohne Vorbelegung), spec (die Spezifikation als Liste von Merkmalen, je Merkmal ein kurzer Text bis 120 Zeichen, höchstens 40, keines doppelt – z. B. ["S355", "verzinkt", "Blech 5 mm"]; nie ein Text mit Kommas), hs_code (Zolltarifnummer, 6 bis 8 Ziffern, z. B. 8431.49), origin (Ursprungsland ISO-2, z. B. CH), onshape (das Teil in Onshape: url, version, part – dazu document, version_name, part_name zum Lesen), step (Objektnummer des STEP-Abzugs, ein Dokument – Pflicht, sobald onshape steht; «STEP holen» legt ihn an). Beispiel: {"unit": "Stk", "trace": "single", "safety": true, "asset": false, "maturity": "series", "spec": ["S355", "verzinkt"]}.
+             * @description Der Inhalt der Fassung als Objekt mit genau diesen Teilen: unit (Einheit: Stk, h, m, m², m³, kg, l, km, Monat, Pauschal; Vorgabe Stk), trace (Rückverfolgung: single = Einzeln, lot = Los, none = Ohne – Pflichtwahl ohne Vorbelegung), safety (sicherheitsrelevant: true oder false – Pflichtwahl ohne Vorbelegung), asset (Betriebsmittel: true = wir nutzen oder vermieten es selbst, nie verkauft, nie verbraucht; Vorgabe false), maturity (Reifegrad: sample = Muster, series = Serie – Pflichtwahl ohne Vorbelegung), spec (die Spezifikation als Liste von Merkmalen, je Merkmal ein kurzer Text bis 120 Zeichen, höchstens 40, keines doppelt – z. B. ["S355", "verzinkt", "Blech 5 mm"]; nie ein Text mit Kommas), hs_code (Zolltarifnummer, 6 bis 8 Ziffern, z. B. 8431.49), origin (Ursprungsland ISO-2, z. B. CH), onshape (das Teil in Onshape: url, version, part – dazu document, version_name, part_name zum Lesen), step (Objektnummer des STEP-Abzugs, ein Dokument – Pflicht, sobald onshape steht; «STEP holen» legt ihn an). Beispiel: {"unit": "Stk", "trace": "single", "safety": true, "asset": false, "maturity": "series", "spec": ["S355", "verzinkt"]}.
              */
             content: {
                 [key: string]: unknown;
@@ -5996,7 +6140,7 @@ export interface components {
             use_up_order?: number | null;
             /**
              * Content
-             * @description Der Inhalt der Fassung als Objekt mit genau diesen Teilen: unit (Einheit: Stk, h, m, m², m³, kg, l, km, Pauschal; Vorgabe Stk), trace (Rückverfolgung: single = Einzeln, lot = Los, none = Ohne – Pflichtwahl ohne Vorbelegung), safety (sicherheitsrelevant: true oder false – Pflichtwahl ohne Vorbelegung), asset (Betriebsmittel: true = wir nutzen oder vermieten es selbst, nie verkauft, nie verbraucht; Vorgabe false), maturity (Reifegrad: sample = Muster, series = Serie – Pflichtwahl ohne Vorbelegung), spec (die Spezifikation als Liste von Merkmalen, je Merkmal ein kurzer Text bis 120 Zeichen, höchstens 40, keines doppelt – z. B. ["S355", "verzinkt", "Blech 5 mm"]; nie ein Text mit Kommas), hs_code (Zolltarifnummer, 6 bis 8 Ziffern, z. B. 8431.49), origin (Ursprungsland ISO-2, z. B. CH), onshape (das Teil in Onshape: url, version, part – dazu document, version_name, part_name zum Lesen), step (Objektnummer des STEP-Abzugs, ein Dokument – Pflicht, sobald onshape steht; «STEP holen» legt ihn an). Beispiel: {"unit": "Stk", "trace": "single", "safety": true, "asset": false, "maturity": "series", "spec": ["S355", "verzinkt"]}.
+             * @description Der Inhalt der Fassung als Objekt mit genau diesen Teilen: unit (Einheit: Stk, h, m, m², m³, kg, l, km, Monat, Pauschal; Vorgabe Stk), trace (Rückverfolgung: single = Einzeln, lot = Los, none = Ohne – Pflichtwahl ohne Vorbelegung), safety (sicherheitsrelevant: true oder false – Pflichtwahl ohne Vorbelegung), asset (Betriebsmittel: true = wir nutzen oder vermieten es selbst, nie verkauft, nie verbraucht; Vorgabe false), maturity (Reifegrad: sample = Muster, series = Serie – Pflichtwahl ohne Vorbelegung), spec (die Spezifikation als Liste von Merkmalen, je Merkmal ein kurzer Text bis 120 Zeichen, höchstens 40, keines doppelt – z. B. ["S355", "verzinkt", "Blech 5 mm"]; nie ein Text mit Kommas), hs_code (Zolltarifnummer, 6 bis 8 Ziffern, z. B. 8431.49), origin (Ursprungsland ISO-2, z. B. CH), onshape (das Teil in Onshape: url, version, part – dazu document, version_name, part_name zum Lesen), step (Objektnummer des STEP-Abzugs, ein Dokument – Pflicht, sobald onshape steht; «STEP holen» legt ihn an). Beispiel: {"unit": "Stk", "trace": "single", "safety": true, "asset": false, "maturity": "series", "spec": ["S355", "verzinkt"]}.
              */
             content: {
                 [key: string]: unknown;
@@ -6462,7 +6606,7 @@ export interface components {
             quantity: string;
             /**
              * Unit
-             * @description Die Einheit: Stk, h, m, m², m³, kg, l, km oder Pauschal; leer = Stk.
+             * @description Die Einheit: Stk, h, m, m², m³, kg, l, km, Monat oder Pauschal; leer = Stk.
              */
             unit?: string | null;
             /**
@@ -7019,6 +7163,31 @@ export interface components {
             rate: string;
             /** Note */
             note?: string | null;
+        };
+        /** ComingOut */
+        ComingOut: {
+            /**
+             * Day
+             * Format: date
+             * @description Wann bestellt.
+             */
+            day: string;
+            /**
+             * Quantity
+             * @description Wie viel.
+             */
+            quantity: string;
+            /**
+             * Expected
+             * Format: date
+             * @description Wann die Ware üblicherweise da ist (ohne Erfahrung nach 30 Tagen).
+             */
+            expected: string;
+            /**
+             * Late
+             * @description Überfällig?
+             */
+            late: boolean;
         };
         /**
          * CompanyBillIn
@@ -7814,7 +7983,7 @@ export interface components {
         CreditRateIn: {
             /**
              * Code
-             * @description Der Steuercode der Rechnung: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar), 'abroad' (Lieferung im Ausland).
+             * @description Der Steuercode der Rechnung: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar), 'abroad' (Lieferung im Ausland), 'rent' (Vermietung).
              */
             code: string;
             /**
@@ -8807,7 +8976,7 @@ export interface components {
             kind?: string | null;
             /**
              * Tax Code
-             * @description Nur bei der Vergütung (`remuneration`) und dort Pflicht – ein Code der Positionen des Auftrags (`fee_codes`): 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar), 'abroad' (Lieferung im Ausland). Bei der Annullierungsentschädigung leer.
+             * @description Nur bei der Vergütung (`remuneration`) und dort Pflicht – ein Code der Positionen des Auftrags (`fee_codes`): 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar), 'abroad' (Lieferung im Ausland), 'rent' (Vermietung). Bei der Annullierungsentschädigung leer.
              */
             tax_code?: string | null;
         };
@@ -9839,7 +10008,7 @@ export interface components {
             quantity: string;
             /**
              * Unit
-             * @description Die Einheit, genau eine aus der Liste: «Stk» (Stück), «h» (Stunde), «m» (Meter), «m²» (Quadratmeter), «m³» (Kubikmeter), «kg» (Kilogramm), «l» (Liter), «km» (Kilometer), «Pauschal» (Pauschal); leer = «Stk».
+             * @description Die Einheit, genau eine aus der Liste: «Stk» (Stück), «h» (Stunde), «m» (Meter), «m²» (Quadratmeter), «m³» (Kubikmeter), «kg» (Kilogramm), «l» (Liter), «km» (Kilometer), «Monat» (Monat), «Pauschal» (Pauschal); leer = «Stk».
              */
             unit?: string | null;
             /**
@@ -9849,7 +10018,7 @@ export interface components {
             price: string;
             /**
              * Tax Code
-             * @description Der Steuercode: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar), 'abroad' (Lieferung im Ausland). Er folgt dem Ort der Leistung (Art der Position, Ort der Arbeit, Lieferadresse, für die Firma oder privat, Lieferbedingung, Montage): im Inland die Sätze zur Wahl, sonst steht er fest. Leer = der Vorschlag.
+             * @description Der Steuercode: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar), 'abroad' (Lieferung im Ausland), 'rent' (Vermietung). Er folgt dem Ort der Leistung (Art der Position, Ort der Arbeit, Lieferadresse, für die Firma oder privat, Lieferbedingung, Montage): im Inland die Sätze zur Wahl, sonst steht er fest. Leer = der Vorschlag.
              */
             tax_code?: string | null;
             /**
@@ -10023,7 +10192,7 @@ export interface components {
             quantity?: string | null;
             /**
              * Unit
-             * @description Die Einheit, genau eine aus der Liste: «Stk» (Stück), «h» (Stunde), «m» (Meter), «m²» (Quadratmeter), «m³» (Kubikmeter), «kg» (Kilogramm), «l» (Liter), «km» (Kilometer), «Pauschal» (Pauschal); leer = «Stk».
+             * @description Die Einheit, genau eine aus der Liste: «Stk» (Stück), «h» (Stunde), «m» (Meter), «m²» (Quadratmeter), «m³» (Kubikmeter), «kg» (Kilogramm), «l» (Liter), «km» (Kilometer), «Monat» (Monat), «Pauschal» (Pauschal); leer = «Stk».
              */
             unit?: string | null;
             /**
@@ -10033,7 +10202,7 @@ export interface components {
             price?: string | null;
             /**
              * Tax Code
-             * @description Der Steuercode: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar), 'abroad' (Lieferung im Ausland). Er folgt dem Ort der Leistung (Art der Position, Ort der Arbeit, Lieferadresse, für die Firma oder privat, Lieferbedingung, Montage): im Inland die Sätze zur Wahl, sonst steht er fest. Leer = der Vorschlag.
+             * @description Der Steuercode: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar), 'abroad' (Lieferung im Ausland), 'rent' (Vermietung). Er folgt dem Ort der Leistung (Art der Position, Ort der Arbeit, Lieferadresse, für die Firma oder privat, Lieferbedingung, Montage): im Inland die Sätze zur Wahl, sonst steht er fest. Leer = der Vorschlag.
              */
             tax_code?: string | null;
             /**
@@ -10151,6 +10320,219 @@ export interface components {
              * @description True = die Mail ist hinausgegangen; False = über Firebase schicken.
              */
             sent: boolean;
+        };
+        /** LoopDeviceOut */
+        LoopDeviceOut: {
+            /** @description Das vermietete Gerät (ein Stück). */
+            piece: components["schemas"]["NamedRef"];
+            /**
+             * Since
+             * Format: date
+             * @description Seit wann es beim Mieter ist.
+             */
+            since: string;
+        };
+        /**
+         * LoopEndIn
+         * @description **Kündigen zum** – was schon angelegt ist, bleibt.
+         */
+        LoopEndIn: {
+            /**
+             * On
+             * Format: date
+             * @description Der letzte Tag, frühestens heute; bei einer Miete einer aus `ends`.
+             */
+            on: string;
+            /**
+             * Reason
+             * @description Der Grund – steht im Verlauf.
+             */
+            reason: string;
+        };
+        /**
+         * LoopIn
+         * @description **Einen Auftrag wiederholen** – er selbst deckt den ersten Termin ab, jeder weitere wird ein eigener Auftrag.
+         *     Mit einer Position «Vermietung» (Code `rent`) wird er der Mietvertrag.
+         */
+        LoopIn: {
+            /**
+             * Every
+             * @description Der Takt: 'week' (wöchentlich), 'month' (monatlich), 'quarter' (vierteljährlich), 'half' (halbjährlich), 'year' (jährlich).
+             */
+            every: string;
+            /**
+             * First On
+             * Format: date
+             * @description Der erste Termin: «Erste Lieferung am» bzw. «Miete ab».
+             */
+            first_on: string;
+            /**
+             * Until
+             * @description Das vereinbarte Ende; leer = bis auf Widerruf. Eine Miete endet am letzten Tag eines Zeitraums.
+             */
+            until?: string | null;
+        };
+        /** LoopNextOut */
+        LoopNextOut: {
+            /**
+             * On
+             * Format: date
+             * @description Der Termin des nächsten Auftrags.
+             */
+            on: string;
+            /**
+             * Create On
+             * Format: date
+             * @description Wann er entsteht (gelernt, `services/leadtime`).
+             */
+            create_on: string;
+            /**
+             * Sentence
+             * @description Wann und warum – ein Satz.
+             */
+            sentence: string;
+            /**
+             * Missed
+             * @description Ein Mensch entscheidet: nachliefern oder auslassen.
+             */
+            missed: boolean;
+            /**
+             * Waiting
+             * @description Heute fehlt noch Ware dafür.
+             */
+            waiting: boolean;
+        };
+        /**
+         * LoopOut
+         * @description Die Wiederholung eines Auftrags – an jedem Auftrag der Kette dieselbe.
+         */
+        LoopOut: {
+            /**
+             * Root
+             * @description Der erste Auftrag der Kette; leer = er wiederholt sich nicht.
+             */
+            root?: number | null;
+            /**
+             * Rent
+             * @description Eine Miete (eine Position mit dem Code «Vermietung»)?
+             */
+            rent: boolean;
+            /**
+             * May Start
+             * @description Lässt sich jetzt eine Wiederholung beginnen?
+             * @default false
+             */
+            may_start: boolean;
+            /**
+             * Why
+             * @description Warum nicht – der Satz.
+             */
+            why?: string | null;
+            /**
+             * Every
+             * @description Der Takt: 'week' (wöchentlich), 'month' (monatlich), 'quarter' (vierteljährlich), 'half' (halbjährlich), 'year' (jährlich).
+             */
+            every?: string | null;
+            /**
+             * First On
+             * @description Der erste Termin.
+             */
+            first_on?: string | null;
+            /**
+             * Until
+             * @description Das Ende; leer = bis auf Widerruf.
+             */
+            until?: string | null;
+            /**
+             * Reason
+             * @description Der Grund der Kündigung.
+             */
+            reason?: string | null;
+            /**
+             * Ended
+             * @description Ist sie zu Ende?
+             * @default false
+             */
+            ended: boolean;
+            /**
+             * Ends
+             * @description Die nächsten möglichen Enden einer Miete.
+             */
+            ends?: string[];
+            /** @description Der nächste Auftrag; leer = keiner mehr. */
+            next?: components["schemas"]["LoopNextOut"] | null;
+            /**
+             * Missed
+             * @description Wie viele verpasste Termine auf eine Entscheidung warten.
+             * @default 0
+             */
+            missed: number;
+            /**
+             * Rows
+             * @description Die Termine, der jüngste zuerst.
+             */
+            rows?: components["schemas"]["LoopRowOut"][];
+            /**
+             * Devices
+             * @description Was gerade beim Mieter ist.
+             */
+            devices?: components["schemas"]["LoopDeviceOut"][];
+            /**
+             * Stop
+             * @description Die Mahnstufe, über die zu entscheiden ist: weiterliefern oder kündigen bzw. das Gerät zurückholen.
+             */
+            stop?: number | null;
+            /**
+             * Return Due
+             * @description Ist die Rückgabe zu vereinbaren (14 Tage vor dem Ende)?
+             * @default false
+             */
+            return_due: boolean;
+        };
+        /**
+         * LoopReasonIn
+         * @description Eine Entscheidung an der Wiederholung – mit Grund.
+         */
+        LoopReasonIn: {
+            /**
+             * Reason
+             * @description Der Grund – steht im Verlauf.
+             */
+            reason: string;
+        };
+        /** LoopRowOut */
+        LoopRowOut: {
+            /**
+             * On
+             * Format: date
+             * @description Der Termin bzw. der Beginn der Mietperiode.
+             */
+            on: string;
+            /**
+             * To
+             * @description Das Ende der Mietperiode.
+             */
+            to?: string | null;
+            /**
+             * Order
+             * @description Der Auftrag; leer = ausgelassen.
+             */
+            order?: number | null;
+            /**
+             * State
+             * @description 'open' · 'done' · 'billed' · 'cancelled' · 'skipped'.
+             */
+            state: string;
+            /**
+             * Invoice
+             * @description Die Nummer der gestellten Rechnung.
+             */
+            invoice?: string | null;
+            /**
+             * Reason
+             * @description Warum ausgelassen.
+             */
+            reason?: string | null;
         };
         /**
          * MailPreview
@@ -10430,6 +10812,50 @@ export interface components {
              * @default false
              */
             may_lock: boolean;
+        };
+        /** MissOut */
+        MissOut: {
+            /**
+             * Short
+             * @description Wie viel fehlt.
+             */
+            short: string;
+            /**
+             * On
+             * Format: date
+             * @description Für welchen Termin.
+             */
+            on: string;
+            /**
+             * Since
+             * @description Bis wann bestellen bzw. produzieren.
+             */
+            since?: string | null;
+            /**
+             * Made
+             * @description Wir machen ihn selbst (sonst bestellen).
+             */
+            made: boolean;
+            /**
+             * Late
+             * @description Bestellt, aber überfällig.
+             */
+            late: boolean;
+            /**
+             * Due
+             * @description Ist jetzt etwas zu tun?
+             */
+            due: boolean;
+            /**
+             * Order
+             * @description Der Auftrag, dessen Wiederholung ihn braucht.
+             */
+            order: number;
+            /**
+             * Sentence
+             * @description Wie viel, wofür, bis wann und warum – ein Satz.
+             */
+            sentence: string;
         };
         /**
          * MissingField
@@ -11658,6 +12084,23 @@ export interface components {
             deadline?: components["schemas"]["NamedRef"] | null;
             /** @description Das Gerät, aus dem ausgebaut wurde (in der Liste immer leer). */
             device?: components["schemas"]["NamedRef"] | null;
+            /** @description Der erste Auftrag der Wiederholung bzw. der Mietvertrag, aus dem dieser entstand; leer = keiner. */
+            loop?: components["schemas"]["NamedRef"] | null;
+            /**
+             * Loop On
+             * @description Für welchen Termin er entstand (nur aus einer Wiederholung).
+             */
+            loop_on?: string | null;
+            /**
+             * Rent From
+             * @description Nur bei einer Miete: der Beginn des Zeitraums seiner Rechnung.
+             */
+            rent_from?: string | null;
+            /**
+             * Rent To
+             * @description Nur bei einer Miete: das Ende dieses Zeitraums. Zusammen mit `loop` ist es ein Mietmonat – er hat keine Schritte und keine Stücke, nur die Rechnung.
+             */
+            rent_to?: string | null;
             /**
              * Closed
              * @description Abgeschlossen oder storniert (in der Liste immer false).
@@ -11745,6 +12188,17 @@ export interface components {
              * @default []
              */
             uses: components["schemas"]["UsePlanOut"][];
+        };
+        /**
+         * OrderedIn
+         * @description **«Bestellt»** – die Meldung ruht, bis die Ware da sein müsste; die Lieferzeit lernt daraus.
+         */
+        OrderedIn: {
+            /**
+             * Quantity
+             * @description Die bestellte Menge in der Einheit des Artikels («10», «2.5»).
+             */
+            quantity: string;
         };
         /**
          * OtherIn
@@ -12383,7 +12837,7 @@ export interface components {
             origin: string;
             /**
              * State
-             * @description free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, elsewhere = bei uns, nicht frei, used = aufgebraucht
+             * @description free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, rented = vermietet, elsewhere = bei uns, nicht frei, used = aufgebraucht
              */
             state: string;
             /** @description Wo es liegt (der direkte Halter). */
@@ -12437,7 +12891,7 @@ export interface components {
             origin: string;
             /**
              * State
-             * @description free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, elsewhere = bei uns, nicht frei, used = aufgebraucht
+             * @description free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, rented = vermietet, elsewhere = bei uns, nicht frei, used = aufgebraucht
              */
             state: string;
             /** @description Wo es liegt (der direkte Halter). */
@@ -12504,6 +12958,13 @@ export interface components {
              * @description Die Belegzeile, aus der der Einstand kommt.
              */
             line?: string | null;
+            /** @description Der Mietvertrag, unter dem es gerade vermietet ist (E15). */
+            rented?: components["schemas"]["NamedRef"] | null;
+            /**
+             * Rented Since
+             * @description Seit wann es vermietet ist.
+             */
+            rented_since?: string | null;
             /** @description Die Lieferantenrechnung dieser Belegzeile: das Dokument, Name «Lieferantenrechnung <Nummer des Lieferanten>». */
             bill?: components["schemas"]["NamedRef"] | null;
             /**
@@ -12604,7 +13065,7 @@ export interface components {
             origin: string;
             /**
              * State
-             * @description free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, elsewhere = bei uns, nicht frei, used = aufgebraucht
+             * @description free = frei bei uns, scrapped = verschrottet, blocked = gesperrt, in_order = im Auftrag, built_in = verbaut, person = bei einer Person, customer = beim Kunden, rented = vermietet, elsewhere = bei uns, nicht frei, used = aufgebraucht
              */
             state: string;
             /** @description Wo es liegt (der direkte Halter). */
@@ -14609,6 +15070,29 @@ export interface components {
              * @description Fertig bis.
              */
             due?: string | null;
+        };
+        /**
+         * SupplyOut
+         * @description Was an einem Artikel zu beschaffen ist – aus den Wiederholungen der nächsten Monate.
+         */
+        SupplyOut: {
+            /**
+             * Unit
+             * @description Die Einheit des Artikels.
+             */
+            unit: string;
+            /**
+             * Lead Days
+             * @description Die gelernte Lieferzeit in Tagen; leer = noch keine Erfahrung.
+             */
+            lead_days?: number | null;
+            /** @description Was zuerst fehlt; leer = es reicht. */
+            miss?: components["schemas"]["MissOut"] | null;
+            /**
+             * Coming
+             * @description Was bestellt und noch nicht da ist.
+             */
+            coming?: components["schemas"]["ComingOut"][];
         };
         /**
          * SwipeIn
@@ -22907,6 +23391,274 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_loop_api_v1_erp_orders__object_id__loop_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoopOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_loop_api_v1_erp_orders__object_id__loop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoopIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoopOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    next_loop_api_v1_erp_orders__object_id__loop_next_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoopOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    skip_loop_api_v1_erp_orders__object_id__loop_skip_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoopReasonIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoopOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    end_loop_api_v1_erp_orders__object_id__loop_end_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoopEndIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoopOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keep_loop_api_v1_erp_orders__object_id__loop_keep_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoopReasonIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoopOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_supply_api_v1_erp_articles__object_id__supply_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_ordered_api_v1_erp_articles__object_id__ordered_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplyOut"];
                 };
             };
             /** @description Validation Error */

@@ -159,6 +159,12 @@ def _seal(db, deadline: float) -> dict[str, int]:
     return {"days": log.seal_due(db)}
 
 
+def _loop(db, deadline: float) -> dict[str, int]:
+    """Die Wiederholungen (E15): der nächste Auftrag, wenn sein Tag gekommen ist (``loops.run_due``)."""
+    from . import loops
+    return loops.run_due(db, deadline)
+
+
 def _mail(db, deadline: float) -> dict[str, int]:
     """Die Postfächer abgleichen und Fälliges senden (``mailbox.sync_all``) – das Netz unter
     Gmails Meldungen (``mailbox.push``); ein Browser gleicht nichts ab."""
@@ -244,6 +250,7 @@ def _site(db, deadline: float) -> dict[str, int]:
 TASKS: tuple[Task, ...] = (
     Task("seal", _seal),
     Task("site", _site),
+    Task("loop", _loop),
     Task("mail", _mail),
     Task("voice", _voice),
     Task("ai", _ai),

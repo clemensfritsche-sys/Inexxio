@@ -2,12 +2,13 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { PackagePlus } from 'lucide-react';
+import { Check, PackagePlus } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
 import { PIECE_WORDS } from '@/lib/vocab';
 import { SEP } from '@/lib/words';
+import { day } from '@/lib/when';
 import { Label, Segmented } from '@/components/erp/controls';
 import { Card, TodoAt } from '@/components/erp/detail-frame';
 import { ErrorText, Quiet } from '@/components/erp/hints';
@@ -40,6 +41,7 @@ export function ArticleStock({ article }: { article: Article }) {
         {!s ? <Skeleton lines={3} /> : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <Summary s={s} />
+            <SupplyNotice article={id} />
             {s.may_receive ? (
               open ? <Receive article={id} s={s} onDone={() => setOpen(false)} />
                 : (
@@ -73,6 +75,45 @@ function Summary({ s }: { s: Stock }) {
         </span>
       )}
       {counts && <span style={{ color: 'var(--fg-3)' }}>{counts}</span>}
+    </div>
+  );
+}
+
+/**
+ * ►► **«Ware fehlt»** (E15, R39) – was die nächsten Wiederholungen brauchen und nicht da ist: ein Satz mit Menge,
+ * Termin und «bestellen bis», dazu «Bestellt» mit der Menge. Danach ruht die Meldung, bis die Ware da sein müsste. ◄◄
+ */
+function SupplyNotice({ article }: { article: number }) {
+  const q = useQuery({
+    queryKey: qk.supply(article), queryFn: ({ signal }) => api.articleSupply(article, { signal }), meta: { what: 'Ware fehlt' },
+  });
+  const [quantity, setQuantity] = useState<string | null>(null);
+  const act = useAction('Nicht gespeichert.');
+  const d = q.data;
+  const coming = d?.coming ?? [];
+  if (!d || (!d.miss && !coming.length)) return null;
+  const value = quantity ?? (d.miss ? String(Number(d.miss.short)) : '');
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13 }}>
+      {d.miss && <span style={{ color: d.miss.due ? 'var(--warning)' : 'var(--fg-2)' }}>{d.miss.sentence}</span>}
+      {coming.map((c, i) => (
+        <span key={i} className="ix-tnum" style={{ color: c.late ? 'var(--warning)' : 'var(--fg-3)' }}>
+          {Number(c.quantity)} {d.unit} bestellt am {day(c.day)}, {c.late ? 'überfällig seit' : 'erwartet bis'} {day(c.expected)}
+        </span>
+      ))}
+      {d.miss && !d.miss.made && (
+        <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+          <div style={{ width: 160 }}>
+            <Field name="quantity" label={`Menge (${d.unit})`} value={value} onChange={setQuantity}
+              info="So viel haben Sie bestellt. Aus Bestellung und Eingang lernt das ERP die Lieferzeit." />
+          </div>
+          <Steady>
+            <ActionButton icon={Check} label="Bestellt" tone="primary" height={ACT_H.inline} disabled={act.busy || !value.trim()}
+              onClick={() => void act.run(async () => { await api.markOrdered(article, value.trim()); setQuantity(null); })} />
+          </Steady>
+        </div>
+      )}
+      {act.error && <ErrorText msg={act.error} />}
     </div>
   );
 }
