@@ -10,7 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { load } from './lib/source.mjs';
 
-const { unchosen, enterHit } = await load('lib/unchosen.ts');
+const { unchosen, enterHit, holdClick } = await load('lib/unchosen.ts');
 
 test('der Satz nennt den Text – und was weiter gilt', () => {
   assert.equal(unchosen('  ', null), null);
@@ -23,6 +23,20 @@ test('Enter wählt nur den einen Treffer, nie «nichts»', () => {
   assert.equal(enterHit([none, a]), a);
   assert.equal(enterHit([a, b]), null);
   assert.equal(enterHit([none]), null);
+});
+
+test('der eine Klick aus dem Feld auf einen Knopf hält, der zweite gilt; anderes hält nie', () => {
+  const heard = new Set();
+  const d = { addEventListener: (_t, f) => heard.add(f), removeEventListener: (_t, f) => heard.delete(f) };
+  const click = (button) => { let held = false;
+    for (const f of [...heard]) f({ target: { closest: () => button }, preventDefault() {}, stopPropagation() { held = true; } });
+    return held; };
+  holdClick(d);
+  assert.equal(click({}), true, 'sonst schliesst die Maske, bevor der Satz steht');
+  assert.equal(click({}), false);
+  holdClick(d);
+  assert.equal(click(null), false);
+  assert.equal(click({}), false, 'ein Klick anderswohin verbraucht es');
 });
 
 const made = [];
@@ -79,7 +93,10 @@ test('daneben geklickt: der Text bleibt, der Satz kommt nach dem Klick, nie vorh
   await f.focus();
   await f.type('Eva');
   assert.equal(globalThis.__said, null, 'beim Tippen stört nichts');
+  let held = 0;
+  globalThis.document.addEventListener = (t) => { if (t === 'click') held += 1; };
   await f.away();
+  assert.equal(held, 1, 'getippt: der Klick auf den Knopf hält einmal');
   assert.equal(f.p().value, 'Eva');
   assert.equal(globalThis.__said, null, 'der Klick soll zuerst ankommen');
   await f.wait(350);
@@ -89,6 +106,7 @@ test('daneben geklickt: der Text bleibt, der Satz kommt nach dem Klick, nie vorh
   assert.equal(f.p().value, 'Eva', 'wer zurückkommt, behält seinen Text');
   await f.type('');
   await f.away();
+  assert.equal(held, 1, 'leer gelassen hält nichts auf');
   await f.wait(350);
   assert.equal(globalThis.__said, null, 'leer gelassen ist kein Fehler');
 });

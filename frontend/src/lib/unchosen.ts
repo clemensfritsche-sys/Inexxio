@@ -3,7 +3,9 @@
  *
  * Wer einen Namen tippt und danebenklickt, hat nichts gewählt. Früher verschwand der Text still, und der Datensatz
  * entstand ohne ihn (Chrome-Test 21.12.2026: ein Termin ohne Person). Jetzt bleibt er stehen, mit diesem Satz.
- * ►► **Er sperrt nichts** ◄◄ – ein freiwilliges Feld darf leer bleiben. Ohne React, `scripts/unchosen.test.mjs`.
+ * ►► **Er sperrt nichts** ◄◄ – ein freiwilliges Feld darf leer bleiben. Nur der EINE Klick, der direkt aus dem Feld auf
+ * einen Knopf geht («Speichern», «Anlegen»), wird gehalten (`holdClick`): sonst schlösse die Maske, bevor jemand den
+ * Satz liest. Der zweite Klick gilt. Ohne React, `scripts/unchosen.test.mjs`.
  */
 export function unchosen(text: string, chosen: string | null): string | null {
   const t = text.trim();
@@ -15,4 +17,17 @@ export function unchosen(text: string, chosen: string | null): string | null {
 export function enterHit<T extends { value: string }>(rows: T[]): T | null {
   const hits = rows.filter((r) => r.value !== '');
   return hits.length === 1 ? hits[0] : null;
+}
+
+type Doc = Pick<Document, 'addEventListener' | 'removeEventListener'>;
+
+/** Den nächsten Klick halten, wenn er einen Knopf trifft – genau einmal; gerufen beim Druck neben das Feld. */
+export function holdClick(doc: Doc = document) {
+  const once = (e: Event) => {
+    doc.removeEventListener('click', once, true);
+    if (!(e.target as Element | null)?.closest?.('button')) return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  doc.addEventListener('click', once, true);
 }

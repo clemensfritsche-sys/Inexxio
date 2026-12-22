@@ -9,7 +9,7 @@ import { useOutside } from '@/lib/use-outside';
 import { FieldAction, inputCls } from '@/components/erp/controls';
 import { ErrorText } from '@/components/erp/hints';
 import { FieldFrame } from '@/components/form/field';
-import { enterHit, unchosen } from '@/lib/unchosen';
+import { enterHit, holdClick, unchosen } from '@/lib/unchosen';
 import { SEP } from '@/lib/words';
 
 /**
@@ -189,7 +189,7 @@ export function SearchSelect({ label, value, onChange, options, required, placeh
 
   // Die Liste ist kein Nachfahre des Feldes – darum zählt sie mit, sonst schlösse der Druck
   // sie, bevor der Klick auf eine Zeile ankommt.
-  useOutside(open, () => setOpen(false), [ref, listRef]);
+  useOutside(open, () => { setOpen(false); if (query.trim()) holdClick(); }, [ref, listRef]);
 
   // Esc schliesst – wie überall im Haus.
   useEffect(() => {
