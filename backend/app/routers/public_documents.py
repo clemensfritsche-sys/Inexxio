@@ -5,7 +5,8 @@ um die Anmeldung (``login``). Je Dokument handelt, wer auf der Seite ist (``mail
 unterschreiben oder ablehnen, wenn sie als Unterzeichner verlangt ist; eine offene Rechnung **online mit
 Karte bezahlen** (``stripe_pay``: ``pay`` je Dokument, ``…/pay`` → das Zahlfeld auf der Seite, ``…/pay/{session}``
 der Stand nach der Rückkehr; gebucht wird erst durch den Webhook); eine Offerte **annehmen** (``offers.accept_by_link``, Name Pflicht;
-angemeldetes Personal nie für die Kundschaft, ``offers.link_problem``). Ist keins mehr
+angemeldetes Personal nie für die Kundschaft, ``offers.link_problem``) und den Vertrag **widerrufen**, wo das Gesetz es
+verlangt (``services/withdrawal``). Ist keins mehr
 da: 410 mit einem Satz."""
 
 from typing import Any, Optional
@@ -18,8 +19,8 @@ from ..core.auth import maybe_user
 from ..core.database import DB
 from ..models import Document, UserProfile
 from ..schemas.documents import DeclineIn, PayIn, PayOut, PayStateOut, PublicMail, SignIn
-from ..schemas.money import AcceptLinkIn, RejectLinkIn
-from ..services import credits, log, mail_link, offers, people, signing, stripe_pay, visitor
+from ..schemas.money import AcceptLinkIn, RejectLinkIn, WithdrawLinkIn
+from ..services import credits, log, mail_link, offers, people, signing, stripe_pay, visitor, withdrawal
 from ..domain.errors import NotFound, TooMany
 
 router = APIRouter(prefix="/api/v1/public/document", tags=["public"])
@@ -152,5 +153,18 @@ def reject(token: str, nr: int, data: RejectLinkIn, db: Session = DB,
         raise TooMany(busy)
     offers.reject_by_link(db, seen.doc(nr), name=data.name, person=seen.person, reason=data.reason,
                           note=data.note, login=seen.login)
+    db.flush()
+    return _page(db, seen)
+
+
+@router.post("/{token}/{nr}/withdraw", response_model=PublicMail, dependencies=[public("link")])
+def withdraw(token: str, nr: int, data: WithdrawLinkIn, db: Session = DB,
+             login: Optional[UserProfile] = LOGIN):
+    """**Vertrag widerrufen** («Widerruf bestätigen») – mit dem eigenen Namen, genau einmal; der Eingang wird sofort
+    per Mail bestätigt (``withdrawal.withdraw``). Gebremst nur je Link: ein Ansturm auf andere Links hält keine Frist auf."""
+    if not visitor.allow_link("withdraw", token, ACCEPT_LIMIT):
+        raise TooMany("Zu viele Versuche in kurzer Zeit – bitte später noch einmal oder schreiben Sie uns.")
+    seen = _Seen(db, token, login)
+    withdrawal.withdraw(db, seen.doc(nr), name=data.name, lang=data.lang, login=seen.login)
     db.flush()
     return _page(db, seen)

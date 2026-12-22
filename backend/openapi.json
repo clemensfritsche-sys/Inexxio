@@ -3688,6 +3688,73 @@
         }
       }
     },
+    "/api/v1/public/document/{token}/{nr}/withdraw": {
+      "post": {
+        "tags": [
+          "public"
+        ],
+        "summary": "Withdraw",
+        "description": "**Vertrag widerrufen** («Widerruf bestätigen») – mit dem eigenen Namen, genau einmal; der Eingang wird sofort\nper Mail bestätigt (``withdrawal.withdraw``). Gebremst nur je Link: ein Ansturm auf andere Links hält keine Frist auf.",
+        "operationId": "withdraw_api_v1_public_document__token___nr__withdraw_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Token"
+            }
+          },
+          {
+            "name": "nr",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Nr"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WithdrawLinkIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicMail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/payments/webhook": {
       "post": {
         "tags": [
@@ -16228,6 +16295,31 @@
             ],
             "title": "Agb Valid From",
             "description": "Ab wann diese Fassung der AGB gilt."
+          },
+          "withdrawn_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withdrawn At",
+            "description": "Wann die Kundschaft den Vertrag widerrief – leer: nie."
+          },
+          "withdrawn_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withdrawn By",
+            "description": "Wer widerrief (Name)."
           }
         },
         "type": "object",
@@ -32719,6 +32811,17 @@
             "title": "Phone",
             "description": "Das Telefon der Gesellschaft – für «rufen Sie uns an»."
           },
+          "withdrawal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicWithdrawal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "«Vertrag widerrufen» bzw. der Widerruf – leer, wo es dieses Recht nicht (mehr) gibt."
+          },
           "why": {
             "anyOf": [
               {
@@ -32800,6 +32903,61 @@
           "name"
         ],
         "title": "PublicSigner"
+      },
+      "PublicWithdrawal": {
+        "properties": {
+          "may": {
+            "type": "boolean",
+            "title": "May",
+            "description": "«Vertrag widerrufen» geht – die Frist läuft."
+          },
+          "at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At",
+            "description": "Wann der Widerruf einging – leer: keiner."
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By",
+            "description": "Wer widerrief (Name)."
+          },
+          "statement": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Statement",
+            "description": "Die Erklärung im Wortlaut, je Sprache der Seite (de, fr, en, it)."
+          },
+          "mail_to": {
+            "type": "string",
+            "title": "Mail To",
+            "description": "Wohin die Bestätigung geht, verdeckt («a…@example.com»); leer: keine Adresse."
+          }
+        },
+        "type": "object",
+        "required": [
+          "may",
+          "statement",
+          "mail_to"
+        ],
+        "title": "PublicWithdrawal",
+        "description": "Der Widerruf eines online geschlossenen Vertrags (Richtlinie 2011/83/EU Art. 11a)."
       },
       "QstCanton": {
         "properties": {
@@ -38863,6 +39021,41 @@
           "days"
         ],
         "title": "WeekOut"
+      },
+      "WithdrawLinkIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Ihr Name (Pflicht, 1–200 Zeichen)."
+          },
+          "lang": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "de",
+                  "fr",
+                  "en",
+                  "it"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lang",
+            "description": "Die Sprache der Seite – die der Erklärung und der Bestätigung; leer = Deutsch."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "WithdrawLinkIn",
+        "description": "**Einen online geschlossenen Vertrag widerrufen** – «Widerruf bestätigen»."
       },
       "WriteOffIn": {
         "properties": {

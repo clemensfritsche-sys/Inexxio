@@ -1412,6 +1412,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/document/{token}/{nr}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw
+         * @description **Vertrag widerrufen** («Widerruf bestätigen») – mit dem eigenen Namen, genau einmal; der Eingang wird sofort
+         *     per Mail bestätigt (``withdrawal.withdraw``). Gebremst nur je Link: ein Ansturm auf andere Links hält keine Frist auf.
+         */
+        post: operations["withdraw_api_v1_public_document__token___nr__withdraw_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/payments/webhook": {
         parameters: {
             query?: never;
@@ -5686,6 +5707,16 @@ export interface components {
              * @description Ab wann diese Fassung der AGB gilt.
              */
             agb_valid_from?: string | null;
+            /**
+             * Withdrawn At
+             * @description Wann die Kundschaft den Vertrag widerrief – leer: nie.
+             */
+            withdrawn_at?: string | null;
+            /**
+             * Withdrawn By
+             * @description Wer widerrief (Name).
+             */
+            withdrawn_by?: string | null;
         };
         /**
          * AddressIn
@@ -13560,6 +13591,8 @@ export interface components {
              * @description Das Telefon der Gesellschaft – für «rufen Sie uns an».
              */
             phone?: string | null;
+            /** @description «Vertrag widerrufen» bzw. der Widerruf – leer, wo es dieses Recht nicht (mehr) gibt. */
+            withdrawal?: components["schemas"]["PublicWithdrawal"] | null;
             /**
              * Why
              * @description Warum sie sich nicht annehmen lässt (deutsch, der Satz des ERP); leer = annehmbar.
@@ -13590,6 +13623,39 @@ export interface components {
             signed_at?: string | null;
             /** Declined At */
             declined_at?: string | null;
+        };
+        /**
+         * PublicWithdrawal
+         * @description Der Widerruf eines online geschlossenen Vertrags (Richtlinie 2011/83/EU Art. 11a).
+         */
+        PublicWithdrawal: {
+            /**
+             * May
+             * @description «Vertrag widerrufen» geht – die Frist läuft.
+             */
+            may: boolean;
+            /**
+             * At
+             * @description Wann der Widerruf einging – leer: keiner.
+             */
+            at?: string | null;
+            /**
+             * By
+             * @description Wer widerrief (Name).
+             */
+            by?: string | null;
+            /**
+             * Statement
+             * @description Die Erklärung im Wortlaut, je Sprache der Seite (de, fr, en, it).
+             */
+            statement: {
+                [key: string]: string;
+            };
+            /**
+             * Mail To
+             * @description Wohin die Bestätigung geht, verdeckt («a…@example.com»); leer: keine Adresse.
+             */
+            mail_to: string;
         };
         /**
          * QstCanton
@@ -16249,6 +16315,22 @@ export interface components {
             days: components["schemas"]["WeekDay"][];
         };
         /**
+         * WithdrawLinkIn
+         * @description **Einen online geschlossenen Vertrag widerrufen** – «Widerruf bestätigen».
+         */
+        WithdrawLinkIn: {
+            /**
+             * Name
+             * @description Ihr Name (Pflicht, 1–200 Zeichen).
+             */
+            name: string;
+            /**
+             * Lang
+             * @description Die Sprache der Seite – die der Erklärung und der Bestätigung; leer = Deutsch.
+             */
+            lang?: ("de" | "fr" | "en" | "it") | null;
+        };
+        /**
          * WriteOffIn
          * @description **Den Rest ausbuchen** – der offene Rest je Steuersatz (Entgeltsminderung).
          */
@@ -18885,6 +18967,42 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RejectLinkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicMail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdraw_api_v1_public_document__token___nr__withdraw_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+                nr: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithdrawLinkIn"];
             };
         };
         responses: {

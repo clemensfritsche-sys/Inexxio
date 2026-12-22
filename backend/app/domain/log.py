@@ -60,6 +60,8 @@ APPEND_ONLY = ("time_entries", "time_contracts", "staff_facts", "pay_rates", "wa
                "offers", "acceptances",
                # E5 Runde 2 (D5): die Ablehnung einer Offerte
                "offer_rejections",
+               # Der Widerruf einer Zusage (Richtlinie 2011/83/EU Art. 11a)
+               "withdrawals",
                # Neubau E5a: Gutschrift je Position, Storno (kein Zurück), Mahnung
                "credit_lines", "cancellations", "reminders",
                # Neubau E5b-1: der Kurs je Währung und Monat (eine Korrektur ist eine neue Zeile)
@@ -211,6 +213,8 @@ OBJECT: dict[str, str | None] = {
     "offer_rejections": ("SELECT COALESCE(o.object_id, v.company_object_id) FROM vouchers v "
                          "LEFT JOIN orders o ON o.id = v.order_id "
                          "WHERE v.id = ($1->>'voucher_id')::bigint"),
+    "withdrawals": ("SELECT COALESCE(o.object_id, v.company_object_id) FROM vouchers v "
+                    "LEFT JOIN orders o ON o.id = v.order_id WHERE v.id = ($1->>'voucher_id')::bigint"),
     # Neubau E5a (Migration 222): Gutschrift je Position, Storno, Mahnung – am Ort ihres Belegs.
     "credit_lines": ("SELECT COALESCE(o.object_id, v.company_object_id, e.company_object_id) "
                      "FROM money_events e LEFT JOIN vouchers v ON v.id = e.voucher_id "
@@ -292,6 +296,7 @@ TABLE_WORDS: dict[str, str] = {
     "offers": "Offerte",
     "acceptances": "Zusage",
     "offer_rejections": "Ablehnung",
+    "withdrawals": "Widerruf",
     "credit_lines": "Gutschrift je Position",
     "cancellations": "Storno",
     "reminders": "Mahnung",

@@ -258,6 +258,15 @@ class PublicPay(BaseModel):
     currency: str = Field(description="Die Währung (ISO 4217).")
 
 
+class PublicWithdrawal(BaseModel):
+    """Der Widerruf eines online geschlossenen Vertrags (Richtlinie 2011/83/EU Art. 11a)."""
+    may: bool = Field(description="«Vertrag widerrufen» geht – die Frist läuft.")
+    at: Optional[datetime] = Field(None, description="Wann der Widerruf einging – leer: keiner.")
+    by: Optional[str] = Field(None, description="Wer widerrief (Name).")
+    statement: dict[str, str] = Field(description="Die Erklärung im Wortlaut, je Sprache der Seite (de, fr, en, it).")
+    mail_to: str = Field(description="Wohin die Bestätigung geht, verdeckt («a…@example.com»); leer: keine Adresse.")
+
+
 class PublicOffer(BaseModel):
     """Was ``/dokument`` zu einer Offerte zeigt – die Wörter sagt die Seite in ihrer Sprache."""
     state: str = Field(description="'open' (annehmbar: Knopf «Offerte annehmen»), 'accepted', "
@@ -279,6 +288,8 @@ class PublicOffer(BaseModel):
     reasons: list[str] = Field(default_factory=list, description=(
         "Die Gründe einer Ablehnung (Schlüssel; die Wörter sagt die Seite in ihrer Sprache)."))
     phone: Optional[str] = Field(None, description="Das Telefon der Gesellschaft – für «rufen Sie uns an».")
+    withdrawal: Optional[PublicWithdrawal] = Field(None, description=(
+        "«Vertrag widerrufen» bzw. der Widerruf – leer, wo es dieses Recht nicht (mehr) gibt."))
     why: Optional[str] = Field(None, description="Warum sie sich nicht annehmen lässt (deutsch, der Satz "
                                "des ERP); leer = annehmbar.")
 

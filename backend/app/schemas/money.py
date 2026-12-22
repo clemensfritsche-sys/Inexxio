@@ -363,6 +363,14 @@ class AcceptLinkIn(BaseModel):
                       "mit ihm nehmen Sie die Offerte an.")
 
 
+class WithdrawLinkIn(BaseModel):
+    """**Einen online geschlossenen Vertrag widerrufen** – «Widerruf bestätigen»."""
+
+    name: str = Field(min_length=1, max_length=200, description="Ihr Name (Pflicht, 1–200 Zeichen).")
+    lang: Optional[Literal["de", "fr", "en", "it"]] = Field(
+        None, description="Die Sprache der Seite – die der Erklärung und der Bestätigung; leer = Deutsch.")
+
+
 class RejectLinkIn(BaseModel):
     """**Eine Offerte über ihren Link ablehnen** – der Grund ist freiwillig."""
 
@@ -676,6 +684,8 @@ class AcceptanceOut(BaseModel):
         None, description="Die AGB, die die angenommene Offerte nannte – das Dokument der Gesellschaft "
                           "(leer: die Offerte nannte keine).")
     agb_valid_from: Optional[date] = Field(None, description="Ab wann diese Fassung der AGB gilt.")
+    withdrawn_at: Optional[datetime] = Field(None, description="Wann die Kundschaft den Vertrag widerrief – leer: nie.")
+    withdrawn_by: Optional[str] = Field(None, description="Wer widerrief (Name).")
 
 
 class MoneyOut(BaseModel):

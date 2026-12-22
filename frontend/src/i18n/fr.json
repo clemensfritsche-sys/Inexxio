@@ -333,5 +333,9 @@
   "Offerte ablehnen": "Refuser l’offre",
   "Schade. Wenn Sie mögen, sagen Sie uns warum – freiwillig.": "Dommage. Si vous le souhaitez, dites-nous pourquoi – c’est facultatif.",
   "Grund": "Raison",
-  "Ein Satz dazu (freiwillig)": "Une phrase à ce sujet (facultatif)"
+  "Ein Satz dazu (freiwillig)": "Une phrase à ce sujet (facultatif)",
+  "Vertrag widerrufen": "Renoncer au contrat ici",
+  "Der Widerruf von {name} ist eingegangen: {zeit}.": "La rétractation de {name} est arrivée: {zeit}.",
+  "Die Bestätigung geht an {adresse}.": "La confirmation est envoyée à {adresse}.",
+  "Widerruf bestätigen": "Confirmer la rétractation"
 }

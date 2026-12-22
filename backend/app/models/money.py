@@ -396,6 +396,30 @@ class Rejection(Base, TimestampMixin):
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
 
 
+class Withdrawal(Base, TimestampMixin):
+    """Der Widerruf einer Zusage, die über den Link kam (``domain/withdrawal``, Richtlinie 2011/83/EU Art. 11a) –
+    genau einer je Zusage, append-only. Er löst nichts aus: das Büro prüft, storniert und zahlt zurück."""
+    __tablename__ = "withdrawals"
+    __table_args__ = (
+        Index("ix_withdrawals_voucher", "voucher_id"),
+        CheckConstraint("length(btrim(name)) > 0", name="withdrawals_name_check"),
+        CheckConstraint("lang IN ('de', 'fr', 'en', 'it')", name="withdrawals_lang_check"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    voucher_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("vouchers.id", ondelete="RESTRICT"), nullable=False)
+    acceptance_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("acceptances.id", ondelete="RESTRICT"), nullable=False, unique=True)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    person_object_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+    #: Die Erklärung im Wortlaut, in der Sprache der Seite (``lang``).
+    statement: Mapped[str] = mapped_column(Text, nullable=False)
+    lang: Mapped[str] = mapped_column(String(2), nullable=False)
+    #: Der Eingang.
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
 class CreditLine(Base, TimestampMixin):
     """Was eine Gutschrift «je Position» an einer Position mindert (E5a) – Menge (leer: ein Betrag)
     und Netto; append-only."""

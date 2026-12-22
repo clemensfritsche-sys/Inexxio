@@ -444,7 +444,7 @@ def assert_accept(db: Session, offer: Offer) -> None:
         raise Conflict(why[1], code=why[0])
 
 
-def _name(value: Any, what: str = "nehmen Sie die Offerte an") -> str:
+def given_name(value: Any, what: str = "nehmen Sie die Offerte an") -> str:
     name = " ".join(str(value or "").split())
     if not name:
         raise Invalid(f"Ihr Name fehlt – mit ihm {what}.", field="name")
@@ -514,7 +514,7 @@ def accept_by_link(db: Session, doc: Document, *, name: Any, person: Optional[in
         raise Conflict(f"Das Dokument {objects.obj_nr(doc.object_id)} ist keine Offerte.",
                        code="not_offer")
     assert_link(db, offer, login)
-    return _accept(db, None, offer, name=_name(name), person=person, via=money.LINK, document=None)
+    return _accept(db, None, offer, name=given_name(name), person=person, via=money.LINK, document=None)
 
 
 def accept_by_hand(db: Session, actor: UserProfile, order_nr: int, data: Any) -> Acceptance:
@@ -536,7 +536,7 @@ def accept_by_hand(db: Session, actor: UserProfile, order_nr: int, data: Any) ->
     if data.document is not None:
         doc = documents.readable(db, data.document, actor)
         documents.add_refs(db, doc, [documents.RefIn(object_id=order.object_id)])
-    return _accept(db, actor, offer, name=_name(data.name), person=person, via=data.via, document=doc)
+    return _accept(db, actor, offer, name=given_name(data.name), person=person, via=data.via, document=doc)
 
 
 # ---------------------------------------------------------------------------
@@ -624,7 +624,7 @@ def reject_by_link(db: Session, doc: Document, *, name: Any, person: Optional[in
         raise Conflict(f"Das Dokument {objects.obj_nr(doc.object_id)} ist keine Offerte.", code="not_offer")
     assert_link(db, offer, login)
     voucher = db.get(Voucher, offer.voucher_id)
-    return _reject(db, None, offer, name=_name(name, "lehnen Sie die Offerte ab"),
+    return _reject(db, None, offer, name=given_name(name, "lehnen Sie die Offerte ab"),
                    person=person or voucher.party_object_id, via=money.LINK, reason=reason, note=note)
 
 
@@ -641,7 +641,7 @@ def reject_by_hand(db: Session, actor: UserProfile, order_nr: int, data: Any) ->
     person = data.person if data.person is not None else order.party_object_id
     if people.by_object_id(db, person) is None:
         raise Invalid(f"{objects.obj_nr(person)} ist keine Person.", field="person")
-    return _reject(db, actor, offer, name=_name(data.name, "lehnt die Person die Offerte ab"), person=person,
+    return _reject(db, actor, offer, name=given_name(data.name, "lehnt die Person die Offerte ab"), person=person,
                    via=data.via, reason=data.reason, note=data.note)
 
 
@@ -678,6 +678,7 @@ def public(db: Session, doc: Document, login: Optional[UserProfile] = None) -> O
     newer = number_of(db, latest.id) if state == "superseded" and latest and latest.id != offer.id \
         else None
     company = sites.by_object_id(db, voucher.company_object_id)
+    from . import withdrawal
     why = accept_problem(db, offer)
     no = rejection_of(db, offer)
     staff = link_problem(db, offer, login)
@@ -689,6 +690,7 @@ def public(db: Session, doc: Document, login: Optional[UserProfile] = None) -> O
             "rejected_at": no.at if no is not None else None,
             "may_reject": staff is None and reject_problem(db, offer) is None,
             "reasons": list(money.REJECT_REASONS),
+            "withdrawal": withdrawal.public(db, offer, login),
             "phone": getattr(company, "phone", None), "why": why[1] if why else None}
 
 
@@ -800,7 +802,11 @@ def _acceptance_out(db: Session, voucher: Optional[Voucher]) -> Optional[dict[st
     doc = db.get(Document, yes.document_id) if yes.document_id else None
     offer = db.get(Offer, yes.offer_id)
     agb = db.get(Document, offer.terms_document_id) if offer.terms_document_id else None
-    return {"offer": number_of(db, yes.offer_id), "name": yes.name,
+    from . import withdrawal
+    gone = withdrawal.of(db, yes)
+    return {"withdrawn_at": gone.at if gone is not None else None,
+            "withdrawn_by": gone.name if gone is not None else None,
+            "offer": number_of(db, yes.offer_id), "name": yes.name,
             "agb_object_id": agb.object_id if agb is not None else None,
             "agb_valid_from": legal.valid_from_of(agb) if agb is not None else None,
             "person": {"object_id": who, "name": named.name if named else None} if who else None,

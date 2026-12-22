@@ -1750,6 +1750,11 @@ class ApiClient {
     return this.call('post', '/api/v1/public/document/{token}/{nr}/refuse', { path: { token, nr }, body });
   }
 
+  /** **Vertrag widerrufen** (öffentlich, `/dokument`) – «Widerruf bestätigen»; die Antwort ist die Seite. */
+  withdrawDocument(token: string, nr: number, body: In<'post', '/api/v1/public/document/{token}/{nr}/withdraw'>) {
+    return this.call('post', '/api/v1/public/document/{token}/{nr}/withdraw', { path: { token, nr }, body });
+  }
+
   /** Bis wann die Bücher einer eigenen Gesellschaft abgeschlossen sind. */
   companyPeriod(objectId: number, req?: Req) {
     return this.call('get', '/api/v1/erp/companies/{object_id}/periods', { path: { object_id: objectId } }, req);
