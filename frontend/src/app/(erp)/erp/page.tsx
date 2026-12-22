@@ -182,6 +182,15 @@ export default function ErpPage() {
     objectId: sel.objectId,
     label: (activeRow && rowTitle(activeRow)) || TYPE_META[sel.type]?.label || '',
   } : null;
+  /** **Was «Neu anlegen» vom offenen Datensatz mitnimmt**: ein Dokument hängt an ihm, ein Auftrag läuft nach der
+   *  offenen Vorlage (wenn sie schon eine Fassung hat) – beides änderbar im Entwurf. */
+  const seedHere = (type: Creatable): { draft?: DraftSeed; record?: Record<string, string> } => {
+    if (type === 'document' && hint) return { draft: { refs: [{ object_id: hint.objectId, label: hint.label }] } };
+    if (type === 'order' && activeRow?.type === 'template' && activeRow.data.versions.length) {
+      return { record: { template: String(activeRow.objectId) } };
+    }
+    return {};
+  };
   /** «Entwurf öffnen» aus einem Handgriff – der Anlege-Entwurf des ERP mit dem **ganzen**
    *  Vorschlag: Person und Firma mit ihren Werten, ein Dokument mit der Datei aus dem Gespräch (`values.file`), Art,
    *  Name und seinen Referenzen (`refs`, auch die Nummer, die ein Vorschlag davor anlegte). */
@@ -272,7 +281,7 @@ export default function ErpPage() {
           </div>
         </div>
         {capture && (
-          <CaptureSheet hint={hint} onClose={() => setCapture(false)} onCreate={(t) => startCreate(t)} />
+          <CaptureSheet hint={hint} onClose={() => setCapture(false)} onCreate={(t) => startCreate(t, seedHere(t))} />
         )}
       </CaptureContext.Provider>
      </TodoContext.Provider>

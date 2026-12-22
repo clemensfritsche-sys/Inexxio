@@ -134,8 +134,8 @@ const MAIN_WORD = {
  * **Der eine Hauptknopf** (Zielbild 7.1 Nr. 4, R44) – nach der Stufe des Geldes (`next`): «Offerte
  * stellen» · «Zusage erfassen» · «Anzahlungsrechnung stellen» · «Rechnung stellen» (nie bei der
  * Verrechnung «Keine Rechnung», T7). Die Rechnung und die Anzahlung (mit der Anzahlung der Offerte) öffnen gleich die
- * Mail an die Partei; sonst – und wenn es noch nicht geht – führt er zum Abschnitt «Geld» und öffnet
- * dort unter «Als Nächstes» sein Formular bzw. zeigt das Schloss mit dem Satz (der Satz auch hier im Hover).
+ * Mail an die Partei; sonst führt er zum Abschnitt «Geld» und öffnet dort unter «Als Nächstes» sein Formular. Geht die
+ * Stufe noch nicht, steht er nicht da – ein roter Knopf, der nichts tut, gibt es nicht; den Satz sagt «Als Nächstes».
  */
 function MainButton({ order }: { order: Order }) {
   const money = useOrderMoney(order.object_id);
@@ -147,19 +147,17 @@ function MainButton({ order }: { order: Order }) {
   const direct = key === 'invoice' ? (money.may_issue ? () => offer() : null)
     : key === 'deposit' && money.may_deposit && (money.deposit_percent != null || money.deposit_amount != null)
       ? () => offer({ paper: 'deposit', percent: money.deposit_percent ?? null, amount: money.deposit_amount ?? null }) : null;
-  const why = key === 'invoice' ? money.why : key === 'offer' ? money.why_offer
-    : key === 'deposit' ? money.why_deposit : money.why_accept;
   const may = key === 'invoice' ? money.may_issue : key === 'offer' ? money.may_offer
     : key === 'deposit' ? money.may_deposit : money.may_accept;
+  if (!may) return null;
   return (
     <button type="button" className="erp-actbtn erp-actbtn-main" style={{ height: 34 }}
-      data-tip={direct ? 'Eine Mail an die Partei – mit «Freigeben und senden» bekommt das Papier seine Nummer'
-        : !may ? why ?? undefined : undefined}
+      data-tip={direct ? 'Eine Mail an die Partei – mit «Freigeben und senden» bekommt das Papier seine Nummer' : undefined}
       onClick={() => {
         if (direct) return direct();
-        // Er springt in den Abschnitt «Geld» und öffnet dort das Formular seiner Stufe (geht es noch nicht: das Schloss).
+        // Er springt in den Abschnitt «Geld» und öffnet dort das Formular seiner Stufe.
         jumpToPart(ORDER_MONEY_PART);
-        if (may) openMoneyForm(key);
+        openMoneyForm(key);
       }}>
       {MAIN_WORD[key]}
     </button>
