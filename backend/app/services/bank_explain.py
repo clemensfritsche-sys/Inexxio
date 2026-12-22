@@ -15,7 +15,7 @@ was sie ist (``bank_explanations``). Alles andere ist «zu klären» – EINE Ab
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
 from functools import cached_property
@@ -202,7 +202,10 @@ class Pool:
             return _hint(bw.PAYMENT, self.move_words(best), events=[best["id"]])
         due = [i for i in self.invoices if i["currency"] == currency and i["open"] == line.amount]
         if len(due) == 1:
-            return _hint(bw.INVOICE, self.invoice_words(due[0]), voucher=due[0]["voucher"], bill=due[0]["bill"])
+            return _hint(bw.INVOICE, self.invoice_words(due[0]), pays=[_pay(due[0])])
+        group = self._one_party(due, line.amount, currency)
+        if group:
+            return _hint(bw.INVOICE, self.group_words(group), pays=[_pay(i) for i in group])
         guess = bw.payout_guess([(m["id"], _value(m, currency)) for m in self.cards if m["doc_date"] <= line.booked_on
                                  and _value(m, currency) is not None], line.amount) if line.amount > 0 else None
         if guess:
@@ -215,6 +218,18 @@ class Pool:
             return _hint(bw.TRANSFER, "", line=other["id"])
         last = self.habits.get((_same(line.party), line.amount > 0)) if line.party else None
         return _hint(last.word, "wie letztes Mal", note=last.note) if last is not None else None
+
+    def _one_party(self, exact: list[dict[str, Any]], amount: Decimal, currency: str) -> list[dict[str, Any]]:
+        """Alle offenen Rechnungen EINER Partei, die zusammen genau diesen Betrag ergeben – nur, wenn es eindeutig ist (keine
+        einzelne Rechnung passt, keine zweite Partei)."""
+        if exact:
+            return []
+        of: dict[int, list[dict[str, Any]]] = defaultdict(list)
+        for i in self.invoices:
+            if i["number"] is not None and i["currency"] == currency and (i["open"] > 0) == (amount > 0):
+                of[i["party"]].append(i)
+        found = [rows for rows in of.values() if len(rows) > 1 and sum((i["open"] for i in rows), D(0)) == amount]
+        return sorted(found[0], key=lambda i: (i["day"], i["voucher"])) if len(found) == 1 else []
 
     def counterparts(self, line: BankLine, currency: str) -> list[Any]:
         """Offene Zeilen auf einem anderen eigenen Konto in der Gegenrichtung."""
@@ -235,9 +250,17 @@ class Pool:
             return f"Rückzahlung von {self.name(i['party'])}, zu viel bezahlt"
         return f"{'Lieferantenrechnung' if i['bill'] else 'Rechnung'} {i['number']}, {self.name(i['party'])}"
 
+    def group_words(self, rows: list[dict[str, Any]]) -> str:
+        word = "Lieferantenrechnungen" if rows[0]["bill"] else "Rechnungen"
+        return f"{word} {', '.join(str(i['number']) for i in rows)}, {self.name(rows[0]['party'])}"
+
+
+def _pay(i: dict[str, Any]) -> dict[str, Any]:
+    return {"voucher": i["voucher"], "bill": i["bill"]}
+
 
 def _hint(word: str, about: str, **more: Any) -> dict[str, Any]:
-    return {"word": word, "label": bw.word_of(word), "about": about, "events": [], "voucher": None, "bill": None, "line": None,
+    return {"word": word, "label": bw.word_of(word), "about": about, "events": [], "pays": [], "line": None,
             "note": None, **more}
 
 
@@ -267,8 +290,10 @@ class Ask:
 
     word: str
     events: list[int]
-    voucher: Optional[int] = None
-    bill: Optional[int] = None
+    #: Die Rechnungen, die die Zeile bezahlt (``voucher`` · ``bill``) – der Reihe nach.
+    pays: list[dict[str, Any]] = field(default_factory=list)
+    #: Mehr bezahlt als offen, und das ist so gemeint: der Rest bleibt als Guthaben an der letzten Rechnung.
+    over: bool = False
     line: Optional[int] = None
     amount: Optional[str] = None
     note: Optional[str] = None
@@ -368,34 +393,59 @@ def _day_lines(db: Session, line: BankLine) -> list[BankLine]:
     return db.query(BankLine).filter(BankLine.account_id == line.account_id, BankLine.booked_on == line.booked_on).all()
 
 
-def _invoice(job: _Job) -> _Done:
-    """Die Zeile bezahlt eine offene Rechnung – gebucht über ``payments.record``, wie von Hand."""
-    db, line, ask = job.db, job.line, job.ask
-    found = next((i for i in job.pool.invoices if i["voucher"] == ask.voucher and i["bill"] == ask.bill), None)
-    if found is None:
-        raise Invalid("Welche Rechnung ist es? Eine offene wählen.", field="voucher")
-    if (found["open"] > 0) != (line.amount > 0):
-        raise Invalid("Eine Rechnung an Kunden bezahlt eine Gutschrift, die eines Lieferanten eine Belastung.", field="voucher")
-    voucher, home, there = db.get(Voucher, ask.voucher), money.HOME_CURRENCY, job.account.currency
-    amount, chf = abs(line.amount), None
-    if voucher.currency != there:
+def _wanted(job: _Job) -> list[dict[str, Any]]:
+    """Die gewählten Rechnungen – offen, in der Richtung der Zeile, mehrere nur in der Währung des Kontos."""
+    there = {(i["voucher"], i["bill"]): i for i in job.pool.invoices}
+    keys = list(dict.fromkeys((p["voucher"], p["bill"]) for p in job.ask.pays))
+    if not keys or any(k not in there for k in keys):
+        raise Invalid("Welche Rechnung ist es? Eine offene wählen.", field="pays")
+    found = [there[k] for k in keys]
+    if any((i["open"] > 0) != (job.line.amount > 0) for i in found):
+        raise Invalid("Eine Rechnung an Kunden bezahlt eine Gutschrift, die eines Lieferanten eine Belastung.", field="pays")
+    if len(found) > 1 and any(i["number"] is None or i["currency"] != job.account.currency for i in found):
+        raise Invalid(f"Mehrere Rechnungen zusammen gehen nur in {job.account.currency}, der Währung des Kontos, und ohne die "
+                      f"Rückzahlung eines Lieferanten.", field="pays")
+    return found
+
+
+def _paid_amounts(job: _Job, currency: str) -> tuple[Decimal, Optional[Decimal]]:
+    """Was die Zeile bezahlt: der Betrag in der Währung der Rechnung und in Fremdwährung seine Franken."""
+    line, home, there = job.line, money.HOME_CURRENCY, job.account.currency
+    if currency != there:
         if there != home:
-            raise Invalid(f"Die Rechnung ist in {voucher.currency}, das Konto in {there} – die Zahlung von Hand erfassen und dann "
-                          f"verknüpfen.", field="voucher")
-        if not (ask.amount or "").strip():
-            raise Invalid(f"Wie viel {voucher.currency} sind damit bezahlt?", field="amount")
-        amount, chf = payments.amount_of(ask.amount), abs(line.amount)
-    elif there != home:
-        chf = money.to_chf(amount, fx.freeze(db, there, line.booked_on).rate)
+            raise Invalid(f"Die Rechnung ist in {currency}, das Konto in {there} – die Zahlung von Hand erfassen und dann "
+                          f"verknüpfen.", field="pays")
+        if not (job.ask.amount or "").strip():
+            raise Invalid(f"Wie viel {currency} sind damit bezahlt?", field="amount")
+        return payments.amount_of(job.ask.amount), abs(line.amount)
+    if there != home:
+        return abs(line.amount), money.to_chf(abs(line.amount), fx.freeze(job.db, there, line.booked_on).rate)
+    return abs(line.amount), None
+
+
+def _invoice(job: _Job) -> _Done:
+    """►► **Die Zeile bezahlt eine oder mehrere offene Rechnungen** – der Reihe nach gefüllt, gebucht über ``payments.record`` wie von
+    Hand. ◄◄ Die Referenz der Bank trägt die erste Zahlung; alle zusammen gehören zu dieser Erklärung."""
+    db, line = job.db, job.line
+    found = _wanted(job)
+    code = found[0]["currency"]
+    amount, chf = _paid_amounts(job, code)
+    parts, why = bw.fill(amount, [abs(i["open"]) for i in found], [i["number"] for i in found], code, over=job.ask.over)
+    if why:
+        raise Invalid(why[1], field=why[0])
+    francs = money.spread(chf, parts) if chf is not None else [None] * len(parts)
     key = line.key if payments.reference_problem(db, job.company.object_id, line.key) is None else None
-    if found["number"] is None:
-        back = payments.refund(db, job.actor, voucher, day=line.value_on, amount=amount, method="bank", payee=voucher.party_object_id,
-                               reference=key, source=payments.BANK_FILE, chf=chf)
-        return [line.id], [back.id], None
-    bill = expenses.open_bill(db, voucher, ask.bill) if ask.bill else None
-    event = payments.record(db, job.actor, voucher, day=line.value_on, amount=amount, method="bank", reference=key,
-                            source=payments.BANK_FILE, chf=chf, pays=bill)
-    return [line.id], [event.id], None
+    events = []
+    for n, (i, part, in_chf) in enumerate(zip(found, parts, francs)):
+        voucher = db.get(Voucher, i["voucher"])
+        same: dict[str, Any] = {"day": line.value_on, "amount": part, "method": "bank", "reference": key if n == 0 else None,
+                                "source": payments.BANK_FILE, "chf": in_chf}
+        if i["number"] is None:
+            events.append(payments.refund(db, job.actor, voucher, payee=voucher.party_object_id, **same).id)
+        else:
+            bill = expenses.open_bill(db, voucher, i["bill"]) if i["bill"] else None
+            events.append(payments.record(db, job.actor, voucher, pays=bill, **same).id)
+    return [line.id], events, None
 
 
 def _payout(job: _Job) -> _Done:
@@ -451,31 +501,38 @@ def undo(db: Session, actor: UserProfile, object_id: int, explanation_id: int, r
 
 
 def _undo(db: Session, actor: UserProfile, row: BankExplanation, reason: str, *, payment: bool) -> None:
-    if row.word == bw.INVOICE and payment:
-        for i in row.event_ids:
-            payments.reverse(db, actor, i, reason=reason)
     if row.money_event_id is not None:
         journal.offset(db, actor, db.get(MoneyEvent, row.money_event_id), "Erklärung der Bankzeile zurückgenommen")
     db.add(BankExplanation(company_object_id=row.company_object_id, word=row.word, line_ids=row.line_ids, event_ids=[],
                            note=reason, undoes_id=row.id, created_by=actor.id))
     db.flush()
+    # Erst jetzt gilt die Erklärung nicht mehr – solange hält sie jede ihrer Zahlungen fest (``_held``).
+    if row.word == bw.INVOICE and payment:
+        for i in row.event_ids:
+            payments.reverse(db, actor, i, reason=reason)
 
 
 def forget_account(db: Session, actor: UserProfile, account: BankAccount) -> None:
     """Das Konto wird entfernt: seine Zeilen zählen nicht mehr, also auch keine Erklärung – was sie buchte, wird gegengebucht;
-    bezahlte Rechnungen bleiben bezahlt (neu eingelesen, erkennt die Bankdatei sie an der Referenz)."""
+    eine bezahlte Rechnung bleibt bezahlt (neu eingelesen, erkennt die Bankdatei sie an der Referenz). Eine Zeile über mehrere
+    Rechnungen erkennt sie so nicht wieder – deren Zahlungen werden gegengebucht und danach neu verteilt."""
     mine = {i for (i,) in db.query(BankLine.id).filter(BankLine.account_id == account.id)}
     for row in explanations(db, account.company_object_id):
         if mine & set(row.line_ids):
-            _undo(db, actor, row, "Bankkonto entfernt", payment=False)
+            _undo(db, actor, row, "Bankkonto entfernt", payment=len(row.event_ids) > 1)
 
 
 bank.ON_REMOVE.append(forget_account)
 
 
 def _held(db: Session, event: MoneyEvent) -> Optional[str]:
-    """Eine Kartenzahlung, die in einer erklärten Auszahlung steckt: ihre Gebühr rechnet mit ihr."""
-    if any(x.word == bw.PAYOUT and event.id in x.event_ids for x in explanations(db, event.company_object_id)):
+    """Eine Kartenzahlung, die in einer erklärten Auszahlung steckt (ihre Gebühr rechnet mit ihr) – und eine von mehreren
+    Zahlungen aus einer Bankzeile (einzeln aufgehoben, wäre die Zeile nur noch halb erklärt)."""
+    mine = next((x for x in explanations(db, event.company_object_id) if event.id in x.event_ids), None)
+    if mine is not None and mine.word == bw.INVOICE and len(mine.event_ids) > 1:
+        return (f"Diese Zahlung (Journal Nr. {event.journal_no}) ist eine von {len(mine.event_ids)} aus derselben Bankzeile – "
+                f"unter «Bank» die Erklärung zurücknehmen und neu verteilen.")
+    if mine is not None and mine.word == bw.PAYOUT:
         return (f"Diese Zahlung (Journal Nr. {event.journal_no}) steckt in einer Kartenauszahlung – zuerst dort unter «Bank» die "
                 f"Erklärung zurücknehmen.")
     return None

@@ -492,8 +492,8 @@ def record(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day: 
     angerechnet (``expenses.bills_of``), sonst der Reihe nach."""
     _may(actor, source)
     _voucher_ok(voucher)
-    if pays is not None and (pays.voucher_id != voucher.id or pays.kind != money.SUPPLIER_INVOICE):
-        raise Invalid("Eine Zahlung bezahlt nur eine Lieferantenrechnung ihres eigenen Belegs.", field="pays")
+    if pays is not None and (pays.voucher_id != voucher.id or pays.kind not in (money.SUPPLIER_INVOICE, money.IMPORT)):
+        raise Invalid("Eine Zahlung bezahlt nur eine Lieferantenrechnung oder Einfuhr ihres eigenen Belegs.", field="pays")
     assert_method(method, source)
     assert_out_payment(db, voucher, method)
     amount = _amount(amount, voucher.currency)

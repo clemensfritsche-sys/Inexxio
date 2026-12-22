@@ -9,7 +9,7 @@ Der Mensch wählt ein **Wort**, nie ein Konto; welches Konto dahinter steht, sag
 * **Freie Buchung** (``WORDS``): alles ohne Rechnung – Stammkapital, Steuern, Bankgebühr …
 
 Dazu die Regel des **Kaufs des Betriebs** (``takeover_problem``: die Aufteilung ergibt genau den Preis) und welcher Kontoauszug
-fehlt (``missing_month``).
+fehlt (``missing_month``); und wie sich ein Betrag auf mehrere Rechnungen verteilt (``fill``).
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ from typing import Mapping, Optional, Sequence
 
 from . import currency as cur
 from .errors import Invalid
+from .money import TOLERANCE
 from .words import either
 
 #: Eine schon gebuchte Zahlung · die Zahlungsdatei der Löhne · eine Rechnung, die diese Zeile bezahlt.
@@ -228,3 +229,22 @@ def missing_month(until: Optional[date], since: date, today: date) -> Optional[d
     if reaches(until, end):
         end = month_end(end + timedelta(days=1))
     return end if end + timedelta(days=STATEMENT_DAYS) <= today else None
+
+
+def fill(amount: Decimal, opens: list[Decimal], numbers: list[Optional[str]], currency: str, *, over: bool
+         ) -> tuple[list[Decimal], Optional[tuple[str, str]]]:
+    """►►► **Einen Betrag der Reihe nach auf Rechnungen verteilen** – jede bis zu ihrem offenen Betrag, die letzte nimmt den Rest.
+    ◄◄◄ Dazu, was nicht geht (Feld, Satz): eine Rechnung, für die nichts mehr übrig ist, oder mehr Geld als offen – ausser der
+    Mensch will es so (``over``)."""
+    parts, left = [], amount
+    for n, (due, number) in enumerate(zip(opens, numbers)):
+        if left <= 0:
+            return [], ("pays", f"Für Rechnung {number} ist nichts mehr übrig – sie weglassen oder weiter oben wählen.")
+        part = left if n == len(opens) - 1 else min(left, due)
+        parts.append(part)
+        left -= part
+    rest = amount - sum(opens, Decimal(0))
+    if rest > TOLERANCE and not over:
+        return [], ("over", f"Bezahlt sind {currency} {cur.shown(amount, currency)}, offen nur {currency} {cur.shown(amount - rest, currency)}. "
+                            f"Fehlt eine Rechnung? Sonst bestätigen, dass {currency} {cur.shown(rest, currency)} als Guthaben stehen bleiben.")
+    return parts, None

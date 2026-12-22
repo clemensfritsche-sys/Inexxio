@@ -94,9 +94,10 @@ export function OrderSpend({ order }: { order: Order }) {
 /** Der Stand der Ausgaben in einer Zeile: was wartet, sonst wie viele Lieferanten. */
 function spendText(money: Money | undefined): string {
   if (!money?.expenses) return 'wird geladen';
-  const { vouchers = [], documents = [] } = money.expenses;
+  const { vouchers = [], documents = [], elsewhere = [] } = money.expenses;
   return joined([documents.length ? `${documents.length} zu buchen` : null,
-    vouchers.length ? `${vouchers.length} ${vouchers.length === 1 ? 'Lieferant' : 'Lieferanten'}` : null]) || 'Keine';
+    vouchers.length ? `${vouchers.length} ${vouchers.length === 1 ? 'Lieferant' : 'Lieferanten'}` : null,
+    elsewhere.length ? `${elsewhere.length} aus anderen Aufträgen` : null]) || 'Keine';
 }
 
 const SPEND_INFO = 'Was dieser Auftrag uns kostet: Rechnungen der Lieferanten, Einfuhr, Einstand je Ware. '

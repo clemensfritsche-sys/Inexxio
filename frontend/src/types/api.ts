@@ -5649,6 +5649,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/money/vouchers/{voucher_id}/lines/{line_id}/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Out Line Order
+         * @description Eine gebuchte Position einer Lieferantenrechnung einem anderen Auftrag zuordnen – nur die Kosten wandern, Rechnung und Zahlung bleiben.
+         */
+        post: operations["out_line_order_api_v1_erp_money_vouchers__voucher_id__lines__line_id__order_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/orders/{object_id}/money": {
         parameters: {
             query?: never;
@@ -7684,6 +7704,11 @@ export interface components {
              * @description Der Steuersatz auf der Rechnung: `normal` (Normalsatz), `reduced` (Reduziert), `lodging` (Beherbergung), `none` (Ohne MWST), `acquisition` (Bezugsteuer). Ein Lieferant im Ausland stellt keine Schweizer MWST (ausser an der Firma steht seine Schweizer MWST-Nummer CHE-…, dann gilt sie): Ware `none` (die Einfuhrsteuer kommt mit der Veranlagungsverfügung), eine Leistung `acquisition` (Bezugsteuer, abgeleitet, Steuer 0) oder `none`, die Fracht über die Grenze `none` (sie ist befreit).
              */
             tax_code: string;
+            /**
+             * Order
+             * @description Nur an einem Auftrag: die Objektnummer des Auftrags, zu dem diese Position gehört, wenn die Rechnung mehrere Aufträge betrifft (dieselbe Gesellschaft); leer = der Auftrag, an dem gebucht wird. Bezugskosten ohne Angabe folgen der Ware dieser Rechnung nach Wert.
+             */
+            order?: number | null;
         };
         /**
          * BillOut
@@ -7732,6 +7757,32 @@ export interface components {
             reason?: string | null;
             /** Rate Line */
             rate_line?: string | null;
+            /**
+             * Lines
+             * @description Die Positionen – nur an einem Auftrag.
+             */
+            lines?: components["schemas"]["BillPositionOut"][];
+        };
+        /**
+         * BillPositionOut
+         * @description Eine gebuchte Position einer Lieferantenrechnung.
+         */
+        BillPositionOut: {
+            /** Line */
+            line: number;
+            /** Kind */
+            kind: string;
+            /** Word */
+            word: string;
+            /** Text */
+            text: string;
+            /**
+             * Net
+             * @description Netto in der Währung der Rechnung.
+             */
+            net: string;
+            /** @description Der Auftrag, zu dem sie gehört – leer: der, an dem die Rechnung gebucht ist. */
+            order?: components["schemas"]["LineOrderOut"] | null;
         };
         /**
          * BillPreviewOut
@@ -9811,6 +9862,31 @@ export interface components {
             reason: string;
         };
         /**
+         * ElsewhereOut
+         * @description Eine Position, die zu diesem Auftrag gehört, deren Rechnung aber an einem anderen gebucht ist.
+         */
+        ElsewhereOut: {
+            /** Line */
+            line: number;
+            /** Text */
+            text: string;
+            /**
+             * Chf
+             * @description Was davon zu diesem Auftrag gehört, netto in Franken.
+             */
+            chf: string;
+            /**
+             * Order
+             * @description Der Auftrag, an dem die Rechnung gebucht ist.
+             */
+            order: number;
+            /** Number */
+            number?: string | null;
+            /** Document Object Id */
+            document_object_id?: number | null;
+            party: components["schemas"]["PartyOut"];
+        };
+        /**
          * EmailCheck
          * @description Die neue Anmelde-E-Mail – gefragt, bevor der Bestätigungslink hinausgeht.
          */
@@ -10220,6 +10296,12 @@ export interface components {
              * @default false
              */
             may_keep: boolean;
+            /**
+             * May Move
+             * @description Darf eine Position zu einem anderen Auftrag.
+             * @default false
+             */
+            may_move: boolean;
         };
         /**
          * ExpensesOut
@@ -10233,6 +10315,8 @@ export interface components {
             /** Imports */
             imports?: components["schemas"]["OpenImportDocOut"][];
             landed?: components["schemas"]["LandedOut"] | null;
+            /** Elsewhere */
+            elsewhere?: components["schemas"]["ElsewhereOut"][];
             /**
              * May Book
              * @default false
@@ -10255,15 +10339,16 @@ export interface components {
              */
             events?: number[];
             /**
-             * Voucher
-             * @description Bei 'invoice': `voucher` der Rechnung aus `invoices` der Auswahl.
+             * Pays
+             * @description Bei 'invoice': die Rechnungen, die diese Zeile bezahlt, eine oder mehrere. Sie werden in dieser Reihenfolge gefüllt; reicht das Geld nicht, bleibt der Rest an der letzten offen.
              */
-            voucher?: number | null;
+            pays?: components["schemas"]["PaysIn"][];
             /**
-             * Bill
-             * @description Bei 'invoice' eines Lieferanten: `bill` aus derselben Zeile.
+             * Over
+             * @description Bei 'invoice', wenn mehr bezahlt ist, als offen ist: 'true' = der Rest bleibt als Guthaben an der letzten Rechnung stehen. Sonst wird abgewiesen – vielleicht fehlt eine Rechnung.
+             * @default false
              */
-            bill?: number | null;
+            over: boolean;
             /**
              * Line
              * @description Bei 'transfer': die Zeile auf dem anderen Konto (`id` aus `lines` der Auswahl).
@@ -11816,6 +11901,24 @@ export interface components {
              * @description Das noch gutschreibbare Netto.
              */
             net: string;
+        };
+        /**
+         * LineOrderIn
+         * @description **Eine Position gehört zu einem anderen Auftrag** – nur die Kosten wandern, die Rechnung bleibt.
+         */
+        LineOrderIn: {
+            /**
+             * Order
+             * @description Die Objektnummer des Auftrags derselben Gesellschaft; leer = wieder der Auftrag, an dem die Rechnung gebucht ist.
+             */
+            order?: number | null;
+        };
+        /** LineOrderOut */
+        LineOrderOut: {
+            /** Object Id */
+            object_id: number;
+            /** Name */
+            name?: string | null;
         };
         /** LineOut */
         LineOut: {
@@ -14486,9 +14589,25 @@ export interface components {
             chf?: string | null;
             /**
              * Pays
-             * @description Die Lieferantenrechnung, die sie bezahlt – ihr `id` aus den `bills` dieses Lieferanten; leer = der Reihe nach, die älteste zuerst.
+             * @description Die Lieferantenrechnung oder Einfuhr, die sie bezahlt – ihr `id` aus den `bills` dieses Lieferanten; leer = der Reihe nach, die älteste zuerst.
              */
             pays?: number | null;
+        };
+        /**
+         * PaysIn
+         * @description Eine offene Rechnung, die eine Bankzeile bezahlt.
+         */
+        PaysIn: {
+            /**
+             * Voucher
+             * @description `voucher` der Rechnung aus `invoices` der Auswahl.
+             */
+            voucher: number;
+            /**
+             * Bill
+             * @description Bei einem Lieferanten: `bill` aus derselben Zeile.
+             */
+            bill?: number | null;
         };
         /**
          * PeriodIn
@@ -16997,10 +17116,8 @@ export interface components {
             about: string;
             /** Events */
             events: number[];
-            /** Voucher */
-            voucher?: number | null;
-            /** Bill */
-            bill?: number | null;
+            /** Pays */
+            pays: components["schemas"]["PaysIn"][];
             /** Line */
             line?: number | null;
             /** Note */
@@ -28989,6 +29106,42 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["OutReverseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseVoucherOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    out_line_order_api_v1_erp_money_vouchers__voucher_id__lines__line_id__order_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                voucher_id: number;
+                line_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LineOrderIn"];
             };
         };
         responses: {

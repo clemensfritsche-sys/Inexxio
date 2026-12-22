@@ -191,6 +191,9 @@ Lieferantenrechnung nicht. **Die Sperre an einem sicherheitsrelevanten Stück** 
 Hand jedes andere Personal; nie wer sperrte oder den Befund gab), Aufgabe `piece-release:<Stück>`; sonst allein mit Grund. Ein
 zurückgenommener Schluss lässt die Sperre stehen. Ein verlangtes Weglassen lässt sich zurückziehen (`withdraw`, Migration 243).
 Arbeit ohne gestempelte Zeit ist eine Kostenlücke. **Uneinbringlich ausbuchen** darf eine Person allein, mit Grund.
+**Eine Lieferantenrechnung für mehrere Aufträge**: gebucht und bezahlt an EINEM Auftrag, jede Position trägt auf Wunsch ihren eigenen
+(`voucher_lines.order_id`, Migration 258; dieselbe Gesellschaft, auch nachträglich: «Anderer Auftrag», `expenses.move_line`). Es wandern nur die Kosten. Kosten,
+Einstand und Inventar lesen EINE Stelle (`expenses.order_lines`); Bezugskosten ohne eigenen Auftrag folgen der Ware ihrer Rechnung nach Wert.
 Eine Rechnung stellt seit E2 der Auftrag (`services/invoices`, `PROCESS_CORE.md`), Offerte, Zusage, Anzahlungs-, Teil- und
 Schlussrechnung seit E4 (`services/offers`); Zahlungseingang steht seit E3 (`services/payments`); Gutschrift, Storno, Rückzahlung und Mahnung seit E5a (`services/credits`, `reminders`). Als Bibliothek bleiben `services/a4.py` (A4-Vorlage), `qrbill`,
 `domain/currency`, `domain/incoterms` und der Kern von `stripe_pay`.
@@ -812,6 +815,10 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   **Wort**, nie ein Konto. Schon Gebuchtes wird nur verknüpft (Zahlung, Lohnlauf – EINE Zeile ohne Namen), eine offene Rechnung über `payments.record`
   bezahlt; Kartenauszahlung (die Gebühr ist der Unterschied), Übertrag und freie Buchung geben ein Geldereignis `bank` ohne Geldzeilen.
   **Höchstens ein Vorschlag je Zeile, gebucht erst mit «Bestätigen».** Zurücknehmen mit Grund = Gegenbuchung.
+- **Eine Bankzeile bezahlt eine oder mehrere offene Rechnungen** (`Ask.pays`, `bank_words.fill`): der gewählten Reihe nach gefüllt, an der letzten bleibt
+  der Rest offen; mehr als offen nur mit Haken «bleibt als Guthaben» (`over`). Ergeben die offenen Rechnungen EINER Partei genau den Betrag, schlägt das ERP sie
+  zusammen vor. Ihre Zahlungen nimmt man nur mit der Erklärung zurück. **Die Bankdatei ordnet nie still zu, wenn mehr kommt, als an der Rechnung offen ist**
+  (`bank_file.more_than_open`; ausser es ist genau der gedruckte Betrag: dann eine Überzahlung).
 - **Neben der Bank**, abgeleitet: Kasse, Kartengeld unterwegs, Kreditkarte, privat Bezahltes (Weg `private`, nur beim Lieferanten, mit Person), Restkaufpreis.
 - **Kauf des Betriebs** (`services/takeover`): einmal, mit Vertrag, die Aufteilung ergibt genau den Preis; nur Meldeverfahren (ohne MWST).
 - **«Abschliessen» hält an**, solange ein Auszug oder eine Erklärung fehlt (`bank_explain.close_problem`); die MWST-Freigabe wartet nicht darauf, sie zeigt es

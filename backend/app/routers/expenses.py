@@ -14,7 +14,7 @@ from ..core.auth import require_employee
 from ..core.database import DB
 from ..models import UserProfile
 from ..schemas.expenses import (BillIn, BillPreviewOut, CompanyBillIn, CompanyExpensesOut, CompanyImportIn,
-                                ExpenseVoucherOut, ImportIn, OutReverseIn, PayablesOut)
+                                ExpenseVoucherOut, ImportIn, LineOrderIn, OutReverseIn, PayablesOut)
 from ..schemas.money import KeepIn, MoneyOut, PaymentOutIn, WriteOffIn
 from ..services import expenses, money, payments
 
@@ -117,4 +117,13 @@ def out_reverse(voucher_id: int, data: OutReverseIn, db: Session = DB,
     voucher = expenses.voucher_by_id(db, voucher_id)
     expenses.event_of(db, voucher, data.event)
     payments.reverse(db, user, data.event, reason=data.reason)
+    return expenses.voucher_view(db, voucher, user)
+
+
+@router.post("/money/vouchers/{voucher_id}/lines/{line_id}/order", response_model=ExpenseVoucherOut)
+def out_line_order(voucher_id: int, line_id: int, data: LineOrderIn, db: Session = DB,
+                   user: UserProfile = Depends(require_employee)):
+    """Eine gebuchte Position einer Lieferantenrechnung einem anderen Auftrag zuordnen – nur die Kosten wandern, Rechnung und Zahlung bleiben."""
+    voucher = expenses.voucher_by_id(db, voucher_id)
+    expenses.move_line(db, user, voucher, line_id, data.order)
     return expenses.voucher_view(db, voucher, user)

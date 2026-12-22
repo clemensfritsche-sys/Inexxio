@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Check } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
@@ -102,7 +102,7 @@ function Open({ company, line, onAsk }: { company: number; line: BankLine; onAsk
         </span>
         {s && (
           <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy}
-            onClick={() => void go({ word: s.word, events: s.events, voucher: s.voucher, bill: s.bill, line: s.line, note: s.note })}>
+            onClick={() => void go({ word: s.word, events: s.events, pays: s.pays, over: false, line: s.line, note: s.note })}>
             <Check size={14} />Bestätigen
           </button>
         )}
@@ -132,21 +132,23 @@ function Explain({ company, line, currency, onDone }: { company: number; line: B
   const [word, setWord] = useState('');
   const [events, setEvents] = useState<number[]>([]);
   const [pick, setPick] = useState('');
+  const [pays, setPays] = useState<string[]>([]);
+  const [over, setOver] = useState(false);
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
   const [doc, setDoc] = useState<Doc | null>(null);
   const { busy, error, field, go } = useExplain(company, line.id);
   if (!choices) return <Skeleton rows={2} />;
   const free = choices.words.find((w) => w.key === word);
-  const invoice = word === 'invoice' ? choices.invoices.find((_, n) => pick === `i${n}`) : undefined;
-  const foreign = !!invoice && invoice.currency !== currency;
+  const chosen = word === 'invoice' ? chosenOf(choices.invoices, pays) : [];
+  const foreign = chosen.find((i) => i.currency !== currency);
   const many = word === 'payment' ? choices.payments : word === 'payout' ? choices.cards : [];
-  const ready = !!word && (many.length ? events.length > 0 : word === 'invoice' ? !!invoice && (!foreign || !!amount.trim())
+  const ready = !!word && (many.length ? events.length > 0 : word === 'invoice' ? chosen.length > 0 && (!foreign || !!amount.trim())
     : word === 'transfer' ? !!pick : !free?.note || !!note.trim());
-  const choose = (w: string) => { setWord(w); setEvents([]); setPick(''); setAmount(''); };
+  const choose = (w: string) => { setWord(w); setEvents([]); setPick(''); setPays([]); setOver(false); setAmount(''); };
   const send = async () => {
     const ok = await go({
-      word, events, voucher: invoice?.voucher ?? null, bill: invoice?.bill ?? null, line: word === 'transfer' ? Number(pick) : null,
+      word, events, pays: chosen.map(({ voucher, bill }) => ({ voucher, bill })), over, line: word === 'transfer' ? Number(pick) : null,
       amount: foreign ? amount.trim() : null, note: note.trim() || null, document: doc?.object_id ?? null,
     });
     if (ok) onDone();
@@ -160,10 +162,10 @@ function Explain({ company, line, currency, onDone }: { company: number; line: B
       {free && <span style={quiet}>{free.hint}</span>}
       {many.length > 0 && <Many rows={many} chosen={events} onChange={setEvents} currency={currency} line={line} fee={word === 'payout'} />}
       {word === 'invoice' && (
-        <SearchSelect label="Welche Rechnung?" value={pick} onChange={setPick} placeholder="Nummer oder Name"
-          options={choices.invoices.map((i, n) => ({ value: `i${n}`, label: joined([i.about, `offen ${formatAmount(i.open)} ${i.currency}`]) }))} />
+        <Invoices all={choices.invoices} chosen={pays} onChange={(p) => { setPays(p); setOver(false); }} currency={currency}
+          line={line} over={over} onOver={setOver} refused={field === 'over'} />
       )}
-      {foreign && <Field name="amount" label="Damit bezahlt" value={amount} onChange={setAmount} decimals={2} currency={invoice.currency}
+      {foreign && <Field name="amount" label="Damit bezahlt" value={amount} onChange={setAmount} decimals={2} currency={foreign.currency}
         required error={at('amount')} info="Wie viel der Rechnung damit bezahlt ist, in ihrer Währung." />}
       {word === 'transfer' && (
         <SearchSelect label="Welche Zeile auf dem anderen Konto?" value={pick} onChange={setPick} placeholder="Betrag oder Konto"
@@ -182,6 +184,54 @@ function Explain({ company, line, currency, onDone }: { company: number; line: B
         <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy || !ready} onClick={() => void send()}>Speichern</button>
         <button type="button" className="erp-actbtn erp-actbtn-neutral" onClick={onDone}>Abbrechen</button>
       </div>
+    </div>
+  );
+}
+
+/** Die Rechnung bleibt dieselbe, auch wenn die Liste neu lädt – gemerkt wird sie selbst, nie ihre Stelle in der Liste. */
+const keyOf = (i: BankChoices['invoices'][number]) => `${i.voucher}:${i.bill ?? ''}`;
+const chosenOf = (all: BankChoices['invoices'], keys: string[]) => keys.flatMap((k) => all.filter((i) => keyOf(i) === k));
+
+/**
+ * ►► **Die Rechnungen, die diese Bankzeile bezahlt** – eine oder mehrere, in der gewählten Reihenfolge gefüllt. ◄◄ Reicht das Geld nicht,
+ * bleibt der Rest an der letzten offen; ist es mehr, als offen ist, bestätigt der Mensch das Guthaben (sonst fehlt wohl eine Rechnung).
+ */
+function Invoices({ all, chosen, onChange, currency, line, over, onOver, refused }: {
+  all: BankChoices['invoices']; chosen: string[]; onChange: (p: string[]) => void; currency: string; line: BankLine;
+  over: boolean; onOver: (v: boolean) => void; refused: boolean;
+}) {
+  const cents = (v: string) => Math.abs(Math.round(Number(v) * 100));
+  const picked = chosenOf(all, chosen);
+  const foreign = picked.some((i) => i.currency !== currency);
+  const left = cents(line.amount) - picked.reduce((sum, i) => sum + cents(i.open), 0);
+  // Schon vor der letzten ist nichts mehr übrig: sie bekäme nichts.
+  const spare = picked.length > 1 && left + cents(picked[picked.length - 1].open) <= 0;
+  const rest = `${formatAmount(String(Math.abs(left) / 100))} ${currency}`;
+  // Aus einem Konto in CHF bezahlt eine Rechnung in Fremdwährung genau eine; mehrere gehen nur in der Währung des Kontos.
+  const options = all.filter((i) => !picked.includes(i) && (!picked.length || i.currency === currency));
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      {picked.map((i) => (
+        <LedgerRow key={keyOf(i)} ident={i.about} amount={<Amount value={i.open} currency={i.currency} />}
+          actions={<button type="button" className="erp-idbtn" aria-label="Rechnung weglassen" data-tip="Weglassen"
+            onClick={() => onChange(chosen.filter((k) => k !== keyOf(i)))}><X size={14} /></button>} />
+      ))}
+      {!foreign && options.length > 0 && (
+        <SearchSelect label={picked.length ? 'Noch eine Rechnung, freiwillig' : 'Welche Rechnung?'} value="" placeholder="Nummer oder Name"
+          onChange={(v) => { if (v) onChange([...chosen, v]); }}
+          options={options.map((i) => ({ value: keyOf(i), label: joined([i.about, `offen ${formatAmount(i.open)} ${i.currency}`]) }))} />
+      )}
+      {!foreign && picked.length > 0 && (
+        <span className="ix-tnum" style={quiet}>
+          {spare ? 'Für die letzte ist nichts mehr übrig' : left === 0 ? 'Geht genau auf' : left < 0 ? `An der letzten bleiben ${rest} offen` : `${rest} mehr, als offen ist`}
+        </span>
+      )}
+      {(refused || (!foreign && picked.length > 0 && left > 5)) && (
+        <label style={{ display: 'flex', gap: 8, alignItems: 'baseline', cursor: 'pointer', fontSize: 12.5, color: 'var(--fg-2)' }}>
+          <input type="checkbox" checked={over} onChange={(e) => onOver(e.target.checked)} />
+          Keine Rechnung fehlt, der Rest bleibt als Guthaben stehen
+        </label>
+      )}
     </div>
   );
 }

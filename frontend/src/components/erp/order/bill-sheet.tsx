@@ -18,6 +18,7 @@ import { SearchSelect } from '@/components/erp/search-select';
 import { Skeleton } from '@/components/erp/skeleton';
 import { Amount, LedgerRow } from '@/components/erp/ui/ledger';
 import { DayField, Field } from '@/components/form/field';
+import { findOrders, type OrderChoice } from './find-orders';
 import { HOME, findPayers, type Choice } from './order-payments';
 import type { BillIn, BillPreview, OpenBillDoc } from '@/types';
 
@@ -25,7 +26,9 @@ import type { BillIn, BillPreview, OpenBillDoc } from '@/types';
 export interface BillPlace { objectId: number; label: string; order: boolean }
 
 /** Eine Position, wie getippt. */
-interface LineDraft { kind: string; text: string; quantity: string; unit: string; price: string; tax_code: string }
+interface LineDraft { kind: string; text: string; quantity: string; unit: string; price: string; tax_code: string;
+  /** Gehört sie zu einem anderen Auftrag als dem, an dem gebucht wird? `undefined` = nicht gefragt. */
+  order?: OrderChoice | null }
 /** Die Einheit einer Position – dieselbe feste Liste wie am Verkauf; der Eingang am Artikel liest Menge in ihr. */
 const UNIT_OPTIONS = Object.keys(MONEY_UNITS).map((u) => ({ value: u, label: u }));
 
@@ -75,7 +78,7 @@ export function BillSheet({ place, doc, onClose }: { place: BillPlace; doc: Open
     due_on: form.due || null, currency: form.currency, reason: form.reason.trim() || null,
     pay_reference: form.payRef.trim() || null,
     cost_kind: place.order ? null : form.costKind || null,
-    lines: form.lines.map((l) => ({ ...l, kind: place.order ? l.kind : 'cost' })),
+    lines: form.lines.map((l) => ({ ...l, kind: place.order ? l.kind : 'cost', order: l.order?.object_id ?? null })),
     taxes: Object.entries(form.taxes).filter(([c, t]) => t.trim() && form.lines.some((l) => l.tax_code === c))
       .map(([code, tax]) => ({ code, tax: tax.trim() })),
   };
@@ -239,6 +242,14 @@ function BillLines({ place, billed, lines, change, refusal }: {
             <Field name={`price-${i}`} label="Preis netto" value={l.price} onChange={(price) => set(i, { price })}
               decimals={2} required error={at(i, 'price')} info="Je Einheit, ohne MWST; negativ für einen Rabatt." />
           </div>
+          {place.order && (l.order === undefined ? (
+            <div><button type="button" className="erp-linkbtn" data-tip="Eine Rechnung für mehrere Aufträge: jede Position kostet dort, wo sie hingehört"
+              onClick={() => set(i, { order: null })}>Gehört zu einem anderen Auftrag</button></div>
+          ) : (
+            <ObjectSelect<OrderChoice> label="Gehört zu Auftrag" value={l.order?.object_id ?? null} selected={l.order}
+              onChange={(_, o) => set(i, { order: o })} find={findOrders} kind="object" scanLabel="Auftrag" emptyOption={l.kind === 'landed' ? 'Nach der Ware verteilt' : 'Zu diesem Auftrag'}
+              placeholder="Nummer oder Name" error={at(i, 'order')} />
+          ))}
         </div>
       ))}
       <div>

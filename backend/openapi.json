@@ -16349,6 +16349,73 @@
         }
       }
     },
+    "/api/v1/erp/money/vouchers/{voucher_id}/lines/{line_id}/order": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Out Line Order",
+        "description": "Eine gebuchte Position einer Lieferantenrechnung einem anderen Auftrag zuordnen – nur die Kosten wandern, Rechnung und Zahlung bleiben.",
+        "operationId": "out_line_order_api_v1_erp_money_vouchers__voucher_id__lines__line_id__order_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "voucher_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Voucher Id"
+            }
+          },
+          {
+            "name": "line_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Line Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LineOrderIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpenseVoucherOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/orders/{object_id}/money": {
       "get": {
         "tags": [
@@ -21259,6 +21326,18 @@
             "maxLength": 20,
             "title": "Tax Code",
             "description": "Der Steuersatz auf der Rechnung: `normal` (Normalsatz), `reduced` (Reduziert), `lodging` (Beherbergung), `none` (Ohne MWST), `acquisition` (Bezugsteuer). Ein Lieferant im Ausland stellt keine Schweizer MWST (ausser an der Firma steht seine Schweizer MWST-Nummer CHE-…, dann gilt sie): Ware `none` (die Einfuhrsteuer kommt mit der Veranlagungsverfügung), eine Leistung `acquisition` (Bezugsteuer, abgeleitet, Steuer 0) oder `none`, die Fracht über die Grenze `none` (sie ist befreit)."
+          },
+          "order": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order",
+            "description": "Nur an einem Auftrag: die Objektnummer des Auftrags, zu dem diese Position gehört, wenn die Rechnung mehrere Aufträge betrifft (dieselbe Gesellschaft); leer = der Auftrag, an dem gebucht wird. Bezugskosten ohne Angabe folgen der Ware dieser Rechnung nach Wert."
           }
         },
         "type": "object",
@@ -21386,6 +21465,14 @@
               }
             ],
             "title": "Rate Line"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/BillPositionOut"
+            },
+            "type": "array",
+            "title": "Lines",
+            "description": "Die Positionen – nur an einem Auftrag."
           }
         },
         "type": "object",
@@ -21401,6 +21488,52 @@
         ],
         "title": "BillOut",
         "description": "Eine gebuchte Lieferantenrechnung (bzw. Einfuhr) am Beleg."
+      },
+      "BillPositionOut": {
+        "properties": {
+          "line": {
+            "type": "integer",
+            "title": "Line"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "word": {
+            "type": "string",
+            "title": "Word"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "net": {
+            "type": "string",
+            "title": "Net",
+            "description": "Netto in der Währung der Rechnung."
+          },
+          "order": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LineOrderOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Der Auftrag, zu dem sie gehört – leer: der, an dem die Rechnung gebucht ist."
+          }
+        },
+        "type": "object",
+        "required": [
+          "line",
+          "kind",
+          "word",
+          "text",
+          "net"
+        ],
+        "title": "BillPositionOut",
+        "description": "Eine gebuchte Position einer Lieferantenrechnung."
       },
       "BillPreviewOut": {
         "properties": {
@@ -25925,6 +26058,63 @@
         "title": "DropIn",
         "description": "Einen Prüfpunkt für diesen Auftrag weglassen (R37) – gilt erst, wenn eine zweite Person bestätigt (T8)."
       },
+      "ElsewhereOut": {
+        "properties": {
+          "line": {
+            "type": "integer",
+            "title": "Line"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "chf": {
+            "type": "string",
+            "title": "Chf",
+            "description": "Was davon zu diesem Auftrag gehört, netto in Franken."
+          },
+          "order": {
+            "type": "integer",
+            "title": "Order",
+            "description": "Der Auftrag, an dem die Rechnung gebucht ist."
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "document_object_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Object Id"
+          },
+          "party": {
+            "$ref": "#/components/schemas/PartyOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "line",
+          "text",
+          "chf",
+          "order",
+          "party"
+        ],
+        "title": "ElsewhereOut",
+        "description": "Eine Position, die zu diesem Auftrag gehört, deren Rechnung aber an einem anderen gebucht ist."
+      },
       "EmailCheck": {
         "properties": {
           "email": {
@@ -26822,6 +27012,12 @@
             "type": "boolean",
             "title": "May Keep",
             "default": false
+          },
+          "may_move": {
+            "type": "boolean",
+            "title": "May Move",
+            "description": "Darf eine Position zu einem anderen Auftrag.",
+            "default": false
           }
         },
         "type": "object",
@@ -26872,6 +27068,13 @@
               }
             ]
           },
+          "elsewhere": {
+            "items": {
+              "$ref": "#/components/schemas/ElsewhereOut"
+            },
+            "type": "array",
+            "title": "Elsewhere"
+          },
           "may_book": {
             "type": "boolean",
             "title": "May Book",
@@ -26899,29 +27102,20 @@
             "title": "Events",
             "description": "Bei 'payment' die schon erfassten Zahlungen (`id` aus `payments` der Auswahl), zusammen genau der Betrag der Zeile; bei 'payout' die Kartenzahlungen, die darin stecken (`id` aus `cards`) – die Gebühr ist der Unterschied."
           },
-          "voucher": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Voucher",
-            "description": "Bei 'invoice': `voucher` der Rechnung aus `invoices` der Auswahl."
+          "pays": {
+            "items": {
+              "$ref": "#/components/schemas/PaysIn"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Pays",
+            "description": "Bei 'invoice': die Rechnungen, die diese Zeile bezahlt, eine oder mehrere. Sie werden in dieser Reihenfolge gefüllt; reicht das Geld nicht, bleibt der Rest an der letzten offen."
           },
-          "bill": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Bill",
-            "description": "Bei 'invoice' eines Lieferanten: `bill` aus derselben Zeile."
+          "over": {
+            "type": "boolean",
+            "title": "Over",
+            "description": "Bei 'invoice', wenn mehr bezahlt ist, als offen ist: 'true' = der Rest bleibt als Guthaben an der letzten Rechnung stehen. Sonst wird abgewiesen – vielleicht fehlt eine Rechnung.",
+            "default": false
           },
           "line": {
             "anyOf": [
@@ -30167,6 +30361,49 @@
         ],
         "title": "LineLeftOut",
         "description": "Was an einer Position der Rechnung noch gutschreibbar ist."
+      },
+      "LineOrderIn": {
+        "properties": {
+          "order": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order",
+            "description": "Die Objektnummer des Auftrags derselben Gesellschaft; leer = wieder der Auftrag, an dem die Rechnung gebucht ist."
+          }
+        },
+        "type": "object",
+        "title": "LineOrderIn",
+        "description": "**Eine Position gehört zu einem anderen Auftrag** – nur die Kosten wandern, die Rechnung bleibt."
+      },
+      "LineOrderOut": {
+        "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "object_id"
+        ],
+        "title": "LineOrderOut"
       },
       "LineOut": {
         "properties": {
@@ -35490,7 +35727,7 @@
               }
             ],
             "title": "Pays",
-            "description": "Die Lieferantenrechnung, die sie bezahlt – ihr `id` aus den `bills` dieses Lieferanten; leer = der Reihe nach, die älteste zuerst."
+            "description": "Die Lieferantenrechnung oder Einfuhr, die sie bezahlt – ihr `id` aus den `bills` dieses Lieferanten; leer = der Reihe nach, die älteste zuerst."
           }
         },
         "type": "object",
@@ -35500,6 +35737,34 @@
         ],
         "title": "PaymentOutIn",
         "description": "**Eine Zahlung an einen Lieferanten erfassen** – auf Wunsch an eine bestimmte Lieferantenrechnung."
+      },
+      "PaysIn": {
+        "properties": {
+          "voucher": {
+            "type": "integer",
+            "title": "Voucher",
+            "description": "`voucher` der Rechnung aus `invoices` der Auswahl."
+          },
+          "bill": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bill",
+            "description": "Bei einem Lieferanten: `bill` aus derselben Zeile."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "voucher"
+        ],
+        "title": "PaysIn",
+        "description": "Eine offene Rechnung, die eine Bankzeile bezahlt."
       },
       "PeriodIn": {
         "properties": {
@@ -41261,27 +41526,12 @@
             "type": "array",
             "title": "Events"
           },
-          "voucher": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Voucher"
-          },
-          "bill": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Bill"
+          "pays": {
+            "items": {
+              "$ref": "#/components/schemas/PaysIn"
+            },
+            "type": "array",
+            "title": "Pays"
           },
           "line": {
             "anyOf": [
@@ -41311,7 +41561,8 @@
           "word",
           "label",
           "about",
-          "events"
+          "events",
+          "pays"
         ],
         "title": "SuggestionOut",
         "description": "Was diese Zeile wahrscheinlich ist – gebucht wird erst, wenn ein Mensch es bestätigt."

@@ -429,7 +429,7 @@ class PaymentOutIn(PaymentIn):
     method: str = Field(max_length=10, description=f"Der Weg: {_METHODS}, dazu '{_m.PRIVATE}' ({_m.METHODS[_m.PRIVATE]}): "
                         "jemand hat aus der eigenen Tasche bezahlt – dann nennt `payer`, wer.")
 
-    pays: Optional[int] = Field(None, description="Die Lieferantenrechnung, die sie bezahlt – ihr `id` aus den "
+    pays: Optional[int] = Field(None, description="Die Lieferantenrechnung oder Einfuhr, die sie bezahlt – ihr `id` aus den "
                                 "`bills` dieses Lieferanten; leer = der Reihe nach, die älteste zuerst.")
 
 

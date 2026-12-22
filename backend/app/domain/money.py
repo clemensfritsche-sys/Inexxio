@@ -1900,6 +1900,19 @@ def import_rows(tax: Decimal, day: date) -> list[dict[str, str]]:
 LANDED_WITHOUT_GOODS = "Bezugskosten ohne Ware – sie gehen in keinen Einstand."
 
 
+def spread(amount: Decimal, weights: list[Decimal]) -> list[Decimal]:
+    """►► **Einen Franken-Betrag nach Gewichten verteilen** – auf den Rappen, der Rest an das grösste Gewicht, bei
+    Gleichstand an das erste: Σ Teile = Betrag. Ein Gewicht ≤ 0 trägt nichts; trägt keines etwas, geht alles ans erste. ◄◄"""
+    amount, weights = D(amount), [max(D(w), D(0)) for w in weights]
+    total = sum(weights, D(0))
+    if total == 0:
+        return [amount if i == 0 else D(0) for i in range(len(weights))]
+    shares = [cur.round_to(amount * w / total, HOME_CURRENCY) for w in weights]
+    top = max(range(len(weights)), key=lambda i: (weights[i], -i))
+    shares[top] += amount - sum(shares, D(0))
+    return shares
+
+
 def landed(goods: list[Decimal], costs: Decimal) -> list[Decimal]:
     """►►► **Der Einstand je Ware in Franken – rein** (L14, D14): je Ware ihr Netto in Franken plus ihr Anteil an den
     Bezugskosten (``costs``, Netto in Franken), verteilt **nach Wert**, auf den Rappen gerundet; der Rest geht an
@@ -1909,16 +1922,7 @@ def landed(goods: list[Decimal], costs: Decimal) -> list[Decimal]:
     if not goods:
         return []
     values = [D(g) for g in goods]
-    weights = [max(v, D(0)) for v in values]
-    total = sum(weights, D(0))
-    costs = D(costs)
-    if total == 0:
-        shares = [costs if i == 0 else D(0) for i in range(len(values))]
-    else:
-        shares = [cur.round_to(costs * w / total, HOME_CURRENCY) for w in weights]
-        top = max(range(len(weights)), key=lambda i: (weights[i], -i))
-        shares[top] += costs - sum(shares, D(0))
-    return [cur.round_to(v + s, HOME_CURRENCY) for v, s in zip(values, shares)]
+    return [cur.round_to(v + s, HOME_CURRENCY) for v, s in zip(values, spread(costs, values))]
 
 
 def acquisition_words(net_chf: Decimal, rate: Decimal) -> str:

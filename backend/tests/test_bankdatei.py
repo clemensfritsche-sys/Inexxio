@@ -557,3 +557,20 @@ def test_a_payment_by_hand_pays_the_chosen_bill(db, staff, company, monkeypatch)
         app.dependency_overrides.pop(get_db, None)
         app.dependency_overrides.pop(get_current_user, None)
     assert all(r["open"] == "0.00" for r in expenses.bills_of(db, voucher))
+
+
+def test_more_than_open_is_never_booked_to_one_invoice(db, staff, company):
+    """Bug-Form (Analyse «Geld im Auftrag», U50): eine Zahlung für zwei Rechnungen landete ganz an der einen, die andere
+    blieb offen und wurde gemahnt. Gegenprobe: genau der Betrag geht durch."""
+    _, nr = _invoice(db, staff)
+    more = _camt054(_entry("2000.00", [_tx("2000.00", _qrr(nr), acct_ref="M1")], ref="M1"))
+    row, = bank_file.preview(db, staff, company, more)["rows"]
+    assert row["state"] == "unmatched" and "mehrere Rechnungen" in row["reason"]
+    assert bank_file.book(db, staff, company, more, None)["booked"] == 0
+    event = _supplier_bill(db, staff, "Verzinkerei Rheintal", ref=QRR_A)
+    out = _camt054(_entry("900.00", [_dbit("900.00", QRR_A, acct_ref="M2")], ind="DBIT", ref="M2"))
+    row, = bank_file.preview(db, staff, company, out)["debits"]
+    assert row["state"] == "unmatched" and "Lieferantenrechnung R-1" in row["reason"]
+    assert payments.balance_of(db, db.get(Voucher, event.voucher_id)).open == D("427.00")
+    exact = _camt054(_entry("1037.76", [_tx("1037.76", _qrr(nr), acct_ref="M3")], ref="M3"))
+    assert bank_file.book(db, staff, company, exact, None)["booked"] == 1

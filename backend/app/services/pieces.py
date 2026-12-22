@@ -350,9 +350,10 @@ def costs(db: Session, pieces: list[Piece]) -> dict[int, Optional[Decimal]]:
         if src.voucher_line_id is None or not src.content:
             continue
         line, voucher = line_place(db, src.voucher_line_id)
-        key = voucher.order_id or -voucher.id
+        # Die Position gehört vielleicht zu einem anderen Auftrag als ihre Rechnung – dort zählt sie.
+        key = line.order_id or voucher.order_id or -voucher.id
         if key not in landed:
-            landed[key] = _landed(db, voucher)
+            landed[key] = _landed(db, voucher, line.order_id or voucher.order_id)
         whole = dp.unit_cost(landed[key].get(line.id), line.quantity,
                              line.unit == units[p.article_object_id], src.content)
         # Ein Teil eines Stücks (abgeteilt, ausgebaut) trägt seinen Anteil am Einstand des Ganzen.
@@ -360,13 +361,13 @@ def costs(db: Session, pieces: list[Piece]) -> dict[int, Optional[Decimal]]:
     return out
 
 
-def _landed(db: Session, voucher: Voucher) -> dict[int, Decimal]:
+def _landed(db: Session, voucher: Voucher, order_id: Optional[int]) -> dict[int, Decimal]:
     """Der Einstand je Zeile Ware: am Auftrag mit dem Anteil an den Bezugskosten, an der Gesellschaft (eine Maschine
     ohne Auftrag, E14) das Netto in Franken."""
     from . import expenses
-    if voucher.order_id is None:
+    if order_id is None:
         return {ln.id: chf for _, ln, chf in expenses.priced_lines(db, [voucher])}
-    order = db.get(Order, voucher.order_id)
+    order = db.get(Order, order_id)
     return {r["line"]: Decimal(str(r["landed"])) for r in expenses.landed_of(db, order.object_id)["rows"]}
 
 
