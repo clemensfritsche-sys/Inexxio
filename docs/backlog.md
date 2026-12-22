@@ -51,6 +51,9 @@ zuerst allein, E2 erst danach – sonst fehlt die Rückfallrevision ohne Wiederh
   Unterschrift hiesse dann «vom Kunden» und wäre es nicht. Vorschlag: Im Verlauf steht der Knopf ohne Adresse und
   öffnet das Dokument im ERP; aussen bleibt alles, wie es ist. Zu entscheiden: ob auch der gespeicherte Text der Mail
   den Link verliert (heute steht dort Wort für Wort, was hinausging).
+- **Die Unterschrift der Konformitätserklärung hat keine Aufgabe** (N5): Wer sie unterschreibt (die hinterlegte Person,
+  sonst der Admin), erfährt es nicht vom ERP – nur das Lager sieht «Abschliessen» und dort den Satz, auf wen gewartet
+  wird. Eine Aufgabe an genau diese Person, solange ihr Block offen ist, wäre rund eine Stunde Arbeit.
 
 **Aus E8 (21.12.2026):**
 - **Wartende Fassung ablehnen**: Eine Fassung, die auf die zweite Person wartet, lässt sich nicht ablehnen. Heute

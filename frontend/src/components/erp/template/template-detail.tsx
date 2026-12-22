@@ -7,7 +7,7 @@ import { qk } from '@/lib/queries';
 import { templateStatus } from '@/lib/record-status';
 import { useAutosaveValue } from '@/lib/use-autosave';
 import { formatWhen } from '@/lib/when';
-import { WORDS, SEP } from '@/lib/words';
+import { WORDS, SEP, joined } from '@/lib/words';
 import { Card, DetailBody, DetailHeader, RecordPane, TodoAt } from '@/components/erp/detail-frame';
 import { HistoryCard } from '@/components/erp/history';
 import { ErrorText, Quiet } from '@/components/erp/hints';
@@ -71,7 +71,8 @@ function TemplatePage({ template, onBack }: { template: Template; onBack: () => 
     if (!free || !v.name.trim() || v.name.trim() === template.name) return;
     put(await api.updateTemplate(id, { name: v.name.trim() }));
   });
-  const latest = template.versions.at(-1);
+  const valid = template.versions.find((v) => v.state === 'valid');
+  const waiting = template.versions.find((v) => v.state === 'waiting');
   const shown = free ? form.name.trim() : template.name;
   const released = (t: Template) => { put(t); draft.reset(formOf(t), t.versions.length); };
   return (
@@ -79,11 +80,11 @@ function TemplatePage({ template, onBack }: { template: Template; onBack: () => 
       <DetailHeader type="template" title={shown || null} placeholder="Ohne Name"
         objectId={id} onBack={onBack} status={templateStatus(template) ?? undefined}
         right={<SaveStatusIndicator status={status} errorMsg={errorMsg} />}
-        actions={latest && (
+        actions={(valid || waiting) && (
           <span className="ix-tnum" style={{ fontSize: 13, color: 'var(--fg-3)' }}
-            data-tip={`Die jüngste ${WORDS.version} – nach ihr laufen neue Aufträge; aussen heisst sie «${latest.version_nr}».`}
+            data-tip={valid ? `Nach ihr laufen neue Aufträge; aussen heisst sie «${valid.version_nr}».` : undefined}
             data-tip-pos="bottom">
-            {`${WORDS.version} ${latest.n}`}
+            {joined([valid ? `${WORDS.version} ${valid.n}` : null, waiting ? `${WORDS.version} ${waiting.n} wartet` : null])}
           </span>
         )} />
       <RecordPane>

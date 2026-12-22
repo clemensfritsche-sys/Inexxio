@@ -9,6 +9,8 @@ import { useAction } from '@/lib/use-action';
 import { STEP_WORDS, TEMPLATE_WORDS, lookup } from '@/lib/vocab';
 import { joined } from '@/lib/words';
 import { formatWhen } from '@/lib/when';
+import { formatObjectId } from '@/lib/utils';
+import { checkSentences, initialUses, materialUnscanned, openUnits, progressText, unitLabel, usesOut, type UseDraft } from '@/lib/step-work';
 import { TONE, type StatusCfg } from '@/lib/status-tone';
 import { Card, TodoAt } from '@/components/erp/detail-frame';
 import { StatusBadge } from '@/components/erp/fields';
@@ -24,7 +26,7 @@ import { Field } from '@/components/form/field';
 import { AnswerForm, isLot, PointList, SecondCheck } from './order-checks';
 import { answersOut, pointsFor, type AnswerDraft } from '@/lib/check-answers';
 import { AnswerLines, Deviations, VersionProposal } from './order-deviations';
-import { FactUses, initialUses, MaterialBlock, UseInputs, UsePlans, usesOut, type UseDraft } from './order-uses';
+import { FactUses, MaterialBlock, UseInputs, UsePlans } from './order-uses';
 import { StepTermin, useOrderDates } from './order-dates';
 import type { OrderStep, OrderSteps as Steps, StepDate, StepFact } from '@/types';
 
@@ -62,7 +64,7 @@ export function OrderStepsCard({ order }: { order: number }) {
       {!data ? <Skeleton lines={3} /> : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           {data.lock && <GateLock sentence={data.lock} />}
-          <Quiet>{data.finished ? 'Fertig – jeder Schritt ist erledigt.' : `${data.done} von ${data.total} erledigt`}</Quiet>
+          <Quiet>{progressText(data)}</Quiet>
           {data.proposal && <TodoAt part="fassung" objectId={order}><VersionProposal order={order} data={data} /></TodoAt>}
           {data.steps.map((s) => <StepBlock key={s.n} order={order} step={s} data={data} date={dates.find((d) => d.step === s.n)} />)}
           <TodoAt part="abweichungen" objectId={order}><Deviations order={order} data={data} /></TodoAt>
@@ -81,7 +83,7 @@ const CLOSED = ['done', 'skipped', 'blocked'];
 function StepBlock({ order, step, data, date }: { order: number; step: OrderStep; data: Steps; date?: StepDate }) {
   const meta = joined([step.who.join(', '), step.where ? TEMPLATE_WORDS.where[step.where] : null,
     step.sometimes ? 'manchmal' : null]);
-  const open = step.units.filter((u) => u.state === 'next');
+  const open = openUnits(step);
   const [checking, setChecking] = useState<number | null | undefined>(undefined);
   return (
     <TodoAt part={`step:${step.n}`} objectId={order}>
@@ -94,9 +96,8 @@ function StepBlock({ order, step, data, date }: { order: number; step: OrderStep
         {step.task && (
           <Quiet>{step.task.mine ? 'Du hast diesen Schritt.' : step.task.holder_name ? `${step.task.holder_name} hat ihn.` : 'Noch niemand hat ihn genommen.'}</Quiet>
         )}
-        {step.check_task && (
-          <Quiet>{step.check_task.mine ? 'Du prüfst diesen Schritt.' : step.check_task.holder_name
-            ? `${step.check_task.holder_name} prüft ihn.` : 'Wartet auf die zweite Person.'}</Quiet>
+        {(step.check_task?.mine || step.check_task?.holder_name) && (
+          <Quiet>{step.check_task.mine ? 'Du prüfst diesen Schritt.' : `${step.check_task.holder_name} prüft ihn.`}</Quiet>
         )}
         <StepTermin order={order} n={step.n} date={date} open={step.units.some((u) => !CLOSED.includes(u.state))} />
         <UsePlans step={step} />
@@ -109,40 +110,45 @@ function StepBlock({ order, step, data, date }: { order: number; step: OrderStep
                 {u.piece != null ? <ObjId value={u.piece} /> : <span style={{ fontSize: 12 }}>Auftrag</span>}
                 {cfg && <StatusBadge cfg={cfg} />}
                 {u.rework && <span style={{ fontSize: 12, color: 'var(--fg-3)' }}>{u.rework}</span>}
-                {u.state === 'check' && !data.lock && (u.may_check
-                  ? <ActionButton icon={ShieldCheck} label="Prüfen" onClick={() => setChecking(checking === (u.piece ?? null) ? undefined : (u.piece ?? null))} />
-                  : u.check_problem && <span style={{ fontSize: 12, color: 'var(--fg-3)' }} data-tip={u.check_problem}>prüft jemand anderes</span>)}
+                {u.state === 'check' && !data.lock && u.may_check && (
+                  <ActionButton icon={ShieldCheck} label="Prüfen" onClick={() => setChecking(checking === (u.piece ?? null) ? undefined : (u.piece ?? null))} />
+                )}
               </span>
             );
           })}
         </div>
+        {!data.lock && checkSentences(step).map((s) => <Quiet key={s}>{s}</Quiet>)}
         {checking !== undefined && (
           <SecondCheck order={order} step={step} piece={checking} data={data} onDone={() => setChecking(undefined)} />
         )}
-        {!data.lock && open.length > 0 && <StepActions order={order} step={step} data={data} open={open.map((u) => u.piece ?? null)} />}
+        {open.length > 0 && <StepActions order={order} step={step} data={data} open={open} />}
       </div>
     </TodoAt>
   );
 }
 
+type Unit = OrderStep['units'][number];
+
 /** Erledigen (Scan · ohne Scan · am Auftrag ohne Stück) und «Nicht nötig». Hat der Schritt Prüfpunkte «wer es macht»,
  *  kommt nach der Wahl des Stücks die Eingabe der Antworten (R29–R31) – erledigt wird mit ihnen. */
 function StepActions({ order, step, data, open }: {
-  order: number; step: OrderStep; data: Steps; open: (number | null)[];
+  order: number; step: OrderStep; data: Steps; open: Unit[];
 }) {
   const scan = useScan();
   const act = useAction('Nicht erledigt.');
   const [pending, setPending] = useState<{ piece: number | null; scanned: boolean } | null>(null);
   const [skip, setSkip] = useState(false);
-  const pieces = open.filter((p): p is number => p != null);
+  const pieces = open.map((u) => u.piece).filter((p): p is number => p != null);
   const asks = pointsFor(step, false).length > 0 || step.uses.length > 0;
+  const unitOf = (piece: number | null) => open.find((u) => (u.piece ?? null) === piece);
   const done = (piece: number | null, scanned: boolean, reason: string | null = null,
     drafts: Record<number, AnswerDraft> = {}, used: Record<number, UseDraft> = {}) => void act.run(async () => {
     const answers = answersOut(pointsFor(step, false), drafts, isLot(data, piece));
-    await api.stepDone(order, step.n, { piece, scanned, reason, answers, uses: usesOut(used) });
+    await api.stepDone(order, step.n, { piece, scanned, reason: scanned ? null : reason, answers, uses: usesOut(used, reason) });
     setPending(null);
   }, (e) => { if (e instanceof ApiError && e.field === 'reason' && piece != null) setPending({ piece, scanned: false }); });
-  const chosen = (piece: number | null, scanned: boolean) => (asks ? setPending({ piece, scanned }) : done(piece, scanned));
+  // Fragt der Schritt nichts, ist er mit der Wahl erledigt – ausser davor fehlt eine Prüfung: das sagt erst ein Satz (R34).
+  const chosen = (piece: number | null, scanned: boolean) => (asks || unitOf(piece)?.early ? setPending({ piece, scanned }) : done(piece, scanned));
   const viaScan = () => scan({
     steps: [{
       label: 'Stück', kind: 'object', restrict: true,
@@ -167,7 +173,7 @@ function StepActions({ order, step, data, open }: {
         )}
       </Steady>
       {pending && (
-        <DoneForm order={order} step={step} pieces={pieces} data={data} pending={pending} busy={act.busy}
+        <DoneForm key={pending.piece ?? 0} order={order} step={step} open={open} data={data} pending={pending} busy={act.busy}
           onPiece={(piece) => setPending({ piece, scanned: false })}
           onDone={(reason, drafts, used) => done(pending.piece, pending.scanned, reason, drafts, used)} />
       )}
@@ -182,9 +188,10 @@ function pieceLabel(piece: number, data: Steps): string {
   return p ? `Stück von ${p.article}-${p.version}` : 'Stück';
 }
 
-/** Vor dem Erledigen: welches Stück, warum ohne Scan (R57 – mit Rückverfolgung Pflicht) und die Antworten. */
-function DoneForm({ order, step, pieces, data, pending, busy, onPiece, onDone }: {
-  order: number; step: OrderStep; pieces: number[]; data: Steps; pending: { piece: number | null; scanned: boolean };
+/** Vor dem Erledigen: **an welchem Stück** (auch nach dem Scan), die Antworten und das Material – und EINE Frage «Warum
+ *  ohne Scan?» für Stück und Material zusammen (R57). Je Stück eine eigene Eingabe: ein Wechsel beginnt leer. */
+function DoneForm({ order, step, open, data, pending, busy, onPiece, onDone }: {
+  order: number; step: OrderStep; open: Unit[]; data: Steps; pending: { piece: number | null; scanned: boolean };
   busy: boolean; onPiece: (p: number) => void;
   onDone: (reason: string | null, drafts: Record<number, AnswerDraft>, used: Record<number, UseDraft>) => void;
 }) {
@@ -193,20 +200,26 @@ function DoneForm({ order, step, pieces, data, pending, busy, onPiece, onDone }:
   const [used, setUsed] = useState<Record<number, UseDraft>>(() => initialUses(step));
   const { piece, scanned } = pending;
   const trace = data.pieces.find((p) => p.object_id === piece)?.trace;
+  const unit = open.find((u) => (u.piece ?? null) === piece);
+  const loose = materialUnscanned(step, used);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 12, background: 'var(--bg-2)', borderRadius: 8 }}>
-      {!scanned && pieces.length > 1 && piece != null && (
+      <strong style={{ fontSize: 13 }}>
+        {joined([`${step.what} erledigen`, piece != null ? `Stück ${formatObjectId(piece)}` : null, unit?.rework])}
+      </strong>
+      {!scanned && open.length > 1 && piece != null && (
         <Segmented value={String(piece)} onChange={(v) => onPiece(Number(v))}
-          options={pieces.map((p) => ({ value: String(p), label: String(p).padStart(9, '0') }))} />
+          options={open.filter((u) => u.piece != null).map((u) => ({ value: String(u.piece), label: unitLabel(u) }))} />
       )}
-      {!scanned && piece != null && (
-        <Field name="reason" label="Grund" value={reason} onChange={setReason} maxLength={2000}
-          required={trace === 'single' || trace === 'lot'}
-          info="Warum ohne Scan – bei einem Stück mit Rückverfolgung Pflicht, damit nachvollziehbar bleibt, woran gearbeitet wurde." />
-      )}
+      {unit?.early && <Quiet>{unit.early}</Quiet>}
       <UseInputs step={step} drafts={used} onChange={setUsed} />
       <AnswerForm order={order} points={pointsFor(step, false)} lot={trace === 'lot'} drafts={drafts}
         onChange={setDrafts} remoteOk={false} />
+      {((!scanned && piece != null) || loose) && (
+        <Field name="reason" label="Warum ohne Scan?" value={reason} onChange={setReason} maxLength={2000}
+          required={loose || (!scanned && (trace === 'single' || trace === 'lot'))}
+          info="Für das Stück und das Material. Pflicht bei einem Stück mit Rückverfolgung und bei jedem Material, damit nachvollziehbar bleibt, woran und woraus gearbeitet wurde." />
+      )}
       <Steady>
         <ActionButton icon={Check} label="Erledigen" tone="primary" height={ACT_H.main} disabled={busy}
           onClick={() => onDone(reason.trim() || null, drafts, used)} />
@@ -243,7 +256,7 @@ function Protocol({ order, data }: { order: number; data: Steps }) {
           <FactRow order={order} f={f} />
           <FactUses f={f} />
           <AnswerLines order={order} answers={data.answers.filter((a) => a.fact === f.id)}
-            onCorrect={(a) => <CorrectForm order={order} data={data} f={f} a={a} />} />
+            onCorrect={(a, close) => <CorrectForm order={order} data={data} f={f} a={a} onDone={close} />} />
         </div>
       ))}
     </div>
@@ -291,7 +304,7 @@ function FactRow({ order, f }: { order: number; f: StepFact }) {
 }
 
 /** **Eine Antwort berichtigen** – dieselbe Eingabe wie beim Erledigen, dazu der Grund; die alte bleibt sichtbar. */
-function CorrectForm({ order, data, f, a }: { order: number; data: Steps; f: StepFact; a: Answer }) {
+function CorrectForm({ order, data, f, a, onDone }: { order: number; data: Steps; f: StepFact; a: Answer; onDone: () => void }) {
   const [drafts, setDrafts] = useState<Record<number, AnswerDraft>>({});
   const [reason, setReason] = useState('');
   const act = useAction('Nicht berichtigt.');
@@ -305,8 +318,10 @@ function CorrectForm({ order, data, f, a }: { order: number; data: Steps; f: Ste
       <Field name="reason" label="Warum berichtigen?" value={reason} onChange={setReason} maxLength={2000} required />
       <Steady>
         <ActionButton icon={Check} label="Berichtigen" tone="primary" height={ACT_H.main} disabled={act.busy || !reason.trim()}
-          onClick={() => void act.run(() => api.correctAnswer(order, a.id,
-            { answer: answersOut([point], drafts, lot)[0], reason: reason.trim() }))} />
+          onClick={() => void act.run(async () => {
+            await api.correctAnswer(order, a.id, { answer: answersOut([point], drafts, lot)[0], reason: reason.trim() });
+            onDone();
+          })} />
       </Steady>
       {act.error && <ErrorText msg={act.error} />}
     </div>

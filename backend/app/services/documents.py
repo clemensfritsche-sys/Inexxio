@@ -85,12 +85,26 @@ def signatures_of(db: Session, doc_ids: Iterable[int]) -> dict[int, list[Documen
     return out
 
 
-def status_of(doc: Document, sigs: list[DocumentSignature], at: Optional[int] = None) -> str:
-    """Der Zustand; ``at`` = das Dokument, an dem es hängt (``hanging_at``)."""
+#: Die Personen mit einem Unterschriftsblock auf einem Papier, in seinen Angaben (``facts``) – mit der Freigabe
+#: gelesen (``file``): das Papier ändert sich nie, eine Liste muss es darum nie öffnen.
+SIGNERS_FACT = "signers"
+
+
+def _blocks_on(raw: bytes, mime: str) -> list[int]:
+    from . import a4
+    return a4.signers_on(raw.decode("utf-8", "replace")) if mime == "text/html" else []
+
+
+def status_of(doc: Document, sigs: list[DocumentSignature], at: Optional[int] = None,
+              blocks: Optional[list[int]] = None) -> str:
+    """Der Zustand; ``at`` = das Dokument, an dem es hängt (``hanging_at``); ``blocks`` = wer einen Block auf dem
+    Papier hat, wenn es ohnehin offen liegt (sonst aus den Angaben)."""
+    if blocks is None:
+        blocks = list((doc.facts or {}).get(SIGNERS_FACT) or [])
     return dd.status(dd.Facts(
         deleted=doc.deleted_at is not None, requested=len(sigs),
         signed=sum(1 for s in sigs if s.signed_at), declined=sum(1 for s in sigs if s.declined_at),
-        hangs=at is not None))
+        hangs=at is not None, open=len(set(blocks) - {s.person_object_id for s in sigs})))
 
 
 def hanging_at(db: Session, doc_ids: Iterable[int]) -> dict[int, Optional[int]]:
@@ -270,6 +284,8 @@ def file(db: Session, *, raw: bytes, filename: Optional[str], mime: str, art: st
         raise Invalid(f"Die Nummer {objects.obj_nr(object_id)} ist keine freie Dokumentnummer.")
     refs = check_refs(db, refs)
     mime = sniff(raw, mime)
+    if blocks := _blocks_on(raw, mime):
+        facts = {**(facts or {}), SIGNERS_FACT: blocks}
     by = actor.id if actor is not None else None
     att = attachments.store_raw(db, raw, filename, mime)
     doc = Document(object_id=object_id or objects.next_object_id(db, "document"), art=art, name=name,

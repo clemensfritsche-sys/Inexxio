@@ -67,6 +67,8 @@ class PieceRow(BaseModel):
     origin: str = Field(description=_words(dp.ORIGIN_WORDS))
     state: str = Field(description=_words(dp.STATES))
     holder: Optional[NamedRef] = Field(None, description="Wo es liegt (der direkte Halter).")
+    version_locked: bool = Field(False, description=(
+        "Unser Stück, dessen Fassung gesperrt ist: es zählt nicht als Bestand und geht in keinen Auftrag (T10)."))
     cost: Optional[Decimal] = Field(None, description="Einstand in CHF; leer = ohne Preis.")
     created_at: datetime
 

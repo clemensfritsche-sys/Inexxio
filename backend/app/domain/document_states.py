@@ -18,6 +18,9 @@ FREIGEGEBEN = "freigegeben"
 #: Freigegeben, aber es fehlt noch mindestens eine verlangte Unterschrift.
 UNTERSCHRIFT_ANGEFRAGT = "unterschrift_angefragt"
 
+#: Auf dem Papier steht ein Unterschriftsblock, den noch niemand unterschrieben hat und um den niemand gebeten ist.
+UNTERSCHRIFT_OFFEN = "unterschrift_offen"
+
 #: Eine verlangte Unterschrift wurde abgelehnt – endgültig.
 ABGELEHNT = "abgelehnt"
 
@@ -37,6 +40,7 @@ class State:
 #: **Die eine Liste.** Reihenfolge = Anzeige-Reihenfolge.
 CATALOG: tuple[State, ...] = (
     State(FREIGEGEBEN, "Freigegeben", "done"),
+    State(UNTERSCHRIFT_OFFEN, "Unterschrift offen", "pending"),
     State(UNTERSCHRIFT_ANGEFRAGT, "Unterschrift angefragt", "pending"),
     State(ABGELEHNT, "Abgelehnt", "danger"),
     State(GELOESCHT, "Gelöscht", "danger"),

@@ -47,7 +47,7 @@ export function OrderParts({ order }: { order: Order }) {
           <ObjId value={p.object_id} />
           <span>{p.title ?? 'Ohne Titel'}</span>
           <span className="ix-tnum" style={{ marginLeft: 'auto', color: 'var(--fg-3)' }}>
-            {joined([p.closed ? 'abgeschlossen' : p.total ? `${p.done} von ${p.total} erledigt` : null, p.due && !p.closed ? `bis ${day(p.due)}` : null])}
+            {joined([p.closed ? 'abgeschlossen' : p.total ? `${p.done} von ${p.total} Arbeitsgängen erledigt` : null, p.due && !p.closed ? `bis ${day(p.due)}` : null])}
           </span>
         </div>
       ))}

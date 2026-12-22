@@ -55,6 +55,7 @@ export function organizationStatus(c: Pick<CompanySettings, 'is_active'>): Statu
  *  Backend ist hier ein Typfehler, bis er sein Symbol hat. */
 const DOCUMENT_ICONS: Record<DocumentState, StatusCfg['icon']> = {
   freigegeben: CheckCircle2,
+  unterschrift_offen: Clock,
   unterschrift_angefragt: Clock,
   abgelehnt: XCircle,
   geloescht: Trash2,

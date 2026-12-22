@@ -24,6 +24,7 @@ import { Field } from '@/components/form/field';
 import { Deadlines } from '@/components/erp/deadlines';
 import { PieceAssetCard } from './piece-asset';
 import { findHolder, pieceStatus } from './piece-ui';
+import { byUse } from '@/lib/step-work';
 import type { Piece } from '@/types';
 
 /**
@@ -106,6 +107,10 @@ function Facts({ piece }: { piece: Piece }) {
       <ReadField label="Artikel" value={<span><ObjId value={piece.article.object_id} /> {piece.article.name}</span>} />
       <ReadField label="Fassung" value={piece.version_nr} mono
         autoHint="Nach dieser Fassung entstand das Stück – sie bleibt seine (R25)." />
+      {piece.version_locked && (
+        <ReadField label="Fassung gesperrt" value="Zählt nicht als Bestand"
+          autoHint="Diese Fassung ist gesperrt: das Stück geht in keinen Auftrag und wird nicht verbaut (T10). Verschrotten oder als Muster behalten." />
+      )}
       <ReadField label="Inhalt" value={String(Number(piece.content))} unit={piece.unit} mono />
       {Number(piece.rest) !== Number(piece.content) && (
         <ReadField label="Rest" value={String(Number(piece.rest))} unit={piece.unit} mono
@@ -269,7 +274,10 @@ type Link = Piece['inside'][number];
 
 /** **Steckt in · Enthält · Wo steckt das Los** (R11, R72) – je Entnahme das andere Stück (oder der Auftrag), Menge, wann. */
 function Links({ piece }: { piece: Piece }) {
-  const groups: [string, Link[]][] = [['Steckt in', piece.inside], ['Enthält', piece.contains],
+  // Ein Betriebsmittel steckt in nichts: es hat geholfen (ohne Menge, `lib/step-work.byUse`).
+  const [inside, contains] = [byUse(piece.inside), byUse(piece.contains)];
+  const groups: [string, Link[]][] = [['Steckt in', inside.material], ['Gebraucht für', inside.tools],
+    ['Enthält', contains.material], ['Gemacht mit', contains.tools],
     ['Ausgebaut', piece.removed], ['Ausgebaut aus', piece.removed_from],
     [`Wo steckt das Los ${piece.lot ?? ''}`.trim(), piece.lot_inside]];
   return (

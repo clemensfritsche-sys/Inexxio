@@ -31175,6 +31175,12 @@
             ],
             "description": "Wo es liegt (der direkte Halter)."
           },
+          "version_locked": {
+            "type": "boolean",
+            "title": "Version Locked",
+            "description": "Unser Stück, dessen Fassung gesperrt ist: es zählt nicht als Bestand und geht in keinen Auftrag (T10).",
+            "default": false
+          },
           "cost": {
             "anyOf": [
               {
@@ -31269,6 +31275,12 @@
               }
             ],
             "description": "Wo es liegt (der direkte Halter)."
+          },
+          "version_locked": {
+            "type": "boolean",
+            "title": "Version Locked",
+            "description": "Unser Stück, dessen Fassung gesperrt ist: es zählt nicht als Bestand und geht in keinen Auftrag (T10).",
+            "default": false
           },
           "cost": {
             "anyOf": [
@@ -31640,6 +31652,12 @@
               }
             ],
             "description": "Wo es liegt (der direkte Halter)."
+          },
+          "version_locked": {
+            "type": "boolean",
+            "title": "Version Locked",
+            "description": "Unser Stück, dessen Fassung gesperrt ist: es zählt nicht als Bestand und geht in keinen Auftrag (T10).",
+            "default": false
           },
           "cost": {
             "anyOf": [
@@ -36183,6 +36201,11 @@
             "type": "integer",
             "title": "Total"
           },
+          "blocked": {
+            "type": "integer",
+            "title": "Blocked",
+            "default": 0
+          },
           "lock": {
             "anyOf": [
               {
@@ -37523,6 +37546,22 @@
             ],
             "title": "Rework"
           },
+          "may_do": {
+            "type": "boolean",
+            "title": "May Do",
+            "default": false
+          },
+          "early": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Early"
+          },
           "may_check": {
             "type": "boolean",
             "title": "May Check",
@@ -37696,7 +37735,7 @@
           "line": {
             "type": "string",
             "title": "Line",
-            "description": "«gebraucht … | frei … | fehlt …» – beim Betriebsmittel, wie viele es gibt."
+            "description": "«gebraucht … | frei … | fehlt …» für alle Stücke, an denen der Schritt noch zu machen ist – beim Betriebsmittel, wie viele es gibt; leer, wenn nichts mehr zu tun ist."
           },
           "missing": {
             "type": "boolean",

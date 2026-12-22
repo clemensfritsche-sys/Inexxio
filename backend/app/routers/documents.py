@@ -94,7 +94,8 @@ def detail(db: Session, doc: Document, viewer: Optional[UserProfile] = None) -> 
     if doc.file_id is not None and (doc.mime == "text/html" or doc.mime == "application/pdf"):
         raw = docs.raw_of(db, doc)
     at = docs.hanging_at(db, [doc.id])[doc.id]
-    base = summary(db, doc, docs.status_of(doc, sigs, at))
+    blocks = _blocks(raw, doc)
+    base = summary(db, doc, docs.status_of(doc, sigs, at, blocks))
     return DocumentDetail(
         **base.model_dump(), refs=_refs_out(refs, names),
         file_url=docs.file_url(db, doc), filename=doc.filename, byte_size=doc.byte_size,
@@ -103,7 +104,7 @@ def detail(db: Session, doc: Document, viewer: Optional[UserProfile] = None) -> 
         deleted_at=doc.deleted_at, deleted_by=people.name_by_id(db, doc.deleted_by),
         delete_reason=doc.delete_reason, delete_problem=docs.delete_problem(db, doc),
         signers=[SignerState(**x) for x in signing.signers(
-            db, doc, sigs, _blocks(raw, doc), at, viewer.object_id if viewer else None)],
+            db, doc, sigs, blocks, at, viewer.object_id if viewer else None)],
         hangs_at=at,
         html=(signing.signed_html(raw.decode("utf-8", "replace"), sigs, doc.object_id)
               if raw and doc.mime == "text/html" else _legal_html(db, doc)),

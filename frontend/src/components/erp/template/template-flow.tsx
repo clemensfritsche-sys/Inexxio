@@ -12,7 +12,7 @@ import { ErrorText, Quiet } from '@/components/erp/hints';
 import { GateLock } from '@/components/erp/gate-lock';
 import { FinishChoice, StartChoice, StepsEditor } from '@/components/erp/template/template-steps';
 import { DraftBand } from '@/components/erp/version-draft-note';
-import { contentOf, dirtyOf, type TemplateForm } from '@/lib/template-draft';
+import { contentOf, dirtyOf, versionsText, type TemplateForm } from '@/lib/template-draft';
 import type { Template } from '@/types';
 
 /** Die Verrechnung – EINE Frage (`domain/template`, D1): Pflicht, ohne Vorbelegung. */
@@ -114,7 +114,7 @@ function Release({ template, form, billing, draft, onReleased, onError }: {
   const first = n === 1;
   if (!template.may_release) return <GateLock sentence={template.release_problem ?? ''} />;
   if (!first && !dirtyOf(template, form)) {
-    return <Quiet>{WORDS.version} {n - 1} gilt. Ändern Sie etwas, dann entsteht {WORDS.version} {n}.</Quiet>;
+    return <Quiet>{versionsText(template.versions)} Ändern Sie etwas, dann entsteht {WORDS.version} {n}.</Quiet>;
   }
   const discard = draft.dirty && (
     <button type="button" className="erp-actbtn erp-actbtn-neutral" disabled={busy}
