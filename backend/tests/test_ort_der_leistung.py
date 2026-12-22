@@ -270,6 +270,7 @@ def test_an_export_invoice_asks_for_the_proof_until_it_is_filed(db, staff, monke
     key = f"money-export-proof:{order.object_id}"
     view = beleg.view(db, order.object_id, staff)
     assert view["export_proof_open"] and any("8.1 % im Hundert" in h for h in view["place_hints"])
+    assert any("60 Tage nach der Ausfuhr" in h and "XML-Datei" in h for h in view["place_hints"])
     assert [t.competence for t in _tasks(db, key)] == ["Büro"]
     later = clock.today() + timedelta(days=200)
     monkeypatch.setattr(clock, "today", lambda: later)

@@ -32,9 +32,10 @@ class BillLineIn(BaseModel):
     price: str = Field(max_length=20, description="Der Preis je Einheit NETTO (ohne MWST) in der Währung der "
                        "Rechnung («420.00»); negativ für einen Rabatt oder eine Gutschrift des Lieferanten.")
     tax_code: str = Field(max_length=20, description=f"Der Steuersatz auf der Rechnung: {_CODES}. Ein Lieferant im "
-                          "Ausland stellt keine Schweizer MWST: Ware `none` (die Einfuhrsteuer kommt mit der "
+                          "Ausland stellt keine Schweizer MWST (ausser an der Firma steht seine Schweizer "
+                          "MWST-Nummer CHE-…, dann gilt sie): Ware `none` (die Einfuhrsteuer kommt mit der "
                           "Veranlagungsverfügung), eine Leistung `acquisition` (Bezugsteuer, abgeleitet, Steuer 0) "
-                          "oder `none`.")
+                          "oder `none`, die Fracht über die Grenze `none` (sie ist befreit).")
 
 
 class BillTaxIn(BaseModel):
@@ -294,9 +295,11 @@ class PayablesOut(BaseModel):
 
 
 class OutReverseIn(BaseModel):
-    """**Gegenbuchen** an einem Ausgabe-Beleg – eine falsch erfasste Zahlung, Ausbuchung oder Überzahlung."""
+    """**Gegenbuchen** an einem Ausgabe-Beleg – eine falsch erfasste Zahlung, Ausbuchung, Überzahlung oder Einfuhr."""
 
-    event: int = Field(description="Die Nummer des Geldereignisses (aus `events`), das aufgehoben wird.")
+    event: int = Field(description="Die Nummer des Geldereignisses (aus `events`), das aufgehoben wird – eine "
+                       "Zahlung, Ausbuchung, Überzahlung oder Einfuhr; ist die Einfuhr schon bezahlt, zuerst die "
+                       "Zahlung. Danach lässt sich dieselbe Veranlagungsverfügung neu buchen.")
     reason: str = Field(min_length=1, max_length=_m.REASON_MAX, description="Was war falsch? (Pflicht)")
 
 

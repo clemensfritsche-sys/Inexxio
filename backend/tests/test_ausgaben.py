@@ -537,6 +537,125 @@ def test_einfuhr_rules_at_their_field(db, staff):
     assert err.value.code == "duplicate" and "Veranlagungsverfügung" in str(err.value)
 
 
+def test_a_foreign_supplier_with_a_swiss_vat_number(db, staff):
+    """Ein Lieferant im Ausland mit Schweizer MWST-Nummer stellt Schweizer MWST (Vorsteuer, keine Bezugsteuer): die
+    Abweisung sagt, was fehlt; steht die Nummer an der Firma, geht es."""
+    order = make_order(db, staff)
+    firm = _supplier(db, "Lichttechnik Ulm", country="Deutschland")
+    data = _bill(_paper(db, order.object_id), firm.object_id)
+    with pytest.raises(Invalid) as err:
+        expenses.preview(db, staff, order.object_id, data, at_order=True)
+    assert err.value.field == "lines.0.tax_code" and "Schweizer MWST-Nummer" in str(err.value)
+    firm.uid_number = "CHE-116.281.710 MWST"
+    db.flush()
+    event = expenses.book(db, staff, order.object_id, data, at_order=True)
+    assert [ln.tax_code for ln in db.query(MoneyLine).filter(MoneyLine.money_event_id == event.id)] == ["normal"]
+
+
+def _book_import(db, staff, order, doc, party, **kw):
+    return expenses.book_import(db, staff, order.object_id, _import(doc, party, **kw), at_order=True)
+
+
+def test_a_wrong_import_is_reversed_and_booked_again(db, staff):
+    """Zahlendreher 82.42 statt 28.42: gegenbuchen mit Grund, dann dasselbe Papier und dieselbe Nummer neu. Der
+    Spediteur ist danach 120.00 + 9.72 + 28.42 = 158.14 offen, der Einstand unverändert; das Papier bleibt eingefroren."""
+    order, carrier, bill = _hubwerk(db, staff)
+    doc = _verfuegung(db, order.object_id)
+    voucher = db.get(Voucher, bill.voucher_id)
+    before = expenses.landed_of(db, order.object_id)
+    wrong = _book_import(db, staff, order, doc, carrier.object_id)
+    with pytest.raises(Invalid) as err:
+        payments.reverse(db, staff, wrong.id, reason=" ")
+    assert err.value.field == "reason"
+    row = next(e for e in expenses.voucher_view(db, voucher, staff)["events"] if e["id"] == wrong.id)
+    assert row["can_reverse"]
+    undo = payments.reverse(db, staff, wrong.id, reason="Zahlendreher")
+    lines = [(ln.tax_code, ln.net, ln.tax) for ln in db.query(MoneyLine).filter(MoneyLine.money_event_id == undo.id)]
+    assert lines == [("import", D("0.00"), D("-82.42"))]
+    assert payments.balance_of(db, voucher).open == D("129.72")
+    assert [b["kind"] for b in expenses.voucher_view(db, voucher, staff)["bills"]] == ["supplier_invoice"]
+    assert "ist gegengebucht" in documents.frozen_problem(db, doc)
+    assert documents.stamp_of(db, doc).startswith("noch nicht gebucht – am Auftrag")
+    assert [d["object_id"] for d in expenses.documents_at(db, order.object_id, staff, expenses.IMPORT_ART)] == [
+        doc.object_id]
+    again = _book_import(db, staff, order, doc, carrier.object_id, tax="28.42")
+    assert again.booking_no == 2 and again.document_id == wrong.document_id
+    assert payments.balance_of(db, voucher).open == D("158.14")
+    assert documents.stamp_of(db, doc) == f"gebucht{money.SEP}Journal {again.journal_no}"
+    assert expenses.documents_at(db, order.object_id, staff, expenses.IMPORT_ART) == []
+    assert expenses.landed_of(db, order.object_id) == before
+    paid = payments.record(db, staff, voucher, day=DAY, amount=D("158.14"), method="bank")
+    rows = {ln.tax_code: ln.tax for ln in db.query(MoneyLine).filter(MoneyLine.money_event_id == paid.id)}
+    assert rows["import"] == D("28.42")                      # die gegengebuchte zählt beim Verteilen nicht
+    with pytest.raises(Conflict) as err:
+        payments.reverse(db, staff, wrong.id, reason="nochmals")
+    assert "schon gegengebucht" in str(err.value)
+    with pytest.raises(Conflict) as err:                     # neu gebucht ist gebucht: ein drittes Mal nicht
+        _book_import(db, staff, order, _verfuegung(db, order.object_id, "B"), carrier.object_id, tax="28.42")
+    assert err.value.code == "duplicate"
+    _ok(db, "I19", "I35", "I36", "I37")
+
+
+def test_a_paid_import_says_what_comes_first(db, staff):
+    """Bezahlt: zuerst die Zahlung gegenbuchen, der Satz nennt sie; danach geht es. Bezahlt nur die Fracht: es geht
+    sofort. Gegenprobe: ohne den Halt stünde der Spediteur auf «überzahlt»."""
+    order, carrier, bill = _hubwerk(db, staff)
+    voucher = db.get(Voucher, bill.voucher_id)
+    payments.record(db, staff, voucher, day=DAY, amount=D("129.72"), method="bank")
+    event = _book_import(db, staff, order, _verfuegung(db, order.object_id), carrier.object_id)
+    assert payments.reverse_problem(db, event) is None       # die Zahlung war nur die Fracht
+    paid = payments.record(db, staff, voucher, day=DAY, amount=D("82.42"), method="bank")
+    with pytest.raises(Conflict) as err:
+        payments.reverse(db, staff, event.id, reason="falsch")
+    assert f"Journal Nr. {paid.journal_no}" in str(err.value) and "zuerst die Zahlung" in str(err.value)
+    row = next(e for e in expenses.voucher_view(db, voucher, staff)["events"] if e["id"] == event.id)
+    assert not row["can_reverse"]
+    payments.reverse(db, staff, paid.id, reason="Einfuhr war falsch")
+    payments.reverse(db, staff, event.id, reason="falsch")
+    assert payments.balance_of(db, voucher).open == 0
+
+
+def test_a_reversed_import_moves_to_its_right_order(db, staff):
+    """Am falschen Auftrag gebucht: nach der Gegenbuchung wartet das Papier dort, wo es neu hängt; ohne gültige
+    Rechnung wird an den Lieferanten nichts bezahlt. Eine Lieferantenrechnung wird nie gegengebucht."""
+    wrong, right = make_order(db, staff), make_order(db, staff)
+    carrier = _supplier(db, "Spedition Rhein")
+    doc = _verfuegung(db, wrong.object_id)
+    event = _book_import(db, staff, wrong, doc, carrier.object_id)
+    payments.reverse(db, staff, event.id, reason="Falscher Auftrag")
+    with pytest.raises(Invalid) as err:
+        payments.record(db, staff, db.get(Voucher, event.voucher_id), day=DAY, amount=D("82.42"), method="bank")
+    assert err.value.field == "amount" and "Zuerst die Lieferantenrechnung" in str(err.value)
+    documents.add_refs(db, doc, [documents.RefIn(object_id=right.object_id)])
+    assert [d["object_id"] for d in expenses.documents_at(db, right.object_id, staff, expenses.IMPORT_ART)] == [
+        doc.object_id]
+    assert expenses.documents_at(db, wrong.object_id, staff, expenses.IMPORT_ART) == []
+    again = _book_import(db, staff, right, doc, carrier.object_id)
+    assert again.voucher_id != event.voucher_id
+    bill = expenses.book(db, staff, right.object_id, _bill(_paper(db, right.object_id), carrier.object_id),
+                         at_order=True)
+    assert "nicht gegengebucht" in payments.reverse_problem(db, bill)
+    _ok(db, "I35", "I36")
+
+
+def test_two_live_bookings_of_one_paper_never_stand(db, staff):
+    """I35 und die Datenbank: dieselbe Nummer zweimal gültig ist ein Fehler. Gegenprobe: ohne die Gegenbuchung ist die
+    zweite Buchung rot; ohne ``booking_no`` weist schon der Index ab; eine andere Art trägt immer die 1."""
+    order, carrier, _ = _hubwerk(db, staff)
+    event = _book_import(db, staff, order, _verfuegung(db, order.object_id), carrier.object_id)
+    copy = text("INSERT INTO money_events (journal_no, company_object_id, kind, party_object_id, voucher_id, "
+                "document_id, doc_date, tax_point, period, currency, supplier_number, due_on, booking_no, created_at, "
+                "updated_at) SELECT journal_no + 100, company_object_id, :k, party_object_id, voucher_id, document_id, doc_date, "
+                "tax_point, period, currency, supplier_number, due_on, :n, now(), now() FROM money_events WHERE id = :i")
+    for kind, n, named in (("import", 1, "uq_money_events_"), ("supplier_invoice", 2, "ck_money_events_booking_no")):
+        with pytest.raises(IntegrityError, match=named):
+            with db.begin_nested():
+                db.execute(copy, {"i": event.id, "n": n, "k": kind})
+    _ok(db, "I35")
+    db.execute(copy, {"i": event.id, "n": 2, "k": "import"})
+    _bad(db, "I35")
+
+
 def test_einfuhr_at_company_needs_cost_kind(db, staff):
     home = _home(db)
     carrier = _supplier(db, "Spedition Rhein")
@@ -685,16 +804,16 @@ def test_no_acquisition_on_goods_or_sale(db, staff):
 # Befunde der Prüfung E6-2
 # ---------------------------------------------------------------------------
 
-def test_frozen_import_promises_no_offset(db, staff):
-    """Das eingefrorene Papier sagt, wie man korrigiert – und verspricht keine Gegenbuchung, die es nicht gibt: eine
-    Einfuhr wird nie gegengebucht (``payments.reverse_problem``). Befund der Prüfung E6-2."""
+def test_frozen_import_says_how_to_correct_it(db, staff):
+    """Das eingefrorene Papier sagt, wie man korrigiert – genau so, wie es geht: eine Einfuhr wird gegengebucht und neu
+    gebucht (``payments.reverse_problem``, 22.12.2026; vorher ging es nicht, Befund der Prüfung E6-2)."""
     order, carrier, _ = _hubwerk(db, staff)
     doc = _verfuegung(db, order.object_id)
     event = expenses.book_import(db, staff, order.object_id, _import(doc, carrier.object_id), at_order=True)
     said = documents.frozen_problem(db, doc)
     assert said and "Einfuhr" in said
-    assert payments.reverse_problem(db, event) is not None
-    assert "gegengebucht" not in said.replace("nicht gegengebucht", "")
+    assert payments.reverse_problem(db, event) is None
+    assert "falsch Gebuchtes wird gegengebucht" in said and "ist gebucht" in said
 
 
 def test_landed_lines_keep_their_bill(db, staff):

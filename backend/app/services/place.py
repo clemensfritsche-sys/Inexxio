@@ -11,7 +11,7 @@ Die Regel selbst ist rein (``domain/vat_place``); ``services/money`` wendet sie 
 * Feld **«Ausfuhrnachweis»** (``money.export_proof``) am Auftrag und Aufgabe ``money-export-proof:<Auftrag>``
   («Büro», wie jede Aufgabe am Geld): von der ersten gestellten Rechnung mit Ausfuhr (Code ``export``) bis ein
   Dokument im Feld liegt – nicht nach dem Storno und nicht, wenn jede solche Rechnung ganz gutgeschrieben ist. **Keine Umbuchung auf 8.1 %** – ohne Nachweis schuldet INEXXIO die MWST im Hundert
-  (8.1/108.1); das sagt der Hinweis (``vat_place.HINT_PROOF``), die Abrechnung macht der Treuhänder.
+  (8.1/108.1); das sagt der Hinweis (``vat_place.HINT_PROOF``), dazu die Frist des Zolls von 60 Tagen.
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ from ..models import Document, Order, UserProfile, Voucher
 from . import fields, objects, requirements, tasks
 from . import money as beleg
 
-#: Das Feld des Ausfuhrnachweises am Auftrag (Veranlagungsverfügung Export, e-dec).
+#: Das Feld des Ausfuhrnachweises am Auftrag (Veranlagungsverfügung Export aus Passar, früher e-dec).
 EXPORT_PROOF = "money.export_proof"
 #: Die Stelle im Auftrag (``data-todo``) – der Abschnitt «Geld».
 PART = "geld"
@@ -103,7 +103,7 @@ def proof_open(db: Session, order: Order) -> bool:
 
 
 #: Der Satz der Anforderung «Ausfuhrnachweis» (E5b-2, A5) – die KI liest Nummer und Datum der Veranlagungsverfügung ab.
-PROOF_SENTENCE = ("Die Veranlagungsverfügung Export (e-dec) zum Auftrag {order} – sie belegt, dass die Ware die "
+PROOF_SENTENCE = ("Die Veranlagungsverfügung Export (aus Passar) zum Auftrag {order} – sie belegt, dass die Ware die "
                   "Schweiz verlassen hat.")
 PROOF_FIELDS = ("Nummer der Veranlagungsverfügung", "Datum")
 

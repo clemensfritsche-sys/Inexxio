@@ -424,13 +424,8 @@ def francs(db: Session, c: CreditDraft) -> list[tuple[Decimal, Decimal]]:
         into = whole if ln.money_event_id == c.invoice.event.id else done
         into[ln.tax_code] = tuple(a + b for a, b in zip(into.get(ln.tax_code, zero),
                                                          (ln.net, ln.tax, ln.net_chf, ln.tax_chf)))
-    out = []
-    for row, pair in zip(c.rows, base):
-        w, d = whole.get(row["code"]), done.get(row["code"], zero)
-        if w is not None and (Decimal(row["net"]), Decimal(row["tax"])) == (w[0] - d[0], w[1] - d[1]):
-            pair = (w[2] - d[2], w[3] - d[3])
-        out.append(pair)
-    return out
+    left = {code: tuple(a - b for a, b in zip(w, done.get(code, zero))) for code, w in whole.items()}
+    return money.rest_chf(c.rows, base, left)
 
 
 def _book(db: Session, actor: Optional[UserProfile], c: CreditDraft) -> tuple[MoneyEvent, Document]:

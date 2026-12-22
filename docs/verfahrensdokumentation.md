@@ -1,0 +1,167 @@
+# Verfahrensdokumentation – wie INEXXIO Belege erfasst, bucht und aufbewahrt
+
+> **Fassung 1, 22.12.2026.** Verlangt von der Geschäftsbücherverordnung (GeBüV Art. 4). Sie beschreibt nur, was
+> heute gebaut ist; was fehlt, steht als **noch nicht**. Ändert sich ein Ablauf, entsteht eine neue Fassung mit
+> Datum; die alte bleibt so lange aufbewahrt wie die Bücher (10 Jahre). Abgelegt wird jede Fassung als Dokument an
+> der Gesellschaft im ERP.
+
+## 1 Worum es geht
+
+Das ERP von INEXXIO ist ein eigenes Programm (Internet-Anwendung, Rechenzentrum Google Cloud in Zürich). Darin
+entstehen die **Belege** (Offerten, Rechnungen, Gutschriften, Quittungen, Lohnabrechnungen) und das **Journal der
+Geldereignisse** je Gesellschaft. Es gibt zwei getrennte Umgebungen: die Testumgebung mit erfundenen Daten und die
+Produktion mit den echten Büchern.
+
+**Noch nicht:** Das ERP ist heute ein Nebenbuch, keine Finanzbuchhaltung. Es kennt keine Konten, keine Bilanz, keine
+Erfolgsrechnung, keine MWST-Abrechnung und keinen Export für den Treuhänder. Kontierung und Abschluss geschehen
+ausserhalb, aufgrund der Belege aus dem ERP.
+
+## 2 Wer was darf
+
+Angemeldet wird mit persönlichem Konto (Link per Mail, Google oder Passkey). Jede Handlung trägt den Namen der Person.
+
+| Handlung | Wer |
+|---|---|
+| Aufträge und Positionen erfassen, Belege ansehen (ohne Vertrauliches) | alle Mitarbeitenden |
+| Offerte, Rechnung, Gutschrift, Storno, Mahnung freigeben | Fähigkeit «Büro» oder Admin |
+| Zahlung, Lieferantenrechnung und Einfuhr buchen, Rest ausbuchen, gegenbuchen | Fähigkeit «Büro» oder Admin |
+| Kurse eintragen, Monate abschliessen | nur Admin |
+| Lohn rechnen, freigeben, Zahlungsdatei erstellen | nur Admin; ist an der Gesellschaft eine zweite Person hinterlegt, erst nach ihrer Unterschrift auf dem Zahlungsauftrag |
+
+Die KI bereitet Eingaben vor und liest Papiere vor. **Sie bucht nie**: jeder Eintrag entsteht erst, wenn eine Person
+ihn bestätigt. Ausnahme ohne Person: Zahlungen und Erstattungen mit Karte bucht die gesicherte Meldung des
+Zahlungsdienstes (Stripe).
+
+## 3 Was ein Eintrag im Journal ist
+
+Ein Geldereignis entsteht zusammen mit seinem Papier: entweder ganz oder gar nicht. Es trägt Journalnummer,
+Gesellschaft, Gegenpartei, Art, Belegdatum, Buchungsmonat, Währung mit Kurs, die Beträge je MWST-Satz, das Dokument
+und wer es wann freigab.
+
+| Art | Beleg dahinter |
+|---|---|
+| Rechnung (auch Anzahlung, Teil, Schluss), Rechnung Stornogebühr | das Rechnungspapier, erzeugt vom ERP (Webseite im Format A4, gedruckt oder als PDF herunterladbar) |
+| Gutschrift | das Papier der Gutschrift mit Grund und Nummer der Rechnung |
+| Zahlung, Rückzahlung | Eingabe von Hand, Bankdatei (camt.053/054) oder Meldung des Kartendienstes; bei Vorauszahlung eine Quittung |
+| Ausbuchung, Überzahlung behalten, Gegenbuchung | der Grund am Ereignis |
+| Lieferantenrechnung | das abgelegte Papier des Lieferanten |
+| Einfuhr | die Veranlagungsverfügung des Zolls |
+| Lohn, Lohn-Zahlungsdatei, Spesen | Lohnabrechnungen, Zahlungsdatei, Quittungen; im Journal **ohne Betrag** (Vertraulichkeit), der Betrag steht im Lohnteil |
+| Abschreibung | die Anlage am Gerät, gebucht mit dem Abschluss des Monats |
+
+**Noch nicht:** eigene Bankbewegungen ohne Beleg im ERP (Gebühren, Zinsen, Privatbezüge, Steuerzahlungen) stehen nicht
+im Journal. Bei Spesen ist die Vorsteuer nicht festgehalten.
+
+## 4 Nummern und Prüfweg
+
+Es gibt zwei Nummern, und sie bedeuten nicht dasselbe:
+
+- **Objektnummer (neunstellig).** Jedes Ding im ERP hat eine: Kunde, Auftrag, Dokument, Gerät. Die Rechnungsnummer
+  ist die Objektnummer des Rechnungspapiers. Weil alle Dinge dieselbe Reihe teilen, liegen zwischen zwei Rechnungen
+  andere Nummern, und eine abgebrochene Eingabe kann eine Nummer verbrauchen. **Lücken sind hier gewollt und
+  bedeuten keine fehlende Rechnung.**
+- **Journalnummer (1, 2, 3 …).** Je Gesellschaft fortlaufend und **lückenlos**. Sie wird im selben Schritt vergeben,
+  in dem das Ereignis gespeichert wird; scheitert dieser, ist auch die Nummer nicht vergeben. Die Datenbank lässt
+  keine Nummer zweimal zu. **Die Vollständigkeit prüft man an ihr.**
+
+**So prüft man:**
+
+1. *Ist alles da?* Journal der Gesellschaft nach Journalnummer sortieren. Es beginnt bei 1, und die höchste Nummer ist
+   gleich der Anzahl Einträge.
+2. *Vom Journal zum Beleg:* Der Eintrag nennt sein Dokument; dieses öffnet sich im ERP über seine Objektnummer.
+3. *Vom Beleg zum Journal:* Die Nummer auf dem Papier im ERP suchen; das Dokument führt zum Auftrag, dort steht das
+   Ereignis im Abschnitt «Geld» oder «Ausgaben».
+4. *Fehlt eine Rechnungsnummer?* Die Nummer im ERP öffnen: sie zeigt, welches andere Ding sie trägt, oder dass es sie
+   nicht gibt.
+
+**Noch nicht:** eine Liste des ganzen Journals im ERP. Die Journalnummer steht heute an Lieferantenrechnungen, Einfuhren
+und am Lohnlauf, nicht aber an den eigenen Rechnungen. Schritt 1 geht darum nur über eine Abfrage der Datenbank:
+
+```sql
+SELECT company_object_id, count(*) AS anzahl, min(journal_no) AS erste, max(journal_no) AS letzte
+FROM money_events GROUP BY company_object_id;   -- in Ordnung: erste = 1 und letzte = anzahl
+```
+
+## 5 Mehrwertsteuer und Kurse
+
+- Abgerechnet wird nach **vereinbartem Entgelt** (so angemeldet).
+- Jede Position trägt einen Steuercode; das ERP lässt nur zu, was zu Ware oder Arbeit, Ort und Kunde passt.
+  Entscheidend ist der **Tag der Leistung**. Die Steuer wird je Satz auf der Summe gerechnet und auf Rappen gerundet.
+
+| Code | Satz | Wofür |
+|---|---|---|
+| Normal, reduziert, Beherbergung | 8.1 %, 2.6 %, 3.8 % | Lieferungen und Leistungen im Inland |
+| Steuerfreie Ausfuhr | 0 % | Ware ins Ausland; der Ausfuhrnachweis wird am Auftrag verlangt |
+| Lieferung im Ausland, Reverse Charge, nicht im Inland steuerbar | 0 % | Ort der Leistung im Ausland, mit Pflichtsatz auf dem Papier |
+| Vermietung | 8.1 % | Miete von Geräten, nur im Inland |
+| Ohne MWST | – | Schadenersatz; im Einkauf Rechnungen ohne MWST |
+| Bezugsteuer (Einkauf) | abgeleitet 8.1 % | Leistungen aus dem Ausland; angezeigt, nicht als Betrag gespeichert |
+| Einfuhrsteuer (Einkauf) | laut Zoll | nur aus der Veranlagungsverfügung |
+
+- **Vorauszahlung vor der Rechnung:** Die Steuer entsteht am Tag des Geldeingangs, der Kunde bekommt eine Quittung.
+  Die spätere Rechnung zeigt die ganze Leistung und darunter, was schon bezahlt ist.
+- **Fremdwährung (EUR):** Es gilt das Monatsmittel der ESTV; Kurs und Frankenbeträge werden mit dem Ereignis fest
+  gespeichert. Eine Vorauszahlung mit Schweizer MWST rechnet ebenfalls mit diesem Kurs, der Betrag der Bank in Franken
+  steht daneben im Protokoll. Übrige Zahlungen tragen den Betrag der Bank. Eine Gutschrift nimmt den Kurs ihrer Rechnung.
+- **Lieferantenrechnung:** Die Steuer wird übernommen, wie sie gedruckt ist; weicht sie ab, erscheint ein Hinweis.
+
+**Noch nicht:** die MWST-Abrechnung selbst (Umsatz, Vorsteuer, Bezugsteuer je Quartal). Kursdifferenzen werden nicht gebucht.
+
+## 6 Korrekturen und Abschluss eines Monats
+
+**Ein gespeicherter Eintrag wird nie geändert und nie gelöscht.** Die Datenbank selbst weist jeden solchen Versuch ab.
+Korrigiert wird mit einem neuen Eintrag, der auf den alten zeigt:
+
+| Falsch ist | Korrektur |
+|---|---|
+| eine eigene Rechnung | Gutschrift (ganz, je Position oder je Satz) mit Grund, oder Storno des Auftrags |
+| eine Zahlung, Rückzahlung oder Ausbuchung | Gegenbuchung mit Grund, danach neu erfassen |
+| eine Einfuhr | Gegenbuchung mit Grund, danach dasselbe Papier neu buchen; ist sie bezahlt, zuerst die Zahlung |
+| eine Lieferantenrechnung | die Gutschrift des Lieferanten mit Minus; sie lässt sich nicht gegenbuchen |
+| eine Lohnabrechnung | neu freigeben, solange sie in keiner Zahlungsdatei steht; die neue löst die alte ab |
+
+**Monate abschliessen:** Der Admin schliesst je Gesellschaft bis zum Ende eines Monats ab. Ein abgeschlossener Monat
+geht nie wieder auf. Kommt später ein Beleg mit altem Datum, behält er sein Datum und wird im nächsten offenen
+Monat gebucht.
+
+## 7 Aufbewahrung und Schutz
+
+- **Papiere aus dem ERP** sind nach der Freigabe eingefroren. **Papiere von aussen** (Lieferant, Zoll) werden so
+  abgelegt, wie sie kamen: als Datei oder als Scan. Ein Dokument an einem Beleg lässt sich nicht löschen.
+- **Prüfsumme:** Jede Datei bekommt beim Ablegen eine Prüfsumme (SHA-256). Einmal im Monat liest das ERP jede Datei und
+  vergleicht. Stimmt sie nicht oder fehlt sie, entsteht eine Fehlermeldung an den Betreiber und ein Eintrag am Dokument.
+- **Protokoll:** Die Datenbank schreibt jede Änderung selbst in ein Protokoll: wer, wann, woran, von welchem auf
+  welchen Wert. Auch das Öffnen eines Dokuments steht darin. Das Protokoll ist unveränderlich; jeder Tag bekommt ein
+  Siegel, das auf dem Vortag aufbaut. Eine nachträgliche Änderung fällt dadurch auf. Einzige Ausnahme ist das Schwärzen
+  von Personendaten, das sich selbst einträgt.
+- **Zeit:** gespeichert in Weltzeit, gezeigt in Schweizer Zeit, gesetzt vom Server, nie vom Gerät.
+- **Orte:** Die Daten liegen in der Datenbank, die Dateien in einem privaten Speicher, beides in Zürich.
+- **Sicherung:** Vorgesehen sind in der Produktion tägliche Sicherungen (14 Stück) und die Wiederherstellung auf die
+  Minute (`infra/README.md`, «Betrieb absichern»).
+
+**Noch nicht oder nicht bestätigt:** ob die Sicherung in der Produktion eingeschaltet ist (vor den ersten echten Belegen
+nachsehen und hier mit Datum eintragen); frühere Versionen der Dateien im Speicher (Anleitung `infra/README.md`,
+«Belege schützen»); eine technische Sperre gegen das Löschen im Speicher selbst; eine geprobte Wiederherstellung.
+
+## 8 Einsicht für Treuhänder und Behörden
+
+Belege lassen sich im ERP öffnen, herunterladen und drucken, auch nach Jahren. **Noch nicht:** ein eigener Zugang nur
+zum Lesen und ein Paket «alle Belege eines Jahres». Bis dahin zeigt eine Person der Firma die Unterlagen oder gibt sie
+als Datei heraus.
+
+## 9 Änderungen am Programm
+
+Jede Änderung am Programm ist mit Datum, Grund und Urheber festgehalten (Versionsverwaltung Git) und durchläuft
+automatische Prüfungen, auch die der Buchungsregeln. Zuerst kommt sie in die Testumgebung, in die Produktion erst mit
+Freigabe des Inhabers.
+
+| Thema | Wo es im Einzelnen steht |
+|---|---|
+| Regeln des Geldes, Stand je Regel | `SYSTEM_LOGIC.md` (R58–R73, T7, T11, T13), `PROCESS_CORE.md` |
+| Steuerfälle mit erwartetem Ergebnis | `backend/tests/money_cases/mwst_soll.md` |
+| Dokumente und Unterschrift | `docs/dokumente.md` |
+| Umgebungen, Sicherung, Wiederherstellung | `infra/README.md` |
+
+| Fassung | Datum | Was sich änderte |
+|---|---|---|
+| 1 | 22.12.2026 | erste Fassung |

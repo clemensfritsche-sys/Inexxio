@@ -777,7 +777,8 @@ def purchase_vat_choices(supplier_country: Optional[str]) -> tuple[str, ...]:
     """►►► **Welche Sätze auf der Rechnung eines Lieferanten stehen können** (B31). ◄◄◄
 
     Abgeschrieben wird, was auf *seinem* Papier steht – also entscheidet **sein** Sitz, nicht
-    unsere Adresse: ein Lieferant im Ausland stellt keine Schweizer MWST (die Einfuhrsteuer
+    unsere Adresse: ein Lieferant im Ausland stellt keine Schweizer MWST, ausser er ist hier eingetragen (die
+    CHE-Nummer an der Firma, ``expenses.supplier_country``; die Einfuhrsteuer
     kommt vom Zoll bzw. Kurier, auf eine Dienstleistung rechnen wir die Bezugsteuer selbst ab);
     im Inland die drei Sätze oder «ohne MWST» (ein Lieferant unter der Umsatzgrenze). Die Sätze
     unseres Verkaufs (Export, Reverse Charge …) gehören nicht hierher."""

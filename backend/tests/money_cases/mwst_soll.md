@@ -144,6 +144,9 @@ dem Tag nach «Zahlbar bis».
 Verkauft wird in CHF oder EUR (die Währung aus dem Land der Rechnungsanschrift, änderbar bis zum ersten Papier).
 Jedes Geldereignis in EUR trägt seinen Kurs (Monatsmittel der ESTV, bei einer Zahlung der Betrag der Bank), jede
 Zeile ihre Franken (`net_chf` · `tax_chf`, kaufmännisch gerundet). Eine Gutschrift nimmt den Kurs ihrer Rechnung.
+**Wo mit dem Geld die Steuer entsteht** (Vorauszahlung vor der Rechnung mit Steuer, MWSTG 40 Abs. 1 Bst. c), gilt der
+Kurs der ESTV, nie der der Bank (MWSTV 45 Abs. 1, 3, 5); ihre Gutschrift nimmt den Kurs der Quittung (MWST-Info 07
+Ziff. 1.3.2.2). Der Betrag der Bank bleibt im Ereignis (`chf`), die Differenz ist eine Kursdifferenz.
 Fehlt der Kurs des Monats, hält das Papier mit Satz, und der Admin hat die Aufgabe `money-rate:<Währung>:<Monat>`.
 Gefahren rein über `neu.py` (Art `kurs`); die Wege am Auftrag (Aufgabe Ausfuhrnachweis, Halt, Bankdatei, Karte)
 prüft `tests/test_kurs.py`.
@@ -156,7 +159,9 @@ prüft `tests/test_kurs.py`.
 | `kurs_gutschrift_rechnung` | Rechnung März (0.94000), Gutschrift April (0.93000) über 500.00 netto (8.1) | 500.00 / 40.50 EUR; CHF **470.00 / 38.07** (Kurs der Rechnung) |
 | `kurs_zahlung_bank` | Rechnung 899.85 EUR; Zahlung 899.85 EUR, gutgeschrieben CHF 838.12 | offen 0.00 / beglichen; Kurs 0.931400 «Bank»; Σ CHF der Zeilen 838.12; keine Kursdifferenz |
 | `kurs_fehlt` | Rechnung EUR am 3.5.2027, kein Kurs Mai | **Halt** «Kurs EUR Mai 2027 fehlt – der Admin trägt ihn ein (ESTV-Monatsmittel).», Aufgabe `money-rate:EUR:2027-05` |
-| `kurs_anzahlung_schluss` | CH-Kunde in EUR, 10'000.00 netto (8.1); Anzahlung 30 % im Januar (0.95000), Schluss im März (0.94000) | Anzahlung 3'000.00 / 243.00 EUR = CHF 2'850.00 / 230.85; Schluss 7'000.00 / 567.00 EUR = CHF 6'580.00 / 532.98; Σ CHF-Steuer **763.83** (≠ 810.00 × 0.94 = 761.40 – **Treuhänder abnicken**, TH7) |
+| `kurs_anzahlung_schluss` | CH-Kunde in EUR, 10'000.00 netto (8.1); Anzahlung 30 % im Januar (0.95000), Schluss im März (0.94000) | Anzahlung 3'000.00 / 243.00 EUR = CHF 2'850.00 / 230.85; Schluss 7'000.00 / 567.00 EUR = CHF 6'580.00 / 532.98; Σ CHF-Steuer **763.83** (≠ 810.00 × 0.94 = 761.40 – bestätigt, TH7: jede Rechnung zum Kurs ihres Tages, MWSTV 45) |
+| `kurs_vorauszahlung_steuer` | CH-Kunde, 1'000.00 netto (8.1) in EUR; 1'081.00 EUR vor der Rechnung im März (0.94000), Bank CHF 1'006.41; zurück im April (0.93000) 317.00, dann 764.00 | Quittung Kurs 0.94000 «ESTV-Monatsmittel», CHF **940.00 / 76.14** (nicht der Bankkurs 0.931000: 931.00 / 75.41); Bankbetrag 1'006.41 im Ereignis; Gutschriften zur Quittung mit **ihrem** Kurs: 275.66 / 22.33, der Rest 664.34 / 53.81 – zusammen genau 940.00 / 76.14 |
+| `kurs_vorauszahlung_ausfuhr` | dasselbe als Ausfuhr (0 %), 1'000.00 EUR, Bank CHF 931.00 | keine Steuer, also der Betrag der Bank: Kurs 0.931000 «Bank», CHF 931.00 / 0.00 |
 | `kurs_karte_online` | Rechnung 500.00 EUR, Karte online, Kurs März 0.94000 | Kurs 0.94000 «ESTV-Monatsmittel», CHF 470.00 |
 | `kurs_karte_ohne_kurs` | wie oben, ohne Kurs März | kein «Mit Karte bezahlen»: der Satz «Kurs EUR März 2027 fehlt …» |
 
@@ -207,10 +212,18 @@ Einfuhrsteuer, immer CHF (`money.import_rows`). Die Bezugsteuer wird nie gespeic
 `acquisition`), sondern abgeleitet (`money.acquisition_tax`). Der Einstand je Ware ist Netto CHF + Anteil der
 Bezugskosten nach Wert, der Rest an die grösste, bei Gleichstand an die erste (`money.landed`).
 
+**Eine falsch gebuchte Einfuhr wird gegengebucht** (22.12.2026, MWST-Info 09: die Vorsteuer folgt der gültigen
+Verfügung): mit Grund, genau einmal, heute gebucht; danach ist dasselbe Papier und dieselbe Nummer wieder frei. Eine
+Einfuhr mit Minus gibt es nicht. Ist sie schon bezahlt oder ausgebucht, zuerst die Zahlung gegenbuchen (der Satz nennt
+sie), sonst stünde Bezahltes ohne Rechnung da. Eine Berichtigung des BAZG mit neuer Verfügung: die alte gegenbuchen,
+die neue buchen. Gefahren am Dienst in `tests/test_ausgaben.py`.
+
 | Fall | Eingabe | Erwartet |
 |---|---|---|
 | `einfuhr_hubwerk` | Verfügung 82.42; Spediteur Fracht 120.00 Bezugskosten zu 8.1 %, gedruckt 9.72 | Einfuhr `import` 0.00 / 82.42; Spediteur offen **212.14**; Vorsteuer 92.14 |
 | `einfuhr_ohne_steuer` | Verfügung mit 0 | abgewiesen am Feld `tax` |
+| `einfuhr_mit_minus` | Verfügung mit −82.42 | abgewiesen am Feld `tax` – gegengebucht wird, nie mit Minus |
+| `einfuhr_gegengebucht` | 82.42 gebucht, gegengebucht, mit 28.42 neu gebucht; Spediteur wie oben | offen **158.14**; Vorsteuer 38.14 |
 | `einstand_hubwerk` | Hubwerk 1'000.00 EUR (0.94), Fracht 120.00, Zoll 0 | Einstand **1'060.00** – die Einfuhrsteuer nicht darin |
 | `einstand_verteilt` | Ware 600.00 und 400.00, Fracht 50.00 | **630.00** · **420.00** |
 | `einstand_drittel` | 3 × 100.00, Fracht 10.00 | **103.34** · 103.33 · 103.33, Σ 310.00 |
@@ -218,6 +231,7 @@ Bezugskosten nach Wert, der Rest an die grösste, bei Gleichstand an die erste (
 | `bezugsteuer_onshape` | Onshape (US) 2'500.00 USD `acquisition`, Kurs 0.88 | 2'500.00 / 0.00 USD, CHF 2'200.00 / 0.00; Bezugsteuer abgeleitet **178.20**; offen 2'500.00 |
 | `bezugsteuer_gedruckt` | `acquisition` mit gedruckter Steuer 8.10 | abgewiesen am Feld `taxes.0.tax` |
 | `bezugskosten_an_gesellschaft` | Bezugskosten ohne Auftrag | abgewiesen am Feld `lines.0.kind` |
+| `fracht_ueber_die_grenze` | Fracht DE–CH 300.00 (Bezugskosten) eines Lieferanten aus DE, ohne MWST | 300.00 / 0.00, keine Bezugsteuer: die Einfuhrfracht ist befreit (MWSTG Art. 23 Abs. 2 Ziff. 5, 45a); bei Bezugskosten steht «Ohne MWST» zuerst, bei Kosten die Bezugsteuer |
 | `ware_ausland_bezugsteuer` | Ware aus DE mit `acquisition` | abgewiesen am Feld `lines.0.tax_code` |
 
 Gegenprobe (gemacht): in `money.landed` den Rest nicht an die grösste Ware → `einstand_drittel` rot (103.33 · 103.33 ·
