@@ -322,6 +322,7 @@ def test_two_syncs_never_send_the_same_mail_twice(monkeypatch):
         a.query(Message).filter(Message.id.in_(ids)).delete()
         a.query(Mailbox).filter(Mailbox.id == box.id).delete()
         a.query(UserProfile).filter(UserProfile.id == staff.id).delete()
+        a.execute(text("RESET lock_timeout"))    # die Verbindung geht zurück in den Pool: sonst erbt sie der nächste Test
         a.commit()
         a.close()
         b.close()
