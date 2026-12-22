@@ -456,7 +456,12 @@ def _einfuhr(e: dict) -> dict:
     spediteur = _lieferant({**e, "land": "CH"})
     if spediteur["halt"]:
         return spediteur
-    offen = Decimal(spediteur["offen"]) + Decimal(imp[0]["gross"])
+    events = [money.Entry(money.SUPPLIER_INVOICE, Decimal(spediteur["offen"]))]
+    if e.get("gegengebucht"):                               # die falsche Einfuhr und ihre Gegenbuchung
+        falsch = Decimal(money.import_rows(Decimal(e["gegengebucht"]), day)[0]["gross"])
+        assert money.IMPORT in money.REVERSIBLE
+        events += [money.Entry(money.IMPORT, falsch), money.Entry(money.OFFSET, -falsch, money.IMPORT)]
+    offen = money.balance([*events, money.Entry(money.IMPORT, Decimal(imp[0]["gross"]))]).open
     vorsteuer = sum((Decimal(t) for _, _, t in spediteur["zeilen"]), Decimal(0)) + Decimal(imp[0]["tax"])
     return {"halt": None, "einfuhr": [[r["code"], r["net"], r["tax"]] for r in imp],
             "offen": cur.money(offen, "CHF"), "vorsteuer": cur.money(vorsteuer, "CHF")}

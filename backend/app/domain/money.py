@@ -585,8 +585,10 @@ SIGN: dict[str, int] = {INVOICE: 1, DEPOSIT: 1, PARTIAL: 1, FEE: 1, OVERPAYMENT:
 MINUS: tuple[str, ...] = (CREDIT, REFUND)
 
 #: Was sich gegenbuchen lässt (eine Gegenbuchung nie – sie selbst wäre das Original; eine Gutschrift
-#: nie – falsch gutgeschrieben ist eine neue Rechnung, G7).
-REVERSIBLE: tuple[str, ...] = (PAYMENT, WRITEOFF, OVERPAYMENT, REFUND)
+#: nie – falsch gutgeschrieben ist eine neue Rechnung, G7). Die Einfuhr auch: sie hat kein Gegenpapier (22.12.2026);
+#: die Lieferantenrechnung nicht – an ihr hängen Positionen, Einstand und Stücke, sie korrigiert die Gutschrift des
+#: Lieferanten.
+REVERSIBLE: tuple[str, ...] = (PAYMENT, WRITEOFF, OVERPAYMENT, REFUND, IMPORT)
 
 #: Die Wörter der Geldereignisse – für Liste und Verlauf.
 EVENT_WORDS: dict[str, str] = {INVOICE: "Rechnung", DEPOSIT: "Anzahlungsrechnung",
@@ -1857,7 +1859,8 @@ def import_problem(tax: Optional[Decimal]) -> Optional[str]:
     if tax is None:
         return "Die Einfuhrsteuer fehlt – der Betrag «Mehrwertsteuer» auf der Veranlagungsverfügung, in Franken."
     if D(tax) <= 0:
-        return "Die Einfuhrsteuer ist grösser als 0 – eine Verfügung ohne Steuer bucht man nicht."
+        return ("Die Einfuhrsteuer ist grösser als 0 – eine Verfügung ohne Steuer bucht man nicht, und eine falsch "
+                "gebuchte Einfuhr wird gegengebucht, nie mit Minus erfasst.")
     if D(tax) != cur.round_to(D(tax), HOME_CURRENCY):
         return f"«{tax}» hat mehr als zwei Nachkommastellen – die Verfügung nennt Franken und Rappen."
     return None

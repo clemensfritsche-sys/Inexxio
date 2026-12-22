@@ -28,8 +28,8 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Optional
 
-from sqlalchemy import (BigInteger, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, Numeric, String,
-                        Text, UniqueConstraint, text)
+from sqlalchemy import (BigInteger, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, Numeric,
+                        SmallInteger, String, Text, UniqueConstraint, text)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..core.database import Base
@@ -198,7 +198,7 @@ class MoneyEvent(Base, TimestampMixin):
         CheckConstraint("kind NOT IN ('supplier_invoice', 'import') OR (document_id IS NOT NULL AND "
                         "supplier_number IS NOT NULL AND due_on IS NOT NULL)", name="ck_money_events_bill"),
         Index("uq_money_events_supplier_number", "company_object_id", "party_object_id", "supplier_number",
-              unique=True, postgresql_where=text("kind IN ('supplier_invoice', 'import')")),
+              "booking_no", unique=True, postgresql_where=text("kind IN ('supplier_invoice', 'import')")),
         # E6-3 (Migration 231): die Zahlungsreferenz einer Lieferantenrechnung – nicht eindeutig (zweimal dieselbe
         # vom Lieferanten: die Bankdatei ordnet dann nicht zu).
         CheckConstraint("pay_reference IS NULL OR kind = 'supplier_invoice'", name="ck_money_events_pay_reference"),
@@ -206,6 +206,9 @@ class MoneyEvent(Base, TimestampMixin):
               postgresql_where=text("pay_reference IS NOT NULL")),
         # E6-3, Befund der Prüfung: die Zahlung einer Belastung zeigt auf die Lieferantenrechnung, die sie bezahlt.
         CheckConstraint("pays_id IS NULL OR kind = 'payment'", name="ck_money_events_pays"),
+        # Migration 246: ein Papier steht in genau einem Geldereignis; nur eine gegengebuchte Einfuhr bucht es neu.
+        Index("uq_money_events_document", "document_id", "booking_no", unique=True),
+        CheckConstraint("booking_no = 1 OR (booking_no > 1 AND kind = 'import')", name="ck_money_events_booking_no"),
         Index("ix_money_events_pays", "pays_id"),
     )
 
@@ -218,9 +221,11 @@ class MoneyEvent(Base, TimestampMixin):
     payer_object_id: Mapped[Optional[int]] = mapped_column(BigInteger)
     voucher_id: Mapped[Optional[int]] = mapped_column(
         BigInteger, ForeignKey("vouchers.id", ondelete="RESTRICT"))
-    #: Das Papier (Rechnung, Gutschrift: genau ihres, 1:1 – eindeutig).
-    document_id: Mapped[Optional[int]] = mapped_column(
-        BigInteger, ForeignKey("documents.id", ondelete="RESTRICT"), unique=True)
+    #: Das Papier (Rechnung, Gutschrift: genau ihres, 1:1 – eindeutig; nur eine Einfuhr kann es nach ihrer
+    #: Gegenbuchung ein weiteres Mal buchen, ``booking_no``).
+    document_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey("documents.id", ondelete="RESTRICT"))
+    #: Die wievielte Buchung dieses Papiers bzw. dieser Nummer – 1, nach einer Gegenbuchung 2 … (Migration 246).
+    booking_no: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=1, server_default=text("1"))
     doc_date: Mapped[date] = mapped_column(Date, nullable=False)
     tax_point: Mapped[date] = mapped_column(Date, nullable=False)
     #: Buchungsperiode: der erste Tag des Monats (R66).

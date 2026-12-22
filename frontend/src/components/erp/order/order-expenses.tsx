@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 import { Banknote, FilePlus2, Landmark, ReceiptText, Undo2, XCircle } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAction } from '@/lib/use-action';
@@ -159,9 +159,9 @@ function WaitingImport({ doc, may, onBook }: { doc: OpenImportDoc; may: boolean;
 /** **Ein Lieferant** – Kopf wie eine Zeile der Zeitlinie, aufklappbar. */
 function VoucherRow({ v }: { v: ExpenseVoucher }) {
   return (
-    <Row word={v.party.name ?? 'Lieferant'} nr={v.party.object_id} badge={expenseBadge(v.state)}
+    <Row word={v.party.name ?? 'Lieferant'} nr={v.party.object_id} badge={v.bills.length ? expenseBadge(v.state) : null}
       date={v.due_on ?? ''} amount={<Amount value={v.open} currency={v.currency} />}
-      meta={joined([v.bills.length === 1 ? '1 Rechnung' : `${v.bills.length} Rechnungen`,
+      meta={joined([!v.bills.length ? 'alles gegengebucht' : v.bills.length === 1 ? '1 Rechnung' : `${v.bills.length} Rechnungen`,
         Number(v.paid) ? `bezahlt ${formatAmount(v.paid)}` : null])}>
       <VoucherBody v={v} />
     </Row>
@@ -173,12 +173,14 @@ type Open = 'pay' | 'off' | null;
 function VoucherBody({ v }: { v: ExpenseVoucher }) {
   const [open, setOpen] = useState<Open>(null);
   const keep = useAction('Nicht gebucht.');
-  const moves = v.events.filter((e) => !['supplier_invoice', 'import'].includes(e.kind) && e.reverses == null);
+  // Eine gegengebuchte Einfuhr steht durchgestrichen bei den Bewegungen, die gültigen oben als Rechnung.
+  const moves = v.events.filter((e) => e.reverses == null
+    && (e.reversed_by != null || !['supplier_invoice', 'import'].includes(e.kind)));
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ display: 'flex', flexDirection: 'column' }}>
         {v.bills.map((b) => (
-          <LedgerRow key={b.id}
+          <BillRow key={b.id} v={v} e={v.events.find((e) => e.id === b.id && e.can_reverse)}
             ident={<span style={{ display: 'inline-flex', gap: 6, alignItems: 'baseline' }}>
               {b.kind === 'import' ? 'Einfuhr' : 'Rechnung'} {b.number}
               {b.document_object_id != null && <ObjId value={b.document_object_id} mono={false} />}
@@ -202,6 +204,19 @@ function VoucherBody({ v }: { v: ExpenseVoucher }) {
         </div>
       )}
       {keep.error && <ErrorText msg={keep.error} />}
+    </div>
+  );
+}
+
+/** Eine Rechnung oder Einfuhr des Lieferanten – an einer Einfuhr (`e`) mit «Gegenbuchen», solange es geht. */
+function BillRow({ v, e, ...row }: { v: ExpenseVoucher; e?: MoneyEvent } & Omit<ComponentProps<typeof LedgerRow>, 'actions'>) {
+  const [undo, setUndo] = useState(false);
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column' }}>
+      <LedgerRow {...row} actions={e && !undo ? (
+        <button type="button" className="erp-linkbtn" data-tip="Danach lässt sich dieselbe Verfügung neu buchen"
+          onClick={() => setUndo(true)}>Gegenbuchen</button>) : undefined} />
+      {e && undo && <ReverseOut v={v} e={e} onDone={() => setUndo(false)} />}
     </div>
   );
 }

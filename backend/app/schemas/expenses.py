@@ -294,9 +294,11 @@ class PayablesOut(BaseModel):
 
 
 class OutReverseIn(BaseModel):
-    """**Gegenbuchen** an einem Ausgabe-Beleg – eine falsch erfasste Zahlung, Ausbuchung oder Überzahlung."""
+    """**Gegenbuchen** an einem Ausgabe-Beleg – eine falsch erfasste Zahlung, Ausbuchung, Überzahlung oder Einfuhr."""
 
-    event: int = Field(description="Die Nummer des Geldereignisses (aus `events`), das aufgehoben wird.")
+    event: int = Field(description="Die Nummer des Geldereignisses (aus `events`), das aufgehoben wird – eine "
+                       "Zahlung, Ausbuchung, Überzahlung oder Einfuhr; ist die Einfuhr schon bezahlt, zuerst die "
+                       "Zahlung. Danach lässt sich dieselbe Veranlagungsverfügung neu buchen.")
     reason: str = Field(min_length=1, max_length=_m.REASON_MAX, description="Was war falsch? (Pflicht)")
 
 

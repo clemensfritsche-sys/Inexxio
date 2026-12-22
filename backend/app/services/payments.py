@@ -134,8 +134,14 @@ def due_of(db: Session, voucher: Optional[Voucher]) -> Optional[date]:
 
 def _invoiced(events: list[MoneyEvent]) -> bool:
     """Ist schon eine Rechnung gestellt – irgendeine Art (E4: auch Anzahlung und Teil; E6-1: die
-    Lieferantenrechnung, ``money.CLAIM_KINDS``)?"""
-    return any(e.kind in money.CLAIM_KINDS for e in events)
+    Lieferantenrechnung, ``money.CLAIM_KINDS``)? Eine gegengebuchte Einfuhr zählt nicht."""
+    undone = undone_ids(events)
+    return any(e.kind in money.CLAIM_KINDS and e.id not in undone for e in events)
+
+
+def undone_ids(events: Iterable[MoneyEvent]) -> set[int]:
+    """Die Ereignisse eines Belegs, die eine Gegenbuchung aufhebt."""
+    return {e.reverses_id for e in events if e.reverses_id is not None}
 
 
 # ---------------------------------------------------------------------------
@@ -359,8 +365,9 @@ def _invoice_weights(events: list[MoneyEvent], lines: dict[int, list[MoneyLine]]
     weights: dict[str, Decimal] = {}
     gross: dict[str, Decimal] = {}
     rates: dict[str, Decimal] = {}
+    undone = undone_ids(events)
     for e in events:
-        if e.kind not in money.CLAIM_KINDS and e.kind != money.CREDIT:
+        if (e.kind not in money.CLAIM_KINDS and e.kind != money.CREDIT) or e.id in undone:
             continue
         sign = -1 if e.kind == money.CREDIT else 1
         for ln in lines[e.id]:
@@ -609,7 +616,7 @@ def _receipt_credited(db: Session, event: MoneyEvent) -> Optional[str]:
 
 def reverse_problem(db: Session, event: MoneyEvent) -> Optional[str]:
     """Warum sich dieses Ereignis nicht gegenbuchen lässt – oder ``None``: nur Zahlung, Ausbuchung,
-    Überzahlung; eine Online-Zahlung nie von Hand; je Original genau einmal; eine Ausbuchung an einem
+    Überzahlung, Rückzahlung und die Einfuhr (eine bezahlte erst nach ihrer Zahlung, ``_import_paid``); eine Online-Zahlung nie von Hand; je Original genau einmal; eine Ausbuchung an einem
     stornierten Auftrag nie (sie steht dort für die Gutschrift, die der Storno nicht mehr stellte); eine
     Vorauszahlung nie, sobald eine «Gutschrift zur Quittung» auf sie zeigt (A2 – die Steuer der Quittung ist
     dann schon korrigiert; eine Gegenbuchung zöge sie ein zweites Mal ab)."""
@@ -633,11 +640,31 @@ def reverse_problem(db: Session, event: MoneyEvent) -> Optional[str]:
     if done is not None:
         return (f"Die {word} (Journal Nr. {event.journal_no}) ist schon gegengebucht "
                 f"(Journal Nr. {done.journal_no}).")
-    return None
+    return _import_paid(db, event) if event.kind == money.IMPORT else None
+
+
+def _import_paid(db: Session, event: MoneyEvent) -> Optional[str]:
+    """►► **Ist diese Einfuhr schon bezahlt oder ausgebucht?** – der Satz, was zuerst zu tun ist, sonst ``None``. ◄◄ Am
+    Beleg darf nach der Gegenbuchung nicht mehr Einfuhrsteuer beglichen sein, als noch gebucht ist – sonst bliebe eine
+    Zahlung (und ein Teil Vorsteuer) ohne ihre Einfuhr stehen."""
+    events = events_of(db, db.get(Voucher, event.voucher_id))
+    lines = _lines_by_event(db, events)
+    left = _rest(events, lines).get(money.IMPORT, Decimal(0)) - _gross(lines[event.id])
+    if left >= -money.TOLERANCE:
+        return None
+    undone = undone_ids(events)
+    last = max((e for e in events if e.kind in (money.PAYMENT, money.WRITEOFF) and e.id not in undone
+                and any(ln.tax_code == money.IMPORT for ln in lines[e.id])), key=lambda e: e.id, default=None)
+    if last is None:
+        return None
+    word = money.EVENT_WORDS[last.kind]
+    return (f"Die Einfuhr (Journal Nr. {event.journal_no}) ist schon beglichen – zuerst die {word} vom "
+            f"{last.doc_date:%d.%m.%Y} (Journal Nr. {last.journal_no}) gegenbuchen, dann die Einfuhr; danach beides "
+            f"neu erfassen.")
 
 
 def reverse(db: Session, actor: Optional[UserProfile], event_id: int, *, reason: str) -> MoneyEvent:
-    """►►► **«Gegenbuchen»** – eine falsch erfasste Zahlung, Ausbuchung oder Überzahlung aufheben:
+    """►►► **«Gegenbuchen»** – eine falsch erfasste Zahlung, Ausbuchung, Überzahlung oder Einfuhr aufheben:
     ihre Zeilen mit umgekehrtem Vorzeichen, Grund Pflicht, je Original genau einmal (eindeutiger
     Index ``reverses_id``), heute gebucht (Periode wie jede Buchung). ◄◄◄"""
     _may(actor, HAND)

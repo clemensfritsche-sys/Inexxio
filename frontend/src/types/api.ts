@@ -4833,7 +4833,7 @@ export interface paths {
         put?: never;
         /**
          * Out Reverse
-         * @description Eine falsch erfasste Zahlung, Ausbuchung oder Überzahlung an einem Lieferanten gegenbuchen – genau einmal, mit Grund.
+         * @description Eine falsch erfasste Zahlung, Ausbuchung, Überzahlung oder Einfuhr an einem Lieferanten gegenbuchen – genau einmal, mit Grund; eine Lieferantenrechnung nie (Gutschrift des Lieferanten).
          */
         post: operations["out_reverse_api_v1_erp_money_vouchers__voucher_id__reverse_post"];
         delete?: never;
@@ -12245,12 +12245,12 @@ export interface components {
         };
         /**
          * OutReverseIn
-         * @description **Gegenbuchen** an einem Ausgabe-Beleg – eine falsch erfasste Zahlung, Ausbuchung oder Überzahlung.
+         * @description **Gegenbuchen** an einem Ausgabe-Beleg – eine falsch erfasste Zahlung, Ausbuchung, Überzahlung oder Einfuhr.
          */
         OutReverseIn: {
             /**
              * Event
-             * @description Die Nummer des Geldereignisses (aus `events`), das aufgehoben wird.
+             * @description Die Nummer des Geldereignisses (aus `events`), das aufgehoben wird – eine Zahlung, Ausbuchung, Überzahlung oder Einfuhr; ist die Einfuhr schon bezahlt, zuerst die Zahlung. Danach lässt sich dieselbe Veranlagungsverfügung neu buchen.
              */
             event: number;
             /**

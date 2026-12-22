@@ -212,10 +212,18 @@ Einfuhrsteuer, immer CHF (`money.import_rows`). Die Bezugsteuer wird nie gespeic
 `acquisition`), sondern abgeleitet (`money.acquisition_tax`). Der Einstand je Ware ist Netto CHF + Anteil der
 Bezugskosten nach Wert, der Rest an die grösste, bei Gleichstand an die erste (`money.landed`).
 
+**Eine falsch gebuchte Einfuhr wird gegengebucht** (22.12.2026, MWST-Info 09: die Vorsteuer folgt der gültigen
+Verfügung): mit Grund, genau einmal, heute gebucht; danach ist dasselbe Papier und dieselbe Nummer wieder frei. Eine
+Einfuhr mit Minus gibt es nicht. Ist sie schon bezahlt oder ausgebucht, zuerst die Zahlung gegenbuchen (der Satz nennt
+sie), sonst stünde Bezahltes ohne Rechnung da. Eine Berichtigung des BAZG mit neuer Verfügung: die alte gegenbuchen,
+die neue buchen. Gefahren am Dienst in `tests/test_ausgaben.py`.
+
 | Fall | Eingabe | Erwartet |
 |---|---|---|
 | `einfuhr_hubwerk` | Verfügung 82.42; Spediteur Fracht 120.00 Bezugskosten zu 8.1 %, gedruckt 9.72 | Einfuhr `import` 0.00 / 82.42; Spediteur offen **212.14**; Vorsteuer 92.14 |
 | `einfuhr_ohne_steuer` | Verfügung mit 0 | abgewiesen am Feld `tax` |
+| `einfuhr_mit_minus` | Verfügung mit −82.42 | abgewiesen am Feld `tax` – gegengebucht wird, nie mit Minus |
+| `einfuhr_gegengebucht` | 82.42 gebucht, gegengebucht, mit 28.42 neu gebucht; Spediteur wie oben | offen **158.14**; Vorsteuer 38.14 |
 | `einstand_hubwerk` | Hubwerk 1'000.00 EUR (0.94), Fracht 120.00, Zoll 0 | Einstand **1'060.00** – die Einfuhrsteuer nicht darin |
 | `einstand_verteilt` | Ware 600.00 und 400.00, Fracht 50.00 | **630.00** · **420.00** |
 | `einstand_drittel` | 3 × 100.00, Fracht 10.00 | **103.34** · 103.33 · 103.33, Σ 310.00 |

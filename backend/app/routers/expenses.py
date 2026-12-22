@@ -112,7 +112,7 @@ def out_keep(voucher_id: int, data: KeepIn, db: Session = DB, user: UserProfile 
 @router.post("/money/vouchers/{voucher_id}/reverse", response_model=ExpenseVoucherOut)
 def out_reverse(voucher_id: int, data: OutReverseIn, db: Session = DB,
                 user: UserProfile = Depends(require_employee)):
-    """Eine falsch erfasste Zahlung, Ausbuchung oder Überzahlung an einem Lieferanten gegenbuchen – genau einmal, mit Grund."""
+    """Eine falsch erfasste Zahlung, Ausbuchung, Überzahlung oder Einfuhr an einem Lieferanten gegenbuchen – genau einmal, mit Grund; eine Lieferantenrechnung nie (Gutschrift des Lieferanten)."""
     voucher = expenses.voucher_by_id(db, voucher_id)
     expenses.event_of(db, voucher, data.event)
     payments.reverse(db, user, data.event, reason=data.reason)

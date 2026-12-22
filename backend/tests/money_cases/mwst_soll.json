@@ -1275,6 +1275,22 @@
       "soll": {"halt": "tax"}
     },
     {
+      "id": "einfuhr_mit_minus",
+      "titel": "Verfügung mit Minus",
+      "art": "einfuhr",
+      "recht": "Eine falsche Einfuhr wird gegengebucht, nie mit Minus gebucht – Vorsteuer nach der gültigen Verfügung (MWSTG Art. 28 Abs. 1 lit. c)",
+      "eingabe": {"einfuhrsteuer": "-82.42", "positionen": [{"art": "landed", "menge": "1", "preis": "120.00", "satz": "normal"}]},
+      "soll": {"halt": "tax"}
+    },
+    {
+      "id": "einfuhr_gegengebucht",
+      "titel": "Einfuhr 82.42 falsch gebucht, gegengebucht, mit 28.42 neu gebucht",
+      "art": "einfuhr",
+      "recht": "Eine falsche Einfuhr wird gegengebucht und neu gebucht – Vorsteuer nach der gültigen Verfügung (MWSTG Art. 28 Abs. 1 lit. c)",
+      "eingabe": {"gegengebucht": "82.42", "einfuhrsteuer": "28.42", "positionen": [{"art": "landed", "menge": "1", "preis": "120.00", "satz": "normal"}], "steuer": {"normal": "9.72"}},
+      "soll": {"halt": null, "einfuhr": [["import", "0.00", "28.42"]], "offen": "158.14", "vorsteuer": "38.14"}
+    },
+    {
       "id": "einstand_hubwerk",
       "titel": "Hubwerk 1'000.00 EUR (Kurs 0.94) + Fracht 120.00, Zoll 0",
       "art": "einstand",

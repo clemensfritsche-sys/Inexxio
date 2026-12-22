@@ -590,10 +590,12 @@ def i35(db: Session) -> list[str]:
                    AND r.field = CASE e.kind WHEN 'import' THEN 'money.import' ELSE 'money.bill' END
                    AND r.object_id = coalesce(o.object_id, v.company_object_id)))
          ORDER BY 1""")).scalars()
+    # Eine gegengebuchte Einfuhr zählt nicht (22.12.2026): ihr Papier und ihre Nummer sind wieder frei.
     twice = db.execute(text("""
-        SELECT company_object_id, party_object_id, supplier_number, count(*) AS n FROM money_events
-         WHERE kind IN ('supplier_invoice', 'import') GROUP BY 1, 2, 3 HAVING count(*) > 1
-         ORDER BY 1, 2, 3""")).mappings()
+        SELECT company_object_id, party_object_id, supplier_number, count(*) AS n FROM money_events e
+         WHERE kind IN ('supplier_invoice', 'import')
+           AND NOT EXISTS (SELECT 1 FROM money_events o WHERE o.reverses_id = e.id)
+         GROUP BY 1, 2, 3 HAVING count(*) > 1 ORDER BY 1, 2, 3""")).mappings()
     return ([f"Lieferantenrechnung bzw. Einfuhr (Ereignis {i}) ohne ihr Dokument im Feld «money.bill» bzw. "
              f"«money.import» oder ohne Nummer"
              for i in bare]
