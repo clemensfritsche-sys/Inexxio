@@ -145,25 +145,14 @@ _TABLES_WITHOUT_MODEL = {"alembic_version"}
 #:    treffen (Migration 090). Sie gehört dann **hierher** (``"tabelle.spalte"``) und in
 #:    ``docs/backlog.md``; der Eintrag geht mit ihrem Drop.
 PENDING_DROP: set[str] = {
-    # Vertrag nach Gesetz (Runde 15.12.2026): Fristen und Überstundenzuschlag ohne Abrede.
-    "time_contracts.notice_months", "time_contracts.probation_notice_days",
-    "time_contracts.no_overtime_surcharge",
-    # Website-Statistik nur noch «Was bringt Anfragen?» (15.12.2026): kein Messwert mehr.
-    "site_hits.value",
-    # Lohn einfach (Runde 15.12.2026): Austritt nur über die Kündigung, eine Lohnart für Überzeit.
-    "time_contracts.exit_kind", "time_contracts.exit_reason", "time_contracts.arg_group",
-    # Die Firma eine Quelle (16.12.2026): die Anstellung ist bei der Firma der Person.
-    "time_contracts.company_object_id",
-    # Die Sparte fällt weg (Inhaber 19.12.2026): Vorlage und Auftrag tragen keine.
-    "templates.branch", "orders.branch",
+    # Vorlieben ohne Leser und ohne Oberfläche (Migration 244 hat ihnen einen Vorgabewert gegeben).
+    "user_profiles.notification_email", "user_profiles.notification_inapp",
     # Anlage und Abschreibung gehören ans Stück (E14, 21.12.2026).
     "articles.activated", "articles.acquisition_value", "articles.acquisition_date",
 }
 
-#: Dasselbe für ganze **Tabellen** (zuletzt ``audit_log``, ``process_events``: Migration 167).
-PENDING_DROP_TABLES: set[str] = {
-    "document_links",
-}
+#: Dasselbe für ganze **Tabellen** (zuletzt ``document_links``: Migration 244).
+PENDING_DROP_TABLES: set[str] = set()
 
 
 def leftovers(insp) -> list[str]:
@@ -194,7 +183,7 @@ def test_nothing_is_left_that_no_model_knows(built):
     der Datenbank, einige seit Monaten.
 
     *Bewusst behalten (Entscheid E7)* sind ``articles.safety_stock``, ``min_order_qty``,
-    ``supplier_article_number``, ``user_profiles.language`` und ``notification_*`` – sie
+    ``supplier_article_number`` und ``user_profiles.language`` – sie
     sind **gemappt**, also fallen sie hier gar nicht an; verliert eine davon ihr Mapping,
     meldet der Wächter sie, und das ist richtig: dann ist es eine neue Entscheidung.
 

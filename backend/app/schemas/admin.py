@@ -273,8 +273,6 @@ class UserProfileResponse(BaseModel):
 
     # Preferences
     language: str
-    notification_email: bool
-    notification_inapp: bool
 
     # Auth
     last_login_at: Optional[datetime]
@@ -305,9 +303,6 @@ class UserProfileUpdate(BaseModel):
     #: man an ihrem Datensatz, nicht hier.
     company_object_id: Optional[int] = Field(None, description="Objektnummer der Firma, zu der die Person gehört; leer = Privatperson.")
     new_company: Optional[NewCompany] = Field(None, description="Statt einer Nummer: die Firma nennen – sie wird erkannt oder angelegt.")
-    # ``notification_email``/``notification_inapp`` nimmt keine Seite mehr an: keine Oberfläche
-    # zeigt sie, nichts liest sie – ein Wert, den nur das Konto schreiben konnte und das ERP nie sah
-    # (``docs/history/2026-11-11-erp-master-pruefung.md``). Die Spalten bleiben (Backlog).
 
 
 # Gültige Rollen – EINE Quelle (``PATCH /erp/records/{id}``, ``POST /erp/records``).

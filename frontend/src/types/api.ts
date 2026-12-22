@@ -15922,10 +15922,6 @@ export interface components {
             missing_fields: components["schemas"]["MissingField"][];
             /** Language */
             language: string;
-            /** Notification Email */
-            notification_email: boolean;
-            /** Notification Inapp */
-            notification_inapp: boolean;
             /** Last Login At */
             last_login_at: string | null;
             /**

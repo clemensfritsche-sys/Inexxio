@@ -38177,14 +38177,6 @@
             "type": "string",
             "title": "Language"
           },
-          "notification_email": {
-            "type": "boolean",
-            "title": "Notification Email"
-          },
-          "notification_inapp": {
-            "type": "boolean",
-            "title": "Notification Inapp"
-          },
           "last_login_at": {
             "anyOf": [
               {
@@ -38229,8 +38221,6 @@
           "date_of_birth",
           "company_object_id",
           "language",
-          "notification_email",
-          "notification_inapp",
           "last_login_at"
         ],
         "title": "UserProfileResponse"
