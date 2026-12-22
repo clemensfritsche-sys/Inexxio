@@ -70,7 +70,7 @@ export function PieceConformityCard({ piece, name }: { piece: number; name: stri
   });
   const [open, setOpen] = useState<Open>(null);
   const c = q.data;
-  if (!c) return null;
+  if (!c || (c.locked && !c.case)) return null;      // geliefert und nie eingeordnet: hier gibt es nichts mehr zu tun
   const may = !c.locked;
   const put = (next: PieceConformity) => { qc.setQueryData(qk.conformity(piece), next); setOpen(null); };
   const row = { piece, may, onOpen: setOpen, onDone: put };
@@ -89,7 +89,7 @@ export function PieceConformityCard({ piece, name }: { piece: number; name: stri
           <Summary label="Was es ist" text={joined([lookup(CONFORMITY_WORDS.kind, c.case.kind), c.case.reason])} entry={c.case_entry}
             point="case" {...row} />
         )}
-        {open === 'case' && <CaseForm piece={piece} given={c.case ?? null} onDone={put} onClose={() => setOpen(null)} />}
+        {open === 'case' && <CaseForm piece={piece} given={c.case ?? null} asksBefore={c.asks_before} onDone={put} onClose={() => setOpen(null)} />}
         {c.paper === 'own' && open !== 'data' && (
           <Summary label="Angaben" text={c.data ? dataText(c.data) : 'Fehlen noch'} entry={c.data_entry} missing={!c.data} point="data" {...row} />
         )}
@@ -147,9 +147,10 @@ function Acts({ piece, point, entry, open, label, onOpen, onDone }: {
   return (
     <span style={{ flex: 'none', maxWidth: '100%', marginLeft: 'auto' }}>
       <Steady>
-        {entry && !entry.confirmed && (
+        {entry?.again && (
           <ActionButton icon={Check} label="Bestätigen" worded disabled={act.busy}
-            tip={`Übernommen von Stück ${formatObjectId(entry.from_piece ?? 0)}. Ansehen, dann bestätigen.`}
+            tip={entry.confirmed ? 'Die Angaben haben sich geändert. Passt das Papier noch? Dann bestätigen.'
+              : `Übernommen von Stück ${formatObjectId(entry.from_piece ?? 0)}. Ansehen, dann bestätigen.`}
             onClick={() => void act.run(async () => onDone(await api.confirmConformity(piece, point)))} />
         )}
         <ActionButton icon={PenLine} label={label} worded={!entry} onClick={() => onOpen(open)} />
@@ -227,7 +228,7 @@ function YesNo({ label, value, onChange, tip }: { label: string; value: boolean 
 
 type Form = { piece: number; onDone: (c: PieceConformity) => void; onClose: () => void };
 
-function CaseForm({ piece, given, onDone, onClose }: Form & { given: Case | null }) {
+function CaseForm({ piece, given, asksBefore, onDone, onClose }: Form & { given: Case | null; asksBefore: boolean }) {
   const [f, setF] = useState<Case>(given ?? { kind: '' });
   const set = (x: Partial<Case>) => setF((old) => ({ ...old, ...x }));
   const act = useAction('Nicht gespeichert.');
@@ -244,6 +245,10 @@ function CaseForm({ piece, given, onDone, onClose }: Form & { given: Case | null
       {(f.kind === 'built' || (change && !minor)) && (
         <YesNo label={`Ist es ${CONFORMITY_EXCLUDED}?`} value={f.excluded} onChange={(excluded) => set({ excluded })} />
       )}
+      {asksBefore && (f.kind === 'built' || (change && !minor)) && (
+        <YesNo label="Wird sie vor dem 20.1.2027 geliefert?" value={f.before} onChange={(before) => set({ before })}
+          tip="Vorher gilt das alte Recht. Danach das neue, dann entsteht die Erklärung im ERP." />
+      )}
       {f.kind && f.kind !== 'built' && (
         <Field name="reason" label={change ? 'Was wurde umgebaut, und warum so eingeordnet?' : 'Warum so eingeordnet?'} value={f.reason ?? ''} rows={2} required
           maxLength={1000} onChange={(reason) => set({ reason })} error={no.at('reason')} />
@@ -254,8 +259,8 @@ function CaseForm({ piece, given, onDone, onClose }: Form & { given: Case | null
   );
 }
 
-const EMPTY: Data = { product: '', description: '', year: null, lifts: null, capacity_kg: null, moment_nm: null, hand: false, mobile: false, site: null, eu: false, acts: [], more_acts: [], norms: [] };
-const DATA_FIELDS = ['product', 'description', 'year', 'capacity_kg', 'moment_nm', 'site', 'norms', 'more_acts'];
+const EMPTY: Data = { product: '', description: '', year: null, lifts: null, capacity_kg: null, moment_nm: null, hand: false, mobile: false, fixed: null, site: null, eu: false, acts: [], more_acts: [], norms: [] };
+const DATA_FIELDS = ['product', 'description', 'year', 'capacity_kg', 'moment_nm', 'fixed', 'site', 'norms', 'more_acts'];
 
 function DataForm({ piece, name, given, norms, onDone, onClose }: Form & { name: string; given: Data | null; norms: string[] }) {
   const [f, setF] = useState<Data>({ ...EMPTY, product: name, ...(given ?? {}) });
@@ -284,13 +289,15 @@ function DataForm({ piece, name, given, norms, onDone, onClose }: Form & { name:
           <Field name="moment_nm" label="Kippmoment (Nm)" value={f.moment_nm ?? ''} decimals={3} error={no.at('moment_nm')}
             onChange={(v) => set({ moment_nm: amount(v) })}
             info="Last mal 9.81 mal Ausladung in Metern. Ab 1000 kg oder 40'000 Nm braucht es eine Überlastsicherung und ein Kranbuch." />
-          <YesNo label="Nur von Hand betrieben?" value={f.hand} onChange={(hand) => set({ hand })} tip="Kein Motor. Die statische Prüflast ist dann 1.5 statt 1.25 mal." />
+          <YesNo label="Von Hand betrieben, oder ein Greifer, eine Traverse?" value={f.hand} onChange={(hand) => set({ hand })} tip="Die statische Prüflast ist dann 1.5 statt 1.25 mal." />
         </>}
         <YesNo label="Fährt sie oder wird sie gezogen?" value={f.mobile} onChange={(mobile) => set({ mobile })} />
-        <YesNo label="Geht sie in die EU?" value={f.eu} onChange={(eu) => set({ eu })} tip="Dann nennt die Erklärung EU-Recht, und das Schild trägt CE." />
+        <YesNo label="Wird sie fest in ein Gebäude eingebaut?" value={f.fixed} onChange={(fixed) => set({ fixed })} tip="Und erst dort zusammengebaut." />
+        <YesNo label="Geht sie in die EU?" value={f.eu} onChange={(eu) => set({ eu })} tip="Dann nennt die Erklärung EU-Recht, und das Schild trägt CE. Das Land kann Erklärung und Anleitung in seiner Sprache verlangen." />
       </div>
-      <Field name="site" label="Fest eingebaut in (Anschrift)" value={f.site ?? ''} maxLength={300} onChange={(site) => set({ site })} error={no.at('site')}
-        info="Nur wenn sie fest in ein Gebäude eingebaut und erst dort zusammengebaut wird. Sonst leer." />
+      {f.fixed && (
+        <Field name="site" label="Anschrift, wo sie eingebaut wird" value={f.site ?? ''} maxLength={300} required onChange={(site) => set({ site })} error={no.at('site')} />
+      )}
       <Field name="norms" label="Angewandte Normen, je Zeile eine" value={normText} rows={3} onChange={setNormText} error={no.at('norms')}
         placeholder="EN ISO 12100:2010" info="Mit Ausgabe. Nur Teile angewandt? Dahinter schreiben, welche. Nur Normen, deren Text wir haben." />
       <div>
@@ -307,7 +314,7 @@ function DataForm({ piece, name, given, norms, onDone, onClose }: Form & { name:
         <Quiet>Mit Motor oder Steuerung gilt in der Regel die elektromagnetische Verträglichkeit, mit Funk die Funkanlage.</Quiet>
       </div>
       <Field name="more_acts" label="Seltene weitere Vorschriften, je Zeile eine" value={moreText} rows={2} onChange={setMoreText} error={no.at('more_acts')} />
-      <Foot busy={act.busy} disabled={f.lifts == null} error={no.known(DATA_FIELDS) ? null : act.error} onSave={save} onClose={onClose} />
+      <Foot busy={act.busy} disabled={f.lifts == null || f.fixed == null} error={no.known(DATA_FIELDS) ? null : act.error} onSave={save} onClose={onClose} />
     </div>
   );
 }

@@ -6,6 +6,7 @@ from typing import Any, Optional
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
+from ..core import clock
 from ..core.auth import require_employee
 from ..core.database import DB
 from ..domain import conformity as dk
@@ -17,11 +18,12 @@ from ..services import conformity, finish_papers, pieces, record_labels, sites, 
 router = APIRouter(prefix="/api/v1/erp/pieces/{object_id}/conformity", tags=["conformity"])
 
 
-def _entry(e: Optional[ConformityEntry], names: dict[int, Any]) -> Optional[EntryOut]:
+def _entry(e: Optional[ConformityEntry], names: dict[int, Any], again: bool = False) -> Optional[EntryOut]:
     if e is None:
         return None
     who = names.get(e.created_by or 0)
-    return EntryOut(by=who.name if who else None, at=e.created_at, confirmed=e.confirmed, from_piece=e.from_piece)
+    return EntryOut(by=who.name if who else None, at=e.created_at, confirmed=e.confirmed, from_piece=e.from_piece,
+                    again=again or not e.confirmed)
 
 
 def _norms(db: Session, found: Piece) -> list[str]:
@@ -40,9 +42,10 @@ def _view(db: Session, found: Piece) -> ConformityOut:
     points = []
     for r in got.rows:
         value = dict(r.entry.value) if r.entry else {}
+        value.pop("basis", None)
         named = [NamedRef(object_id=nr, name=names[nr].name if nr in names else "") for nr in value.pop("documents", [])]
         points.append(PointOut(key=r.point.key, word=r.point.word, hint=r.point.hint, must=r.point.must, draft=r.point.draft,
-                               documents=named, problem=r.problem, entry=_entry(r.entry, names), **value))
+                               documents=named, problem=r.problem, entry=_entry(r.entry, names, r.again), **value))
     case, data = got.value("case"), got.value("data")
     return ConformityOut(
         paper=got.paper.kind, sentence=got.paper.sentence, case=CaseIn(**case) if case else None,
@@ -50,6 +53,7 @@ def _view(db: Session, found: Piece) -> ConformityOut:
         data_entry=_entry(got.entries.get("data"), names), points=points, missing=len(got.missing), state=ke.state,
         paper_doc=ke.number, locked=conformity.frozen_problem(db, found),
         alone=got.paper.kind == "own" and conformity.alone(db, got, signer.object_id if signer else None),
+        asks_before=clock.today() < dk.LAW_FROM,
         order=pieces.running_order(db, found.object_id), norms=_norms(db, found) if data is None else [])
 
 

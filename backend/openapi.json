@@ -22144,7 +22144,7 @@
             "type": "string",
             "maxLength": 10,
             "title": "Kind",
-            "description": "Was es ist: built = Selbst gebaut, change = Umgebaut, foreign = Fertige Maschine eines anderen montiert, service = Repariert, gleiches Teil oder Service, partly = Baugruppe zum Einbau."
+            "description": "Was es ist: built = Selbst gebaut, change = Umgebaut, foreign = Fertige Maschine eines anderen montiert, service = Repariert, gleiches Teil oder Service, partly = Baugruppe zum Einbau, no = Keine Maschine."
           },
           "excluded": {
             "anyOf": [
@@ -22156,7 +22156,19 @@
               }
             ],
             "title": "Excluded",
-            "description": "Ist es eine Hebebühne für Fahrzeuge, eine Maschine, die Personen hebt, eine Presse mit Handbeschickung oder eine selbstlernende Sicherheitsfunktion? Leer = weiss nicht (hält an)."
+            "description": "Ist es eine Hebebühne für Fahrzeuge, eine Maschine, die Personen hebt, eine Presse mit Handbeschickung, eine Säge für Holz, ein Müllsammelwagen, eine abnehmbare Gelenkwelle, ein Überrollschutz oder ein Bauteil für die Sicherheitssteuerung? Leer = weiss nicht (hält an)."
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before",
+            "description": "Nur gefragt vor dem 20.1.2027: Wird sie vor diesem Tag geliefert? Dann gilt das alte Recht. Leer = weiss nicht (hält an)."
           },
           "unforeseen": {
             "anyOf": [
@@ -23485,7 +23497,7 @@
               "$ref": "#/components/schemas/TurnIn"
             },
             "type": "array",
-            "maxItems": 40,
+            "maxItems": 100,
             "title": "Turns",
             "description": "Das Gespräch bisher, älteste zuerst – die KI schreibt daraus das Papier. Leer, wenn `current` schon das fertige Papier ist: dann wird es nur gesetzt, Wort für Wort."
           },
@@ -23774,6 +23786,11 @@
             "title": "Order",
             "description": "Der laufende Auftrag des Stücks: dort entsteht die Erklärung."
           },
+          "asks_before": {
+            "type": "boolean",
+            "title": "Asks Before",
+            "description": "Vor dem 20.1.2027: die Einordnung fragt nach dem Tag der Lieferung."
+          },
           "norms": {
             "items": {
               "type": "string"
@@ -23791,6 +23808,7 @@
           "missing",
           "state",
           "alone",
+          "asks_before",
           "norms"
         ],
         "title": "ConformityOut",
@@ -24693,7 +24711,7 @@
           "hand": {
             "type": "boolean",
             "title": "Hand",
-            "description": "Nur von Hand betrieben (kein Motor): die statische Prüflast ist dann 1.5 statt 1.25 mal.",
+            "description": "Von Hand betrieben (kein Motor), oder ein Greifer, eine Traverse: die statische Prüflast ist dann 1.5 statt 1.25 mal.",
             "default": false
           },
           "mobile": {
@@ -24701,6 +24719,18 @@
             "title": "Mobile",
             "description": "Fährt sie selbst oder wird sie gezogen?",
             "default": false
+          },
+          "fixed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fixed",
+            "description": "Wird sie fest in ein Gebäude eingebaut und erst dort zusammengebaut? Pflicht."
           },
           "site": {
             "anyOf": [
@@ -24713,7 +24743,7 @@
               }
             ],
             "title": "Site",
-            "description": "Nur wenn sie fest in ein Gebäude eingebaut und erst dort zusammengebaut wird: die Anschrift dieses Ortes."
+            "description": "Nur wenn fest eingebaut: die Anschrift dieses Ortes, dann Pflicht."
           },
           "eu": {
             "type": "boolean",
@@ -24737,7 +24767,7 @@
             "type": "array",
             "maxItems": 30,
             "title": "More Acts",
-            "description": "Seltene weitere Vorschriften, je Zeile eine mit Nummer und Datum, z. B. zur Druckgeräterichtlinie."
+            "description": "Seltene weitere Vorschriften, je Zeile eine mit Nummer und Datum, z. B. Richtlinie 2000/14/EG (Lärm im Freien)."
           },
           "norms": {
             "items": {
@@ -26111,6 +26141,12 @@
               }
             ],
             "title": "From Piece"
+          },
+          "again": {
+            "type": "boolean",
+            "title": "Again",
+            "description": "Noch zu bestätigen: übernommen, oder die Angaben haben sich seither geändert.",
+            "default": false
           }
         },
         "type": "object",

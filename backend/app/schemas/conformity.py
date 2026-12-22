@@ -15,6 +15,8 @@ class CaseIn(BaseModel):
     """Die Einordnung – sie trifft ein Mensch."""
     kind: str = Field(max_length=10, description="Was es ist: " + ", ".join(f"{k} = {w}" for k, w in dk.KINDS.items()) + ".")
     excluded: Optional[bool] = Field(None, description=f"Ist es {dk.EXCLUDED}? Leer = weiss nicht (hält an).")
+    before: Optional[bool] = Field(None, description=(
+        "Nur gefragt vor dem 20.1.2027: Wird sie vor diesem Tag geliefert? Dann gilt das alte Recht. Leer = weiss nicht (hält an)."))
     unforeseen: Optional[bool] = Field(None, description=f"Nur beim Umbau: {dk.CHANGE['unforeseen']}. Leer = weiss nicht.")
     risk: Optional[bool] = Field(None, description=f"Nur beim Umbau: {dk.CHANGE['risk']}. Leer = weiss nicht.")
     measure: Optional[bool] = Field(None, description=f"Nur beim Umbau: {dk.CHANGE['measure']}. Leer = weiss nicht.")
@@ -32,15 +34,16 @@ class DataIn(BaseModel):
     capacity_kg: Optional[str] = Field(None, max_length=20, description=f"Die Tragfähigkeit {_KG}; Pflicht, wenn sie Lasten hebt.")
     moment_nm: Optional[str] = Field(None, max_length=20, description=(
         "Das Kippmoment in Nm (Last mal Ausladung, 1 kg = 9.81 N); Pflicht unter 1000 kg, ausser von Hand betrieben."))
-    hand: bool = Field(False, description="Nur von Hand betrieben (kein Motor): die statische Prüflast ist dann 1.5 statt 1.25 mal.")
+    hand: bool = Field(False, description=(
+        "Von Hand betrieben (kein Motor), oder ein Greifer, eine Traverse: die statische Prüflast ist dann 1.5 statt 1.25 mal."))
     mobile: bool = Field(False, description="Fährt sie selbst oder wird sie gezogen?")
-    site: Optional[str] = Field(None, max_length=300, description=(
-        "Nur wenn sie fest in ein Gebäude eingebaut und erst dort zusammengebaut wird: die Anschrift dieses Ortes."))
+    fixed: Optional[bool] = Field(None, description="Wird sie fest in ein Gebäude eingebaut und erst dort zusammengebaut? Pflicht.")
+    site: Optional[str] = Field(None, max_length=300, description="Nur wenn fest eingebaut: die Anschrift dieses Ortes, dann Pflicht.")
     eu: bool = Field(False, description="Geht sie in die EU oder den EWR? Dann nennt die Erklärung EU-Recht, und das Schild trägt CE.")
     acts: list[str] = Field(default_factory=list, max_length=len(dk.ACTS), description=(
         "Weitere Vorschriften: " + ", ".join(f"{k} = {a[0]}" for k, a in dk.ACTS.items()) + "."))
     more_acts: list[str] = Field(default_factory=list, max_length=dk.LINES_MAX, description=(
-        "Seltene weitere Vorschriften, je Zeile eine mit Nummer und Datum, z. B. zur Druckgeräterichtlinie."))
+        "Seltene weitere Vorschriften, je Zeile eine mit Nummer und Datum, z. B. Richtlinie 2000/14/EG (Lärm im Freien)."))
     norms: list[str] = Field(default_factory=list, max_length=dk.LINES_MAX, description=(
         "Die angewandten Normen, je Zeile eine mit Ausgabe, z. B. «EN 16851:2017+A1:2020». Nur Teile angewandt: dazuschreiben, welche. "
         "Leer = keine Norm."))
@@ -67,6 +70,7 @@ class EntryOut(BaseModel):
     at: datetime
     confirmed: bool = Field(description="Falsch: von einem anderen Stück übernommen, noch nicht bestätigt.")
     from_piece: Optional[int] = None
+    again: bool = Field(False, description="Noch zu bestätigen: übernommen, oder die Angaben haben sich seither geändert.")
 
 
 class PointOut(BaseModel):
@@ -100,4 +104,5 @@ class ConformityOut(BaseModel):
     locked: Optional[str] = Field(None, description="Warum sich die Mappe nicht mehr ändert – leer: offen.")
     alone: bool = Field(description="Nur die Person, die unterschreibt, hat an der Mappe gearbeitet.")
     order: Optional[int] = Field(None, description="Der laufende Auftrag des Stücks: dort entsteht die Erklärung.")
+    asks_before: bool = Field(description="Vor dem 20.1.2027: die Einordnung fragt nach dem Tag der Lieferung.")
     norms: list[str] = Field(description="Vorschlag aus dem Artikel, solange die Angaben fehlen.")

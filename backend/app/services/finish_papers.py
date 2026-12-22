@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 
 from ..core import clock, locks
 from ..domain import checks as dc
+from ..domain import conformity as dk
 from ..domain import steps as ds
 from ..domain import policy
 from ..domain import template as tpl
@@ -312,6 +313,9 @@ def conformity_problem(db: Session, order: Order, got: Any, found: Piece) -> Opt
     mappe = conformity.folder(db, found)
     if mappe.paper.kind not in ("own", "open"):
         return mappe.paper.sentence
+    if mappe.paper.kind == "own" and clock.today() < dk.LAW_FROM:
+        return (f"Das neue Recht gilt ab dem {clock.day(dk.LAW_FROM)}, erst dann entsteht die Konformitätserklärung. Wird das Stück vorher "
+                "geliefert: in der Mappe zur Konformität bei der Einordnung sagen.")
     if mappe.missing:
         rest = len(mappe.missing) - 1
         return (f"In der Mappe zur Konformität des Stücks {word} fehlt noch etwas. {mappe.missing[0]}"
@@ -364,7 +368,6 @@ def make_conformity(db: Session, actor: UserProfile, order: Order, piece_nr: int
 def _declaration(db: Session, found: Piece, firm: CompanySettings, mappe: "conformity.Folder") -> list[Any]:
     """►►► **Der Text der Erklärung** ◄◄◄ – Verordnung (EU) 2023/1230, Anhang V Teil A, Nummer für Nummer; die Pflichtsätze
     wörtlich (in Schweizer Schreibweise). Werte nur aus der Mappe, nie frei geschrieben."""
-    from ..domain import conformity as dk
     from . import legal
     data, case = mappe.value("data") or {}, mappe.value("case") or {}
     seat = legal.values_of(firm)
@@ -377,7 +380,10 @@ def _declaration(db: Session, found: Piece, firm: CompanySettings, mappe: "confo
         machine.append(("li", f"Wesentlich veränderte Maschine: {case['reason']}"))
     norms = [("li", x) for x in data.get("norms") or []] or [
         ("p", "Keine. Wie die Anforderungen erfüllt sind, steht in den technischen Unterlagen.")]
-    eu = " Harmonisierungsrechtsvorschriften der Union" if data.get("eu") else " Vorschriften"
+    union, swiss = dk.acts_of(data)
+    fulfils = "Der unter Nummer 5 genannte Gegenstand der Erklärung erfüllt die folgenden"
+    acts = ([("p", f"{fulfils} Harmonisierungsrechtsvorschriften der Union:"), *(("li", x) for x in union),
+             ("p", "Ebenso erfüllt er die folgenden Vorschriften der Schweiz:")] if union else [("p", f"{fulfils} Vorschriften:")])
     rows: list[tuple[str, list[tuple[str, str]]]] = [
         ("Maschine", machine),
         ("Hersteller", [("p", ", ".join(x for x in (seat.get("firma"), seat.get("strasse"), place) if x))]),
@@ -386,8 +392,8 @@ def _declaration(db: Session, found: Piece, firm: CompanySettings, mappe: "confo
                                  "Hersteller.")]),
         ("Gegenstand der Erklärung", [("p", f"{data['product']}, Seriennummer {objects.obj_nr(found.object_id)}. "
                                             f"{data['description']}")]),
-        ("Vorschriften", [("p", f"Der unter Nummer 5 genannte Gegenstand der Erklärung erfüllt die folgenden{eu}:"),
-                          *(("li", x) for x in dk.acts_of(data))]),
+        ("Vorschriften", [*acts, *(("li", x) for x in swiss), ("p", "Die Erfüllung der anwendbaren grundlegenden Sicherheits- und "
+                          "Gesundheitsschutzanforderungen nach Anhang III der Verordnung (EU) 2023/1230 wurde nachgewiesen.")]),
         ("Angewandte Normen und andere technische Spezifikationen", norms),
         ("Notifizierte Stelle", [("p", "Keine beteiligt.")]),
         ("Verfahren", [("p", "Die Maschine oder das dazugehörige Produkt unterliegt dem Konformitätsbewertungsverfahren auf der "
@@ -457,12 +463,26 @@ def _frozen(db: Session, doc: Document) -> Optional[str]:
     """Eine unterschriebene Konformitätserklärung bleibt zehn Jahre (Verordnung (EU) 2023/1230, Art. 10 Abs. 3)."""
     if doc.art != CONFORMITY_ART or "folder" not in (doc.facts or {}):
         return None
-    if _state(doc, documents.signatures_of(db, [doc.id])[doc.id])[0] != "signed":
+    state = _state(doc, documents.signatures_of(db, [doc.id])[doc.id])[0]
+    if state == "signed":
+        return "Eine unterschriebene Konformitätserklärung bleibt, wie sie ist (Aufbewahrung zehn Jahre)."
+    if state == "waiting" and _spent(db, doc) is None:
+        return "Diese Konformitätserklärung wird im ERP unterschrieben, nicht mit einem Scan ersetzt."
+    return None
+
+
+def _spent(db: Session, doc: Document) -> Optional[str]:
+    """Die Erklärung gilt nicht mehr: ihre Mappe hat sich geändert. Das Etikett am Papier, und niemand unterschreibt sie noch."""
+    facts = doc.facts or {}
+    if doc.art != CONFORMITY_ART or "folder" not in facts:
         return None
-    return "Eine unterschriebene Konformitätserklärung bleibt, wie sie ist (Aufbewahrung zehn Jahre)."
+    found = db.get(Piece, (facts.get("piece_ids") or [0])[0])
+    return "Gilt nicht mehr, die Mappe wurde geändert" if found and conformity.folder(db, found).stamp != facts["folder"] else None
 
 
 documents.FROZEN.append(_frozen)
+documents.SPENT.append(_spent)
+documents.STAMPS.append(_spent)
 
 
 def _register() -> None:

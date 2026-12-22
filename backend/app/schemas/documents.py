@@ -214,7 +214,7 @@ class MachineIn(BaseModel):
 class ComposeIn(BaseModel):
     """Eine Runde Verfassen: das Gespräch und der letzte Stand (lebt im Browser) – oder, ohne
     Gespräch, ein **fertiges Papier**, das nur gesetzt wird (ohne KI)."""
-    turns: list[TurnIn] = Field(default_factory=list, max_length=40, description=(
+    turns: list[TurnIn] = Field(default_factory=list, max_length=100, description=(
         "Das Gespräch bisher, älteste zuerst – die KI schreibt daraus das Papier. Leer, wenn "
         "`current` schon das fertige Papier ist: dann wird es nur gesetzt, Wort für Wort."))
     current: Optional[Paper] = Field(None, description=(

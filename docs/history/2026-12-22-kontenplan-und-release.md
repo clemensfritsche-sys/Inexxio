@@ -42,4 +42,22 @@ Der Widerruf hätte unsere eigenen AGB nie als Belehrung erkannt: aus der Vorlag
 wäre immer zwölf Monate länger gewesen. Behoben (`withdrawal._informed`).
 
 ## 5 Das Release
-Folgt mit dem Bericht «Betrieb und Datenbank».
+Geprobt: Migration 231 bis 255 (dazu 256) auf einer Kopie, 5 Sekunden mit Start; der alte Code läuft auf dem neuen Schema weiter. Kein
+Hindernis im Code, EIN Release. `alembic downgrade` geht nicht, darum nie auf `main` zurücksetzen; zurück geht es über die alte Revision.
+Migration 244 löscht alte Zeilen und Spalten der Website-Statistik endgültig.
+
+**Vorher (Inhaber, Cloud Shell)**
+1. Sicherung ansehen: `gcloud sql instances describe inexxio-prod-db --project inexxio-prod --format='yaml(databaseVersion,settings.tier,settings.backupConfiguration)'`. Ist sie aus: `infra/README.md` «Betrieb absichern».
+2. Eine Sicherung einmal in eine Wegwerf-Instanz zurückspielen, zählen, löschen.
+3. Meldungen: `bash infra/setup-meldungen.sh inexxio-prod <MAIL>`. Fassungen der Dateien: `gcloud storage buckets update gs://inexxio-prod-files --versioning`.
+4. Stripe live: am bestehenden Endpunkt `charge.dispute.created` und `charge.dispute.closed`. Onshape-Schlüssel mit «Write».
+5. `develop` einfrieren, Staging grün, Pull Request `develop` → `main`.
+
+**Am Tag, in einer ruhigen Stunde**
+6. Alte Revision notieren: `gcloud run revisions list --service inexxio-backend-prod --region europe-west6 --project inexxio-prod`.
+7. `gcloud sql backups create --instance inexxio-prod-db --project inexxio-prod --description vor-release` und `PROJECT=inexxio-prod ./scripts/dump-db.sh vor-release`.
+8. Pull Request mergen, Environment `production` freigeben, rund 10 Minuten. Wird das Backend rot, läuft die alte Fassung weiter.
+9. `/health` sagt `current`, der Takt ist grün, einmal hart neu laden, alten Auftrag mit Geld, offene Posten, Lohn-Vorschau, MWST und Bank nur ansehen. 24 Stunden auf Fehlermails achten.
+
+**Zurück:** `gcloud run services update-traffic inexxio-backend-prod --to-revisions <ALT>=100 --region europe-west6 --project inexxio-prod`, dazu in der
+Firebase Console → Hosting → Rollback. Vor dem nächsten Deploy `--to-latest`. Rückfall-Stand: `b0459591`.

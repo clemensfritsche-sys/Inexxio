@@ -18,7 +18,7 @@ from tests.test_geld import make_order
 
 OWN = {"kind": "built", "excluded": False, "reason": ""}
 CRANE = {"product": "Säulenschwenkkran", "description": "Hebt Lasten bis zur Tragfähigkeit im Schwenkbereich.", "year": 2027,
-         "lifts": True, "capacity_kg": "500", "moment_nm": "19620", "norms": ["EN 16851:2017+A1:2020", "EN ISO 12100:2010"]}
+         "lifts": True, "fixed": False, "capacity_kg": "500", "moment_nm": "19620", "norms": ["EN 16851:2017+A1:2020", "EN ISO 12100:2010"]}
 
 
 def _piece(db, staff, **more):
@@ -44,7 +44,7 @@ def _why(db, order, p):
 # ── Einordnen ───────────────────────────────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("case, kind", [
-    (None, "open"), ({"kind": "service"}, "none"), ({"kind": "partly"}, "outside"), ({"kind": "foreign"}, "maker"),
+    (None, "open"), ({"kind": "service"}, "none"), ({"kind": "partly"}, "outside"), ({"kind": "foreign"}, "maker"), ({"kind": "no"}, "none"),
     ({"kind": "built"}, "open"), ({"kind": "built", "excluded": True}, "outside"), ({"kind": "built", "excluded": False}, "own"),
     ({"kind": "change", "unforeseen": True, "risk": True, "measure": False}, "none"),
     ({"kind": "change", "unforeseen": True, "risk": None, "measure": True, "excluded": False}, "open"),
@@ -55,9 +55,34 @@ def test_the_case_decides_which_paper(case, kind):
     assert dk.paper_for(case, DAY).kind == kind
 
 
-def test_before_the_new_law_the_declaration_comes_from_outside():
-    """Bug-Form: vor dem 20.1.2027 entsteht eine Erklärung nach Recht, das noch nicht gilt."""
-    assert dk.paper_for(OWN, date(2027, 1, 19)).kind == "outside" and dk.paper_for(OWN, date(2027, 1, 20)).kind == "own"
+def test_the_day_of_delivery_decides_which_law():
+    """Bug-Formen: der Tag des Papiers entscheidet statt der Lieferung (Art. 52) · niemand wird gefragt · ein vorher geliefertes
+    Stück gilt später als eines nach neuem Recht · «vorher geliefert» gilt weiter, obwohl es noch dasteht."""
+    old, new, says = date(2027, 1, 19), dk.LAW_FROM, lambda x: {**OWN, "before": x}
+    assert dk.paper_for(OWN, old).kind == "open" and "vor dem 20.1.2027" in dk.paper_for(OWN, old).sentence
+    assert dk.paper_for(says(True), old).kind == "outside" and dk.paper_for(says(False), old).kind == "own"
+    assert dk.paper_for(says(True), new).kind == "own" and dk.paper_for(OWN, new).kind == "own"
+    assert dk.paper_for(says(False), old, delivered=True).kind == "outside"
+
+
+def test_a_piece_delivered_under_the_old_law_stays_there(db, staff, monkeypatch):
+    """Bug-Form: am 19. Januar geliefert, und im März zeigt die Mappe das neue Recht."""
+    p = _piece(db, staff)
+    conformity.set_case(db, staff, p, {**OWN, "before": True})
+    assert conformity.folder(db, p).paper.kind == "own"
+    monkeypatch.setattr(finish, "delivered", lambda db, ids: {p.id: date(2027, 1, 19)})
+    assert conformity.folder(db, p).paper.kind == "outside"
+
+
+def test_the_folder_can_be_prepared_but_the_paper_waits_for_the_law(db, staff, monkeypatch):
+    """Bug-Form: am 10. Januar entsteht eine Erklärung nach Recht, das erst am 20. gilt."""
+    order, p = _ready(db, staff)
+    monkeypatch.setattr(clock, "today", lambda: date(2027, 1, 10))
+    fill_conformity(db, staff, p, **CRANE)
+    conformity.set_case(db, staff, p, {**OWN, "before": False})
+    assert "ab dem 20.01.2027" in finish_papers.conformity_problem(db, order, steps.load(db, order), p)
+    monkeypatch.setattr(clock, "today", lambda: dk.LAW_FROM)
+    assert "neue Recht" not in (finish_papers.conformity_problem(db, order, steps.load(db, order), p) or "")
 
 
 def test_everything_but_a_built_machine_needs_a_reason():
@@ -71,7 +96,8 @@ def test_everything_but_a_built_machine_needs_a_reason():
 @pytest.mark.parametrize("change, field", [
     ({"product": " "}, "product"), ({"lifts": None}, "lifts"), ({"capacity_kg": None}, "capacity_kg"),
     ({"moment_nm": None}, "moment_nm"), ({"norms": ["EN 16851"]}, "norms.0"), ({"norms": ["gut gebaut"]}, "norms.0"),
-    ({"more_acts": ["Maschinenrichtlinie 2006/42/EG"]}, "more_acts.0"), ({"capacity_kg": "-5"}, "capacity_kg")])
+    ({"more_acts": ["Maschinenrichtlinie 2006/42/EG"]}, "more_acts.0"), ({"capacity_kg": "-5"}, "capacity_kg"), ({"fixed": None}, "fixed"),
+    ({"fixed": True}, "site"), ({"more_acts": ["Richtlinie 2014/35/EU"]}, "more_acts.0")])
 def test_the_data_say_what_is_missing_at_its_field(change, field):
     with pytest.raises(Invalid) as e:
         dk.clean_data({**CRANE, **change})
@@ -87,7 +113,8 @@ def test_the_points_follow_the_machine():
     assert "load" in _keys() and not {"overload", "book", "site"} & _keys()
     assert {"overload", "book"} <= _keys(moment_nm="40000") and {"overload", "book"} <= _keys(capacity_kg="1000")
     assert not {"overload", "book"} & _keys(capacity_kg="2000", hand=True)
-    assert "site" in _keys(site="Halle 3, 9545 Wängi")
+    assert "norms" not in _keys() and "norms" in _keys(norms=[])
+    assert "site" in _keys(fixed=True, site="Halle 3, 9545 Wängi")
     assert "load" not in _keys(lifts=False)
 
 
@@ -126,7 +153,7 @@ def test_the_whole_way_to_the_declaration(db, staff):
     signing.sign_here(db, doc, staff, PNG)
     assert _why(db, order, p) is None and finish_papers.conformity_of(db, p).state == "signed"
     conformity.set_data(db, staff, p, {**CRANE, "capacity_kg": "400"})
-    assert finish_papers.conformity_of(db, p).state == "outdated" and "Typenschild" in _why(db, order, p)
+    assert finish_papers.conformity_of(db, p).state == "outdated" and "Zeichnungen" in _why(db, order, p)
     fill_conformity(db, staff, p, **CRANE)
     assert finish_papers.conformity_of(db, p).state == "outdated", "neue Dokumente, neue Erklärung"
     doc = finish_papers.make_conformity(db, staff, order, p.object_id)
@@ -141,7 +168,7 @@ def test_the_whole_way_to_the_declaration(db, staff):
 def test_the_text_of_the_declaration(db, staff):
     """Das Soll ist Anhang V Teil A der Verordnung (EU) 2023/1230: zehn Nummern, die Pflichtsätze, nie altes Recht."""
     order, p = _ready(db, staff)
-    fill_conformity(db, staff, p, **CRANE, eu=True, acts=["emc"], site="Halle 3, 9545 Wängi")
+    fill_conformity(db, staff, p, **{**CRANE, "eu": True, "acts": ["emc"], "fixed": True, "site": "Halle 3, 9545 Wängi"})
     text = conformity.text_of(db, finish_papers.make_conformity(db, staff, order, p.object_id))
     text = " ".join(text.split())
     for must in ("EU-Konformitätserklärung", *(f"{i}. " for i in range(1, 11)), "Säulenschwenkkran", str(p.object_id), "Baujahr: 2027",
@@ -151,7 +178,10 @@ def test_the_text_of_the_declaration(db, staff):
                  "2023/1230", "SR 819.14", "2014/30/EU", "SR 734.5", "EN 16851:2017+A1:2020", "internen Fertigungskontrolle (Modul A)",
                  "Unterzeichnet für und im Namen von", "10.03.2027", "Geschäftsführung", "Clemens Fritsche"):
         assert must in text, must
-    assert "2006/42" not in text
+    assert "2006/42" not in text and "Anhang III der Verordnung (EU) 2023/1230 wurde nachgewiesen" in text
+    union, swiss = text.split("Ebenso erfüllt er die folgenden Vorschriften der Schweiz:")
+    assert "2014/30/EU" in union and "SR 734.5" not in union and "SR 819.14" in swiss and "2014/30/EU" not in swiss
+    assert dk.acts_of(dk.clean_data(CRANE))[0] == [], "ohne EU nennt die Erklärung kein Recht der Union als erfüllt"
 
 
 def test_without_the_function_there_is_no_declaration(db, staff):
@@ -185,7 +215,7 @@ def test_taken_over_counts_only_once_confirmed(db, staff):
     conformity.take_over(db, staff, second, first)
     got = conformity.folder(db, second)
     assert "load" not in got.entries and "plate" not in got.entries
-    assert any("noch bestätigen" in m for m in got.missing) and got.rows[2].problem.endswith("noch bestätigen")
+    assert any("noch bestätigen" in m for m in got.missing) and got.rows[2].problem.endswith("noch bestätigen.")
     for key in list(got.entries):
         conformity.confirm(db, staff, second, key)
     assert not any("bestätigen" in m for m in conformity.folder(db, second).missing)
@@ -207,21 +237,24 @@ def test_a_document_of_the_folder_stays(db, staff):
     with pytest.raises(Invalid) as e:
         conformity.set_point(db, staff, p, "risk", {"documents": [old]})
     assert "vertraulich" in e.value.detail
+    now = documents.by_object_id(db, conformity.entries_of(db, p)["risk"].value["documents"][0])
+    assert "jedes Personal" in conformity.lock_problem(db, now) and conformity.lock_problem(db, doc) is None
 
 
 # ── Die KI ──────────────────────────────────────────────────────────────────────────────────────────
 
-def test_an_invented_norm_and_a_number_without_source_are_marked():
-    """Bug-Formen: «EN 13155:2020» aus dem Gedächtnis · die alte Ausgabe einer Norm · «230 V», das niemand sagte · 0.5 t gilt
-    nicht als 500 kg · eine alte Marke bleibt, obwohl der Mensch den Wert nannte."""
-    said = "Tragfähigkeit: 500 kg, Höhe 4 m, alle 12 Monate"
-    look = lambda text: dk.review(text, CRANE["norms"], said)  # noqa: E731
-    assert look("Nach EN 16851 und EN 16851:2017+A1:2020: 0.5 t, 4000 mm, 12 Monate.") == \
-        "Nach EN 16851 und EN 16851:2017+A1:2020: 0.5 t, 4000 mm, 12 Monate."
-    assert look("Nach EN 13155:2020") == "Nach [prüfen: EN 13155:2020]"
-    assert "[prüfen: EN 16851:2010]" in look("EN 16851:2010")
-    assert look("mit 230 V") == "mit [prüfen: 230 V]" and look("[prüfen: 500 kg]") == "500 kg"
-    assert look("1.3.2 Bruch beim Betrieb") == "1.3.2 Bruch beim Betrieb"
+def test_what_no_source_says_is_marked():
+    """Bug-Formen: «EN 13155:2020» aus dem Gedächtnis, auch ohne Abstand · die alte Ausgabe · eine erfundene Änderung · «230 V», «M12»,
+    «-35 °C», «alle 6 mois», das niemand sagte · 0.5 t gilt nicht als 500 kg · eine alte Marke bleibt, obwohl der Mensch den Wert nannte."""
+    said = dk.known(CRANE["norms"], "Tragfähigkeit: 500 kg, Höhe 4 m, alle 12 Monate, Stahl S355, geprüft nach EN 60204-1:2018")
+    look = lambda text: dk.review(text, said)  # noqa: E731
+    for fine in ("Nach EN 16851 und EN 16851:2017+A1:2020: 0.5 t, 4000 mm, 12 Monate.", "1.3.2 Bruch beim Betrieb", "3. Bedienung",
+                 "Siehe Schritt 4.", "Stahl S355", "Verordnung (EU) 2023/1230", "Nach EN 60204-1:2018", "alle 12 mois"):
+        assert look(fine) == fine
+    for bad in ("EN 13155:2020", "EN13155", "EN 16851:2010", "EN 16851:2017+A2:2021", "prEN 81-20", "230 V", "230VAC", "M12", "S235",
+                "35 °C", "6 mois", "1 500 kg", "3 mm²", "IP54", "3 Personen", "Faktor 1.5"):
+        assert "[prüfen: " in look(f"mit {bad} gebaut"), bad
+    assert look("[prüfen: 500 kg]") == "500 kg"
 
 
 def _paper(rows, title="Risikobeurteilung Kran"):
@@ -259,11 +292,49 @@ def test_the_code_checks_what_the_ai_wrote(db, staff, monkeypatch):
     with pytest.raises(Invalid) as e:
         conformity.set_point(db, staff, p, "risk", {"documents": [file(_paper(every[1:]), "Lücke")]})
     assert "Im Papier fehlt: 1.1.2" in e.value.detail, "(c)"
-    with pytest.raises(Invalid) as e:
-        conformity.set_point(db, staff, p, "risk", {"documents": [file(_paper([*every, "Nach EN 13155:2020."]), "Norm")]})
-    assert "EN 13155:2020" in e.value.detail, "(c)"
     conformity.set_point(db, staff, p, "risk", {"documents": [file(_paper(every), "ganz")]})
     assert conformity.folder(db, p).rows[2].problem is None, "(d)"
+
+
+def test_changed_data_ask_for_the_old_papers_again(db, staff):
+    """Bug-Formen: die Risikobeurteilung für 400 kg gilt nach dem Ändern auf 500 kg weiter · auch eine neue Bezeichnung entwertet sie ·
+    bestätigen geht nicht, weil es kein übernommener Punkt ist."""
+    p = _piece(db, staff)
+    fill_conformity(db, staff, p, **CRANE)
+    again = lambda: {r.point.key for r in conformity.folder(db, p).rows if r.again}  # noqa: E731
+    conformity.set_data(db, staff, p, {**CRANE, "product": "Schwenkkran"})
+    assert again() == set()
+    conformity.set_data(db, staff, p, {**CRANE, "moment_nm": "25000"})
+    assert again() == set(dk.DEPENDS) and any("seither geändert" in m for m in conformity.folder(db, p).missing)
+    for key in dk.DEPENDS:
+        conformity.confirm(db, staff, p, key)
+    assert again() == set() and not conformity.folder(db, p).missing
+
+
+def test_an_outdated_declaration_is_never_signed(db, staff):
+    """Bug-Formen: die alte Erklärung lässt sich nach einer Änderung noch unterschreiben · ein Scan löst die wartende ab, und das ERP
+    kennt ihre Unterschrift nie."""
+    order, p = _ready(db, staff)
+    fill_conformity(db, staff, p, **CRANE)
+    doc = finish_papers.make_conformity(db, staff, order, p.object_id)
+    assert "im ERP unterschrieben" in documents.frozen_problem(db, doc) and documents.stamp_of(db, doc) is None
+    conformity.set_data(db, staff, p, {**CRANE, "product": "Schwenkkran"})
+    with pytest.raises(Conflict):
+        signing.sign_here(db, doc, staff, PNG)
+    assert "Gilt nicht mehr" in documents.stamp_of(db, doc) and documents.frozen_problem(db, doc) is None
+
+
+def test_the_draft_gets_the_whole_risk_assessment_and_never_quotes_itself(db, staff, monkeypatch):
+    """Bug-Formen: die Restrisiken nach Seite drei fehlen der Anleitung · ein gekürztes Dokument sieht ganz aus · die Zahlen der
+    bisherigen Fassung belegen sich selbst."""
+    p = _piece(db, staff)
+    fill_conformity(db, staff, p, **CRANE)
+    texts = {row.point.key: row.entry.value["documents"][0] for row in conformity.folder(db, p).rows}
+    long = {texts["risk"]: "R" * 9000 + "ENDE", texts["load"]: "L" * 9000, texts["manual"]: "Bisher 777 kg"}
+    monkeypatch.setattr(conformity, "text_of", lambda db, doc: long.get(doc.object_id, "x"))
+    got = conformity.draft(db, staff, p, "manual")
+    assert "RENDE" in got.facts and "gekürzt, 3000 Zeichen fehlen" in got.facts
+    assert "777" in got.facts and "777" not in got.sources
 
 
 def test_the_ai_never_decides_what_a_machine_is():

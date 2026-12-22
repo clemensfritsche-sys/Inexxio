@@ -54,7 +54,7 @@ gehört hierher, bis er behoben ist.
   Steuerberatung in DE und AT nur, wenn dort verkauft wird.
 - **Jurist:** Hallenkran als bewegliches Werk (sonst gelten seit 1.1.2026 zwingend 5 Jahre und 60 Tage);
   Werkvertrag mit Privaten in DE und AT (zwingende Mindestfrist).
-- **Konformitätserklärung:** gesperrt (`domain/template.CONFORMITY_OFF`), Vorschlag `docs/konzept/konformitaet.md`, wartet auf den Entscheid des Inhabers.
+- **Konformität:** Einbauerklärung (Baugruppe zum Einbau), wenn der erste Fall kommt · harmonisierte Normen zum neuen Recht nachsehen (Amtsblatt der EU) · Erklärung in der Sprache des Ziellands (heute von Hand übersetzen).
 
 ## Ausserhalb des Codes
 - Stripe, Dev und Prod: am Endpunkt die Ereignisse `charge.dispute.created` und `charge.dispute.closed`

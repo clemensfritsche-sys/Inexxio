@@ -195,6 +195,7 @@ class ApiClient {
     const method = (options.method ?? 'GET').toUpperCase();
     const idempotent = method === 'GET' || method === 'HEAD';
     const MAX_ATTEMPTS = 3;
+    const again = base === API_BASE;      // direkt am Dienst arbeitet die KI minutenlang: nie still ein zweites Mal
     let lastError: Error = offline();
     let refreshed = false;   // Token-Erneuerung: höchstens EINMAL je Anfrage
 
@@ -206,7 +207,7 @@ class ApiClient {
       } catch (e) {
         if (aborted(options)) throw e;
         lastError = offline();
-        if (attempt < MAX_ATTEMPTS) { await this.backoff(attempt); continue; }
+        if (again && attempt < MAX_ATTEMPTS) { await this.backoff(attempt); continue; }
         throw lastError;
       }
 
@@ -228,7 +229,7 @@ class ApiClient {
 
       const retriable = response.status === 502 || response.status === 503
         || (idempotent && response.status >= 500);
-      if (retriable && attempt < MAX_ATTEMPTS && !aborted(options)) {
+      if (again && retriable && attempt < MAX_ATTEMPTS && !aborted(options)) {
         lastError = new Error(`Server nicht erreichbar (HTTP ${response.status})`);
         await this.backoff(attempt);
         continue;

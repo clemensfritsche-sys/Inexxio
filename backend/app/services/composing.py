@@ -161,7 +161,8 @@ def checked(paper: Paper, machine: "conformity.Draft", turns: list[Turn]) -> Pap
         sections.append(Section(title=MISSING, bullets=[f"[fehlt: {x}]" for x in left]))
     out = paper.model_copy(update={"intro": look(paper.intro), "sections": sections})
     n = dk.gaps("\n".join([*out.intro, *(x for s in sections for x in (*s.paragraphs, *s.bullets))]))
-    note = f"Noch {n} offene {'Stelle' if n == 1 else 'Stellen'} in eckigen Klammern. Erst ohne sie kommt das Papier in die Mappe."
+    note = (f"Noch {n} offene {'Stelle' if n == 1 else 'Stellen'} in eckigen Klammern. Erst ohne sie kommt das Papier in die Mappe. "
+            "Stimmt ein Wert, schreiben Sie ihn selbst hin, z. B. «230 V stimmt».")
     return out.model_copy(update={"reply": f"{paper.reply} {note}".strip()}) if n else out
 
 

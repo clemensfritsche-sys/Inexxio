@@ -8092,14 +8092,19 @@ export interface components {
         CaseIn: {
             /**
              * Kind
-             * @description Was es ist: built = Selbst gebaut, change = Umgebaut, foreign = Fertige Maschine eines anderen montiert, service = Repariert, gleiches Teil oder Service, partly = Baugruppe zum Einbau.
+             * @description Was es ist: built = Selbst gebaut, change = Umgebaut, foreign = Fertige Maschine eines anderen montiert, service = Repariert, gleiches Teil oder Service, partly = Baugruppe zum Einbau, no = Keine Maschine.
              */
             kind: string;
             /**
              * Excluded
-             * @description Ist es eine Hebebühne für Fahrzeuge, eine Maschine, die Personen hebt, eine Presse mit Handbeschickung oder eine selbstlernende Sicherheitsfunktion? Leer = weiss nicht (hält an).
+             * @description Ist es eine Hebebühne für Fahrzeuge, eine Maschine, die Personen hebt, eine Presse mit Handbeschickung, eine Säge für Holz, ein Müllsammelwagen, eine abnehmbare Gelenkwelle, ein Überrollschutz oder ein Bauteil für die Sicherheitssteuerung? Leer = weiss nicht (hält an).
              */
             excluded?: boolean | null;
+            /**
+             * Before
+             * @description Nur gefragt vor dem 20.1.2027: Wird sie vor diesem Tag geliefert? Dann gilt das alte Recht. Leer = weiss nicht (hält an).
+             */
+            before?: boolean | null;
             /**
              * Unforeseen
              * @description Nur beim Umbau: Der Hersteller hat diesen Umbau nicht vorgesehen. Leer = weiss nicht.
@@ -8856,6 +8861,11 @@ export interface components {
              */
             order?: number | null;
             /**
+             * Asks Before
+             * @description Vor dem 20.1.2027: die Einordnung fragt nach dem Tag der Lieferung.
+             */
+            asks_before: boolean;
+            /**
              * Norms
              * @description Vorschlag aus dem Artikel, solange die Angaben fehlen.
              */
@@ -9264,7 +9274,7 @@ export interface components {
             moment_nm?: string | null;
             /**
              * Hand
-             * @description Nur von Hand betrieben (kein Motor): die statische Prüflast ist dann 1.5 statt 1.25 mal.
+             * @description Von Hand betrieben (kein Motor), oder ein Greifer, eine Traverse: die statische Prüflast ist dann 1.5 statt 1.25 mal.
              * @default false
              */
             hand: boolean;
@@ -9275,8 +9285,13 @@ export interface components {
              */
             mobile: boolean;
             /**
+             * Fixed
+             * @description Wird sie fest in ein Gebäude eingebaut und erst dort zusammengebaut? Pflicht.
+             */
+            fixed?: boolean | null;
+            /**
              * Site
-             * @description Nur wenn sie fest in ein Gebäude eingebaut und erst dort zusammengebaut wird: die Anschrift dieses Ortes.
+             * @description Nur wenn fest eingebaut: die Anschrift dieses Ortes, dann Pflicht.
              */
             site?: string | null;
             /**
@@ -9292,7 +9307,7 @@ export interface components {
             acts?: string[];
             /**
              * More Acts
-             * @description Seltene weitere Vorschriften, je Zeile eine mit Nummer und Datum, z. B. zur Druckgeräterichtlinie.
+             * @description Seltene weitere Vorschriften, je Zeile eine mit Nummer und Datum, z. B. Richtlinie 2000/14/EG (Lärm im Freien).
              */
             more_acts?: string[];
             /**
@@ -9906,6 +9921,12 @@ export interface components {
             confirmed: boolean;
             /** From Piece */
             from_piece?: number | null;
+            /**
+             * Again
+             * @description Noch zu bestätigen: übernommen, oder die Angaben haben sich seither geändert.
+             * @default false
+             */
+            again: boolean;
         };
         /**
          * EntryPreview

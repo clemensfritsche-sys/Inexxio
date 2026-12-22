@@ -69,7 +69,7 @@ export function ComposeChat({ seed, signers, onPaper }: {
 
   /** Eine Runde – ein Fehler ist eine Antwort im Gespräch, dort, wo die Antwort gestanden hätte. */
   const round = (next: Turn[], who: number[] | undefined = signers, talk = next.length > 0) => run(async () => {
-    const r = await api.composeDocument(next, current.current, who, seed?.contract, reference, seed?.machine);
+    const r = await api.composeDocument(next.slice(-100), current.current, who, seed?.contract, reference, seed?.machine);
     if (talk && (r.reply || next.length)) setTurns((t) => [...t, { who: 'ai', text: r.reply || '…' }]);
     if (r.paper && r.html) {
       current.current = r.paper as Paper;
