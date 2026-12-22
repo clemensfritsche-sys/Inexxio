@@ -117,3 +117,10 @@ def test_the_second_year_books_only_the_difference():
                     dy.Before({131: D(17250), 601: D(100), 602: D(0)}, holiday=D("1637.06")))
     assert {(p.source, p.account): p.chf for p in rows} == {("y1", 131): D(-1250), ("y1", 501): D(1250), ("y2", 231): D("637.06"),
                                                             ("y2", 601): D("-637.06")}
+
+
+def test_a_gain_on_the_rate_is_income():
+    got = dy.income_statement({821: D(10), ac.RATES: D(-30)})
+    assert (got["Finanzaufwand"], got["Finanzertrag"]) == (D(-10), D(30))
+    got = dy.income_statement({821: D(10), ac.RATES: D(30)})
+    assert (got["Finanzaufwand"], got["Finanzertrag"]) == (D(-40), D(0))

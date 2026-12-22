@@ -53,6 +53,10 @@ def stamp_of(db: Session, doc: Document) -> Optional[str]:
     return next((said for fn in STAMPS if (said := fn(db, doc))), None)
 
 
+#: Wer wissen muss, dass ein Papier abgelöst wird (alt, neu, wer) – prüft und wirft, bevor sich etwas ändert.
+ON_REPLACE: list[Callable[[Session, Document, Document, UserProfile], None]] = []
+
+
 def frozen_problem(db: Session, doc: Document) -> Optional[str]:
     """Warum ``doc`` unverrückbar ist – oder ``None``."""
     return next((why for fn in FROZEN if (why := fn(db, doc))), None)
@@ -387,6 +391,8 @@ def replace(db: Session, new: Document, old_object_id: int, actor: UserProfile) 
     if at is not None:
         raise Conflict(f"Das Dokument {objects.obj_nr(old.object_id)} hängt schon an "
                        f"{objects.obj_nr(at)}.", field="replaces")
+    for check in ON_REPLACE:
+        check(db, old, new, actor)
     moving = [r for r in refs_of(db, [old.id])[old.id] if not r.field]
     add_refs(db, new, [RefIn(object_id=r.object_id, part=r.part) for r in moving])
     for r in moving:

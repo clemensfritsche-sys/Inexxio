@@ -178,11 +178,13 @@ function Decide({ card: c, year, company }: { card: YearCard; year: number; comp
   };
   return (
     <>
+      {form && c.stands != null && <span style={{ fontSize: 13, color: 'var(--fg-2)' }}>
+        In den Büchern steht heute <span className="ix-tnum">CHF {minus(c.stands)}</span>. Der Betrag hier ersetzt das; weicht er ab, gehört ein Grund dazu.</span>}
       {form && <>
         <Field name="amount" label={c.item === 'rate' ? 'CHF je EUR' : 'Betrag'} value={amount} onChange={setAmount} required
-          {...(c.item === 'rate' ? { decimals: 6 } : { decimals: 2, currency: 'CHF' })} error={bad.fields.amount ?? null} />
+          {...(c.item === 'rate' ? { decimals: 6 } : { decimals: 2, currency: 'CHF', signed: c.item === 'social' })} error={bad.fields.amount ?? null} />
         <Field name="reason" label="Woher ist der Betrag" value={reason} onChange={setReason} maxLength={200} error={bad.fields.reason ?? null}
-          info="Zum Beispiel «gezählt am 1. Januar» oder «Schlussabrechnung SVA». Bei 0 nicht nötig." />
+          info="Zum Beispiel «gezählt am 1. Januar» oder «Schlussabrechnung SVA». Ohne Änderung nicht nötig." />
       </>}
       <div style={line}>
         {form
@@ -268,7 +270,7 @@ function RowForm({ y, year, company, from, free, onDone }: Part & { from: YearSo
         <YesNo label="Am 1. Januar zurück" value={f.back} onChange={set('back')} info="Ja bei einer Abgrenzung, die im neuen Jahr wieder aufgeht. Eine Rückstellung bleibt: Nein." />
       </>}
       <Field name="amount" label={f.kind === 'prepaid' || f.kind === 'ahead' ? 'Davon gilt fürs neue Jahr, ohne MWST' : 'Betrag ohne MWST'}
-        info={part && from?.amount ? `Die ganze Rechnung ist CHF ${minus(from.amount)}.` : undefined}
+        info={part && from?.amount ? `${from.ref?.startsWith('y') ? 'Im Vorjahr waren es' : 'Die ganze Rechnung ist'} CHF ${minus(from.amount)}.` : undefined}
         value={f.amount} onChange={set('amount')} decimals={2} currency="CHF" required error={at('amount')} />
       <Field name="reason" label="Was ist es genau" value={f.reason} onChange={set('reason')} required maxLength={200} error={at('reason')} />
       <div style={line}>
@@ -290,7 +292,9 @@ function Result({ y, open }: { y: YearEnd; open: boolean }) {
       <span style={{ fontSize: 14 }}>
         {loss ? 'Verlust' : 'Gewinn'} {open ? 'bisher' : 'nach Steuern'} <strong className="ix-tnum">CHF {minus(String(Math.abs(Number(y.profit))))}</strong>, eigenes Geld{' '}
         <strong className="ix-tnum">CHF {minus(y.own)}</strong></span>
-      {y.capital_loss && <ErrorText msg="Mehr als die Hälfte des Kapitals ist weg. Vor der Genehmigung prüft ein zugelassener Revisor die Jahresrechnung – jetzt mit dem Treuhänder reden (OR 725a)." />}
+      {y.capital_loss && <ErrorText msg={Number(y.own) < 0
+        ? 'Die Firma ist überschuldet: Sie schuldet mehr, als sie hat. Sofort mit dem Treuhänder reden, sonst muss das Gericht benachrichtigt werden (OR 725b).'
+        : 'Mehr als die Hälfte des Kapitals ist weg. Vor der Genehmigung prüft ein zugelassener Revisor die Jahresrechnung – jetzt mit dem Treuhänder reden (OR 725a).'} />}
       {y.vat_check && <span style={{ fontSize: 13, color: 'var(--warning)' }}>
         Umsatz in der Buchhaltung CHF {minus(y.vat_check.books)}, in der MWST CHF {minus(y.vat_check.vat)}. Den Unterschied mit dem Treuhänder ansehen.</span>}
     </div>
@@ -339,7 +343,9 @@ function Approve({ y, year, company }: Part) {
       <DayField name="day" label="Tag der Versammlung" value={on} onChange={setOn} error={bad.fields.day ?? null} />
       {y.capital_loss && <ObjectSelect<DocumentOption> label="Bericht des Revisors" value={review?.object_id ?? null} selected={review} kind="object"
         find={findDocuments} onChange={(_, d) => setReview(d)} placeholder="Dokument – Nummer oder Name" error={bad.fields.review ?? null} />}
-      <div><button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy || !on} onClick={() => void go()}>Genehmigt</button></div>
+      <span style={{ fontSize: 13, color: 'var(--fg-2)' }}>Danach lässt sich das Jahr nicht mehr öffnen.</span>
+      <div><button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy || !on} onClick={() => void go()}>
+        {on ? `Genehmigt am ${day(on)}` : 'Genehmigt'}</button></div>
       {bad.msg && <ErrorText msg={bad.msg} />}
     </div>
   );

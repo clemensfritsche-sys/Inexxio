@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import io
 import zipfile
-from datetime import date
+from datetime import date, datetime, timezone
 from decimal import Decimal
 
 import pytest
@@ -17,9 +17,10 @@ from sqlalchemy.exc import DBAPIError
 
 from app.domain import accounts as ac
 from app.domain import ledger as lg
+from app.domain import payroll_time as rules
 from app.domain import year as dy
 from app.domain.errors import Conflict, Forbidden, Invalid, NotFound
-from app.models import Attachment, Document, Log, Voucher, YearEntry
+from app.models import Attachment, Document, Log, OrderFinish, StepFact, Voucher, YearEntry
 from app.schemas.expenses import BillLineIn
 from app.schemas.money import ServiceIn
 from app.schemas.year import YearOut
@@ -35,6 +36,7 @@ from tests.test_buchhaltung_befunde import MAR, approve, bill, firm, on, rate  #
 from tests.test_e9_stueck import _bill_line
 from tests.test_e12_womit import BAR, PART, _article, _done, _order
 from tests.test_geld import line, make_order
+from tests.test_lohn_d2a import clock, office  # noqa: F401
 from tests.test_zahlungen import db, staff  # noqa: F401
 
 D = Decimal
@@ -107,6 +109,11 @@ def signed(db, staff, firm, year=2027):
     documents.replace(db, scan, doc.object_id, staff)
     db.flush()
     return doc
+
+
+def scan_of(db, staff, raw, art="Jahresrechnung"):
+    return documents.file(db, raw=b"%PDF-1.4 " + raw, filename="s.pdf", mime="application/pdf", art=art, name="Scan", source="scan",
+                          refs=[], actor=staff)[0]
 
 
 def written(db, doc):
@@ -370,6 +377,200 @@ def test_reopening_needs_a_reason_and_a_new_signature(db, staff, year):
     assert view(db, staff, year).paper.state == "signed"
 
 
+def test_a_delivery_counts_on_its_day_not_when_it_was_typed(db, staff, running, on):
+    """Geliefert am 30. Dezember, erfasst am 5. Januar: Der Auftrag gehört ins alte Jahr, das Stück ist nicht mehr da."""
+    firm, order, _ = running
+    carrier = db.query(StepFact.piece_id).filter(StepFact.order_id == order.id, StepFact.piece_id.isnot(None)).first()[0]
+    on(date(2028, 1, 10))
+    db.add(OrderFinish(order_id=order.id, piece_id=carrier, outcome="good", target="customer", day=date(2027, 12, 30),
+                       created_at=datetime(2028, 1, 5, tzinfo=timezone.utc), created_by=staff.id))
+    db.flush()
+    found = Inventory(book(db, firm), 2027)
+    assert carrier in found.delivered and order.id in found._finished
+    [row] = [r for r in year_close.Year(db, firm, 2027).proposals[dy.CUTOFF].rows if r.kind == dy.UNBILLED]
+    assert row.amount == D(50)
+
+
+# ── Die Unterschrift gilt nur für genau diese Zahlen (Revisor, 22.12.2026) ─────────────────
+
+def test_an_old_paper_never_signs_new_numbers(db, staff, year):
+    decide(db, staff, year)
+    old = year_close.make_paper(db, staff, year.object_id, 2027)
+    year_close.decide(db, staff, year.object_id, 2027, dy.WARRANTY, amount="100", reason="Kran")
+    with pytest.raises(Conflict, match="gilt nicht mehr") as e:
+        documents.replace(db, scan_of(db, staff, b"alt"), old.object_id, staff)
+    assert e.value.field == "replaces" and view(db, staff, year).paper.state == "changed"
+
+
+def test_a_bill_after_printing_stops_the_signature(db, staff, year, on):
+    """Kommt nach dem Drucken eine Rechnung fürs alte Jahr, sagt der Mensch zuerst etwas dazu; sagt er dasselbe, gilt das Papier."""
+    decide(db, staff, year)
+    doc = year_close.make_paper(db, staff, year.object_id, 2027)
+    bill(db, staff, year, _supplier(db, "Treuhand"), "8000.00", number="T-1")
+    with pytest.raises(Conflict, match="offene Punkte"):
+        documents.replace(db, scan_of(db, staff, b"a"), doc.object_id, staff)
+    year_close.decide(db, staff, year.object_id, 2027, dy.CUTOFF)
+    documents.replace(db, scan_of(db, staff, b"a"), doc.object_id, staff)
+    assert view(db, staff, year).paper.state == "signed"
+
+
+def test_a_reference_is_no_signature(db, staff, year):
+    """Eine Referenz am Dokument unterschreibt nicht und löst keine Unterschrift; Unterschriebenes bleibt, auch nach dem Öffnen."""
+    decide(db, staff, year)
+    doc = year_close.make_paper(db, staff, year.object_id, 2027)
+    documents.attach(db, doc, scan_of(db, staff, b"einladung", "Einladung").object_id)
+    assert view(db, staff, year).paper.state == "waiting"
+    for r in documents.refs_of(db, [doc.id])[doc.id]:
+        if not r.field:
+            documents.detach(db, doc, r.id)
+    scan = scan_of(db, staff, b"echt")
+    documents.replace(db, scan, doc.object_id, staff)
+    [ref] = [r for r in documents.refs_of(db, [doc.id])[doc.id] if not r.field]
+    documents.detach(db, doc, ref.id)
+    assert view(db, staff, year).paper.signed == scan.object_id
+    year_close.reopen(db, staff, year.object_id, 2027, "Fehler")
+    for d in (doc, scan):
+        assert "bleibt, wie sie ist" in documents.delete_problem(db, d)
+    again = year_close.make_paper(db, staff, year.object_id, 2027)
+    assert again.id != doc.id and "Fassung 2" in written(db, again) and view(db, staff, year).paper.state == "waiting"
+    with pytest.raises(Conflict, match="gehört schon"):
+        documents.replace(db, scan, again.object_id, staff)
+
+
+def test_the_years_are_signed_and_approved_in_order(db, staff, year, on):
+    on(date(2029, 1, 10))
+    quarters(db, staff, year, 2028)
+    assert {f"books-year:{year.object_id}:{y}" for y in (2027, 2028)} <= {t.key for t in tasks.collect(db)}
+    decide(db, staff, year)
+    signed(db, staff, year)
+    decide(db, staff, year, 2028)
+    later = year_close.make_paper(db, staff, year.object_id, 2028)
+    year_close.reopen(db, staff, year.object_id, 2027, "Fehler")
+    with pytest.raises(Conflict):
+        documents.replace(db, scan_of(db, staff, b"2028"), later.object_id, staff)
+    signed(db, staff, year)
+    documents.replace(db, scan_of(db, staff, b"2028"), later.object_id, staff)
+    with pytest.raises(Conflict, match="Zuerst die Jahresrechnung 2027 genehmigen"):
+        year_close.approve(db, staff, year.object_id, 2028, date(2029, 1, 10))
+    year_close.approve(db, staff, year.object_id, 2027, date(2029, 1, 10))
+    year_close.approve(db, staff, year.object_id, 2028, date(2029, 1, 10))
+    ok(db)
+
+
+def test_the_reserve_stays_with_the_approval(db, staff, year):
+    from app.models import LedgerMove
+    decide(db, staff, year)
+    doc = signed(db, staff, year)
+    with pytest.raises(Invalid) as e:
+        year_close.approve(db, staff, year.object_id, 2027, date(2028, 1, 10), doc.object_id)
+    assert e.value.field == "review"
+    year_close.approve(db, staff, year.object_id, 2027, date(2028, 1, 10))
+    move = db.query(LedgerMove).order_by(LedgerMove.id.desc()).first()
+    with pytest.raises(Conflict, match="gesetzliche Reserve"):
+        ledger_view.take_back(db, staff, year.object_id, move.id, "weg")
+
+
+# ── Was die Buchhalterin fand ───────────────────────────────────────────────────────────────
+
+def test_zero_never_wipes_a_debt_silently(db, staff, year, on):
+    on(date(2027, 12, 20))
+    decide(db, staff, year, warranty="5000")
+    on(date(2028, 12, 22))
+    seen = card(view(db, staff, year, 2028), dy.WARRANTY)
+    assert seen.stands == D(5000)
+    with pytest.raises(Invalid) as e:
+        year_close.decide(db, staff, year.object_id, 2028, dy.WARRANTY, amount="0")
+    assert e.value.field == "reason"
+    year_close.decide(db, staff, year.object_id, 2028, dy.WARRANTY, amount="5000")
+    year_close.decide(db, staff, year.object_id, 2028, dy.SOCIAL, amount="-300", reason="AHV zahlt zurück")
+    assert saldo(db, year, date(2028, 12, 1))[ac.SOCIAL] == D(300)
+    with pytest.raises(Invalid):
+        year_close.decide(db, staff, year.object_id, 2028, dy.WARRANTY, amount="-1", reason="x")
+
+
+def test_hours_paid_out_in_january_are_a_debt_in_december(db, staff, office, on, monkeypatch):
+    company, _, anna = office
+    on(date(2028, 1, 10))
+    bill(db, staff, company, _supplier(db, "Büro AG"), "900.00", number="B-9")
+    on(date(2028, 12, 22))
+    before = year_close.Year(db, company, 2028).proposals[dy.HOLIDAY]
+    asked = []
+
+    def payouts(book, nr, month):
+        asked.append(month)
+        return [rules.PayoutIn(date(2028, 12, 20), D(10), D(6000), 2550, True)]
+    monkeypatch.setattr(year_close.payroll_time, "payouts", payouts)
+    after = year_close.Year(db, company, 2028).proposals[dy.HOLIDAY]
+    assert asked == [date(2028, 12, 1)] and after.rows[-1].object_id == anna.object_id
+    assert after.amount - before.amount == rules.payout_lines(payouts(None, 0, None)[0])[0].amount > 0
+
+
+def test_the_notes_are_checked_against_the_books_of_today(db, staff, year):
+    decide(db, staff, year)
+    assert year_close.Year(db, year, 2027).halts == []
+    year_close.add_row(db, staff, year.object_id, 2027, kind="free", amount="5000", reason="Darlehen Gesellschafter", debit=112, credit=243)
+    assert "zwölf Monaten" in year_close.Year(db, year, 2027).halts[-1] and not view(db, staff, year).notes_done
+    year_close.set_notes(db, staff, year.object_id, 2027, {**NOTES, "short": {"243": "0"}})
+    assert year_close.Year(db, year, 2027).halts == []
+    year_close.add_row(db, staff, year.object_id, 2027, kind="free", amount="700", reason="Verkauf alter Kran", debit=112, credit=841)
+    assert any("Einmaliges" in h for h in year_close.Year(db, year, 2027).halts)
+
+
+def test_a_customer_credit_is_a_debt_not_a_smaller_claim(db, staff, firm, on):
+    approve(db, staff, firm)
+    on(MAR)
+    sell(db, staff, "1000.00")
+    paid, _ = sell(db, staff, "500.00")
+    v = db.get(Voucher, paid.voucher_id)
+    payments.record(db, staff, v, amount=D("700.00"), day=MAR, method="bank")
+    on(date(2028, 1, 10))
+    y = year_close.Year(db, firm, 2027)
+    extra = D("700.00") - D("540.50")
+    assert y.turned()[ac.CUSTOMERS] == extra
+    b = dy.balance_sheet(y.saldo, y.profit, {}, y.turned())
+    assert b[dy.CURRENT]["Forderungen aus Lieferungen und Leistungen"] == D("1081.00")
+    from app.services import year_paper
+    year_paper.balance_of(y)
+
+
+def test_a_long_deferral_comes_back_as_a_proposal(db, staff, year, on):
+    year_close.add_row(db, staff, year.object_id, 2027, kind="ahead", amount="900", reason="Garantie bis 2030")
+    on(date(2028, 12, 22))
+    [again] = [r for r in card(view(db, staff, year, 2028), dy.CUTOFF).sources if r.kind == "ahead"]
+    assert again.text == "Wie im Vorjahr: Garantie bis 2030" and again.amount == D(900)
+    year_close.add_row(db, staff, year.object_id, 2028, kind="ahead", amount="600", reason=again.text, ref=again.ref)
+    assert not [r for r in card(view(db, staff, year, 2028), dy.CUTOFF).sources if r.kind == "ahead"]
+
+
+def test_rows_are_plausible(db, staff, year):
+    def add(**kw):
+        year_close.add_row(db, staff, year.object_id, 2027, **{"amount": "5", "reason": "x", **kw})
+    with pytest.raises(Invalid) as e:
+        add(kind="prepaid", amount="99999", account=705)
+    assert e.value.field == "amount"
+    with pytest.raises(Invalid) as e:
+        add(kind="ahead", amount="99999")
+    assert e.value.field == "amount"
+    with pytest.raises(Invalid) as e:
+        add(kind="free", debit=ac.STOCK, credit=841)
+    assert e.value.field == "debit"
+    add(kind="late", account=704)
+    with pytest.raises(Conflict, match="steht schon da"):
+        add(kind="late", account=704)
+
+
+def test_small_bills_are_named(db, staff, year):
+    bill(db, staff, year, _supplier(db, "Papier AG"), "490.00", number="P-1")
+    seen = card(view(db, staff, year), dy.CUTOFF)
+    assert seen.sources == [] and any("490.00" in g for g in seen.gaps)
+
+
+def test_a_first_year_never_hides_bookings(db, staff, year):
+    for start, end in ((date(2028, 6, 1), date(2029, 12, 31)), (date(2026, 1, 1), date(2027, 12, 31))):
+        with pytest.raises(Invalid):
+            year_close.set_first_year(db, staff, year.object_id, start, end)
+
+
 # ── Was abgewiesen wird ─────────────────────────────────────────────────────────────────────
 
 def test_every_refusal_names_its_field(db, staff, year):
@@ -407,11 +608,11 @@ def test_a_loss_of_capital_needs_the_review(db, staff, year, on):
     assert view(db, staff, year).capital_loss and view(db, staff, year).reserve == 0
     signed(db, staff, year)
     with pytest.raises(Invalid) as e:
-        year_close.approve(db, staff, year.object_id, 2027, date(2028, 1, 9))
+        year_close.approve(db, staff, year.object_id, 2027, date(2028, 1, 10))
     assert e.value.field == "review"
     review, _ = documents.file(db, raw=b"%PDF-1.4 r", filename="r.pdf", mime="application/pdf", art="Bericht", name="Revision", source="file",
                                refs=[], actor=staff)
-    year_close.approve(db, staff, year.object_id, 2027, date(2028, 1, 9), review.object_id)
+    year_close.approve(db, staff, year.object_id, 2027, date(2028, 1, 10), review.object_id)
     assert ac.RESERVE not in saldo(db, year, date(2028, 12, 1))
 
 
@@ -440,7 +641,7 @@ def test_the_folder_for_the_accountant(db, staff, year):
     package = ledger_view.export(db, staff, year.object_id, 2027)
     found = zipfile.ZipFile(io.BytesIO(b"".join(vat_package.stream(package))))
     names = [n.split("/", 1)[1] for n in found.namelist()]
-    for want in ("Jahresabschluss.csv", "Offene-Rechnungen.csv", "Anlagen.csv", "Abgleich-MWST.csv"):
+    for want in ("Jahresabschluss.csv", "Offene-Rechnungen.csv", "Anlagen.csv", "Abgleich-MWST.csv", "Anhang.csv"):
         assert want in names, names
     papers = [x.name for x in package.papers if x.file_id]
     for want in ("Inventar 2027", "Jahresrechnung 2027", "Jahresrechnung Unterschrieben", "Lieferantenrechnung"):
@@ -456,7 +657,7 @@ def test_the_task_runs_until_the_approval(db, staff, year, on):
     assert first == tasks.start_of(date(2028, 1, 31)) and due() == tasks.start_of(date(2028, 6, 30))
     signed(db, staff, year)
     assert due()
-    year_close.approve(db, staff, year.object_id, 2027, date(2028, 1, 9))
+    year_close.approve(db, staff, year.object_id, 2027, date(2028, 1, 10))
     assert due() is None
 
 

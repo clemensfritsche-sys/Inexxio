@@ -46,6 +46,7 @@ class YearCardOut(BaseModel):
     amount: Optional[Decimal] = Field(None, description="Was gilt (beim Kurs: CHF je EUR).")
     reason: Optional[str] = None
     proposal: Optional[Decimal] = Field(None, description="Was das ERP heute rechnet; leer = kein Vorschlag.")
+    stands: Optional[Decimal] = Field(None, description="Was dazu heute schon in den Büchern steht; leer = kein eigenes Konto.")
     sources: list[YearSourceOut] = Field(description="Woraus der Vorschlag besteht.")
     gaps: list[str] = Field(description="Was darin fehlt.")
     rows: list[YearRowOut] = Field(description="Die erfassten Zeilen (Rechnungen über Neujahr, Treuhänder).")
@@ -65,7 +66,7 @@ class YearNotes(BaseModel):
     audit: bool = Field(description="Verzichtet die Firma auf eine Revisionsstelle (so im Handelsregister eingetragen)?")
     answers: dict[str, YearAnswer] = Field(description="Je Frage eine Antwort: " + "; ".join(f"{k} = {q.ask}" for k, q in _dy.QUESTIONS.items()))
     short: dict[str, str] = Field(default_factory=dict, description="Je Darlehenskonto (241, 242, 243) der Teil in CHF, der innert zwölf "
-                                                                   "Monaten zurückzuzahlen ist, z. B. {\"242\": \"12000\"}.")
+                                                                   "Monaten zurückzuzahlen ist (auch 0), z. B. {\"242\": \"12000\"}.")
 
 
 class YearLoanOut(BaseModel):
@@ -119,8 +120,9 @@ class YearOut(BaseModel):
 class YearDecideIn(BaseModel):
     """Einen Punkt entscheiden."""
     model_config = ConfigDict(extra="forbid")
-    amount: Optional[str] = Field(None, max_length=16, pattern=_AMOUNT, description="Der Betrag in CHF (beim Kurs: CHF je EUR); leer = der "
-                                                                                    "Vorschlag des ERP stimmt.")
+    amount: Optional[str] = Field(None, max_length=17, pattern="^-?" + _AMOUNT[1:], description=(
+        "Der Betrag in CHF (beim Kurs: CHF je EUR); leer = der Vorschlag des ERP stimmt. Ein Minus nur bei den Sozialversicherungen "
+        "(die Firma bekommt Geld zurück)."))
     reason: Optional[str] = Field(None, max_length=200, description="Woher der Betrag ist – Pflicht, wenn er nicht der Vorschlag ist; "
                                                                     "höchstens 200 Zeichen.")
 

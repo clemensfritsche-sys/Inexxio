@@ -24,7 +24,7 @@ from ..domain import ledger as lg
 from ..domain import money, policy
 from ..domain import year as dy
 from ..domain.errors import Conflict, Invalid, NotFound
-from ..models import LedgerMove, MoneyEvent, Order, UserProfile, Voucher
+from ..models import LedgerMove, Log, MoneyEvent, Order, UserProfile, Voucher, YearEntry
 from . import assets, bank, bank_explain, journal, ledger_close, log, objects, sites, vat_package, year_close
 from .ledger import Book
 
@@ -248,6 +248,9 @@ def take_back(db: Session, actor: UserProfile, object_id: int, move_id: int, rea
         raise NotFound(f"Die Umbuchung «{move_id}» gibt es bei dieser Gesellschaft nicht.")
     if all(r.id != row.id for r in _valid_moves(db, company)):
         raise Conflict("Diese Umbuchung ist schon zurückgenommen.", code="voided")
+    held = year_close.move_problem(db, company, row.id)
+    if held:
+        raise Conflict(held, code="approved")
     why = _reason(reason)
     # Den Grund liest nur der Admin (``books.*``) – am Geldereignis, das jedes Personal sieht, steht er nicht.
     event = journal.offset(db, actor, db.get(MoneyEvent, row.money_event_id), "Umbuchung zurückgenommen")
@@ -270,7 +273,7 @@ def export(db: Session, actor: UserProfile, object_id: int, year: int) -> vat_pa
     done = {c.month for c in book.closings}
     posts = [[f"{p.period:%Y-%m}", a.day.isoformat(), a.journal_no, p.source, a.text,
               objects.obj_nr(a.object_id) if a.object_id else None, p.account, ac.ACCOUNTS[p.account].name,
-              _num(p.chf) if p.chf > 0 else None, _num(-p.chf) if p.chf < 0 else None, "ja" if p.period in done else "nein"]
+              _num(p.chf) if p.chf > 0 else None, _num(-p.chf) if p.chf < 0 else None, "Jahresabschluss" if p.source.startswith("y") else "ja" if p.period in done else "nein"]
              for p in rows for a in (book.about[p.source],)]
     table = vat_package.table
     return vat_package.Package(f"Buchhaltung-{year}-{objects.obj_nr(book.nr)}", [
@@ -289,12 +292,14 @@ def _year_tables(db: Session, actor: UserProfile, book: Book, year: int) -> list
     """Was zum Jahresabschluss gehört: die Entscheide, offene Rechnungen am 31. Dezember, die Anlagen, der Vergleich mit der MWST."""
     table, end = vat_package.table, date(year, 12, 1)
     word = {**{k: i.word for k, i in dy.ITEMS.items()}, **{k: r.word for k, r in dy.ROWS.items()}, year_close.NOTES: "Angaben zum Anhang"}
-    decided = [[word[e.item], _num(e.amount), e.debit, e.credit, "ja" if dy.goes_back(year_close.as_row(e)) else "nein", e.reason,
-                e.data.get("extra"), clock.local_day(e.created_at).isoformat()] for e in book.entries.get(year, [])]
+    valid = {e.id for e in book.entries.get(year, [])}
+    every = db.query(YearEntry).filter(YearEntry.company_object_id == book.nr, YearEntry.year == year).order_by(YearEntry.id).all()
+    decided = [["ja" if e.id in valid else "nein", word[e.item], _num(e.amount), e.debit, e.credit, "ja" if dy.goes_back(year_close.as_row(e)) else "nein", e.reason,
+                e.data.get("extra"), clock.local_day(e.created_at).isoformat()] for e in every]
     still = [[objects.obj_nr(book.vouchers[s.voucher].party_object_id), "Kunde" if book.vouchers[s.voucher].direction == "in" else "Lieferant",
               book.vouchers[s.voucher].currency, _num(s.open), _num(s.chf), _num(s.deposits)] for s in book.open_at(end)]
     held = assets.register(db, actor, book.nr, dy.end_of(year))["rows"]
-    out = [("Jahresabschluss.csv", table(["Punkt", "Betrag CHF", "Soll", "Haben", "Am 1. Januar zurück", "Grund", "Kurs oder Anzahlung",
+    out = [("Jahresabschluss.csv", table(["Gilt", "Punkt", "Betrag CHF", "Soll", "Haben", "Am 1. Januar zurück", "Grund", "Kurs oder Anzahlung",
                                           "Am"], decided)),
            ("Offene-Rechnungen.csv", table(["Partei", "Art", "Währung", "Offen", "Offen CHF", "Anzahlungen CHF"], still)),
            ("Anlagen.csv", table(["Stück", "Name", "Art", "Seit", "Anschaffung CHF", "Buchwert CHF"], [
@@ -302,11 +307,22 @@ def _year_tables(db: Session, actor: UserProfile, book: Book, year: int) -> list
                for r in held]))]
     y = year_close.Year(db, book.company)
     if year in y.years:
-        check = year_close.Year(db, book.company, year).vat_check()
+        of_year = year_close.Year(db, book.company, year)
+        out.append(("Anhang.csv", table(["Angabe", "Antwort"], _answers(of_year.notes))))
+        check = of_year.vat_check()
         if check:
             out.append(("Abgleich-MWST.csv", table(["Umsatz Buchhaltung CHF", "MWST Ziffer 200 minus 235 CHF", "Unterschied CHF"], [
                 [_num(check[0]), _num(check[1]), _num(check[0] - check[1])]])))
     return out
+
+
+def _answers(notes: dict[str, Any]) -> list[list[Any]]:
+    """Die Angaben zum Anhang als Zeilen."""
+    if not notes:
+        return []
+    return [["Vollzeitstellen", dy.STAFF[notes["staff"]]], ["Verzicht auf eine Revisionsstelle", "ja" if notes["audit"] else "nein"],
+            *([q.word, notes["answers"][k]["text"] if notes["answers"][k]["yes"] else "keine"] for k, q in dy.QUESTIONS.items()),
+            *([f"{ac.ACCOUNTS[int(a)].name}, in zwölf Monaten fällig", chf] for a, chf in notes["short"].items())]
 
 
 def _year_papers(db: Session, book: Book, year: int) -> list[vat_package.Paper]:
@@ -314,9 +330,9 @@ def _year_papers(db: Session, book: Book, year: int) -> list[vat_package.Paper]:
     events = [e for e in book.events if book.year_of(e.period) == year]
     orders = dict(db.query(Voucher.id, Order.object_id).join(Order, Order.id == Voucher.order_id).filter(
         Voucher.id.in_({e.voucher_id for e in events if e.voucher_id})).all())
-    paper = year_close.papers(db, book.nr).get(year)
-    scan = paper[0].signed if paper else None
-    return [*vat_package.papers_of(db, events, [], orders), *(vat_package.paper_of(db, scan) if scan else []), *vat_package.papers_in(db, book.nr, [
+    scans = [n for (p,) in db.query(Log.payload).filter(Log.object_id == book.nr, Log.event.in_([year_close.SIGNED, year_close.APPROVED]))
+             .order_by(Log.id) if p["year"] == year for n in (p.get("scan"), p.get("review")) if n]
+    return [*vat_package.papers_of(db, events, [], orders), *(x for n in dict.fromkeys(scans) for x in vat_package.paper_of(db, n)), *vat_package.papers_in(db, book.nr, [
         (year_close.FIELD, f"books:year-{year}-"), (year_close.STOCK_FIELD, f"books:inventory-{year}-")])]
 
 

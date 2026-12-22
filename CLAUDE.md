@@ -834,7 +834,8 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   Rechnet das ERP danach anders, heisst der Punkt «Noch einmal ansehen».
 - **Jahresrechnung und Inventar** (`services/year_paper`, OR 957a bis 959c, Felder der Gesellschaft, nur Admin): erst, wenn alle Monate festgeschrieben, die vier
   MWST-Quartale freigegeben, das Vorjahr unterschrieben und jeder Punkt samt Anhang entschieden ist. Von Hand unterschrieben (der Scan löst ab) → alles
-  gesperrt; «Neu öffnen» mit Grund nur vor der Genehmigung und solange kein späteres Jahr unterschrieben ist. **Genehmigt** (OR 804) bucht 5 % in die
+  gesperrt. **Unterschrieben ist ein geprüftes Ereignis** (`books.year_signed`, `documents.ON_REPLACE`), nie eine Referenz: nur für genau die Zahlen von
+  heute; Papier und Scan bleiben für immer; «Neu öffnen» mit Grund nur vor der Genehmigung und solange kein späteres Jahr unterschrieben ist. **Genehmigt** (OR 804) bucht 5 % in die
   Reserve; bei Kapitalverlust nur mit dem Bericht des Revisors (OR 725a).
 - Das erste Geschäftsjahr darf länger sein (`company_settings.first_year_start` · `_end`). Aufgabe `books-year:<Gesellschaft>:<Jahr>` (Admin, Teil `abschluss`).
   Der Export des Jahres trägt Jahresabschluss, offene Rechnungen, Anlagen, MWST-Abgleich und jeden Beleg. Invariante I43.

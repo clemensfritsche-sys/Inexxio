@@ -1,6 +1,6 @@
 # Verfahrensdokumentation – wie INEXXIO Belege erfasst, bucht und aufbewahrt
 
-> **Fassung 2, 22.12.2026.** Verlangt von der Geschäftsbücherverordnung (GeBüV Art. 4). Sie beschreibt nur, was
+> **Fassung 3, 22.12.2026.** Verlangt von der Geschäftsbücherverordnung (GeBüV Art. 4). Sie beschreibt nur, was
 > heute gebaut ist; was fehlt, steht als **noch nicht**. Ändert sich ein Ablauf, entsteht eine neue Fassung mit
 > Datum; die alte bleibt so lange aufbewahrt wie die Bücher (10 Jahre). Abgelegt wird jede Fassung als Dokument an
 > der Gesellschaft im ERP.

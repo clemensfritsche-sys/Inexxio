@@ -563,10 +563,11 @@ export const YEAR_QUESTIONS = {
   "liable": {"ask": "Haftet die Firma für Schulden anderer (Bürgschaft)?", "word": "Sicherheiten für Schulden Dritter"},
   "dispute": {"ask": "Gibt es Streit oder Forderungen gegen die Firma, die noch in keiner Zahl stehen?", "word": "Eventualverbindlichkeiten"},
   "shares": {"ask": "Besitzt die Firma Anteile an anderen Firmen oder eigene Stammanteile?", "word": "Beteiligungen und eigene Anteile"},
+  "pension": {"ask": "Schuldet die Firma der Pensionskasse am Jahresende etwas? Wenn ja, wie viel?", "word": "Verbindlichkeiten gegenüber Vorsorgeeinrichtungen"},
   "special": {"ask": "Gab es etwas Einmaliges oder aus Vorjahren?", "word": "Einmaliges und Periodenfremdes"},
   "reserves": {"ask": "Wurden stille Reserven aufgelöst (sagt der Treuhänder)?", "word": "Aufgelöste stille Reserven"},
   "after": {"ask": "Ist seit dem Jahresende etwas Wichtiges geschehen?", "word": "Wesentliche Ereignisse nach dem Bilanzstichtag"},
-  "doubt": {"ask": "Ist unsicher, ob es die Firma in zwölf Monaten noch gibt?", "word": "Fortführung der Firma"},
+  "doubt": {"ask": "Ist unsicher, ob es die Firma in zwölf Monaten noch gibt?", "word": "Unsicherheit über die Fortführung der Firma"},
 } as const;
 export type YearQuestion = keyof typeof YEAR_QUESTIONS;
 

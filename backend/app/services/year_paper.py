@@ -39,7 +39,7 @@ def previous(y: Year) -> Optional[Year]:
 
 
 def balance_of(y: Year) -> dy.Statement:
-    found = dy.balance_sheet(y.saldo, y.profit, y.short())
+    found = dy.balance_sheet(y.saldo, y.profit, y.short(), y.turned())
     left, right = (sum((sum(found[p].values(), ZERO) for p in parts), ZERO)
                    for parts in ((dy.CURRENT, dy.FIXED), (dy.SHORT, dy.LONG, dy.OWN)))
     if left != right:
@@ -70,7 +70,8 @@ def _pair(now: Decimal, then: Optional[Decimal], before: Optional[Year]) -> list
 
 def _income(y: Year, before: Optional[Year]) -> legal.Section:
     now, then = dy.income_statement(y.result), dy.income_statement(before.result) if before else None
-    rows, sums, last = [], ZERO, ZERO
+    rows: list[Block] = [("row", "\t".join(["in CHF", _span(y), _span(before)]))] if before else []
+    sums, last = ZERO, ZERO
     marks = {"Bestandesänderungen angefangene Arbeiten": "Betrieblicher Ertrag", "Abschreibungen": "Betriebsergebnis",
              "Einmaliger und periodenfremder Aufwand und Ertrag": "Ergebnis vor Steuern"}
     for word, chf in now.items():
@@ -86,10 +87,10 @@ def _income(y: Year, before: Optional[Year]) -> legal.Section:
 
 def _span(y: Year) -> str:
     start = y.company.first_year_start if y.year == y.years[0] and y.company.first_year_start else None
-    return f"vom {clock.day(start)} bis {clock.day(y.end)}" if start else str(y.year)
+    return f"{clock.day(start)} bis {clock.day(y.end)}" if start else str(y.year)
 
 
-def _notes(y: Year) -> list[legal.Section]:
+def _notes(y: Year, before: Optional[Year]) -> list[legal.Section]:
     """Der Anhang: Grundsätze, Angaben nach OR 959c, Aufschlüsselungen, Verwendung des Gewinns."""
     n, info = y.notes, []
     info.append(("li", f"Rechtsform und Sitz: {sites.legal_name(y.company)}, {y.company.city or ''}."))
@@ -99,7 +100,9 @@ def _notes(y: Year) -> list[legal.Section]:
     for key, q in dy.QUESTIONS.items():
         got = n["answers"][key]
         info.append(("li", f"{q.word}: {got['text'].strip() if got['yes'] else 'keine'}"))
-    owed = [("li", f"{ac.ACCOUNTS[a].name}: {cur.shown(abs(y.saldo[a]), 'CHF')}") for a in (112, 226, 243) if y.saldo.get(a)]
+    owed = [("li", f"{ac.ACCOUNTS[a].name}: {cur.shown(abs(y.saldo.get(a, ZERO)), 'CHF')}"
+                   + (f" (Vorjahr {cur.shown(abs(before.saldo.get(a, ZERO)), 'CHF')})" if before else ""))
+            for a in (112, 226, 243) if y.saldo.get(a) or (before and before.saldo.get(a))]
     if owed:
         info.append(("p", "Forderungen und Verbindlichkeiten gegenüber Beteiligten und Organen:"))
         info += owed
@@ -115,16 +118,16 @@ def _notes(y: Year) -> list[legal.Section]:
             legal.Section(title="Antrag: Verwendung des Bilanzergebnisses", blocks=use)]
 
 
-def accounts(y: Year, actor: UserProfile) -> str:
+def accounts(y: Year, actor: UserProfile, n: int = 1) -> str:
     """►►► **Die Jahresrechnung** – Bilanz, Erfolgsrechnung, Anhang, ein Block zum Unterschreiben von Hand. ◄◄◄"""
     before = previous(y)
-    w = a4.Writing(word="Jahresrechnung", title=f"{sites.legal_name(y.company)}, Geschäftsjahr {_span(y)}", day=clock.day(clock.today()),
-                   intro=[], sections=[*_balance(y, before), _income(y, before), *_notes(y)])
+    w = a4.Writing(word="Jahresrechnung", title=f"{sites.legal_name(y.company)}, Geschäftsjahr {_span(y)}" + (f" (Fassung {n})" if n > 1 else ""), day=clock.day(clock.today()),
+                   intro=[], sections=[*_balance(y, before), _income(y, before), *_notes(y, before)])
     return a4.written(w, sender=legal.sender_line(legal.values_of(y.company)), signers=[a4.Sign(
         object_id=actor.object_id, name=actor.display_name or actor.email or "", party="Geschäftsführung und Rechnungslegung", firm="")])
 
 
-def inventory(y: Year, actor: UserProfile) -> str:
+def inventory(y: Year, actor: UserProfile, n: int = 1) -> str:
     """►► **Das Inventar am Bilanzstichtag** (OR 958c Abs. 2): Lager, angefangene Aufträge, offene Rechnungen, Anlagen. ◄◄"""
     book, sections = y.book, []
     for key in (dy.STOCK, dy.WIP):
@@ -149,7 +152,7 @@ def inventory(y: Year, actor: UserProfile) -> str:
     if held["rows"]:
         sections.append(legal.Section(title="Anlagen (Buchwert)", blocks=[
             *(_row(words_of(r["name"], r["piece"]), r["book_value"]) for r in held["rows"]), _row("Total", held["book_value"], kind="sum")]))
-    w = a4.Writing(word="Inventar", title=f"{sites.legal_name(y.company)}, Inventar per {clock.day(y.end)} in CHF",
+    w = a4.Writing(word="Inventar", title=f"{sites.legal_name(y.company)}, Inventar per {clock.day(y.end)} in CHF" + (f" (Fassung {n})" if n > 1 else ""),
                    day=clock.day(clock.today()), sections=sections)
     return a4.written(w, sender=legal.sender_line(legal.values_of(y.company)), signers=[])
 

@@ -42,13 +42,15 @@ STOCK, WIP, CUTOFF, HOLIDAY, SOCIAL, WARRANTY, DOUBTFUL, RATE, FREE, TAX = (
 
 #: ►►► **Die Punkte, in der Reihenfolge der Liste.** ◄◄◄ ``cutoff`` und ``free`` tragen Zeilen (``ROWS``); die Steuer ist zuletzt.
 ITEMS: dict[str, Item] = {
-    STOCK: Item("Lager", "Gekauftes Material, das am Jahresende noch da ist, zum Einkaufspreis.", ac.STOCK, 1, ac.GOODS),
+    STOCK: Item("Lager", "Gekauftes Material, das am Jahresende noch da ist, zum Einkaufspreis. Ist etwas "
+                         "weniger wert, mit «Ändern» tiefer ansetzen.", ac.STOCK, 1, ac.GOODS),
     WIP: Item("Angefangene Aufträge", "Was in Aufträgen steckt, die noch nicht abgerechnet sind, und in selbst gemachten Teilen am "
                                       "Lager: Material, Fremdarbeit und Stunden, ohne Gewinn.", ac.WIP, 1, ac.WIP_CHANGE),
     CUTOFF: Item("Rechnungen über Neujahr", "Was ins alte Jahr gehört, aber erst im neuen kommt, und umgekehrt."),
     HOLIDAY: Item("Ferien und Überstunden", "So viel schuldet die Firma an Ferien und Stunden, die noch niemand bezogen hat.",
                   ac.ACCRUED, -1, ac.WAGE),
-    SOCIAL: Item("Sozialversicherungen", "Was AHV, Unfall, Pensionskasse und Familienkasse laut Schlussabrechnung noch zugut haben.",
+    SOCIAL: Item("Sozialversicherungen", "Was AHV, Unfall, Pensionskasse und Familienkasse laut Schlussabrechnung noch zugut haben. "
+                                         "Bekommt die Firma Geld zurück: mit Minus.",
                  ac.SOCIAL, -1, ac.WAGE_SOCIAL),
     WARRANTY: Item("Garantie und Verluste", "Was offene Garantiefälle und Aufträge mit Verlust voraussichtlich noch kosten. Ohne "
                                             "Fall: 0.", ac.PROVISION, -1, ac.RISK),
@@ -224,10 +226,11 @@ assert set(_PLACE) | {a for _, accounts in RESULT for a in accounts} == set(ac.A
 Statement = dict[str, dict[str, Decimal]]
 
 
-def balance_sheet(saldo: Mapping[int, Decimal], profit: Decimal, short: Mapping[int, Decimal]) -> Statement:
+def balance_sheet(saldo: Mapping[int, Decimal], profit: Decimal, short: Mapping[int, Decimal],
+                  turned: Optional[Mapping[int, Decimal]] = None) -> Statement:
     """►►► **Die Bilanz**: je Abschnitt seine Zeilen, jede mit dem Vorzeichen ihrer Seite. ◄◄◄ Ein Konto, das auf die andere Seite
     kippt (ein Guthaben bei der AHV, ein überzogenes Konto), steht dort; ``short``: von einem Darlehen, was innert zwölf Monaten
-    fällig ist."""
+    fällig ist; ``turned``: was in 111 Kunden gehört und in 201 Lieferanten schulden – verrechnet wird das nicht (OR 958c)."""
     out: Statement = {part: {word: ZERO for word in rows} for part, rows in BALANCE.items()}
     for account, chf in saldo.items():
         part, word = _PLACE.get(account, ("", ""))
@@ -247,13 +250,19 @@ def balance_sheet(saldo: Mapping[int, Decimal], profit: Decimal, short: Mapping[
             out[part][word] += -chf - now
             if now:
                 out[SHORT][SPLIT[account]] += now
+    for account, chf in (turned or {}).items():
+        part, word = _PLACE[account]
+        out[part][word] += chf
+        out[SHORT if part == CURRENT else CURRENT][_OTHER_DEBTS if part == CURRENT else _OTHER_CLAIMS] += chf
     out[OWN]["Jahresgewinn oder Jahresverlust"] = profit
     return out
 
 
 def income_statement(year: Mapping[int, Decimal]) -> dict[str, Decimal]:
     """Die Erfolgsrechnung (Gesamtkostenverfahren): Ertrag mit Plus, Aufwand mit Minus."""
-    return {word: -sum((year.get(a, ZERO) for a in accounts), ZERO) for word, accounts in RESULT}
+    out = {word: -sum((year.get(a, ZERO) for a in accounts), ZERO) for word, accounts in RESULT}
+    gain = max(-year.get(ac.RATES, ZERO), ZERO)          # ein Kursgewinn ist ein Ertrag, kein Aufwand mit Plus
+    return {**out, "Finanzaufwand": out["Finanzaufwand"] - gain, "Finanzertrag": out["Finanzertrag"] + gain}
 
 
 # ---------------------------------------------------------------------------
@@ -274,6 +283,8 @@ QUESTIONS: dict[str, Question] = {
     "liable": Question("Haftet die Firma für Schulden anderer (Bürgschaft)?", "Sicherheiten für Schulden Dritter"),
     "dispute": Question("Gibt es Streit oder Forderungen gegen die Firma, die noch in keiner Zahl stehen?", "Eventualverbindlichkeiten"),
     "shares": Question("Besitzt die Firma Anteile an anderen Firmen oder eigene Stammanteile?", "Beteiligungen und eigene Anteile"),
+    "pension": Question("Schuldet die Firma der Pensionskasse am Jahresende etwas? Wenn ja, wie viel?",
+                        "Verbindlichkeiten gegenüber Vorsorgeeinrichtungen"),
     "special": Question("Gab es etwas Einmaliges oder aus Vorjahren?", "Einmaliges und Periodenfremdes"),
     "reserves": Question("Wurden stille Reserven aufgelöst (sagt der Treuhänder)?", "Aufgelöste stille Reserven"),
     "after": Question("Ist seit dem Jahresende etwas Wichtiges geschehen?", "Wesentliche Ereignisse nach dem Bilanzstichtag"),

@@ -18314,6 +18314,11 @@ export interface components {
              */
             proposal?: string | null;
             /**
+             * Stands
+             * @description Was dazu heute schon in den Büchern steht; leer = kein eigenes Konto.
+             */
+            stands?: string | null;
+            /**
              * Sources
              * @description Woraus der Vorschlag besteht.
              */
@@ -18346,7 +18351,7 @@ export interface components {
         YearDecideIn: {
             /**
              * Amount
-             * @description Der Betrag in CHF (beim Kurs: CHF je EUR); leer = der Vorschlag des ERP stimmt.
+             * @description Der Betrag in CHF (beim Kurs: CHF je EUR); leer = der Vorschlag des ERP stimmt. Ein Minus nur bei den Sozialversicherungen (die Firma bekommt Geld zurück).
              */
             amount?: string | null;
             /**
@@ -18417,14 +18422,14 @@ export interface components {
             audit: boolean;
             /**
              * Answers
-             * @description Je Frage eine Antwort: leasing = Läuft ein Leasing oder Mietvertrag noch länger als zwölf Monate?; pledged = Ist etwas verpfändet oder unter Eigentumsvorbehalt gekauft?; liable = Haftet die Firma für Schulden anderer (Bürgschaft)?; dispute = Gibt es Streit oder Forderungen gegen die Firma, die noch in keiner Zahl stehen?; shares = Besitzt die Firma Anteile an anderen Firmen oder eigene Stammanteile?; special = Gab es etwas Einmaliges oder aus Vorjahren?; reserves = Wurden stille Reserven aufgelöst (sagt der Treuhänder)?; after = Ist seit dem Jahresende etwas Wichtiges geschehen?; doubt = Ist unsicher, ob es die Firma in zwölf Monaten noch gibt?
+             * @description Je Frage eine Antwort: leasing = Läuft ein Leasing oder Mietvertrag noch länger als zwölf Monate?; pledged = Ist etwas verpfändet oder unter Eigentumsvorbehalt gekauft?; liable = Haftet die Firma für Schulden anderer (Bürgschaft)?; dispute = Gibt es Streit oder Forderungen gegen die Firma, die noch in keiner Zahl stehen?; shares = Besitzt die Firma Anteile an anderen Firmen oder eigene Stammanteile?; pension = Schuldet die Firma der Pensionskasse am Jahresende etwas? Wenn ja, wie viel?; special = Gab es etwas Einmaliges oder aus Vorjahren?; reserves = Wurden stille Reserven aufgelöst (sagt der Treuhänder)?; after = Ist seit dem Jahresende etwas Wichtiges geschehen?; doubt = Ist unsicher, ob es die Firma in zwölf Monaten noch gibt?
              */
             answers: {
                 [key: string]: components["schemas"]["YearAnswer"];
             };
             /**
              * Short
-             * @description Je Darlehenskonto (241, 242, 243) der Teil in CHF, der innert zwölf Monaten zurückzuzahlen ist, z. B. {"242": "12000"}.
+             * @description Je Darlehenskonto (241, 242, 243) der Teil in CHF, der innert zwölf Monaten zurückzuzahlen ist (auch 0), z. B. {"242": "12000"}.
              */
             short?: {
                 [key: string]: string;

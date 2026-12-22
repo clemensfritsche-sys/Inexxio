@@ -28,7 +28,8 @@ export function YearNotesPart({ y, year, company, locked }: { y: YearEnd; year: 
   const [bad, setBad] = useState<Rejection>(NO_ERROR);
   const { busy, run } = useAction('Nicht gespeichert.');
   const set = (key: string, more: Partial<Answers[string]>) => setAnswers((a) => ({ ...a, [key]: { ...a[key], ...more } }));
-  const ready = staff && audit !== null && QUESTIONS.every((q) => answers[q].yes === false || (answers[q].yes && answers[q].text.trim()));
+  const ready = staff && audit !== null && QUESTIONS.every((q) => answers[q].yes === false || (answers[q].yes && answers[q].text.trim()))
+    && y.loans.every((l) => short[l.account]?.trim());
   const go = async () => {
     setBad(NO_ERROR);
     const body: YearNotes = { staff: staff as YearNotes['staff'], audit: audit === true,
@@ -51,7 +52,7 @@ export function YearNotesPart({ y, year, company, locked }: { y: YearEnd; year: 
       ))}
       {y.loans.map((l) => (
         <Field key={l.account} name={`short-${l.account}`} label={`${l.name}: davon in den nächsten zwölf Monaten zurückzuzahlen`} decimals={2} currency="CHF"
-          value={short[l.account] ?? ''} onChange={(v) => setShort((s) => ({ ...s, [l.account]: v }))} info={`Geschuldet sind CHF ${formatAmount(l.amount)}. Leer = nichts.`}
+          value={short[l.account] ?? ''} onChange={(v) => setShort((s) => ({ ...s, [l.account]: v }))} info={`Geschuldet sind CHF ${formatAmount(l.amount)}. Wird nichts fällig: 0.`} required
           error={bad.fields.short ?? null} />
       ))}
       {!locked && <div><button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy || !ready} onClick={() => void go()}>Übernehmen</button></div>}

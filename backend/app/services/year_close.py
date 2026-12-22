@@ -7,7 +7,8 @@ in der Jahresrechnung.
 Der Weg: offen → Papier (``make_paper``) → von Hand unterschrieben (der Scan löst das Papier ab, OR 958 Abs. 3) → genehmigt
 (``approve``, OR 804). Unterschrieben heisst: keine Zeile ändert sich mehr. Vor der Genehmigung lässt sich mit Grund neu öffnen.
 
-Gespeichert sind nur die Entscheide (``year_entries``) und die Ereignisse ``books.year`` · ``books.year_open`` · ``books.approved``.
+Gespeichert sind nur die Entscheide (``year_entries``) und die Ereignisse ``books.year`` · ``books.year_signed`` ·
+``books.year_open`` · ``books.approved``.
 Nur der Admin (``policy`` «costs»).
 """
 
@@ -18,28 +19,30 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from functools import cached_property
-from typing import Any, Optional
+from typing import Any, Mapping, Optional
 
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from ..core import clock, locks, reading
 from ..domain import accounts as ac
 from ..domain import currency as cur
 from ..domain import money, payroll, policy
+from ..domain import payroll_time as rules
 from ..domain import vat_return as vr
 from ..domain import words
 from ..domain import year as dy
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..domain.number import decimal as decimal_of
-from ..models import CompanySettings, Document, DocumentRef, Log, MoneyEvent, UserProfile, VatRelease, YearEntry
-from . import (documents, log, objects, payroll_final, record_labels, sites, tasks, time_book)
+from ..models import CompanySettings, Document, Log, MoneyEvent, UserProfile, VatRelease, YearEntry
+from . import (documents, log, objects, payroll_final, payroll_time, record_labels, sites, tasks, time_book)
 from .inventory import Inventory
 from .ledger import Book
 from .ledger_close import end_of
 
 ZERO = Decimal(0)
 NOTES, FIELD, STOCK_FIELD = "notes", "books.year", "books.inventory"
-MADE, OPENED, APPROVED = "books.year", "books.year_open", "books.approved"
+MADE, SIGNED, OPENED, APPROVED = "books.year", "books.year_signed", "books.year_open", "books.approved"
 #: Unter diesem Betrag schlägt das ERP keine Rechnung über Neujahr vor (**unsere** Grenze; von Hand geht jeder Betrag).
 SMALL = Decimal(500)
 #: Diese Kosten gelten oft über Neujahr hinaus.
@@ -65,25 +68,30 @@ class Paper:
 
 
 def papers(db: Session, company: int) -> dict[int, tuple[Paper, Optional[str]]]:
-    """Je Jahr das gültige Papier und seine Prüfsumme – aus den Ereignissen."""
+    """►► **Je Jahr das gültige Papier und seine Prüfsumme – nur aus den Ereignissen.** ◄◄ Eine Referenz am Dokument sagt nichts:
+    sie lässt sich setzen und lösen; unterschrieben ist, was beim Ablegen des Scans geprüft wurde (``_signed``)."""
     made: dict[int, dict] = {}
+    signed: dict[int, dict] = {}
     approved: dict[int, dict] = {}
     for event, p in db.query(Log.event, Log.payload).filter(
-            Log.object_id == company, Log.event.in_([MADE, OPENED, APPROVED])).order_by(Log.id):
+            Log.object_id == company, Log.event.in_([MADE, SIGNED, OPENED, APPROVED])).order_by(Log.id):
         if event == MADE:
             made[p["year"]] = p
+            signed.pop(p["year"], None)
+        elif event == SIGNED:
+            signed[p["year"]] = p
         elif event == OPENED:
             made.pop(p["year"], None)
+            signed.pop(p["year"], None)
         else:
             approved[p["year"]] = p
     docs = {d.object_id: d for d in db.query(Document).filter(Document.object_id.in_([p["document"] for p in made.values()]),
                                                               Document.deleted_at.is_(None))} if made else {}
-    at = documents.hanging_at(db, [d.id for d in docs.values()]) if docs else {}
     out = {}
     for year, p in made.items():
         doc = docs.get(p["document"])
         if doc is not None:
-            scan = at[doc.id]
+            scan = signed[year]["scan"] if year in signed else None
             state = "approved" if year in approved else "signed" if scan else "waiting"
             out[year] = (Paper(state, doc.object_id, scan, approved.get(year)), p["digest"])
     return out
@@ -169,9 +177,9 @@ class Year:
     def digest(self) -> str:
         """Worauf die Jahresrechnung steht: der festgeschriebene Dezember, jeder Entscheid bis zu diesem Jahr, das erste Jahr."""
         closing = next((c.sha256 for c in self.book.closings if c.month == self.month), None)
-        rows = [[e.id, e.item, str(e.amount), e.debit, e.credit, e.back, e.data] for y, found in self.book.entries.items()
-                if y <= self.year for e in found]
-        return dy.digest(closing, rows, self.company.first_year_start, self.company.first_year_end)
+        rows = [[y, e.item, str(e.amount), e.debit, e.credit, e.back, e.reason, {k: v for k, v in e.data.items() if k != "mark"}]
+                for y, found in self.book.entries.items() if y <= self.year for e in found]
+        return dy.digest(closing, sorted(rows, key=str), self.company.first_year_start, self.company.first_year_end)
 
     # ─── Salden ─────────────────────────────────────────────────────────────────────────────────────
 
@@ -232,8 +240,14 @@ class Year:
         return dy.digest([[r.object_id, str(r.amount)] for r in rows], len(gaps))[:16]
 
     def _cutoff(self) -> Proposal:
-        rows = [r for r in [*self._late(), *self._ahead(), *self._unbilled()] if r.ref not in self.refs]
-        return Proposal(None, rows, [], mark=dy.digest(sorted(r.ref or "" for r in rows))[:16])
+        rows = [r for r in [*self._late(), *self._ahead(), *self._unbilled(), *self._again()] if r.ref not in self.refs]
+        small = [net for e in self._late_bills() if 0 < (net := self._net(e)) < SMALL]
+        gaps = [f"{len(small)} kleine Rechnungen unter {cur.shown(SMALL, 'CHF')} aus dem Januar und Februar stehen nicht hier, zusammen "
+                f"{cur.shown(sum(small, ZERO), 'CHF')}."] if small else []
+        return Proposal(None, rows, gaps, mark=dy.digest(sorted(r.ref or "" for r in rows))[:16])
+
+    def _net(self, e: MoneyEvent) -> Decimal:
+        return sum((ln.net_chf for ln in self.book.lines[e.id]), ZERO)
 
     def _cost_account(self, source: str) -> Optional[int]:
         found = [(p.chf, p.account) for p in self.book.derived if p.source == source and ac.side_of(p.account) == ac.PROFIT]
@@ -243,7 +257,7 @@ class Year:
         names = record_labels.labels(self.db, {self.book.vouchers[e.voucher_id].party_object_id for e in events})
         out = []
         for e in events:
-            account, net = self._cost_account(f"e{e.id}"), sum((ln.net_chf for ln in self.book.lines[e.id]), ZERO)
+            account, net = self._cost_account(f"e{e.id}"), self._net(e)
             if account is None or net < SMALL:
                 continue
             party = self.book.vouchers[e.voucher_id].party_object_id
@@ -257,10 +271,18 @@ class Year:
         return [e for e in self.book.events if e.kind == money.SUPPLIER_INVOICE and e.id not in gone and e.voucher_id in self.book.vouchers
                 and self.book.vouchers[e.voucher_id].cost_kind != "asset"]
 
-    def _late(self) -> list[Row]:
+    def _late_bills(self) -> list[MoneyEvent]:
         """Rechnungen, die im neuen Jahr gebucht sind, datiert bis Ende Februar – der Mensch sagt, welche ins alte gehören."""
         until = date(self.year + 1, 3, 1)
-        return self._supplier_rows(dy.LATE, [e for e in self._bills() if e.period > self.month and e.doc_date < until], True)
+        return [e for e in self._bills() if e.period > self.month and e.doc_date < until]
+
+    def _late(self) -> list[Row]:
+        return self._supplier_rows(dy.LATE, self._late_bills(), True)
+
+    def _again(self) -> list[Row]:
+        """Was im Vorjahr über Neujahr ging und länger reicht, z. B. eine Garantieverlängerung über drei Jahre."""
+        return [Row("Wie im Vorjahr: " + e.reason.removeprefix("Wie im Vorjahr: "), e.amount, None, e.item, f"y{e.id}", e.credit or None)
+                for e in self.book.entries.get(self.year - 1, []) if e.item in (dy.AHEAD, dy.PREPAID)]
 
     def _ahead(self) -> list[Row]:
         """Bezahltes, das oft über Neujahr hinaus gilt: je Lieferant die letzte Rechnung des Jahres."""
@@ -291,6 +313,11 @@ class Year:
             if minutes:
                 rows.append(Row(words.joined([person.display_name or "", f"{minutes / 60:.1f} Stunden"]),
                                 (rate * minutes / 60 * (1 + share)).quantize(dy.CENT), person.object_id))
+            # Im Dezember ausbezahlte Stunden sind vom Konto weg, der Lohn dafür kommt aber erst im Januar.
+            paid = sum((ln.amount for p in payroll_time.payouts(book, self.nr, self.month) for ln in rules.payout_lines(p)), ZERO)
+            if paid:
+                rows.append(Row(words.joined([person.display_name or "", "Stunden, ausbezahlt im Januar"]),
+                                (paid * (1 + share)).quantize(dy.CENT), person.object_id))
         if rows and not share:
             gaps.append("Noch keine Sozialversicherungen gebucht – der Betrag ist ohne sie gerechnet.")
         return Proposal(sum((r.amount for r in rows), ZERO), rows, gaps)
@@ -299,6 +326,13 @@ class Year:
     def result_before(self) -> dict[int, Decimal]:
         """Was ohne die Entscheide dieses Jahres dasteht."""
         return dict(self._before.saldo)
+
+    def stands(self, item: str) -> Optional[Decimal]:
+        """Was zu diesem Punkt schon in den Büchern steht – ``None``, wo er kein Konto trägt."""
+        it = dy.ITEMS[item]
+        if item == dy.HOLIDAY or not it.account:
+            return None
+        return it.sign * self.result_before.get(it.account, ZERO)
 
     @cached_property
     def _before(self) -> dy.Before:
@@ -312,7 +346,7 @@ class Year:
             bills = [e for e in self.book.events if e.voucher_id == v.id and e.kind in money.INVOICE_KINDS and e.period <= self.month]
             if v.direction == "in" and s.chf > money.TOLERANCE and bills and (self.end - bills[-1].doc_date).days > 90:
                 rows.append(Row(f"Offen seit {clock.day(bills[-1].doc_date)}", s.chf, self.book.about[f"e{bills[-1].id}"].object_id))
-        return Proposal(None, rows, [], mark=str(len(rows)))
+        return Proposal(None, rows, [], mark=self._mark(rows, []))
 
     def _tax(self) -> Proposal:
         """Die Steuer aus dem Gewinn vor Steuern, nach Abzug der Verluste der sieben Jahre davor."""
@@ -327,7 +361,12 @@ class Year:
         rows = [Row("Gewinn vor Steuern", before)] + ([Row("Verluste aus Vorjahren", -lost)] if lost else [])
         if due:
             rows.append(Row("Bund und Kanton St. Gallen, Stand 2026", due))
-        gaps = [] if due is not None else [
+        old = -self.result_before.get(ac.TAX_DUE, ZERO)
+        gaps = [f"Auf dem Steuerkonto stehen aus Vorjahren und Zahlungen {cur.shown(abs(old), 'CHF')} {'offen' if old > 0 else 'als Guthaben'}. "
+                "Ist ein Vorjahr fertig veranlagt und bezahlt, gehört sein Unterschied hier dazu."] if old and self.year != self.years[0] else []
+        if before <= lost:
+            gaps.append("Ohne steuerbaren Gewinn bleibt eine kleine Kapital- oder Mindeststeuer – den Betrag sagt der Treuhänder.")
+        gaps += [] if due is not None else [
             f"Für den Kanton {canton} kennt das ERP keinen Satz – den Betrag sagt der Treuhänder." if canton else
             "Der Kanton der Gesellschaft fehlt – er steht bei ihren Feiertagen."]
         return Proposal(due, rows, gaps, mark=str(before - lost))
@@ -373,8 +412,13 @@ class Year:
             state = self.state_of(key) if key in needed else "done"
             if state != "done":
                 out.append(f"«{item.word}» ist noch offen." if state == "open" else f"«{item.word}» rechnet heute anders – noch einmal ansehen.")
-        missing = notes_problem(self.notes)
+        missing = self.notes_missing
         return [*out, missing[1]] if missing else out
+
+    @cached_property
+    def notes_missing(self) -> Optional[tuple[str, str]]:
+        """Der Anhang gegen die Zahlen von heute – auch, was nach dem Ausfüllen gebucht wurde."""
+        return notes_problem(self.notes, self.saldo)
 
     def _vat_missing(self) -> list[str]:
         """Die MWST-Quartale des Kalenderjahrs, die nicht freigegeben sind."""
@@ -387,6 +431,14 @@ class Year:
     @cached_property
     def capital_loss(self) -> bool:
         return self.equity < dy.capital_limit(self.saldo)
+
+    def turned(self) -> dict[int, Decimal]:
+        """►► **Was auf der falschen Seite steht**: Guthaben von Kunden, Guthaben bei Lieferanten – je Beleg, nie verrechnet. ◄◄"""
+        out = {ac.CUSTOMERS: ZERO, ac.SUPPLIERS: ZERO}
+        for s in self.book.open_at(self.month):
+            into = self.book.vouchers[s.voucher].direction == "in"
+            out[ac.CUSTOMERS if into else ac.SUPPLIERS] += max(-s.chf if into else s.chf, ZERO)
+        return out
 
     def short(self) -> dict[int, Decimal]:
         return {int(k): Decimal(str(v)) for k, v in (self.notes.get("short") or {}).items()}
@@ -435,20 +487,20 @@ def _save(y: Year, actor: UserProfile, item: str, old: Optional[YearEntry] = Non
     return row
 
 
-def _number(raw: Optional[str], field: str, places: int) -> Decimal:
+def _number(raw: Optional[str], field: str, places: int, signed: bool = False) -> Decimal:
     try:
         value = decimal_of(raw)
     except ValueError as e:
         raise Invalid(str(e), field=field) from e
-    if value is None or value < 0 or value >= Decimal(10) ** 11:
+    if value is None or (value < 0 and not signed) or abs(value) >= Decimal(10) ** 11:
         raise Invalid("Bitte einen Betrag angeben, 0 oder mehr.", field=field)
     if value != value.quantize(Decimal(1).scaleb(-places)):
         raise Invalid(f"Höchstens {places} Stellen nach dem Punkt.", field=field)
     return value
 
 
-def _amount(raw: Optional[str], field: str = "amount") -> Decimal:
-    return _number(raw, field, 2)
+def _amount(raw: Optional[str], field: str = "amount", signed: bool = False) -> Decimal:
+    return _number(raw, field, 2, signed)
 
 
 def _reason(raw: Optional[str], need: Optional[str] = None) -> str:
@@ -477,10 +529,10 @@ def decide(db: Session, actor: UserProfile, object_id: int, year: int, item: str
         value, why = ZERO, _reason(reason, "Woher ist der Kurs? (z. B. Kursliste der ESTV per 31. Dezember)")
         data["extra"] = str(rate)
     else:
-        value = proposal.amount if amount is None else _amount(amount)
+        value = proposal.amount if amount is None else _amount(amount, signed=item == dy.SOCIAL)
         if value is None:
             raise Invalid(f"«{it.word}»: Dazu macht das ERP keinen Vorschlag – bitte den Betrag angeben (oder 0).", field="amount")
-        own = value != (proposal.amount if proposal.amount is not None else ZERO)
+        own = value != (proposal.amount if proposal.amount is not None else y.stands(item) or ZERO)
         why = _reason(reason, "Woher ist der Betrag? Ein Satz genügt." if own else None)
         data["proposal"] = None if proposal.amount is None else str(proposal.amount)
     _save(y, actor, item, y.entry(item), amount=value, reason=why, data=data)
@@ -514,7 +566,23 @@ def add_row(db: Session, actor: UserProfile, object_id: int, year: int, *, kind:
         more = {"debit": debit, "credit": credit, "back": back}
     if source is not None and source.extra:
         more["data"] = {"extra": str(min(source.extra, value))}
-    _save(y, actor, kind, amount=value, reason=_reason(reason, "Was ist es? Ein paar Worte genügen."), ref=ref, **more)
+    why = _reason(reason, "Was ist es? Ein paar Worte genügen.")
+    _row_check(y, kind, value, why, more)
+    _save(y, actor, kind, amount=value, reason=why, ref=ref, **more)
+
+
+def _row_check(y: Year, kind: str, value: Decimal, why: str, more: dict[str, Any]) -> None:
+    """Nie mehr weg, als da ist; nie zweimal dieselbe Zeile; nie an einem Konto, das einen eigenen Punkt hat."""
+    account = more.get("credit") if kind == dy.PREPAID else ac.SALES if kind == dy.AHEAD else None
+    there = y.saldo.get(account, ZERO) * (1 if kind == dy.PREPAID else -1) if account else value
+    if value > there:
+        raise Invalid(f"Bei «{ac.ACCOUNTS[account].name}» stehen in diesem Jahr nur {cur.shown(max(there, ZERO), 'CHF')}.", field="amount")
+    if any((e.item, e.amount, e.reason, e.debit, e.credit) == (kind, value, why, more.get("debit"), more.get("credit")) for e in y.entries):
+        raise Conflict(f"Genau diese Zeile steht schon da: «{why}», {cur.shown(value, 'CHF')}.", code="same")
+    for side in ("debit", "credit") if kind == dy.FREE else ():
+        own = next((i.word for i in dy.ITEMS.values() if i.account and i.account == more[side]), None)
+        if own and more[side] != ac.ACCRUED:
+            raise Invalid(f"Dieses Konto hat einen eigenen Punkt: Bitte bei «{own}» den Betrag ändern.", field=side)
 
 
 def cost_accounts() -> list[int]:
@@ -535,7 +603,7 @@ def remove_row(db: Session, actor: UserProfile, object_id: int, year: int, row_i
 # Die Angaben zum Anhang
 # ---------------------------------------------------------------------------
 
-def notes_problem(notes: dict[str, Any]) -> Optional[tuple[str, str]]:
+def notes_problem(notes: dict[str, Any], saldo: Mapping[int, Decimal]) -> Optional[tuple[str, str]]:
     """►► **Was im Anhang noch fehlt** (OR 959c) – (Feld, Satz) oder ``None``. ◄◄"""
     if not notes:
         return "staff", "Die Angaben zum Anhang fehlen noch."
@@ -550,26 +618,29 @@ def notes_problem(notes: dict[str, Any]) -> Optional[tuple[str, str]]:
             return f"answers.{key}", f"Anhang: Zu «{q.word}» gehört ein Satz."
     if notes.get("audit") is None:
         return "audit", "Anhang: Verzichtet die Firma auf eine Revisionsstelle?"
+    if (saldo.get(831) or saldo.get(841)) and not answers["special"]["yes"]:
+        return "answers.special", "Anhang: Es ist etwas Einmaliges oder Betriebsfremdes gebucht – das Gesetz verlangt einen Satz dazu."
+    for account in dy.SPLIT:
+        owed, part = max(-saldo.get(account, ZERO), ZERO), (notes.get("short") or {}).get(str(account))
+        name = ac.ACCOUNTS[account].name
+        if owed and part in (None, ""):
+            return "short", f"Anhang: Wie viel von «{name}» ist in den nächsten zwölf Monaten zurückzuzahlen (oder 0)?"
+        if part not in (None, "") and _amount(str(part), "short") > owed:
+            return "short", f"Anhang: «{name}» sind nur {cur.shown(owed, 'CHF')}."
     return None
 
 
 def set_notes(db: Session, actor: UserProfile, object_id: int, year: int, notes: dict[str, Any]) -> None:
     """Die Angaben zum Anhang – ganz, wie sie auf der Karte stehen."""
     y = _open(db, actor, object_id, year)
-    why = notes_problem(notes)
+    why = notes_problem(notes, y.saldo)
     if why:
         raise Invalid(why[1], field=why[0])
     short = {}
     for key, raw in (notes.get("short") or {}).items():
         if key not in {str(a) for a in dy.SPLIT}:
             raise Invalid(f"Konto {key} hat keinen kurzfristigen Teil.", field="short")
-        value, owed = _amount(str(raw), "short"), max(-y.saldo.get(int(key), ZERO), ZERO)
-        if value > owed:
-            raise Invalid(f"«{ac.ACCOUNTS[int(key)].name}» sind nur {cur.shown(owed, 'CHF')}.", field="short")
-        short[key] = str(value)
-    if (y.saldo.get(831) or y.saldo.get(841)) and not notes["answers"]["special"]["yes"]:
-        raise Invalid("Es ist etwas Einmaliges oder Betriebsfremdes gebucht – das Gesetz verlangt einen Satz dazu.",
-                      field="answers.special")
+        short[key] = str(_amount(str(raw), "short"))
     _save(y, actor, NOTES, y.entry(NOTES), data={**notes, "short": short})
 
 
@@ -587,6 +658,12 @@ def set_first_year(db: Session, actor: UserProfile, object_id: int, start: Optio
             raise Invalid("Ein Geschäftsjahr endet hier immer am 31. Dezember.", field="end")
         if not 0 <= end.year - start.year <= 1 or start >= end:
             raise Invalid("Das erste Geschäftsjahr endet im Jahr der Gründung oder am 31. Dezember danach.", field="end")
+        booked = min((p.period for p in Book(db, company).derived), default=None)
+        if booked is not None and booked < start.replace(day=1):
+            raise Invalid(f"Schon im Monat {booked:%m.%Y} ist etwas gebucht – das Geschäftsjahr beginnt nicht später.",
+                          field="start")
+        if (end.year - start.year) * 12 + 13 - start.month > 23:
+            raise Invalid("Das erste Geschäftsjahr dauert höchstens 23 Monate.", field="end")
         if db.query(YearEntry.id).filter(YearEntry.company_object_id == company.object_id, YearEntry.year < end.year).first():
             raise Conflict(f"Für {end.year - 1} gibt es schon Entscheide im Jahresabschluss.", code="decided")
     company.first_year_start, company.first_year_end = start, end
@@ -606,10 +683,33 @@ def make_paper(db: Session, actor: UserProfile, object_id: int, year: int) -> Do
     if y.paper.state == "waiting":
         raise Conflict("Genau diese Jahresrechnung liegt schon zum Unterschreiben da.", code="same")
     n = db.query(Log.id).filter(Log.event == MADE, Log.object_id == y.nr, Log.payload["year"].astext == str(year)).count() + 1
-    year_paper.file(y, actor, "Inventar", year_paper.inventory(y, actor), n, STOCK_FIELD, f"books:inventory-{year}-{n}")
-    doc = year_paper.file(y, actor, "Jahresrechnung", year_paper.accounts(y, actor), n, FIELD, f"books:year-{year}-{n}")
-    log.event(db, MADE, y.nr, {"year": year, "document": doc.object_id, "digest": y.digest()})
+    year_paper.file(y, actor, "Inventar", year_paper.inventory(y, actor, n), n, STOCK_FIELD, f"books:inventory-{year}-{n}")
+    doc = year_paper.file(y, actor, "Jahresrechnung", year_paper.accounts(y, actor, n), n, FIELD, f"books:year-{year}-{n}")
+    log.event(db, MADE, y.nr, {"year": year, "document": doc.object_id, "digest": y.digest(), "day": clock.today().isoformat()})
     return doc
+
+
+def _signed(db: Session, old: Document, new: Document, actor: UserProfile) -> None:
+    """►►► **Der unterschriebene Scan kommt** ◄◄◄ – angenommen wird er nur für genau die Zahlen von heute: das gültige Papier, nichts
+    mehr offen, das Vorjahr fertig, und ein Scan, der noch keinem Jahr gehört."""
+    held = db.query(Log.object_id, Log.payload).filter(Log.event == MADE, Log.payload["document"].astext == str(old.object_id)).first()
+    if held is None:
+        return
+    policy.require(actor, "costs")
+    company, year = sites.require_own(db, held.object_id), held.payload["year"]
+    locks.xact(db, locks.JOURNAL, company.object_id)
+    y = Year(db, company, year)
+    if y.paper.state != "waiting" or y.paper.document != old.object_id:
+        raise Conflict(f"Dieses Papier gilt nicht mehr, seit dem Drucken hat sich etwas geändert. Bitte die Jahresrechnung {year} neu "
+                       "erstellen und diese unterschreiben.", code="stale", field="replaces")
+    if y.halts:
+        raise Conflict(f"Die Jahresrechnung {year} hat wieder offene Punkte: {y.halts[0]}", code="halt", field="replaces")
+    if db.query(Log.id).filter(Log.event == SIGNED, Log.payload["scan"].astext == str(new.object_id)).first():
+        raise Conflict("Dieser Scan gehört schon zu einer anderen Jahresrechnung.", code="same", field="replaces")
+    log.event(db, SIGNED, y.nr, {"year": year, "document": old.object_id, "scan": new.object_id})
+
+
+documents.ON_REPLACE.append(_signed)
 
 
 def reopen(db: Session, actor: UserProfile, object_id: int, year: int, reason: str) -> None:
@@ -641,30 +741,46 @@ def approve(db: Session, actor: UserProfile, object_id: int, year: int, day: dat
     if y.paper.state != "signed":
         raise Conflict("Genehmigen lässt sich nur eine unterschriebene Jahresrechnung." if y.paper.state != "approved"
                        else f"Die Jahresrechnung {year} ist schon genehmigt.", code="state")
-    if not y.end < day <= clock.today():
-        raise Invalid(f"Der Tag der Versammlung liegt zwischen dem {clock.day(y.end)} und heute.", field="day")
+    past = y.papers.get(year - 1)
+    if year - 1 in y.years and (past is None or past[0].state != "approved"):
+        raise Conflict(f"Zuerst die Jahresrechnung {year - 1} genehmigen.", code="order")
+    printed = date.fromisoformat(db.query(Log.payload).filter(
+        Log.event == MADE, Log.payload["document"].astext == str(y.paper.document)).order_by(Log.id.desc()).first()[0]["day"])
+    if not printed <= day <= clock.today():
+        raise Invalid(f"Der Tag der Versammlung liegt zwischen dem {clock.day(printed)} (da entstand das Papier) und heute.", field="day")
     if y.capital_loss and review is None:
-        raise Invalid("Mehr als die Hälfte des Kapitals ist weg: Vor der Genehmigung prüft ein zugelassener Revisor die Jahresrechnung. "
-                      "Bitte seinen Bericht ablegen und hier wählen.", field="review")
+        why = ("Die Firma ist überschuldet: Es braucht geprüfte Zwischenabschlüsse zu Fortführungs- und Verkaufswerten, sonst muss das "
+               "Gericht benachrichtigt werden (OR 725b). " if y.equity < 0 else
+               "Mehr als die Hälfte des Kapitals ist weg: Vor der Genehmigung prüft ein zugelassener Revisor die Jahresrechnung (OR 725a). ")
+        raise Invalid(f"{why}Bitte seinen Bericht ablegen und hier wählen.", field="review")
     if review is not None:
         documents.readable(db, review, actor)
-    due = dy.reserve_of(y.profit, y.saldo)
+        if review in {n for (p,) in db.query(Log.payload).filter(Log.object_id == y.nr, Log.event.in_([MADE, SIGNED]))
+                      for n in (p["document"], p.get("scan"))}:
+            raise Invalid("Das ist die Jahresrechnung selbst – gesucht ist der Bericht des Revisors dazu.", field="review")
+    due, move = dy.reserve_of(y.profit, y.saldo), None
     if due:
-        ledger_view.rebook(db, actor, y.nr, day=day, debit=ac.CARRIED, credit=ac.RESERVE, amount=due,
+        move = ledger_view.rebook(db, actor, y.nr, day=day, debit=ac.CARRIED, credit=ac.RESERVE, amount=due,
                            reason=f"Gesetzliche Reserve aus dem Gewinn {year}")
-    log.event(db, APPROVED, y.nr, {"year": year, "day": day.isoformat(), "document": y.paper.document, "review": review})
+    log.event(db, APPROVED, y.nr, {"year": year, "day": day.isoformat(), "document": y.paper.document, "review": review,
+                                    "move": move.id if move is not None else None})
+
+
+def move_problem(db: Session, company: int, move_id: int) -> Optional[str]:
+    """Die Reserve gehört zur Genehmigung – sie lässt sich nicht allein zurücknehmen."""
+    found = db.query(Log.id).filter(Log.object_id == company, Log.event == APPROVED, Log.payload["move"].astext == str(move_id)).first()
+    return "Das ist die gesetzliche Reserve aus einer genehmigten Jahresrechnung – sie bleibt." if found else None
 
 
 def _frozen(db: Session, doc: Document) -> Optional[str]:
-    """Unterschrieben bleibt sie, wie sie ist – ein erst gedrucktes Papier löst der unterschriebene Scan ab."""
-    mine = db.query(DocumentRef.document_id).filter(DocumentRef.object_id == doc.object_id, DocumentRef.is_active)
-    numbers = [str(doc.object_id), *(str(nr) for (nr,) in db.query(Document.object_id).filter(Document.id.in_(mine)))]
-    held = db.query(Log.object_id, Log.payload).filter(Log.event == MADE, Log.payload["document"].astext.in_(numbers)).first()
-    if held is None:
-        return None
-    paper = papers(db, held.object_id).get(held.payload["year"], (Paper(), None))[0]
-    return ("Das ist eine unterschriebene Jahresrechnung – sie bleibt, wie sie ist. Neu öffnen lässt sie sich an der Gesellschaft."
-            if paper.state in FIXED and str(paper.document) in numbers else None)
+    """►► **Was einmal unterschrieben war, bleibt für immer** – Papier und Scan, auch nach dem Neuöffnen (OR 958f). ◄◄ Dazu der Bericht
+    des Revisors zu einer Genehmigung."""
+    nr = str(doc.object_id)
+    if db.query(Log.id).filter(Log.event == SIGNED, or_(Log.payload["document"].astext == nr, Log.payload["scan"].astext == nr)).first():
+        return "Das ist eine unterschriebene Jahresrechnung – sie bleibt, wie sie ist. Neu öffnen lässt sie sich an der Gesellschaft."
+    if db.query(Log.id).filter(Log.event == APPROVED, Log.payload["review"].astext == nr).first():
+        return "Dieser Bericht gehört zu einer genehmigten Jahresrechnung – er bleibt, wie er ist."
+    return None
 
 
 documents.FROZEN.append(_frozen)
@@ -685,7 +801,8 @@ def _card(y: Year, key: str) -> dict[str, Any]:
     mine = [e for e in y.entries if e.item in kinds]
     amount = found.data.get("extra") if key == dy.RATE and found else found.amount if found and it.account or found and key == dy.TAX else None
     return {"item": key, "word": it.word, "text": it.text, "state": "done" if key == dy.FREE or y.locked else y.state_of(key), "amount": amount,
-            "reason": found.reason or None if found else None, "proposal": proposal.amount, "sources": _rows_out(proposal.rows),
+            "reason": found.reason or None if found else None, "proposal": proposal.amount, "stands": y.stands(key),
+            "sources": _rows_out(proposal.rows),
             "gaps": proposal.gaps or [], "rows": [{"id": e.id, "kind": e.item, "word": dy.ROWS[e.item].word if e.item in dy.ROWS else
                                                    f"Von «{ac.ACCOUNTS[e.credit].name}» auf «{ac.ACCOUNTS[e.debit].name}»",
                                                    "amount": e.amount, "text": e.reason, "back": dy.goes_back(as_row(e))} for e in mine]}
@@ -714,7 +831,7 @@ def view(db: Session, actor: UserProfile, object_id: int, year: Optional[int] = 
                 "halts": [] if y.locked else y.before, "profit": y.profit,
                 "own": y.equity, "tax": y.result.get(ac.INCOME_TAX, ZERO), "capital_loss": y.capital_loss,
                 "reserve": dy.reserve_of(y.profit, y.saldo), "notes": y.notes or None, "loans": loans,
-                "notes_done": notes_problem(y.notes) is None,
+                "notes_done": y.notes_missing is None,
                 "vat_check": {"books": check[0], "vat": check[1]} if check and check[0] != check[1] else None,
                 "paper": {"state": y.paper.state, "document": y.paper.document, "signed": y.paper.signed,
                           "approved": (y.paper.approved or {}).get("day")},
@@ -738,23 +855,24 @@ def counting(db: Session, actor: UserProfile, object_id: int, year: int) -> tupl
 # ---------------------------------------------------------------------------
 
 def _tasks(db: Session) -> list[tasks.Task]:
-    """►► **«Jahresabschluss»** – ab dem 20. Dezember bis zur Genehmigung: zuerst das Lager (fällig Ende Januar), dann der ganze
-    Abschluss (fällig am 30. Juni). ◄◄ Nur Gesellschaften mit Buchungen."""
+    """►► **«Jahresabschluss»** – je Jahr ab dem 20. Dezember bis zur Genehmigung: zuerst das Lager (fällig Ende Januar), dann der ganze
+    Abschluss (fällig am 30. Juni). ◄◄ Nur Gesellschaften mit Buchungen; ein altes Jahr verstummt nie."""
     now = clock.today()
-    year = now.year if (now.month, now.day) >= (12, 20) else now.year - 1
+    last = now.year if (now.month, now.day) >= (12, 20) else now.year - 1
     active = {c.object_id: c for c in sites.selectable_companies(db)}
-    firms = {nr for (nr,) in db.query(MoneyEvent.company_object_id).filter(
-        MoneyEvent.company_object_id.in_(active), MoneyEvent.period <= date(year, 12, 1)).distinct()}
-    done = {(nr, p["year"]) for nr, p in db.query(Log.object_id, Log.payload).filter(Log.event == APPROVED, Log.object_id.in_(firms))}
-    counted = {nr for (nr,) in db.query(YearEntry.company_object_id).filter(
-        YearEntry.company_object_id.in_(firms), YearEntry.year == year, YearEntry.item == dy.STOCK)}
+    since = dict(db.query(MoneyEvent.company_object_id, func.min(MoneyEvent.period)).filter(
+        MoneyEvent.company_object_id.in_(active), MoneyEvent.period <= date(last, 12, 1)).group_by(MoneyEvent.company_object_id).all())
+    done = {(nr, p["year"]) for nr, p in db.query(Log.object_id, Log.payload).filter(Log.event == APPROVED, Log.object_id.in_(since))}
+    counted = set(db.query(YearEntry.company_object_id, YearEntry.year).filter(
+        YearEntry.company_object_id.in_(since), YearEntry.item == dy.STOCK).distinct().tuples())
     out = []
-    for nr in sorted(firms):
+    for nr, booked in sorted(since.items()):
         first = active[nr].first_year_end
-        if (nr, year) not in done and (first is None or first.year <= year):
-            day = date(year + 1, 6, 30) if nr in counted else date(year + 1, 1, 31)
-            out.append(tasks.Task(key=f"books-year:{nr}:{year}", object_id=nr, part="abschluss", competence=None,
-                                  since=tasks.start_of(day), rule="costs"))
+        for year in range(max(booked.year, first.year if first else 0), last + 1):
+            if (nr, year) not in done:
+                day = date(year + 1, 6, 30) if (nr, year) in counted else date(year + 1, 1, 31)
+                out.append(tasks.Task(key=f"books-year:{nr}:{year}", object_id=nr, part="abschluss", competence=None,
+                                      since=tasks.start_of(day), rule="costs"))
     return out
 
 
