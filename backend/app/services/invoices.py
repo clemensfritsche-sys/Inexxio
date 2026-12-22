@@ -33,13 +33,13 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Optional, Sequence
 
 from sqlalchemy.orm import Session
 
 from ..core import clock
 from ..domain import currency as cur
-from ..domain import gates, incoterms, money, vat_place
+from ..domain import gates, incoterms, money, policy, vat_place
 from ..domain import voucher as vo
 from ..domain import template as tpl
 from ..domain.errors import Conflict, Invalid
@@ -375,10 +375,24 @@ def extension_parts(ln: Any) -> list[str]:
     return [f"Garantie + {months} Monate", f"Stück {objects.obj_nr(ln.warranty_piece_object_id)}"]
 
 
-def customs_sub(ln: Any) -> str:
-    """►► **Die leise zweite Zeile einer Position** (E5b-2, §3.3): der Grund bei Preis 0 und – an einer Ware mit
-    Ausfuhr – «Zolltarif 8426.19 | Ursprung CH»; getrennt mit dem Strich der Vorlage, maskiert (``a4.joined``). ◄◄"""
-    parts = [money.ZERO_REASONS.get(ln.zero_reason or "", ""), *extension_parts(ln)]
+#: So viele Stücke nennt eine Position auf der Rechnung; der Rest steht auf dem Lieferschein.
+PIECES_SHOWN = 5
+
+
+def pieces_part(held: Sequence[Any]) -> str:
+    """Welche Stücke eine Position verrechnet (R62): «Stück 1…, 1…» – ab dem sechsten «und n weitere (Lieferschein)»."""
+    if not held:
+        return ""
+    more = len(held) - PIECES_SHOWN
+    return ("Stück " + ", ".join(objects.obj_nr(p.object_id) for p in held[:PIECES_SHOWN])
+            + (f" und {more} weitere (Lieferschein)" if more > 0 else ""))
+
+
+def customs_sub(ln: Any, held: Sequence[Any] = ()) -> str:
+    """►► **Die leise zweite Zeile einer Position** (E5b-2, §3.3): der Grund bei Preis 0, die Stücke (``held``) und –
+    an einer Ware mit Ausfuhr – «Zolltarif 8426.19 | Ursprung CH»; getrennt mit dem Strich der Vorlage, maskiert
+    (``a4.joined``). ◄◄"""
+    parts = [money.ZERO_REASONS.get(ln.zero_reason or "", ""), pieces_part(held), *extension_parts(ln)]
     if money.needs_customs(ln.kind, ln.tax_code):
         parts += [f"Zolltarif {ln.hs_code}" if ln.hs_code else "", f"Ursprung {ln.origin}" if ln.origin else ""]
     return a4.joined(parts)
@@ -508,8 +522,10 @@ def paper(db: Session, d: Draft, number: Optional[str]) -> str:
     MWST-Zeilen und ohne Zahlteil. ◄◄◄"""
     company = sites.require_own(db, d.order.company_object_id)
     code = d.voucher.currency
+    from . import finish
+    held = finish.line_pieces(db, [ln.id for ln in d.lines])
     lines = [a4.Line(qty=money.qty_text(ln.quantity) + (f" {ln.unit}" if ln.unit else ""),
-                     name=ln.text, sub=customs_sub(ln),
+                     name=ln.text, sub=customs_sub(ln, held.get(ln.id, [])),
                      price=_shown(money.customs_unit(ln) if d.proforma else ln.price, code),
                      amount=_shown(money.line_net(ln.quantity, money.customs_unit(ln) if d.proforma else ln.price,
                                                   code), code))
@@ -550,6 +566,8 @@ def release(db: Session, actor: Optional[UserProfile], order_nr: int,
     nächste offene (R66); das Tor T13 hält, was dennoch in eine geschlossene fiele. Nach Anzahlungs-
     oder Teilrechnungen sind die Geldzeilen je Satz ``ganz − Σ frühere`` (R61). Geprüft wird unter der
     Sperre des Belegs (``money.lock``) – zwei gleichzeitige sehen einander. ◄◄◄"""
+    if actor is not None:
+        policy.require(actor, "money.issue")
     beleg.lock(db, beleg.order_of(db, order_nr))
     d = _draft(db, order_nr, service)
     return _issue(db, actor, d.order, d.voucher, kind=money.INVOICE,
@@ -666,7 +684,8 @@ def paper_for_mail(db: Session, actor: UserProfile, order_nr: int, data: Any,
     """«Freigeben und senden»: freigeben und das Papier zurückgeben – in der Vorschau der Mail
     nur ein Papier ohne Nummer, das nie gespeichert wird (kein Dokument, keine Nummer). ``data.paper``
     sagt, welches: Rechnung (Vorgabe), Offerte, Anzahlungs- oder Teilrechnung (E4); Gutschrift, Storno
-    (alle seine Papiere) und Mahnung (E5a)."""
+    (alle seine Papiere) und Mahnung (E5a). Auch die Vorschau nur für den, der sie stellen darf."""
+    policy.require(actor, "money.issue")
     kind = getattr(data, "paper", "invoice") or "invoice"
     if kind in ("credit", "cancel"):
         from . import credits
@@ -869,6 +888,8 @@ def part_release(db: Session, actor: Optional[UserProfile], order_nr: int, kind:
     """►►► **Anzahlungs- bzw. Teilrechnung stellen** – wie die Rechnung (``_issue``): Journalnummer,
     Periode, T13, Papier, Geldereignis ``deposit`` · ``partial`` mit den Zeilen je Satz. Geprüft (Betrag
     ≤ Rest) wird unter der Sperre des Belegs (``money.lock``) – zwei gleichzeitige sehen einander. ◄◄◄"""
+    if actor is not None:
+        policy.require(actor, "money.issue")
     beleg.lock(db, beleg.order_of(db, order_nr))
     p = _part_draft(db, order_nr, kind, data)
     return _issue(db, actor, p.order, p.voucher, kind=kind, art=money.EVENT_WORDS[kind], bill=p.bill,

@@ -71,7 +71,7 @@ export function PieceLine({ p, actions }: { p: PieceRow; actions?: React.ReactNo
   const w = formatWhen(p.created_at);
   const amount = Number(p.rest) === Number(p.content) ? `${Number(p.content)} ${p.unit}`
     : `Rest ${Number(p.rest)} von ${Number(p.content)} ${p.unit}`;
-  const extra = [p.version_nr, amount, p.lot ? `Los ${p.lot}` : null,
+  const extra = [p.version_nr, p.origin === 'customer' ? PIECE_WORDS.origin.customer : null, amount, p.lot ? `Los ${p.lot}` : null,
     p.holder ? p.holder.name : null].filter(Boolean).join(SEP);
   return (
     <div className="ix-row" style={{ display: 'flex', alignItems: 'baseline', gap: 12, minWidth: 0, padding: '8px 0',

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
+import { formatAmount } from '@/lib/utils';
 import { joined } from '@/lib/words';
 import { day, today } from '@/lib/when';
 import { Card } from '@/components/erp/detail-frame';
@@ -41,18 +42,18 @@ function Result({ company }: { company: number }) {
           <div>
             <SumLine label="Umsatz" value={r.revenue} />
             <SumLine label="Einkauf für Aufträge" value={r.purchases} minus />
-            <SumLine label={r.wage_months === 12 ? 'Lohn mit Beiträgen und Spesen' : `Lohn mit Beiträgen und Spesen (${r.wage_months} von 12 Monaten)`} value={r.wages} minus />
+            <SumLine label={r.wage_months === 0 ? 'Lohn: noch keine Abrechnung' : r.wage_months === 12 ? 'Lohn mit Beiträgen und Spesen' : `Lohn mit Beiträgen und Spesen (${r.wage_months} von 12 Monaten)`} value={r.wage_months === 0 ? null : r.wages} minus />
             {r.kinds.map((k) => <SumLine key={k.word} label={k.word} value={k.amount} minus />)}
             <SumLine label="Abschreibung" value={r.depreciation} minus />
             {Number(r.retired) !== 0 && <SumLine label="Buchwert abgegangener Anlagen" value={r.retired} minus />}
-            <SumLine label="Bleibt" value={r.result} strong />
+            <SumLine label={r.wage_months === 0 ? 'Bleibt (ohne Lohn)' : 'Bleibt'} value={r.result} strong />
           </div>
           <div>
             <SumLineTime label="Stunden an Aufträgen" minutes={r.minutes_orders} all={all} />
             <SumLineTime label="Stunden ohne Auftrag" minutes={r.minutes_other} all={all} />
           </div>
-          {r.rate != null && <Quiet>Arbeitssatz CHF {r.rate} je Stunde{r.provisional ? ` – vorläufig, aus ${r.rate_months} von 12 Monaten` : ''}.</Quiet>}
-          {Number(r.bought_assets) !== 0 && <Quiet>Anlagen gekauft für CHF {r.bought_assets} – sie zählen nur über die Abschreibung.</Quiet>}
+          {r.rate != null && <Quiet>Arbeitssatz CHF {formatAmount(r.rate)} je Stunde{r.provisional ? ` – vorläufig, aus ${r.rate_months} von 12 Monaten` : ''}.</Quiet>}
+          {Number(r.bought_assets) !== 0 && <Quiet>Anlagen gekauft für CHF {formatAmount(r.bought_assets)} – sie zählen nur über die Abschreibung.</Quiet>}
         </>}
       </div>
     </Card>
@@ -83,11 +84,11 @@ function Register({ company }: { company: number }) {
           {r.rows.map((a) => (
             <div key={a.piece} style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', fontSize: 13, padding: '6px 0', borderBottom: '1px solid var(--border-1)' }}>
               <ObjId value={a.piece} /><span>{a.name}</span>
-              <span style={{ color: 'var(--fg-3)' }}>{joined([a.word, `seit ${day(a.since)}`, `gekauft für CHF ${a.cost}`])}</span>
+              <span style={{ color: 'var(--fg-3)' }}>{joined([a.word, `seit ${day(a.since)}`, `gekauft für CHF ${formatAmount(a.cost)}`])}</span>
               <span style={{ marginLeft: 'auto' }}><Amount value={a.book_value} currency="CHF" /></span>
             </div>
           ))}
-          <SumLine label={`Buchwert am ${day(r.day)} (Anschaffung CHF ${r.cost})`} value={r.book_value} strong />
+          <SumLine label={`Buchwert am ${day(r.day)} (Anschaffung CHF ${formatAmount(r.cost)})`} value={r.book_value} strong />
         </>}
       </div>
     </Card>

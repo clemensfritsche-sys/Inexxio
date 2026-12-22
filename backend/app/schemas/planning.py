@@ -2,7 +2,7 @@
 
 from datetime import date
 from decimal import Decimal
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -90,6 +90,12 @@ class InsideOut(BaseModel):
     whole: bool = Field(description="Steckt das ganze Stück darin? Dann kommt es mit seiner Nummer zurück.")
 
 
+class CostGapOut(BaseModel):
+    """Eine Lücke in den Kosten: welcher Zeile sie fehlt, und was."""
+    line: Literal["price", "material", "labour"]
+    text: str
+
+
 class CostOut(BaseModel):
     """Was ein Auftrag kostet – mit allen, die zu ihm gehören; alles in Franken, netto. Nur der Admin."""
     price: Decimal
@@ -104,7 +110,7 @@ class CostOut(BaseModel):
     provisional: bool = Field(description="Weniger als zwölf Monate?")
     final: bool = Field(description="Abgeschlossen und verrechnet? Vorher ist es ein Zwischenstand.")
     orders: int = Field(description="Wie viele Aufträge darin stecken.")
-    gaps: list[str] = Field(description="Was keinen Preis hat – es fehlt in den Kosten.")
+    gaps: list[CostGapOut] = Field(description="Was keinen Preis hat – es fehlt in den Kosten.")
 
 
 class CostLine(BaseModel):

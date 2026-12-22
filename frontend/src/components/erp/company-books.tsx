@@ -36,6 +36,9 @@ function proposal(closed: string | null | undefined): string {
 export function CompanyBooks({ company, name, isAdmin, operator }: {
   company: number; name: string; isAdmin: boolean; operator: boolean;
 }) {
+  // Wer nicht buchen darf (Büro, Admin), sieht keinen Knopf, der nie etwas tut – dieselbe Abfrage wie «Ausgaben».
+  const mayBook = !!useQuery({ queryKey: qk.expenses(company),
+    queryFn: ({ signal }) => api.companyExpenses(company, { signal }), meta: { what: 'Ausgaben' } }).data?.may_book;
   return (
     <Card title="Geld" jump wide>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
@@ -51,10 +54,12 @@ export function CompanyBooks({ company, name, isAdmin, operator }: {
           <span className="ix-micro is-quiet">Offene Lieferantenrechnungen</span>
           <Payables company={company} />
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <span className="ix-micro is-quiet">Bankdatei</span>
-          <BankFile company={company} />
-        </div>
+        {mayBook && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <span className="ix-micro is-quiet">Bankdatei</span>
+            <BankFile company={company} />
+          </div>
+        )}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <span className="ix-micro is-quiet">Bücher</span>
           <Books company={company} isAdmin={isAdmin} />

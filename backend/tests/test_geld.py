@@ -23,6 +23,7 @@ from app.core import clock, locks
 from app.core.actor import act
 from app.core.auth import get_current_user
 from app.core.database import get_db
+from app.domain import competences as comp
 from app.domain import communication as dc
 from app.domain import gates, money
 from app.domain.errors import Conflict, Invalid
@@ -526,16 +527,22 @@ def as_who(db, monkeypatch):
 def test_the_routes(db, staff, as_who, make_person):
     order = make_order(db, staff)
     base = f"/api/v1/erp/orders/{order.object_id}"
-    c = as_who(make_person("employee"))
+    hall = make_person("employee")
+    c = as_who(hall)
     r = c.post(base + "/lines", json={"kind": "service", "text": "Monteur", "quantity": "2",
                                       "price": "120.00"})
     assert r.status_code == 200, r.text
     lid = r.json()["lines"][0]["id"]
     r = c.patch(f"{base}/lines/{lid}", json={"price": "0"})
     assert r.status_code == 200 and r.json()["may_issue"] is False
-    r = c.post(base + "/invoice", json={})
+    r = as_who(staff).post(base + "/invoice", json={})
     assert r.status_code == 400 and r.json()["code"] == "gate_T7", r.text
-    c.patch(f"{base}/lines/{lid}", json={"zero_reason": "kulanz"})
+    c = as_who(hall)
+    # G9 (Inhaber 22.12.2026): Positionen und Vorschau für jedes Personal, gestellt mit «Büro» oder als Admin.
+    r = c.patch(f"{base}/lines/{lid}", json={"zero_reason": "kulanz"})
+    assert r.json()["may_issue"] is False and "«Büro»" in r.json()["why"]
+    assert c.post(base + "/invoice", json={}).status_code == 403
+    c = as_who(make_person("employee", competences=[comp.BUERO]))
     r = c.post(base + "/invoice/preview", json={})
     assert r.status_code == 200 and r.json()["number"] is None
     r = c.post(base + "/invoice", json={"service_from": str(clock.today())})

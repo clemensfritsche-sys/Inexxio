@@ -10,6 +10,7 @@ import { Label, Segmented } from '@/components/erp/controls';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { GateLock } from '@/components/erp/gate-lock';
 import { ObjectSelect } from '@/components/erp/object-select';
+import { DraftBand } from '@/components/erp/version-draft-note';
 import { DayField, Field } from '@/components/form/field';
 import { changeOf, contentOf, type ArticleForm, type ChangeForm } from '@/lib/article-draft';
 import type { Article, ArticleCheck } from '@/types';
@@ -30,10 +31,6 @@ function findOrder(q: string) {
   return api.documentTargets(q).then((rows) => rows
     .filter((r) => r.type === 'order').map((r) => ({ object_id: r.object_id, name: r.label })));
 }
-
-/** Das Band über dem Freigeben: es ist geändert, gilt aber noch nicht. */
-const BAND: React.CSSProperties = { padding: '10px 12px', borderRadius: 'var(--r-md)', background: 'var(--warning-bg)',
-  color: 'var(--fg-1)', fontSize: 13 };
 
 /** ►► **Die Frage R20** – ab der zweiten Fassung: «Passt das neue Teil überall, wo das alte hinging?» ohne
  *  Vorbelegung (im Zweifel Nein); bei Ja dazu, was mit der Vorfassung geschieht (aufbrauchen, auf Wunsch spätestens
@@ -113,8 +110,8 @@ function Consequence({ check }: { check: ArticleCheck }) {
  * das Schloss mit dem Satz des Servers, solange etwas fehlt (R84). ◄◄◄ `onReleased` bekommt den Artikel, an dem
  * die Fassung steht – bei «Nein» ist es der neue.
  */
-export function ArticleRelease({ article, form, name, change, dirty, onAt, onReset, onReleased }: {
-  article: Article; form: ArticleForm; name: string; change: ChangeForm; dirty: boolean;
+export function ArticleRelease({ article, form, name, change, dirty, base, onAt, onReset, onReleased }: {
+  article: Article; form: ArticleForm; name: string; change: ChangeForm; dirty: boolean; base: number;
   onAt: (fields: Record<string, string>) => void; onReset: () => void; onReleased: (a: Article) => void;
 }) {
   const [reason, setReason] = useState('');
@@ -139,7 +136,7 @@ export function ArticleRelease({ article, form, name, change, dirty, onAt, onRes
   const halt = refused?.message ?? (c?.problem && c.problem_field !== 'reason' ? c.problem : null);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      {!first && <div style={BAND} role="status">Geändert. Gilt erst, wenn Sie {WORDS.version} {n} freigeben.</div>}
+      {dirty && <DraftBand base={base} latest={n - 1} />}
       {c && <Diff check={c} />}
       {c && <Consequence check={c} />}
       <Field name="reason" label="Grund" value={reason} onChange={setReason} rows={2} maxLength={2000} required
@@ -154,7 +151,7 @@ export function ArticleRelease({ article, form, name, change, dirty, onAt, onRes
               {c?.new_number ? 'Neuen Artikel freigeben' : `${WORDS.version} ${n} freigeben`}
             </button>
           )}
-        {!first && (
+        {dirty && (
           <button type="button" className="erp-actbtn erp-actbtn-neutral" disabled={busy}
             onClick={() => { setReason(''); onReset(); }}>
             Verwerfen

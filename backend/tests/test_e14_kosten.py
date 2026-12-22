@@ -217,7 +217,9 @@ def test_what_has_no_price_is_named_never_zero(db, staff, bar, monkeypatch):  # 
     _worked(db, staff, order, monkeypatch)
     _rate(monkeypatch, None, 0)
     got = costing.of_order(db, staff, order.object_id)
-    assert any("ohne Preis" in g for g in got["gaps"]) and any("Arbeitssatz" in g for g in got["gaps"])
+    # Bug-Form (Klickprüfung 22.12.2026): die Lücke stand unter dem Ergebnis, das Material hiess darüber 0.00.
+    assert any("ohne Preis" in g["text"] for g in got["gaps"] if g["line"] == "material")
+    assert any("Arbeitssatz" in g["text"] for g in got["gaps"] if g["line"] == "labour")
     assert got["minutes"] == 240 and got["labour"] == 0
 
 
@@ -255,7 +257,7 @@ def test_a_sub_order_rolls_up_and_its_made_piece_is_no_gap(db, staff, monkeypatc
     steps.done(db, staff, sale, 1, p.object_id, scanned=True)
     finish.finish(db, staff, sale, p.object_id, "customer", scanned=True)
     assert db.query(OrderPiece).filter(OrderPiece.piece_id == p.id).count() == 2
-    assert any("anderen Auftrag" in g for g in costing.of_order(db, staff, sale.object_id)["gaps"])
+    assert any("anderen Auftrag" in g["text"] for g in costing.of_order(db, staff, sale.object_id)["gaps"])
     orders.set_parent(db, build, sale.object_id)
     got = costing.of_order(db, staff, sale.object_id)
     assert got["gaps"] == [] and got["orders"] == 2

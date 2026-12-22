@@ -28,7 +28,7 @@ from ..domain import policy
 from ..domain import template as tpl
 from ..domain.errors import Invalid, NotFound
 from ..models import CompanySettings, Document, DocumentRef, Order, Piece, UserProfile
-from . import documents, objects, people, pieces, record_labels, sites
+from . import documents, objects, people, pieces, sites
 
 DELIVERY_FIELD, PROTOCOL_FIELD, CONFORMITY_FIELD = "order.delivery", "order.protocol", "piece.conformity"
 DELIVERY_ART, PROTOCOL_ART, CONFORMITY_ART = "Lieferschein", "Prüfprotokoll", "Konformitätserklärung"
@@ -115,6 +115,7 @@ def delivery_due(db: Session, order: Order) -> list[Piece]:
 def make_delivery(db: Session, actor: UserProfile, order: Order) -> Document:
     """►► **«Lieferschein erstellen»** – über die gelieferten Stücke, die auf keinem stehen. ◄◄"""
     from . import a4, finish, legal
+    from . import money as beleg
     locks.xact(db, locks.STEP, order.object_id)
     rows = delivery_due(db, order)
     if not rows:
@@ -122,11 +123,13 @@ def make_delivery(db: Session, actor: UserProfile, order: Order) -> Document:
                       field="order")
     done = finish.finished_customer(db, order)
     firm = _firm(db, order)
-    party = record_labels.labels(db, [order.party_object_id]).get(order.party_object_id)
+    # Wohin es geht: Firma, z. H., Strasse, Ort der Lieferadresse – aufbereitet wie auf jedem Papier.
+    bill = beleg.billing(db, order)
+    to = beleg.addressee({**bill, "address": bill["delivery_address"]})
     n = _count(db, order.object_id, DELIVERY_FIELD) + 1
     title = f"Auftrag {objects.obj_nr(order.object_id)}" + (f" ({n})" if n > 1 else "")
     w = a4.Writing(word=DELIVERY_ART, title=title, day=clock.day(clock.today()),
-                   intro=[f"An {party.name if party else objects.obj_nr(order.party_object_id)}."],
+                   intro=to,
                    sections=[legal.Section(title="Geliefert", blocks=[("li", _piece_line(db, p, done[p.id].day))
                                                                       for p in rows])])
     html = a4.written(w, sender=_sender(firm), signers=[])

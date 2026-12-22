@@ -45,6 +45,13 @@ zuerst allein, E2 erst danach – sonst fehlt die Rückfallrevision ohne Wiederh
 
 ## Offene Befunde
 
+**Aus der Klickprüfung (22.12.2026):**
+- **Dokument-Links stehen im Klartext im Verlauf**: Jedes Personal kann den Link einer gesendeten Mail öffnen. Wer dabei
+  nicht angemeldet ist, handelt als die Empfängerin (`mail_link.acting`, ausser bei Vertraulichem) – eine Zusage oder
+  Unterschrift hiesse dann «vom Kunden» und wäre es nicht. Vorschlag: Im Verlauf steht der Knopf ohne Adresse und
+  öffnet das Dokument im ERP; aussen bleibt alles, wie es ist. Zu entscheiden: ob auch der gespeicherte Text der Mail
+  den Link verliert (heute steht dort Wort für Wort, was hinausging).
+
 **Aus E8 (21.12.2026):**
 - **Wartende Fassung ablehnen**: Eine Fassung, die auf die zweite Person wartet, lässt sich nicht ablehnen. Heute
   ersetzt sie eine neue Fassung (die wartende gilt dann nie). Ein «Ablehnen» mit Grund käme mit E11 (Prüfungen).

@@ -101,7 +101,7 @@ function StepEditor({ i, step, count, may, onChange, onMove, onRemove, error }: 
     ...step, who: COMPETENCES.filter((x) => (x === c ? !step.who.includes(x) : step.who.includes(x))),
   });
   return (
-    <div style={{ display: 'grid', gap: 10, padding: '12px 0', borderTop: '1px solid var(--border-1)' }} data-where-step={i + 1}>
+    <div style={{ display: 'grid', gap: 10, padding: '12px 0', borderTop: '1px solid var(--border-1)' }} data-where-step={i + 1} data-field={at}>
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8 }}>
         <span className="ix-tnum" style={{ font: '600 13px var(--font-body)', color: 'var(--fg-3)', paddingBottom: 10 }}>{i + 1}</span>
         <div style={{ flex: 1 }}>
@@ -192,7 +192,7 @@ function CheckEditor({ c, base, may, msg, onChange, onRemove }: {
   const set = (part: Partial<CheckForm>) => onChange({ ...c, ...part });
   const err = msg('form') ?? msg('by') ?? msg('expect') ?? msg('if_bad') ?? msg('photo_ok') ?? msg('');
   return (
-    <div style={{ display: 'grid', gap: 8, padding: 10, background: 'var(--bg-2)', borderRadius: 'var(--r-lg)' }}>
+    <div style={{ display: 'grid', gap: 8, padding: 10, background: 'var(--bg-2)', borderRadius: 'var(--r-lg)' }} data-field={base}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
         <div style={{ flex: 1 }}>
           <Field name={`${base}.ask`} label="Frage" value={c.ask} onChange={(ask) => set({ ask })} maxLength={120}
@@ -258,7 +258,7 @@ function NumberSoll({ c, base, may, msg, set }: {
   const cell = (key: 'nominal' | 'minus' | 'plus' | 'unit', label: string, info?: string) => (
     <div style={{ width: key === 'unit' ? 100 : 120 }}>
       <Field name={`${base}.${key}`} label={label} value={c[key]} onChange={(v) => set({ [key]: v })}
-        readOnly={!may} error={msg(key)} info={info}
+        readOnly={!may} error={msg(key)} info={info} required={key === 'unit'}
         maxLength={key === 'unit' ? 20 : 30} />
     </div>
   );

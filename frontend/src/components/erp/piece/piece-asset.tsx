@@ -7,6 +7,7 @@ import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
 import { ASSET_CLASSES, ASSET_LIMIT, lookup } from '@/lib/vocab';
+import { formatAmount } from '@/lib/utils';
 import { joined } from '@/lib/words';
 import { day, monthTitle, today } from '@/lib/when';
 import { Card } from '@/components/erp/detail-frame';
@@ -41,8 +42,8 @@ export function PieceAssetCard({ piece }: { piece: number }) {
         {!a.rows.length && <Quiet>Keine Anlage – der Kauf ist Aufwand.</Quiet>}
         {a.rows.map((r) => (
           <div key={r.id} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 13 }}>
-            <span>{joined([r.word, `${Number(r.rate)} % im Jahr`, `seit ${day(r.day)}`, `CHF ${r.value}`,
-              r.opening != null ? `Buchwert am Stichtag CHF ${r.opening}` : null, r.reason])}</span>
+            <span>{joined([r.word, `${Number(r.rate)} % im Jahr`, `seit ${day(r.day)}`, `CHF ${formatAmount(r.value)}`,
+              r.opening != null ? `Buchwert am Stichtag CHF ${formatAmount(r.opening)}` : null, r.reason])}</span>
             <Steady>
               <ActionButton icon={PenLine} label="Berichtigen" onClick={() => setOpen({ kind: 'enter', row: r })} />
               <ActionButton icon={Trash2} label="Entfernen" onClick={() => setOpen({ kind: 'void', id: r.id })} />

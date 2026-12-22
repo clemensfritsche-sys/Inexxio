@@ -224,13 +224,16 @@ def of_order(db: Session, actor: UserProfile, object_id: int) -> dict[str, Any]:
             booked = booked and (final or not price)
             used = got if got is not None and (used is None or o.id == top.id) else used
             found[o.object_id] = costing.Cost(costing.cents(price), costing.cents(goods + material),
-                                              costing.cents(outside), labour, minutes, gaps + missing + silent)
+                                              costing.cents(outside), labour, minutes,
+                                              [*(("price", g) for g in gaps), *(("material", g) for g in missing),
+                                               *(("labour", g) for g in silent)])
         finished = all(planning.closed(db, o) for o in rows)
     total = costing.Cost()
     for c in found.values():
         total = total.plus(c)
     return {"price": total.price, "material": total.material, "outside": total.outside, "labour": total.labour,
-            "minutes": total.minutes, "left": total.left, "per_hour": total.per_hour, "gaps": total.gaps,
+            "minutes": total.minutes, "left": total.left, "per_hour": total.per_hour,
+            "gaps": [{"line": line, "text": words} for line, words in total.gaps],
             "rate": used.value if used else None, "rate_months": used.months if used else 0,
             "provisional": used.provisional if used else False, "final": finished and booked,
             "orders": len(rows)}

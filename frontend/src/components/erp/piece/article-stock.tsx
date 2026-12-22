@@ -62,6 +62,8 @@ export function ArticleStock({ article }: { article: Article }) {
 
 function Summary({ s }: { s: Stock }) {
   const counts = Object.entries(s.by_state)
+    // «frei bei uns» steht schon fett davor – je Stück gezählt nur, wo Menge und Zahl der Stücke auseinandergehen.
+    .filter(([k, n]) => !(k === 'free' && n === Number(s.free)))
     .map(([k, n]) => `${n} ${(PIECE_WORDS.state as Record<string, string>)[k] ?? k}`).join(SEP);
   return (
     <div style={{ display: 'flex', gap: 16, alignItems: 'baseline', flexWrap: 'wrap', fontSize: 13 }}>

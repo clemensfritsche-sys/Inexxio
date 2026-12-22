@@ -7842,6 +7842,19 @@ export interface components {
              */
             reason: string;
         };
+        /**
+         * CostGapOut
+         * @description Eine Lücke in den Kosten: welcher Zeile sie fehlt, und was.
+         */
+        CostGapOut: {
+            /**
+             * Line
+             * @enum {string}
+             */
+            line: "price" | "material" | "labour";
+            /** Text */
+            text: string;
+        };
         /** CostKindOut */
         CostKindOut: {
             /** Kind */
@@ -7920,7 +7933,7 @@ export interface components {
              * Gaps
              * @description Was keinen Preis hat – es fehlt in den Kosten.
              */
-            gaps: string[];
+            gaps: components["schemas"]["CostGapOut"][];
         };
         /**
          * CreditIn

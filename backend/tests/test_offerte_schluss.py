@@ -980,12 +980,57 @@ def test_the_fingerprint_covers_terms_address_and_codes(db, staff, monkeypatch):
     beleg.set_terms(db, order.object_id, beleg.DUE_DAYS)
     assert offers.state_of(db, offer) == "open"
     real = beleg.billing
-    monkeypatch.setattr(beleg, "billing", lambda db_, p: {**real(db_, p), "address": ["", "Neue Gasse 1"]})
+    monkeypatch.setattr(beleg, "billing", lambda db_, p: {**real(db_, p), "address": ["Neue Gasse 1"]})
     assert offers.state_of(db, offer) == "changed"
     monkeypatch.setattr(money, "RATES", {**money.RATES, clock.today(): {
         **money.RATES[max(money.RATES)], "normal": D("9.00")}})
     monkeypatch.setattr(beleg, "billing", real)
     assert offers.state_of(db, offer) == "changed"
+
+
+def test_the_street_is_on_the_paper_and_an_offer_sent_before_stays_open(db, staff, monkeypatch):
+    """Bug-Form (Klickprüfung 22.12.2026): ``addressee`` liess die erste Zeile der Anschrift weg – die Strasse fehlte
+    auf Offerte, Rechnung und Quittung. Eine Offerte aus der Zeit davor (alter Fingerabdruck) gilt weiter, solange
+    sich nichts änderte; gegen die alte Form allein hiesse sie «Der Beleg hat sich geändert»."""
+    order = _order(db, staff, before="offer")
+    voucher = _voucher(db, order)
+    bill = beleg.billing_of(db, voucher)
+    street, town = bill["address"][0], bill["address"][1]
+    assert beleg.addressee(bill)[-2:] == [street, town]
+    assert escape(street) in offers.preview(db, order.object_id, None)["html"]
+    real = offers.fingerprint_of
+    with monkeypatch.context() as m:                    # so hielt sie die Fassung davor fest
+        m.setattr(offers, "fingerprint_of", lambda d, v, p=None, **_kw: real(d, v, p, before=True))
+        offer, _doc = offers.release(db, staff, order.object_id, None)
+    assert offer.fingerprint != real(db, voucher, offers.deposit_pair(offer))
+    assert offers.state_of(db, offer) == "open"
+    beleg.set_terms(db, order.object_id, 10)
+    assert offers.state_of(db, offer) == "changed"
+
+
+def test_papers_that_ask_for_money_need_the_office(db, staff, make_person):
+    """G9 (Inhaber 22.12.2026): Offerte, Rechnung, Anzahlung, Gutschrift, Storno, Mahnung stellt «Büro» oder der
+    Admin – auch über die Mail; sehen und Positionen erfassen darf jedes Personal, und «Als Nächstes» nennt, wer
+    es tut. Bug-Form: jedes Personal stellte Rechnungen, eine Zahlung erfassen durfte es nicht."""
+    from app.services import credits
+    hall, office = make_person("employee"), make_person("employee", competences=[comp.BUERO])
+    order = _order(db, staff, before="offer")
+    nr = order.object_id
+    seen = beleg.view(db, nr, hall)
+    assert seen["next"] == "offer" and not seen["may_offer"] and "«Büro»" in seen["why_offer"]
+    assert seen["may_edit"] and seen["lines"]
+    calls = [lambda who: offers.release(db, who, nr, None), lambda who: invoices.release(db, who, nr, ServiceIn()),
+             lambda who: invoices.part_release(db, who, nr, "partial", PartIn(percent=10)),
+             lambda who: credits.assert_credit(db, who, None, None, "full"), lambda who: credits.assert_cancel(db, who, order, None),
+             lambda who: reminders.release(db, who, nr, None),
+             lambda who: communication.create(db, MessageIn(
+                 channel=_channel(db, staff), to=[order.party_object_id], subject="Offerte", body="x",
+                 invoice={"order": nr, "paper": "offer"}), who)]
+    for call in calls:
+        with pytest.raises(Forbidden):
+            call(hall)
+    assert beleg.view(db, nr, office)["may_offer"]
+    assert offers.release(db, office, nr, None)
 
 
 # ---------------------------------------------------------------------------

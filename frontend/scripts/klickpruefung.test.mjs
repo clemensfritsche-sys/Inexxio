@@ -1,0 +1,104 @@
+/**
+ * ►►► **Was die Klickprüfung vom 22.12.2026 fand – als Bild** (echte Bauteile, gezeichnet ohne Browser). ◄◄◄
+ *
+ * Bug-Formen: eine Lücke in den Kosten stand als 0.00 da, das Ergebnis darüber wie fertig · das Jahr ohne eine einzige
+ * Abrechnung rechnete Lohn 0.00 · ein Stück des Kunden sah aus wie unseres · «Heute geprüft, gilt bis …» klang, als wäre
+ * geprüft worden · «Frei bei uns 3» und «3 frei bei uns» nebeneinander.
+ *
+ *     node --test scripts/klickpruefung.test.mjs
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { find, jsx, load, parse, ts } from './lib/source.mjs';
+
+const React = (await import('react')).default;
+const { renderToStaticMarkup } = (await import('react-dom/server')).default;
+const stubs = {
+  '@tanstack/react-query': `
+    export const useQuery = ({ queryKey }) => ({ data: globalThis.answers[queryKey[0]] });
+    export const useQueryClient = () => ({ setQueryData() {}, invalidateQueries() {} });`,
+  '@/lib/api': 'export const api = {}; export class ApiError extends Error {}',
+  '@/lib/queries': 'export const qk = new Proxy({}, { get: (_t, k) => () => [k] });',
+  '@/components/erp/capture/capture-context': 'export const useCapture = () => null;',
+  '@/components/erp/detail-frame': `
+    export const Card = ({ children }) => children; export const TodoAt = ({ children }) => children;`,
+  '@/components/erp/object-select': 'export const ObjectSelect = () => null;',
+  '@/components/erp/obj-id': 'export const ObjId = ({ value }) => value; export const useErpNav = () => null;',
+  '@/components/erp/time/time-ui': 'export const hm = (m) => String(m);',
+  '@/components/form/field': 'export const Field = () => null; export const DayField = () => null;',
+};
+const text = (C, props) => renderToStaticMarkup(React.createElement(C, props)).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').replaceAll('&#x27;', "'");
+
+test('Kosten mit Lücke: «—» statt 0.00, die Lücke vor dem Ergebnis, «unvollständig»', async () => {
+  const { OrderCosts } = await load('components/erp/order/order-costs.tsx', stubs);
+  const cost = { price: '240.00', material: '0.00', outside: '0.00', labour: '100.00', left: '140.00', minutes: 60,
+    rate: '1200.5', orders: 1, final: true, provisional: false, per_hour: null, gaps: [{ line: 'material', text: 'Stück 1 ohne Preis' }] };
+  globalThis.answers = { orderCosts: cost };
+  const shown = text(OrderCosts, { order: 1 });
+  assert.match(shown, /Material\s+— Fremd/);
+  assert.match(shown, /Fremdleistungen\s+0\.00/, 'ohne Lücke ist 0.00 eine Auskunft');
+  assert.ok(shown.indexOf('ohne Preis') < shown.indexOf('Bleibt (unvollständig)'), shown);
+  assert.match(shown, /zu CHF 1'200\.50/);
+  globalThis.answers = { orderCosts: { ...cost, gaps: [] } };
+  assert.doesNotMatch(text(OrderCosts, { order: 1 }), /unvollständig/);
+});
+
+test('das Jahr ohne Abrechnung sagt es, statt mit Lohn 0.00 zu rechnen', async () => {
+  const { CompanyYear } = await load('components/erp/company-year.tsx', stubs);
+  const year = { revenue: '1000.00', purchases: '0.00', wages: '0.00', wage_months: 0, kinds: [], depreciation: '0.00',
+    retired: '0', result: '1000.00', minutes_orders: 0, minutes_other: 0, rate: null, bought_assets: '12000' };
+  globalThis.answers = { companyResult: year };
+  const shown = text(CompanyYear, { company: 1 });
+  assert.match(shown, /Lohn: noch keine Abrechnung\s+— Abschreibung/);
+  assert.match(shown, /Bleibt \(ohne Lohn\)/);
+  assert.match(shown, /CHF 12'000\.00/);
+});
+
+test('ein Stück des Kunden heisst so, unseres nicht', async () => {
+  const { PieceLine } = await load('components/erp/piece/piece-ui.tsx', stubs);
+  const p = { object_id: 1, state: 'free', created_at: '2026-12-01T10:00:00Z', rest: '1', content: '1', unit: 'Stk',
+    version_nr: '2-1', cost: null, origin: 'customer' };
+  assert.match(text(PieceLine, { p }), /Vom Kunden/);
+  assert.doesNotMatch(text(PieceLine, { p: { ...p, origin: 'supplier' } }), /Vom Kunden/);
+});
+
+test('«Frei bei uns» steht einmal da', async () => {
+  const { ArticleStock } = await load('components/erp/piece/article-stock.tsx', stubs);
+  const stock = { free: '3', unit: 'Stk', by_state: { free: 3, in_order: 1 }, pieces: [], may_receive: false };
+  globalThis.answers = { stock };
+  const shown = text(ArticleStock, { article: { object_id: 1 } });
+  assert.equal(shown.match(/frei bei uns/gi).length, 1, shown);
+  assert.match(shown, /1 im Auftrag/);
+  globalThis.answers = { stock: { ...stock, free: '7.5' } };
+  assert.match(text(ArticleStock, { article: { object_id: 1 } }), /3 frei bei uns/, 'Meter und Stücke sind zweierlei');
+});
+
+test('die nächste Prüfung ist eine Rechnung, keine Behauptung', async () => {
+  const { Deadlines } = await load('components/erp/deadlines.tsx', stubs);
+  globalThis.answers = { deadlines: [], nextCheck: { until: '2027-12-22', at_meter: null } };
+  assert.match(text(Deadlines, { objectId: 1, piece: true }), /Würde heute geprüft: gültig bis 22\.12\.2027/);
+});
+
+test('die Sätze einer Freigabe stehen auch beim Knopf', () => {
+  // Bug-Form: bei `content.steps.…` stand der Satz nur weit oben am Schritt – der Knopf tat scheinbar nichts.
+  const sf = parse('components/erp/template/template-flow.tsx');
+  const [node] = jsx(sf, 'ErrorText');
+  const guard = find(sf, (n) => ts.isBinaryExpression(n) && n.right === node.parent || (ts.isBinaryExpression(n) && n.right === node))[0];
+  assert.ok(guard, 'die Bedingung vor dem Satz');
+  assert.doesNotMatch(guard.left.getText(sf), /content\.steps/);
+  assert.match(sf.text, /scrollIntoView\(/, 'und die Seite geht zum Feld');
+});
+
+test('kein Knopf, der nichts tut, und nichts Getipptes überschrieben', () => {
+  const source = (rel) => parse(rel).text;
+  // G18: der rote Hauptknopf im Kopf stand auch da, wenn seine Stufe nicht ging.
+  assert.match(source('components/erp/order/order-detail.tsx').split('function MainButton')[1], /if \(!may\) return null;/);
+  // Die Bankdatei bot jedem Personal «einlesen» an; der Server wies ab.
+  assert.match(source('components/erp/company-books.tsx'), /\{mayBook && \([\s\S]{0,300}<BankFile/);
+  // G10: das Papier der KI ersetzte Art und Name, die die Person eben getippt hatte.
+  const draft = source('components/erp/document-draft.tsx').split('onPaper=')[1];
+  assert.match(draft, /p\.art && !typed\.art/);
+  assert.match(draft, /p\.name && !typed\.name/);
+  // G11: «Neu anlegen» vergass den offenen Datensatz.
+  assert.match(source('app/(erp)/erp/page.tsx'), /onCreate=\{\(t\) => startCreate\(t, seedHere\(t\)\)\}/);
+});

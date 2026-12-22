@@ -170,10 +170,10 @@ def credit_problem(db: Session, voucher: Optional[Voucher], bill: Bill, mode: st
 
 def assert_credit(db: Session, actor: Optional[UserProfile], voucher: Optional[Voucher], bill: Bill,
                   mode: str) -> None:
-    """Dieselbe Regel als Tor – das Recht ``money.payment`` (Geld wird gemindert), dann 409 ``credit``
+    """Dieselbe Regel als Tor – das Recht ``money.issue``, dann 409 ``credit``
     (bzw. am Feld ``mode``, wenn nur die Form nicht passt)."""
     if actor is not None:
-        policy.require(actor, "money.payment")
+        policy.require(actor, "money.issue")
     why = credit_problem(db, voucher, bill, mode)
     if why:
         if credit_problem(db, voucher, bill) is None:
@@ -472,9 +472,9 @@ def cancel_problem(db: Session, order: Order, voucher: Optional[Voucher]) -> Opt
 
 
 def assert_cancel(db: Session, actor: Optional[UserProfile], order: Order, voucher: Optional[Voucher]) -> None:
-    """Dieselbe Regel als Tor – das Recht ``money.payment``, dann 409 ``cancelled``."""
+    """Dieselbe Regel als Tor – das Recht ``money.issue``, dann 409 ``cancelled``."""
     if actor is not None:
-        policy.require(actor, "money.payment")
+        policy.require(actor, "money.issue")
     why = cancel_problem(db, order, voucher)
     if why:
         raise Conflict(why, code="cancelled")
@@ -681,15 +681,13 @@ def view(db: Session, order: Order, voucher: Optional[Voucher], viewer: Optional
     die Gutschriften; zur Stornogebühr die Codes einer Vergütung (``fee_codes``). ◄◄"""
     from . import reminders
     today = clock.today()
-    allowed = viewer is not None and policy.may(viewer, "money.payment")
+    who = policy.problem(viewer, "money.issue")      # wer es tut – erst, wenn sonst nichts fehlt
     found = bills(db, voucher)
     states = {s.event.id: s for s in reminders.of_voucher(db, voucher)}
     rows = []
     for b in found:
         row = invoices.issued_out(db, b.event)
-        why = credit_problem(db, voucher, b)
-        if why is None and not allowed:
-            why = "Gutschriften stellt, wer Geld bucht (Büro, Admin)."
+        why = credit_problem(db, voucher, b) or who
         assert voucher is not None
         row.update({"credited": cur.money(b.credited, voucher.currency),
                     "credit_left": b.left, "may_credit": why is None, "credit_why": why,
@@ -698,13 +696,11 @@ def view(db: Session, order: Order, voucher: Optional[Voucher], viewer: Optional
                                     "net": cur.money(x.net, voucher.currency)}
                                    for x in lines_left(db, voucher, b) if x.net > 0]})
         if b.event.id in states:
-            row.update(reminders.out(db, states[b.event.id], voucher, today, allowed=allowed))
+            row.update(reminders.out(db, states[b.event.id], voucher, today, viewer))
         rows.append(row)
     credit_events = [c for b in found for c in b.credits]
     gone = beleg.cancellation_of(db, voucher)
-    why_cancel = cancel_problem(db, order, voucher)
-    if why_cancel is None and not allowed:
-        why_cancel = "Stornieren darf, wer Geld bucht (Büro, Admin)."
+    why_cancel = cancel_problem(db, order, voucher) or who
     return {"invoices": rows,
             "credits": [invoices.issued_out(db, c) for c in sorted(credit_events, key=lambda e: e.id)],
             "cancelled": gone is not None, "cancelled_words": beleg.cancelled_words(gone) if gone else None,

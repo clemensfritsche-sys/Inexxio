@@ -20875,6 +20875,30 @@
         "title": "CorrectIn",
         "description": "Eine Antwort berichtigen (R30) – eine neue Antwort mit Grund, die alte bleibt sichtbar."
       },
+      "CostGapOut": {
+        "properties": {
+          "line": {
+            "type": "string",
+            "enum": [
+              "price",
+              "material",
+              "labour"
+            ],
+            "title": "Line"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "line",
+          "text"
+        ],
+        "title": "CostGapOut",
+        "description": "Eine Lücke in den Kosten: welcher Zeile sie fehlt, und was."
+      },
       "CostKindOut": {
         "properties": {
           "kind": {
@@ -21005,7 +21029,7 @@
           },
           "gaps": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/CostGapOut"
             },
             "type": "array",
             "title": "Gaps",

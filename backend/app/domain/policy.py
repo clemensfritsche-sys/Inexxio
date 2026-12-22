@@ -61,6 +61,10 @@ RULES: dict[str, Rule] = {
     # Geld (Neubau E3): Zahlung erfassen, Rest ausbuchen, Überzahlung behalten, gegenbuchen
     "money.payment": Rule(STAFF, f"Geld erfasst und bucht aus, wer «{BUERO}» kann – oder der Admin.",
                           skill=BUERO),
+    # Papiere, die Geld fordern oder mindern (Inhaber 22.12.2026, G9): Offerte, jede Rechnung, Gutschrift, Storno,
+    # Mahnung. Sehen und Positionen erfassen darf jedes Personal.
+    "money.issue": Rule(STAFF, f"Offerten, Rechnungen, Gutschriften und Mahnungen stellt, wer «{BUERO}» kann – oder "
+                               "der Admin.", skill=BUERO),
     # Zeiterfassung
     "time.see": Rule(SELF, "Die Zeiterfassung führt nur die Person selbst oder der Admin."),
     "time.contract": Rule(ADMIN, "Verträge pflegt nur der Admin."),
