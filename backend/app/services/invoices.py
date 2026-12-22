@@ -172,13 +172,15 @@ def switch_problem(db: Session, voucher: Voucher, rows: list[Any], tax_day: date
 
 
 def work_state(db: Session, voucher: Optional[Voucher]) -> dict[str, Any]:
-    """Was Tor T2 liest (``money.work_problem``): gibt es die Zusage, die Anzahlung, ist sie bezahlt?"""
+    """Was Tor T2 liest (``money.work_problem``): gibt es die Zusage, die Anzahlung, ist sie bezahlt?
+    Ist alles gratis (Positionen mit Total 0), gibt es nichts anzuzahlen – die Arbeit wartet nur auf die Zusage."""
     from . import offers, payments
     events = beleg.billed(db, voucher)
     deposits = [e for e in events if e.kind == money.DEPOSIT]
     accepted = offers.agreed(db, voucher)
     if not deposits or voucher is None:
-        return {"accepted": accepted, "deposit": None, "deposited": False}
+        return {"accepted": accepted, "deposit": None,
+                "deposited": voucher is not None and beleg.free(db, voucher)}
     b = payments.balance_of(db, voucher)
     total = sum((Decimal(issued_out(db, e)["gross"]) for e in deposits), Decimal(0))
     left = money.deposit_open(total, b.claimed, b.open)

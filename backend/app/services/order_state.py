@@ -9,7 +9,6 @@ from typing import Iterable, Optional
 
 from sqlalchemy.orm import Session
 
-from ..core import clock
 from ..domain import money, order_states
 from ..domain import template as tpl
 from ..domain import voucher as vo
@@ -54,12 +53,10 @@ def _to_bill(db: Session, got: steps.Loaded, voucher: Optional[Voucher]) -> bool
     """Fehlt die Schlussrechnung? Nicht bei «Keine Rechnung» – und nicht, wenn alles gratis war (Positionen mit
     Total 0, ohne Ausfuhr: die Proforma bleibt nötig). Ohne eine Position ist noch nichts erfasst – dann ja."""
     from . import money as beleg
-    from . import payments
     content = dict(got.version.content or {}) if got.version is not None else {}
     if tpl.billing(content) == tpl.NONE:
         return False
     rows = beleg.lines_of(db, voucher)
     if not rows or any(r.tax_code == vo.EXPORT_VAT for r in rows):
         return True
-    split = payments.positions(db, voucher, clock.today())
-    return Decimal(money.totals(split, voucher.currency)["gross"]) != 0
+    return not beleg.free(db, voucher)

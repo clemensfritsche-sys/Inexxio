@@ -831,7 +831,7 @@ def view(db: Session, order: Order, voucher: Optional[Voucher], viewer: Optional
     why_reject = reject_problem(db, latest)[1] if latest is not None and reject_problem(db, latest) \
         else (None if latest is not None else "Es gibt keine Offerte.")
     nxt = None if beleg.cancellation_of(db, voucher) is not None else _next(
-        choice=choice, accepted=work["accepted"], has_deposit=has_deposit, final=final,
+        choice=choice, accepted=work["accepted"], has_deposit=has_deposit or work["deposited"], final=final,
         may_offer=missing is None, offer_open=why_accept is None)
     gone = beleg.cancellation_of(db, voucher)
     dep_percent, dep_amount = deposit_of(db, order, voucher)
