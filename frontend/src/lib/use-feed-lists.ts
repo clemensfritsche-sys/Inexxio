@@ -36,20 +36,15 @@ function todoByObject(t: Tasks): { marks: Map<number, Todo>; mine: TodoItem | nu
 }
 
 /**
- * **Die Listen, die der Server blättert und durchsucht** – ein Weg für alle (`search`, `limit`,
- * `offset`, `lib/feed.nextOffset`). Ihre Zeilen gehören zu genau einer Suche.
+ * **Die Listen, die der Server blättert und durchsucht** – ein Weg für alle (Suche, `limit`,
+ * `offset`, `lib/feed.nextOffset`): Dokumente, Vorlagen, Aufträge, Artikel. Ihre Zeilen gehören zu
+ * genau einer Suche; der Feed filtert sie nicht noch einmal im Browser.
  */
-const PAGED = ['document'] as const;
+const PAGED = ['document', 'template', 'order', 'article'] as const;
 type Paged = (typeof PAGED)[number];
 const NO_TASKS: TodoItem[] = [];
 
 export const isPaged = (t: ErpRecordType): t is Paged => (PAGED as readonly string[]).includes(t);
-
-/** **Die Listen, die der Server durchsucht** (`q`): die geblätterten und Vorlagen und Aufträge
- *  (Neubau E2, je höchstens 200 – der Server blättert sie noch nicht). Ihre Zeilen gehören zu
- *  genau einer Suche; der Feed filtert sie nicht noch einmal im Browser. */
-const SEARCHED: readonly ErpRecordType[] = [...PAGED, 'template', 'order', 'article'];
-export const isSearched = (t: ErpRecordType): boolean => SEARCHED.includes(t);
 
 /** Eine Seite kann sich mit der nächsten überschneiden, wenn dazwischen etwas dazukam. */
 function rowsOf<T extends { object_id: number | null }>(data: InfiniteData<T[]> | undefined): T[] {
@@ -58,11 +53,11 @@ function rowsOf<T extends { object_id: number | null }>(data: InfiniteData<T[]> 
 }
 
 /** Eine Liste des Feeds, seitenweise und auf dem Server durchsucht. */
-function usePaged<T>(list: 'documents', query: string,
-  fetch: (offset: number) => Promise<T[]>, what: string, enabled = true) {
+function usePaged<T>(list: 'documents' | 'templates' | 'orders' | 'articles', query: string,
+  fetch: (offset: number, req: { signal: AbortSignal }) => Promise<T[]>, what: string, enabled = true) {
   return useInfiniteQuery({
     queryKey: [...feedKey(list), query],
-    queryFn: ({ pageParam }) => fetch(pageParam),
+    queryFn: ({ pageParam, signal }) => fetch(pageParam, { signal }),
     initialPageParam: 0,
     getNextPageParam: nextOffset,
     enabled,
@@ -143,7 +138,7 @@ function toRows(l: {
 }
 
 /**
- * Die Listen für die Suche `query` (Dokumente sucht und blättert der Server). Firmen, Dokumente und «zu tun» fragen erst, wenn die Rolle feststeht
+ * Die Listen für die Suche `query` (Dokumente, Vorlagen, Aufträge und Artikel sucht und blättert der Server). Firmen, Dokumente und «zu tun» fragen erst, wenn die Rolle feststeht
  * (Personal-Endpunkte).
  */
 export function useFeedLists(query: string) {
@@ -159,22 +154,11 @@ export function useFeedLists(query: string) {
     queryKey: feedKey('todo'), queryFn: () => api.tasks(), enabled: staff, meta: { what: 'Aufgaben' },
     select: todoByObject,
   });
-  // Neubau E2: Vorlagen und Aufträge – auf dem Server durchsucht (`q`), noch nicht geblättert.
-  const templates = useQuery({
-    queryKey: [...feedKey('templates'), query], queryFn: ({ signal }) => api.templates(query, { signal }),
-    enabled: staff, meta: { what: 'Vorlagen' },
-  });
-  const orders = useQuery({
-    queryKey: [...feedKey('orders'), query], queryFn: ({ signal }) => api.orders(query, { signal }),
-    enabled: staff, meta: { what: 'Aufträge' },
-  });
-  // Neubau E8: Artikel – auf dem Server durchsucht (`q`), die jüngsten 200.
-  const articles = useQuery({
-    queryKey: [...feedKey('articles'), query], queryFn: ({ signal }) => api.articles(query, { signal }),
-    enabled: staff, meta: { what: 'Artikel' },
-  });
   const paged = {
-    document: usePaged('documents', query, (at) => api.getDocuments(query, FEED_PAGE, at), 'Dokumente', staff),
+    document: usePaged('documents', query, (at, req) => api.getDocuments(query, FEED_PAGE, at, req), 'Dokumente', staff),
+    template: usePaged('templates', query, (offset, req) => api.templates(query, { limit: FEED_PAGE, offset }, req), 'Vorlagen', staff),
+    order: usePaged('orders', query, (offset, req) => api.orders(query, { limit: FEED_PAGE, offset }, req), 'Aufträge', staff),
+    article: usePaged('articles', query, (offset, req) => api.articles(query, { limit: FEED_PAGE, offset }, req), 'Artikel', staff),
   };
   /** Die geblätterten Listen, die der Feed gerade zeigt (`null` = alle). */
   const shown = (t: ErpRecordType | null) => PAGED.filter((k) => t === null || t === k).map((k) => paged[k]);
@@ -185,7 +169,7 @@ export function useFeedLists(query: string) {
     me: profile?.object_id ? { object_id: profile.object_id, name: userDisplayName(profile) } : null,
     rows: toRows({
       companies: companies.data ?? [], users: users.data ?? [], documents: rowsOf(paged.document.data),
-      templates: templates.data ?? [], orders: orders.data ?? [], articles: articles.data ?? [],
+      templates: rowsOf(paged.template.data), orders: rowsOf(paged.order.data), articles: rowsOf(paged.article.data),
     }),
     todos: todo.data?.marks ?? new Map<number, Todo>(),
     /** **Meine Aufgabe** und **die, die ich nehmen kann** – ohne Filter zuoberst im Feed. */
@@ -194,7 +178,7 @@ export function useFeedLists(query: string) {
     // Die Shell erscheint sofort; «Laden…» steht nur, bis die Kern-Listen geantwortet haben.
     loading: users.isPending,
     /** Fragt eine durchsuchte Liste den Server noch für diese Suche? (B14: dann kein «Keine Treffer».) */
-    searching: [templates, orders, articles, paged.document].some((q) => q.isLoading),
+    searching: PAGED.map((k) => paged[k]).some((q) => q.isLoading),
     /** Hat eine gezeigte Liste noch eine Seite? */
     hasMore: (t: ErpRecordType | null) => shown(t).some((q) => q.hasNextPage),
     /** Die nächste Seite jeder gezeigten Liste – ein Fehler meldet sich über die Query (`meta.what`). */

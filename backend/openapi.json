@@ -8076,6 +8076,33 @@
               "title": "Q"
             },
             "description": "Nummer oder Name (Teil)."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "description": "Höchstens so viele.",
+              "default": 200,
+              "title": "Limit"
+            },
+            "description": "Höchstens so viele."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Ab dem wievielten.",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Ab dem wievielten."
           }
         ],
         "responses": {
@@ -12897,6 +12924,33 @@
               "title": "Q"
             },
             "description": "Nummer oder Titel (Teil)."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "description": "Höchstens so viele.",
+              "default": 200,
+              "title": "Limit"
+            },
+            "description": "Höchstens so viele."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Ab dem wievielten.",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Ab dem wievielten."
           }
         ],
         "responses": {

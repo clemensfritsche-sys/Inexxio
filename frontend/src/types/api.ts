@@ -21518,6 +21518,10 @@ export interface operations {
             query?: {
                 /** @description Nummer oder Name (Teil). */
                 q?: string;
+                /** @description Höchstens so viele. */
+                limit?: number;
+                /** @description Ab dem wievielten. */
+                offset?: number;
             };
             header?: never;
             path?: never;
@@ -24294,6 +24298,10 @@ export interface operations {
             query?: {
                 /** @description Nummer oder Titel (Teil). */
                 q?: string;
+                /** @description Höchstens so viele. */
+                limit?: number;
+                /** @description Ab dem wievielten. */
+                offset?: number;
             };
             header?: never;
             path?: never;

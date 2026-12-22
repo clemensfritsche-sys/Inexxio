@@ -88,3 +88,21 @@ def test_a_list_asks_a_fixed_number_of_questions(db, staff):  # noqa: F811
     finally:
         event.remove(engine, "before_cursor_execute", listen)
     assert seen[1] <= seen[0], seen
+
+
+def test_orders_and_templates_page_like_the_documents(db, staff, as_who):  # noqa: F811
+    """Seite um Seite kommt jeder genau einmal, der jüngste zuerst. Bug-Form: höchstens 200, der Rest fehlte still."""
+    made = [_order(db, staff, "none").object_id for _ in range(5)]
+    app.dependency_overrides[require_employee] = lambda: staff
+    try:
+        http = as_who(staff)
+        for path in ("orders", "templates"):
+            pages = [[r["object_id"] for r in http.get(f"/api/v1/erp/{path}", params={"limit": 2, "offset": at}).json()]
+                     for at in (0, 2)]
+            seen = pages[0] + pages[1]
+            assert len(set(seen)) == 4, path
+            if path == "orders":
+                assert seen == made[::-1][:4]
+            assert http.get(f"/api/v1/erp/{path}", params={"limit": 201}).status_code == 422
+    finally:
+        app.dependency_overrides.pop(require_employee, None)

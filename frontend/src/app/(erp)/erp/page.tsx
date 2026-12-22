@@ -10,7 +10,7 @@ import { useScan } from '@/components/scan/scan-provider';
 import type { ScanCandidate } from '@/lib/scan';
 import { tell } from '@/lib/notice';
 import { rowClick } from '@/lib/feed';
-import { type Row, feedMatch, isSearched, rowTitle, toCandidate, useFeedLists } from '@/lib/use-feed-lists';
+import { type Row, feedMatch, isPaged, rowTitle, toCandidate, useFeedLists } from '@/lib/use-feed-lists';
 import { jumpWhenThere } from '@/lib/jump';
 import { useMailSync } from '@/lib/use-mail-sync';
 import { TodoContext } from '@/lib/todo';
@@ -96,9 +96,9 @@ export default function ErpPage() {
   const count = (t: ErpRecordType): number => counts[t] ?? 0;
   const filtered = rows.filter((r) => {
     if (typeFilter && r.type !== typeFilter) return false;
-    // Dokumente, Vorlagen und Aufträge sind auf dem Server durchsucht – aber nur, wenn sie zu
+    // Dokumente, Vorlagen, Aufträge und Artikel sind auf dem Server durchsucht – aber nur, wenn sie zu
     // DIESER Suche gehören.
-    if (isSearched(r.type)) return current;
+    if (isPaged(r.type)) return current;
     return !search || feedMatch(r, search.toLowerCase());
   });
 
@@ -126,27 +126,27 @@ export default function ErpPage() {
 
   /**
    * **Die Suche des Feeds – für den Scanner.** Derselbe Aufruf, nicht nachgebaut: die
-   * geladenen Zeilen durch `feedMatch`, Dokumente durch dieselbe Server-Suche wie die Liste.
+   * geladenen Zeilen durch `feedMatch`, die geblätterten Listen durch dieselbe Server-Suche wie im Feed.
    */
   async function suggestFromFeed(q: string): Promise<ScanCandidate[]> {
     const needle = q.trim().toLowerCase();
     if (!needle) return [];
     const local = rows
-      .filter((r) => r.objectId != null && !isSearched(r.type) && feedMatch(r, needle))
+      .filter((r) => r.objectId != null && !isPaged(r.type) && feedMatch(r, needle))
       .slice(0, SUGGEST_LIMIT)
       .map(toCandidate);
     // Fällt die Abfrage aus, bleibt der Rest – gemeldet.
     const [documents, orders, templates, articles] = await Promise.all([
       api.getDocuments(needle, SUGGEST_LIMIT).catch((e: unknown) => { tell('Dokumente')(e); return []; }),
-      api.orders(needle).catch((e: unknown) => { tell('Aufträge')(e); return []; }),
-      api.templates(needle).catch((e: unknown) => { tell('Vorlagen')(e); return []; }),
-      api.articles(needle).catch((e: unknown) => { tell('Artikel')(e); return []; }),
+      api.orders(needle, { limit: SUGGEST_LIMIT }).catch((e: unknown) => { tell('Aufträge')(e); return []; }),
+      api.templates(needle, { limit: SUGGEST_LIMIT }).catch((e: unknown) => { tell('Vorlagen')(e); return []; }),
+      api.articles(needle, { limit: SUGGEST_LIMIT }).catch((e: unknown) => { tell('Artikel')(e); return []; }),
     ]);
     const found = [
-      ...orders.slice(0, SUGGEST_LIMIT).map((o): Row => ({ type: 'order', key: `o${o.object_id}`, objectId: o.object_id, data: o })),
+      ...orders.map((o): Row => ({ type: 'order', key: `o${o.object_id}`, objectId: o.object_id, data: o })),
       ...documents.map((d): Row => ({ type: 'document', key: `d${d.object_id}`, objectId: d.object_id, data: d })),
-      ...templates.slice(0, SUGGEST_LIMIT).map((t): Row => ({ type: 'template', key: `t${t.object_id}`, objectId: t.object_id, data: t })),
-      ...articles.slice(0, SUGGEST_LIMIT).map((a): Row => ({ type: 'article', key: `a${a.object_id}`, objectId: a.object_id, data: a })),
+      ...templates.map((t): Row => ({ type: 'template', key: `t${t.object_id}`, objectId: t.object_id, data: t })),
+      ...articles.map((a): Row => ({ type: 'article', key: `a${a.object_id}`, objectId: a.object_id, data: a })),
     ];
     return [...local, ...found.map(toCandidate)];
   }

@@ -1032,8 +1032,8 @@ class ApiClient {
 
   // ─── Vorlagen und Aufträge (Neubau E2, `routers/templates` · `routers/orders`) ──────
   /** Der Feed «Vorlage» – die jüngste zuerst, durchsucht auf dem Server (Nummer oder Name). */
-  templates(q = '', req?: Req) {
-    return this.call('get', '/api/v1/erp/templates', { query: { q } }, req);
+  templates(q = '', page: { limit?: number; offset?: number } = {}, req?: Req) {
+    return this.call('get', '/api/v1/erp/templates', { query: { q, ...page } }, req);
   }
 
   template(objectId: number, req?: Req) {
@@ -1057,8 +1057,8 @@ class ApiClient {
 
   // ─── Artikel (Neubau E8, `routers/articles`) ─────────────────────────────────────────────
   /** Der Feed «Artikel» – der jüngste zuerst, durchsucht auf dem Server (Nummer, «Nr-n» oder Name). */
-  articles(q = '', req?: Req) {
-    return this.call('get', '/api/v1/erp/articles', { query: { q } }, req);
+  articles(q = '', page: { limit?: number; offset?: number } = {}, req?: Req) {
+    return this.call('get', '/api/v1/erp/articles', { query: { q, ...page } }, req);
   }
 
   article(objectId: number, req?: Req) {
@@ -1466,8 +1466,8 @@ class ApiClient {
   }
 
   /** Der Feed «Auftrag» – der jüngste zuerst, durchsucht auf dem Server (Nummer oder Titel). */
-  orders(q = '', req?: Req) {
-    return this.call('get', '/api/v1/erp/orders', { query: { q } }, req);
+  orders(q = '', page: { limit?: number; offset?: number } = {}, req?: Req) {
+    return this.call('get', '/api/v1/erp/orders', { query: { q, ...page } }, req);
   }
 
   order(objectId: number, req?: Req) {
@@ -1762,8 +1762,8 @@ class ApiClient {
 
   // ─── Dokumente (`services/documents`) ───────────────────────────────────────
   /** Der Feed «Dokument» – seitenweise, durchsucht auf dem Server (wie jede Liste des Feeds). */
-  getDocuments(search = '', limit = 100, offset = 0) {
-    return this.call('get', '/api/v1/erp/documents', { query: { search, limit, offset } });
+  getDocuments(search = '', limit = 100, offset = 0, req?: Req) {
+    return this.call('get', '/api/v1/erp/documents', { query: { search, limit, offset } }, req);
   }
 
   getDocument(objectId: number, req?: Req) {
