@@ -468,6 +468,10 @@ Zentriert über `margin: auto` an der Karte. Wächter: `scripts/login-target.tes
   Komponente `components/beleg/legal-page.tsx`, Text vom Server `api.publicLegal`). Kein
   Cookie-Dialog; die Statistik der Website ist eigen (ohne Cookies, Abschnitt «Website», `site-stats.tsx`).
 
+- **Widerruf**: `document-page.Withdraw` zeigt, was der Server sagt (`offer.withdrawal`), und rechnet keine Frist.
+- **Listen im Feed** blättern über `usePaged`. **Getippt ist nicht gewählt**: ein Referenzfeld mit Text ohne Wahl sagt es
+  und hält das Speichern an (`lib/unchosen`).
+
 ## Aufnehmen (Phase 4, `docs/konzept/phase4-bauplan.md`)
 - **Logik ohne Browser** in `lib/recorder.ts`: Stück alle 30 s (`MediaRecorder.start(30000)`),
   Abschnitt = 5 min (neuer Recorder am selben Mikrofon, Stück-Zählung ab 0), höchstens 3 h;

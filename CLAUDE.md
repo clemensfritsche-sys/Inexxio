@@ -91,7 +91,7 @@ inexxio/
 │                       Arbeiten an Kommentaren)
 └── docs/             ← adr/ (gültige, mit Kopfstatus; historische in history/adr/) · attic.md · backlog.md (offen, auch die Befunde)
                          · design-system/ (README = Regeln, reference/assets/logo) · konzept/neubau/ (Zielbild, Bauplan) · gmail-setup.md · stripe-setup.md
-                         · passkeys.md · dokumente.md · history/
+                         · passkeys.md · dokumente.md · verfahrensdokumentation.md (wie gebucht wird, GeBüV) · history/
 ```
 Messwerkzeug: `backend/scripts/deadcode.py` – «was liest eigentlich niemand mehr?» für
 Backend und Frontend (Erreichbarkeit + Exporte ohne Leser).
@@ -176,6 +176,21 @@ erledigt werden kann, sagt der Server je Stück (`UnitOut.may_do`, auch Nacharbe
 ihre Sperre (`checking.lift_if_gone`). Eine Nachweis-Regel gilt ab dem Moment, in dem sie eingetragen wird (`since`). **Der Entwurf
 einer Fassung** (Vorlage, Artikel) bleibt im Browser bis «Freigeben» oder «Verwerfen» (`lib/version-draft`); kam inzwischen eine
 Fassung dazu, heisst er veraltet. Eine Offerte von vor dem 22.12.2026 gilt mit dem alten Fingerabdruck weiter (`offers.same`).
+**Geld und Auftrag, Einzelheiten:** Der Auftrag trägt seinen Zustand aus EINER Ableitung (`services/order_status`,
+`domain/order_states`): Storniert, Rechnung offen, Zahlung offen, Abgeschlossen. **Widerruf** (RL 2011/83/EU Art. 11a, `domain/withdrawal`,
+`services/withdrawal`, Migration 247): Privatpersonen mit Rechnungsanschrift EU/EWR, die per Link annahmen, sehen auf
+`/dokument` «Vertrag widerrufen» → «Widerruf bestätigen»; append-only `withdrawals`, genau einmal, Bestätigung mit Datum und
+Uhrzeit über `outbox`, offene Nachricht ans Büro; das ERP führt nichts aus, Personal hat den Knopf nicht. **Links, die für die
+Kundschaft handeln**, stehen nie im Verlauf, bei der KI oder in Claude; Personal sagt über den Link nie für sie zu. **Eine Zahlung
+von Hand** nennt ihre Lieferantenrechnung (`pays`); die Bankdatei fragt nach, wenn dieselbe Zahlung schon erfasst sein könnte
+(`maybe`); eine angefochtene Kartenzahlung meldet sich, gebucht wird nichts. **Eine Vorauszahlung in EUR mit Schweizer MWST**
+rechnet zum ESTV-Kurs (`money.official_rate`), der Bankbetrag steht im Ereignis; ohne Steuer gilt der Bankkurs. **Eine Einfuhr**
+wird mit Grund gegengebucht (bezahlt: zuerst die Zahlung), danach ist ihr Papier neu buchbar (`booking_no`, Migration 246); eine
+Lieferantenrechnung nicht. **Die Sperre an einem sicherheitsrelevanten Stück** hebt eine zweite Person auf
+(`domain/piece.release_problem` ↔ `assert_release`, `services/piece_release`; Fähigkeit des Schritts oder Admin, bei einer Sperre von
+Hand jedes andere Personal; nie wer sperrte oder den Befund gab), Aufgabe `piece-release:<Stück>`; sonst allein mit Grund. Ein
+zurückgenommener Schluss lässt die Sperre stehen. Ein verlangtes Weglassen lässt sich zurückziehen (`withdraw`, Migration 243).
+Arbeit ohne gestempelte Zeit ist eine Kostenlücke. **Uneinbringlich ausbuchen** darf eine Person allein, mit Grund.
 Eine Rechnung stellt seit E2 der Auftrag (`services/invoices`, `PROCESS_CORE.md`), Offerte, Zusage, Anzahlungs-, Teil- und
 Schlussrechnung seit E4 (`services/offers`); Zahlungseingang steht seit E3 (`services/payments`); Gutschrift, Storno, Rückzahlung und Mahnung seit E5a (`services/credits`, `reminders`). Als Bibliothek bleiben `services/a4.py` (A4-Vorlage), `qrbill`,
 `domain/currency`, `domain/incoterms` und der Kern von `stripe_pay`.
@@ -188,7 +203,7 @@ Schlussrechnung seit E4 (`services/offers`); Zahlungseingang steht seit E3 (`ser
   `test_policy`: kein Rollenvergleich daneben). **Kundendaten ändert jedes Personal**, Rollen und
   Mitarbeitende nur der Admin (`person.edit` · `person.staff`; die Oberfläche fragt `may_edit`). **Lieferant ↔ Kunde ist eine Eigenschaft des Vorgangs**, nicht
   der Person. **Admin wird nur `initial_admin_email`** (beim Login), nie «wer zuerst
-  kommt». Personen werden nicht deaktiviert; Personal kann eine Person anlegen
+  kommt». Personen werden nicht deaktiviert; die E-Mail eines nie angemeldeten Kontakts berichtigt der Admin (`person.email`); Personal kann eine Person anlegen
   (`POST /erp/records`; die Anlegemaske hat **dieselben Abschnitte wie der Datensatz** – Person,
   Adressen, Firma mit Geschäftskonto, Rolle –, Pflicht nur Name und E-Mail, alles andere kommt mit
   «Anlegen» in einem Aufruf, die Anschriften über `address_book.add`; das Anmeldekonto
@@ -364,7 +379,7 @@ Cloud Scheduler ruft alle 5 Minuten, Tag und Nacht, `POST /api/v1/internal/tick`
 von einem offenen Browser abhängen darf. **Die Aufgaben stehen an einer Stelle**
 (`services/tick.TASKS`): Siegel des Logs · Website-Statistik aufräumen (`site`: Schlüssel des Vortags weg) · fällige Wiederholungen anlegen (`loop`, E15) · Mails holen und senden · Aufnahmen
 (`voice`) · die KI (Gespräche nachholen, auf die sie nicht antwortete, Vorschläge aus Mails,
-jede Seite gescannter PDF abschreiben (`services/pages`), Bedeutungs-Zahlen für «im Wissen suchen»; alles unter 50 s, `ai.until`). Je Aufgabe eigene Sitzung
+jede Seite gescannter PDF abschreiben (`services/pages`), Bedeutungs-Zahlen für «im Wissen suchen»; alles unter 50 s, `ai.until`) · Prüfsummen der Dateien (`files`, `services/file_check`, jede einmal im Monat; verändert oder weg → Fehlermeldung). Je Aufgabe eigene Sitzung
 (das System, `job`), Advisory-Lock (läuft sie anderswo: übersprungen), Zeitgrenze, ein
 Fehlschlag hält die übrigen nicht auf (Antwort 500 → Alarm); **ein kaputter Eintrag auch nicht**:
 jede Schleife über Einträge läuft durch `tick.each` (je Eintrag gespeichert, eine Ausnahme wird
@@ -918,8 +933,9 @@ Oberfläche und Dienst garantiert dasselbe.
   ohne MWST und ohne Vermerk (nur die Annullierungsentschädigung) – je mit Pflichtsatz auf dem Papier; in EUR dazu die Steuer in CHF (E5b-1). **Der
   Code folgt dem Ort der Leistung** (E5 Runde 2 G): EINE reine Funktion `domain/vat_place.decide` aus der Art
   der Position (Ware · Arbeit an einem Gegenstand mit Ort «bei INEXXIO» · «beim Kunden» – gefragt nur mit Auslandsbezug; Dienstleistung nur noch in alten Positionen),
-  Lieferadresse, Sitz, Firma/privat, UID, Lieferbedingung (Incoterm) und Montage (Pflichtwahl ohne Vorgabe,
-  nur bei Ware mit Arbeit beim Kunden im Ausland); Inland = CH, LI, Büsingen 78266; gewählt wird nur bei mehr
+  Lieferadresse, Sitz, Firma/privat, UID, Lieferbedingung (Incoterm) und «Montieren wir dort?» (`vouchers.assembly`, ohne
+  Vorgabe, bei Ware ins Ausland): nur geliefert | dort nur aufgestellt → `export`; erst beim Kunden zusammengebaut → in DE/AT ein
+  Halt; fest verbunden → `abroad` – Pflicht nur mit Arbeit beim Kunden (Migration 248); Inland = CH, LI, Büsingen 78266; gewählt wird nur bei mehr
   als einem Code. Was in DE/AT eine Registrierung verlangte (privat mit Lieferung im Ausland, DDP), hält an
   (Satz am Feld, Aufgabe `money-register`, Admin); Unternehmer in AT ohne UID ebenso. Die Entscheidungstabelle
   steht als Fälle im MWST-Soll; dazu «Ohne MWST», «Bezugsteuer» (`acquisition`, Steuer 0, abgeleitet) und «Einfuhrsteuer» (`import`, nur mit der Veranlagungsverfügung) nur im Einkauf.
@@ -1265,7 +1281,7 @@ oben), der alte KI-Assistent (neu gebaut als «Der Assistent»), Versand-Anbindu
 Plausible (ersetzt durch die eigene Statistik). Nie gebaut: Typesense-Suche, Buchhaltung, HR.
 
 **Offen**
-- Der Kern: die Buchhaltung (B1–B6) nach `docs/konzept/neubau/bauplan.md` (Stand je Regel in `SYSTEM_LOGIC.md`); vor dem Prod-Release von E13 prüft die Fachstelle die Konformitätserklärung (EN 1090, Maschinenverordnung).
+- Der Kern: die Buchhaltung nach `docs/konzept/buchhaltung-plan.md` und `buchhaltung-start.md` (Weg entschieden: das ERP führt, ein Treuhänder prüft; MWST vierteljährlich) (Stand je Regel in `SYSTEM_LOGIC.md`); vor dem Prod-Release von E13 prüft die Fachstelle die Konformitätserklärung (EN 1090, Maschinenverordnung).
 - Newsletter-Versand über einen Dienst (heute Gmail, 20 je Abgleich), Rückläufer;
   Google Workspace, zentrale Gmail-Signatur, persönliche Postfächer – verschoben.
 - Zeiterfassung: Export für die Lohnbuchhaltung, Schichtpläne (`docs/zeiterfassung-spezifikation.md` §12).

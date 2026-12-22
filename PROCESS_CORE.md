@@ -108,6 +108,17 @@ Entscheidungstabelle als Fälle in `backend/tests/money_cases/mwst_soll.json` (`
 | Tabellen | Migration 225: Art `work`, `voucher_lines.work_place`, `vouchers.incoterm` · `incoterm_place` · `assembly`; Migration 226: `work_place` nur bei `work`, aber nicht mehr Pflicht (gefragt nur mit Auslandsbezug, `vat_place.where_problem`) |
 | Oberfläche | `order/order-lines.tsx` (Ware · Arbeit, «Wo und woran?» nur mit Auslandsbezug, Steuer nur bei mehr als einer Wahl), `order/order-place.tsx` (Lieferbedingung, Montage, Halt, Hinweise, «Ausfuhrnachweis ablegen»), `order/order-correct.tsx` (Rechtsgrund aus `vocab.FEE_KINDS`, Codes aus `fee_codes`) |
 
+## Was R4 am Geld geändert hat (22.12.2026)
+
+| Teil | Code |
+|---|---|
+| Widerruf | `domain/withdrawal` · `services/withdrawal` (Migration 247): nach der Zusage per Link kann eine Privatperson mit Rechnungsanschrift EU/EWR widerrufen; der Auftrag bleibt, wie er ist, bis das Büro storniert und innert 14 Tagen zurückzahlt |
+| Vorauszahlung in EUR | mit Schweizer MWST der ESTV-Kurs (`money.official_rate`), der Betrag der Bank steht im Ereignis; ohne Steuer der Bankkurs |
+| Einfuhr gegenbuchen | `payments.reverse_problem`, Route `POST /erp/money/vouchers/{id}/reverse`; danach ist das Papier neu buchbar (`booking_no`, Migration 246) |
+| Montage | `domain/vat_place` (Migration 248): `deliver` · `attach` · `build` · `install`; nur `install` ist `abroad`, `build` hält in DE und AT |
+| Zahlung von Hand | «Für welche Rechnung?» (`pays`); die Bankdatei fragt bei möglicher Doppelbuchung nach (`maybe`) |
+| Zustand des Auftrags | `services/order_status`: Storniert, Rechnung offen, Zahlung offen, Abgeschlossen |
+
 ## Was E5b-1 gebaut hat – Währung und Kurs
 
 Soll: `docs/konzept/neubau/e5b-e6-ausland-ausgaben.md` §2 (W1–W10) und §6; Rundenbericht

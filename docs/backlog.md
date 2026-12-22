@@ -8,11 +8,6 @@ gehört hierher, bis er behoben ist.
 - `articles.activated`, `acquisition_value`, `acquisition_date`: sobald Produktion Migration 240 hat.
 - `user_profiles.notification_email`, `notification_inapp`: sobald Produktion Migration 244 hat.
 
-## In Arbeit (Runden vom 22.12.2026)
-- Aufgabe «Schlussrechnung stellen» für jeden fertigen Auftrag und Aufgabe «Konformitätserklärung
-  unterschreiben»: Runde A.
-- Eine gebuchte Einfuhr mit Minus und Grund berichtigen: Runde T.
-
 ## Wartet auf einen Auslöser
 | Was | Auslöser |
 |---|---|

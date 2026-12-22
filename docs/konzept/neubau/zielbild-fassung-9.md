@@ -246,7 +246,7 @@ Vorschläge für den Neubau.
 | R66 | In einer gesperrten Periode entsteht kein Geldereignis; ein verspätetes behält sein Belegdatum und bekommt die nächste offene Buchungsperiode. | Tor T13 |
 | R67 | Der Zahler darf eine andere Partei sein als der Rechnungsempfänger (Versicherung); Empfänger bleibt der Leistungsempfänger. | Datenform |
 | R68 | Preis 0 verlangt einen Grund: Garantie · Kulanz · Muster · Geschenk. | Tor T7 |
-| R69 | Zu zweit, wenn Geld hinausgeht (Zahlungsdatei), wenn eine Prüfung wegfällt oder sich ändert, oder wenn ein Wert ab CHF 500 verloren geht. | Tore T9, T11, T12 |
+| R69 | Zu zweit, wenn Geld hinausgeht (Zahlungsdatei), wenn eine Prüfung wegfällt oder sich ändert, oder wenn Ware ab CHF 500 verschrottet wird. Eine verlorene Forderung bucht eine Person allein aus, mit Grund (Inhaber 22.12.2026). | Tore T9, T11, T12 |
 | R70 | Ein Papier geht nur durch einen Menschen hinaus (Vorschau → Freigeben); die KI bereitet vor und zählt nie als Person. | Dienst; `handgriff` |
 | R71 | Ein Buchungsbeleg ist nie löschbar; der Datei-Bucket hält ≥ 11 Jahre. | Dienst `documents`; Infra |
 | R72 | Der Einstand in CHF hängt am Stück aus der Belegzeile (inkl. Bezugskosten); fehlt er, heisst es «ohne Preis», nie 0. | Ableitung |
@@ -340,7 +340,7 @@ bleiben Lücken). Alle drei Wege schreiben **eine** Form.
 | T9 | `fassung2` | Wer eine Prüfung ändert, braucht eine zweite Person – bis dahin gilt die alte Fassung. | zweite Person bestätigt |
 | T10 | `fassung_scan` | Dieses Stück ist Fassung -2 und gesperrt (bzw. noch nicht gültig) – nimm -3 aus Fach A4. | anderes Stück scannen |
 | T11 | `zahlungsdatei` | Eine Zahlungsdatei geht erst hinaus, wenn eine zweite Person sie freigibt. | zweite Person |
-| T12 | `verlust` | Ein Verlust ab CHF 500 (verschrotten, Inventurdifferenz, Ausbuchung) bestätigt eine zweite Person. | zweite Person |
+| T12 | `verlust` | Ein Verlust von Ware ab CHF 500 (verschrotten, Inventurdifferenz) bestätigt eine zweite Person. | zweite Person |
 | T13 | `periode` | In einer abgeschlossenen Periode entsteht nichts mehr. | nächste offene Periode |
 
 Jedes Tor ist in einer Konstante abschaltbar, damit der Wächter die **Gegenprobe** fährt (Tor aus → Test rot).
