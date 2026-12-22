@@ -285,6 +285,7 @@ def _month_in(db: Session, person: UserProfile, rows, book, company: int, month:
     if halts:
         return None, halts
     bvg = staff_facts.value_at(rows, "bvg", last.end)
+    car = staff_facts.value_at(rows, "company_car", last.end)
     sex = (staff_facts.value_at(rows, "sex", last.end) or {}).get("sex")
     la = payroll_time.la_of_lines(db, person.object_id)
     hand = [pr.HandIn(h.art, Decimal(h.amount), h.reason, la=la.get(h.id))
@@ -301,7 +302,7 @@ def _month_in(db: Session, person: UserProfile, rows, book, company: int, month:
                       sex=sex, allowances=allowances, hand=hand,
                       bvg=(Decimal(bvg["employee"]), Decimal(bvg["employer"])) if bvg else None,
                       qst=qst, year=year_of(db, person.object_id, company, month),
-                      time=time, final=final), []
+                      time=time, final=final, car=Decimal(str(car["price"])) if car else None), []
 
 
 def _final_halts(db: Session, person: UserProfile, book, company: int, month: date,

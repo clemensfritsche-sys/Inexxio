@@ -14,6 +14,7 @@ import { DocumentTiles } from '@/components/erp/documents';
 import { LegalTexts } from '@/components/erp/legal-texts';
 import { CompanyBooks } from '@/components/erp/company-books';
 import { CompanyFinish } from '@/components/erp/company-finish';
+import { CompanyVat } from '@/components/erp/company-vat';
 import { CompanyYear } from '@/components/erp/company-year';
 import { Deadlines } from '@/components/erp/deadlines';
 import { CompanyTime } from '@/components/erp/time/company-time';
@@ -414,6 +415,8 @@ export function OrganizationDetail({ record, isAdmin, onBack, todo }: {
         </>}
         {/* ►►► **Geld** – offene Posten, Bankdatei, Bücher (Tor T13; abschliessen nur der Admin); nur für eine eigene. */}
         {own && record.object_id != null && <CompanyBooks company={record.object_id} name={organizationName(record) ?? `Gesellschaft ${record.object_id}`} isAdmin={isAdmin} operator={isOperator} />}
+        {/* ►►► **MWST** (Buchhaltung 1a) – das Quartal wie auf dem Formular; nur der Admin. */}
+        {own && isAdmin && record.object_id != null && <CompanyVat company={record.object_id} />}
         {/* ►►► **Schluss** (E13) – Nachweise der Fähigkeiten, wer die Konformitätserklärung unterschreibt, Garantiefälle. */}
         {own && record.object_id != null && <CompanyFinish company={record.object_id} isAdmin={isAdmin} />}
         {/* ►►► **Das Jahr und die Anlagen** (E14) – nur der Admin. */}

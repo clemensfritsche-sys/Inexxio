@@ -760,6 +760,20 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   `gate_T11`); **niemand hinterlegt = allein** wie bisher. Oberfläche `pay/pay-second.tsx` im Lohnlauf.
 - Noch nicht gebaut: Mutterschaft, der Nachlauf als Differenz, QST anderer Kantone, ELM, Rentenbescheinigung «Besoldungsnachgenuss».
 
+## MWST-Abrechnung (Buchhaltung 1a – Plan `docs/konzept/buchhaltung-start.md` §5)
+
+- Abschnitt «MWST» an der eigenen Gesellschaft (`components/erp/company-vat`, **nur Admin**, `GET /erp/companies/{nr}/vat?quarter=`):
+  je Quartal die Ziffern des Formulars der ESTV mit den Papieren dahinter, zu bezahlen mit Frist, «Was noch fehlt». **Alles
+  abgeleitet, nichts eingereicht.** Rein gerechnet in `domain/vat_return`, zusammengetragen in `services/vat_returns`; massgebend ist
+  Umsatz × Satz, der Unterschied zu den Papieren ist Runden (über CHF 1: ein Fehler). Eine Vorauszahlung zählt in ihrem Quartal,
+  die Rechnung danach nur mit dem Rest.
+- Von Hand nur 410, 415 und 420 (`vat_entries`, append-only, Grund und Beleg Pflicht, Migration 250). Die MWST einer Spesenquittung
+  steht an ihrer Lohnzeile (`pay_lines.vat`).
+- **Privatanteil Geschäftsauto**: Personalangabe `company_car` (Kaufpreis ohne MWST, nur Admin) → im Lohn 0.9 % je Monat, mindestens
+  CHF 150 (`payroll.car_benefit`): im Bruttolohn (`benefit_car`), nach dem Netto wieder ab (`benefit_back`, kein Geld); Lohnausweis
+  Ziffer 2.2 und Feld F.
+- Noch nicht gebaut: freigeben, einfrieren, Datei nach eCH-0217 (1b).
+
 ## Aufgaben – wer macht was (Projektakte `docs/konzept/aufgaben.md`, gebaut)
 
 - **Eine Aufgabe ist eine Stelle im ERP, an der jemand etwas tun muss** – abgeleitet, nie

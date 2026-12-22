@@ -4244,6 +4244,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/companies/{object_id}/vat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Vat
+         * @description Die MWST eines Quartals: jede Ziffer mit ihren Papieren, was zu bezahlen ist und was noch fehlt.
+         */
+        get: operations["read_vat_api_v1_erp_companies__object_id__vat_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/vat/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enter Vat
+         * @description Einen Betrag von Hand eintragen (Ziffer 410, 415 oder 420) – mit Grund und Beleg.
+         */
+        post: operations["enter_vat_api_v1_erp_companies__object_id__vat_entries_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/vat/entries/{entry_id}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Void Vat
+         * @description Einen Eintrag von Hand zurücknehmen – mit Grund; er bleibt im Verlauf.
+         */
+        post: operations["void_vat_api_v1_erp_companies__object_id__vat_entries__entry_id__void_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/orders/{object_id}/loop": {
         parameters: {
             query?: never;
@@ -8920,6 +8980,11 @@ export interface components {
              * @description Bei «other» Pflicht: wofür, z. B. Fachbuch.
              */
             word?: string | null;
+            /**
+             * Vat
+             * @description Die MWST auf der Quittung in CHF, alle Sätze zusammen, z. B. 6.47 – sie kommt als Vorsteuer zurück; steht keine darauf, leer.
+             */
+            vat?: string | null;
         };
         /**
          * ExpenseOut
@@ -8956,6 +9021,11 @@ export interface components {
              * @description Gesamtbetrag in CHF mit zwei Stellen, z. B. 86.40.
              */
             amount?: string | null;
+            /**
+             * Vat
+             * @description Die MWST darauf in CHF mit zwei Stellen, z. B. 6.47.
+             */
+            vat?: string | null;
             /**
              * Day
              * @description Datum der Quittung.
@@ -15051,10 +15121,10 @@ export interface components {
         StaffFactIn: {
             /**
              * Kind
-             * @description Welche Angabe: 'ahv_nr' = AHV-Nummer; 'sex' = Geschlecht; 'civil_status' = Zivilstand; 'nationality' = Staatsangehörigkeit; 'permit' = Ausländerausweis; 'church' = Kirchensteuer; 'iban' = Lohnkonto; 'child' = Kind – mit key; 'spouse' = Ehegatte; 'other_employment' = Weitere Erwerbstätigkeit; 'allowance' = Familienzulage (nur Admin) – mit key; 'bvg' = Beitrag Pensionskasse (nur Admin); 'qst_tariff' = Quellensteuer-Tarif (nur Admin); 'notice' = Kündigung (nur Admin).
+             * @description Welche Angabe: 'ahv_nr' = AHV-Nummer; 'sex' = Geschlecht; 'civil_status' = Zivilstand; 'nationality' = Staatsangehörigkeit; 'permit' = Ausländerausweis; 'church' = Kirchensteuer; 'iban' = Lohnkonto; 'child' = Kind – mit key; 'spouse' = Ehegatte; 'other_employment' = Weitere Erwerbstätigkeit; 'allowance' = Familienzulage (nur Admin) – mit key; 'bvg' = Beitrag Pensionskasse (nur Admin); 'company_car' = Geschäftsauto, auch privat (nur Admin); 'qst_tariff' = Quellensteuer-Tarif (nur Admin); 'notice' = Kündigung (nur Admin).
              * @enum {string}
              */
-            kind: "ahv_nr" | "sex" | "civil_status" | "nationality" | "permit" | "church" | "iban" | "child" | "spouse" | "other_employment" | "allowance" | "bvg" | "qst_tariff" | "notice";
+            kind: "ahv_nr" | "sex" | "civil_status" | "nationality" | "permit" | "church" | "iban" | "child" | "spouse" | "other_employment" | "allowance" | "bvg" | "company_car" | "qst_tariff" | "notice";
             /**
              * Value
              * @description Der Wert als Objekt – die Felder je Art stehen in x-value-by-kind (z. B. ahv_nr: {"number": "756.1234.5678.97"}). null = gibt es nicht: ab valid_from nicht mehr (Scheidung des Ehegatten …), mit correction=true gar nie (ein irrtümlich erfasstes Kind) – nur, wenn es die Angabe schon gibt.
@@ -16273,6 +16343,172 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /**
+         * VatEntryIn
+         * @description Ein Betrag, den das ERP nicht aus Belegen ableiten kann.
+         */
+        VatEntryIn: {
+            /**
+             * Quarter
+             * @description Das Quartal, z. B. 2027-Q1.
+             */
+            quarter: string;
+            /**
+             * Box
+             * @description Die Ziffer: 410 = Einlageentsteuerung (erhöht die Vorsteuer), 415 = Vorsteuerkorrektur (mindert die Vorsteuer), 420 = Vorsteuerkürzung (mindert die Vorsteuer).
+             */
+            box: string;
+            /**
+             * Amount
+             * @description Die Steuer in CHF, über 0, z. B. 81.00.
+             */
+            amount: string;
+            /**
+             * Reason
+             * @description Warum, höchstens 200 Zeichen.
+             */
+            reason: string;
+            /**
+             * Document
+             * @description Objektnummer des Dokuments, das den Betrag zeigt.
+             */
+            document: number;
+        };
+        /**
+         * VatItemOut
+         * @description Ein Posten einer Ziffer – ein Papier, eine Quittung, ein Monat.
+         */
+        VatItemOut: {
+            /** Word */
+            word: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Object Id
+             * @description Der Datensatz dahinter: das Papier, sonst Auftrag, Gesellschaft oder Person.
+             */
+            object_id?: number | null;
+            /**
+             * Entry
+             * @description Nur bei einem Eintrag von Hand: seine Id, zum Zurücknehmen.
+             */
+            entry?: number | null;
+            /** Net */
+            net: string;
+            /** Tax */
+            tax: string;
+            /**
+             * Note
+             * @description Z. B. «Vorauszahlung schon abgerechnet» oder «Beleg vom …» aus einem früheren Quartal.
+             */
+            note?: string | null;
+        };
+        /**
+         * VatLineOut
+         * @description Eine Ziffer des Formulars der ESTV.
+         */
+        VatLineOut: {
+            /** Box */
+            box: string;
+            /** Word */
+            word: string;
+            /** Hint */
+            hint?: string | null;
+            /**
+             * Shows
+             * @enum {string}
+             */
+            shows: "net" | "tax" | "both";
+            /** Net */
+            net: string;
+            /** Tax */
+            tax: string;
+            /** Rate */
+            rate?: string | null;
+            /** Items */
+            items: components["schemas"]["VatItemOut"][];
+        };
+        /**
+         * VatMissingOut
+         * @description Was für das Quartal noch fehlt – und wo man es erledigt.
+         */
+        VatMissingOut: {
+            /** Word */
+            word: string;
+            /** Name */
+            name: string;
+            /** Object Id */
+            object_id: number;
+            /** Day */
+            day?: string | null;
+        };
+        /**
+         * VatReturnOut
+         * @description Die MWST-Abrechnung eines Quartals in Franken – abgeleitet, noch nicht eingereicht. Nur der Admin.
+         */
+        VatReturnOut: {
+            /** Quarter */
+            quarter: string;
+            /**
+             * Quarters
+             * @description Die Quartale zur Wahl, das neuste zuerst.
+             */
+            quarters: string[];
+            /**
+             * Due
+             * Format: date
+             * @description Bis dann einreichen und bezahlen.
+             */
+            due: string;
+            /**
+             * Provisional
+             * @description Das Quartal läuft noch.
+             */
+            provisional: boolean;
+            /** Lines */
+            lines: components["schemas"]["VatLineOut"][];
+            /**
+             * Payable
+             * @description Zu bezahlen; mit Minus ein Guthaben.
+             */
+            payable: string;
+            /**
+             * Booked
+             * @description Dasselbe aus unseren Papieren, je Rechnung gerundet.
+             */
+            booked: string;
+            /**
+             * Difference
+             * @description Papiere minus Formular – nur Runden, solange «too_far» nicht gilt.
+             */
+            difference: string;
+            /**
+             * Too Far
+             * @description Der Unterschied ist grösser als CHF 1.00 – dann stimmt etwas nicht.
+             */
+            too_far: boolean;
+            /** Missing */
+            missing: components["schemas"]["VatMissingOut"][];
+        };
+        /**
+         * VatVoidIn
+         * @description Einen Eintrag von Hand zurücknehmen.
+         */
+        VatVoidIn: {
+            /**
+             * Quarter
+             * @description Das Quartal, das danach gezeigt wird, z. B. 2027-Q1.
+             */
+            quarter: string;
+            /**
+             * Reason
+             * @description Warum, höchstens 200 Zeichen.
+             */
+            reason: string;
         };
         /**
          * VersionIn
@@ -23990,6 +24226,111 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_vat_api_v1_erp_companies__object_id__vat_get: {
+        parameters: {
+            query?: {
+                /** @description Das Quartal, z. B. 2027-Q1. Leer = dieses. */
+                quarter?: string | null;
+            };
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VatReturnOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enter_vat_api_v1_erp_companies__object_id__vat_entries_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VatEntryIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VatReturnOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    void_vat_api_v1_erp_companies__object_id__vat_entries__entry_id__void_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                entry_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VatVoidIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VatReturnOut"];
                 };
             };
             /** @description Validation Error */

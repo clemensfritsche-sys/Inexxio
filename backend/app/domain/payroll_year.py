@@ -90,7 +90,7 @@ class Certificate:
     def json(self) -> dict:
         return {"year": self.year, "from": self.start.isoformat(), "to": self.end.isoformat(),
                 "exact": {k: str(v) for k, v in self.exact.items()}, "shown": self.shown,
-                "arts": self.arts, "remarks": self.remarks, "f": False, "g": False}
+                "arts": self.arts, "remarks": self.remarks, "f": self.exact.get("2.2", ZERO) > 0, "g": False}
 
 
 @dataclass(frozen=True)

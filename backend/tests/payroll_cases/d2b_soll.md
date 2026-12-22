@@ -244,7 +244,7 @@ bezahlt/entfällt). Keine Beträge darin, die nicht oben als Zeile stehen.
 | `expenses` | + nach Netto | nein | nein | nein | – | nein | **13.1** + Unterziffer | nein | nein | B3 |
 | `flat_expenses` | ± nach Netto | nein | nein | nein | – | nein | **13.2** + Unterziffer | **ja (anteilig)** | nein | B3, B4, Vz ± (§1.6) |
 | `sick_pay` | – | – | – | – | – | – | – | – | – | **entfällt** (B2) |
-| `benefit_car` | bleibt im Katalog, gebaut erst mit dem ersten Geschäftsauto (keine Eingabe da) | | | | | | | | | §5 |
+| `benefit_car` | gebaut mit Buchhaltung 1a: 0.9 % des Kaufpreises ohne MWST, mindestens 150.00, aus der Personalangabe `company_car`; Gegenzeile `benefit_back` nach dem Netto | | | | | | | | | §5 |
 
 ---
 
@@ -635,7 +635,7 @@ BVG 368.15 = **836.70**.
 - **Lohnausweis**: die Ziffern oben sind Vermerke; Feld für Feld prüft Durchlauf 3.
 - **Ferienkürzung** OR 329b (Vorschlag je Dienstjahr) – Durchlauf 3.
 - **Mutterschaft** (EO 80 %, 14 Wochen) – Halt bis zum ersten Fall; Vaterschaft/Betreuung nach [Frage 1].
-- **Privatanteil Geschäftsauto** (`benefit_car`) – bis es ein Geschäftsauto gibt; keine Eingabe.
+- (Privatanteil Geschäftsauto: gebaut mit Buchhaltung 1a, 22.12.2026.)
 - **Rückfall und Spätfolge** eines Unfalls, **Unfall unter 8 h** – Halt.
 - **Quellensteuer mit Zeit-Zeilen** in Zahlen (Regel steht: `no_pay` und Taggeld periodisch, Überstunden
   aperiodisch) – Fälle folgen mit der Tarifdatei SG 2027.

@@ -459,3 +459,16 @@ def test_no_commission_below_ten_francs():
                         date(2027, 1, 31), Decimal(0), Decimal(0), Decimal(0), "A0N", 0, "1", Decimal(tax))
     assert d.qst_totals([row("300.00")], Decimal("2")) == (Decimal("300.00"), 0, Decimal("300.00"))
     assert d.qst_totals([row("600.00")], Decimal("2"))[1] == Decimal("12.00")
+
+
+# ═══ Geschäftsauto (Buchhaltung 1a) ═════════════════════════════════════════════════════
+
+@pytest.mark.parametrize("price, benefit", [("43000.00", "387.00"), ("10000.00", "150.00"), ("16666.67", "150.00"),
+                                            ("16700.00", "150.30")])
+def test_the_private_use_of_the_car_is_wage_but_never_money(price, benefit):
+    """0.9 % des Kaufpreises ohne MWST, mindestens 150: im Bruttolohn und in den Beiträgen, nach dem Netto wieder ab."""
+    plain, s = pr.calc(month()), pr.calc(month(car=Decimal(price)))
+    got = {ln["kind"]: ln["amount"] for ln in s["earnings"] + s["after_net"]}
+    assert (got["benefit_car"], got["benefit_back"]) == (benefit, f"-{benefit}")
+    more = Decimal(s["total_deductions"]) - Decimal(plain["total_deductions"])
+    assert more > 0 and Decimal(plain["payout"]) - Decimal(s["payout"]) == more

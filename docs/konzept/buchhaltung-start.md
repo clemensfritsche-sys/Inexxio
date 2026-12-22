@@ -382,7 +382,7 @@ hat Zwischenstände mit `INTM`. Fertige Beispieldateien der SIX für camt.053 ha
 | 16 | Abschreibung: Anlagen 2'900, Goodwill 500 | 3'400.00 |
 | 17 | Bankgebühr | 15.00 |
 
-### Etappe 1a – MWST rechnen (nur lesen)
+### Etappe 1a – MWST rechnen (nur lesen) – gebaut 22.12.2026 (`docs/history/2026-12-22-buchhaltung-1a.md`)
 **Bau:** `domain/vat_return` rein, Dienst, Ansicht «MWST» an der Gesellschaft (nur Admin): Quartal, Ziffern mit Aufklappen bis zum Papier, «Was fehlt». Von Hand mit Grund und
 Beleg: 410, 415, 420. **Vorher schliessen:** Steuer auf Spesenquittungen festhalten | **Privatanteil Geschäftsauto** (fehlt bisher im Plan).
 

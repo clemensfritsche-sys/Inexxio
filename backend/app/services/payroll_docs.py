@@ -309,14 +309,14 @@ def _certificate_rows(cert: dict) -> str:
 def certificate_html(cert: dict, head: CertificateHead) -> str:
     """►►► **Der Lohnausweis** – ein A4-Papier im Aufbau von Formular 11 (Felder A–I, Ziffern
     1–15 in Nummer, Reihenfolge und Wortlaut des Formulars), ganze Franken, ohne Unterschrift
-    (vollautomatisch, Rz 12); F und G leer (Entscheid 4). ◄◄◄"""
+    (vollautomatisch, Rz 12); F angekreuzt mit Geschäftsauto (Rz 9), G leer (Entscheid 4). ◄◄◄"""
     start, end = date.fromisoformat(cert["from"]), date.fromisoformat(cert["to"])
     facts = [("A", joined(["☒ Lohnausweis", "☐ Rentenbescheinigung"])),
              ("C AHV-Nr.", head.ahv_nr),
              ("C Geburtsdatum", f"{head.born:%d.%m.%Y}" if head.born else ""),
              ("D Jahr", str(cert["year"])),
              ("E von – bis", f"{start:%d.%m.%Y} – {end:%d.%m.%Y}"),
-             ("F", "☐ Unentgeltliche Beförderung zwischen Wohn- und Arbeitsort"),
+             ("F", ("☒" if cert.get("f") else "☐") + " Unentgeltliche Beförderung zwischen Wohn- und Arbeitsort"),
              ("G", "☐ Kantinenverpflegung / Lunch-Checks")]
     remarks = "".join(f"<div>{escape(r)}</div>" for r in cert["remarks"]) or "<div>–</div>"
     sign = (f'<p style="margin:16px 0 0;font-size:12px"><b>I</b>{a4.SEP}{escape(head.place)}, '

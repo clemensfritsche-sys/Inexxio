@@ -194,7 +194,7 @@ IMPORT_FIELDS: tuple[str, ...] = ("Nummer der Veranlagungsverfügung", "Datum de
 FIELD_KEYS.update({"Datum der Veranlagungsverfügung": "date", "Einfuhrsteuer": "import_tax"})
 
 _KIND_OF = {"billed_on": "day", "due_on": "day", "date": "day", "from": "day", "to": "day",
-            "amount": "amount", "import_tax": "amount", "party_uid": "uid", "currency": "currency", "iban": "iban",
+            "amount": "amount", "vat": "amount", "import_tax": "amount", "party_uid": "uid", "currency": "currency", "iban": "iban",
             "pay_reference": "pay_reference",
             **{f"{side}_{code}": "amount" for side in ("net", "tax") for code in ("normal", "reduced", "lodging", "none")}}
 

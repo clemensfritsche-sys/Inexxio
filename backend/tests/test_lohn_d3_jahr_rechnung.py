@@ -69,6 +69,14 @@ def test_h6_whole_year():
     assert all(c.shown[d] is None for d in ("2.2", "3", "4", "12", "13.1.1", "13.2.1"))
 
 
+def test_the_company_car_stands_in_2_2_and_ticks_f():
+    """Ziffer 2.2 und Feld F (Wegleitung Rz 9 und 21) – die Gegenzeile zählt in keiner Ziffer."""
+    slips = chain(lambda m: {**base(m), "car": D("43000.00")})
+    c = cert(slips)
+    assert c.exact["2.2"] == D("4644.00") and c.json()["f"] is True
+    assert c.exact["1"] == cert(chain(base)).exact["1"]
+
+
 def test_eight_and_eleven_come_from_the_rounded_digits():
     """Gegenprobe §3.5: 11 aus den gerundeten Ziffern, nicht die gerundete Summe (76'688.05 → 76'688
     zufällig gleich) – mit 9 = …x.50 und 10.1 = …x.50 sieht man den Unterschied."""

@@ -160,7 +160,7 @@ def _exported_like(db, staff):
 # ---------------------------------------------------------------------------
 
 def _proof(db, order):
-    return [t for t in place._proof_tasks(db) if t.object_id == order.object_id]
+    return [t for t in place.proof_tasks(db) if t.object_id == order.object_id]
 
 
 def test_no_export_proof_after_cancel_or_a_whole_credit(db, staff):

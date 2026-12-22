@@ -1304,6 +1304,20 @@ class ApiClient {
     return this.call('get', '/api/v1/erp/companies/{object_id}/result', { path: { object_id: objectId }, query: { year } }, req);
   }
 
+  /** Die MWST eines Quartals: Ziffern mit ihren Papieren, was zu bezahlen ist, was fehlt – nur der Admin. */
+  companyVat(objectId: number, quarter: string | null, req?: Req) {
+    return this.call('get', '/api/v1/erp/companies/{object_id}/vat', { path: { object_id: objectId }, query: { quarter } }, req);
+  }
+
+  enterVat(objectId: number, body: In<'post', '/api/v1/erp/companies/{object_id}/vat/entries'>) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/vat/entries', { path: { object_id: objectId }, body });
+  }
+
+  voidVat(objectId: number, entry: number, body: In<'post', '/api/v1/erp/companies/{object_id}/vat/entries/{entry_id}/void'>) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/vat/entries/{entry_id}/void',
+      { path: { object_id: objectId, entry_id: entry }, body });
+  }
+
   /** Das Verzeichnis der Anlagen an einem Stichtag – nur der Admin. */
   companyAssets(objectId: number, day: string | null, req?: Req) {
     return this.call('get', '/api/v1/erp/companies/{object_id}/assets', { path: { object_id: objectId }, query: { day } }, req);
