@@ -34,6 +34,8 @@ from . import documents, objects, people, pieces, sites
 
 DELIVERY_FIELD, PROTOCOL_FIELD, CONFORMITY_FIELD = "order.delivery", "order.protocol", "piece.conformity"
 DELIVERY_ART, PROTOCOL_ART, CONFORMITY_ART = "Lieferschein", "Prüfprotokoll", "Konformitätserklärung"
+#: Die Stelle am Dokument (``data-todo``) – die Liste der Unterschriften.
+SIGN_PART = "unterschriften"
 _PARTS = {DELIVERY_FIELD: "order:delivery", PROTOCOL_FIELD: "order:protocol", CONFORMITY_FIELD: "piece:conformity"}
 
 
@@ -263,14 +265,22 @@ def conformity_of(db: Session, found: Piece) -> Conformity:
     if not papers:
         return Conformity("none")
     doc = papers[-1].doc
+    state, name = _state(doc, documents.signatures_of(db, [doc.id])[doc.id])
+    if state == "waiting" and not policy.is_staff(people.by_object_id(db, (doc.facts or {}).get("signer") or 0)):
+        return Conformity("none")            # wer unterschreiben sollte, arbeitet nicht mehr hier: neu erstellen
+    return Conformity(state, doc.object_id, name)
+
+
+def _state(doc: Document, sigs: list[Any]) -> tuple[str, Optional[str]]:
+    """``waiting`` · ``signed`` · ``declined`` und wer – aus dem Block der Person auf genau diesem Papier."""
     signer = (doc.facts or {}).get("signer")
-    sig = next((s for s in documents.signatures_of(db, [doc.id])[doc.id] if s.person_object_id == signer), None)
+    sig = next((s for s in sigs if s.person_object_id == signer), None)
     name = sig.name if sig is not None else (doc.facts or {}).get("signer_name")
     if sig is not None and sig.declined_at is not None:
-        return Conformity("declined", doc.object_id, name)
+        return "declined", name
     if sig is not None and sig.signed_at is not None and sig.sha256 == doc.sha256:
-        return Conformity("signed", doc.object_id, name)
-    return Conformity("waiting", doc.object_id, name)
+        return "signed", name
+    return "waiting", name
 
 
 def _protocol_missing(db: Session, order: Order, got: Any, found: Piece) -> bool:
@@ -352,6 +362,31 @@ def papers_problem(db: Session, order: Order, got: Any, found: Piece) -> Optiona
     return None
 
 
+# ─── Die Aufgabe «unterschreiben» ───────────────────────────────────────────────────────────────────
+
+def _tasks(db: Session, staff: list[UserProfile]) -> list[Any]:
+    """►► **Aufgabe «Konformitätserklärung unterschreiben»** (N5) – ``conformity:<Dokument>`` am Papier, nur für die
+    Person ihres Blocks, solange die jüngste Erklärung eines Stücks auf sie wartet. ◄◄ Arbeitet sie nicht mehr hier,
+    gilt das Papier nicht (``conformity_of``) und das Lager erstellt es neu."""
+    from . import tasks
+    rows = (db.query(DocumentRef.object_id, Document).join(Document, DocumentRef.document_id == Document.id)
+            .filter(DocumentRef.field == CONFORMITY_FIELD, DocumentRef.is_active.is_(True),
+                    Document.deleted_at.is_(None)).order_by(DocumentRef.id).all())
+    latest = {piece: doc for piece, doc in rows}              # je Stück gilt die jüngste
+    ids = [d.id for d in latest.values()]
+    signed, hangs = documents.signatures_of(db, ids), documents.hanging_at(db, ids)
+    here = {p.object_id for p in staff}
+    out = []
+    for doc in latest.values():
+        if _state(doc, signed[doc.id])[0] != "waiting" or hangs.get(doc.id):
+            continue
+        signer = (doc.facts or {}).get("signer")
+        if signer in here:
+            out.append(tasks.Task(key=f"conformity:{doc.object_id}", object_id=doc.object_id, part=SIGN_PART,
+                                  competence=None, since=doc.created_at, only=signer))
+    return out
+
+
 # ─── Von Hand legt diese Papiere niemand ab ─────────────────────────────────────────────────────────
 
 def _refuse(word: str):
@@ -363,6 +398,8 @@ def _refuse(word: str):
 
 def _register() -> None:
     from . import fields
+    from . import tasks
+    tasks.source(lambda db, staff, now: _tasks(db, staff))
     fields.handler(DELIVERY_FIELD, _refuse(DELIVERY_ART))
     fields.handler(PROTOCOL_FIELD, _refuse(PROTOCOL_ART))
     fields.handler(CONFORMITY_FIELD, _refuse(CONFORMITY_ART))

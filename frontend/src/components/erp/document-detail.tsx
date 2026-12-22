@@ -210,7 +210,9 @@ export function DocumentDetail({ objectId, onBack }: { objectId: number; onBack:
               <DayField name="valid_until" label="Gültig bis" value={doc.valid_until ?? ''}
                 info="Der letzte Tag, an dem das Dokument gilt – etwa ein Schweisszeugnis als Nachweis einer Fähigkeit. Leer: ohne Ende."
                 onChange={(iso) => void act(() => api.setValidUntil(doc.object_id, iso || null))} />
-              <Signatures doc={doc} act={act} />
+              {!!doc.signers?.length && (
+                <TodoAt part="unterschriften" objectId={doc.object_id}><Signatures doc={doc} act={act} /></TodoAt>
+              )}
               <Confidential doc={doc} onChange={(ids) => act(() => api.setDocumentViewers(doc.object_id, ids))} />
             </Card>
             </>
