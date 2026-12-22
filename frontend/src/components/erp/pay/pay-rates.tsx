@@ -297,7 +297,7 @@ export function PayRates({ company, todo = [] }: { company: number; todo?: TodoI
     + 'und Pensionskasse. Ein neuer Satz gilt ganz, ab dem 1. eines Monats.';
   if (!data) {
     return (
-      <Card title="Lohn-Sätze" anchor="lohn-saetze" jump="Lohn-Sätze" info={info}>
+      <Card title="Lohn-Sätze" anchor="lohn-saetze" info={info}>
         {error ? <ErrorText msg={rejection(error, 'Keine Verbindung – nicht geladen.').msg ?? 'Nicht geladen.'} />
           : <Skeleton lines={5} label="Lohn-Sätze werden geladen" />}
       </Card>
@@ -306,7 +306,7 @@ export function PayRates({ company, todo = [] }: { company: number; todo?: TodoI
   const now = today();
   const newest = data.rows[0]?.rates as Record<string, unknown> | undefined;
   return (
-    <Card title="Lohn-Sätze" anchor="lohn-saetze" jump="Lohn-Sätze" info={info} wide
+    <Card title="Lohn-Sätze" anchor="lohn-saetze" info={info} wide
       extra={todo.length ? <TodoChip items={todo} /> : undefined}>
       {data.current ? <Current rates={data.current} />
         : <Quiet>Noch keine Sätze – ohne sie rechnet kein Lohnlauf.</Quiet>}

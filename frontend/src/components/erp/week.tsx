@@ -29,7 +29,7 @@ export function Week({ compact = false }: { compact?: boolean }) {
   const q = useWeek(day);
   const data = q.data;
   if (!open) {
-    return <div style={{ marginTop: 16 }}><Steady><ActionButton icon={CalendarDays} label="Woche zeigen" onClick={() => setOpen(true)} /></Steady></div>;
+    return <div style={{ marginTop: 16 }}><Steady><ActionButton icon={CalendarDays} label="Woche zeigen" worded onClick={() => setOpen(true)} /></Steady></div>;
   }
   const move = (by: number) => { if (data) setDay(addDays(data.monday, by)); };
   const days = (data?.days ?? []).filter(hasContent);
@@ -63,7 +63,7 @@ function Day({ d }: { d: WeekDay }) {
       </div>
       {d.items.map((t) => <Item key={`${t.order}-${t.step}`} t={t} />)}
       {d.due.map((o) => (
-        <button key={o.object_id} type="button" className="erp-now-row" onClick={() => nav?.(o.object_id)}>
+        <button key={o.object_id} type="button" className="erp-now-row" onClick={() => nav?.(o.object_id, 'termine')}>
           <span style={{ minWidth: 0, flex: '1 1 auto' }}>
             <span className="erp-now-name">{o.name}</span>
             <span className="erp-now-meta">soll fertig sein</span>
@@ -79,7 +79,7 @@ function Item({ t }: { t: WeekItem }) {
   const nav = useErpNav();
   const who = t.people.length ? t.people.map((p) => p.name).join(', ') : `offen für ${t.who.join(' oder ')}`;
   return (
-    <button type="button" className="erp-now-row" onClick={() => nav?.(t.order)} data-tip="Den Auftrag öffnen">
+    <button type="button" className="erp-now-row" onClick={() => nav?.(t.order, `step:${t.step}`)} data-tip="Den Schritt öffnen">
       <span style={{ minWidth: 0, flex: '1 1 auto' }}>
         <span className="erp-now-name" style={t.done ? { color: 'var(--fg-3)' } : undefined}>{t.what}</span>
         <span className="erp-now-meta">{joined([t.name, who, t.done ? 'erledigt' : null])}</span>

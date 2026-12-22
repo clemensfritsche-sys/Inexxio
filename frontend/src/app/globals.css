@@ -318,12 +318,13 @@
 textarea.kt-input { height: auto; min-height: 52px; padding: 14px 16px; line-height: 1.5; resize: vertical; }
 select.kt-input:disabled { color: var(--fg-2); cursor: default; }
 /* In einer grauen Karte (Anschrift bearbeiten) ist das Feld weiss – ebenso die gefundene Anschrift. */
-.kt-card .kt-input { background: #fff; }
+.kt-card .kt-input, .erp-box .kt-input { background: #fff; }
 .kt-addr-sum { background: var(--bg-2); }
 .kt-card .kt-addr-sum { background: #fff; }
 /* Nur lesen sieht aus wie Text, nicht wie ein Feld: keine Fläche, kein Rahmen, kein Fokus
    (nur `input` – eine Auswahl gilt dem Browser ebenfalls als «read-only»). */
-input.kt-input:read-only, textarea.kt-input:read-only, .kt-card input.kt-input:read-only { height: auto; min-height: 24px; padding: 2px 0 0; resize: none;
+input.kt-input:read-only, textarea.kt-input:read-only, .kt-card input.kt-input:read-only,
+.erp-box input.kt-input:read-only, .erp-box textarea.kt-input:read-only { height: auto; min-height: 24px; padding: 2px 0 0; resize: none;
   background: transparent; border-color: transparent; color: var(--fg-1); cursor: default; }
 input.kt-input:read-only:focus, textarea.kt-input:read-only:focus { background: transparent; border-color: transparent; }
 .kt-select { appearance: none; -webkit-appearance: none; padding-right: 44px; cursor: pointer;
@@ -412,6 +413,50 @@ input.kt-input:read-only:focus, textarea.kt-input:read-only:focus { background: 
   .erp-sep { padding-top: 40px; }
 }
 
+/* ── Zuklappen (`detail-frame.useFold` · `FoldPage`) ───────────────────────────
+   ►►► Am Handy ist ein Abschnitt eine Zeile: Titel, Stand, rotes Zeichen, Pfeil – die ganze Zeile ist der
+   Knopf. ◄◄◄ Breit gibt es ihn nicht, dort steht alles offen. Nur Darstellung: der Inhalt bleibt im Baum. */
+.erp-fold { display: none; }
+.erp-fold-chev { flex: none; color: var(--fg-3); transition: transform .15s; }
+[aria-expanded='false'] > .erp-fold-chev { transform: rotate(-90deg); }
+@media (max-width: 767px) {
+  .erp-sec[data-fold] { padding: 0; gap: 0; }
+  .erp-sec[data-fold='open'] { padding-bottom: 32px; }
+  /* Eine zuklappbare Zeile bringt ihre Luft mit – darum rückt die erste näher an die Leiste. */
+  .erp-secs > .erp-sec[data-fold]:first-child { margin-top: -40px; }
+  .erp-sec[data-fold='closed'] > .kt-body, .erp-sec[data-fold='closed'] .erp-sec-right { display: none; }
+  .erp-sec[data-fold] > .kt-sec-h { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; min-height: 60px; }
+  .erp-sec[data-fold] > .kt-sec-h h2 { font-size: 20px; }
+  .erp-sec[data-fold] > .kt-sec-h h2 > * { position: relative; z-index: 1; }
+  .erp-sec[data-fold='closed'] > .kt-sec-h h2 > * { display: none !important; }
+  .erp-sec-right { position: relative; z-index: 1; margin: 0 !important; width: 100%; }
+  .erp-fold { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex: 1 1 0; min-width: 0; padding: 0; border: 0; background: none; cursor: pointer; text-align: right; }
+  .erp-fold::after { content: ''; position: absolute; inset: 0; }
+  .erp-fold:focus-visible { outline: 0; }
+  .erp-fold:focus-visible::after { outline: 2px solid var(--border-focus); outline-offset: -2px; border-radius: var(--r-sm); }
+  .erp-fold-line { min-width: 0; font-size: 13px; color: var(--fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .erp-fold[aria-expanded='true'] > .erp-fold-line, .erp-fold[aria-expanded='true'] > .erp-fold-mark { display: none; }
+}
+/* Ein Schritt des Auftrags: sein Kopf ist der Knopf – was nicht dran ist, bleibt diese eine Zeile. */
+.erp-step { border-top: 1px solid var(--border-2); }
+.erp-step-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.erp-step-btn { display: flex; align-items: baseline; gap: 2px 8px; flex: 1 1 200px; flex-wrap: wrap; min-width: 0; min-height: 44px; padding: 11px 0; border: 0; background: none; cursor: pointer; text-align: left; }
+.erp-step-btn > .erp-fold-chev { align-self: center; }
+.erp-step-btn:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; }
+.erp-step-name { font: 600 15px/1.35 var(--font-body); color: var(--fg-1); overflow-wrap: anywhere; }
+.erp-step-btn[aria-expanded='false'] > .erp-step-name { font-weight: 500; color: var(--fg-2); }
+.erp-step-meta { font-size: 12.5px; color: var(--fg-3); }
+/* «Mehr» – seltene Angaben, zugeklappt mit dem, was abweicht. */
+.erp-more { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; min-height: 28px; padding: 0; border: 0; background: none; cursor: pointer; font: 600 12.5px var(--font-body); color: var(--fg-2); text-align: left; }
+.erp-more > span { font-weight: 400; color: var(--fg-3); }
+
+/* **Der graue Kasten** – eine Handlung in der Seite, die nach etwas fragt. Felder darin sind weiss (sonst grau auf
+   grau, H6). Kein Kasten von Hand: Wächter `scripts/order-page.test.mjs`. */
+.erp-box { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: var(--r-lg); background: var(--bg-2); }
+/* Ja oder Nein in der Halle: zwei grosse Knöpfe, je die halbe Breite. */
+.erp-yesno { display: flex; align-items: center; gap: 12px; }
+.erp-yesno > .erp-choice-tile { flex: 1 1 0; justify-content: center; font-size: 16px; }
+
 /* ── Der Kopf eines Datensatzes (`detail-frame.DetailHeader`) ──────────────────
    ►►► Symbol links über drei Zeilen (Eyebrow · Name · Nummer mit Aktionen), der Status oben
    rechts. ◄◄◄ Breit steht der Status als eigene Spalte neben allem, der Name in einer Zeile.
@@ -428,8 +473,14 @@ input.kt-input:read-only:focus, textarea.kt-input:read-only:focus { background: 
 .erp-head-title { grid-area: title; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .erp-head-sub { grid-area: sub; margin-top: 9px; }
 .erp-head-right { grid-area: right; display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+/* Das ✕ gibt es nur neben der Liste; am Handy steht «Zurück» darüber. */
+@media (max-width: 767px) { .erp-idbtn.erp-head-close { display: none; } }
 @container (max-width: 560px) {
   .erp-head-top { grid-template-areas: "icon eye right" "icon title title" "icon sub sub"; }
+  /* Der eine rote Knopf hat neben der Art keinen Platz (er lag darüber): er steht in seiner eigenen Zeile. */
+  .erp-head-top:has(.erp-head-right .erp-actbtn-main) { grid-template-areas: "icon eye eye" "icon title title" "icon sub sub" "right right right"; }
+  .erp-head-right:has(.erp-actbtn-main) { margin-top: 10px; }
+  .erp-head-right .erp-actbtn-main { flex: 1; justify-content: center; }
   .erp-head-title { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 }
 
@@ -671,9 +722,16 @@ fieldset:disabled .ix-editable.is-missing {
 .erp-actbtn-main { background: var(--inexxio-red); color: var(--fg-on-red); }
 .erp-actbtn-main:not(:disabled):hover { background: var(--inexxio-red-hover); }
 
+/* Kleine Wahl als Knopf (`template-steps.Pick`): gewählt der leise Akzent, sonst gestrichelt. */
+.erp-pick { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 0 10px; border-radius: var(--r-md);
+  border: 1px dashed var(--border-2); background: transparent; color: var(--fg-3); font: 600 12px var(--font-body); cursor: pointer; }
+.erp-pick[aria-pressed='true'] { border: 1px solid transparent; background: var(--accent-soft); color: var(--accent); }
+.erp-pick:disabled { cursor: default; }
+
 /* **Eine Wahl aus wenigen grossen Knöpfen** (R82: kein <select>) – z. B. «Rechnung am Schluss» ·
    «Keine Rechnung» an der Vorlage. Gewählt: der leise Akzent (Slate); keine Wahl ist vorbelegt. */
 .erp-choice { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 8px; }
+.erp-choice-tile > svg { flex: none; }
 .erp-choice-tile {
   display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 12px 14px; text-align: left;
   border-radius: var(--r-md); border: 1px solid var(--border-2); background: var(--bg-1);
@@ -760,7 +818,7 @@ button.erp-line:hover .erp-line-text { color: var(--accent-ink); }
   border-bottom: 1px solid var(--border-1); font: 600 13px var(--font-body); color: var(--accent); cursor: pointer; text-align: left;
 }
 .erp-line-add:hover { color: var(--accent-ink); }
-.erp-linkbtn { border: 0; background: none; padding: 0; cursor: pointer; font-size: 12px; color: var(--accent); }
+.erp-linkbtn { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 0; cursor: pointer; font-size: 12px; color: var(--accent); white-space: nowrap; }
 .erp-linkbtn:hover { color: var(--accent-ink); text-decoration: underline; }
 
 /* ── «+» = Erfassen (components/erp/capture/) ──────────────────────────────────
@@ -1194,6 +1252,15 @@ html[data-embed] .ix-shell { display: none !important; }
 .ix-row:hover .ix-rowactions,
 .ix-row:focus-within .ix-rowactions { opacity: 1; }
 @media (hover: none) { .ix-rowactions { opacity: 1; } }
+
+/* **Ohne Maus: mindestens 44 px** (H4) – mit Handschuhen und am Telefon trifft man keine 26. Eine Stelle für jeden
+   Knopf; am Bildschirm mit Maus bleibt alles ruhig und niedrig. */
+@media (hover: none) {
+  .erp-actbtn, .erp-pick, .erp-more, .ix-seg, .erp-seg { min-height: 44px; }
+  .erp-actbtn-icon, .erp-head-close { min-width: 44px; }
+  /* Die Fläche ist 44 px, der Platz in der Zeile bleibt: sie ragt je 10 px darüber hinaus. */
+  .erp-linkbtn { min-height: 44px; padding: 0 4px; margin: -10px -4px; font-size: 13px; }
+}
 
 /* Inneres Scrollen geht nie ans Fenster weiter (B7): am Ende eines Blatts, einer Liste oder eines Datensatzes
    bleibt die Seite stehen – sonst schiebt sich der Fuss der Website über die Knöpfe. Wirkt nur an Scrollflächen;

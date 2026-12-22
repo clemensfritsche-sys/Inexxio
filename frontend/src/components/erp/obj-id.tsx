@@ -3,10 +3,11 @@
 import { createContext, useContext } from 'react';
 import { formatObjectId } from '@/lib/utils';
 
-/** Stellt eine Funktion bereit, um per Objektnummer den zugehörigen Datensatz zu öffnen. */
-export const ErpNavContext = createContext<((objectId: number) => void) | null>(null);
+/** Den Datensatz zu einer Objektnummer öffnen – mit `part` (`data-todo`) gleich an dieser Stelle. */
+type Nav = (objectId: number, part?: string) => void;
+export const ErpNavContext = createContext<Nav | null>(null);
 
-export function useErpNav(): ((objectId: number) => void) | null {
+export function useErpNav(): Nav | null {
   return useContext(ErpNavContext);
 }
 

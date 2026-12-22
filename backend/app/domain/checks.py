@@ -221,7 +221,7 @@ def clean_values(check: dict[str, Any], raw: Any, need: int, label: str) -> list
             raise Invalid(f"{label}: ein Foto ist ein Dokument (Feld «document»), kein Wert.", field="values")
         return []
     if len(values) != need:
-        word = "ein Wert" if need == 1 else f"{need} Werte (Stichprobe am Los)"
+        word = "einen Wert" if need == 1 else f"{need} Werte (Stichprobe am Los)"
         raise Invalid(f"{label}: es braucht {word}.", field="values")
     out: list[Any] = []
     for v in values:

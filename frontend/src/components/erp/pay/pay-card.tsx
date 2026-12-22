@@ -24,7 +24,7 @@ import { useCallback, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card, TodoChip } from '@/components/erp/detail-frame';
 import { DraftSheet } from '@/components/erp/document-draft';
-import { ErrorText } from '@/components/erp/hints';
+import { ErrorText, Quiet } from '@/components/erp/hints';
 import { Skeleton } from '@/components/erp/skeleton';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
@@ -73,6 +73,8 @@ export function PayCard({ person, me, todo }: {
     queryFn: ({ signal }) => api.staffFacts(person, { signal }),
     meta: { what: 'Personalangaben' },
   });
+  const [allFacts, setAllFacts] = useState(false);
+  const factsShown = allFacts || !!time.data?.contracts.length || !!facts.data?.facts.length || !!todo?.length;
   const [compose, setCompose] = useState<TimeContract | null>(null);
   const showTime = useCallback((v: TimeView) => qc.setQueryData(qk.time(person), v), [qc, person]);
   const showFacts = useCallback((v: StaffFactsView) => qc.setQueryData(qk.pay(person), v), [qc, person]);
@@ -103,9 +105,15 @@ export function PayCard({ person, me, todo }: {
           </Sect>
           {HR}
           <Sect title="Personalangaben">
-            <StaffFacts view={facts.data} docs={{ person }}
-              onWrite={(b: StaffFactIn) => act(() => api.writeStaffFact(person, b), showFacts)()}
-              onConfirm={(id: number) => act(() => api.confirmStaffFact(person, id), showFacts)()} />
+            {!factsShown ? (
+              // Ohne Vertrag braucht der Lohn nichts: eine Zeile statt lauter leerer Angaben.
+              <Quiet>Die Angaben braucht der Lohn erst mit einem Vertrag.{' '}
+                <button type="button" className="erp-linkbtn" onClick={() => setAllFacts(true)}>Schon eintragen</button></Quiet>
+            ) : (
+              <StaffFacts view={facts.data} docs={{ person }}
+                onWrite={(b: StaffFactIn) => act(() => api.writeStaffFact(person, b), showFacts)()}
+                onConfirm={(id: number) => act(() => api.confirmStaffFact(person, id), showFacts)()} />
+            )}
           </Sect>
           {facts.data.may_admin && <>
             <PayRegistrations person={person} todo={todo ?? []} />

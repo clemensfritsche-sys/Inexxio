@@ -73,7 +73,7 @@ function Rules({ company, rules, may }: { company: number; rules: Rule[]; may: b
         </div>
       ))}
       {may && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 12, background: 'var(--bg-2)', borderRadius: 8 }}>
+        <div className="erp-box">
           <Segmented value={skill} onChange={setSkill}
             options={COMPETENCES.filter((c) => !rules.some((r) => r.skill === c)).map((c) => ({ value: c, label: c }))} />
           <Field name="art" label="Art des Nachweises" value={art} onChange={setArt} maxLength={80} placeholder="Schweisszeugnis"

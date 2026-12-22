@@ -206,7 +206,7 @@ function VersionRow({ v, busy, onOpen, onConfirm, onLabel, onRewrite }: {
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, minWidth: 0, flexWrap: 'wrap' }}>
         <span className="ix-tnum" style={{ flex: 'none', fontWeight: 600, fontSize: 13, color: 'var(--fg-1)' }}>{v.version_nr}</span>
         {state && <StatusBadge cfg={state} />}
-        <span style={{ flex: 1, minWidth: 0, fontSize: 13, color: 'var(--fg-2)', overflowWrap: 'anywhere' }}>
+        <span style={{ flex: '1 1 220px', minWidth: 0, fontSize: 13, color: 'var(--fg-2)', overflowWrap: 'anywhere' }}>
           <span style={{ color: 'var(--fg-1)' }}>{v.name}</span>{SEP}{v.reason}
         </span>
         <span style={{ flex: 'none', fontSize: 12, color: 'var(--fg-3)' }}>{v.released_by?.name}</span>

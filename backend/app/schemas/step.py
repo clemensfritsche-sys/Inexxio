@@ -1,6 +1,6 @@
 """Die Schritte eines Auftrags, «Jetzt» und die Stunden (Neubau E10a, ``services/steps`` · ``now`` · ``task_time``)."""
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, Literal, Optional
 
@@ -388,6 +388,9 @@ class NowTaskOut(BaseModel):
     #: Am Schritt: was zu tun ist und wie weit der Auftrag ist.
     what: Optional[str] = None
     count: Optional[str] = None
+    #: Der Termin des Schritts, wenn er einen hat – sonst gilt ``since`` («seit …»).
+    day: Optional[date] = None
+    until: Optional[date] = None
     #: So viele Aufgaben stehen an dieser Stelle (dieselbe Zeile, B27).
     n: int = 1
 

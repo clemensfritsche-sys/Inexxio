@@ -18,7 +18,6 @@ type Plan = OrderStep['uses'][number];
 type Material = Steps['material'][number];
 type Source = Plan['suggest'][number];
 
-const box = { display: 'flex', flexDirection: 'column', gap: 8, padding: 12, background: 'var(--bg-2)', borderRadius: 8 } as const;
 const num = (v: string | number | null | undefined) => (v == null ? '' : String(Number(v)));
 
 /** ►► **Womit am Schritt** (R39): je Eintrag die Menge je Stück, für alle offenen zusammen die Zeile «gebraucht | frei | fehlt» und die ältesten Quellen. ◄◄ */
@@ -89,7 +88,7 @@ function UseInput({ plan, draft, onChange }: { plan: Plan; draft: UseDraft; onCh
         <Quiet>Vorschlag: {plan.suggest.map((s) => String(s.object_id).padStart(9, '0')).join(', ')}</Quiet>
       )}
       <Steady>
-        <ActionButton icon={ScanLine} label={draft.pieces.length && !plan.asset ? 'Weiteres Stück' : 'Quelle scannen'}
+        <ActionButton icon={ScanLine} label={!draft.pieces.length ? 'Stück wählen' : plan.asset ? 'Anderes Stück' : 'Weiteres Stück'} worded
           onClick={viaScan} />
       </Steady>
     </div>
@@ -170,7 +169,7 @@ function UseBillForm({ order, m, onDone }: { order: number; m: Material; onDone:
   const act = useAction(toCustomer ? 'Nicht verrechnet.' : 'Nicht angerechnet.');
   const fieldError = (f: string) => (field === f ? act.error : null);
   return (
-    <div style={box}>
+    <div className="erp-box">
       <Field name="text" label="Bezeichnung" value={text} onChange={setText} maxLength={500} required error={fieldError('text')} />
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
         <div style={{ width: 120 }}>

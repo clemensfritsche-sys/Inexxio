@@ -11,6 +11,7 @@ import type { ScanCandidate } from '@/lib/scan';
 import { tell } from '@/lib/notice';
 import { rowClick } from '@/lib/feed';
 import { type Row, feedMatch, isSearched, rowTitle, toCandidate, useFeedLists } from '@/lib/use-feed-lists';
+import { jumpWhenThere } from '@/lib/jump';
 import { useMailSync } from '@/lib/use-mail-sync';
 import { TodoContext } from '@/lib/todo';
 import { useUrlParams } from '@/lib/use-url-params';
@@ -255,7 +256,7 @@ export default function ErpPage() {
   };
 
   return (
-    <ErpNavContext.Provider value={(id: number) => void openByObjectId(id)}>
+    <ErpNavContext.Provider value={(id, part) => void openByObjectId(id).then(() => { if (part) jumpWhenThere(part); })}>
      <TodoContext.Provider value={todos}>
       <CaptureContext.Provider value={captureActions}>
         {/* 100dvh statt 100vh: auf Mobile zählt die Browser-Leiste mit – sonst rutscht «+»

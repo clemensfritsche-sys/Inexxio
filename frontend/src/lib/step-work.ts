@@ -4,6 +4,7 @@
  */
 import type { OrderStep, OrderSteps } from '@/types';
 import { formatObjectId } from '@/lib/utils';
+import { STEP_WORDS, lookup } from '@/lib/vocab';
 
 type Unit = OrderStep['units'][number];
 
@@ -23,6 +24,31 @@ export function progressText(d: Pick<OrderSteps, 'finished' | 'done' | 'total' |
   if (!blocked) return 'Fertig – jeder Schritt ist erledigt.';
   return `Fertig – ${d.pieces.length - blocked} gut, ${blocked} gesperrt.`;
 }
+
+/** Wie weit der Schluss ist – die Zeile des zugeklappten Abschnitts. */
+export function finishText(units: { finish?: number | null }[]): string {
+  if (!units.length) return 'Noch kein Stück';
+  const done = units.filter((u) => u.finish != null).length;
+  return done === units.length ? 'Jedes Stück ist abgeschlossen' : `${done} von ${units.length} Stück abgeschlossen`;
+}
+
+/** Wo ein Schritt steht – ein Wort in seiner Zeile; sind die Stücke verschieden weit, die Zahlen. */
+export function stepState(step: Pick<OrderStep, 'units'>): string {
+  const count = new Map<string, number>();
+  for (const u of step.units) {
+    const word = lookup(STEP_WORDS.state, u.state) ?? u.state;
+    count.set(word, (count.get(word) ?? 0) + 1);
+  }
+  if (count.size === 1) return [...count.keys()][0];
+  return [...count].map(([word, n]) => `${n} ${word.replace(/^ist /, '')}`).join(', ');
+}
+
+/** Ist an diesem Schritt jetzt etwas zu tun? Dann steht er offen, sonst als Zeile. Was nur vor einer Prüfung ginge
+ *  (R34, `early`), ist nicht dran: es bleibt möglich, drängt sich aber nicht auf. */
+export function stepActive(step: Pick<OrderStep, 'units'>): boolean {
+  return step.units.some((u) => (u.may_do && !u.early) || NOW.includes(u.state));
+}
+const NOW: readonly string[] = ['next', 'check', 'rework', 'confirm'];
 
 /** Wie ein Stück in der Wahl heisst: die Nummer, an einer Nacharbeit mit ihrem Wort. */
 export function unitLabel(u: Unit): string {

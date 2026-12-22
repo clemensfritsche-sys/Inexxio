@@ -82,8 +82,7 @@ export function NoticePreview({ preview, loading, error }: {
   if (!preview) return loading ? <Skeleton lines={3} label="Vorschau wird gerechnet" /> : null;
   const p = preview;
   return (
-    <div data-where-kind="staff.notice.preview" style={{ display: 'grid', gap: 10, padding: '12px 14px',
-      borderRadius: 8, background: 'var(--bg-2)', opacity: loading ? 0.6 : 1 }}>
+    <div data-where-kind="staff.notice.preview" className="erp-box" style={{ opacity: loading ? 0.6 : 1 }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
         <CalendarX2 size={15} aria-hidden style={{ color: p.day ? 'var(--fg-2)' : 'var(--danger)', alignSelf: 'center' }} />
         {p.day

@@ -9,7 +9,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { find, jsx, load, parse, ts } from './lib/source.mjs';
+import { calls, find, jsx, load, parse, ts } from './lib/source.mjs';
 
 const React = (await import('react')).default;
 const { renderToStaticMarkup } = (await import('react-dom/server')).default;
@@ -86,7 +86,7 @@ test('die Sätze einer Freigabe stehen auch beim Knopf', () => {
   const guard = find(sf, (n) => ts.isBinaryExpression(n) && n.right === node.parent || (ts.isBinaryExpression(n) && n.right === node))[0];
   assert.ok(guard, 'die Bedingung vor dem Satz');
   assert.doesNotMatch(guard.left.getText(sf), /content\.steps/);
-  assert.match(sf.text, /scrollIntoView\(/, 'und die Seite geht zum Feld');
+  assert.ok(calls(sf, 'jumpTo').length, 'und die Seite geht zum Feld');
 });
 
 test('kein Knopf, der nichts tut, und nichts Getipptes überschrieben', () => {

@@ -1,6 +1,8 @@
 'use client';
 
 import { Check, CircleCheck, Clock, HandCoins } from 'lucide-react';
+import { formatAmount } from '@/lib/utils';
+import { joined } from '@/lib/words';
 import { day } from '@/lib/when';
 import { MONEY_STATES, lookup } from '@/lib/vocab';
 import { TONE, type StatusCfg } from '@/lib/status-tone';
@@ -23,6 +25,15 @@ function stateCfg(state: string): StatusCfg | null {
   if (!label) return null;
   const tone = state === 'settled' ? TONE.done : TONE.pending;
   return { label, ...tone, icon: STATE_ICON[state as keyof typeof STATE_ICON] };
+}
+
+/** Derselbe Stand in einer Zeile – im zugeklappten Abschnitt. */
+export function moneyText(money: Money): string {
+  const of = (v: string) => `${money.currency} ${formatAmount(v)}`;
+  if (!money.state) return joined([`Total ${of(money.gross)}`, money.lines.length ? 'noch nichts gestellt' : 'noch keine Position']);
+  const open = Number(money.open);
+  const said = open < 0 ? `Zu viel bezahlt ${of(money.open.replace('-', ''))}` : open > 0.05 ? `Offen ${of(money.open)}` : 'Beglichen';
+  return joined([said, money.overdue && money.due ? `fällig seit ${day(money.due)}` : null]);
 }
 
 export function MoneyStand({ money }: { money: Money }) {

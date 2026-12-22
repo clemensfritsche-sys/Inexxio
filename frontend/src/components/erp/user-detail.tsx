@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Mail } from 'lucide-react';
 import { ClaudeList, PasskeyList } from '@/components/erp/person-access';
@@ -152,8 +152,10 @@ function NewsletterConsent({ person }: { person: number }) {
  * System. **Ein Formular, ein Auto-Save** für Person und Rolle (der Stand steht unter «Person»);
  * Adressen, Firma, Kompetenzen und Newsletter speichern selbst.
  */
-function ProfileForm({ record, isAdmin, todo }: {
+function ProfileForm({ record, isAdmin, todo, children }: {
   record: UserProfile; isAdmin: boolean; todo?: Todo | null;
+  /** Was zwischen «Firma» und «Mitarbeit» steht: der Lohn. */
+  children?: ReactNode;
 }) {
   // Ändern darf, wem der Server es sagt (`may_edit`, `domain/policy`): Kunden jedes Personal,
   // Mitarbeitende nur der Admin. Die Rolle vergibt nur der Admin.
@@ -228,6 +230,8 @@ function ProfileForm({ record, isAdmin, todo }: {
             mapsKey={mapsKey} />
         )}
       </Card>
+
+      {children}
 
       {/* ►►► **Die Rolle ist der ZUGANG** (`people.STAFF_ROLES`) – nur im ERP. ◄◄◄ Lieferant ↔ Kunde
           ist eine Eigenschaft des Vorgangs, nicht der Person. */}
@@ -335,12 +339,13 @@ export function UserDetail({ record, isAdmin, onBack, me, todo }: {
           {id != null && isStaff(record.role) && (isAdmin || me?.object_id === id) && (
             <TimeCard person={id} todo={sectionItems(todo, 'zeiterfassung')} />
           )}
-          {/* ►►► **Lohn** – dieselbe Sicht wie «Zeit»: Anstellung und Personalangaben; nach dem
-              Austritt für den Admin weiter, solange Lohnpapiere da sind. */}
-          {id != null && ((isStaff(record.role) && (isAdmin || me?.object_id === id)) || formerPay) && (
-            <PayCard person={id} me={me?.object_id} todo={sectionItems(todo, 'lohn')} />
-          )}
-          <ProfileForm key={id} record={record} isAdmin={isAdmin} todo={todo} />
+          <ProfileForm key={id} record={record} isAdmin={isAdmin} todo={todo}>
+            {/* ►►► **Lohn** – dieselbe Sicht wie «Zeit», nach dem, wer die Person ist (gemeldet wird er einmal); nach
+                dem Austritt für den Admin weiter, solange Lohnpapiere da sind. */}
+            {id != null && ((isStaff(record.role) && (isAdmin || me?.object_id === id)) || formerPay) && (
+              <PayCard person={id} me={me?.object_id} todo={sectionItems(todo, 'lohn')} />
+            )}
+          </ProfileForm>
           {id != null && <Deadlines objectId={id} start={{ party: String(id) }} />}
           <DocumentTiles objectId={id} />
         </DetailBody>
