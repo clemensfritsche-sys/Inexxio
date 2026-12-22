@@ -119,7 +119,7 @@ def test_rent_catches_up_every_month_after_a_halt(db, staff, lease, today):  # n
     assert [o.loop_on.month for o in loops.successors(db, lease.root)] == [5, 6, 7, 8]
     assert _keys(db, "loop-missed") == {}
     with pytest.raises(Conflict):
-        loops.skip(db, staff, lease.root, "geschenkt")
+        loops.skip(db, staff, lease.root, loops.next_of(db, lease).on, "geschenkt")
 
 
 def test_a_month_that_cannot_be_created_becomes_a_task(db, staff, lease, today, monkeypatch):  # noqa: F811

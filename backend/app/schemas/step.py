@@ -87,6 +87,11 @@ class DropIn(BaseModel):
     reason: str = Field(min_length=1, max_length=2000, description="Warum er wegfällt (höchstens 2000 Zeichen).")
 
 
+class WithdrawIn(BaseModel):
+    """Ein verlangtes Weglassen zurückziehen (wer es verlangte) bzw. ablehnen (die zweite Person)."""
+    reason: str = Field(min_length=1, max_length=2000, description="Warum der Prüfpunkt doch bleibt (höchstens 2000 Zeichen).")
+
+
 class OtherIn(BaseModel):
     """«Anders gemacht» (R38) – eine Abweichung mit Grund; berührt sie Geld, fragt das System «verrechnen?»."""
     step: Optional[int] = Field(None, ge=1, le=50, description="Welcher Schritt (ab 1) – leer: der Auftrag als Ganzes.")
@@ -179,6 +184,10 @@ class DeviationOut(BaseModel):
     may_bill: bool = False
     #: Gilt nicht mehr (die Tatsache dahinter ist zurückgenommen).
     void: bool = False
+    #: Ein verlangtes Weglassen: zurückziehen bzw. ablehnen – und wer es tat, mit Grund.
+    may_withdraw: bool = False
+    withdrawn_by: Optional[str] = None
+    withdrawn_reason: Optional[str] = None
 
 
 class VersionProposalOut(BaseModel):
@@ -207,6 +216,10 @@ class PointOut(BaseModel):
     #: Für diesen Auftrag weggelassen (bestätigt) bzw. wartet auf die Bestätigung.
     dropped: bool = False
     drop_waiting: bool = False
+    #: Das Soll zum Vergleichen beim Tippen: Ja/Nein bzw. die Grenzen der Zahl (Komma als Punkt).
+    expect: Optional[bool] = None
+    low: Optional[str] = None
+    high: Optional[str] = None
 
 
 class UnitOut(BaseModel):
@@ -216,6 +229,8 @@ class UnitOut(BaseModel):
     state: str
     #: Nacharbeit: der wievielte Durchlauf und wie viele erlaubt (R32).
     rework: Optional[str] = None
+    #: Wie oft der Schritt an diesem Stück schon erledigt wurde (jede Nacharbeit zählt).
+    passes: int = 0
     #: Der Schritt lässt sich an diesem Stück jetzt erledigen (dran, Nacharbeit, oder vor der Prüfung – R34).
     may_do: bool = False
     #: Vor der Prüfung davor (R34): der Satz, was fehlt und dass es eine Abweichung wird.

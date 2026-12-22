@@ -7,7 +7,7 @@ from ..core.auth import require_employee
 from ..core.database import DB
 from ..models import Order, UserProfile
 from ..schemas.common import NamedRef
-from ..schemas.loop import LoopDeviceOut, LoopEndIn, LoopIn, LoopOut, LoopReasonIn, OrderedIn, SupplyOut
+from ..schemas.loop import LoopDeviceOut, LoopEndIn, LoopIn, LoopOut, LoopReasonIn, LoopSkipIn, OrderedIn, SupplyOut
 from ..services import loops, orders, record_labels, supply
 
 router = APIRouter(prefix="/api/v1/erp", tags=["loops"])
@@ -45,10 +45,10 @@ def next_loop(object_id: int, db: Session = DB, actor: UserProfile = Depends(req
 
 
 @router.post("/orders/{object_id}/loop/skip", response_model=LoopOut)
-def skip_loop(object_id: int, body: LoopReasonIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
+def skip_loop(object_id: int, body: LoopSkipIn, db: Session = DB, actor: UserProfile = Depends(require_employee)):
     """Den nächsten Termin einer Wiederholung auslassen, mit Grund (nie bei einer Miete)."""
     order = orders.get(db, object_id)
-    loops.skip(db, actor, order, body.reason)
+    loops.skip(db, actor, order, body.on, body.reason)
     return _view(db, order)
 
 

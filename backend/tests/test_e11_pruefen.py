@@ -259,6 +259,51 @@ def test_r37_a_dropped_point_falls_away_only_once_confirmed(db, staff, welder):
     assert _state(db, order, a, 1) == "done"
 
 
+def _open(db, dev):
+    return f"deviation:{dev.id}" in {t.key for t in steps._tasks(db, [])}
+
+
+def test_a_wanted_drop_can_be_taken_back(db, staff, welder, painter):
+    """Bug-Form (Chrome-Test 21.12.2026): aus Versehen verlangt – die Aufgabe blieb für immer, Bestätigen war der
+    einzige Ausweg. Wer es verlangte, zieht es zurück; wer bestätigen dürfte, lehnt es ab; sonst niemand."""
+    order, (a,) = _order(db, staff, flow())
+    dev = checking.drop(db, welder, order, 1, 0, "Verklickt")
+    assert _open(db, dev)
+    with pytest.raises(Conflict, match="Schweissen"):
+        checking.withdraw(db, painter, order, dev.id, "Will ich nicht")
+    with pytest.raises(Invalid) as e:
+        checking.withdraw(db, welder, order, dev.id, " ")
+    assert e.value.field == "reason"
+    checking.withdraw(db, welder, order, dev.id, "Verklickt")
+    assert not _open(db, dev)
+    out = steps.view(db, staff, order)
+    [shown] = [d for d in out.deviations if d.kind == "drop"]
+    assert shown.withdrawn_reason == "Verklickt" and not shown.may_confirm and not shown.may_withdraw
+    assert not out.steps[0].checks[0].drop_waiting and not out.steps[0].checks[0].dropped
+    with pytest.raises(Conflict):
+        checking.confirm(db, staff, order, dev.id)                         # nie nachträglich bestätigt
+    with pytest.raises(Conflict):
+        checking.withdraw(db, welder, order, dev.id, "Nochmals")
+    with pytest.raises(Invalid):
+        steps.done(db, welder, order, 1, a.object_id, scanned=True)        # der Prüfpunkt gilt
+    again = checking.drop(db, welder, order, 1, 0, "Kunde verzichtet")     # neu verlangen geht
+    checking.withdraw(db, staff, order, again.id, "Abgelehnt, wird gebraucht")
+    last = checking.drop(db, welder, order, 1, 0, "Kunde verzichtet schriftlich")
+    checking.confirm(db, staff, order, last.id)
+    with pytest.raises(Conflict, match="schon entschieden"):
+        checking.withdraw(db, welder, order, last.id, "Doch nicht")
+
+
+def test_the_view_says_what_a_bad_answer_means(db, staff):
+    order, (a,) = _order(db, staff, flow((YES, {**MEASURE, "by": "doer"})))
+    out = steps.view(db, staff, order)
+    yes, num = out.steps[0].checks
+    assert (yes.expect, yes.low) == (True, None) and (num.expect, num.low, num.high) == (None, "1.5", "2.5")
+    assert out.steps[0].units[0].passes == 0
+    steps.done(db, staff, order, 1, a.object_id, scanned=True, answers=[ok(0, False), ok(1, "2")])
+    assert steps.view(db, staff, order).steps[0].units[0].passes == 1
+
+
 # ── «Anders gemacht» und «verrechnen?» (R38) ────────────────────────────────────────────────────────
 
 def test_r38_other_with_money_is_billed_or_kulanz(db, staff):
