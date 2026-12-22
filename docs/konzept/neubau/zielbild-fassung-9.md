@@ -592,7 +592,7 @@ Disziplin · **L** Lücke, nicht im Neubau · **A** gehört nicht ins ERP.
 | 5 | Kundenrabatt, Preisliste | Preis am Beleg von Hand | H |
 | 6 | Storno nach Anzahlung | feste Handlung: Gutschrift Anzahlung + Rechnung Stornogebühr | R |
 | 7 | Offerte EUR nach DE | Anschrift entscheidet; Kurs eingefroren | ✓ |
-| 8 | Inzahlungnahme Altkran | zwei Belege, Zahlungsart «Verrechnung mit Beleg»; Margenbesteuerung mit Treuhänder | H |
+| 8 | Inzahlungnahme Altkran | zwei Belege, Zahlungsart «Verrechnung mit Beleg»; der Ankauf ohne MWST (von privat) bringt die **fiktive Vorsteuer** 8.1/108.1 vom Preis (MWSTG Art. 28a), der Verkauf ist gewöhnlich steuerbar – keine Margenbesteuerung (nur Sammlerstücke), nicht für Alteisen; gebaut beim ersten Fall | H |
 | 9 | Material bestellen | Einkaufsauftrag «gehört zu», Start vom Lieferanten; Schritt wartet auf Material | ✓ |
 | 10 | Drei Lieferanten-Offerten | Dokumente am Einkaufsauftrag, nur die gewählte wird Beleg | ✓ |
 | 11 | Teillieferung | Eingang je Lieferung; offen = bestellt − eingegangen (Ableitung) | R |
