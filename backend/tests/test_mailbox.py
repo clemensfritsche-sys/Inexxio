@@ -282,8 +282,13 @@ def test_two_syncs_never_send_the_same_mail_twice(monkeypatch):
     auch wenn eine andere im selben Lauf scheitert."""
     from datetime import datetime, timezone
     from sqlalchemy import text
+    from app.core.database import engine
     from app.models import MessageParty
     a, b = session(), session()
+    # Eine eigene Verbindung, am Schluss weggeworfen: ``send_due`` speichert unterwegs, und eine
+    # Einstellung der Verbindung (unten) erbte sonst der nächste Test aus dem Pool.
+    own = engine.connect()
+    a.bind = own
     staff = _person(a, "employee")
     old = datetime(2000, 1, 1, tzinfo=timezone.utc)
     mails = [Message(sender_object_id=staff.object_id, channel=CH, subject=f"Test {i}",
@@ -322,10 +327,11 @@ def test_two_syncs_never_send_the_same_mail_twice(monkeypatch):
         a.query(Message).filter(Message.id.in_(ids)).delete()
         a.query(Mailbox).filter(Mailbox.id == box.id).delete()
         a.query(UserProfile).filter(UserProfile.id == staff.id).delete()
-        a.execute(text("RESET lock_timeout"))    # die Verbindung geht zurück in den Pool: sonst erbt sie der nächste Test
         a.commit()
         a.close()
         b.close()
+        own.invalidate()
+        own.close()
 
 
 def test_marking_read_asks_once_not_once_per_mail(world, monkeypatch):
