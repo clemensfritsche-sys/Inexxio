@@ -88,7 +88,9 @@ NEED_UID = ("Für eine Lieferung oder Arbeit an ein Unternehmen in Österreich s
             "Papier (§ 11 Abs. 1a UStG AT) – zuerst die UID der Firma erfassen.")
 NOTE_SHIFT = "Steuerschuldnerschaft des Leistungsempfängers"
 HINT_PROOF = ("Ausfuhr: ohne Ausfuhrnachweis schuldet INEXXIO die MWST von 8.1 % im Hundert (8.1/108.1) – "
-              "die Veranlagungsverfügung Export im Feld «Ausfuhrnachweis» ablegen.")
+              "die Veranlagungsverfügung Export im Feld «Ausfuhrnachweis» ablegen. Fehlt sie, beim Spediteur "
+              "nachfragen: spätestens 60 Tage nach der Ausfuhr, danach geht es beim Zoll nicht mehr. Kommt eine "
+              "XML-Datei dazu, sie mit ablegen – sie ist das Original.")
 NEED_INCOTERM = ("Mit Ausfuhr braucht das Papier eine Lieferbedingung mit Ort (z. B. DAP Konstanz) – Spediteur "
                  "und Zoll lesen sie.")
 NEED_INCOTERM_PLACE = "Die Lieferbedingung braucht ihren benannten Ort (z. B. «DAP Konstanz»)."
