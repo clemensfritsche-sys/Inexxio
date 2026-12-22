@@ -22375,30 +22375,6 @@
         "title": "CertificateOut",
         "description": "Ein gültiger Lohnausweis (ein Rektifikat ersetzt den alten – der steht nicht da)."
       },
-      "Change": {
-        "properties": {
-          "field": {
-            "type": "string",
-            "title": "Field"
-          },
-          "before": {
-            "type": "string",
-            "title": "Before",
-            "default": ""
-          },
-          "after": {
-            "type": "string",
-            "title": "After",
-            "default": ""
-          }
-        },
-        "type": "object",
-        "required": [
-          "field"
-        ],
-        "title": "Change",
-        "description": "Was ein Vorschlag an einem Feld ändert – wie es jetzt ist und wie es würde."
-      },
       "ChangeBlock": {
         "properties": {
           "actor_kind": {
@@ -28382,12 +28358,44 @@
             "title": "Summary",
             "default": ""
           },
-          "changes": {
+          "opens": {
+            "type": "string",
+            "enum": [
+              "take",
+              "draft",
+              "form"
+            ],
+            "title": "Opens",
+            "default": "take"
+          },
+          "missing": {
+            "type": "string",
+            "title": "Missing",
+            "default": ""
+          },
+          "missing_fields": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Missing Fields"
+          },
+          "values": {
             "items": {
-              "$ref": "#/components/schemas/Change"
+              "$ref": "#/components/schemas/Value"
             },
             "type": "array",
-            "title": "Changes"
+            "title": "Values"
+          },
+          "mail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MailOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -31317,6 +31325,56 @@
         ],
         "title": "MachineIn",
         "description": "Ein Papier für die Mappe zur Konformität: für welches Stück und welches."
+      },
+      "MailOut": {
+        "properties": {
+          "to": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "To"
+          },
+          "cc": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Cc"
+          },
+          "bcc": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Bcc"
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject",
+            "default": ""
+          },
+          "body": {
+            "type": "string",
+            "title": "Body",
+            "default": ""
+          },
+          "documents": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Documents"
+          },
+          "incoming": {
+            "type": "boolean",
+            "title": "Incoming",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "MailOut",
+        "description": "Eine Nachricht, die ein Vorschlag schreibt – an wen sie geht und was sie mitträgt."
       },
       "MailPreview": {
         "properties": {
@@ -43476,6 +43534,40 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "Value": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "title": "Field"
+          },
+          "word": {
+            "type": "string",
+            "title": "Word"
+          },
+          "before": {
+            "type": "string",
+            "title": "Before",
+            "default": ""
+          },
+          "after": {
+            "type": "string",
+            "title": "After",
+            "default": ""
+          },
+          "known": {
+            "type": "boolean",
+            "title": "Known",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "field",
+          "word"
+        ],
+        "title": "Value",
+        "description": "Ein Wert eines Vorschlags, in Worten – bei einer Änderung mit dem, was jetzt dort steht."
       },
       "VatEntryIn": {
         "properties": {

@@ -322,48 +322,51 @@ def test_sending_stops_at_the_deadline(monkeypatch):
         db.close()
 
 
-def test_a_broken_mail_costs_only_itself_and_gives_up_after_its_tries(monkeypatch):
-    """►► **Ein kaputter Eintrag blockiert den Takt nicht** (``tick.each``): wirft das Prüfen
-    von Mail 1, wird Mail 2 trotzdem geprüft; Mail 1 zählt je Lauf einen Fehlschlag und ist nach
-    ``follow.TRIES`` erledigt (mit Grund) – sie steht nicht ewig vorne. Bug-Form: eine Schleife
-    ohne Schutz – die Ausnahme bricht die ganze Aufgabe ab, Mail 2 kommt nie dran. ◄◄"""
+def test_a_broken_item_costs_only_itself_and_gives_up_after_its_tries():
+    """►► **Ein kaputter Eintrag blockiert den Takt nicht** (``tick.each``): wirft der erste, kommt der zweite
+    trotzdem dran, und jeder Fehlschlag wird gemeldet. Bug-Form: eine Schleife ohne Schutz – die Ausnahme
+    bricht die ganze Aufgabe ab. ◄◄"""
     import time
 
-    from app.models import Message
-    from app.services import follow, log
-    from tests.factories import new_person
+    from app.services import tick
     db = session()
+    seen, failed = [], []
     try:
         db.commit = db.flush
-        person = new_person(db, "user")
-        one, two = (Message(sender_object_id=person.object_id, channel="c999999975",
-                            subject=s, body="x", inbound=True) for s in ("Kaputt", "Gut"))
-        db.add_all([one, two])
-        db.flush()
 
-        def followed(mid: int) -> bool:
-            return log.tries(db, "mail.followed", "message", mid) > 0
-
-        def check(db, mid):
-            if mid == one.id:
+        def step(_db, n):
+            if n == 1:
                 raise RuntimeError("kaputt")
-            log.event(db, "mail.followed", person.object_id, {"message": mid, "handgriffe": 1})
+            seen.append(n)
             return 1
-
-        monkeypatch.setattr(follow, "due", lambda db, limit=5: [
-            m for m in (one.id, two.id) if not followed(m)])
-        monkeypatch.setattr(follow, "follow_one", check)
-        assert follow.run(db, time.monotonic() + 30) == (2, 1)
-        assert followed(two.id), "Mail 2 hinter der kaputten wurde nicht geprüft"
-        assert log.tries(db, "mail.follow_failed", "message", one.id) == 1
-        assert not followed(one.id)
-        for _ in range(follow.TRIES - 1):
-            follow.run(db, time.monotonic() + 30)
-        assert followed(one.id), "die kaputte Mail gibt nie auf"
-        assert follow.due(db) == []
+        tick.each(db, [1, 2], step, time.monotonic() + 30, what="probe", failed=lambda _db, n, _why: failed.append(n))
+        assert seen == [2], "der Eintrag hinter dem kaputten kam nicht dran"
+        assert failed == [1]
     finally:
         db.rollback()
         db.close()
+
+
+def test_open_proposals_from_mails_are_put_away_once():
+    """Vorschläge aus Mails gibt es nicht mehr (22.12.2026): was offen war, legt der Takt weg, Entschiedenes und
+    andere bleiben. Bug-Form: sie blieben für jedes Personal stehen, mit den Rechten des Postfachs."""
+    from app.services import handgriff, log
+    from tests.factories import new_person
+    db = session()
+    try:
+        staff = new_person(db, "employee")
+        base = {"method": "POST", "path": "/api/v1/erp/messages", "line": "x"}
+        mail = log.event(db, "handgriff", staff.object_id, {**base, "mail": 1}, kind="ai", actor=staff.object_id)
+        own = log.event(db, "handgriff", staff.object_id, {**base, "mcp": 1}, kind="ai", actor=staff.object_id)
+        db.flush()
+        assert handgriff.drop_from_mail(db) >= 1
+        a, b = handgriff.get(db, mail), handgriff.get(db, own)
+        assert not a.is_open and b.is_open
+        assert handgriff.drop_from_mail(db) == 0
+    finally:
+        db.rollback()
+        db.close()
+
 
 
 def test_a_broken_entry_is_counted_and_left_after_its_tries():

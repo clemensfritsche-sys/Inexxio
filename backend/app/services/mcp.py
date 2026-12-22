@@ -515,6 +515,8 @@ def handle(db: Session, person: UserProfile, grant: int, msg: Any) -> Optional[d
             with db.begin_nested():
                 out = door_links.strip(found.run(args if isinstance(args, dict) else {}))
             failed = False
+        except ai.ToolFailed as e:
+            out, failed = str(e), True
         except Exception as e:      # ein Werkzeug scheitert als Antwort, nie als Absturz
             out, failed = f"Geht nicht: {getattr(e, 'detail', None) or e}", True
         return _result(rid, {"content": [{"type": "text", "text": out}], "isError": failed})

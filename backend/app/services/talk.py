@@ -30,7 +30,7 @@ from sqlalchemy.orm import Session
 from ..core import clock, locks
 from ..models import UserProfile
 from ..schemas.assistant import FileRef, TalkMessage, TalkOut
-from . import ai, handgriff, log, people, record_labels
+from . import ai, handgriff, log, people, proposal_view, record_labels
 from ..domain.errors import Forbidden, Invalid, NotFound, Rejected
 from ..domain import communication as dc
 from ..domain import policy
@@ -57,9 +57,9 @@ FORMAT = """
 Deine Antwort an die Person: direkt auf das, was sie sagt oder fragt, kurz. Formatieren darfst du
 mit Markdown, wo es lesbarer wird (fett, Listen, Überschriften, Code). Erzähl nicht, was du nicht
 getan hast. Was
-folgt, bereitest du mit `vorbereiten` als Vorschlag vor (je Handlung einer), bevor du antwortest –
-auch wenn Werte fehlen, die nur die Person kennt: dann füllst du, was du weisst, und sie ergänzt
-es, wo sie den Vorschlag öffnet; frag nicht vorher danach. Ausführen tust du nie: die Person
+folgt, bereitest du mit `vorbereiten` als Vorschlag vor (je Handlung einer), bevor du antwortest.
+Rate nie einen Wert: kennt ihn nur die Person, lass ihn weg und sag ihr, was fehlt; ohne den es
+keinen Vorschlag gibt, frag danach – kurz, alles auf einmal. Ausführen tust du nie: die Person
 öffnet jeden Vorschlag dort, wo er wirkt, und übernimmt ihn selbst. Die Handlungen des ERP stehen
 unten; ihre Felder liest du mit `handlung`, was das ERP zeigt (Listen, Auswahlen, Bestand,
 Module) mit `abrufen`.
@@ -105,8 +105,8 @@ def view(db: Session, talk_id: int, *, problem: Optional[str] = None) -> TalkOut
                             files=[FileRef(**f) for f in (r.payload or {}).get("files") or []])
                 for r in rows]
     # Was die KI selbst weglegte (ersetzt), ist kein Ergebnis – die Person sieht nur, was gilt.
-    found = handgriff.view(db, [h for h in handgriff.load(db, [r.id for r in db.execute(_HANDGRIFFE, {"t": talk_id})])
-                                if not h.replaced])
+    found = proposal_view.view(db, [h for h in handgriff.load(db, [r.id for r in db.execute(_HANDGRIFFE, {"t": talk_id})])
+                                if not h.replaced], people.by_object_id(db, first.actor_id))
     waiting = bool(messages) and messages[-1].by == "person"
     is_open = waiting or any(h.state in ("open", "waiting") for h in found)
     if waiting and not problem:
@@ -213,7 +213,7 @@ def _transcript(db: Session, talk_id: int, person: UserProfile, owner: UserProfi
                 ) -> list[dict[str, Any]]:
     """Das Gespräch, wie die KI es liest – der offene Datensatz gleich dabei (wie ihn ``owner``
     sieht, dem das Gespräch gehört), die Dateien als Bild bzw. PDF."""
-    from . import ai_tools, attachments, memory
+    from . import ai_tools, attachments
     first = _first(db, talk_id)
     hint = (first.payload or {}).get("hint")
     now = clock.stamp(clock.now())
@@ -225,10 +225,6 @@ def _transcript(db: Session, talk_id: int, person: UserProfile, owner: UserProfi
                     + "\n" + ai_tools.record(db, owner, hint))
     blocks: list[dict[str, Any]] = [{"type": "text", "text": "\n".join(head)}]
     t = view(db, talk_id)
-    said = " ".join(m.text for m in t.messages if m.by == "person")[-4000:]
-    cases = memory.as_prompt(memory.search(db, said, actor=person, kinds=("handgriff",)))
-    if cases:
-        blocks.append({"type": "text", "text": cases})
     for m in t.messages:
         who = "Person" if m.by == "person" else "Du"
         blocks.append({"type": "text", "text": f"{who} ({m.at:%d.%m. %H:%M}): {m.text}"})
@@ -249,9 +245,23 @@ def _transcript(db: Session, talk_id: int, person: UserProfile, owner: UserProfi
             blocks.append({"type": "text", "text": f"[Datei «{f.name}» – Schlüssel {f.token}]"})
     if t.handgriffe:
         lines = ["Vorschläge in diesem Gespräch:"]
-        lines += [f"- [{h.id}] {h.state}: {h.line} ({h.method} {h.path})" for h in t.handgriffe]
+        lines += [_proposal_line(db, h) for h in t.handgriffe]
         blocks.append({"type": "text", "text": "\n".join(lines)})
     return blocks
+
+
+def _proposal_line(db: Session, h: Any) -> str:
+    """Ein Vorschlag, wie die KI ihn liest – mit seinen Werten (sonst rät sie, was sie selbst
+    schrieb), dem, was fehlt, und woran «Übernehmen» zuletzt scheiterte."""
+    line = f"- [{h.id}] {_STATE.get(h.state, h.state)}: {h.line} ({h.method} {h.path})"
+    if h.state not in ("open", "waiting"):
+        return line + (f" → {h.result}" if h.result else "")
+    line += " Werte: " + handgriff.dumps(h.body)[:4000]
+    failed = db.execute(text("SELECT payload ->> 'detail' FROM log WHERE event = 'handgriff.failed' "
+                             "AND (payload ->> 'handgriff')::bigint = :h ORDER BY id DESC LIMIT 1"),
+                        {"h": h.id}).scalar()
+    return (line + (f" Fehlt noch: {h.missing}" if h.missing else "")
+            + (f" «Übernehmen» ging nicht: {failed}" if failed else ""))
 
 
 def _last_said(db: Session, talk_id: int) -> int:

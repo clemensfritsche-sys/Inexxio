@@ -96,7 +96,6 @@ def test_remembering_twice_is_once_and_without_vertex_nothing_fails(db, monkeypa
     monkeypatch.setattr(get_settings(), "vertex_project", "")
     assert memory.search(db, "Telefon", actor=None) == []
     assert memory.catch_up(db, time.monotonic() + 30) == 0
-    assert memory.as_prompt([]) == ""
     assert db.query(Message).count() >= 0
 
 

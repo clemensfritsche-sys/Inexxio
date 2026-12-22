@@ -10,8 +10,7 @@ entschied, in **entschiedenen Handgriffen** (Fälle). Jeder solche Eintrag bekom
 * **Nur, was jedes Personal sehen darf:** ein Handgriff aus einem Gespräch erst, wenn er
   ausgeführt ist (dann steht sein Ergebnis ohnehin da); weggelegte nur aus Mails. Notizen und
   Dokumente werden beim Suchen gegen die Rechte des Lesers geprüft (``ai_tools.reader``).
-* ``search`` – die ähnlichsten Einträge zu einem Text, mit Datum und Datensatz; ``as_prompt``
-  macht aus Fällen den Abschnitt für die Anfrage.
+* ``search`` – die ähnlichsten Einträge zu einem Text, mit Datum und Datensatz.
 
 Ohne Vertex (nicht eingerichtet, Deckel, Fehler) gibt es keine Suche nach Bedeutung – sonst
 fehlt nichts. ``ai_memory`` ist eine Ableitung und entsteht im Takt neu.
@@ -224,16 +223,6 @@ def search(db: Session, query: str, *, actor: Optional[UserProfile],
     out = [Found(r.kind, r.ref_id, door_links.strip(r.text), r.at, float(r.distance), where.get((r.kind, r.ref_id)))
            for r in rows if where.get((r.kind, r.ref_id)) in seen]
     return out[:k]
-
-
-def as_prompt(found: list[Found]) -> str:
-    """Fälle als Abschnitt der Anfrage – wie wir früher über Handgriffe der KI entschieden."""
-    cases = [f for f in found if f.kind == "handgriff"]
-    if not cases:
-        return ""
-    lines = ["So haben wir früher über ähnliche Handgriffe entschieden – richte dich danach:"]
-    lines += [f"- {c.text.replace(chr(10), ' · ')}" for c in cases]
-    return "\n".join(lines)
 
 
 def as_lines(found: list[Found]) -> str:

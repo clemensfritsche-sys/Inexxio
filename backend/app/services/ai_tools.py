@@ -6,8 +6,6 @@ dessen Rechten und dessen Schloss (``services/viewers``) liest es:
 
 * im **«+»** die Person, der das Gespräch gehört (``talk.answer``);
 * in **Claude über MCP** die angemeldete Person (``mcp.tools``);
-* bei einer **Mail** die Person, die das Postfach verbunden hat – mit ihren Rechten läuft auch
-  der Probelauf (``follow``); keine Sonderregel.
 
 Nur was **ohne Person für alle gespeichert** wird – das Wissen in «Auf einen Blick» (``pins``) und
 der Index des Wissens (``memory``) – liest als ``reader``: Rolle ``employee``, **ohne eigene
@@ -25,8 +23,8 @@ Vier Werkzeuge, alle **nur lesend** (``tools_for``):
 * ``wissen`` – im Wissen suchen, nach Bedeutung (``memory.search``: Notizen, Dokumente, Fälle –
   der Index hält nur Offenes).
 
-Dazu ``erp_tools``: nachschlagen, abrufen, vorbereiten, weglegen – EINE Stelle für das «+», Claude
-und die Mail. Es gibt keinen eigenen Weg an den Regeln vorbei: jedes Werkzeug fragt dieselben
+Dazu ``erp_tools``: nachschlagen, abrufen, vorbereiten, weglegen – EINE Stelle für das «+» und
+Claude. Es gibt keinen eigenen Weg an den Regeln vorbei: jedes Werkzeug fragt dieselben
 Dienste wie die Oberfläche. Was der Betrachter nicht sehen darf, gibt es für die KI nicht.
 """
 
@@ -42,7 +40,7 @@ from sqlalchemy.orm import Session
 
 from ..models import (Document, DocumentRef, UserProfile)
 from . import access, record_labels
-from .ai import Tool
+from .ai import Tool, ToolFailed
 from ..domain.errors import Forbidden, Rejected
 from ..domain import policy
 
@@ -168,7 +166,7 @@ def history(db: Session, viewer: UserProfile, object_id: Any) -> str:
     from . import history as hist
     try:
         oid = int(object_id)
-        page = hist.page(db, oid, viewer, limit=HISTORY_LIMIT)
+        page = hist.page(db, oid, viewer, limit=HISTORY_LIMIT, quiet=True)
     except (TypeError, ValueError, Rejected):
         return _not_found(object_id)
     if not page.entries:
@@ -197,11 +195,11 @@ def tools_for(db: Session, viewer: Optional[UserProfile] = None) -> list[Tool]:
     ``viewer``, der Person, für die die KI arbeitet; ohne Person ``reader`` (nur Offenes). ◄◄◄"""
     viewer = viewer or reader()
     return [
-        Tool("find", "Sucht Datensätze (Personen, Firmen) nach "
+        Tool("find", "Sucht Datensätze (Personen, Firmen, Aufträge, Vorlagen, Artikel, Stücke) nach "
                      "Objektnummer oder Name. Gibt «Nummer · Typ · Name» je Treffer.",
              {"q": {"type": "string", "description": "Nummer oder ein Teil des Namens"}},
              lambda a: find(db, viewer, a.get("q")), doing="sucht"),
-        Tool("record", "Liest die Angaben eines Datensatzes (Person, Firma, Dokument) über "
+        Tool("record", "Liest die Angaben eines Datensatzes (Person, Firma, Auftrag, Artikel, Dokument …) über "
                        "seine Objektnummer.",
              {"object_id": {"type": "integer", "description": "9-stellige Objektnummer"}},
              lambda a: record(db, viewer, a.get("object_id")), doing="liest"),
@@ -234,19 +232,17 @@ def catalog() -> str:
 
 
 def erp_tools(db: Session, person: UserProfile, *, home: int, source: tuple[str, int],
-              lookup: bool = True, drops: bool = False, sees: Optional[UserProfile] = None,
+              lookup: bool = True, drops: bool = False,
               where: Callable[[int], str] = lambda hid: "") -> list[Tool]:
-    """►►► **Was das ERP kann – EINE Stelle für jede KI** (das «+», Claude über MCP, die Mail):
+    """►►► **Was das ERP kann – EINE Stelle für jede KI** (das «+», Claude über MCP):
     nachschlagen, abrufen (eine lesende Route mit den Rechten von ``person``), vorbereiten
     (Probelauf als ``person``, dann ein Vorschlag am Datensatz; ``home`` = wo er ohne eigenes Ziel
-    steht, ``source`` = woher – ``("talk", id)`` · ``("mcp", grant)`` · ``("mail", id)``; ``where``
+    steht, ``source`` = woher – ``("talk", id)`` · ``("mcp", grant)``; ``where``
     hängt an, wo ihn die Person findet). Ausführen gehört nicht hierher – das tut die Person.
     ``lookup=False``: die Liste der Handlungen steht schon im Auftrag (``catalog``). ``drops``
     legt einen **eigenen** Vorschlag weg – aus derselben Quelle (ersetzen = neu vorbereiten, den
-    alten weglegen; B11). ``sees``: wer liest, wenn es nicht ``person`` ist – bei einem Ergebnis
-    für alle ``reader()`` (nur Offenes); der Probelauf bleibt als ``person``. ◄◄◄"""
+    alten weglegen; B11). Was nicht geht, ist ein ``ToolFailed`` – die KI liest es als Fehler. ◄◄◄"""
     from . import handgriff
-    viewer = sees or person
     key, origin = source
 
     def prepare(method: str, path: str, body: Any, line: str, depends: list[int]):
@@ -270,11 +266,11 @@ def erp_tools(db: Session, person: UserProfile, *, home: int, source: tuple[str,
         try:
             params = json.loads(a.get("abfrage_json") or "null") or {}
         except ValueError as exc:
-            return f"Die Abfrage ist kein JSON: {exc}"
+            raise ToolFailed(f"Die Abfrage ist kein JSON: {exc}") from exc
         out = handgriff.look(str(a.get("pfad") or ""), params if isinstance(params, dict) else {},
-                             viewer=viewer, db=db)
+                             viewer=person, db=db)
         if not out.ok:
-            return f"Geht nicht ({out.status}): {out.detail}"
+            raise ToolFailed(f"Geht nicht ({out.status}): {out.detail}")
         return json.dumps(out.data, ensure_ascii=False, default=str)
 
     def describe(a: dict[str, Any]) -> str:
@@ -288,14 +284,17 @@ def erp_tools(db: Session, person: UserProfile, *, home: int, source: tuple[str,
         try:
             body = json.loads(a.get("werte_json") or "null")
         except ValueError as exc:
-            return f"Die Werte sind kein JSON: {exc}"
+            raise ToolFailed(f"Die Werte sind kein JSON: {exc}") from exc
         hid, out = prepare(method, str(a.get("pfad") or path), body, str(a.get("zeile") or ""),
                            [int(x) for x in a.get("wartet_auf") or []])
+        if hid is None and handgriff.incomplete(out):
+            raise ToolFailed(f"Noch kein Vorschlag, es fehlt etwas: {out.detail} Weisst du es nicht sicher, frag "
+                             f"die Person danach – rate nie.")
         if hid is None:
-            return f"Geht nicht ({out.status}): {out.detail}"
+            raise ToolFailed(f"Geht nicht ({out.status}): {out.detail}")
         if handgriff.incomplete(out):
-            return (f"Vorbereitet als Vorschlag {hid}, noch unvollständig: {out.detail} – die Person "
-                    f"ergänzt es, wo sie ihn öffnet.{where(hid)}")
+            return (f"Vorbereitet als Vorschlag {hid}, noch unvollständig: {out.detail} Die Person ergänzt es in "
+                    f"der Maske; sag ihr, was fehlt.{where(hid)}")
         return f"Vorbereitet als Vorschlag {hid}.{where(hid)}"
 
     int_list = {"type": "array", "items": {"type": "integer"}}

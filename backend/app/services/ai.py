@@ -117,12 +117,15 @@ class Task:
     #: Wie gründlich das Modell denkt (``low`` · ``medium`` · ``high``); leer = Vorgabe des Modells.
     effort: Optional[str] = None
     #: **Darf die KI im Web suchen und lesen** (``WEB_SEARCH`` · ``WEB_FETCH``)? Nur im Gespräch –
-    #: nie bei Mails (``follow``): dort schreibt ein Fremder, was gesucht und gelesen würde.
+    #: nie, wo ein Fremder schreibt, was gesucht und gelesen würde.
     web: bool = False
+    #: **Wie oft ein Zug wiederholt wird, wenn der Anbieter überlastet ist** (429 · 5xx) – solange die Zeit
+    #: reicht; unter einer Zeitgrenze (``until``) nie. Die Person wartet lieber zehn Sekunden, als neu zu fragen.
+    again: int = 0
 
 
 #: ►►► **Die Aufgaben – und welches Modell sie macht.** ◄◄◄ Lesen und «Auf einen Blick» sind
-#: Masse: das schnelle, günstige Modell. Verfassen, Gespräch und Folgen: das mittlere Modell. Was im Weg
+#: Masse: das schnelle, günstige Modell. Verfassen und Gespräch: das mittlere Modell. Was im Weg
 #: einer Anfrage oder des Takts läuft, bleibt unter 60 s und versucht es nicht zweimal.
 TASKS: dict[str, Task] = {
     # Unter der Grenze des Hostings: 50 s, kein zweiter Versuch, eine kurze Antwort.
@@ -134,11 +137,7 @@ TASKS: dict[str, Task] = {
     # Ein Zug im Gespräch, live direkt am Dienst (``talk.stream``): begrenzt durch Schritte,
     # Deckel und «Stopp»; die Uhr ist das äussere Netz (Cloud Run 300 s), im Takt ``until``.
     "talk": Task(model="claude-sonnet-5-5", max_tokens=6000, timeout=240.0, retries=0,
-                 rounds=10, effort="low", web=True),
-    # Was aus einer eingehenden Mail folgt – im Takt: 45 s, kein zweiter Versuch
-    # (``follow.TRIES``).
-    "follow": Task(model="claude-sonnet-5-5", max_tokens=4000, timeout=45.0, retries=0,
-                   rounds=5, effort="low"),
+                 rounds=10, effort="low", web=True, again=2),
     # «Auf einen Blick»: was an einem Datensatz jetzt zählt – das schnelle Modell, nur auf Bedarf
     # (die Person fragt danach, ``pins.refresh``).
     "pin": Task(model="claude-haiku-5-5", max_tokens=3000, timeout=45.0, retries=0, rounds=3),
@@ -329,13 +328,28 @@ def _tokens(usage: Any) -> dict[str, int]:
 CACHE_READ, CACHE_WRITE = 0.1, 1.25
 
 
+class ToolFailed(Exception):
+    """**Ein Werkzeug ging nicht** – sein Satz ist die Antwort an die KI, als Fehler gekennzeichnet:
+    sie hält ein «Geht nicht» sonst für ein Ergebnis."""
+
+
+def cut(text: str) -> str:
+    """Was ein Werkzeug sagt, höchstens ``TOOL_TEXT`` – und **es sagt, dass etwas fehlt**."""
+    if len(text) <= TOOL_TEXT:
+        return text
+    return text[:TOOL_TEXT] + (f"\n[Abgeschnitten: {len(text) - TOOL_TEXT} von {len(text)} Zeichen fehlen – "
+                               "enger fragen (Abfrage, Seite, einzelner Datensatz).]")
+
+
 def _use(tools: dict[str, Tool], block: Any) -> dict[str, Any]:
     """Ein Werkzeug ausführen – ein Fehler ist eine Antwort an die KI, kein Absturz."""
     tool = tools.get(block.name)
     try:
         if tool is None:
             raise ValueError(f"Unbekanntes Werkzeug {block.name!r}.")
-        text, error = door_links.strip(tool.run(dict(block.input or {})))[:TOOL_TEXT], False
+        text, error = cut(door_links.strip(tool.run(dict(block.input or {})))), False
+    except ToolFailed as exc:
+        text, error = str(exc), True
     except Exception as exc:                                   # noqa: BLE001
         text, error = f"Fehler: {getattr(exc, 'detail', None) or exc}", True
     return {"type": "tool_result", "tool_use_id": block.id, "content": text, "is_error": error}
@@ -366,9 +380,11 @@ def _web(content: Any) -> list[dict[str, Any]] | None:
     Für den ``ai.call``: lehnt eine Seite ab (Amazon sperrt Abrufe), steht der Grund im Log."""
     out = []
     for b in content or []:
-        if getattr(b, "type", "") != "web_fetch_tool_result":
+        kind, got = getattr(b, "type", ""), getattr(b, "content", None)
+        if kind == "web_search_tool_result" and getattr(got, "error_code", None):
+            out.append({"search": True, "error": got.error_code})
+        if kind != "web_fetch_tool_result":
             continue
-        got = getattr(b, "content", None)
         out.append({"url": getattr(got, "url", None),
                     "error": getattr(got, "error_code", None)})
     return out or None
@@ -438,6 +454,49 @@ def _results(by_name: dict[str, "Tool"], calls: list[Any],
     return results
 
 
+#: Was der Mensch liest, während der Anbieter überlastet ist – und was unter einer zu langen Antwort steht.
+AGAIN_STEP = "Die KI ist ausgelastet, versucht es noch einmal …"
+CUT_OFF = "[Hier bricht die Antwort ab, sie war zu lang. Schreib «weiter», dann geht es weiter.]"
+
+
+def _overloaded(exc: Exception) -> bool:
+    status = getattr(exc, "status_code", None)
+    return status == 429 or status is not None and status >= 500
+
+
+def _tried(turn: Callable[[], Any], spec: "Task", deadline: float,
+           on_step: Optional[Callable[[str], None]]) -> Any:
+    """Ein Zug, bei Überlast bis ``Task.again`` Mal wiederholt – mit wachsender Pause, nie über die Zeit."""
+    for n in range(_retries(spec.again) + 1):
+        try:
+            return turn()
+        except Exception as exc:                               # noqa: BLE001
+            wait = 2.0 * 2 ** n
+            if n >= _retries(spec.again) or not _overloaded(exc) or deadline - _time.monotonic() < wait + 10:
+                raise
+            if on_step is not None:
+                on_step(AGAIN_STEP)
+            _time.sleep(wait)
+    return None
+
+
+def _texts(response: Any) -> str:
+    return "\n\n".join(b.text.strip() for b in getattr(response, "content", None) or []
+                       if getattr(b, "type", "") == "text" and (getattr(b, "text", "") or "").strip())
+
+
+def _spoken(response: Any, before: str) -> Optional[str]:
+    """►► **Die Antwort an den Menschen ist, was die KI ZULETZT sagt.** ◄◄ Was sie zwischen zwei
+    Werkzeugen vor sich hin sagt, gehört nicht dazu; schweigt sie am Schluss, gilt ihr letzter Satz
+    (``before``). Eine abgebrochene Antwort sagt, dass sie abbricht."""
+    text = _texts(response) or before
+    if response.stop_reason == "refusal" and not text:
+        _PROBLEM.set("Die KI hat abgelehnt.")
+    if text and response.stop_reason == "max_tokens":
+        text += "\n\n" + CUT_OFF
+    return text or None
+
+
 def converse(db: Session, *, task: str, actor: Optional[UserProfile], system: str,
              content: list[dict], schema: Optional[type[T]], tools: Optional[list[Tool]] = None,
              on_step: Optional[Callable[[str], None]] = None,
@@ -451,7 +510,7 @@ def converse(db: Session, *, task: str, actor: Optional[UserProfile], system: st
 
     **Zwei Formen der Antwort**: mit ``schema`` eine geprüfte Form (das Ergebnis ist das Modell);
     ohne ``schema`` Text für einen Menschen – er kommt **gestreamt** (``on_text`` hört jedes
-    Stück, auch was die KI zwischen zwei Werkzeugen sagt), das Ergebnis ist der ganze Text.
+    Stück), das Ergebnis ist, was sie zuletzt sagt (``_spoken``).
 
     **Zwischenspeicher**: Anleitung und Werkzeuge sind in jedem Zug gleich – der Anbieter merkt
     sie sich (``cache_control``), jeder weitere Zug liest sie schneller und für einen Zehntel. ◄◄◄"""
@@ -468,7 +527,7 @@ def converse(db: Session, *, task: str, actor: Optional[UserProfile], system: st
     extra = _options(spec, by_name, schema)
     deadline = _time.monotonic() + _left(spec.timeout)
     cached = [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}]
-    said: list[str] = []
+    said, paused = "", ""
     for turn in range(1, max(1, spec.rounds) + 1):
         if stopped is not None and stopped():
             _PROBLEM.set(STOPPED)
@@ -483,9 +542,12 @@ def converse(db: Session, *, task: str, actor: Optional[UserProfile], system: st
         usage: dict[str, Any] = {"turn": turn}
         began = _time.monotonic()
         try:
-            response = _turn(_client(left, _retries(spec.retries)), on_text if schema is None else None,
-                             model=spec.model, max_tokens=spec.max_tokens, system=cached,
-                             messages=_cached(messages), **extra)
+            # Im letzten Zug gibt es keine Werkzeuge mehr – sonst endete er ohne ein Wort.
+            final = {"tool_choice": {"type": "none"}} if turn == spec.rounds > 1 and "tools" in extra else {}
+            response = _tried(lambda: _turn(
+                _client(left, _retries(spec.retries)), on_text if schema is None else None,
+                model=spec.model, max_tokens=spec.max_tokens, system=cached,
+                messages=_cached(messages), **extra, **final), spec, deadline, on_step)
             usage.update({**_tokens(response.usage), "stop": response.stop_reason, "ms": _ms(began)})
         except Exception as exc:                               # noqa: BLE001
             usage.update({"error": type(exc).__name__, "status": getattr(exc, "status_code", None),
@@ -498,8 +560,7 @@ def converse(db: Session, *, task: str, actor: Optional[UserProfile], system: st
         usage["tools"] = [b.name for b in calls] or None
         usage["web"] = _web(getattr(response, "content", None))
         _record(db, task, spec.model, actor, usage)
-        said += [b.text for b in getattr(response, "content", None) or []
-                 if getattr(b, "type", "") == "text" and (getattr(b, "text", "") or "").strip()]
+        said = _texts(response) or said
         web = [getattr(b, "name", "") for b in getattr(response, "content", None) or []
                if getattr(b, "type", "") == "server_tool_use"]
         if on_step is not None and web:
@@ -508,24 +569,24 @@ def converse(db: Session, *, task: str, actor: Optional[UserProfile], system: st
             # Der Anbieter hat beim Lesen einer Seite pausiert: dieselbe Antwort zurück, er
             # macht dort weiter – ohne neue Nachricht (sie liefe sonst doppelt).
             messages.append({"role": "assistant", "content": _replay(response.content)})
+            paused += _texts(response) + "\n\n" if _texts(response) else ""
             continue
         if response.stop_reason == "tool_use" and calls:
+            paused = ""
             messages.append({"role": "assistant", "content": _replay(response.content)})
             messages.append({"role": "user", "content": _results(
                 by_name, calls, on_step, last=turn == spec.rounds - 1)})
             continue
         if schema is None:
-            text = "\n\n".join(t.strip() for t in said)
-            if not text and response.stop_reason == "refusal":
-                _PROBLEM.set("Die KI hat abgelehnt.")
-            return text or None
+            spoken = _spoken(response, "" if paused else said)
+            return (paused + (spoken or "")).strip() or None
         result = response.parsed_output if response.stop_reason not in ("refusal", "max_tokens") else None
         if result is None:
             _PROBLEM.set("Die KI hat abgelehnt." if response.stop_reason == "refusal"
                          else "Die Antwort der KI war unvollständig.")
         return result
     _PROBLEM.set("Die KI kam zu keinem Ergebnis (zu viel nachgeschlagen).")
-    return None
+    return said or None if schema is None else None
 
 
 # ─── Vertex AI: Bedeutungs-Zahlen und Abschreiben ────────────────────────────────────────

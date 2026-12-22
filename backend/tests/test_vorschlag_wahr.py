@@ -1,0 +1,196 @@
+"""►►► **Ein Vorschlag zeigt alles, führt nur aus, was der Mensch sah, und lügt die KI nicht an.** ◄◄◄
+
+U52 (22.12.2026). Jeder Test trägt seine Bug-Form: was hier steht, ist vorher geschehen."""
+
+from types import SimpleNamespace
+
+import pytest
+
+from app.domain.errors import Conflict
+from app.services import ai, ai_tools, handgriff, proposal_view
+from tests.factories import new_person
+from tests.test_ai_core import _Block, _Script, _answer, _ready
+from tests.test_assistant import house  # noqa: F401 – die Fixture
+
+MESSAGES = "/api/v1/erp/messages"
+
+
+def _one(db, person, method, path, body, home=None):
+    hid, out = handgriff.prepare(db, person, method=method, path=path, body=body, line="Probe",
+                                 home=home or person.object_id)
+    return hid, out
+
+
+def _card(db, hid, person):
+    return proposal_view.view(db, handgriff.load(db, [hid]), person)[0]
+
+
+# ─── Was ein Vorschlag werden kann ─────────────────────────────────────────────────────
+
+def test_no_dead_end_is_a_proposal():
+    """Bug-Form: eine Vorschau oder ein Upload stand im Katalog – der Vorschlag führte nirgendwohin."""
+    keys = {o.key for o in handgriff.operations()}
+    assert not [k for k in keys if k.endswith(("/preview", "articles/{object_id}/check", "/attachments", "/chunks", "documents/read",
+                                             "/model", "/connect", "/card-refunds"))]
+    assert {"POST /api/v1/erp/documents", "POST /api/v1/erp/documents/compose"} <= keys
+
+
+@pytest.mark.parametrize("key", [
+    "POST /api/v1/erp/orders/{object_id}/invoice", "POST /api/v1/erp/orders/{object_id}/money/offer",
+    "POST /api/v1/erp/orders/{object_id}/money/credit", "POST /api/v1/erp/orders/{object_id}/money/cancel",
+    "POST /api/v1/erp/orders/{object_id}/money/reminder", "POST /api/v1/erp/articles/{object_id}/versions",
+    "POST /api/v1/erp/templates/{object_id}/versions"])
+def test_a_paper_opens_its_form(key):
+    """Bug-Form: «Übernehmen» stellte ein Papier, das niemand gesehen hatte."""
+    assert handgriff.opens(handgriff.operation(key), {}) == "form"
+
+
+def test_what_goes_out_opens_the_composer(db, house):  # noqa: F811
+    """Bug-Form: die Karte sagte «Übernehmen», und die Mail ging ungelesen hinaus. Eine Notiz bleibt mit einem
+    Klick; ein Kanal, den es nicht gibt, führt nie zum blinden Senden."""
+    op = handgriff.operation(f"POST {MESSAGES}")
+    assert handgriff.opens(op, {"channel": "note"}) == "take"
+    assert handgriff.opens(op, {"channel": "c100000001"}) == handgriff.opens(op, {}) == "draft"
+    boss, _staff, firm = house
+    from app.services import log
+    hid = log.event(db, "handgriff", firm.object_id, {
+        "method": "POST", "path": MESSAGES, "line": "Mail", "depends": [],
+        "body": {"channel": f"c{firm.object_id}", "to": [boss.object_id], "subject": "x", "body": "y"}},
+        kind="ai", actor=boss.object_id)
+    db.flush()
+    with pytest.raises(Conflict) as no:
+        handgriff.run(db, boss, hid)
+    assert no.value.code == "in_draft"
+
+
+# ─── Nichts fällt still weg ────────────────────────────────────────────────────────────
+
+def test_an_unknown_field_is_refused_and_names_the_real_ones(db, house):  # noqa: F811
+    """Bug-Form: die Route verwarf ``telefon`` still, der Vorschlag «gelang», und nichts geschah. Auch
+    verschachtelt."""
+    boss, staff, _firm = house
+    path = f"/api/v1/erp/records/{staff.object_id}"
+    hid, out = _one(db, boss, "PATCH", path, {"telefon": "+41 52 111 11 11"})
+    assert hid is None and out.code == "unknown_field"
+    assert "telefon" in out.detail and "phone" in out.detail
+    _hid, deep = _one(db, boss, "POST", "/api/v1/erp/records", {
+        "first_name": "A", "last_name": "B", "email": "a@example.test", "addresses": [{"strasse": "x"}]})
+    assert deep.code == "unknown_field" and "addresses.0.strasse" in deep.detail
+
+
+def test_an_unknown_filter_is_refused(db, house):  # noqa: F811
+    """Bug-Form: «?status=offen» fiel weg, und die KI hielt die ganze Liste für die offenen."""
+    boss, *_ = house
+    out = handgriff.look("/api/v1/erp/orders", {"status": "offen"}, viewer=boss, db=db)
+    assert out.status == 400 and "status" in out.detail
+    assert handgriff.look("/api/v1/erp/orders", {}, viewer=boss, db=db).ok
+
+
+def test_a_field_called_title_is_in_the_schema():
+    """Bug-Form: die Überschrift des Schemas wurde entfernt – und mit ihr jedes FELD namens «title»."""
+    order = handgriff.operation("POST /api/v1/erp/orders").schema["properties"]
+    assert "title" in order and isinstance(order["title"], dict)
+    assert "title" not in {k for k, v in order["title"].items() if isinstance(v, str)}
+
+
+def test_search_finds_everyday_words_and_never_breaks():
+    """Bug-Form: bei Gleichstand verglich die Sortierung zwei Handlungen und brach ab."""
+    found = [o.key for o in handgriff.find("Wareneingang")]
+    assert any("/pieces" in k for k in found), found
+    for words in ("ändern", "e", "auftrag person artikel stück", ""):
+        handgriff.find(words, limit=500)
+
+
+# ─── Die Karte ─────────────────────────────────────────────────────────────────────────
+
+def test_the_card_shows_every_value_in_words(db, house):  # noqa: F811
+    """Bug-Form: Listen waren unsichtbar («An», «Dokumente»), Datensätze nur Nummern, ab acht Werten war Schluss."""
+    boss, staff, firm = house
+    hid, out = _one(db, boss, "POST", MESSAGES, {
+        "channel": "note", "about": [firm.object_id, staff.object_id], "subject": "Kran 3", "body": "Quietscht",
+        "viewers": []}, firm.object_id)
+    assert hid, out.detail
+    card = _card(db, hid, boss)
+    seen = {v.word: v.after for v in card.values}
+    assert str(firm.object_id) in seen["Betrifft"] and staff.display_name in seen["Betrifft"]
+    assert seen["Text"] == "Quietscht" and seen["Nur sichtbar für"] == "nur ich"
+    assert card.mail and card.mail.subject == "Kran 3" and card.opens == "take"
+
+
+def test_what_is_missing_is_said(db, house):  # noqa: F811
+    """Bug-Form: «noch unvollständig» wusste nur die KI. Ohne Maske entsteht keine Karte, die niemand ergänzen kann."""
+    boss, staff, _firm = house
+    hid, _out = _one(db, boss, "POST", "/api/v1/erp/records", {"first_name": "Lea", "last_name": "Muster"})
+    card = _card(db, hid, boss)
+    assert card.opens == "draft" and card.missing and "email" in card.missing_fields
+    none, out = _one(db, boss, "POST", f"/api/v1/erp/records/{staff.object_id}/addresses", {"city": "Wängi"})
+    assert none is None and handgriff.incomplete(out)
+
+
+def test_an_order_stands_at_its_person(db, house):  # noqa: F811
+    boss, *_ = house
+    kunde = new_person(db, "user")
+    assert handgriff._body_target({"party": kunde.object_id}) == kunde.object_id
+
+
+# ─── Die KI ────────────────────────────────────────────────────────────────────────────
+
+def test_only_the_last_word_is_the_answer(db, monkeypatch):
+    """Bug-Form: «Ich schaue nach …» aus jedem Zwischenschritt stand mit in der Antwort."""
+    staff = new_person(db, "employee")
+    call = _Block(type="tool_use", id="t1", name="find", input={"q": "x"})
+    _ready(monkeypatch, _Script(
+        _answer(stop="tool_use", content=[_Block(type="text", text="Ich schaue nach."), call]),
+        _answer(content=[_Block(type="text", text="Kran 3 ist frei.")])))
+    assert ai.converse(db, task="talk", actor=staff, system="s", schema=None, content=[],
+                       tools=ai_tools.tools_for(db)) == "Kran 3 ist frei."
+
+
+def test_a_cut_answer_says_so(db, monkeypatch):
+    staff = new_person(db, "employee")
+    _ready(monkeypatch, _Script(_answer(stop="max_tokens", content=[_Block(type="text", text="Erstens")])))
+    got = ai.converse(db, task="talk", actor=staff, system="s", schema=None, content=[])
+    assert got.startswith("Erstens") and ai.CUT_OFF in got
+
+
+def test_a_long_result_says_what_is_missing():
+    """Bug-Form: bei 8000 Zeichen war still Schluss – die KI hielt den Rest für nicht vorhanden."""
+    assert ai.cut("x" * ai.TOOL_TEXT) == "x" * ai.TOOL_TEXT
+    assert "Abgeschnitten: 5 von" in ai.cut("x" * (ai.TOOL_TEXT + 5))
+
+
+def test_a_refusal_is_an_error_for_the_ai(db):
+    """Bug-Form: «Geht nicht …» kam als gewöhnliches Ergebnis – die KI meldete Erfolg."""
+    staff = new_person(db, "employee")
+    tools = ai_tools.erp_tools(db, staff, home=staff.object_id, source=("talk", 0))
+    block = SimpleNamespace(id="t1", name="abrufen", input={"pfad": "/api/v1/gibt/es/nicht"})
+    assert ai._use({t.name: t for t in tools}, block)["is_error"] is True
+
+
+def test_an_overloaded_provider_is_asked_again(db, monkeypatch):
+    """Bug-Form: einmal ausgelastet, und die Antwort fiel aus. Ein anderer Fehler wird nicht wiederholt."""
+    class Busy(Exception):
+        status_code = 529
+
+    monkeypatch.setattr(ai._time, "sleep", lambda s: None)
+    calls, steps = [], []
+
+    def turn(exc=Busy):
+        calls.append(1)
+        if len(calls) < 3:
+            raise exc()
+        return "da"
+    spec = ai.TASKS["talk"]
+    end = ai._time.monotonic() + 200
+    assert ai._tried(turn, spec, end, steps.append) == "da"
+    assert len(calls) == 3 and steps == [ai.AGAIN_STEP] * 2
+    calls.clear()
+    with pytest.raises(ValueError):
+        ai._tried(lambda: turn(ValueError), spec, end, None)
+    assert len(calls) == 1
+
+
+def test_no_past_decision_steers_the_answer():
+    """Bug-Form: «früher so entschieden, richte dich danach» – ein alter Fall übersteuerte den Datensatz."""
+    from app.services import memory, talk
+    assert not hasattr(memory, "as_prompt") and "richte dich danach" not in talk.AUFTRAG

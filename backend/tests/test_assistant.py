@@ -12,7 +12,6 @@ Bug-Formen, gegen die diese Wächter stehen:
 (i) das Angeheftete fragt die KI bei jedem Öffnen.
 """
 
-from datetime import timedelta
 import json
 import random
 from contextlib import nullcontext
@@ -26,7 +25,7 @@ from app.core.auth import ACTING, get_current_user
 from app.core.database import AMBIENT, get_db
 from app.main import app
 from app.models import Log, Message, UserProfile
-from app.services import ai, handgriff, log, pins, talk, tasks
+from app.services import ai, handgriff, log, pins, proposal_view, talk, tasks
 from tests import factories
 from tests.runner import session
 from tests.test_ai_core import _Block, _Script, _answer, _ready
@@ -233,7 +232,7 @@ def test_dropping_a_firm_takes_what_waits_for_it(db, api, house, monkeypatch):
     # ältere Daten: der Vorgänger weg, der Wartende noch offen
     _t, a2, b2, _c2 = _firm_person_address(api, boss, monkeypatch)
     handgriff._drop_one(db, me, a2["id"], "ai")
-    (seen,) = handgriff.view(db, handgriff.load(db, [b2["id"]]))
+    (seen,) = proposal_view.view(db, handgriff.load(db, [b2["id"]]))
     assert seen.state == "waiting" and seen.waits_for == [a2["id"]]
     r = api.as_(boss).post(f"/api/v1/erp/assistant/handgriffe/{b2['id']}/run")
     assert r.status_code == 409 and "weggelegt" in r.json()["detail"], r.text
@@ -242,23 +241,32 @@ def test_dropping_a_firm_takes_what_waits_for_it(db, api, house, monkeypatch):
 def test_a_change_shows_old_and_new_as_it_is_now(db, api, house, monkeypatch):
     """(c) Telefon alt → neu vorbereitet: der Vorschlag zeigt am Datensatz, was er ändert – «alt»
     aus derselben Route, **wie es jetzt ist**. Ändert jemand dazwischen, zeigt er den neuen Stand,
-    und «Übernehmen» tut genau das Gezeigte (Bug-Form: «alt» eingefroren, still überschrieben)."""
+    und «Übernehmen» weist ab – was jemand inzwischen eintrug, überschreibt kein alter Vorschlag still."""
     boss, staff, _firm = house
     path = f"/api/v1/erp/records/{staff.object_id}"
     _ready(monkeypatch, _turns(_prepare(1, "PATCH /api/v1/erp/records/{object_id}", path,
                                         {"phone": "+41 52 111 11 11"}, "Telefon neu")))
     (h,) = _say(api, boss, "Neue Nummer.", hint_object_id=staff.object_id)["handgriffe"]
-    (change,) = h["changes"]
-    assert change["field"] == "phone" and change["after"] == "+41 52 111 11 11"
+    (change,) = h["values"]
+    assert (change["field"], change["word"], change["after"]) == ("phone", "Telefon", "+41 52 111 11 11")
+    assert h["opens"] == "take" and change["known"]
     other = session()
     p = other.query(UserProfile).filter(UserProfile.id == staff.id).one()
     act(other, "person", boss.object_id, "ui")
     p.phone = "+41 52 999 99 99"
     other.commit()
     other.close()
-    (seen,) = api.as_(boss).get(f"/api/v1/erp/assistant/handgriffe/{h['id']}").json()["changes"]
+    (seen,) = api.as_(boss).get(f"/api/v1/erp/assistant/handgriffe/{h['id']}").json()["values"]
     assert seen["before"] == "+41 52 999 99 99", "(c) wie es jetzt ist"
     r = api.as_(boss).post(f"/api/v1/erp/assistant/handgriffe/{h['id']}/run")
+    assert r.status_code == 409 and r.json()["code"] == "stale" and "Telefon" in r.json()["detail"], r.text
+    db.expire_all()
+    assert "999 99 99" in db.query(UserProfile).filter(UserProfile.id == staff.id).one().phone, "überschrieben"
+    # neu vorbereitet (er sah den heutigen Stand): dann geht es
+    _ready(monkeypatch, _turns(_prepare(2, "PATCH /api/v1/erp/records/{object_id}", path,
+                                        {"phone": "+41 52 111 11 11"}, "Telefon neu")))
+    again = _say(api, boss, "Doch.", hint_object_id=staff.object_id)["handgriffe"][-1]
+    r = api.as_(boss).post(f"/api/v1/erp/assistant/handgriffe/{again['id']}/run")
     assert r.status_code == 200, r.text
     db.expire_all()
     assert "111 11 11" in db.query(UserProfile).filter(UserProfile.id == staff.id).one().phone
@@ -319,20 +327,6 @@ def test_drop_and_the_conversation_closes(db, api, house, monkeypatch):
     assert api.as_(staff).post(f"/api/v1/erp/assistant/handgriffe/{hid}/run").status_code == 409
 
 
-def test_a_handgriff_from_a_mail_counts_at_its_record(db, house):
-    """(h) Aus einer Mail vorbereitet: am Datensatz in «zu tun», für jedes Personal sichtbar."""
-    boss, staff, firm = house
-    msg = Message(sender_object_id=firm.object_id, channel="note", subject="Mail", body="x")
-    db.add(msg)
-    db.flush()
-    hid, out = handgriff.prepare(db, boss, method="POST", path="/api/v1/erp/messages",
-                                 body=_note(firm.object_id), line="Notiz", home=firm.object_id,
-                                 mail=msg.id)
-    assert hid and out.ok
-    found = {(t.object_id, t.part) for t in tasks.collect(db)}
-    assert (firm.object_id, "handgriffe") in found
-    assert [h.id for h in pins.pinned(db, firm.object_id, staff).handgriffe] == [hid]
-
 
 def test_the_pinned_knowledge_asks_the_ai_only_after_a_change(db, house, monkeypatch):
     """(i) Zweimal öffnen ohne Änderung: ein Aufruf der KI. Ändert sich etwas am Datensatz, wählt
@@ -385,7 +379,7 @@ def test_a_composed_paper_is_made_in_its_draft_not_taken_over(db, house):
     assert hid and out.ok and "Ab 1. Januar 2027." in out.data["html"], out.detail
     with pytest.raises(Rejected) as no:
         handgriff.run(db, boss, hid)
-    assert no.value.code == "in_draft" and "Entwurf öffnen" in no.value.detail
+    assert no.value.code == "in_draft" and "öffnen" in no.value.detail
     assert handgriff.settle(db, boss, hid, 100000124).done["result"] == 100000124
     _, bad = handgriff.prepare(db, boss, method="POST", path="/api/v1/erp/documents/compose",
                                body={}, line="leer", home=firm.object_id, talk=None)
@@ -408,13 +402,13 @@ def test_a_business_card_is_filed_at_the_person_made_before(db, house):
     hid, out = handgriff.prepare(db, boss, method="POST", path="/api/v1/erp/documents", body=card,
                                  line="Visitenkarte ablegen", home=firm.object_id, depends=[person])
     assert hid and out.ok
-    (waiting,) = handgriff.view(db, handgriff.load(db, [hid]))
+    (waiting,) = proposal_view.view(db, handgriff.load(db, [hid]))
     assert waiting.state == "waiting" and waiting.waits_for == [person]
     assert waiting.body == card
     with pytest.raises(Rejected, match="Wartet"):
         handgriff.settle(db, boss, hid, 100000123)
     handgriff.settle(db, boss, person, boss.object_id)
-    (ready,) = handgriff.view(db, handgriff.load(db, [hid]))
+    (ready,) = proposal_view.view(db, handgriff.load(db, [hid]))
     assert ready.state == "open"
     assert ready.body == {**card, "refs": [{"object_id": boss.object_id}]}
     assert handgriff.settle(db, boss, hid, 100000123).done["result"] == 100000123
@@ -425,7 +419,7 @@ def test_the_document_route_says_what_a_proposal_carries():
     ein Vorschlag den Schlüssel der Datei in `file` trägt und eine Referenz warten kann."""
     op = handgriff.operation("POST /api/v1/erp/documents")
     props = op.schema["properties"]
-    assert "`file`" in props["files"]["description"]
+    assert "Schlüssel der Datei" in props["file"]["description"] and "files" not in props
     assert "$handgriff" in props["refs"]["description"]
     assert {"art", "name"} <= set(props)
 
@@ -451,63 +445,16 @@ def test_scanned_pages_come_into_the_talk_as_one_pdf(db, api, house):
 
 
 def test_the_ai_never_executes(db, house):
-    """Die KI bereitet vor, ausführen tut nur die Person – im Gespräch, aus Mails und über MCP
+    """Die KI bereitet vor, ausführen tut nur die Person – im Gespräch und über MCP
     gibt es kein Werkzeug dafür (Bug-Form: «ausführen auf ein Wort» kommt zurück)."""
-    from app.services import follow, mcp
+    from app.services import mcp
     boss, staff, firm = house
     names = {t.name for t in talk.tools(db, staff, 1, firm.object_id)}
     names |= {t.name for t in mcp.tools(db, staff, 1)}
-    msg = Message(sender_object_id=firm.object_id, channel="note", subject="Mail", body="x")
-    db.add(msg)
-    db.flush()
-    names |= {t.name for t in follow._tools(db, msg, boss, staff)}
     assert "vorbereiten" in names
     assert not {n for n in names if "ausf" in n or n in ("run", "execute")}
 
 
-def test_the_first_mail_of_a_new_sender_is_read_too(db, house):
-    """Die erste Mail eines neuen Absenders liest die KI auch – dort stehen Telefon und Firma nur
-    in der Signatur (Bug-Form: «nur bekannte Personen» liess genau diese Mail liegen)."""
-    from app.services import follow
-    from tests.factories import new_person
-    boss, staff, _firm = house
-    after = follow.begin(db)
-    newcomer = new_person(db, "user", first_name="Géraldine")       # eben aus der Mail entstanden
-    msg = Message(sender_object_id=newcomer.object_id, channel=f"c{boss.object_id}",
-                  subject="Versicherungen", body="Freundliche Grüsse\nT +41 58 280 85 93",
-                  gmail_id="g-new", inbound=True,
-                  at=newcomer.created_at - timedelta(minutes=5))    # geschrieben vor dem Abholen
-    out = Message(sender_object_id=staff.object_id, channel=f"c{boss.object_id}",
-                  subject="Antwort", body="x", gmail_id="g-out", inbound=False)
-    db.add_all([msg, out])
-    db.flush()
-    assert msg.id > after
-    assert follow.due(db, 50) == [msg.id]                             # die eigene nicht
-    head = follow._content(db, msg, newcomer)[0]["text"]
-    assert "eben erst aus dieser Mail entstanden" in head
-
-
-def test_an_inquiry_of_the_website_is_read_like_a_mail(db, house):
-    """►► Eine Anfrage über das Formular trägt keine Gmail-Nummer – die KI liest sie wie eine Mail. ◄◄ Bug-Form: genau
-    die Anfragen, die am ehesten etwas nach sich ziehen, blieben liegen. Gegenproben: eine alte, eine vertrauliche, eine
-    interne, eine von uns erfasste und eine hinausgehende bleiben draussen."""
-    from app.services import follow, inquiry
-    from tests.factories import new_person
-    boss, staff, firm = house
-    follow.begin(db)
-    inq = inquiry.Inquiry(name="Géraldine Muster", email="geraldine@kundin.example", message="Heukran, 12 m",
-                          phone="")
-    msg = inquiry.record(db, inq, None, firm=firm, files=[])
-    who = new_person(db, "user")
-    base = dict(sender_object_id=who.object_id, channel=msg.channel, subject="x", body="x", inbound=True)
-    old = Message(**base)
-    others = [Message(**base, viewers=[staff.object_id]), Message(**{**base, "channel": "intern"}),
-              Message(**base, created_by=staff.id), Message(**{**base, "inbound": False})]
-    db.add_all([old, *others])
-    db.flush()
-    old.created_at = old.created_at - timedelta(days=8)
-    db.flush()
-    assert follow.due(db, 50) == [msg.id]
 
 
 def test_a_rolled_back_savepoint_keeps_the_mails_of_the_request(db):
@@ -689,7 +636,7 @@ def test_proposals_from_claude_stand_at_their_record_not_in_the_plus(db, house):
     """Ein Vorschlag aus Claude steht am Datensatz, den er betrifft («Auf einen Blick»), und ist
     eine Aufgabe nur für die Person, die ihn vorbereiten liess – im «+» gibt es kein Gespräch dafür
     (Bug-Form: je Verbindung ein Schein-Gespräch, das die Zahl am «+» mitzählt)."""
-    from app.services import log as logsvc, tasks
+    from app.services import log as logsvc
     boss, staff, firm = house
     grant = logsvc.event(db, "mcp.grant", staff.object_id, {"nonce": "n1", "client": "Claude"})
     hid, out = handgriff.prepare(db, staff, method="POST", path="/api/v1/erp/messages",
@@ -730,26 +677,3 @@ def test_claude_drops_only_its_own(db, house):
     with pytest.raises(Exception, match="stammt nicht von hier"):
         drop.run({"handgriff": ids[2]})
     assert [h.id for h in handgriff.open_at(db, firm.object_id, staff)] == [ids[0], ids[2]]
-
-
-def test_a_proposal_from_a_mail_is_a_task_dated_when_it_came(db, house):
-    """Ein offener Vorschlag aus einer Mail ist eine Aufgabe für jedes Personal («Büro»)
-    mit dem Datum, an dem der älteste dort entstand – nicht «jetzt» (Bug-Form: jeder Vorschlag
-    aus einer Mail rutschte bei jedem Lesen ans Ende der Liste)."""
-    from app.domain import competences as comp
-    from app.models import Log
-    from app.services import log as logsvc, tasks
-    _boss, staff, firm = house
-    first = logsvc.event(db, "handgriff", firm.object_id,
-                         {"method": "POST", "path": "/api/v1/erp/messages", "mail": 1, "line": "A"},
-                         kind="ai", actor=staff.object_id)
-    logsvc.event(db, "handgriff", firm.object_id,
-                 {"method": "POST", "path": "/api/v1/erp/messages", "mail": 2, "line": "B"},
-                 kind="ai", actor=staff.object_id)
-    db.flush()
-    mine = [t for t in tasks._proposals(db) if t.object_id == firm.object_id]
-    assert len(mine) == 1, "ein Datensatz, eine Aufgabe"
-    (t,) = mine
-    assert t.key == f"proposal:{firm.object_id}" and t.only is None
-    assert t.competence == comp.COMMUNICATION
-    assert t.since == db.get(Log, first).at

@@ -15,7 +15,7 @@ from ..core.config import get_settings
 from ..core.database import DB
 from ..models import UserProfile
 from ..schemas.assistant import DoneIn, DoorOut, FileRef, HandgriffOut, PinnedOut, RunOut, TalkIn, TalkOut
-from ..services import ai, attachments, documents, handgriff, pins, talk
+from ..services import ai, attachments, documents, handgriff, pins, proposal_view, talk
 from ..domain.errors import rejected
 
 router = APIRouter(prefix="/api/v1/erp/assistant", tags=["assistent"])
@@ -75,7 +75,7 @@ def add_file(files: list[UploadFile] = File(...), db: Session = DB,
 def get_handgriff(handgriff_id: int, db: Session = DB,
                   user: UserProfile = Depends(require_employee)):
     """Ein Handgriff, wie die Karte ihn zeigt."""
-    return handgriff.view(db, [handgriff.assert_may(db, handgriff_id, user)])[0]
+    return proposal_view.view(db, [handgriff.assert_may(db, handgriff_id, user)], user)[0]
 
 
 @router.post("/handgriffe/{handgriff_id}/run", response_model=RunOut)
@@ -84,21 +84,22 @@ def run(handgriff_id: int, db: Session = DB, user: UserProfile = Depends(require
     es nicht, sagt der Satz der Route warum (409/4xx)."""
     h, out = handgriff.run(db, user, handgriff_id)
     if not out.ok:
-        raise rejected(out.status if out.status >= 400 else 409, out.detail or "Das ging nicht.")
-    return RunOut(handgriff=handgriff.view(db, [h])[0], data=out.data)
+        raise rejected(out.status if out.status >= 400 else 409, out.detail or "Das ging nicht.",
+                       code=out.code or None, field=next(iter(out.fields), None))
+    return RunOut(handgriff=proposal_view.view(db, [h], user)[0], data=out.data)
 
 
 @router.post("/handgriffe/{handgriff_id}/drop", response_model=HandgriffOut)
 def drop(handgriff_id: int, db: Session = DB, user: UserProfile = Depends(require_employee)):
     """**Weg** – der Handgriff geschieht nicht."""
-    return handgriff.view(db, [handgriff.drop(db, user, handgriff_id)])[0]
+    return proposal_view.view(db, [handgriff.drop(db, user, handgriff_id)], user)[0]
 
 
 @router.post("/handgriffe/{handgriff_id}/done", response_model=HandgriffOut)
 def done(handgriff_id: int, data: DoneIn, db: Session = DB,
          user: UserProfile = Depends(require_employee)):
     """**Von Hand erledigt** – ein Handgriff, der nur von Hand ging (Datei, Entwurf), ist getan."""
-    return handgriff.view(db, [handgriff.settle(db, user, handgriff_id, data.result)])[0]
+    return proposal_view.view(db, [handgriff.settle(db, user, handgriff_id, data.result)], user)[0]
 
 
 @router.get("/pins/{object_id}", response_model=PinnedOut)

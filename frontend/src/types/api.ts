@@ -8191,24 +8191,6 @@ export interface components {
             url?: string | null;
         };
         /**
-         * Change
-         * @description Was ein Vorschlag an einem Feld ändert – wie es jetzt ist und wie es würde.
-         */
-        Change: {
-            /** Field */
-            field: string;
-            /**
-             * Before
-             * @default
-             */
-            before: string;
-            /**
-             * After
-             * @default
-             */
-            after: string;
-        };
-        /**
          * ChangeBlock
          * @description **Eine Handlung** (``request_id``) – wer, woher, und was sich änderte.
          */
@@ -10939,8 +10921,24 @@ export interface components {
              * @default
              */
             summary: string;
-            /** Changes */
-            changes?: components["schemas"]["Change"][];
+            /**
+             * Opens
+             * @default take
+             * @enum {string}
+             */
+            opens: "take" | "draft" | "form";
+            /**
+             * Missing
+             * @default
+             */
+            missing: string;
+            /** Missing Fields */
+            missing_fields?: {
+                [key: string]: string;
+            };
+            /** Values */
+            values?: components["schemas"]["Value"][];
+            mail?: components["schemas"]["MailOut"] | null;
         };
         /** HeldFile */
         HeldFile: {
@@ -12386,6 +12384,35 @@ export interface components {
              * @enum {string}
              */
             kind: "risk" | "manual";
+        };
+        /**
+         * MailOut
+         * @description Eine Nachricht, die ein Vorschlag schreibt – an wen sie geht und was sie mitträgt.
+         */
+        MailOut: {
+            /** To */
+            to?: string[];
+            /** Cc */
+            cc?: string[];
+            /** Bcc */
+            bcc?: string[];
+            /**
+             * Subject
+             * @default
+             */
+            subject: string;
+            /**
+             * Body
+             * @default
+             */
+            body: string;
+            /** Documents */
+            documents?: string[];
+            /**
+             * Incoming
+             * @default false
+             */
+            incoming: boolean;
         };
         /**
          * MailPreview
@@ -18082,6 +18109,31 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /**
+         * Value
+         * @description Ein Wert eines Vorschlags, in Worten – bei einer Änderung mit dem, was jetzt dort steht.
+         */
+        Value: {
+            /** Field */
+            field: string;
+            /** Word */
+            word: string;
+            /**
+             * Before
+             * @default
+             */
+            before: string;
+            /**
+             * After
+             * @default
+             */
+            after: string;
+            /**
+             * Known
+             * @default false
+             */
+            known: boolean;
         };
         /**
          * VatEntryIn
