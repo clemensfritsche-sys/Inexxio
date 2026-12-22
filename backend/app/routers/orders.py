@@ -12,7 +12,7 @@ from ..models import Document, Order, UserProfile
 from ..schemas.common import NamedRef
 from ..schemas.process import OrderIn, OrderOut, OrderPatch, SubOrderOut
 from ..services import money as beleg
-from ..services import loops, offers, order_state, orders, record_labels, removals, sites, steps
+from ..services import loops, offers, order_status, orders, record_labels, removals, sites, steps
 from ..services.objects import version_nr
 
 router = APIRouter(prefix="/api/v1/erp", tags=["orders"])
@@ -21,7 +21,7 @@ router = APIRouter(prefix="/api/v1/erp", tags=["orders"])
 def view(db: Session, order: Order, *, detail: bool = True, state: Optional[str] = None) -> OrderOut:
     """Der Auftrag, wie man ihn sieht – Partei, Gesellschaft, Vorlage mit Fassung, Termine; einzeln
     dazu das Schloss von T2 (in der Liste nicht – keine Abfrage je Zeile). ``state`` gibt die Liste mit, einzeln
-    liest es ``order_state``."""
+    liest es ``order_status``."""
     version, found = orders.version_of(db, order)
     ids = [order.party_object_id, order.company_object_id, order.belongs_to]
     names = record_labels.labels(db, [i for i in ids if i])
@@ -46,7 +46,7 @@ def view(db: Session, order: Order, *, detail: bool = True, state: Optional[str]
         not_before=order.not_before, due=order.due,
         belongs_to=ref(order.belongs_to) if order.belongs_to else None,
         loop=_loop(db, order) if detail else None, loop_on=order.loop_on, **(_rent(db, order) if detail else {}),
-        created_at=order.created_at, state=order_state.of(db, [order])[order.id] if detail else state,
+        created_at=order.created_at, state=order_status.of(db, [order])[order.id] if detail else state,
         lock=offers.order_lock(db, order) if detail else None, **more)
 
 
@@ -66,7 +66,7 @@ def _more(db: Session, order: Order) -> dict[str, Any]:
     """Was dazugehört, wofür er läuft, woraus ausgebaut wurde (E14) – nur einzeln."""
     parts = []
     children = orders.children(db, order.object_id)
-    states = order_state.of(db, children)
+    states = order_status.of(db, children)
     for o in children:
         done, total = steps.load(db, o).prog.count()
         parts.append(SubOrderOut(object_id=o.object_id, title=o.title or orders.version_of(db, o)[0].name, done=done,
@@ -85,7 +85,7 @@ def list_orders(q: str = Query("", max_length=200, description="Nummer oder Tite
                 db: Session = DB, _: UserProfile = Depends(require_employee)):
     """Die Aufträge, der jüngste zuerst – mit ``q`` nur, was Nummer oder Titel trifft."""
     found = orders.listing(db, q, limit, offset)
-    states = order_state.of(db, found)
+    states = order_status.of(db, found)
     return [view(db, o, detail=False, state=states[o.id]) for o in found]
 
 

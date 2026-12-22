@@ -1,4 +1,4 @@
-"""►►► **Wie ein Auftrag dasteht – ein eigener Katalog.** ◄◄◄ Abgeleitet, nie gespeichert (``services/order_state``);
+"""►►► **Wie ein Auftrag dasteht – ein eigener Katalog.** ◄◄◄ Abgeleitet, nie gespeichert (``services/order_status``);
 gezeigt wird nur, was vom Laufen abweicht: ein laufender Auftrag hat kein Etikett. Generiert nach
 ``frontend/src/lib/status-catalog.ts`` (``scripts/dump_statuses``)."""
 

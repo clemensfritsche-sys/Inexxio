@@ -191,10 +191,10 @@ def _tasks(db: Session) -> list[tasks.Task]:
 
 
 def closed(db: Session, order: Order) -> bool:
-    """►► **Ist der Auftrag zu Ende?** – er hat einen Zustand (``order_state.of``): storniert, oder die Arbeit ist fertig
+    """►► **Ist der Auftrag zu Ende?** – er hat einen Zustand (``order_status.of``): storniert, oder die Arbeit ist fertig
     (R41) – auch wenn Rechnung oder Zahlung noch offen sind. ◄◄"""
-    from . import order_state
-    return order_state.of(db, [order])[order.id] is not None
+    from . import order_status
+    return order_status.of(db, [order])[order.id] is not None
 
 
 tasks.source(lambda db, staff, now: _tasks(db))

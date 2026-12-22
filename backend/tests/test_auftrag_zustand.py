@@ -1,4 +1,4 @@
-"""►► **Der Zustand eines Auftrags** (``services/order_state``). ◄◄ Bug-Formen: ein stornierter Auftrag hiess
+"""►► **Der Zustand eines Auftrags** (``services/order_status``). ◄◄ Bug-Formen: ein stornierter Auftrag hiess
 «Abgeschlossen»; ein fertiger, nie verrechneter ebenso; in der Liste stand gar keiner."""
 
 from sqlalchemy import event
@@ -8,7 +8,7 @@ from app.domain import order_states as st
 from app.main import app
 from app.schemas.money import CancelIn, ServiceIn
 from app.services import money as beleg
-from app.services import ai_tools, credits, invoices, order_state, planning, steps
+from app.services import ai_tools, credits, invoices, order_status, planning, steps
 from tests.test_geld import line, make_order
 from tests.test_offerte_schluss import _pay, _voucher, as_who, db, staff  # noqa: F401
 
@@ -27,7 +27,7 @@ def _done(db, staff, order):  # noqa: F811
 
 
 def _state(db, order):  # noqa: F811
-    return order_state.of(db, [order])[order.id]
+    return order_status.of(db, [order])[order.id]
 
 
 def test_from_running_to_closed(db, staff):  # noqa: F811
@@ -83,7 +83,7 @@ def test_a_list_asks_a_fixed_number_of_questions(db, staff):  # noqa: F811
     try:
         for n in (2, 6):
             count[0] = 0
-            order_state.of(db, orders[:n])
+            order_status.of(db, orders[:n])
             seen.append(count[0])
     finally:
         event.remove(engine, "before_cursor_execute", listen)
