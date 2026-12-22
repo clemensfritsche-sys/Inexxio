@@ -169,7 +169,7 @@ Aufwand in **Runden** (eine Runde = Soll, Bau, Prüfung, wie bisher bei E6 oder 
   ändert sich nie, auch wenn die Tabelle ändert | Salden = Gegenrechnung.
 - **Risiko:** eine falsche Zuordnung wirkt auf viele Buchungen. Darum gibt der Treuhänder die Tabelle frei, vor dem ersten Festschreiben.
 
-### Stufe 4 – Jahresabschluss (1 Runde + die Prüfung durch den Menschen)
+### Stufe 4 – Jahresabschluss (gebaut 22.12.2026, `docs/history/2026-12-22-buchhaltung-4.md`; die Prüfung durch den Menschen folgt mit dem Abschluss 2027)
 - **Inhalt:** Abschluss-Mappe per Stichtag: offene Posten, Anlagen, Lager mit Inventarliste, angefangene Aufträge zu
   Herstellkosten, Garantiefälle, Ferien und Stunden, Abstimmung Umsatz und Vorsteuer, Vorschläge für Abgrenzungen als **Entwurf**
   einer freien Buchung. Jahresrechnung als Papier. **Jahres-Archiv** (Journal, Konten, Papiere, Prüfsummen) und die Verfahrensdokumentation.

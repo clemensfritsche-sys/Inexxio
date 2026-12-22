@@ -489,6 +489,8 @@ Das ist **vorläufig**: ohne Verbrauch aus dem Lager, ohne Ferien, 13. Lohn und 
 | E4 Schlussstand März = Anfangsstand April | auf den Rappen |
 | E5 Vergleich | Zweite Rechnung ausserhalb (Tabelle aus dem CSV, **von einem anderen Kopf gemacht**) trifft jeden Saldo |
 
+### Etappe 4 – Jahresabschluss (gebaut 22.12.2026, `docs/history/2026-12-22-buchhaltung-4.md`)
+
 ### Harte Gegenprüfung: «alle drei vor dem 31. Mai»
 **Prüferin:** «Der Bau ist nicht der Engpass. Die letzten Etappen kamen laut Git in wenigen Tagen. Der Engpass ist die Wirklichkeit: Konto, echte Auszüge, Kaufvertrag, ein Mensch, der gegenliest.»
 **Skeptiker:** «Dann ist ‹fertig› im Februar eine Täuschung: Ihr prüft eure Zahlen mit euren Zahlen.» → Stimmt. Darum E5 und eine echte Monatsdatei als Bedingung.

@@ -1,6 +1,7 @@
+from datetime import date
 from typing import Optional
 
-from sqlalchemy import JSON, BigInteger, Boolean, Index, Integer, String, Text, text
+from sqlalchemy import JSON, BigInteger, Boolean, Date, Index, Integer, String, Text, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -76,6 +77,11 @@ class CompanySettings(Base):
     #: Nachweis nötig ist – ``{"canton": "TG", "proof": {"krank": 3}}``. Was fehlt, ist die
     #: Vorgabe aus ``domain/timekeeping``.
     time_rules: Mapped[Optional[dict]] = mapped_column(JSON)
+
+    #: ►► **Das erste Geschäftsjahr** (Buchhaltung 4) – vom Eintrag im Handelsregister bis zu seinem 31. Dezember; es darf länger
+    #: sein als ein Kalenderjahr. Leer: jedes Geschäftsjahr ist ein Kalenderjahr. ◄◄
+    first_year_start: Mapped[Optional[date]] = mapped_column(Date)
+    first_year_end: Mapped[Optional[date]] = mapped_column(Date)
 
 
 class CompanyTerritory(Base):

@@ -822,7 +822,23 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
 - **Ein festgeschriebenes Bankkonto** wird aufgelöst statt entfernt (`bank_accounts.closed_on`, letzter Auszug mit Stand 0). **Zahlt ein Lieferant zurück**,
   erklärt man die Bankzeile (`payments.refund` nur aus der Bank). Eine zurückgenommene Spesenquittung lässt sich neu bestätigen (`booking_no`).
 - Die MWST-Freigabe ist ein Geldereignis `vat` (222); ein Handeintrag der MWST trägt eine Kostenart. Export je Jahr als ZIP (Soll und Haben, Salden, Konten, Prüfsummen).
-- Invarianten I41 (Soll = Haben, offene Posten, Bank), I42 (Festgeschriebenes unverändert). Noch nicht gebaut: Jahresabschluss (Etappe 4), Vorjahr daneben.
+- Invarianten I41 (Soll = Haben, offene Posten, Bank), I42 (Festgeschriebenes unverändert). Noch nicht gebaut: das Vorjahr neben dem Stand am Bildschirm (auf der Jahresrechnung steht es).
+
+## Jahresabschluss (Buchhaltung 4 – Bericht mit Soll `docs/history/2026-12-22-buchhaltung-4.md`)
+
+- **Eine eigene Schicht neben der Monatskette** (`year_entries` append-only, Migration 255; rein gerechnet `domain/year`, `Book.layers` · `Book.shown`):
+  festgeschriebene Monate ändern sich nie. Rechnungen über Neujahr gehen am 1. Januar zurück, Lager und Rückstellungen bleiben bis zum nächsten Abschluss.
+- **Eine Liste, ein Punkt nach dem andern** (`services/year_close`, `company-year-end.tsx`, nur Admin, Routen privat): Lager und angefangene Aufträge am
+  31.12. (`services/inventory`, abgeleitet, mit Zählliste), Rechnungen über Neujahr, Ferien und Stunden, Sozialversicherungen, Garantie, unsichere Kunden,
+  EUR-Kurs, Buchungen des Treuhänders, Steuern. «Stimmt» übernimmt den Vorschlag, «Ändern» nimmt einen Betrag mit Grund; ändern = neue Zeile mit `replaces_id`.
+  Rechnet das ERP danach anders, heisst der Punkt «Noch einmal ansehen».
+- **Jahresrechnung und Inventar** (`services/year_paper`, OR 957a bis 959c, Felder der Gesellschaft, nur Admin): erst, wenn alle Monate festgeschrieben, die vier
+  MWST-Quartale freigegeben, das Vorjahr unterschrieben und jeder Punkt samt Anhang entschieden ist. Von Hand unterschrieben (der Scan löst ab) → alles
+  gesperrt. **Unterschrieben ist ein geprüftes Ereignis** (`books.year_signed`, `documents.ON_REPLACE`), nie eine Referenz: nur für genau die Zahlen von
+  heute; Papier und Scan bleiben für immer; «Neu öffnen» mit Grund nur vor der Genehmigung und solange kein späteres Jahr unterschrieben ist. **Genehmigt** (OR 804) bucht 5 % in die
+  Reserve; bei Kapitalverlust nur mit dem Bericht des Revisors (OR 725a).
+- Das erste Geschäftsjahr darf länger sein (`company_settings.first_year_start` · `_end`). Aufgabe `books-year:<Gesellschaft>:<Jahr>` (Admin, Teil `abschluss`).
+  Der Export des Jahres trägt Jahresabschluss, offene Rechnungen, Anlagen, MWST-Abgleich und jeden Beleg. Invariante I43.
 
 ## Aufgaben – wer macht was (Projektakte `docs/konzept/aufgaben.md`, gebaut)
 
@@ -1348,7 +1364,7 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
 Beschaffen/Verkauf/Ausliefern, «Zahlung (alt)», der alte Kern (Artikel, Auftrag, Instanz, fünf Module,
 Beleg; E1), das alte Dokumentmodul (neu gebaut, siehe
 oben), der alte KI-Assistent (neu gebaut als «Der Assistent»), Versand-Anbindung, Ereignis-Strom, Feature-Schalter, Kontotyp,
-Plausible (ersetzt durch die eigene Statistik). Nie gebaut: Typesense-Suche, Buchhaltung, HR.
+Plausible (ersetzt durch die eigene Statistik). Nie gebaut: Typesense-Suche, HR.
 
 **Offen**
 - Der Kern: die Buchhaltung nach `docs/konzept/buchhaltung-plan.md` und `buchhaltung-start.md` (Weg entschieden: das ERP führt, ein Treuhänder prüft; MWST vierteljährlich) (Stand je Regel in `SYSTEM_LOGIC.md`); vor dem Prod-Release von E13 prüft die Fachstelle die Konformitätserklärung (EN 1090, Maschinenverordnung).

@@ -45,9 +45,9 @@ test('Kosten mit Lücke: «—» statt 0.00, die Lücke vor dem Ergebnis, «unvo
 test('«Bilanz und Gewinn»: ein Verlust heisst Verlust, und was fehlt, steht als Satz da', async () => {
   globalThis.window ??= { matchMedia: () => ({ matches: true }) };
   const { CompanyLedger } = await load('components/erp/company-ledger.tsx', { ...stubs,
-    './company-books': 'export const Books = () => null;', '@/components/erp/pay/pay-ui': 'export const DocLink = () => null;',
+    './company-books': 'export const Books = () => null;', './company-year-end': 'export const YearEndPart = () => null;', '@/components/erp/pay/pay-ui': 'export const DocLink = () => null;',
     '@/components/form/field': 'export const Field = () => null; export const DayField = () => null; export const SelectField = () => null;' });
-  globalThis.answers = { companyLedger: { month: '2027-03', months: ['2027-03'], profit: '-1200.00', bank: '500.00', own: '18800.00',
+  globalThis.answers = { companyLedger: { month: '2027-03', since: '2027-01-01', from_last_year: null, final: false, months: ['2027-03'], profit: '-1200.00', bank: '500.00', own: '18800.00',
     before: '0', parts: [{ key: 'profit', amount: '-1200.00', groups: [] }, { key: 'equity', amount: '20000.00', groups: [] }],
     warning: null, left_out: [], unclear: 1, differences: ['Bank: gebucht 1, auf dem Auszug 2.'], moves: [], accounts: [], closed: null,
     written: null, due: 1, halt: 'Zuerst liest eine Person von aussen den Kontenplan gegen.', plan: { state: 'none' } } };

@@ -126,7 +126,7 @@ def test_d6_the_loss_of_half_the_capital_is_said(db, staff, firm):
     seen = lambda: ledger_view.view(db, staff, firm.object_id, None)["warning"]  # noqa: E731
     assert seen() is None
     _supplier_bill(db, staff, "Teuer AG", price="1500.00", number="R-2")
-    assert "Hälfte des Stammkapitals" in seen()
+    assert "Hälfte des Kapitals" in seen()
     _supplier_bill(db, staff, "Teuer AG", price="10000.00", number="R-3")
     assert "Schulden sind grösser" in seen()
 

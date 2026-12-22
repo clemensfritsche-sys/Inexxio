@@ -35,9 +35,13 @@ gehört hierher, bis er behoben ist.
 
 | Buchhaltung: Verkauf einer Anlage (heute Erlös auf 401, Umbuchen auf 841), Zins in einer Darlehensrate teilen | der erste Fall |
 | Buchhaltung: Strafgebühr einer Kartenanfechtung, Skonto beim Spediteur (mindert heute auch die Einfuhrsteuer), Bezugsprovision der Quellensteuer, Bezugsteuer auf Kartengebühren | der erste Fall |
-| Buchhaltung: Vorjahr neben dem Stand; offene EUR-Posten am Jahresende bewerten; Lager, Ferien, 13., Steuern | Etappe 4 (Abschluss 2027) |
+| Buchhaltung: Vorjahr neben dem Stand am Bildschirm | zweites Geschäftsjahr |
 | Buchhaltung: eine Anlage, am Auftrag gekauft und umgebucht, bleibt in der MWST in Ziffer 400 statt 405 (Betrag gleich) | der erste Fall |
 | Buchhaltung: ändert der Kontenplan, rechnet die Gegenbuchung eines alten Eintrags mit dem neuen Konto (Umbuchen gleicht aus) | der erste Fall |
+| Kontenplan: ob er unterschrieben ist, hängt an einer Referenz des Papiers (heute nur der Admin und die Person von aussen); wie bei der Jahresrechnung ein geprüftes Ereignis daraus machen | mit der nächsten Änderung am Festschreiben |
+| Jahresabschluss: Unfall und unbezahlter Urlaub im Dezember als Vorschlag; andere Kantone für die Steuer | der erste Fall |
+| Jahresrechnung lässt sich am Dokument auch am Bildschirm unterschreiben (gilt nicht, es braucht den Scan) | wenn es jemanden verwirrt |
+| `TRUNCATE` auf append-only-Tabellen ausser dem Log ist in der Datenbank nicht gesperrt (nur mit direktem Zugriff) | nächste Runde an der Datenbank |
 
 ## Fachfragen
 - **Person von aussen, die Buchhaltung kennt:** Kontenplan gegenlesen (acht Fragen stehen vorn auf dem Papier), bis Ende Februar 2027.

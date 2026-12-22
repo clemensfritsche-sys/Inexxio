@@ -22,9 +22,10 @@ from ..domain import accounts as ac
 from ..domain import currency as cur
 from ..domain import ledger as lg
 from ..domain import money, policy
+from ..domain import year as dy
 from ..domain.errors import Conflict, Invalid, NotFound
-from ..models import LedgerMove, MoneyEvent, UserProfile
-from . import bank, bank_explain, journal, ledger_close, log, objects, sites, vat_package
+from ..models import LedgerMove, Log, MoneyEvent, Order, UserProfile, Voucher, YearEntry
+from . import assets, bank, bank_explain, journal, ledger_close, log, objects, sites, vat_package, year_close
 from .ledger import Book
 
 ZERO = Decimal(0)
@@ -55,24 +56,25 @@ def view(db: Session, actor: UserProfile, object_id: int, month: Optional[str]) 
     company = sites.require_own(db, object_id)
     until = _month(month)
     book = Book(db, company)
-    rows = book.postings
+    rows = book.shown
     first = min((p.period for p in rows), default=until)
-    new_year = date(until.year, 1, 1)
+    new_year = book.start_of(book.year_of(until))
     saldo, year = lg.balances(rows, until), lg.balances(rows, until, new_year)
     profit = -sum((chf for a, chf in year.items() if ac.side_of(a) == ac.PROFIT), ZERO)
     before = -sum((chf for a, chf in saldo.items() if ac.side_of(a) == ac.PROFIT), ZERO) - profit
     own = -sum((chf for a, chf in saldo.items() if ac.side_of(a) == ac.EQUITY), ZERO) + before + profit
-    return {"month": f"{until:%Y-%m}", "months": _months(first, max(until, clock.today().replace(day=1))),
+    return {"month": f"{until:%Y-%m}", "months": _months(first, clock.today().replace(day=1), until),
             "profit": profit, "bank": saldo.get(ac.BANK, ZERO) + saldo.get(ac.BANK_EUR, ZERO), "own": own,
-            "before": before, "parts": _parts(saldo, year), "warning": _warning(own, saldo),
+            "before": before, "parts": _parts(saldo, year), "warning": _warning(own, saldo), "since": None if new_year == date.min else new_year,
+            "from_last_year": _from_last_year(book, until), "final": _final(book, until),
             "left_out": _left_out(book, until), "unclear": len([r for r in bank_explain.open_lines(db, book.nr)
                                                                 if r["booked_on"] <= ledger_close.end_of(until)]),
             "differences": _differences(db, book), "moves": _moves(db, book, until.year),
             "accounts": [{"account": n, "name": ac.ACCOUNTS[n].name} for n in ac.HAND], **_state(db, book)}
 
 
-def _months(first: date, last: date) -> list[str]:
-    out = []
+def _months(first: date, now: date, until: date) -> list[str]:
+    out, last = [], max(now, until)
     while first <= last:
         out.append(f"{first:%Y-%m}")
         first = lg.next_month(first)
@@ -97,22 +99,38 @@ def _parts(saldo: dict[int, Decimal], year: dict[int, Decimal]) -> list[dict[str
 
 def _warning(own: Decimal, saldo: dict[int, Decimal]) -> Optional[str]:
     """►► **Kapitalverlust und Überschuldung** (OR 725a, 725b) – ein Satz, bevor es zu spät ist. ◄◄"""
-    capital = -(saldo.get(301, ZERO) + saldo.get(302, ZERO))
     if own < 0:
         return ("Die Schulden sind grösser als alles, was der Firma gehört. Jetzt mit dem Treuhänder reden – das Gesetz verlangt "
                 "rasch einen Zwischenabschluss.")
-    if capital > 0 and own < capital / 2:
-        return "Mehr als die Hälfte des Stammkapitals ist aufgebraucht. Mit dem Treuhänder reden, was zu tun ist."
+    if own < dy.capital_limit(saldo):
+        return "Mehr als die Hälfte des Kapitals ist aufgebraucht. Mit dem Treuhänder reden, was zu tun ist."
     return None
 
 
 def _left_out(book: Book, until: date) -> list[str]:
     """Was in den Zahlen noch fehlt – damit niemand den Gewinn für endgültig hält."""
+    decided = {e.item for e in book.entries.get(until.year, [])} if until.month == 12 else set()
+    out = [words for item, words in ((dy.STOCK, "Verbrauch und Bestand des Lagers"), (dy.WIP, "Angefangene Aufträge"),
+                                     (dy.HOLIDAY, "Offene Ferien und Überstunden"), (dy.TAX, "Gewinn- und Kapitalsteuer"))
+           if item not in decided]
+    if until.month != 12:
+        out.append("Angefangener 13. Lohn")
     open_from = None if book.closed is None else lg.next_month(book.closed.replace(day=1))
-    out = ["Verbrauch und Bestand des Lagers", "Offene Ferien und angefangener 13. Lohn", "Gewinn- und Kapitalsteuer"]
     if open_from is None or until >= open_from:
         out.append("Abschreibungen" + (f" ab {open_from:%m.%Y}" if open_from else "") + " (mit dem Abschliessen des Monats)")
     return out
+
+
+def _final(book: Book, until: date) -> bool:
+    """Ist das Jahr dieses Dezembers unterschrieben? Dann sind die Zahlen nicht mehr vorläufig."""
+    found = year_close.papers(book.db, book.nr).get(until.year) if until.month == 12 else None
+    return found is not None and found[0].state in ("signed", "approved")
+
+
+def _from_last_year(book: Book, until: date) -> Optional[Decimal]:
+    """So viel gehört im Gewinn dieses Jahres zu Rechnungen über den letzten Jahreswechsel – darum beginnt der Januar nicht bei 0."""
+    rows = [p.chf for p in book.layers.get(until.year - 1, []) if p.period.year == until.year and ac.side_of(p.account) == ac.PROFIT]
+    return -sum(rows, ZERO) or None
 
 
 def _differences(db: Session, book: Book) -> list[str]:
@@ -154,15 +172,15 @@ def _state(db: Session, book: Book) -> dict[str, Any]:
 
 def sheet(db: Session, actor: UserProfile, object_id: int, account: int, month: Optional[str]) -> dict[str, Any]:
     """►► **Ein Konto in einem Monat**: Anfangsstand, jede Buchung, Endstand. ◄◄ Ein Konto von Gewinn oder Verlust beginnt am
-    1. Januar bei 0."""
+    Anfang des Geschäftsjahrs bei 0."""
     policy.require(actor, "costs")
     company = sites.require_own(db, object_id)
     if account not in ac.ACCOUNTS:
         raise NotFound(f"Ein Konto {account} gibt es nicht.")
     at = _month(month)
     book = Book(db, company)
-    rows = [p for p in book.postings if p.account == account]
-    sign, start = _sign(account), date(at.year, 1, 1) if ac.side_of(account) == ac.PROFIT else date.min
+    rows = [p for p in book.shown if p.account == account]
+    sign, start = _sign(account), book.start_of(book.year_of(at)) if ac.side_of(account) == ac.PROFIT else date.min
     opening = sign * sum((p.chf for p in rows if start <= p.period < at), ZERO)
     shown = [{"day": a.day, "text": a.text, "journal_no": a.journal_no, "object_id": a.object_id, "amount": sign * p.chf}
              for p in rows if p.period == at for a in (book.about[p.source],)]
@@ -230,6 +248,9 @@ def take_back(db: Session, actor: UserProfile, object_id: int, move_id: int, rea
         raise NotFound(f"Die Umbuchung «{move_id}» gibt es bei dieser Gesellschaft nicht.")
     if all(r.id != row.id for r in _valid_moves(db, company)):
         raise Conflict("Diese Umbuchung ist schon zurückgenommen.", code="voided")
+    held = year_close.move_problem(db, company, row.id)
+    if held:
+        raise Conflict(held, code="approved")
     why = _reason(reason)
     # Den Grund liest nur der Admin (``books.*``) – am Geldereignis, das jedes Personal sieht, steht er nicht.
     event = journal.offset(db, actor, db.get(MoneyEvent, row.money_event_id), "Umbuchung zurückgenommen")
@@ -241,16 +262,18 @@ def take_back(db: Session, actor: UserProfile, object_id: int, move_id: int, rea
 # ---------------------------------------------------------------------------
 
 def export(db: Session, actor: UserProfile, object_id: int, year: int) -> vat_package.Package:
-    """►► **Ein Jahr als Tabellen**: jede Buchung mit Soll und Haben, die Salden, der Kontenplan, die festgeschriebenen Monate. ◄◄"""
+    """►► **Ein Geschäftsjahr für den Treuhänder und fürs Archiv**: jede Buchung mit Soll und Haben, die Salden, der Kontenplan, die
+    festgeschriebenen Monate, der Jahresabschluss mit jedem Entscheid, offene Rechnungen, Anlagen, und jedes Papier dahinter (Löhne
+    ohne Betrag und ohne Papier). ◄◄"""
     policy.require(actor, "costs")
     company = sites.require_own(db, object_id)
     book = Book(db, company)
-    rows = sorted((p for p in book.postings if p.period.year == year), key=lambda p: (p.period, book.about[p.source].day, p.source,
+    rows = sorted((p for p in book.shown if book.year_of(p.period) == year), key=lambda p: (p.period, book.about[p.source].day, p.source,
                                                                                       p.account))
     done = {c.month for c in book.closings}
     posts = [[f"{p.period:%Y-%m}", a.day.isoformat(), a.journal_no, p.source, a.text,
               objects.obj_nr(a.object_id) if a.object_id else None, p.account, ac.ACCOUNTS[p.account].name,
-              _num(p.chf) if p.chf > 0 else None, _num(-p.chf) if p.chf < 0 else None, "ja" if p.period in done else "nein"]
+              _num(p.chf) if p.chf > 0 else None, _num(-p.chf) if p.chf < 0 else None, "Jahresabschluss" if p.source.startswith("y") else "ja" if p.period in done else "nein"]
              for p in rows for a in (book.about[p.source],)]
     table = vat_package.table
     return vat_package.Package(f"Buchhaltung-{year}-{objects.obj_nr(book.nr)}", [
@@ -261,7 +284,56 @@ def export(db: Session, actor: UserProfile, object_id: int, year: int) -> vat_pa
             [n, a.name, ac.GROUPS[a.group].word, ac.GROUPS[a.group].law, a.hint] for n, a in ac.ACCOUNTS.items()])),
         ("Festgeschrieben.csv", table(["Monat", "Buchungen", "Prüfsumme", "Prüfsumme davor", "Prüfsumme Kontenplan", "Am"], [
             [f"{c.month:%Y-%m}", c.posts, c.sha256, c.previous, c.plan, clock.local_day(c.created_at).isoformat()]
-            for c in book.closings if c.month.year == year]))], [])
+            for c in book.closings if book.year_of(c.month) == year])),
+        *_year_tables(db, actor, book, year)], _year_papers(db, book, year))
+
+
+def _year_tables(db: Session, actor: UserProfile, book: Book, year: int) -> list[tuple[str, bytes]]:
+    """Was zum Jahresabschluss gehört: die Entscheide, offene Rechnungen am 31. Dezember, die Anlagen, der Vergleich mit der MWST."""
+    table, end = vat_package.table, date(year, 12, 1)
+    word = {**{k: i.word for k, i in dy.ITEMS.items()}, **{k: r.word for k, r in dy.ROWS.items()}, year_close.NOTES: "Angaben zum Anhang"}
+    valid = {e.id for e in book.entries.get(year, [])}
+    every = db.query(YearEntry).filter(YearEntry.company_object_id == book.nr, YearEntry.year == year).order_by(YearEntry.id).all()
+    decided = [["ja" if e.id in valid else "nein", word[e.item], _num(e.amount), e.debit, e.credit, "ja" if dy.goes_back(year_close.as_row(e)) else "nein", e.reason,
+                e.data.get("extra"), clock.local_day(e.created_at).isoformat()] for e in every]
+    still = [[objects.obj_nr(book.vouchers[s.voucher].party_object_id), "Kunde" if book.vouchers[s.voucher].direction == "in" else "Lieferant",
+              book.vouchers[s.voucher].currency, _num(s.open), _num(s.chf), _num(s.deposits)] for s in book.open_at(end)]
+    held = assets.register(db, actor, book.nr, dy.end_of(year))["rows"]
+    out = [("Jahresabschluss.csv", table(["Gilt", "Punkt", "Betrag CHF", "Soll", "Haben", "Am 1. Januar zurück", "Grund", "Kurs oder Anzahlung",
+                                          "Am"], decided)),
+           ("Offene-Rechnungen.csv", table(["Partei", "Art", "Währung", "Offen", "Offen CHF", "Anzahlungen CHF"], still)),
+           ("Anlagen.csv", table(["Stück", "Name", "Art", "Seit", "Anschaffung CHF", "Buchwert CHF"], [
+               [objects.obj_nr(r["piece"]), r["name"], r["word"], r["since"].isoformat(), _num(r["cost"]), _num(r["book_value"])]
+               for r in held]))]
+    y = year_close.Year(db, book.company)
+    if year in y.years:
+        of_year = year_close.Year(db, book.company, year)
+        out.append(("Anhang.csv", table(["Angabe", "Antwort"], _answers(of_year.notes))))
+        check = of_year.vat_check()
+        if check:
+            out.append(("Abgleich-MWST.csv", table(["Umsatz Buchhaltung CHF", "MWST Ziffer 200 minus 235 CHF", "Unterschied CHF"], [
+                [_num(check[0]), _num(check[1]), _num(check[0] - check[1])]])))
+    return out
+
+
+def _answers(notes: dict[str, Any]) -> list[list[Any]]:
+    """Die Angaben zum Anhang als Zeilen."""
+    if not notes:
+        return []
+    return [["Vollzeitstellen", dy.STAFF[notes["staff"]]], ["Verzicht auf eine Revisionsstelle", "ja" if notes["audit"] else "nein"],
+            *([q.word, notes["answers"][k]["text"] if notes["answers"][k]["yes"] else "keine"] for k, q in dy.QUESTIONS.items()),
+            *([f"{ac.ACCOUNTS[int(a)].name}, in zwölf Monaten fällig", chf] for a, chf in notes["short"].items())]
+
+
+def _year_papers(db: Session, book: Book, year: int) -> list[vat_package.Paper]:
+    """Jedes Papier hinter den Geldereignissen des Jahres – ohne Löhne –, dazu Inventar, Jahresrechnung und das Unterschriebene."""
+    events = [e for e in book.events if book.year_of(e.period) == year]
+    orders = dict(db.query(Voucher.id, Order.object_id).join(Order, Order.id == Voucher.order_id).filter(
+        Voucher.id.in_({e.voucher_id for e in events if e.voucher_id})).all())
+    scans = [n for (p,) in db.query(Log.payload).filter(Log.object_id == book.nr, Log.event.in_([year_close.SIGNED, year_close.APPROVED]))
+             .order_by(Log.id) if p["year"] == year for n in (p.get("scan"), p.get("review")) if n]
+    return [*vat_package.papers_of(db, events, [], orders), *(x for n in dict.fromkeys(scans) for x in vat_package.paper_of(db, n)), *vat_package.papers_in(db, book.nr, [
+        (year_close.FIELD, f"books:year-{year}-"), (year_close.STOCK_FIELD, f"books:inventory-{year}-")])]
 
 
 def _num(value: Decimal) -> str:
@@ -273,10 +345,10 @@ def _sums(book: Book, year: int) -> list[list[Any]]:
     start: dict[int, Decimal] = defaultdict(lambda: ZERO)
     debit: dict[int, Decimal] = defaultdict(lambda: ZERO)
     credit: dict[int, Decimal] = defaultdict(lambda: ZERO)
-    for p in book.postings:
-        if p.period.year < year:
+    for p in book.shown:
+        if book.year_of(p.period) < year:
             start[305 if ac.side_of(p.account) == ac.PROFIT else p.account] += p.chf
-        elif p.period.year == year:
+        elif book.year_of(p.period) == year:
             (debit if p.chf > 0 else credit)[p.account] += abs(p.chf)
     return [[a, ac.ACCOUNTS[a].name, ac.GROUPS[ac.ACCOUNTS[a].group].law, _num(start[a]), _num(debit[a]), _num(credit[a]),
              _num(start[a] + debit[a] - credit[a])] for a in ac.ACCOUNTS if start[a] or debit[a] or credit[a]]

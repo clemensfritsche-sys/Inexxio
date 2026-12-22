@@ -556,6 +556,38 @@ export const EXPENSE_STATES = {
 } as const;
 export type ExpenseState = keyof typeof EXPENSE_STATES;
 
+/** Die Fragen zum Anhang der Jahresrechnung (Buchhaltung 4, `year.QUESTIONS`, OR 959c). */
+export const YEAR_QUESTIONS = {
+  "leasing": {"ask": "Läuft ein Leasing oder Mietvertrag noch länger als zwölf Monate?", "word": "Langfristige Leasing- und Mietverträge"},
+  "pledged": {"ask": "Ist etwas verpfändet oder unter Eigentumsvorbehalt gekauft?", "word": "Verpfändete Aktiven und Eigentumsvorbehalt"},
+  "liable": {"ask": "Haftet die Firma für Schulden anderer (Bürgschaft)?", "word": "Sicherheiten für Schulden Dritter"},
+  "dispute": {"ask": "Gibt es Streit oder Forderungen gegen die Firma, die noch in keiner Zahl stehen?", "word": "Eventualverbindlichkeiten"},
+  "shares": {"ask": "Besitzt die Firma Anteile an anderen Firmen oder eigene Stammanteile?", "word": "Beteiligungen und eigene Anteile"},
+  "pension": {"ask": "Schuldet die Firma der Pensionskasse am Jahresende etwas? Wenn ja, wie viel?", "word": "Verbindlichkeiten gegenüber Vorsorgeeinrichtungen"},
+  "special": {"ask": "Gab es etwas Einmaliges oder aus Vorjahren?", "word": "Einmaliges und Periodenfremdes"},
+  "reserves": {"ask": "Wurden stille Reserven aufgelöst (sagt der Treuhänder)?", "word": "Aufgelöste stille Reserven"},
+  "after": {"ask": "Ist seit dem Jahresende etwas Wichtiges geschehen?", "word": "Wesentliche Ereignisse nach dem Bilanzstichtag"},
+  "doubt": {"ask": "Ist unsicher, ob es die Firma in zwölf Monaten noch gibt?", "word": "Unsicherheit über die Fortführung der Firma"},
+} as const;
+export type YearQuestion = keyof typeof YEAR_QUESTIONS;
+
+/** Vollzeitstellen im Jahresdurchschnitt (`year.STAFF`). */
+export const YEAR_STAFF = {
+  "10": "nicht über 10",
+  "50": "über 10, nicht über 50",
+  "250": "über 50, nicht über 250",
+} as const;
+export type YearStaff = keyof typeof YEAR_STAFF;
+
+/** Die Zeilen über Neujahr (`year.ROWS`): Wort und Beispiele. */
+export const YEAR_ROWS = {
+  "late": {"word": "Kosten im alten Jahr, Rechnung kommt im neuen", "text": "Strom Dezember, Treuhand für den Abschluss, Ware da ohne Rechnung"},
+  "prepaid": {"word": "Schon bezahlt, gilt fürs neue Jahr", "text": "Versicherung oder Miete, die ins neue Jahr reicht"},
+  "unbilled": {"word": "Arbeit geliefert, noch nicht verrechnet", "text": "Im Dezember fertig, die Rechnung geht im Januar hinaus"},
+  "ahead": {"word": "Schon verrechnet, gilt fürs neue Jahr", "text": "Miete für Januar, Garantieverlängerung"},
+} as const;
+export type YearRow = keyof typeof YEAR_ROWS;
+
 /** Die Klassen der Anlagen (E14, `assets.CLASSES`): Wort und höchster Satz in Prozent vom Anschaffungswert im Jahr (die Hälfte des Merkblatts A der ESTV). */
 export const ASSET_CLASSES = {
   "machine": {"word": "Maschine, Apparat", "rate": "15"},

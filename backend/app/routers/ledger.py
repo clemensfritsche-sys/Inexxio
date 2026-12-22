@@ -63,7 +63,7 @@ def post_ledger(object_id: int, db: Session = DB, actor: UserProfile = Depends(r
 
 
 @router.get("/{object_id}/ledger/export", response_class=StreamingResponse, openapi_extra=policy.PRIVATE_ROUTE)
-def export_ledger(object_id: int, year: int = Query(ge=2027, le=2100, description="Das Jahr."), db: Session = DB,
+def export_ledger(object_id: int, year: int = Query(ge=2026, le=2100, description="Das Jahr."), db: Session = DB,
                   actor: UserProfile = Depends(require_admin)):
     """Ein Jahr als ZIP für den Treuhänder: Buchungen, Salden, Kontenplan, Prüfsummen."""
     p = ledger_view.export(db, actor, object_id, year)

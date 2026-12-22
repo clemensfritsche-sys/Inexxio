@@ -4668,6 +4668,206 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/companies/{object_id}/year": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Year
+         * @description Der Jahresabschluss: jeder Punkt mit Vorschlag, was noch fehlt, Gewinn und eigenes Geld.
+         */
+        get: operations["read_year_api_v1_erp_companies__object_id__year_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/year/first": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set First Year
+         * @description Das erste Geschäftsjahr festlegen, wenn es kein Kalenderjahr ist.
+         */
+        post: operations["set_first_year_api_v1_erp_companies__object_id__year_first_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/year/{year}/cards/{item}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide Year Card
+         * @description Einen Punkt des Jahresabschlusses entscheiden: der Vorschlag stimmt, oder ein eigener Betrag mit Grund.
+         */
+        post: operations["decide_year_card_api_v1_erp_companies__object_id__year__year__cards__item__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/year/{year}/rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Year Row
+         * @description Eine Rechnung über Neujahr oder eine Buchung des Treuhänders erfassen.
+         */
+        post: operations["add_year_row_api_v1_erp_companies__object_id__year__year__rows_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/year/{year}/rows/{row_id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove Year Row
+         * @description Eine erfasste Zeile wieder entfernen.
+         */
+        post: operations["remove_year_row_api_v1_erp_companies__object_id__year__year__rows__row_id__remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/year/{year}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Year Notes
+         * @description Die Angaben zum Anhang der Jahresrechnung.
+         */
+        post: operations["set_year_notes_api_v1_erp_companies__object_id__year__year__notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/year/{year}/paper": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Year Paper
+         * @description Jahresrechnung und Inventar als Papier erstellen – zum Unterschreiben von Hand.
+         */
+        post: operations["make_year_paper_api_v1_erp_companies__object_id__year__year__paper_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/year/{year}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen Year
+         * @description Eine unterschriebene, noch nicht genehmigte Jahresrechnung mit Grund neu öffnen.
+         */
+        post: operations["reopen_year_api_v1_erp_companies__object_id__year__year__reopen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/year/{year}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Year
+         * @description Die Jahresrechnung ist von der Gesellschafterversammlung genehmigt; die gesetzliche Reserve wird gebucht.
+         */
+        post: operations["approve_year_api_v1_erp_companies__object_id__year__year__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/year/{year}/counting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Counting List
+         * @description Die Zählliste zum Lager am Jahresende – mit einer leeren Spalte zum Ausfüllen.
+         */
+        get: operations["read_counting_list_api_v1_erp_companies__object_id__year__year__counting_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/orders/{object_id}/loop": {
         parameters: {
             query?: never;
@@ -10945,7 +11145,7 @@ export interface components {
             day: string;
             /**
              * Debit
-             * @description Auf dieses Konto (Soll). Möglich: 103 = Kasse, 112 = Beteiligte schulden uns, 125 = Übrige Guthaben, 131 = Lager, 132 = Angefangene Arbeiten, 141 = Im Voraus bezahlt, 151 = Kautionen und Ausgeliehenes, 161 = Maschinen, Fahrzeuge, Einrichtung, 171 = Goodwill, 211 = Darlehen, fällig innert 12 Monaten, 216 = Kreditkarte, 223 = Sozialversicherungen, 224 = Quellensteuer, 226 = Privat Bezahltes, noch zurückzuzahlen, 227 = Gewinn- und Kapitalsteuer geschuldet, 229 = Übernommene Schulden, 231 = Noch nicht bezahlt, gehört ins alte Jahr, 241 = Darlehen von Bank und Dritten, 242 = Restkaufpreis des Betriebs, 243 = Darlehen von Beteiligten, 251 = Rückstellung Garantie, 301 = Stammkapital, 302 = Kapitalreserve, 303 = Gewinnreserve, 305 = Gewinn oder Verlust aus Vorjahren, 401 = Verkauf und Arbeit, 403 = Übrige Erträge, 408 = Skonto, Kulanz, Rappen, 409 = Verlorene Forderungen, 411 = Veränderung angefangene Arbeiten, 501 = Material, Waren, Fracht, 502 = Arbeiten von Dritten, 601 = Löhne, 602 = Sozialversicherungen der Firma, 603 = Spesen, Kurse, übriges Personal, 609 = Taggelder von Versicherungen, 701 = Räume und Energie, 702 = Unterhalt und Leasing von Maschinen, 703 = Fahrzeuge, 704 = Versicherungen und Gebühren, 705 = Büro und Informatik, 706 = Treuhand und Beratung, 707 = Werbung, 709 = Übriges, 801 = Abschreibungen, 821 = Zinsen, Bank- und Kartengebühren, 822 = Kursdifferenzen, 823 = Zinsertrag, 831 = Betriebsfremd, 841 = Einmalig oder aus Vorjahren, 901 = Gewinn- und Kapitalsteuer.
+             * @description Auf dieses Konto (Soll). Möglich: 103 = Kasse, 112 = Beteiligte schulden uns, 119 = Wohl nicht mehr bezahlt, 125 = Übrige Guthaben, 131 = Lager, 132 = Angefangene Arbeiten und selbst Gemachtes, 141 = Im Voraus bezahlt, 151 = Kautionen und Ausgeliehenes, 161 = Maschinen, Fahrzeuge, Einrichtung, 171 = Goodwill, 216 = Kreditkarte, 223 = Sozialversicherungen, 224 = Quellensteuer, 226 = Privat Bezahltes, noch zurückzuzahlen, 227 = Gewinn- und Kapitalsteuer geschuldet, 229 = Übernommene Schulden, 231 = Noch nicht bezahlt, gehört ins alte Jahr, 241 = Darlehen von Bank und Dritten, 242 = Restkaufpreis des Betriebs, 243 = Darlehen von Beteiligten, 251 = Rückstellungen, 301 = Stammkapital, 302 = Kapitalreserve, 303 = Gewinnreserve, 305 = Gewinn oder Verlust aus Vorjahren, 401 = Verkauf und Arbeit, 403 = Übrige Erträge, 408 = Skonto, Kulanz, Rappen, 409 = Verlorene Forderungen, 411 = Veränderung angefangene Arbeiten, 501 = Material, Waren, Fracht, 502 = Arbeiten von Dritten, 601 = Löhne, 602 = Sozialversicherungen der Firma, 603 = Spesen, Kurse, übriges Personal, 609 = Taggelder von Versicherungen, 701 = Räume und Energie, 702 = Unterhalt und Leasing von Maschinen, 703 = Fahrzeuge, 704 = Versicherungen und Gebühren, 705 = Büro und Informatik, 706 = Treuhand und Beratung, 707 = Werbung, 708 = Garantie und Rückstellungen, 709 = Übriges, 801 = Abschreibungen, 821 = Zinsen, Bank- und Kartengebühren, 822 = Kursdifferenzen, 823 = Zinsertrag, 831 = Betriebsfremd, 841 = Einmalig oder aus Vorjahren, 901 = Gewinn- und Kapitalsteuer.
              */
             debit: number;
             /**
@@ -11010,7 +11210,7 @@ export interface components {
             months: string[];
             /**
              * Profit
-             * @description Verdient seit dem 1. Januar; mit Minus ein Verlust.
+             * @description Verdient seit dem Anfang des Geschäftsjahrs; mit Minus ein Verlust.
              */
             profit: string;
             /**
@@ -11035,6 +11235,21 @@ export interface components {
              * @description Kapitalverlust oder Überschuldung.
              */
             warning?: string | null;
+            /**
+             * Since
+             * @description Ab hier zählt «verdient» – der Anfang des Geschäftsjahrs.
+             */
+            since?: string | null;
+            /**
+             * From Last Year
+             * @description So viel davon sind Rückbuchungen aus dem Jahresabschluss davor; ihre Rechnungen heben sie auf.
+             */
+            from_last_year?: string | null;
+            /**
+             * Final
+             * @description Die Jahresrechnung dieses Dezembers ist unterschrieben – nichts ist mehr vorläufig.
+             */
+            final: boolean;
             /**
              * Left Out
              * @description Was in den Zahlen noch fehlt.
@@ -18033,6 +18248,135 @@ export interface components {
             day?: string | null;
         };
         /**
+         * YearAnswer
+         * @description Eine Antwort für den Anhang.
+         */
+        YearAnswer: {
+            /**
+             * Yes
+             * @description Ja oder nein.
+             */
+            yes: boolean;
+            /**
+             * Text
+             * @description Bei Ja ein Satz, der im Anhang steht; höchstens 500 Zeichen.
+             * @default
+             */
+            text: string;
+        };
+        /**
+         * YearApproveIn
+         * @description Die Genehmigung an der Gesellschafterversammlung.
+         */
+        YearApproveIn: {
+            /**
+             * Day
+             * Format: date
+             * @description Der Tag der Versammlung, nach dem Jahresende und nicht in der Zukunft.
+             */
+            day: string;
+            /**
+             * Review
+             * @description Objektnummer des Berichts des zugelassenen Revisors – Pflicht bei Kapitalverlust.
+             */
+            review?: number | null;
+        };
+        /**
+         * YearCardOut
+         * @description Ein Punkt der Liste.
+         */
+        YearCardOut: {
+            /** Item */
+            item: string;
+            /** Word */
+            word: string;
+            /**
+             * Text
+             * @description Ein Satz: worum es geht.
+             */
+            text: string;
+            /**
+             * State
+             * @description again = das ERP rechnet seither anders.
+             * @enum {string}
+             */
+            state: "open" | "again" | "done";
+            /**
+             * Amount
+             * @description Was gilt (beim Kurs: CHF je EUR).
+             */
+            amount?: string | null;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Proposal
+             * @description Was das ERP heute rechnet; leer = kein Vorschlag.
+             */
+            proposal?: string | null;
+            /**
+             * Stands
+             * @description Was dazu heute schon in den Büchern steht; leer = kein eigenes Konto.
+             */
+            stands?: string | null;
+            /**
+             * Sources
+             * @description Woraus der Vorschlag besteht.
+             */
+            sources: components["schemas"]["YearSourceOut"][];
+            /**
+             * Gaps
+             * @description Was darin fehlt.
+             */
+            gaps: string[];
+            /**
+             * Rows
+             * @description Die erfassten Zeilen (Rechnungen über Neujahr, Treuhänder).
+             */
+            rows: components["schemas"]["YearRowOut"][];
+        };
+        /**
+         * YearCheckOut
+         * @description Der Umsatz der Buchhaltung neben dem der MWST, wo sie nicht gleich sind.
+         */
+        YearCheckOut: {
+            /** Books */
+            books: string;
+            /** Vat */
+            vat: string;
+        };
+        /**
+         * YearDecideIn
+         * @description Einen Punkt entscheiden.
+         */
+        YearDecideIn: {
+            /**
+             * Amount
+             * @description Der Betrag in CHF (beim Kurs: CHF je EUR); leer = der Vorschlag des ERP stimmt. Ein Minus nur bei den Sozialversicherungen (die Firma bekommt Geld zurück).
+             */
+            amount?: string | null;
+            /**
+             * Reason
+             * @description Woher der Betrag ist – Pflicht, wenn er nicht der Vorschlag ist; höchstens 200 Zeichen.
+             */
+            reason?: string | null;
+        };
+        /**
+         * YearFirstIn
+         * @description Das erste Geschäftsjahr, wenn es kein Kalenderjahr ist – beides leer: jedes Jahr ist ein Kalenderjahr.
+         */
+        YearFirstIn: {
+            /**
+             * Start
+             * @description Der Eintrag im Handelsregister.
+             */
+            start?: string | null;
+            /**
+             * End
+             * @description Ein 31. Dezember, im Jahr der Gründung oder im Jahr danach.
+             */
+            end?: string | null;
+        };
+        /**
          * YearListIn
          * @description ►► **Eine Jahresliste prüfen und freigeben** – mit der Prüfsumme der Vorschau. ◄◄
          */
@@ -18047,6 +18391,132 @@ export interface components {
              * @description Nur Suva-Lohnsummen: die erwartete UVG-Lohnsumme des Folgejahres in CHF, z. B. 90000.00 – leer = der Vorschlag aus den Verträgen am 1.1. (``data.expected.proposal``).
              */
             expected?: string | null;
+        };
+        /**
+         * YearLoanOut
+         * @description Ein Darlehen am Jahresende.
+         */
+        YearLoanOut: {
+            /** Account */
+            account: number;
+            /** Name */
+            name: string;
+            /** Amount */
+            amount: string;
+        };
+        /**
+         * YearNotes
+         * @description Die Angaben zum Anhang – immer alle zusammen.
+         */
+        YearNotes: {
+            /**
+             * Staff
+             * @description Vollzeitstellen im Jahresdurchschnitt: 10 = nicht über 10, 50 = über 10, nicht über 50, 250 = über 50, nicht über 250.
+             * @enum {string}
+             */
+            staff: "10" | "50" | "250";
+            /**
+             * Audit
+             * @description Verzichtet die Firma auf eine Revisionsstelle (so im Handelsregister eingetragen)?
+             */
+            audit: boolean;
+            /**
+             * Answers
+             * @description Je Frage eine Antwort: leasing = Läuft ein Leasing oder Mietvertrag noch länger als zwölf Monate?; pledged = Ist etwas verpfändet oder unter Eigentumsvorbehalt gekauft?; liable = Haftet die Firma für Schulden anderer (Bürgschaft)?; dispute = Gibt es Streit oder Forderungen gegen die Firma, die noch in keiner Zahl stehen?; shares = Besitzt die Firma Anteile an anderen Firmen oder eigene Stammanteile?; pension = Schuldet die Firma der Pensionskasse am Jahresende etwas? Wenn ja, wie viel?; special = Gab es etwas Einmaliges oder aus Vorjahren?; reserves = Wurden stille Reserven aufgelöst (sagt der Treuhänder)?; after = Ist seit dem Jahresende etwas Wichtiges geschehen?; doubt = Ist unsicher, ob es die Firma in zwölf Monaten noch gibt?
+             */
+            answers: {
+                [key: string]: components["schemas"]["YearAnswer"];
+            };
+            /**
+             * Short
+             * @description Je Darlehenskonto (241, 242, 243) der Teil in CHF, der innert zwölf Monaten zurückzuzahlen ist (auch 0), z. B. {"242": "12000"}.
+             */
+            short?: {
+                [key: string]: string;
+            };
+        };
+        /**
+         * YearOut
+         * @description ►► Der Jahresabschluss einer Gesellschaft – ``year`` leer: es gibt noch keinen. ◄◄
+         */
+        YearOut: {
+            /** Year */
+            year?: number | null;
+            /**
+             * Years
+             * @description Die Geschäftsjahre zur Wahl, das neuste zuerst.
+             */
+            years: number[];
+            /** End */
+            end?: string | null;
+            /**
+             * Over
+             * @description Das Geschäftsjahr ist vorbei.
+             * @default false
+             */
+            over: boolean;
+            /**
+             * First
+             * @description Es ist das erste Geschäftsjahr.
+             * @default false
+             */
+            first: boolean;
+            /**
+             * First Start
+             * @description Beginn des ersten Geschäftsjahrs, wenn es kein Kalenderjahr ist.
+             */
+            first_start?: string | null;
+            /** First End */
+            first_end?: string | null;
+            /**
+             * Due
+             * @description Bis dann genehmigt die Gesellschafterversammlung die Jahresrechnung.
+             */
+            due?: string | null;
+            /** Cards */
+            cards: components["schemas"]["YearCardOut"][];
+            /**
+             * Halts
+             * @description Was ausser der Liste noch fehlt, bevor sich die Jahresrechnung erstellen lässt.
+             */
+            halts: string[];
+            /** Profit */
+            profit?: string | null;
+            /** Own */
+            own?: string | null;
+            /** Tax */
+            tax?: string | null;
+            /**
+             * Capital Loss
+             * @description Mehr als die Hälfte des Kapitals ist weg (OR 725a).
+             * @default false
+             */
+            capital_loss: boolean;
+            /**
+             * Reserve
+             * @description Geht mit der Genehmigung in die gesetzliche Reserve.
+             */
+            reserve?: string | null;
+            notes?: components["schemas"]["YearNotes"] | null;
+            /**
+             * Notes Done
+             * @default false
+             */
+            notes_done: boolean;
+            /** Loans */
+            loans: components["schemas"]["YearLoanOut"][];
+            vat_check?: components["schemas"]["YearCheckOut"] | null;
+            paper?: components["schemas"]["YearReportOut"] | null;
+            /**
+             * Accounts
+             * @description Die Konten für eine Buchung des Treuhänders.
+             */
+            accounts: components["schemas"]["LedgerChoiceOut"][];
+            /**
+             * Costs
+             * @description Die Kosten zur Wahl bei Rechnungen über Neujahr.
+             */
+            costs: components["schemas"]["LedgerChoiceOut"][];
         };
         /**
          * YearPaperOut
@@ -18081,6 +18551,140 @@ export interface components {
              * @default false
              */
             current: boolean;
+        };
+        /**
+         * YearReasonIn
+         * @description Eine unterschriebene Jahresrechnung neu öffnen.
+         */
+        YearReasonIn: {
+            /**
+             * Reason
+             * @description Warum, höchstens 200 Zeichen.
+             */
+            reason: string;
+        };
+        /**
+         * YearReportOut
+         * @description Die Jahresrechnung auf Papier.
+         */
+        YearReportOut: {
+            /**
+             * State
+             * @description waiting = liegt zum Unterschreiben da, changed = seither ist etwas anders, bitte neu drucken.
+             * @enum {string}
+             */
+            state: "none" | "waiting" | "changed" | "signed" | "approved";
+            /** Document */
+            document?: number | null;
+            /**
+             * Signed
+             * @description Das von Hand unterschriebene Papier.
+             */
+            signed?: number | null;
+            /**
+             * Approved
+             * @description Genehmigt an diesem Tag.
+             */
+            approved?: string | null;
+        };
+        /**
+         * YearRowIn
+         * @description Eine Zeile über Neujahr oder eine Buchung des Treuhänders.
+         */
+        YearRowIn: {
+            /**
+             * Kind
+             * @description Was es ist: late = Kosten im alten Jahr, Rechnung kommt im neuen, prepaid = Schon bezahlt, gilt fürs neue Jahr, unbilled = Arbeit geliefert, noch nicht verrechnet, ahead = Schon verrechnet, gilt fürs neue Jahr, free = eine Buchung des Treuhänders.
+             * @enum {string}
+             */
+            kind: "late" | "prepaid" | "unbilled" | "ahead" | "free";
+            /**
+             * Amount
+             * @description Der Betrag in CHF ohne MWST, über 0.
+             */
+            amount: string;
+            /**
+             * Reason
+             * @description Was es ist, höchstens 200 Zeichen, z. B. «Strom Dezember».
+             */
+            reason: string;
+            /**
+             * Account
+             * @description Bei «late» und «prepaid»: welche Kosten (aus der Liste «costs»).
+             */
+            account?: number | null;
+            /**
+             * Debit
+             * @description Nur bei «free»: auf dieses Konto (Soll). Möglich: 103 = Kasse, 112 = Beteiligte schulden uns, 119 = Wohl nicht mehr bezahlt, 125 = Übrige Guthaben, 131 = Lager, 132 = Angefangene Arbeiten und selbst Gemachtes, 141 = Im Voraus bezahlt, 151 = Kautionen und Ausgeliehenes, 161 = Maschinen, Fahrzeuge, Einrichtung, 171 = Goodwill, 216 = Kreditkarte, 223 = Sozialversicherungen, 224 = Quellensteuer, 226 = Privat Bezahltes, noch zurückzuzahlen, 227 = Gewinn- und Kapitalsteuer geschuldet, 229 = Übernommene Schulden, 231 = Noch nicht bezahlt, gehört ins alte Jahr, 241 = Darlehen von Bank und Dritten, 242 = Restkaufpreis des Betriebs, 243 = Darlehen von Beteiligten, 251 = Rückstellungen, 301 = Stammkapital, 302 = Kapitalreserve, 303 = Gewinnreserve, 305 = Gewinn oder Verlust aus Vorjahren, 401 = Verkauf und Arbeit, 403 = Übrige Erträge, 408 = Skonto, Kulanz, Rappen, 409 = Verlorene Forderungen, 411 = Veränderung angefangene Arbeiten, 501 = Material, Waren, Fracht, 502 = Arbeiten von Dritten, 601 = Löhne, 602 = Sozialversicherungen der Firma, 603 = Spesen, Kurse, übriges Personal, 609 = Taggelder von Versicherungen, 701 = Räume und Energie, 702 = Unterhalt und Leasing von Maschinen, 703 = Fahrzeuge, 704 = Versicherungen und Gebühren, 705 = Büro und Informatik, 706 = Treuhand und Beratung, 707 = Werbung, 708 = Garantie und Rückstellungen, 709 = Übriges, 801 = Abschreibungen, 821 = Zinsen, Bank- und Kartengebühren, 822 = Kursdifferenzen, 823 = Zinsertrag, 831 = Betriebsfremd, 841 = Einmalig oder aus Vorjahren, 901 = Gewinn- und Kapitalsteuer.
+             */
+            debit?: number | null;
+            /**
+             * Credit
+             * @description Nur bei «free»: von diesem Konto (Haben).
+             */
+            credit?: number | null;
+            /**
+             * Back
+             * @description Nur bei «free»: am 1. Januar zurückbuchen (eine Abgrenzung).
+             * @default false
+             */
+            back: boolean;
+            /**
+             * Ref
+             * @description Der Vorschlag, den diese Zeile übernimmt (aus «sources»).
+             */
+            ref?: string | null;
+        };
+        /**
+         * YearRowOut
+         * @description Eine erfasste Zeile.
+         */
+        YearRowOut: {
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "late" | "prepaid" | "unbilled" | "ahead" | "free";
+            /** Word */
+            word: string;
+            /** Amount */
+            amount: string;
+            /** Text */
+            text: string;
+            /**
+             * Back
+             * @description Geht am 1. Januar zurück.
+             */
+            back: boolean;
+        };
+        /**
+         * YearSourceOut
+         * @description Eine Zeile hinter einem Vorschlag.
+         */
+        YearSourceOut: {
+            /** Text */
+            text: string;
+            /** Amount */
+            amount?: string | null;
+            /**
+             * Object Id
+             * @description Der Datensatz dahinter.
+             */
+            object_id?: number | null;
+            /**
+             * Kind
+             * @description Nur bei «Rechnungen über Neujahr»: welche Zeile daraus würde.
+             */
+            kind?: ("late" | "prepaid" | "unbilled" | "ahead" | "free") | null;
+            /**
+             * Ref
+             * @description Damit wird der Vorschlag übernommen.
+             */
+            ref?: string | null;
+            /** Account */
+            account?: number | null;
         };
         /**
          * DoneIn
@@ -26222,6 +26826,351 @@ export interface operations {
             header?: never;
             path: {
                 object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_year_api_v1_erp_companies__object_id__year_get: {
+        parameters: {
+            query?: {
+                /** @description Das Geschäftsjahr; leer = das älteste offene. */
+                year?: number | null;
+            };
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_first_year_api_v1_erp_companies__object_id__year_first_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["YearFirstIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_year_card_api_v1_erp_companies__object_id__year__year__cards__item__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                year: number;
+                item: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["YearDecideIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_year_row_api_v1_erp_companies__object_id__year__year__rows_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["YearRowIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_year_row_api_v1_erp_companies__object_id__year__year__rows__row_id__remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                year: number;
+                row_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_year_notes_api_v1_erp_companies__object_id__year__year__notes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["YearNotes"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_year_paper_api_v1_erp_companies__object_id__year__year__paper_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reopen_year_api_v1_erp_companies__object_id__year__year__reopen_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["YearReasonIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_year_api_v1_erp_companies__object_id__year__year__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["YearApproveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_counting_list_api_v1_erp_companies__object_id__year__year__counting_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                year: number;
             };
             cookie?: never;
         };

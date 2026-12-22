@@ -22,7 +22,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from app.domain import communication, competences, countries, payroll, payroll_federal, policy  # noqa: E402
 from app.domain import template  # noqa: E402
 from app.domain import article, assets, checks, finish, loop, piece, steps  # noqa: E402
-from app.domain import staff_facts, timekeeping  # noqa: E402
+from app.domain import staff_facts, timekeeping, year  # noqa: E402
 from app.domain import cost_kinds, hs, incoterms, money, vat_place  # noqa: E402
 
 OUT = pathlib.Path(__file__).resolve().parents[2] / "frontend" / "src" / "lib" / "vocab.ts"
@@ -217,6 +217,11 @@ def build() -> str:
                   money.BILL_KINDS, "BillKind")
     lines += _map("EXPENSE_STATES", "Der Stand einer Lieferantenrechnung bzw. eines Lieferanten (E6-1, "
                   "`money.EXPENSE_STATES`).", money.EXPENSE_STATES, "ExpenseState")
+    lines += _map("YEAR_QUESTIONS", "Die Fragen zum Anhang der Jahresrechnung (Buchhaltung 4, `year.QUESTIONS`, OR 959c).",
+                  {k: {"ask": q.ask, "word": q.word} for k, q in year.QUESTIONS.items()}, "YearQuestion")
+    lines += _map("YEAR_STAFF", "Vollzeitstellen im Jahresdurchschnitt (`year.STAFF`).", year.STAFF, "YearStaff")
+    lines += _map("YEAR_ROWS", "Die Zeilen über Neujahr (`year.ROWS`): Wort und Beispiele.",
+                  {k: {"word": r.word, "text": r.text} for k, r in year.ROWS.items()}, "YearRow")
     lines += _map("ASSET_CLASSES", "Die Klassen der Anlagen (E14, `assets.CLASSES`): Wort und höchster Satz in Prozent "
                   "vom Anschaffungswert im Jahr (die Hälfte des Merkblatts A der ESTV).",
                   {k: {"word": c.word, "rate": f"{c.rate.normalize():f}"} for k, c in assets.CLASSES.items()},

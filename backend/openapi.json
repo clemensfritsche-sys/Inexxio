@@ -13267,11 +13267,664 @@
             "schema": {
               "type": "integer",
               "maximum": 2100,
-              "minimum": 2027,
+              "minimum": 2026,
               "description": "Das Jahr.",
               "title": "Year"
             },
             "description": "Das Jahr."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/year": {
+      "get": {
+        "tags": [
+          "year"
+        ],
+        "summary": "Read Year",
+        "description": "Der Jahresabschluss: jeder Punkt mit Vorschlag, was noch fehlt, Gewinn und eigenes Geld.",
+        "operationId": "read_year_api_v1_erp_companies__object_id__year_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2100,
+                  "minimum": 2026
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Das Geschäftsjahr; leer = das älteste offene.",
+              "title": "Year"
+            },
+            "description": "Das Geschäftsjahr; leer = das älteste offene."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YearOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/year/first": {
+      "post": {
+        "tags": [
+          "year"
+        ],
+        "summary": "Set First Year",
+        "description": "Das erste Geschäftsjahr festlegen, wenn es kein Kalenderjahr ist.",
+        "operationId": "set_first_year_api_v1_erp_companies__object_id__year_first_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/YearFirstIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YearOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/year/{year}/cards/{item}": {
+      "post": {
+        "tags": [
+          "year"
+        ],
+        "summary": "Decide Year Card",
+        "description": "Einen Punkt des Jahresabschlusses entscheiden: der Vorschlag stimmt, oder ein eigener Betrag mit Grund.",
+        "operationId": "decide_year_card_api_v1_erp_companies__object_id__year__year__cards__item__post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "year",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Year"
+            }
+          },
+          {
+            "name": "item",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Item"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/YearDecideIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YearOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/year/{year}/rows": {
+      "post": {
+        "tags": [
+          "year"
+        ],
+        "summary": "Add Year Row",
+        "description": "Eine Rechnung über Neujahr oder eine Buchung des Treuhänders erfassen.",
+        "operationId": "add_year_row_api_v1_erp_companies__object_id__year__year__rows_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "year",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Year"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/YearRowIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YearOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/year/{year}/rows/{row_id}/remove": {
+      "post": {
+        "tags": [
+          "year"
+        ],
+        "summary": "Remove Year Row",
+        "description": "Eine erfasste Zeile wieder entfernen.",
+        "operationId": "remove_year_row_api_v1_erp_companies__object_id__year__year__rows__row_id__remove_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "year",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Year"
+            }
+          },
+          {
+            "name": "row_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Row Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YearOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/year/{year}/notes": {
+      "post": {
+        "tags": [
+          "year"
+        ],
+        "summary": "Set Year Notes",
+        "description": "Die Angaben zum Anhang der Jahresrechnung.",
+        "operationId": "set_year_notes_api_v1_erp_companies__object_id__year__year__notes_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "year",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Year"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/YearNotes"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YearOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/year/{year}/paper": {
+      "post": {
+        "tags": [
+          "year"
+        ],
+        "summary": "Make Year Paper",
+        "description": "Jahresrechnung und Inventar als Papier erstellen – zum Unterschreiben von Hand.",
+        "operationId": "make_year_paper_api_v1_erp_companies__object_id__year__year__paper_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "year",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Year"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YearOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/year/{year}/reopen": {
+      "post": {
+        "tags": [
+          "year"
+        ],
+        "summary": "Reopen Year",
+        "description": "Eine unterschriebene, noch nicht genehmigte Jahresrechnung mit Grund neu öffnen.",
+        "operationId": "reopen_year_api_v1_erp_companies__object_id__year__year__reopen_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "year",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Year"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/YearReasonIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YearOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/year/{year}/approve": {
+      "post": {
+        "tags": [
+          "year"
+        ],
+        "summary": "Approve Year",
+        "description": "Die Jahresrechnung ist von der Gesellschafterversammlung genehmigt; die gesetzliche Reserve wird gebucht.",
+        "operationId": "approve_year_api_v1_erp_companies__object_id__year__year__approve_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "year",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Year"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/YearApproveIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YearOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/year/{year}/counting": {
+      "get": {
+        "tags": [
+          "year"
+        ],
+        "summary": "Read Counting List",
+        "description": "Die Zählliste zum Lager am Jahresende – mit einer leeren Spalte zum Ausfüllen.",
+        "operationId": "read_counting_list_api_v1_erp_companies__object_id__year__year__counting_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "year",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Year"
+            }
           }
         ],
         "responses": {
@@ -28054,7 +28707,7 @@
           "debit": {
             "type": "integer",
             "title": "Debit",
-            "description": "Auf dieses Konto (Soll). Möglich: 103 = Kasse, 112 = Beteiligte schulden uns, 125 = Übrige Guthaben, 131 = Lager, 132 = Angefangene Arbeiten, 141 = Im Voraus bezahlt, 151 = Kautionen und Ausgeliehenes, 161 = Maschinen, Fahrzeuge, Einrichtung, 171 = Goodwill, 211 = Darlehen, fällig innert 12 Monaten, 216 = Kreditkarte, 223 = Sozialversicherungen, 224 = Quellensteuer, 226 = Privat Bezahltes, noch zurückzuzahlen, 227 = Gewinn- und Kapitalsteuer geschuldet, 229 = Übernommene Schulden, 231 = Noch nicht bezahlt, gehört ins alte Jahr, 241 = Darlehen von Bank und Dritten, 242 = Restkaufpreis des Betriebs, 243 = Darlehen von Beteiligten, 251 = Rückstellung Garantie, 301 = Stammkapital, 302 = Kapitalreserve, 303 = Gewinnreserve, 305 = Gewinn oder Verlust aus Vorjahren, 401 = Verkauf und Arbeit, 403 = Übrige Erträge, 408 = Skonto, Kulanz, Rappen, 409 = Verlorene Forderungen, 411 = Veränderung angefangene Arbeiten, 501 = Material, Waren, Fracht, 502 = Arbeiten von Dritten, 601 = Löhne, 602 = Sozialversicherungen der Firma, 603 = Spesen, Kurse, übriges Personal, 609 = Taggelder von Versicherungen, 701 = Räume und Energie, 702 = Unterhalt und Leasing von Maschinen, 703 = Fahrzeuge, 704 = Versicherungen und Gebühren, 705 = Büro und Informatik, 706 = Treuhand und Beratung, 707 = Werbung, 709 = Übriges, 801 = Abschreibungen, 821 = Zinsen, Bank- und Kartengebühren, 822 = Kursdifferenzen, 823 = Zinsertrag, 831 = Betriebsfremd, 841 = Einmalig oder aus Vorjahren, 901 = Gewinn- und Kapitalsteuer."
+            "description": "Auf dieses Konto (Soll). Möglich: 103 = Kasse, 112 = Beteiligte schulden uns, 119 = Wohl nicht mehr bezahlt, 125 = Übrige Guthaben, 131 = Lager, 132 = Angefangene Arbeiten und selbst Gemachtes, 141 = Im Voraus bezahlt, 151 = Kautionen und Ausgeliehenes, 161 = Maschinen, Fahrzeuge, Einrichtung, 171 = Goodwill, 216 = Kreditkarte, 223 = Sozialversicherungen, 224 = Quellensteuer, 226 = Privat Bezahltes, noch zurückzuzahlen, 227 = Gewinn- und Kapitalsteuer geschuldet, 229 = Übernommene Schulden, 231 = Noch nicht bezahlt, gehört ins alte Jahr, 241 = Darlehen von Bank und Dritten, 242 = Restkaufpreis des Betriebs, 243 = Darlehen von Beteiligten, 251 = Rückstellungen, 301 = Stammkapital, 302 = Kapitalreserve, 303 = Gewinnreserve, 305 = Gewinn oder Verlust aus Vorjahren, 401 = Verkauf und Arbeit, 403 = Übrige Erträge, 408 = Skonto, Kulanz, Rappen, 409 = Verlorene Forderungen, 411 = Veränderung angefangene Arbeiten, 501 = Material, Waren, Fracht, 502 = Arbeiten von Dritten, 601 = Löhne, 602 = Sozialversicherungen der Firma, 603 = Spesen, Kurse, übriges Personal, 609 = Taggelder von Versicherungen, 701 = Räume und Energie, 702 = Unterhalt und Leasing von Maschinen, 703 = Fahrzeuge, 704 = Versicherungen und Gebühren, 705 = Büro und Informatik, 706 = Treuhand und Beratung, 707 = Werbung, 708 = Garantie und Rückstellungen, 709 = Übriges, 801 = Abschreibungen, 821 = Zinsen, Bank- und Kartengebühren, 822 = Kursdifferenzen, 823 = Zinsertrag, 831 = Betriebsfremd, 841 = Einmalig oder aus Vorjahren, 901 = Gewinn- und Kapitalsteuer."
           },
           "credit": {
             "type": "integer",
@@ -28152,7 +28805,7 @@
           "profit": {
             "type": "string",
             "title": "Profit",
-            "description": "Verdient seit dem 1. Januar; mit Minus ein Verlust."
+            "description": "Verdient seit dem Anfang des Geschäftsjahrs; mit Minus ein Verlust."
           },
           "bank": {
             "type": "string",
@@ -28187,6 +28840,36 @@
             ],
             "title": "Warning",
             "description": "Kapitalverlust oder Überschuldung."
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since",
+            "description": "Ab hier zählt «verdient» – der Anfang des Geschäftsjahrs."
+          },
+          "from_last_year": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Last Year",
+            "description": "So viel davon sind Rückbuchungen aus dem Jahresabschluss davor; ihre Rechnungen heben sie auf."
+          },
+          "final": {
+            "type": "boolean",
+            "title": "Final",
+            "description": "Die Jahresrechnung dieses Dezembers ist unterschrieben – nichts ist mehr vorläufig."
           },
           "left_out": {
             "items": {
@@ -28279,6 +28962,7 @@
           "own",
           "before",
           "parts",
+          "final",
           "left_out",
           "unclear",
           "differences",
@@ -42965,6 +43649,256 @@
         "title": "WriteOffIn",
         "description": "**Den Rest ausbuchen** – der offene Rest je Steuersatz (Entgeltsminderung)."
       },
+      "YearAnswer": {
+        "properties": {
+          "yes": {
+            "type": "boolean",
+            "title": "Yes",
+            "description": "Ja oder nein."
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Text",
+            "description": "Bei Ja ein Satz, der im Anhang steht; höchstens 500 Zeichen.",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "yes"
+        ],
+        "title": "YearAnswer",
+        "description": "Eine Antwort für den Anhang."
+      },
+      "YearApproveIn": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day",
+            "description": "Der Tag der Versammlung, nach dem Jahresende und nicht in der Zukunft."
+          },
+          "review": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review",
+            "description": "Objektnummer des Berichts des zugelassenen Revisors – Pflicht bei Kapitalverlust."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "day"
+        ],
+        "title": "YearApproveIn",
+        "description": "Die Genehmigung an der Gesellschafterversammlung."
+      },
+      "YearCardOut": {
+        "properties": {
+          "item": {
+            "type": "string",
+            "title": "Item"
+          },
+          "word": {
+            "type": "string",
+            "title": "Word"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "Ein Satz: worum es geht."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "again",
+              "done"
+            ],
+            "title": "State",
+            "description": "again = das ERP rechnet seither anders."
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount",
+            "description": "Was gilt (beim Kurs: CHF je EUR)."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "proposal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposal",
+            "description": "Was das ERP heute rechnet; leer = kein Vorschlag."
+          },
+          "stands": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stands",
+            "description": "Was dazu heute schon in den Büchern steht; leer = kein eigenes Konto."
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/YearSourceOut"
+            },
+            "type": "array",
+            "title": "Sources",
+            "description": "Woraus der Vorschlag besteht."
+          },
+          "gaps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Gaps",
+            "description": "Was darin fehlt."
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/YearRowOut"
+            },
+            "type": "array",
+            "title": "Rows",
+            "description": "Die erfassten Zeilen (Rechnungen über Neujahr, Treuhänder)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "item",
+          "word",
+          "text",
+          "state",
+          "sources",
+          "gaps",
+          "rows"
+        ],
+        "title": "YearCardOut",
+        "description": "Ein Punkt der Liste."
+      },
+      "YearCheckOut": {
+        "properties": {
+          "books": {
+            "type": "string",
+            "title": "Books"
+          },
+          "vat": {
+            "type": "string",
+            "title": "Vat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "books",
+          "vat"
+        ],
+        "title": "YearCheckOut",
+        "description": "Der Umsatz der Buchhaltung neben dem der MWST, wo sie nicht gleich sind."
+      },
+      "YearDecideIn": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 17,
+                "pattern": "^-?[0-9]+(\\.[0-9]{1,6})?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount",
+            "description": "Der Betrag in CHF (beim Kurs: CHF je EUR); leer = der Vorschlag des ERP stimmt. Ein Minus nur bei den Sozialversicherungen (die Firma bekommt Geld zurück)."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Woher der Betrag ist – Pflicht, wenn er nicht der Vorschlag ist; höchstens 200 Zeichen."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "YearDecideIn",
+        "description": "Einen Punkt entscheiden."
+      },
+      "YearFirstIn": {
+        "properties": {
+          "start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start",
+            "description": "Der Eintrag im Handelsregister."
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End",
+            "description": "Ein 31. Dezember, im Jahr der Gründung oder im Jahr danach."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "YearFirstIn",
+        "description": "Das erste Geschäftsjahr, wenn es kein Kalenderjahr ist – beides leer: jedes Jahr ist ein Kalenderjahr."
+      },
       "YearListIn": {
         "properties": {
           "checksum": {
@@ -42996,6 +43930,294 @@
         ],
         "title": "YearListIn",
         "description": "►► **Eine Jahresliste prüfen und freigeben** – mit der Prüfsumme der Vorschau. ◄◄"
+      },
+      "YearLoanOut": {
+        "properties": {
+          "account": {
+            "type": "integer",
+            "title": "Account"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount"
+          }
+        },
+        "type": "object",
+        "required": [
+          "account",
+          "name",
+          "amount"
+        ],
+        "title": "YearLoanOut",
+        "description": "Ein Darlehen am Jahresende."
+      },
+      "YearNotes": {
+        "properties": {
+          "staff": {
+            "type": "string",
+            "enum": [
+              "10",
+              "50",
+              "250"
+            ],
+            "title": "Staff",
+            "description": "Vollzeitstellen im Jahresdurchschnitt: 10 = nicht über 10, 50 = über 10, nicht über 50, 250 = über 50, nicht über 250."
+          },
+          "audit": {
+            "type": "boolean",
+            "title": "Audit",
+            "description": "Verzichtet die Firma auf eine Revisionsstelle (so im Handelsregister eingetragen)?"
+          },
+          "answers": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/YearAnswer"
+            },
+            "type": "object",
+            "title": "Answers",
+            "description": "Je Frage eine Antwort: leasing = Läuft ein Leasing oder Mietvertrag noch länger als zwölf Monate?; pledged = Ist etwas verpfändet oder unter Eigentumsvorbehalt gekauft?; liable = Haftet die Firma für Schulden anderer (Bürgschaft)?; dispute = Gibt es Streit oder Forderungen gegen die Firma, die noch in keiner Zahl stehen?; shares = Besitzt die Firma Anteile an anderen Firmen oder eigene Stammanteile?; pension = Schuldet die Firma der Pensionskasse am Jahresende etwas? Wenn ja, wie viel?; special = Gab es etwas Einmaliges oder aus Vorjahren?; reserves = Wurden stille Reserven aufgelöst (sagt der Treuhänder)?; after = Ist seit dem Jahresende etwas Wichtiges geschehen?; doubt = Ist unsicher, ob es die Firma in zwölf Monaten noch gibt?"
+          },
+          "short": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Short",
+            "description": "Je Darlehenskonto (241, 242, 243) der Teil in CHF, der innert zwölf Monaten zurückzuzahlen ist (auch 0), z. B. {\"242\": \"12000\"}."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "staff",
+          "audit",
+          "answers"
+        ],
+        "title": "YearNotes",
+        "description": "Die Angaben zum Anhang – immer alle zusammen."
+      },
+      "YearOut": {
+        "properties": {
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          },
+          "years": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Years",
+            "description": "Die Geschäftsjahre zur Wahl, das neuste zuerst."
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "over": {
+            "type": "boolean",
+            "title": "Over",
+            "description": "Das Geschäftsjahr ist vorbei.",
+            "default": false
+          },
+          "first": {
+            "type": "boolean",
+            "title": "First",
+            "description": "Es ist das erste Geschäftsjahr.",
+            "default": false
+          },
+          "first_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Start",
+            "description": "Beginn des ersten Geschäftsjahrs, wenn es kein Kalenderjahr ist."
+          },
+          "first_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First End"
+          },
+          "due": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due",
+            "description": "Bis dann genehmigt die Gesellschafterversammlung die Jahresrechnung."
+          },
+          "cards": {
+            "items": {
+              "$ref": "#/components/schemas/YearCardOut"
+            },
+            "type": "array",
+            "title": "Cards"
+          },
+          "halts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Halts",
+            "description": "Was ausser der Liste noch fehlt, bevor sich die Jahresrechnung erstellen lässt."
+          },
+          "profit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profit"
+          },
+          "own": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Own"
+          },
+          "tax": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax"
+          },
+          "capital_loss": {
+            "type": "boolean",
+            "title": "Capital Loss",
+            "description": "Mehr als die Hälfte des Kapitals ist weg (OR 725a).",
+            "default": false
+          },
+          "reserve": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reserve",
+            "description": "Geht mit der Genehmigung in die gesetzliche Reserve."
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/YearNotes"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes_done": {
+            "type": "boolean",
+            "title": "Notes Done",
+            "default": false
+          },
+          "loans": {
+            "items": {
+              "$ref": "#/components/schemas/YearLoanOut"
+            },
+            "type": "array",
+            "title": "Loans"
+          },
+          "vat_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/YearCheckOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "paper": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/YearReportOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/LedgerChoiceOut"
+            },
+            "type": "array",
+            "title": "Accounts",
+            "description": "Die Konten für eine Buchung des Treuhänders."
+          },
+          "costs": {
+            "items": {
+              "$ref": "#/components/schemas/LedgerChoiceOut"
+            },
+            "type": "array",
+            "title": "Costs",
+            "description": "Die Kosten zur Wahl bei Rechnungen über Neujahr."
+          }
+        },
+        "type": "object",
+        "required": [
+          "years",
+          "cards",
+          "halts",
+          "loans",
+          "accounts",
+          "costs"
+        ],
+        "title": "YearOut",
+        "description": "►► Der Jahresabschluss einer Gesellschaft – ``year`` leer: es gibt noch keinen. ◄◄"
       },
       "YearPaperOut": {
         "properties": {
@@ -43072,6 +44294,300 @@
         ],
         "title": "YearPaperOut",
         "description": "►► **Lohnausweis oder Jahresliste, wie sie jetzt wären** (nur Admin) – die Rechnung,\ndie Prüfsumme für die Freigabe, warum es (noch) nicht geht, das zuletzt freigegebene Papier. ◄◄"
+      },
+      "YearReasonIn": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Reason",
+            "description": "Warum, höchstens 200 Zeichen."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "YearReasonIn",
+        "description": "Eine unterschriebene Jahresrechnung neu öffnen."
+      },
+      "YearReportOut": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "none",
+              "waiting",
+              "changed",
+              "signed",
+              "approved"
+            ],
+            "title": "State",
+            "description": "waiting = liegt zum Unterschreiben da, changed = seither ist etwas anders, bitte neu drucken."
+          },
+          "document": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document"
+          },
+          "signed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signed",
+            "description": "Das von Hand unterschriebene Papier."
+          },
+          "approved": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved",
+            "description": "Genehmigt an diesem Tag."
+          }
+        },
+        "type": "object",
+        "required": [
+          "state"
+        ],
+        "title": "YearReportOut",
+        "description": "Die Jahresrechnung auf Papier."
+      },
+      "YearRowIn": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "late",
+              "prepaid",
+              "unbilled",
+              "ahead",
+              "free"
+            ],
+            "title": "Kind",
+            "description": "Was es ist: late = Kosten im alten Jahr, Rechnung kommt im neuen, prepaid = Schon bezahlt, gilt fürs neue Jahr, unbilled = Arbeit geliefert, noch nicht verrechnet, ahead = Schon verrechnet, gilt fürs neue Jahr, free = eine Buchung des Treuhänders."
+          },
+          "amount": {
+            "type": "string",
+            "maxLength": 16,
+            "pattern": "^[0-9]+(\\.[0-9]{1,2})?$",
+            "title": "Amount",
+            "description": "Der Betrag in CHF ohne MWST, über 0."
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Reason",
+            "description": "Was es ist, höchstens 200 Zeichen, z. B. «Strom Dezember»."
+          },
+          "account": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account",
+            "description": "Bei «late» und «prepaid»: welche Kosten (aus der Liste «costs»)."
+          },
+          "debit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Debit",
+            "description": "Nur bei «free»: auf dieses Konto (Soll). Möglich: 103 = Kasse, 112 = Beteiligte schulden uns, 119 = Wohl nicht mehr bezahlt, 125 = Übrige Guthaben, 131 = Lager, 132 = Angefangene Arbeiten und selbst Gemachtes, 141 = Im Voraus bezahlt, 151 = Kautionen und Ausgeliehenes, 161 = Maschinen, Fahrzeuge, Einrichtung, 171 = Goodwill, 216 = Kreditkarte, 223 = Sozialversicherungen, 224 = Quellensteuer, 226 = Privat Bezahltes, noch zurückzuzahlen, 227 = Gewinn- und Kapitalsteuer geschuldet, 229 = Übernommene Schulden, 231 = Noch nicht bezahlt, gehört ins alte Jahr, 241 = Darlehen von Bank und Dritten, 242 = Restkaufpreis des Betriebs, 243 = Darlehen von Beteiligten, 251 = Rückstellungen, 301 = Stammkapital, 302 = Kapitalreserve, 303 = Gewinnreserve, 305 = Gewinn oder Verlust aus Vorjahren, 401 = Verkauf und Arbeit, 403 = Übrige Erträge, 408 = Skonto, Kulanz, Rappen, 409 = Verlorene Forderungen, 411 = Veränderung angefangene Arbeiten, 501 = Material, Waren, Fracht, 502 = Arbeiten von Dritten, 601 = Löhne, 602 = Sozialversicherungen der Firma, 603 = Spesen, Kurse, übriges Personal, 609 = Taggelder von Versicherungen, 701 = Räume und Energie, 702 = Unterhalt und Leasing von Maschinen, 703 = Fahrzeuge, 704 = Versicherungen und Gebühren, 705 = Büro und Informatik, 706 = Treuhand und Beratung, 707 = Werbung, 708 = Garantie und Rückstellungen, 709 = Übriges, 801 = Abschreibungen, 821 = Zinsen, Bank- und Kartengebühren, 822 = Kursdifferenzen, 823 = Zinsertrag, 831 = Betriebsfremd, 841 = Einmalig oder aus Vorjahren, 901 = Gewinn- und Kapitalsteuer."
+          },
+          "credit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credit",
+            "description": "Nur bei «free»: von diesem Konto (Haben)."
+          },
+          "back": {
+            "type": "boolean",
+            "title": "Back",
+            "description": "Nur bei «free»: am 1. Januar zurückbuchen (eine Abgrenzung).",
+            "default": false
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref",
+            "description": "Der Vorschlag, den diese Zeile übernimmt (aus «sources»)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "amount",
+          "reason"
+        ],
+        "title": "YearRowIn",
+        "description": "Eine Zeile über Neujahr oder eine Buchung des Treuhänders."
+      },
+      "YearRowOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "late",
+              "prepaid",
+              "unbilled",
+              "ahead",
+              "free"
+            ],
+            "title": "Kind"
+          },
+          "word": {
+            "type": "string",
+            "title": "Word"
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "back": {
+            "type": "boolean",
+            "title": "Back",
+            "description": "Geht am 1. Januar zurück."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "word",
+          "amount",
+          "text",
+          "back"
+        ],
+        "title": "YearRowOut",
+        "description": "Eine erfasste Zeile."
+      },
+      "YearSourceOut": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "object_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Object Id",
+            "description": "Der Datensatz dahinter."
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "late",
+                  "prepaid",
+                  "unbilled",
+                  "ahead",
+                  "free"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind",
+            "description": "Nur bei «Rechnungen über Neujahr»: welche Zeile daraus würde."
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref",
+            "description": "Damit wird der Vorschlag übernommen."
+          },
+          "account": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "YearSourceOut",
+        "description": "Eine Zeile hinter einem Vorschlag."
       },
       "app__schemas__assistant__DoneIn": {
         "properties": {

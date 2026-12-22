@@ -18,6 +18,7 @@ from __future__ import annotations
 import html
 from collections import defaultdict
 from dataclasses import dataclass, replace
+from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Any, Iterable, Optional
 
@@ -43,6 +44,8 @@ COUNT_MAX = 500
 LOT_MAX = 100
 #: Wie tief eine Kette höchstens geht (Lagerfach im Gestell in der Halle …) – darüber stimmt etwas nicht.
 DEPTH_MAX = 20
+#: «Jetzt» für die Abfragen, die auch einen früheren Augenblick kennen.
+FOREVER = datetime.max.replace(tzinfo=timezone.utc)
 
 
 # ─── Lesen: EINE Stelle ─────────────────────────────────────────────────────────────────────────────
@@ -64,12 +67,14 @@ def _latest_holders(db: Session, piece_ids: Iterable[int]) -> dict[int, int]:
     return {p: h for p, h in rows}
 
 
-def _latest_marks(db: Session, piece_ids: Iterable[int]) -> dict[int, str]:
+def _latest_marks(db: Session, piece_ids: Iterable[int], at: Optional[datetime] = None) -> dict[int, str]:
+    """Je Stück die jüngste Marke – mit ``at`` die, die in jenem Augenblick galt."""
     ids = list(set(piece_ids))
     if not ids:
         return {}
     rows = db.execute(text("SELECT DISTINCT ON (piece_id) piece_id, kind FROM piece_marks "
-                           "WHERE piece_id = ANY(:ids) ORDER BY piece_id, id DESC"), {"ids": ids}).all()
+                           "WHERE piece_id = ANY(:ids) AND created_at < :at ORDER BY piece_id, id DESC"),
+                      {"ids": ids, "at": at or FOREVER}).all()
     return {p: k for p, k in rows}
 
 
@@ -99,22 +104,22 @@ def _assets(db: Session, pieces: Iterable[Piece]) -> dict[int, bool]:
     return {p.id: asset.get((p.article_object_id, p.version_n), False) for p in pieces}
 
 
-def taken(db: Session, piece_ids: Iterable[int]) -> dict[int, Decimal]:
+def taken(db: Session, piece_ids: Iterable[int], at: Optional[datetime] = None) -> dict[int, Decimal]:
     """►► **Was aus einem Stück entnommen ist** (E12, R11) – Σ der Entnahmen an «erledigt», die gelten (nicht
-    zurückgenommen); eine Abfrage für alle. ◄◄"""
+    zurückgenommen); eine Abfrage für alle. ◄◄ Mit ``at``: so wie es in jenem Augenblick stand (Inventar)."""
     ids = list(set(piece_ids))
     if not ids:
         return {}
     rows = db.execute(text(
         "SELECT piece_id, sum(q) FROM ("
         "SELECT u.piece_id, u.quantity AS q FROM step_uses u WHERE u.piece_id = ANY(:ids) AND u.quantity IS NOT NULL "
-        "AND NOT EXISTS (SELECT 1 FROM step_facts f WHERE f.undoes_id = u.fact_id) "
+        "AND u.created_at < :at AND NOT EXISTS (SELECT 1 FROM step_facts f WHERE f.undoes_id = u.fact_id AND f.created_at < :at) "
         # E13: was abgeteilt wurde (Verkauf ab Lager), ist ebenso weg.
-        "UNION ALL SELECT c.parent_id, c.content FROM pieces c WHERE c.parent_id = ANY(:ids) "
+        "UNION ALL SELECT c.parent_id, c.content FROM pieces c WHERE c.parent_id = ANY(:ids) AND c.created_at < :at "
         # E14: ein ganz verbautes Stück, das wieder ausgebaut ist, ist mit seiner Nummer zurück.
-        "UNION ALL SELECT r.piece_id, -r.quantity FROM piece_removals r WHERE r.piece_id = ANY(:ids) AND r.returned"
+        "UNION ALL SELECT r.piece_id, -r.quantity FROM piece_removals r WHERE r.piece_id = ANY(:ids) AND r.returned AND r.created_at < :at"
         ") t GROUP BY piece_id"),
-        {"ids": ids}).all()
+        {"ids": ids, "at": at or FOREVER}).all()
     return {p: Decimal(q) for p, q in rows}
 
 

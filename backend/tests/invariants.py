@@ -17,7 +17,8 @@ I33 Franken je Zeile; E5b-2: I28 Ausfuhrnachweis nie still weg; E6-1: I34 ein Or
 Lieferantenrechnung (und seit E6-2 die Einfuhr) mit Dokument und eindeutiger Nummer; E6-2: I36 Einfuhr und
 Bezugsteuer, I37 der Einstand verliert keinen Rappen; E6-3: I38 Zahlungsreferenz gültig; Buchhaltung 2a: I39 der
 Kontostand ist die Summe seiner Zeilen; 2b: I40 nichts doppelt erklärt;
-3a: I41 Soll gleich Haben und offene Posten; 3b: I42 Festgeschriebenes unverändert).
+3a: I41 Soll gleich Haben und offene Posten; 3b: I42 Festgeschriebenes unverändert; 4: I43 der Jahresabschluss
+als eigene Schicht).
 """
 
 from dataclasses import dataclass, field
@@ -773,4 +774,31 @@ def i42(db: Session) -> list[str]:
     for company in [c for c in sites.all_companies(db) if c.is_own]:
         book = Book(db, company)
         out += [f"{company.object_id}: {why}" for why in (ledger_close.broken(book), ledger_close.differs(book)) if why]
+    return out
+
+
+@_check("I43", "Der Jahresabschluss ist eine eigene Schicht", "Buchhaltung 4 – jede Zeile Soll = Haben, was zurückgeht, geht ganz zurück, "
+        "und nichts davon steht in den festgeschriebenen Monaten")
+def i43(db: Session) -> list[str]:
+    from datetime import date
+
+    from app.domain import ledger as lg
+    from app.models import YearEntry
+    from app.services import sites
+    from app.services.ledger import Book
+    out = []
+    firms = {nr for (nr,) in db.query(YearEntry.company_object_id).distinct()}
+    for company in [c for c in sites.all_companies(db) if c.object_id in firms]:
+        book = Book(db, company)
+        for year, rows in book.layers.items():
+            out += [f"{company.object_id}: {year} {why}" for why in lg.unbalanced(rows)]
+            by = {}
+            for p in rows:
+                if p.period not in (date(year, 12, 1), date(year + 1, 1, 1)):
+                    out.append(f"{company.object_id}: {year} bucht im {p.period:%m.%Y}")
+                by.setdefault(p.source, {})[p.account] = p.chf
+            out += [f"{company.object_id}: {source} geht nicht ganz zurück" for source, moves in by.items()
+                    if source.endswith(":b") and moves != {a: -chf for a, chf in by.get(source[:-2], {}).items()}]
+        layered = {p.source for rows in book.layers.values() for p in rows}
+        out += [f"{company.object_id}: {p.source} ist festgeschrieben" for p in book.written if p.source in layered]
     return out

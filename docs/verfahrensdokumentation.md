@@ -1,6 +1,6 @@
 # Verfahrensdokumentation – wie INEXXIO Belege erfasst, bucht und aufbewahrt
 
-> **Fassung 2, 22.12.2026.** Verlangt von der Geschäftsbücherverordnung (GeBüV Art. 4). Sie beschreibt nur, was
+> **Fassung 3, 22.12.2026.** Verlangt von der Geschäftsbücherverordnung (GeBüV Art. 4). Sie beschreibt nur, was
 > heute gebaut ist; was fehlt, steht als **noch nicht**. Ändert sich ein Ablauf, entsteht eine neue Fassung mit
 > Datum; die alte bleibt so lange aufbewahrt wie die Bücher (10 Jahre). Abgelegt wird jede Fassung als Dokument an
 > der Gesellschaft im ERP.
@@ -12,9 +12,8 @@ entstehen die **Belege** (Offerten, Rechnungen, Gutschriften, Quittungen, Lohnab
 Geldereignisse** je Gesellschaft. Es gibt zwei getrennte Umgebungen: die Testumgebung mit erfundenen Daten und die
 Produktion mit den echten Büchern.
 
-**Noch nicht:** Das ERP ist heute ein Nebenbuch, keine Finanzbuchhaltung. Es kennt keine Konten, keine Bilanz, keine
-Erfolgsrechnung und keinen Export für den Treuhänder. Kontierung und Abschluss geschehen
-ausserhalb, aufgrund der Belege aus dem ERP.
+**Das ERP ist das Hauptbuch:** Aus den Belegen entstehen Buchungen, Bilanz, Erfolgsrechnung und Jahresrechnung (Ziff. 6). Festgeschrieben
+wird, sobald eine Person von aussen den Kontenplan gegengelesen hat. Die Jahresrechnung prüft ein Treuhänder.
 
 ## 2 Wer was darf
 
@@ -122,7 +121,7 @@ FROM money_events GROUP BY company_object_id;   -- in Ordnung: erste = 1 und let
 - **Paket je Freigabe:** eine ZIP-Datei mit Abrechnung, Posten, Journal des Quartals, allen Belegen und den Prüfsummen (SHA-256).
   Löhne stehen darin ohne Betrag; ein fehlender Beleg wird genannt.
 
-**Noch nicht:** die Jahresabstimmung (Finalisierung) und die Zahlung an die ESTV. Kursdifferenzen werden nicht gebucht.
+**Noch nicht:** die Jahresabstimmung (Finalisierung) und die Zahlung an die ESTV.
 
 ## 6 Korrekturen und Abschluss eines Monats
 
@@ -158,6 +157,12 @@ Beispiel und unterschreibt. Ändert sich der Plan, wird er neu vorgelegt.
 die auf dem Vormonat aufbaut. Die Datenbank weist jede Änderung ab. Vor jedem neuen Monat rechnet das ERP die alten nach; weicht
 etwas ab, hält es an. Was später dazukommt, steht im nächsten Monat.
 
+**Jahr abschliessen:** Sind alle Monate festgeschrieben und die MWST des Jahres freigegeben, geht der Admin eine Liste durch: Lager,
+angefangene Aufträge, Rechnungen über Neujahr, Ferien, Rückstellungen, Steuern. Das ERP rechnet vor, wo es kann; ein anderer Betrag
+braucht einen Grund. Diese Buchungen stehen neben den Monaten und ändern sie nicht. Danach entstehen Jahresrechnung und Inventar als
+Papier. Mit der Unterschrift von Hand ist das Jahr gesperrt. Bis zur Genehmigung durch die Gesellschafterversammlung lässt es sich mit
+Grund neu öffnen, danach nicht mehr; Fehler gehören dann ins nächste Jahr.
+
 ## 7 Aufbewahrung und Schutz
 
 - **Papiere aus dem ERP** sind nach der Freigabe eingefroren. **Papiere von aussen** (Lieferant, Zoll) werden so
@@ -180,8 +185,8 @@ nachsehen und hier mit Datum eintragen); frühere Versionen der Dateien im Speic
 ## 8 Einsicht für Treuhänder und Behörden
 
 Belege lassen sich im ERP öffnen, herunterladen und drucken, auch nach Jahren. **Noch nicht:** ein eigener Zugang nur
-zum Lesen und ein Paket «alle Belege eines Jahres». Bis dahin zeigt eine Person der Firma die Unterlagen oder gibt sie
-als Datei heraus. Die Buchhaltung eines Jahres gibt es als Tabellen: alle Buchungen mit Soll und Haben, Salden, Kontenplan, Prüfsummen.
+zum Lesen. Bis dahin zeigt eine Person der Firma die Unterlagen oder gibt sie
+als Datei heraus. Die Buchhaltung eines Jahres gibt es als Tabellen: alle Buchungen mit Soll und Haben, Salden, Kontenplan, Jahresabschluss, offene Rechnungen, Anlagen, Prüfsummen, dazu jeden Beleg.
 
 ## 9 Änderungen am Programm
 
@@ -200,3 +205,4 @@ Freigabe des Inhabers.
 |---|---|---|
 | 1 | 22.12.2026 | erste Fassung |
 | 2 | 22.12.2026 | Buchungen, Umbuchung, Kontenplan gegenlesen, Monate festschreiben (Ziff. 6 und 8) |
+| 3 | 22.12.2026 | Jahresabschluss, Jahresrechnung, Inventar (Ziff. 6 und 8) |
