@@ -1021,15 +1021,17 @@ def rate_change_problem(rates: dict[str, Decimal], earlier: Iterable[dict[str, A
     """►► **Ein Satzwechsel zwischen den Rechnungen eines Belegs** – oder ``None``. ``rates`` = Code →
     Satz dieser Rechnung, ``earlier`` = die früheren (``word``, ``number``, ``rows`` mit ``code`` und
     ``rate``). Rechnet eine frühere einen Code mit einem anderen Satz, geht der Abzug je Satz nicht auf –
-    das klärt der Treuhänder (Backlog «Aus E4»). ◄◄"""
+    der Satz folgt dem Tag der Leistung (MWST-Info 19 Ziff. 2.1). Nur gutschreiben genügt nicht: die Schlussrechnung
+    zieht die frühere weiter ab – darum Storno und ein neuer Auftrag. ◄◄"""
     for e in earlier:
         for row in e["rows"]:
             now = rates.get(row["code"])
             if now is not None and D(now) != D(row["rate"]):
                 word = CODES[row["code"]].word if row["code"] in CODES else row["code"]
                 return (f"Die {e['word']} {e['number']} rechnet «{word}» mit {D(row['rate']):.2f} %, die "
-                        f"{what} mit {D(now):.2f} % – Satzwechsel zwischen den Rechnungen – mit dem "
-                        f"Treuhänder klären.")
+                        f"{what} mit {D(now):.2f} %. Es gilt der Satz am Tag der Leistung: "
+                        f"stimmt der Leistungszeitraum, den Auftrag stornieren (das schreibt die {e['word']} gut) und "
+                        f"in einem neuen Auftrag mit dem Satz des Leistungstags neu stellen.")
     return None
 
 
