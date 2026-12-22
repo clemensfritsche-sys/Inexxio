@@ -867,6 +867,46 @@ def _holds(db: Session, person: int) -> bool:
         "WHERE k.piece_id = m.piece_id AND k.kind = 'scrapped') LIMIT 1"), {"p": person}).first())
 
 
+#: Was den Bestand seit dem letzten Eingang minderte (gegriffen · verbraucht · gesperrt oder verschrottet), das Jüngste
+#: zuerst, dazu als ``floor`` der letzte Eingang bzw. die letzte Änderung des Mindestbestands.
+_SHRANK = text("""
+WITH floor AS (
+  SELECT a.object_id AS article, greatest(a.created_at,
+         (SELECT max(p.created_at) FROM pieces p WHERE p.article_object_id = a.object_id AND p.origin <> 'customer'),
+         (SELECT max(l.at) FROM log l WHERE l.object_id = a.object_id AND l.table_name = 'articles'
+             AND l.changes ? 'min_stock')) AS at
+    FROM articles a WHERE a.object_id = ANY(:ids))
+SELECT f.article, f.at AS floor, e.at, e.q FROM floor f LEFT JOIN LATERAL (
+  SELECT o.created_at AS at, p.content AS q FROM order_pieces o JOIN pieces p ON p.id = o.piece_id
+   WHERE p.article_object_id = f.article AND o.created_at > f.at
+  UNION ALL
+  SELECT u.created_at, u.quantity FROM step_uses u JOIN pieces p ON p.id = u.piece_id
+   WHERE p.article_object_id = f.article AND u.quantity IS NOT NULL AND u.created_at > f.at
+     AND NOT EXISTS (SELECT 1 FROM step_facts x WHERE x.undoes_id = u.fact_id)
+  UNION ALL
+  SELECT m.created_at, p.content FROM piece_marks m JOIN pieces p ON p.id = m.piece_id
+   WHERE p.article_object_id = f.article AND m.kind IN ('blocked', 'scrapped') AND m.created_at > f.at
+) e ON true ORDER BY f.article, e.at DESC
+""")
+
+
+def below_since(db: Session, short: dict[int, tuple[Decimal, Decimal]]) -> dict[int, Any]:
+    """►► **Seit wann ein Artikel unter dem Mindestbestand liegt** – ``{Artikel: (Bestand, Mindestbestand)}``. ◄◄ Vom
+    heutigen Bestand rückwärts durch die Entnahmen seit dem letzten Eingang: die, vor der es noch reichte. Weitere
+    Entnahmen verschieben das Datum nicht. Vorher stand das Anlegedatum des Artikels da – ein alter Artikel rückte an
+    dem Tag, an dem er knapp wurde, an die Spitze jeder Liste."""
+    out: dict[int, Any] = {}
+    level = {a: have for a, (have, _) in short.items()}
+    for row in db.execute(_SHRANK, {"ids": list(short)}) if short else []:
+        if row.article not in out:
+            out[row.article] = row.floor
+        if row.at is None or level[row.article] >= short[row.article][1]:
+            continue
+        level[row.article] += row.q
+        out[row.article] = row.at if level[row.article] >= short[row.article][1] else row.floor
+    return out
+
+
 def _reorder(db: Session, staff: list, now) -> list:
     """►► **Nachbestellen** (Inhaber 21.12.2026): eine Aufgabe «Büro» am Artikel, solange «frei bei uns» (und was als
     «Bestellt» unterwegs ist, E15) unter dem Mindestbestand liegt. ◄◄"""
@@ -876,9 +916,11 @@ def _reorder(db: Session, staff: list, now) -> list:
         return []
     from . import leadtime
     have = {a: q + leadtime.coming(db, a).due for a, q in stock(db, [a.object_id for a in rows]).items()}
-    return [tasks.Task(key=f"article-stock:{a.object_id}", object_id=a.object_id, part="bestand",
-                       competence=comp.BUERO, since=a.created_at)
-            for a in rows if have.get(a.object_id, Decimal(0)) < (a.min_stock or 0)]
+    short = {a.object_id: (have.get(a.object_id, Decimal(0)), a.min_stock) for a in rows
+             if have.get(a.object_id, Decimal(0)) < a.min_stock}
+    since = below_since(db, short)
+    return [tasks.Task(key=f"article-stock:{a}", object_id=a, part="bestand", competence=comp.BUERO, since=since[a])
+            for a in short]
 
 
 def _certificate(db: Session, actor: UserProfile, doc: Document, object_id: int, part: Optional[str],
