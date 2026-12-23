@@ -8,7 +8,8 @@ Dokument 100000147). **Den ganzen Text schreibt diese Stelle ab, Seite für Seit
 - Ist sie ein Bild (Scan), liest das schnelle Modell genau diese Seite (``ai`` Aufgabe ``page``).
 
 Der Text eines Dokuments trägt dann je Seite eine Marke ``[Seite n von m]`` – **sie ist der Stand**:
-eine Seite, die noch fehlt, heisst ``[Seite n von m: noch nicht gelesen]``. Der Takt holt nach, was fehlt (``catch_up``, je
+eine Seite, die noch fehlt, heisst ``[Seite n von m: noch nicht gelesen]``, eine leere ``[…: leer]``, eine, an der die
+KI dreimal scheiterte, ``[…: nicht lesbar]`` – **keine hält die folgenden auf**. Der Takt holt nach, was fehlt (``catch_up``, je
 Lauf so viele Seiten, wie die Zeit reicht); die KI liest jede Seite jederzeit über die Route
 ``GET …/documents/{nr}/pages/{n}`` (``page_text``) – eine, die noch fehlt, wird dabei gelesen
 und gespeichert (``read_now``).
@@ -24,8 +25,8 @@ from typing import Iterator, Optional
 from sqlalchemy import text as sql
 from sqlalchemy.orm import Session
 
-from ..core import outside
-from ..domain.errors import Invalid
+from ..core import outside, report
+from ..domain.errors import Invalid, Unavailable
 from ..models import Document
 from . import ai, documents as docs, pdf
 
@@ -35,10 +36,18 @@ TEXT_LAYER_MIN = 30
 #: So lang wird die längere Kante des Seitenbilds für die KI (Pixel) – Schrift bleibt lesbar.
 IMAGE_EDGE = 1600
 MISSING = "noch nicht gelesen"
+#: Eine Seite, auf der nichts steht (die Rückseite eines Scans) – gelesen, kommt nicht wieder dran.
+EMPTY = "leer"
+#: Woran die KI ``tick.TRIES``-mal scheiterte: der Takt lässt sie, gelesen wird sie nur noch, wenn jemand sie öffnet.
+UNREADABLE = "nicht lesbar"
+#: Was am Ende einer Seite steht, die zu dicht für eine Antwort ist.
+REST = "[Der Rest dieser Seite ist nicht gelesen, sie ist zu dicht.]"
+#: Hat die KI so lange (Sekunden) an einer Seite gearbeitet und kam nicht durch, liegt es an der Seite.
+SLOW = 20.0
 
 SYSTEM = ("Du schreibst eine Seite eines Dokuments ab – wörtlich, in der Reihenfolge, wie man sie "
           "liest, ohne Kommentar. Tabellen als Zeilen, Spalten mit « | » getrennt. Was nicht "
-          "lesbar ist, lässt du weg; erfinde nichts. Ist die Seite leer, antworte mit nichts.")
+          "lesbar ist, lässt du weg; erfinde nichts. Steht auf der Seite gar nichts, antworte genau mit [leer].")
 
 _MARK = re.compile(r"^\[Seite (\d+) von (\d+)(?:: ([^\]]+))?\]$", re.M)
 
@@ -89,7 +98,38 @@ def read_page(db: Session, raw: bytes, n: int, of: int) -> tuple[str, str]:
                        content=[image, {"type": "text", "text": f"Seite {n} von {of}."}])
     if said is None:
         return MISSING, ""
-    return "", str(said).strip()
+    text = str(said).strip().replace(ai.CUT_OFF, REST)
+    return (EMPTY, "") if text.strip("[]. ").casefold() == EMPTY else ("", text)
+
+
+def _page_fault(seconds: float) -> bool:
+    """►► **Liegt es an der Seite?** – die KI gab nichts zurück, lehnte ab, wies die Anfrage ab oder brauchte zu
+    lange. Ein Ausfall (Deckel, Netz, Guthaben, ausgelastet) zählt nicht: er träfe jede Seite. ◄◄"""
+    why = ai.problem()
+    return not why or why.startswith("Die KI hat abgelehnt") or (
+        # Abgewiesen wird auch ein falscher Schlüssel, ein Deckel beim Anbieter: nur das Bild ist die Seite.
+        why.startswith("Die KI weist die Anfrage ab") and "image" in why.lower()) or (
+        why.startswith("Die KI hat zu lange gebraucht") and seconds >= SLOW)
+
+
+def _attempt(db: Session, doc_id: int, raw: bytes, n: int, of: int) -> tuple[str, str, bool]:
+    """►►► **Eine Seite lesen, mit Zähler** – ``(vermerk, text, weiter)``. Scheitert sie an sich selbst, zählt das
+    (``tick.item_failed``, ``page:<Dokument>:<Seite>``), nach ``tick.TRIES`` Versuchen heisst sie «nicht lesbar»; die
+    nächste Seite ist so oder so dran. ``weiter`` ist nur bei einem Ausfall der KI falsch. ◄◄◄"""
+    from . import tick
+    began, item = time.monotonic(), f"{doc_id}:{n}"
+    try:
+        note, said = read_page(db, raw, n, of)
+        if note != MISSING:
+            return note, said, True
+        if not _page_fault(time.monotonic() - began):
+            return MISSING, "", False
+        why = ai.problem() or "Die KI gab nichts zurück."
+    except Unavailable as exc:                     # das PDF selbst, nur an dieser Seite
+        why = exc.detail
+        report.error(f"PAGE {item}: {why}")
+    tick.item_failed("page")(db, item, why)
+    return (UNREADABLE if tick.gave_up(db, "page", item) else MISSING), "", True
 
 
 # ---------------------------------------------------------------------------
@@ -139,10 +179,11 @@ def _catch_up_one(db: Session, doc: Document, deadline: float) -> int:
             continue
         if time.monotonic() >= deadline:
             break
-        pages[n] = read_page(db, raw, n, of)
-        if pages[n][0] == MISSING:
+        note, said, on = _attempt(db, doc.id, raw, n, of)
+        pages[n] = (note, said)
+        done += note != MISSING
+        if not on:
             break                            # Deckel oder Netz – im nächsten Lauf
-        done += 1
     doc.text = join(pages, of)
     return done
 
@@ -160,7 +201,7 @@ def page_text(db: Session, doc: Document, n: int) -> tuple[int, str, str]:
     if not counted:
         return 1, "", doc.text or ""
     have = (split(doc.text) or {}).get(n)
-    if have is not None and have[0] != MISSING:
+    if have is not None and have[0] not in (MISSING, UNREADABLE):
         return of, have[0], have[1]
     note, said = read_now(doc.id, raw, n, of)
     if note == MISSING:
@@ -172,9 +213,10 @@ def page_text(db: Session, doc: Document, n: int) -> tuple[int, str, str]:
 def read_now(doc_id: int, raw: bytes, n: int, of: int) -> tuple[str, str]:
     """**Eine fehlende Seite jetzt lesen und speichern** – in eigener Sitzung, auch wenn die
     Anfrage ein Probelauf ist (die KI liest über ``abrufen``): das Gelesene ist eine Ableitung der
-    Datei, der Aufruf zählt unter dem Deckel. So wird jede Seite höchstens einmal bezahlt."""
+    Datei, der Aufruf zählt unter dem Deckel. Gelesen wird jede Seite so nur einmal; eine «nicht lesbare» versucht es
+    hier noch einmal."""
     with outside.errand(), _own() as db:
-        note, said = read_page(db, raw, n, of)
+        note, said, _ = _attempt(db, doc_id, raw, n, of)
         if note != MISSING:
             doc = db.get(Document, doc_id, with_for_update=True)
             pages = split(doc.text) or {}

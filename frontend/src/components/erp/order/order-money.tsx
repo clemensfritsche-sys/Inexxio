@@ -55,7 +55,7 @@ export function OrderMoney({ order }: { order: Order }) {
       info="Was der Kunde uns zahlt: Offerte, Rechnungen, Zahlungen. Was der Auftrag uns kostet, steht unter «Ausgaben».">
 
       {!money ? <Skeleton lines={4} /> : (
-        <MoneyFormHost>
+        <MoneyFormHost order={order.object_id}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
             <MoneyNotes money={money} />
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

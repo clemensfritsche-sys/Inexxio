@@ -53,6 +53,8 @@ from ..domain.errors import Invalid, NotFound
 HIDDEN = frozenset({"messages", "message_parties", "mail_links", "objects", "webauthn_challenges", "task_focus",
                     "task_takes", "bank_lines", "ledger_posts"})
 _EVENTS = sorted(EVENTS_HIDDEN)
+#: Was die Maschine laufend schreibt: der Abgleich des Postfachs (alle 5 Minuten eine Zeile).
+MACHINE = frozenset({"mailboxes"})
 #: Zeiterfassung, Anstellung und Personalangaben einer Person sieht nur sie selbst und der Admin.
 PRIVATE = frozenset({"time_entries", "time_contracts", "staff_facts", "wage_slips", "pay_lines"})
 #: Die Sätze einer Gesellschaft (Lohn), ihr AHV-Akonto, die MWST-Abrechnung und die Bank sieht nur der Admin.
@@ -254,7 +256,7 @@ def assert_visible(db: Session, oid: int, viewer: UserProfile) -> Optional[UserP
 
 
 def page(db: Session, oid: int, viewer: UserProfile, *, before: Optional[str] = None,
-         limit: int = communication.PAGE, changes: bool = True) -> HistoryPage:
+         limit: int = communication.PAGE, changes: bool = True, quiet: bool = False) -> HistoryPage:
     """►►► **Eine Seite des Verlaufs** – die ``limit`` neuesten Einträge vor ``before``. ◄◄◄
     Jede Quelle liefert höchstens ``limit + 1``; gemischt wird nach (Zeit, Art, Nummer), und
     ob es weitergeht, sagt der eine Eintrag zu viel.
@@ -262,11 +264,12 @@ def page(db: Session, oid: int, viewer: UserProfile, *, before: Optional[str] = 
     **Ohne ``changes`` keine Änderungen** – geblättert wird nur durch, was gezeigt wird. Sonst
     bestünde eine Seite an einer Gesellschaft (das Postfach schreibt bei jedem Abgleich) aus
     lauter verborgenen Änderungen, und die Oberfläche lüde Seite um Seite nach, ohne dass etwas
-    erscheint – «Lädt …» zuckte."""
+    erscheint – «Lädt …» zuckte. ``quiet`` = ohne die Zeilen der Maschine (``MACHINE``) – für die KI,
+    die nur ein paar Einträge bekommt."""
     from .time_book import may_see
     person = assert_visible(db, oid, viewer)
     cursor = parse(before)
-    hidden = set(HIDDEN)
+    hidden = set(HIDDEN) | (MACHINE if quiet else frozenset())
     if person is not None and not may_see(viewer, person):
         hidden |= PRIVATE
     like: tuple[str, ...] = ()

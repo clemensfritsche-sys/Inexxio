@@ -1,64 +1,97 @@
 'use client';
 
-import { AlertCircle, ArrowRight, Check, Clock, Loader2, Sparkles, SquareArrowOutUpRight, X } from 'lucide-react';
+import { AlertCircle, Check, CheckCheck, Loader2, Sparkles, SquareArrowOutUpRight, TriangleAlert, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { jumpTo } from '@/lib/jump';
-import { api } from '@/lib/api';
-import { HANDGRIFF_TAKEN } from '@/lib/feed';
+import { api, ApiError } from '@/lib/api';
+import { areaKey, HANDGRIFF_TAKEN } from '@/lib/feed';
 import { useAction } from '@/lib/use-action';
-import { NOTHING, when, whenTitle } from '@/lib/when';
+import { when, whenTitle } from '@/lib/when';
 import { ObjId, useErpNav } from '@/components/erp/obj-id';
-import { draftFrom, useCapture, type CaptureActions } from '@/components/erp/capture/capture-context';
-import { noteOf, offerNote } from '@/lib/note-draft';
+import { draftFrom, useCapture } from '@/components/erp/capture/capture-context';
+import { ProposalValues } from '@/components/erp/capture/proposal-values';
+import { filledForm, messageOf, missingOf, placeErrors, planOf, proposalOf, rowsOf, spotOf } from '@/lib/proposal';
+import { proposeMoneyForm } from '@/components/erp/order/order-form';
+import { openMessage } from '@/lib/open-message';
 import type { Handgriff } from '@/types';
 import { SEP } from '@/lib/words';
 
 /**
- * ►►► **Ein Vorschlag als Karte** – im Gespräch und am Datensatz («Auf einen Blick»). ◄◄◄
+ * ►►► **Ein Vorschlag als Karte** – im Gespräch und am Datensatz, den er betrifft. ◄◄◄
  *
- * Die KI führt nie aus; sie schlägt vor, der Mensch entscheidet – **dort, wo die Sache steht**:
+ * Die KI führt nie aus; sie schlägt vor, der Mensch entscheidet – **und er sieht alles, worüber er entscheidet**: jeden
+ * Wert in Worten, bei einer Änderung alt → neu, und was noch fehlt (`lib/proposal`).
  *
  * - **Im Gespräch** nur **Öffnen** und **✕**. Öffnen führt hin: zum Entwurf (überall, wo es «Neu
- *   anlegen» gibt: ausgefüllt, angelegt erst mit «Freigeben») oder zum Datensatz, den er betrifft.
- * - **Am Datensatz** steht, was sich ändert (`feld: alt → neu`, wie es jetzt ist) und
- *   **Übernehmen** – genau einmal, durch die echte Route, mit meinen Rechten; was nicht geht, sagt
- *   der Satz der Route an der Karte. Was einen Entwurf hat, öffnet ihn.
+ *   anlegen» gibt: ausgefüllt, angelegt erst mit «Freigeben»), in die Eingabe (jede Nachricht) oder zum Datensatz.
+ * - **Am Datensatz** entscheidet `planOf`: **Übernehmen** – genau einmal, durch die echte Route, mit meinen Rechten –,
+ *   «Entwurf öffnen», oder «Öffnen» an der Stelle mit dem Formular und seiner Vorschau. **Eine E-Mail wird nie an der
+ *   Karte übernommen**: sie geht nur aus der Eingabe hinaus.
  *
  * **Öffnen führt zum Vorschlag, nicht nur zum Datensatz** (Testlauf B33): ohne Entwurf öffnet es
- * den Datensatz, und die Karte dort scrollt sich ins Bild und leuchtet kurz (`want` ↔ `useWanted`)
- * – es gibt keinen zweiten Ort mit «Übernehmen».
+ * den Datensatz, und die Karte dort scrollt sich ins Bild und leuchtet kurz (`want` ↔ `useWanted`).
+ * Weist der Server ab, steht sein Satz am Wert, den er meint, und die Karte lädt neu.
  */
 export function HandgriffCard({ h, at = 'talk', onChanged, onLeave }: {
   h: Handgriff;
   /** Wo die Karte steht: im Gespräch (`talk`) oder am Datensatz (`record`). */
   at?: 'talk' | 'record';
-  /** Nach einer Handlung – das Gespräch bzw. «Auf einen Blick» lädt nach (`lib/feed`). */
+  /** Nach einer Handlung – das Gespräch bzw. der Datensatz lädt nach (`lib/feed`). */
   onChanged?: () => void;
   /** Öffnen führt woandershin – das «+» tritt zur Seite. */
   onLeave?: () => void;
 }) {
   const { busy, error: problem, run } = useAction('Ging nicht.');
+  const [refused, setRefused] = useState<Record<string, string>>({});
   const capture = useCapture();
   const nav = useErpNav();
-  const draft = capture ? draftOf(h, capture) : null;
-  const live = h.state === 'open' || (at === 'talk' && h.state === 'waiting');
   const qc = useQueryClient();
-  const act = (call: () => Promise<unknown>) => run(async () => { await call(); onChanged?.(); });
-  // **Übernehmen kann alles ändern**: erst alles Offene neu holen, dann sagen, dass es geschah –
-  // die Detailansicht beginnt dann mit den neuen Werten (`HANDGRIFF_TAKEN`).
-  const take = () => act(async () => {
-    await api.runHandgriff(h.id);
-    await qc.refetchQueries({ type: 'active' });
-    window.dispatchEvent(new Event(HANDGRIFF_TAKEN));
-  });
-  // Eine Notiz aus dem Gespräch geht in die Eingabe ihres Datensatzes – dort ändern, «Speichern».
-  const note = at === 'talk' ? noteOf(h) : null;
-  const go = draft ?? (nav && h.object_id ? () => { if (note) offerNote(note); else want(h.id); nav(h.object_id); } : null);
+  const draft = capture ? draftFrom(h) : null;
+  const live = h.state === 'open';
+  const plan = planOf(h, at, !!draft);
+  const missing = missingOf(h);
   const { ref, lit } = useWanted(h.id, at === 'record' && live);
-  // Wartet er auf einen anderen Vorschlag, hat sein Entwurf die Nummer noch nicht – erst jenen.
-  const waits = h.state === 'waiting' && (!!draft || !!note);
 
+  const act = (call: () => Promise<unknown>) => {
+    setRefused({});
+    return run(async () => { await call(); onChanged?.(); }, (e) => {
+      if (!(e instanceof ApiError)) return;
+      setRefused(e.fields ?? (e.field ? { [e.field]: e.message } : {}));
+      // Was jetzt gilt, hat sich vielleicht eben geändert (409 «stale») – die Karte zeigt den neuen Stand.
+      for (const area of ['pins', 'talks'] as const) void qc.invalidateQueries({ queryKey: areaKey(area) });
+    });
+  };
+  // **Übernehmen kann alles ändern**: erst alles Offene neu holen, dann sagen, dass es geschah –
+  // die Detailansicht beginnt dann mit den neuen Werten (`HANDGRIFF_TAKEN`). Eine Notiz ändert nur den Verlauf: er
+  // bleibt offen, und sie steht darin.
+  const take = () => act(async () => {
+    await api.runHandgriff(h.id, h.rev ?? 0);
+    await qc.refetchQueries({ type: 'active' });
+    if (!messageOf(h)) window.dispatchEvent(new Event(HANDGRIFF_TAKEN));
+  });
+  const toCard = () => { want(h.id); nav?.(h.object_id); };
+  const open = () => run(async () => {
+    if (plan.act === 'draft' && draft) capture?.openDraft(draft);
+    else if (plan.act === 'form') {
+      const spot = spotOf(h);
+      const form = filledForm(h);
+      if (form) proposeMoneyForm({ order: spot.objectId, key: form, handgriff: h.id, proposal: proposalOf(h) });
+      nav?.(spot.objectId, spot.part);
+    }
+    else if (plan.act === 'message') {
+      const person = await openMessage(messageOf(h)!);
+      // Kein Datensatz mit Eingabe dabei (die Notiz an einem Artikel): sie wird an ihrer Karte abgelegt.
+      if (person != null) nav?.(person);
+      else if (at === 'talk') toCard();
+      else throw new Error('Hier gibt es keine Eingabe. Im Gespräch ergänzen lassen oder weglegen.');
+    } else toCard();
+    onLeave?.();
+  });
+
+  const rows = live ? rowsOf(h) : [];
+  const { at: placed, rest } = placeErrors(rows, refused);
+  const said = Object.values(placed).flat();
   return (
     <div ref={ref} className="erp-hg" data-state={h.state} data-wanted={lit || undefined}>
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, minWidth: 0 }}>
@@ -73,26 +106,38 @@ export function HandgriffCard({ h, at = 'talk', onChanged, onLeave }: {
             <span aria-hidden>{SEP.trim()}</span>
             <span className="tabular-nums" data-tip={whenTitle(h.at)}>{when(h.at)}</span>
           </span>
-          {at === 'record' && h.state === 'open' && (h.changes?.length ? <Changes h={h} /> : <Values body={h.body} />)}
-          <StateLine h={h} />
+          <ProposalValues h={h} rows={rows} problems={placed} />
+          <StateLine h={h} onLeave={onLeave} />
         </div>
       </div>
-      {problem && <p role="alert" className="erp-capture-problem"><AlertCircle size={15} aria-hidden />{problem}</p>}
+      {live && missing && (
+        <p className="erp-hg-missing"><TriangleAlert size={15} aria-hidden />
+          <span><b>Fehlt noch:</b> {missing}</span></p>
+      )}
+      {problem && !said.includes(problem) && (
+        <p role="alert" className="erp-capture-problem"><AlertCircle size={15} aria-hidden />{problem}</p>
+      )}
+      {rest.filter((x) => x !== problem).map((x) => (
+        <p key={x} role="alert" className="erp-capture-problem"><AlertCircle size={15} aria-hidden />{x}</p>
+      ))}
       {live && (
         <div className="erp-hg-actions">
-          {at === 'talk' || draft ? (
-            go && (
-              <button type="button" disabled={busy || waits} onClick={() => { go(); onLeave?.(); }}
-                data-tip={waits ? `Erst Vorschlag ${(h.waits_for ?? []).join(', ')} übernehmen` : undefined}
+          {(plan.act === 'take' || nav || draft) && (
+            // Die Blase hängt an der Hülle – an einem gesperrten Knopf feuert kein Zeiger-Ereignis.
+            <span data-tip={plan.locked || undefined} style={{ display: 'inline-flex' }}>
+              <button type="button" disabled={busy || !!plan.locked} onClick={() => void (plan.act === 'take' ? take() : open())}
                 className="erp-actbtn erp-actbtn-primary erp-hg-btn">
-                <SquareArrowOutUpRight size={14} />{draft && at === 'record' ? 'Entwurf öffnen' : 'Öffnen'}
+                {busy ? <Loader2 size={14} className="animate-spin" />
+                  : plan.act === 'take' ? <Check size={14} /> : <SquareArrowOutUpRight size={14} />}
+                {plan.act === 'take' ? (messageOf(h)?.note ? 'Ablegen' : 'Übernehmen')
+                  : at === 'record' && plan.act !== 'form' ? 'Entwurf öffnen' : 'Öffnen'}
               </button>
-            )
-          ) : (
-            <button type="button" disabled={busy} onClick={() => void take()}
-              className="erp-actbtn erp-actbtn-primary erp-hg-btn">
-              {busy ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}{isNoteBody(h.body) ? 'Ablegen' : 'Übernehmen'}
-            </button>
+            </span>
+          )}
+          {plan.byHand && (
+            <button type="button" disabled={busy} onClick={() => void act(() => api.handgriffDone(h.id, null))}
+              data-tip="Ich habe es selbst eingetragen – der Vorschlag verschwindet, geändert wird nichts"
+              className="erp-actbtn erp-actbtn-neutral erp-hg-btn"><CheckCheck size={14} />Von Hand erledigt</button>
           )}
           <span style={{ flex: 1 }} />
           <button type="button" disabled={busy} onClick={() => void act(() => api.dropHandgriff(h.id))}
@@ -147,66 +192,17 @@ function StateIcon({ h }: { h: Handgriff }) {
   const style = { flex: 'none', marginTop: 1 } as const;
   if (h.state === 'done') return <Check size={15} aria-hidden style={{ ...style, color: 'var(--success)' }} />;
   if (h.state === 'dropped') return <X size={15} aria-hidden style={{ ...style, color: 'var(--fg-4)' }} />;
-  if (h.state === 'waiting') return <Clock size={15} aria-hidden style={{ ...style, color: 'var(--fg-3)' }} />;
   return <Sparkles size={15} aria-hidden style={{ ...style, color: 'var(--warning)' }} />;
 }
 
-function StateLine({ h }: { h: Handgriff }) {
+function StateLine({ h, onLeave }: { h: Handgriff; onLeave?: () => void }) {
+  const nav = useErpNav();
   if (h.state === 'done') {
-    return <span className="erp-hg-state">Übernommen{h.result ? <>{SEP}<ObjId value={h.result} /></> : null}</span>;
+    const made = h.method === 'POST' && !!h.result && h.result !== h.object_id;
+    return <span className="erp-hg-state">{made ? 'Angelegt' : 'Übernommen'}{h.result ? <>{SEP}<ObjId value={h.result} /></> : null}
+      {made && nav && <>{SEP}<button type="button" className="erp-linkbtn" onClick={() => { nav(h.result!); onLeave?.(); }}>Öffnen</button></>}
+    </span>;
   }
   if (h.state === 'dropped') return <span className="erp-hg-state">Weggelegt</span>;
-  if (h.state === 'waiting') return <span className="erp-hg-state">Wartet auf Vorschlag {(h.waits_for ?? []).join(', ')}</span>;
   return null;
-}
-
-/** Was sich ändert – je Feld, wie es jetzt ist, und wie es würde. */
-function Changes({ h }: { h: Handgriff }) {
-  return (
-    <dl className="erp-hg-values">
-      {(h.changes ?? []).map((c) => (
-        <div key={c.field} style={{ display: 'contents' }}>
-          <dt>{c.field}</dt>
-          <dd className="erp-hg-change">
-            <span className="erp-hg-before">{c.before || NOTHING}</span>
-            <ArrowRight size={12} aria-hidden style={{ flex: 'none', color: 'var(--fg-4)' }} />
-            <span>{c.after || NOTHING}</span>
-          </dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-/** Die Werte eines neuen Eintrags – Schlüssel und Wert, knapp; was verschachtelt ist, als Text. */
-function Values({ body }: { body: unknown }) {
-  if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
-  // Was die Karte oben schon nennt (die Datensätze, an denen er hängt), steht hier nicht noch einmal.
-  const rows = Object.entries(body as Record<string, unknown>).filter(([k, v]) => v !== null && v !== '' && v !== undefined
-    && !Array.isArray(v) && k !== 'channel');
-  if (!rows.length) return null;
-  return (
-    <dl className="erp-hg-values">
-      {rows.slice(0, 8).map(([k, v]) => (
-        <div key={k} style={{ display: 'contents' }}>
-          <dt>{k}</dt>
-          <dd>{show(v)}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-function show(v: unknown): string {
-  if (typeof v === 'string') return v;
-  if (typeof v === 'number' || typeof v === 'boolean') return String(v);
-  if (v && typeof v === 'object' && '$handgriff' in (v as object)) return `aus Vorschlag ${(v as { $handgriff: number }).$handgriff}`;
-  return JSON.stringify(v);
-}
-
-const isNoteBody = (b: unknown) => !!b && typeof b === 'object' && (b as { channel?: string }).channel === 'note';
-
-function draftOf(h: Handgriff, capture: CaptureActions): (() => void) | null {
-  const d = draftFrom(h);
-  return d ? () => capture.openDraft(d) : null;
 }

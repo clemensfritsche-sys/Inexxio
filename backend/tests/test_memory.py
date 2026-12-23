@@ -66,21 +66,19 @@ def test_a_note_is_found_by_meaning_not_by_words(db, monkeypatch):
 
 def test_only_what_every_staff_may_see_is_remembered(db, monkeypatch):
     """(b) Ein Handgriff aus einem Gespräch wird erst ein Fall, wenn er ausgeführt ist;
-    weggelegt bleibt er privat. Aus einer Mail zählt auch das Weglegen."""
+    weggelegt bleibt er privat."""
     _fake_vertex(monkeypatch)
     staff = new_person(db, "employee")
     act(db, "person", staff.object_id, "ui")
     payload = {"method": "PATCH", "path": "/api/v1/erp/records/1", "line": "Telefon neu"}
     private = log.event(db, "handgriff", staff.object_id, {**payload, "talk": 1})
     done = log.event(db, "handgriff", staff.object_id, {**payload, "talk": 1})
-    mailed = log.event(db, "handgriff", staff.object_id, {**payload, "mail": 1})
     log.event(db, "handgriff.dropped", staff.object_id, {"handgriff": private, "by": "person"})
     log.event(db, "handgriff.done", staff.object_id, {"handgriff": done})
-    log.event(db, "handgriff.dropped", staff.object_id, {"handgriff": mailed, "by": "person"})
     db.flush()
     memory.catch_up(db, time.monotonic() + 30)
     kept = {m.ref_id for m in db.query(AiMemory).filter(AiMemory.kind == "handgriff")}
-    assert done in kept and mailed in kept
+    assert done in kept
     assert private not in kept, "(b) ein privater, nie ausgeführter Handgriff"
     text = db.get(AiMemory, ("handgriff", done)).text
     assert "Telefon neu" in text and "ausgeführt" in text
@@ -96,7 +94,6 @@ def test_remembering_twice_is_once_and_without_vertex_nothing_fails(db, monkeypa
     monkeypatch.setattr(get_settings(), "vertex_project", "")
     assert memory.search(db, "Telefon", actor=None) == []
     assert memory.catch_up(db, time.monotonic() + 30) == 0
-    assert memory.as_prompt([]) == ""
     assert db.query(Message).count() >= 0
 
 

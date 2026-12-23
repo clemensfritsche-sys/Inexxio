@@ -27,7 +27,7 @@ from ..domain.words import joined
 from ..models import Document, Message, MessageParty, UserProfile
 from ..schemas.communication import ChannelOut, MessageIn, MessageOut, PersonRef
 from ..domain.policy import STAFF_ROLES
-from ..domain.errors import Invalid, NotFound
+from ..domain.errors import Conflict, Invalid, NotFound
 from ..domain import policy
 from ..core import clock
 from . import mail_link, sending
@@ -165,11 +165,11 @@ def create(db: Session, data: MessageIn, actor: UserProfile) -> Message:
     einer eigenen Gesellschaft schon (ihr Postfach ist der Kanal). Die Angaben müssen
     existieren.
 
-    ►►► **Eine Regel für alles: jede Nachricht hat einen Betreff** – E-Mail, Anruf, Notiz,
-    interne Nachricht. Der Betreff ist das Anliegen; ohne ihn liesse sich nicht sagen, was
-    eine Nachricht erledigt. Die eine Ausnahme ist Altbestand: das «erledigt ohne Antwort»
-    einer Nachricht, die selbst keinen Betreff trägt (dann betrifft es wenigstens ihren
-    Absender). ◄◄◄
+    ►►► **Jede Nachricht hat einen Betreff** – E-Mail, Anruf, interne Nachricht. Der Betreff ist das
+    Anliegen; ohne ihn liesse sich nicht sagen, was eine Nachricht erledigt. **Eine Notiz braucht
+    keinen**: sie erledigt nichts und wartet auf nichts (``dc.is_note``), nur Text oder Betreff und einen
+    Datensatz. Dazu der Altbestand: das «erledigt ohne Antwort» einer Nachricht, die selbst keinen
+    Betreff trägt (dann betrifft es wenigstens ihren Absender). ◄◄◄
 
     **Intern heisst intern**: an eine interne Nachricht gehen nur Mitarbeiter – wen sie
     betrifft, steht im «Betrifft». **«Betrifft» darf jeder Datensatz sein** (die Notiz am
@@ -185,9 +185,12 @@ def create(db: Session, data: MessageIn, actor: UserProfile) -> Message:
     _assert_records(db, set(data.about))
     body = (data.body or "").strip()
     subject = dc.subject_line(data.subject)
-    if not subject and data.invoice is None and (body or not data.about):
+    if dc.is_note(data.channel, body, data.to, data.cc, data.bcc):
+        if not body and not subject:
+            raise Invalid("Eine Notiz braucht einen Text.", field="body")
+    elif not subject and data.invoice is None and (body or not data.about):
         raise Invalid("Eine Nachricht braucht einen Betreff – er ist das "
-                                        "Anliegen, zu dem sie gehört.")
+                      "Anliegen, zu dem sie gehört.", field="subject")
     if not dc.channel(data.channel).outside:
         _assert_internal(db, roles)
     if data.delivery != "mail":
@@ -354,8 +357,7 @@ def write(db: Session, msg: Message, roles: dict[str, list[int]]) -> Message:
     **Intern an niemanden, mit Text, ist eine Notiz** (``dc.NOTE``): sie bittet um nichts und
     beantwortet nichts – das entscheidet der Server, nicht die Eingabe. Ohne Text bleibt sie,
     was sie ist: «Erledigt ohne Antwort» (``_ANSWERED``)."""
-    if (msg.channel == dc.INTERN and (msg.body or "").strip()
-            and not any(roles.get(r) for r in ("to", "cc", "bcc"))):
+    if dc.is_note(msg.channel, msg.body or "", *(roles.get(r) for r in ("to", "cc", "bcc"))):
         msg.channel = dc.NOTE
     if msg.viewers is None:
         msg.viewers = _inherited(db, msg, roles)
@@ -397,6 +399,29 @@ def readable(db: Session, message_id: int, viewer: UserProfile) -> Message:
     if msg is None or not lock.sees(viewer, msg.viewers):
         raise NotFound("Diese Nachricht gibt es nicht.")
     return msg
+
+
+def retract_problem(db: Session, who: UserProfile, msg: Message) -> Optional[str]:
+    """Der Satz, warum ``who`` diese Nachricht nicht zurücknehmen darf – oder ``None``. Nur eine Notiz:
+    alles andere hat jemand bekommen oder erledigt ein Anliegen."""
+    if msg.channel != dc.NOTE:
+        return "Zurücknehmen lässt sich nur eine Notiz."
+    return policy.problem(who, "note.retract", lock.creator_of(db, msg.created_by))
+
+
+def assert_retract(db: Session, who: UserProfile, msg: Message) -> None:
+    if msg.channel != dc.NOTE:
+        raise Conflict(retract_problem(db, who, msg) or "")
+    policy.require(who, "note.retract", lock.creator_of(db, msg.created_by))
+
+
+def retract(db: Session, message_id: int, who: UserProfile) -> None:
+    """►► **Eine Notiz zurücknehmen** – sie steht nirgends mehr (Verlauf, Suche, Wissen der KI); die Zeile
+    bleibt, das Log hält fest, wer es war. Berichtigen heisst: zurücknehmen und neu schreiben. ◄◄"""
+    msg = readable(db, message_id, who)
+    assert_retract(db, who, msg)
+    msg.is_active = False
+    db.flush()
 
 
 def _hand_to_mailbox(db: Session, msg: Message, roles: dict[str, list[int]], *,
@@ -705,6 +730,7 @@ def load(db: Session, ids: list[int], viewer: Optional[UserProfile] = None) -> l
         if m.viewers is not None:
             o.viewers = [_ref(shown, i, firms) for i in m.viewers]
         o.may_lock = viewer is not None and lock.change_problem(db, viewer, m.created_by) is None
+        o.may_retract = viewer is not None and retract_problem(db, viewer, m) is None
         o.failed = o.id in lost
         o.undelivered = back.get(o.id)
         for i, a in enumerate(o.attachments):

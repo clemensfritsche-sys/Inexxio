@@ -15,7 +15,7 @@ from app.domain import door_links
 from app.main import app
 from app.models import MailLink, Message
 from app.schemas.communication import MessageIn
-from app.services import ai, ai_tools, communication, follow, history, mail_link, mcp, memory, offers
+from app.services import ai, ai_tools, communication, history, mail_link, mcp, memory, offers
 from tests.test_offerte_schluss import _order, _sent_offer, db, http, staff  # noqa: F401
 from tests.test_sending import _channel, _doc, _person, _staff
 
@@ -73,7 +73,7 @@ def _reply(db, kunde, channel, token) -> Message:  # noqa: F811
 
 
 def test_the_history_the_ai_and_claude_read_the_number_instead(db):  # noqa: F811
-    """Verlauf, Antwort mit Zitat, KI-Zeile, MCP, Vorschlag aus Mail: die Nummer statt des Links; gespeichert bleibt er."""
+    """Verlauf, Antwort mit Zitat, KI-Zeile, MCP: die Nummer statt des Links; gespeichert bleibt er."""
     who, kunde, doc, msg, token, channel = _sent(db)
     back = _reply(db, kunde, channel, token)
     out, answer = communication.load(db, [msg.id, back.id], who)
@@ -84,7 +84,6 @@ def test_the_history_the_ai_and_claude_read_the_number_instead(db):  # noqa: F81
     page = history.page(db, kunde.object_id, who, limit=30)
     assert token not in page.model_dump_json()
     assert token not in ai_tools.history(db, who, kunde.object_id)
-    assert token not in json.dumps(follow._content(db, back, kunde))
     for name, args in (("history", {"object_id": kunde.object_id}),
                        ("abrufen", {"pfad": f"/api/v1/erp/history/{kunde.object_id}", "abfrage_json": "{}"})):
         got = mcp.handle(db, who, "g", {"jsonrpc": "2.0", "id": 1, "method": "tools/call",

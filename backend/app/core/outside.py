@@ -98,7 +98,8 @@ def _within(tx, gone) -> bool:
 
 @event.listens_for(SessionLocal, "before_commit")
 def _no_commit_in_probe(session: Session) -> None:
-    if _PROBING.get():
+    # Ein Sicherungspunkt speichert nichts – die Probe verwirft ihn mit der ganzen Transaktion.
+    if _PROBING.get() and not session.in_nested_transaction():
         raise NeedsHand("speichert zwischendurch")
 
 

@@ -1,11 +1,15 @@
 'use client';
 
+import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Loader2, Plus, ScanLine, Search, X } from 'lucide-react';
 import { cn, formatObjectId } from '@/lib/utils';
 import { FILTER_TYPES, TYPE_META } from '@/lib/erp-record';
 import { CLOSE_TIP, typedNumber } from '@/lib/feed';
 import { type Row, rowStatus, rowTitle } from '@/lib/use-feed-lists';
+import { api } from '@/lib/api';
+import { qk } from '@/lib/queries';
+import { useErpNav } from '@/components/erp/obj-id';
 import { useUnfinished } from '@/lib/assistant';
 import { ERP_HEAD_H, RecordIcon } from '@/components/erp/detail-frame';
 import { StatusBadge } from '@/components/erp/fields';
@@ -216,6 +220,36 @@ function CaptureButton({ onCapture }: { onCapture: () => void }) {
  * in Häppchen (`CHUNK`); erreicht man das Ende, kommen die nächsten Zeilen und – wo
  * Dokumente dazugehören – die nächste Seite vom Server (`onMore`).
  */
+/** So viele Zeichen braucht die Suche in Nachrichten (`message_search.MIN`). */
+const HIT_MIN = 3;
+
+function useMessageHits(q: string, on: boolean) {
+  return useQuery({ queryKey: qk.messageHits(q), queryFn: ({ signal }) => api.searchMessages(q, { signal }),
+    enabled: on && q.length >= HIT_MIN, meta: { what: 'Suche in Nachrichten' } }).data ?? [];
+}
+
+/** ►►► **Was in Nachrichten und Notizen steht** – dieselbe Suche, unter den Datensätzen: der Datensatz und die Stelle.
+ *  Ein Klick öffnet ihn an der Nachricht. ◄◄◄ */
+function MessageHits({ hits }: { hits: ReturnType<typeof useMessageHits> }) {
+  const nav = useErpNav();
+  if (!hits.length) return null;
+  return (
+    <section aria-label="In Nachrichten und Notizen" className="border-t border-border-1 pt-3">
+      <h3 className="ix-micro is-quiet" style={{ padding: '0 20px 4px' }}>In Nachrichten und Notizen</h3>
+      {hits.map((h) => (
+        <button key={h.message_id} type="button" className="erp-hit"
+          onClick={() => nav?.(h.object_id, `message:${h.message_id}`)}>
+          <span className="block truncate text-sm font-semibold text-fg-1">{h.subject || h.snippet}</span>
+          {h.subject && <span className="block truncate text-[13px] text-fg-2">{h.snippet}</span>}
+          <span className="block truncate text-xs text-fg-4">
+            {[isRecordType(h.type) ? TYPE_META[h.type].label : null, h.name || formatObjectId(h.object_id), when(h.at)]
+              .filter(Boolean).join(SEP)}</span>
+        </button>
+      ))}
+    </section>
+  );
+}
+
 /** Keine Zeile: «Keine Treffer» – ist die Suche eine Objektnummer, dazu «<Nr> öffnen» (B14). */
 function Empty({ search, typeFilter, onNumber }: {
   search: string; typeFilter: ErpRecordType | null; onNumber: (objectId: number) => void;
@@ -233,11 +267,13 @@ function Empty({ search, typeFilter, onNumber }: {
   );
 }
 
-export function FeedPanel({ show, search, onSearch, typeFilter, onTypeFilter, rows, count, loading, pending, onNumber,
+export function FeedPanel({ show, search, query, onSearch, typeFilter, onTypeFilter, rows, count, loading, pending, onNumber,
   more, onMore, isSelected, onSelect, todos, mine, offered, selected, onOpen, staff, onScan, onCapture }: {
   /** Schmal ist entweder die Liste oder das Detail zu sehen. */
   show: boolean;
   search: string; onSearch: (q: string) => void;
+  /** Die Suche, für die der Server gefragt wird (entprellt). */
+  query: string;
   typeFilter: ErpRecordType | null; onTypeFilter: (t: ErpRecordType | null) => void;
   rows: Row[];
   count: (t: ErpRecordType) => number;
@@ -265,6 +301,8 @@ export function FeedPanel({ show, search, onSearch, typeFilter, onTypeFilter, ro
   onCapture: () => void;
 }) {
   const [visible, setVisible] = useState(CHUNK);
+  const found = useMessageHits(query, staff && !typeFilter);
+  const hits = search.trim() === query ? found : [];   // nie Fundstellen einer früheren Eingabe
   // ►► **EINE Aufgabe zuoberst** (Inhaber 06.12.2026) – meine, sonst die früheste, die ich nehmen
   //    kann; nur ohne Filter und Suche. Ihr Datensatz rückt mit SEINER Zeile nach oben und steht
   //    darunter nicht noch einmal – ein Datensatz, eine Zeile. ◄◄
@@ -305,7 +343,7 @@ export function FeedPanel({ show, search, onSearch, typeFilter, onTypeFilter, ro
         {loading && <Skeleton rows={8} label="Datensätze werden geladen" style={{ padding: 16 }} />}
         {!loading && rows.length === 0 && (pending
           ? <Skeleton rows={4} label="Suche läuft" style={{ padding: 16 }} />
-          : <Empty search={search} typeFilter={typeFilter} onNumber={onNumber} />)}
+          : !hits.length && <Empty search={search} typeFilter={typeFilter} onNumber={onNumber} />)}
         {/* Am Handy steht «Jetzt» oben in der Liste und scrollt mit weg (am Computer füllt es den
             leeren Detailbereich; ohne Aufgabe die Haltung) – nur ohne Suche und Filter. */}
         {!search && !typeFilter && <div className="md:hidden"><Now compact /></div>}
@@ -327,6 +365,7 @@ export function FeedPanel({ show, search, onSearch, typeFilter, onTypeFilter, ro
             <span>Weitere werden geladen…</span>
           </div>
         )}
+        {!pending && <MessageHits hits={hits} />}
       </div>
       {staff && <CaptureButton onCapture={onCapture} />}
     </div>

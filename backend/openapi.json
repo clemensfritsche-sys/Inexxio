@@ -4094,6 +4094,103 @@
         }
       }
     },
+    "/api/v1/erp/messages/{message_id}/retract": {
+      "post": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "Retract",
+        "description": "Eine Notiz zurücknehmen – nur wer sie schrieb, und der Admin; berichtigen heisst zurücknehmen und neu schreiben.",
+        "operationId": "retract_api_v1_erp_messages__message_id__retract_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "message_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Message Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/messages/search": {
+      "get": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "Search",
+        "description": "Nachrichten und Notizen nach Wörtern suchen – die neuesten Fundstellen mit ihrem Datensatz.",
+        "operationId": "search_api_v1_erp_messages_search_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "Wörter aus Betreff oder Text; alle müssen vorkommen, ab drei Zeichen.",
+              "default": "",
+              "title": "Q"
+            },
+            "description": "Wörter aus Betreff oder Text; alle müssen vorkommen, ab drei Zeichen."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MessageHit"
+                  },
+                  "title": "Response Search Api V1 Erp Messages Search Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/messages/{message_id}/viewers": {
       "post": {
         "tags": [
@@ -4279,6 +4376,54 @@
             "HTTPBearer": []
           }
         ]
+      }
+    },
+    "/api/v1/erp/messages/write": {
+      "post": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "Write Mail",
+        "description": "Den Text einer Mail entwerfen (KI) – er steht danach in der Eingabe; nichts gespeichert, nichts gesendet.",
+        "operationId": "write_mail_api_v1_erp_messages_write_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MailWriteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailWriteOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "x-draft": true
       }
     },
     "/api/v1/erp/messages/preview": {
@@ -7515,6 +7660,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunIn"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -7651,56 +7806,8 @@
           "assistent"
         ],
         "summary": "Pinned",
-        "description": "**Das Angeheftete** – offene Handgriffe (zuerst), dann das Wissen; ``stale`` = am Datensatz\nhat sich seit der letzten Wahl etwas geändert.",
+        "description": "**Meine offenen Vorschläge an diesem Datensatz** – hier werden sie übernommen.",
         "operationId": "pinned_api_v1_erp_assistant_pins__object_id__get",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "object_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Object Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PinnedOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/erp/assistant/pins/{object_id}/refresh": {
-      "post": {
-        "tags": [
-          "assistent"
-        ],
-        "summary": "Refresh",
-        "description": "Das Wissen neu wählen – nur, wenn sich am Datensatz etwas geändert hat (sonst kein Aufruf).",
-        "operationId": "refresh_api_v1_erp_assistant_pins__object_id__refresh_post",
         "security": [
           {
             "HTTPBearer": []
@@ -15510,6 +15617,58 @@
         }
       }
     },
+    "/api/v1/erp/records/{object_id}/orders": {
+      "get": {
+        "tags": [
+          "orders"
+        ],
+        "summary": "Party Orders",
+        "description": "Die Aufträge eines Kunden (Person oder Firma) mit Positionen, Preisen, Total und Zustand – höchstens 50, der jüngste zuerst.",
+        "operationId": "party_orders_api_v1_erp_records__object_id__orders_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PartyOrderOut"
+                  },
+                  "title": "Response Party Orders Api V1 Erp Records  Object Id  Orders Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/orders/{object_id}": {
       "get": {
         "tags": [
@@ -21649,6 +21808,17 @@
             ],
             "title": "Currency"
           },
+          "party_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Party Name"
+          },
           "party_uid": {
             "anyOf": [
               {
@@ -21938,7 +22108,7 @@
           "refs": {
             "type": "string",
             "title": "Refs",
-            "description": "Die Datensätze, an denen das Dokument hängt: Liste [{\"object_id\": Objektnummer}] (in der Form als JSON-Text, im Vorschlag als Liste). Legt ein anderer Vorschlag den Datensatz erst an: {\"object_id\": {\"$handgriff\": n}}.",
+            "description": "Die Datensätze, an denen das Dokument hängt: Liste [{\"object_id\": Objektnummer}] (in der Form als JSON-Text, im Vorschlag als Liste). Gibt es ihn noch nicht: leer lassen, die Person wählt ihn im Entwurf.",
             "default": "[]"
           },
           "target": {
@@ -22375,30 +22545,6 @@
         "title": "CertificateOut",
         "description": "Ein gültiger Lohnausweis (ein Rektifikat ersetzt den alten – der steht nicht da)."
       },
-      "Change": {
-        "properties": {
-          "field": {
-            "type": "string",
-            "title": "Field"
-          },
-          "before": {
-            "type": "string",
-            "title": "Before",
-            "default": ""
-          },
-          "after": {
-            "type": "string",
-            "title": "After",
-            "default": ""
-          }
-        },
-        "type": "object",
-        "required": [
-          "field"
-        ],
-        "title": "Change",
-        "description": "Was ein Vorschlag an einem Feld ändert – wie es jetzt ist und wie es würde."
-      },
       "ChangeBlock": {
         "properties": {
           "actor_kind": {
@@ -22718,7 +22864,7 @@
               }
             ],
             "title": "Document",
-            "description": "Die Objektnummer des Dokuments «Lieferantenrechnung» – abgelegt, nicht gelöscht, noch nicht gebucht. Liegt es erst im Vorschlag «Dokument ablegen» bereit, dessen Nummer als `{\"$handgriff\": n}`."
+            "description": "Die Objektnummer des Dokuments «Lieferantenrechnung» – abgelegt, nicht gelöscht, noch nicht gebucht. Liegt es noch nicht ab: zuerst das Dokument ablegen."
           },
           "party": {
             "anyOf": [
@@ -22979,7 +23125,7 @@
               }
             ],
             "title": "Document",
-            "description": "Die Objektnummer des Dokuments «Veranlagungsverfügung Einfuhr» – abgelegt, nicht gelöscht, noch nicht gebucht; liegt es erst im Vorschlag «Dokument ablegen» bereit, dessen Nummer als `{\"$handgriff\": n}`."
+            "description": "Die Objektnummer des Dokuments «Veranlagungsverfügung Einfuhr» – abgelegt, nicht gelöscht, noch nicht gebucht; sonst zuerst das Dokument ablegen."
           },
           "party": {
             "anyOf": [
@@ -28338,11 +28484,15 @@
             "type": "string",
             "enum": [
               "open",
-              "waiting",
               "done",
               "dropped"
             ],
             "title": "State"
+          },
+          "rev": {
+            "type": "integer",
+            "title": "Rev",
+            "default": 0
           },
           "result": {
             "anyOf": [
@@ -28370,24 +28520,49 @@
             ],
             "title": "Talk"
           },
-          "waits_for": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array",
-            "title": "Waits For"
-          },
           "summary": {
             "type": "string",
             "title": "Summary",
             "default": ""
           },
-          "changes": {
+          "opens": {
+            "type": "string",
+            "enum": [
+              "take",
+              "draft",
+              "form"
+            ],
+            "title": "Opens",
+            "default": "take"
+          },
+          "missing": {
+            "type": "string",
+            "title": "Missing",
+            "default": ""
+          },
+          "missing_fields": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Missing Fields"
+          },
+          "values": {
             "items": {
-              "$ref": "#/components/schemas/Change"
+              "$ref": "#/components/schemas/Value"
             },
             "type": "array",
-            "title": "Changes"
+            "title": "Values"
+          },
+          "mail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MailOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -28771,7 +28946,7 @@
               }
             ],
             "title": "Document",
-            "description": "Die Objektnummer des Dokuments «Veranlagungsverfügung Einfuhr» – abgelegt, nicht gelöscht, noch nicht gebucht; liegt es erst im Vorschlag «Dokument ablegen» bereit, dessen Nummer als `{\"$handgriff\": n}`."
+            "description": "Die Objektnummer des Dokuments «Veranlagungsverfügung Einfuhr» – abgelegt, nicht gelöscht, noch nicht gebucht; sonst zuerst das Dokument ablegen."
           },
           "party": {
             "anyOf": [
@@ -29321,54 +29496,6 @@
         "type": "object",
         "title": "KeepIn",
         "description": "**Die Überzahlung behalten** – das Zuviel wird Entgelt, je Steuersatz."
-      },
-      "KnowledgeOut": {
-        "properties": {
-          "text": {
-            "type": "string",
-            "title": "Text"
-          },
-          "source_object_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Source Object Id"
-          },
-          "source_message_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Source Message Id"
-          },
-          "at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "At"
-          }
-        },
-        "type": "object",
-        "required": [
-          "text"
-        ],
-        "title": "KnowledgeOut",
-        "description": "Eine Aussage des Wissens am Datensatz – mit Datum und Quelle."
       },
       "LandedOut": {
         "properties": {
@@ -30124,7 +30251,7 @@
             "type": "string",
             "maxLength": 20,
             "title": "Price",
-            "description": "Der Preis je Einheit NETTO in CHF, zwei Nachkommastellen («120.00», «1'250.50»); 0 nur mit Grund (`zero_reason`)."
+            "description": "Der Preis je Einheit NETTO in der Währung des Belegs, zwei Nachkommastellen («120.00», «1'250.50»); 0 nur mit Grund (`zero_reason`)."
           },
           "tax_code": {
             "anyOf": [
@@ -31318,6 +31445,56 @@
         "title": "MachineIn",
         "description": "Ein Papier für die Mappe zur Konformität: für welches Stück und welches."
       },
+      "MailOut": {
+        "properties": {
+          "to": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "To"
+          },
+          "cc": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Cc"
+          },
+          "bcc": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Bcc"
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject",
+            "default": ""
+          },
+          "body": {
+            "type": "string",
+            "title": "Body",
+            "default": ""
+          },
+          "documents": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Documents"
+          },
+          "incoming": {
+            "type": "boolean",
+            "title": "Incoming",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "MailOut",
+        "description": "Eine Nachricht, die ein Vorschlag schreibt – an wen sie geht und was sie mitträgt."
+      },
       "MailPreview": {
         "properties": {
           "html": {
@@ -31331,6 +31508,65 @@
         ],
         "title": "MailPreview",
         "description": "Die Mail, wie sie hinausginge (HTML der einen Vorlage) – nichts gespeichert."
+      },
+      "MailWriteIn": {
+        "properties": {
+          "person": {
+            "type": "integer",
+            "title": "Person",
+            "description": "Objektnummer der Person, an die die Mail geht."
+          },
+          "subject": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Subject",
+            "description": "Der Betreff, wie er in der Eingabe steht.",
+            "default": ""
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 20000,
+            "title": "Text",
+            "description": "Was schon getippt ist – Stichworte genügen.",
+            "default": ""
+          },
+          "reply": {
+            "type": "string",
+            "maxLength": 20000,
+            "title": "Reply",
+            "description": "Der Text der Mail, auf die geantwortet wird.",
+            "default": ""
+          },
+          "about": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "About",
+            "description": "Objektnummern der Datensätze, die sie betrifft."
+          }
+        },
+        "type": "object",
+        "required": [
+          "person"
+        ],
+        "title": "MailWriteIn",
+        "description": "Den Text einer Mail von der KI entwerfen lassen – nichts wird gespeichert."
+      },
+      "MailWriteOut": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "MailWriteOut",
+        "description": "Der Entwurf – der Mensch liest, ändert und sendet."
       },
       "MailboxOut": {
         "properties": {
@@ -31506,12 +31742,63 @@
         "title": "MaterialOut",
         "description": "Eine Entnahme, bei der Eigentum wechselt (E12, R16) – mit Entscheid."
       },
+      "MessageHit": {
+        "properties": {
+          "message_id": {
+            "type": "integer",
+            "title": "Message Id"
+          },
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "snippet": {
+            "type": "string",
+            "title": "Snippet",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "message_id",
+          "object_id",
+          "type",
+          "name",
+          "at"
+        ],
+        "title": "MessageHit",
+        "description": "**Eine Fundstelle der Suche in Nachrichten und Notizen** – der Datensatz, an dem sie steht, und die Stelle."
+      },
       "MessageIn": {
         "properties": {
           "channel": {
             "type": "string",
             "title": "Channel",
-            "description": "Der Kanal: 'phone' (Telefon), 'intern' (Intern), 'note' (Notiz) oder für eine E-Mail das Postfach 'c<Objektnummer der eigenen Gesellschaft>' – welche es gibt, nennt GET /erp/messages/channels. 'note' = Wissen an einem Datensatz (`about`), an niemanden (`to` leer), mit `subject` und `body`: geht nie hinaus und wartet auf keine Antwort."
+            "description": "Der Kanal: 'phone' (Telefon), 'intern' (Intern), 'note' (Notiz) oder für eine E-Mail das Postfach 'c<Objektnummer der eigenen Gesellschaft>' – welche es gibt, nennt GET /erp/messages/channels. 'note' = Wissen an einem Datensatz (`about`), an niemanden (`to` leer), mit `body` (ein `subject` ist freiwillig): geht nie hinaus und wartet auf keine Antwort."
           },
           "to": {
             "items": {
@@ -31556,7 +31843,7 @@
               }
             ],
             "title": "Subject",
-            "description": "Betreff = das Anliegen (ohne «Re:»). Ohne Text Pflicht."
+            "description": "Betreff = das Anliegen (ohne «Re:»). Pflicht, ausser bei einer Notiz."
           },
           "body": {
             "type": "string",
@@ -31842,6 +32129,11 @@
           "may_lock": {
             "type": "boolean",
             "title": "May Lock",
+            "default": false
+          },
+          "may_retract": {
+            "type": "boolean",
+            "title": "May Retract",
             "default": false
           }
         },
@@ -32936,6 +33228,7 @@
             "description": "UID – mit ihr wird eine bekannte Firma erkannt statt neu angelegt. Öffentlich im UID-Register (uid.admin.ch) und in Zefix (zefix.ch), oft auch im Impressum der Firma."
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "title": "NewCompany",
         "description": "►►► **Eine Firma NENNEN** – die UID, sonst Name und Rechtsform. ◄◄◄\n\nDer Server erkennt sie (gleiche UID · ohne UID gleicher Name **und** gleiche\nRechtsform) oder legt sie an (``sites.resolve``). Bei einer bekannten UID zählt der\ngetippte Name nicht – die Firma heisst, wie sie heisst."
@@ -33773,6 +34066,37 @@
           },
           "read": {
             "$ref": "#/components/schemas/BillReadOut"
+          },
+          "doubts": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Doubts",
+            "description": "Was zu prüfen ist, je Feld der Maske ein Satz (`lines`: die Beträge gehen nicht auf und sind leer; `currency`). Leer = das Gelesene geht auf."
+          },
+          "supplier": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SupplierHintOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Der Lieferant, den das ERP aus MWST-Nummer, IBAN oder Name erkennt – nur wenn es genau einer ist."
+          },
+          "cost_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Kind",
+            "description": "An der Gesellschaft: die Kostenart der letzten Rechnung dieses Lieferanten, als Vorschlag."
           }
         },
         "type": "object",
@@ -34205,6 +34529,31 @@
             ],
             "title": "Deadline",
             "description": "Objektnummer (9-stellig) des Dokuments, dessen Frist («gültig bis») dieser Auftrag erledigt – solange er läuft, ruht sie; leer = keine."
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/LineIn"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Lines",
+            "description": "Die Positionen, wenn sie schon feststehen (höchstens 50) – was der Kunde bezahlt, der Reihe nach; leer = später am Auftrag."
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "CHF",
+                  "EUR"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency",
+            "description": "Die Währung der Preise in `lines`: CHF oder EUR. Leer = CHF; steht die Rechnungsanschrift im Euroraum, ist sie mit Positionen Pflicht."
           }
         },
         "type": "object",
@@ -35017,6 +35366,91 @@
         "title": "PartIn",
         "description": "**Eine Anzahlungs- oder Teilrechnung** – ein Anteil des Totals, brutto, verteilt nach den Sätzen."
       },
+      "PartyOrderOut": {
+        "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id",
+            "description": "Objektnummer (9-stellig) des Auftrags."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Sein Titel, sonst der Name der Vorlage."
+          },
+          "party": {
+            "$ref": "#/components/schemas/NamedRef",
+            "description": "Die Person, für die er ist."
+          },
+          "state": {
+            "type": "string",
+            "title": "State",
+            "description": "Wie er steht, in Worten."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "Wann er entstand."
+          },
+          "due": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due",
+            "description": "Fertig bis."
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency",
+            "description": "Die Währung der Preise."
+          },
+          "lines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Lines",
+            "description": "Je Position: Menge, Einheit, Bezeichnung, Preis netto je Einheit."
+          },
+          "net": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net",
+            "description": "Das Total netto; leer = noch keine Position."
+          }
+        },
+        "type": "object",
+        "required": [
+          "object_id",
+          "name",
+          "party",
+          "state",
+          "created_at",
+          "lines"
+        ],
+        "title": "PartyOrderOut",
+        "description": "Ein Auftrag einer Person oder Firma, mit dem, was er kostet und wie er steht."
+      },
       "PartyOut": {
         "properties": {
           "object_id": {
@@ -35773,7 +36207,18 @@
               }
             ],
             "title": "Company Object Id",
-            "description": "Objektnummer der Firma, zu der sie gehört; leer = Privatperson. Gibt es die Firma noch nicht, ist sie ein eigener Schritt davor: zuerst die Firma anlegen («POST /api/v1/admin/companies»), dann hier auf sie zeigen – bei einem Vorschlag mit {\"$handgriff\": <Nummer des Firmen-Vorschlags>}."
+            "description": "Objektnummer der Firma, zu der sie gehört; leer = Privatperson. Gibt es die Firma noch nicht, statt dessen `new_company`."
+          },
+          "new_company": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NewCompany"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Statt einer Nummer: die Firma nennen – UID, sonst Name und Rechtsform. Sie wird erkannt oder mit der Person angelegt."
           },
           "phone": {
             "anyOf": [
@@ -35836,7 +36281,7 @@
           "email"
         ],
         "title": "PersonCreate",
-        "description": "►►► **Eine Person anlegen** – das Minimum ist Vorname, Nachname, E-Mail und Rolle.\n◄◄◄ Sie bekommt sofort eine Objektnummer und ein Firebase-Konto; meldet sie sich\nspäter mit dieser E-Mail an, ist sie **dieser** Datensatz, samt Historie.\n\n**Was man schon weiss, kommt gleich mit** (Telefon, Sprache, Geburtsdatum) – ein Vorschlag\nstatt zwei (Testlauf 29.11.2026, B12) – **auch die Anschriften** (``addresses``, dieselbe Form\nund dieselbe Stelle wie das Adressbuch, T3). **Eine Firma wird nie nebenbei angelegt** (B14):\nsie ist ein eigener Datensatz und damit ein eigener Schritt – zuerst die Firma, dann die\nPerson, die auf sie zeigt."
+        "description": "►►► **Eine Person anlegen** – das Minimum ist Vorname, Nachname, E-Mail und Rolle.\n◄◄◄ Sie bekommt sofort eine Objektnummer und ein Firebase-Konto; meldet sie sich\nspäter mit dieser E-Mail an, ist sie **dieser** Datensatz, samt Historie.\n\n**Was man schon weiss, kommt gleich mit** (Telefon, Sprache, Geburtsdatum) – ein Vorschlag\nstatt zwei (Testlauf 29.11.2026, B12) – **auch die Anschriften** (``addresses``, dieselbe Form\nund dieselbe Stelle wie das Adressbuch, T3) **und die Firma**: gewählt (``company_object_id``)\noder genannt (``new_company``, erkannt oder angelegt – wie am Datensatz, Inhaber 22.12.2026)."
       },
       "PersonPayView": {
         "properties": {
@@ -36633,55 +37078,14 @@
             },
             "type": "array",
             "title": "Handgriffe"
-          },
-          "knowledge": {
-            "items": {
-              "$ref": "#/components/schemas/KnowledgeOut"
-            },
-            "type": "array",
-            "title": "Knowledge"
-          },
-          "chosen_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Chosen At"
-          },
-          "stale": {
-            "type": "boolean",
-            "title": "Stale",
-            "default": false
-          },
-          "mark": {
-            "type": "integer",
-            "title": "Mark",
-            "default": 0
-          },
-          "problem": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Problem"
           }
         },
         "type": "object",
         "required": [
-          "handgriffe",
-          "knowledge"
+          "handgriffe"
         ],
         "title": "PinnedOut",
-        "description": "**Auf einen Blick** – offene Vorschläge am Datensatz (zuerst), dann das Wissen, das jetzt\nzählt."
+        "description": "**Die offenen Vorschläge an einem Datensatz** – nur die eigenen."
       },
       "PocketOut": {
         "properties": {
@@ -39045,6 +39449,18 @@
           "created"
         ],
         "title": "RunFileOut"
+      },
+      "RunIn": {
+        "properties": {
+          "rev": {
+            "type": "integer",
+            "title": "Rev",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "RunIn",
+        "description": "Übernehmen – die Fassung, die auf der Karte stand."
       },
       "RunOrderOut": {
         "properties": {
@@ -41495,6 +41911,31 @@
         "title": "SuggestionOut",
         "description": "Was diese Zeile wahrscheinlich ist – gebucht wird erst, wenn ein Mensch es bestätigt."
       },
+      "SupplierHintOut": {
+        "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "why": {
+            "type": "string",
+            "title": "Why",
+            "description": "Woher der Vorschlag kommt, z. B. «gleiche MWST-Nummer CHE-123.456.788»."
+          }
+        },
+        "type": "object",
+        "required": [
+          "object_id",
+          "name",
+          "why"
+        ],
+        "title": "SupplierHintOut",
+        "description": "Der vorgeschlagene Lieferant einer gelesenen Rechnung."
+      },
       "SupplyOut": {
         "properties": {
           "unit": {
@@ -43476,6 +43917,40 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "Value": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "title": "Field"
+          },
+          "word": {
+            "type": "string",
+            "title": "Word"
+          },
+          "before": {
+            "type": "string",
+            "title": "Before",
+            "default": ""
+          },
+          "after": {
+            "type": "string",
+            "title": "After",
+            "default": ""
+          },
+          "known": {
+            "type": "boolean",
+            "title": "Known",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "field",
+          "word"
+        ],
+        "title": "Value",
+        "description": "Ein Wert eines Vorschlags, in Worten – bei einer Änderung mit dem, was jetzt dort steht."
       },
       "VatEntryIn": {
         "properties": {
@@ -45640,7 +46115,7 @@
               }
             ],
             "title": "Document",
-            "description": "Die Objektnummer des Dokuments «Lieferantenrechnung» – abgelegt, nicht gelöscht, noch nicht gebucht. Liegt es erst im Vorschlag «Dokument ablegen» bereit, dessen Nummer als `{\"$handgriff\": n}`."
+            "description": "Die Objektnummer des Dokuments «Lieferantenrechnung» – abgelegt, nicht gelöscht, noch nicht gebucht. Liegt es noch nicht ab: zuerst das Dokument ablegen."
           },
           "party": {
             "anyOf": [

@@ -22,6 +22,10 @@ import { DraftSheet, Sheet } from '@/components/erp/document-draft';
 import { Paper } from '@/components/beleg/paper';
 import { DayField, Field } from '@/components/form/field';
 import { ServiceDate, serviceBody, servicePeriod, useOfferPaper, type Service } from './order-paper';
+import { ProposalLeft } from '@/components/erp/capture/proposal-left';
+import { settleProposal } from '@/lib/assistant';
+import { leftOver } from '@/lib/proposal';
+import type { ProposedForm } from './order-form';
 import type { Order, OrderMoney as Money } from '@/types';
 import { SEP } from '@/lib/words';
 
@@ -148,10 +152,17 @@ export function PreviewSheet({ word, html, onClose }: { word: string; html: stri
  * bei der Verrechnung mit Anzahlung die Anzahlung (D4: vorbelegt mit dem Anteil der Fassung, wahlweise ein
  * Betrag); Vorschau, per Mail oder ohne.
  */
-export function OfferForm({ order, money, onDone }: { order: Order; money: Money; onDone: () => void }) {
+export function OfferForm({ order, money, onDone, given = null }: {
+  order: Order; money: Money; onDone: () => void;
+  /** Aus einem Vorschlag: die Werte stehen schon da, gestellt wird hier. */
+  given?: ProposedForm | null;
+}) {
+  const said = given?.proposal.body ?? {};
   const qc = useQueryClient();
-  const [until, setUntil] = useState(() => inDays(OFFER_DAYS));
-  const deposit = useDepositShare(money.billing === 'deposit' ? money.offer_deposit_percent ?? null : null, null);
+  const [until, setUntil] = useState(() => (typeof said.valid_until === 'string' ? said.valid_until : inDays(OFFER_DAYS)));
+  const deposit = useDepositShare(money.billing !== 'deposit' ? null
+    : said.deposit_percent != null ? Number(said.deposit_percent) : money.offer_deposit_percent ?? null,
+  said.deposit_amount != null ? String(said.deposit_amount) : null);
   const [paper, setPaper] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<Refusal>(null);
   const { busy, run } = useAction('Nicht gestellt.');
@@ -168,11 +179,15 @@ export function OfferForm({ order, money, onDone }: { order: Order; money: Money
   const issue = async () => {
     setRefusal(null);
     const res = await run(() => api.issueOffer(order.object_id, body), fail);
-    if (res) { qc.setQueryData(qk.orderMoney(order.object_id), res); onDone(); }
+    if (!res) return;
+    if (given) settleProposal(given.handgriff);
+    qc.setQueryData(qk.orderMoney(order.object_id), res);
+    onDone();
   };
   const own = ['valid_until', 'deposit_percent', 'deposit_amount'];
   return (
     <div style={FORM}>
+      <ProposalLeft items={leftOver(given?.proposal, withDeposit ? own : ['valid_until'])} />
       <div style={{ display: 'flex', gap: 12, alignItems: 'flex-end', flexWrap: 'wrap' }}>
         <div style={{ width: 160 }}>
           <DayField name="valid_until" label="Gültig bis" value={until} onChange={setUntil} min={today()}
@@ -193,7 +208,7 @@ export function OfferForm({ order, money, onDone }: { order: Order; money: Money
           info={money.offer_deposit_percent != null ? `Aus der Fassung: ${money.offer_deposit_percent} %.` : undefined} />
       )}
       <PaperButtons word={PAPER_WORDS.offer} busy={busy} onBack={onDone}
-        onMail={() => mail(draft)}
+        onMail={() => mail({ ...draft, handgriff: given?.handgriff })}
         onLook={() => void look()} onIssue={() => void issue()} />
       {refusal && !own.includes(refusal.field ?? '') && <ErrorText msg={refusal.msg} />}
       {paper !== null && <PreviewSheet word={PAPER_WORDS.offer} html={paper} onClose={() => setPaper(null)} />}

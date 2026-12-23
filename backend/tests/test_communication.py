@@ -281,8 +281,8 @@ def test_the_subject_without_prefixes_is_the_topic():
 
 
 def test_every_message_has_a_subject(world):
-    """►►► **Eine Regel für alles: jede Nachricht hat einen Betreff** – E-Mail, Anruf,
-    Notiz, interne Nachricht (400 mit Satz). Er ist das Anliegen; ohne ihn liesse sich
+    """►►► **Jede Nachricht hat einen Betreff** – E-Mail, Anruf, interne Nachricht (400 mit Satz);
+    eine Notiz braucht keinen (``test_notes``). Er ist das Anliegen; ohne ihn liesse sich
     nicht sagen, was eine Nachricht erledigt. Die eine Ausnahme ist das «erledigt ohne
     Antwort» einer Nachricht aus dem Altbestand, die selbst keinen Betreff trägt. ◄◄◄
     Eine E-Mail braucht dazu einen Empfänger im «An»."""
@@ -292,7 +292,7 @@ def test_every_message_has_a_subject(world):
         _send(db, actor, channel="c999999990", cc=[lea], body="x")
     assert "«An»" in e.value.detail
     for channel, kw in (("c999999990", {"to": [lea]}), ("phone", {"to": [lea]}),
-                        ("intern", {"about": [lea]}), ("intern", {"to": [staff]})):
+                        ("intern", {"to": [staff]})):
         with pytest.raises(Rejected) as e:
             _send(db, actor, channel=channel, subject="  ", body="x", **kw)
         assert "Betreff" in e.value.detail, channel

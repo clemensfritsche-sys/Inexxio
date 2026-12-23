@@ -180,8 +180,7 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   ['admin', ['companies', 'todo', 'company', 'documentsOf', ...LOGGED]],
   // Phase 5 · Der Assistent: ein Handgriff kann ALLES ändern, was das ERP kann – er lädt
   // alles nach (wie ein unbekannter Pfad). Sagen, Weglegen, eine Datei ändern nur Gespräche,
-  // «zu tun», «Auf einen Blick» und die Aufnahmen (gesendet ist gesendet); das Wissen neu wählen
-  // nur «Auf einen Blick».
+  // «zu tun», die Vorschläge am Datensatz und die Aufnahmen (gesendet ist gesendet).
   ['=erp/assistant/handgriffe/*/run', AREAS],
   ['=erp/assistant/handgriffe/*/done', AREAS],
   ['=erp/assistant/files', []],

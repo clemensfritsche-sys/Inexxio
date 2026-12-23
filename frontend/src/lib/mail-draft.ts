@@ -1,12 +1,19 @@
 /**
- * ►►► **Eine Mail mit Dokumenten – in die Eingabe der Person** (Senden U20, Durchlauf 2). ◄◄◄
+ * ►►► **Ein fertiger Entwurf – in die Eingabe der Person** (Senden U20, Durchlauf 2). ◄◄◄
  *
  * «Senden» an einem Dokument schreibt nichts selbst: es legt den Entwurf hierher und springt zur
  * Person. Ihre Eingabe (`communication/composer`) nimmt ihn genau einmal – An, Betreff, Text,
- * «Betrifft», die Dokumente und – von «Rechnung stellen», «Offerte stellen» … am Auftrag – das Papier. Gehalten
- * wird er bis dahin im Browser (`sessionStorage`), wie `lib/note-draft`.
+ * «Betrifft», die Dokumente und – von «Rechnung stellen», «Offerte stellen» … am Auftrag – das Papier.
+ * Den gleichen Weg nimmt jede Nachricht aus einem Vorschlag, auch Notiz und Anruf (`lib/open-message`). Gehalten wird
+ * er bis dahin im Browser (`sessionStorage`, übersteht auch den Sprung vom «+» der Website ins ERP).
  */
 import type { CancelIn, CreditIn } from '@/types';
+import { GREETING } from '@/lib/vocab';
+
+/** **Die vorbelegte Anrede einer Mail** – und der Text ohne sie: nur genau diese geht weg, nie, was jemand selbst schrieb. */
+export const greetingFor = (name: string) => `${GREETING} ${name}\n\n`;
+export const withoutGreeting = (body: string, name: string) =>
+  (body.startsWith(greetingFor(name).trimEnd()) ? body.slice(greetingFor(name).trimEnd().length).trimStart() : body);
 
 /** ►► **Die Werte der Offerte – EINE Stelle** für Vorschau, «Ohne Mail stellen» und die Mail (R1 Punkt 4): der
  *  Rumpf der Route (`OfferIn`) und der Entwurf der Mail entstehen aus denselben Eingaben. ◄◄ */
@@ -15,6 +22,9 @@ export function offerBody(until: string, share: { percent: number | null; amount
   const draft = { paper: 'offer' as const, valid_until: until, percent: share.percent, amount: share.amount };
   return { body, draft };
 }
+
+/** **Was die KI nicht wusste**, steht als «[prüfen: …]» im Text – so geht keine Mail hinaus. */
+export const openGap = (body: string): string | null => /\[prüfen: ?([^\]]*)\]/i.exec(body)?.[1] ?? null;
 
 export interface Ref { object_id: number; name: string }
 
@@ -66,7 +76,7 @@ export function paperBody(d: InvoiceDraft) {
   };
 }
 
-interface MailDraft {
+export interface MailDraft {
   /** Die Person, an deren Eingabe der Entwurf geht. */
   person: number;
   channel?: string;
@@ -77,6 +87,28 @@ interface MailDraft {
   documents: Ref[];
   /** «Rechnung stellen», «Offerte stellen» … am Auftrag – die Mail stellt das Papier beim Senden. */
   invoice?: InvoiceDraft;
+  /** ►► **Aus einem Vorschlag** (`lib/open-message`) – ohne Angabe eine neue, offene Mail. ◄◄ */
+  mode?: 'email' | 'phone' | 'internal';
+  cc?: Ref[]; bcc?: Ref[];
+  /** Das Schloss – `null` oder ohne Angabe: offen. */
+  viewers?: Ref[] | null;
+  /** Der Zeitpunkt (ISO), wenn der Vorschlag einen nennt. */
+  at?: string | null;
+  incoming?: boolean;
+  delivery?: 'mail' | 'circular' | 'newsletter';
+  closing?: string | null;
+  /** Der Vorschlag, der mit dem Senden erledigt ist, und der Datensatz, an dem er steht. */
+  handgriff?: number;
+  place?: number;
+  /** Was die Eingabe nicht zeigen kann – sie nennt es oben. */
+  lost?: string[];
+}
+
+/** **Gehört die Nachricht auch an die Person, an der sie geschrieben wird?** Bei einem Vorschlag nur, wenn er sie
+ *  nennt – sonst stünde sie dort, ohne dass es jemand sagte. */
+export function staysHome(d: MailDraft): boolean {
+  if (d.handgriff == null || d.place === d.person) return true;
+  return d.about.some((r) => r.object_id === d.person);
 }
 
 const KEY = 'ix-mail-draft';

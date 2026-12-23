@@ -4,6 +4,7 @@ import { createContext, useContext } from 'react';
 import type { Handgriff } from '@/types';
 import type { Creatable } from '@/components/erp/feed-panel';
 import type { ComposeSeed } from '@/components/erp/compose-chat';
+import { leftOver, lockOf, numbersOf, plain, proposalOf, type Proposal } from '@/lib/proposal';
 
 /** Ein Entwurf, den ein Handgriff öffnet – die Werte vorausgefüllt, `handgriff` wird erledigt,
  *  sobald der Entwurf freigegeben ist. */
@@ -11,10 +12,11 @@ export interface DraftFromHandgriff {
   kind: 'user' | 'organization' | 'document' | 'template' | 'order' | 'article';
   /** Die einfachen Werte als Text (Felder des Entwurfs). */
   values: Record<string, string>;
-  /** **Der ganze Wertesatz**, wie die KI ihn vorbereitete. */
-  body?: Record<string, unknown>;
-  /** Die Datensätze, an denen ein Dokument hängen soll (`refs`) – schon als Nummern, also erst,
-   *  wenn der Vorschlag davor übernommen ist. */
+  /** **Der ganze Vorschlag** – Werte und Worte; daraus nennt jeder Entwurf, was er nicht übernimmt. */
+  proposal: Proposal;
+  /** Was der Entwurf eines Dokuments nicht zeigen kann – die übrigen sagen es selbst (`leftOver`). */
+  lost: string[];
+  /** Die Datensätze, an denen ein Dokument hängen soll (`refs`). */
   refs: number[];
   handgriff: number;
   /** Ein Vorschlag «Verfassen»: das Gespräch und/oder das fertige Papier. */
@@ -52,8 +54,7 @@ export function draftFrom(h: Handgriff): DraftFromHandgriff | null {
   const kind = h.method === 'POST' ? DRAFTS[h.path] : undefined;
   if (!kind) return null;
   const body = (h.body && typeof h.body === 'object' ? h.body : {}) as Record<string, unknown>;
-  // Die einfachen Werte als Text für die Felder; ein Verweis auf einen anderen Vorschlag
-  // ({"$handgriff": n}) ist noch keine Nummer und bleibt leer, bis jener übernommen ist.
+  // Die einfachen Werte als Text für die Felder; Listen liest der Entwurf aus dem ganzen Vorschlag.
   const values = Object.fromEntries(Object.entries(body)
     .filter(([, v]) => typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean')
     .map(([k, v]) => [k, String(v)]));
@@ -62,27 +63,28 @@ export function draftFrom(h: Handgriff): DraftFromHandgriff | null {
     current: (body.current && typeof body.current === 'object' ? body.current : null) as ComposeSeed['current'],
     ...(Array.isArray(body.signers) ? { signers: numbersOf(body.signers) } : {}),
   } : undefined;
-  // Das Schloss wie die Referenzen: als Liste oder als JSON-Text (so nimmt es die Form) – nie still
-  // offen. Unlesbar heisst zu (nur ich), nicht offen.
-  const viewers = body.viewers == null || body.viewers === '' ? null : numbersOf(body.viewers);
-  return { kind, values, body, refs: numbersOf(body.refs), handgriff: h.id, compose, viewers };
+  // Das Schloss wie die Referenzen: als Liste oder als JSON-Text (so nimmt es die Form) – nie still offen (`lockOf`).
+  const refs = numbersOf(body.refs);
+  const proposal = proposalOf(h);
+  const lost = kind === 'document' ? leftOver(proposal, h.path === COMPOSE ? COMPOSED : FILED) : [];
+  // Eine Referenz, die noch keine Nummer ist, fiele sonst still weg.
+  if (kind === 'document' && listed(body.refs) > refs.length) lost.push(`Hängt an: ${plain(body.refs)}`);
+  return { kind, values, proposal, refs, handgriff: h.id, compose, viewers: lockOf(body.viewers), lost };
 }
 
-/** Die Nummern aus `refs` (`[{object_id}]`, als Liste oder als JSON-Text wie in der Form) – ein
- *  Platzhalter `{"$handgriff": n}` ist noch keine und fällt weg. */
-function numbersOf(refs: unknown): number[] {
-  let list = refs;
-  if (typeof list === 'string') {
-    try { list = JSON.parse(list); } catch { return []; }   // kein JSON: keine Referenz – der Entwurf fragt
-  }
-  if (!Array.isArray(list)) return [];
-  return list.map((r) => (r && typeof r === 'object' ? (r as { object_id?: unknown }).object_id : r))
-    .filter((n): n is number => typeof n === 'number');
+/** Was der Dokument-Entwurf zeigt – mit Datei bzw. verfasst. (`source` ist nur, woher die Datei kommt.) */
+const FILED = ['file', 'art', 'name', 'refs', 'viewers', 'source'];
+const COMPOSED = [...FILED, 'turns', 'current', 'signers'];
+
+function listed(raw: unknown): number {
+  let list = raw;
+  if (typeof list === 'string' && list) { try { list = JSON.parse(list); } catch { return 1; } }
+  return Array.isArray(list) ? list.length : 0;
 }
 
 /**
  * **Was ein Handgriff im Feed auslösen kann** – an EINER Stelle (Feed-Seite bzw. `/erp/erfassen`)
- * gehalten, damit «Auf einen Blick» in jedem Verlauf dieselben Wege nimmt wie das «+»:
+ * gehalten, damit ein Vorschlag an jedem Datensatz dieselben Wege nimmt wie das «+»:
  *
  * - `openDraft` – «Entwurf öffnen»: der **bestehende** Anlege-Entwurf, vorausgefüllt; angelegt
  *   wird erst mit seiner Freigabe (kein zweiter Anlageweg), danach ist der Handgriff erledigt.

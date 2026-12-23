@@ -103,7 +103,8 @@ export function NextStep({ order, money }: { order: Order; money: Money }) {
   const more = acts.filter((a) => a !== main);
   const latest = money.offers?.find((o) => o.current);
   const open = form.open;
-  const here = open?.at === 'bar' ? open.key : null;
+  // Ein Formular, das (noch) nicht geht, öffnet nicht – dann steht hier, was fehlt.
+  const here = open?.at === 'bar' && acts.some((a) => a.key === open.key) ? open.key : null;
   const note = money.refund_note ?? (money.may_refund ? money.keep_why : null);
   if (!main && !more.length && !lock && !note) return null;
   const pick = (a: Act) => (a.now ? a.now() : form.show(a.key, 'bar'));
@@ -164,8 +165,9 @@ const invoiceOf = (money: Money, key: string): IssuedInvoice | undefined =>
 /** **Das Formular der gewählten Handlung** – an der Stelle der Knöpfe, mit «Zurück». */
 function BarForm({ order, money, which, onDone }: { order: Order; money: Money; which: string; onDone: () => void }) {
   const inv = invoiceOf(money, which);
+  const { given } = useMoneyForm();
   const forms: Record<string, ReactNode> = {
-    offer: money.may_offer && <OfferForm order={order} money={money} onDone={onDone} />,
+    offer: money.may_offer && <OfferForm key={given?.handgriff ?? 0} given={given} order={order} money={money} onDone={onDone} />,
     accept: money.may_accept && <AcceptForm order={order} onDone={onDone} />,
     reject: money.may_reject && <RejectForm order={order} money={money} onDone={onDone} />,
     deposit: money.may_deposit && <PartForm order={order} money={money} kind="deposit" onDone={onDone} />,

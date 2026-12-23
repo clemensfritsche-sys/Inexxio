@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, memo, type ReactNode } from 'react';
 
 /**
  * ►►► **Die Antwort der KI, lesbar** – Markdown, wie die KI es schreibt. ◄◄◄
@@ -6,11 +6,12 @@ import { Fragment, type ReactNode } from 'react';
  * Kein Regelwerk: die KI formatiert, wie es ihr passt; hier wird nur gezeigt, was sie schrieb –
  * Absätze, Überschriften (#), Listen (- * 1.), Zitat (>), Code (``` und `…`), **fett**, *kursiv*,
  * Links ([Wort](https://…)). Alles als React-Elemente, nie als HTML: was in der Antwort steht,
- * kann nichts ausführen. Was hier keine Form hat, steht als Text da.
+ * kann nichts ausführen. Was hier keine Form hat, steht als Text da. `memo`: während die KI schreibt, bleiben die
+ * früheren Antworten stehen.
  */
-export function Markdown({ text }: { text: string }) {
+export const Markdown = memo(function Markdown({ text }: { text: string }) {
   return <div className="erp-md">{blocks(text)}</div>;
-}
+});
 
 function blocks(text: string): ReactNode[] {
   const lines = text.replace(/\r\n?/g, '\n').split('\n');

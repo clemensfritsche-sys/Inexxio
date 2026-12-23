@@ -1,0 +1,95 @@
+/**
+ * ►►► **«Lieferantenrechnung buchen»: geht alles auf, genügt ein Klick – sonst kommt das Feld ins Bild** ◄◄◄
+ * (`order/bill-sheet`). Die Maske rechnet beim Öffnen von selbst, gebucht wird nur mit dem Knopf.
+ *
+ * Bug-Formen: «Buchen» erst nach «Vorschau» · «Buchen» trotz «Bitte prüfen» · eine Vorschau von vor der Änderung
+ * schaltet «Buchen» frei · eine Abweisung ausserhalb des Bilds.
+ *
+ *     node --test scripts/bill-sheet.test.mjs
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { load } from './lib/source.mjs';
+
+const node = (name) => ({ nodeType: 1, nodeName: name.toUpperCase(), tagName: name.toUpperCase(), ownerDocument: doc, style: {},
+  namespaceURI: 'http://www.w3.org/1999/xhtml', childNodes: [], textContent: '', setAttribute() {}, removeAttribute() {},
+  addEventListener() {}, removeEventListener() {}, appendChild: (c) => c, removeChild: (c) => c, insertBefore: (c) => c,
+  contains: () => false, querySelector: (q) => q });
+const doc = { nodeType: 9, addEventListener() {}, removeEventListener() {}, activeElement: null,
+  createElement: (t) => node(t), createElementNS: (_, t) => node(t), createTextNode: () => ({ nodeType: 3 }) };
+doc.ownerDocument = doc;
+doc.defaultView = globalThis;
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, document: { ...doc, documentElement: { dataset: {} } },
+  HTMLIFrameElement: class {}, requestAnimationFrame: (f) => f() });
+globalThis.window ??= globalThis;
+globalThis.window.addEventListener ??= () => {};
+globalThis.window.removeEventListener ??= () => {};
+
+const React = (await import('react')).default;
+const { createRoot } = (await import('react-dom/client')).default;
+const nothing = (...names) => names.map((n) => `export const ${n} = () => null;`).join(' ');
+const { BillSheet } = await load('components/erp/order/bill-sheet.tsx', {
+  '@tanstack/react-query': 'export const useQuery = () => ({}); export const useQueryClient = () => ({ setQueryData() {} });',
+  '@/lib/api': `export class ApiError extends Error { constructor(m, field) { super(m); this.field = field; } }
+    globalThis.__ApiError = ApiError;
+    export const assetUrl = (u) => u; export const api = { companyBillPreview: (nr, b) => globalThis.__preview(b),
+      companyBillBook: async (nr, b) => { globalThis.__booked.push(b); return {}; } };`,
+  '@/lib/queries': 'export const qk = { document: () => [], expenses: () => [], orderMoney: () => [] };',
+  '@/lib/jump': 'export const jumpTo = (el) => { globalThis.__jumps.push(el); };',
+  '@/components/erp/controls': nothing('Label', 'Segmented'),
+  '@/components/erp/document-detail': nothing('DocumentPaper'),
+  '@/components/erp/document-draft': 'export const Sheet = (p) => p.children;',
+  '@/components/erp/hints': 'export const ErrorText = () => null; export const Quiet = (p) => { globalThis.__said.push(p.children); return null; };',
+  '@/components/erp/object-select': 'export const ObjectSelect = () => null;',
+  '@/components/erp/search-select': nothing('SearchSelect'),
+  '@/components/erp/skeleton': nothing('Skeleton'),
+  '@/components/erp/ui/ledger': nothing('Amount', 'LedgerRow'),
+  '@/components/form/field': `export const DayField = () => null;
+    export const Field = (p) => { if (p.name === 'number') globalThis.__number = p; return null; };`,
+  './find-orders': nothing('findOrders'),
+  './order-payments': `export const HOME = 'CHF'; ${nothing('findPayers')}`,
+  // Das Zeichen des Knopfs «Buchen»: steht es, steht der Knopf.
+  'lucide-react': `export const Check = () => { globalThis.__bookable = true; return null; }; ${nothing('Eye', 'Plus', 'X')}`,
+});
+
+const SHOWN = { rows: [], gross: '432.40', currency: 'CHF', due_on: '2026-12-31', hints: [] };
+const DOC = { object_id: 1, name: 'Hydro AG RE-7', read: { reference: 'RE-7', net_normal: '400.00', tax_normal: '32.40' },
+  doubts: {}, supplier: { object_id: 9, name: 'Hydro AG', why: 'gleicher Name' }, cost_kind: 'rent' };
+
+async function open(preview, over = {}) {
+  Object.assign(globalThis, { __preview: preview, __booked: [], __jumps: [], __said: [], __bookable: false });
+  const root = createRoot(node('div'));
+  await React.act(async () => root.render(React.createElement(BillSheet, {
+    place: { objectId: 2, label: 'x', order: false }, doc: { ...DOC, ...over }, onClose() {} })));
+  return root;
+}
+
+test('geht alles auf, steht «Buchen» gleich da – gebucht ist nichts', async () => {
+  const asked = [];
+  await open(async (b) => { asked.push(b); return SHOWN; });
+  assert.equal(asked.length, 1);
+  assert.deepEqual([asked[0].party, asked[0].cost_kind, asked[0].taxes], [9, 'rent', [{ code: 'normal', tax: '32.40' }]]);
+  assert.equal(globalThis.__bookable, true);
+  assert.deepEqual([globalThis.__booked, globalThis.__jumps], [[], []]);
+  assert.ok(globalThis.__said.includes('Vorgeschlagen: gleicher Name.'), 'woher der Lieferant kommt');
+});
+
+test('fehlt etwas, kommt sein Feld ins Bild, «Buchen» gibt es nicht', async () => {
+  await open(async () => { throw new globalThis.__ApiError('Von wem?', 'party'); }, { supplier: null });
+  assert.equal(globalThis.__bookable, false);
+  assert.match(globalThis.__jumps[0], /"party"/);
+});
+
+test('ist etwas zu prüfen, kommt es ins Bild – «Buchen» erst nach dem Hinsehen', async () => {
+  await open(async () => SHOWN, { doubts: { currency: 'Bitte prüfen: …' } });
+  assert.equal(globalThis.__bookable, false);
+  assert.match(globalThis.__jumps[0], /"currency"/);
+});
+
+test('eine Vorschau von vor der Änderung schaltet nichts frei', async () => {
+  let answer;
+  await open(() => new Promise((r) => { answer = r; }));
+  await React.act(async () => globalThis.__number.onChange('RE-8'));
+  await React.act(async () => answer(SHOWN));
+  assert.equal(globalThis.__bookable, false);
+});

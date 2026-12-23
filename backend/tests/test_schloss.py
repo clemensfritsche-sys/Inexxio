@@ -166,10 +166,19 @@ def test_a_document_from_a_locked_mail_inherits_its_lock(w):
 
 # ─── Die KI und die Aufgaben ───────────────────────────────────────────────────
 
+def _said(tool, args):
+    """Was das Werkzeug sagt – ``None``, wenn es nicht ging (``ToolFailed``)."""
+    try:
+        got = tool.run(args)
+    except ai.ToolFailed:
+        return None
+    return None if "nicht gefunden" in got else got
+
+
 def _reads(tools, doc) -> bool:
     """Liest das Werkzeug «record» dieser Werkzeuge das Dokument?"""
     tool = next(t for t in tools if t.name == "record")
-    return "nicht gefunden" not in tool.run({"object_id": doc.object_id})
+    return _said(tool, {"object_id": doc.object_id}) is not None
 
 
 def _hears(tools, about, subject) -> bool:
@@ -207,15 +216,14 @@ def test_the_ai_reads_exactly_as_its_person(w):
         assert _hears(tools, w.lea.object_id, "Lohn geheim") is sees, person
         fetch = next(t for t in ai_tools.erp_tools(db, person, home=person.object_id,
                                                    source=("talk", 0)) if t.name == "abrufen")
-        got = fetch.run({"pfad": f"/api/v1/erp/documents/{doc.object_id}", "abfrage_json": "{}"})
-        assert (not got.startswith("Geht nicht")) is sees, (person, got)
+        got = _said(fetch, {"pfad": f"/api/v1/erp/documents/{doc.object_id}", "abfrage_json": "{}"})
+        assert (got is not None) is sees, (person, got)
 
 
 def test_every_door_binds_the_person_it_works_for(w, monkeypatch):
     """Die Türen: im «+» die Person, der das Gespräch gehört – auch wenn der Admin hineinschreibt
-    (sonst stünde Fremdes in Leas Gespräch); in Claude die angemeldete Person; bei einer Mail
-    niemand (den Vorschlag sehen alle, nur Offenes); «Auf einen Blick» niemand, auch wenn der Admin fragt."""
-    from app.services import follow, mcp, pins
+    (sonst stünde Fremdes in Leas Gespräch); in Claude die angemeldete Person."""
+    from app.services import mcp
     db = w.db
     hers = _doc(db, w.me, lock=[w.lea.object_id])
     secret = _doc(db, w.me, lock=[w.colleague.object_id])
@@ -223,7 +231,7 @@ def test_every_door_binds_the_person_it_works_for(w, monkeypatch):
 
     def fake(_db, **kw):
         seen.update(hers=_reads(kw["tools"], hers), secret=_reads(kw["tools"], secret))
-        return None if kw["task"] == "pin" else "Gut."
+        return "Gut."
     monkeypatch.setattr(ai, "converse", fake)
     monkeypatch.setattr(ai, "available", lambda _db: False)
     tid = talk.say(db, w.lea, "Was steht im Vertrag?")
@@ -235,15 +243,6 @@ def test_every_door_binds_the_person_it_works_for(w, monkeypatch):
 
     assert _reads(mcp.tools(db, w.lea, 1), hers) and not _reads(mcp.tools(db, w.lea, 1), secret)
     assert _reads(mcp.tools(db, w.admin, 1), secret)
-    mail = follow._tools(db, SimpleNamespace(id=1), w.me, w.lea)
-    assert not _reads(mail, hers) and not _reads(mail, secret), "den Mail-Vorschlag sehen alle"
-    fetch = next(t for t in mail if t.name == "abrufen")
-    assert fetch.run({"pfad": f"/api/v1/erp/documents/{hers.object_id}",
-                      "abfrage_json": "{}"}).startswith("Geht nicht"), "auch abrufen nur Offenes"
-
-    seen.clear()
-    pins.refresh(db, w.lea.object_id, w.admin)
-    assert seen == {"hers": False, "secret": False}, "das Wissen sehen alle – nur Offenes"
 
 
 def test_a_locked_thread_is_a_task_only_for_its_people(w):

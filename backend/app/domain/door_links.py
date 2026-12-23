@@ -2,7 +2,7 @@
 
 Wer einen solchen Link hat, handelt ohne Anmeldung **als seine Empfängerin**: ``/dokument?t=…`` (Zusage,
 Unterschrift), die Bestätigung und Abmeldung des Newsletters, der Anmeldelink. Sie gehören in die Mail und sonst
-nirgendhin – nicht in den Verlauf, nicht zur KI (im «+», über MCP, aus Mails, im Wissen). Darum fragt jede
+nirgendhin – nicht in den Verlauf, nicht zur KI (im «+», über MCP, im Wissen). Darum fragt jede
 **Ausgabe** diese eine Stelle; gespeichert und hinausgeschickt wird Wort für Wort, was war («Neu senden» braucht
 den Link). Rein, ohne Datenbank – die Nummern der Dokumente reicht ``mail_link.numbers`` herein.
 """

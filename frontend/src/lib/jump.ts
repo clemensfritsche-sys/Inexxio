@@ -2,8 +2,8 @@
  * ►►► **Ein Sprung – EIN Weg für alle** (Sprungleiste, rotes Zeichen, Hauptknopf, «Jetzt», ein Vorschlag, das Feld
  * einer Abweisung). ◄◄◄
  *
- * Er bewegt nur die Fläche, in der das Ziel steht, nie das Fenster (`scrollIntoView` schöbe jeden scrollenden
- * Vorfahren mit, beim letzten Abschnitt das ganze ERP unter den Kopf der Website). **Nie ins Leere**: was um das Ziel
+ * Er bewegt nur Flächen, die wirklich scrollen, nie das Fenster (`scrollIntoView` schöbe auch, was nur abschneidet, beim
+ * letzten Abschnitt das ganze ERP unter den Kopf der Website). **Nie ins Leere**: was um das Ziel
  * herum zugeklappt ist (`data-fold`: ein Abschnitt am Handy, eine Schrittzeile, «Mehr»), öffnet zuerst. Wächter
  * `scripts/jump.test.mjs`.
  */
@@ -27,28 +27,36 @@ export function reveal(el: Element): void {
   for (const f of foldsAround(el)) f.dispatchEvent(new CustomEvent(UNFOLD));
 }
 
-function scroller(el: Element): HTMLElement | null {
+/** Jede scrollende Fläche um das Ziel, von innen nach aussen – der Verlauf scrollt in der Seite, die Seite im ERP. */
+function scrollers(el: Element): HTMLElement[] {
+  const out: HTMLElement[] = [];
   for (let p = el.parentElement; p; p = p.parentElement) {
-    if (/(auto|scroll)/.test(getComputedStyle(p).overflowY)) return p;
+    if (/(auto|scroll)/.test(getComputedStyle(p).overflowY)) out.push(p);
   }
-  return null;
+  return out;
 }
 
 type Block = 'start' | 'center' | 'nearest';
 
+/** Bringt das Ziel ins Bild, in jeder Fläche darum. Gemessen wird, bevor etwas gleitet: was eine innere Fläche es verschiebt
+ *  (höchstens bis an ihr Ende), rechnet die nächste mit. */
 function move(el: Element, block: Block): void {
-  const root = scroller(el);
-  if (!root) return;
   const r = el.getBoundingClientRect();
-  const view = root.getBoundingClientRect();
-  const top = r.top - view.top;
-  if (block === 'nearest' && top >= 0 && r.bottom <= view.bottom) return;
   const own = parseFloat(getComputedStyle(el).paddingTop) || 0;
-  // Was höher ist als die Fläche, beginnt oben – mittig stünde sein Anfang nicht im Bild.
-  const above = block === 'center' && r.height < view.height ? (view.height - r.height) / 2
-    : block === 'nearest' && top > 0 ? Math.max(0, view.height - r.height - 16)
-      : Math.max(0, PAGE_TOP - own);
-  root.scrollTo({ top: Math.max(0, root.scrollTop + top - above), behavior: 'smooth' });
+  let shift = 0;
+  const steps = scrollers(el).map((root) => {
+    const view = root.getBoundingClientRect();
+    const top = r.top - shift - view.top;
+    if (block === 'nearest' && top >= 0 && top + r.height <= view.height) return null;
+    // Was höher ist als die Fläche, beginnt oben – mittig stünde sein Anfang nicht im Bild.
+    const above = block === 'center' && r.height < view.height ? (view.height - r.height) / 2
+      : block === 'nearest' && top > 0 ? Math.max(0, view.height - r.height - 16)
+        : Math.max(0, PAGE_TOP - own);
+    const to = Math.min(Math.max(0, root.scrollTop + top - above), Math.max(0, root.scrollHeight - root.clientHeight));
+    shift += to - root.scrollTop;
+    return { root, to };
+  });
+  for (const s of steps) s?.root.scrollTo({ top: s.to, behavior: 'smooth' });
 }
 
 /** Zum Element – zuerst öffnen, dann (wenn es steht) nur die Fläche bewegen. */

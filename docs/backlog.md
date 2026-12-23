@@ -21,6 +21,8 @@ gehört hierher, bis er behoben ist.
 | Bankzeile: eine Zahlung an einen Lieferanten, der die Gutschrift aus einem anderen Auftrag abzog (heute: die Rechnung bleibt um die Gutschrift offen, der andere Auftrag im Plus) | die erste |
 | Bankdatei: Gutschrift eines Lieferanten zuordnen | die erste |
 | **Dokumente, zweite Runde (U51)**: Liste statt Kacheln an jedem Datensatz · das Schloss gilt auch für den Datei-Link · Löschen räumt auch das Wissen und das Log · lange Scans Seite für Seite schreiben, mit festem Datum (dieselben Seiten = dasselbe Dokument) · «Öffnen» am Handy, Rückfrage beim Verwerfen, Grösse vor dem Senden · Index für die Suche (11 s bei 20'000) · verwaiste Dateien | gleich nach dem Release |
+| **KI messen (U52)**: nach vier Wochen zählen, wie viele Vorschläge unverändert, geändert oder weggelegt endeten; unter zehn echten Anliegen oder unter 60 % übernommen wird das Gespräch zurückgebaut. Später: Zeichen «aus der KI» an der Blase, Notizen der Stücke am laufenden Auftrag (`docs/history/2026-12-22-ki-variante-b.md`) | Ende Januar 2027 |
+| Lieferantenrechnung: «zahlbar innert 30 Tagen» als Fälligkeit; Positionen als «Ware» statt «Kosten» vorbelegen | zehn echte Rechnungen liegen vor |
 | Geldsicht je Kunde (alle offenen Posten über seine Aufträge; eine Zahlung für mehrere Rechnungen geht seit U50) | erstes Quartal 2027 |
 | Sammelrechnung (eine Rechnung über mehrere Aufträge) | drei Kunden wollen es regelmässig, oder jeder zehnte Auftrag entsteht nur, um eine Rechnung zu schreiben |
 | Eigenes EUR-Konto | die Umrechnung der Bank kostet mehr als das Konto |
@@ -58,6 +60,10 @@ gehört hierher, bis er behoben ist.
 - **Jurist:** Hallenkran als bewegliches Werk (sonst gelten seit 1.1.2026 zwingend 5 Jahre und 60 Tage);
   Werkvertrag mit Privaten in DE und AT (zwingende Mindestfrist).
 - **Konformität:** Einbauerklärung (Baugruppe zum Einbau), wenn der erste Fall kommt · harmonisierte Normen zum neuen Recht nachsehen (Amtsblatt der EU) · Erklärung in der Sprache des Ziellands (heute von Hand übersetzen).
+
+## Tempo
+- **Listen im Feed** fragen je Zeile einzeln (gemessen 23.12.2026: Artikel rund 23 Abfragen je Zeile, Vorlagen 9, Aufträge 5; `routers/articles`,
+  `templates`, `orders`). Bei 100 Artikeln in der Cloud mehrere Sekunden (geschätzt). Lösung: schmale Listen-Antwort, Fassungen einmal für alle Zeilen holen.
 
 ## Ausserhalb des Codes
 - Stripe, Dev und Prod: am Endpunkt die Ereignisse `charge.dispute.created` und `charge.dispute.closed`

@@ -1,4 +1,4 @@
-"""Der Assistent – Gespräch, Vorschlag (im Code: Handgriff), «Auf einen Blick» (nur Personal).
+"""Der Assistent – Gespräch und Vorschlag (im Code: Handgriff) (nur Personal).
 
 Der Vertrag steht in ``docs/konzept/phase5-bauplan.md``. Die KI führt nie etwas aus: sie bereitet
 Vorschläge vor; übernommen wird ein Vorschlag nur von der Person, dort, wo er wirkt – im Entwurf
@@ -14,8 +14,8 @@ from ..core.auth import require_employee
 from ..core.config import get_settings
 from ..core.database import DB
 from ..models import UserProfile
-from ..schemas.assistant import DoneIn, DoorOut, FileRef, HandgriffOut, PinnedOut, RunOut, TalkIn, TalkOut
-from ..services import ai, attachments, documents, handgriff, pins, talk
+from ..schemas.assistant import DoneIn, DoorOut, FileRef, HandgriffOut, PinnedOut, RunIn, RunOut, TalkIn, TalkOut
+from ..services import attachments, documents, handgriff, history, proposal_view, talk
 from ..domain.errors import rejected
 
 router = APIRouter(prefix="/api/v1/erp/assistant", tags=["assistent"])
@@ -75,41 +75,35 @@ def add_file(files: list[UploadFile] = File(...), db: Session = DB,
 def get_handgriff(handgriff_id: int, db: Session = DB,
                   user: UserProfile = Depends(require_employee)):
     """Ein Handgriff, wie die Karte ihn zeigt."""
-    return handgriff.view(db, [handgriff.assert_may(db, handgriff_id, user)])[0]
+    return proposal_view.view(db, [handgriff.assert_may(db, handgriff_id, user)], user)[0]
 
 
 @router.post("/handgriffe/{handgriff_id}/run", response_model=RunOut)
-def run(handgriff_id: int, db: Session = DB, user: UserProfile = Depends(require_employee)):
+def run(handgriff_id: int, data: RunIn, db: Session = DB, user: UserProfile = Depends(require_employee)):
     """**Übernehmen** – am Datensatz, genau einmal, mit meinen Rechten, durch die echte Route. Geht
     es nicht, sagt der Satz der Route warum (409/4xx)."""
-    h, out = handgriff.run(db, user, handgriff_id)
+    h, out = handgriff.run(db, user, handgriff_id, data.rev)
     if not out.ok:
-        raise rejected(out.status if out.status >= 400 else 409, out.detail or "Das ging nicht.")
-    return RunOut(handgriff=handgriff.view(db, [h])[0], data=out.data)
+        raise rejected(out.status if out.status >= 400 else 409, out.detail or "Das ging nicht.",
+                       code=out.code or None, field=next(iter(out.fields), None))
+    return RunOut(handgriff=proposal_view.view(db, [h], user)[0], data=out.data)
 
 
 @router.post("/handgriffe/{handgriff_id}/drop", response_model=HandgriffOut)
 def drop(handgriff_id: int, db: Session = DB, user: UserProfile = Depends(require_employee)):
     """**Weg** – der Handgriff geschieht nicht."""
-    return handgriff.view(db, [handgriff.drop(db, user, handgriff_id)])[0]
+    return proposal_view.view(db, [handgriff.drop(db, user, handgriff_id)], user)[0]
 
 
 @router.post("/handgriffe/{handgriff_id}/done", response_model=HandgriffOut)
 def done(handgriff_id: int, data: DoneIn, db: Session = DB,
          user: UserProfile = Depends(require_employee)):
     """**Von Hand erledigt** – ein Handgriff, der nur von Hand ging (Datei, Entwurf), ist getan."""
-    return handgriff.view(db, [handgriff.settle(db, user, handgriff_id, data.result)])[0]
+    return proposal_view.view(db, [handgriff.settle(db, user, handgriff_id, data.result)], user)[0]
 
 
 @router.get("/pins/{object_id}", response_model=PinnedOut)
 def pinned(object_id: int, db: Session = DB, user: UserProfile = Depends(require_employee)):
-    """**Das Angeheftete** – offene Handgriffe (zuerst), dann das Wissen; ``stale`` = am Datensatz
-    hat sich seit der letzten Wahl etwas geändert."""
-    return pins.pinned(db, object_id, user)
-
-
-@router.post("/pins/{object_id}/refresh", response_model=PinnedOut)
-def refresh(object_id: int, db: Session = DB, user: UserProfile = Depends(require_employee)):
-    """Das Wissen neu wählen – nur, wenn sich am Datensatz etwas geändert hat (sonst kein Aufruf)."""
-    with ai.until(50):
-        return pins.refresh(db, object_id, user)
+    """**Meine offenen Vorschläge an diesem Datensatz** – hier werden sie übernommen."""
+    history.assert_visible(db, object_id, user)
+    return PinnedOut(handgriffe=handgriff.open_at(db, object_id, user))

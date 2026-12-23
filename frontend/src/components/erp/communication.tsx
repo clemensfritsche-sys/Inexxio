@@ -47,8 +47,8 @@
  * ihrem Datensatz. Persönliche Postfächer gibt es nicht: im Kommunikationstool ist jeder
  * Benutzer gleich. Gmail ist der Speicher, abgeglichen wird im Hintergrund (`erp/page`).
  *
- * An einer **Firma** ist der Verlauf ein Spiegel: dieselbe Liste, keine Eingabe und kein
- * offen/überfällig – geschrieben wird immer von Person zu Person.
+ * An einer **Firma** ist der Verlauf ein Spiegel: dieselbe Liste, kein offen/überfällig –
+ * geschrieben wird immer von Person zu Person; eine Notiz geht auch hier (`note-line.tsx`).
  *
  * ►►► **Die Liste IST der Verlauf des Datensatzes** (`components/erp/history.tsx`): Nachrichten,
  * Dokumente und Änderungen in Seiten. Hier kommen nur die Eingabe, das Postfach und die
@@ -75,6 +75,7 @@ import { Sending } from '@/components/erp/communication/timeline';
 import { Composer, Target } from '@/components/erp/communication/composer';
 import { Mailboxes } from '@/components/erp/communication/mailboxes';
 import { errorText } from '@/lib/use-action';
+import { NoteLine } from '@/components/erp/note-line';
 import { ErrorText } from '@/components/erp/hints';
 
 // ─── Die Ansicht ────────────────────────────────────────────────────────────
@@ -144,6 +145,7 @@ export function Communication({ person, company, ownCompany, me, changes = false
       <History objectId={objectId} mirror={!person} personId={personId} meId={me?.object_id}
         onReply={writable ? (m) => setTarget({ m, n: Date.now() }) : undefined}
         onDone={writable ? done : undefined} sending={sending} changes={changes} />
+      {company && <NoteLine objectId={company} />}
       {writable && person && me && messages && (
         <Composer person={person} me={me} channels={channels}
           target={target} topics={topics} onSent={changed} onSending={setSending} />

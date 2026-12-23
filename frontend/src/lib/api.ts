@@ -583,6 +583,11 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/messages', { body });
   }
 
+  /** Den Text einer Mail entwerfen lassen (KI) – nichts gespeichert, nichts gesendet. */
+  writeMail(body: In<'post', '/api/v1/erp/messages/write'>) {
+    return this.call('post', '/api/v1/erp/messages/write', { body });
+  }
+
   /** Die Mail, wie sie hinausginge – nichts gespeichert, nichts gesendet. */
   previewMessage(body: In<'post', '/api/v1/erp/messages/preview'>) {
     return this.call('post', '/api/v1/erp/messages/preview', { body });
@@ -691,8 +696,8 @@ class ApiClient {
   }
 
   /** **Übernehmen** – genau einmal, mit meinen Rechten, durch die echte Route (am Datensatz). */
-  runHandgriff(id: number) {
-    return this.call('post', '/api/v1/erp/assistant/handgriffe/{handgriff_id}/run', { path: { handgriff_id: id } });
+  runHandgriff(id: number, rev: number) {
+    return this.call('post', '/api/v1/erp/assistant/handgriffe/{handgriff_id}/run', { path: { handgriff_id: id }, body: { rev } });
   }
 
   /** **Weg** – der Handgriff geschieht nicht. */
@@ -706,14 +711,9 @@ class ApiClient {
       { path: { handgriff_id: id }, body: { result } });
   }
 
-  /** **Das Angeheftete**: offene Handgriffe, dann das Wissen (`stale` = neu wählen lohnt sich). */
+  /** Meine offenen Vorschläge an einem Datensatz. */
   pins(objectId: number, req?: Req) {
     return this.call('get', '/api/v1/erp/assistant/pins/{object_id}', { path: { object_id: objectId } }, req);
-  }
-
-  /** Das Wissen neu wählen – nur, wenn sich im Umfeld etwas geändert hat. */
-  refreshPins(objectId: number) {
-    return this.call('post', '/api/v1/erp/assistant/pins/{object_id}/refresh', { path: { object_id: objectId } });
   }
 
   // ─── Phase 4 · Sprache: Aufnehmen (docs/konzept/phase4-bauplan.md) ─────────
@@ -1007,6 +1007,16 @@ class ApiClient {
   }
   resendMessage(id: number) {
     return this.call('post', '/api/v1/erp/messages/{message_id}/resend', { path: { message_id: id } });
+  }
+
+  /** Eine Notiz zurücknehmen – sie steht danach nirgends mehr (nur wer sie schrieb, und der Admin). */
+  retractMessage(id: number) {
+    return this.call('post', '/api/v1/erp/messages/{message_id}/retract', { path: { message_id: id } });
+  }
+
+  /** Nachrichten und Notizen nach Wörtern – je Datensatz die neueste Fundstelle. */
+  searchMessages(q: string, req?: Req) {
+    return this.call('get', '/api/v1/erp/messages/search', { query: { q } }, req);
   }
 
   /** **Das Schloss einer Nachricht** – wer sie sehen darf (`null` = offen). */

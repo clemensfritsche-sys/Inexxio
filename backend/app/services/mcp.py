@@ -79,8 +79,8 @@ INSTRUCTIONS = (
     "Datensätze mit `find`, lies sie mit `record` und `history`, frage das Wissen mit `wissen`, "
     "frühere Gespräche der Person (im «+» des ERP) mit `gespraeche`. "
     "Was das ERP kann, findest du mit `handlungen` und `handlung`; lesende Routen rufst du mit "
-    "`abrufen`. Ändern heisst: mit `vorbereiten` einen Handgriff vorbereiten – die Person führt "
-    "ihn im ERP aus. Eine Datei (PDF, Bild …) bringst du mit `datei_ablegen` ins ERP – hochgeladen, "
+    "`abrufen`. Etwas tun heisst: mit `vorbereiten` einen Vorschlag vorbereiten – die Person führt "
+    "ihn im ERP aus; stimmt daran etwas nicht, ändere ihn mit `aendern`. Eine Datei (PDF, Bild …) bringst du mit `datei_ablegen` ins ERP – hochgeladen, "
     "nie als Text. Nenne Datensätze immer mit Nummer und Name.")
 
 
@@ -383,12 +383,10 @@ def tools(db: Session, person: UserProfile, grant: int) -> list[ai.Tool]:
     Handgriff gehört ihr allein (``mcp``) und steht am Datensatz, den er betrifft."""
 
     def where(hid: int) -> str:
-        h = handgriff.get(db, hid)
-        return f" Die Person führt ihn im ERP aus: {base()}/erp?open={h.object_id}"
+        return f" Die Person öffnet ihn im ERP: {base()}{handgriff.link(handgriff.get(db, hid))}"
 
     return [*ai_tools.tools_for(db, person), talk.past_tool(db, person),
-            *ai_tools.erp_tools(db, person, home=person.object_id, source=("mcp", grant),
-                                drops=True, where=where), upload_tool(person, grant)]
+            *ai_tools.erp_tools(db, person, home=person.object_id, source=("mcp", grant), where=where), upload_tool(person, grant)]
 
 
 # ---------------------------------------------------------------------------
@@ -515,6 +513,8 @@ def handle(db: Session, person: UserProfile, grant: int, msg: Any) -> Optional[d
             with db.begin_nested():
                 out = door_links.strip(found.run(args if isinstance(args, dict) else {}))
             failed = False
+        except ai.ToolFailed as e:
+            out, failed = str(e), True
         except Exception as e:      # ein Werkzeug scheitert als Antwort, nie als Absturz
             out, failed = f"Geht nicht: {getattr(e, 'detail', None) or e}", True
         return _result(rid, {"content": [{"type": "text", "text": out}], "isError": failed})

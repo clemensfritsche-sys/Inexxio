@@ -55,8 +55,8 @@ class BillIn(BaseModel):
     """**Eine Lieferantenrechnung buchen** – aus dem abgelegten Papier (Art «Lieferantenrechnung»)."""
 
     document: Optional[int] = Field(None, description="Die Objektnummer des Dokuments «Lieferantenrechnung» – "
-                                    "abgelegt, nicht gelöscht, noch nicht gebucht. Liegt es erst im Vorschlag "
-                                    "«Dokument ablegen» bereit, dessen Nummer als `{\"$handgriff\": n}`.")
+                                    "abgelegt, nicht gelöscht, noch nicht gebucht. Liegt es noch nicht ab: zuerst "
+                                    "das Dokument ablegen.")
     party: Optional[int] = Field(None, description="Die Objektnummer des Lieferanten – eine fremde Firma (zuerst "
                                  "über ihre MWST-Nummer suchen) oder eine Person; nie eine unserer Gesellschaften.")
     number: str = Field(max_length=60, description="Die Nummer der Rechnung, wie der Lieferant sie druckt "
@@ -91,8 +91,8 @@ class ImportIn(BaseModel):
     Einfuhrsteuer, die der Spediteur oder das BAZG belastet."""
 
     document: Optional[int] = Field(None, description="Die Objektnummer des Dokuments «Veranlagungsverfügung "
-                                    "Einfuhr» – abgelegt, nicht gelöscht, noch nicht gebucht; liegt es erst im "
-                                    "Vorschlag «Dokument ablegen» bereit, dessen Nummer als `{\"$handgriff\": n}`.")
+                                    "Einfuhr» – abgelegt, nicht gelöscht, noch nicht gebucht; sonst zuerst "
+                                    "das Dokument ablegen.")
     party: Optional[int] = Field(None, description="Die Objektnummer dessen, der die Einfuhrsteuer belastet – der "
                                  "Spediteur (eine fremde Firma) oder das BAZG; nie eine unserer Gesellschaften.")
     number: str = Field(max_length=60, description="Die Nummer der Veranlagungsverfügung, wie gedruckt (höchstens "
@@ -207,6 +207,14 @@ class ExpenseVoucherOut(BaseModel):
     may_move: bool = Field(False, description="Darf eine Position zu einem anderen Auftrag.")
 
 
+class SupplierHintOut(BaseModel):
+    """Der vorgeschlagene Lieferant einer gelesenen Rechnung."""
+
+    object_id: int
+    name: str
+    why: str = Field(description="Woher der Vorschlag kommt, z. B. «gleiche MWST-Nummer CHE-123.456.788».")
+
+
 class BillReadOut(BaseModel):
     """Was von einem Dokument «Lieferantenrechnung» gelesen ist – die Vorbelegung des Dialogs."""
 
@@ -215,6 +223,7 @@ class BillReadOut(BaseModel):
     due_on: Optional[str] = None
     amount: Optional[str] = None
     currency: Optional[str] = None
+    party_name: Optional[str] = None
     party_uid: Optional[str] = None
     iban: Optional[str] = None
     pay_reference: Optional[str] = Field(None, description="Die Zahlungsreferenz (QRR oder RF…), gelesen und mit "
@@ -235,6 +244,13 @@ class OpenBillDocOut(BaseModel):
     name: str
     created_at: datetime
     read: BillReadOut
+    doubts: dict[str, str] = Field(default_factory=dict, description="Was zu prüfen ist, je Feld der Maske ein Satz "
+                                   "(`lines`: die Beträge gehen nicht auf und sind leer; `currency`). Leer = das "
+                                   "Gelesene geht auf.")
+    supplier: Optional[SupplierHintOut] = Field(None, description="Der Lieferant, den das ERP aus MWST-Nummer, IBAN "
+                                                "oder Name erkennt – nur wenn es genau einer ist.")
+    cost_kind: Optional[str] = Field(None, description="An der Gesellschaft: die Kostenart der letzten Rechnung dieses "
+                                     "Lieferanten, als Vorschlag.")
 
 
 class ImportReadOut(BaseModel):
