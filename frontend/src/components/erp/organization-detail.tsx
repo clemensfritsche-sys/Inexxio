@@ -7,7 +7,7 @@ import { Communication } from '@/components/erp/communication';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import type { CompanySettings, CompanySettingsUpdate, Todo } from '@/types';
-import { DetailBody, Card, RecordPane, DetailHeader, ReadField, SectionSep, TodoAt, WhenSeen } from '@/components/erp/detail-frame';
+import { DetailBody, Card, RecordPane, DetailHeader, ReadField, SectionSep, TileRow, TileStack, TodoAt, WhenSeen } from '@/components/erp/detail-frame';
 import { ChangesSwitch } from '@/components/erp/history';
 import { Segmented } from '@/components/erp/controls';
 import { DocumentTiles } from '@/components/erp/documents';
@@ -15,6 +15,7 @@ import { LegalTexts } from '@/components/erp/legal-texts';
 import { CompanyBooks } from '@/components/erp/company-books';
 import { CompanyFinish } from '@/components/erp/company-finish';
 import { CompanyLedger } from './company-ledger';
+import { CompanyOverview } from '@/components/erp/company-overview';
 import { CompanyVat } from '@/components/erp/company-vat';
 import { CompanyYear } from '@/components/erp/company-year';
 import { Deadlines } from '@/components/erp/deadlines';
@@ -246,6 +247,11 @@ export function OrganizationDetail({ record, isAdmin, onBack, todo }: {
   };
   const ids = taxIds(form.country);
   const derivedCurrency = suggestCurrency(form.country);
+  const legal = own && record.object_id != null && (
+    <TodoAt part="dokumente" objectId={record.object_id}>
+      <LegalTexts company={record.object_id} isAdmin={isAdmin} updates={record.legal_updates ?? {}} />
+    </TodoAt>
+  );
   const saveIndicator = <SaveStatusIndicator status={status} errorMsg={errorMsg} />;
 
   return (
@@ -291,12 +297,16 @@ export function OrganizationDetail({ record, isAdmin, onBack, todo }: {
       />
 
 
-      {/* ►►► **EINE Seite** (T3 Nr. 40): Verlauf · Firma · Dokumente · Website –
-          Abschnitte untereinander, die Sprungleiste darüber; keine Reiter. */}
-      <RecordPane>
-        <DetailBody>
+      {/* ►►► **EINE Seite aus Kacheln** (Inhaber 23.12.2026): an einer eigenen Gesellschaft zuoberst, was zählt und was zu
+          tun ist (`company-overview`), dann Verlauf, Stammdaten und die Bereiche; die Sprungleiste darüber, keine Reiter. */}
+      <RecordPane tiles>
+        <DetailBody tiles>
+        {own && record.object_id != null && (
+          <CompanyOverview company={record.object_id} currency={base.currency || 'CHF'} isAdmin={isAdmin} todo={todo} />
+        )}
         {record.object_id != null && <CompanyHistory company={record.object_id} own={own} />}
-        <fieldset disabled={!canEdit} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+        <fieldset disabled={!canEdit} style={{ border: 0, padding: 0, margin: 0 }}>
+          <TileRow cols="7-5">
           {/* ── 1. Firma ─────────────────────────────────────────────────────── */}
           <Card title="Firma" right={saveIndicator} jump>
             <CompanyIdentity country={form.country} isAdmin={isAdmin} ownBusy={opBusy} onEnter={saveNow}
@@ -346,6 +356,7 @@ export function OrganizationDetail({ record, isAdmin, onBack, todo }: {
             {opError && <ErrorText msg={opError} />}
           </Card>
 
+          <TileStack>
           {/* ── 2. Kontakt ───────────────────────────────────────────────────── */}
           {own && <Card title="Kontakt">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -363,24 +374,11 @@ export function OrganizationDetail({ record, isAdmin, onBack, todo }: {
 
           {/* ── 4. Bankverbindung ────────────────────────────────────────────── */}
           {/* EINE Zahl: die IBAN (liest auch die QR-Rechnung, `services/qrbill`). */}
-          {own && (<>
-          <Card title="Bankverbindung">
+          {own && <Card title="Bankverbindung">
             <Field name="iban" label="IBAN" value={form.iban} onChange={str('iban')}
               placeholder="CH00 0000 0000 0000 0000 0"
               required onEnter={saveNow} />
-          </Card>
-
-          {/* ── 5. Gebiete (Weltkarte) ───────────────────────────────────────── */}
-          {/* Die Karte ist global und hebt diese Gesellschaft hervor. */}
-          <Card title="Gebiete">
-            <TerritoryMap highlight={record.object_id} embedded />
-          </Card>
-          {record.object_id != null && (
-            <TodoAt part="dokumente" objectId={record.object_id}>
-              <LegalTexts company={record.object_id} isAdmin={isAdmin} updates={record.legal_updates ?? {}} />
-            </TodoAt>
-          )}
-          </>)}
+          </Card>}
 
           {/* ►►► **Wer gehört zu dieser Firma?** – abgeleitet aus der Zuordnung an der
               Person; gepflegt wird sie dort. */}
@@ -400,6 +398,17 @@ export function OrganizationDetail({ record, isAdmin, onBack, todo }: {
               </div>
             )}
           </Card>
+          </TileStack>
+          </TileRow>
+
+          {/* ── 5. Gebiete (Weltkarte) und Rechtstexte ───────────────────────── */}
+          {/* Die Karte ist global und hebt diese Gesellschaft hervor; lesen und zuweisen darf sie nur der Admin. */}
+          {own && (isAdmin ? (
+            <TileRow cols="7-5">
+              <Card title="Gebiete"><TerritoryMap highlight={record.object_id} embedded /></Card>
+              {legal}
+            </TileRow>
+          ) : legal)}
         </fieldset>
         {/* ►►► **Zeiterfassung der Gesellschaft** – nur für eine eigene und nur für den Admin
             (Feiertage, Nachweise, Regeln). */}

@@ -33,6 +33,7 @@ description: >-
 - **ERP-Datensatz = Abschnitte wie im Konto** (`detail-frame.Card` = `.kt-sec`, weiss, keine Karte
   in der Karte); Felder grau ohne Rahmen (`inputClass`); **Art-Farben** `--type-*` nur in Symbol,
   Überschrift des Kopfs und gewählter Feed-Zeile.
+- **Unternehmen = Kachelseite** (`DetailBody tiles`, README §7): weisse Kacheln auf Grau, eine schwarze, Rot als Akzent.
 - **Zahlen tabellarisch** (`.ix-tnum`), Schweizer Formate, Datum nur über `lib/when.ts`.
 - **Website:** eine Überschrift-Form (`.v4-h2` + höchstens ein grauer Satz, linksbündig); Glas nur
   in der Kopfleiste, der Handy-Leiste und auf kleinen Knöpfen über Fotos; Text auf Fotos auf `.plate--dark`; kein Kasten im Kasten; Fotos zoomen beim

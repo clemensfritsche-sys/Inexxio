@@ -29,7 +29,7 @@ import { useAction } from '@/lib/use-action';
  * Sache; eine Haarlinie trennt ihn vom vorigen. Kein Kasten, kein Symbol, kein Untertitel. Ist die
  * Sache breit (Diagramme, Tabellen), steht der Titel darüber (`wide`).
  */
-export function Card({ title, right, children, info, extra, anchor, wide, jump, fold }: {
+export function Card({ title, right, children, info, extra, anchor, wide, jump, fold, dark, dashed }: {
   title: string; right?: ReactNode; children: ReactNode;
   /** **Ein Eintrag der Sprungleiste** (`RecordPane`): `true` = der Titel, sonst das kurze Wort. */
   jump?: boolean | string;
@@ -44,6 +44,10 @@ export function Card({ title, right, children, info, extra, anchor, wide, jump, 
   /** Am Handy zugeklappt, wo die Seite es will (`FoldPage`): die EINE Zeile, die den Stand sagt, und die Aufgaben-Teile
    *  (`data-todo`) darin – ihr rotes Zeichen steht dann im Kopf. Ohne `FoldPage` wirkungslos. */
   fold?: { line: ReactNode; parts?: string[] };
+  /** **Nur auf der Kachelseite** (`DetailBody tiles`): die eine schwarze Kachel mit dem Wichtigsten. */
+  dark?: boolean;
+  /** Nur auf der Kachelseite: gestrichelt – hier fehlt noch etwas, die Kachel bietet es an. */
+  dashed?: boolean;
 }) {
   const page = useContext(FoldPage);
   const folds = !!page && !!fold;
@@ -53,7 +57,7 @@ export function Card({ title, right, children, info, extra, anchor, wide, jump, 
     <section ref={ref} data-todo={anchor} aria-label={title} style={{ scrollMarginTop: 16 }}
       data-jump={jump ? (jump === true ? title : jump) : undefined}
       data-fold={folds ? (open ? 'open' : 'closed') : undefined}
-      className={wide ? 'kt-sec erp-sec erp-sec--wide' : 'kt-sec erp-sec'}>
+      className={['kt-sec erp-sec', wide && 'erp-sec--wide', dark && 'erp-sec--dark', dashed && 'erp-sec--dashed'].filter(Boolean).join(' ')}>
       <div className="kt-sec-h">
         <h2>{title}{info && <InfoHint text={info} />}{extra}</h2>
         {folds && (
@@ -107,6 +111,8 @@ function FoldMarks({ object, parts }: { object: number; parts?: string[] }) {
 /**
  * ►►► **Die Breite eines Datensatz-Fensters — EINE Zahl für alle.** ◄◄◄ */
 const DETAIL_MAXW = 1040;
+/** Die Kachelseite nutzt mehr Breite: ihre Abschnitte stehen nebeneinander. */
+const TILES_MAXW = 1240;
 
 /**
  * ►►► **Die Höhe des Kopfs – EINE Zahl für Feed und Datensatz.** ◄◄◄ Der Kopf des Feeds (Suche,
@@ -118,19 +124,31 @@ export const ERP_HEAD_H = 125;
  * Der Inhalt eines Datensatz-Reiters: **zentriert, auf {@link DETAIL_MAXW} begrenzt** – und der
  * Behälter der Abschnitte (`.erp-secs`: sie stapeln sich, wenn er schmal wird).
  */
-export function DetailBody({ children, gap }: {
+export function DetailBody({ children, gap, tiles }: {
   children: ReactNode;
+  /** ►► **Die Kachelseite** (Inhaber 23.12.2026, zuerst nur das Unternehmen): jeder Abschnitt ist eine weisse Kachel auf
+   *  grauem Grund, der Titel darüber; nebeneinander stehen sie in einer `TileRow`. Dazu `RecordPane tiles`. ◄◄ */
+  tiles?: boolean;
   /** Abstand zwischen den Teilen; ohne ihn stapelt der Aufrufer selbst. */
   gap?: number;
 }) {
   return (
-    <div className="erp-secs" style={{
-      maxWidth: DETAIL_MAXW, marginInline: 'auto', width: '100%',
+    <div className={tiles ? 'erp-secs erp-tiles' : 'erp-secs'} style={{
+      maxWidth: tiles ? TILES_MAXW : DETAIL_MAXW, marginInline: 'auto', width: '100%',
       ...(gap ? { display: 'flex', flexDirection: 'column', gap } : null),
     }}>
       {children}
     </div>
   );
+}
+
+/** **Kacheln nebeneinander** (`DetailBody tiles`) – `cols` ist ihr Verhältnis auf zwölf Spalten («5-7», «7-5», «4-4-4»); im
+ *  schmalen Fenster stehen sie untereinander. Mehrere Kacheln in einer Spalte: `TileStack`. */
+export function TileRow({ cols, children }: { cols: '5-7' | '7-5' | '4-4-4'; children: ReactNode }) {
+  return <div className={`erp-tilerow is-${cols}`}>{children}</div>;
+}
+export function TileStack({ children }: { children: ReactNode }) {
+  return <div className="erp-tilestack">{children}</div>;
 }
 
 /**
@@ -149,6 +167,11 @@ export const DETAIL_PANE: React.CSSProperties = {
   padding: `${PAGE_TOP}px clamp(16px, 4vw, 32px) 96px`,
 };
 
+/** Dieselbe Fläche für die Kachelseite: grau, damit die weissen Kacheln sich ohne Rahmen und Schatten abheben. */
+export const TILES_PANE: React.CSSProperties = {
+  ...DETAIL_PANE, background: 'var(--bg-4)', padding: 'clamp(12px, 2vw, 20px) clamp(12px, 2vw, 20px) 96px',
+};
+
 /**
  * ►►► **Die Seite eines Datensatzes – Sprungleiste und Fläche.** ◄◄◄ Jeder Datensatz ist EINE
  * Seite aus Abschnitten (keine Reiter). **Die Sprungleiste steht im Kopf** (`DetailHeader`, unten
@@ -157,7 +180,7 @@ export const DETAIL_PANE: React.CSSProperties = {
  * und werden hier gefunden – kein zweites Verzeichnis, das vom Inhalt abweichen kann. Unter zwei
  * Einträgen bleibt die Leiste weg. Ohne Kopf daneben steht sie über der Fläche.
  */
-export function RecordPane({ children }: { children: ReactNode }) {
+export function RecordPane({ children, tiles }: { children: ReactNode; tiles?: boolean }) {
   const pane = useRef<HTMLDivElement>(null);
   const { marks, active } = useJumpMarks(pane);
   // Der Platz im Kopf: der Kopf ist ein Geschwister der Fläche (`DetailHeader` davor).
@@ -176,7 +199,7 @@ export function RecordPane({ children }: { children: ReactNode }) {
   return (
     <>
       {nav}
-      <div ref={pane} data-record-pane="" style={DETAIL_PANE}>{children}</div>
+      <div ref={pane} data-record-pane="" style={tiles ? TILES_PANE : DETAIL_PANE}>{children}</div>
     </>
   );
 }

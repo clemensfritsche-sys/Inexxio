@@ -48,11 +48,11 @@ export function CompanyBooks({ company, name, isAdmin, operator }: {
           <span className="ix-micro is-quiet">Ausgaben</span>
           <CompanyExpenses company={company} name={name} />
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <div data-todo="offene-posten" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <span className="ix-micro is-quiet">Offene Posten</span>
           <OpenItems company={company} />
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <div data-todo="lieferanten" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <span className="ix-micro is-quiet">Offene Lieferantenrechnungen</span>
           <Payables company={company} />
         </div>
@@ -65,7 +65,7 @@ export function CompanyBooks({ company, name, isAdmin, operator }: {
           </TodoAt>
         )}
         {mayBook && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div data-todo="bankdatei" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span className="ix-micro is-quiet">Bankdatei</span>
             <BankFile company={company} />
           </div>
