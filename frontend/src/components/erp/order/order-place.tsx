@@ -64,7 +64,7 @@ export function PlaceChoice({ order, money }: { order: number; money: Money }) {
           <Segmented value={term ?? ''} disabled={busy}
             onChange={(v) => pick({ incoterm: v === term ? null : v })}
             options={Object.keys(INCOTERMS).map((k) => ({ value: k, label: k }))} />
-          {term && <p className="ix-micro is-quiet" style={{ margin: '6px 0 0' }}>{INCOTERMS[term].label} – {INCOTERMS[term].hint}</p>}
+          {term && <p className="ix-micro" style={{ margin: '6px 0 0' }}>{INCOTERMS[term].label} – {INCOTERMS[term].hint}</p>}
           {money.incoterm_field === 'incoterm' && money.incoterm_need && <ErrorText msg={money.incoterm_need} />}
         </div>
       )}
@@ -83,7 +83,7 @@ export function PlaceChoice({ order, money }: { order: number; money: Money }) {
             onChange={(v) => pick({ assembly: v as Assembly })}
             options={(money.assembly_choices ?? []).map((value) => ({ value, label: lookup(ASSEMBLY, value) ?? value }))} />
           {!money.needs_assembly && !money.assembly && (
-            <p className="ix-micro is-quiet" style={{ margin: '6px 0 0' }}>Ohne Antwort gilt «{ASSEMBLY.deliver}». Steckt die Montage im Preis, hier wählen.</p>
+            <p className="ix-micro" style={{ margin: '6px 0 0' }}>Ohne Antwort gilt «{ASSEMBLY.deliver}». Steckt die Montage im Preis, hier wählen.</p>
           )}
         </div>
       )}

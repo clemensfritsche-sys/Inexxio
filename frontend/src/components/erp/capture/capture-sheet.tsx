@@ -531,7 +531,7 @@ function TalkView({ talk, phase, locked, onBack, onLeave, onChanged }: {
           <ArrowLeft size={16} />
         </button>
         <MessageSquare size={14} aria-hidden style={{ color: 'var(--fg-3)' }} />
-        <span className="ix-micro is-quiet" style={{ flex: 1 }}>
+        <span className="ix-micro" style={{ flex: 1 }}>
           Gespräch
           {talk.hint_object_id ? <>{SEP}<ObjId value={talk.hint_object_id} /></> : null}
         </span>
@@ -611,7 +611,7 @@ function TalkList({ current, onTalk }: { current: number | null; onTalk: (t: Tal
   ].filter((g) => g.rows.length > 0);
   return groups.map((g) => (
     <div key={g.title} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <span className="ix-micro is-quiet">{g.title}</span>
+      <span className="ix-micro">{g.title}</span>
       {g.rows.map((t) => <TalkRow key={t.id} t={t} onOpen={() => onTalk(t)} />)}
     </div>
   ));
@@ -636,7 +636,7 @@ function TalkRow({ t, onOpen }: { t: Talk; onOpen: () => void }) {
 function CreateTiles({ onCreate }: { onCreate: (type: Creatable) => void }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <span className="ix-micro is-quiet">Neu anlegen</span>
+      <span className="ix-micro">Neu anlegen</span>
       <div className="erp-capture-create">
         {CREATE.map(({ type, record, label }) => {
           const meta = TYPE_META[record];

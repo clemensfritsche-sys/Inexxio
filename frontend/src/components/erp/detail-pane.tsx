@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { type SyntheticEvent, useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { HANDGRIFF_TAKEN } from '@/lib/feed';
 import { Now } from '@/components/erp/now';
@@ -42,6 +42,10 @@ export interface DetailHandlers {
   onCreated: (type: ErpRecordType, objectId: number | null | undefined) => void;
   onOpen: (sel: { type: ErpRecordType; objectId: number }) => void;
   onReset: () => void;
+  /** Wie `onReset`, fragt aber, bevor Angefangenes verloren geht (✕, «Zurück»). */
+  onClose: () => void;
+  /** In der Anlage wurde etwas getan. */
+  onTouch: () => void;
 }
 
 /**
@@ -82,10 +86,16 @@ export function DetailPane({ show, behind, creating, sel, activeRow, seeds, isAd
   // Dokument, Vorlage und Auftrag holen sich selbst (über ihre Nummer) – auch ausserhalb der Liste.
   const byNumber = sel && SELF_LOADING.includes(sel.type) ? sel : null;
   const hasDetail = creating !== null || activeRow !== null || byNumber !== null;
+  // Getippt, gewählt oder eine Datei geholt – auch in einem Blatt darüber (React reicht es durch). ✕ und Sprungleiste zählen nicht.
+  const touch = (e: SyntheticEvent) => {
+    if (!creating) return;
+    const at = e.target as Element;
+    if (e.type !== 'click' || (at.closest?.('button') && !at.closest('.erp-head-close, .erp-head-jump'))) h.onTouch();
+  };
   return (
-    <div id={DETAIL_HOST} inert={behind} className={cn('relative flex-1 overflow-hidden flex-col', show ? 'flex' : 'hidden md:flex')}>
+    <div id={DETAIL_HOST} inert={behind} onInput={touch} onChange={touch} onClick={touch} className={cn('relative flex-1 overflow-hidden flex-col', show ? 'flex' : 'hidden md:flex')}>
       <ErrorBoundary resetKey={creating ?? (sel ? `${sel.type}-${sel.objectId}` : 'none')} onReset={h.onReset}>
-       <DetailClose.Provider value={h.onReset}>
+       <DetailClose.Provider value={h.onClose}>
         <ErpNavContext.Provider value={null}>
          <DraftOrigin.Provider value={origin}>
           {creating === 'person' && (

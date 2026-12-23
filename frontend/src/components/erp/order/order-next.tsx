@@ -110,7 +110,7 @@ export function NextStep({ order, money }: { order: Order; money: Money }) {
   const pick = (a: Act) => (a.now ? a.now() : form.show(a.key, 'bar'));
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <span className="ix-micro is-quiet">Als Nächstes</span>
+      <span className="ix-micro">Als Nächstes</span>
       {money.next === 'accept' && latest && !here && (
         <Quiet>Wartet auf die Zusage – die Offerte gilt bis {day(latest.valid_until)}.</Quiet>
       )}

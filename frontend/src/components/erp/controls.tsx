@@ -194,9 +194,6 @@ export function Segmented({ value, onChange, options, disabled, tip }: {
                 padding: '6px 10px',
                 fontSize: 13, fontWeight: 600,
                 borderRadius: 'var(--r)', cursor: disabled ? 'default' : 'pointer',
-                border: `1px solid ${active ? 'var(--accent)' : 'var(--border-2)'}`,
-                background: active ? 'var(--accent-soft)' : 'var(--bg-1)',
-                color: active ? 'var(--accent-ink)' : 'var(--fg-3)',
               }}
             >
               {Icon && <Icon size={14} style={{ flex: 'none' }} />}

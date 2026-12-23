@@ -19,7 +19,7 @@ import { SEP, joined } from '@/lib/words';
 
 /** Ein kleiner Titel innerhalb des Abschnitts «Geld» – kein Untertitel, nur das Wort. */
 function Part({ children }: { children: React.ReactNode }) {
-  return <span className="ix-micro is-quiet">{children}</span>;
+  return <span className="ix-micro">{children}</span>;
 }
 
 /**

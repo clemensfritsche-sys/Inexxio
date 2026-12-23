@@ -393,7 +393,7 @@ function Pages({ files }: { files: Blob[] }) {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={u} alt="" style={{ width: 120, aspectRatio: '210 / 297', objectFit: 'cover', objectPosition: 'top',
                                        border: '1px solid var(--border-2)', borderRadius: 'var(--r)', background: '#fff' }} />
-          <span className="ix-micro is-quiet" style={{ position: 'absolute', left: 6, bottom: 4 }}>{i + 1}</span>
+          <span className="ix-micro" style={{ position: 'absolute', left: 6, bottom: 4 }}>{i + 1}</span>
         </div>
       ))}
     </div>

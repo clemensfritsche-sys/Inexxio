@@ -66,7 +66,7 @@ export function ArticleBooks({ article, onChanged }: { article: Article; onChang
           <Field name="check_meter" label="Prüfintervall (Zähler)" value={b.check_meter}
             onChange={(check_meter) => set({ check_meter })} decimals={0}
             info="Alle so viele Betriebsstunden oder Kilometer; mit den Monaten gilt das frühere. Den Stand liefert ein Prüfpunkt «Zählerstand». Leer = keins." />
-          <Field name="deadline_lead_days" label="Frist melden (Tage vorher)" value={b.deadline_lead_days} placeholder="30"
+          <Field name="deadline_lead_days" label="Frist (Tage vorher)" value={b.deadline_lead_days} placeholder="30"
             onChange={(deadline_lead_days) => set({ deadline_lead_days })} decimals={0}
             info="So viele Tage vor «gültig bis» wird die Frist eines Stücks zur Aufgabe; leer = 30." />
         </div>

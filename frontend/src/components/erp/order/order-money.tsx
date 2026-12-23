@@ -149,7 +149,7 @@ function Conditions({ order, money }: { order: number; money: Money }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap', fontSize: 13, color: 'var(--fg-2)' }}>
-        <span className="ix-micro is-quiet">Bedingungen</span>
+        <span className="ix-micro">Bedingungen</span>
         <span>{parts}</span>
         {editable && !missing && (
           <button type="button" className="erp-linkbtn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>

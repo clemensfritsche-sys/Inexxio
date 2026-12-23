@@ -90,7 +90,7 @@ export function RefChip({ objectId, label, lockTip, proposed, onRemove }: {
       {lockTip
         ? <span style={{ display: 'flex', color: 'var(--fg-4)' }}><Lock size={13} /></span>
         : onRemove && (
-          <button type="button" onClick={onRemove} aria-label="Referenz entfernen" data-tip="Referenz entfernen"
+          <button type="button" className="erp-reach" onClick={onRemove} aria-label="Referenz entfernen" data-tip="Referenz entfernen"
             style={{ display: 'flex', background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--fg-4)' }}>
             <X size={13} />
           </button>

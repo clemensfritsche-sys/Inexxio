@@ -279,12 +279,12 @@ function Fields(p: {
           {mode === 'phone' ? chip(incoming ? me : person) : contact}
           {/* Cc und Bcc wie in Gmail: ein Klick klappt das Feld auf, leer verlassen klappt es zu. */}
           {mode === 'email' && !single && (!showCc || !showBcc) && (
-            <span style={{ display: 'inline-flex', gap: 8, flex: 'none' }}>
+            <span style={{ display: 'inline-flex', gap: 20, flex: 'none' }}>
               {/* Kein Fokuswechsel beim Drücken: sonst klappte ein leeres Feld schon zu, und der
                   Klick träfe den Knopf, der dabei an seine Stelle rückt. */}
-              {!showCc && <button type="button" onMouseDown={(e) => e.preventDefault()}
+              {!showCc && <button type="button" className="erp-reach" onMouseDown={(e) => e.preventDefault()}
                 onClick={() => setShowCc(true)} style={link}>Cc</button>}
-              {!showBcc && <button type="button" onMouseDown={(e) => e.preventDefault()}
+              {!showBcc && <button type="button" className="erp-reach" onMouseDown={(e) => e.preventDefault()}
                 onClick={() => setShowBcc(true)} style={link}>Bcc</button>}
             </span>
           )}
@@ -704,7 +704,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     return (
       <button type="button" data-compose="" disabled={!!held} onClick={() => setOpen(true)}
         style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, height: 52,
-          padding: '0 10px 0 16px', background: 'var(--bg-2)', border: 0,
+          padding: '0 10px 0 16px', background: 'var(--bg-1)', border: '1px solid var(--field-line-empty)',
           borderRadius: 'var(--r)', cursor: 'text', textAlign: 'left', font: 'inherit', minWidth: 0 }}>
         {reply ? <Reply size={16} style={{ color: 'var(--fg-3)', flex: 'none' }} />
           : <Mail size={16} style={{ color: 'var(--fg-3)', flex: 'none' }} />}

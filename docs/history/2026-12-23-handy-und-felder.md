@@ -10,6 +10,12 @@
 - **Nummern und IBAN:** in Gruppen gezeigt, ohne Abstände gespeichert und kopiert; die Suche nimmt beide Formen, auch am Server.
 - **Website:** ein Körper mit rotem Fuss statt der Leiste, Menü «Hineingleiten», auch ohne JavaScript.
 
+## Nach der Prüfung (Code und Bedienung)
+- **«Zurück», ✕ oder ein Tipp in die Liste verwarf eine angefangene Anlage ohne Frage.** Jetzt fragt eine Stelle (`erp/page.leave`).
+- Der Griff der Liste nahm der Bahn und «Kommen» die Berührung weg: er fängt ruhend nur noch, wo man ihn sieht.
+- Die Sprungleiste läuft mit (`lib/use-follow`), gewählt ist überall schwarz, kleine Zeichen haben am Handy 44 px, graue Schrift ist dunkler.
+- Drehen des Handys schloss das «+» samt Aufnahme; die Suche «10 000» fand nichts: beides behoben.
+
 ## Verworfen
 Bilder blättern und Vorher-nachher per Wischen · ein Untermenü mit nur einer Karte · Abstände als echte Zeichen in Nummern
 (sie kämen beim Kopieren mit).

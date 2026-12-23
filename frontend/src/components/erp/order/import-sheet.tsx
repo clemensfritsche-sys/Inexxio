@@ -110,7 +110,7 @@ export function LandedTable({ landed }: { landed: Landed }) {
   if (!landed.rows?.length) return landed.note ? <Quiet>{landed.note}</Quiet> : null;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-      <span className="ix-micro is-quiet" data-tip="Netto in Franken + Anteil der Bezugskosten nach Wert">Einstand</span>
+      <span className="ix-micro" data-tip="Netto in Franken + Anteil der Bezugskosten nach Wert">Einstand</span>
       {landed.rows.map((r) => (
         <LedgerRow key={r.line} ident={r.text}
           meta={<>netto <Amount value={r.net_chf} currency={HOME} size={11.5} weight={400} /> + Bezugskosten{' '}

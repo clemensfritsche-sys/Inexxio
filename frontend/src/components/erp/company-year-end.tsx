@@ -218,7 +218,7 @@ function Rows({ card: c, y, year, company, locked }: Part & { card: YearCard; lo
         </div>
       ))}
       {error && <ErrorText msg={error} />}
-      {!locked && c.sources.length > 0 && <span className="ix-micro is-quiet">Gehört eines davon ins andere Jahr?</span>}
+      {!locked && c.sources.length > 0 && <span className="ix-micro">Gehört eines davon ins andere Jahr?</span>}
       {!locked && c.sources.map((s) => (
         <div key={`${s.kind}:${s.ref}`} style={stack(6)}>
           <div style={{ ...line, alignItems: 'baseline', fontSize: 13 }}>

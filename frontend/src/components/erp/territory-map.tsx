@@ -158,7 +158,7 @@ export function TerritoryMap({ highlight, embedded }: { highlight?: number | nul
       {!embedded && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <Globe2 size={16} style={{ color: 'var(--fg-3)' }} />
-          <span className="ix-micro is-quiet">
+          <span className="ix-micro">
             Gebiete – wer fakturiert welche Region
           </span>
         </div>

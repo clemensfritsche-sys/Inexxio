@@ -306,9 +306,7 @@ function DataForm({ piece, name, given, norms, onDone, onClose }: Form & { name:
           {Object.entries(CONFORMITY_WORDS.acts).map(([k, w]) => (
             <button key={k} type="button" className="erp-seg" aria-pressed={acts.includes(k)}
               onClick={() => set({ acts: acts.includes(k) ? acts.filter((x) => x !== k) : [...acts, k] })}
-              style={{ padding: '6px 10px', fontSize: 13, fontWeight: 600, borderRadius: 'var(--r)', cursor: 'pointer',
-                border: `1px solid ${acts.includes(k) ? 'var(--accent)' : 'var(--border-2)'}`,
-                background: acts.includes(k) ? 'var(--accent-soft)' : 'var(--bg-1)', color: acts.includes(k) ? 'var(--accent-ink)' : 'var(--fg-3)' }}>{w}</button>
+              style={{ padding: '6px 10px', fontSize: 13, fontWeight: 600, borderRadius: 'var(--r)', cursor: 'pointer' }}>{w}</button>
           ))}
         </div>
         <Quiet>Mit Motor oder Steuerung gilt in der Regel die elektromagnetische Verträglichkeit, mit Funk die Funkanlage.</Quiet>

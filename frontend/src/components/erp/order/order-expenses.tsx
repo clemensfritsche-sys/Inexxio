@@ -123,7 +123,7 @@ function Elsewhere({ rows }: { rows: NonNullable<NonNullable<Money['expenses']>[
   if (!rows.length) return null;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-      <span className="ix-micro is-quiet" data-tip="Gehört zu diesem Auftrag; die Rechnung ist am genannten Auftrag gebucht und wird dort bezahlt">
+      <span className="ix-micro" data-tip="Gehört zu diesem Auftrag; die Rechnung ist am genannten Auftrag gebucht und wird dort bezahlt">
         Aus Rechnungen an anderen Aufträgen</span>
       {rows.map((r) => (
         <LedgerRow key={r.line} ident={<span style={{ display: 'inline-flex', gap: 6, alignItems: 'baseline' }}><ObjId value={r.order} /> {r.text}</span>}

@@ -233,7 +233,8 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
   die Liste hinter einer **schwarzen Wölbung am linken Rand** (ziehen oder tippen; beim Öffnen wird sie weiss), das «+» in einer
   roten von unten, immer über dem Balken des Handys. **Eine Form für alle Wölbungen**: `lib/wave` (ERP `ui/wave-sheet`, Website
   `scripts/menu.ts`). Senkrecht scrollt **eine** Fläche (`.erp-scroll`), das ERP hat keinen Fuss, Schreiben öffnet ein Blatt über
-  den ganzen Bildschirm. **Zurück schliesst die oberste Ebene** (`lib/use-back`). Gesten sind immer der zweite Weg, Tippen genügt:
+  den ganzen Bildschirm. **Zurück schliesst die oberste Ebene** (`lib/use-back`); eine angefangene Anlage fragt vorher (`erp/page.leave`), eine
+  unberührte nicht. **Gewählt ist überall schwarz** (`.erp-seg`, `.erp-pick`, `.erp-choice-tile`, Filter, Zeile der Liste). Gesten sind immer der zweite Weg, Tippen genügt:
   Zeile zur Seite = ihre Knöpfe, Liste nach unten = neu laden, Blatt nach unten = schliessen.
 - **Einen Schritt erledigt die Bahn mit Ziel** (`ui/slide-rail`): den Griff bis zum Haken schieben oder den Haken antippen; fehlt
   etwas, ist sie gesperrt und sagt es. Kommen und Gehen nutzen dieselbe Grundlage (`lib/use-slide`).

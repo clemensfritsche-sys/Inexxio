@@ -66,7 +66,7 @@ export function Timeline({ order, money }: { order: Order; money: Money }) {
   if (!items.length) return null;
   return (
     <div className="erp-tl" style={{ display: 'flex', flexDirection: 'column' }}>
-      <span className="ix-micro is-quiet" style={{ paddingBottom: 4 }}>Papiere und Zahlungen</span>
+      <span className="ix-micro" style={{ paddingBottom: 4 }}>Papiere und Zahlungen</span>
       <div style={{ borderTop: '1px solid var(--border-1)' }}>
         {items.map((it) => {
           if (it.t === 'offer') return <OfferRow key={`o${it.o.number}`} money={money} o={it.o} />;

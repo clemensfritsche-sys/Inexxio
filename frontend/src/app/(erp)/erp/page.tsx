@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { List, Plus } from 'lucide-react';
+import { ArrowLeft, Trash2, List, Plus } from 'lucide-react';
 import { formatObjectId } from '@/lib/utils';
 import { TYPE_META } from '@/lib/erp-record';
 import { absentOn404, api } from '@/lib/api';
@@ -11,6 +11,8 @@ import { useScan } from '@/components/scan/scan-provider';
 import type { ScanCandidate } from '@/lib/scan';
 import { tell } from '@/lib/notice';
 import { settleProposal, useUnfinished } from '@/lib/assistant';
+import { ActionButton } from '@/components/erp/ui/action';
+import { Dialog } from '@/components/erp/controls';
 import { useBack, useBackHost } from '@/lib/use-back';
 import { useNarrow } from '@/lib/use-narrow';
 import { askCompose } from '@/lib/mail-draft';
@@ -92,12 +94,16 @@ export default function ErpPage() {
   useMailSync(staff);
   /** Wann der offene Datensatz geöffnet wurde – ein zweiter Klick schliesst erst danach (B22). */
   const openedAt = useRef(0);
-  const open = (type: ErpRecordType, objectId: number) => {
+  /** **Eine angefangene Anlage geht nie still weg** – auch nicht mit «Zurück»: hat jemand darin etwas getan, wird gefragt. */
+  const touched = useRef(false);
+  const [leaving, setLeaving] = useState<{ go: () => void } | null>(null);
+  const leave = (go: () => void) => { if (creating && touched.current) setLeaving({ go }); else go(); };
+  const open = (type: ErpRecordType, objectId: number) => leave(() => {
     openedAt.current = Date.now();
     setCreating(null);
     setSel({ type, objectId });
     setListOpen(false);
-  };
+  });
   useUrlParams({ onType: setTypeFilter, onOpen: open,
     onCreate: (type, camera, handgriff) => {
       // «Entwurf öffnen» vom «+» der Website: der Vorschlag selbst sagt, was vorausgefüllt wird.
@@ -192,11 +198,17 @@ export default function ErpPage() {
   function startCreate(type: Creatable,
     more: { draft?: DraftSeed; record?: Record<string, string>; handgriff?: number;
       proposal?: Proposal } = {}) {
+    setCapture(false);
+    leave(() => begin(type, more));
+  }
+
+  function begin(type: Creatable, more: NonNullable<Parameters<typeof startCreate>[1]>) {
+    // Was schon etwas mitbringt (Datei, Vorschlag), ist angefangen.
+    touched.current = !!(more.draft?.files?.length || more.handgriff);
     setSel(null);
     setSeeds((s) => ({ no: s.no + 1, draft: more.draft ?? null, record: more.record ?? null,
       handgriff: more.handgriff ?? null, proposal: more.proposal ?? null }));
     setCreating(type);
-    setCapture(false);
     setListOpen(false);
   }
 
@@ -270,13 +282,15 @@ export default function ErpPage() {
       select({ type, objectId: objectId ?? null });
     },
     onOpen: select,
+    onTouch: () => { touched.current = true; },
+    onClose: () => leave(handlers.onReset),
     onReset: () => { setSel(null); setCreating(null); setListOpen(false); },
   };
   // **Eine Spalte am Handy**: ohne offenen Datensatz ist die Liste die Seite, mit einem liegt sie hinter der Wölbung.
   // «Zurück» nimmt erst die Liste weg, dann den Datensatz (`lib/use-back`).
   const shown = !!sel || !!creating;
   useBackHost();
-  useBack(shown, handlers.onReset);
+  useBack(shown, handlers.onClose);
   useBack(narrow && shown && listOpen, () => setListOpen(false));
 
   return (
@@ -297,7 +311,7 @@ export default function ErpPage() {
                 if (r.objectId == null) return;
                 const here = !creating && sel?.type === r.type && sel.objectId === r.objectId;
                 if (here && narrow) setListOpen(false);
-                else if (rowClick(here, openedAt.current, Date.now()) === 'close') handlers.onReset();
+                else if (rowClick(here, openedAt.current, Date.now()) === 'close') handlers.onClose();
                 else open(r.type, r.objectId);
               }}
               todos={todos} me={me?.object_id ?? null} mine={mine} offered={offered} selected={creating ? null : sel?.objectId ?? null}
@@ -309,6 +323,15 @@ export default function ErpPage() {
               seeds={seeds} isAdmin={isAdmin} me={me} todos={todos} h={handlers} />
           </div>
         </div>
+        {leaving && (
+          <Dialog title="Angefangenes verwerfen?" onClose={() => setLeaving(null)} width={420}>
+            <p style={{ margin: 0, fontSize: 14, color: 'var(--fg-2)' }}>Es ist noch nichts angelegt. Was Sie eingegeben haben, geht verloren.</p>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <ActionButton icon={ArrowLeft} label="Weiter bearbeiten" tone="primary" onClick={() => setLeaving(null)} />
+              <ActionButton icon={Trash2} label="Verwerfen" worded onClick={() => { setLeaving(null); leaving.go(); }} />
+            </div>
+          </Dialog>
+        )}
         {staff && plusFrom.current && (
           <WaveSheet shape={PLUS_WAVE} open={capture} onOpen={setCapture} {...captureNeeds} lazy count={talks}
             label="Assistent" icon={<Plus size={22} aria-hidden />} className="erp-plus" style={PLUS_COLORS}>

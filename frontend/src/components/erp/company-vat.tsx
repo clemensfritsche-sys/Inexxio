@@ -94,7 +94,7 @@ function Owed({ r }: { r: VatReturn }) {
 function Missing({ rows }: { rows: VatReturn['missing'] }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      <span className="ix-micro is-quiet">Was noch fehlt<InfoHint text="Was erst nach der Freigabe erfasst wird, kommt ins nächste Quartal." /></span>
+      <span className="ix-micro">Was noch fehlt<InfoHint text="Was erst nach der Freigabe erfasst wird, kommt ins nächste Quartal." /></span>
       {rows.map((m) => (
         <div key={`${m.word}:${m.object_id}:${m.name}`} style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', fontSize: 13 }}>
           <ObjId value={m.object_id} /><span>{m.word}</span>

@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useFollow } from '@/lib/use-follow';
 import { createPortal } from 'react-dom';
 import { ChevronDown, ExternalLink, Hand, Home, Phone, Undo2, X, type LucideIcon } from 'lucide-react';
 import type { StatusCfg } from '@/lib/status-tone';
@@ -190,6 +191,8 @@ export const TILES_PANE: React.CSSProperties = {
 export function RecordPane({ children, tiles }: { children: ReactNode; tiles?: boolean }) {
   const pane = useRef<HTMLDivElement>(null);
   const { marks, active } = useJumpMarks(pane);
+  const bar = useRef<HTMLElement>(null);
+  useFollow(bar, active);
   // Der Platz im Kopf: der Kopf ist ein Geschwister der Fläche (`DetailHeader` davor).
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => {
@@ -202,13 +205,13 @@ export function RecordPane({ children, tiles }: { children: ReactNode; tiles?: b
   ));
   const glass = tiles && marks.length > 1;
   const nav = marks.length > 1 && !tiles && (slot
-    ? createPortal(<nav aria-label="Abschnitte">{links}</nav>, slot)
-    : <nav className="kt-nav erp-jump" aria-label="Abschnitte"><div>{links}</div></nav>);
+    ? createPortal(<nav ref={bar} aria-label="Abschnitte">{links}</nav>, slot)
+    : <nav ref={bar} className="kt-nav erp-jump" aria-label="Abschnitte"><div>{links}</div></nav>);
   return (
     <>
       {nav}
       <div ref={pane} data-record-pane="" className={glass ? 'has-glassnav' : undefined} style={tiles ? TILES_PANE : DETAIL_PANE}>
-        {glass && <nav className="erp-glassnav" aria-label="Abschnitte">{links}</nav>}
+        {glass && <nav ref={bar} className="erp-glassnav" aria-label="Abschnitte">{links}</nav>}
         {children}
       </div>
     </>
@@ -530,7 +533,7 @@ export function DetailHeader({
           data-tip-pos="bottom">{title ? <IdentText text={title} /> : placeholder}</h1>
         <div className="erp-head-sub">
           <span className="erp-head-type">{meta.label}</span>
-          <span className="ix-tnum" data-tip={objectIdHint} data-tip-pos="bottom">
+          <span className={objectIdText ? 'ix-tnum erp-head-none' : 'ix-tnum'} data-tip={objectIdHint} data-tip-pos="bottom">
             {objectIdText ?? <IdentText text={formatObjectId(objectId)} />}
           </span>
           {status && <StatusBadge cfg={status} size={11.5} />}

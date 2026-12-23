@@ -28,12 +28,12 @@ function PersonChip({ children, onRemove, onMove, moveTip, tip }: {
     <span data-tip={tip} style={{ ...CHIP, padding: onRemove || onMove ? '0 4px 0 10px' : '0 10px' }}>
       <span className="truncate">{children}</span>
       {onMove && (
-        <button type="button" onClick={onMove} aria-label={moveTip} data-tip={moveTip}
+        <button type="button" className="erp-reach" onClick={onMove} aria-label={moveTip} data-tip={moveTip}
           style={{ border: 0, background: 'none', padding: 2, cursor: 'pointer', color: 'var(--fg-3)',
             display: 'flex' }}><ArrowDownUp size={13} /></button>
       )}
       {onRemove && (
-        <button type="button" onClick={onRemove} aria-label="Entfernen"
+        <button type="button" className="erp-reach" onClick={onRemove} aria-label="Entfernen"
           style={{ border: 0, background: 'none', padding: 2, cursor: 'pointer', color: 'var(--fg-3)',
             display: 'flex' }}><X size={13} /></button>
       )}

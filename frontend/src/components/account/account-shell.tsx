@@ -10,7 +10,8 @@
  * und ein eigener Handy-Zweig – jetzt eine Anordnung, die das CSS schmal stapelt.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useFollow } from '@/lib/use-follow';
 import type { UserProfile, UserProfileUpdate } from '@/types';
 import { userDisplayName, formatObjectId } from '@/lib/utils';
 import { isStaff } from '@/lib/record-status';
@@ -82,6 +83,8 @@ function useActiveSection(ready: boolean): string {
 export function AccountShell({ profile, isLoading, onSave }: Props) {
   const completion = useProfileCompletion(profile);
   const active = useActiveSection(!!profile);
+  const bar = useRef<HTMLElement>(null);
+  useFollow(bar, active);
   const t = useT();
   const former = useFormerPay(!!profile && !isStaff(profile.role));
 
@@ -121,7 +124,7 @@ export function AccountShell({ profile, isLoading, onSave }: Props) {
         )}
       </header>
 
-      <nav className="kt-nav" aria-label={t('Konto')}>
+      <nav ref={bar} className="kt-nav" aria-label={t('Konto')}>
         <div>
           {NAV(t, isStaff(profile.role) || former).map((n) => (
             <a key={n.id} href={`#${n.id}`} aria-current={active === n.id ? 'true' : undefined}>{n.label}</a>

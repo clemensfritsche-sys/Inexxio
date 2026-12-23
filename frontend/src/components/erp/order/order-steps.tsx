@@ -29,6 +29,7 @@ import { IdentText } from '@/components/erp/ident-text';
 import { useScan } from '@/components/scan/scan-provider';
 import { Field } from '@/components/form/field';
 import { AnswerForm, isLot, PointList, SecondCheck } from './order-checks';
+import { groupNr } from '@/lib/ident';
 import { answersOut, missingAnswers, pointsFor, type AnswerDraft } from '@/lib/check-answers';
 import { AnswerLines, Deviations, VersionProposal } from './order-deviations';
 import { FactUses, MaterialBlock, UseInputs, UsePlans } from './order-uses';
@@ -253,7 +254,7 @@ function StepActions({ order, step, data, open, lead, onDone }: {
 
 function pieceLabel(piece: number, data: Steps): string {
   const p = data.pieces.find((x) => x.object_id === piece);
-  return p ? `Stück von ${p.article}-${p.version}` : 'Stück';
+  return p ? `Stück von ${groupNr(`${p.article}-${p.version}`)}` : 'Stück';
 }
 
 /** Vor dem Erledigen: **an welchem Stück** (auch nach dem Scan), die Antworten und das Material – und EINE Frage «Warum

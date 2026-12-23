@@ -160,8 +160,7 @@ function OtherForm({ order, data, onDone }: { order: number; data: Steps; onDone
         <Label missing={money === null}>Kostet es den Kunden etwas?</Label>
         <div style={{ display: 'flex', gap: 6 }}>
           {([true, false] as const).map((v) => (
-            <button key={String(v)} type="button" aria-pressed={money === v} className="erp-actbtn erp-actbtn-neutral"
-              style={money === v ? { background: 'var(--accent-soft)', color: 'var(--accent)' } : undefined}
+            <button key={String(v)} type="button" aria-pressed={money === v} className="erp-seg"
               onClick={() => setMoney(v)}
               data-tip={v ? 'Dann fragt das Büro «Verrechnen?» – mit Preis oder als Kulanz.' : undefined}>
               {v ? 'Ja, mit Geld' : 'Nein'}
@@ -203,8 +202,7 @@ function BillForm({ order, d, onDone }: { order: number; d: Deviation; onDone: (
         </div>
         <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
           {(Object.keys(MONEY_UNITS) as MoneyUnit[]).map((u) => (
-            <button key={u} type="button" aria-pressed={unit === u} className="erp-actbtn erp-actbtn-neutral"
-              style={unit === u ? { background: 'var(--accent-soft)', color: 'var(--accent)' } : undefined}
+            <button key={u} type="button" aria-pressed={unit === u} className="erp-seg"
               data-tip={MONEY_UNITS[u].word} onClick={() => setUnit(u)}>{u}</button>
           ))}
         </div>

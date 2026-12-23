@@ -335,7 +335,7 @@ function LineEditor({ order, line, money, onClose }: {
   return (
     <div style={{ padding: '12px 0 14px', borderBottom: '1px solid var(--border-1)', display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <span className="ix-micro is-quiet">Position {line.pos}</span>
+        <span className="ix-micro">Position {line.pos}</span>
         <SaveStatusIndicator status={status} errorMsg={errorMsg} />
         <span style={{ marginLeft: 'auto' }}><Amount value={line.net} currency={money.currency} /></span>
         <button type="button" className="erp-actbtn erp-actbtn-icon" aria-label="Position entfernen"
@@ -364,7 +364,7 @@ function NewLine({ order, money, onClose }: { order: number; money: OrderMoney; 
   };
   return (
     <div style={{ padding: '12px 0 14px', borderBottom: '1px solid var(--border-1)', display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <span className="ix-micro is-quiet">Neue Position</span>
+      <span className="ix-micro">Neue Position</span>
       <LineFields form={form} set={(p) => setForm((f) => ({ ...f, ...p }))} money={money} refusal={refusal}
         onEnter={() => void add()} />
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -398,7 +398,7 @@ export function LineList({ order, money }: { order: number; money: OrderMoney })
   const cur = money.currency;
   const head = (
     <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-      <span className="ix-micro is-quiet">Positionen</span>
+      <span className="ix-micro">Positionen</span>
       {!money.may_edit && money.lines.length > 0 && (
         <button type="button" className="erp-linkbtn" aria-expanded={shown} onClick={() => setUnfolded(!shown)}>
           {shown ? 'zuklappen' : `${money.lines.length} ${money.lines.length === 1 ? 'Position' : 'Positionen'} zeigen`}

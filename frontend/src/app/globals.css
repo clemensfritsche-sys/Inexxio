@@ -647,6 +647,7 @@ button.erp-cell { border: 0; font-family: inherit; text-align: left; cursor: poi
   .erp-sec[data-fold] > .kt-sec-h h2 > * { position: relative; z-index: 1; }
   .erp-sec[data-fold='closed'] > .kt-sec-h h2 > * { display: none !important; }
   .erp-sec-right { position: relative; z-index: 1; margin: 0 !important; width: 100%; }
+  .erp-sec-right:has(> .erp-fil) { padding-top: 10px; }
   .erp-fold { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex: 1 1 0; min-width: 0; padding: 0; border: 0; background: none; cursor: pointer; text-align: right; }
   .erp-fold::after { content: ''; position: absolute; inset: 0; }
   .erp-fold:focus-visible { outline: 0; }
@@ -685,7 +686,7 @@ button.erp-cell { border: 0; font-family: inherit; text-align: left; cursor: poi
 .erp-head-icon { grid-area: icon; width: 56px; height: 56px; }
 .erp-head-title { grid-area: title; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font: 700 26px/1.15 var(--font-display); letter-spacing: -.02em; color: var(--fg-1); }
-.erp-head-title.is-empty { color: var(--fg-4); }
+.erp-head-title.is-empty { color: var(--fg-3); }
 .erp-head-sub { grid-area: sub; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 13px; line-height: 1.4; color: var(--fg-3); }
 .erp-head-right { grid-area: right; display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
 .erp-head-jump:not(:empty) { margin-top: 8px; }
@@ -695,9 +696,10 @@ button.erp-cell { border: 0; font-family: inherit; text-align: left; cursor: poi
   .erp-head-top { grid-template-columns: 44px minmax(0, 1fr) auto; column-gap: 12px; row-gap: 2px; }
   .erp-head-icon { width: 44px; height: 44px; }
   .erp-head-title { font-size: 19px; line-height: 1.25; }
-  .erp-head-type { display: none; }
+  .erp-head-type, .erp-head-none { display: none; }
   /* Nie eine dritte Zeile: was nicht passt, wischt man wie die Sprungleiste. */
-  .erp-head-sub { flex-wrap: nowrap; gap: 6px; overflow-x: auto; white-space: nowrap; min-height: 30px; }
+  .erp-head-sub { flex-wrap: nowrap; gap: 6px; overflow-x: auto; white-space: nowrap; min-height: 30px; padding-right: 16px;
+    -webkit-mask: linear-gradient(90deg, #000 calc(100% - 20px), transparent); mask: linear-gradient(90deg, #000 calc(100% - 20px), transparent); }
   .erp-head-sub > * { flex: none; }
   .erp-head-jump:not(:empty) { margin-top: 4px; }
   .erp-head-top:has(.erp-head-right .erp-actbtn-main) { grid-template-areas: "icon title title" "icon sub sub" "right right right"; }
@@ -854,14 +856,17 @@ button.erp-cell { border: 0; font-family: inherit; text-align: left; cursor: poi
 .erp-actbtn-main { background: var(--inexxio-red); color: var(--fg-on-red); }
 .erp-actbtn-main:not(:disabled):hover { background: var(--inexxio-red-hover); }
 
-/* Kleine Wahl als Knopf (`template-steps.Pick`): gewählt der leise Akzent, sonst gestrichelt. */
+/* Kleine Wahl als Knopf (`template-steps.Pick`): gewählt schwarz, sonst gestrichelt. */
 .erp-pick { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 0 10px; border-radius: var(--r);
   border: 1px dashed var(--border-2); background: transparent; color: var(--fg-3); font: 600 12px var(--font-body); cursor: pointer; }
-.erp-pick[aria-pressed='true'] { border: 1px solid transparent; background: var(--accent-soft); color: var(--accent); }
+.erp-pick[aria-pressed='true'] { border: 1px solid transparent; background: var(--bg-dark); color: var(--fg-on-dark); }
+/* **Gewählt ist überall schwarz** – Segment, kleine Wahl, grosse Knöpfe, Filter, Zeile der Liste. */
+.erp-seg { min-height: 34px; padding: 6px 10px; border: 1px solid var(--border-2); border-radius: var(--r); background: var(--bg-1); color: var(--fg-2); font: 600 13px var(--font-body); cursor: pointer; }
+.erp-seg[aria-pressed='true'] { border-color: var(--bg-dark); background: var(--bg-dark); color: var(--fg-on-dark); }
 .erp-pick:disabled { cursor: default; }
 
 /* **Eine Wahl aus wenigen grossen Knöpfen** (R82: kein <select>) – z. B. «Rechnung am Schluss» ·
-   «Keine Rechnung» an der Vorlage. Gewählt: der leise Akzent (Slate); keine Wahl ist vorbelegt. */
+   «Keine Rechnung» an der Vorlage. Gewählt: schwarz; keine Wahl ist vorbelegt. */
 .erp-choice { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 8px; }
 .erp-choice-tile > svg { flex: none; }
 .erp-choice-tile {
@@ -870,7 +875,8 @@ button.erp-cell { border: 0; font-family: inherit; text-align: left; cursor: poi
   color: var(--fg-1); font: 600 14px var(--font-body); cursor: pointer; transition: background .15s, border-color .15s;
 }
 .erp-choice-tile:not(:disabled):hover { background: var(--bg-2); }
-.erp-choice-tile[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
+.erp-choice-tile[aria-pressed='true'], .erp-choice-tile[aria-pressed='true']:not(:disabled):hover { border-color: var(--bg-dark); background: var(--bg-dark); color: var(--fg-on-dark); }
+.erp-choice-tile[aria-pressed='true'] * { color: inherit !important; }
 /* Eine vorgeschlagene Quelle «Womit» (`order/order-uses`): eine Zeile zum Antippen, 44 px. */
 .erp-choice-tile.erp-source { min-height: 44px; padding: 8px 12px; flex-wrap: wrap; gap: 4px 10px; font-size: 13px; font-weight: 500; }
 .erp-choice-tile:disabled { cursor: default; }
@@ -1060,8 +1066,9 @@ button.erp-line:hover .erp-line-text { color: var(--accent-ink); }
 .erp-hg-origin { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; font-size: 13px; color: var(--fg-3); }
 /* Die Zeile für eine Notiz unter dem Verlauf (`note-line`): ein Feld, das mit dem Text wächst, der Knopf erst mit Text. */
 .erp-note { margin: 0; }
-.erp-note-field { display: flex; align-items: flex-start; gap: 10px; min-height: 52px; padding: 14px 16px; border-radius: var(--r); background: var(--bg-2); }
-.erp-note-field:focus-within { background: var(--bg-1); box-shadow: 0 0 0 1px var(--fg-1); }
+.erp-note-field { display: flex; align-items: flex-start; gap: 10px; min-height: 52px; padding: 14px 16px; border-radius: var(--r); background: var(--bg-1); box-shadow: inset 0 0 0 1px var(--field-line-empty); }
+.erp-note-field:not(:has(textarea:placeholder-shown)) { box-shadow: inset 0 0 0 1px var(--field-line); }
+.erp-note-field:focus-within { box-shadow: inset 0 0 0 1.5px var(--fg-1) !important; }
 .erp-note-field textarea { flex: 1; min-width: 0; min-height: 24px; max-height: 240px; padding: 0; border: 0; outline: 0; resize: none; background: transparent; font: 400 14px/24px var(--font-body); color: var(--fg-1); field-sizing: content; }
 .erp-note-field button { flex: none; align-self: flex-end; min-height: 24px; padding: 0 4px; border: 0; background: none; font: 600 13px/24px var(--font-body); color: var(--accent); cursor: pointer; }
 @media (hover: none) { .erp-note-field button { min-height: 44px; margin: -10px 0; padding: 0 8px; } .erp-note-field textarea { font-size: 16px; } }
@@ -1070,15 +1077,15 @@ button.erp-line:hover .erp-line-text { color: var(--accent-ink); }
 .erp-hit:hover { background: var(--bg-3); }
 .erp-composer {
   display: flex; flex-direction: column; gap: 6px; padding: 10px 10px 8px 12px;
-  border: 1px solid var(--border-2); border-radius: var(--r); background: var(--bg-1);
+  border: 1px solid var(--field-line-empty); border-radius: var(--r); background: var(--bg-1);
   transition: border-color .15s, box-shadow .15s;
 }
-.erp-composer:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.erp-composer:focus-within { border-color: var(--fg-1); box-shadow: inset 0 0 0 .5px var(--fg-1); }
 .erp-composer-input {
   width: 100%; min-height: 48px; max-height: 40dvh; resize: none; field-sizing: content; border: none; outline: none;
   background: transparent; padding: 2px 0; font: 400 16px/1.45 var(--font-body); color: var(--fg-1);
 }
-.erp-composer-input::placeholder { color: var(--fg-4); }
+.erp-composer-input::placeholder { color: var(--fg-3); }
 /* Die Stecknadel als Chip in der Eingabe (der ganze Satz im Hover). */
 .erp-composer-pin { max-width: min(100%, 360px); overflow-wrap: normal; }
 .erp-composer-pin > svg { color: var(--inexxio-red); }
@@ -1268,12 +1275,11 @@ button.erp-objid { cursor: pointer; }
 
 /* ►►► Das Mikro-Label – Versalien, klein, gedämpft: die eine Beschriftung, mit der das ERP eine
    Angabe benennt, ohne sie zu überschreien. Werte aus den Tokens (`--micro`,
-   `--tracking-overline`); `is-quiet` eine Stufe heller im Ton (Köpfe im «+», «Auf einen Blick»). */
+   `--tracking-overline`). */
 .ix-micro {
   font: var(--micro); text-transform: uppercase;
-  letter-spacing: var(--tracking-overline); color: var(--fg-4);
+  letter-spacing: var(--tracking-overline); color: var(--fg-3);
 }
-.ix-micro.is-quiet { color: var(--fg-3); }
 
 /* Google-Places-Autovervollständigung: Vorschlagsliste über Dialoge/Panels legen
    (Google rendert .pac-container an document.body; Default-z-index reicht nicht in Modals). */
@@ -1416,6 +1422,10 @@ button.erp-objid { cursor: pointer; }
   .erp-actbtn-icon, .erp-head-close { min-width: 44px; }
   .erp-tiles .erp-open { width: 44px; height: 44px; }
   .erp-glassnav { height: 45px; }
+  /* Kleine Zeichen behalten ihre Grösse, der Finger bekommt 44 px darum herum. */
+  .erp-reach, .kt-f .erp-fieldaction { position: relative; }
+  .kt-f .erp-fieldaction { position: absolute; }
+  :is(.erp-reach, .kt-f .erp-fieldaction)::after { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: 44px; transform: translate(-50%, -50%); }
   /* Die Fläche ist 44 px, der Platz in der Zeile bleibt: sie ragt je 10 px darüber hinaus. */
   .erp-linkbtn { min-height: 44px; padding: 0 4px; margin: -10px -4px; font-size: 13px; }
 }
@@ -1458,12 +1468,12 @@ body:has(.erp-root) .ix-shell ~ .ix-shell { display: none; }
 .erp-find button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; color: var(--fg-2); }
 .erp-find button:hover { color: var(--fg-1); }
 .erp-chips { display: flex; gap: 6px; }
-.erp-chips button { flex: 1 1 0; min-width: 0; height: 40px; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: var(--r);
+.erp-chips button { flex: 1 1 0; min-width: 0; height: 44px; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: var(--r);
   background: var(--bg-1); color: var(--fg-2); font: 600 13px var(--font-body); }
 .erp-chips button:hover { background: var(--bg-3); color: var(--fg-1); }
 .erp-chips button[aria-pressed='true'] { flex: 1.8 1 0; background: var(--bg-dark); color: var(--fg-on-dark); }
 .erp-chips svg { flex: none; }
-.erp-feed-list { flex: 1; min-height: 0; overflow-y: auto; overflow-x: clip; display: flex; flex-direction: column; gap: 6px; padding: 0 12px 72px; }
+.erp-feed-list { flex: 1; min-height: 0; overflow-y: auto; overflow-x: clip; display: flex; flex-direction: column; gap: 6px; padding: 0 12px 72px; scroll-padding-bottom: 72px; }
 .erp-feed-list > * { flex: none; }
 .erp-feed-part { display: flex; flex-direction: column; gap: 6px; }
 .erp-feed-h { margin: 10px 2px 2px; font: var(--overline); color: var(--fg-3); }
@@ -1474,11 +1484,13 @@ div.erp-tile { cursor: default; }
 .erp-tile:focus-visible { outline: 2px solid var(--border-focus); outline-offset: -2px; }
 .erp-tile-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .erp-tile-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14.5px; font-weight: 600; line-height: 1.3; }
-.erp-tile-name.is-empty { color: var(--fg-4); font-weight: 500; }
+.erp-tile-name.is-empty { color: var(--fg-3); font-weight: 500; }
 .erp-tile-sub { display: flex; align-items: center; gap: 4px 10px; min-width: 0; overflow: hidden; font-size: 12.5px; line-height: 1.4; color: var(--fg-3); white-space: nowrap; }
 .erp-tile[aria-current] { background: var(--bg-dark); color: var(--fg-on-dark); }
 .erp-tile[aria-current] :is(.erp-tile-sub, .erp-tile-name) { color: inherit; }
 @media (hover: hover) { button.erp-tile:not([aria-current]):hover { background: var(--bg-3); } }
+/* Die Wölbung der Liste steht am linken Rand – der Griff einer Bahn beginnt daneben, nie darunter. */
+@media (max-width: 767px) { .erp-area :is(.erp-rail, .erp-swipe) { margin-left: 16px; width: calc(100% - 16px); } }
 /* Zur Seite geschoben: dahinter liegen ihre Knöpfe (`feed-gestures.SwipeRow`). */
 .erp-row { position: relative; border-radius: var(--r); overflow: clip; }
 .erp-row-face { position: relative; }

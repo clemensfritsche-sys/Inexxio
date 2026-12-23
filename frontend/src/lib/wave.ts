@@ -153,7 +153,9 @@ export function onPull(el: HTMLElement, axis: 'x' | 'y', on: {
       if (main < 6) return;
       if (on.begin?.(dx, dy) === false) { drop(); return; }
       live = true;
-      try { el.setPointerCapture(e.pointerId); } catch { /* schon los – das Fenster hört weiter */ }
+      on.move(dx, dy);
+      el.setPointerCapture(e.pointerId);
+      return;
     }
     on.move(dx, dy);
   };
@@ -234,7 +236,10 @@ function paint(p: Parts, o: WaveOptions, at: { pull: number; rest: number; pad: 
     visibility: s.edge > 0 ? 'visible' : 'hidden', opacity: String(clamp((s.edge / size) * 2 - 0.5)) });
   const depth = bottom && s.edge === 0 ? s.bulge - lerp(22, s.bulge / 2, s.tint) : s.bulge / 2;
   const [x, y] = place([s.edge + depth, mid], o.side, w, h);
-  css(p.grip, { transform: `translate(${x - 28}px, ${y - 28}px)`, opacity: s.bulge > 1 ? '1' : '0',
+  // Ruhend fängt er nur, wo man ihn sieht – sonst nähme er dem Inhalt daneben die Berührung weg.
+  const over = !bottom && !at.open && at.pull <= 1 ? Math.max(0, 28 - s.bulge / 2) : 0;
+  css(p.grip, { 'clip-path': over ? `inset(0 ${o.side === 'left' ? over : 0}px 0 ${o.side === 'left' ? 0 : over}px)` : 'none',
+    transform: `translate(${x - 28}px, ${y - 28}px)`, opacity: s.bulge > 1 ? '1' : '0',
     // Unterwegs flacht die Wölbung kurz ganz ab – verborgen verlöre der Griff dabei den Fokus.
     visibility: s.bulge > 1 || at.rest > 1 || at.open ? 'visible' : 'hidden',
     color: `color-mix(in srgb, var(--wave-ink) ${(s.tint * 100).toFixed(1)}%, var(--wave-paper))` });

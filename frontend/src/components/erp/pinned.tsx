@@ -16,7 +16,7 @@ export function Pinned({ objectId }: { objectId: number }) {
       style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 12, scrollMarginTop: 16 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 28 }}>
         <Sparkles size={13} aria-hidden style={{ color: 'var(--fg-3)' }} />
-        <span className="ix-micro is-quiet">{data.handgriffe.length > 1 ? 'Vorschläge' : 'Vorschlag'}</span>
+        <span className="ix-micro">{data.handgriffe.length > 1 ? 'Vorschläge' : 'Vorschlag'}</span>
       </div>
       {data.handgriffe.map((h) => <HandgriffCard key={h.id} h={h} at="record" />)}
     </section>
