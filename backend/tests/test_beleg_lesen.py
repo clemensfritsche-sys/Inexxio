@@ -55,6 +55,12 @@ def test_what_adds_up_is_taken(facts):
     assert _amounts(got) == NORMAL and got.doubts == {}
 
 
+def test_net_and_total_alike_without_tax_is_without_vat():
+    """Bug-Form: ein Lieferant ohne MWST – «gehen nicht auf (netto 500.00, Total 500.00)»."""
+    got = reading.bill_checked({**CHF, "Gesamtbetrag": "500", "Total exkl. MWST": "500"})
+    assert _amounts(got) == {"net_none": "500.00"} and "lines" not in got.doubts
+
+
 def test_the_net_total_beside_its_net_without_printed_tax():
     """Ohne gedruckte MWST sagt nur das Weglassen des doppelten Nettos, was aufgeht."""
     got = reading.bill_checked({**CHF, "Gesamtbetrag": "432.40", "Netto 8.1 %": "400", "ohne MWST": "400"})
@@ -253,3 +259,13 @@ def test_the_form_comes_filled_and_nothing_is_booked(db, staff):  # noqa: F811
         BillLineIn(kind="cost", text="Miete", price=got.read.net_normal, tax_code="normal")],
         taxes=[("normal", got.read.tax_normal)], cost_kind=got.cost_kind), at_order=False)
     assert out["gross"] == "432.40" and out["hints"] == []
+
+
+def test_a_rejection_counts_for_the_page_only_when_it_is_about_the_image(monkeypatch):
+    """Bug-Form: ein Limit beim Anbieter (400) machte in drei Läufen jede Seite für immer «nicht lesbar»."""
+    from app.services import ai, pages
+    said = "Die KI weist die Anfrage ab (400): "
+    monkeypatch.setattr(ai, "problem", lambda: said + "You have reached your specified API usage limits.")
+    assert not pages._page_fault(1.0)
+    monkeypatch.setattr(ai, "problem", lambda: said + "Could not process image")
+    assert pages._page_fault(1.0)

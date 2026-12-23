@@ -204,9 +204,27 @@ def _with_file(schema: dict[str, Any]) -> dict[str, Any]:
             "required": [r for r in schema.get("required") or [] if r != "files"]}
 
 
+#: Was an einem Pfad lesbar ist und darum auf der Karte steht – mit seinem Wort; eine Nummer nennt ihren Datensatz.
+PATH_WORDS = {"n": "Schritt", "month": "Monat", "year": "Jahr", "area": "Gebiet", "item": "Punkt",
+              "piece": "Stück", "document": "Dokument"}
+#: Ein Papier oder ein Betrag, der so nicht auf der Karte steht (Rechtstexte aus der Vorlage, QST-Abrechnung,
+#: Auftrag zum Verschrotten, Einfuhr).
+_PAPERS = ("/documents/template", "/qst", "/scrap/paper", "/money/imports")
+
+
+def _shows_all(op: Operation) -> bool:
+    """►► **Kann die Karte zeigen, was geschieht?** ◄◄ Nicht, wenn die Handlung keinen einzigen Wert trägt (eine
+    Mail neu senden, eine Firma schliessen, ein Papier erstellen) oder nur eine innere Kennung sagt, was sie trifft
+    (diese Zahlung, diese Position). Eine Änderung zeigt die Zeile selbst (``_now``)."""
+    if not (op.schema.get("properties") or {}) or op.path.endswith(_PAPERS):
+        return False
+    inner = set(re.findall(r"{(\w+)}", op.path)) - {"object_id", *PATH_WORDS}
+    return not inner or op.method in ("PATCH", "PUT")
+
+
 def opens(op: Optional[Operation], body: Any) -> str:
     """►►► **Wo ein Vorschlag entschieden wird** – EINE Regel für Karte und «Übernehmen». ◄◄◄
-    ``take``: die Karte zeigt alles, «Übernehmen» führt aus. ``draft``: die Maske bzw. die Eingabe
+    ``take``: die Karte zeigt alles (``_shows_all``), «Übernehmen» führt aus. ``draft``: die Maske bzw. die Eingabe
     öffnet ausgefüllt. ``form``: das Formular mit Vorschau am Datensatz."""
     if op is None:
         return "take"
@@ -215,7 +233,7 @@ def opens(op: Optional[Operation], body: Any) -> str:
         return "take" if channel in dc.CHANNELS else "draft"
     if op.key in _MASKS:
         return "draft"
-    return "form" if op.form else "take"
+    return "form" if op.form or not _shows_all(op) else "take"
 
 
 def operations() -> tuple[Operation, ...]:
@@ -272,6 +290,12 @@ def operation_for(method: str, path: str, among: Optional[tuple[Operation, ...]]
 def _pattern(o: Operation) -> str:
     """Der Pfad einer Handlung als Muster – ein Platzhalter steht für einen Teil (auch in SQL)."""
     return "^" + re.sub(r"\{[^}]+\}", "[^/]+", o.path) + "$"
+
+
+def path_values(o: Operation, path: str) -> list[tuple[str, str]]:
+    """Was in diesem Aufruf für jeden Platzhalter des Pfads steht."""
+    found = re.match(re.sub(r"\{[^}]+\}", "([^/]+)", o.path) + "$", path)
+    return list(zip(re.findall(r"{(\w+)}", o.path), found.groups())) if found else []
 
 
 def private_patterns() -> list[str]:

@@ -74,6 +74,8 @@ def _readings(r: _Read) -> Iterator[Amounts]:
     rest = {c: n for c, n in r.nets.items() if c != money.NONE}
     if free is not None and rest:
         yield rest
+    if not (r.nets or r.taxes or r.vat) and r.net is not None and r.amount is not None:
+        yield {money.NONE: r.net}                        # Netto = Total, keine Steuer gedruckt: ohne MWST
     for code in TAXED:
         if code not in rest:
             for net in (free, r.net):

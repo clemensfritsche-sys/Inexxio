@@ -19,6 +19,20 @@ wurde **Variante B «Die Maske ist der Vorschlag»** (Änderungsakte U52).
 | Bei einer Rechnung wurde das Nettototal als «ohne MWST» gelesen | getrennte Felder, nachgerechnet, sonst leer mit «Bitte prüfen» |
 | Eine leere Seite hielt alle folgenden Seiten auf | «leer» bzw. nach drei Versuchen «nicht lesbar» |
 
+## Was die unabhängige Prüfung noch fand
+
+| Befund | Behoben durch |
+|---|---|
+| Newsletter-Bitte, Zahlungsbestätigung, «Neu senden» und «Kein Spam» gingen mit einem Klick hinaus; auch Firma schliessen, Zahlungsdatei, Lieferschein | `handgriff._shows_all`: direkt übernehmen lässt sich nur, was die Karte ganz zeigt |
+| Ein ausdrücklich leerer Wert stand nicht da (Schloss weg, ohne ein Wort); Ziel nur im Pfad | leer heisst «leer» bzw. «alle (offen, ohne Schloss)», dazu «Was geschieht» vom ERP selbst, Datensatz, Schritt, Zeile |
+| Ein Limit beim Anbieter machte Seiten für immer «nicht lesbar» | nur eine Abweisung des Bildes zählt der Seite |
+| Dichte Seite: der Hinweis fürs Gespräch stand im Seitentext | eigener Vermerk |
+| Netto = Total ohne Steuer: widersprüchlicher Satz | gilt als «Ohne MWST» |
+| Wiederholung konnte über die Zeitgrenze laufen; «Antworten» erledigte einen fremden Vorschlag | Restzeit je Versuch; der Vorschlag bleibt offen |
+
+Bewusst offen: zwei aufeinander wartende Änderungen am selben Feld melden «inzwischen geändert» (die Ketten fallen in der zweiten Runde
+weg); wo es keine lesende Route mit denselben Feldern gibt, fehlt «alt → neu»; die Kosten eines mitten in der Antwort abgebrochenen Aufrufs zählen nicht unter dem Deckel.
+
 ## Bewusst nicht
 Kein neues Modell, keine neue Tabelle, kein Formular aus dem Schema, keine automatische Buchung. Schon gelesene Dokumente werden nicht
 neu gelesen.

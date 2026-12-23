@@ -40,6 +40,8 @@ MISSING = "noch nicht gelesen"
 EMPTY = "leer"
 #: Woran die KI ``tick.TRIES``-mal scheiterte: der Takt lässt sie, gelesen wird sie nur noch, wenn jemand sie öffnet.
 UNREADABLE = "nicht lesbar"
+#: Was am Ende einer Seite steht, die zu dicht für eine Antwort ist.
+REST = "[Der Rest dieser Seite ist nicht gelesen, sie ist zu dicht.]"
 #: Hat die KI so lange (Sekunden) an einer Seite gearbeitet und kam nicht durch, liegt es an der Seite.
 SLOW = 20.0
 
@@ -96,7 +98,7 @@ def read_page(db: Session, raw: bytes, n: int, of: int) -> tuple[str, str]:
                        content=[image, {"type": "text", "text": f"Seite {n} von {of}."}])
     if said is None:
         return MISSING, ""
-    text = str(said).strip()
+    text = str(said).strip().replace(ai.CUT_OFF, REST)
     return (EMPTY, "") if text.strip("[]. ").casefold() == EMPTY else ("", text)
 
 
@@ -104,7 +106,9 @@ def _page_fault(seconds: float) -> bool:
     """►► **Liegt es an der Seite?** – die KI gab nichts zurück, lehnte ab, wies die Anfrage ab oder brauchte zu
     lange. Ein Ausfall (Deckel, Netz, Guthaben, ausgelastet) zählt nicht: er träfe jede Seite. ◄◄"""
     why = ai.problem()
-    return not why or why.startswith(("Die KI hat abgelehnt", "Die KI weist die Anfrage ab")) or (
+    return not why or why.startswith("Die KI hat abgelehnt") or (
+        # Abgewiesen wird auch ein falscher Schlüssel, ein Deckel beim Anbieter: nur das Bild ist die Seite.
+        why.startswith("Die KI weist die Anfrage ab") and "image" in why.lower()) or (
         why.startswith("Die KI hat zu lange gebraucht") and seconds >= SLOW)
 
 

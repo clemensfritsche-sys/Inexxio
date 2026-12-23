@@ -402,7 +402,8 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   mit und bereitet **Vorschläge** vor (im Code: Handgriff). **Die KI führt nie aus, und sie schlägt nur vor, was der Mensch
   ganz sieht.** Wo entschieden wird, sagt EINE Regel (`handgriff.opens`): `take` – die Karte am Datensatz mit
   «Übernehmen» · `draft` – die Maske bzw. die Mail-Eingabe öffnet ausgefüllt (jede E-Mail, jedes «Neu anlegen») · `form` –
-  das Formular mit Vorschau (Offerte, Rechnung, Gutschrift, Fassung, alles mit Prüfsumme); `run` weist `draft` bei Mail und
+  das Formular mit Vorschau (Offerte, Rechnung, Gutschrift, Fassung, alles mit Prüfsumme – und alles, was die
+  Karte nicht ganz zeigen kann: eine Handlung ohne Wert, ein Papier, eine Zeile, die nur ihre Kennung nennt, `_shows_all`); `run` weist `draft` bei Mail und
   Dokument und jedes `form` ab (409 `in_draft`). **Die Karte zeigt jeden Wert in Worten** (`services/proposal_view`:
   `values`, Datensätze mit Nummer und Name, alt → neu, wie es jetzt ist; `mail`; `missing` und `missing_fields` = was
   fehlt). Hat sich ein betroffenes Feld seit dem Vorschlag geändert, weist «Übernehmen» ab (409 `stale`).

@@ -45,6 +45,35 @@ def test_a_paper_opens_its_form(key):
     assert handgriff.opens(handgriff.operation(key), {}) == "form"
 
 
+@pytest.mark.parametrize("key", [
+    "POST /api/v1/erp/newsletter/{object_id}/invite", "POST /api/v1/erp/money/events/{event_id}/confirm",
+    "POST /api/v1/erp/messages/{message_id}/resend", "POST /api/v1/erp/inquiries/held/{held_id}/release",
+    "DELETE /api/v1/admin/companies/{object_id}", "DELETE /api/v1/erp/records/{object_id}/addresses/{address_id}",
+    "POST /api/v1/erp/money/events/{event_id}/reverse", "POST /api/v1/erp/orders/{object_id}/finish/delivery",
+    "POST /api/v1/erp/pay/companies/{object_id}/runs/{month}/file", "POST /api/v1/erp/documents/template"])
+def test_what_the_card_cannot_show_is_never_taken_there(key):
+    """Bug-Form: «Telefonnummer ergänzen» stand auf der Karte, und «Übernehmen» schickte eine Mail oder schloss
+    die Firma – die Handlung trägt keinen Wert, also stand auch keiner da."""
+    assert handgriff.opens(handgriff.operation(key), {}) == "form"
+
+
+def test_an_empty_value_and_the_target_are_said(db, house):  # noqa: F811
+    """Bug-Form: «Stichworte ergänzen» mit ``viewers: null`` – die Karte war leer, das Schloss danach weg. Ebenso
+    fehlte, welcher Schritt oder Datensatz gemeint ist, wenn nur der Pfad es sagt."""
+    from app.services import log
+    boss, staff, firm = house
+
+    def card(path, body, method="POST"):
+        hid = log.event(db, "handgriff", firm.object_id, {"method": method, "path": path, "line": "Stichworte ergänzen",
+                        "depends": [], "body": body}, kind="ai", actor=boss.object_id)
+        db.flush()
+        return {v.word: v.after for v in _card(db, hid, boss).values}
+    lock = card(f"/api/v1/erp/documents/{staff.object_id}/viewers", {"viewers": None})
+    assert lock["Nur sichtbar für"] == "alle (offen, ohne Schloss)" and "Schloss" in lock["Was geschieht"]
+    assert lock["Datensatz"].startswith(str(staff.object_id))
+    assert card(f"/api/v1/erp/orders/{firm.object_id}/steps/3/skip", {"reason": "x"})["Schritt"] == "3"
+
+
 def test_what_goes_out_opens_the_composer(db, house):  # noqa: F811
     """Bug-Form: die Karte sagte «Übernehmen», und die Mail ging ungelesen hinaus. Eine Notiz bleibt mit einem
     Klick; ein Kanal, den es nicht gibt, führt nie zum blinden Senden."""
@@ -175,7 +204,7 @@ def test_an_overloaded_provider_is_asked_again(db, monkeypatch):
     monkeypatch.setattr(ai._time, "sleep", lambda s: None)
     calls, steps = [], []
 
-    def turn(exc=Busy):
+    def turn(_rest=0.0, exc=Busy):
         calls.append(1)
         if len(calls) < 3:
             raise exc()
@@ -186,7 +215,7 @@ def test_an_overloaded_provider_is_asked_again(db, monkeypatch):
     assert len(calls) == 3 and steps == [ai.AGAIN_STEP] * 2
     calls.clear()
     with pytest.raises(ValueError):
-        ai._tried(lambda: turn(ValueError), spec, end, None)
+        ai._tried(lambda _rest: turn(exc=ValueError), spec, end, None)
     assert len(calls) == 1
 
 

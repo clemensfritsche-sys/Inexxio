@@ -467,6 +467,8 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     setEdit(false); setError(null);
     if (!target.quiet) setOpen(true);
     patch({
+      // Eine Antwort ist eine andere Nachricht – der Vorschlag im Entwurf bleibt offen.
+      handgriff: undefined, lost: [],
       reply: m, mailKey: undefined, incoming: false, delivery: 'mail',
       // Eine Antwort im Faden einer vertraulichen Nachricht bleibt vertraulich (der Dienst
       // erbt das Schloss ohnehin – hier sieht man es vorher).

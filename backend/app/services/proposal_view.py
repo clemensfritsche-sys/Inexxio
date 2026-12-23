@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+from decimal import Decimal, InvalidOperation
 from typing import Any, Optional
 
 from sqlalchemy.orm import Session
@@ -86,24 +87,66 @@ def shown(value: Any, names: dict[int, Any]) -> str:
     return str(value)
 
 
+def _targets(h: hg.Handgriff, op: Optional[hg.Operation], now: Optional[dict[str, Any]],
+             names: dict[int, Any]) -> list[Value]:
+    """►► **Was die Handlung trifft, soweit es im Pfad steht** ◄◄ – ein anderer Datensatz als der der Karte, der
+    Schritt, der Monat, und bei einer Zeile (Anschrift, Position), welche es ist."""
+    path = str(h.payload.get("path") or "")
+    if op is None:
+        return []
+    out = []
+    if op.method in ("POST", "DELETE") and path != "/api/v1/erp/messages" and hg.opens(op, None) == "take":
+        # Was wirklich geschieht, sagt die Handlung selbst – die Zeile darüber schrieb die KI.
+        out.append(Value(field="path.what", word="Was geschieht", after=re.sub(r"\s*\([A-Z]\d+[^)]*\)", "", op.summary)))
+    for name, said in hg.path_values(op, path):
+        number = int(said) if said.isdigit() else 0
+        if name == "object_id" and number and number != h.object_id:
+            out.append(Value(field="path.object", word="Datensatz", after=shown(number, names)))
+        elif name in hg.PATH_WORDS:
+            out.append(Value(field=f"path.{name}", word=hg.PATH_WORDS[name],
+                             after=shown(number, names) if number in names else said))
+    if now is not None and re.search(r"/(lines|addresses)/\d+$", path):
+        row = now.get("text") or ", ".join(str(now[k]) for k in ("street1", "zip", "city") if now.get(k))
+        out.append(Value(field="path.row", word="Zeile", after=str(row)))
+    return out
+
+
+def _same(before: str, after: str) -> bool:
+    """Derselbe Wert – auch «100» und «100.00»."""
+    if before == after:
+        return True
+    try:
+        return Decimal(before) == Decimal(after)
+    except InvalidOperation:
+        return False
+
+
+def _empty(key: str, value: Any) -> str:
+    """Ein Wert, der ausdrücklich leer ist, ist auch einer – beim Schloss der wichtigste."""
+    if key == "viewers":
+        return "nur ich" if value == [] else "alle (offen, ohne Schloss)"
+    return "keine" if value == [] else "leer"
+
+
 def _values(h: hg.Handgriff, op: Optional[hg.Operation], body: Any, now: Optional[dict[str, Any]],
             names: dict[int, Any]) -> list[Value]:
     """Jeder Wert – eine Änderung mit dem, was jetzt dort steht; was schon so ist, fällt weg."""
     if not isinstance(body, dict):
         return []
     changes = h.payload.get("method") in ("PATCH", "PUT")
-    out = []
+    out = _targets(h, op, now, names)
     for key, raw in body.items():
         value = _unpacked(raw)
         after = shown(value, names)
         known = now is not None and key in now
         before = shown(now[key], names) if known else ""
-        if known and before == after or not after and not changes and value != []:
+        if known and _same(before, after):
             continue
-        if value == [] and key != "viewers" and not changes:
-            continue
-        if value == [] and key == "viewers":
-            after = "nur ich"
+        if not after and not changes:
+            # Beim Anlegen ist ein leeres Feld nichts; sonst sagt es, was geschieht.
+            if key != "viewers" and hg.opens(op, body) != "take":
+                continue
+            after = _empty(key, value)
         out.append(Value(field=key, word=word(op, key), before=before, after=after, known=known))
     return out
 
@@ -141,6 +184,7 @@ def view(db: Session, found: list[hg.Handgriff], viewer: Optional[UserProfile] =
     bodies = {h.id: hg.fill_known(h.payload.get("body"), results) for h in found}
     now = {h.id: hg.current(h, viewer, db) for h in found if h.is_open}
     wanted = {h.object_id for h in found} | _numbers(list(bodies.values()))
+    wanted |= {int(n) for h in found for n in re.findall(r"(?<!\d)\d{9}(?!\d)", str(h.payload.get("path") or ""))}
     for h in found:
         if now.get(h.id) and isinstance(bodies[h.id], dict):
             wanted |= _numbers([now[h.id].get(k) for k in bodies[h.id]])

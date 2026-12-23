@@ -480,12 +480,12 @@ def _overloaded(exc: Exception) -> bool:
     return status == 429 or status is not None and status >= 500
 
 
-def _tried(turn: Callable[[], Any], spec: "Task", deadline: float,
+def _tried(turn: Callable[[float], Any], spec: "Task", deadline: float,
            on_step: Optional[Callable[[str], None]]) -> Any:
     """Ein Zug, bei Überlast bis ``Task.again`` Mal wiederholt – mit wachsender Pause, nie über die Zeit."""
     for n in range(_retries(spec.again) + 1):
         try:
-            return turn()
+            return turn(max(3.0, deadline - _time.monotonic()))
         except Exception as exc:                               # noqa: BLE001
             wait = 2.0 * 2 ** n
             if n >= _retries(spec.again) or not _overloaded(exc) or deadline - _time.monotonic() < wait + 10:
@@ -560,8 +560,8 @@ def converse(db: Session, *, task: str, actor: Optional[UserProfile], system: st
         try:
             # Im letzten Zug gibt es keine Werkzeuge mehr – sonst endete er ohne ein Wort.
             final = {"tool_choice": {"type": "none"}} if turn == spec.rounds > 1 and "tools" in extra else {}
-            response = _tried(lambda: _turn(
-                _client(left, _retries(spec.retries)), on_text if schema is None else None,
+            response = _tried(lambda rest: _turn(
+                _client(rest, _retries(spec.retries)), on_text if schema is None else None,
                 model=spec.model, max_tokens=spec.max_tokens, system=cached,
                 messages=_cached(messages), **extra, **final), spec, deadline, on_step)
             usage.update({**_tokens(response.usage), "stop": response.stop_reason, "ms": _ms(began)})
@@ -602,7 +602,7 @@ def converse(db: Session, *, task: str, actor: Optional[UserProfile], system: st
                          else "Die Antwort der KI war unvollständig.")
         return result
     _PROBLEM.set("Die KI kam zu keinem Ergebnis (zu viel nachgeschlagen).")
-    return said or None if schema is None else None
+    return (paused.strip() or said or None) if schema is None else None
 
 
 # ─── Vertex AI: Bedeutungs-Zahlen und Abschreiben ────────────────────────────────────────
