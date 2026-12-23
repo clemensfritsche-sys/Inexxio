@@ -5,6 +5,7 @@ Je Regel ein Test, je Wächter die Gegenprobe."""
 from __future__ import annotations
 
 import ast
+from types import SimpleNamespace
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal as D
 from pathlib import Path
@@ -129,7 +130,7 @@ def test_the_week_shows_what_is_planned_who_is_away_and_never_why(db, staff, wor
     orders.update(db, order, {"due": DAY})
     planning.set_date(db, staff, order, 1, day=DAY, until=DAY + timedelta(days=1), people_nrs=[worker.object_id])
     monkeypatch.setattr(time_book, "absence_on",
-                        lambda book, d: object() if book.person.id == worker.id and d == DAY else None)
+                        lambda book, d: SimpleNamespace(minutes=None) if book.person.id == worker.id and d == DAY else None)
     got = planning.week(db)
     assert got["monday"] == date(2027, 3, 8) and [len(d["items"]) for d in got["days"]] == [0, 0, 1, 1, 0, 0, 0]
     wed = got["days"][2]

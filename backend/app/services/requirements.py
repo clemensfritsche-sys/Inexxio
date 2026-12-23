@@ -12,6 +12,7 @@ in ``SOURCES`` an (Bauplan E2: Lieferantenrechnung, Ausfuhrnachweis). Eine offen
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import timedelta
 from typing import Callable, Optional
 
 from sqlalchemy.orm import Session
@@ -63,6 +64,10 @@ FIELD_KEYS = {
 }
 
 
+#: So lange nach der Absenz wird ein freiwilliger Nachweis (Arztzeugnis) ihr noch zugeordnet.
+OPTIONAL_DAYS = 90
+
+
 def _proofs(db: Session, viewer: UserProfile) -> list[Requirement]:
     from ..domain import timekeeping as tk
     out: list[Requirement] = []
@@ -74,12 +79,15 @@ def _proofs(db: Session, viewer: UserProfile) -> list[Requirement]:
         book = time_book.load(db, person)
         for a in time_book.absences(book):
             due = time_book.proof_due(book, a)
-            if due is None or time_book.has_proof(book, a) or due > today:
+            kind = tk.ART_BY_KEY.get(a.art or "")
+            # Ein Arztzeugnis ist nur auf Verlangen nötig – kommt es trotzdem, findet es seine Absenz.
+            asked = kind is not None and kind.proof is not None and tk.proof_from(kind) is None \
+                and a.day <= today <= (a.until or a.day) + timedelta(days=OPTIONAL_DAYS)
+            if time_book.has_proof(book, a) or not (asked or (due is not None and due <= today)):
                 continue
-            kind = tk.ART_BY_KEY[a.art]
             art, text, fields = SENTENCES["time.proof"]
             out.append(Requirement(
-                key=f"time.proof:{a.id}", label=f"{kind.proof} fehlt",
+                key=f"time.proof:{a.id}", label=kind.proof if asked else f"{kind.proof} fehlt",
                 sentence=text.format(proof=kind.proof, party=person.display_name or "",
                                      art=kind.label, day=clock.day(a.day)),
                 fields=fields, object_id=person.object_id, part=f"time:{a.id}",

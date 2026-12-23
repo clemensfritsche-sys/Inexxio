@@ -24,8 +24,8 @@ from ..domain.errors import Conflict, Forbidden, Invalid, NotFound, Rejected
 from ..models import TimeEntry, UserProfile
 from .time_book import (Book, absence_minutes, absence_on, absences, around, clock, contract_on,
                         exists, instant, is_workday, load, may_see, pair, proof_due, reaches, running,
-                        sequence_problem, soll, trial, wage_contract, workdays_in)
-from .time_ledger import ledger, vacation_until
+                        sequence_problem, soll, stamp_closed, trial, wage_contract, workdays_in)
+from .time_ledger import ledger, planned_comp, runs, vacation_until
 
 
 # ─── Die eine Schreibstelle ─────────────────────────────────────────────────────────
@@ -34,8 +34,11 @@ def _no_contract(d: date) -> Rejected:
     return Invalid(f"Am {_clock.day(d)} besteht kein Vertrag – Eintritt und Austritt pflegt die Administration.")
 
 
-def _locked(d: date) -> Rejected:
-    return Conflict(tk.closed_sentence(d))
+def _locked(book: Book, actor: UserProfile, d: date) -> Rejected:
+    """Der Satz zu ``stamp_closed`` – die Person verweist er an die Administration."""
+    if tk.paid(d, book.paid):
+        return Conflict(tk.paid_sentence(d, "ein Stempel an diesem Tag"))
+    return Conflict(tk.late_sentence(d))
 
 
 def _full_day(book: Book, d: date) -> Optional[Rejected]:
@@ -51,14 +54,15 @@ def _live_row(book: Book, rid: Optional[int], kinds: tuple[str, ...]) -> Optiona
     return next((r for r in book.live if r.id == rid and r.kind in kinds), None)
 
 
-def stamp_problem(book: Book, kind: str, at: datetime, now: datetime,
+def stamp_problem(book: Book, actor: UserProfile, kind: str, at: datetime, now: datetime,
                   old: Optional[TimeEntry] = None, also: tuple[TimeEntry, ...] = ()
                   ) -> Optional[Rejected]:
     """Darf dieser Stempel so stehen? Gemeinsam für Wisch, Nachtrag, Korrektur und Pause –
     ``also``: was in derselben Handlung mit ihm geschrieben wird (die andere Hälfte der Pause)."""
     d, today = _clock.local_day(at), _clock.local_day(now)
-    if tk.closed(d, today) or (old is not None and tk.closed(old.day, today)):
-        return _locked(old.day if old is not None and old.day < d else d)
+    for day in (d,) if old is None else sorted({old.day, d}):
+        if stamp_closed(book, actor, day, today):
+            return _locked(book, actor, day)
     if at > now:
         return Invalid(f"Liegt in der Zukunft – jetzt ist es {clock(now)}.")
     if contract_on(book, d) is None:
@@ -77,7 +81,7 @@ def stamp_problem(book: Book, kind: str, at: datetime, now: datetime,
     return None
 
 
-def _stamp(book: Book, data, now: datetime
+def _stamp(book: Book, actor: UserProfile, data, now: datetime
            ) -> tuple[Optional[TimeEntry], Optional[Rejected]]:
     """Ein Stempel von Hand – nachgetragen oder korrigiert. Die Uhrzeit wird dem Tag
     zugeordnet, an dem sie Sinn ergibt: ein «Gehen» darf nach Mitternacht (Folgetag) oder,
@@ -107,7 +111,7 @@ def _stamp(book: Book, data, now: datetime
         return None, None                       # unverändert = keine Änderung
     first: Optional[Rejected] = None
     for at in candidates:
-        problem = stamp_problem(book, kind, at, now, old)
+        problem = stamp_problem(book, actor, kind, at, now, old)
         if problem is None:
             return TimeEntry(kind=kind, day=_clock.local_day(at), at=at, source="manual",
                              replaces_id=old.id if old is not None else None), None
@@ -123,7 +127,7 @@ def _inside(book: Book, start: datetime, end: datetime) -> bool:
     return False
 
 
-def _pause(book: Book, data, now: datetime) -> tuple[list[TimeEntry], Optional[Rejected]]:
+def _pause(book: Book, actor: UserProfile, data, now: datetime) -> tuple[list[TimeEntry], Optional[Rejected]]:
     """►►► **Eine Pause eintragen – EINE Handlung.** ◄◄◄ Von–bis am Tag wird das Paar «Gehen» @ von,
     «Kommen» @ bis, geprüft als Folge mit dem anderen (``stamp_problem`` mit ``also``): dieselben
     Regeln wie für jeden Stempel (7 Tage, Zukunft, Vertrag), ganz oder gar nicht. Eine Pause ist
@@ -151,7 +155,7 @@ def _pause(book: Book, data, now: datetime) -> tuple[list[TimeEntry], Optional[R
                            f"keiner Arbeitszeit – sie gehört zwischen ein «Kommen» und sein «Gehen».",
                            field="time")
     for entry, other, name in ((out, back, "time"), (back, out, "until_time")):
-        problem = stamp_problem(book, entry.kind, entry.at, now, also=(other,))
+        problem = stamp_problem(book, actor, entry.kind, entry.at, now, also=(other,))
         if problem is not None:
             problem.field = problem.field or name
             return [], problem
@@ -196,7 +200,7 @@ def _absence(book: Book, data, now: datetime
         return None, Invalid(f"Der {_clock.day(d)} ist kein Arbeitstag.")
     if data.minutes is not None and data.minutes <= 0:
         return None, Invalid("Dauer als H:MM, grösser als 0:00.")
-    span = _span_problem(book, data.minutes, d, until)
+    span = _span_problem(book, data.minutes, d, until) or _comp_problem(book, art.key, d, until)
     if span is not None:
         return None, span
     return TimeEntry(kind="absence", day=d, until=until, art=art.key, minutes=data.minutes,
@@ -218,6 +222,17 @@ def _span_problem(book: Book, per_day: Optional[int], a: date, b: date) -> Optio
             if per_day is None and x in stamped:
                 return Invalid(f"Am {_clock.day(x)} gibt es Stempel – «Stunden» wählen.")
         x += timedelta(days=1)
+    return None
+
+
+def _comp_problem(book: Book, art: str, a: date, b: date) -> Optional[Rejected]:
+    """Kompensation nur, wo an jedem Arbeitstag von ``a`` bis ``b`` ein Stundenkonto läuft (``runs``)."""
+    if tk.ART_BY_KEY[art].effect != "comp":
+        return None
+    for d in (a + timedelta(days=i) for i in range((b - a).days + 1)):
+        if is_workday(book, d) and not runs(book, d):
+            return Invalid(f"Am {_clock.day(d)} läuft kein Stundenkonto (Überstunden sind mit dem Lohn "
+                           "abgegolten) – ein freier Tag braucht keinen Eintrag.", field="art")
     return None
 
 
@@ -273,7 +288,8 @@ def _end(book: Book, data, now: datetime) -> tuple[Optional[TimeEntry], Optional
         return None, Conflict(tk.paid_sentence(until + timedelta(days=1), "die Absenz an diesem Tag")
                               + f" Frühestes Ende: {_clock.day(earliest)}.")
     if until > was:
-        span = _span_problem(book, old.minutes, was + timedelta(days=1), until)
+        later = was + timedelta(days=1)
+        span = _span_problem(book, old.minutes, later, until) or _comp_problem(book, old.art, later, until)
         if span is not None:
             return None, span
     return TimeEntry(kind="absence", day=old.day, until=until, art=old.art, minutes=old.minutes,
@@ -281,13 +297,15 @@ def _end(book: Book, data, now: datetime) -> tuple[Optional[TimeEntry], Optional
                      replaces_id=old.id), None
 
 
-def _void_problem(book: Book, old: TimeEntry, today: date) -> Optional[Rejected]:
-    """Eine Rücknahme ändert jeden Tag des Eintrags – also muss jeder offen sein (Stempel und
-    Buchung: 7 Tage; Absenz: ``absence_closed``). Eine Absenz, die abgeschlossen begann, aber offen
+def _void_problem(book: Book, actor: UserProfile, old: TimeEntry, today: date) -> Optional[Rejected]:
+    """Eine Rücknahme ändert jeden Tag des Eintrags – also muss jeder offen sein (Stempel:
+    ``stamp_closed``; Buchung: 7 Tage; Absenz: ``absence_closed``). Eine Absenz, die abgeschlossen begann, aber offen
     endet, wird nicht zurückgenommen, sondern gekürzt: «Ende ändern» auf den letzten abgeschlossenen
     Tag."""
+    if old.kind == "booking":
+        return Conflict(tk.closed_sentence(old.day)) if tk.closed(old.day, today) else None
     if old.kind != "absence":
-        return _locked(old.day) if tk.closed(old.day, today) else None
+        return _locked(book, actor, old.day) if stamp_closed(book, actor, old.day, today) else None
     if not absence_closed(book, old.day):
         return None
     earliest = end_from(book, old)
@@ -320,7 +338,7 @@ def _payout_void_problem(book: Book, actor: UserProfile, old: TimeEntry) -> Opti
 def voidable(book: Book, actor: UserProfile, r: TimeEntry, today: date) -> bool:
     """►► **Lässt sich diese Buchung zurücknehmen?** – Auskunft für den Knopf, dieselbe Regel wie
     das Tor der Rücknahme (``_void_problem`` · ``_payout_void_problem``). ◄◄"""
-    return r.kind == "booking" and r.art == tk.PAYOUT and _void_problem(book, r, today) is None \
+    return r.kind == "booking" and r.art == tk.PAYOUT and _void_problem(book, actor, r, today) is None \
         and _payout_void_problem(book, actor, r) is None
 
 
@@ -331,8 +349,8 @@ def _other(book: Book, actor: UserProfile, data, now: datetime
     if data.kind == "void":
         old = _live_row(book, data.replaces_id, tk.STAMPS + ("absence", "booking"))
         if old is None:
-            return None, (404, f"Den Eintrag «{data.replaces_id}» gibt es nicht (mehr).")
-        void = _payout_void_problem(book, actor, old) or _void_problem(book, old, today)
+            return None, NotFound(f"Den Eintrag «{data.replaces_id}» gibt es nicht (mehr).")
+        void = _payout_void_problem(book, actor, old) or _void_problem(book, actor, old, today)
         if void is not None:
             return None, void
         if old.kind in tk.STAMPS:
@@ -346,7 +364,7 @@ def _other(book: Book, actor: UserProfile, data, now: datetime
     if data.day is None:
         return None, Invalid("Für eine Buchung fehlt das Datum.")
     if tk.closed(data.day, today):
-        return None, _locked(data.day)
+        return None, Conflict(tk.closed_sentence(data.day), field="day")
     hours, vac = data.minutes or 0, data.vacation_minutes or 0
     if data.art == tk.VACATION_CUT and (hours or vac > 0):
         return None, Invalid("Eine Ferienkürzung senkt nur die Ferien (negativ) – oder 0 mit Grund "
@@ -397,6 +415,10 @@ def payout_problem(book: Book, day: date, minutes_: int, vacation: int, now: dat
                            f"{most} h.", field="minutes")
         return Invalid(f"Sonst reicht das Stundenkonto nicht mehr für die Auszahlung vom "
                        f"{_clock.day(worst)} – höchstens {most} h.", field="minutes")
+    planned = planned_comp(after, _clock.local_day(now))
+    if planned and led.account < planned:
+        return Invalid(f"{tk.hm(planned)} h sind schon als Kompensation geplant – höchstens "
+                       f"{tk.hm(max(0, led.account - planned - minutes_))} h.", field="minutes")
     return None
 
 
@@ -409,11 +431,11 @@ def entry_problem(book: Book, actor: UserProfile, data, now: datetime
     if not may_see(actor, book.person):
         return [], Forbidden(policy.RULES["time.see"].why)
     if data.kind == tk.PAUSE:
-        return _pause(book, data, now)
+        return _pause(book, actor, data, now)
     if getattr(data, "until_time", None) is not None:
         return [], Invalid("Ein Ende mit Uhrzeit gibt es nur bei einer Pause.", field="until_time")
     if data.kind in tk.STAMPS:
-        entry, problem = _stamp(book, data, now)
+        entry, problem = _stamp(book, actor, data, now)
     elif data.kind == "absence":
         entry, problem = (_end if data.replaces_id is not None else _absence)(book, data, now)
     else:
@@ -479,6 +501,7 @@ def preview(db: Session, actor: UserProfile, person: UserProfile, data) -> dict:
         replaces=", ".join(f"{k} an {n} Tag{'en' if n > 1 else ''}" for k, n in labels.items())
         or None,
         vacation_after=after,
+        account_after=new.account - planned_comp(then, _clock.local_day(now)) if art.effect == "comp" else None,
         proof=art.proof if due is not None else None,
         proof_from=tk.proof_from(art) if due is not None else None)
     return out
@@ -504,7 +527,7 @@ def swipe(db: Session, actor: UserProfile, person: UserProfile, direction: str,
         return f"Schon da – «Kommen» um {clock(run.at)} läuft. Jetzt ist «Gehen» dran."
     if run is None and direction == "out":
         return "Schon gegangen – jetzt ist «Kommen» dran."
-    problem = stamp_problem(book, direction, now, now)
+    problem = stamp_problem(book, actor, direction, now, now)
     if problem is not None:
         raise problem
     _write(db, actor, person, TimeEntry(

@@ -4,8 +4,8 @@ Jede Prüfung nennt ihr Soll vorher (docs/zeiterfassung-spezifikation.md). «Heu
 Freitag, 23.10.2026, 12:33 in Zürich – die Zeit kommt immer vom Server
 (``core/clock.utcnow``), darum genügt es, sie hier zu setzen.
 
-**Die Vorgeschichte entsteht «damals»** (``_then``): was älter als sieben Tage ist, lässt sich
-nicht mehr ändern – auch nicht durch den Admin. Ein Vertrag vom 1. Oktober oder ein Stempel vom
+**Die Vorgeschichte entsteht «damals»** (``_then``): was älter als sieben Tage ist, ändert die Person
+nicht mehr. Ein Vertrag vom 1. Oktober oder ein Stempel vom
 12. wird darum mit der Uhr an jenem Tag angelegt, wie im echten Betrieb.
 """
 
@@ -334,10 +334,15 @@ def test_a_missing_pause_is_deducted_never_a_task(world):
 def test_the_deduction_never_pushes_work_below_its_threshold():
     """Soll (``tk.pause_deduction``): abgezogen wird nur, was die verbleibende Arbeit verlangt –
     5:40 ohne Pause → 5:30 (nicht 5:25: darunter braucht es keine Pause), 7:10 → 6:55, 9:05 mit
-    30 gestempelt → 9:00, 5:30 und weniger nichts. Bug-Form: immer die volle Mindestpause der
-    gestempelten Präsenz (5:40 → 5:25)."""
-    f = tk.pause_deduction
-    assert [f(340, 0), f(430, 0), f(545, 30), f(330, 0), f(480, 30), f(600, 0)] == [10, 15, 5, 0, 0, 60]
+    30 gestempelt → 9:00, 5:30 und weniger nichts. ►► Die Stunde gilt nur, wo der Vertrag mehr als 9 h
+    am Tag verlangt (ArGV 1 Art. 18 Abs. 4) ◄◄ – sonst höchstens 30 min. Bug-Form: immer die volle Mindestpause der
+    gestempelten Präsenz (5:40 → 5:25); eine Stunde Abzug am einzelnen langen Tag bei 8:24 Soll."""
+    long_day = lambda work, taken: tk.pause_deduction(work, taken, 600)
+    assert [long_day(*x) for x in ((340, 0), (430, 0), (545, 30), (330, 0), (480, 30), (600, 0))] == \
+        [10, 15, 5, 0, 0, 60]
+    normal = lambda work, taken: tk.pause_deduction(work, taken, 504)
+    assert [normal(545, 30), normal(600, 0), normal(600, 30), normal(430, 0)] == [0, 30, 0, 15]
+    assert tk.pause_deduction(600, 0, 540) == 30, "genau 9 h Soll ist nicht mehr als 9 h"
 
 
 def test_a_pause_is_one_action_in_a_closed_day(world):
@@ -406,10 +411,11 @@ def test_a_pause_follows_the_rules_of_a_stamp(world, clock):
     assert err.value.field == "until_time"
 
 
-def test_a_closed_day_is_no_task_and_the_admin_sees_it_before(world):
-    """Soll: ein offener Tag älter als 7 Tage ist keine Aufgabe mehr (keiner kann ihn ändern).
-    Ab dem 5. Tag sieht ihn auch der Admin – er kann ihn bis zum Abschluss richtigstellen.
-    Gegenprobe: ein junger Tag geht nur an die Person."""
+def test_a_closed_day_is_no_task_and_the_admin_keeps_it_until_the_pay(world):
+    """Soll (U63): ein offener Tag älter als 7 Tage ist für die Person keine Aufgabe mehr (sie kann ihn nicht
+    ändern). Ab dem 5. Tag sieht ihn auch der Admin – und behält ihn, bis er richtiggestellt oder abgerechnet
+    ist – auch über mehrere Monate (Bug-Form: am Monatsersten verschwand der Vorvormonat). Gegenprobe: ein junger Tag geht nur an die Person."""
+    from tests.factories import paid_slip
     db, co, admin, lena = world
     _contract(db, admin, lena, date(2026, 10, 1))
     db.add(TimeEntry(person_object_id=lena.object_id, kind="in", day=date(2026, 10, 15),
@@ -422,6 +428,89 @@ def test_a_closed_day_is_no_task_and_the_admin_sees_it_before(world):
     assert keys[f"time-admin:{oid}:empty:2026-10-16"].rule == "admin"      # 7 Tage alt
     assert f"time-admin:{oid}:empty:2026-10-19" not in keys                 # 4 Tage alt
     assert f"time:{oid}:empty:2026-10-20" in keys
+    assert f"time-admin:{oid}:open:2026-10-15" in keys and f"time:{oid}:open:2026-10-15" not in keys
+    assert f"time-admin:{oid}:empty:2026-10-01" in keys                     # der erste Vertragstag
+    much_later = {x.key for x in tasks._own_people(db, [lena], time_book.instant(date(2027, 1, 15), 8 * 60))}
+    assert f"time-admin:{oid}:empty:2026-10-01" in much_later
+    paid_slip(db, oid, co, date(2026, 11, 1))                               # Zeit Oktober ist abgerechnet
+    after = {x.key for x in tasks._own_people(db, [lena], uhr.utcnow())}
+    assert not [k for k in after if k.endswith("2026-10-15") or k.endswith("2026-10-01")]
+
+
+def test_the_admin_sees_their_own_late_days_too(world):
+    """Soll: der Admin ist auch eine Person – sein vergessener Tag bleibt SEINE Aufgabe, einmal, auch nach
+    7 Tagen (er kann ihn noch nachtragen). Bug-Form: nach 7 Tagen verschwand er still."""
+    db, co, admin, lena = world
+    _contract(db, admin, admin, date(2026, 10, 1))
+    keys = [x.key for x in tasks._own_people(db, [admin], uhr.utcnow()) if x.key.endswith("empty:2026-10-06")]
+    assert keys == [f"time:{admin.object_id}:empty:2026-10-06"]
+
+
+def test_the_view_opens_on_the_day_that_lacks_time(world):
+    """Soll: der jüngste Tag, an dem Zeit fehlt, ist vorgewählt und orange («Zeit fehlt») – ein leerer
+    Arbeitstag wie ein fehlendes «Gehen». Bug-Form: der leere Tag sah aus wie ein freier."""
+    db, co, admin, lena = world
+    _contract(db, admin, lena, date(2026, 10, 19))
+    for d in (19, 20, 22):
+        _day(db, lena, lena, date(2026, 10, d), [("07:00", "12:00"), ("13:00", "16:00")])
+    v = _view(db, lena, lena)
+    assert v.default_day == date(2026, 10, 21)
+    assert _days(v)[date(2026, 10, 21)].hints == ["empty"]
+    assert not _days(v)[date(2026, 10, 22)].hints and not _days(v)[date(2026, 10, 24)].hints      # Samstag
+
+
+# ─── Kompensation und «Überstunden abgegolten» (U64) ───────────────────────────────
+
+def test_compensation_takes_the_hours_from_the_account(world):
+    """Soll: ein Tag Kompensation bei 8:24 Soll senkt das Konto um 8:24, die Ferien bleiben; er ist keine
+    Aufgabe, und die Vorschau nennt das Konto danach. Bug-Form: jede Absenz schrieb das Soll gut."""
+    db, co, admin, lena = world
+    _contract(db, admin, lena, date(2026, 10, 22))
+    before = _view(db, lena, lena)
+    plan = EntryIn(kind="absence", art="kompensation", day=date(2026, 10, 22))
+    assert time_entries.preview(db, lena, lena, plan)["account_after"] == before.account
+    time_entries.record(db, lena, lena, plan)
+    after = _view(db, lena, lena)
+    led = time_ledger.ledger(time_book.load(db, lena), TODAY, uhr.utcnow())
+    day = led.days[date(2026, 10, 22)]
+    assert (day.soll, day.credit) == (504, 0) and after.account == before.account == -504
+    assert after.vacation == before.vacation and _kinds(time_book.load(db, lena)) == []
+
+
+def test_planned_compensation_is_not_paid_out_twice(world):
+    """Soll: 10 h auf dem Konto, 8:24 am Montag als Kompensation geplant → auszahlen lassen sich höchstens
+    1:36. Bug-Form: dieselbe Stunde wurde ausbezahlt und danach frei bezogen (Konto −8:24)."""
+    db, co, admin, lena = world
+    _contract(db, admin, lena, TODAY)
+    time_entries.record(db, admin, lena, EntryIn(kind="booking", art="correction", day=TODAY, minutes=600, note="x"))
+    time_entries.record(db, lena, lena, EntryIn(kind="absence", art="kompensation", day=date(2026, 10, 26)))
+    pay = lambda m: EntryIn(kind="booking", art="payout", day=TODAY, minutes=-m, note="Auszahlung")
+    with pytest.raises(Rejected, match="geplant") as e:
+        time_entries.record(db, admin, lena, pay(97))
+    assert "1:36" in e.value.detail and e.value.field == "minutes"
+    time_entries.record(db, admin, lena, pay(96))
+
+
+def test_with_overtime_included_no_account_runs(world):
+    """Soll (U64, höhere leitende Tätigkeit): es entstehen weder Plus- noch Minusstunden, keine Hinweise und
+    keine Aufgabe für einen leeren Tag – gestempelt wird weiter, ein fehlendes «Gehen» bleibt eine Aufgabe; der Stand
+    von vorher bleibt stehen (er ist verdient). Kompensation gibt es nicht. Bug-Form: das Konto lief weiter."""
+    db, co, admin, lena = world
+    _contract(db, admin, lena, date(2026, 10, 19))
+    _day(db, lena, lena, date(2026, 10, 19), [("07:00", "12:00"), ("13:00", "18:24")])           # +2:00
+    employment.add_contract(db, admin, lena, ContractIn(
+        valid_from=date(2026, 10, 20), weekly_minutes=42 * 60, workdays=[0, 1, 2, 3, 4],
+        monthly_wage=Decimal("9000.00"), function="Geschäftsführer", overtime_included=True))
+    _day(db, lena, lena, date(2026, 10, 21), [("04:00", "12:00"), ("13:00", "23:30")])
+    _stamp(db, lena, lena, date(2026, 10, 22), "08:00")
+    b = time_book.load(db, lena)
+    led = time_ledger.ledger(b, TODAY, uhr.utcnow())
+    assert led.account == 120 and led.days[date(2026, 10, 21)].hints == []
+    assert led.days[date(2026, 10, 21)].ist > 900, "gestempelt wird weiter – für die Kosten"
+    assert [(k, d.day) for k, d, _ in time_ledger.tasks(b, uhr.utcnow())] == [("open", 22)]
+    with pytest.raises(Rejected, match="kein Stundenkonto") as e:
+        time_entries.record(db, lena, lena, EntryIn(kind="absence", art="kompensation", day=date(2026, 10, 26)))
+    assert e.value.field == "art"
 
 
 def test_a_time_is_read_with_or_without_the_colon(world):
@@ -485,24 +574,36 @@ def test_an_unchanged_edit_records_nothing_and_a_change_is_marked(world):
     assert stamp.mark.tip.startswith("Vorher 07:55")
 
 
-def test_seven_day_rule_locks_stamps_and_bookings_for_everyone(world):
-    """Änderungsakte U17 – die 7-Tage-Regel gilt für Stempel und Buchungen, für alle, auch den
-    Admin. Korrigiert wird mit einer Buchung im offenen Zeitraum. Bug-Form: der Admin änderte still
-    schon bezahlte Monate."""
+def test_after_seven_days_only_the_admin_adds_stamps_until_the_pay(world):
+    """Änderungsakte U63 – die Person trägt 7 Tage selbst nach, danach nur noch der Admin, bis der Lohn,
+    der den Tag rechnet, bezahlt ist (Zeit Oktober → Lohn November). Buchungen tragen für alle höchstens
+    7 Tage alte Daten. Bug-Formen: der Admin änderte still schon bezahlte Monate; ein vergessener Tag war
+    nach 7 Tagen für niemanden mehr zu retten."""
+    from tests.factories import paid_slip
     db, co, admin, lena = world
     _contract(db, admin, lena, date(2026, 10, 1))
     old = date(2026, 10, 15)
-    for who in (lena, admin):
-        with pytest.raises(Rejected) as e:
-            time_entries.record(db, who, lena, EntryIn(kind="in", day=old, time="07:00"))
-        assert e.value.status == 409 and "abgeschlossen" in e.value.detail
-    with pytest.raises(Rejected, match="abgeschlossen"):
+    with pytest.raises(Rejected) as e:
+        time_entries.record(db, lena, lena, EntryIn(kind="in", day=old, time="07:00"))
+    assert e.value.status == 409 and "die Administration" in e.value.detail
+    [late] = time_entries.record(db, admin, lena, EntryIn(kind="in", day=old, time="07:00"))
+    time_entries.record(db, admin, lena, EntryIn(kind="out", day=old, time="15:00"))
+    with pytest.raises(Rejected, match="7 Tage"):                    # die Person nimmt es auch nicht zurück
+        time_entries.record(db, lena, lena, EntryIn(kind="void", replaces_id=late.id))
+    with pytest.raises(Rejected, match="7 Tage"):
         time_entries.record(db, admin, lena, EntryIn(kind="booking", art="correction", day=old, minutes=60, note="x"))
     time_entries.record(db, admin, lena, EntryIn(kind="booking", art="correction", day=TODAY, minutes=540, note="Nachtrag 15.10."))
-    days = _days(_view(db, admin, lena))
-    assert days[old].stamps_locked and not days[date(2026, 10, 16)].stamps_locked
+    mine, theirs = _days(_view(db, lena, lena)), _days(_view(db, admin, lena))
+    assert mine[old].stamps_locked and not mine[date(2026, 10, 16)].stamps_locked
+    assert not theirs[old].stamps_locked
     # Die Absenz am selben Tag ist offen: der Lohn, der ihn rechnet, ist nicht bezahlt.
-    assert not days[old].absences_locked and not days[old].locked
+    assert not mine[old].absences_locked and not mine[old].locked
+    paid_slip(db, lena.object_id, co, date(2026, 11, 1))
+    for data in (EntryIn(kind="in", day=old, time="16:00"), EntryIn(kind="void", replaces_id=late.id)):
+        with pytest.raises(Rejected, match="abgerechnet") as e:
+            time_entries.record(db, admin, lena, data)
+        assert e.value.status == 409
+    assert _days(_view(db, admin, lena))[old].stamps_locked
 
 
 def test_absences_contracts_and_holidays_close_with_the_pay_not_the_calendar(world):
@@ -562,10 +663,25 @@ def _proof(db, person, absence_id):
     return doc
 
 
-def test_proof_task_appears_from_day_three_and_goes_with_the_upload(world):
+def test_a_doctors_note_is_only_on_request(world):
+    """Soll (U65): das Gesetz kennt keine Frist – ein Arztzeugnis ist nie von selbst eine Aufgabe; ablegen lässt
+    es sich trotzdem, und die Ablage erkennt die Absenz. Bug-Form: «fehlt ab dem 3. Tag»."""
+    from app.services import requirements
     db, co, admin, lena = world
     _contract(db, admin, lena, date(2026, 10, 1))
-    time_entries.record(db, lena, lena, EntryIn(kind="absence", art="krank", day=date(2026, 10, 19),
+    [a] = time_entries.record(db, lena, lena, EntryIn(kind="absence", art="krank", day=date(2026, 10, 12),
+                                                      until=date(2026, 10, 22)))
+    assert _kinds(time_book.load(db, lena)) == []
+    asked = lambda: [r.key for r in requirements.open_for(db, lena)]
+    assert f"time.proof:{a.id}" in asked()
+    _proof(db, lena, a.id)
+    assert f"time.proof:{a.id}" not in asked()
+
+
+def test_a_required_proof_is_a_task_and_goes_with_the_upload(world):
+    db, co, admin, lena = world
+    _contract(db, admin, lena, date(2026, 10, 1))
+    time_entries.record(db, lena, lena, EntryIn(kind="absence", art="militaer", day=date(2026, 10, 19),
                                      until=date(2026, 10, 21)))
     b = time_book.load(db, lena)
     assert _kinds(b) == ["proof"]
@@ -647,11 +763,11 @@ def test_hints_rest_week_u18_sunday(world):
     db, co, admin, _ = world
     jonas = _person(db, co, born=date(2009, 3, 14))
     _contract(db, admin, jonas, date(2026, 10, 1), days=(0, 1, 2, 3, 4))
-    _day(db, admin, jonas, date(2026, 10, 12), [("07:00", "17:30")])     # ohne Pause: 9:30 nach Abzug
+    _day(db, admin, jonas, date(2026, 10, 12), [("07:00", "17:30")])     # ohne Pause: 10:00 nach Abzug
     _day(db, admin, jonas, date(2026, 10, 13), [("04:30", "12:00")])     # Ruhe 12 h fehlt, Nacht
     _day(db, admin, jonas, date(2026, 10, 18), [("09:00", "11:00")])     # Sonntag
     led = time_ledger.ledger(time_book.load(db, jonas), TODAY, uhr.utcnow())
-    assert "u18" in led.days[date(2026, 10, 12)].hints and led.days[date(2026, 10, 12)].pause_deducted == 60
+    assert "u18" in led.days[date(2026, 10, 12)].hints and led.days[date(2026, 10, 12)].pause_deducted == 30
     assert {"rest", "night"} <= set(led.days[date(2026, 10, 13)].hints)
     assert "sunday" in led.days[date(2026, 10, 18)].hints
 

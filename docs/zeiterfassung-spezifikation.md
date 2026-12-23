@@ -98,7 +98,7 @@ Feiertag wird entfernt (Soft-Delete, Audit-Log).
 
 ### 3.4 Regeln der Gesellschaft – `company_settings.time_rules`
 
-`{"canton": "TG"}` – der Kanton (für den Vorschlag der Feiertage). Ab welchem Arbeitstag ein
+`{"canton": "TG"}` – der Kanton (für den Vorschlag der Feiertage). Ob und wann ein
 Nachweis nötig ist, steht **fest je Absenzart** (`domain/timekeeping.ARTS`) – keine Abweichung der
 Gesellschaft, nichts zu ändern.
 
@@ -107,22 +107,24 @@ Gesellschaft, nichts zu ändern.
 | Art | Wirkung | Nachweis (fest) |
 |---|---|---|
 | Ferien | **Ferien** – zählt als Arbeitszeit, geht vom Guthaben ab | – |
-| Krankheit | **Erfüllt** – zählt als Arbeitszeit | Arztzeugnis ab Tag 3 |
-| Unfall | Erfüllt | Arztzeugnis ab Tag 3 |
+| Krankheit | **Erfüllt** – zählt als Arbeitszeit | Arztzeugnis auf Verlangen |
+| Unfall | Erfüllt | Arztzeugnis auf Verlangen |
 | Militär/Zivildienst | Erfüllt | Dienstbescheinigung immer |
 | Mutter-/Vaterschaft | Erfüllt | Bescheinigung immer |
 | Bezahlte Absenz | Erfüllt | – |
 | Unbezahlter Urlaub | **Entfällt** – Soll fällt weg, der Ferienanspruch sinkt anteilig | – |
+| Kompensation | **Vom Stundenkonto** – keine Gutschrift, der freie Tag geht vom Stundenkonto ab | – |
 
 Nicht zusammengelegt: Krankheit (KTG/OR 324a) und Unfall (UVG) zahlen verschiedene
-Versicherungen, Militär und Elternschaft die EO. Eine feste gesetzliche Frist fürs
-Arztzeugnis gibt es nicht – der Betrieb legt sie fest (üblich: ab Tag 3).
+Versicherungen, Militär und Elternschaft die EO. Einen gesetzlichen Tag fürs Arztzeugnis gibt es nicht
+(OR 324a, ZGB 8): der Betrieb darf es ab dem ersten Tag verlangen, von selbst wird es nie zur Aufgabe
+(Änderungsakte U65).
 
 ### 3.6 Regeln Schweiz (im Code, `domain/timekeeping`)
 
 Arbeitstage Mo–Fr (Vorschlag) · 42 h (Vorschlag) · höchstens 45 h/Woche · Ruhezeit 11 h
-(unter 18: 12 h) · Pausen 15/30/60 min über 5½/7/9 h (fehlende abgezogen, §4) · Nacht 23–06 · Sonntag gesperrt ·
-Mindestferien 4 Wochen, bis 20: 5 · Korrektur durch Mitarbeitende 7 Tage. Keine Obergrenze
+(unter 18: 12 h) · Pausen 15/30/60 min über 5½/7/9 h (60 nur bei einem Tagessoll über 9 h; fehlende abgezogen, §4) · Nacht 23–06 · Sonntag gesperrt ·
+Mindestferien 4 Wochen, bis 20: 5 · Korrektur durch Mitarbeitende 7 Tage, durch die Administration bis zur Lohnabrechnung. Keine Obergrenze
 fürs Stundenkonto, keine Schwelle fürs Ferienguthaben.
 
 ---
@@ -139,7 +141,8 @@ Zeitumstellung).
 - **Ist(D)** = Summe der Blöcke − **Pausenabzug**; heute inklusive des laufenden.
 - **Pausenabzug** (`tk.pause_deduction`, Inhaber 16.12.2026: Pausen – auch das Znüni – sind nicht
   bezahlt): an einem vollständigen Tag (kein offener, kein laufender Block) wird die Mindestpause nach
-  ArG Art. 15 (über 5½ h 15 min, über 7 h 30, über 9 h 60), soweit sie nicht gestempelt ist (Lücken
+  ArG Art. 15 (über 5½ h 15 min, über 7 h 30, über 9 h 60 – die 60 nach ArGV 1 Art. 18 nur, wenn die vertragliche
+  tägliche Arbeitszeit über 9 h liegt), soweit sie nicht gestempelt ist (Lücken
   zwischen den Blöcken), von der Arbeit abgezogen – nur so viel, dass die verbleibende Arbeit mit der
   Pause ihre eigene Mindestpause erfüllt (5:40 ohne Pause → 5:30, 7:10 → 6:55). Abgeleitet, nie
   gespeichert; am Tag als Zeile «Pause abgezogen» (`DayOut.pause_deducted`).
@@ -147,7 +150,8 @@ Zeitumstellung).
   ersetzt an ihren Tagen eine ältere (krank in den Ferien: die Ferien kommen zurück).
   Minuten = Tagessoll (ganzer Tag) bzw. min(Minuten, Tagessoll). An Nicht-Arbeitstagen wirkt
   keine Absenz – Ferien über einen Feiertag ziehen dort nichts ab.
-- **Saldo(D)** = Ist + Gutschrift − Soll (bei «Entfällt» sinkt das Soll).
+- **Saldo(D)** = Ist + Gutschrift − Soll (bei «Entfällt» sinkt das Soll, bei «Vom Stundenkonto» gibt es keine Gutschrift).
+- **Höhere leitende Tätigkeit** am Vertrag: kein Saldo, kein Stundenkonto, keine Hinweise auf Grenzen (`time_ledger.runs`).
 - **Stundenkonto** = Summe der Saldi bis **gestern** (ein offener Tag zählt erst, wenn er
   vollständig ist) + Buchungen.
 - **Ferien = Jahresanspruch** (`time_ledger.entitlement`, OR 329a): am 1. Januar bzw. am Eintritt
@@ -173,7 +177,7 @@ Zeitumstellung).
   «4:51 / 8:24 h»; Hover: «Anwesend seit 07:42 · heute 4:51 h von 8:24 h».
 - Abwesend → links grün «Kommen ›», nach rechts wischen; anwesend → rechts rot «‹ Gehen»,
   nach links. Ausgelöst ab 70 % des Weges; Tastatur Pfeil/Enter.
-- Serverzeit. Ein Schlüssel je Wisch (zweimal gesendet = einmal geschrieben); eine schon
+- Serverzeit. Ohne Antwort wird nichts wiederholt: die Seite liest neu und sagt, was gilt (`lib/swipe`). Ein Schlüssel je Wisch (zweimal gesendet = einmal geschrieben); eine schon
   geltende Richtung (zweites Gerät, veraltete Seite) schreibt nichts und sagt es. Eine Sperre
   von 60 s gibt es nicht.
 
@@ -194,8 +198,8 @@ Zeitumstellung).
   abgeschlossenen Tag setzen; eine blosse Rücknahme weist der Server mit diesem Satz ab.
 - Eine Änderung steht **an der Zeile**: «geändert» (Hover: «Vorher 07:55 · geändert von …,
   Datum Zeit»), «nachgetragen», «durch Anna Roth». Unverändert übernommen = keine Änderung.
-- **Ein Knopf «Erfassen»**: die Art als Symbole (Name im Hover und im Titel): Kommen/Gehen/Pause
-  (nicht in der Zukunft) und die sieben Absenzarten (nur an Arbeitstagen). Stempel: Uhrzeit.
+- **Ein Knopf «Erfassen»**: die Art als Symbol mit Wort: Kommen/Gehen/Pause
+  (nicht in der Zukunft) und die Absenzarten (nur an Arbeitstagen). Stempel: Uhrzeit.
   **Pause: von–bis, EINE Handlung** (`kind = pause`, `time` – `until_time`, `time_entries._pause`):
   geschrieben als «Gehen» @ von und «Kommen» @ bis in derselben Anfrage, zusammen geprüft (die Folge
   mit beiden, dieselben Regeln wie jeder Stempel), ganz oder gar nicht; sie liegt in einem Block
@@ -211,7 +215,8 @@ Zeitumstellung).
 - «Gehen» nach Mitternacht (02:00 nach Kommen 22:00) wird als Folgetag erkannt.
 
 ### 5.3 Abgeschlossen – Stempel nach 7 Tagen, alles andere mit dem Lohn
-**Stempel und Buchungen** lassen sich 7 Tage zurück ändern (`timekeeping.closed`).
+**Stempel** ändert die Person 7 Tage zurück (`timekeeping.closed`), die Administration bis zur Lohnabrechnung
+(`time_book.stamp_closed`, Änderungsakte U63); **Buchungen** gehen für alle 7 Tage zurück.
 **Absenzen, Verträge und Feiertage** bleiben offen, bis die Lohnabrechnung, die den Tag rechnet, sich
 nicht mehr ändert – sie steht in einer Zahlungsdatei oder ein späterer Monat ist freigegeben
 (`pay_slips.settled` → `timekeeping.paid_until`; die Zeit eines Monats rechnet der Lohn des
@@ -222,10 +227,10 @@ und neu freigegeben. Ist beides zu, ist der Tag **abgeschlossen** – im Kalende
 geht, der Tag sagt «Abgeschlossen – korrigiert wird mit einer Buchung» ⓘ); sind nur die Stempel zu,
 sagt er es. Geprüft wird an den Tagen, die eine Änderung berührt: eine Absenz über die Grenze lässt
 sich am offenen Ende ändern (§5.2, «Ende ändern»), ihr abgeschlossener Teil nicht.
-**Das gilt auch für den Admin und für Stammdaten**; ein Vertrag ändert sich danach nur durch einen
+**Mit dem Lohn ist auch für den Admin und für Stammdaten Schluss**; ein Vertrag ändert sich danach nur durch einen
 neuen Vertrag. So ändert sich ein schon abgerechneter Monat nie mehr still. Die Vergangenheit korrigiert eine
 **Buchung** im offenen Zeitraum. Ein **Nachweis** lässt sich jederzeit nachreichen (er ändert
-keine Zahl und keinen Eintrag – er ist ein Dokument mit Referenz). (Änderungsakte U17)
+keine Zahl und keinen Eintrag – er ist ein Dokument mit Referenz). (Änderungsakte U17, geändert mit U63)
 
 ### 5.4 Vertrag und Buchungen (Admin)
 Unter «Vertrag» (aufklappbar): die Verträge (Eintritt/ab/Austritt, «42 h/Woche · Mo–Fr ·
@@ -248,6 +253,7 @@ weist einen solchen Tag ab (409), statt ihn still zu übergehen.
 | Hinweis | Bedingung | Ton |
 |---|---|---|
 | Nachtarbeit | Block in 23–06 | rot |
+| Arbeit am Feiertag | Stempel an einem Feiertag der Gesellschaft | rot |
 | Unter 18: über 9 h | Alter < 18, Tag > 9 h | rot |
 | Ruhezeit zu kurz | < 11 h (unter 18: 12 h), am späteren Tag | rot |
 | Über 45 h/Woche | an dem Tag, der die Grenze überschreitet (Mo–So) | rot |
@@ -261,10 +267,9 @@ Hinweis – sie wird abgezogen (§4).
 
 **Was eine Aufgabe ist – EINE Regel** (`time_ledger.tasks`, 29.11.2026): was die Person **noch
 richtigstellen kann**. Ein Tag der letzten 7 Tage (bis gestern), an dem «Gehen» fehlt oder gar
-nichts steht; dazu ein fälliger Nachweis (jederzeit). Ist der Tag abgeschlossen,
-ist es keine Aufgabe mehr – niemand könnte sie erledigen (der Punkt im Kalender bleibt). Damit
+nichts steht; dazu ein fälliger Nachweis (jederzeit). Damit
 dabei nichts still verloren geht, sieht **ab dem 5. Tag auch der Admin** den Tag als Aufgabe
-(`tk.ESCALATE_DAYS`) – er kann ihn bis zum Abschluss selbst richtigstellen. Gesetzliche Grenzen
+(`tk.ESCALATE_DAYS`) und behält ihn, bis er richtiggestellt oder im Lohn abgerechnet ist. Gesetzliche Grenzen
 (Ruhezeit, Nacht, 45 h, Sonntag, unter 18) sind Tatsachen, keine vergessenen Einträge: nur Hinweise.
 
 **Uhrzeit tippen**: «13:40», «13.40», «1340», «940» oder «13» (= 13:00) – die letzten zwei
@@ -292,7 +297,7 @@ daraus den Fortschritt («Profil zu 80 % vollständig»), das ERP die Zahl – E
 
 | Aktion | Mitarbeitende (eigener Datensatz) | Admin (jeder Personal-Datensatz) |
 |---|---|---|
-| Stempeln, korrigieren | ✓, 7 Tage zurück | ✓, 7 Tage zurück (vermerkt «durch …») |
+| Stempeln, korrigieren | ✓, 7 Tage zurück | ✓, bis der Lohn des Tages abgerechnet ist (vermerkt «durch …») |
 | Absenz erfassen | ✓, bis der Lohn des Tages abgerechnet ist | ✓, ebenso |
 | Nachweis nachreichen | ✓ jederzeit | ✓ |
 | Vertrag, Buchungen sehen | ✓ | ✓ |
@@ -319,14 +324,11 @@ Kalender, Tag (Pausen, Grenzen), «Erfassen», Buchungen, Feiertagen, Absenzarte
 
 ## 11. Bewusst nicht im Umfang
 
-Genehmigungen · Offline-Stempeln · Export/Lohnbuchhaltung (später) · Team-Seite ·
+Genehmigungen · Monatsabschluss durch die Person · Offline-Stempeln · selbsttätiges Wiederholen eines Wischs · Team-Seite ·
 Schnellzugriff ausserhalb des Datensatzes · Schichtpläne · Projekt-/Auftragszeit ·
 Geofencing · Obergrenze Stundenkonto · Schwelle Ferienguthaben · halbe Tage (Stunden genügen)
 · automatische Löschung nach 5 Jahren (gelöscht wird nichts).
 
 ## 12. Offen
 
-1. Export für die Lohnbuchhaltung (Bexio/Klara).
-2. Benachrichtigung des Admins über die Zahl am Symbol hinaus.
-3. Wechselnde Schichtpläne.
-4. Verrechnung von Minusstunden/Ferien beim Austritt – hängt davon ab, wer kündigt (Treuhand).
+Steht in `docs/backlog.md`: Monatsblatt zum Drucken, Wiedereintritt, ganzer unbezahlter Monat, zwei Absenzen am selben Tag.

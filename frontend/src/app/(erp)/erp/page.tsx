@@ -312,7 +312,11 @@ export default function ErpPage() {
                 const here = !creating && sel?.type === r.type && sel.objectId === r.objectId;
                 if (here && narrow) setListOpen(false);
                 else if (rowClick(here, openedAt.current, Date.now()) === 'close') handlers.onClose();
-                else open(r.type, r.objectId);
+                else {
+                  open(r.type, r.objectId);
+                  // Der eigene Datensatz steht zuoberst, weil dort gestempelt wird – er öffnet bei «Zeit».
+                  if (r.type === 'user' && r.objectId === me?.object_id) jumpWhenThere('zeiterfassung');
+                }
               }}
               todos={todos} me={me?.object_id ?? null} mine={mine} offered={offered} selected={creating ? null : sel?.objectId ?? null}
               onOpen={open} staff={staff} onScan={openScanner}

@@ -10,7 +10,7 @@
  *
  * **Nur online**: ohne Netz wird nichts gespeichert, ein Satz sagt es.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, ChevronRight, Clock } from 'lucide-react';
 import { Card, TodoChip } from '@/components/erp/detail-frame';
@@ -18,11 +18,13 @@ import { ErrorText, InfoHint, Quiet } from '@/components/erp/hints';
 import { ApiError, api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { todoChanged } from '@/lib/todo';
-import type { TimeAbsence, TimeEntryIn, TimeView, TodoItem } from '@/types';
+import { jumpTo } from '@/lib/jump';
+import { type Direction, SWIPE_WAIT, swipeTruth } from '@/lib/swipe';
+import type { TimeAbsence, TimeDay, TimeEntryIn, TimeView, TodoItem } from '@/types';
 import { DraftSheet } from '@/components/erp/document-draft';
 import { TimeCalendar } from './time-calendar';
 import { Bookings } from './time-contracts';
-import { type Capture, TimeDayDetail, usePreview } from './time-day';
+import { type Capture, DAY_HEAD, TimeDayDetail, usePreview } from './time-day';
 import { TimeSwipe } from './time-swipe';
 import { TimeOrders } from './time-orders';
 import { daysLabel, hm, hours, sgn, vacationText } from './time-ui';
@@ -32,7 +34,9 @@ import { Skeleton } from '../skeleton';
 import { SEP } from '@/lib/words';
 
 const OFFLINE = 'Keine Verbindung – nicht gespeichert. Bitte erneut versuchen, sobald das Netz da ist.';
-const OFFLINE_SWIPE = 'Keine Verbindung – nicht gestempelt. Bitte erneut wischen, sobald das Netz da ist.';
+
+/** Hat der Server geantwortet? Sonst weiss niemand, ob es geschah. */
+const answered = (e: unknown) => e instanceof ApiError && e.code !== 'offline' && e.code !== 'unsure';
 
 /** Der Satz des Servers – ohne Netz der eigene Satz, was nun zu tun ist. */
 function message(e: unknown, offline: string): string {
@@ -140,30 +144,62 @@ export function TimeCard({ person, todo }: {
     [qc, person, month]);
   // Der gewählte Tag bleibt, solange er im gezeigten Monat liegt; sonst der Vorschlag des
   // Servers (heute bzw. der jüngste offene Tag) oder der erste Tag des Monats.
+  // Beim Öffnen: liegt der Tag, an dem etwas fehlt, im Vormonat, zeigt der Kalender den Vormonat.
+  const opened = useRef(false);
+  // Beim Blättern bleibt der Tag, an dem gerade eine Absenz erfasst wird – ihr «Bis» liegt oft im nächsten Monat.
+  const held = useRef<TimeDay | null>(null);
+  const capturing = cap?.day ?? null;
   useEffect(() => {
     if (!view) return;
+    if (!opened.current) {
+      opened.current = true;
+      if (!view.days.some((d) => d.day === view.default_day)) setMonth(view.default_day.slice(0, 7));
+    }
     setSel((s) => {
-      if (s && view.days.some((d) => d.day === s)) return s;
+      if (s && (s === capturing || view.days.some((d) => d.day === s))) return s;
       return view.days.some((d) => d.day === view.default_day) ? view.default_day : view.days[0]?.day ?? null;
     });
-  }, [view]);
+  }, [view, capturing]);
+
+  // Kam der Wisch doch noch an (der Server war nur langsam), gilt der Satz «Nicht gestempelt» nicht mehr – wer ihm
+  // folgte, stempelte das Gegenteil.
+  const tried = useRef<Direction | null>(null);
+  useEffect(() => {
+    if (view && tried.current && swipeTruth(tried.current, view).ok) setSwipeErr(null);
+  }, [view, setSwipeErr]);
 
   const swipe = async () => {
     if (!view || busy) return;
     setNotice(null);
     const key = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    const direction = view.present_since ? 'out' : 'in';
+    tried.current = direction;
+    const wait = () => ({ signal: AbortSignal.timeout(SWIPE_WAIT) });
     await run(async () => {
-      const v = await api.timeSwipe(person, view.present_since ? 'out' : 'in', key, view.month);
-      show(v);
-      setNotice(v.notice ?? null);
+      try {
+        const v = await api.timeSwipe(person, direction, key, view.month, wait());
+        show(v);
+        setNotice(v.notice ?? null);
+      } catch (e) {
+        if (answered(e)) throw e;
+        // Keine Antwort: nicht raten, nicht wiederholen – nachlesen, was gilt (`lib/swipe`).
+        const v = await api.timeView(person, view.month, wait())
+          .catch((why: unknown) => { tell('Zeiterfassung')(why); return null; });
+        if (v) show(v);
+        const truth = swipeTruth(direction, v);
+        if (!truth.ok) throw new Error(truth.text);
+        setNotice(truth.text);
+      }
       todoChanged();
-    }, (e) => setSwipeErr(message(e, OFFLINE_SWIPE)));
+    });
   };
   /** Ein Eintrag – `null` = geklappt, sonst der Satz. */
   const entry = async (data: TimeEntryIn): Promise<string | null> => {
     try {
       show(await api.timeEntry(person, data, view?.month));
       setCap(null);
+      // Das Formular ist weg und die Seite kürzer: zurück zum Tag, sonst steht man am Handy im nächsten Abschnitt.
+      if (cap) jumpTo(document.getElementById(DAY_HEAD), 'center');
       todoChanged();
       return null;
     } catch (e) {
@@ -194,8 +230,11 @@ export function TimeCard({ person, todo }: {
     );
   }
   const current = view.contracts.find((c) => c.state === 'current');
-  const selDay = view.days.find((d) => d.day === sel) ?? null;
-  const isAbsence = !!cap?.what && cap.what !== 'in' && cap.what !== 'out';
+  const inView = view.days.find((d) => d.day === sel) ?? null;
+  if (inView) held.current = inView;
+  const selDay = inView ?? (cap && held.current?.day === cap.day ? held.current : null);
+  // Eine Absenz ist, was der Katalog kennt – «Pause» liegt im selben Tag wie Kommen und Gehen.
+  const isAbsence = !!cap?.what && view.vocab.arts.some((a) => a.key === cap.what);
   const until = cap && isAbsence ? cap.until || null : null;
   const pick = (d: string) => {
     // Im Werkzeug für eine Absenz setzt ein späterer Tag das «Bis».
@@ -236,7 +275,8 @@ export function TimeCard({ person, todo }: {
       {notice && !swipeErr && <Quiet>{notice}</Quiet>}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: '20px 24px' }}>
         <Figure label="Stundenkonto" info={view.vocab.texts.account}
-          color={view.account < 0 ? 'var(--danger)' : undefined}>{sgn(view.account)} h</Figure>
+          color={view.account < 0 ? 'var(--danger)' : undefined}>
+          {current?.overtime_included && !view.account ? 'Im Lohn enthalten' : `${sgn(view.account)} h`}</Figure>
         <VacationFigure view={view} />
         <Figure label="Vertrag" info={view.vocab.texts.contract}>
           <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}
@@ -246,7 +286,7 @@ export function TimeCard({ person, todo }: {
             {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
           </button>
         </Figure>
-        <Overtime view={view} />
+        {!current?.overtime_included && <Overtime view={view} />}
       </div>
       {open && (
         <div style={{ display: 'grid', gap: 12 }}>
@@ -261,7 +301,7 @@ export function TimeCard({ person, todo }: {
             gap: '24px 32px', alignItems: 'start' }}>
             <TimeCalendar month={view.month} days={view.days} vocab={view.vocab} selected={sel}
               range={cap && until ? { from: cap.day, until } : null}
-              onPick={pick} onMonth={(step) => { setCap(null); setMonth((m) => shiftMonth(m ?? view.month, step)); }} />
+              onPick={pick} onMonth={(step) => { if (!isAbsence) setCap(null); setMonth((m) => shiftMonth(m ?? view.month, step)); }} />
             <div style={{ minWidth: 0 }}>
               {selDay
                 ? <TimeDayDetail key={selDay.day} view={view} d={selDay} cap={cap} setCap={setCap} preview={preview}

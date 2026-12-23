@@ -42,11 +42,13 @@ test('sagt der Dienst selbst, warum es nicht ging, steht sein Satz da', async ()
   await assert.rejects(api.stopTalk(7), /gerade nicht erreichbar/);
 });
 
-test('Lesen und der Wisch (mit Schlüssel) werden wiederholt', async () => {
+test('Lesen wird wiederholt, ein Wisch nie – was gilt, liest die Seite nach (U66, `lib/swipe`)', async () => {
   let seen = server(null, [503], [200, {}]);
   await api.getDocument(100000123);
   assert.equal(seen.length, 3);
-  seen = server(null, [200, {}]);
-  await api.timeSwipe(100000005, 'in', 'k');
-  assert.equal(seen.length, 2);
+  for (const answer of [null, [503]]) {
+    seen = server(answer, [200, {}]);
+    await assert.rejects(api.timeSwipe(100000005, 'in', 'k'));
+    assert.equal(seen.length, 1);
+  }
 });

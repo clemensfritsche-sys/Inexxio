@@ -12,7 +12,7 @@ import { typeClock } from '@/lib/clock';
 import type { CSSProperties, ElementType, ReactNode } from 'react';
 import {
   Activity, AlertTriangle, Baby, CalendarCheck, CalendarX, FileWarning, HelpCircle,
-  OctagonAlert, Shield, Sun, Thermometer,
+  OctagonAlert, Shield, Sun, Thermometer, TimerReset, Users,
 } from 'lucide-react';
 import { InfoHint } from '@/components/erp/hints';
 import { StatusBadge } from '@/components/erp/fields';
@@ -28,6 +28,8 @@ const TIME_ICONS: Record<TimeIconName, ElementType> = {
   activity: Activity,
   shield: Shield,
   baby: Baby,
+  users: Users,
+  'timer-reset': TimerReset,
   'calendar-check': CalendarCheck,
   'calendar-x': CalendarX,
   'alert-triangle': AlertTriangle,
@@ -158,30 +160,22 @@ export function TimeDate(props: Parameters<typeof DayField>[0]) {
 }
 
 /**
- * **Nur Symbole, feste Breite** – die Wahl der Art im Werkzeug «Erfassen». Nichts wächst beim
- * Darüberfahren (ein ausklappender Name liess am rechten Rand die Zeile umbrechen und das
- * Symbol unter dem Zeiger springen); der Name steht in der Blase und im Titel darüber.
+ * **Die Wahl der Art im Werkzeug «Erfassen»** – Symbol und Wort (am Handy gibt es kein Hover, und sieben Symbole
+ * rät niemand). Gewählt ist schwarz wie überall (`.erp-seg`).
  */
-export function IconBar<T extends string>({ value, options, onChange }: {
+export function ArtChoice<T extends string>({ value, options, onChange }: {
   value: T | null; onChange: (v: T) => void;
   options: { value: T; label: string; icon: ElementType }[];
 }) {
   return (
-    <div role="tablist" style={{ display: 'inline-flex', flexWrap: 'wrap', justifySelf: 'start',
-      width: 'fit-content', maxWidth: '100%', gap: 2, padding: 3, borderRadius: 'var(--r)',
-      background: 'var(--bg-2)' }}>
+    <div role="group" aria-label="Was erfassen?" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
       {options.map((o) => {
         const on = o.value === value;
         const Icon = o.icon;
         return (
-          <button key={o.value} type="button" role="tab" aria-selected={on} aria-label={o.label}
-            data-tip={o.label} data-tip-pos="bottom" onClick={() => onChange(o.value)}
-            style={{ width: 34, height: 30, display: 'inline-flex', alignItems: 'center',
-              justifyContent: 'center', border: 'none', borderRadius: 'calc(var(--r) - 2px)', cursor: 'pointer',
-              background: on ? 'var(--bg-1)' : 'none',
-              boxShadow: on ? '0 1px 2px rgba(0,0,0,.12)' : undefined,
-              color: on ? 'var(--accent-ink)' : 'var(--fg-3)' }}>
-            <Icon size={15} />
+          <button key={o.value} type="button" className="erp-seg" aria-pressed={on} onClick={() => onChange(o.value)}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+            <Icon size={15} aria-hidden />{o.label}
           </button>
         );
       })}
