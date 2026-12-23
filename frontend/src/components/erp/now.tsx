@@ -19,7 +19,7 @@ import type { NowTask, NowView } from '@/types';
 
 /**
  * ►►► **«Jetzt»** (E10a) – was ich gerade tue, was als Nächstes kommt, meine laufenden Aufträge, die Woche (E14). Statt der
- * leeren Seite; am Handy in der Liste, dort ohne «Jetzt» und «Als Nächstes»: das steht darüber unter «Zu tun» (U65). **Kein «Nehmen» hier** (R78): ein Klick öffnet den Datensatz,
+ * leeren Seite; am Handy in der Liste, dort ohne «Jetzt» und «Als Nächstes»: das steht darüber unter «Zu tun» (U67). **Kein «Nehmen» hier** (R78): ein Klick öffnet den Datensatz,
  * an der Stelle, genommen wird dort. «Loslassen» schon – die Zeit läuft danach auf keine Aufgabe. Steht
  * gar nichts da: die Haltung. ◄◄◄
  */

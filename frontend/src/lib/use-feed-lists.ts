@@ -96,7 +96,7 @@ export function rowStatus(row: Row): StatusCfg | null {
   return documentStatus(row.data);
 }
 
-/** **In der Liste steht nur die Ausnahme** (U65): «Freigegeben» und die Rolle sind der Normalfall – sie stehen im Datensatz. */
+/** **In der Liste steht nur die Ausnahme** (U67): «Freigegeben» und die Rolle sind der Normalfall – sie stehen im Datensatz. */
 export function rowNote(row: Row): StatusCfg | null {
   if (row.type === 'user') return null;
   if (row.type === 'organization' && row.data.is_active !== false) return null;

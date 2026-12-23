@@ -36,7 +36,7 @@ const CaptureSheet = dynamic(() => import('@/components/erp/capture/capture-shee
 import { CaptureContext, CREATABLE_OF, draftFrom, type CaptureActions, type DraftFromHandgriff } from '@/components/erp/capture/capture-context';
 
 // ►►► **Die zwei Wölbungen am Handy** (U56, U58; `lib/wave`): die Liste links auf Daumenhöhe, das «+» unten in der Mitte. ◄◄◄
-// Die linke ragt weit herein (U65): die äussersten rund 20 px gehören der Zurück-Geste des Handys – gezogen wird daneben.
+// Die linke ragt weit herein (U67): die äussersten rund 20 px gehören der Zurück-Geste des Handys – gezogen wird daneben.
 const LIST_WAVE = { side: 'left', rest: 43, half: 75, at: (h: number) => h * 0.6, size: (w: number) => Math.min(w - 56, 440) } as const;
 const PLUS_WAVE = { side: 'bottom', rest: 38, half: 66, at: (w: number) => w / 2, size: (h: number) => h - Math.min(72, h * 0.14) } as const;
 const LIST_COLORS = { '--wave-ink': 'var(--bg-dark)', '--wave-paper': 'var(--bg-1)' } as CSSProperties;
