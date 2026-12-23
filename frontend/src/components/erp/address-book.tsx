@@ -45,7 +45,7 @@ const countries = (t: T): [string, string][] => {
 type Account = 'private' | 'business';
 
 /**
- * **Der Platzhalter der Rechnungs-E-Mail** (#1042/#1043): sie ist freiwillig und fällt
+ * **Der Platzhalter der Rechnungs-E-Mail**: sie ist freiwillig und fällt
  * leer auf die Login-/Kontakt-Adresse zurück – der Platzhalter nennt die **Regel**, nicht
  * nur die Adresse (sonst sähe er aus wie eine Vorbelegung).
  */

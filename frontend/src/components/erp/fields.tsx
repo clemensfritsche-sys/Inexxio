@@ -17,7 +17,7 @@ export function StatusDot({ color, style }: { color: string; style?: React.CSSPr
 
 /**
  * Der Zustand als Pille: Symbol + Farbe + Wort – **eine** Form, überall dieselbe (Feed wie
- * Detail-Kopf, #334): derselbe Zustand darf nicht je nach Ort anders aussehen.
+ * Detail-Kopf): derselbe Zustand darf nicht je nach Ort anders aussehen.
  */
 export function StatusBadge({ cfg, size = 10 }: { cfg: StatusCfg; size?: number }) {
   const Icon = cfg.icon;

@@ -10,7 +10,7 @@ import type { ErpRecordType } from '@/types';
 /**
  * ►►► **Was die Adresse beim Öffnen des ERP sagt** – einmal je Seitenaufruf gelesen. ◄◄◄
  *
- * - `?typ=<Datensatztyp>` (Arbeitsleiste): stellt nur den Filter vor, wie ein Klick auf
+ * - `?typ=<Datensatztyp>`: stellt nur den Filter vor, wie ein Klick auf
  *   seinen Chip. Unbekannte Werte bleiben ohne Wirkung.
  * - `?open=<Objektnummer>` (Etikett, tiefer Link): öffnet den Datensatz; der Typ wird auf
  *   dem Server aufgelöst (geht auch, bevor der Feed geladen ist).

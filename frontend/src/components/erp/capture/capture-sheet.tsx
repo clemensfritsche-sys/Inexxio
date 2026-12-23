@@ -446,7 +446,7 @@ function TalkView({ talk, phase, onBack, onLeave, onChanged }: {
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { jumpTo(end.current, 'nearest'); },
     [talk.messages.length, talk.handgriffe.length, steps?.length, said?.length]);
-  // **Was noch zu entscheiden ist, steht zuunterst** (Rückmeldung 22.11.2026): offene
+  // **Was noch zu entscheiden ist, steht zuunterst**: offene
   // Vorschläge gesammelt unter der letzten Antwort, in der Reihe, in der sie entstanden – wie eine
   // Liste «noch zu tun». Übernommene und weggelegte bleiben, wo sie geschahen: hinter der Antwort der
   // KI, die sie vorbereitete (sie entsteht vor ihrem Text, darum hinter der nächsten Antwort).

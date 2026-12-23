@@ -3,7 +3,7 @@
 /**
  * ►►► **Der Verlauf – EIN Verlauf für jeden Datensatz** (Projektakte «Die lernende Firma» §4.2). ◄◄◄
  *
- * Eine Komponente an jeder Detailansicht (Person, Firma, Auftrag, Artikel, Instanz, Dokument),
+ * Eine Komponente an jeder Detailansicht (Person, Firma, Auftrag, Artikel, Stück, Dokument …),
  * eine Abfrage (`GET /erp/history/{nummer}`, `services/history`): gemischt nach Zeit stehen
  * **Nachrichten** (Mail, Anruf, intern, Notiz – als Blasen, wie in der Kommunikation),
  * **Dokumente**, die am Datensatz hängen, und **Änderungen** aus dem Log – je Handlung ein Block,

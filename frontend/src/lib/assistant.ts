@@ -46,8 +46,7 @@ export function useOpenRecordings() {
 /**
  * ►►► **Die Zahl am «+»** – meine offenen Gespräche und Aufnahmen, die nicht abgeschrieben werden
  * konnten. Eine Aufnahme, die gerade abgeschrieben wird oder deren Text in der Eingabe wartet, ist
- * kein Gespräch – sie zählt nicht. Dieselben Listen wie «Offene Gespräche» im «+» – EINE Quelle; an
- * der Person zählt es nicht (`services/todo`). ◄◄◄
+ * kein Gespräch – sie zählt nicht. Dieselben Listen wie «Offene Gespräche» im «+» – EINE Quelle. ◄◄◄
  */
 export function useUnfinished(): { count: number } {
   const talks = useOpenTalks().data ?? [];

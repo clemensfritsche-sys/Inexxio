@@ -2,13 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ── Inexxio Design Tokens ────────────────────────────────────────────
-   The full token set (color, type, spacing, radii, shadows) is the
-   SINGLE SOURCE OF TRUTH in src/styles/design-system/colors_and_type.css
-   — the vendored export from Claude Design, loaded first in app/layout.tsx.
-   Never redefine those values here; edit the canonical file (or re-vendor a
-   fresh export) instead. This file uses the canonical names directly
-   (`--inexxio-red`, `--inexxio-red-deep`, …) – there is no local alias. */
+/* ── Design-Tokens ─────────────────────────────────────────────────────
+   Farben, Schrift, Abstände, Radien und Schatten stehen EINMAL in
+   src/styles/design-system/colors_and_type.css (zuerst geladen in app/layout.tsx).
+   Hier wird keiner dieser Werte neu gesetzt und keiner unter anderem Namen geführt. */
 
 /* ── Anmeldung: ein Glas-Pop-up über dem, was man ansieht (Entwurf «Login-Pop-up», Okt. 2026) ──
    Leicht wie die Website: die Seite dahinter wird nur unscharf, nicht dunkel; die Karte ist Glas;
@@ -23,7 +20,7 @@
      die höher ist als das Fenster, würde sonst oben abgeschnitten (Telefon im Querformat). */
   justify-content: center;
   padding: 16px;
-  /* Leicht: die Seite bleibt erkennbar dahinter (Rückmeldung 21.11.2026). */
+  /* Leicht: die Seite bleibt erkennbar dahinter. */
   background: rgba(10, 10, 11, 0.12);
   animation: ix-scrim-in 0.2s ease-out;
   overflow-y: auto;
@@ -461,8 +458,8 @@ input.kt-input:read-only:focus, textarea.kt-input:read-only:focus { background: 
    ►►► Symbol links über drei Zeilen (Eyebrow · Name · Nummer mit Aktionen), der Status oben
    rechts. ◄◄◄ Breit steht der Status als eigene Spalte neben allem, der Name in einer Zeile.
    **Schmal (Container unter 560 px – das Handy) gehört dem Namen die ganze Breite unter
-   Eyebrow und Status**, er bricht um (höchstens zwei Zeilen); die Aktionen ebenso. Vorher kürzte
-   der Status den Namen auf ein paar Buchstaben («Anna-Katharin…»). */
+   Eyebrow und Status**, er bricht um (höchstens zwei Zeilen); die Aktionen ebenso – neben dem
+   Status blieben vom Namen nur ein paar Buchstaben. */
 .erp-head { container-type: inline-size; }
 .erp-head-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
   grid-template-areas: "icon eye right" "icon title right" "icon sub right";
@@ -488,14 +485,11 @@ input.kt-input:read-only:focus, textarea.kt-input:read-only:focus { background: 
    ►►► Es gibt sie hier NICHT. ◄◄◄ Kopf und Fuss sind die der Website (Header.astro,
    Footer.astro) – übernommen beim Bauen (`website/scripts/export-shell.mjs` →
    `src/generated/site-shell.json`, `components/layout/site-shell.tsx`), samt Stylesheet und
-   Skript. Die Kopfhöhe (`--site-header-h`) kommt aus demselben Stylesheet. Rückmeldung
-   04.10.2026: «Ein Header für beides» – der frühere Nachbau ist gelöscht.
+   Skript. Die Kopfhöhe (`--site-header-h`) kommt aus demselben Stylesheet.
 
    ►►► **Unser Reset gilt nicht in ihnen.** ◄◄◄ Der Grund-Reset von Tailwind (Preflight) liegt
-   im ERP über der ganzen Seite, auf der Website nicht. Gemessen (Chromium, Kopf auf `/agb`
-   gegen `/newsletter`, 1440 und 390 px): Knöpfe erbten die Laufweite der Seite (`button {
-   letter-spacing: inherit }` – «DE» und «Deutsch» 1 px schmaler) und Symbole sassen anders
-   (`svg { vertical-align: middle }`). Hier wird beides auf den Stand des Browsers
+   im ERP über der ganzen Seite, auf der Website nicht: Knöpfe erbten die Laufweite der Seite (`button {
+   letter-spacing: inherit }`), Symbole sässen anders (`svg { vertical-align: middle }`). Hier wird beides auf den Stand des Browsers
    zurückgesetzt, wie ihn die Website hat – ohne Gewicht (`:where`), damit jede Regel des
    Kopfes selbst gewinnt. Gewollt verschieden bleibt nur das Glas (`html[data-site]`). */
 .ix-shell :where(button, input, select, textarea) { letter-spacing: normal; }
@@ -533,11 +527,9 @@ input.kt-input:read-only:focus, textarea.kt-input:read-only:focus { background: 
 
 /* ── Hover-Blase: [data-tip="…"] ─────────────────────────────────────────────
    **EINE Blase, gezeigt von `components/erp/hints.TipHost`** (Wurzel-Layout) – am `body`,
-   `position: fixed` aus dem Rechteck des Auslösers. Früher war sie ein `::after` am Element:
-   ein `overflow: hidden` eines Vorfahren schnitt sie ab, und sie erbte dessen Schrift (eine
-   Überschrift in Grossbuchstaben machte die Blase gross). Am `body` erbt sie nichts und kippt
-   am Fensterrand. `position: relative` bleibt am Auslöser, wie es immer war – Kinder, die sich
-   danach richten, behalten ihren Platz; ohne Gewicht (`:where`), damit eine Klasse, die das
+   `position: fixed` aus dem Rechteck des Auslösers. Dort schneidet sie kein `overflow: hidden` eines
+   Vorfahren ab, sie erbt keine Schrift und kippt am Fensterrand (ein `::after` am Element könnte das
+   nicht). `position: relative` am Auslöser: Kinder richten sich danach; ohne Gewicht (`:where`), damit eine Klasse, die das
    Element selbst platziert (der PDF-Knopf am Papier), gewinnt. */
 :where([data-tip]) { position: relative; }
 .ix-tip {
@@ -561,12 +553,12 @@ input.kt-input:read-only:focus, textarea.kt-input:read-only:focus { background: 
   box-shadow: var(--shadow-md);
   pointer-events: none;
 }
-/* **Mehrzeilig** (Historie am Prozessobjekt): Zeilen aus `\n`, Zahlen tabellarisch. */
+/* **Mehrzeilig** (`data-tip-list`): Zeilen aus `\n`, Zahlen tabellarisch. */
 .ix-tip[data-list] { white-space: pre-line; max-width: min(340px, calc(100vw - 16px)); font-variant-numeric: tabular-nums; }
 
 /* ── Detail-Kopf: Icon-Knöpfe (QR, Abweichung, Werkzeuge) ── */
 /* Symbol-Aktionen neben der Objektnummer. Alle tragen eine dezente Tönung – ein Knopf ohne
-   Fläche sieht neben den getönten Nachbarn aus, als wäre er inaktiv (Notizen #113/#115). */
+   Fläche sieht neben den getönten Nachbarn aus, als wäre er inaktiv. */
 .erp-idbtn {
   width: 28px; height: 28px; border-radius: var(--r-sm); border: none; background: var(--bg-2);
   display: inline-flex; align-items: center; justify-content: center; color: var(--fg-3);
@@ -607,14 +599,12 @@ input.kt-input:read-only:focus, textarea.kt-input:read-only:focus { background: 
   border-radius: var(--r-md); font: 700 13.5px var(--font-body); cursor: pointer; white-space: nowrap;
   transition: background .15s, border-color .15s, color .15s; border: 1px solid transparent;
 }
-/* **Der Symbol-Knopf besitzt seine Form hier, nicht an der Aufrufstelle** (Notiz #757).
-   Ohne `justify-content` zentrierte allein die Polsterung – und genau die nimmt ein
-   Symbol-Knopf weg (`padding: 0`), womit das Symbol links im Kasten klebte. Zentriert
-   wird jetzt in der Klasse; die quadratische Form ist eine eigene, und damit kann keine
-   Aufrufstelle mehr `width`/`padding` von Hand setzen und es erneut verschieben. */
+/* **Der Symbol-Knopf besitzt seine Form hier, nicht an der Aufrufstelle.** Zentriert
+   wird in der Klasse (`justify-content`), denn die Polsterung fehlt ihm (`padding: 0`); keine
+   Aufrufstelle setzt `width` oder `padding` von Hand. */
 /* Die Breite ist eine **Variable**, kein Inline-Stil: `.ix-tuck:hover { width: auto }`
    muss sie beim Aufklappen überschreiben können, und ein Inline-Wert gewinnt immer –
-   der Knopf behielte damit seine Breite und der Name klappte nie aus (#957). */
+   der Knopf behielte damit seine Breite und der Name klappte nie aus. */
 .erp-actbtn-icon { width: var(--actbtn-w, 32px); padding: 0; gap: 0; }
 .erp-actbtn:disabled { opacity: .5; cursor: not-allowed; }
 /* Die eine schwarze Handlung mit ihrem Wort (B8) – so niedrig wie die Symbol-Knöpfe daneben. */
@@ -963,16 +953,9 @@ html[data-embed] main { min-height: 0 !important; }
 html[data-embed] .ix-shell { display: none !important; }
 
 /* ── Objektnummer: eine KENNUNG, die sich anfassen lässt ──────────────────────
-   Testnotiz #784. Sie stand als blauer, unterstrichener Text da – die drei Marker,
-   an denen man im Web einen Hyperlink erkennt. Im dichten ERP steht sie in fast jeder
-   Zeile: das ganze Raster las sich als Linkliste, und die Nummer wurde zur lautesten
-   Angabe der Zeile, obwohl sie eine Kennung ist und keine Aussage.
-
-   Die Regel dahinter ist die des Hauses – **Struktur vor Fläche**: im Ruhezustand ist
-   sie schlicht die Nummer (Tabellenziffern, gleiche Farbe wie ihr Text), und erst wenn
-   der Zeiger darauf steht, sagt sie, dass sie etwas tut. Das ist keine versteckte
-   Funktion: der Zeiger wechselt ohnehin (`cursor: pointer`), und der Tastaturweg
-   bekommt dieselbe Auszeichnung über `:focus-visible`.
+   Im dichten ERP steht sie in fast jeder Zeile: blau und unterstrichen läse sich das ganze
+   Raster als Linkliste. Darum ist sie in Ruhe schlicht die Nummer (Farbe wie ihr Text) und sagt
+   erst unter dem Zeiger oder mit der Tastatur (`:focus-visible`), dass sie etwas tut.
 
    Die Unterstreichung bleibt der **Hover-Marker** statt eines Farbwechsels allein –
    Farbe allein ist kein zugängliches Signal (WCAG 1.4.1). `text-underline-offset`
@@ -994,8 +977,6 @@ html[data-embed] .ix-shell { display: none !important; }
   letter-spacing: var(--tracking-overline); color: var(--fg-4);
 }
 .ix-micro.is-quiet { color: var(--fg-3); }
-/* Touch kennt kein Hover – dort ist der Fingerdruck die Probe, und eine dauerhaft
-   unterstrichene Nummer wäre wieder die Linkliste von oben. */
 
 /* Google-Places-Autovervollständigung: Vorschlagsliste über Dialoge/Panels legen
    (Google rendert .pac-container an document.body; Default-z-index reicht nicht in Modals). */
@@ -1046,35 +1027,26 @@ html[data-embed] .ix-shell { display: none !important; }
    **Warum global und nicht je Container.** Ein Balken kostet auf Windows und
    Linux ~15 px echte Breite. Erscheint er, weil ein Aufklappen die Seite
    verlängert, wird der Inhalt schmaler – und alles Zentrierte **springt
-   seitlich**. Das ist kein Schönheitsfehler, sondern ein Layoutsprung mitten in
-   einer Bedienung. Ein Klassenname dagegen ist eine Bitte: er hilft dort, wo
-   jemand daran gedacht hat, und der nächste `overflow: auto` fängt wieder an zu
-   springen. Ohne Balken gibt es keine Breite, die sich ändern kann – die Frage
-   ist damit gegenstandslos statt beantwortet.
+   seitlich**, mitten in einer Bedienung. Eine Klasse je Container hülfe nur dort, wo
+   jemand daran gedacht hat; `scrollbar-gutter: stable` liesse auf jeder Seite einen
+   leeren Streifen.
 
-   `scrollbar-gutter: stable` wäre die Gegenrichtung (Platz dauerhaft
-   reservieren): kein Sprung, aber ein leerer Streifen auf jeder Seite.
-
-   Das ist bewusst eine **Design-Entscheidung mit Preis**: die Bildlaufleiste ist
-   auch eine Positionsanzeige. Sie fällt hier weg, weil das ERP flächig und dicht
-   ist und ein Balken je Container die Fläche zerlegt. Tastatur, Rad, Trackpad und
-   Touch bleiben unberührt, und `:focus-visible` scrollt weiterhin mit. */
+   Eine **Design-Entscheidung mit Preis**: die Bildlaufleiste ist auch eine
+   Positionsanzeige. Sie fällt weg, weil ein Balken je Container die Fläche zerlegt. */
 * { scrollbar-width: none; -ms-overflow-style: none; }
 *::-webkit-scrollbar { width: 0; height: 0; display: none; }
 
 /* ── Ein Knopf, der seinen Namen beim Zeigen ausklappt ────────────────────────
-   ►►► **«Nur das Icon sichtbar, und beim Hovern der Titel daneben»** (Testnotiz
-   #900, davor #877–#896). ◄◄◄ Die Geste gibt es **einmal** und nicht zweimal:
+   ►►► **Nur das Symbol ist sichtbar, beim Zeigen der Name daneben.** ◄◄◄ Die Geste gibt es **einmal**:
    `.erp-actbtn-icon` ist ihre Ausprägung an jedem Symbol-Knopf.
 
    **Der Name kostet nichts, solange er eingeklappt ist**: `max-width: 0` hinter dem
    `overflow: hidden` des Knopfes – ein unsichtbares Kind, das die Breite mitbestimmt,
    böte sonst seitwärts zu scrollen an (dieselbe Regel wie bei der Hinweis-Blase).
 
-   ►►► **Und er braucht PLATZ, sonst schwingt er.** ◄◄◄ Ein erster Anlauf setzte ihn in
-   die dichte, umbrechende Geld-Zeile: der Knopf wird breiter, die Zeile bricht neu um,
-   der Zeiger fällt vom Knopf, er klappt ein, die Zeile bricht zurück (gemessen
-   32 → 63 → 51 → 59 px in 800 ms). Er gehört darum in eine **eigene Zeile, die nicht
+   ►►► **Und er braucht PLATZ, sonst schwingt er.** ◄◄◄ In einer umbrechenden Zeile
+   wird der Knopf breiter, die Zeile bricht neu um, der Zeiger fällt vom Knopf, er klappt ein,
+   die Zeile bricht zurück. Er gehört darum in eine **eigene Zeile, die nicht
    umbricht** (`.ix-actions`) – dort schiebt er nur seine Nachbarn zur Seite und bleibt
    selbst unter dem Zeiger.
 
@@ -1086,7 +1058,7 @@ html[data-embed] .ix-shell { display: none !important; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  /* **Kein Abstand, solange der Name eingeklappt ist** (Testnotiz #691). Der Name ist ein
+  /* **Kein Abstand, solange der Name eingeklappt ist.** Der Name ist ein
      Flex-Kind mit `max-width: 0` – aber ein `gap` gilt auch zu einem nullbreiten Kind,
      und damit sässe das Symbol um die halbe Lücke links der Mitte. Er entsteht erst beim
      Aufklappen, dort wo er gebraucht wird. */
@@ -1124,27 +1096,17 @@ html[data-embed] .ix-shell { display: none !important; }
    Seite, und das ist harmlos: er selbst bleibt, wo er ist. */
 .ix-actions { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
 
-/* ►►► **Eine Zeilen-Aktion erscheint beim Hovern** (Testnotiz #832). ◄◄◄
+/* ►►► **Eine Zeilen-Aktion erscheint beim Hovern.** ◄◄◄
 
    Ein Löschen-Knopf, der in jeder Zeile dauerhaft dasteht, ist die lauteste Angabe einer
    Liste – und die gefährlichste. Er gehört zur Zeile, unter der der Zeiger steht.
 
    **Und er verschwindet nie dort, wo es kein Hovern gibt**: `@media (hover: none)` hält
-   ihn auf Touch sichtbar. Eine Funktion, die nur ein Zeiger findet, gibt es am Telefon
-   gar nicht – das ist keine Feinheit, sondern der Unterschied zwischen «unauffällig» und
-   «unerreichbar». `:focus-within` deckt denselben Weg für die Tastatur ab.
+   ihn auf Touch sichtbar – was nur ein Zeiger findet, gibt es am Telefon gar nicht.
+   `:focus-within` deckt denselben Weg für die Tastatur ab.
 
-   Als **eine** Regel im Blatt und nicht als Zustand an der Aufrufstelle: wer sie dort
-   nachbaute, bräuchte einen `onMouseEnter`-Zustand je Zeile – und beim nächsten Bauteil
-   fehlte er.
-
-   **Sie gilt für JEDE Zeile, nicht für eine**: eine Zeilenaktion ist eine **Gattung** –
-   `.ix-row` markiert die Zeile, `.ix-rowactions` die Knöpfe darin, und jede künftige Liste
-   erbt beides, ohne dass jemand dieses Blatt anfasst.
-
-   *Kein Überlauf-Menü: bei ein bis zwei Aktionen wäre es ein Klick mehr für etwas, das
-   man auch zeigen kann – und ein Menü, das sich öffnet, ist wieder eine Fläche, die die
-   Zeile verschiebt.* */
+   **Sie gilt für JEDE Zeile**: `.ix-row` markiert die Zeile, `.ix-rowactions` die Knöpfe
+   darin. Kein Überlauf-Menü: bei ein bis zwei Aktionen wäre es ein Klick mehr. */
 .ix-rowactions { opacity: 0; transition: opacity .12s; }
 .ix-row:hover .ix-rowactions,
 .ix-row:focus-within .ix-rowactions { opacity: 1; }

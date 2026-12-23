@@ -105,9 +105,7 @@ function FoldMarks({ object, parts }: { object: number; parts?: string[] }) {
 // ─── Breite, Fläche, Seite ──────────────────────────────────────────────────
 
 /**
- * ►►► **Die Breite eines Datensatz-Fensters — EINE Zahl für alle.** ◄◄◄ Ausnahme ist das
- * Prozessbild mit seinen drei Spuren – es misst seine Breite selbst.
- */
+ * ►►► **Die Breite eines Datensatz-Fensters — EINE Zahl für alle.** ◄◄◄ */
 const DETAIL_MAXW = 1040;
 
 /**
@@ -240,7 +238,7 @@ function linkHost(href: string): string {
 /**
  * ►►► **Ein Wert, der nur gelesen wird – die Lese-Form des Feldes** (`form/field`). ◄◄◄
  * Dieselbe Beschriftung wie jedes Feld (13 px, `fg-3`), darunter der Wert wie ein Feld mit
- * `readOnly` (Text ohne Fläche) – so sehen Artikel, Instanz, Dokument, Person und Firma gleich
+ * `readOnly` (Text ohne Fläche) – so sehen Artikel, Stück, Dokument, Person und Firma gleich
  * aus, ob ein Wert änderbar ist oder nicht. Dazu, was ein Feld nicht kann: Einheit, Festbreite
  * (`mono`), ein Link (`value` oder Host + Pfeil – nur ins Web, sonst Text), ⓘ bei abgeleiteten
  * Werten (`autoHint`).

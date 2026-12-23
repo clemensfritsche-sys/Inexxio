@@ -10,10 +10,9 @@ import type {
 import { DATA_CHANGED } from '@/lib/feed';
 import { outlives } from '@/lib/leaving';
 
-/** Ein Fehler der API – mit **Status** und dem rohen `detail`; `message` ist der lesbare Text. */
 /** **Eine Abweisung des Servers** – überall dieselbe Form (`domain/errors`): der Satz
  *  (`message`), die Art oder ein eigener Code (`code`: `invalid` · `forbidden` · `not_found` ·
- *  `conflict` · … · `pick_stale`) und, wo es eines betrifft, das Feld. */
+ *  `conflict` · `stale` …) und, wo es eines betrifft, das Feld. */
 export class ApiError extends Error {
   status: number;
   code: string;

@@ -3,7 +3,7 @@
 import type { ElementType } from 'react';
 
 // Einheitliche Status-Anzeige: Label + semantische Farbe + Symbol (Symbole statt
-// Text, Farbe = Bedeutung). `icon` ist optional, damit Altaufrufe gültig bleiben.
+// Text, Farbe = Bedeutung). `icon` ist freiwillig.
 export interface StatusCfg {
   label: string;
   color: string;
@@ -12,8 +12,8 @@ export interface StatusCfg {
 }
 
 // ─── Ampel-Töne (token-basiert) ──────────────────────────────────────────────
-// REINE Ampel-Logik für ALLE Datensatz-Status (Artikel/Auftrag/Instanz/Einzelinstanz).
-// Genau DREI Bedeutungen, drei Farben:
+// REINE Ampel-Logik für ALLE Datensatz-Status (Artikel, Auftrag, Stück, Dokument …).
+// Drei Bedeutungen, drei Farben, dazu ein ruhiger Endzustand (`closed`):
 //   pending = offen / in Arbeit / wartend / gesperrt              → GELB (--warning)
 //   done    = gut / erledigt / freigegeben / verbaut / verkauft   → GRÜN (--success)
 //   danger  = Problem / Fehler / inaktiv / verschrottet           → ROT  (--danger)

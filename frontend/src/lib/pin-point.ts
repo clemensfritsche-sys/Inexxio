@@ -9,9 +9,8 @@
  * jede Erfassung: eine Notiz am Betreiber, Teil der lernenden Firma. Es gibt keine eigene Tabelle
  * dafür; was früher an den Artikeln «ERP» und «Website» hing, bleibt dort.
  *
- * Die Oberfläche benennt ihre Orte selbst: Abschnitte, Reiter und Modul-Karten tragen
- * `data-where-*` (`detail-frame`, `detail-tabs`, `module-card`, `beleg/shared`). Daraus wird
- * die Herkunft «Zahlung › Positionen» – die eine Angabe, die ohne Raten zur Stelle führt.
+ * Wo die Oberfläche einen Ort selbst benennt, trägt er `data-where-*` (ein Schritt der Vorlage, eine
+ * Personalangabe, das 3D-Modell). Daraus wird die Herkunft – die Angabe, die ohne Raten zur Stelle führt.
  */
 
 import { SEP } from '@/lib/words';
@@ -34,7 +33,7 @@ const PIN_INK = 'rgb(14 17 22)';
 const MAX = { label: 120, origin: 80, path: 120 };
 
 /**
- * ►►► **Nur Text, den eine Datenbank aufnimmt** (#943). ◄◄◄ PostgreSQL nimmt in `text` kein
+ * ►►► **Nur Text, den eine Datenbank aufnimmt**. ◄◄◄ PostgreSQL nimmt in `text` kein
  * NUL; was die Seite hergibt, entscheidet nicht, ob eine Erfassung speicherbar ist. Gekappt wird
  * jedes C0-Steuerzeichen ausser Tabulator und Zeilenumbruch (der Server putzt noch einmal,
  * `talk.clean`).
@@ -82,7 +81,7 @@ function labelOf(el: Element): string {
   return deep.length <= 60 ? deep : '';
 }
 
-/** Die Herkunft «Zahlung › Positionen» – alle `data-where-*` von der Wurzel bis zum Element. */
+/** Die Herkunft – alle `data-where-*` von der Wurzel bis zum Element. */
 function originOf(el: Element): string {
   const parts: string[] = [];
   for (let cur: Element | null = el; cur && cur !== el.ownerDocument.body; cur = cur.parentElement) {
