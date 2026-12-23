@@ -15,16 +15,14 @@ import { SEP, joined } from '@/lib/words';
  *
  * Der Körper kommt aus der Datei (OpenCascade im Browser), die Masse vom Server (`domain/step`):
  * gespeichert über die Nummer, im Entwurf aus der Datei selbst. Ein Klick auf ein Mass (im Modell
- * oder in der Liste) meldet seine Kennung – `picked` färbt die gewählten, `glow` das eine, das
- * gerade dran ist. Navigation wie im CAD (`lib/model-controls`): drehen um den angefassten Punkt,
+ * oder in der Liste) hebt es hervor. Navigation wie im CAD (`lib/model-controls`): drehen um den angefassten Punkt,
  * schieben, zoomen zum Zeiger; «Einpassen» oder Doppelklick holt das ganze Modell mittig zurück.
- * Die Höhe folgt der Breite (am Handy kleiner), höchstens `height`.
+ * Die Höhe folgt der Breite (am Handy kleiner), höchstens 340 px.
  */
-export function ModelView({ url, file, objectId, picked = [], glow = null, onPick, height = 340 }: {
+export function ModelView({ url, file, objectId }: {
   /** Im Entwurf die Datei selbst (eine `blob:`-Adresse liesse die CSP nicht lesen); ohne
    *  `url` holt der Betrachter die Adresse über die Nummer (am Schritt, im Editor). */
-  url?: string; file?: Blob; objectId?: number; picked?: string[]; glow?: string | null;
-  onPick?: (d: ModelDim) => void; height?: number;
+  url?: string; file?: Blob; objectId?: number;
 }) {
   const el = useRef<HTMLDivElement>(null);
   const scene = useRef<Scene | null>(null);
@@ -34,9 +32,7 @@ export function ModelView({ url, file, objectId, picked = [], glow = null, onPic
   const [chosen, setChosen] = useState<string | null>(null);
   const pick = useRef<(id: string) => void>(() => {});
   pick.current = (id) => {
-    const d = model?.dims.find((x) => x.id === id);
-    if (!d) return;
-    if (onPick) onPick(d); else setChosen((c) => (c === id ? null : id));
+    if (model?.dims.some((x) => x.id === id)) setChosen((c) => (c === id ? null : id));
   };
 
   // Datei und Masse: gelesen über useQuery; der Effekt baut nur die Szene daraus.
@@ -82,12 +78,12 @@ export function ModelView({ url, file, objectId, picked = [], glow = null, onPic
     if (q.error) setState(q.error instanceof Error ? q.error.message : 'Das Modell lässt sich nicht öffnen.');
   }, [q.error]);
 
-  useEffect(() => { scene.current?.mark(picked, glow ?? chosen); }, [picked, glow, chosen, model]);
+  useEffect(() => { scene.current?.mark(chosen); }, [chosen, model]);
 
   return (
     <div className="flex flex-col gap-2" style={{ width: '100%', maxWidth: 640 }}>
       <div ref={el} data-where-part="model" style={{ position: 'relative', width: '100%',
-        height: `clamp(200px, 66vw, ${height}px)`,
+        height: 'clamp(200px, 66vw, 340px)',
         border: '1px solid var(--border-1)', borderRadius: 8, background: 'var(--bg-2)', overflow: 'hidden',
         touchAction: 'none' }}>
         {state !== 'ready' && (
@@ -110,14 +106,13 @@ export function ModelView({ url, file, objectId, picked = [], glow = null, onPic
           {joined([model?.product, hull && `Hüllmass ${hull}`])}
         </span>
       )}
-      {model && <DimList dims={model.dims} picked={picked} glow={glow ?? chosen}
-        onClick={(id) => pick.current(id)} />}
+      {model && <DimList dims={model.dims} chosen={chosen} onClick={(id) => pick.current(id)} />}
     </div>
   );
 }
 
-function DimList({ dims, picked, glow, onClick }: {
-  dims: ModelDim[]; picked: string[]; glow: string | null; onClick: (id: string) => void;
+function DimList({ dims, chosen, onClick }: {
+  dims: ModelDim[]; chosen: string | null; onClick: (id: string) => void;
 }) {
   if (!dims.length) {
     return <span style={{ font: '400 12.5px var(--font-body)', color: 'var(--fg-3)' }}>Keine Masse im Modell (nur Geometrie).</span>;
@@ -125,7 +120,7 @@ function DimList({ dims, picked, glow, onClick }: {
   return (
     <div className="flex flex-wrap gap-1.5">
       {dims.map((d) => {
-        const on = picked.includes(d.id) || glow === d.id;
+        const on = chosen === d.id;
         return (
           <button key={d.id} type="button" onClick={() => onClick(d.id)}
             className="ix-tnum rounded-ds-md px-2 py-1"

@@ -105,15 +105,15 @@ const ROW = { display: 'flex', alignItems: 'center', gap: 8, width: '100%', padd
   color: 'var(--fg-1)', background: 'none', border: 'none', fontFamily: 'inherit' } as const;
 
 /** Eine Zeile, die sich aufklappen lässt – Name links, Betrag rechts. */
-function Fold({ word, amount, hint, strong, depth = 0, start = false, children }: {
-  word: string; amount: string; hint?: string | null; strong?: boolean; depth?: number; start?: boolean; children: ReactNode;
+function Fold({ word, amount, hint, depth = 0, start = false, children }: {
+  word: string; amount: string; hint?: string | null; depth?: number; start?: boolean; children: ReactNode;
 }) {
   const [open, setOpen] = useState(start);
   const Icon = open ? ChevronDown : ChevronRight;
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', borderBottom: '1px solid var(--border-1)', paddingLeft: depth * 17 }}>
-        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} style={{ ...ROW, cursor: 'pointer', fontWeight: strong ? 600 : 400 }}>
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} style={{ ...ROW, cursor: 'pointer', fontWeight: 400 }}>
           <Icon size={13} style={{ flex: 'none', color: 'var(--fg-3)' }} />
           <span style={{ minWidth: 0 }}>{word}</span>
           <span className="ix-tnum" style={{ marginLeft: 'auto', whiteSpace: 'nowrap' }}>{minus(amount)}</span>

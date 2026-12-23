@@ -19,7 +19,7 @@ export { WORLD };
 
 type GeoView = keyof typeof WORLD.views;
 
-export function GeoMap({ fill, opacity, stroke, tip, onSelect, label, zoomable = false, initial = 'world', children }: {
+export function GeoMap({ fill, opacity, stroke, tip, onSelect, label, zoomable = false, children }: {
   /** Fläche je Land (ISO-2); ein Land ohne Angabe ist neutral. */
   fill: (code: string) => string;
   opacity?: (code: string) => number;
@@ -30,11 +30,10 @@ export function GeoMap({ fill, opacity, stroke, tip, onSelect, label, zoomable =
   /** Name der Karte für Screenreader. */
   label: string;
   zoomable?: boolean;
-  initial?: GeoView;
   /** Was über den Ländern liegt – `unit` = Massstab des Ausschnitts (1 in der Welt). */
   children?: (unit: number, view: GeoView) => React.ReactNode;
 }) {
-  const [view, setView] = useState<GeoView>(initial);
+  const [view, setView] = useState<GeoView>('world');
   const [x, y, w, h] = WORLD.views[view];
   const unit = w / WORLD.w;
   return (
