@@ -5,6 +5,7 @@ Nur, was bewusst wartet. Jede Zeile nennt den Auslöser: ohne Auslöser kein Ein
 gehört hierher, bis er behoben ist.
 
 ## Drops (Zwei-Deploy-Regel, `PENDING_DROP`)
+- Tabelle `recording_chunks` (`PENDING_DROP_TABLES`): sobald Produktion Migration 262 hat; sie ist leer.
 - `mailboxes.picture`: sobald Produktion Migration 261 hat. Dann auch prüfen, ob das Google-Recht `userinfo.profile`
   wegfallen soll (ändert den Zustimmungsdialog, jedes Postfach neu verbinden).
 

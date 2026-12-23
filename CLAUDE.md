@@ -59,9 +59,9 @@ E-Mail:    Gmail API – je eigener Gesellschaft ein Postfach, Abgleich + Versan
 KI:        Claude API (Anthropic SDK) – EINE Tür services/ai.py: Lesen (Haiku 5.5),
            Verfassen, Gespräch (Sonnet 5.5, mit Werkzeugen), Spam-Prüfung (Haiku 5.5), Deckel
            10 CHF je Tag, jeder Aufruf im Log (Kosten, Dauer); im Gespräch Websuche und Lesen
-           von Seiten (Werkzeuge des Anbieters, je Suche 1 Rappen unter dem Deckel). Abschreiben: Gemini über
-           Vertex AI; Bedeutungs-Zahlen: Vertex AI + pgvector. OPTIONAL: ohne ANTHROPIC_API_KEY
-           bleibt das Gespräch Text; ohne Vertex fehlen Abschreiben und Suche nach Bedeutung
+           von Seiten (Werkzeuge des Anbieters, je Suche 1 Rappen unter dem Deckel). Diktieren live und Tondateien:
+           Google Transcribe über Vertex AI (EU); Bedeutungs-Zahlen: Vertex AI + pgvector. OPTIONAL: ohne ANTHROPIC_API_KEY
+           bleibt das Gespräch Text; ohne Vertex fehlen Diktieren und Suche nach Bedeutung
            (`docs/stand/assistent.md`)
 Scanner:   OpenCV.js (Paket @techstark/opencv-js, als /vendor/opencv-<Version>.js
            ausgeliefert, geladen erst beim Scannen)
@@ -150,6 +150,8 @@ Das «+» als Gespräch mit der KI, Vorschläge, Sprache, Wissen, Claude über M
 - **Sie schlägt nur vor, was der Mensch ganz sieht** (`handgriff.opens`); eine Mail sendet und ein Papier stellt immer ein Mensch.
 - **Ein Vorschlag ist die echte Route** mit den Rechten der Person; kein zweiter Weg, keine gepflegte Liste.
 - **Die KI liest genau als die Person, für die sie arbeitet**, mit deren Schloss; was alle sehen, liest als `ai_tools.reader`.
+  Dem Admin nennt sie auch die Zahlen aus Bank und Buchhaltung (`handgriff.BOOKS`), nie den Lohnlauf.
+- **Ton wird nie gespeichert**: ein Diktat wird live Text im Feld, gesendet von der Person.
 - Eine Tür `services/ai.py`, Deckel in Franken je Tag. Ohne KI geht alles andere weiter.
 
 ### Zeiterfassung → `docs/stand/zeiterfassung.md`, `docs/zeiterfassung-spezifikation.md`
@@ -274,7 +276,7 @@ Oberfläche und Dienst garantiert dasselbe.
 - DB-Felder snake_case, Englisch · API `/api/v1/{resource}` · Timestamps UTC in der DB.
 - **Speichern am Ende der Anfrage** (`core/database.DB`, `scope="function"`): kein Router und
   kein Dienst einer Anfrage ruft `commit` (`flush` genügt für eine Nummer; Wächter
-  `test_handgriff`); Hintergrundarbeit (Takt, Abgleich, Abschreiben) speichert je Einheit.
+  `test_handgriff`); Hintergrundarbeit (Takt, Abgleich, Diktieren) speichert je Einheit.
 - **Soft-Delete**: nie hard delete, nur `is_active=false` – und `is_active` gibt es **nur, wo
   wirklich gelöscht wird** (`models/base.SoftDeleteMixin`: Adressen, Referenzen, Feiertage,
   Postfächer, Nachrichten, Passkeys, Firmen). Append-only-Tabellen,

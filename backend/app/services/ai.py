@@ -446,7 +446,7 @@ def _turn(client: Any, on_text: Optional[Callable[[str], None]],
 
     if "output_format" in args:
         whole = client.messages.parse(**args)
-        for block in whole.content or []:
+        for block in getattr(whole, "content", None) or []:
             web(block)
         return whole
     with client.messages.stream(**args) as live:
