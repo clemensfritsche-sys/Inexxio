@@ -4,16 +4,11 @@ Jedes Referenzfeld im Haus stellt dieselbe Frage: der Mensch tippt, und es kann 
 **Objektnummer** sein («00787») oder ein **Name** («Regal», «Schraube»). Er weiss beim
 Tippen nicht, wonach er sucht – er sucht einfach.
 
-Genau darum steht die Bedingung hier und nicht je Endpunkt: sie stand dreimal
-ausgeschrieben (Halter, Instanzen) und an der vierten Stelle – der Artikel-Suche – trug
-sie nur den Namen. Wer «100000743» tippte, fand nichts, obwohl die Nummer im Dropdown
-darunter stand (Testnotiz #738). Ein Weg, der an drei Stellen richtig ist, ist keine
-Regel; er ist ein Zufall.
+Darum steht die Bedingung hier und nicht je Endpunkt: wer «100000743» tippt, findet den
+Datensatz an jeder Stelle, an der man sucht (Testnotiz #738).
 
 **Was gesucht werden darf, entscheidet weiterhin der Aufrufer.** Dieses Modul liefert die
-Bedingung, nicht die Erlaubnis: ``places.search`` bietet bewusst keine Artikel an, weil
-``assert_placeable`` sie danach abwiese. Ein generischer «suche irgendwas»-Endpunkt
-müsste diese fachliche Grenze je Aufrufstelle neu erfinden.
+Bedingung, nicht die Erlaubnis.
 """
 
 from typing import Any

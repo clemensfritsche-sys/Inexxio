@@ -817,7 +817,7 @@
           "admin"
         ],
         "summary": "Create Company",
-        "description": "Neue Firma anlegen – **jeder Mitarbeiter**; eine **eigene** Gesellschaft nur ein\nAdmin (``is_own``).\n\nSie bekommt sofort eine Objektnummer und ist als **Halter** verwendbar: Instanzen\nkönnen dort liegen, die Standort-Kette löst sie auf, und eine Bewegung dorthin wird –\nsobald sie eine eigene Anschrift trägt – automatisch als Versand statt als\ninnerbetriebliche Bewegung klassifiziert (ADR 005).",
+        "description": "Neue Firma anlegen – **jeder Mitarbeiter**; eine **eigene** Gesellschaft nur ein\nAdmin (``is_own``).\n\nSie bekommt sofort eine Objektnummer; Stücke können bei ihr liegen (sie ist ein Halter).",
         "operationId": "create_company_api_v1_admin_companies_post",
         "requestBody": {
           "content": {
@@ -26630,7 +26630,7 @@
         },
         "type": "object",
         "title": "ErpAdminUpdate",
-        "description": "Was am **ERP-Benutzer-Datensatz** änderbar ist.\n\n**ERP ist Master:** das sind ALLE Felder, die die Person selbst pflegen kann\n(geerbt von ``UserProfileUpdate``) **plus** die Anstellungsdaten. Vorher war\ndies eine schmale Extra-Liste – das ERP konnte Name, Adresse, Firmenangaben und\nBankverbindung nur ANZEIGEN, editieren konnte sie allein die Person in ihrem\nKonto. Damit lag die Wahrheit ausserhalb des ERP, also genau verkehrt herum.\nDurch die Vererbung kann die Liste auch nicht mehr auseinanderlaufen."
+        "description": "Was am **ERP-Benutzer-Datensatz** änderbar ist.\n\n**ERP ist Master:** alle Felder, die die Person selbst pflegen kann (geerbt von\n``UserProfileUpdate``), dazu ihre Rolle und ihre Fähigkeiten."
       },
       "EventOut": {
         "properties": {
@@ -36281,7 +36281,7 @@
           "email"
         ],
         "title": "PersonCreate",
-        "description": "►►► **Eine Person anlegen** – das Minimum ist Vorname, Nachname, E-Mail und Rolle.\n◄◄◄ Sie bekommt sofort eine Objektnummer und ein Firebase-Konto; meldet sie sich\nspäter mit dieser E-Mail an, ist sie **dieser** Datensatz, samt Historie.\n\n**Was man schon weiss, kommt gleich mit** (Telefon, Sprache, Geburtsdatum) – ein Vorschlag\nstatt zwei (Testlauf 29.11.2026, B12) – **auch die Anschriften** (``addresses``, dieselbe Form\nund dieselbe Stelle wie das Adressbuch, T3) **und die Firma**: gewählt (``company_object_id``)\noder genannt (``new_company``, erkannt oder angelegt – wie am Datensatz, Inhaber 22.12.2026)."
+        "description": "►►► **Eine Person anlegen** – das Minimum ist Vorname, Nachname, E-Mail und Rolle.\n◄◄◄ Sie bekommt sofort eine Objektnummer; meldet sie sich später mit dieser\nE-Mail an (dann entsteht ihr Anmeldekonto), ist sie **dieser** Datensatz, samt Historie.\n\n**Was man schon weiss, kommt gleich mit** (Telefon, Sprache, Geburtsdatum) – ein Vorschlag\nstatt zwei (Testlauf 29.11.2026, B12) – **auch die Anschriften** (``addresses``, dieselbe Form\nund dieselbe Stelle wie das Adressbuch, T3) **und die Firma**: gewählt (``company_object_id``)\noder genannt (``new_company``, erkannt oder angelegt – wie am Datensatz, Inhaber 22.12.2026)."
       },
       "PersonPayView": {
         "properties": {
@@ -39467,7 +39467,7 @@
           "state": {
             "type": "string",
             "title": "State",
-            "description": "none · waiting · signed · declined · changed (``domain/pay_check.ORDER_STATES``)"
+            "description": "none · waiting · signed · declined · changed"
           },
           "document": {
             "anyOf": [
