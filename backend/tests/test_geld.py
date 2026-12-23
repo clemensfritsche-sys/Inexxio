@@ -107,8 +107,6 @@ def test_rates_follow_the_service_date_and_one_rounding():
         money.rate_of("normal", date(2017, 1, 1))
     assert money.rate_problem("normal", date(2023, 12, 1), date(2024, 1, 31))
     assert money.rate_problem("normal", date(2024, 1, 1), date(2024, 1, 31)) is None
-    from app.domain import voucher as vo
-    assert vo._row.__code__.co_names.count("tax_on") == 1, "voucher rundet über money.tax_on"
 
 
 # ---------------------------------------------------------------------------
@@ -199,7 +197,7 @@ def test_release_writes_number_paper_document_event_and_lines_in_one_go(db, staf
     assert db.query(DocumentRef).filter(DocumentRef.document_id == doc.id,
                                         DocumentRef.object_id == order.object_id,
                                         DocumentRef.field == invoices.FIELD).count() == 1
-    assert event.period == periods.month_of(event.doc_date) and event.document_id == doc.id
+    assert event.period == clock.month_of(event.doc_date) and event.document_id == doc.id
     got = {ml.tax_code: (ml.rate, ml.net, ml.tax) for ml in
            db.query(MoneyLine).filter(MoneyLine.money_event_id == event.id)}
     assert got == {"normal": (Decimal("8.10"), Decimal("240.00"), Decimal("19.44")),
@@ -379,17 +377,17 @@ def test_t13_a_closed_period_moves_the_booking_and_the_gate_holds(db, staff, mon
     order = make_order(db, staff)
     beleg.add_line(db, order.object_id, line())
     today = clock.today()
-    end = periods._next_month(today) - timedelta(days=1)
+    end = clock.next_month(today) - timedelta(days=1)
     periods.close(db, staff, company, end)
     event, _ = invoices.release(db, staff, order.object_id, ServiceIn())
-    assert event.doc_date.month == today.month and event.period == periods._next_month(today)
-    why = gates.check("T13", end, periods.month_of(today))
+    assert event.doc_date.month == today.month and event.period == clock.next_month(today)
+    why = gates.check("T13", end, clock.month_of(today))
     assert why and "abgeschlossen" in why
     with pytest.raises(Conflict) as e:
-        gates.require("T13", end, periods.month_of(today))
+        gates.require("T13", end, clock.month_of(today))
     assert e.value.code == "gate_T13"
     monkeypatch.setattr(gates, "OFF", {"T13"})
-    assert gates.check("T13", end, periods.month_of(today)) is None
+    assert gates.check("T13", end, clock.month_of(today)) is None
 
 
 def test_periods_close_only_forward_and_only_the_admin(db, staff, make_person):

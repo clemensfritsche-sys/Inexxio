@@ -69,14 +69,13 @@ const DOCUMENT_CFG: Record<string, StatusCfg> = Object.fromEntries(
   ]),
 );
 
-/** Der Zustand eines Dokuments – ein eigener Katalog, nicht der des Kerns (die Dokumente
- *  bleiben, wenn der Kern neu gebaut wird). Unbekanntes wird rot gemeldet, nicht schöngefärbt. */
+/** Der Zustand eines Dokuments – ein eigener Katalog, nicht der des Auftrags. Unbekanntes wird rot gemeldet, nicht schöngefärbt. */
 export function documentStatus(d: { status: string }): StatusCfg {
   return DOCUMENT_CFG[d.status] ?? { label: d.status, ...TONE.danger, icon: AlertTriangle };
 }
 
 /** **Ein Auftrag zeigt nur, was vom Laufen abweicht**: fertig (Rechnung oder Zahlung offen), abgeschlossen,
- *  storniert – der Server leitet es ab (`services/order_state`), das Wort steht im Katalog. */
+ *  storniert – der Server leitet es ab (`services/order_status`), das Wort steht im Katalog. */
 export function orderStatus(o: Pick<Order, 'state'>): StatusCfg | null {
   const s = ORDER_STATE_CATALOG.find((x) => x.value === o.state);
   return s ? { label: s.label, ...TONE[s.tone] } : null;

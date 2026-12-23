@@ -1,8 +1,8 @@
 # Nur die Datenbank für die lokale Entwicklung – Backend und Frontend laufen direkt
-# (CLAUDE.md, «Lokale Entwicklung»). Dieselbe Hauptversion wie CI und Cloud SQL.
+# (CLAUDE.md, «Lokale Entwicklung»). Dasselbe Bild wie die CI: Migration 170 braucht pgvector.
 services:
   db:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:pg16
     environment:
       POSTGRES_DB: inexxio_local
       POSTGRES_USER: postgres

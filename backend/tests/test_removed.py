@@ -39,15 +39,10 @@ def _code(source: str) -> str:
 
 # (Datei, nur Code ohne Kommentare?, Wörter, die darin nicht mehr stehen)
 GONE_TEXT = (
-    *((f"backend/app/services/{f}", False,
-       ("Anteil", "Reservierung", "Unterdeckung", "Nachschub"))
-      for f in ("process.py", "release.py", "order_state.py")),
     ("backend/app/main.py", True, ("object_refs",)),
     ("backend/app/routers/orders.py", True, ("/deal", "deal-parties", "deal_svc")),
     *((f"backend/app/{f}", True, ("import deal", "from .deal")) for f in (
-        "services/process.py", "services/release.py", "services/order_state.py",
-        "services/stripe_pay.py", "routers/orders.py",
-        "schemas/order.py", "models/__init__.py")),
+        "services/stripe_pay.py", "routers/orders.py", "models/__init__.py")),
     # «Antwort auf» in der Kommunikation (Migration 148)
     *((f"backend/app/services/{f}", False, ("MessageReply",)) for f in (
         "communication.py", "mailbox.py", "inquiry.py")),
@@ -119,8 +114,7 @@ def test_removed_stays_removed():
     sys.path.insert(0, str(BACKEND))
     back = []
     for f, code_only, words in GONE_TEXT:
-        if not (ROOT / f).exists():
-            continue
+        assert (ROOT / f).exists(), f"{f} gibt es nicht – der Eintrag prüft nichts"
         src = (ROOT / f).read_text(encoding="utf-8")
         src = _code(src) if code_only else src
         back += [f"«{w}» in {f}" for w in words if w in src]

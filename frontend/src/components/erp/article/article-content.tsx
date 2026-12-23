@@ -25,8 +25,8 @@ const TRACE_TIP: Record<keyof typeof ARTICLE_WORDS.trace, string> = {
   none: 'Nur die Menge zählt – Schrauben, Kleinteile.',
 };
 const MATURITY_TIP: Record<keyof typeof ARTICLE_WORDS.maturity, string> = {
-  sample: 'Erst ein Muster – noch nicht für die Serie freigegeben.',
-  series: 'Bewährt – so bauen und verkaufen wir ihn.',
+  sample: 'Nur zum Ausprobieren – wird nie verkauft.',
+  series: 'Wird verkauft – auch ein Einzelstück.',
 };
 
 /** Eine Pflichtwahl als Knöpfe – ohne Vorbelegung, «fehlt» an der Beschriftung, die Abweisung darunter. */

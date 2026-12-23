@@ -504,13 +504,13 @@ def test_every_page_of_a_scan_is_read_and_the_ai_reads_any_page(world, monkeypat
     db.refresh(doc)
     got = pages.split(doc.text)
     assert got[1] == ("", "Zeugnis Seite 1") and got[2] == ("", "Zeugnis Seite 2"), "(a)"
-    assert got[3][0] == pages.MISSING and not pages.complete(doc.text, 3), "(b)"
+    assert got[3][0] == pages.MISSING, "(b)"
     r = world.client.get(f"/api/v1/erp/documents/{doc.object_id}/pages/3")
     assert r.status_code == 200 and r.json() == {"page": 3, "pages": 3, "note": "",
                                                  "text": "Zeugnis Seite 3"}, "(c)"
     pages.catch_up(db, time.monotonic() + 30, limit=10_000)
     db.refresh(doc)
-    assert pages.complete(doc.text, 3) and "Zeugnis Seite 3" in doc.text, "(b) nachgeholt"
+    assert pages.split(doc.text)[3] == ("", "Zeugnis Seite 3"), "(b) nachgeholt"
     n = len(calls)
     pages.catch_up(db, time.monotonic() + 30, limit=10_000)
     assert len(calls) == n, "fertig ist fertig"

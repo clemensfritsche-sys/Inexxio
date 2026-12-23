@@ -6,10 +6,7 @@
  * Die Kamera selbst steht daneben (`use-camera.ts`): Stream, Linsenwahl, Taschenlampe,
  * Aufräumen. Hier hängt nur noch die Frage «steht in diesem Bild ein Code?» daran.
  *
- * Genau daran hing die zweite Verwendung fest (Testnotiz #718): ein **Foto** braucht die
- * ganze Kamera und keine einzige Zeile Decoder. Solange beides in einem Hook steckte,
- * hätte es entweder eine Kopie der Kamera-Mechanik gebraucht oder einen Schalter «nicht
- * decodieren» – zwei Wege, dasselbe zweimal zu haben.
+ * Getrennt, weil ein **Foto** die ganze Kamera braucht und keine einzige Zeile Decoder.
  *
  * **Zwei Decoder, eine Schnittstelle.** Zuerst der native `BarcodeDetector`
  * (Chrome/Android, ChromeOS, neuere Safari): schneller, akkuschonender – und weil ZXing

@@ -14,6 +14,7 @@ import copy
 from datetime import date
 from decimal import Decimal
 
+from app.core import clock
 from app.domain import payroll as pr
 from app.domain import payroll_time as pt
 from app.domain import payroll_year as py
@@ -132,11 +133,11 @@ RULES = py.Rules(date(2026, 11, 20), "TG")
 
 
 def _h8(m):
-    sec = pr.Section(m, pr.month_end(m), D("6700.00"), 2550, True, flat=D(200), flat_kind="small")
+    sec = pr.Section(m, clock.month_end(m), D("6700.00"), 2550, True, flat=D(200), flat_kind="small")
     kw = {"bvg": BVG, "rates": APPROVED, "sections": [sec],
-          "allowances": [pr.AllowanceIn("child", "Lea", m, pr.month_end(m))]}
+          "allowances": [pr.AllowanceIn("child", "Lea", m, clock.month_end(m))]}
     if m.month in (2, 3):                            # Unfall wie 2b G6: 28.1.–14.2.2027
-        prev = pr.prev_month(m)
+        prev = clock.prev_month(m)
         a = _accident(date(2027, 1, 28), date(2027, 2, 14), date(2027, 1, 28))
         part = pt.AbsenceIn(a.id, a.art, a.start, a.end,
                             tuple(d for d in a.days if d.day.month == prev.month), a.event_day,
@@ -318,7 +319,7 @@ def test_the_lists_equal_the_slips_to_the_cent():
     ahv = {r["number"]: r for r in py.ahv_list(people, RATES, FED, {})["rows"]}
     suva = {r["number"]: r for r in py.suva_list(people, RATES, FED)["rows"]}
     for p in people:
-        for key in py.SUMS:
+        for key in ("ahv_due", "allowance", "ahv_base", "alv_base", "uvg_due", "uvg_base"):
             total = sum(D(s["sums"][key]) for s in p.slips)
             row = ahv.get(p.number) if key in ("ahv_due", "allowance", "ahv_base", "alv_base") else None
             if row is not None:

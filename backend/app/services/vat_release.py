@@ -21,7 +21,7 @@ from typing import Any, Iterable, Optional
 from sqlalchemy.orm import Session
 
 from ..core import clock, locks
-from ..domain import money, policy, vat_file
+from ..domain import money, policy, task_order, vat_file
 from ..domain import vat_return as vr
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..models import CompanySettings, Document, Log, MoneyEvent, ObjectRef, UserProfile, VatRelease
@@ -232,7 +232,8 @@ def _tasks(db: Session) -> list[tasks.Task]:
         return []
     firms = [c for c in sites.selectable_companies(db) if address.iso2(c.country) in ("CH", "LI")]
     return [tasks.Task(key=f"vat-return:{nr}:{vr.quarter_of(first)}", object_id=nr, part=SECTION,
-                       since=tasks.start_of(vr.due_day(first)), competence=None, rule="costs")
+                       since=tasks.start_of(vr.next_start(first)), competence=None, rule="costs",
+                       timing=task_order.deadline(vr.due_day(first)))
             for nr, quarters in open_quarters(db, firms).items() for first in quarters]
 
 

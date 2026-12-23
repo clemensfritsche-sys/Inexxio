@@ -11,7 +11,7 @@
 > Prozessschrittmodule: **Datenerfassung** (§9.0–§9.3, §9.5) · **Aussondern** (§9.4) ·
 > **Verbrauch** (§9.6) · **Bewegen** (§9.8) · **Zahlung** (`beleg`, §9.15). Entfernte Module
 > stehen in §9.9/§9.9a/§9.12–9.14 als Verweis auf `docs/attic.md`. Wie das Prozessbild
-> gezeichnet wird, steht in `docs/prozessbild.md`; wie die Regeln entstanden sind, in
+> gezeichnet wird, steht in `docs/history/prozessbild.md`; wie die Regeln entstanden sind, in
 > `docs/history/`.
 
 ---
@@ -651,7 +651,7 @@ Modul hat keinen Bearbeiten-Zustand, nur einen Papierkorb.
 
 ### 6.6 Die Wiederholung (Schlaufe)
 
-Projektakte `docs/konzept/wiederkehr.md`, Sätze `SYSTEM_LOGIC.md` §5.10. Wartung, Kalibrierung,
+Projektakte `docs/history/konzept/wiederkehr.md`, Sätze `SYSTEM_LOGIC.md` §5.10. Wartung, Kalibrierung,
 monatliche Lieferung und ein Abo sind **derselbe** Fall: ein Auftrag, der sich im Takt
 wiederholt. Bewusst im **Prozess**, nicht am Preis – die Zahlung weiss von ihr nichts.
 
@@ -788,9 +788,9 @@ Die **Definitions-Liste der Einzelinstanzen** ist bewusst **nicht** Teil des Dia
 sondern ein Slot darüber: der Artikel hat keine Einzelinstanzen, und ein Diagramm, das
 sie voraussetzt, wäre dort nicht wiederverwendbar.
 
-### 8.1a Das Bild — Zeichenregeln in `docs/prozessbild.md`
+### 8.1a Das Bild — Zeichenregeln in `docs/history/prozessbild.md`
 
-Wie das Prozessbild entsteht und gezeichnet wird, steht in **`docs/prozessbild.md`**
+Wie das Prozessbild entsteht und gezeichnet wird, steht in **`docs/history/prozessbild.md`**
 (§8.1a′ Graph vom Server · §8.1a″ Ports, Kanäle, ein Linien-Layer · §8.1a‴
 Kreuzungsfreiheit · §8.1a Liniensystem · §8.1b drei Spuren · §8.1c Entwurf · §10.2
 Technologie). Der Kern in drei Sätzen: **der Server liefert einen Graph** (`services/flow.build`,
@@ -1088,7 +1088,7 @@ ohnehin festhält, was ein Modul festgehalten hat.
 
 Das ist **kein Ersatzfeld**. Ein `into_instance_id` an der Einzelinstanz wäre eine zweite
 Wahrheit, die bei einer Demontage geleert würde – womit die Vergangenheit des Getriebes
-verschwände. Dieselbe Regel wie im Prozessbild (`docs/prozessbild.md` §8.1a): *eine Ansicht der Vergangenheit
+verschwände. Dieselbe Regel wie im Prozessbild (`docs/history/prozessbild.md` §8.1a): *eine Ansicht der Vergangenheit
 darf keine bewegliche Grösse lesen.*
 
 **Welche Schraube in welches Getriebe geht, ist keine menschliche Entscheidung** –
@@ -1530,7 +1530,7 @@ mindestens eine Einzelinstanz), die automatische Freigabe einzelner Papiere, Ban
 ### 10.2 Technologie
 
 Fluss-Layout mit einem SVG-Overlay auf gemessenen Ankern (kein Canvas, keine
-Graph-Bibliothek) – Begründung und geprüfte Alternativen in `docs/prozessbild.md` §10.2.
+Graph-Bibliothek) – Begründung und geprüfte Alternativen in `docs/history/prozessbild.md` §10.2.
 
 ### 10.3 Der Bestand — eine Frage, drei Ebenen, kein Filter
 
@@ -1753,7 +1753,7 @@ kind = 'start' AND status_before NOT IN ('freigegeben', 'verkauft')
 **Sonderfreigabe**, ebenso die Demontage (`Verbaut`). Der Zweck des Labels ist die
 **Nachweisbarkeit**. Eine **Retoure** (`Verkauft` → Zahlung «geht an uns») gehört nicht dazu:
 sie ist eine Eigentumsfrage und steht in ihrer Zahlung (`voucher.sold_units`). Seit
-08.11.2026 (Projektakte `docs/konzept/wiederkehr.md` V1).
+08.11.2026 (Projektakte `docs/history/konzept/wiederkehr.md` V1).
 
 **Regulär starten heisst nicht «frei bei uns»**: FIFO und Verbrauch nehmen weiterhin nur
 `Freigegeben` – ein Kundenstück wird nie vorgeschlagen und nie verbaut.

@@ -82,12 +82,6 @@ def lines(a: Optional[Address]) -> list[str]:
                               city=a.city, country=a.country))
 
 
-def label(a: Address) -> str:
-    """Eine Zeile, an der man die Anschrift in einer Auswahl wiedererkennt."""
-    return ", ".join(p for p in (a.street1, " ".join(x for x in (a.zip, a.city) if x),
-                                 a.country) if p)
-
-
 def _clean(data: dict[str, Any], account: str) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for key in FIELDS:

@@ -1,5 +1,5 @@
 {
-  "_lies_mich": "MWST-/Geld-Soll (Etappe E0, Bauplan docs/konzept/neubau/bauplan.md). Lesbar: mwst_soll.md. Gefahren von test_mwst_soll.py ueber EINE Funktion rechne(fall) (seit E2 der neue Kern, neu.py; die aelteren lieferantenrechnung_* noch alt.py, die Lieferantenrechnung wie gedruckt seit E6-1 Art lieferant). Betraege als Text, Geld nie als float. Positionspreise NETTO, Betraege von Lieferantenrechnung und Saldo BRUTTO.",
+  "_lies_mich": "MWST-/Geld-Soll (Etappe E0, Bauplan docs/konzept/neubau/bauplan.md). Lesbar: mwst_soll.md. Gefahren von test_mwst_soll.py ueber EINE Funktion rechne(fall) (neu.py, domain/money). Betraege als Text, Geld nie als float. Positionspreise NETTO, Betraege im Saldo BRUTTO.",
   "faelle": [
     {
       "id": "inland_gemischt",
@@ -294,42 +294,31 @@
     },
     {
       "id": "lieferantenrechnung_inland",
-      "titel": "Lieferantenrechnung brutto 427.00 zu 8.1 % – rueckwaerts in Netto und Steuer",
-      "art": "lieferantenrechnung",
-      "recht": "netto = brutto / (1 + Satz), Steuer = brutto - netto; Satz folgt dem Sitz des Lieferanten",
-      "eingabe": {"waehrung": "CHF", "lieferland": "CH", "brutto": "427.00", "satz": "normal"},
-      "soll": {
-        "saetze_waehlbar": ["normal", "reduced", "lodging", "none"],
-        "aufteilung": [
-          {"satz": "normal", "prozent": "8.10", "netto": "395.00", "steuer": "32.00", "pflichtsatz": null}
-        ]
-      }
+      "titel": "Lieferantenrechnung 395.00 netto zu 8.1 %, keine Steuer genannt – gerechnet 32.00, offen 427.00",
+      "art": "lieferant",
+      "recht": "Steuer = netto x Satz, gerundet, wenn das Papier keine nennt; waehlbar nach dem Sitz des Lieferanten",
+      "eingabe": {"land": "CH", "waehlbar": ["goods", "cost"], "positionen": [{"menge": "1", "preis": "395.00", "satz": "normal"}]},
+      "soll": {"halt": null, "zeilen": [["normal", "395.00", "32.00"]], "hinweise": [], "offen": "427.00",
+               "waehlbar": {"goods": ["normal", "reduced", "lodging", "none"], "cost": ["normal", "reduced", "lodging", "none"]}}
     },
     {
       "id": "lieferantenrechnung_glatt",
-      "titel": "Lieferantenrechnung brutto 1081.00 zu 8.1 %",
-      "art": "lieferantenrechnung",
+      "titel": "Lieferantenrechnung 1000.00 netto zu 8.1 % – offen 1081.00",
+      "art": "lieferant",
       "recht": "wie oben",
-      "eingabe": {"waehrung": "CHF", "lieferland": "CH", "brutto": "1081.00", "satz": "normal"},
-      "soll": {
-        "saetze_waehlbar": ["normal", "reduced", "lodging", "none"],
-        "aufteilung": [
-          {"satz": "normal", "prozent": "8.10", "netto": "1000.00", "steuer": "81.00", "pflichtsatz": null}
-        ]
-      }
+      "eingabe": {"land": "CH", "waehlbar": ["goods", "cost"], "positionen": [{"menge": "1", "preis": "1000.00", "satz": "normal"}]},
+      "soll": {"halt": null, "zeilen": [["normal", "1000.00", "81.00"]], "hinweise": [], "offen": "1081.00",
+               "waehlbar": {"goods": ["normal", "reduced", "lodging", "none"], "cost": ["normal", "reduced", "lodging", "none"]}}
     },
     {
       "id": "lieferantenrechnung_ausland",
       "titel": "Lieferant in Deutschland stellt keine Schweizer MWST",
-      "art": "lieferantenrechnung",
-      "recht": "Einfuhr- bzw. Bezugsteuer kommen separat (MWSTG Art. 45, 50); auf dem Papier des Lieferanten nur 'Ohne MWST'",
-      "eingabe": {"waehrung": "EUR", "lieferland": "DE", "brutto": "250.00", "satz": "none"},
-      "soll": {
-        "saetze_waehlbar": ["none"],
-        "aufteilung": [
-          {"satz": "none", "prozent": "0.00", "netto": "250.00", "steuer": "0.00", "pflichtsatz": null}
-        ]
-      }
+      "art": "lieferant",
+      "recht": "Einfuhr- bzw. Bezugsteuer kommen separat (MWSTG Art. 45, 50); an Ware nur 'Ohne MWST'",
+      "eingabe": {"land": "DE", "waehrung": "EUR", "waehlbar": ["goods"],
+                  "positionen": [{"art": "goods", "menge": "1", "preis": "250.00", "satz": "none"}]},
+      "soll": {"halt": null, "zeilen": [["none", "250.00", "0.00"]], "hinweise": [], "offen": "250.00",
+               "waehlbar": {"goods": ["none"]}}
     },
     {
       "id": "ausbuchung",

@@ -536,14 +536,18 @@ BEGIN
 END;
 $fn$;
 
-CREATE OR REPLACE FUNCTION log_verify() RETURNS TABLE(day date, ok boolean, redacted boolean)
+-- Die Form ohne Spanne (bis Dezember 2026) weicht, sonst wäre der Aufruf ohne Angabe zweideutig.
+DROP FUNCTION IF EXISTS log_verify();
+CREATE OR REPLACE FUNCTION log_verify(p_from date DEFAULT NULL, p_to date DEFAULT NULL)
+RETURNS TABLE(day date, ok boolean, redacted boolean)
 LANGUAGE plpgsql STABLE AS $fn$
 DECLARE
   s record;
-  prev text := '';
+  prev text := coalesce((SELECT hash FROM log_seal WHERE log_seal.day < p_from ORDER BY log_seal.day DESC LIMIT 1), '');
   rec record;
 BEGIN
-  FOR s IN SELECT * FROM log_seal ORDER BY log_seal.day LOOP
+  FOR s IN SELECT * FROM log_seal WHERE (p_from IS NULL OR log_seal.day >= p_from)
+             AND (p_to IS NULL OR log_seal.day <= p_to) ORDER BY log_seal.day LOOP
     SELECT * INTO rec FROM log_digest(s.day);
     day := s.day;
     ok := encode(sha256(convert_to(prev || rec.digest, 'UTF8')), 'hex') = s.hash;

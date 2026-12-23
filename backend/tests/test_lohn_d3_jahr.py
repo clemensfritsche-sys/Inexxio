@@ -237,6 +237,8 @@ def test_the_year_end_tasks_are_for_the_admin_only_and_carry_no_amount(db, offic
     found = [x for x in tasks.collect(db) if x.key.split(":")[0] in ("pay-rates", "pay-year")
              and str(company.object_id) in x.key]
     assert all(x.rule == "pay.admin" for x in found)
+    assert {(x.since.astimezone(ZONE).date(), x.timing.due) for x in found if x.key.startswith("pay-rates")} == {
+        (date(YEAR, 12, 1), date(YEAR, 12, 31))}
     assert not any(re.search(r"\d+\.\d\d", x.key) for x in found)
     clock["t"] = datetime(YEAR, 11, 30, 9, 0, tzinfo=ZONE)
     assert not any(k.startswith("pay-rates") for k in _keys(db, company, "pay-rates"))

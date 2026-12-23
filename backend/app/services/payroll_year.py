@@ -504,19 +504,26 @@ def _cert_due(db: Session, c: int, year: int) -> list:
         last = _released(db, "pay.certificate", person.object_id, year=year, company=c)
         if last is not None and _same(last, _stamp(slips, _cert_head(db, person, end))):
             continue
-        out.append(Due(f"pay-cert:{c}:{person.object_id}:{year}", person.object_id,
-                       date(year + 1, *CERT_DUE), payroll.SECTION))
+        out.append(Due(f"pay-cert:{c}:{person.object_id}:{year}", person.object_id, _ready(slips),
+                       due=date(year + 1, *CERT_DUE)))
     return out
 
 
+def _ready(slips: list[WageSlip]) -> date:
+    """Seit wann ein Jahrespapier geht: seit der letzten Abrechnung, die darauf steht."""
+    return max(clock.local_day(s.created_at) for s in slips)
+
+
 def _list_due(db: Session, c: int, year: int, kind: str, day: date) -> list:
+    """Eine Jahresliste, bis sie freigegeben ist – ``day`` ist die Frist."""
     from .payroll_qst import Due
     view = year_list(db, c, year, kind)
     if view.problem is not None or view.data is None or view.current:
         return []
     if kind == "pk" and not view.data["rows"]:
         return []
-    return [Due(f"pay-year:{c}:{year}-{kind}", c, day)]
+    since = date(year - 1, 12, DECEMBER_FROM) if kind == "pk" else _ready(view.slips)
+    return [Due(f"pay-year:{c}:{year}-{kind}", c, since, due=day)]
 
 
 def employed_on(db: Session, c: int, day: date) -> list[UserProfile]:
@@ -533,14 +540,14 @@ def _new_year_due(db: Session, c: int, year: int) -> list:
     from ..models import PayRate
     from . import documents
     from .payroll_qst import Due
-    jan, eve = date(year, 1, 1), date(year - 1, 12, 31)
+    jan, eve, since = date(year, 1, 1), date(year - 1, 12, 31), date(year - 1, 12, DECEMBER_FROM)
     staff = employed_on(db, c, jan)
     if not staff:
         return []
     out = []
     if db.query(PayRate.id).filter(PayRate.company_object_id == c,
                                    PayRate.valid_from == jan).first() is None:
-        out.append(Due(f"pay-rates:{c}:{year}", c, eve))
+        out.append(Due(f"pay-rates:{c}:{year}", c, since, due=eve))
     cantons = set()
     for p in staff:
         canton, _ = staff_facts.residence(db, p)
@@ -550,7 +557,7 @@ def _new_year_due(db: Session, c: int, year: int) -> list:
     for canton in sorted(cantons):
         if documents.field_document(db, c, payroll.TARIFF_FIELD,
                                     payroll.tariff_part(canton, year)) is None:
-            out.append(Due(f"pay-tariff:{c}:{canton}-{year}", c, eve))
+            out.append(Due(f"pay-tariff:{c}:{canton}-{year}", c, since, due=eve))
     return out
 
 

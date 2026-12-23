@@ -3,9 +3,9 @@
 import { useState } from 'react';
 import { LockKeyhole } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, ApiError } from '@/lib/api';
+import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
-import { useAction } from '@/lib/use-action';
+import { useAction, fieldOf } from '@/lib/use-action';
 import { dayWritten, today } from '@/lib/when';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { Skeleton } from '@/components/erp/skeleton';
@@ -106,7 +106,7 @@ export function Books({ company, isAdmin }: { company: number; isAdmin: boolean 
   const close = async () => {
     setField(null);
     const res = await run(() => api.closePeriod(company, { until: value }),
-      (e) => setField(e instanceof ApiError ? e.field ?? null : null));
+      (e) => setField(fieldOf(e)));
     setSure(false);
     if (res) { qc.setQueryData(qk.period(company), res); setUntil(null); }
   };

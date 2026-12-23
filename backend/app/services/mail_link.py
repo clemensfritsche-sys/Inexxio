@@ -1,4 +1,4 @@
-"""►►► **Der Link einer Mail** (Änderungsakte U20, ``docs/konzept/senden-bauplan.md``). ◄◄◄
+"""►►► **Der Link einer Mail** (Änderungsakte U20, ``docs/history/konzept/senden-bauplan.md``). ◄◄◄
 
 * **Ein Link gehört zur Mail**, nicht zum Dokument: je Mail höchstens einer (``mail_links``),
   ohne Ablauf. Er öffnet EINE Seite mit den Dokumenten der Mail – eins oder mehrere.
@@ -115,22 +115,6 @@ def person(db: Session, link: MailLink) -> Optional[int]:
                        MessageParty.role.in_(("to", "cc", "bcc"))).all())
     to = [oid for oid, role in parties if role == "to"]
     return to[0] if len(parties) == 1 and len(to) == 1 else None
-
-
-def first_of(db: Session, document_object_ids: Iterable[int]) -> dict[int, MailLink]:
-    """►► **Mit welcher Mail ein Dokument zuerst hinausging** – je Dokument der älteste Link
-    einer Mail, die es nennt; ohne Mail (``Nur ablegen``) keiner. ◄◄"""
-    ids = list(dict.fromkeys(document_object_ids))
-    if not ids:
-        return {}
-    rows = (db.query(MessageParty.object_id, MailLink)
-            .join(MailLink, MailLink.message_id == MessageParty.message_id)
-            .filter(MessageParty.role == "about", MessageParty.object_id.in_(ids))
-            .order_by(MailLink.id).all())
-    out: dict[int, MailLink] = {}
-    for oid, link in rows:
-        out.setdefault(int(oid), link)
-    return out
 
 
 def opens(docs: list[Document], login: Optional[object]) -> list[Document]:

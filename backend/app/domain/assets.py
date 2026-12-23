@@ -20,6 +20,7 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Iterable, Optional
 
+from ..core import clock
 from .errors import Invalid
 from .words import either
 
@@ -63,10 +64,6 @@ def _cents(value: Decimal) -> Decimal:
     return value.quantize(CENT, rounding=ROUND_HALF_UP)
 
 
-def month_of(day: date) -> date:
-    return day.replace(day=1)
-
-
 def months(start: date, month: date) -> int:
     """Wie viele Monate bis und mit ``month`` zählen – der Monat des Beginns ganz."""
     return max((month.year - start.year) * 12 + month.month - start.month + 1, 0)
@@ -93,9 +90,9 @@ def due(posts: Iterable[Post], month: date, end: Optional[date] = None) -> Decim
 
 def book_value(posts: list[Post], month: date, end: Optional[date] = None) -> Decimal:
     """Der Buchwert Ende ``month`` – ab dem Monat des Abgangs 0."""
-    if end is not None and month_of(end) <= month_of(month):
+    if end is not None and clock.month_of(end) <= clock.month_of(month):
         return Decimal(0)
-    return sum((cost_of(p) for p in posts if month_of(p.start) <= month_of(month)), Decimal(0)) - due(posts, month)
+    return sum((cost_of(p) for p in posts if clock.month_of(p.start) <= clock.month_of(month)), Decimal(0)) - due(posts, month)
 
 
 def result(posts: list[Post], end: date, proceeds: Decimal) -> Decimal:

@@ -61,7 +61,7 @@ export function lookupHint(kind?: string | null): string {
 
 export interface ScanStep {
   /**
-   * **Was gerade gescannt werden soll – die SORTE, nie die Nummer** («Instanz», «Zielort»).
+   * **Was gerade gescannt werden soll – die SORTE, nie die Nummer** («Stück», «Ort»).
    * Die Nummer baut der Scanner (`objectCodes.prompt`). Steht als Beschriftung über der
    * Suchleiste, wie das `Label` über dem Referenzfeld.
    */
@@ -89,8 +89,7 @@ export interface ScanStep {
 }
 
 /**
- * **Wie ein Wert in den Scanner gekommen ist** (Kamera ↔ Tastatur; beides geloggt,
- * `process.confirm_step`). Ist ein Schritt getippt oder gewählt, gilt der ganze Vorgang als
+ * **Wie ein Wert in den Scanner gekommen ist** (Kamera ↔ Tastatur). Ist ein Schritt getippt oder gewählt, gilt der ganze Vorgang als
  * `manual` – das schwächste Glied.
  */
 export type ScanVia = 'scan' | 'manual';
@@ -164,7 +163,7 @@ export const objectCodes: ScanReading = {
 
   /**
    * **Der Platzhalter der Suchleiste – wortgleich mit dem des Referenzfelds.** Er sagt Sorte
-   * und Nummer («Instanz 100000825 suchen»); die Nummer hängt hier an, keine Aufrufstelle baut
+   * und Nummer («Stück 100000825 suchen»); die Nummer hängt hier an, keine Aufrufstelle baut
    * sie. Dass gescannt wird, sagen Zielrahmen und Suchstrahl.
    */
   prompt(step) {

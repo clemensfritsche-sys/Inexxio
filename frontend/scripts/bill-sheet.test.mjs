@@ -46,7 +46,7 @@ const { BillSheet } = await load('components/erp/order/bill-sheet.tsx', {
   '@/components/erp/ui/ledger': nothing('Amount', 'LedgerRow'),
   '@/components/form/field': `export const DayField = () => null;
     export const Field = (p) => { if (p.name === 'number') globalThis.__number = p; return null; };`,
-  './find-orders': nothing('findOrders'),
+  '@/lib/find': nothing('findOrders'),
   './order-payments': `export const HOME = 'CHF'; ${nothing('findPayers')}`,
   // Das Zeichen des Knopfs «Buchen»: steht es, steht der Knopf.
   'lucide-react': `export const Check = () => { globalThis.__bookable = true; return null; }; ${nothing('Eye', 'Plus', 'X')}`,

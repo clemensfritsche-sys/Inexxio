@@ -47,8 +47,7 @@ def world(db, monkeypatch):
     db.add(staff)
     db.flush()
     sent: list[int] = []
-    box = SimpleNamespace(owner_object_id=staff.object_id, problem=None, address="info@example.ch",
-                          picture="https://lh3.googleusercontent.com/a/konto")
+    box = SimpleNamespace(owner_object_id=staff.object_id, problem=None, address="info@example.ch")
     monkeypatch.setattr(svc.mail_layout, "firm_of", lambda _c, a: svc.mail_layout.Firm(
         name="INEXXIO GmbH", phone="+41 52 378 22 47", tel="+41523782247", email=a))
     monkeypatch.setattr(svc, "company_for", lambda _db, _country: SimpleNamespace(object_id=FIRM))

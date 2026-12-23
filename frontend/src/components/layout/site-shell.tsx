@@ -1,10 +1,8 @@
 /**
  * ►►► Kopf und Fuss des Konto-/ERP-Bereichs SIND die der Website. ◄◄◄
  *
- * Rückmeldung 04.10.2026: «Ein Header für beides. Eine globale Funktion, Logik, Design.»
- * Bis dahin gab es einen React-Nachbau (navbar.tsx, footer.tsx) neben `Header.astro` – zwei
- * Fassungen, die auseinanderliefen (das Profilbild erschien nur an einer, #1139). Jetzt
- * übernimmt `scripts/site-shell.mjs` beim Bauen, was der Website-Build daraus gemacht hat:
+ * Ein Nachbau in React wäre eine zweite Fassung, die auseinanderläuft. Darum übernimmt
+ * `scripts/site-shell.mjs` beim Bauen, was der Website-Build aus `Header.astro` gemacht hat:
  * HTML, Stylesheet (auf `.ix-shell` beschränkt) und Skript (WEBSITE_PLAN Entscheid 60). Hier
  * wird es nur eingesetzt – kein eigenes Wort, kein eigener Stil, keine eigene Logik.
  *

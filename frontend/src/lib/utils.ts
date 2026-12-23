@@ -11,7 +11,7 @@ export function cn(...inputs: ClassValue[]) {
  * Betrag im Schweizer Zahlenformat – OHNE Währung («12'345.60»), EINE Formatier-Stelle.
  *
  * ►►► **Die Nachkommastellen kommen von der WÄHRUNG** (ISO 4217 «minor units») ◄◄◄ – JPY
- * null, KWD drei; der Wert reist mit den Daten (`VoucherEmbed.currency_decimals`), Vorgabe zwei.
+ * null, KWD drei; der Aufrufer nennt sie (`decimals`), Vorgabe zwei.
  *
  * **Der Tausender-Trenner ist das gerade `'`** – festgeschrieben, weil ICU je nach Laufzeit
  * `’` oder `'` liefert (sonst Hydrations-Fehler).

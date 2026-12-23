@@ -40,7 +40,7 @@ def world(db, monkeypatch):
     quiet_outbox(db)
     staff = _person(db, "employee")
     box = SimpleNamespace(owner_object_id=staff.object_id, problem=None,
-                          address="info@example.ch", picture="")
+                          address="info@example.ch")
     monkeypatch.setattr(mb, "ready", lambda: True)
     monkeypatch.setattr(mb, "active", lambda _db, ch: box if ch == CH else None)
     monkeypatch.setattr(mb, "assert_may_send", lambda *_a: None)

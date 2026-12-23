@@ -10,7 +10,7 @@
 > Einige Aussagen sind seither überholt (u. a. «es bewegt keine Stücke», `unbill`,
 > «Verkauft hat keinen Schreiber», die Tabellen `deals`/`purchases`, die mit Migration
 > `152` gefallen sind). Die vollständige frühere Fassung von `PROCESS_CORE.md` (mit den
-> Testnotiz-Erzählungen und den Abschnitten zum Prozessbild vor `docs/prozessbild.md`)
+> Testnotiz-Erzählungen und den Abschnitten zum Prozessbild vor `docs/history/prozessbild.md`)
 > liegt im Commit `57aec14`.
 
 ---

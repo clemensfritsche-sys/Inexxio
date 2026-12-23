@@ -440,7 +440,7 @@ def test_proforma_gets_the_proof_task(db, staff):
     Berechnung …» – ohne «Zahlbar bis» und ohne Zahlteil; die Geldzeile ist ``export`` 0.00/0.00 (D6), danach steht
     die Aufgabe «Ausfuhrnachweis ablegen» und die Anforderung mit Nummer und Datum der Verfügung (A5), I28 hält.
     Gegenprobe (Bug-Form): die Abfrage ohne «oder 0» verliert die Proforma – die Aufgabe fehlt, I28 wird rot. ◄◄"""
-    from app.domain import voucher as vo
+    from app.domain import papers
     from app.services import requirements
     from tests import invariants
     order = _order(db, staff, lines=[_muster()])
@@ -448,11 +448,11 @@ def test_proforma_gets_the_proof_task(db, staff):
     _dap(db, order)
     view = beleg.view(db, order.object_id, staff)
     assert view["may_issue"], view["why"]
-    assert (view["invoice_word"], view["invoice_lead"]) == (vo.PROFORMA_WORD, vo.PROFORMA.lead)
+    assert (view["invoice_word"], view["invoice_lead"]) == (papers.PROFORMA_WORD, papers.PROFORMA_LEAD)
     event, doc = invoices.release(db, staff, order.object_id, ServiceIn())
     html = documents.raw_of(db, doc).decode()
-    assert doc.art == vo.PROFORMA_WORD and doc.name.startswith(f"{vo.PROFORMA_WORD} ")
-    assert vo.PROFORMA_TOTAL in html and "300.00" in html and "150.00" in html and "Ohne Berechnung" in html
+    assert doc.art == papers.PROFORMA_WORD and doc.name.startswith(f"{papers.PROFORMA_WORD} ")
+    assert papers.PROFORMA_TOTAL in html and "300.00" in html and "150.00" in html and "Ohne Berechnung" in html
     assert "Zolltarif 8426.19" in html and "Ursprung CH" in html and "Muster" in html
     assert "Zahlbar bis" not in html and "Zahlteil" not in html and "DAP Konstanz" in html
     from app.models import MoneyLine

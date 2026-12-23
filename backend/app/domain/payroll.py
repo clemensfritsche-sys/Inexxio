@@ -22,6 +22,7 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from ..core import clock
 from .errors import Invalid
 from .timekeeping import CANTON_CODES
 from .words import SEP
@@ -49,9 +50,6 @@ def _pct(lo: str, hi: str, why: str, example: str, required: bool = True):
 def _chf(lo: str, hi: str, why: str, example: str):
     return Field(..., ge=Decimal(lo), le=Decimal(hi), decimal_places=2,
                  description=f"{why} In Franken ({lo}–{hi}), z. B. {example}.")
-
-
-QST_PERIODS = ("monthly", "quarterly")
 
 
 class QstCanton(BaseModel):
@@ -201,10 +199,8 @@ def hourly_rate(wage: Decimal, weekly_minutes: int, thirteenth: bool) -> Decimal
 def _shift(d: date, years: int = 0, months: int = 0) -> tuple[date, bool]:
     """Dasselbe Datum ``years``/``months`` später – und ob es das Datum im Zielmonat gibt
     (sonst der letzte Tag des Zielmonats)."""
-    m = d.month - 1 + months
-    y, m = d.year + years + m // 12, m % 12 + 1
-    last = calendar.monthrange(y, m)[1]
-    return date(y, m, min(d.day, last)), d.day <= last
+    out = clock.add_months(d, years * 12 + months)
+    return out, out.day == d.day
 
 
 def anniversary(start: date, years: int) -> date:
@@ -244,18 +240,6 @@ def probation_in_force(months: Optional[int], written: bool) -> tuple[Optional[i
     return PROBATION_LEGAL, (
         f"Probezeit 1 Monat statt {months or 0}: ohne unterschriebenen Arbeitsvertrag gilt die "
         f"gesetzliche Probezeit – eine andere braucht die Schriftform (OR 335b Abs. 2).")
-
-
-def earliest_exit(*, start: date, probation_months: Optional[int], received: date) -> date:
-    """►► **Frühester Austritt** bei Zugang der Kündigung am Tag ``received`` (OR 335b/335c). ◄◄
-    In der Probezeit: Zugang + 7 Tage, an jedem Wochentag. Danach: das Gesetz – 1/2/3 Monate nach
-    dem Dienstjahr am Tag des Zugangs, auf das Monatsende."""
-    end = probation_end(start, probation_months)
-    if end is not None and received <= end:
-        return received + timedelta(days=PROBATION_NOTICE_DAYS)
-    n = legal_notice_months(service_year(start, received))
-    target, _ = _shift(received.replace(day=1), months=n)
-    return target.replace(day=calendar.monthrange(target.year, target.month)[1])
 
 
 # ─── Quellensteuer und Wohnkanton (Soll §0.1, §D) ───────────────────────────────────────
@@ -421,22 +405,10 @@ def car_benefit(price: Decimal) -> Decimal:
     return max(round5(price * CAR_PERCENT / 100), CAR_MIN)
 
 
-def month_end(month: date) -> date:
-    return month.replace(day=calendar.monthrange(month.year, month.month)[1])
-
-
-def next_month(month: date) -> date:
-    return _shift(month.replace(day=1), months=1)[0]
-
-
-def prev_month(month: date) -> date:
-    return _shift(month.replace(day=1), months=-1)[0]
-
-
 def days_360(start: date, end: date) -> int:
     """►► **Tage nach 30/360 im Monat** – der letzte Tag des Monats zählt als 30 (auch im
     Februar), ein Beginn am 31. als 30. ◄◄"""
-    last = 30 if end == month_end(end) else min(end.day, 30)
+    last = 30 if end == clock.month_end(end) else min(end.day, 30)
     return max(0, last - min(start.day, 30) + 1)
 
 
@@ -463,7 +435,7 @@ def ahv_waiver_matters(born: date, sex: Optional[str], until: date) -> bool:
 
 def retired(month: date, born: date, sex: Optional[str]) -> bool:
     """Ab dem Monat **nach** dem Referenzalter: kein ALV, Freibetrag."""
-    return month >= next_month(reference_day(born, sex))
+    return month >= clock.next_month(reference_day(born, sex))
 
 
 # ─── Zahltag (Soll §1.10) ──────────────────────────────────────────────────────────────────
@@ -781,7 +753,7 @@ class Line:
 def _full(m: MonthIn) -> bool:
     """Ein Abschnitt über den ganzen Monat."""
     s = m.sections
-    return len(s) == 1 and s[0].start == m.month and s[0].end == month_end(m.month)
+    return len(s) == 1 and s[0].start == m.month and s[0].end == clock.month_end(m.month)
 
 
 def _wages(m: MonthIn) -> list[Line]:
@@ -838,7 +810,7 @@ def _allowances(m: MonthIn, warnings: list[str], stop: Optional[str] = None) -> 
         start, end = max(a.start, first), min(a.end, last)
         if end < start:
             continue
-        full = start == m.month and end == month_end(m.month)
+        full = start == m.month and end == clock.month_end(m.month)
         amount = allowance_amount(m.rates, a.kind, a.amount)
         if a.kind == "difference":
             value = amount if full else _cents(amount * days_360(start, end) / 30)

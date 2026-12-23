@@ -39,8 +39,7 @@ from sqlalchemy.orm import Session
 
 from ..core import clock, reading
 from ..domain import currency as cur
-from ..domain import gates, incoterms, money, policy, vat_place
-from ..domain import voucher as vo
+from ..domain import gates, incoterms, money, papers, policy, vat_place
 from ..domain import template as tpl
 from ..domain.errors import Conflict, Invalid
 from ..models import Document, MoneyEvent, MoneyLine, Order, UserProfile, Voucher
@@ -110,14 +109,14 @@ class Draft:
     @property
     def proforma(self) -> bool:
         """Die Rechnung über 0 mit Ausfuhr (A4) – ohne Zahlteil, mit «Wert für Zollzwecke»."""
-        return self.word == vo.PROFORMA_WORD
+        return self.word == papers.PROFORMA_WORD
 
 
 def issue_words(gross: Any, codes: list[str]) -> dict[str, Any]:
     """►► **Wie der Knopf und die Mail der Rechnung heissen** (E5b-2, A4): über 0 mit Ausfuhr «Proforma-Rechnung»
-    mit ihrem Satz für die Mail (``voucher.PROFORMA.lead``), sonst «Rechnung» ohne eigenen Satz. ◄◄"""
+    mit ihrem Satz für die Mail (``papers.PROFORMA_LEAD``), sonst «Rechnung» ohne eigenen Satz. ◄◄"""
     word = money.paper_word(Decimal(gross), codes)
-    return {"invoice_word": word, "invoice_lead": vo.PROFORMA.lead if word == vo.PROFORMA_WORD else None}
+    return {"invoice_word": word, "invoice_lead": papers.PROFORMA_LEAD if word == papers.PROFORMA_WORD else None}
 
 
 # ---------------------------------------------------------------------------
@@ -537,7 +536,7 @@ def paper(db: Session, d: Draft, number: Optional[str]) -> str:
                  lead=final_lead(d.earlier), lines=lines, currency=code, sender=sender_of(company))
     if d.proforma:
         doc.columns = ("Wert je Einheit", "Wert")
-        doc.total_label = vo.PROFORMA_TOTAL
+        doc.total_label = papers.PROFORMA_TOTAL
         doc.total = _shown(money.customs_total(d.lines, code), code)
         doc.notes = [money.PROFORMA_NOTE, *place_notes(d.rows, d.bill, d.voucher)]
         return a4.render(doc)

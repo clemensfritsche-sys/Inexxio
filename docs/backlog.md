@@ -5,9 +5,8 @@ Nur, was bewusst wartet. Jede Zeile nennt den Auslöser: ohne Auslöser kein Ein
 gehört hierher, bis er behoben ist.
 
 ## Drops (Zwei-Deploy-Regel, `PENDING_DROP`)
-- `articles.activated`, `acquisition_value`, `acquisition_date`: sobald Produktion Migration 240 hat.
-- `user_profiles.notification_email`, `notification_inapp`: sobald Produktion Migration 244 hat.
-- `ledger_closings.document_id`: sobald Produktion Migration 256 hat.
+- `mailboxes.picture`: sobald Produktion Migration 261 hat. Dann auch prüfen, ob das Google-Recht `userinfo.profile`
+  wegfallen soll (ändert den Zustimmungsdialog, jedes Postfach neu verbinden).
 
 ## Wartet auf einen Auslöser
 | Was | Auslöser |

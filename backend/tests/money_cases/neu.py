@@ -1,13 +1,13 @@
 """**Die Anbindung des MWST-Soll an den Neubau** (``domain/money``, Bauplan E2).
 
-EINE Funktion ``rechne(fall) -> dict`` – wie ``alt.py``, aber Rechnung und Entgeltsminderung
-rechnet jetzt der neue Kern: Steuercode mit Satz am Leistungsdatum (heute), Rundung je Satz auf
+EINE Funktion ``rechne(fall) -> dict`` für Rechnung und Entgeltsminderung:
+Steuercode mit Satz am Leistungsdatum (heute), Rundung je Satz auf
 der Summe (``money.tax_on``), wählbare Codes nach Anschrift (``money.choices``), das Wort des
 Papiers (``money.paper_word``); seit E3 auch Saldo und Ausgleich (``money.balance``) und Skonto je
 Satz als verteilte Ausbuchung (``money.allocate``); seit E5a Gutschrift (Rest je Satz ``money.credit_left``,
 je Position ``money.line_credit``, je Satz ``money.credit_rows``), Storno mit Gebühr und Rückzahlung und die
 Mahnstufen (``money.next_reminder``); seit E6-1 die Lieferantenrechnung wie gedruckt (``money.bill_rows``,
-Art ``lieferant``). Die älteren Fälle ``lieferantenrechnung_*`` fährt weiter die Bibliothek (``alt.py``).
+Art ``lieferant``).
 """
 
 from __future__ import annotations
@@ -20,10 +20,6 @@ from app.core import clock
 from app.domain import currency as cur
 from app.domain import money, vat_place
 from app.domain.errors import Invalid
-from tests.money_cases import alt
-from tests.money_cases.alt import NichtGebaut  # noqa: F401 – der Test fängt sie hier
-
-__all__ = ["NichtGebaut", "rechne"]
 
 
 def _nets(positionen: list[dict], satz: str | None, code: str) -> list[tuple[str, Decimal]]:
@@ -485,6 +481,4 @@ def rechne(fall: dict) -> dict:
            "gutschrift": _gutschrift, "gutschrift_position": _gutschrift_position, "storno": _storno,
            "mahnung": _mahnung, "ort_der_leistung": _ort, "kurs": _kurs, "zoll": _zoll,
            "lieferant": _lieferant, "einfuhr": _einfuhr, "einstand": _einstand}
-    if fall["art"] in neu:
-        return neu[fall["art"]](fall["eingabe"])
-    return alt.rechne(fall)
+    return neu[fall["art"]](fall["eingabe"])

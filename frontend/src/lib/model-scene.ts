@@ -13,7 +13,7 @@ type Colors = { body: string; edge: string; dim: string; pick: string; bg: strin
 export type Scene = {
   body: (b: Body) => { x: number; y: number; z: number };
   dims: (list: ModelDim[], marks: ModelDim[]) => void;
-  mark: (picked: string[], glow: string | null) => void;
+  mark: (chosen: string | null) => void;
   /** Das ganze Modell wieder mittig ins Bild (auch Doppelklick). */
   fit: () => void;
   dispose: () => void;
@@ -134,9 +134,9 @@ export async function mount(el: HTMLElement, colors: Colors,
       }
       if (!world.children.length) frameAll();
     },
-    mark(picked, glow) {
+    mark(chosen) {
       looks.forEach(({ mats }, id) => {
-        const c = id === glow || picked.includes(id) ? colors.pick : colors.dim;
+        const c = id === chosen ? colors.pick : colors.dim;
         mats.forEach((m) => m.color.set(c));
       });
     },

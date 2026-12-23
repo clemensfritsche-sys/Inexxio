@@ -1,0 +1,238 @@
+# Geld und Auftrag
+
+> **Ist-Stand, sonst nichts.** Regeln für alles stehen in `CLAUDE.md`; wie es so wurde, in `docs/history/`. Ändert sich hier
+> etwas, wird dieser Stand nachgezogen; der Rundenbericht gehört nach `docs/history/`. Im Zweifel gilt der Code.
+> «siehe ‹CRM›» und Ähnliches meint den Abschnitt gleichen Namens in einer der Dateien in `docs/stand/`.
+>
+> Verbindlich ist das Zielbild `docs/konzept/neubau/zielbild-fassung-9.md`; welche Datei was tut, steht je Etappe in
+> `PROCESS_CORE.md`, die Regeln als prüfbare Sätze in `SYSTEM_LOGIC.md`. Artikel, Stück, Schritte: `stueck-und-artikel.md`.
+> E7 «Lohn als Geldereignis» steht in `lohn.md`.
+
+## E2 – Rechnung stellen
+
+- Vorlage mit Fassungen (eine neue nur mit einer Änderung, `template.same_problem` ↔ `assert_changed`; `<Nr>-<n>`,
+  `objects.version_nr` – an der Vorlage selbst nur «Fassung n», sonst überall nur «Nr-n»; **der Name gehört zur
+  Fassung**: frei nur vor der ersten, danach nur mit einer neuen, `templates.name_problem` ↔ `assert_name`,
+  `versions.name`), Auftrag (Anlegen = Freigeben, Fassung fest; **für die Firma oder privat** `orders.business`,
+  vorbelegt «Firma», fest ab dem ersten Papier – `money.buyer_problem` ↔ `assert_buyer`, `billing` liest es), Beleg
+  mit Positionen am Auftrag (Einheit aus der festen Liste `domain/money.UNITS` mit UN/ECE-Code, als Knöpfe), Rechnung
+  (Nummer = Objektnummer des Papiers, Geldereignis mit lückenloser Journalnummer je Gesellschaft, QR, Mail aus der
+  Eingabe), Perioden («abgeschlossen bis»), Tore `domain/gates` (T1, T7, T13).
+
+## Die Papiere des Geldes
+
+- **Die Papiere des Geldes** (Inhaber 20.12.2026, Änderungsakte U24, `services/a4`): über der Haarlinie nur das grosse
+  Wort und «Nr. <Nr> | <Datum>»; unter der Linie zuoberst in den Angaben fett **der rote Faden** (`Doc.refs`: «Auftrag
+  <Nr>», dazu die angenommene Offerte bzw. bei Quittung und Gutschrift die Rechnung oder Quittung), eine feine Linie,
+  dann die übrigen Angaben; eine Folgeseite mit nur dem Zahlteil trägt «Nr. | Datum | Auftrag <Nr>».
+- **Jede Rechnung heisst gross «Rechnung»** (auch Anzahlungs-, Teil- und Schlussrechnung), ihre Art steht als fette
+  erste Zeile (`Doc.lead`), Betreff «Rechnung <Nr>» (`money.paper_title`); im ERP bleibt die Art. Getrennt wird mit
+  einem senkrechten Strich (`a4.SEP` · `joined`), nie mit «·»;
+- **AGB hängen an keinem Papier** – nur die Offerte nennt sie in einem Satz mit Fassung und Link auf `/agb` und hält
+  das Dokument fest (`offers.terms_document_id`, Migration 221; die Zusage zeigt die Fassung). Name eines Papiers
+  «<Wort> <Nr> <Name>», Betreff seiner Mail «<Wort> <Nr>» (`sending.paper_subject`; die Eingabe zeigt keinen Betreff).
+
+## Der Ablauf und das Geld im Auftrag
+
+- Der Schritt mit Start und Schluss (Zielbild Teil 5) trägt den Ablauf. Die fünf Module des alten Kerns
+  (Datenerfassung, Aussondern, Verbrauch, Bewegen, Zahlung), der Arbeitsschritt, die Stichprobe, die Kette, die
+  Wiederholung, der Beleg und die Zahlungen-Liste sind entfernt (`docs/attic.md`).
+- **Papiere, die Geld fordern oder mindern** (Offerte, jede Rechnung samt Proforma, Gutschrift, Storno, Mahnung)
+  stellt nur «Büro» oder der Admin (`policy` `money.issue`, Inhaber 22.12.2026); sehen und Positionen erfassen darf
+  jedes Personal.
+- **Der Ablauf kennt den Schluss und die Sperre von Hand** (`Progress.ended` · `barred`): beide halten den Auftrag nie
+  auf; wo erledigt werden kann, sagt der Server je Stück (`UnitOut.may_do`, auch Nacharbeit); fällt der Befund einer
+  Prüfung weg, fällt ihre Sperre (`checking.lift_if_gone`). Eine Nachweis-Regel gilt ab dem Moment, in dem sie
+  eingetragen wird (`since`).
+- **Der Entwurf einer Fassung** (Vorlage, Artikel) bleibt im Browser bis «Freigeben» oder «Verwerfen»
+  (`lib/version-draft`); kam inzwischen eine Fassung dazu, heisst er veraltet. Eine Offerte von vor dem 22.12.2026
+  gilt mit dem alten Fingerabdruck weiter (`offers.same`).
+- **Geld und Auftrag, Einzelheiten:** Der Auftrag trägt seinen Zustand aus EINER Ableitung (`services/order_status`,
+  `domain/order_states`): Storniert, Rechnung offen, Zahlung offen, Abgeschlossen.
+- **Widerruf** (RL 2011/83/EU Art. 11a, `domain/withdrawal`, `services/withdrawal`, Migration 247): Privatpersonen mit
+  Rechnungsanschrift EU/EWR, die per Link annahmen, sehen auf `/dokument` «Vertrag widerrufen» → «Widerruf
+  bestätigen»; append-only `withdrawals`, genau einmal, Bestätigung mit Datum und Uhrzeit über `outbox`, offene
+  Nachricht ans Büro; das ERP führt nichts aus, Personal hat den Knopf nicht.
+- **Links, die für die Kundschaft handeln**, stehen nie im Verlauf, bei der KI oder in Claude; Personal sagt über den Link nie für sie zu.
+- **Eine Zahlung von Hand** nennt ihre Lieferantenrechnung (`pays`); die Bankdatei fragt nach, wenn dieselbe Zahlung
+  schon erfasst sein könnte (`maybe`); eine angefochtene Kartenzahlung meldet sich, gebucht wird nichts.
+- **Eine Vorauszahlung in EUR mit Schweizer MWST** rechnet zum ESTV-Kurs (`money.official_rate`), der Bankbetrag steht
+  im Ereignis; ohne Steuer gilt der Bankkurs.
+- **Eine Einfuhr** wird mit Grund gegengebucht (bezahlt: zuerst die Zahlung), danach ist ihr Papier neu buchbar
+  (`booking_no`, Migration 246); eine Lieferantenrechnung nicht.
+- **Die Sperre an einem sicherheitsrelevanten Stück** hebt eine zweite Person auf (`domain/piece.release_problem` ↔
+  `assert_release`, `services/piece_release`; Fähigkeit des Schritts oder Admin, bei einer Sperre von Hand jedes
+  andere Personal; nie wer sperrte oder den Befund gab), Aufgabe `piece-release:<Stück>`; sonst allein mit Grund. Ein
+  zurückgenommener Schluss lässt die Sperre stehen. Ein verlangtes Weglassen lässt sich zurückziehen (`withdraw`,
+  Migration 243). Arbeit ohne gestempelte Zeit ist eine Kostenlücke.
+- **Uneinbringlich ausbuchen** darf eine Person allein, mit Grund.
+- **Eine Lieferantenrechnung für mehrere Aufträge**: gebucht und bezahlt an EINEM Auftrag, jede Position trägt auf
+  Wunsch ihren eigenen (`voucher_lines.order_id`, Migration 258; dieselbe Gesellschaft, auch nachträglich: «Anderer
+  Auftrag», `expenses.move_line`). Es wandern nur die Kosten. Kosten, Einstand und Inventar lesen EINE Stelle
+  (`expenses.order_lines`); Bezugskosten ohne eigenen Auftrag folgen der Ware ihrer Rechnung nach Wert. Eine Rechnung
+  stellt seit E2 der Auftrag (`services/invoices`, `PROCESS_CORE.md`), Offerte, Zusage, Anzahlungs-, Teil- und
+  Schlussrechnung seit E4 (`services/offers`); Zahlungseingang steht seit E3 (`services/payments`); Gutschrift,
+  Storno, Rückzahlung und Mahnung seit E5a (`services/credits`, `reminders`). Als Bibliothek bleiben `services/a4.py`
+  (A4-Vorlage), `qrbill`, `domain/currency`, `domain/incoterms` und der Kern von `stripe_pay`.
+
+## E3 – Geld kommt herein
+
+- Zahlung, Ausbuchung je Satz, Überzahlung, Gegenbuchung, Quittung vor der Rechnung, offene Posten, Bankdatei
+  camt.054/053, Karte über Stripe Checkout – `services/payments`, `bank_file`, `docs/konzept/neubau/e3-geld-herein.md`
+
+## E4 – Offerte, Zusage, Anzahlung, Schlussrechnung
+
+- Offerte mit Zusage oder Ablehnung per Link (oder von Hand, genau eins je Offerte, eine Ablehnung von aussen wird
+  eine offene Nachricht, `offer_rejections`), «gültig bis» mit 14 · 30 · 60 Tagen, die Anzahlung in der Offerte (im
+  Fingerabdruck, vorbelegt in der Anzahlungsrechnung), **die Verrechnung als EINE Frage der Vorlage** (`billing`:
+  keine Rechnung · Rechnung am Schluss · Offerte → Schlussrechnung · Offerte → Anzahlung x % → Schlussrechnung; «Geld
+  vorher» daraus abgeleitet, Tor T2; bei «keine Rechnung» weist T7 jede Rechnung ab – Migration 224), Aufgabe
+  «Schlussrechnung stellen», Anzahlungs-, Teil- und Schlussrechnung mit Abzug je Satz, Eigentumswahl –
+  `services/offers`, `docs/konzept/neubau/e4-offerte-schluss.md`
+
+## E5a – Korrigieren und mahnen, Ort der Leistung
+
+- Gutschrift ganz · je Position · je Satz, Storno mit Stornogebühr – **Rechtsgrund Pflicht, ohne Vorbelegung**:
+  Vergütung mit dem Code der Leistung oder Annullierungsentschädigung ohne MWST und ohne Vermerk (`money.fee_problem`
+  ↔ `assert_fee`, `cancellations.fee_kind`; eine Prüfung der AGB gibt es nicht, Inhaber 20.12.2026) –;
+- eine Gutschrift auf eine Rechnung mit Restbetrag (mehr als `money.TOLERANCE`, `credits.carries_slip`) trägt auf
+  ihrem Papier einen QR-Zahlteil über den neuen offenen Betrag mit der Referenz der Rechnung (`credits.paper`, Betrag
+  aus `reminders.open_after_credit`);
+- `credits.credit_note` baut nur den Satz auf `/dokument` der Rechnung – und nur, solange der offene Rest dem Zahlteil
+  der jüngsten Gutschrift entspricht (sonst «Offen sind noch …» ohne Zahlteil, ohne Zahlteil kein Satz) –, Rückzahlung
+  – Karte ausgelöst im ERP mit «Mit Karte erstatten» (`stripe_pay.card_refund`, Obergrenze ohne ausgelöste
+  `payments.card_refundable`, an der Zahlung «Erstattung ausgelöst, wird gebucht»), gebucht nur über den Webhook
+  `charge.refunded`;
+- an einer Vorauszahlung «Quittung senden» (die Mail mit dem Papier, die Quittung mit MWST gibt es nur bei Vorauszahlung);
+- **an jeder Zahlung und Rückzahlung «Bestätigung senden»** – eine Mail ohne MWST über `outbox` (`payments.confirm` ↔
+  `confirm_problem`, Ereignis `money.confirmed`, `POST /erp/money/events/{id}/confirm`; die Karte bestätigt von
+  selbst);
+- vor jeder Rechnung je Quittung ein Papier «Gutschrift zur Quittung <Nr> vom <Datum>» mit Netto und Steuer je Satz
+  (`payments.refund`, `money_events.credits_id` → die Zahlung, I32) –, Mahnung 1–3 ohne Gebühr und Zins, Lieferstopp
+  als Hinweis;
+- **Ort der Leistung** (E5 Runde 2 G): Positionsart Ware · Arbeit (der Ort «Wo und woran?» nur mit Auslandsbezug,
+  sonst ein Halt mit Satz am Feld, `vat_place.where_problem`; «Dienstleistung» ist keine Wahl der Bedienung mehr,
+  Migration 226), Lieferbedingung und Montage am Beleg (`PUT …/money/abroad`), Codes nach `domain/vat_place`, Halt mit
+  Satz, Aufgaben `money-register` · `money-export-proof` (`services/place`), Quittung mit Pflichtzeile «Für: … gemäss
+  Offerte <Nr> vom <Datum>», AGB-Vorlage `2027-01-01` mit Ziff. 12.2 (ältere Rechtstexte: Admin-Aufgabe, die neue
+  Vorlage zu übernehmen – `legal.outdated`) – `services/credits`, `reminders`, `place`, Migrationen 222 · 223 · 225,
+  Oberfläche im Abschnitt «Geld» des Auftrags – Stand mit Stufenleiste · «Als Nächstes» mit genau einer Handlung, der
+  Rest unter «Weitere» · Papiere und Zahlungen als Zeitlinie · Positionen · Summen · Bedingungen
+  (`order/order-money.tsx`), `docs/konzept/neubau/e5-korrigieren-mahnen-ausland.md`
+
+## E5b-1 – Währung und Kurs
+
+- verkauft wird in CHF oder EUR – vorbelegt aus dem Land der Rechnungsanschrift (`money.sale_currency`), änderbar bis
+  zum ersten Papier (`PUT …/money/currency`, `money.currency_change_problem`);
+- jedes Geldereignis in EUR friert seinen Kurs ein (`rate` · `rate_source` · `rate_date`: Monatsmittel der ESTV aus
+  `fx_rates` – nur der Admin trägt ein, im Teil «Kurse» am Betreiber, `GET · POST /erp/rates`; eine Zahlung mit dem
+  Betrag der Bank in CHF, Pflicht bei Überweisung; die Gutschrift mit dem Kurs ihrer Rechnung, die den Rest nimmt mit
+  dem Rest in Franken – `credits.francs`), jede Geldzeile ihre Franken (`net_chf` · `tax_chf`, kaufmännisch über
+  `money.to_chf`), das Papier «Kurs … CHF/EUR | ESTV-Monatsmittel MM.JJJJ» und «MWST 8.1 % in CHF …»;
+- fehlt der Kurs, hält das Papier mit Satz und der Admin hat die Aufgabe `money-rate:<Währung>:<Monat>`;
+- Bankdatei mit `InstdAmt`, Karte online nur mit dem Kurs des Monats, offene Posten je Währung – `services/fx`,
+  Migration 227, Invarianten I29 · I33
+
+## E5b-2 – Zoll, Proforma, Ausfuhrnachweis
+
+- Ware mit Code `export` trägt Zolltarifnummer, Ursprung und – bei Preis 0 – den Zollwert je Einheit
+  (`voucher_lines.hs_code` · `origin` · `customs_value`, `money.customs_problem`; Halt nur an Schlussrechnung und
+  Proforma, am Feld `lines.{i}.…`), jedes Papier mit Export verlangt Lieferbedingung und Ort
+  (`vat_place.incoterm_problem`);
+- **die Proforma** ist eine Rechnung über 0 mit Export: Papier «Proforma-Rechnung» mit «Wert für Zollzwecke», ohne
+  Zahlteil und MWST-Summen, Geldzeile `export` 0.00/0.00, Knopf «Proforma stellen»;
+- die Aufgabe `money-export-proof` kommt auch nach ihr, die KI liest Nummer und Datum der Veranlagungsverfügung
+  (Anforderung `money.export_proof:<Auftrag>`), Invariante I28;
+- dazu der Betrag der Bank in CHF höchstens 10 % neben dem Monatskurs (`money.bank_rate_problem` in
+  `payments.chf_problem`, Feld `chf`) und bar mit CHF die Kursquelle «Kasse» – Migration 228
+
+## E6-1 – Lieferantenrechnung
+
+- Geld geht hinaus – der Ausgabe-Beleg (`direction = out`) am Auftrag je Lieferant oder an der eigenen Gesellschaft je
+  Lieferant und **Kostenart** (`domain/cost_kinds`, 15 Arten, vorläufig bis zum Treuhänder, generiert als
+  `vocab.COST_KINDS`);
+- eine Lieferantenrechnung entsteht nur aus einem Dokument der Art «Lieferantenrechnung» (die KI liest Nummer, Datum,
+  Fälligkeit, Betrag, MWST je Satz in `facts`, `reading.BILL_FIELDS`; **der Code rechnet nach**
+  (`domain/bill_reading`, je Satz und gegen das Total, 0.05): geht genau eine Lesart auf, gilt sie, sonst bleibt das
+  Feld leer mit «Bitte prüfen»; Lieferant (MWST-Nummer, dann IBAN früherer Rechnungen, dann exakter Name – nur wenn es
+  genau einer ist, `services/bill_supplier`) und die Kostenart seiner letzten Rechnung sind vorbelegt, die Vorschau
+  steht beim Öffnen da, gebucht wird nie von selbst), Steuer je Satz **wie gedruckt** (Hinweis über 0.05,
+  `money.bill_rows`), Codes `money.PURCHASE_CODES` (Lieferant im Ausland nur «Ohne MWST»), Positionen Ware · Kosten,
+  eine Gutschrift des Lieferanten mit Minus und Grund, Nummer je Gesellschaft und Lieferant einmal (409 `duplicate`),
+  Journal, Periode, Kurs;
+- das Dokument danach eingefroren im Feld `money.bill`;
+- Aufgaben `money-bill:<Dokument>` (ab Dokumenten vom 1.1.2027) und `money-pay:<Geldereignis>`;
+- Zahlung von Hand, Ausbuchung (Skonto), Gegenbuchung über `services/payments` – nie online, nie vor der Rechnung;
+- Teil «Ausgaben» an Auftrag und Gesellschaft, «Offene Lieferantenrechnungen» – `services/expenses`,
+  `routers/expenses`, Migration 229, Invarianten I34 · I35
+
+## E6-2 – Einfuhr, Bezugsteuer, Einstand
+
+- **die Einfuhr** ist ein eigenes Geldereignis `import` aus dem Dokument «Veranlagungsverfügung Einfuhr» (Feld
+  `money.import`, Teil `money:import-<Journalnr>`, danach eingefroren) am Beleg dessen, der sie belastet (Spediteur
+  oder BAZG) – EINE Zeile `import`, Netto 0, Steuer = Einfuhrsteuer, immer CHF (`money.import_rows` ↔ `assert_import`,
+  am Beleg in fremder Währung `expenses.import_problem` am Feld `party`; `POST …/money/imports` an Auftrag und
+  Gesellschaft, an der Gesellschaft mit Kostenart; die KI liest Nummer, Datum und Einfuhrsteuer,
+  `reading.IMPORT_FIELDS`);
+- **die Bezugsteuer** (`acquisition`, Leistung aus dem Ausland) wird nie gespeichert – Steuer 0 an der Zeile,
+  gedruckte Steuer abgewiesen, abgeleitet `money.acquisition_tax` und gezeigt «Bezugsteuer 8.1 % CHF 178.20, gleich
+  hoch als Vorsteuer»;
+- Zahlung und Ausbuchung verteilen je Code über `money.held_tax` (ohne Steuer · ganz Steuer · aus dem Brutto);
+- Lieferant im Ausland: Ware nur `none`, sonst `acquisition` oder `none` (`money.purchase_choices`);
+- **Bezugskosten** (`landed`, nur am Auftrag) und **der Einstand je Ware** – Netto in Franken (Kurs ihrer Rechnung) +
+  Anteil der Bezugskosten aller Lieferanten des Auftrags nach Wert, Rest an die grösste, bei Gleichstand an die erste
+  (`money.landed`, gelesen `expenses.landed_of`, abgeleitet, nie gespeichert; die Einfuhrsteuer nie darin);
+- jede Position kennt ihre Rechnung (`voucher_lines.money_event_id`, Migration 230);
+- Invarianten I36 · I37
+
+## E6-3 – Belastungen aus der Bankdatei
+
+- die Lieferantenrechnung trägt ihre **Zahlungsreferenz** (`money_events.pay_reference`, QR-Referenz oder `RF…`,
+  kompakt; die KI liest sie im Feld «Zahlungsreferenz», der Code prüft die Prüfziffer – EINE Stelle
+  `domain/pay_reference`, Migration 231);
+- die Bankdatei liest auch **Belastungen** (`camt.debits`, `DBIT`) und zeigt sie als eigene Gruppe «Belastungen»:
+  zugeordnet **nur über die Referenz** (`expenses.bills_by_reference`: genau eine Lieferantenrechnung der
+  Gesellschaft, nie über Betrag oder Name), sonst «ohne Zuordnung» mit Satz – erklärt wird die Zeile nach dem Übernehmen unter «Bank»;
+- gebucht über `payments.record` am Ausgabe-Beleg **an genau die Rechnung der Referenz** (`money_events.pays_id`; eine
+  Zahlung von Hand bleibt der Reihe nach angerechnet), Invariante I38
+
+## E15 – Wiederholung: Lieferabo und Miete
+
+- **ein Auftrag wiederholt sich** (Takt, erster Termin, bis; `order_loops` append-only, je Termin genau ein Auftrag,
+  die Zusage des ersten trägt die Kette);
+- der nächste entsteht im Takt so früh, wie die letzten Läufe wirklich dauerten plus eine Woche
+  (`domain/loop.RESERVE`), nie ein gepflegtes Feld;
+- fehlt Ware, wartet er, und am Artikel steht früh genug «bestellen» oder «produzieren» mit «Bestellt» und Menge –
+  daraus lernt das ERP die Lieferzeit;
+- **mit einer Position «Vermietung» ist der Auftrag der Mietvertrag**: je Zeitraum ein Auftrag ohne Schritte nur mit
+  der Rechnung, das Gerät heisst «vermietet» (abgeleitet, ohne Gewährleistung), Ende nur am Ende eines Zeitraums;
+- Aufgaben `article-supply` · `loop-missed` · `loop-stop` (ab der 2., Miete ab der 3. Mahnung) · `loop-return`;
+- jede Rechnung gibt ein Mensch frei – `services/loops` · `leadtime` · `supply`, Migration 241
+
+## MWST der Schweiz
+
+- **MWST CH** (Steuercodes `domain/money.CODES` aus `money.VAT_RATES`, mit Gültigkeit, R63): 8.1 % ·
+  2.6 % · 3.8 % · 0 % Export «Steuerfreie Ausfuhr (Art. 23 Abs. 2 MWSTG)» (Ware ins Ausland, Ausfuhrnachweis
+  im Feld `money.export_proof`, sonst 8.1 % im Hundert – keine Umbuchung) · 0 % `abroad` «Ort der Lieferung im
+  Ausland» (Ziff. 221: Arbeit oder Montage mit Einbau beim Kunden im Ausland; an Unternehmer DE/AT dazu
+  «Steuerschuldnerschaft des Leistungsempfängers» und UID) · 0 % Reverse Charge (Dienstleistung an eine Firma
+  im Ausland) · 0 % nicht im Inland steuerbar (Dienstleistung an eine Privatperson im Ausland) · `damages`
+  ohne MWST und ohne Vermerk (nur die Annullierungsentschädigung) – je mit Pflichtsatz auf dem Papier; in EUR dazu die
+  Steuer in CHF (E5b-1). **Der
+  Code folgt dem Ort der Leistung** (E5 Runde 2 G): EINE reine Funktion `domain/vat_place.decide` aus der Art
+  der Position (Ware · Arbeit an einem Gegenstand mit Ort «bei INEXXIO» · «beim Kunden» – gefragt nur mit
+  Auslandsbezug; Dienstleistung nur noch in alten Positionen),
+  Lieferadresse, Sitz, Firma/privat, UID, Lieferbedingung (Incoterm) und «Montieren wir dort?» (`vouchers.assembly`, ohne
+  Vorgabe, bei Ware ins Ausland): nur geliefert | dort nur aufgestellt → `export`; erst beim Kunden zusammengebaut → in DE/AT ein
+  Halt; fest verbunden → `abroad` – Pflicht nur mit Arbeit beim Kunden (Migration 248); Inland = CH, LI, Büsingen
+  78266; gewählt wird nur bei mehr
+  als einem Code. Was in DE/AT eine Registrierung verlangte (privat mit Lieferung im Ausland, DDP), hält an
+  (Satz am Feld, Aufgabe `money-register`, Admin); Unternehmer in AT ohne UID ebenso. Die Entscheidungstabelle
+  steht als Fälle im MWST-Soll; dazu «Ohne MWST», «Bezugsteuer» (`acquisition`, Steuer 0, abgeleitet) und
+  «Einfuhrsteuer» (`import`, nur mit der Veranlagungsverfügung) nur im Einkauf.
+
+## Herkunft
+
+Die Schritte gibt es seit E10a, den Artikel seit E8 neu, das Stück seit E9. Der alte Kern ist mit E1 (Code) und E2
+(Tabellen, Migration 216) entfernt. Der alte Stand: `docs/history/2026-12-neubau-e1-process-core.md` und
+`…-system-logic.md`; was darin entschieden war: `docs/attic.md` («Der alte Kern»).

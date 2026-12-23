@@ -145,12 +145,8 @@ _TABLES_WITHOUT_MODEL = {"alembic_version"}
 #:    treffen (Migration 090). Sie gehört dann **hierher** (``"tabelle.spalte"``) und in
 #:    ``docs/backlog.md``; der Eintrag geht mit ihrem Drop.
 PENDING_DROP: set[str] = {
-    # Vorlieben ohne Leser und ohne Oberfläche (Migration 244 hat ihnen einen Vorgabewert gegeben).
-    "user_profiles.notification_email", "user_profiles.notification_inapp",
-    # Anlage und Abschreibung gehören ans Stück (E14, 21.12.2026).
-    "articles.activated", "articles.acquisition_value", "articles.acquisition_date",
-    # Das Papier zum Gegenlesen des Kontenplans gibt es nicht mehr (Migration 256).
-    "ledger_closings.document_id",
+    # Das Bild des Google-Kontos: das Bild der Unterschrift ist fest (Mapping weg mit Migration 261).
+    "mailboxes.picture",
 }
 
 #: Dasselbe für ganze **Tabellen** (zuletzt ``document_links``: Migration 244).
@@ -183,11 +179,6 @@ def test_nothing_is_left_that_no_model_knows(built):
     Die Zwei-Deploy-Regel hat zwei Schritte – Mapping weg, dann Drop –, und zwischen ihnen
     lag bis hierher nur ein Backlog-Eintrag: 60 Spalten und 17 Tabellen standen still in
     der Datenbank, einige seit Monaten.
-
-    *Bewusst behalten (Entscheid E7)* sind ``articles.safety_stock``, ``min_order_qty``,
-    ``supplier_article_number`` und ``user_profiles.language`` – sie
-    sind **gemappt**, also fallen sie hier gar nicht an; verliert eine davon ihr Mapping,
-    meldet der Wächter sie, und das ist richtig: dann ist es eine neue Entscheidung.
 
     Bug-Form (gegengeprüft): ohne die Drops von Migration 152 meldete er 60 Spalten und
     17 Tabellen.

@@ -104,11 +104,6 @@ def _orders(db: Session, actor: UserProfile, skip: set[int]) -> list[NowTaskOut]
     return out
 
 
-def view(db: Session, actor: UserProfile) -> NowOut:
-    """►► **Was ich jetzt tue** – meine Aufgabe, die nächsten, meine laufenden Aufträge. ◄◄"""
-    return both(db, actor).now
-
-
 def both(db: Session, actor: UserProfile) -> TasksOut:
     """►► **Die Aufgaben und «Jetzt» aus EINER Rechnung** (``GET /erp/tasks``) – die Oberfläche braucht beides
     zugleich; als zwei Anfragen rechnete der Server alles zweimal. ◄◄"""

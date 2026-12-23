@@ -9,7 +9,7 @@ keine Anbindung – eine E-Mail wird dann wie bisher nur **erfasst**, nicht gese
 2. **OAuth-Zustimmungsbildschirm** – Typ **Extern**, Status **Testen**. App-Name
    «Inexxio», Support-Mail eintragen. Bereiche (müssen genau zu `services/mailbox.SCOPES`
    passen): `gmail.modify` (lesen **und** «gelesen» setzen), `gmail.send` und
-   `userinfo.profile` (das Bild des Kontos neben der Unterschrift).
+   `userinfo.profile` (braucht heute nichts mehr, bestehende Verbindungen tragen es).
    Unter **Testnutzer** jedes Konto eintragen, das verbunden wird – je **eigene
    Gesellschaft** eines (z. B. `info.inexxio@gmail.com`), höchstens 100.
 3. **OAuth-Client anlegen** – *Anmeldedaten → Anmeldedaten erstellen → OAuth-Client-ID →

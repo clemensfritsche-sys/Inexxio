@@ -113,10 +113,7 @@ def create_company(
     """Neue Firma anlegen – **jeder Mitarbeiter**; eine **eigene** Gesellschaft nur ein
     Admin (``is_own``).
 
-    Sie bekommt sofort eine Objektnummer und ist als **Halter** verwendbar: Instanzen
-    können dort liegen, die Standort-Kette löst sie auf, und eine Bewegung dorthin wird –
-    sobald sie eine eigene Anschrift trägt – automatisch als Versand statt als
-    innerbetriebliche Bewegung klassifiziert (ADR 005)."""
+    Sie bekommt sofort eine Objektnummer; Stücke können bei ihr liegen (sie ist ein Halter)."""
     fields = data.model_dump(exclude_unset=True)
     own = bool(fields.pop("is_own", False))
     if own:

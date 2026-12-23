@@ -31,3 +31,13 @@ def test_a_day_and_a_stamp_read_in_zurich():
     assert clock.day(late) == "25.10.2026" and clock.stamp(late) == "25.10.2026 00:30"
     assert clock.day(date(2026, 1, 2)) == "02.01.2026" and clock.day(None) == ""
     assert clock.utcnow().tzinfo is timezone.utc
+
+
+def test_a_month_is_reckoned_in_one_place():
+    """Der Monat eines Tages, sein Ende, davor und danach – auch über Neujahr und im Februar."""
+    assert clock.month_of(date(2027, 1, 31)) == date(2027, 1, 1)
+    assert clock.month_end(date(2027, 2, 3)) == date(2027, 2, 28) and clock.month_end(date(2028, 2, 3)).day == 29
+    assert clock.next_month(date(2027, 12, 31)) == date(2028, 1, 1)
+    assert clock.prev_month(date(2027, 1, 31)) == date(2026, 12, 1)
+    assert clock.add_months(date(2027, 1, 31), 1) == date(2027, 2, 28)
+    assert clock.add_months(date(2027, 8, 31), -6) == date(2027, 2, 28)

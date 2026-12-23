@@ -9,6 +9,7 @@ from decimal import Decimal
 
 import pytest
 
+from app.core import clock
 from app.domain import payroll as pr
 from app.domain import payroll_time as pt
 
@@ -158,7 +159,7 @@ def _g6(m, prev):
                         tuple(d for d in a.days if d.day.month == prev.month), a.event_day,
                         a.weekly_minutes, a.event_wage, a.event_thirteenth, a.event_allowances)
     return slip(m, time_in(prev, part, sick=pt.SickIn(date(2020, 1, 1))),
-                allowances=[pr.AllowanceIn("child", "Lea", m, pr.month_end(m))])
+                allowances=[pr.AllowanceIn("child", "Lea", m, clock.month_end(m))])
 
 
 def test_accident_rate():
@@ -277,7 +278,7 @@ APPROVED = RATES.model_copy(update={"expense_rules_approved_on": date(2026, 12, 
 
 def flat_month(m, start=None, rates=APPROVED, **kw):
     first = m.replace(day=1)
-    sec = pr.Section(start or first, pr.month_end(first), WAGE, 2550, True, flat=D(200),
+    sec = pr.Section(start or first, clock.month_end(first), WAGE, 2550, True, flat=D(200),
                      flat_kind="small")
     return pr.calc(month(m, sections=[sec], rates=rates, bvg=BVG, **kw))
 
@@ -327,15 +328,15 @@ def test_g15_expenses_after_net():
 # ═══ Familienzulage bei Ausfall (§1.7, berichtigt FamZV 10) ════════════════════════════════
 
 def _allowance(m, start, prev_days):
-    t = time_in(pr.prev_month(m), absence("unbezahlt", *prev_days), chain_start=start)
-    return slip(m, t, allowances=[pr.AllowanceIn("child", "Lea", m, pr.month_end(m))])
+    t = time_in(clock.prev_month(m), absence("unbezahlt", *prev_days), chain_start=start)
+    return slip(m, t, allowances=[pr.AllowanceIn("child", "Lea", m, clock.month_end(m))])
 
 
 @pytest.mark.parametrize("m, paid", [(date(2027, 3, 1), True), (date(2027, 5, 1), True),
                                      (date(2027, 6, 1), False)])
 def test_g17d_family_allowance_month_of_start_plus_three(m, paid):
-    prev = pr.prev_month(m)
-    s = _allowance(m, date(2027, 2, 1), (pr.month_end(prev) - timedelta(days=4), pr.month_end(prev)))
+    prev = clock.prev_month(m)
+    s = _allowance(m, date(2027, 2, 1), (clock.month_end(prev) - timedelta(days=4), clock.month_end(prev)))
     assert ("allowance_child" in earned(s)) is paid
     if not paid:
         assert ("Familienzulage für Lea: seit Februar 2027 an der Arbeit verhindert – Anspruch endet "
@@ -345,8 +346,8 @@ def test_g17d_family_allowance_month_of_start_plus_three(m, paid):
 
 @pytest.mark.parametrize("m, paid", [(date(2027, 4, 1), True), (date(2027, 5, 1), False)])
 def test_g17d2_counted_from_the_start_of_the_chain_not_from_the_lost_wage(m, paid):
-    prev = pr.prev_month(m)
-    s = _allowance(m, date(2027, 1, 15), (pr.month_end(prev) - timedelta(days=4), pr.month_end(prev)))
+    prev = clock.prev_month(m)
+    s = _allowance(m, date(2027, 1, 15), (clock.month_end(prev) - timedelta(days=4), clock.month_end(prev)))
     assert ("allowance_child" in earned(s)) is paid
 
 

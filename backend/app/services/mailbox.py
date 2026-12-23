@@ -56,11 +56,11 @@ REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 API = "https://gmail.googleapis.com/gmail/v1/users/me"
 #: ``gmail.modify`` statt ``readonly``: erledigt im ERP heisst gelesen im Postfach
 #: (``_mark_read``) – dafür muss das ERP das Label «UNREAD» entfernen dürfen.
-#: ``userinfo.profile``: das Bild des Kontos – es steht neben der Unterschrift.
+#: ``userinfo.profile`` braucht heute nichts mehr (das Bild der Unterschrift ist fest, ``mail_layout.SIGNET``);
+#: bestehende Verbindungen tragen es.
 SCOPES = ("https://www.googleapis.com/auth/gmail.modify "
           "https://www.googleapis.com/auth/gmail.send "
           "https://www.googleapis.com/auth/userinfo.profile")
-USERINFO = "https://www.googleapis.com/oauth2/v3/userinfo"
 #: Nachrichten, die älter sind, markiert niemand mehr nach – sie sind längst gelesen.
 MARK_WITHIN = timedelta(days=30)
 CALLBACK = "/api/v1/mail/callback"
@@ -214,14 +214,12 @@ def callback(db: Session, code: str, state: str) -> str:
             return "Google hat keinen dauerhaften Zugang erteilt – bitte erneut verbinden."
         auth = {"Authorization": f"Bearer {tokens['access_token']}"}
         prof = http.get(f"{API}/profile", headers=auth).json()
-        who = http.get(USERINFO, headers=auth)
-        picture = (who.json().get("picture") or "") if who.status_code == 200 else ""
     return _store(db, channel, actor, normalize_email(prof.get("emailAddress")),
-                  refresh, str(prof.get("historyId") or ""), picture)
+                  refresh, str(prof.get("historyId") or ""))
 
 
 def _store(db: Session, channel: str, actor: UserProfile, address: str, refresh: str,
-           history: str, picture: str = "") -> str:
+           history: str) -> str:
     """Das Postfach festhalten. **Eine Adresse gehört genau einem Postfach** – auch nicht
     der Kontakt-E-Mail einer anderen Gesellschaft. Am Unternehmens-Postfach wird sie
     zugleich **die Kontakt-E-Mail der Gesellschaft** (die eine Schreibstelle dafür)."""
@@ -244,8 +242,7 @@ def _store(db: Session, channel: str, actor: UserProfile, address: str, refresh:
     if last is not None and last.history_id:
         history = last.history_id
     db.add(Mailbox(channel=channel, address=address, owner_object_id=actor.object_id,
-                   token=_seal(refresh), history_id=history or None,
-                   picture=picture[:1000] or None))
+                   token=_seal(refresh), history_id=history or None))
     if firm is not None:
         _contact(db, firm, address, actor)
     db.flush()

@@ -18,7 +18,7 @@ from app.domain import article as art
 from app.domain import template as tpl
 from app.domain import uses as du
 from app.domain.errors import Conflict, Invalid
-from app.models import OrderDeviation, StepUse, VoucherLine
+from app.models import OrderDeviation, Piece, StepUse, VoucherLine
 from app.schemas.step import UseBillIn, UseIn
 from app.services import articles, invoices, pieces, steps, templates, uses
 from app.services import money as beleg
@@ -331,3 +331,15 @@ def test_r72_the_value_of_a_take_is_without_price_when_the_piece_has_none(db, st
     order = _customer_order(db, staff, bar, "at_end")
     [m] = steps.view(db, staff, order).material
     assert m.value is None
+
+
+def test_r72_the_value_of_a_take_is_rounded_commercially(db, staff, bar, monkeypatch):
+    """Ein halber Rappen geht auf, wie überall im Haus (``currency.round_to``). Bug-Form (gegengeprüft): ``quantize``
+    ohne Rundungsart nimmt die gerade Zahl – 0.125 wird 0.12."""
+    order = _customer_order(db, staff, bar, "at_end")
+    [m] = steps.view(db, staff, order).material
+    use = db.get(StepUse, m.id)
+    found = db.get(Piece, use.piece_id)
+    # Der Einstand ist so gewählt, dass die Entnahme genau 0.125 wert ist.
+    monkeypatch.setattr(pieces, "costs", lambda _db, _rows: {found.id: Decimal("0.125") * found.content / use.quantity})
+    assert uses.value_of(db, use) == Decimal("0.13")

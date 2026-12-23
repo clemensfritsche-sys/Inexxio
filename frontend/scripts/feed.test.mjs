@@ -22,7 +22,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const js = ts.transpileModule(readFileSync(resolve(here, '../src/lib/feed.ts'), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
 }).outputText;
-const { touchedBy, areaKey, DETAILS, feedKey, DATA_CHANGED, FEED_PAGE, nextOffset } = await import(
+const { pinnedRows, touchedBy, areaKey, DETAILS, feedKey, DATA_CHANGED, FEED_PAGE, nextOffset } = await import(
   `data:text/javascript;base64,${Buffer.from(js).toString('base64')}`
 );
 // Nur die Listen des Feeds (ihr Schlüssel beginnt mit «feed»).
@@ -103,6 +103,8 @@ test('die Detailansichten hängen an derselben Tabelle', () => {
   }
   assert.ok(areas(`${API}/erp/documents/${oid}/refs`).has('documentsOf'), 'Kacheln am Datensatz');
   assert.ok(areas(`${API}/erp/documents`).has('document'));
+  // Eine Lieferantenrechnung, an der Gesellschaft abgelegt, wartet dort auf «Buchen» – sofort, nicht erst nach Neuladen.
+  for (const p of [`${API}/erp/documents`, `${API}/erp/documents/${oid}/field`]) assert.ok(areas(p).has('company'), p);
   assert.ok(areas(`${API}/erp/messages`).has('history'));
   // Jede Änderung steht im Log – jeder Schreibvorgang lädt den Verlauf nach.
   for (const p of [`${API}/erp/pay/companies/${oid}/runs/${month}/release`, `${API}/erp/records/${oid}`,
@@ -193,4 +195,20 @@ test('B14: eine getippte Objektnummer – neun Ziffern im Kreis, mit oder ohne T
   assert.equal(typedNumber('100000000'), null);
   assert.equal(typedNumber('10000024'), null);
   assert.equal(typedNumber('Schraube 100000248'), null);
+});
+
+test('zuoberst steht der eigene Datensatz, darunter die Aufgabe – jede Zeile genau einmal', () => {
+  const rows = [{ type: 'order', objectId: 9 }, { type: 'article', objectId: 5 }, { type: 'user', objectId: 3 }, { type: 'user', objectId: 2 }];
+  const at = (over) => {
+    const p = pinnedRows(rows, { me: 3, task: 5, filter: null, search: '', ...over });
+    const nrs = p.rest.map((r) => r.objectId);
+    assert.equal([p.own, p.task].filter(Boolean).length + nrs.length, rows.length);   // nichts doppelt, nichts weg
+    return [p.own?.objectId ?? null, p.task?.objectId ?? null, nrs];
+  };
+  assert.deepEqual(at({}), [3, 5, [9, 2]]);
+  assert.deepEqual(at({ task: 3 }), [3, null, [9, 5, 2]]);                 // meine Aufgabe ist an mir selbst
+  assert.deepEqual(at({ filter: 'user' }), [3, null, [9, 5, 2]]);
+  assert.deepEqual(at({ filter: 'order' }), [null, null, [9, 5, 3, 2]]);   // ein anderer Filter zeigt nur seine Art
+  assert.deepEqual(at({ search: 'kran' }), [null, null, [9, 5, 3, 2]]);    // die Suche ordnet niemand um
+  assert.deepEqual(at({ me: null, task: null }), [null, null, [9, 5, 3, 2]]);
 });

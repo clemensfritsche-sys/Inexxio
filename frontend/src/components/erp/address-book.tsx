@@ -45,7 +45,7 @@ const countries = (t: T): [string, string][] => {
 type Account = 'private' | 'business';
 
 /**
- * **Der Platzhalter der Rechnungs-E-Mail** (#1042/#1043): sie ist freiwillig und fällt
+ * **Der Platzhalter der Rechnungs-E-Mail**: sie ist freiwillig und fällt
  * leer auf die Login-/Kontakt-Adresse zurück – der Platzhalter nennt die **Regel**, nicht
  * nur die Adresse (sonst sähe er aus wie eine Vorbelegung).
  */
@@ -263,11 +263,10 @@ function FormCard({ children }: { children: React.ReactNode }) {
 }
 
 /** Eine bestehende Anschrift – sie speichert sich selbst. */
-function AddressRow({ book, entry, label, email, removable, loginEmail, readOnly, mapsKey }: RowProps & {
+function AddressRow({ book, entry, label, email, loginEmail, readOnly, mapsKey }: RowProps & {
   entry: AddressEntry; label: string;
   /** Trägt diese Anschrift die Rechnungs-E-Mail? Nur im Geschäftskonto, nur die Adresse. */
   email?: boolean;
-  removable?: boolean;
 }) {
   const t = useT();
   const [form, setForm] = useState({ address: toAddress(entry), email: entry.email ?? '' });
@@ -275,21 +274,11 @@ function AddressRow({ book, entry, label, email, removable, loginEmail, readOnly
   // Im Entwurf gilt jede Taste sofort (`Book.typing`) – «Anlegen» gleich danach nimmt sie mit.
   const live = !!book.typing;
   const edit = (next: typeof form) => { setForm(next); if (live) void book.change(entry.id, input(next)); };
-  const [error, setError] = useState('');
   const { status, errorMsg, saveNow } = useAutosaveValue(form, async (v) => {
     if (readOnly || live || !complete(v.address)) return;
     await book.change(entry.id, input(v));
   });
   const { left, watch } = useLeft();
-
-  async function remove() {
-    setError('');
-    try {
-      await book.remove(entry.id);
-    } catch (e) {
-      setError(errorText(e, t('Nicht möglich.')));
-    }
-  }
 
   return (
     <div className="ix-row flex flex-col gap-3" {...watch}>
@@ -307,17 +296,9 @@ function AddressRow({ book, entry, label, email, removable, loginEmail, readOnly
       {!readOnly && (
         <div className="flex items-center justify-between gap-2">
           {live ? <span /> : <SaveStatusIndicator status={status} errorMsg={errorMsg} />}
-          {removable && (
-            <button type="button" className="erp-actbtn erp-actbtn-icon"
-              data-tip={t('Lieferadresse entfernen')} aria-label={t('Lieferadresse entfernen')}
-              onClick={() => void remove()}>
-              <Trash2 size={14} />
-            </button>
-          )}
         </div>
       )}
       {left && !live && <Unsaved address={form.address} />}
-      {error && <ErrorText msg={error} />}
     </div>
   );
 }

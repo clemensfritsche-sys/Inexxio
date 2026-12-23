@@ -27,7 +27,7 @@ from sqlalchemy.orm import Session
 from ..core import clock, locks, reading
 from ..domain import accounts as ac
 from ..domain import currency as cur
-from ..domain import money, payroll, policy
+from ..domain import money, payroll, policy, task_order
 from ..domain import payroll_time as rules
 from ..domain import vat_return as vr
 from ..domain import words
@@ -854,11 +854,15 @@ def counting(db: Session, actor: UserProfile, object_id: int, year: int) -> tupl
 # Die Aufgabe
 # ---------------------------------------------------------------------------
 
+#: Ab diesem Tag des Jahres steht seine Aufgabe da (Monat, Tag).
+TASK_FROM = (12, 20)
+
+
 def _tasks(db: Session) -> list[tasks.Task]:
     """►► **«Jahresabschluss»** – je Jahr ab dem 20. Dezember bis zur Genehmigung: zuerst das Lager (fällig Ende Januar), dann der ganze
     Abschluss (fällig am 30. Juni). ◄◄ Nur Gesellschaften mit Buchungen; ein altes Jahr verstummt nie."""
     now = clock.today()
-    last = now.year if (now.month, now.day) >= (12, 20) else now.year - 1
+    last = now.year if (now.month, now.day) >= TASK_FROM else now.year - 1
     active = {c.object_id: c for c in sites.selectable_companies(db)}
     since = dict(db.query(MoneyEvent.company_object_id, func.min(MoneyEvent.period)).filter(
         MoneyEvent.company_object_id.in_(active), MoneyEvent.period <= date(last, 12, 1)).group_by(MoneyEvent.company_object_id).all())
@@ -872,7 +876,8 @@ def _tasks(db: Session) -> list[tasks.Task]:
             if (nr, year) not in done:
                 day = date(year + 1, 6, 30) if (nr, year) in counted else date(year + 1, 1, 31)
                 out.append(tasks.Task(key=f"books-year:{nr}:{year}", object_id=nr, part="abschluss", competence=None,
-                                      since=tasks.start_of(day), rule="costs"))
+                                      since=tasks.start_of(date(year, *TASK_FROM)), rule="costs",
+                                      timing=task_order.deadline(day)))
     return out
 
 

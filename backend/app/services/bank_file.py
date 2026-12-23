@@ -198,7 +198,7 @@ def _rows(db: Session, company: int, credits: list[camt.Credit], hand: _ByHand
 # ---------------------------------------------------------------------------
 
 #: Was nach jedem Satz «ohne Zuordnung» einer Belastung steht – der Weg, der bleibt.
-BY_HAND = "von Hand bezahlen beim Lieferanten."
+BY_HAND = "nach dem Übernehmen unter «Bank» erklären."
 
 
 def _bill_of(db: Session, company: int, d: camt.Debit) -> tuple[Optional[MoneyEvent], Optional[str]]:

@@ -59,12 +59,15 @@ sucht, ist hier falsch; wer wissen will, **warum** etwas so entschieden wurde, r
 | `2026-10-backlog-erledigt.md` | Erledigte und überholte Einträge aus `docs/backlog.md` (Standort-Modell, Chargen, Drops, Stripe-Einrichtung) |
 | `2026-10-cleanup/`, `2026-10-cleanup-analyse.md` | Analyse und Paketplan des Cleanups Oktober 2026 (vormals `docs/cleanup-2026-10*`) |
 | `2026-11-11-erp-master-pruefung.md` | «ERP ist Master» geprüft: Karte «Zugang» am Personendatensatz (Passkeys, Claude), offene Verbindungen mit Claude, Tabelle aussen ↔ ERP, Wächter `policy.SELF_SERVICE` |
+| `prozessbild.md` | Zeichenregeln des Prozessbilds im alten Kern (vormals `docs/prozessbild.md`) |
+| `testanleitungen/` | Klick-Anleitungen der Etappen E7 bis E14 auf Dev (vormals `docs/testanleitung-*.md`) |
+| `konzept/` | Erledigte Projektakten: `phase3-bauplan.md` (ersetzt durch Phase 5), `wiederkehr.md` (Wiederholung im alten Kern), `senden-bauplan.md` (gebaut, U20) |
+| `neubau/` | Herleitung des neuen Kerns: `bestandsaufnahme-code.md`, `prod-bestand.md` (18.12.2026), `runden/` (Expertenrunden 8–14 mit den Entscheiden des Inhabers), `prototyp/` (Klick-Prototyp) |
 
-> **Regel:** Ein Rundenbericht gehört hierher, nicht in `CLAUDE.md` – `CLAUDE.md`
-> beschreibt nur den Ist-Stand. Dateiname `JJJJ-MM[-TT]-<thema>.md`.
+> **Regel:** Ein Rundenbericht gehört hierher, nicht in `CLAUDE.md` und nicht in
+> `docs/stand/` – beide beschreiben nur den Ist-Stand. Dateiname `JJJJ-MM[-TT]-<thema>.md`.
 
-**Der heutige Stand steht in:** `CLAUDE.md` (Kontext und was gebaut ist) ·
+**Der heutige Stand steht in:** `CLAUDE.md` (Kontext und Regeln) · `docs/stand/` (je Modul, was gebaut ist) ·
 `PROCESS_CORE.md` (die Prozesslogik) · `SYSTEM_LOGIC.md` (die Regeln als prüfbare Sätze) ·
-`docs/attic.md` (was entfernt wurde und wo es liegt) · `docs/prozessbild.md` (wie das
-Prozessbild gezeichnet wird) · `docs/backlog.md` (was offen ist) · `docs/adr/`
+`docs/attic.md` (was entfernt wurde und wo es liegt) · `docs/backlog.md` (was offen ist) · `docs/adr/`
 (Entscheidungen, jede mit Kopfstatus).

@@ -32,8 +32,6 @@ QUANTITY_MAX = Decimal("1000000")
 
 #: Richtung eines Eigentumswechsels durch Verbauen (R16).
 TO_CUSTOMER, FROM_CUSTOMER = "to_customer", "from_customer"
-#: Die Entscheide über eine Entnahme – Wort je Richtung (Verrechnen | im Preis).
-DECISIONS = {TO_CUSTOMER: ("Verrechnen", "Im Preis enthalten"), FROM_CUSTOMER: ("Anrechnen", "Beigestellt")}
 
 
 def amount(value: Decimal) -> str:
@@ -112,12 +110,6 @@ def release_problem(steps: list[dict[str, Any]], assets: dict[int, Optional[bool
                 field = "article" if assets.get(u["article"]) is None else "quantity"
                 return f"content.steps.{i}.uses.{j}.{field}", f"Schritt {i + 1}: {why}"
     return None
-
-
-def assert_release(steps: list[dict[str, Any]], assets: dict[int, Optional[bool]]) -> None:
-    why = release_problem(steps, assets)
-    if why:
-        raise Invalid(why[1], field=why[0])
 
 
 def rest(content: Decimal, taken: Iterable[Decimal]) -> Decimal:

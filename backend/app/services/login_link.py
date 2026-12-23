@@ -21,9 +21,6 @@ from ..core import report
 from ..core.config import get_settings
 from . import mail_layout
 
-LANGS = ("de", "fr", "en", "it")
-"""Die Sprachen der Anmeldung – dieselben wie die der Website (``website/src/config/languages.mjs``)."""
-
 WORDS = {
     # ►► Kurz und nett, nur was man wissen muss (Inhaber 10.12.2026): keine Stunde, kein «ohne
     # Passwort», kein Hinweis darunter. ◄◄

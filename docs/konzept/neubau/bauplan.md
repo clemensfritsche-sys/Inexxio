@@ -3,9 +3,9 @@
 > **Status: Vorschlag vom 18.12.2026; die fünf Entscheide in §10.1 hat der Inhaber am 18.12.2026 getroffen** (Nr. 1 und 3
 > anders als empfohlen, Nr. 5 offener; Zielbild nachgezogen als E-1 bis E-4, hier E-5 und E-6). Offen bleibt §10.2.
 > Grundlage sind das Zielbild `zielbild-fassung-9.md` (eingefroren und verbindlich; Regeln R1–R84, Tore T1–T13) und
-> `bestandsaufnahme-code.md` (Code heute, Weg der Datenbank, Befunde 1–12). Dazu `prod-bestand.md`,
-> `runden/r12-entscheide.md` (13–15), `runden/r12-treuhand.md`, `runden/r13-abo.md`, `runden/r14-nummer-w19.md` und
-> `runden/r14-objektnummer.md`.
+> `docs/history/neubau/bestandsaufnahme-code.md` (Code heute, Weg der Datenbank, Befunde 1–12). Dazu `docs/history/neubau/prod-bestand.md`,
+> `docs/history/neubau/runden/r12-entscheide.md` (13–15), `docs/history/neubau/runden/r12-treuhand.md`, `docs/history/neubau/runden/r13-abo.md`, `docs/history/neubau/runden/r14-nummer-w19.md` und
+> `docs/history/neubau/runden/r14-objektnummer.md`.
 > Am Tisch sassen: Lead-Entwickler (**LE**), Release- und Betriebsverantwortlicher (**RB**), Werkstattmeister (**WM**),
 > Treuhänder (**TH**), Produkt-Designer (**PD**) und Red Team (**RT**).
 > **AT** = Arbeitstag (Lead mit Claude), inklusive Tests, Wächter, Doku und Einarbeitung der Stecknadel-Rückmeldungen.

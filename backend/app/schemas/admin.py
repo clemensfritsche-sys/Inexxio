@@ -317,12 +317,8 @@ Role = Literal["admin", "employee", "user"]
 class ErpAdminUpdate(UserProfileUpdate):
     """Was am **ERP-Benutzer-Datensatz** änderbar ist.
 
-    **ERP ist Master:** das sind ALLE Felder, die die Person selbst pflegen kann
-    (geerbt von ``UserProfileUpdate``) **plus** die Anstellungsdaten. Vorher war
-    dies eine schmale Extra-Liste – das ERP konnte Name, Adresse, Firmenangaben und
-    Bankverbindung nur ANZEIGEN, editieren konnte sie allein die Person in ihrem
-    Konto. Damit lag die Wahrheit ausserhalb des ERP, also genau verkehrt herum.
-    Durch die Vererbung kann die Liste auch nicht mehr auseinanderlaufen."""
+    **ERP ist Master:** alle Felder, die die Person selbst pflegen kann (geerbt von
+    ``UserProfileUpdate``), dazu ihre Rolle und ihre Fähigkeiten."""
     # Dieselbe Literal-Whitelist wie beim Anlegen – Rollen werden exakt verglichen.
     role: Optional[Role] = Field(None, description="Zugang: 'admin', 'employee' (Personal) oder 'user' (Kunde, Lieferant). Nur der Admin.")
     #: **Was die Person kann** (Projektakte «Aufgaben») – Wörter aus ``domain/competences``;
@@ -332,8 +328,8 @@ class ErpAdminUpdate(UserProfileUpdate):
 
 class PersonCreate(BaseModel):
     """►►► **Eine Person anlegen** – das Minimum ist Vorname, Nachname, E-Mail und Rolle.
-    ◄◄◄ Sie bekommt sofort eine Objektnummer und ein Firebase-Konto; meldet sie sich
-    später mit dieser E-Mail an, ist sie **dieser** Datensatz, samt Historie.
+    ◄◄◄ Sie bekommt sofort eine Objektnummer; meldet sie sich später mit dieser
+    E-Mail an (dann entsteht ihr Anmeldekonto), ist sie **dieser** Datensatz, samt Historie.
 
     **Was man schon weiss, kommt gleich mit** (Telefon, Sprache, Geburtsdatum) – ein Vorschlag
     statt zwei (Testlauf 29.11.2026, B12) – **auch die Anschriften** (``addresses``, dieselbe Form

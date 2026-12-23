@@ -312,7 +312,7 @@ class PersonRefOut(BaseModel):
 
 class RunOrderOut(BaseModel):
     """Der jüngste Zahlungsauftrag des Monats für die zweite Person (Tor T11, E7)."""
-    state: str = Field(description="none · waiting · signed · declined · changed (``domain/pay_check.ORDER_STATES``)")
+    state: str = Field(description="none · waiting · signed · declined · changed")
     document: Optional[int] = Field(None, description="Objektnummer des Papiers «Zahlungsauftrag»")
 
 
@@ -364,6 +364,7 @@ class RegistrationOut(BaseModel):
     day: date
     until: date
     since: datetime
+    due: Optional[date] = Field(None, description="Bis wann anzumelden ist (Quellensteuer: 8 Tage) – sonst leer.")
 
 
 class ExpenseOut(BaseModel):

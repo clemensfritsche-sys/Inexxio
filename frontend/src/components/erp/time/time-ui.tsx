@@ -153,8 +153,8 @@ export function TimeField({ id, name, label, value, onChange, info, bad, placeho
 }
 
 /** **Ein Tag der Zeiterfassung** – das eine Datumsfeld (`DayField`, «JJJJ-MM-TT») in fester Breite. */
-export function TimeDate({ width = 160, ...props }: Parameters<typeof DayField>[0] & { width?: number }) {
-  return <div style={{ width, maxWidth: '100%' }}><DayField {...props} /></div>;
+export function TimeDate(props: Parameters<typeof DayField>[0]) {
+  return <div style={{ width: 160, maxWidth: '100%' }}><DayField {...props} /></div>;
 }
 
 /**

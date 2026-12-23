@@ -174,13 +174,20 @@ function NewsletterConsent({ person }: { person: number }) {
   );
 }
 
+/** **«Ergänzen im Konto»** – die eigenen Angaben pflegt die Person dort; hier darf es nur der Admin. */
+function AccountLink({ anchor }: { anchor: 'person' | 'adressen' }) {
+  return <a href={`/konto#${anchor}`} className="erp-linkbtn">Ergänzen im Konto</a>;
+}
+
 /**
  * Die Stammdaten in Abschnitten: Person · Adressen · Firma · Mitarbeit · Newsletter · Sicherheit ·
  * System. **Ein Formular, ein Auto-Save** für Person und Rolle (der Stand steht unter «Person»);
  * Adressen, Firma, Kompetenzen und Newsletter speichern selbst.
  */
-function ProfileForm({ record, isAdmin, todo, children }: {
+function ProfileForm({ record, isAdmin, own, todo, children }: {
   record: UserProfile; isAdmin: boolean; todo?: Todo | null;
+  /** Der eigene Datensatz: wer ihn hier nicht ändern darf, tut es im Konto. */
+  own: boolean;
   /** Was zwischen «Firma» und «Mitarbeit» steht: der Lohn. */
   children?: ReactNode;
 }) {
@@ -188,6 +195,7 @@ function ProfileForm({ record, isAdmin, todo, children }: {
   // Mitarbeitende nur der Admin. Die Rolle vergibt nur der Admin.
   const canEdit = record.may_edit;
   const ro = !canEdit;
+  const viaAccount = own && ro;
   const mapsKey = useMapsApiKey();
   // **Einmal befüllt** – ein neuer `record` nach dem Auto-Save überschreibt nichts, was gerade
   // getippt wird. Ein anderer Datensatz ist ein neues Formular (`key` am Aufrufer).
@@ -213,8 +221,9 @@ function ProfileForm({ record, isAdmin, todo, children }: {
 
   return (
     <>
-      <Card title="Person" anchor="person" jump extra={<TodoChip items={sectionItems(todo, 'person')} />}
-        right={canEdit ? <SaveStatusIndicator status={status} errorMsg={errorMsg} /> : undefined}>
+      <Card title="Person" anchor="person" jump extra={<TodoChip items={sectionItems(todo, 'person')} take={!viaAccount} />}
+        right={canEdit ? <SaveStatusIndicator status={status} errorMsg={errorMsg} />
+          : viaAccount ? <AccountLink anchor="person" /> : undefined}>
         <div className="kt-grid2">
           <Field name="first_name" label="Vorname" value={form.first_name} onChange={str('first_name')}
             readOnly={ro} placeholder="Max" onEnter={saveNow} required={needed('first_name')} />
@@ -237,7 +246,8 @@ function ProfileForm({ record, isAdmin, todo, children }: {
       </Card>
 
       {/* Dieselbe Maske wie im Konto. */}
-      <Card title="Adressen" anchor="adressen" jump extra={<TodoChip items={sectionItems(todo, 'adressen')} />}>
+      <Card title="Adressen" anchor="adressen" jump extra={<TodoChip items={sectionItems(todo, 'adressen')} take={!viaAccount} />}
+        right={viaAccount ? <AccountLink anchor="adressen" /> : undefined}>
         <AddressBook owner={record.object_id ?? null} account="private"
           addresses={record.addresses ?? []} loginEmail={record.email} readOnly={ro}
           mapsKey={mapsKey} />
@@ -366,7 +376,7 @@ export function UserDetail({ record, isAdmin, onBack, me, todo }: {
           {id != null && isStaff(record.role) && (isAdmin || me?.object_id === id) && (
             <TimeCard person={id} todo={sectionItems(todo, 'zeiterfassung')} />
           )}
-          <ProfileForm key={id} record={record} isAdmin={isAdmin} todo={todo}>
+          <ProfileForm key={id} record={record} isAdmin={isAdmin} own={id != null && me?.object_id === id} todo={todo}>
             {/* ►►► **Lohn** – dieselbe Sicht wie «Zeit», nach dem, wer die Person ist (gemeldet wird er einmal); nach
                 dem Austritt für den Admin weiter, solange Lohnpapiere da sind. */}
             {id != null && ((isStaff(record.role) && (isAdmin || me?.object_id === id)) || formerPay) && (

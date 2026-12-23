@@ -71,13 +71,6 @@ def void_expense(db: Session, actor: UserProfile, line: PayLine) -> None:
         journal.offset(db, actor, row, "Spesenzeile zurückgenommen")
 
 
-def journal_of(db: Session, ids: list[int]) -> dict[int, int]:
-    """Geldereignis → Journalnummer (für die Ansicht)."""
-    if not ids:
-        return {}
-    return dict(db.query(MoneyEvent.id, MoneyEvent.journal_no).filter(MoneyEvent.id.in_(ids)).all())
-
-
 # ---------------------------------------------------------------------------
 # Die zweite Person
 # ---------------------------------------------------------------------------

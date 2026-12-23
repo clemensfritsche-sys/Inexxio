@@ -12,11 +12,11 @@ Position mit dem Steuercode «Vermietung») trägt jeder weitere Auftrag nur sei
 
 from __future__ import annotations
 
-import calendar
 from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Any, Callable, Iterator, Optional, Sequence
 
+from ..core import clock
 from . import template as tpl
 
 #: ►► **Der Takt** – Schlüssel → Wort, Monate (0 = eine Woche). ◄◄
@@ -54,9 +54,7 @@ def slot(plan: Plan, k: int) -> date:
     months = EVERY[plan.every][1]
     if not months:
         return plan.first + timedelta(days=7 * k)
-    total = plan.first.month - 1 + months * k
-    year, month = plan.first.year + total // 12, total % 12 + 1
-    return date(year, month, min(plan.first.day, calendar.monthrange(year, month)[1]))
+    return clock.add_months(plan.first, months * k)
 
 
 def slots(plan: Plan, last: date) -> Iterator[date]:

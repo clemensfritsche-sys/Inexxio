@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
+import { ApiError } from '@/lib/api';
 
 /**
  * ►►► **Eine Handlung am Server – läuft, scheitert oder gelingt. EIN Baustein dafür.** ◄◄◄
@@ -39,3 +40,17 @@ export function errorText(e: unknown, fallback?: string): string {
   if (e instanceof Error) return e.message;
   return fallback ?? String(e);
 }
+
+/** Eine Abweisung des Servers und ihr Feld – sie steht dort, nicht oben. */
+export type Refusal = { field: string | null; msg: string } | null;
+
+/** **Das Feld, an dem der Server abweist** – `null`, wenn er keines nennt (oder gar nicht antwortete). */
+export const fieldOf = (e: unknown): string | null => (e instanceof ApiError ? e.field ?? null : null);
+
+/** **Je Feld sein Satz** (422) – nennt der Server nur eines, steht dort die Meldung. */
+export const fieldsOf = (e: unknown): Record<string, string> =>
+  (e instanceof ApiError ? e.fields ?? (e.field ? { [e.field]: e.message } : {}) : {});
+
+/** **Eine Abweisung: Feld und Satz** – die EINE Stelle für «der Satz gehört ans Feld». */
+export const refusalOf = (e: unknown, fallback: string): Refusal =>
+  ({ field: fieldOf(e), msg: errorText(e, fallback) });

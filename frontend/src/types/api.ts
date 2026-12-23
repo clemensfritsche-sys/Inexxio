@@ -389,10 +389,7 @@ export interface paths {
          * @description Neue Firma anlegen – **jeder Mitarbeiter**; eine **eigene** Gesellschaft nur ein
          *     Admin (``is_own``).
          *
-         *     Sie bekommt sofort eine Objektnummer und ist als **Halter** verwendbar: Instanzen
-         *     können dort liegen, die Standort-Kette löst sie auf, und eine Bewegung dorthin wird –
-         *     sobald sie eine eigene Anschrift trägt – automatisch als Versand statt als
-         *     innerbetriebliche Bewegung klassifiziert (ADR 005).
+         *     Sie bekommt sofort eine Objektnummer; Stücke können bei ihr liegen (sie ist ein Halter).
          */
         post: operations["create_company_api_v1_admin_companies_post"];
         delete?: never;
@@ -10055,12 +10052,8 @@ export interface components {
          * ErpAdminUpdate
          * @description Was am **ERP-Benutzer-Datensatz** änderbar ist.
          *
-         *     **ERP ist Master:** das sind ALLE Felder, die die Person selbst pflegen kann
-         *     (geerbt von ``UserProfileUpdate``) **plus** die Anstellungsdaten. Vorher war
-         *     dies eine schmale Extra-Liste – das ERP konnte Name, Adresse, Firmenangaben und
-         *     Bankverbindung nur ANZEIGEN, editieren konnte sie allein die Person in ihrem
-         *     Konto. Damit lag die Wahrheit ausserhalb des ERP, also genau verkehrt herum.
-         *     Durch die Vererbung kann die Liste auch nicht mehr auseinanderlaufen.
+         *     **ERP ist Master:** alle Felder, die die Person selbst pflegen kann (geerbt von
+         *     ``UserProfileUpdate``), dazu ihre Rolle und ihre Fähigkeiten.
          */
         ErpAdminUpdate: {
             /**
@@ -13247,6 +13240,11 @@ export interface components {
              */
             fee_codes?: string[];
             /**
+             * Sample Hint
+             * @description Der Auftrag baut ein Muster, eine Ware hat einen Preis – ein Muster wird nicht verkauft (R27); mit dem Ausweg. Sonst leer.
+             */
+            sample_hint?: string | null;
+            /**
              * Delivery Hint
              * @description Lieferstopp als Hinweis: eine andere Rechnung der Partei ist ab der 2. Mahnung offen.
              */
@@ -14832,8 +14830,8 @@ export interface components {
         /**
          * PersonCreate
          * @description ►►► **Eine Person anlegen** – das Minimum ist Vorname, Nachname, E-Mail und Rolle.
-         *     ◄◄◄ Sie bekommt sofort eine Objektnummer und ein Firebase-Konto; meldet sie sich
-         *     später mit dieser E-Mail an, ist sie **dieser** Datensatz, samt Historie.
+         *     ◄◄◄ Sie bekommt sofort eine Objektnummer; meldet sie sich später mit dieser
+         *     E-Mail an (dann entsteht ihr Anmeldekonto), ist sie **dieser** Datensatz, samt Historie.
          *
          *     **Was man schon weiss, kommt gleich mit** (Telefon, Sprache, Geburtsdatum) – ein Vorschlag
          *     statt zwei (Testlauf 29.11.2026, B12) – **auch die Anschriften** (``addresses``, dieselbe Form
@@ -16188,6 +16186,11 @@ export interface components {
              * Format: date-time
              */
             since: string;
+            /**
+             * Due
+             * @description Bis wann anzumelden ist (Quellensteuer: 8 Tage) – sonst leer.
+             */
+            due?: string | null;
         };
         /**
          * RejectIn
@@ -16481,7 +16484,7 @@ export interface components {
         RunOrderOut: {
             /**
              * State
-             * @description none · waiting · signed · declined · changed (``domain/pay_check.ORDER_STATES``)
+             * @description none · waiting · signed · declined · changed
              */
             state: string;
             /**

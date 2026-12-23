@@ -142,24 +142,6 @@ export function formatWhen(value: string | Date | null | undefined,
   return { text: when(value, now), title: whenTitle(value) };
 }
 
-/**
- * ►►► **ZEIT zuerst, dann was passiert ist** ◄◄◄ – die Form einer Aussage über einen Vorgang.
- *
- * ```tsx
- * const w = happened(quote.sent_at, 'offeriert');   // «Vor 3 Tagen offeriert»
- * ```
- *
- * Der erste Buchstabe wird gross (Satzanfang).
- */
-export function happened(value: string | Date | null | undefined, what: string,
-                         now: Date = new Date()): { text: string; title?: string } {
-  const said = when(value, now);
-  const text = said === NOTHING
-    ? what
-    : `${said.charAt(0).toUpperCase()}${said.slice(1)} ${what}`;
-  return { text, title: whenTitle(value) };
-}
-
 // ─── Kalendertage als Text (Zeiterfassung) ───────────────────────────────────────────
 
 /** Ein Tag im Satz: «gestern», «heute», «morgen», sonst «2. Dez.» – nie «vor 3 Tagen», das passt nach keinem Vorwort. */

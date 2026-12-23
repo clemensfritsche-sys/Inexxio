@@ -264,11 +264,9 @@ def test_what_is_done_in_the_erp_is_read_in_gmail_once(monkeypatch):
         db.close()
 
 
-def test_the_mailbox_may_mark_mails_read_and_knows_its_picture():
-    """Ohne ``gmail.modify`` liesse sich «UNREAD» nicht entfernen, ohne ``userinfo.profile``
-    fehlte das Bild neben der Unterschrift."""
+def test_the_mailbox_may_mark_mails_read():
+    """Ohne ``gmail.modify`` liesse sich «UNREAD» nicht entfernen."""
     assert "gmail.modify" in mb.SCOPES and "gmail.readonly" not in mb.SCOPES
-    assert "userinfo.profile" in mb.SCOPES
 
 
 def test_an_internal_message_still_needs_no_mailbox():
