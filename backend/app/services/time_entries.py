@@ -309,7 +309,7 @@ def _payout_void_problem(book: Book, actor: UserProfile, old: TimeEntry) -> Opti
                        "zurückgenommen wird nur eine Auszahlung.", field="replaces_id")
     if not policy.may(actor, "time.booking"):
         return Forbidden(policy.RULES["time.booking"].why)
-    paid = clock.next_month(old.day.replace(day=1))
+    paid = _clock.next_month(old.day)
     if paid in book.filed:
         return Conflict(f"Die Auszahlung vom {_clock.day(old.day)} steht mit der Abrechnung "
                         f"{_clock.MONTHS[paid.month - 1]} {paid.year} in einer Zahlungsdatei – "
