@@ -456,8 +456,8 @@ def test_the_run_events_are_only_in_the_admins_history(db, office):
     company, admin, anna = office
     _release(db, admin, company)
     colleague = new_person(db, "employee")
-    assert "pay.released" in str(history.page(db, company.object_id, admin, changes=True).model_dump())
-    assert "pay.released" not in str(history.page(db, company.object_id, colleague, changes=True).model_dump())
+    assert "pay.released" in str(history.page(db, company.object_id, admin).model_dump())
+    assert "pay.released" not in str(history.page(db, company.object_id, colleague).model_dump())
 
 
 # ── Aufgaben (Plan §10) ────────────────────────────────────────────────────────────

@@ -262,7 +262,7 @@ export function SearchSelect({ label, value, onChange, options, required, placeh
       {open && box && createPortal(
         // `onMouseDown`: der Druck auf eine Zeile nimmt dem Feld den Fokus nicht – sonst ginge am
         // Handy die Tastatur zu, alles verschöbe sich, und der Tipp träfe daneben.
-        <div ref={listRef} onMouseDown={(e) => e.preventDefault()} style={{ position: 'fixed', zIndex: LIST_Z, left: box.left, top: box.top, width: box.width, maxHeight: box.maxHeight, overflowY: 'auto', background: 'var(--bg-1)', border: '1px solid var(--border-1)', borderRadius: 'var(--r-sm)', boxShadow: 'var(--shadow-lg)' }}>
+        <div ref={listRef} onMouseDown={(e) => e.preventDefault()} style={{ position: 'fixed', zIndex: LIST_Z, left: box.left, top: box.top, width: box.width, maxHeight: box.maxHeight, overflowY: 'auto', background: 'var(--bg-1)', border: '1px solid var(--border-1)', borderRadius: 'var(--r)', boxShadow: 'var(--shadow-lg)' }}>
           {filtered.length === 0 ? (
             <div style={{ padding: '10px 12px', fontSize: 13, color: 'var(--fg-4)' }}>
               {search && !q ? 'Nummer oder Name eingeben' : pending ? 'Sucht …' : 'Keine Treffer'}

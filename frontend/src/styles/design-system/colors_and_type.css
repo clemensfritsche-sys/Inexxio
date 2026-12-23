@@ -85,10 +85,10 @@
   --micro:700 11px var(--font-body);
   --mono-sm:500 12px/16px var(--font-mono);
 
-  /* ---------- FORM (v4, November 2026) ----------
-     Bedienelemente 6 px (Knopf, Feld, Etikett, Menüpunkt) · Karten, Flächen, Bilder, Dialoge 8 px.
-     Kreise bleiben rund; Pillen-Knöpfe gibt es nicht. */
-  --r-sm:6px; --r-md:6px; --r-lg:8px; --r-xl:8px;
+  /* ---------- FORM ----------
+     EIN Radius für alles (Inhaber 23.12.2026): Knopf, Feld, Etikett, Kachel, Bild, Dialog – wie die Kopfleiste.
+     Kreise bleiben rund (Porträt, runder Pfeil, Punkt, Zähler, Schalter); Pillen gibt es nicht. */
+  --r:4px;
 
   /* ---------- SCHATTEN – nur, was schwebt (Menü, Dialog, Toast) ---------- */
   --shadow-sm:0 1px 2px rgba(15,17,20,.05);
@@ -102,7 +102,8 @@
   --dur-base:180ms; /* @kind other */
   --ease-out:cubic-bezier(.2,.7,.2,1); /* @kind other */
 
-  /* ---------- GLAS – nur der Kopf der Website, nie im ERP ---------- */
+  /* ---------- GLAS – nur, was über etwas liegt: Kopf der Website, Sprungleiste der Kachelseite ---------- */
+  --glass-nav:rgba(255,255,255,.72); --glass-line:rgba(10,10,11,.08);
   --glass-light:rgba(246,247,249,.62); --glass-light-rim:rgba(255,255,255,.7);
   --glass-blur:blur(28px) saturate(170%); /* @kind other */
   --glass-shadow:0 24px 64px rgba(10,10,11,.18),0 2px 6px rgba(10,10,11,.06);

@@ -16,7 +16,7 @@ export function StatusDot({ color, style }: { color: string; style?: React.CSSPr
 }
 
 /**
- * Der Zustand als Pille: Symbol + Farbe + Wort – **eine** Form, überall dieselbe (Feed wie
+ * Der Zustand als Etikett: Symbol + Farbe + Wort – **eine** Form, überall dieselbe (Feed wie
  * Detail-Kopf): derselbe Zustand darf nicht je nach Ort anders aussehen.
  */
 export function StatusBadge({ cfg, size = 10 }: { cfg: StatusCfg; size?: number }) {
@@ -24,7 +24,7 @@ export function StatusBadge({ cfg, size = 10 }: { cfg: StatusCfg; size?: number 
   return (
     <span style={{
       display: 'inline-flex', alignItems: 'center', gap: 4,
-      fontSize: size, fontWeight: 700, padding: '2px 8px', borderRadius: 999,
+      fontSize: size, fontWeight: 700, padding: '2px 8px', borderRadius: 'var(--r)',
       background: cfg.bg, color: cfg.color, whiteSpace: 'nowrap',
     }}>
       {Icon && <Icon size={size + 3} strokeWidth={2.5} />}

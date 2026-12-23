@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from 'react';
 import { api } from '@/lib/api';
-import { Card, DETAIL_PANE, DetailBody, DetailHeader, HeaderAction } from '@/components/erp/detail-frame';
+import { Card, DETAIL_PANE, DetailBody, TILES_PANE, DetailHeader, HeaderAction } from '@/components/erp/detail-frame';
 import { DayField, Field, SelectField } from '@/components/form/field';
 import { AddressBook, addressGaps } from '@/components/erp/address-book';
 import { CompanyField, CompanyFields, namesCompany } from '@/components/erp/company-field';
@@ -203,8 +203,8 @@ export function NewCompany({ isAdmin, initial, proposal, onSaved, onBack }: {
         actions={<HeaderAction label="Anlegen" disabled={busy || missing.length > 0}
           hint={missing.length ? `Es fehlt: ${missing.join(', ')}.` : undefined}
           onClick={() => void create()} />} />
-      <div style={DETAIL_PANE}>
-        <DetailBody>
+      <div style={TILES_PANE}>
+        <DetailBody tiles>
           <ProposalLeft items={lost} missing={missing} />
           {/* Derselbe Abschnitt wie am Datensatz (`CompanyIdentity`) – alles Weitere danach dort. */}
           <Card title="Allgemeine Angaben">

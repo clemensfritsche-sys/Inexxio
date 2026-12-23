@@ -24,7 +24,7 @@ import { TimeBlock } from './pay-time';
 import { DocLink, FactLine } from './pay-ui';
 import { SEP } from '@/lib/words';
 
-/** Der Zustand einer Abrechnung als Pille – das Wort und sein Ton. */
+/** Der Zustand einer Abrechnung als Etikett – das Wort und sein Ton. */
 export function SlipState({ state }: { state: PaySlip['state'] }) {
   const t = useT();
   if (state === 'paid') return <Pill tone="done" label={t('Bezahlt')} />;

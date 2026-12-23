@@ -117,14 +117,14 @@ const cards = start.areas.order.map((id) => ({ area: areaOf(id), scene: scenes[i
     .sc__title, .garrow { display: none !important; }
     .sc__text { left: 20px !important; right: 20px !important; bottom: 20px !important; display: block !important; }
   }
-  .sc { position: relative; display: block; contain: layout paint; height: 600px; border-radius: var(--r-xl); overflow: hidden; color: var(--white); text-decoration: none; background: var(--dark-2); isolation: isolate; }
+  .sc { position: relative; display: block; contain: layout paint; height: 600px; border-radius: var(--r); overflow: hidden; color: var(--white); text-decoration: none; background: var(--dark-2); isolation: isolate; }
   .sc__shade { position: absolute; left: 0; right: 0; bottom: 0; height: 220px; background: linear-gradient(180deg, rgba(10, 10, 11, 0) 0%, rgba(10, 10, 11, 0.72) 100%); z-index: 2; }
   .sc__text { position: absolute; left: 32px; right: 32px; bottom: 32px; z-index: 3; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
   .sc__copy { min-width: 0; }
   .sc__title { display: block; font-family: var(--font-display); font-weight: 600; font-size: 1.875rem; line-height: 1.05; letter-spacing: -0.025em; }
   .sc__copy :global(.sc__sub) { display: block; margin-top: 6px; font-size: 0.9375rem; line-height: 1.4; color: rgba(255, 255, 255, 0.85); }
   .sc__go {
-    margin-top: 12px; height: 46px; border-radius: var(--r-md); background: var(--white); color: var(--ink);
+    margin-top: 12px; height: 46px; border-radius: var(--r); background: var(--white); color: var(--ink);
     font-size: 0.9375rem; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px;
   }
 
@@ -151,7 +151,7 @@ const cards = start.areas.order.map((id) => ({ area: areaOf(id), scene: scenes[i
   .cring { position: absolute; inset: 0; border: 4px solid var(--ink); border-radius: 50%; }
   .stg__done {
     position: absolute; right: 14px; top: 54px; opacity: 0; display: inline-flex; align-items: center; gap: 4px;
-    padding: 3px 9px; border-radius: 6px; background: var(--white); border: 1px solid var(--ok); color: var(--ok); font-size: 0.75rem; font-weight: 600;
+    padding: 3px 9px; border-radius: var(--r); background: var(--white); border: 1px solid var(--ok); color: var(--ok); font-size: 0.75rem; font-weight: 600;
   }
   @media (prefers-reduced-motion: reduce) { .trio__item { transition: none; } }
 </style>

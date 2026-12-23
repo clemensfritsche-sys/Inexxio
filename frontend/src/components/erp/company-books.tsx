@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { LockKeyhole } from 'lucide-react';
+import { ArrowLeftRight, BookOpen, Coins, FileUp, Landmark, LockKeyhole, Receipt, ShoppingCart, Truck } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
@@ -14,7 +14,7 @@ import { BankAccounts } from './company-bank';
 import { BankFile, OpenItems } from './company-money';
 import { CompanyExpenses, Payables } from './company-expenses';
 import { Rates } from './company-rates';
-import { Card, TodoAt } from '@/components/erp/detail-frame';
+import { Card, SectionSep, TileRow, TileStack, TodoAt } from '@/components/erp/detail-frame';
 
 /** Der Vorschlag: das Monatsende nach dem bisherigen Abschluss – sonst das Ende des Vormonats. */
 function proposal(closed: string | null | undefined): string {
@@ -41,51 +41,41 @@ export function CompanyBooks({ company, name, isAdmin, operator }: {
   // Wer nicht buchen darf (Büro, Admin), sieht keinen Knopf, der nie etwas tut – dieselbe Abfrage wie «Ausgaben».
   const mayBook = !!useQuery({ queryKey: qk.expenses(company),
     queryFn: ({ signal }) => api.companyExpenses(company, { signal }), meta: { what: 'Ausgaben' } }).data?.may_book;
+  const bankFile = mayBook && (
+    <Card title="Bankdatei" icon={FileUp} anchor="bankdatei" info="Der Kontoauszug aus dem E-Banking. Zuerst kommt eine Vorschau, gebucht wird erst danach.">
+      <BankFile company={company} /></Card>);
+  const spending = (
+    <Card title="Ausgaben" icon={ShoppingCart} wide info="Was ohne Auftrag bezahlt wird: Miete, Versicherung, Büromaterial.">
+      <CompanyExpenses company={company} name={name} /></Card>);
   return (
-    <Card title="Geld" jump wide>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <span className="ix-micro is-quiet">Ausgaben</span>
-          <CompanyExpenses company={company} name={name} />
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <span className="ix-micro is-quiet">Offene Posten</span>
-          <OpenItems company={company} />
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <span className="ix-micro is-quiet">Offene Lieferantenrechnungen</span>
-          <Payables company={company} />
-        </div>
-        {isAdmin && (
+    <>
+      <SectionSep label="Geld" icon={Coins} jump />
+      <TileRow cols="6-6">
+        <Card title="Kunden schulden uns" icon={Receipt} wide anchor="offene-posten" info="Offene Posten: jede Rechnung, die noch nicht ganz bezahlt ist.">
+          <OpenItems company={company} /></Card>
+        <Card title="Wir schulden Lieferanten" icon={Truck} wide anchor="lieferanten" info="Offene Lieferantenrechnungen, an Aufträgen und an der Gesellschaft.">
+          <Payables company={company} /></Card>
+      </TileRow>
+      {isAdmin ? <>
+        <TileRow cols={bankFile ? '8-4' : undefined}>
           <TodoAt part="bank" objectId={company}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <span className="ix-micro is-quiet">Bank</span>
-              <BankAccounts company={company} />
-            </div>
+            <Card title="Bank" icon={Landmark} wide><BankAccounts company={company} /></Card>
           </TodoAt>
-        )}
-        {mayBook && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <span className="ix-micro is-quiet">Bankdatei</span>
-            <BankFile company={company} />
-          </div>
-        )}
-        {!isAdmin && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <span className="ix-micro is-quiet">Bücher</span>
-            <Books company={company} isAdmin={false} />
-          </div>
-        )}
-        {operator && isAdmin && (
+          {bankFile}
+        </TileRow>
+        {operator ? <TileRow cols="6-6">
+          {spending}
           <TodoAt part="geld" objectId={company}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <span className="ix-micro is-quiet">Kurse</span>
-              <Rates />
-            </div>
+            <Card title="Kurse" icon={ArrowLeftRight} wide><Rates /></Card>
           </TodoAt>
-        )}
-      </div>
-    </Card>
+        </TileRow> : spending}
+      </> : (
+        <TileRow cols="8-4">
+          {spending}
+          <TileStack>{bankFile}<Card title="Bücher" icon={BookOpen}><Books company={company} isAdmin={false} /></Card></TileStack>
+        </TileRow>
+      )}
+    </>
   );
 }
 

@@ -205,7 +205,7 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
         }}
         after={!reading && proposal?.why && (
           <span style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12.5, lineHeight: 1.45,
-                         color: 'var(--fg-2)', background: 'var(--warning-bg)', borderRadius: 8, padding: '8px 10px' }}>
+                         color: 'var(--fg-2)', background: 'var(--warning-bg)', borderRadius: 'var(--r)', padding: '8px 10px' }}>
             <Sparkles size={14} style={{ color: 'var(--warning)', flex: 'none', marginTop: 2 }} />
             <span><b style={{ color: 'var(--fg-1)' }}>Vorschlag{proposal.read ? ' der KI' : ''}.</b> {proposal.why}</span>
           </span>
@@ -305,7 +305,7 @@ function Existing({ doc, settles, onTake }: { doc: DocumentDetail; settles: bool
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => { if (box.current) jumpTo(box.current, 'center'); }, []);
   return (
-    <div ref={box} style={{ background: 'var(--bg-1)', border: '1px solid var(--border-1)', borderRadius: 'var(--r-lg)',
+    <div ref={box} style={{ background: 'var(--bg-1)', border: '1px solid var(--border-1)', borderRadius: 'var(--r)',
                             padding: 18, display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
       <FileText size={20} style={{ color: 'var(--accent)' }} />
       <div style={{ flex: 1, minWidth: 'min(100%, 200px)' }}>
@@ -352,7 +352,7 @@ function Signers({ signers, onChange }: { signers: SignerRef[]; onChange: (s: Si
 function ComposeHint() {
   return (
     <div style={{ width: '100%', maxWidth: 440, aspectRatio: '210 / 297', border: '1.5px dashed var(--border-2)',
-                  borderRadius: 4, display: 'grid', placeItems: 'center', padding: 24, textAlign: 'center',
+                  borderRadius: 'var(--r)', display: 'grid', placeItems: 'center', padding: 24, textAlign: 'center',
                   fontSize: 13, color: 'var(--fg-3)' }}>
       Hier steht das Papier, sobald die KI es geschrieben hat.
     </div>
@@ -372,11 +372,11 @@ function SourceTiles({ onScan, onFile, onCompose }: {
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10 }}>
       {tiles.map(([label, sub, Icon, run]) => (
         <button key={label} type="button" onClick={run}
-          style={{ border: '1px solid var(--border-1)', background: 'var(--bg-1)', borderRadius: 'var(--r-md)',
+          style={{ border: '1px solid var(--border-1)', background: 'var(--bg-1)', borderRadius: 'var(--r)',
                    padding: '18px 12px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6,
                    textAlign: 'center', cursor: 'pointer',
                    boxShadow: 'var(--shadow-sm)' }}>
-          <span style={{ width: 40, height: 40, borderRadius: 'var(--r-md)', display: 'grid', placeItems: 'center',
+          <span style={{ width: 40, height: 40, borderRadius: 'var(--r)', display: 'grid', placeItems: 'center',
                          background: '#EEEAF4', color: '#6B5A8E' }}><Icon size={19} /></span>
           <span style={{ font: '700 14px var(--font-body)', color: 'var(--fg-1)' }}>{label}</span>
           <span style={{ fontSize: 12, color: 'var(--fg-3)' }}>{sub}</span>
@@ -395,7 +395,7 @@ function Pages({ files }: { files: Blob[] }) {
         <div key={u} style={{ position: 'relative', width: 120 }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={u} alt="" style={{ width: 120, aspectRatio: '210 / 297', objectFit: 'cover', objectPosition: 'top',
-                                       border: '1px solid var(--border-2)', borderRadius: 4, background: '#fff' }} />
+                                       border: '1px solid var(--border-2)', borderRadius: 'var(--r)', background: '#fff' }} />
           <span className="ix-micro is-quiet" style={{ position: 'absolute', left: 6, bottom: 4 }}>{i + 1}</span>
         </div>
       ))}
@@ -465,7 +465,7 @@ function ReadState({ reading, proposal, error }: {
   reading: boolean; proposal: DocumentProposal | null; error: string;
 }) {
   const box: React.CSSProperties = { display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 12.5,
-    lineHeight: 1.45, borderRadius: 8, padding: '8px 10px', background: 'var(--bg-3)', color: 'var(--fg-2)' };
+    lineHeight: 1.45, borderRadius: 'var(--r)', padding: '8px 10px', background: 'var(--bg-3)', color: 'var(--fg-2)' };
   if (reading) {
     return (
       <span style={box}>

@@ -1,7 +1,7 @@
 'use client';
 
 import { LockMark } from '@/components/erp/lock';
-import { File, FileSpreadsheet, FileText, Film, Image as ImageIcon, Lock, X } from 'lucide-react';
+import { File, FileSpreadsheet, FileText, Film, FolderOpen, Image as ImageIcon, Lock, X } from 'lucide-react';
 import { useDocumentsOf } from '@/lib/queries';
 import { formatObjectId } from '@/lib/utils';
 import { SectionSep } from '@/components/erp/detail-frame';
@@ -25,8 +25,8 @@ export function DocumentTiles({ objectId }: { objectId: number | null | undefine
   if (!docs.length) return null;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginTop: 8 }}>
-      <SectionSep label="Dokumente" jump />
-      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '18px 12px', padding: '6px 0 4px' }}>
+      <SectionSep label="Dokumente" icon={FolderOpen} jump />
+      <div className="erp-docs">
         {docs.map((d) => <DocumentTile key={d.object_id} doc={d} />)}
       </div>
     </div>
@@ -50,16 +50,16 @@ function DocumentTile({ doc }: { doc: DocumentSummary }) {
       data-tip={`${doc.art}${SEP}${doc.name}${SEP}${formatObjectId(doc.object_id)}`}
       style={{ width: 92, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8,
                background: 'none', border: 'none', cursor: nav ? 'pointer' : 'default', padding: 0 }}>
-      <span style={{ position: 'relative', width: 62, height: 86, borderRadius: 4, overflow: 'hidden',
+      <span style={{ position: 'relative', width: 62, height: 86, borderRadius: 'var(--r)', overflow: 'hidden',
                      border: '1px solid var(--border-2)', background: 'var(--bg-1)', boxShadow: 'var(--shadow-sm)',
                      display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--fg-4)' }}>
         <Icon size={22} />
         {doc.locked && (
-          <span style={{ position: 'absolute', right: 3, bottom: 3, borderRadius: 4, padding: 2,
+          <span style={{ position: 'absolute', right: 3, bottom: 3, borderRadius: 'var(--r)', padding: 2,
                          background: 'var(--bg-1)', display: 'inline-flex' }}><LockMark size={12} /></span>
         )}
       </span>
-      <span style={{ font: '600 11.5px/1.25 var(--font-body)', color: 'var(--fg-2)', textAlign: 'center',
+      <span style={{ font: '600 11.5px/1.25 var(--font-body)', color: 'var(--fg-2)', textAlign: 'center', hyphens: 'auto',
                      overflowWrap: 'anywhere' }}>{doc.art}</span>
     </button>
   );
@@ -77,7 +77,7 @@ export function RefChip({ objectId, label, lockTip, proposed, onRemove }: {
   return (
     <span data-tip={lockTip ? `Pflichtfeld: ${lockTip} – ändern nur dort` : undefined}
       style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 6px 4px 10px',
-               borderRadius: 999, maxWidth: '100%',
+               borderRadius: 'var(--r)', maxWidth: '100%',
                border: `1px ${proposed ? 'dashed var(--warning)' : 'solid var(--border-2)'}`,
                background: proposed ? 'var(--warning-bg)' : 'var(--bg-1)',
                font: '500 13px var(--font-body)', color: 'var(--fg-1)' }}>

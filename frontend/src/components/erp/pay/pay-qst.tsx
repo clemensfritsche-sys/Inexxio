@@ -13,7 +13,7 @@
  */
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Check, FileSpreadsheet } from 'lucide-react';
+import { Check, FileSpreadsheet, HandCoins, Percent } from 'lucide-react';
 import { DocumentField } from '@/components/erp/document-field';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { Field } from '@/components/form/field';
@@ -22,7 +22,8 @@ import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
 import { day } from '@/lib/when';
 import type { PayRunAkonto, PayRunQst, PayRunView } from '@/types';
-import { Pill, Sect } from '../time/time-ui';
+import { Card, TileRow } from '@/components/erp/detail-frame';
+import { Pill } from '../time/time-ui';
 import { DocLink } from './pay-ui';
 
 type Canton = Parameters<typeof api.payQst>[1]['canton'];
@@ -66,7 +67,7 @@ function Akonto({ company, month, a }: { company: number; month: string; a: PayR
   const { busy, error, run } = useAction();
   const [amount, setAmount] = useState('');
   return (
-    <Sect title="AHV-Akonto" info={`Die Akontozahlung an die Ausgleichskasse – fällig am ${day(a.due)}; gemeldet, sobald sie bezahlt ist, einmal je Periode.`}>
+    <Card title="AHV-Akonto" icon={HandCoins} info={`Die Akontozahlung an die Ausgleichskasse – fällig am ${day(a.due)}; gemeldet, sobald sie bezahlt ist, einmal je Periode.`}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
         {a.reported_at
           ? <Pill tone="done" label={`${a.period_word} gemeldet am ${day(a.reported_at)}`} />
@@ -81,19 +82,19 @@ function Akonto({ company, month, a }: { company: number; month: string; a: PayR
             </>}
       </div>
       {error && <ErrorText msg={error} />}
-    </Sect>
+    </Card>
   );
 }
 
+/** Zwei Kacheln unter dem Lohnlauf – aus der Ansicht seines Monats; ohne Akonto füllt die Quellensteuer die Zeile. */
 export function PayQst({ company, run }: { company: number; run: PayRunView }) {
-  return (
-    <>
-      <Sect title="Quellensteuer" info="Je Kanton die Tarifdatei der ESTV für das Jahr und die Abrechnung je Periode – nach deren Ende.">
-        {run.qst?.length
-          ? run.qst.map((q) => <CantonQst key={q.canton} company={company} month={run.month} q={q} />)
-          : <Quiet>Kein Kanton in den Sätzen dieses Monats.</Quiet>}
-      </Sect>
-      {run.akonto && <Akonto company={company} month={run.month} a={run.akonto} />}
-    </>
+  const tax = (
+    <Card title="Quellensteuer" icon={Percent} wide info="Je Kanton die Tarifdatei der ESTV für das Jahr und die Abrechnung je Periode – nach deren Ende.">
+      {run.qst?.length
+        ? run.qst.map((q) => <CantonQst key={q.canton} company={company} month={run.month} q={q} />)
+        : <Quiet>Kein Kanton in den Sätzen dieses Monats.</Quiet>}
+    </Card>
   );
+  if (!run.akonto) return tax;
+  return <TileRow cols="6-6">{tax}<Akonto company={company} month={run.month} a={run.akonto} /></TileRow>;
 }

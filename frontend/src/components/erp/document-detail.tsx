@@ -59,7 +59,7 @@ export function DocumentPaper({ url, mime, html, filename, objectId, file, wide 
   wide?: boolean;
 }) {
   const box: React.CSSProperties = {
-    width: '100%', maxWidth: wide ? 760 : 440, border: '1px solid var(--border-1)', borderRadius: 4,
+    width: '100%', maxWidth: wide ? 760 : 440, border: '1px solid var(--border-1)', borderRadius: 'var(--r)',
     background: '#fff', boxShadow: '0 1px 2px rgba(10,10,11,.06), 0 12px 40px rgba(10,10,11,.10)',
   };
   if (html) return <Paper html={html} label="Dokument" printable={objectId != null} />;
@@ -174,7 +174,7 @@ export function DocumentDetail({ objectId, onBack }: { objectId: number; onBack:
           {error && <ErrorText msg={error} />}
           {deleted ? (
             <>
-              <div style={{ border: '1.5px dashed var(--border-2)', borderRadius: 12, padding: 30, textAlign: 'center' }}>
+              <div style={{ border: '1.5px dashed var(--border-2)', borderRadius: 'var(--r)', padding: 30, textAlign: 'center' }}>
                 <Trash2 size={22} style={{ color: 'var(--fg-3)' }} />
                 <div style={{ font: '600 16px var(--font-display)', color: 'var(--fg-1)', marginTop: 6 }}>Inhalt gelöscht</div>
                 <div style={{ fontSize: 13, color: 'var(--fg-3)', marginTop: 4 }}>
@@ -388,7 +388,7 @@ function DeleteDialog({ error, busy, onClose, onConfirm }: {
   const [reason, setReason] = useState('');
   return (
     <Dialog icon={Trash2} title="Löschen" tone="var(--danger)" width={480} onClose={onClose}>
-      <div style={{ background: 'var(--warning-bg)', color: 'var(--warning)', borderRadius: 10, padding: '10px 12px', fontSize: 13 }}>
+      <div style={{ background: 'var(--warning-bg)', color: 'var(--warning)', borderRadius: 'var(--r)', padding: '10px 12px', fontSize: 13 }}>
         Nicht umkehrbar: Datei und Text sind danach weg. Der Datensatz bleibt mit Art und Name.
       </div>
       <Field name="reason" label="Grund" required value={reason} autoFocus maxLength={300}

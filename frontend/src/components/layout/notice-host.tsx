@@ -15,7 +15,7 @@ export function NoticeHost() {
                gap: 8, maxWidth: 'min(420px, calc(100vw - 32px))' }}>
       {list.map((n) => (
         <div key={n.id} className="shadow-ds-md"
-          style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '10px 12px', borderRadius: 10,
+          style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '10px 12px', borderRadius: 'var(--r)',
                    background: 'var(--bg-1)', border: '1px solid var(--border-2)', color: 'var(--fg-1)',
                    fontSize: 13, lineHeight: 1.45 }}>
           {n.tone === 'info'

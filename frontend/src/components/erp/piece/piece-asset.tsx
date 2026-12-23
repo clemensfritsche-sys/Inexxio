@@ -21,7 +21,7 @@ import type { PieceAsset } from '@/types';
 type Row = PieceAsset['rows'][number];
 type Open = { kind: 'enter'; row: Row | null } | { kind: 'retire' } | { kind: 'void'; id: number } | null;
 
-const BOX = { display: 'flex', flexDirection: 'column', gap: 8, padding: 12, border: '1px solid var(--border-1)', borderRadius: 8 } as const;
+const BOX = { display: 'flex', flexDirection: 'column', gap: 8, padding: 12, border: '1px solid var(--border-1)', borderRadius: 'var(--r)' } as const;
 const amount = (v: string): string | null => v.trim().replace(/['’\s]/g, '').replace(',', '.') || null;
 
 /**

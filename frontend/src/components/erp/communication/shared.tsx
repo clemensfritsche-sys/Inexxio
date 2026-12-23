@@ -53,5 +53,5 @@ export function topicColor(topic: string): string {
   return TOPIC_TONES[h % TOPIC_TONES.length];
 }
 
-export const ICON_BTN = { border: 0, background: 'none', padding: 3, borderRadius: 6, cursor: 'pointer',
+export const ICON_BTN = { border: 0, background: 'none', padding: 3, borderRadius: 'var(--r)', cursor: 'pointer',
   display: 'inline-flex', color: 'var(--fg-3)' } as const;

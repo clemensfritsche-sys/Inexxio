@@ -22,7 +22,7 @@ export function LockButton({ value, onChange, me, size = 36 }: {
     <button type="button" aria-pressed={on} aria-label="Vertraulich"
       data-tip={on ? 'Wieder für alle öffnen' : 'Vertraulich – nur bestimmte Personen sehen es'}
       onClick={() => onChange(on ? null : me ? [me] : [])}
-      style={{ width: size, height: size, borderRadius: 8, border: 0, cursor: 'pointer', flex: 'none',
+      style={{ width: size, height: size, borderRadius: 'var(--r)', border: 0, cursor: 'pointer', flex: 'none',
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
         background: on ? 'var(--fg-1)' : 'transparent', color: on ? 'var(--bg-1)' : 'var(--fg-3)' }}>
       <LockKeyhole size={16} />

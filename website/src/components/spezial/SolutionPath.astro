@@ -50,14 +50,14 @@ if (withResult !== 0 && withResult !== items.length) throw new Error(`Weg «${ti
   @keyframes sp-go { 0% { top: 28px; opacity: 0; } 6%, 88% { opacity: 1; } 100% { top: calc(100% - 40px); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .sp__dot { display: none; } }
   .sp__end { position: relative; display: flex; max-width: none; }
-  .sp__tag { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: var(--r-md); font-size: 0.875rem; font-weight: 600; color: var(--ink); }
+  .sp__tag { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: var(--r); font-size: 0.875rem; font-weight: 600; color: var(--ink); }
   .sp__tag i { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-4); }
   .sp__tag--end { background: var(--red); color: var(--white); }
   .sp__list { list-style: none; padding: 0; margin: 8px 0; }
   .sp__st { position: relative; display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 16px; align-items: start; padding: 12px 0; }
   .sp__node { grid-column: 1; grid-row: 1; position: relative; z-index: 1; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; color: var(--ink); }
   .sp__st--last .sp__node { background: var(--ink); border-color: var(--ink); color: var(--white); }
-  .sp__card { grid-column: 2; grid-row: 1; padding: 22px; border-radius: var(--r-xl); background: var(--gray-100); }
+  .sp__card { grid-column: 2; grid-row: 1; padding: 22px; border-radius: var(--r); background: var(--gray-100); }
   .sp__no { grid-column: 2; grid-row: 1; justify-self: end; z-index: 1; margin: 16px 18px 0 0; font-family: var(--font-display); font-weight: 600; font-size: 2.75rem; line-height: 1; letter-spacing: -0.05em; color: var(--line-2); pointer-events: none; }
   .sp__who { font-size: 0.8125rem; font-weight: 600; color: var(--ink-3); }
   .sp__title { margin-top: 6px; font-family: var(--font-display); font-weight: 600; font-size: 1.625rem; letter-spacing: -0.02em; }

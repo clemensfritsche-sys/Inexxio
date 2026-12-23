@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ChevronDown, ChevronRight, Plus } from 'lucide-react';
+import { CalendarDays, ChevronDown, ChevronRight, Coins, FileText, Plus } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
@@ -10,7 +10,7 @@ import { day, dayWritten } from '@/lib/when';
 import { formatAmount } from '@/lib/utils';
 import { joined } from '@/lib/words';
 import type { VatLine, VatReturn } from '@/types';
-import { Card } from '@/components/erp/detail-frame';
+import { Card, SectionSep, TileRow } from '@/components/erp/detail-frame';
 import { Segmented } from '@/components/erp/controls';
 import { ErrorText, InfoHint, Quiet } from '@/components/erp/hints';
 import { ObjId } from '@/components/erp/obj-id';
@@ -51,22 +51,27 @@ export function CompanyVat({ company }: { company: number }) {
     void qc.invalidateQueries();
   };
   return (
-    <Card title="MWST" jump wide anchor="mwst" info="Nur für den Admin. Gerechnet aus den Belegen in Franken. Eingereicht wird im ESTV-Portal, von dir.">
-      {!r ? <Skeleton lines={8} /> : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          <Segmented value={r.quarter} onChange={setQuarter}
-            options={r.quarters.slice(0, QUARTERS).map((q) => ({ value: q, label: quarterWord(q) }))} />
-          <Owed r={r} />
-          {r.missing.length > 0 && <Missing rows={r.missing} />}
-          <VatRelease r={r} company={company} onDone={released} />
-          <div>{r.lines.map((l) => <BoxRow key={`${r.quarter}:${l.box}`} line={l} company={company} quarter={r.quarter} onDone={took} />)}</div>
-          {adding
-            ? <ByHand company={company} quarter={r.quarter} onDone={took} onCancel={() => setAdding(false)} />
-            : <div><button type="button" className="erp-actbtn erp-actbtn-neutral" onClick={() => setAdding(true)}>
-                <Plus size={14} />Vorsteuer von Hand</button></div>}
-        </div>
+    <>
+      <SectionSep label="MWST" icon={Coins} jump anchor="mwst" />
+      {!r ? <Card title="Quartal" icon={CalendarDays}><Skeleton lines={8} /></Card> : (
+        <TileRow cols="5-7">
+          <Card title="Was zu bezahlen ist" icon={CalendarDays} wide info="Nur für den Admin. Gerechnet aus den Belegen in Franken. Eingereicht wird im ESTV-Portal, von dir.">
+            <Segmented value={r.quarter} onChange={setQuarter}
+              options={r.quarters.slice(0, QUARTERS).map((q) => ({ value: q, label: quarterWord(q) }))} />
+            <Owed r={r} />
+            {r.missing.length > 0 && <Missing rows={r.missing} />}
+            <VatRelease r={r} company={company} onDone={released} />
+          </Card>
+          <Card title="Formular der ESTV" icon={FileText} wide info="Je Ziffer Umsatz und Steuer, wie im Portal. Ein Klick zeigt die Papiere dahinter.">
+            <div>{r.lines.map((l) => <BoxRow key={`${r.quarter}:${l.box}`} line={l} company={company} quarter={r.quarter} onDone={took} />)}</div>
+            {adding
+              ? <ByHand company={company} quarter={r.quarter} onDone={took} onCancel={() => setAdding(false)} />
+              : <div><button type="button" className="erp-actbtn erp-actbtn-neutral" onClick={() => setAdding(true)}>
+                  <Plus size={14} />Vorsteuer von Hand</button></div>}
+          </Card>
+        </TileRow>
       )}
-    </Card>
+    </>
   );
 }
 
@@ -117,7 +122,7 @@ function BoxRow({ line: l, company, quarter, onDone }: {
     <span className="ix-tnum" style={CELL}>{l.shows !== 'tax' ? formatAmount(l.net) : ''}</span>
     <span className="ix-tnum" style={CELL}>{l.shows !== 'net' ? formatAmount(l.tax) : ''}</span>
   </>;
-  const grid = { display: 'grid', gridTemplateColumns: '48px minmax(0, 1fr) minmax(min(100%, 72px), auto) minmax(min(100%, 72px), auto)', gap: 12, alignItems: 'baseline',
+  const grid = { display: 'grid', gridTemplateColumns: '48px minmax(0, 1fr) minmax(min(100%, 72px), auto) minmax(min(100%, 72px), auto)', gap: 12, alignItems: 'center',
     width: '100%', textAlign: 'left', padding: '8px 0', fontSize: 13, fontWeight: strong ? 600 : 400, color: 'var(--fg-1)' } as const;
   return (
     <div style={{ borderBottom: '1px solid var(--border-1)' }}>

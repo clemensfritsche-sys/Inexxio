@@ -115,7 +115,7 @@ export function TerritoryMap({ highlight, embedded }: { highlight?: number | nul
       {/* **Die Zuordnung wird am Ort gemanagt**: jede Fläche trägt Namen und Gesellschaft,
           ein Klick öffnet die Zuweisung dort. */}
       <div style={{ position: 'relative', border: '1px solid var(--border-1)',
-        borderRadius: 'var(--r-lg)', overflow: 'hidden' }}>
+        borderRadius: 'var(--r)', overflow: 'hidden' }}>
         <GeoMap label="Weltkarte der Gebietsaufteilung"
           onSelect={(code) => {
             const region = byCountry[code]?.region;
@@ -158,7 +158,7 @@ export function TerritoryMap({ highlight, embedded }: { highlight?: number | nul
               top: `clamp(8px, ${anchor.y}%, calc(100% - 8px))`,
               transform: `translate(${anchor.x > 65 ? '-100%' : anchor.x < 35 ? '0' : '-50%'}, ${anchor.y > 55 ? '-100%' : '0'})`,
               minWidth: 210, maxWidth: 300,
-              background: 'var(--bg-1)', border: '1px solid var(--border-1)', borderRadius: 'var(--r-md)',
+              background: 'var(--bg-1)', border: '1px solid var(--border-1)', borderRadius: 'var(--r)',
               boxShadow: 'var(--shadow-md)', padding: 11,
               display: 'flex', flexDirection: 'column', gap: 9,
             }}>
@@ -178,7 +178,7 @@ export function TerritoryMap({ highlight, embedded }: { highlight?: number | nul
                 return (
                   <button key={c.object_id} disabled={busy} onClick={() => assign(selected, c.object_id)}
                     style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 10px',
-                      borderRadius: 999, cursor: busy ? 'default' : 'pointer',
+                      borderRadius: 'var(--r)', cursor: busy ? 'default' : 'pointer',
                       border: `1px solid ${cur ? tone.ring : 'var(--border-1)'}`,
                       background: cur ? tone.bg : 'var(--bg-1)', font: '600 12px var(--font-body)', color: 'var(--fg-1)' }}>
                     <span style={{ width: 7, height: 7, borderRadius: 999, background: tone.dot, flex: 'none' }} />
@@ -217,14 +217,14 @@ export function TerritoryMap({ highlight, embedded }: { highlight?: number | nul
                       <Search size={13} style={{ position: 'absolute', left: 9, top: '50%', transform: 'translateY(-50%)', color: 'var(--fg-4)', pointerEvents: 'none' }} />
                       <input value={query} onChange={(e) => setQuery(e.target.value)} autoFocus
                         placeholder="Land suchen"
-                        style={{ width: '100%', padding: '6px 9px 6px 28px', borderRadius: 'var(--r-md)',
+                        style={{ width: '100%', padding: '6px 9px 6px 28px', borderRadius: 'var(--r)',
                           border: '1px solid var(--border-1)', background: 'var(--bg-1)', outline: 'none',
                           font: '400 12.5px var(--font-body)', color: 'var(--fg-1)', boxSizing: 'border-box' }} />
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
                       {candidates.map((c) => (
                         <button key={c.code} type="button" onClick={() => { setSelected(c.code); setAdding(false); setQuery(''); }}
-                          style={{ padding: '4px 9px', borderRadius: 999, border: '1px solid var(--border-1)',
+                          style={{ padding: '4px 9px', borderRadius: 'var(--r)', border: '1px solid var(--border-1)',
                             background: 'var(--bg-1)', cursor: 'pointer', font: '500 12px var(--font-body)', color: 'var(--fg-1)' }}>
                           {c.label}
                         </button>

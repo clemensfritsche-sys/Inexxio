@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, ChevronDown, ExternalLink, Hand, Home, Undo2, X } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ExternalLink, Hand, Home, Undo2, X, type LucideIcon } from 'lucide-react';
 import type { StatusCfg } from '@/lib/status-tone';
 import { TYPE_META } from '@/lib/erp-record';
 import type { ErpRecordType, Todo, TodoItem } from '@/types';
@@ -29,8 +29,16 @@ import { useAction } from '@/lib/use-action';
  * Sache; eine Haarlinie trennt ihn vom vorigen. Kein Kasten, kein Symbol, kein Untertitel. Ist die
  * Sache breit (Diagramme, Tabellen), steht der Titel darüber (`wide`).
  */
-export function Card({ title, right, children, info, extra, anchor, wide, jump, fold }: {
+/** **Das Kästchen vor einem Titel** – weisses Symbol auf Schwarz, in der schwarzen Kachel umgekehrt. Sichtbar nur auf der
+ *  Kachelseite (`.erp-tiles`): dieselben Abschnitte stehen anderswo ohne Symbol. */
+export function TileIcon({ icon: Icon }: { icon: LucideIcon }) {
+  return <span className="erp-ic" aria-hidden><Icon size={18} strokeWidth={1.75} /></span>;
+}
+
+export function Card({ title, icon, right, children, info, extra, anchor, wide, jump, fold, dark, dashed }: {
   title: string; right?: ReactNode; children: ReactNode;
+  /** Das Symbol vor dem Titel – **auf der Kachelseite** (`TileIcon`). */
+  icon?: LucideIcon;
   /** **Ein Eintrag der Sprungleiste** (`RecordPane`): `true` = der Titel, sonst das kurze Wort. */
   jump?: boolean | string;
   /** ⓘ neben dem Titel – die Erklärung im Hover. */
@@ -44,6 +52,10 @@ export function Card({ title, right, children, info, extra, anchor, wide, jump, 
   /** Am Handy zugeklappt, wo die Seite es will (`FoldPage`): die EINE Zeile, die den Stand sagt, und die Aufgaben-Teile
    *  (`data-todo`) darin – ihr rotes Zeichen steht dann im Kopf. Ohne `FoldPage` wirkungslos. */
   fold?: { line: ReactNode; parts?: string[] };
+  /** **Nur auf der Kachelseite** (`DetailBody tiles`): die eine schwarze Kachel mit dem Wichtigsten. */
+  dark?: boolean;
+  /** Nur auf der Kachelseite: gestrichelt – hier fehlt noch etwas, die Kachel bietet es an. */
+  dashed?: boolean;
 }) {
   const page = useContext(FoldPage);
   const folds = !!page && !!fold;
@@ -53,8 +65,9 @@ export function Card({ title, right, children, info, extra, anchor, wide, jump, 
     <section ref={ref} data-todo={anchor} aria-label={title} style={{ scrollMarginTop: 16 }}
       data-jump={jump ? (jump === true ? title : jump) : undefined}
       data-fold={folds ? (open ? 'open' : 'closed') : undefined}
-      className={wide ? 'kt-sec erp-sec erp-sec--wide' : 'kt-sec erp-sec'}>
+      className={['kt-sec erp-sec', wide && 'erp-sec--wide', dark && 'erp-sec--dark', dashed && 'erp-sec--dashed'].filter(Boolean).join(' ')}>
       <div className="kt-sec-h">
+        {icon && <TileIcon icon={icon} />}
         <h2>{title}{info && <InfoHint text={info} />}{extra}</h2>
         {folds && (
           <button type="button" className="erp-fold" aria-expanded={open} aria-controls={body}
@@ -107,6 +120,8 @@ function FoldMarks({ object, parts }: { object: number; parts?: string[] }) {
 /**
  * ►►► **Die Breite eines Datensatz-Fensters — EINE Zahl für alle.** ◄◄◄ */
 const DETAIL_MAXW = 1040;
+/** Die Kachelseite nutzt mehr Breite: ihre Abschnitte stehen nebeneinander. */
+const TILES_MAXW = 1240;
 
 /**
  * ►►► **Die Höhe des Kopfs – EINE Zahl für Feed und Datensatz.** ◄◄◄ Der Kopf des Feeds (Suche,
@@ -118,19 +133,31 @@ export const ERP_HEAD_H = 125;
  * Der Inhalt eines Datensatz-Reiters: **zentriert, auf {@link DETAIL_MAXW} begrenzt** – und der
  * Behälter der Abschnitte (`.erp-secs`: sie stapeln sich, wenn er schmal wird).
  */
-export function DetailBody({ children, gap }: {
+export function DetailBody({ children, gap, tiles }: {
   children: ReactNode;
+  /** ►► **Die Kachelseite** (Inhaber 23.12.2026, zuerst nur das Unternehmen): jeder Abschnitt ist eine hellgraue Kachel auf
+   *  weissem Grund, der Titel darüber; nebeneinander stehen sie in einer `TileRow`. Dazu `RecordPane tiles`. ◄◄ */
+  tiles?: boolean;
   /** Abstand zwischen den Teilen; ohne ihn stapelt der Aufrufer selbst. */
   gap?: number;
 }) {
   return (
-    <div className="erp-secs" style={{
-      maxWidth: DETAIL_MAXW, marginInline: 'auto', width: '100%',
+    <div className={tiles ? 'erp-secs erp-tiles' : 'erp-secs'} style={{
+      maxWidth: tiles ? TILES_MAXW : DETAIL_MAXW, marginInline: 'auto', width: '100%',
       ...(gap ? { display: 'flex', flexDirection: 'column', gap } : null),
     }}>
       {children}
     </div>
   );
+}
+
+/** **Kacheln nebeneinander** (`DetailBody tiles`) – `cols` ist ihr Verhältnis auf zwölf Spalten («5-7», «8-4», «4-4-4» …); im
+ *  schmalen Fenster stehen sie untereinander. Mehrere Kacheln in einer Spalte: `TileStack`. */
+export function TileRow({ cols, children }: { cols?: '5-7' | '7-5' | '8-4' | '4-8' | '6-6' | '4-4-4'; children: ReactNode }) {
+  return <div className={cols ? `erp-tilerow is-${cols}` : 'erp-tilerow'}>{children}</div>;
+}
+export function TileStack({ children }: { children: ReactNode }) {
+  return <div className="erp-tilestack">{children}</div>;
 }
 
 /**
@@ -149,15 +176,21 @@ export const DETAIL_PANE: React.CSSProperties = {
   padding: `${PAGE_TOP}px clamp(16px, 4vw, 32px) 96px`,
 };
 
+/** Dieselbe weisse Fläche für die Kachelseite, mit weniger Rand: die Kacheln sind hellgrau. */
+export const TILES_PANE: React.CSSProperties = {
+  ...DETAIL_PANE, padding: 'clamp(12px, 2vw, 20px) clamp(12px, 2vw, 20px) 96px',
+};
+
 /**
  * ►►► **Die Seite eines Datensatzes – Sprungleiste und Fläche.** ◄◄◄ Jeder Datensatz ist EINE
  * Seite aus Abschnitten (keine Reiter). **Die Sprungleiste steht im Kopf** (`DetailHeader`, unten
  * auf seiner Haarlinie, der aktive Eintrag unterstrichen) – kein eigenes Band über der Fläche.
  * Ihre Einträge stehen an den Abschnitten selbst (`Card.jump`, `SectionSep.jump` → `data-jump`)
  * und werden hier gefunden – kein zweites Verzeichnis, das vom Inhalt abweichen kann. Unter zwei
- * Einträgen bleibt die Leiste weg. Ohne Kopf daneben steht sie über der Fläche.
+ * Einträgen bleibt die Leiste weg. Ohne Kopf daneben steht sie über der Fläche. **Auf der Kachelseite
+ * ist sie Glas** (`.erp-glassnav`): sie klebt oben in der Fläche, die Seite gleitet darunter durch.
  */
-export function RecordPane({ children }: { children: ReactNode }) {
+export function RecordPane({ children, tiles }: { children: ReactNode; tiles?: boolean }) {
   const pane = useRef<HTMLDivElement>(null);
   const { marks, active } = useJumpMarks(pane);
   // Der Platz im Kopf: der Kopf ist ein Geschwister der Fläche (`DetailHeader` davor).
@@ -170,13 +203,17 @@ export function RecordPane({ children }: { children: ReactNode }) {
     <a key={`${i}-${m.label}`} href="#" aria-current={i === active ? 'true' : undefined}
       onClick={(e) => { e.preventDefault(); go(i); }}>{m.label}</a>
   ));
-  const nav = marks.length > 1 && (slot
+  const glass = tiles && marks.length > 1;
+  const nav = marks.length > 1 && !tiles && (slot
     ? createPortal(<nav aria-label="Abschnitte">{links}</nav>, slot)
     : <nav className="kt-nav erp-jump" aria-label="Abschnitte"><div>{links}</div></nav>);
   return (
     <>
       {nav}
-      <div ref={pane} data-record-pane="" style={DETAIL_PANE}>{children}</div>
+      <div ref={pane} data-record-pane="" className={glass ? 'has-glassnav' : undefined} style={tiles ? TILES_PANE : DETAIL_PANE}>
+        {glass && <nav className="erp-glassnav" aria-label="Abschnitte">{links}</nav>}
+        {children}
+      </div>
     </>
   );
 }
@@ -368,14 +405,17 @@ export function TodoAt({ part, objectId, children }: {
 
 /** ►►► **Hier beginnt ein Bereich** – Haarlinie und Titel wie ein Abschnitt (`Card`), die Sache
  *  folgt darunter in voller Breite (Dokumente, Website). */
-export function SectionSep({ label, jump }: {
+export function SectionSep({ label, jump, icon, anchor }: {
   label: string;
+  /** Wie an `Card`: das Symbol auf der Kachelseite, das Sprungziel. */
+  icon?: LucideIcon; anchor?: string;
   /** Ein Eintrag der Sprungleiste – wie `Card.jump`. */
   jump?: boolean | string;
 }) {
   return (
-    <div className="erp-sep" role="separator" aria-label={label}
+    <div className="erp-sep" role="separator" aria-label={label} data-todo={anchor}
       data-jump={jump ? (jump === true ? label : jump) : undefined}>
+      {icon && <TileIcon icon={icon} />}
       <h2>{label}</h2>
     </div>
   );
@@ -406,7 +446,7 @@ export function RecordIcon({ type, size, photoUrl, initials, own, todo, onTodo }
     <div style={{ position: 'relative', width: size, height: size, flex: 'none' }}>
       <div style={{
         width: '100%', height: '100%', overflow: 'hidden',
-        borderRadius: round ? '50%' : 'var(--r-md)',
+        borderRadius: round ? '50%' : 'var(--r)',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         background: photoUrl ? 'transparent' : meta.bg,
         color: meta.fg,

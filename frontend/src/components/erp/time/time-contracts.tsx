@@ -208,7 +208,7 @@ function Workdays({ days, onChange }: { days: number[]; onChange: (d: number[]) 
           return (
             <button key={label} type="button" aria-pressed={on}
               onClick={() => onChange(on ? days.filter((x) => x !== i) : [...days, i])}
-              style={{ width: 36, height: 38, borderRadius: 'var(--r-md)', font: '600 12px var(--font-body)', cursor: 'pointer',
+              style={{ width: 36, height: 38, borderRadius: 'var(--r)', font: '600 12px var(--font-body)', cursor: 'pointer',
                 border: `1px solid ${on ? 'var(--fg-1)' : 'transparent'}`,
                 background: on ? 'var(--bg-1)' : 'var(--bg-2)', color: on ? 'var(--fg-1)' : 'var(--fg-3)' }}>
               {label}</button>

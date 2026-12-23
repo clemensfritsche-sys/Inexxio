@@ -201,7 +201,7 @@ function Reason({ order, d, ask, onDone }: { order: number; d: Loop; ask: Exclud
       : ask === 'skip' ? api.skipLoop(order, skipped, text) : api.keepLoop(order, text)))) onDone();
   };
   return (
-    <div style={{ ...COLUMN, padding: 12, border: '1px solid var(--border-1)', borderRadius: 8 }}>
+    <div style={{ ...COLUMN, padding: 12, border: '1px solid var(--border-1)', borderRadius: 'var(--r)' }}>
       {ask === 'end' && (d.rent ? (
         <div>
           <Label missing={!on}>Kündigen zum</Label>

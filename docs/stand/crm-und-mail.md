@@ -71,7 +71,7 @@
   («Erledigt ohne Antwort» schliesst das Anliegen). **Ein Betreff ist
   freiwillig** (`dc.is_note`). An jedem Datensatz ausser der Person steht unter dem Verlauf EINE Zeile dafür
   (`components/erp/note-line`). **Zurücknehmen** kann sie, wer sie schrieb, und der Admin (`communication.retract_problem` ↔
-  `assert_retract`): sie steht dann nirgends mehr, auch nicht im Wissen; berichtigen = neu schreiben. An der Blase steht, welche
+  `assert_retract`): sie steht dann nirgends mehr, auch nicht im Wissen; berichtigen = neu schreiben. An der Nachricht steht, welche
   anderen Datensätze sie betrifft. **Die Suche des Feeds liest Betreff und Text der Nachrichten mit** (`services/message_search`,
   alle Wörter, ab drei Zeichen, unter dem Schloss; ein Klick springt zur Nachricht).
   «Notiz gehört woandershin» gibt es noch nicht (`docs/attic.md`).
@@ -144,7 +144,7 @@
   (`<!--[if mso]>`). Gruss und Bild stehen EINMAL in
   `website/src/config/inquiry.mjs` (`letter`, in jeder Sprache), die Bilder erzeugt
   `website/scripts/make-assets.mjs --mail` nach
-  `frontend/public/mail/`; Links öffnen ein neues Fenster, Radien wie v4. Was
+  `frontend/public/mail/`; Links öffnen ein neues Fenster, Radius 4 px. Was
   im Verlauf steht, ist Wort für Wort, was hinausging (`messages.html`). Antworten nennen den
   ganzen Faden (`References`); Zitate trennt das Abholen vom Text – **wo das Mailprogramm sie
   markiert** (HTML-Teil: Gmail `gmail_quote`, Outlook `divRplyFwdMsg`, Apple `blockquote

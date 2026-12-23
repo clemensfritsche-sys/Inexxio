@@ -14,7 +14,7 @@
  * Ohne Aussortiertes steht hier nichts.
  */
 import { useQuery } from '@tanstack/react-query';
-import { Check, ShieldAlert, Trash2 } from 'lucide-react';
+import { Check, ShieldAlert, ShieldQuestion, Trash2 } from 'lucide-react';
 import { Card, TodoAt } from '@/components/erp/detail-frame';
 import { ErrorText } from '@/components/erp/hints';
 import { api } from '@/lib/api';
@@ -34,7 +34,7 @@ export function HeldInquiries({ company }: { company: number }) {
   if (!groups.length) return null;
   return (
     <TodoAt part="aussortiert" objectId={company}>
-      <Card title="Aussortiert" info={'Die KI hält diese Anfragen der Website für Spam: es gibt '
+      <Card title="Aussortiert" icon={ShieldQuestion} info={'Die KI hält diese Anfragen der Website für Spam: es gibt '
         + 'keine Person, keine Nachricht und keine Bestätigung. Je Absender eine Karte. «Spam» gilt '
         + 'für den Absender – auch für alles, was später von ihm kommt. «Kein Spam» gilt ebenso für '
         + 'den Absender: seine Anfragen werden angelegt wie eben gekommen – mit Bestätigung an die '

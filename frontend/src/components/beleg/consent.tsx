@@ -31,7 +31,7 @@ export function Consent({ verb, name, busy, reason, onAgree, onReject }: {
         {reason ? (
           <TextArea name="reason" value={why} onChange={setWhy} maxLength={300} rows={3}
             placeholder="Warum lehnen Sie ab?" aria-label="Grund"
-            style={{ width: '100%', maxWidth: 460, padding: 12, borderRadius: 'var(--r-md)', border: '1px solid var(--border-2)', font: 'inherit' }} />
+            style={{ width: '100%', maxWidth: 460, padding: 12, borderRadius: 'var(--r)', border: '1px solid var(--border-2)', font: 'inherit' }} />
         ) : <p className={css.ask}>Möchten Sie wirklich ablehnen?</p>}
         <button type="button" className={`${css.btn} ${css.decline}`} disabled={busy || (reason && !why.trim())}
           onClick={() => onReject(why.trim())}>

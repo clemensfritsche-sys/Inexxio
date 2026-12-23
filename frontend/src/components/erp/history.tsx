@@ -4,52 +4,54 @@
  * ►►► **Der Verlauf – EIN Verlauf für jeden Datensatz** (Projektakte «Die lernende Firma» §4.2). ◄◄◄
  *
  * Eine Komponente an jeder Detailansicht (Person, Firma, Auftrag, Artikel, Stück, Dokument …),
- * eine Abfrage (`GET /erp/history/{nummer}`, `services/history`): gemischt nach Zeit stehen
- * **Nachrichten** (Mail, Anruf, intern, Notiz – als Blasen, wie in der Kommunikation),
- * **Dokumente**, die am Datensatz hängen, und **Änderungen** aus dem Log – je Handlung ein Block,
- * technisch: wer · wann · Tabelle, darunter `feld: alt → neu` in Festbreite. Übersetzt sind nur
- * die Tabellennamen (vom Server); keine Sätze je Ereignis.
+ * eine Abfrage (`GET /erp/history/{nummer}`, `services/history`): **das Neueste zuoberst**, je Tag eine
+ * Gruppe, und alles hat dieselbe Zeile (`timeline.Entry`: Symbol, was und wer, Stand, Uhrzeit) –
+ * **Nachrichten** (Mail, Anruf, intern, Notiz), **Dokumente**, die am Datensatz hängen, und
+ * **Änderungen** aus dem Log – je Handlung eine Zeile, technisch: wer, Tabelle, darunter
+ * `feld: alt → neu` in Festbreite. Übersetzt sind nur die Tabellennamen (vom Server).
  *
- * **In Seiten wie WhatsApp**: unten das Neueste, nach oben rollen lädt die ältere Seite (der
- * Cursor kommt vom Server). Der Verlauf wächst nie mit – geladen ist, was man gesehen hat.
+ * **Darüber steht die Eingabe**: an der Person die volle (`communication.tsx`), an jedem anderen
+ * Datensatz EINE Zeile für eine Notiz (`note-line.tsx`), dann meine offenen Vorschläge (`pinned.tsx`).
  *
- * Die volle Eingabe gibt es nur an der Person (`communication.tsx`); jeder andere Datensatz hat
- * darunter EINE Zeile für eine Notiz (`note-line.tsx`).
+ * **Gefiltert wird am Server** (`HistoryFilter`: Alles, Nachrichten, Dokumente, Änderungen) – geblättert
+ * wird nur durch, was gezeigt wird. Der Abgleich des Postfachs (alle fünf Minuten eine Zeile) steht nie da.
  *
- * **Unten beim Neuesten stehen meine offenen Vorschläge** (`pinned.tsx`) – an jedem Datensatz, der einen Verlauf hat, auch wenn er noch leer ist.
- *
- * ►►► **Die Änderungen sind da, aber nicht ungefragt.** ◄◄◄ Der Schalter «Änderungen zeigen»
- * (`ChangesSwitch`, standardmässig aus) blendet die Blöcke aus dem Log ein; geladen, gespeichert und
- * von der KI gelesen wird immer alles – nur die Anzeige wählt. Ein Abschnitt «Verlauf» mit Schalter
- * für jeden Datensatz: `HistoryCard`.
+ * **Er bleibt kurz**: die zehn jüngsten stehen da, «Ältere zeigen» öffnet den Rest und lädt weiter. Was geladen
+ * ist, steht im Baum – ein Sprung zu einer Nachricht öffnet es selbst (`detail-frame.useFold`, `lib/jump`).
  */
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { FileText, PenLine, Zap } from 'lucide-react';
+import { FileText, History as HistoryIcon, PenLine, Zap } from 'lucide-react';
 import { api } from '@/lib/api';
+import { onSought, sought } from '@/lib/jump';
 import { qk } from '@/lib/queries';
-import { formatWhen, whenDay, whenTitle } from '@/lib/when';
+import { formatWhen, whenDay, whenTime, whenTitle } from '@/lib/when';
 import { ObjId } from '@/components/erp/obj-id';
 import type { ChangeBlock, HistoryEntry, Message } from '@/types';
-import { Bubble, Divider, SendingBubble, type Sending } from '@/components/erp/communication/timeline';
+import { Entry, MessageRow, SendingRow, type Sending } from '@/components/erp/communication/timeline';
 import { Pinned } from '@/components/erp/pinned';
 import { NoteLine } from '@/components/erp/note-line';
-import { Card } from '@/components/erp/detail-frame';
+import { Card, useFold } from '@/components/erp/detail-frame';
 import { MoreButton } from '@/components/erp/fields';
 import { Skeleton } from './skeleton';
-import { ErrorText } from '@/components/erp/hints';
+import { ErrorText, Quiet } from '@/components/erp/hints';
 import { SEP } from '@/lib/words';
 
-/** Die Seiten des Verlaufs – eine Query je Nummer; dieselbe für den Verlauf und die
- *  Kommunikation darüber (React Query fragt nur einmal). */
-/** Der Verlauf in Seiten – **nur, was gezeigt wird**: ohne `changes` fragt der Server keine
- *  Änderungen ab. Sonst blätterte der Beobachter durch Seiten voller verborgener Änderungen
- *  (das Postfach einer Gesellschaft schreibt bei jedem Abgleich), und «Lädt …» zuckte. */
-export function useHistory(objectId: number, changes = false) {
+/** Was gezeigt wird – `null` ist alles. */
+export type HistoryKind = 'message' | 'document' | 'change';
+const FILTERS: { kind: HistoryKind | null; word: string; none: string }[] = [
+  { kind: null, word: 'Alles', none: 'Noch nichts im Verlauf.' },
+  { kind: 'message', word: 'Nachrichten', none: 'Noch keine Nachricht oder Notiz.' },
+  { kind: 'document', word: 'Dokumente', none: 'Noch kein Dokument.' },
+  { kind: 'change', word: 'Änderungen', none: 'Noch keine Änderung.' },
+];
+
+/** Die Seiten des Verlaufs – eine Query je Nummer und Filter (die Eingabe der Person liest daraus die Nachrichten). */
+export function useHistory(objectId: number, kind: HistoryKind | null = null, enabled = true) {
   return useInfiniteQuery({
-    queryKey: qk.history(objectId, changes),
-    queryFn: ({ pageParam, signal }) => api.history(objectId, pageParam, changes, { signal }),
+    queryKey: qk.history(objectId, kind), enabled,
+    queryFn: ({ pageParam, signal }) => api.history(objectId, pageParam, kind, { signal }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.before ?? undefined,
     meta: { what: 'Verlauf' },
@@ -77,166 +79,139 @@ function actorOf(c: ChangeBlock): string {
   return name ?? 'Unbekannt';
 }
 
-const MONO = { fontFamily: 'var(--font-mono)', fontSize: 12, lineHeight: '17px',
-  color: 'var(--fg-2)', overflowWrap: 'anywhere' } as const;
 const NIL = '∅';
+/** So viele Zeilen einer Änderung stehen da – der Rest auf einen Klick. */
+const FEW = 3;
 
-/** ►►► **Eine Handlung** – eine Kopfzeile «wer · wann · Tabelle», darunter je Zeile
- *  `feld: alt → neu` (neu angelegt: `feld: neu`, gelöscht: `feld: alt`). Ein Ereignis steht
- *  mit seinem Namen und seinen einfachen Angaben da. ◄◄◄ */
+/** ►►► **Eine Handlung** – was (Tabelle oder Ereignis) und wer, darunter je Zeile `feld: alt → neu` (neu angelegt:
+ *  `feld: neu`, gelöscht: `feld: alt`). Ein Ereignis steht mit seinem Namen und seinen einfachen Angaben da. ◄◄◄ */
 function ChangeRow({ c, at }: { c: ChangeBlock; at: string }) {
+  const [open, setOpen] = useState(false);
   const words = [...new Set(c.rows.map((r) => r.word ?? r.table ?? r.event ?? ''))].filter(Boolean);
-  const evented = c.rows.every((r) => r.event);
-  const Icon = evented ? Zap : PenLine;
+  const lines: ReactNode[] = c.rows.flatMap((r) => [
+    ...(c.rows.length > 1 ? [<span key="h" style={{ color: 'var(--fg-3)' }}>
+      {r.event ?? `${r.word ?? r.table}${SEP}${r.action}`}{r.row && !r.event ? ` #${r.row}` : ''}</span>] : []),
+    ...(r.event ? Object.entries(r.payload ?? {}).map(([k, v]) => <>{k}: {v}</>)
+      : (r.changes ?? []).map((ch) => <>{ch.field}: {r.action === 'insert' ? ch.new ?? NIL
+        : r.action === 'delete' && ch.new == null ? ch.old ?? NIL : <><s>{ch.old ?? NIL}</s> → {ch.new ?? NIL}</>}</>)),
+  ]);
+  const shown = open || lines.length <= FEW + 1 ? lines : lines.slice(0, FEW);
   return (
-    <div className="ix-row" style={{ alignSelf: 'stretch', padding: '6px 2px 6px 10px',
-      borderLeft: '1px solid var(--border-1)', margin: '2px 0' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--fg-3)',
-        minWidth: 0 }}>
-        <Icon size={12} style={{ flex: 'none' }} />
-        <span className="truncate" data-tip={`Quelle: ${c.source}`}>{actorOf(c)}</span>
-        <span aria-hidden>{SEP.trim()}</span>
-        <span className="tabular-nums" style={{ flex: 'none' }} data-tip={whenTitle(at)}>{formatWhen(at).text}</span>
-        {words.length > 0 && <><span aria-hidden>{SEP.trim()}</span><span className="truncate">{words.join(', ')}</span></>}
-      </div>
-      {c.rows.map((r, i) => (
-        <div key={i} style={{ ...MONO, marginTop: 2 }}>
-          {c.rows.length > 1 && (
-            <div style={{ color: 'var(--fg-3)' }}>
-              {r.event ?? `${r.word ?? r.table}${SEP}${r.action}`}{r.row && !r.event ? ` #${r.row}` : ''}
-            </div>
-          )}
-          {r.event
-            ? Object.entries(r.payload ?? {}).map(([k, v]) => <div key={k}>{k}: {v}</div>)
-            : (r.changes ?? []).map((ch) => (
-              <div key={ch.field}>
-                {ch.field}: {r.action === 'insert' ? ch.new ?? NIL
-                  : r.action === 'delete' && ch.new == null ? ch.old ?? NIL
-                    : `${ch.old ?? NIL} → ${ch.new ?? NIL}`}
-              </div>
-            ))}
+    <Entry icon={c.rows.every((r) => r.event) ? Zap : PenLine} tone="change" title={words.join(', ') || 'Änderung'}
+      who={actorOf(c)} tip={`Quelle: ${c.source}`} time={whenTime(at)} timeTip={whenTitle(at)}>
+      {lines.length > 0 && (
+        <div className="erp-ev-diff">
+          {shown.map((l, i) => <div key={i}>{l}</div>)}
+          {shown.length < lines.length && (
+            <button type="button" className="erp-linkbtn" onClick={() => setOpen(true)}>{lines.length - shown.length} weitere</button>)}
         </div>
-      ))}
-    </div>
+      )}
+    </Entry>
   );
 }
 
-/** Ein Dokument, das an diesem Datensatz hängt – Nummer, «Art · Name», wann. */
+/** Ein Dokument, das an diesem Datensatz hängt – Name, Art, Nummer. */
 function DocumentRow({ e }: { e: HistoryEntry }) {
   const d = e.document!;
   return (
-    <div className="ix-row" style={{ alignSelf: 'stretch', display: 'flex', alignItems: 'center', gap: 8,
-      padding: '6px 2px 6px 10px', borderLeft: '1px solid var(--border-1)', margin: '2px 0',
-      fontSize: 13, color: d.deleted ? 'var(--fg-4)' : 'var(--fg-2)', minWidth: 0 }}>
-      <FileText size={14} style={{ flex: 'none', color: 'var(--fg-3)' }} />
-      <ObjId value={d.object_id} />
-      <span className="truncate" style={{ flex: 1, minWidth: 0 }}>
-        {d.art}{SEP}{d.name}{d.deleted ? ' (gelöscht)' : ''}</span>
-      <span className="tabular-nums" style={{ flex: 'none', fontSize: 11, color: 'var(--fg-3)' }}
-        data-tip={whenTitle(e.at)}>{formatWhen(e.at).text}</span>
-    </div>
+    <Entry icon={FileText} tone="document" title={d.name} who={d.deleted ? `${d.art}, gelöscht` : d.art} faded={d.deleted}
+      right={<ObjId value={d.object_id} />} time={whenTime(e.at)} timeTip={whenTitle(e.at)} />
   );
 }
 
-/** Der Schalter «Änderungen zeigen» – unter dem Titel des Abschnitts «Verlauf». */
-export function ChangesSwitch({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+/** Die Filter des Verlaufs – rechts im Kopf des Abschnitts. */
+function HistoryFilter({ kind, onChange }: { kind: HistoryKind | null; onChange: (k: HistoryKind | null) => void }) {
   return (
-    <div className="kt-switch" style={{ alignItems: 'center', gap: 12 }}>
-      <button type="button" role="switch" aria-checked={on} aria-label="Änderungen zeigen"
-        onClick={() => onChange(!on)} />
-      <p style={{ fontSize: 14, color: 'var(--fg-2)' }}>Änderungen zeigen</p>
+    <div className="erp-fil" role="group" aria-label="Was der Verlauf zeigt">
+      {FILTERS.map((f) => (
+        <button key={f.word} type="button" aria-pressed={f.kind === kind} onClick={() => onChange(f.kind)}>{f.word}</button>
+      ))}
     </div>
   );
 }
 
 /** Die zugeklappte Zeile sagt, was zuletzt geschah – «Lackfarbe | vor 2 Tagen». */
 export function lastLine(entries: HistoryEntry[]): string {
-  const e = entries.find((x) => (x.message && !x.message.planned) || x.document);
+  const e = entries.find((x) => (x.message && !x.message.planned) || x.document) ?? entries.find((x) => x.change);
   if (!e) return 'Noch nichts';
-  const what = e.document ? e.document.name
+  const what = e.change ? 'Geändert' : e.document ? e.document.name
     : e.message?.topic || e.message?.body.trim().split('\n')[0] || 'Nachricht';
   return `${what}${SEP}${formatWhen(e.at).text}`;
 }
 
-/** ►►► **Der Abschnitt «Verlauf»** – Titel und Schalter links, der Verlauf rechts, darunter die Zeile für eine
- *  Notiz; an jedem Datensatz ausser Person und Firma. ◄◄◄ */
-export function HistoryCard({ objectId }: { objectId: number }) {
-  const [changes, setChanges] = useState(false);
+/** ►►► **Der Abschnitt «Verlauf»** – an jedem Datensatz derselbe: Titel und Filter, die Zeile für eine Notiz, der Verlauf.
+ *  Person und Firma setzen ihre Kommunikation ein (`children`). ◄◄◄ */
+export function HistoryCard({ objectId, children }: { objectId: number; children?: (kind: HistoryKind | null) => ReactNode }) {
+  const [kind, setKind] = useState<HistoryKind | null>(null);
   const { data } = useHistory(objectId);
+  // Eine Nachricht aus der Suche: zwischen vielen Änderungen läge sie Seiten tief.
+  const want = useSyncExternalStore(onSought, sought, () => null);
+  useEffect(() => { if (want?.startsWith('message:')) setKind('message'); }, [want]);
   return (
-    <Card title="Verlauf" jump right={<ChangesSwitch on={changes} onChange={setChanges} />}
+    <Card title="Verlauf" icon={HistoryIcon} jump wide right={<HistoryFilter kind={kind} onChange={setKind} />}
       fold={{ line: data ? lastLine(entriesOf(data.pages)) : 'Nachrichten, Dokumente, Änderungen', parts: ['handgriffe'] }}>
-      <History objectId={objectId} changes={changes} />
-      <NoteLine objectId={objectId} />
+      {children ? children(kind) : <><NoteLine objectId={objectId} /><History objectId={objectId} kind={kind} /></>}
     </Card>
   );
 }
 
-export function History({ objectId, mirror = true, personId, meId, onReply, onDone, sending, changes = false }: {
+/** So viele Einträge stehen von Anfang an da. */
+const FIRST = 10;
+
+const dayOf = (e: HistoryEntry) => (e.message?.planned ? 'Geplant' : whenDay(e.at));
+
+/** Die Einträge je Tag – `after` ist der Tag, der darüber schon steht. */
+function Days({ entries, after, row }: { entries: HistoryEntry[]; after?: string; row: (e: HistoryEntry) => ReactNode }) {
+  const days: { label: string; of: HistoryEntry[] }[] = [];
+  for (const e of entries) {
+    const label = dayOf(e);
+    if (days[days.length - 1]?.label === label) days[days.length - 1].of.push(e); else days.push({ label, of: [e] });
+  }
+  return days.map((d, i) => (
+    <div key={d.of[0].key} className="erp-evs">
+      {(i > 0 || d.label !== after) && <div className="erp-day">{d.label}</div>}
+      {/* Die Adresse des Eintrags (`data-entry`). */}
+      {d.of.map((e) => <div key={e.key} data-entry={e.key}>{row(e)}</div>)}
+    </div>
+  ));
+}
+
+export function History({ objectId, mirror = true, onReply, onDone, sending, kind = null }: {
   objectId: number;
-  /** Die Änderungen aus dem Log zeigen (`ChangesSwitch`) – sonst nur Nachrichten und Dokumente. */
-  changes?: boolean;
-  /** Nur lesend (Firma, jeder Datensatz ausser der Person): Namen an jeder Blase, kein
-   *  offen/überfällig. */
+  kind?: HistoryKind | null;
+  /** Nur lesend (jeder Datensatz ausser der Person): kein offen, kein überfällig. */
   mirror?: boolean;
-  personId?: number; meId?: number;
   onReply?: (m: Message) => void; onDone?: (m: Message) => void;
-  /** Die Mail, die gerade drei Sekunden wartet – sie steht schon am Ende des Verlaufs. */
+  /** Die Mail, die gerade drei Sekunden wartet – sie steht schon zuoberst im Verlauf. */
   sending?: Sending | null;
 }) {
-  const q = useHistory(objectId, changes);
-  const more = useRef<HTMLButtonElement>(null);
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = q;
-  // ►►► Älteres kommt von selbst, sobald man nach oben rollt; der Knopf bleibt als Weg für
-  // die Tastatur – der Beobachter drückt ihn, sobald er in Sicht kommt. ◄◄◄
-  useEffect(() => {
-    const el = more.current;
-    if (!el || !hasNextPage || typeof IntersectionObserver === 'undefined') return;
-    const io = new IntersectionObserver((seen) => {
-      if (seen.some((x) => x.isIntersecting) && !isFetchingNextPage) void fetchNextPage();
-    });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
-
-  if (!q.data && q.error) {
-    return <ErrorText msg={q.error.message || 'Konnte nicht geladen werden.'} />;
-  }
-  if (!q.data) return <Skeleton rows={3} label="Verlauf wird geladen" />;
-  const entries = entriesOf(q.data.pages).reverse();
-  const rows: ReactNode[] = [];
-  if (!entries.length && !sending) {
-    rows.push(<p key="empty" style={{ color: 'var(--fg-3)', fontSize: 14, padding: '6px 0 12px', margin: 0 }}>
-      {changes ? 'Noch nichts im Verlauf.' : 'Noch keine Nachrichten, Notizen oder Dokumente.'}</p>);
-  }
-  if (hasNextPage) rows.push(
-    <MoreButton key="more" ref={more} noun="Ältere" busy={isFetchingNextPage}
-      onMore={() => void fetchNextPage()} />);
-  let last = '';
-  for (const e of entries) {
-    const m = e.message;
-    const label = m?.planned ? 'Geplant' : whenDay(e.at);
-    if (label !== last) rows.push(<Divider key={`d-${e.key}`} label={label} />);
-    last = label;
-    const named = !!m && (mirror || (m.ours ? m.sender.object_id !== meId : m.sender.object_id !== personId));
-    const row = m ? <Bubble m={m} at={objectId} mirror={mirror} named={named} onReply={onReply} onDone={onDone} />
-      : e.document ? <DocumentRow e={e} /> : e.change ? <ChangeRow c={e.change} at={e.at} /> : null;
-    // Die Adresse des Eintrags – ohne eigene Box.
-    if (row) rows.push(<div key={e.key} data-entry={e.key} style={{ display: 'contents' }}>{row}</div>);
-  }
-  // ►►► Der Verlauf steht beim NEUESTEN. ◄◄◄ `column-reverse` verankert das Rollen am unteren
-  // Ende: ohne Skript beim Öffnen unten, Neues bleibt im Blick, und «ältere laden» schiebt
-  // nichts weg. Höhe begrenzt, damit darunter alles erreichbar bleibt; oben läuft er weich aus.
+  const q = useHistory(objectId, kind);
+  const rest = useFold<HTMLDivElement>(false);
+  const entries = q.data ? entriesOf(q.data.pages) : [];
+  // Eine gesuchte Nachricht, die noch auf keiner geladenen Seite steht: weiter zurück, bis sie da ist.
+  const want = useSyncExternalStore(onSought, sought, () => null);
+  const { hasNextPage, isFetching, fetchNextPage } = q;
+  const missing = !!want?.startsWith('message:') && kind === 'message' && !entries.some((e) => e.message && `message:${e.message.id}` === want);
+  useEffect(() => { if (missing && hasNextPage && !isFetching) void fetchNextPage(); }, [missing, hasNextPage, isFetching, fetchNextPage]);
+  const row = (e: HistoryEntry) => (e.message
+    ? <MessageRow m={e.message} at={objectId} mirror={mirror} onReply={onReply} onDone={onDone} />
+    : e.document ? <DocumentRow e={e} /> : e.change ? <ChangeRow c={e.change} at={e.at} /> : null);
+  const first = entries.slice(0, FIRST);
+  const older = entries.slice(FIRST);
   return (
-    <div style={{ maxHeight: 'min(60vh, 560px)', overflowY: 'auto', display: 'flex',
-      flexDirection: 'column-reverse',
-      maskImage: 'linear-gradient(to bottom, transparent 0, #000 32px)',
-      WebkitMaskImage: 'linear-gradient(to bottom, transparent 0, #000 32px)' }}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '4px 0' }}>
-        {rows}
-        {sending && <SendingBubble s={sending} />}
-        <Pinned objectId={objectId} />
-      </div>
+    <div className="erp-hist">
+      <Pinned objectId={objectId} />
+      {sending && <SendingRow s={sending} />}
+      {!q.data ? (q.error ? <ErrorText msg={q.error.message || 'Konnte nicht geladen werden.'} /> : <Skeleton rows={3} label="Verlauf wird geladen" />) : <>
+        {!entries.length && !sending && <Quiet>{FILTERS.find((f) => f.kind === kind)?.none}</Quiet>}
+        <Days entries={first} row={row} />
+        <div ref={rest.ref} data-fold={rest.open ? 'open' : 'closed'} hidden={!rest.open} tabIndex={-1} style={{ outline: 'none' }}>
+          <Days entries={older} after={first.length ? dayOf(first[first.length - 1]) : undefined} row={row} />
+        </div>
+        {!rest.open && (older.length > 0 || q.hasNextPage)
+          ? <button type="button" className="erp-actbtn erp-actbtn-neutral erp-ev-more" onClick={() => { rest.toggle(); requestAnimationFrame(() => rest.ref.current?.focus({ preventScroll: true })); }}>Ältere zeigen</button>
+          : q.hasNextPage && <MoreButton noun="Ältere" busy={q.isFetchingNextPage} onMore={() => void q.fetchNextPage()} />}
+      </>}
     </div>
   );
 }

@@ -20,10 +20,10 @@ export function Skeleton({ lines, rows, block, label = 'Wird geladen', style }: 
   return (
     <div role="status" aria-busy="true" aria-label={label}
       style={{ display: 'flex', flexDirection: 'column', gap: rows ? 14 : 8, ...style }}>
-      {block != null && <span className="erp-skel" style={{ height: block, borderRadius: 12 }} />}
+      {block != null && <span className="erp-skel" style={{ height: block, borderRadius: 'var(--r)' }} />}
       {Array.from({ length: rows ?? 0 }, (_, i) => (
         <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <span className="erp-skel" style={{ width: 28, height: 28, borderRadius: 8, flex: 'none' }} />
+          <span className="erp-skel" style={{ width: 28, height: 28, borderRadius: 'var(--r)', flex: 'none' }} />
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span className="erp-skel" style={{ height: 11, width: `${70 - (i % 3) * 12}%` }} />
             <span className="erp-skel" style={{ height: 9, width: `${42 - (i % 2) * 10}%` }} />

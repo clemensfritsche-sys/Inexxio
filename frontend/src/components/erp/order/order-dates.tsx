@@ -54,7 +54,7 @@ function DateForm({ order, n, date, onDone }: { order: number; n: number; date?:
     onDone();
   });
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 12, border: '1px solid var(--border-1)', borderRadius: 8 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 12, border: '1px solid var(--border-1)', borderRadius: 'var(--r)' }}>
       <div className="kt-grid2">
         <DayField name="day" label="Tag" value={day} onChange={setDay} />
         <DayField name="until" label="Bis" value={until} onChange={setUntil} min={day || undefined}

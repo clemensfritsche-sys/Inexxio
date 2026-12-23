@@ -77,6 +77,12 @@ export function whenTitle(value: string | Date | null | undefined): string | und
   return `${day(d)}, ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+/** **Nur die Uhrzeit** – «17:58», wo der Tag schon darüber steht (Verlauf). */
+export function whenTime(value: string | Date | null | undefined): string {
+  const d = parse(value);
+  return d ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : NOTHING;
+}
+
 /**
  * ►►► **«Wann war das?» – die Aussage, nicht die Zahl.** ◄◄◄
  *

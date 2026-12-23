@@ -43,15 +43,18 @@ type Block = 'start' | 'center' | 'nearest';
 function move(el: Element, block: Block): void {
   const r = el.getBoundingClientRect();
   const own = parseFloat(getComputedStyle(el).paddingTop) || 0;
+  const margin = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
   let shift = 0;
   const steps = scrollers(el).map((root) => {
     const view = root.getBoundingClientRect();
     const top = r.top - shift - view.top;
-    if (block === 'nearest' && top >= 0 && top + r.height <= view.height) return null;
+    // Die Kachelseite: die Leiste liegt als Glas über dem Anfang der Fläche – das Ziel steht darunter.
+    const glass = root.querySelector(':scope > .erp-glassnav')?.getBoundingClientRect().height ?? 0;
+    if (block === 'nearest' && top >= glass && top + r.height <= view.height) return null;
     // Was höher ist als die Fläche, beginnt oben – mittig stünde sein Anfang nicht im Bild.
     const above = block === 'center' && r.height < view.height ? (view.height - r.height) / 2
       : block === 'nearest' && top > 0 ? Math.max(0, view.height - r.height - 16)
-        : Math.max(0, PAGE_TOP - own);
+        : glass ? glass + margin : Math.max(0, PAGE_TOP - own);
     const to = Math.min(Math.max(0, root.scrollTop + top - above), Math.max(0, root.scrollHeight - root.clientHeight));
     shift += to - root.scrollTop;
     return { root, to };
@@ -77,6 +80,19 @@ export function jumpToPart(...parts: string[]): boolean {
 
 let waiting = 0;
 
+/** Die Stelle, die gerade gesucht wird – wer seitenweise lädt (der Verlauf), holt sie herbei. */
+let wanted: string | null = null;
+const seekers = new Set<() => void>();
+export const sought = (): string | null => wanted;
+export function onSought(tell: () => void): () => void {
+  seekers.add(tell);
+  return () => { seekers.delete(tell); };
+}
+function seek(part: string | null): void {
+  wanted = part;
+  seekers.forEach((tell) => tell());
+}
+
 /**
  * ►► **Zur Stelle, sobald sie da ist** – der Datensatz wird eben erst geöffnet («Jetzt», die Woche). Was darüber noch
  * lädt, verschiebt das Ziel: einmal wird nachgerückt, ausser der Mensch scrollt oder tippt schon selbst. ◄◄
@@ -87,7 +103,11 @@ export function jumpWhenThere(part: string): void {
   let touched = false;
   const touch = () => { touched = true; };
   const kinds = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
-  const stop = () => kinds.forEach((k) => window.removeEventListener(k, touch));
+  const stop = () => {
+    kinds.forEach((k) => window.removeEventListener(k, touch));
+    if (run === waiting) seek(null);
+  };
+  seek(part);
   const look = () => {
     if (run !== waiting || touched) return stop();
     if (!jumpToPart(part)) {

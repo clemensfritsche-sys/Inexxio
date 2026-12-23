@@ -293,14 +293,14 @@ a:hover .garrow--ink { background: rgba(10, 10, 11, 0.14); }
 .cdot[aria-current='true']::before { background: var(--ink); }
 
 /* ---------- Knöpfe ---------- */
-/* Knöpfe: 6 px Radius (keine Pillen), Höhe 40 (gross 48). Rot nur für die Anfrage, hellgrau für
+/* Knöpfe: der eine Radius (`--r`, keine Pillen), Höhe 40 (gross 48). Rot nur für die Anfrage, hellgrau für
    Abschnitts-Links, Umriss für alles andere. Der rote Knopf bekommt nur beim Zeigen einen dezenten Schatten. */
 .btn {
   --btn-h: 40px;
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-height: var(--btn-h); padding: 0 16px;
   font-size: 0.875rem; font-weight: 500; line-height: 1.2; letter-spacing: -0.006em;
-  border: 1px solid transparent; border-radius: var(--r-md);
+  border: 1px solid transparent; border-radius: var(--r);
   text-decoration: none; white-space: nowrap;
   transition: transform var(--t-fast) var(--ease), box-shadow var(--t-base) var(--ease), background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
 }
@@ -380,7 +380,7 @@ a:hover .garrow--ink { background: rgba(10, 10, 11, 0.14); }
 .field__error { font-size: 0.875rem; color: var(--red-hover); font-weight: 600; display: flex; gap: 6px; align-items: flex-start; }
 .input, .textarea {
   width: 100%; min-height: 48px; padding: 11px 15px;
-  background: var(--white); border: 1px solid var(--line-2); border-radius: var(--r-md);
+  background: var(--white); border: 1px solid var(--line-2); border-radius: var(--r);
   color: var(--ink); font-size: 1rem; line-height: 1.4;
   transition: border-color var(--t-fast) var(--ease);
 }

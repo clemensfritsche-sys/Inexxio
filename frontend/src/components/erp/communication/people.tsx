@@ -12,14 +12,14 @@ import type { Person } from '@/components/erp/communication/shared';
 
 /** Ein Chip – die eine Form für «Von» und «An». */
 export const CHIP = { display: 'inline-flex', alignItems: 'center', gap: 6, height: 26, padding: '0 10px',
-  borderRadius: 13, background: 'var(--bg-3)', fontSize: 13, maxWidth: '100%', minWidth: 0,
+  borderRadius: 'var(--r)', background: 'var(--bg-3)', fontSize: 13, maxWidth: '100%', minWidth: 0,
   color: 'var(--fg-1)' } as const;
 /** Die Vorschlagsliste unter einem Chip-Feld – für «An» wie für «Von». */
 export const LIST = { position: 'absolute', top: '100%', left: 0, zIndex: 30, marginTop: 4,
-  background: 'var(--bg-1)', border: '1px solid var(--border-1)', borderRadius: 8,
+  background: 'var(--bg-1)', border: '1px solid var(--border-1)', borderRadius: 'var(--r)',
   boxShadow: 'var(--shadow-md)', minWidth: 240, maxWidth: '100%', padding: 4 } as const;
 export const HIT = { display: 'flex', gap: 10, width: '100%', textAlign: 'left', border: 0,
-  padding: '6px 8px', borderRadius: 6, cursor: 'pointer', fontSize: 13, color: 'var(--fg-1)' } as const;
+  padding: '6px 8px', borderRadius: 'var(--r)', cursor: 'pointer', fontSize: 13, color: 'var(--fg-1)' } as const;
 
 function PersonChip({ children, onRemove, onMove, moveTip, tip }: {
   children: ReactNode; onRemove?: () => void; onMove?: () => void; moveTip?: string; tip?: string;

@@ -202,7 +202,7 @@ function Adjust({ shot, busy, onRetake, onTake }: {
 }
 
 const CHIP: React.CSSProperties = {
-  display: 'inline-flex', alignItems: 'center', gap: 6, height: 34, padding: '0 12px', borderRadius: 999,
+  display: 'inline-flex', alignItems: 'center', gap: 6, height: 34, padding: '0 12px', borderRadius: 'var(--r)',
   background: 'rgba(255,255,255,.18)', color: '#fff', border: 0, fontSize: 13, backdropFilter: 'blur(6px)',
 };
 

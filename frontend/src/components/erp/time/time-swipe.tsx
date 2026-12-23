@@ -51,9 +51,9 @@ export function TimeSwipe({ present, since, lastOut, ist, soll, busy, onSwipe }:
   };
 
   return (
-    <div ref={track} data-tip={tip} style={{ position: 'relative', height: 48, borderRadius: 999,
+    <div ref={track} data-tip={tip} style={{ position: 'relative', height: 48, borderRadius: 'var(--r)',
       background: 'var(--bg-3)', userSelect: 'none', WebkitUserSelect: 'none', touchAction: 'pan-y' }}>
-      <div aria-hidden style={{ position: 'absolute', inset: 0, borderRadius: 999, overflow: 'hidden' }}>
+      <div aria-hidden style={{ position: 'absolute', inset: 0, borderRadius: 'var(--r)', overflow: 'hidden' }}>
         <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${pct}%`,
           background: 'color-mix(in srgb, var(--success) 22%, transparent)' }} />
       </div>
@@ -71,7 +71,7 @@ export function TimeSwipe({ present, since, lastOut, ist, soll, busy, onSwipe }:
           }
         }}
         style={{ position: 'absolute', top: 4, ...(present ? { right: 4 } : { left: 4 }), height: 40,
-          padding: '0 16px', borderRadius: 999, border: 0, color: '#fff', display: 'flex',
+          padding: '0 16px', borderRadius: 'var(--r)', border: 0, color: '#fff', display: 'flex',
           alignItems: 'center', gap: 6, font: '600 14px var(--font-body)', touchAction: 'none',
           cursor: busy ? 'wait' : 'grab', boxShadow: 'var(--shadow-sm)',
           background: present ? 'var(--danger)' : 'var(--success)',

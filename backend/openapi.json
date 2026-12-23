@@ -4526,16 +4526,27 @@
             }
           },
           {
-            "name": "changes",
+            "name": "kind",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "boolean",
-              "description": "Auch die Änderungen aus dem Log – aus, wenn nur Nachrichten, Notizen und Dokumente gezeigt werden.",
-              "default": true,
-              "title": "Changes"
+              "anyOf": [
+                {
+                  "enum": [
+                    "change",
+                    "document",
+                    "message"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Nur diese Art: `message` = Nachrichten und Notizen, `document` = Dokumente, `change` = Änderungen aus dem Log. Leer = alles.",
+              "title": "Kind"
             },
-            "description": "Auch die Änderungen aus dem Log – aus, wenn nur Nachrichten, Notizen und Dokumente gezeigt werden."
+            "description": "Nur diese Art: `message` = Nachrichten und Notizen, `document` = Dokumente, `change` = Änderungen aus dem Log. Leer = alles."
           }
         ],
         "responses": {

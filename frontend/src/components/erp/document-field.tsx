@@ -63,7 +63,7 @@ export function DocumentField({ value, label, field, required = !!field, target,
         <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <button type="button" onClick={() => nav?.(value)} disabled={!nav}
             data-tip={`Pflichtfeld – ändern ja, leeren nie`}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 999,
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 'var(--r)',
                      border: '1px solid var(--border-2)', background: 'var(--bg-1)', cursor: nav ? 'pointer' : 'default',
                      font: '500 13px var(--font-body)', color: 'var(--fg-1)' }}>
             <FileText size={13} style={{ color: 'var(--fg-3)' }} />

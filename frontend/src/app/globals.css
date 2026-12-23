@@ -41,8 +41,7 @@
   max-width: 400px;
   margin: auto;
   padding: 28px 32px 28px;
-  /* Ecken wie die Karten der Website (--r-xl = 8 px), Knöpfe wie ihre Knöpfe (--r-md = 6 px). */
-  border-radius: 8px;
+  border-radius: var(--r);
   text-align: center;
   color: var(--fg-1);
   background: rgba(255, 255, 255, 0.74);
@@ -61,7 +60,7 @@
   .ix-login-scrim { padding: 0; }
   .ix-login-scrim .ix-login-card {
     max-width: none; margin: auto 0 0; padding: 30px 20px calc(28px + env(safe-area-inset-bottom));
-    border-radius: 8px 8px 0 0; border-bottom: 0; background: rgba(255, 255, 255, 0.94);
+    border-radius: var(--r) var(--r) 0 0; border-bottom: 0; background: rgba(255, 255, 255, 0.94);
   }
   .ix-login-scrim .ix-login-card::before {
     content: ''; position: absolute; left: 50%; top: 10px; width: 36px; height: 5px; margin-left: -18px;
@@ -81,7 +80,7 @@
 /* Das Feld trägt den roten Pfeil (wie das Anfrage-Feld der Website). */
 .ix-login-field {
   display: flex; align-items: center; gap: 8px; margin-top: 22px; padding: 5px 5px 5px 18px;
-  border-radius: 8px; background: rgba(255, 255, 255, 0.88); border: 1px solid rgba(255, 255, 255, 0.95);
+  border-radius: var(--r); background: rgba(255, 255, 255, 0.88); border: 1px solid rgba(255, 255, 255, 0.95);
   box-shadow: 0 6px 18px rgba(10, 10, 11, 0.06); transition: box-shadow 0.2s;
 }
 .ix-login-field:focus-within { box-shadow: 0 0 0 3px rgba(10, 10, 11, 0.08), 0 6px 18px rgba(10, 10, 11, 0.06); }
@@ -105,7 +104,7 @@
 /* Passkey und Google: zwei kleine Glas-Knöpfe. */
 .ix-login-alt { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 16px; }
 .ix-login-pill {
-  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px; border-radius: 6px;
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px; border-radius: var(--r);
   border: 1px solid rgba(255, 255, 255, 0.95); background: rgba(255, 255, 255, 0.5); color: var(--fg-1);
   font: 500 14px/1 var(--font-body); cursor: pointer; transition: background 0.2s;
 }
@@ -118,7 +117,7 @@
 .ix-login-legal a { color: var(--fg-3); text-decoration: underline; text-underline-offset: 2px; }
 .ix-login-legal a:hover { color: var(--fg-1); }
 
-/* Gesendet: kleiner roter Haken, die Adresse als Pille, die eine rote Aktion. */
+/* Gesendet: kleiner roter Haken, die Adresse als Etikett, die eine rote Aktion. */
 .ix-success-icon { width: 72px; height: 72px; margin: 6px auto 0; }
 .ix-success-icon svg { width: 100%; height: 100%; filter: drop-shadow(0 10px 20px rgba(229, 26, 20, 0.16)); }
 .ix-success-circle { transform-origin: 60px 60px; animation: ix-scale-in 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
@@ -127,15 +126,15 @@
 @keyframes ix-draw { to { stroke-dashoffset: 0; } }
 .ix-login-mail {
   display: inline-flex; align-items: center; gap: 8px; max-width: 100%; margin-top: 14px; padding: 8px 14px;
-  border-radius: 999px; background: rgba(255, 255, 255, 0.7); border: 1px solid rgba(255, 255, 255, 0.95);
+  border-radius: var(--r); background: rgba(255, 255, 255, 0.7); border: 1px solid rgba(255, 255, 255, 0.95);
   font: 500 14px/1.3 var(--font-body); color: var(--fg-1); overflow-wrap: anywhere;
 }
 .ix-login-mail svg { flex: none; width: 17px; height: 17px; }
 
-/* Rote Hauptaktion (volle Breite, 6 px wie jeder Knopf) – Anmeldung, /login/verify, «Claude verbinden». */
+/* Rote Hauptaktion (volle Breite) – Anmeldung, /login/verify, «Claude verbinden». */
 .ix-submit-btn {
   display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 48px; margin-top: 20px;
-  border: 0; border-radius: var(--r-md); background: var(--inexxio-red); color: #fff; font: 600 15px/1 var(--font-body);
+  border: 0; border-radius: var(--r); background: var(--inexxio-red); color: #fff; font: 600 15px/1 var(--font-body);
   text-decoration: none; cursor: pointer; transition: background 0.2s;
 }
 .ix-submit-btn:hover:not(:disabled) { background: var(--inexxio-red-deep); color: #fff; }
@@ -151,7 +150,7 @@
 .ix-connect { display: flex; min-height: calc(100vh - var(--site-header-h, 64px)); padding: 48px 16px; background: var(--bg-2); }
 .ix-connect .ix-login-card { animation: none; }
 .ix-connect-stage {
-  display: inline-block; margin: 0 0 4px; padding: 4px 10px; border-radius: var(--r-sm);
+  display: inline-block; margin: 0 0 4px; padding: 4px 10px; border-radius: var(--r);
   background: var(--warning-bg); color: var(--warning); font: 600 12px/1.4 var(--font-body);
 }
 .ix-connect-list { list-style: none; margin: 20px 0 0; padding: 0; display: grid; gap: 10px; text-align: left; }
@@ -180,7 +179,7 @@
   padding: 16px 18px;
   background: var(--bg-1);
   border: 1px solid var(--border-1);
-  border-radius: var(--r-lg);
+  border-radius: var(--r);
   box-shadow: 0 16px 44px rgba(14,14,16,0.16);
   animation: ix-nudge-in 0.4s cubic-bezier(0.34,1.56,0.64,1) both;
 }
@@ -197,7 +196,7 @@
   top: 8px; right: 8px;
   display: flex; align-items: center; justify-content: center;
   width: 26px; height: 26px;
-  border: none; background: none; border-radius: var(--r-sm);
+  border: none; background: none; border-radius: var(--r);
   color: var(--fg-4); cursor: pointer;
 }
 .ix-nudge-close:hover { background: var(--bg-3); color: var(--fg-2); }
@@ -205,7 +204,7 @@
   flex-shrink: 0;
   width: 40px; height: 40px;
   display: flex; align-items: center; justify-content: center;
-  border-radius: var(--r-md);
+  border-radius: var(--r);
   background: rgba(229,26,20,0.08);
   color: var(--inexxio-red);
 }
@@ -234,7 +233,7 @@
 .ix-nudge-primary {
   display: inline-flex; align-items: center; gap: 6px;
   padding: 8px 14px;
-  border: none; border-radius: var(--r-md);
+  border: none; border-radius: var(--r);
   background: var(--inexxio-red); color: #fff;
   font: 600 13px var(--font-body); cursor: pointer;
   transition: background 0.15s;
@@ -243,7 +242,7 @@
 .ix-nudge-primary:disabled { opacity: 0.6; cursor: default; }
 .ix-nudge-later {
   padding: 8px 12px;
-  border: none; background: none; border-radius: var(--r-sm);
+  border: none; background: none; border-radius: var(--r);
   color: var(--fg-3); font: 500 13px var(--font-body); cursor: pointer;
 }
 .ix-nudge-later:hover:not(:disabled) { color: var(--fg-1); }
@@ -267,7 +266,7 @@
 .kt-meta { position: relative; margin: 18px 0 0; font-size: 15px; color: var(--fg-3); }
 .kt-meta span { white-space: nowrap; }
 .kt-meta b { font-weight: 500; color: var(--fg-2); font-variant-numeric: tabular-nums; }
-.kt-todo { position: relative; display: inline-flex; align-items: center; gap: 10px; margin-top: 20px; padding: 8px 16px 8px 8px; border-radius: var(--r-lg);
+.kt-todo { position: relative; display: inline-flex; align-items: center; gap: 10px; margin-top: 20px; padding: 8px 16px 8px 8px; border-radius: var(--r);
   background: rgba(255, 255, 255, 0.7); border: 1px solid rgba(255, 255, 255, 0.95); box-shadow: 0 6px 18px rgba(10, 10, 11, 0.06);
   -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); font-size: 14px; color: var(--fg-2); }
 .kt-todo a { color: var(--fg-1); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
@@ -275,8 +274,8 @@
 
 .kt-nav { position: sticky; top: var(--site-header-h, 64px); z-index: 5; display: flex; justify-content: center; padding: 14px 16px; overflow-x: auto;
   background: rgba(255, 255, 255, 0.86); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); border-bottom: 1px solid var(--border-1); scrollbar-width: none; }
-.kt-nav > div { display: inline-flex; gap: 4px; padding: 4px; border-radius: var(--r-lg); background: var(--bg-2); }
-.kt-nav a { display: inline-flex; align-items: center; height: 40px; padding: 0 18px; border-radius: var(--r-md); font-size: 14px; font-weight: 500; color: var(--fg-2); text-decoration: none; white-space: nowrap; transition: background 0.2s, color 0.2s; }
+.kt-nav > div { display: inline-flex; gap: 4px; padding: 4px; border-radius: var(--r); background: var(--bg-2); }
+.kt-nav a { display: inline-flex; align-items: center; height: 40px; padding: 0 18px; border-radius: var(--r); font-size: 14px; font-weight: 500; color: var(--fg-2); text-decoration: none; white-space: nowrap; transition: background 0.2s, color 0.2s; }
 .kt-nav a[aria-current='true'] { background: #fff; color: var(--fg-1); box-shadow: 0 2px 8px rgba(10, 10, 11, 0.08); }
 
 .kt-wrap { max-width: 1104px; margin: 0 auto; padding: 0 32px 96px; }
@@ -301,7 +300,7 @@
 /* Ein Wert nur zum Lesen (`ReadField`) – derselbe Text wie ein Feld mit `readOnly`. */
 .kt-read { min-height: 24px; padding-top: 2px; font: 500 16px/1.35 var(--font-body); color: var(--fg-1); overflow-wrap: anywhere; }
 .kt-read-unit { margin-left: 3px; font-size: 13px; color: var(--fg-3); }
-.kt-input { box-sizing: border-box; width: 100%; height: 52px; padding: 0 16px; border: 1px solid transparent; border-radius: var(--r-md); background: var(--bg-2);
+.kt-input { box-sizing: border-box; width: 100%; height: 52px; padding: 0 16px; border: 1px solid transparent; border-radius: var(--r); background: var(--bg-2);
   font: 500 16px/1 var(--font-body); color: var(--fg-1); outline: 0; transition: background 0.2s, border-color 0.2s; }
 .kt-input:focus { background: #fff; border-color: var(--fg-1); }
 .kt-input::placeholder { color: var(--fg-4); }
@@ -328,7 +327,7 @@ input.kt-input:read-only:focus, textarea.kt-input:read-only:focus { background: 
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2371717A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 16px center; }
 
-.kt-card { position: relative; display: flex; align-items: flex-start; gap: 16px; padding: 20px 22px; border-radius: var(--r-lg); background: var(--bg-2); }
+.kt-card { position: relative; display: flex; align-items: flex-start; gap: 16px; padding: 20px 22px; border-radius: var(--r); background: var(--bg-2); }
 .kt-card-ic { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #fff; color: var(--fg-1); box-shadow: 0 2px 8px rgba(10, 10, 11, 0.06); }
 .kt-card-ic svg { width: 20px; height: 20px; }
 .kt-card-ic.is-red { color: var(--inexxio-red); }
@@ -337,11 +336,11 @@ input.kt-input:read-only:focus, textarea.kt-input:read-only:focus { background: 
 .kt-card-text small { display: block; margin-top: 4px; font-size: 13px; color: var(--fg-3); }
 .kt-round { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, 0.85); color: var(--fg-2); cursor: pointer; transition: background 0.2s; }
 .kt-round:hover { background: #fff; color: var(--fg-1); }
-.kt-add { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px; border-radius: var(--r-md); border: 1px dashed var(--border-2);
+.kt-add { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px; border-radius: var(--r); border: 1px dashed var(--border-2);
   background: transparent; font: 500 14px/1 var(--font-body); color: var(--fg-2); cursor: pointer; }
 .kt-add:hover { border-color: var(--fg-4); color: var(--fg-1); }
 .kt-add:disabled { opacity: 0.6; cursor: wait; }
-.kt-pill { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 20px; border-radius: var(--r-md); border: 0;
+.kt-pill { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 20px; border-radius: var(--r); border: 0;
   background: var(--inexxio-red); color: #fff; font: 600 14px/1 var(--font-body); cursor: pointer; }
 .kt-pill:disabled { opacity: 0.5; cursor: default; }
 .kt-pill--ghost { background: #fff; color: var(--fg-1); border: 1px solid var(--border-2); }
@@ -354,7 +353,7 @@ input.kt-input:read-only:focus, textarea.kt-input:read-only:focus { background: 
 .kt-switch button::after { content: ''; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2); transition: left 0.2s; }
 .kt-switch button[aria-checked='true']::after { left: 23px; }
 .kt-switch p { margin: 0; font-size: 15px; line-height: 1.5; }
-.kt-out { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; height: 48px; padding: 0 22px; margin-top: 8px; border-radius: var(--r-md); border: 1px solid var(--border-2);
+.kt-out { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; height: 48px; padding: 0 22px; margin-top: 8px; border-radius: var(--r); border: 1px solid var(--border-2);
   background: #fff; font: 600 15px/1 var(--font-body); color: var(--fg-1); text-decoration: none; }
 @media (max-width: 767px) {
   .kt-hero { padding-top: 36px; }
@@ -410,6 +409,213 @@ input.kt-input:read-only:focus, textarea.kt-input:read-only:focus { background: 
   .erp-sep { padding-top: 40px; }
 }
 
+/* ── Die Kachelseite (`DetailBody tiles`, `company-overview`) ──────────────────
+   ►►► Hellgraue Kacheln auf Weiss, 4 px, ohne Rahmen und Schatten; vor jedem Titel ein weisses Symbol auf Schwarz; EINE
+   schwarze Kachel mit dem Wichtigsten, Glas auf einem Bild. In der Kachel sind Felder und Flächen weiss. Rot ist der Akzent
+   (Hauptknopf, Fortschritt, überfällig – das immer mit seinem Wort), nie in einer Überschrift. ◄◄◄ Zuerst nur das
+   Unternehmen (Inhaber 23.12.2026). Der Abschnitt bleibt derselbe (`Card`), nur seine Form ist eine andere. */
+.erp-ic { display: none; }
+.erp-tiles .erp-ic { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: var(--r); background: var(--bg-dark); color: #fff; }
+.erp-tiles { display: flex; flex-direction: column; gap: 14px; }
+.erp-tiles fieldset, .erp-tilestack { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.erp-tilerow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.erp-tilerow > * { min-width: 0; }
+/* Eine Kachel in einer Hülle (`TodoAt`) füllt sie – sonst stünde sie kürzer als ihre Nachbarin. */
+.erp-tilerow > [data-todo]:not(.erp-sec) { display: grid; grid-template-columns: minmax(0, 1fr); }
+.erp-tilestack > :last-child { flex: 1; }
+.erp-tiles .erp-sec, .erp-tiles > .kt-sec:first-child { display: flex; flex-direction: column; gap: 18px; padding: 22px; border-top: 0;
+  border-radius: var(--r); background: var(--gray-50); min-width: 0; box-sizing: border-box; --bg-2: var(--bg-1); --bg-3: var(--bg-1); --fg-4: var(--fg-3); }
+/* Auf der weissen Fläche in der Kachel ist leise wieder grau – sonst stünde Weiss auf Weiss. */
+.erp-tiles .erp-ev-box, .erp-tiles .erp-cell { --bg-2: var(--gray-50); --bg-3: var(--gray-100); }
+.erp-tiles .erp-ev-box:not(.is-ours) { background: var(--bg-1); }
+.erp-tiles .kt-input::placeholder { color: var(--gray-400); }
+.erp-tiles .erp-sec .kt-sec-h { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; min-height: 36px; }
+.erp-tiles .erp-sec .kt-sec-h h2 { flex: 1 1 0; min-width: min(100%, 120px); font-size: 19px; line-height: 1.15; letter-spacing: var(--tracking-snug); hyphens: auto; }
+.erp-tiles .erp-sec .erp-sec-right { width: auto; margin: 0 0 0 auto !important; }
+/* Der Platz unter der Leiste aus Glas nach einem Sprung (`lib/jump`) – ein Bereichstitel trägt oben schon seinen Abstand. */
+.erp-tiles .erp-sec { scroll-margin-top: 14px; }
+.erp-tiles .erp-sep { scroll-margin-top: -14px; }
+.erp-tiles .erp-sec > .kt-body { flex: 1; align-content: start; }
+.erp-tiles .erp-sep { gap: 12px; border-top: 0; padding: 30px 0 0; }
+.erp-tiles .erp-sep h2 { font-size: 26px; line-height: 1.1; }
+/* Knöpfe in der Kachel: 44 px, weiss auf Grau; die leise Handlung oben rechts bleibt klein. */
+.erp-tiles .kt-body .erp-actbtn:not(.erp-actbtn-icon, .erp-actbtn-worded) { min-height: 40px; padding-inline: 16px; font-size: 14px; }
+.erp-tiles .kt-body .erp-actbtn:not([class*='erp-actbtn-']) { border-color: var(--border-2); background: var(--bg-1); }
+.erp-tiles .kt-body .kt-add { border-color: var(--border-2); background: var(--bg-1); }
+.erp-tiles .erp-seg { white-space: nowrap; border-color: transparent !important; }
+.erp-tiles .erp-seg[aria-pressed='true'] { background: var(--bg-dark) !important; color: #fff !important; }
+.erp-tiles > :not(.erp-sec) .erp-seg[aria-pressed='false'] { background: var(--gray-50) !important; }
+.erp-tiles .erp-sec .erp-seg[aria-pressed='false'] { background: var(--bg-1) !important; }
+.erp-tiles .erp-box { padding: 0; background: none; }
+button.erp-cell { border: 0; font-family: inherit; text-align: left; cursor: pointer; }
+/* Schwarz: dieselben Rollen, die Werte für dunklen Grund; das Bild liegt unter einem Schleier, der jedes Wort trägt (≥ 4.5:1). */
+.erp-tiles .erp-sec--dark { color: #fff; --fg-1: #fff; --fg-2: var(--gray-200); --fg-3: var(--gray-200); --border-1: rgba(255, 255, 255, .3); --bg-4: rgba(255, 255, 255, .26);
+  background: linear-gradient(180deg, rgba(10, 10, 11, .84), rgba(10, 10, 11, .7) 58%, rgba(10, 10, 11, .5)), url('/brand/ueberblick-stahlbau-d4fc4afc.webp') 62% 40% / cover var(--bg-dark); }
+.erp-tiles .erp-sec--dark .erp-ic { background: #fff; color: var(--gray-950); }
+.erp-tiles .erp-sec--dark .erp-go { background: rgba(24, 25, 28, .5); -webkit-backdrop-filter: blur(14px) saturate(1.5); backdrop-filter: blur(14px) saturate(1.5);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); }
+.erp-tiles .erp-sec--dark .erp-go:hover { background: rgba(60, 62, 66, .6); }
+.erp-tiles .erp-sec--dashed { background: transparent; border: 1.5px dashed var(--gray-500); align-items: center; justify-content: center; text-align: center; gap: 8px; }
+.erp-tiles .erp-sec--dashed .kt-sec-h { flex-direction: column; }
+.erp-tiles .erp-sec--dashed .kt-sec-h h2 { flex: none; }
+.erp-tiles .erp-sec--dashed > .kt-body { flex: none; justify-items: center; gap: 14px; }
+@container (min-width: 761px) {
+  .erp-tilerow.is-5-7 { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+  .erp-tilerow.is-7-5 { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+  .erp-tilerow.is-8-4 { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  .erp-tilerow.is-4-8 { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+  .erp-tilerow.is-6-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .erp-tilerow.is-4-4-4 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container (max-width: 760px) { .erp-tiles .erp-sec, .erp-tiles > .kt-sec:first-child { padding: 18px; } }
+/* **Die Leiste aus Glas** – sie klebt in der Fläche unter dem Kopf; Kopf und Leiste sind zusammen so hoch wie der Kopf des Feeds. */
+.erp-glassnav { position: sticky; top: calc(-1 * clamp(12px, 2vw, 20px)); z-index: 5; display: flex; gap: 22px; overflow-x: auto; height: 41px; box-sizing: border-box;
+  margin: calc(-1 * clamp(12px, 2vw, 20px)) calc(-1 * clamp(12px, 2vw, 20px)) clamp(12px, 2vw, 20px); padding: 0 24px;
+  border-bottom: 1px solid var(--glass-line); background: var(--glass-nav); -webkit-backdrop-filter: blur(16px) saturate(1.7); backdrop-filter: blur(16px) saturate(1.7); }
+.erp-glassnav a { flex: none; display: flex; align-items: center; border-bottom: 2px solid transparent; font-size: 14px; font-weight: 500; color: var(--fg-3);
+  text-decoration: none; white-space: nowrap; transition: color var(--dur-fast); }
+.erp-glassnav a:hover { color: var(--fg-1); }
+.erp-glassnav a[aria-current='true'] { color: var(--fg-1); border-bottom-color: var(--fg-1); }
+.erp-head:has(+ .has-glassnav) { border-bottom: 0 !important; min-height: 84px !important; }
+.erp-head:has(+ .has-glassnav) > div:first-child { padding: 6px 0 0 !important; }
+.erp-head:has(+ .has-glassnav) .erp-head-eyebrow { margin-bottom: 2px; }
+.erp-head:has(+ .has-glassnav) .erp-head-sub { margin-top: 4px; }
+@media (prefers-reduced-transparency: reduce) {
+  .erp-glassnav { background: var(--bg-1); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .erp-tiles .erp-sec--dark .erp-go { background: var(--bg-dark-2); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+/* Die Zahlen darin. */
+.erp-big { font: 600 clamp(36px, 5cqi, 46px)/1.08 var(--font-display); letter-spacing: var(--tracking-tight); color: var(--fg-1); white-space: nowrap; }
+.erp-mid { font: 600 26px/1.1 var(--font-display); letter-spacing: var(--tracking-tight); color: var(--fg-1); white-space: nowrap; }
+.erp-lab { font-size: 13.5px; line-height: 1.4; color: var(--fg-3); }
+.erp-lab.is-over { color: var(--danger); font-weight: 600; }
+.erp-nums { display: flex; flex-wrap: wrap; gap: 12px 28px; }
+.erp-nums > * { display: flex; flex-direction: column; gap: 4px; }
+/* Zwei grosse Zahlen nebeneinander, eine Linie dazwischen. */
+.erp-duo { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 20px; }
+.erp-duo > * { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.erp-duo > * + * { border-left: 1px solid var(--border-1); padding-left: 20px; }
+/* Ein Anteil als Striche. */
+.erp-ticks { display: flex; gap: 3px; margin-bottom: 8px; }
+.erp-ticks > i { flex: 1; height: 22px; border-radius: 2px; background: var(--bg-4); }
+.erp-ticks > i.is-on { background: var(--inexxio-red); }
+/* Ein Balken, ein Anteil. */
+.erp-bar { display: block; height: 6px; margin-top: 5px; border-radius: 2px; background: var(--gray-200); overflow: hidden; }
+.erp-bar > i { display: block; height: 100%; border-radius: 2px; background: var(--fg-1); }
+.erp-bar > i.is-soft { background: var(--gray-400); }
+/* Ein Feld in der Kachel, das zu seiner Stelle auf der Seite springt. */
+.erp-go { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; padding: 12px; border: 0; border-radius: var(--r);
+  background: var(--bg-2); color: var(--fg-1); cursor: pointer; text-align: left; transition: background var(--dur-fast); }
+.erp-go > svg { margin-bottom: 11px; }
+.erp-goes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 88px), 1fr)); gap: 8px; margin-top: auto; }
+.erp-go .erp-mid { font-size: 21px; }
+.erp-go .erp-lab { font-size: 12.5px; line-height: 1.3; }
+.erp-open { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: var(--r); background: none; color: var(--fg-3); cursor: pointer; }
+.erp-open:hover { background: var(--bg-1); color: var(--fg-1); }
+/* «Zu tun»: je Sache eine Kachel, die Handlung in der Ecke. */
+.erp-todos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 14px; }
+.erp-todo { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 18px 18px 64px; border-radius: var(--r); background: var(--gray-50); overflow: hidden; }
+.erp-todo::before { content: ''; position: absolute; left: 0; top: 18px; width: 3px; height: 36px; background: var(--border-2); }
+.erp-todo.is-first::before { background: var(--inexxio-red); }
+.erp-todo-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.erp-todo b { font: 600 18px/1.12 var(--font-display); letter-spacing: var(--tracking-snug); color: var(--fg-1); hyphens: auto; }
+.erp-todo > button { position: absolute; right: 0; bottom: 0; display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 16px; border: 0; border-radius: var(--r) 0 var(--r) 0;
+  background: var(--gray-200); color: var(--fg-1); font: 600 14.5px/1 var(--font-body); cursor: pointer; transition: padding var(--dur-base); }
+.erp-todo > button::after { content: ''; position: absolute; inset: 0; }
+.erp-todo > button:hover { padding-right: 22px; }
+.erp-todo.is-first > button { background: var(--inexxio-red); color: var(--fg-on-red); }
+.erp-todo.is-second > button { background: var(--bg-dark); color: #fff; }
+.erp-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 3px 9px; border-radius: var(--r); background: var(--bg-1); color: var(--fg-2); font: 600 13px/1.25 var(--font-body); }
+/* Was kommt und geht: je Woche ein Balken nach oben (kommt) und nach unten (geht), ein Massstab. */
+.erp-flow { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-top: auto; }
+.erp-flow > div { display: grid; grid-template-rows: 122px 1px 58px auto; min-width: 0; }
+.erp-flow .up, .erp-flow .down { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+.erp-flow .up { justify-content: flex-end; }
+.erp-flow hr { height: 1px; margin: 0; border: 0; background: var(--border-2); }
+.erp-flow i { display: block; width: min(56%, 46px); flex: none; background: var(--fg-1); border-radius: 2px 2px 0 0; }
+.erp-flow .down i { background: var(--gray-400); border-radius: 0 0 2px 2px; }
+.erp-flow .is-over i { background: var(--inexxio-red); }
+.erp-flow span { font-size: clamp(11px, 1.6cqi, 13px); line-height: 1.2; color: var(--fg-2); white-space: nowrap; }
+.erp-flow small { padding: 6px 2px 0; font-size: clamp(11px, 1.6cqi, 12.5px); line-height: 1.25; color: var(--fg-3); text-align: center; hyphens: auto; }
+.erp-key { display: inline-block; width: 10px; height: 10px; margin-right: 7px; border-radius: 2px; background: var(--fg-1); }
+.erp-key.is-out { background: var(--gray-400); }
+.erp-key.is-over { background: var(--inexxio-red); }
+/* Schritte der Reihe nach: der jetzige rot, was vorbei ist schwarz. */
+.erp-steps { display: grid; margin: auto 0 0; padding: 0; list-style: none; }
+.erp-steps li { position: relative; display: flex; align-items: center; gap: 12px; min-height: 36px; font-size: 14.5px; color: var(--fg-3); }
+.erp-steps li + li::before { content: ''; position: absolute; left: 10.5px; top: -14px; height: 28px; border-left: 1.5px solid var(--border-1); }
+.erp-steps u { position: relative; z-index: 1; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--gray-200); color: var(--fg-2); font-size: 12px; font-weight: 600; text-decoration: none; }
+.erp-steps .is-now { color: var(--fg-1); font-weight: 600; }
+.erp-steps .is-now u { background: var(--inexxio-red); color: #fff; box-shadow: 0 0 0 4px var(--red-50); }
+.erp-steps .is-done u { background: var(--fg-1); color: #fff; }
+/* Kürzel einer Person – eckig wie alles. */
+.erp-av { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: var(--r); background: var(--gray-700); color: #fff; font: 600 14px/1 var(--font-body); }
+.erp-avs { display: flex; margin-left: auto; }
+.erp-avs > * { box-shadow: 0 0 0 3px var(--gray-50); }
+.erp-avs > * + * { margin-left: -4px; }
+/* Weisse Flächen in der Kachel: je Sache eine (Absenzart, Regel, Person). */
+.erp-cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--cell, 200px)), 1fr)); gap: 8px; }
+.erp-cell { display: flex; align-items: flex-start; gap: 12px; min-width: 0; padding: 12px 14px; border-radius: var(--r); background: var(--bg-1); color: var(--fg-1); font-size: 14px; line-height: 1.4; }
+.erp-cell > svg { flex: none; margin-top: 1px; }
+.erp-cell > div { min-width: 0; }
+.erp-cell b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.erp-cell small { display: block; font-size: 13px; color: var(--fg-3); }
+/* Die Bankkarte. */
+.erp-card { position: relative; display: flex; flex-direction: column; justify-content: space-between; min-height: 168px; padding: 18px 20px; border-radius: var(--r); overflow: hidden; color: #fff;
+  background: radial-gradient(110% 120% at 100% 0, var(--gray-700), transparent 60%), var(--bg-dark); }
+.erp-card > * { position: relative; }
+.erp-card > svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--inexxio-red); stroke-width: 7; stroke-linejoin: round; }
+.erp-card b { font: 600 clamp(14px, 1.7cqi, 18px)/1.4 var(--font-body); white-space: nowrap; }
+
+/* Die Dokumente eines Datensatzes – zentriert, auf der Kachelseite links wie alles. */
+.erp-docs { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px 12px; padding: 6px 0 4px; }
+.erp-tiles .erp-docs { justify-content: flex-start; }
+
+/* ── Der Verlauf (`history`, `communication/timeline.Entry`) ───────────────────
+   ►►► Ein Baustein für jeden Datensatz: das Neueste zuoberst, je Tag eine Gruppe, jede Sache dieselbe Zeile – Symbol, was
+   und wer, Stand, Uhrzeit; darunter ihr Text. ◄◄◄ Eine feine Linie verbindet die Symbole. */
+.erp-hist { display: flex; flex-direction: column; min-width: 0; container-type: inline-size; }
+.erp-hist > [data-fold='open'], .erp-evs { display: flex; flex-direction: column; }
+.erp-day { display: flex; align-items: center; gap: 12px; padding: 18px 0 4px; font-size: 13px; font-weight: 600; color: var(--fg-3); }
+.erp-day::after { content: ''; flex: 1; border-top: 1px solid var(--border-1); }
+.erp-ev { position: relative; display: grid; grid-template-columns: 36px minmax(0, 1fr) auto auto; gap: 4px 14px; align-items: center; padding: 10px 0; font-size: 14.5px; line-height: 1.45; scroll-margin-top: 60px; }
+.erp-evs > div:not(:last-child) > .erp-ev::before { content: ''; position: absolute; left: 17.25px; top: 46px; bottom: -10px; border-left: 1.5px solid var(--border-1); }
+.erp-ev-ic { position: relative; z-index: 1; display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--r); }
+.erp-ev-ic.is-message { background: var(--accent-soft); color: var(--accent-ink); }
+.erp-ev-ic.is-document { background: var(--bg-2); color: var(--fg-1); }
+.erp-ev-ic.is-change { background: var(--bg-1); color: var(--fg-3); box-shadow: inset 0 0 0 1.5px var(--border-1); }
+.erp-ev-ic.is-over { background: var(--danger-bg); color: var(--danger); }
+.erp-ev-t { min-width: 0; color: var(--fg-3); overflow-wrap: anywhere; }
+.erp-ev-t b { font-weight: 600; color: var(--fg-1); }
+.erp-ev-r { display: flex; align-items: center; justify-content: flex-end; gap: 8px; font-size: 13px; color: var(--fg-3); }
+.erp-ev-time { min-width: 44px; font-size: 13.5px; color: var(--fg-3); text-align: right; white-space: nowrap; }
+.erp-ev-b { grid-column: 2 / -1; min-width: 0; }
+.erp-ev-box { display: grid; justify-items: start; gap: 8px; max-width: 78ch; padding: 12px 16px; border-radius: var(--r); background: var(--bg-2); color: var(--fg-2); }
+.erp-ev-box > * { max-width: 100%; }
+.erp-ev-box.is-ours { background: var(--accent-soft); }
+.erp-ev-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.erp-ev-text.is-cut { max-height: 160px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+.erp-ev-box .erp-linkbtn { font-size: 13.5px; font-weight: 600; }
+.erp-ev-reply { gap: 6px; min-height: 28px; }
+.erp-ev-state { padding: 2px 8px; border-radius: var(--r); font: 600 12.5px/1.5 var(--font-body); }
+.erp-ev-diff { font: 12.5px/1.6 var(--font-mono); color: var(--fg-2); overflow-wrap: anywhere; }
+.erp-ev-diff s { color: var(--fg-3); }
+.erp-ev-more { align-self: flex-start; margin-top: 12px; min-height: 40px; padding-inline: 16px; }
+/* Die Filter im Kopf des Verlaufs. */
+.erp-fil { display: flex; flex-wrap: wrap; gap: 6px; }
+.erp-fil button { height: 36px; padding: 0 12px; border: 0; border-radius: var(--r); background: var(--bg-2); color: var(--fg-2); font: 600 14px/1 var(--font-body); cursor: pointer; }
+.erp-fil button:hover { color: var(--fg-1); background: var(--bg-4); }
+.erp-fil button[aria-pressed='true'] { background: var(--bg-dark); color: #fff; }
+@container (max-width: 560px) {
+  .erp-ev { gap: 4px 10px; }
+  .erp-ev-r { grid-column: 2 / -1; grid-row: 2; justify-content: flex-start; flex-wrap: wrap; }
+  .erp-ev-r:empty { display: none; }
+  .erp-ev-time { grid-column: 3 / -1; }
+}
+@media (hover: none) { .erp-fil button { height: 44px; } }
+@media (max-width: 480px) { .erp-fil { gap: 4px; } .erp-fil button { padding: 0 8px; font-size: 13px; } }
+
 /* ── Zuklappen (`detail-frame.useFold` · `FoldPage`) ───────────────────────────
    ►►► Am Handy ist ein Abschnitt eine Zeile: Titel, Stand, rotes Zeichen, Pfeil – die ganze Zeile ist der
    Knopf. ◄◄◄ Breit gibt es ihn nicht, dort steht alles offen. Nur Darstellung: der Inhalt bleibt im Baum. */
@@ -430,7 +636,7 @@ input.kt-input:read-only:focus, textarea.kt-input:read-only:focus { background: 
   .erp-fold { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex: 1 1 0; min-width: 0; padding: 0; border: 0; background: none; cursor: pointer; text-align: right; }
   .erp-fold::after { content: ''; position: absolute; inset: 0; }
   .erp-fold:focus-visible { outline: 0; }
-  .erp-fold:focus-visible::after { outline: 2px solid var(--border-focus); outline-offset: -2px; border-radius: var(--r-sm); }
+  .erp-fold:focus-visible::after { outline: 2px solid var(--border-focus); outline-offset: -2px; border-radius: var(--r); }
   .erp-fold-line { min-width: 0; font-size: 13px; color: var(--fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .erp-fold[aria-expanded='true'] > .erp-fold-line, .erp-fold[aria-expanded='true'] > .erp-fold-mark { display: none; }
 }
@@ -449,7 +655,7 @@ input.kt-input:read-only:focus, textarea.kt-input:read-only:focus { background: 
 
 /* **Der graue Kasten** – eine Handlung in der Seite, die nach etwas fragt. Felder darin sind weiss (sonst grau auf
    grau, H6). Kein Kasten von Hand: Wächter `scripts/order-page.test.mjs`. */
-.erp-box { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: var(--r-lg); background: var(--bg-2); }
+.erp-box { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: var(--r); background: var(--bg-2); }
 /* Ja oder Nein in der Halle: zwei grosse Knöpfe, je die halbe Breite. */
 .erp-yesno { display: flex; align-items: center; gap: 12px; }
 .erp-yesno > .erp-choice-tile { flex: 1 1 0; justify-content: center; font-size: 16px; }
@@ -541,7 +747,7 @@ input.kt-input:read-only:focus, textarea.kt-input:read-only:focus { background: 
   max-width: min(280px, calc(100vw - 16px));
   width: max-content;
   padding: 6px 10px;
-  border-radius: var(--r-sm);
+  border-radius: var(--r);
   background: var(--bg-dark);
   color: var(--fg-on-dark);
   font: 500 12px/1.4 var(--font-body);
@@ -560,7 +766,7 @@ input.kt-input:read-only:focus, textarea.kt-input:read-only:focus { background: 
 /* Symbol-Aktionen neben der Objektnummer. Alle tragen eine dezente Tönung – ein Knopf ohne
    Fläche sieht neben den getönten Nachbarn aus, als wäre er inaktiv. */
 .erp-idbtn {
-  width: 28px; height: 28px; border-radius: var(--r-sm); border: none; background: var(--bg-2);
+  width: 28px; height: 28px; border-radius: var(--r); border: none; background: var(--bg-2);
   display: inline-flex; align-items: center; justify-content: center; color: var(--fg-3);
   cursor: pointer; padding: 0; transition: background .15s, color .15s;
 }
@@ -582,7 +788,7 @@ input.kt-input:read-only:focus, textarea.kt-input:read-only:focus { background: 
    erkennen gibt, ohne im Formular lauter zu sein als die Eingabe daneben. */
 .erp-fieldaction {
   position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
-  width: 26px; height: 26px; border-radius: var(--r-sm); border: none; background: transparent;
+  width: 26px; height: 26px; border-radius: var(--r); border: none; background: transparent;
   display: inline-flex; align-items: center; justify-content: center; color: var(--fg-3);
   cursor: pointer; padding: 0; transition: background .15s, color .15s;
 }
@@ -596,7 +802,7 @@ input.kt-input:read-only:focus, textarea.kt-input:read-only:focus { background: 
 .erp-actbtn {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
   height: 38px; padding: 0 15px;
-  border-radius: var(--r-md); font: 700 13.5px var(--font-body); cursor: pointer; white-space: nowrap;
+  border-radius: var(--r); font: 700 13.5px var(--font-body); cursor: pointer; white-space: nowrap;
   transition: background .15s, border-color .15s, color .15s; border: 1px solid transparent;
 }
 /* **Der Symbol-Knopf besitzt seine Form hier, nicht an der Aufrufstelle.** Zentriert
@@ -621,7 +827,7 @@ input.kt-input:read-only:focus, textarea.kt-input:read-only:focus { background: 
 .erp-actbtn-main:not(:disabled):hover { background: var(--inexxio-red-hover); }
 
 /* Kleine Wahl als Knopf (`template-steps.Pick`): gewählt der leise Akzent, sonst gestrichelt. */
-.erp-pick { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 0 10px; border-radius: var(--r-md);
+.erp-pick { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 0 10px; border-radius: var(--r);
   border: 1px dashed var(--border-2); background: transparent; color: var(--fg-3); font: 600 12px var(--font-body); cursor: pointer; }
 .erp-pick[aria-pressed='true'] { border: 1px solid transparent; background: var(--accent-soft); color: var(--accent); }
 .erp-pick:disabled { cursor: default; }
@@ -632,7 +838,7 @@ input.kt-input:read-only:focus, textarea.kt-input:read-only:focus { background: 
 .erp-choice-tile > svg { flex: none; }
 .erp-choice-tile {
   display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 12px 14px; text-align: left;
-  border-radius: var(--r-md); border: 1px solid var(--border-2); background: var(--bg-1);
+  border-radius: var(--r); border: 1px solid var(--border-2); background: var(--bg-1);
   color: var(--fg-1); font: 600 14px var(--font-body); cursor: pointer; transition: background .15s, border-color .15s;
 }
 .erp-choice-tile:not(:disabled):hover { background: var(--bg-2); }
@@ -668,11 +874,11 @@ input.kt-input:read-only:focus, textarea.kt-input:read-only:focus { background: 
 .erp-menu {
   position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; min-width: 220px; max-width: min(320px, 80vw);
   display: flex; flex-direction: column; padding: 4px; background: var(--bg-1);
-  border: 1px solid var(--border-1); border-radius: var(--r-lg); box-shadow: var(--shadow-lg);
+  border: 1px solid var(--border-1); border-radius: var(--r); box-shadow: var(--shadow-lg);
 }
 .erp-menu-item {
   display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 0; background: none; text-align: left;
-  border-radius: var(--r-md); font: 600 13px var(--font-body); color: var(--fg-1); cursor: pointer;
+  border-radius: var(--r); font: 600 13px var(--font-body); color: var(--fg-1); cursor: pointer;
 }
 .erp-menu-item:not(:disabled):hover { background: var(--bg-2); }
 .erp-menu-item svg { flex: none; color: var(--fg-3); }
@@ -732,12 +938,12 @@ button.erp-line:hover .erp-line-text { color: var(--accent-ink); }
 }
 .erp-capture-sheet {
   width: 100%; max-height: 92dvh; display: flex; flex-direction: column; overflow: hidden;
-  background: var(--bg-1); border-radius: var(--r-lg) var(--r-lg) 0 0; box-shadow: var(--shadow-lg);
+  background: var(--bg-1); border-radius: var(--r) var(--r) 0 0; box-shadow: var(--shadow-lg);
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 @media (min-width: 768px) {
   .erp-capture-scrim { align-items: flex-end; justify-content: flex-start; padding: 16px; }
-  .erp-capture-sheet { width: 440px; max-height: min(760px, calc(100dvh - 32px)); border-radius: var(--r-lg); }
+  .erp-capture-sheet { width: 440px; max-height: min(760px, calc(100dvh - 32px)); border-radius: var(--r); }
 }
 .erp-capture-body { display: flex; flex-direction: column; gap: 14px; padding: 16px; overflow-y: auto; }
 /* Was gerade nicht geht, wird blass – es verschwindet nicht. */
@@ -746,12 +952,12 @@ button.erp-line:hover .erp-line-text { color: var(--accent-ink); }
 .erp-capture-hint { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--fg-3); min-width: 0; margin-top: -6px; }
 .erp-capture-x {
   display: inline-flex; flex: none; padding: 4px; border: none; background: none; cursor: pointer;
-  color: var(--fg-4); border-radius: 6px;
+  color: var(--fg-4); border-radius: var(--r);
 }
 .erp-capture-x:hover { color: var(--fg-2); background: var(--bg-2); }
 .erp-capture-problem { display: flex; gap: 8px; margin: 0; font-size: 13px; line-height: 1.45; color: var(--danger); }
 .erp-capture-problem svg { flex: none; margin-top: 2px; }
-.erp-capture-part { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--border-1); border-radius: var(--r-md); }
+.erp-capture-part { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--border-1); border-radius: var(--r); }
 .erp-capture-skel { display: flex; flex-direction: column; gap: 14px; }
 /* Was die KI gerade tut – live, Schritt für Schritt (der letzte dreht sich). */
 .erp-talk-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px;
@@ -761,7 +967,7 @@ button.erp-line:hover .erp-line-text { color: var(--accent-ink); }
 .erp-talk-step-now { color: var(--fg-2); }
 .erp-capture-create { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .erp-capture-tile {
-  height: 64px; border: none; border-radius: var(--r-md); cursor: pointer;
+  height: 64px; border: none; border-radius: var(--r); cursor: pointer;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
   font: 700 12.5px var(--font-body); transition: filter .15s;
 }
@@ -769,7 +975,7 @@ button.erp-line:hover .erp-line-text { color: var(--accent-ink); }
 /* «Nicht abgelegt»: je Zeile ein Knopf (Fläche, Pfeil). */
 .erp-capture-row {
   display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 10px 0 12px; width: 100%;
-  background: var(--bg-2); border: 1px solid var(--border-1); border-radius: var(--r-md); cursor: pointer;
+  background: var(--bg-2); border: 1px solid var(--border-1); border-radius: var(--r); cursor: pointer;
   font: 500 13.5px var(--font-body); color: var(--fg-1); text-align: left; transition: background .15s;
 }
 .erp-capture-row:hover { background: var(--bg-3); }
@@ -780,24 +986,24 @@ button.erp-line:hover .erp-line-text { color: var(--accent-ink); }
 /* Phase 5 · Der Assistent: das Gespräch im «+» und die Vorschlag-Karte (auch «Auf einen Blick») */
 .erp-talk { display: flex; flex-direction: column; gap: 10px; }
 .erp-bubble { align-self: flex-start; max-width: 88%; display: flex; flex-direction: column; gap: 6px; padding: 8px 12px;
-  border-radius: 14px 14px 14px 4px; background: var(--bg-2); font-size: 13.5px; line-height: 1.45; color: var(--fg-1); }
-.erp-bubble-me { align-self: flex-end; border-radius: 14px 14px 4px 14px; background: var(--accent-soft); }
+  border-radius: var(--r); background: var(--bg-2); font-size: 13.5px; line-height: 1.45; color: var(--fg-1); }
+.erp-bubble-me { align-self: flex-end; border-radius: var(--r); background: var(--accent-soft); }
 .erp-md { display: flex; flex-direction: column; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
 .erp-md p, .erp-md ul, .erp-md ol, .erp-md blockquote, .erp-md pre { margin: 0; }
 .erp-md ul, .erp-md ol { padding-left: 18px; display: flex; flex-direction: column; gap: 2px; }
 .erp-md ul { list-style: disc; } .erp-md ol { list-style: decimal; }
 .erp-md .erp-md-h { font-weight: 600; color: var(--fg-1); }
-.erp-md code { font: 12.5px var(--font-mono); background: var(--bg-3); border-radius: 4px; padding: 0 4px; }
-.erp-md pre { background: var(--bg-3); border-radius: 8px; padding: 8px 10px; overflow-x: auto; }
+.erp-md code { font: 12.5px var(--font-mono); background: var(--bg-3); border-radius: var(--r); padding: 0 4px; }
+.erp-md pre { background: var(--bg-3); border-radius: var(--r); padding: 8px 10px; overflow-x: auto; }
 .erp-md pre code { background: none; padding: 0; white-space: pre; }
 .erp-md blockquote { border-left: 2px solid var(--border-2); padding-left: 10px; color: var(--fg-2); }
 .erp-md a { color: var(--accent); text-decoration: underline; }
 .erp-composer-drop { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-.erp-talk-file { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 3px 8px; border-radius: 999px;
+.erp-talk-file { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 3px 8px; border-radius: var(--r);
   border: 1px solid var(--border-1); background: var(--bg-1); font-size: 12px; color: var(--fg-2); overflow-wrap: anywhere; }
 .erp-composer-files { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 2px; }
 .erp-hg { display: flex; flex-direction: column; gap: 10px; padding: 10px 12px; min-width: 0;
-  background: var(--bg-1); border: 1px solid var(--border-1); border-radius: var(--r-md);
+  background: var(--bg-1); border: 1px solid var(--border-1); border-radius: var(--r);
   outline: 2px solid transparent; outline-offset: 2px; transition: outline-color .4s; }
 .erp-hg[data-state="done"], .erp-hg[data-state="dropped"] { background: transparent; }
 /* «Öffnen» führte hierher (B33): kurz hervorgehoben, dann ruhig. */
@@ -816,7 +1022,7 @@ button.erp-line:hover .erp-line-text { color: var(--accent-ink); }
 .erp-hg-text[data-short] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
 .erp-hg-refused { display: block; color: var(--danger); }
 /* Was fehlt oder nicht übernommen ist – in der Warnfarbe, nie zu übersehen. */
-.erp-hg-missing { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 8px; padding: 8px 10px; border-radius: var(--r-md);
+.erp-hg-missing { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 8px; padding: 8px 10px; border-radius: var(--r);
   background: var(--warning-bg); color: var(--fg-1); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
 .erp-hg > .erp-hg-missing { margin: 0; }
 .erp-hg-missing svg { flex: none; margin-top: 2px; color: var(--warning); }
@@ -826,8 +1032,8 @@ button.erp-line:hover .erp-line-text { color: var(--accent-ink); }
 /* Im Entwurf: woher er kommt, und der Ausweg daneben. */
 .erp-hg-origin { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; font-size: 13px; color: var(--fg-3); }
 /* Die Zeile für eine Notiz unter dem Verlauf (`note-line`): ein Feld, das mit dem Text wächst, der Knopf erst mit Text. */
-.erp-note { margin-top: 10px; }
-.erp-note-field { display: flex; align-items: flex-start; gap: 8px; min-height: 44px; padding: 10px 12px; border-radius: var(--r-md); background: var(--bg-2); }
+.erp-note { margin: 0; }
+.erp-note-field { display: flex; align-items: flex-start; gap: 10px; min-height: 52px; padding: 14px 16px; border-radius: var(--r); background: var(--bg-2); }
 .erp-note-field:focus-within { background: var(--bg-1); box-shadow: 0 0 0 1px var(--fg-1); }
 .erp-note-field textarea { flex: 1; min-width: 0; min-height: 24px; max-height: 240px; padding: 0; border: 0; outline: 0; resize: none; background: transparent; font: 400 14px/24px var(--font-body); color: var(--fg-1); field-sizing: content; }
 .erp-note-field button { flex: none; align-self: flex-end; min-height: 24px; padding: 0 4px; border: 0; background: none; font: 600 13px/24px var(--font-body); color: var(--accent); cursor: pointer; }
@@ -837,7 +1043,7 @@ button.erp-line:hover .erp-line-text { color: var(--accent-ink); }
 .erp-hit:hover { background: var(--bg-2); }
 .erp-composer {
   display: flex; flex-direction: column; gap: 6px; padding: 10px 10px 8px 12px;
-  border: 1px solid var(--border-2); border-radius: 14px; background: var(--bg-1);
+  border: 1px solid var(--border-2); border-radius: var(--r); background: var(--bg-1);
   transition: border-color .15s, box-shadow .15s;
 }
 .erp-composer:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
@@ -851,7 +1057,7 @@ button.erp-line:hover .erp-line-text { color: var(--accent-ink); }
 .erp-composer-pin > svg { color: var(--inexxio-red); }
 .erp-composer-bar { display: flex; align-items: center; gap: 2px; }
 .erp-icbtn {
-  width: 36px; height: 36px; border-radius: 9px; border: none; background: none; cursor: pointer;
+  width: 36px; height: 36px; border-radius: var(--r); border: none; background: none; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; color: var(--fg-3); transition: background .15s, color .15s;
 }
 .erp-icbtn:hover:not(:disabled) { background: var(--bg-2); color: var(--fg-1); }
@@ -930,7 +1136,7 @@ button.erp-line:hover .erp-line-text { color: var(--accent-ink); }
 @media (prefers-reduced-motion: reduce) { .erp-haltung-list li { animation: none; } .erp-haltung-list li[data-on]::after { animation: none; right: 0; } .erp-haltung-pic img { transition: none; } .erp-haltung-tabs [aria-pressed="true"]::after { animation: none; width: 100%; } }
 /* Skeleton: die Form des Ergebnisses, grau, mit leisem Schimmer. */
 .erp-skel {
-  display: block; border-radius: 6px;
+  display: block; border-radius: var(--r);
   background: linear-gradient(90deg, var(--bg-3) 0%, var(--bg-2) 50%, var(--bg-3) 100%); background-size: 200% 100%;
   animation: erp-skel 1.4s linear infinite;
 }
@@ -981,10 +1187,10 @@ html[data-embed] .ix-shell { display: none !important; }
 
 /* Google-Places-Autovervollständigung: Vorschlagsliste über Dialoge/Panels legen
    (Google rendert .pac-container an document.body; Default-z-index reicht nicht in Modals). */
-.pac-container { z-index: 100000 !important; margin-top: 6px; padding: 6px; border: 0; border-radius: 16px; background: #fff;
+.pac-container { z-index: 100000 !important; margin-top: 6px; padding: 6px; border: 0; border-radius: var(--r); background: #fff;
   box-shadow: 0 0 0 1px var(--border-1), 0 16px 40px rgba(10, 10, 11, 0.12); font-family: var(--font-body); }
 /* Die Vorschläge der Adresssuche in der Sprache des Systems: ruhige Zeilen, ein Ort-Symbol. */
-.pac-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 0; border-radius: 10px; font-size: 13px; line-height: 1.4;
+.pac-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 0; border-radius: var(--r); font-size: 13px; line-height: 1.4;
   color: var(--fg-3); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pac-item:hover, .pac-item-selected, .pac-item-selected:hover { background: var(--bg-2); }
 .pac-item-query { padding-right: 4px; font-size: 14px; font-weight: 500; color: var(--fg-1); }
@@ -1118,6 +1324,8 @@ html[data-embed] .ix-shell { display: none !important; }
 @media (hover: none) {
   .erp-actbtn, .erp-pick, .erp-more, .ix-seg, .erp-seg { min-height: 44px; }
   .erp-actbtn-icon, .erp-head-close { min-width: 44px; }
+  .erp-tiles .erp-open { width: 44px; height: 44px; }
+  .erp-glassnav { height: 45px; }
   /* Die Fläche ist 44 px, der Platz in der Zeile bleibt: sie ragt je 10 px darüber hinaus. */
   .erp-linkbtn { min-height: 44px; padding: 0 4px; margin: -10px -4px; font-size: 13px; }
 }

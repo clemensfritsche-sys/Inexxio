@@ -1,20 +1,42 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { Check, Clock, ExternalLink, FileCheck, Loader2, LockKeyhole, LockKeyholeOpen, Megaphone, MoreHorizontal, Newspaper, Paperclip, Phone, Reply, Undo2 } from 'lucide-react';
+import { Check, Clock, ExternalLink, FileCheck, Loader2, LockKeyhole, LockKeyholeOpen, Megaphone, MoreHorizontal, Newspaper, Paperclip, Reply, Undo2, type LucideIcon } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAction } from '@/lib/use-action';
-import { formatWhen, whenTitle } from '@/lib/when';
+import { formatWhen, when, whenTime, whenTitle } from '@/lib/when';
 import { ObjId, useErpNav } from '@/components/erp/obj-id';
 import { DraftSheet } from '@/components/erp/document-draft';
 import { LockMark, LockPeople } from '@/components/erp/lock';
 import type { Message } from '@/types';
-import { DELIVERIES, ICON_BTN, Person, kindIcon, topicColor } from '@/components/erp/communication/shared';
+import { DELIVERIES, ICON_BTN, Person, kindIcon } from '@/components/erp/communication/shared';
 import { ErrorText } from '@/components/erp/hints';
-import { SEP } from '@/lib/words';
+import { SEP, joined } from '@/lib/words';
 
-// ─── Die Blase einer Nachricht ──────────────────────────────────────────────
+// ─── Eine Zeile im Verlauf ──────────────────────────────────────────────────
 // Der Verlauf selbst – in Seiten, mit Dokumenten und Änderungen – ist `components/erp/history.tsx`.
+
+/**
+ * ►►► **Eine Zeile im Verlauf – für alles dieselbe** (Inhaber 23.12.2026). ◄◄◄ Symbol, was und wer, Stand, Uhrzeit; darunter,
+ * was dazu gehört (`children`). Eine Nachricht, ein Dokument und eine Änderung unterscheiden sich nur in Symbol und Inhalt.
+ */
+export function Entry({ icon: Icon, tone, title, who, tip, right, time, timeTip, faded, todo, children }: {
+  icon: LucideIcon;
+  /** Die Farbe des Kästchens: Nachricht bläulich, Dokument hell, Änderung nur umrandet, überfällig rot. */
+  tone: 'message' | 'document' | 'change' | 'over';
+  title: ReactNode; who?: ReactNode; tip?: string; right?: ReactNode; time: string; timeTip?: string;
+  faded?: boolean; todo?: string; children?: ReactNode;
+}) {
+  return (
+    <div className="erp-ev ix-row" data-todo={todo} style={faded ? { opacity: 0.65 } : undefined}>
+      <span className={`erp-ev-ic is-${tone}`} aria-hidden><Icon size={17} strokeWidth={1.75} /></span>
+      <div className="erp-ev-t"><b>{title}</b>{who && <> <span data-tip={tip} data-tip-list={tip ? '' : undefined}>{who}</span></>}</div>
+      <div className="erp-ev-r">{right}</div>
+      <div className="erp-ev-time ix-tnum" data-tip={timeTip}>{time}</div>
+      {children && <div className="erp-ev-b">{children}</div>}
+    </div>
+  );
+}
 
 /** Was im Text auf etwas zeigt: «Text <https://…>» (so schreibt Gmail einen Link als
  *  Klartext) · ein blosses `<https://…>` · eine Adresse (`https://…`, `www.…`) · eine
@@ -87,8 +109,8 @@ function details(m: Message): string {
   ].filter(Boolean).join('\n');
 }
 
-/** Was man mit einer Nachricht tun kann – beim Zeigen, an ihr selbst (`.ix-rowactions`):
- *  antworten, ohne Antwort erledigen (nur eine offene), in Gmail öffnen. */
+/** Was man mit einer Nachricht tun kann – beim Zeigen, an ihr selbst (`.ix-rowactions`): auf eine
+ *  eigene antworten (an einer fremden steht «Antworten» mit Wort), ohne Antwort erledigen (nur eine offene), in Gmail öffnen. */
 function MessageActions({ m, onReply, onDone, onLock, onRetract }: {
   m: Message; onReply?: (m: Message) => void; onDone?: (m: Message) => void;
   /** Das Schloss ändern – nur wer sie schrieb, und der Admin (`may_lock`). */
@@ -99,7 +121,7 @@ function MessageActions({ m, onReply, onDone, onLock, onRetract }: {
   if (!onReply && !m.gmail_url && !onLock && !onRetract) return null;
   return (
     <span className="ix-rowactions" style={{ display: 'inline-flex', gap: 2, flex: 'none' }}>
-      {onReply && (
+      {onReply && m.ours && (
         <button type="button" style={ICON_BTN} onClick={() => onReply(m)}
           data-tip="Antworten" aria-label="Antworten"><Reply size={14} /></button>
       )}
@@ -124,7 +146,6 @@ function MessageActions({ m, onReply, onDone, onLock, onRetract }: {
   );
 }
 
-/** Die Signatur – eingeklappt hinter «…», wie in jedem Mailprogramm. */
 /** ►►► **Was unter der Nachricht stand – zugeklappt, wie in Gmail** («···»): die Signatur des
  *  Absenders und das Zitat (bei einer Weiterleitung die eigentliche Sache, `messages.quote`).
  *  Nichts davon geht verloren; der Verlauf zeigt nur das Wesentliche zuerst. ◄◄◄ */
@@ -136,7 +157,7 @@ function Folded({ signature, quote }: { signature?: string | null; quote?: strin
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
         data-tip={open ? `${what[0].toUpperCase()}${what.slice(1)} ausblenden` : `${what[0].toUpperCase()}${what.slice(1)} anzeigen`}
         aria-label={open ? `${what} ausblenden` : `${what} anzeigen`}
-        style={{ border: 0, borderRadius: 6, background: 'var(--bg-3)', height: 14, padding: '0 6px',
+        style={{ border: 0, borderRadius: 'var(--r)', background: 'var(--bg-3)', height: 14, padding: '0 6px',
           display: 'inline-flex', alignItems: 'center', cursor: 'pointer', color: 'var(--fg-3)' }}>
         <MoreHorizontal size={14} />
       </button>
@@ -154,34 +175,31 @@ function stateText(m: Message): string {
   return `${sinceWord(formatWhen(m.at).text)} ${m.overdue ? 'überfällig' : 'offen'}`;
 }
 
-/** ►►► **Ein Anruf ist eine Nachricht** – oben in der Blase ein Telefon-Zeichen und die
- *  Richtung. Wer angerufen hat, sagt zugleich die Seite. ◄◄◄ */
-function CallHead({ m }: { m: Message }) {
+/** Wie lange eine Nachricht wartet – ein Etikett mit Wort: gelb wartet, rot überfällig. Ohne offene Frage steht nichts da. */
+function OpenMark({ m }: { m: Message }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '4px 0 6px' }}>
-      <span style={{ width: 32, height: 32, borderRadius: 999, flex: 'none', display: 'inline-flex',
-        alignItems: 'center', justifyContent: 'center', background: 'var(--success-bg)',
-        color: 'var(--success)' }}><Phone size={15} /></span>
-      <span style={{ fontWeight: 600, color: 'var(--fg-1)' }}>
-        {m.ours ? 'Ausgehender Anruf' : 'Eingehender Anruf'}</span>
-    </div>
+    <span className="erp-ev-state" data-tip={stateText(m)}
+      style={{ background: m.overdue ? 'var(--danger-bg)' : 'var(--warning-bg)', color: m.overdue ? 'var(--danger)' : 'var(--warning)' }}>
+      {m.overdue ? 'überfällig' : 'offen'}</span>
   );
 }
 
-/** Die Zeit einer Nachricht – bei einer offenen als kleine Marke in der Farbe ihres
- *  Zustands (orange wartet, rot überfällig), sonst grau. Wie lange sie wartet, im Hover. */
-function Time({ m, state }: { m: Message; state: boolean }) {
-  const text = formatWhen(m.at).text;
-  if (!state) {
-    return <span className="tabular-nums" style={{ flex: 'none' }} data-tip={whenTitle(m.at)}>{text}</span>;
-  }
-  const fg = m.overdue ? 'var(--danger)' : 'var(--warning)';
-  const bg = m.overdue ? 'var(--danger-bg)' : 'var(--warning-bg)';
+/** So lang steht ein Text ganz da – ein längerer klappt auf («Ganz lesen»), damit der Verlauf ein Überblick bleibt. */
+const LONG = 700;
+const LINES = 10;
+
+function Body({ text, mentions }: { text: string; mentions: Person[] }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > LONG || text.split('\n').length > LINES;
   return (
-    <span className="tabular-nums" aria-label={`${text}${SEP}${stateText(m)}`}
-      data-tip={`${stateText(m)}\n${whenTitle(m.at)}`}
-      style={{ flex: 'none', height: 18, padding: '0 7px', borderRadius: 999, background: bg,
-        color: fg, fontWeight: 600, display: 'inline-flex', alignItems: 'center' }}>{text}</span>
+    <>
+      <div className={long && !open ? 'erp-ev-text is-cut' : 'erp-ev-text'}>
+        {mentions.length > 0 && <span style={{ fontWeight: 600, color: 'var(--accent)' }}>
+          {mentions.map((p) => `@${p.name}`).join(' ')}{' '}</span>}
+        {linkify(text)}
+      </div>
+      {long && <button type="button" className="erp-linkbtn" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Weniger' : 'Ganz lesen'}</button>}
+    </>
   );
 }
 
@@ -219,22 +237,25 @@ function Retract({ m, onClose }: { m: Message; onClose: () => void }) {
   );
 }
 
-export function Bubble({ m, at, mirror, named, onReply, onDone }: {
+/** Was über der Nachricht steht: der Betreff, sonst was sie ist – ein Anruf sagt seine Richtung. */
+function titleOf(m: Message): string {
+  const call = m.channel.kind === 'phone' ? (m.ours ? 'Ausgehender Anruf' : 'Eingehender Anruf') : null;
+  if (call) return m.topic ? `${call}: ${m.topic}` : call;
+  return m.topic || (m.channel.kind === 'note' ? 'Notiz' : 'Nachricht');
+}
+
+/** ►►► **Eine Nachricht im Verlauf** – Mail, Anruf, Intern, Notiz: dieselbe Zeile (`Entry`), der Text darunter in einer Fläche;
+ *  bläulich, was von uns hinausging. ◄◄◄ */
+export function MessageRow({ m, at, mirror, onReply, onDone }: {
   m: Message; mirror: boolean;
   /** Der Datensatz, in dessen Verlauf sie steht. */
   at: number;
-  /** Den Namen trägt die Blase nur, wo die Seite ihn nicht schon sagt. */
-  named: boolean;
   onReply?: (m: Message) => void; onDone?: (m: Message) => void;
 }) {
-  const call = m.channel.kind === 'phone';
-  const Icon = m.bcc.length > 2 ? Megaphone : kindIcon(m.channel.kind);
-  const showState = !mirror && m.open;
-  const bg = !m.channel.outside ? 'var(--bg-3)' : m.ours ? 'var(--accent-soft)' : 'var(--bg-1)';
   // Wer ausser dem einen Empfänger dabei war – das «Cc», kurz; alles Genaue im Hover.
   const group = m.delivery === 'mail' ? null
-    : `${DELIVERIES.find((d) => d.key === m.delivery)?.label ?? m.delivery}${m.recipients > 1 ? `${SEP}an ${m.recipients}` : ''}`;
-  const GroupIcon = m.delivery === 'newsletter' ? Newspaper : Megaphone;
+    : `${DELIVERIES.find((d) => d.key === m.delivery)?.label ?? m.delivery}${m.recipients > 1 ? ` an ${m.recipients}` : ''}`;
+  const icon = m.delivery === 'newsletter' ? Newspaper : group || m.bcc.length > 2 ? Megaphone : kindIcon(m.channel.kind);
   const cc = group ?? (!m.channel.outside ? null
     : m.cc.length ? `Cc ${m.cc.map(who).join(', ')}` : m.to.length > 1 ? `an ${m.to.length}` : null);
   // ►►► Intern stehen die Empfänger VORNE im Text – «@Monika Fritsche …». Sie kommen aus dem
@@ -242,46 +263,30 @@ export function Bubble({ m, at, mirror, named, onReply, onDone }: {
   const mentions = !m.channel.outside ? [...m.to, ...m.cc] : [];
   const [locking, setLocking] = useState(false);
   const [retracting, setRetracting] = useState(false);
+  const open = !mirror && m.open;
   return (
-    <div className="ix-row" data-todo={`message:${m.id}`}
-      style={{ display: 'flex', justifyContent: m.ours ? 'flex-end' : 'flex-start' }}>
-      <div style={{ maxWidth: '74%', minWidth: 0, background: bg, opacity: m.planned ? 0.65 : 1,
-        borderRadius: m.ours ? '12px 12px 4px 12px' : '12px 12px 12px 4px', padding: '8px 12px 6px',
-        boxShadow: m.channel.outside && !m.ours ? '0 1px 0 var(--border-1)' : 'none' }}>
-        {named && <div className="truncate" style={{ fontSize: 12, fontWeight: 600, color: 'var(--fg-2)' }}>{author(m)}</div>}
-        {m.topic && <div style={{ fontSize: 12, fontWeight: 600, color: topicColor(m.topic),
-          overflowWrap: 'anywhere' }}>{m.topic}</div>}
-        {call && <CallHead m={m} />}
-        {m.body && <div style={{ color: 'var(--fg-1)', whiteSpace: 'pre-wrap', fontSize: 14, lineHeight: '20px',
-          overflowWrap: 'anywhere' }}>
-          {mentions.length > 0 && <span style={{ fontWeight: 600, color: 'var(--accent)' }}>
-            {mentions.map((p) => `@${p.name}`).join(' ')}{' '}</span>}
-          {linkify(m.body)}</div>}
-        {!m.body && !m.channel.outside && (
-          <div style={{ color: 'var(--fg-3)', fontStyle: 'italic' }}>Erledigt ohne Antwort</div>
-        )}
+    <Entry icon={icon} tone={open && m.overdue ? 'over' : 'message'} title={titleOf(m)} who={joined([author(m), cc])} tip={details(m)}
+      todo={`message:${m.id}`} faded={m.planned}
+      time={m.planned ? when(m.at) : whenTime(m.at)} timeTip={whenTitle(m.at)}
+      right={<>
+        <MessageActions m={m} onReply={onReply} onDone={onDone}
+          onLock={m.may_lock ? () => setLocking((v) => !v) : undefined}
+          onRetract={m.may_retract ? () => setRetracting((v) => !v) : undefined} />
+        {m.viewers && <LockMark viewers={m.viewers} size={14} />}
+        {open && <OpenMark m={m} />}
+      </>}>
+      <div className={m.ours && m.channel.outside ? 'erp-ev-box is-ours' : 'erp-ev-box'}>
+        {m.body ? <Body text={m.body} mentions={mentions} />
+          : !m.channel.outside && <span style={{ color: 'var(--fg-3)', fontStyle: 'italic' }}>Erledigt ohne Antwort</span>}
         {(m.signature || m.quote) && <Folded signature={m.signature} quote={m.quote} />}
         <Concerns m={m} at={at} />
         <MailFoot m={m} />
+        {onReply && !m.ours && (
+          <button type="button" className="erp-linkbtn erp-ev-reply" onClick={() => onReply(m)}><Reply size={15} aria-hidden />Antworten</button>)}
         {retracting && <Retract m={m} onClose={() => setRetracting(false)} />}
         {locking && <LockEdit m={m} onClose={() => setLocking(false)} />}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6,
-          fontSize: 11, lineHeight: '16px', color: 'var(--fg-3)', marginTop: 2, minWidth: 0 }}>
-          <MessageActions m={m} onReply={onReply} onDone={onDone}
-            onLock={m.may_lock ? () => setLocking((v) => !v) : undefined}
-            onRetract={m.may_retract ? () => setRetracting((v) => !v) : undefined} />
-          {m.viewers && <LockMark viewers={m.viewers} size={12} />}
-          {/* Die Blase hängt an einer Hülle ohne ``overflow`` – ``truncate`` schnitte sie weg. */}
-          <span data-tip={details(m)} data-tip-list="" data-tip-pos="bottom"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-            {!m.channel.outside && <Icon size={12} style={{ flex: 'none' }} />}
-            {group && <GroupIcon size={12} style={{ flex: 'none' }} />}
-            {cc && <span className="truncate">{cc}</span>}
-          </span>
-          <Time m={m} state={showState} />
-        </div>
       </div>
-    </div>
+    </Entry>
   );
 }
 
@@ -343,7 +348,7 @@ function MailFoot({ m }: { m: Message }) {
         <button key={i} type="button" onClick={() => nav?.(f.document_object_id!)}
           data-tip={`Schon abgelegt: ${f.name}`}
           style={{ display: 'inline-flex', alignItems: 'center', gap: 4, maxWidth: '100%', border: 0,
-                   padding: '2px 8px', borderRadius: 6, background: 'var(--bg-3)', color: 'var(--fg-1)',
+                   padding: '2px 8px', borderRadius: 'var(--r)', background: 'var(--bg-3)', color: 'var(--fg-1)',
                    font: 'inherit', cursor: 'pointer' }}>
           <FileCheck size={12} style={{ flex: 'none', color: 'var(--success)' }} />
           <ObjId value={f.document_object_id} still style={{ flex: 'none' }} />
@@ -353,7 +358,7 @@ function MailFoot({ m }: { m: Message }) {
         <button key={i} type="button" onClick={() => void open(i, f.name)} disabled={loading != null}
           data-tip="Als Dokument öffnen"
           style={{ display: 'inline-flex', alignItems: 'center', gap: 4, maxWidth: '100%', border: 0,
-                   padding: '2px 8px', borderRadius: 6, background: 'var(--bg-3)', color: 'inherit',
+                   padding: '2px 8px', borderRadius: 'var(--r)', background: 'var(--bg-3)', color: 'inherit',
                    font: 'inherit', cursor: 'pointer' }}>
           {loading === i ? <Loader2 size={12} className="animate-spin" style={{ flex: 'none' }} />
             : <Paperclip size={12} style={{ flex: 'none' }} />}
@@ -367,7 +372,7 @@ function MailFoot({ m }: { m: Message }) {
             data-tip="Gmail hat sie mehrmals abgewiesen – der Grund steht als interne Nachricht im Verlauf">
             nicht gesendet</span>
           <button type="button" disabled={again.busy} onClick={() => void again.run(() => api.resendMessage(m.id))}
-            style={{ border: 0, padding: '2px 8px', borderRadius: 6, background: 'var(--bg-3)',
+            style={{ border: 0, padding: '2px 8px', borderRadius: 'var(--r)', background: 'var(--bg-3)',
                      color: 'var(--fg-1)', font: 'inherit', cursor: 'pointer' }}>Neu senden</button>
         </>
       )}
@@ -393,38 +398,18 @@ function sinceWord(text: string): string {
   return text.startsWith('vor ') ? `seit ${text.slice(4)}` : text;
 }
 
-export function Divider({ label }: { label: string }) {
-  return (
-    <div style={{ alignSelf: 'center', color: 'var(--fg-3)', fontSize: 12, margin: '8px 0 4px' }}>{label}</div>
-  );
-}
-
-/** ►►► **Die Mail, die gleich hinausgeht** – blass dort, wo sie hingehört, mit Uhr und
+/** ►►► **Die Mail, die gleich hinausgeht** – blass zuoberst im Verlauf, mit Uhr und
  *  «Rückgängig». Nach drei Sekunden ist sie eine gewöhnliche Nachricht. ◄◄◄ */
 export type Sending = { topic: string; body: string; to: string; left: number; undo: () => void;
   /** Wie es dasteht: eine Mail hellblau, intern grau – wie die Nachricht danach. */
   internal: boolean; verb: string };
 
-export function SendingBubble({ s }: { s: Sending }) {
+export function SendingRow({ s }: { s: Sending }) {
   return (
-    <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-      <div style={{ maxWidth: '74%', minWidth: 0, opacity: 0.6,
-        background: s.internal ? 'var(--bg-3)' : 'var(--accent-soft)',
-        borderRadius: '12px 12px 4px 12px', padding: '8px 12px 6px' }}>
-        {s.topic && <div style={{ fontSize: 12, fontWeight: 600, color: topicColor(s.topic),
-          overflowWrap: 'anywhere' }}>{s.topic}</div>}
-        <div style={{ color: 'var(--fg-1)', whiteSpace: 'pre-wrap', fontSize: 14, lineHeight: '20px',
-          overflowWrap: 'anywhere' }}>{s.body}</div>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 10,
-          fontSize: 11, lineHeight: '16px', color: 'var(--fg-2)', marginTop: 2 }}>
-          {s.to && <span className="truncate">an {s.to}</span>}
-          <span className="tabular-nums" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flex: 'none' }}>
-            <Clock size={12} />{s.verb}{SEP}{s.left} s</span>
-          <button type="button" onClick={s.undo} style={{ border: 0, background: 'none', padding: 0,
-            font: 'inherit', fontSize: 11, fontWeight: 600, color: 'var(--accent)', cursor: 'pointer',
-            flex: 'none' }}>Rückgängig</button>
-        </div>
-      </div>
-    </div>
+    <Entry icon={Clock} tone="message" title={s.topic || 'Nachricht'} who={s.to ? `an ${s.to}` : undefined} faded
+      time={`${s.left} s`} right={<>{s.verb}
+        <button type="button" className="erp-linkbtn" onClick={s.undo}>Rückgängig</button></>}>
+      <div className={s.internal ? 'erp-ev-box' : 'erp-ev-box is-ours'}><div className="erp-ev-text">{s.body}</div></div>
+    </Entry>
   );
 }

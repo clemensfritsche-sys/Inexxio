@@ -4,7 +4,7 @@
  * **Mein Konto – EINE ruhige Seite** (Entwurf «Mein Konto» A, Oktober 2026).
  *
  * Kopf wie die Website (`StageHero`): der Name als grosses, leises Wort, davor die Person,
- * darunter E-Mail und Benutzernummer und – solange etwas fehlt – eine Glas-Pille, die genau das
+ * darunter E-Mail und Benutzernummer und – solange etwas fehlt – ein Glas-Knopf, der genau das
  * Erste nennt, was fehlt. Darunter eine Glas-Leiste mit Sprungmarken, dann die Abschnitte
  * (Person · Adressen · Firma · Newsletter · Sicherheit). Vorher: zwei Reiter, Seitenleiste
  * und ein eigener Handy-Zweig – jetzt eine Anordnung, die das CSS schmal stapelt.
@@ -59,7 +59,7 @@ function Avatar({ profile, name }: { profile: UserProfile; name: string }) {
   );
 }
 
-/** Welcher Abschnitt gerade oben steht – die Leiste zeigt ihn als weisse Pille. */
+/** Welcher Abschnitt gerade oben steht – die Leiste zeigt ihn als weisse Fläche. */
 function useActiveSection(ready: boolean): string {
   const [active, setActive] = useState(SECTIONS[0]);
   useEffect(() => {

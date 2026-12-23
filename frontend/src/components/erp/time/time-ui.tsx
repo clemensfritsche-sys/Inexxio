@@ -105,7 +105,7 @@ export function daysLabel(days: number[]): string {
 
 // ─── Bausteine ──────────────────────────────────────────────────────────────────────
 
-/** Ein Zustand als Pille – Ton + Wort (+ Symbol), Einzelheiten im Hover. */
+/** Ein Zustand als Etikett – Ton + Wort (+ Symbol), Einzelheiten im Hover. */
 export function Pill({ tone, label, icon, tip }: {
   tone: 'pending' | 'done' | 'danger' | 'neutral'; label: string; icon?: ElementType; tip?: string;
 }) {
@@ -168,7 +168,7 @@ export function IconBar<T extends string>({ value, options, onChange }: {
 }) {
   return (
     <div role="tablist" style={{ display: 'inline-flex', flexWrap: 'wrap', justifySelf: 'start',
-      width: 'fit-content', maxWidth: '100%', gap: 2, padding: 3, borderRadius: 'var(--r-md)',
+      width: 'fit-content', maxWidth: '100%', gap: 2, padding: 3, borderRadius: 'var(--r)',
       background: 'var(--bg-2)' }}>
       {options.map((o) => {
         const on = o.value === value;
@@ -177,7 +177,7 @@ export function IconBar<T extends string>({ value, options, onChange }: {
           <button key={o.value} type="button" role="tab" aria-selected={on} aria-label={o.label}
             data-tip={o.label} data-tip-pos="bottom" onClick={() => onChange(o.value)}
             style={{ width: 34, height: 30, display: 'inline-flex', alignItems: 'center',
-              justifyContent: 'center', border: 'none', borderRadius: 4, cursor: 'pointer',
+              justifyContent: 'center', border: 'none', borderRadius: 'calc(var(--r) - 2px)', cursor: 'pointer',
               background: on ? 'var(--bg-1)' : 'none',
               boxShadow: on ? '0 1px 2px rgba(0,0,0,.12)' : undefined,
               color: on ? 'var(--accent-ink)' : 'var(--fg-3)' }}>

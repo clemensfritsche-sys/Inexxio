@@ -12,7 +12,7 @@ import { Paper } from '@/components/beleg/paper';
  * Ein kurzer Blick, kein Arbeitsplatz: ein Pop-up wie die Anmeldung (Inhaber 13.12.2026) – die
  * Seite dahinter leicht verschwommen, Klick daneben oder `Esc` schliesst; am `body`, damit kein
  * Vorfahr sie beschneidet. **Kein Kasten im Kasten** (Inhaber 13.12.2026): die Mail selbst IST das
- * Pop-up – kein weisser Rahmen darum, Ecke 8 px wie jeder Dialog, so hoch wie die Mail (höchstens
+ * Pop-up – kein weisser Rahmen darum, Ecke wie jeder Dialog, so hoch wie die Mail (höchstens
  * das Fenster). Messen darf die Seite das nur, weil das Fenster derselben Herkunft ist
  * (`allow-same-origin`); Skripte laufen darin nie (kein `allow-scripts`).
  *
@@ -43,12 +43,12 @@ export function MailPreview({ html, papers = [], onClose }: {
       <div className="ix-preview-card" style={{ maxWidth: paper ? 860 : 680 }}>
         <iframe title="Vorschau der Mail" srcDoc={html} sandbox="allow-same-origin"
           onLoad={(e) => fit(e.currentTarget)}
-          style={{ display: 'block', width: '100%', border: 0, borderRadius: 8,
+          style={{ display: 'block', width: '100%', border: 0, borderRadius: 'var(--r)',
             height: paper ? (height ? `${height}px` : '720px')
               : height ? `min(${height}px, calc(100dvh - 32px))` : 'min(720px, calc(100dvh - 32px))',
             boxShadow: '0 24px 64px rgba(10, 10, 11, 0.18)' }} />
         {papers.map((p, n) => (
-          <div key={n} style={{ borderRadius: 8, background: 'var(--bg-2)', overflow: 'hidden' }}>
+          <div key={n} style={{ borderRadius: 'var(--r)', background: 'var(--bg-2)', overflow: 'hidden' }}>
             <Paper html={p} label="Vorschau des Papiers" printable={false} />
           </div>
         ))}

@@ -25,14 +25,17 @@ description: >-
 - **Farbe = Bedeutung.** Kühles Grau trägt die Fläche. **Rot** ist der eine laute Akzent – auf der
   Website **nur die Anfrage**, im ERP aktiv und echte Fehler; **nie in einer Überschrift**. **Slate**
   (`accent`) ist die leise Stimme im ERP.
-- **Radien:** Bedienelemente 6 px (`rounded-ds-md`), Karten, Flächen, Bilder, Dialoge 8 px
-  (`rounded-ds-lg`). Keine Pillen-Knöpfe.
+- **Radius:** EINER, 4 px, überall (`--r`, `rounded-ds`); dünne Balken 2 px. Keine Pillen-Knöpfe.
 - **Flach:** Haarlinien statt Schatten; Schatten nur, was schwebt.
 - **Status trägt sein Wort** – im ERP als Etikett (`fields.StatusBadge`), in Zeilen Punkt + Wort
   (`fields.StatusDot`). **Icons nur Lucide**, kein Emoji.
 - **ERP-Datensatz = Abschnitte wie im Konto** (`detail-frame.Card` = `.kt-sec`, weiss, keine Karte
   in der Karte); Felder grau ohne Rahmen (`inputClass`); **Art-Farben** `--type-*` nur in Symbol,
   Überschrift des Kopfs und gewählter Feed-Zeile.
+- **Unternehmen = Kachelseite** (`DetailBody tiles`, README §7): weisse Kacheln auf Grau, eine schwarze, Rot als Akzent.
+- **Das Unternehmen ist die Kachelseite** (README §7 «Hell | Schwarz | Foto»): weisser Grund, Kacheln Grau-50, Felder weiss,
+  Symbol weiss auf Schwarz vor jedem Titel, EINE schwarze Kachel mit Foto und Glasfeldern, die Sprungleiste aus Glas.
+- **Der Verlauf ist EIN Baustein** (`history.tsx`, `timeline.Entry`) an jedem Datensatz – nie eine eigene Liste daneben.
 - **Zahlen tabellarisch** (`.ix-tnum`), Schweizer Formate, Datum nur über `lib/when.ts`.
 - **Website:** eine Überschrift-Form (`.v4-h2` + höchstens ein grauer Satz, linksbündig); Glas nur
   in der Kopfleiste, der Handy-Leiste und auf kleinen Knöpfen über Fotos; Text auf Fotos auf `.plate--dark`; kein Kasten im Kasten; Fotos zoomen beim

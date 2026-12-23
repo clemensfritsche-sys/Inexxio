@@ -59,7 +59,7 @@
   ohne Schloss im Faden einer abgeschlossenen (Gmail-Faden, oder Anliegen + gemeinsame Person)
   erbt es (`communication._inherited`, in `write`); ein Dokument aus dem Anhang einer
   abgeschlossenen Mail ebenso. Oberfläche: `components/erp/lock.tsx` (Knopf, Personen, Zeichen)
-  in Entwurf, Eingabe, Dokumentseite, Kachel und Blase.
+  in Entwurf, Eingabe, Dokumentseite, Kachel und Nachricht.
 - **Zustände eines Dokuments** sind ein eigener Katalog (`domain/document_states`, generiert nach
   `frontend/src/lib/status-catalog.ts` als `DOCUMENT_STATE_CATALOG`).
 - **Person, Firma, Adressbuch, Nachricht** – siehe «CRM».

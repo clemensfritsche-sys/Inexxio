@@ -2,25 +2,25 @@
 
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Star, Pencil, Ban, RotateCcw } from 'lucide-react';
+import { Ban, Building2, CreditCard, Globe, Map as MapIcon, Pencil, Phone, RotateCcw, Star, Users } from 'lucide-react';
 import { Communication } from '@/components/erp/communication';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import type { CompanySettings, CompanySettingsUpdate, Todo } from '@/types';
-import { DetailBody, Card, RecordPane, DetailHeader, ReadField, SectionSep, TodoAt, WhenSeen } from '@/components/erp/detail-frame';
-import { ChangesSwitch } from '@/components/erp/history';
+import { DetailBody, Card, RecordPane, DetailHeader, ReadField, SectionSep, TileRow, TileStack, TodoAt, WhenSeen } from '@/components/erp/detail-frame';
+import { HistoryCard } from '@/components/erp/history';
 import { Segmented } from '@/components/erp/controls';
 import { DocumentTiles } from '@/components/erp/documents';
 import { LegalTexts } from '@/components/erp/legal-texts';
 import { CompanyBooks } from '@/components/erp/company-books';
 import { CompanyFinish } from '@/components/erp/company-finish';
 import { CompanyLedger } from './company-ledger';
+import { CompanyOverview, Initials } from '@/components/erp/company-overview';
 import { CompanyVat } from '@/components/erp/company-vat';
-import { CompanyYear } from '@/components/erp/company-year';
 import { Deadlines } from '@/components/erp/deadlines';
 import { CompanyTime } from '@/components/erp/time/company-time';
 import { PayRates } from '@/components/erp/pay/pay-rates';
-import { PayPayments, PayRun } from '@/components/erp/pay/pay-run';
+import { PayRun } from '@/components/erp/pay/pay-run';
 import { PayYearEnd } from '@/components/erp/pay/pay-year';
 import { sectionItems } from '@/lib/todo';
 import { organizationStatus } from '@/lib/record-status';
@@ -40,7 +40,7 @@ import { nn } from '@/lib/utils';
 import { COMPANY_COUNTRIES, COUNTRY_CURRENCY, TAX_IDS, TAX_IDS_DEFAULT, lookup } from '@/lib/vocab';
 import dynamic from 'next/dynamic';
 import { DetailSkeleton } from '@/components/erp/skeleton';
-import { ErrorText } from '@/components/erp/hints';
+import { ErrorText, Quiet } from '@/components/erp/hints';
 
 // Die Statistik lädt erst, wenn der Reiter offen ist (Karte und Diagramme).
 const SiteStats = dynamic(() => import('@/components/erp/site-stats').then((m) => m.SiteStats),
@@ -246,6 +246,27 @@ export function OrganizationDetail({ record, isAdmin, onBack, todo }: {
   };
   const ids = taxIds(form.country);
   const derivedCurrency = suggestCurrency(form.country);
+  const legal = own && record.object_id != null && (
+    <TodoAt part="dokumente" objectId={record.object_id}>
+      <LegalTexts company={record.object_id} isAdmin={isAdmin} updates={record.legal_updates ?? {}} />
+    </TodoAt>
+  );
+  /** **Wer gehört zu dieser Firma?** – abgeleitet aus der Zuordnung an der Person; gepflegt wird sie dort. An einer fremden
+   *  Firma steht die Kachel neben den Stammdaten, an einer eigenen in voller Breite. */
+  const people = (
+    <Card title="Personen" icon={Users} jump wide>
+      {(base.people ?? []).length === 0 ? <Quiet>Keine Personen zugeordnet.</Quiet> : (
+        <div className="erp-cells" style={{ '--cell': '260px' } as React.CSSProperties}>
+          {(base.people ?? []).map((p) => (
+            <div key={p.object_id} className="erp-cell">
+              <Initials name={p.name || p.email || '?'} />
+              <div><b>{p.name}</b><small style={{ overflowWrap: 'anywhere' }}>{p.email}</small><small><ObjId value={p.object_id} /></small></div>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
   const saveIndicator = <SaveStatusIndicator status={status} errorMsg={errorMsg} />;
 
   return (
@@ -291,14 +312,18 @@ export function OrganizationDetail({ record, isAdmin, onBack, todo }: {
       />
 
 
-      {/* ►►► **EINE Seite** (T3 Nr. 40): Verlauf · Firma · Dokumente · Website –
-          Abschnitte untereinander, die Sprungleiste darüber; keine Reiter. */}
-      <RecordPane>
-        <DetailBody>
+      {/* ►►► **EINE Seite aus Kacheln** (Inhaber 23.12.2026): an einer eigenen Gesellschaft zuoberst, was zählt und was zu
+          tun ist (`company-overview`), dann Verlauf, Stammdaten und die Bereiche; die Sprungleiste darüber, keine Reiter. */}
+      <RecordPane tiles>
+        <DetailBody tiles>
+        {own && record.object_id != null && (
+          <CompanyOverview company={record.object_id} currency={base.currency || 'CHF'} isAdmin={isAdmin} todo={todo} />
+        )}
         {record.object_id != null && <CompanyHistory company={record.object_id} own={own} />}
-        <fieldset disabled={!canEdit} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+        <fieldset disabled={!canEdit} style={{ border: 0, padding: 0, margin: 0 }}>
+          <TileRow cols="7-5">
           {/* ── 1. Firma ─────────────────────────────────────────────────────── */}
-          <Card title="Firma" right={saveIndicator} jump>
+          <Card title="Firma" icon={Building2} right={saveIndicator} jump>
             <CompanyIdentity country={form.country} isAdmin={isAdmin} ownBusy={opBusy} onEnter={saveNow}
               name={form.company_name} onName={str('company_name')}
               legalForm={form.legal_form} onLegalForm={str('legal_form')}
@@ -346,9 +371,11 @@ export function OrganizationDetail({ record, isAdmin, onBack, todo }: {
             {opError && <ErrorText msg={opError} />}
           </Card>
 
+          <TileStack>
+          {!own && people}
           {/* ── 2. Kontakt ───────────────────────────────────────────────────── */}
-          {own && <Card title="Kontakt">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {own && <Card title="Kontakt" icon={Phone}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
               {/* Die Kontakt-E-Mail IST das Postfach: gesetzt durch «Verbinden», geleert durch «Trennen». */}
               <ReadField label="E-Mail" value={base.email || (
                 <span style={{ color: 'var(--fg-4)' }}>Postfach unter «Kommunikation» verbinden</span>)} />
@@ -363,43 +390,25 @@ export function OrganizationDetail({ record, isAdmin, onBack, todo }: {
 
           {/* ── 4. Bankverbindung ────────────────────────────────────────────── */}
           {/* EINE Zahl: die IBAN (liest auch die QR-Rechnung, `services/qrbill`). */}
-          {own && (<>
-          <Card title="Bankverbindung">
+          {own && <Card title="Bankverbindung" icon={CreditCard}>
+            <BankCard name={form.company_name} iban={form.iban} />
             <Field name="iban" label="IBAN" value={form.iban} onChange={str('iban')}
               placeholder="CH00 0000 0000 0000 0000 0"
               required onEnter={saveNow} />
-          </Card>
+          </Card>}
 
-          {/* ── 5. Gebiete (Weltkarte) ───────────────────────────────────────── */}
-          {/* Die Karte ist global und hebt diese Gesellschaft hervor. */}
-          <Card title="Gebiete">
-            <TerritoryMap highlight={record.object_id} embedded />
-          </Card>
-          {record.object_id != null && (
-            <TodoAt part="dokumente" objectId={record.object_id}>
-              <LegalTexts company={record.object_id} isAdmin={isAdmin} updates={record.legal_updates ?? {}} />
-            </TodoAt>
-          )}
-          </>)}
+          </TileStack>
+          </TileRow>
 
-          {/* ►►► **Wer gehört zu dieser Firma?** – abgeleitet aus der Zuordnung an der
-              Person; gepflegt wird sie dort. */}
-          <Card title="Personen" jump>
-            {(base.people ?? []).length === 0 ? (
-              <span className="text-sm text-fg-3">Keine Personen zugeordnet.</span>
-            ) : (
-              <div className="flex flex-col">
-                {(base.people ?? []).map((p) => (
-                  <div key={p.object_id}
-                    className="flex items-center gap-3 py-1.5 border-b border-border-1 last:border-b-0 text-sm">
-                    <ObjId value={p.object_id} />
-                    <span className="text-fg-1 truncate">{p.name}</span>
-                    <span className="text-fg-3 truncate ml-auto">{p.email}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </Card>
+          {/* ── 5. Gebiete (Weltkarte) und Rechtstexte ───────────────────────── */}
+          {/* Die Karte ist global und hebt diese Gesellschaft hervor; lesen und zuweisen darf sie nur der Admin. */}
+          {own && (isAdmin ? (
+            <TileRow cols="7-5">
+              <Card title="Gebiete" icon={MapIcon} wide><TerritoryMap highlight={record.object_id} embedded /></Card>
+              {legal}
+            </TileRow>
+          ) : legal)}
+          {own && people}
         </fieldset>
         {/* ►►► **Zeiterfassung der Gesellschaft** – nur für eine eigene und nur für den Admin
             (Feiertage, Nachweise, Regeln). */}
@@ -411,7 +420,6 @@ export function OrganizationDetail({ record, isAdmin, onBack, todo }: {
         {own && isAdmin && record.object_id != null && <>
           <PayRun company={record.object_id} todo={sectionItems(todo, 'lohn').filter((i) => !i.key.startsWith('pay-year:'))} />
           <PayYearEnd company={record.object_id} todo={sectionItems(todo, 'lohn').filter((i) => i.key.startsWith('pay-year:'))} />
-          <PayPayments company={record.object_id} />
           <PayRates company={record.object_id} todo={sectionItems(todo, 'lohn-saetze')} />
         </>}
         {/* ►►► **Geld** – offene Posten, Bank, Bankdatei; nur für eine eigene. */}
@@ -420,16 +428,15 @@ export function OrganizationDetail({ record, isAdmin, onBack, todo }: {
         {own && isAdmin && record.object_id != null && <CompanyVat company={record.object_id} />}
         {/* ►►► **Bilanz und Gewinn** (Buchhaltung 3) – was die Firma hat, schuldet, verdient; abschliessen und festschreiben; nur der Admin. */}
         {own && isAdmin && record.object_id != null && <CompanyLedger company={record.object_id} />}
-        {/* ►►► **Schluss** (E13) – Nachweise der Fähigkeiten, wer die Konformitätserklärung unterschreibt, Garantiefälle. */}
+        {/* ►►► **Nachweise und Betrieb** – Fähigkeiten mit Nachweis, wer die Konformitätserklärung unterschreibt, Garantiefälle; für den Admin
+            Stunden und Anlagen. */}
         {own && record.object_id != null && <CompanyFinish company={record.object_id} isAdmin={isAdmin} />}
-        {/* ►►► **Stunden und Anlagen** (E14) – nur der Admin. */}
-        {own && isAdmin && record.object_id != null && <CompanyYear company={record.object_id} />}
         {record.object_id != null && <Deadlines objectId={record.object_id} />}
         <DocumentTiles objectId={record.object_id} />
         {/* Die Statistik der Website steht am Betreiber – er betreibt sie; sie fragt erst,
             wenn man zu ihr hinunterscrollt. */}
         {isOperator && <>
-          <SectionSep label="Website" jump />
+          <SectionSep label="Website" icon={Globe} jump />
           <WhenSeen><SiteStats /></WhenSeen>
         </>}
         </DetailBody>
@@ -439,16 +446,28 @@ export function OrganizationDetail({ record, isAdmin, onBack, todo }: {
 }
 
 
-/** Der Verlauf einer Firma – der ihrer Personen, nur lesend; «Änderungen zeigen» wie überall.
+/** Der Verlauf einer Firma – der ihrer Personen, nur lesend.
  *  An einer eigenen Gesellschaft darüber, getrennt: was die KI als Spam aussortiert hat. */
 function CompanyHistory({ company, own }: { company: number; own: boolean }) {
-  const [changes, setChanges] = useState(false);
   return (
     <>
       {own && <HeldInquiries company={company} />}
-      <Card title="Verlauf" jump right={<ChangesSwitch on={changes} onChange={setChanges} />}>
-        <Communication company={company} ownCompany={own} changes={changes} />
-      </Card>
+      <HistoryCard objectId={company}>
+        {(kind) => <Communication company={company} ownCompany={own} kind={kind} />}
+      </HistoryCard>
     </>
+  );
+}
+
+/** Die IBAN als Karte – dieselbe Zahl wie im Feld darunter, in Vierergruppen. */
+function BankCard({ name, iban }: { name: string; iban: string }) {
+  const plain = iban.replace(/\s/g, '');
+  if (!plain) return null;
+  return (
+    <div className="erp-card" aria-hidden>
+      <svg viewBox="0 0 400 168" preserveAspectRatio="xMaxYMin slice"><path d="M262 -8 326 62H420" /></svg>
+      <span style={{ fontSize: 14, fontWeight: 600 }}>{name}</span>
+      <b className="ix-tnum">{plain.replace(/(.{4})(?=.)/g, '$1 ')}</b>
+    </div>
   );
 }

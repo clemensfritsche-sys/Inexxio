@@ -32,7 +32,7 @@ type Entry = Point['entry'];
 /** Was gerade offen ist: Einordnung, Angaben, Übernehmen oder ein Punkt. */
 type Open = 'case' | 'data' | 'take' | `p:${string}` | null;
 
-const BOX = { display: 'flex', flexDirection: 'column', gap: 12, padding: 12, border: '1px solid var(--border-1)', borderRadius: 8 } as const;
+const BOX = { display: 'flex', flexDirection: 'column', gap: 12, padding: 12, border: '1px solid var(--border-1)', borderRadius: 'var(--r)' } as const;
 const LINE = { display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', fontSize: 13 } as const;
 const STATE: Record<PieceConformity['state'], StatusCfg | null> = {
   none: null,
@@ -306,7 +306,7 @@ function DataForm({ piece, name, given, norms, onDone, onClose }: Form & { name:
           {Object.entries(CONFORMITY_WORDS.acts).map(([k, w]) => (
             <button key={k} type="button" className="erp-seg" aria-pressed={acts.includes(k)}
               onClick={() => set({ acts: acts.includes(k) ? acts.filter((x) => x !== k) : [...acts, k] })}
-              style={{ padding: '6px 10px', fontSize: 13, fontWeight: 600, borderRadius: 6, cursor: 'pointer',
+              style={{ padding: '6px 10px', fontSize: 13, fontWeight: 600, borderRadius: 'var(--r)', cursor: 'pointer',
                 border: `1px solid ${acts.includes(k) ? 'var(--accent)' : 'var(--border-2)'}`,
                 background: acts.includes(k) ? 'var(--accent-soft)' : 'var(--bg-1)', color: acts.includes(k) ? 'var(--accent-ink)' : 'var(--fg-3)' }}>{w}</button>
           ))}

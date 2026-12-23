@@ -334,11 +334,11 @@ const S: Record<string, React.CSSProperties> = {
   },
   locate: {
     display: 'inline-flex', alignItems: 'center', gap: 6, height: 36, padding: '0 14px',
-    borderRadius: 999, border: '1px solid var(--border-2)', background: 'var(--bg-1)',
+    borderRadius: 'var(--r)', border: '1px solid var(--border-2)', background: 'var(--bg-1)',
     font: '500 13px var(--font-body)', color: 'var(--fg-1)', cursor: 'pointer',
   },
   /** Die Fläche selbst setzt `.kt-addr-sum` – grau auf der Seite, weiss in einer grauen Karte. */
-  summary: { display: 'flex', gap: 10, padding: '14px 16px', borderRadius: 14 },
+  summary: { display: 'flex', gap: 10, padding: '14px 16px', borderRadius: 'var(--r)' },
   line1: { font: '500 15px var(--font-body)', color: 'var(--fg-1)' },
   line2: { font: '400 14px var(--font-body)', color: 'var(--fg-3)' },
   note: { font: '400 13px var(--font-body)', color: 'var(--fg-3)', margin: 0 },

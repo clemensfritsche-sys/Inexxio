@@ -29,7 +29,7 @@
 .acts { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; margin-top: 40px; }
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  height: 52px; padding: 0 24px; border-radius: var(--r-md); border: 0; cursor: pointer;
+  height: 52px; padding: 0 24px; border-radius: var(--r); border: 0; cursor: pointer;
   font: 600 0.9375rem/1 var(--font-body); text-decoration: none; transition: opacity 0.2s;
 }
 .btn:hover:not(:disabled) { opacity: 0.9; }
@@ -43,7 +43,7 @@
 /* Eine Wahl unter mehreren (Grund einer Ablehnung): gewählt sichtbar – dunkler Rahmen und ✓ (R1 Punkt 3). */
 .pick {
   display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; cursor: pointer;
-  border-radius: var(--r-md); border: 1.5px solid var(--border-2); background: var(--bg-1); color: var(--fg-2);
+  border-radius: var(--r); border: 1.5px solid var(--border-2); background: var(--bg-1); color: var(--fg-2);
   font: 600 0.875rem/1 var(--font-body);
 }
 .pick[aria-pressed='true'] { border-color: var(--fg-1); color: var(--fg-1); background: var(--bg-3); }

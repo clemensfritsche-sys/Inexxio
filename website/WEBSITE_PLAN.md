@@ -146,7 +146,7 @@ ist getestet (`scripts/account.test.mjs`). Wer den Cache fälscht, sieht einen M
   Steht EINMAL in `site.areas` (Kopf, Mobil-Menü, Fuss, JSON-LD, llms.txt) und gleich in
   `start.areas.order` (Karten der Startseite, schmal beginnt das Karussell links) und `lib/pages.ts`.
 - **134 · Ruhiger, sachlicher** (Entscheid 18.11.2026, nach Vergleich mit Stripe und Porsche):
-  Rundungen 6 px (Knöpfe, Felder, Etiketten) und 8 px (Karten, Flächen, Bilder, Kopf), Kreise
+  Rundungen seit 23.12.2026 überall 4 px (`--r`, wie der Kopf), Kreise
   bleiben rund, keine Pillen; im Inhalt kein Glas und keine Schatten (weiss mit feiner Linie,
   `.plate`); Überschriften immer links, im Seitenkopf bleibt das grosse graue Wort; Fragen als Liste
   mit Linien neben dem Bild; Dropdown mit Spalten bis an den Rand, «Alles zu …» hellgrau. Der Ablauf

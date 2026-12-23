@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 from sqlalchemy import text, tuple_
 from sqlalchemy.orm import Session
@@ -53,7 +53,8 @@ from ..domain.errors import Invalid, NotFound
 HIDDEN = frozenset({"messages", "message_parties", "mail_links", "objects", "webauthn_challenges", "task_focus",
                     "task_takes", "bank_lines", "ledger_posts"})
 _EVENTS = sorted(EVENTS_HIDDEN)
-#: Was die Maschine laufend schreibt: der Abgleich des Postfachs (alle 5 Minuten eine Zeile).
+#: Was die Maschine laufend schreibt: der Abgleich des Postfachs (alle 5 Minuten eine Zeile). Verborgen ist nur, was sie
+#: selbst schrieb – verbindet oder trennt ein Mensch das Postfach, steht es da.
 MACHINE = frozenset({"mailboxes"})
 #: Zeiterfassung, Anstellung und Personalangaben einer Person sieht nur sie selbst und der Admin.
 PRIVATE = frozenset({"time_entries", "time_contracts", "staff_facts", "wage_slips", "pay_lines"})
@@ -66,7 +67,8 @@ ADMIN_ONLY = frozenset({"pay_rates", "pay_akontos", "vat_entries", "vat_releases
 ADMIN_EVENT_PREFIX = ("pay.", "vat.", "books.")
 
 #: Die Art eines Eintrags und ihr Rang bei gleicher Zeit (höher = weiter unten, neuer).
-RANK = {"change": 0, "document": 1, "message": 2}
+Kind = Literal["change", "document", "message"]
+RANK: dict[str, int] = {"change": 0, "document": 1, "message": 2}
 #: Bei einer neuen Zeile nichts zeigen, was jede hat.
 _ROUTINE = frozenset({"id", "created_at", "updated_at"})
 #: So lang wird ein Wert höchstens gezeigt.
@@ -143,14 +145,18 @@ def _payload_of(payload: Optional[dict[str, Any]]) -> dict[str, str]:
 
 # ─── Die drei Quellen ─────────────────────────────────────────────────────────────────
 
+#: Welche Zeilen des Logs der Betrachter sieht – EINE Bedingung für alle drei Stellen; ``{l}`` ist der Name der Tabelle.
+_SEEN = """(CASE WHEN {l}action = 'event' THEN {l}event <> ALL(:hidden_events) AND NOT ({l}event LIKE ANY(:hidden_like))
+       ELSE {l}table_name <> ALL(:hidden) AND NOT ({l}actor_kind = 'system' AND {l}table_name = ANY(:machine)) END)"""
+
 #: Gruppiert wird nur ein Fenster der neuesten sichtbaren Zeilen (``_SCAN`` je gesuchtem Block):
 #: sonst kostete jede Seite so viel wie das ganze Leben des Datensatzes.
 _SCAN = 200
 
-_BLOCKS = text("""
+_BLOCKS = text(f"""
 SELECT request_id, max(at) AS at, max(id) AS id FROM (
   SELECT request_id, at, id FROM log
-   WHERE object_id = :o AND at <= :bat AND (CASE WHEN action = 'event' THEN event <> ALL(:hidden_events) AND NOT (event LIKE ANY(:hidden_like)) ELSE table_name <> ALL(:hidden) END)
+   WHERE object_id = :o AND at <= :bat AND {_SEEN.format(l='')}
    ORDER BY at DESC, id DESC LIMIT :scan) w
  GROUP BY request_id
 HAVING (max(at), max(id)) < (:bat, :bid)
@@ -158,28 +164,28 @@ HAVING (max(at), max(id)) < (:bat, :bid)
    -- jüngste Zeile steht – liegt die schon vor dem Cursor, war sie auf einer früheren Seite.
    AND NOT EXISTS (SELECT 1 FROM log l
                     WHERE l.request_id = w.request_id AND l.object_id = :o
-                      AND (CASE WHEN l.action = 'event' THEN l.event <> ALL(:hidden_events) AND NOT (l.event LIKE ANY(:hidden_like)) ELSE l.table_name <> ALL(:hidden) END)
+                      AND {_SEEN.format(l='l.')}
                       AND (l.at, l.id) >= (:bat, :bid))
  ORDER BY 2 DESC, 3 DESC LIMIT :n""")
 
-_ROWS = text("""
+_ROWS = text(f"""
 SELECT request_id, actor_kind, actor_id, source, action, table_name, row_key, event,
        changes, payload FROM log
- WHERE object_id = :o AND request_id::text = ANY(:r) AND (CASE WHEN action = 'event' THEN event <> ALL(:hidden_events) AND NOT (event LIKE ANY(:hidden_like)) ELSE table_name <> ALL(:hidden) END)
+ WHERE object_id = :o AND request_id::text = ANY(:r) AND {_SEEN.format(l='')}
  ORDER BY id""")
 
 
 def _changes(db: Session, oid: int, hidden: list[str], before: Optional[Key], n: int,
-             like: tuple[str, ...] = ()) -> list[HistoryEntry]:
+             machine: list[str], like: tuple[str, ...] = ()) -> list[HistoryEntry]:
     bound = _bound(before, "change") or (datetime(9999, 1, 1, tzinfo=timezone.utc), _BIG)
     blocks = db.execute(_BLOCKS, {"o": oid, "hidden": hidden, "hidden_events": _EVENTS,
-                                  "hidden_like": list(like), "bat": bound[0],
+                                  "hidden_like": list(like), "machine": machine, "bat": bound[0],
                                   "bid": bound[1], "n": n, "scan": n * _SCAN}).all()
     if not blocks:
         return []
     rows: dict[Any, list[Any]] = {}
     for r in db.execute(_ROWS, {"o": oid, "hidden": hidden, "hidden_events": _EVENTS,
-                                "hidden_like": list(like),
+                                "hidden_like": list(like), "machine": machine,
                                 "r": [str(b.request_id) for b in blocks]}):
         rows.setdefault(r.request_id, []).append(r)
     actors = _names(db, {r[0].actor_id for r in rows.values() if r[0].actor_id})
@@ -256,20 +262,18 @@ def assert_visible(db: Session, oid: int, viewer: UserProfile) -> Optional[UserP
 
 
 def page(db: Session, oid: int, viewer: UserProfile, *, before: Optional[str] = None,
-         limit: int = communication.PAGE, changes: bool = True, quiet: bool = False) -> HistoryPage:
+         limit: int = communication.PAGE, kind: Optional[Kind] = None, quiet: bool = False) -> HistoryPage:
     """►►► **Eine Seite des Verlaufs** – die ``limit`` neuesten Einträge vor ``before``. ◄◄◄
     Jede Quelle liefert höchstens ``limit + 1``; gemischt wird nach (Zeit, Art, Nummer), und
     ob es weitergeht, sagt der eine Eintrag zu viel.
 
-    **Ohne ``changes`` keine Änderungen** – geblättert wird nur durch, was gezeigt wird. Sonst
-    bestünde eine Seite an einer Gesellschaft (das Postfach schreibt bei jedem Abgleich) aus
-    lauter verborgenen Änderungen, und die Oberfläche lüde Seite um Seite nach, ohne dass etwas
-    erscheint – «Lädt …» zuckte. ``quiet`` = ohne die Zeilen der Maschine (``MACHINE``) – für die KI,
-    die nur ein paar Einträge bekommt."""
+    **Mit ``kind`` nur diese Art** (die Filter der Oberfläche) – gewählt wird hier, nicht im Browser: sonst bestünde eine
+    Seite aus lauter Verborgenem, und die Oberfläche lüde Seite um Seite nach, ohne dass etwas erscheint. ``quiet`` = ohne
+    das, was die Maschine laufend schreibt (``MACHINE``) – für die Oberfläche und die KI."""
     from .time_book import may_see
     person = assert_visible(db, oid, viewer)
     cursor = parse(before)
-    hidden = set(HIDDEN) | (MACHINE if quiet else frozenset())
+    hidden = set(HIDDEN)
     if person is not None and not may_see(viewer, person):
         hidden |= PRIVATE
     like: tuple[str, ...] = ()
@@ -277,9 +281,13 @@ def page(db: Session, oid: int, viewer: UserProfile, *, before: Optional[str] = 
         hidden |= ADMIN_ONLY
         like = tuple(f"{p}%" for p in ADMIN_EVENT_PREFIX)
     n = limit + 1
-    merged = ((_changes(db, oid, sorted(hidden), cursor, n, like=like) if changes else [])
-              + _documents(db, oid, viewer, cursor, n)
-              + _messages(db, oid, viewer, cursor, n))
+    merged: list[HistoryEntry] = []
+    if kind in (None, "change"):
+        merged += _changes(db, oid, sorted(hidden), cursor, n, sorted(MACHINE) if quiet else [], like=like)
+    if kind in (None, "document"):
+        merged += _documents(db, oid, viewer, cursor, n)
+    if kind in (None, "message"):
+        merged += _messages(db, oid, viewer, cursor, n)
     merged.sort(key=lambda e: (e.at, RANK[e.kind], int(e.key.rsplit("~", 1)[1])), reverse=True)
     shown = merged[:limit]
     return HistoryPage(entries=shown,

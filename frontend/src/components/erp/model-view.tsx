@@ -84,7 +84,7 @@ export function ModelView({ url, file, objectId }: {
     <div className="flex flex-col gap-2" style={{ width: '100%', maxWidth: 640 }}>
       <div ref={el} data-where-part="model" style={{ position: 'relative', width: '100%',
         height: 'clamp(200px, 66vw, 340px)',
-        border: '1px solid var(--border-1)', borderRadius: 8, background: 'var(--bg-2)', overflow: 'hidden',
+        border: '1px solid var(--border-1)', borderRadius: 'var(--r)', background: 'var(--bg-2)', overflow: 'hidden',
         touchAction: 'none' }}>
         {state !== 'ready' && (
           <span className="flex items-center gap-2" style={{ position: 'absolute', left: 12, top: 10,
@@ -123,7 +123,7 @@ function DimList({ dims, chosen, onClick }: {
         const on = chosen === d.id;
         return (
           <button key={d.id} type="button" onClick={() => onClick(d.id)}
-            className="ix-tnum rounded-ds-md px-2 py-1"
+            className="ix-tnum rounded-ds px-2 py-1"
             style={{ font: '500 12.5px var(--font-body)', border: '1px solid',
               borderColor: on ? 'var(--inexxio-red)' : 'var(--border-1)',
               color: on ? 'var(--inexxio-red)' : 'var(--fg-2)', background: 'var(--bg-1)' }}>

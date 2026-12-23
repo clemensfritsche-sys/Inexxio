@@ -522,7 +522,7 @@ def test_the_reader_of_the_ai_sees_no_wage_and_no_staff_fact(db, office):
         staff_facts.view(db, reader, anna)
     assert not policy.may(reader, "pay.admin")
     db.flush()
-    page = history.page(db, anna.object_id, reader, changes=True)
+    page = history.page(db, anna.object_id, reader)
     assert all(e.kind != "change" or "staff_facts" not in str(e.model_dump()) for e in page.entries)
 
 

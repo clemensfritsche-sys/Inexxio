@@ -26,7 +26,7 @@ Die übrigen Regeln:
 * **Kopf = Briefkopf**: EIN weisses Bild über die ganze Breite – INEXXIO mit «Kranbau ·
   Fahrzeugbau · Service» links, «ehemals HS Steiner» rechts (Inhaber 07.12.2026); in jedem Modus
   gleich. Dann die Überschrift (= Betreff) in eigener Zeile.
-* **Leicht** (Richtung E): eine weisse Karte mit 8 px Radius und Haarlinie auf hellem Grau,
+* **Leicht** (Richtung E): eine weisse Karte mit 4 px Radius und Haarlinie auf hellem Grau,
   kein Kasten im Kasten; unter dem Briefkopf eine Haarlinie, so breit wie der Text.
 * **Fusszeile unter der Karte**, mittig: Gesellschaft, Anschrift, E-Mail, Website – leise, grau.
 * **Unten ein Bild, randlos** (``letter.promo`` in ``website/src/config/inquiry.mjs``): Stichwort
@@ -270,7 +270,7 @@ GAP, PAD = 16, 40
 #: ►► **Dieselbe Luft oben und unten** (Inhaber 10.12.2026): von der Linie unter dem Briefkopf zum
 #: Betreff und von der Unterschrift zum Bild unten – so steht der Inhalt ruhig in der Karte. ◄◄
 AIR = 16
-#: ►► **Ecken wie der Kopf der Website** (Inhaber 13.12.2026 bzw. 20.12.2026): Karte und Knopf 4 px. ◄◄
+#: ►► **Ecken wie überall** (`--r` im Token-Blatt, Inhaber 23.12.2026; fest, weil Mail keine Tokens kennt): Karte und Knopf 4 px. ◄◄
 #: Die Bilder oben und unten tragen die Ecke selbst (``_EDGE``) – Gmail schneidet mit ``overflow`` nicht
 #: überall ab, sonst stünde eine eckige Bildkante über der runden Haarlinie.
 CARD_R, BTN_R = 4, 4

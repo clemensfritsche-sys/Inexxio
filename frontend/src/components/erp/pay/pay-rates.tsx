@@ -11,11 +11,10 @@
  */
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Plus, X } from 'lucide-react';
-import { Card, TodoChip } from '@/components/erp/detail-frame';
+import { CalendarDays, Check, Landmark, Plus, SlidersHorizontal, X } from 'lucide-react';
+import { Card, TileRow, TodoChip } from '@/components/erp/detail-frame';
 import { Row } from '@/components/erp/fields';
 import { ErrorText, Quiet } from '@/components/erp/hints';
-import { LedgerRow } from '@/components/erp/ui/ledger';
 import { Skeleton } from '@/components/erp/skeleton';
 import { DayField, Field, SelectField } from '@/components/form/field';
 import { ValidFrom } from '@/components/form/valid-from';
@@ -26,7 +25,7 @@ import { formatAmount } from '@/lib/utils';
 import { NOTHING, day as dayText, nextMonthFirst, today } from '@/lib/when';
 import { CANTONS, FEDERAL_RATES } from '@/lib/vocab';
 import type { Rates, RatesView, TodoItem } from '@/types';
-import { HR, IconButton, Pill, QuietButton, Sect, hours, parseHm } from '../time/time-ui';
+import { IconButton, Pill, QuietButton, Sect, hours, parseHm } from '../time/time-ui';
 import { NO_ERROR, type Rejection, YesNo, rejection } from './pay-ui';
 import { SEP } from '@/lib/words';
 
@@ -255,7 +254,7 @@ function Federal({ todo }: { todo: TodoItem[] }) {
   const missing = todo.filter((i) => i.key.startsWith('pay-federal:')).map((i) => i.key.split(':')[2]);
   const pct = (k: string) => k.endsWith('_pct');
   return (
-    <Sect title="Werte des Bundes" info={'AHV/IV/EO, ALV, Höchstlöhne, Mindestlohn der Familienzulagen, Freibetrag, '
+    <Card title="Werte des Bundes" icon={Landmark} wide info={'AHV/IV/EO, ALV, Höchstlöhne, Mindestlohn der Familienzulagen, Freibetrag, '
       + 'geringfügiger Lohn und BVG-Schwelle stehen je Jahr fest im ERP (Merkblätter AHV/IV, BSV, UVV, BVV 2). '
       + 'Fehlt ein Jahr, hält der Lohnlauf an – eine Schnittstelle des Bundes dafür gibt es nicht.'}>
       {missing.map((y) => (
@@ -271,7 +270,7 @@ function Federal({ todo }: { todo: TodoItem[] }) {
           </div>
         ))}
       </div>
-    </Sect>
+    </Card>
   );
 }
 
@@ -297,7 +296,7 @@ export function PayRates({ company, todo = [] }: { company: number; todo?: TodoI
     + 'und Pensionskasse. Ein neuer Satz gilt ganz, ab dem 1. eines Monats.';
   if (!data) {
     return (
-      <Card title="Lohn-Sätze" anchor="lohn-saetze" info={info}>
+      <Card title="Lohn-Sätze" icon={SlidersHorizontal} anchor="lohn-saetze" info={info}>
         {error ? <ErrorText msg={rejection(error, 'Keine Verbindung – nicht geladen.').msg ?? 'Nicht geladen.'} />
           : <Skeleton lines={5} label="Lohn-Sätze werden geladen" />}
       </Card>
@@ -305,34 +304,38 @@ export function PayRates({ company, todo = [] }: { company: number; todo?: TodoI
   }
   const now = today();
   const newest = data.rows[0]?.rates as Record<string, unknown> | undefined;
-  return (
-    <Card title="Lohn-Sätze" anchor="lohn-saetze" info={info} wide
+  const rates = (
+    <Card title="Lohn-Sätze" icon={SlidersHorizontal} anchor="lohn-saetze" info={info} wide
       extra={todo.length ? <TodoChip items={todo} /> : undefined}>
       {data.current ? <Current rates={data.current} />
         : <Quiet>Noch keine Sätze – ohne sie rechnet kein Lohnlauf.</Quiet>}
-      {HR}
-      <Federal todo={todo} />
-      {data.rows.length > 0 && (
-        <>
-          {HR}
-          <Sect title="Stichtage">
-            <div style={{ display: 'grid', gap: 8 }}>
-              {data.rows.map((r) => (
-                <LedgerRow key={r.id} ident={`ab ${dayText(r.valid_from)}`}
-                  meta={r.created_by ? `erfasst von ${r.created_by}` : undefined}
-                  amount={r.valid_from > now
-                    ? <Pill tone="pending" label="Geplant" />
-                    : r.id === data.rows.find((x) => x.valid_from <= now)?.id
-                      ? <Pill tone="done" label="Aktuell" /> : <Pill tone="neutral" label="Abgelöst" />} />
-              ))}
-            </div>
-          </Sect>
-        </>
-      )}
       {open
         ? <NewRates base={newest ?? data.current} onSave={save} onCancel={() => setOpen(false)} />
         : <QuietButton icon={Plus} label={data.rows.length ? 'Neue Sätze ab Stichtag' : 'Sätze anlegen'}
             onClick={() => setOpen(true)} tip="Beginnt mit den jüngsten Sätzen – geändert wird, was die neue Verfügung sagt." />}
     </Card>
+  );
+  return (
+    <>
+      {data.rows.length > 0 ? (
+        <TileRow cols="8-4">
+          {rates}
+          <Card title="Stichtage" icon={CalendarDays} wide>
+            <div style={{ display: 'grid', gap: 8 }}>
+              {data.rows.map((r) => (
+                <div key={r.id} className="erp-cell">
+                  <div style={{ flex: 1 }}><b>ab {dayText(r.valid_from)}</b>{r.created_by && <small>erfasst von {r.created_by}</small>}</div>
+                  {r.valid_from > now
+                    ? <Pill tone="pending" label="Geplant" />
+                    : r.id === data.rows.find((x) => x.valid_from <= now)?.id
+                      ? <Pill tone="done" label="Aktuell" /> : <Pill tone="neutral" label="Abgelöst" />}
+                </div>
+              ))}
+            </div>
+          </Card>
+        </TileRow>
+      ) : rates}
+      <Federal todo={todo} />
+    </>
   );
 }

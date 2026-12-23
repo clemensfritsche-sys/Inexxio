@@ -44,7 +44,7 @@ export function YearEndPart({ company }: { company: number }) {
   return (
     <div style={stack(12)}>
       <div style={line}>
-        <span className="ix-micro is-quiet">{joined(['Jahresabschluss', y.year ? String(y.year) : null])}</span>
+        {y.year != null && <span className="erp-mid">{y.year}</span>}
         {y.due && y.paper?.state !== 'approved' && <span style={{ fontSize: 12.5, color: 'var(--fg-3)' }}>bis {dayWritten(y.due)}</span>}
       </div>
       {y.year == null

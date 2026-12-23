@@ -64,7 +64,7 @@ function FeedItem({ row, sel, onClick, todo }: {
         <div className={cn('text-sm font-semibold truncate', title ? 'text-fg-1' : 'text-fg-4 italic')}>
           {title ?? (row.type === 'user' ? 'Kein Name' : 'Ohne Bezeichnung')}
         </div>
-        {/* Zweite Zeile: Kennung + Zustand – dieselbe Pille wie im Detail-Kopf. */}
+        {/* Zweite Zeile: Kennung + Zustand – dasselbe Etikett wie im Detail-Kopf. */}
         <div className="flex items-center gap-2.5 mt-1">
           <span className="text-fg-4 tabular-nums" style={{ font: 'var(--mono-sm)' }}>{formatObjectId(row.objectId)}</span>
           {badge && <StatusBadge cfg={badge} size={11} />}
@@ -113,7 +113,7 @@ function SearchBar({ search, onSearch, onScan }: {
 }) {
   return (
     <div className="flex items-center px-5 pt-4 pb-3">
-      <div className="flex-1 min-w-0 h-11 flex items-center gap-2.5 rounded-ds-md bg-bg-2 pl-3 pr-1 focus-within:bg-bg-1 focus-within:ring-1 focus-within:ring-fg-1">
+      <div className="flex-1 min-w-0 h-11 flex items-center gap-2.5 rounded-ds bg-bg-2 pl-3 pr-1 focus-within:bg-bg-1 focus-within:ring-1 focus-within:ring-fg-1">
         <Search size={17} className="flex-none text-fg-4" aria-hidden />
         <input
           value={search}
@@ -124,13 +124,13 @@ function SearchBar({ search, onSearch, onScan }: {
         />
         {search && (
           <button type="button" onClick={() => onSearch('')} data-tip="Eingabe löschen" aria-label="Eingabe löschen"
-            className="flex-none w-8 h-8 rounded-ds-md flex items-center justify-center text-fg-4 hover:text-fg-1 transition-colors">
+            className="flex-none w-8 h-8 rounded-ds flex items-center justify-center text-fg-4 hover:text-fg-1 transition-colors">
             <X size={13} />
           </button>
         )}
         <button type="button" onClick={onScan} data-tip="Datensatz scannen" data-tip-pos="bottom"
           aria-label="Datensatz scannen"
-          className="flex-none w-9 h-9 rounded-ds-md flex items-center justify-center text-fg-3 hover:text-fg-1 hover:bg-bg-3 transition-colors">
+          className="flex-none w-9 h-9 rounded-ds flex items-center justify-center text-fg-3 hover:text-fg-1 hover:bg-bg-3 transition-colors">
           <ScanLine size={18} />
         </button>
       </div>
@@ -160,7 +160,7 @@ function TypeChips({ typeFilter, onTypeFilter, count }: {
             aria-pressed={active}
             data-tip={`${meta.label}${SEP}${count(t)}`}
             className={cn(
-              'h-10 rounded-ds-md flex flex-none items-center justify-center gap-1.5 transition-colors',
+              'h-10 rounded-ds flex flex-none items-center justify-center gap-1.5 transition-colors',
               active ? 'px-2.5' : 'min-w-[38px] hover:bg-bg-2',
             )}
             style={active ? { background: meta.bg, color: meta.fg } : { color: meta.fg }}

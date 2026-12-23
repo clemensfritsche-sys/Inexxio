@@ -32,7 +32,7 @@ export function ArticleTags({ label, value, onChange, at, readOnly }: {
     <div>
       <Label>{label}</Label>
       <div style={{ position: 'relative', display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center',
-        minHeight: 38, padding: '6px 8px', borderRadius: 'var(--r-md)', background: 'var(--bg-2)' }}>
+        minHeight: 38, padding: '6px 8px', borderRadius: 'var(--r)', background: 'var(--bg-2)' }}>
         {value.map((t, i) => (
           <span key={t} style={{ ...CHIP, padding: readOnly ? '0 10px' : '0 4px 0 10px',
             outline: wrong[i] ? '1px solid var(--danger)' : undefined }} data-tip={wrong[i] ?? undefined}>

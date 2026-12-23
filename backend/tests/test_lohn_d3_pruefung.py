@@ -245,8 +245,8 @@ def test_the_akonto_is_admin_only_in_the_history(db, office, clock):  # noqa: F8
     db.flush()
     colleague = new_person(db, "employee", company=company.object_id)
     db.flush()
-    seen = str(history.page(db, company.object_id, admin, changes=True).model_dump())
-    hidden = str(history.page(db, company.object_id, colleague, changes=True).model_dump())
+    seen = str(history.page(db, company.object_id, admin).model_dump())
+    hidden = str(history.page(db, company.object_id, colleague).model_dump())
     assert "'pay_akontos'" in seen and "'pay_akontos'" not in hidden     # Betrag ohnehin geheim
 
 

@@ -15,8 +15,8 @@
  */
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, ChevronDown, ChevronUp, FileDown, Receipt } from 'lucide-react';
-import { Card, TodoChip } from '@/components/erp/detail-frame';
+import { Banknote, Check, ChevronDown, ChevronUp, FileDown, Receipt, UserCheck, Users } from 'lucide-react';
+import { Card, SectionSep, TileRow, TileStack, TodoChip } from '@/components/erp/detail-frame';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { ActionButton, Steady } from '@/components/erp/ui/action';
 import { Amount, LedgerRow } from '@/components/erp/ui/ledger';
@@ -29,7 +29,7 @@ import { useAction } from '@/lib/use-action';
 import { formatAmount } from '@/lib/utils';
 import { day, monthTitle, today } from '@/lib/when';
 import type { PayRunFile, PayRunPerson, PayRunView, TodoItem } from '@/types';
-import { HR, Pill, Sect } from '../time/time-ui';
+import { Pill, Sect } from '../time/time-ui';
 import { PayQst } from './pay-qst';
 import { SlipState } from './pay-slips';
 import { DocLink, FactLine, monthChoices, rejection } from './pay-ui';
@@ -225,11 +225,6 @@ function RunBody({ run, company }: { run: PayRunView; company: number }) {
         : <Quiet>Niemand mit Lohnvertrag in diesem Monat.</Quiet>}
       <Release run={run} company={company} />
       <PayFile run={run} company={company} />
-      <Sect title="Zweite Person" info="Wer jede Zahlungsdatei als zweite Person freigibt – mit der Unterschrift auf dem Zahlungsauftrag. Niemand hinterlegt: die Datei entsteht allein.">
-        <PayChecker run={run} company={company} />
-      </Sect>
-      {HR}
-      <PayQst company={company} run={run} />
     </>
   );
 }
@@ -242,36 +237,49 @@ export function PayRun({ company, todo }: { company: number; todo?: TodoItem[] }
     meta: { what: 'Lohnlauf' },
   });
   return (
-    <Card title="Lohnlauf" anchor="lohn" jump="Lohn" wide extra={todo?.length ? <TodoChip items={todo} /> : undefined}
-      info="Je Monat die Abrechnungen aller Personen mit Lohnvertrag – erst als Vorschau, dann freigegeben als Papier mit dem Schloss der Person, danach Zahlungsdatei und bezahlt.">
-      <div style={{ width: 220, maxWidth: '100%' }}>
-        <SelectField name="month" label="Monat" value={month} onChange={setMonth} options={monthChoices(today().slice(0, 7))} />
-      </div>
-      {run.data
-        ? <RunBody run={run.data} company={company} />
-        : run.error
-          ? <ErrorText msg={rejection(run.error, 'Keine Verbindung – nicht geladen.').msg ?? 'Nicht geladen.'} />
-          : <Skeleton lines={4} label="Lohnlauf wird geladen" />}
-    </Card>
+    <>
+      <SectionSep label="Lohn" icon={Banknote} jump />
+      <TileRow cols="8-4">
+        <Card title="Lohnlauf" icon={Users} anchor="lohn" wide extra={todo?.length ? <TodoChip items={todo} /> : undefined}
+          info="Je Monat die Abrechnungen aller Personen mit Lohnvertrag – erst als Vorschau, dann freigegeben als Papier mit dem Schloss der Person, danach Zahlungsdatei und bezahlt.">
+          <div style={{ width: 220, maxWidth: '100%' }}>
+            <SelectField name="month" label="Monat" value={month} onChange={setMonth} options={monthChoices(today().slice(0, 7))} />
+          </div>
+          {run.data
+            ? <RunBody run={run.data} company={company} />
+            : run.error
+              ? <ErrorText msg={rejection(run.error, 'Keine Verbindung – nicht geladen.').msg ?? 'Nicht geladen.'} />
+              : <Skeleton lines={4} label="Lohnlauf wird geladen" />}
+        </Card>
+        <TileStack>
+          <PayPayments company={company} />
+          {run.data && <Card title="Zweite Person" icon={UserCheck} info="Wer jede Zahlungsdatei als zweite Person freigibt – mit der Unterschrift auf dem Zahlungsauftrag. Niemand hinterlegt: die Datei entsteht allein.">
+            <PayChecker run={run.data} company={company} /></Card>}
+        </TileStack>
+      </TileRow>
+      {run.data && <PayQst company={company} run={run.data} />}
+    </>
   );
 }
 
 /** **Die Lohnzahlungen** der Gesellschaft je Monat – Zahl, Zahltag, Stand, Summe der Auszahlungen. */
-export function PayPayments({ company }: { company: number }) {
+function PayPayments({ company }: { company: number }) {
   const { data } = useQuery({
     queryKey: qk.payPayments(company),
     queryFn: ({ signal }) => api.payPayments(company, { signal }),
     meta: { what: 'Lohnzahlungen' },
   });
   return (
-    <Card title="Lohnzahlungen" info="Je Monat die freigegebenen Auszahlungen – in Datei, bezahlt.">
+    <Card title="Lohnzahlungen" icon={Receipt} info="Je Monat die freigegebenen Auszahlungen – in Datei, bezahlt.">
       {!data ? <Skeleton lines={2} label="Lohnzahlungen werden geladen" />
         : data.months.length ? (
           <div style={{ display: 'grid', gap: 8 }}>
             {data.months.map((m) => (
-              <LedgerRow key={m.month} ident={monthTitle(m.month)}
-                meta={`${m.count} ${m.count === 1 ? 'Person' : 'Personen'}${SEP}Zahltag ${day(m.payday)}`}
-                date={<SlipState state={m.state} />} amount={<Amount value={m.payout} currency="CHF" />} />
+              <div key={m.month} className="erp-cell">
+                <div style={{ flex: 1 }}><b>{monthTitle(m.month)}</b>
+                  <small>{m.count} {m.count === 1 ? 'Person' : 'Personen'}{SEP}Zahltag {day(m.payday)}</small></div>
+                <div style={{ display: 'grid', justifyItems: 'end', gap: 4 }}><Amount value={m.payout} currency="CHF" /><SlipState state={m.state} /></div>
+              </div>
             ))}
           </div>
         ) : <Quiet>Noch keine Lohnzahlung.</Quiet>}

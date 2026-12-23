@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BellOff, Play } from 'lucide-react';
+import { BellOff, CalendarClock, Play } from 'lucide-react';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { TONE, type StatusCfg } from '@/lib/status-tone';
@@ -46,7 +46,7 @@ export function Deadlines({ objectId, start = {}, piece = false }: {
   const rows = q.data ?? [];
   if (!rows.length && !next.data?.until) return null;
   return (
-    <Card title="Fristen" jump
+    <Card title="Fristen" icon={CalendarClock} jump
       info="Aus den Dokumenten mit «gültig bis» – das jüngste jeder Art zählt. Erledigt ist eine Frist mit dem neuen Dokument.">
       <TodoAt part="fristen" objectId={objectId}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>

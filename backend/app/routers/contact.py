@@ -107,8 +107,8 @@ _PAGE_CSS = (
     "color:#6E6E73;margin-left:8px;font-size:.9em}h1{color:#0A0A0B;font-size:32px;line-height:1.15;"
     "letter-spacing:-.02em;margin:0 0 16px}ul{padding-left:1.2em}a{color:#0A0A0B}"
     ".btn{display:inline-block;margin:8px 12px 8px 0;padding:12px 20px;border:1px solid #0A0A0B;"
-    "border-radius:2px;font-weight:600;text-decoration:none}.btn--red{background:#E51A14;border-color:#E51A14;"
-    "color:#fff}.box{background:#fff;border:1px solid #D7D4CC;border-left:3px solid #E51A14;padding:20px 24px}"
+    "border-radius:4px;font-weight:600;text-decoration:none}.btn--red{background:#E51A14;border-color:#E51A14;"
+    "color:#fff}.box{background:#fff;border:1px solid #D7D4CC;border-left:3px solid #E51A14;border-radius:4px;padding:20px 24px}"
 )
 
 

@@ -38,7 +38,7 @@ export function Competences({ record }: { record: UserProfile }) {
               onClick={() => toggle(c)}
               style={{
                 display: 'inline-flex', alignItems: 'center', gap: 5, height: 26, padding: '0 10px',
-                borderRadius: 999, font: '600 12px var(--font-body)', cursor: edit ? 'pointer' : 'default',
+                borderRadius: 'var(--r)', font: '600 12px var(--font-body)', cursor: edit ? 'pointer' : 'default',
                 background: on ? 'var(--success-bg)' : 'transparent', color: on ? 'var(--success)' : 'var(--fg-3)',
                 border: on ? '1px solid transparent' : '1px dashed var(--border-2)',
               }}>

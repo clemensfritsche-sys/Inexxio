@@ -20,8 +20,8 @@ export const qk = {
   documentsOf: (id: number) => key('documentsOf', id),
   /** Ein 3D-Modell: die Datei und was der Server aus ihr liest (gespeichert unter der Nummer). */
   model: (url: string, id?: number) => key('document', id ?? 0, 'model', url),
-  /** Mit oder ohne Änderungen aus dem Log – zwei Abfragen, je nur, was gezeigt wird. */
-  history: (objectId: number, changes = false) => key('history', objectId, changes),
+  /** Je Filter (alles, Nachrichten, Dokumente, Änderungen) eine Abfrage – der Server gibt nur, was gezeigt wird. */
+  history: (objectId: number, kind: string | null = null) => key('history', objectId, kind),
   /** Unter `history`: eine neue oder zurückgenommene Nachricht lädt auch die Suche neu. */
   messageHits: (q: string) => key('history', 'search', q),
   senders: () => key('senders'),

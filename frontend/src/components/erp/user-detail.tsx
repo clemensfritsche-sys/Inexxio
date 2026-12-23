@@ -20,7 +20,7 @@ import { sectionItems, todoChanged } from '@/lib/todo';
 // wie das Konto (ein Formular, ein Auto-Save, Google-Adress-Suche); dazu nur die ERP-Extras
 // (Rolle, Anstellung, System).
 import { DayField, Field, SelectField } from '@/components/form/field';
-import { ChangesSwitch } from '@/components/erp/history';
+import { HistoryCard } from '@/components/erp/history';
 import { AddressBook } from '@/components/erp/address-book';
 import { Competences } from '@/components/erp/competences';
 import { CompanyField } from '@/components/erp/company-field';
@@ -344,8 +344,6 @@ export function UserDetail({ record, isAdmin, onBack, me, todo }: {
   const name     = userDisplayName(record);
   const hasName  = !!name && name !== record.email;
   const initials = userInitials(name, record.email);
-  // «Änderungen zeigen» im Verlauf – standardmässig aus.
-  const [changes, setChanges] = useState(false);
   const id = record.object_id;
   const formerPay = useFormerPay(id, isAdmin && !isStaff(record.role));
 
@@ -364,12 +362,12 @@ export function UserDetail({ record, isAdmin, onBack, me, todo }: {
       <RecordPane>
         <DetailBody>
           {id != null && (
-            <Card title="Verlauf" jump right={<ChangesSwitch on={changes} onChange={setChanges} />}>
+            <HistoryCard objectId={id}>{(kind) => (
               <TodoAt part="kommunikation" objectId={id}>
-                <Communication me={me} changes={changes}
+                <Communication me={me} kind={kind}
                   person={{ object_id: id, name: hasName ? name : record.email }} />
               </TodoAt>
-            </Card>
+            )}</HistoryCard>
           )}
           {/* ►►► **Zeit** – eigener Datensatz oder Admin, und nur für Personal. Der Server prüft es
               noch einmal (`time_book.may_see`). */}

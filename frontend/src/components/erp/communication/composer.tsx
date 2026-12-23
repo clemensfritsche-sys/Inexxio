@@ -48,7 +48,7 @@ function SendButton({ mode, verb, problem, busy, held }: {
     // Die Blase hängt an der Hülle – an einem gesperrten Knopf feuert kein Zeiger-Ereignis.
     <span data-tip={tip} style={{ display: 'inline-flex' }}>
       <button type="submit" aria-label={tip} disabled={off}
-        style={{ width: 40, height: 40, borderRadius: 999, border: 0, flex: 'none',
+        style={{ width: 40, height: 40, borderRadius: 'var(--r)', border: 0, flex: 'none',
           display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
           cursor: off ? 'not-allowed' : 'pointer', color: off ? 'var(--fg-4)' : 'var(--fg-on-red)',
           background: off ? 'var(--bg-3)' : 'var(--inexxio-red)' }}>
@@ -82,7 +82,7 @@ function KindBar({ value, onPick }: { value: string; onPick: (k: Kind) => void }
           <span key={k.key} style={{ display: 'inline-flex', alignItems: 'center' }}>
             <button type="button" role="radio" aria-checked={on} aria-label={k.label}
               data-tip={on ? k.tip : `${k.label} – ${k.tip}`} onClick={() => onPick(k)}
-              style={{ border: 0, height: 30, padding: on ? '0 12px 0 10px' : '0 8px', borderRadius: 999,
+              style={{ border: 0, height: 30, padding: on ? '0 12px 0 10px' : '0 8px', borderRadius: 'var(--r)',
                 font: 'inherit', fontSize: 13, fontWeight: 600, display: 'inline-flex', alignItems: 'center',
                 gap: 6, cursor: 'pointer', transition: 'background .12s, color .12s',
                 background: on ? 'var(--fg-1)' : 'transparent', color: on ? 'var(--bg-1)' : 'var(--fg-3)' }}>
@@ -106,7 +106,7 @@ function Greeting({ to }: { to: Person[] }) {
       fontSize: 14, lineHeight: '20px', cursor: 'default', userSelect: 'none' }}>
       <span>{GREETING}</span>
       <span data-tip={to.length ? `Wird je Person eingesetzt:\n${names}` : 'Wird je Person eingesetzt'}
-        style={{ background: 'var(--bg-3)', color: 'var(--fg-2)', borderRadius: 4, padding: '0 6px' }}>
+        style={{ background: 'var(--bg-3)', color: 'var(--fg-2)', borderRadius: 'var(--r)', padding: '0 6px' }}>
         Vorname Name</span>
     </div>
   );
@@ -172,7 +172,7 @@ type Set<T> = (v: T) => void;
  *  Newsletter nur an Angemeldete, mit Abmeldelink. Keine eigene Maske – dieselbe Eingabe. ◄◄◄ */
 function Spread({ delivery, setDelivery }: { delivery: Delivery; setDelivery: Set<Delivery> }) {
   const single = delivery !== 'mail';
-  const seg = (on: boolean) => ({ border: 0, height: 26, padding: '0 12px', borderRadius: 999,
+  const seg = (on: boolean) => ({ border: 0, height: 26, padding: '0 12px', borderRadius: 'var(--r)',
     fontSize: 12, cursor: 'pointer', fontFamily: 'inherit', fontWeight: on ? 600 : 400,
     background: on ? 'var(--bg-1)' : 'transparent', color: on ? 'var(--fg-1)' : 'var(--fg-3)',
     boxShadow: on ? 'var(--shadow-sm)' : 'none' }) as const;
@@ -180,7 +180,7 @@ function Spread({ delivery, setDelivery }: { delivery: Delivery; setDelivery: Se
     <ComposerRow label="Versand">
       <span style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, minHeight: 28 }}>
         <span role="radiogroup" aria-label="Versand" style={{ display: 'inline-flex', padding: 2, gap: 2,
-          borderRadius: 999, background: 'var(--bg-3)' }}>
+          borderRadius: 'var(--r)', background: 'var(--bg-3)' }}>
           <button type="button" role="radio" aria-checked={!single} onClick={() => setDelivery('mail')}
             data-tip="Eine Mail – im «An» und «Cc» sehen alle einander" style={seg(!single)}>Alle sehen einander</button>
           <button type="button" role="radio" aria-checked={single}
@@ -206,13 +206,13 @@ function LaterRow({ mode, later, setLater }: { mode: Mode; later: string; setLat
     <ComposerRow label={mode === 'phone' ? 'Zeitpunkt' : mode === 'internal' ? 'Erinnern' : 'Senden'}>
       <span style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
         {isExact(later) && (
-          <span className="tabular-nums" data-tip={when(later)} style={{ height: 26, padding: '0 10px', borderRadius: 13, fontSize: 13,
+          <span className="tabular-nums" data-tip={when(later)} style={{ height: 26, padding: '0 10px', borderRadius: 'var(--r)', fontSize: 13,
             display: 'inline-flex', alignItems: 'center', background: 'var(--fg-1)', color: 'var(--bg-1)' }}>
             {whenTitle(later)}</span>
         )}
         {LATER.map((l) => (
           <button key={l.key} type="button" onClick={() => setLater(l.key)}
-            style={{ border: 0, height: 26, padding: '0 10px', borderRadius: 13, fontSize: 13,
+            style={{ border: 0, height: 26, padding: '0 10px', borderRadius: 'var(--r)', fontSize: 13,
               cursor: 'pointer', background: later === l.key ? 'var(--fg-1)' : 'var(--bg-3)',
               color: later === l.key ? 'var(--bg-1)' : 'var(--fg-1)' }}>{l.label}</button>
         ))}
@@ -692,17 +692,17 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     const hint = reply ? `Antworten an ${reply.sender.name} …` : `Nachricht an ${person.name} …`;
     return (
       <button type="button" data-compose="" onClick={() => setOpen(true)}
-        style={{ marginTop: 12, width: '100%', display: 'flex', alignItems: 'center', gap: 10, height: 48,
-          padding: '0 8px 0 16px', background: 'var(--bg-1)', border: '1px solid var(--border-1)',
-          borderRadius: 24, cursor: 'text', textAlign: 'left', font: 'inherit', minWidth: 0 }}>
+        style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, height: 52,
+          padding: '0 10px 0 16px', background: 'var(--bg-2)', border: 0,
+          borderRadius: 'var(--r)', cursor: 'text', textAlign: 'left', font: 'inherit', minWidth: 0 }}>
         {reply ? <Reply size={16} style={{ color: 'var(--fg-3)', flex: 'none' }} />
           : <Mail size={16} style={{ color: 'var(--fg-3)', flex: 'none' }} />}
         {reply?.topic && <span style={{ flex: 'none', fontSize: 13, fontWeight: 600,
           color: topicColor(reply.topic) }}>{reply.topic}</span>}
         <span className="truncate" style={{ flex: 1, minWidth: 0, fontSize: 14, color: 'var(--fg-3)' }}>{hint}</span>
-        <span aria-hidden="true" style={{ width: 32, height: 32, borderRadius: 999, flex: 'none',
+        <span aria-hidden="true" style={{ width: 36, height: 36, borderRadius: 'var(--r)', flex: 'none',
           display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-          background: 'var(--bg-3)', color: 'var(--fg-3)' }}><Send size={15} /></span>
+          background: 'var(--bg-dark)', color: '#fff' }}><Send size={16} /></span>
       </button>
     );
   }
@@ -711,8 +711,8 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     <>
     <form onSubmit={(e) => { e.preventDefault(); void send(); }}
       onKeyDown={(e) => { if (e.key === 'Escape' && !body && !held) setOpen(false); }}
-      style={{ background: 'var(--bg-1)', border: '1px solid var(--border-1)', borderRadius: 12,
-        padding: '12px 16px 14px', marginTop: 12 }}>
+      style={{ background: 'var(--bg-1)', border: '1px solid var(--border-1)', borderRadius: 'var(--r)',
+        padding: '12px 16px 14px' }}>
       {/* Wartet eine Mail ihre drei Sekunden, ist die Eingabe gesperrt – «Rückgängig» holt
           sie hierher zurück, und eine zweite Nachricht stünde dabei im Weg. */}
       <fieldset disabled={!!held} style={{ border: 0, margin: 0, padding: 0, minWidth: 0,
@@ -787,7 +787,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
         <button type="button" aria-label={mode === 'internal' ? 'Erinnerung' : 'Später'}
           data-tip={mode === 'internal' ? 'Erinnerung' : 'Später senden'}
           onClick={() => setLater(later ? null : 'tomorrow')}
-          style={{ width: 36, height: 36, borderRadius: 8, border: 0, cursor: 'pointer',
+          style={{ width: 36, height: 36, borderRadius: 'var(--r)', border: 0, cursor: 'pointer',
             display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
             background: later ? 'var(--fg-1)' : 'transparent', color: later ? 'var(--bg-1)' : 'var(--fg-3)' }}>
           <Clock size={16} />
@@ -862,6 +862,6 @@ async function paperPreview(i: InvoiceDraft): Promise<string[]> {
 }
 
 /** Ein Werkzeug in der Leiste der Eingabe – Symbol, Name im Hover. */
-const TOOL = { width: 36, height: 36, borderRadius: 8, border: 0, cursor: 'pointer',
+const TOOL = { width: 36, height: 36, borderRadius: 'var(--r)', border: 0, cursor: 'pointer',
   display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
   background: 'transparent', color: 'var(--fg-3)' } as const;

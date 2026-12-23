@@ -251,7 +251,7 @@ function Marks({ piece, onChanged }: { piece: Piece; onChanged: (p: Piece) => vo
       {!final && (
         <>
           <Field name="reason" label="Grund" value={reason} onChange={setReason} maxLength={500}
-            info="Pflicht – steht am Stück und im Verlauf (dort mit «Änderungen zeigen»)." />
+            info="Pflicht – steht am Stück und im Verlauf." />
           <Steady>
             <div className="ix-actions" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               {piece.may_block && <ActionButton icon={Ban} label="Sperren" worded height={ACT_H.inline}

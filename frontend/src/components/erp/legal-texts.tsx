@@ -1,5 +1,6 @@
 'use client';
 
+import { Scale } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { useDocumentsOf } from '@/lib/queries';
@@ -35,7 +36,7 @@ export function LegalTexts({ company, isAdmin, updates }: { company: number; isA
   }
 
   return (
-    <Card title="Rechtstexte"
+    <Card title="Rechtstexte" icon={Scale}
       info="Jede Offerte dieser Gesellschaft nennt die AGB, die Website zeigt sie in ihren Ländern; der Datenschutz des Betreibers gilt für die Website.">
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         {TEXTS.map((t) => {

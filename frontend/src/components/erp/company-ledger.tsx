@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { ArrowLeftRight, ChevronDown, ChevronRight, Download } from 'lucide-react';
+import { ArrowLeftRight, BookOpen, CalendarCheck, ChartNoAxesColumn, ChevronDown, ChevronRight, Download, Package, PiggyBank, Receipt, Scale, TrendingUp, type LucideIcon } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
@@ -11,7 +11,7 @@ import { day, dayWritten, monthTitle, today } from '@/lib/when';
 import { formatAmount } from '@/lib/utils';
 import { joined } from '@/lib/words';
 import type { Ledger, LedgerGroup, LedgerMove, LedgerPart } from '@/types';
-import { Card, TodoAt } from '@/components/erp/detail-frame';
+import { Card, SectionSep, TileRow, TodoAt } from '@/components/erp/detail-frame';
 import { ErrorText, InfoHint, Quiet } from '@/components/erp/hints';
 import { ObjId } from '@/components/erp/obj-id';
 import { Skeleton } from '@/components/erp/skeleton';
@@ -19,11 +19,11 @@ import { DayField, Field, SelectField } from '@/components/form/field';
 import { Books } from './company-books';
 import { YearEndPart } from './company-year-end';
 
-const PARTS: Record<LedgerPart['key'], { word: string; sum: string }> = {
-  profit: { word: 'Gewinn oder Verlust im Geschäftsjahr', sum: 'Verdient' },
-  assets: { word: 'Was wir haben', sum: 'Zusammen' },
-  debts: { word: 'Was wir schulden', sum: 'Zusammen' },
-  equity: { word: 'Eigenes Geld', sum: 'Zusammen' },
+const PARTS: Record<LedgerPart['key'], { word: string; sum: string; icon: LucideIcon }> = {
+  profit: { word: 'Gewinn oder Verlust', sum: 'Verdient', icon: TrendingUp },
+  assets: { word: 'Was wir haben', sum: 'Zusammen', icon: Package },
+  debts: { word: 'Was wir schulden', sum: 'Zusammen', icon: Receipt },
+  equity: { word: 'Eigenes Geld', sum: 'Zusammen', icon: PiggyBank },
 };
 /** Am PC stehen die Gruppen offen, am Handy zu – beim ersten Zeigen entschieden. */
 const wide = () => window.matchMedia('(min-width: 720px)').matches;
@@ -45,22 +45,29 @@ export function CompanyLedger({ company }: { company: number }) {
     meta: { what: 'Bilanz und Gewinn' },
   });
   return (
-    <Card title="Bilanz und Gewinn" jump wide anchor="bilanz"
-      info="Nur für den Admin. In Franken, gerechnet aus Belegen, Bank und Lohn. Der Abschluss mit dem Treuhänder kann davon abweichen.">
-      {!r ? (error ? <ErrorText msg={error.message} /> : <Skeleton lines={8} />) : (
-        <div style={stack(24)}>
-          <div style={{ maxWidth: 240 }}>
+    <>
+      <SectionSep label="Bilanz und Gewinn" icon={Scale} jump anchor="bilanz" />
+      <Card title="Stand" icon={ChartNoAxesColumn} wide
+        info="Nur für den Admin. In Franken, gerechnet aus Belegen, Bank und Lohn. Der Abschluss mit dem Treuhänder kann davon abweichen.">
+        {!r ? (error ? <ErrorText msg={error.message} /> : <Skeleton lines={8} />) : <>
+          <div style={{ width: 240, maxWidth: '100%' }}>
             <SelectField name="month" label="Stand Ende" value={r.month} onChange={setMonth}
               options={r.months.map((m, i) => ({ value: m, label: i === 0 ? `${monthTitle(m)} (heute)` : monthTitle(m) }))} />
           </div>
           <Top r={r} />
-          <div style={stack(20)}>{r.parts.map((p) => <Part key={`${r.month}:${p.key}`} part={p} r={r} company={company} />)}</div>
-          <Moves r={r} company={company} />
-          <TodoAt part="abschluss" objectId={company}><YearEndPart company={company} /></TodoAt>
-          <TodoAt part="bilanz" objectId={company}><Writing r={r} company={company} /></TodoAt>
-        </div>
-      )}
-    </Card>
+        </>}
+      </Card>
+      {r && <>
+        <TileRow cols="6-6">{r.parts.map((p) => <Part key={`${r.month}:${p.key}`} part={p} r={r} company={company} />)}</TileRow>
+        <TodoAt part="abschluss" objectId={company}>
+          <Card title="Jahresabschluss" icon={CalendarCheck} wide><YearEndPart company={company} /></Card>
+        </TodoAt>
+        <TileRow cols="6-6">
+          <Writing r={r} company={company} />
+          <Card title={`Umgebucht ${r.month.slice(0, 4)}`} icon={ArrowLeftRight} wide><Moves r={r} company={company} /></Card>
+        </TileRow>
+      </>}
+    </>
   );
 }
 
@@ -118,7 +125,7 @@ function Fold({ word, amount, hint, depth = 0, start = false, children }: {
           <span style={{ minWidth: 0 }}>{word}</span>
           <span className="ix-tnum" style={{ marginLeft: 'auto', whiteSpace: 'nowrap' }}>{minus(amount)}</span>
         </button>
-        <span style={{ width: 18, flex: 'none' }}>{hint && <InfoHint text={hint} />}</span>
+        <span style={{ width: 24, flex: 'none', textAlign: 'right' }}>{hint && <InfoHint text={hint} />}</span>
       </div>
       {open && children}
     </div>
@@ -130,19 +137,18 @@ function Part({ part, r, company }: { part: LedgerPart; r: Ledger; company: numb
   const total = equity ? r.own : part.key === 'profit' ? r.profit : part.amount;
   if (!part.groups.length && !equity) return null;
   return (
-    <section style={stack(2)}>
-      <span className="ix-micro is-quiet">{PARTS[part.key].word}</span>
+    <Card title={PARTS[part.key].word} icon={PARTS[part.key].icon} wide><div style={stack(2)}>
       {part.groups.map((g) => <Group key={g.key} group={g} month={r.month} company={company} start={wide()} />)}
       {equity && Number(r.before) !== 0 && <Plain word="Gewinn oder Verlust der Vorjahre" amount={r.before} />}
       {equity && <Plain word={`Verdient ${since(r)}`} amount={r.profit} />}
       <Plain word={part.key === 'profit' && Number(total) < 0 ? 'Verlust' : PARTS[part.key].sum} amount={total} strong />
-    </section>
+    </div></Card>
   );
 }
 
 function Plain({ word, amount, strong }: { word: string; amount: string; strong?: boolean }) {
   return (
-    <div style={{ ...ROW, fontWeight: strong ? 600 : 400, borderBottom: strong ? undefined : '1px solid var(--border-1)', paddingLeft: 21, paddingRight: 18 }}>
+    <div style={{ ...ROW, fontWeight: strong ? 600 : 400, borderBottom: strong ? undefined : '1px solid var(--border-1)', paddingLeft: 21, paddingRight: 24 }}>
       <span>{word}</span><span className="ix-tnum" style={{ marginLeft: 'auto', whiteSpace: 'nowrap' }}>{minus(amount)}</span>
     </div>
   );
@@ -207,7 +213,7 @@ function Moves({ r, company }: { r: Ledger; company: number }) {
   const [adding, setAdding] = useState(false);
   return (
     <div style={stack(8)}>
-      {r.moves.length > 0 && <span className="ix-micro is-quiet">Umgebucht {r.month.slice(0, 4)}</span>}
+      {!r.moves.length && !adding && <Quiet>Nichts umgebucht.</Quiet>}
       {r.moves.map((m) => <MoveRow key={m.id} move={m} company={company} />)}
       {adding ? <Rebook r={r} company={company} onDone={() => setAdding(false)} /> : (
         <div><button type="button" className="erp-actbtn erp-actbtn-neutral" onClick={() => setAdding(true)}
@@ -278,8 +284,7 @@ function Writing({ r, company }: { r: Ledger; company: number }) {
   const post = useAction('Nicht festgeschrieben.');
   const ready = r.due > 0 && !r.halt;
   return (
-    <div style={stack(16)}>
-      <span className="ix-micro is-quiet">Bücher</span>
+    <Card title="Bücher" icon={BookOpen} wide>
       <Books company={company} isAdmin />
       <div style={stack(6)}>
         <span style={{ fontSize: 14 }}>{r.written ? <>Festgeschrieben bis <strong>{dayWritten(r.written)}</strong></> : 'Noch nichts festgeschrieben.'}{' '}
@@ -291,7 +296,7 @@ function Writing({ r, company }: { r: Ledger; company: number }) {
         {post.error && <ErrorText msg={post.error} />}
       </div>
       <Export r={r} company={company} />
-    </div>
+    </Card>
   );
 }
 

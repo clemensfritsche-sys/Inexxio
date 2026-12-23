@@ -3,7 +3,7 @@
 // ── Inexxio Design System → Tailwind ─────────────────────────────────────────
 // Jeder Wert hier ist ein Verweis auf eine Variable der einen Quelle,
 // src/styles/design-system/colors_and_type.css. Die Utilities (bg-bg-2, text-fg-3,
-// text-accent, border-border-1, rounded-ds-lg, shadow-ds-md, font-display …) lösen damit
+// text-accent, border-border-1, rounded-ds, shadow-ds-md, font-display …) lösen damit
 // immer auf das Token auf – ein Wert wird dort geändert, nicht hier. Was keine Klasse
 // liest, steht nicht hier.
 module.exports = {
@@ -67,11 +67,8 @@ module.exports = {
         DEFAULT: 'var(--border-1)',
       },
       borderRadius: {
-        // Radien unter `ds-*`, damit Tailwinds eigene rounded-{sm,md,lg,…} ihre Bedeutung
-        // behalten: Bedienelement 6 px (md), Karte 8 px (lg).
-        'ds-sm': 'var(--r-sm)',
-        'ds-md': 'var(--r-md)',
-        'ds-lg': 'var(--r-lg)',
+        // EIN Radius für alles (`--r`); unter `ds`, damit Tailwinds eigene rounded-{sm,md,lg,…} ihre Bedeutung behalten.
+        ds: 'var(--r)',
       },
       boxShadow: {
         // Schatten nur für schwebende Ebenen; `shadow-ds-red` nur als Hover-Akzent des roten

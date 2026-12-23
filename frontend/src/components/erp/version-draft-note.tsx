@@ -16,7 +16,7 @@ export function DraftBadge({ base, latest }: { base: number; latest: number }) {
 /** Das Band über dem Freigeben: es ist geändert, gilt aber noch nicht – oder der Entwurf ist veraltet. */
 export function DraftBand({ base, latest }: { base: number; latest: number }) {
   return (
-    <div role="status" style={{ padding: '10px 12px', borderRadius: 'var(--r-md)', color: 'var(--fg-1)', fontSize: 13,
+    <div role="status" style={{ padding: '10px 12px', borderRadius: 'var(--r)', color: 'var(--fg-1)', fontSize: 13,
       background: base < latest ? 'var(--danger-bg)' : 'var(--warning-bg)' }}>{draftSentence(base, latest)}</div>
   );
 }
