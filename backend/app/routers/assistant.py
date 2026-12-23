@@ -29,7 +29,7 @@ def say(data: TalkIn, db: Session = DB, user: UserProfile = Depends(require_empl
     dann antwortet die KI live (je Zeile: das Gespräch, ein Schritt oder ein Stück Text, am Ende
     das Gespräch mit Antwort und Vorschlägen)."""
     tid = talk.say(db, user, data.text, talk=data.talk, hint=data.hint_object_id,
-                   files=data.files, recordings=data.recordings)
+                   files=data.files)
     return StreamingResponse(talk.stream(user.id, tid), media_type="application/x-ndjson",
                              headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
 
@@ -47,10 +47,10 @@ def door(user: UserProfile = Depends(require_employee)):
     return DoorOut(url=get_settings().backend_url.rstrip("/"))
 
 
-@router.get("/talks/open", response_model=list[TalkOut])
-def open_talks(db: Session = DB, user: UserProfile = Depends(require_employee)):
-    """Meine offenen Gespräche, die neuesten zuerst (die Zahl am «+»)."""
-    return talk.open_list(db, user)
+@router.get("/talks", response_model=list[TalkOut])
+def my_talks(db: Session = DB, user: UserProfile = Depends(require_employee)):
+    """Meine Gespräche: die offenen (die Zahl am «+»), dann die der letzten Tage."""
+    return talk.mine(db, user)
 
 
 @router.get("/talks/{talk_id}", response_model=TalkOut)

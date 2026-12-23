@@ -158,8 +158,17 @@ def get_current_user(
         return acting
     if not credentials_:
         raise Unauthorized("Nicht angemeldet.")
+    return person_of(db, credentials_.credentials)
+
+
+get_current_user.log_actor = True       # der Wächter: diese Abhängigkeit setzt den Handelnden
+
+
+def person_of(db: Session, token: str) -> UserProfile:
+    """Die Person zu einem Token – für jede Anfrage, und für die Leitung beim Diktieren (``services/dictation``: ein
+    WebSocket trägt keinen Kopf mit Token)."""
     try:
-        decoded = _verify_firebase_token(credentials_.credentials)
+        decoded = _verify_firebase_token(token)
     except Exception as e:
         report.warn(f"token verification failed: {e}")   # nie in die Antwort
         raise Unauthorized("Die Anmeldung ist abgelaufen oder ungültig – bitte neu anmelden.")
@@ -174,9 +183,6 @@ def get_current_user(
     _sync_user_profile(db, user, email, decoded)
     act(db, "person", user.object_id, "ui")
     return user
-
-
-get_current_user.log_actor = True       # der Wächter: diese Abhängigkeit setzt den Handelnden
 
 
 def maybe_user(

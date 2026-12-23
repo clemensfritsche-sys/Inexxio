@@ -94,12 +94,10 @@ export const qk = {
   rates: () => key('company', 'rates'),
   /** Das Angeheftete eines Datensatzes (offene Handgriffe, Wissen). */
   pins: (objectId: number) => key('pins', objectId),
-  /** Meine offenen Gespräche (die Zahl am «+»). */
-  openTalks: () => key('talks', 'open'),
+  /** Meine Gespräche (die offenen: die Zahl am «+»). */
+  talks: () => key('talks', 'mine'),
   /** Ein Gespräch. */
   talk: (id: number) => key('talks', id),
-  /** Meine Aufnahmen, die noch nicht fertig sind (Phase 4). */
-  openRecordings: () => key('recordings', 'open'),
   /** Die Zeiterfassung einer Person (ein Monat) und einer Gesellschaft (Feiertage, Regeln). */
   time: (person: number, month?: string) => key('time', person, month ?? null),
   companyTime: (company: number, year: number) => key('time', 'company', company, year),

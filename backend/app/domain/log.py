@@ -129,9 +129,6 @@ EXEMPT = {
     "log": "das Log selbst (unveränderlich, eigener Trigger)",
     "log_seal": "die Siegel des Logs (unveränderlich, eigener Trigger)",
     "ai_memory": "Bedeutungs-Zahlen (Fälle, Notizen, Dokumente) – eine Ableitung (``memory``)",
-    "recording_chunks": ("technische Stücke einer Aufnahme, gelöscht nach der Abschrift "
-                         "(spätestens nach einem Tag); was geschah, steht als ``recording.*`` "
-                         "im Log (``recordings``)"),
     "site_hits": ("die Website-Statistik – Aufrufe ohne IP und ohne Datensatz, viele je Tag "
                   "(``site_stats``)"),
     "site_salts": "der Schlüssel eines Tages der Website-Statistik – geheim, nach dem Tag gelöscht",
@@ -260,8 +257,8 @@ OBJECT: dict[str, str | None] = {
 #: ►►► **Die Ereignisse des Assistenten** – die eine Liste. ◄◄◄ Sie stehen nicht im Verlauf
 #:    (``services/history``): sie haben ihren eigenen Ort – ein Gespräch im «+» (privat), ein
 #:    Vorschlag am Datensatz («pin» gibt es nur noch in älteren Zeilen); was ein Handgriff tut, steht danach als
-#:    gewöhnliche Änderung oder Notiz da. Eine Aufnahme ist privat wie das Gespräch, in das sie
-#:    geht – ihre Abschrift stünde sonst für jeden da.
+#:    gewöhnliche Änderung oder Notiz da. ``recording.*`` gibt es nur noch in älteren Zeilen (privat wie
+#:    das Gespräch; heute hinterlässt ein Diktat nur seinen ``ai.call``).
 EVENTS_HIDDEN = frozenset({
     "talk", "talk.failed", "talk.stop", "handgriff", "handgriff.done", "handgriff.dropped", "handgriff.failed", "handgriff.changed", "pin",
     "mail.followed", "mail.follow_failed", "follow.start",

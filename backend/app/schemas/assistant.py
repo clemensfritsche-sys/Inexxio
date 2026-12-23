@@ -16,14 +16,16 @@ class FileRef(BaseModel):
 class TalkIn(BaseModel):
     """**Eine Nachricht an den Assistenten.** Ohne ``talk`` beginnt ein neues Gespräch – am
     offenen Datensatz (``hint_object_id``), sonst an der Person."""
-    #: Getippt höchstens 20'000 Zeichen; mit einer Aufnahme mehr (``talk.MAX_SPOKEN``).
+    #: So lang wie die Abschrift einer langen Tondatei.
     text: str = Field("", max_length=200_000)
     talk: Optional[int] = None
     hint_object_id: Optional[int] = None
     files: list[FileRef] = Field(default_factory=list, max_length=10)
-    #: Die Aufnahmen, deren abgeschriebener Text in dieser Nachricht steht (die Person hat ihn in
-    #: der Eingabe ergänzt und selbst geschickt) – erst damit gelten sie als gesendet.
-    recordings: list[int] = Field(default_factory=list, max_length=20)
+
+
+class SpokenOut(BaseModel):
+    """Was gesprochen wurde – leer, wenn nichts zu hören war."""
+    text: str
 
 
 class DoorOut(BaseModel):

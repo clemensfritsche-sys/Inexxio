@@ -15,7 +15,7 @@ Was er tut, steht **an dieser einen Stelle**: ``TASKS``, eine Liste von Aufgaben
 * **ein Fehlschlag hält die übrigen nicht auf** – er wird gemeldet (Antwort und Cloud
   Logging), die nächste Aufgabe läuft;
 * **ein kaputter Eintrag auch nicht** – jede Schleife über Einträge (Mails, Gespräche, Seiten,
-  Bedeutungs-Zahlen, Aufnahmen) läuft durch ``each``: je Eintrag gespeichert,
+  Bedeutungs-Zahlen) läuft durch ``each``: je Eintrag gespeichert,
   eine Ausnahme kostet nur diesen Eintrag und wird gezählt – nach ein paar Versuchen gibt er auf,
   statt jeden Lauf wieder vorne zu stehen.
 
@@ -203,34 +203,6 @@ def _ai_steps(db, deadline: float) -> dict[str, int]:
     return {k: v for k, v in done.items() if v}
 
 
-#: So viele Aufnahmen schaut ein Lauf höchstens an (jede nur, solange Zeit ist).
-VOICE_PER_RUN = 10
-
-
-def _voice(db, deadline: float) -> dict[str, int]:
-    """**Aufnahmen ohne Browser zu Ende bringen** (Phase 4): zuerst aufräumen (braucht keine KI,
-    läuft immer – kein Audio bleibt länger als einen Tag), dann gestoppte oder abgebrochene
-    Aufnahmen abschreiben und erfassen, solange Zeit ist (``recordings.advance`` committet je
-    Schritt). Eine, die wirft, hält die übrigen nicht auf; nach einem Tag räumt ``sweep`` sie
-    mit Grund weg."""
-    import time as _t
-    from . import ai, recordings
-
-    def step(db, rid: int) -> int:
-        recordings.advance(db, rid)
-        return int(recordings.load(db, rid).end is not None)
-
-    done = recordings.sweep(db)
-    db.commit()
-    with ai.until(deadline - _t.monotonic() + FINISH_WITHIN - START_WITHIN):
-        ran = each(db, recordings.due(db, VOICE_PER_RUN), step, deadline, what="voice")
-    if sum(ran.done):
-        done["finished"] = sum(ran.done)
-    if ran.failed:
-        done["errors"] = ran.failed        # «failed» zählt schon ``sweep`` (nach einem Tag)
-    return done
-
-
 def _site(db, deadline: float) -> dict[str, int]:
     """**Website-Statistik aufräumen** (``site_stats.prune``): der Schlüssel vergangener Tage
     geht weg – damit lässt sich keine Kennung mehr einer Adresse zuordnen –, alte Aufrufe auch."""
@@ -252,18 +224,14 @@ def _files(db, deadline: float) -> dict[str, int]:
 
 #: ►► **Die Aufgaben des Takts, in dieser Reihenfolge.** Das Siegel zuerst: es dauert
 #:    Millisekunden und darf nie hinter einem langsamen Postfach warten; ebenso das Aufräumen der
-#:    Website-Statistik (``site``: der Schlüssel des Vortags muss weg). Dann die Aufnahmen
-#:    (``voice``): eine eigene Aufgabe mit eigener Sperre – das Aufräumen läuft auch, wenn die KI
-#:    scheitert, und ein Mensch wartet auf seinen Text; vor der KI, weil ein langes Ablegen oder
-#:    Folgen sonst jeden Lauf die Zeit nähme. Dann die KI: sie braucht am längsten, wartet auf
-#:    die Mails, die der Abgleich eben holte, und legt ab, was ``voice`` eben erfasste. Zuletzt der Vergleich der
+#:    Website-Statistik (``site``: der Schlüssel des Vortags muss weg). Dann die KI: sie braucht am
+#:    längsten und wartet auf die Mails, die der Abgleich eben holte. Zuletzt der Vergleich der
 #:    Siegel (``seals``) und der Prüfsummen (``files``): beide haben den ganzen Monat Zeit.
 TASKS: tuple[Task, ...] = (
     Task("seal", _seal),
     Task("site", _site),
     Task("loop", _loop),
     Task("mail", _mail),
-    Task("voice", _voice),
     Task("ai", _ai),
     Task("seals", _seals),
     Task("files", _files),

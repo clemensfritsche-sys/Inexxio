@@ -87,8 +87,8 @@
   (`ai.unreadable`), statt dass die Antwort scheitert. **Eine Notiz** aus dem Gespräch öffnet in
   der Eingabe ihres Datensatzes
   (Intern, an niemanden; `lib/open-message`, wie jede Nachricht) – dort ändern, «Speichern» erledigt den Vorschlag.
-  Die Zahl am «+» = meine offenen Gespräche und
-  Aufnahmen, die nicht abgeschrieben werden konnten (`lib/assistant.useUnfinished`) – im Rot der Aufgaben.
+  Die Zahl am «+» = meine offenen Gespräche (`lib/assistant.useUnfinished`) – im Rot der Aufgaben. Die letzten fünf der
+  vergangenen sieben Tage stehen darunter («Zuletzt», `talk.mine`), auch wenn nichts offen ist: man kann weiterreden.
   **Ein Vorschlag hat genau einen Ort, den Datensatz, den er betrifft** – dort wird entschieden; ein offener
   eigener Vorschlag (aus dem «+» oder aus Claude) ist eine Aufgabe nur für die Person (`tasks._proposals`).
   **Jeder lässt sich erledigen**: zuoberst im Entwurf steht, was fehlt und was nicht hineinpasste
@@ -162,26 +162,16 @@
   Fällt die KI aus, bleibt das Gespräch Text; der Takt antwortet nach (`talk.catch_up`).
 - **Deckel in Franken** (`AI_DAILY_CAP_CHF`, 10 je Schweizer Tag, Preise in `ai.PRICES`); ab 80 %
   eine Aufgabe für den Admin am Betreiber (`tasks._ai_cap`, Schlüssel `ai-cap:<Betreiber>`).
-- **Sprache** (Bauplan-Phase 4, `docs/konzept/phase4-bauplan.md`, `services/recordings.py`,
-  `components/erp/capture/recorder.tsx`): «Aufnehmen» im «+» – dezent in der Leiste der Eingabe
-  (Punkt, Zeit, Pegel von rechts nach links, ■; Bildschirm bleibt an); **30 s Stille halten von
-  selbst an** (`lib/recorder.silence`). Der Browser schickt **alle 30 s ein Stück**, je **5 Minuten ein Abschnitt** (eine
-  eigene Datei); ein Stück wird wiederholt, solange die Seite lebt (aufgegeben nur bei einer
-  Abweisung); fällt das Mikrofon aus, endet die Aufnahme sauber. Bricht sie ab, gilt sie nach
-  **30 Minuten Ruhe** als gestoppt – nichts bis dahin geht verloren. **Gemini** (Vertex AI, `ai.transcribe`,
-  `gemini-3.5-flash`, dieselbe Tür
-  und derselbe Deckel) schreibt je Abschnitt ab – Hochdeutsch in Schweizer Schreibweise, auch bei
-  Mundart; der Text kommt **ans Ende des Feldes** (`recording.done.text`, die Stecknadel davor;
-  währenddessen «schreibt ab …» im Feld) – die Person ergänzt und **schickt ihn selbst**; erst mit
-  dem Senden gilt die Aufnahme als gesendet (`TalkIn.recordings`, im `talk`-Ereignis). Eine
-  Aufnahme ist kein Gespräch: sie steht nicht unter «Offene Gespräche» und zählt nicht, ausser sie
-  liess sich nicht abschreiben. Was sich nicht abschreiben lässt (kein Stück 0, über 15 MB, zweimal abgelehnt,
-  sechsmal gescheitert), wird **mit Vermerk** «[Abschnitt n: …]» übersprungen. **Vom Gesprochenen
-  bleibt nur der Text:** die Stücke
-  (`recording_chunks`, Bytes über `attachments.put_object` in einem **eigenen Bucket ohne Soft
-  Delete** `RECORDINGS_BUCKET`, sonst in der Zeile – nie im Datei-Bucket; nicht im Log) gehen nach
-  der Abschrift, spätestens nach einem Tag (Takt `voice`; dazu die Regel im Bucket,
-  `infra/setup-sprache.sh`) – was bis dahin abgeschrieben ist, kommt ins Gespräch. Gescheiterte
-  Aufnahmen stehen sieben Tage mit Grund im «+». `recordings.advance` treibt eine Aufnahme so weit, wie
-  die Zeit reicht – in der Anfrage («schreibt ab …») und im Takt. Eine Aufnahme sieht nur, wer
-  aufnahm (und der Admin).
+- **Diktieren** (`services/dictation.py`, `lib/dictation.ts`, `lib/use-dictation.ts`, `capture/dictation-bar.tsx`): 🎤 im «+» –
+  **der Text steht im Feld, während man spricht**. Der Browser rechnet den Ton auf 16 kHz um (`public/dictation-1.js`; die Nummer
+  im Namen zählt bei jeder Änderung hoch, `.js` liegt ein Jahr im Zwischenspeicher) und schickt ihn über **einen WebSocket direkt an
+  den Dienst** (`WS /erp/dictation/live`, das Token als erste Nachricht); der Dienst reicht ihn an Google weiter (Vertex AI,
+  `ai.LIVE_MODEL`, EU-Verbund `VERTEX_VOICE_REGION`) und den Text zurück: vorläufig (`now`, nur in der Anzeige) und fest (`text`,
+  gleich im Entwurf). Mit gehen die Namen des Hauses (Personen, Firmen, Artikel – `dictation.words`), der Text kommt in Schweizer
+  Schreibweise. ■, Enter, 30 s Stille oder 9 Minuten halten an; ✕ verwirft, nichts davon bleibt.
+  **Kein Wort hängt an der Leitung**: der Browser nimmt daneben eine kleine Sicherheitskopie auf. Fehlte live etwas (`complete: false`,
+  Abriss, Deckel, kein Ton-Faden), geht sie einmal ganz an `POST /erp/dictation` (`ai.TRANSCRIBE_MODEL`), und ihr Text ersetzt den
+  halben; scheitert auch das, bleibt sie im Browser mit «Noch einmal» und «So lassen». **Eine Tondatei** (📄, Einfügen, Hineinziehen;
+  Sorten und Grösse `domain/audio`, höchstens 14 MB) geht denselben Weg. Gesendet wird erst, wenn alles dasteht. **Gespeichert wird
+  vom Ton nichts**, nirgends; im Log steht je Diktat ein `ai.call` mit Dauer, Kosten, Zeit bis zum ersten und zum letzten Wort
+  (`first_ms`, `tail_ms`) – nie, was gesagt wurde. Mundart ist bei Google keine eigene Sprache.

@@ -1,6 +1,7 @@
 # Phase 4 · Sprache – Bauplan (Vertrag zwischen Backend und Oberfläche)
 
-> **Kopfstatus:** gebaut (07.11.2026) · gehört zur Projektakte
+> **Kopfstatus:** überholt (23.12.2026: Diktieren ist live, `docs/stand/assistent.md` «Diktieren»; Aufnahmen in Stücken sind entfernt,
+> `docs/attic.md`) · gebaut war es am 07.11.2026 · gehört zur Projektakte
 > `docs/konzept/lernende-firma.md` (§4.4 «Aufnehmen», «Abschreiben», §6 Phase 4). Baut auf
 > Phase 3 (`docs/history/konzept/phase3-bauplan.md`): aus einer Aufnahme wird eine **Erfassung**
 > (`intake`), danach ist alles wie beim Schreiben («Abgelegt», «Stimmt so»).

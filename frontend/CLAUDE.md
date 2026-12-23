@@ -77,11 +77,10 @@ src/lib/       ← api.ts · scan.ts · when.ts (auch `NOTHING`) · status-catal
                  status-tone.ts · record-status.ts (isStaff) · account-cache.ts ·
                  login-target.ts · legal-forms.ts · feed.ts (was ein Pfad ändert, `TOUCHES`) ·
                  queries.ts (Schlüssel der Detailansichten, `useDebouncedQuery`) ·
-                 saver.ts (Kern des Auto-Saves) · web-link.ts · notice.ts · draft.ts (der Entwurf im «+», nur im Browser) · recorder.ts (Aufnehmen ohne
-                 Browser: Abschnitte, Stücke, Warteschlange – Wächter `scripts/recorder.test.mjs`,
-                 der Anschluss `scripts/use-recorder.test.mjs`) · transcribe.ts (eine Aufnahme
-                 zu Ende abschreiben lassen, auch wenn das «+» zu ist) · assistant.ts (Gespräche,
-                 Aufnahmen, Vorschläge am Datensatz – die Queries des Assistenten) · pin-point.ts (die
+                 saver.ts (Kern des Auto-Saves) · web-link.ts · notice.ts · draft.ts (der Entwurf im «+», nur im Browser) · dictation.ts (Diktieren ohne
+                 Browser: die Leitung, Text fest und vorläufig – Wächter `scripts/dictation.test.mjs`) ·
+                 use-dictation.ts (Mikrofon, Ton-Faden, Sicherheitskopie) · assistant.ts (Gespräche,
+                 Vorschläge am Datensatz – die Queries des Assistenten) · pin-point.ts (die
                  Stecknadel: auf eine Stelle zeigen, «Stelle: ERP | …» bzw. «Website | …»; Heimat ist der Betreiber) ·
                  proposal.ts (was ein Vorschlag sagt: jeder Wert `rowsOf`, was fehlt, wo er entschieden wird
                  `planOf`, seine Nachricht `messageOf`, was ein Entwurf nicht übernimmt `leftOver`) ·
@@ -90,7 +89,7 @@ src/lib/       ← api.ts · scan.ts · when.ts (auch `NOTHING`) · status-catal
                  … und **alle Hooks** als `use-*.ts`
                  (use-action, use-dialog, use-outside, use-autosave, use-search, use-profile-completion, use-google-maps,
                  use-maps-key, use-feed, use-feed-lists, use-mail-sync, use-url-params,
-                 use-recorder = Mikrofon, `MediaRecorder`, Pegel, Wake Lock);
+                 use-dictation = Mikrofon, Ton-Faden, Sicherheitskopie, Pegel, Wake Lock);
                  nur Kamera und Decoder liegen beim Scanner (components/scan/)
 src/types/api.ts ← generiert aus backend/openapi.json – NICHT editieren
 ```
@@ -115,7 +114,7 @@ src/types/api.ts ← generiert aus backend/openapi.json – NICHT editieren
 | `communication.tsx` + `communication/` | Kommunikation an Person (oben auf der einen Seite, kein Reiter) und Firma (Abschnitt «Verlauf»): die Ansicht (`communication.tsx`: Postfach, `History`, Eingabe) · `timeline` (die eine Zeile `Entry`, die Nachricht, die Tageslinie, die wartende Mail) · `composer` (einzeilige Eingabe, **ein** Zustand `Draft`, «Rückgängig»; nimmt jeden fertigen Entwurf aus `lib/mail-draft`: eine Mail mit Dokumenten oder die Nachricht eines Vorschlags mit Schloss, Cc, Bcc, «Betrifft» und Zeitpunkt – «aus Vorschlag – mit «Senden» erledigt»; «Entwurf» lässt die KI den Text schreiben, «[prüfen: …]» hält das Senden auf) · `attached` (die Zeilen «Betrifft» – `Concerns`, auch die Person des Datensatzes, wenn sie nicht Empfänger ist, mit ✕ – und «Dokumente» einer Mail) · `people` (Personen als Chips: «An», «Cc», «Bcc», das Schloss) · `mailboxes` (Postfach) · `shared` (Person, Arten, Versand Mail · Rundschreiben · Newsletter – `DELIVERIES` aus `lib/vocab`) |
 | `user-detail.tsx`, `organization-detail.tsx` | Die Detail-Ansichten von Person und Firma (das Dokument: `document-detail.tsx`) |
 | `new-record.tsx` | Person und Firma anlegen (Entwurf; `initial` = vorausgefüllt aus einem Handgriff). Die Person mit **denselben Abschnitten wie ihr Datensatz** (Person · Adressen · Firma · Rolle); das Adressbuch läuft im Entwurf (`AddressBook.draft`: dieselbe Maske, die Anschriften bleiben im Browser bis «Anlegen») |
-| `capture/` | **«+» = der Assistent – EIN Gespräch wie bei Claude** (Phase 5): `capture-sheet` (die Eingabe: **das Feld bleibt immer stehen**, Enter = senden; 📷 = der Dokumentscanner (`DocScanner`; mehrere Seiten → EIN PDF am Server), 📄 eine Datei – beide hängen sie an die Nachricht (Korb), auch mit Ctrl+V oder hineinziehen; 📌 Stecknadel als Chip «📍 …» (`lib/pin-point`); 🎤 Aufnahme dezent in der Leiste (`RecordingBar`), der abgeschriebene Text kommt ans Ende des Feldes (`useDictation`, «schreibt ab …» im Feld), gesendet von der Person (`api.say({recordings})`); was im Feld steht, ist der Entwurf `lib/draft` (nur im Browser, bleibt beim Schliessen) – **vor dem Senden entsteht nichts**; darüber das Gespräch – Blasen (die KI als Markdown, `markdown.tsx`) und Vorschlag-Karten; während die KI antwortet, live jeder ihrer Schritte, dann ihr Text Wort für Wort, und ➤ wird zum Stopp (`api.stopTalk`); «←» zurück zur Übersicht: «Offene Gespräche» (Aufnahmen nur, wenn sie nicht abgeschrieben werden konnten) und «Neu anlegen»; während einer Aufnahme nicht schliessbar; `host` = wo die Stecknadel zeigt) · `handgriff-card` (**ein Vorschlag** – Zeile, Datensatz, Quelle, **jeder Wert in Worten** (`proposal-values`; alt → neu, ein langer Text klappt auf, die Abweisung des Servers steht am Wert) und «Fehlt noch: …»; was der Knopf tut, sagt `lib/proposal.planOf`; im Gespräch nur **Öffnen** (Entwurf über `DRAFTS` – ein Dokument mit Datei, Art, Name und Referenzen; jede Nachricht in die Eingabe einer Person, `lib/open-message`; sonst der Datensatz über `useErpNav` – die Karte dort scrollt ins Bild und leuchtet, `want` ↔ `useWanted`) und ✕; am Datensatz (`at="record"`) **Übernehmen** (gesperrt, solange etwas fehlt – daneben «Von Hand erledigt»), «Entwurf öffnen» (eine E-Mail immer) oder «Öffnen» am Formular mit seiner Vorschau – die Offerte ausgefüllt, `order-form.proposeMoneyForm`) · `recorder` (`RecordingBar`: Punkt, Zeit, Pegel, ■; `recordingWord`) · `markdown` (Markdown als React-Elemente, nie HTML; Wächter `scripts/markdown.test.mjs`) · `capture-context` (`openDraft` – der Entwurf, gehalten von der Feed-Seite bzw. `/erp/erfassen`) · `proposal-left` (was aus einem Vorschlag nicht in den Entwurf oder die Eingabe passte, oben genannt – gerechnet von `lib/proposal.leftOver`) |
+| `capture/` | **«+» = der Assistent – EIN Gespräch wie bei Claude** (Phase 5): `capture-sheet` (die Eingabe: **das Feld bleibt immer stehen**, Enter = senden; 📷 = der Dokumentscanner (`DocScanner`; mehrere Seiten → EIN PDF am Server), 📄 eine Datei – beide hängen sie an die Nachricht (Korb), auch mit Ctrl+V oder hineinziehen; 📌 Stecknadel als Chip «📍 …» (`lib/pin-point`); 🎤 Diktieren: der Text erscheint im Feld, während man spricht (`useSpoken`; das Vorläufige nur in der Anzeige), in der Leiste ✕, Zeit, Pegel, ■; eine Tondatei wird ebenso Text («schreibt ab …» im Feld); gesendet von der Person; was im Feld steht, ist der Entwurf `lib/draft` (nur im Browser, bleibt beim Schliessen) – **vor dem Senden entsteht nichts**; darüber das Gespräch – Blasen (die KI als Markdown, `markdown.tsx`) und Vorschlag-Karten; während die KI antwortet, live jeder ihrer Schritte, dann ihr Text Wort für Wort, und ➤ wird zum Stopp (`api.stopTalk`); «←» zurück zur Übersicht: «Offene Gespräche», «Zuletzt» und «Neu anlegen»; nicht schliessbar, solange eine Aufnahme noch nicht Text ist; `host` = wo die Stecknadel zeigt) · `handgriff-card` (**ein Vorschlag** – Zeile, Datensatz, Quelle, **jeder Wert in Worten** (`proposal-values`; alt → neu, ein langer Text klappt auf, die Abweisung des Servers steht am Wert) und «Fehlt noch: …»; was der Knopf tut, sagt `lib/proposal.planOf`; im Gespräch nur **Öffnen** (Entwurf über `DRAFTS` – ein Dokument mit Datei, Art, Name und Referenzen; jede Nachricht in die Eingabe einer Person, `lib/open-message`; sonst der Datensatz über `useErpNav` – die Karte dort scrollt ins Bild und leuchtet, `want` ↔ `useWanted`) und ✕; am Datensatz (`at="record"`) **Übernehmen** (gesperrt, solange etwas fehlt – daneben «Von Hand erledigt»), «Entwurf öffnen» (eine E-Mail immer) oder «Öffnen» am Formular mit seiner Vorschau – die Offerte ausgefüllt, `order-form.proposeMoneyForm`) · `dictation-bar` (✕, Punkt, Zeit, Pegel, ■) · `markdown` (Markdown als React-Elemente, nie HTML; Wächter `scripts/markdown.test.mjs`) · `capture-context` (`openDraft` – der Entwurf, gehalten von der Feed-Seite bzw. `/erp/erfassen`) · `proposal-left` (was aus einem Vorschlag nicht in den Entwurf oder die Eingabe passte, oben genannt – gerechnet von `lib/proposal.leftOver`) |
 | `pinned.tsx` | **Meine offenen Vorschläge** im Verlauf (`History`): dieselbe Karte, hier mit alt → neu und «Übernehmen»; ohne einen steht nichts da; Sprungziel `data-todo="handgriffe"` |
 | `signature-pad.tsx` | Die Fläche zum Unterschreiben (Dokumentseite, Dokument im ERP, hinterlegte Unterschrift im Konto) |
 | `documents.tsx`, `document-detail.tsx`, `document-draft.tsx`, `document-field.tsx`, `compose-chat.tsx`, `legal-texts.tsx` | **Dokumente** (`docs/dokumente.md`): Kacheln unten an jedem Datensatz · die Seite eines Dokuments (ein Etikett vom Server `stamp`, z. B. «gebucht als Lieferantenrechnung …» – E6-1; Unterschriften: je Block «Anfragen» · «Unterschreiben» · «Unterschriebenes Papier ablegen», Löschen) · **der eine Entwurf** (Scannen · Datei · Verfassen) · ein Pflichtfeld mit Dokument · Verfassen im Chat · AGB/Datenschutz der Gesellschaft |
@@ -236,7 +235,7 @@ Skill `inexxio-design-system`.
   (`useDocumentsOf`), Verlauf (`qk.history`, `useInfiniteQuery` – jeder Schreibvorgang lädt ihn nach), Absender, Postfach, Newsletter, Gesellschaft,
   Zeiterfassung (`qk.time` · `qk.companyTime`), Lohn (`qk.pay*`), Aussortiert (`qk.held`), Website-Statistik
   (`qk.siteStats`), Zugang (`qk.access`), Seltenes (`qk.catalog`);
-  **Phase 4/5** `qk.openRecordings` · `qk.openTalks` · `qk.talk` · `qk.pins` (`lib/assistant.ts`; `feed.LOGGED` =
+  **Phase 4/5** `qk.talks` · `qk.talk` · `qk.pins` (`lib/assistant.ts`; `feed.LOGGED` =
   Verlauf + Vorschläge lädt jede Änderung am Datensatz nach – offen ist abgeleitet; ein
   übernommener Vorschlag lädt **alles** nach, er kann alles, was das ERP kann). Die Antwort einer Handlung
   geht per `setQueryData` in den Cache. **Prüfen und Vorschau** (Zeiterfassung,
@@ -246,7 +245,7 @@ Skill `inexxio-design-system`.
   kein GET ist, mit ihrem Pfad (`DATA_CHANGED`); `useFeedClient` invalidiert die Bereiche aus
   `touchedBy(path)` – Listen des Feeds **und** Detailansichten (Tabelle `TOUCHES` in
   `lib/feed.ts`, erster Treffer gilt, `*` = ein Pfadteil; **unbekannt → alle**,
-  Prüfen/Lesen/leerer Abgleich/ein Stück einer Aufnahme → keine). Neue Nachrichten (`MESSAGES_CHANGED`) laden «zu tun», Personen und den Verlauf,
+  Prüfen/Lesen/leerer Abgleich/Abschreiben → keine). Neue Nachrichten (`MESSAGES_CHANGED`) laden «zu tun», Personen und den Verlauf,
   `TODO_CHANGED` «zu tun». Wächter: `scripts/feed.test.mjs`.
   **Kein Patchen von Hand daneben**: nach einer Anlage ruft das Bauteil nur `onCreated(type, id)`
   (`detail-pane.DetailHandlers`: Handgriff erledigt, Datensatz gewählt); bis die Liste die Zeile
@@ -348,7 +347,7 @@ eine Antwort, keine Meldung «Nicht geladen» (`lib/use-feed`).
   Servers in `error` (`onError` darf ihn ersetzen, z. B. «ohne Netz»); der Fehlertext steht EINMAL
   in `errorText(e, fallback?)`. Ein eigenes `[busy, setBusy]` um einen `api.…`-Aufruf weist
   `scripts/action.test.mjs` ab (Ausnahmen mit Grund dort). (Ausnahme: Module, die ein Test einzeln
-  übersetzt – `use-autosave`, `use-recorder` – können keine Nachbarn importieren.)
+  übersetzt – `use-autosave` – können keine Nachbarn importieren.)
 - **Kein Netz ist eine eigene Art Fehler**: `lib/api.ts` wirft dann `ApiError` mit `code:
   'offline'` (Status 0) – gefragt wird `e.code === 'offline'`, nie der Wortlaut.
 - **Ein gescheiterter Abruf ist nie stumm** (`lib/notice.ts`): wer bei einem Fehler nichts
@@ -480,23 +479,10 @@ Zentriert über `margin: auto` an der Karte. Wächter: `scripts/login-target.tes
 - **Listen im Feed** blättern über `usePaged`. **Getippt ist nicht gewählt**: ein Referenzfeld mit Text ohne Wahl sagt es
   und hält das Speichern an (`lib/unchosen`).
 
-## Aufnehmen (Phase 4, `docs/konzept/phase4-bauplan.md`)
-- **Logik ohne Browser** in `lib/recorder.ts`: Stück alle 30 s (`MediaRecorder.start(30000)`),
-  Abschnitt = 5 min (neuer Recorder am selben Mikrofon, Stück-Zählung ab 0), höchstens 3 h;
-  Warteschlange der Reihe nach – **ein Stück wird nie aufgegeben, solange die Seite lebt**:
-  Pausen 1 · 2 · 4 · 8 · 16 s, dann 30 s ohne Ende, jeder Versuch mit Zeitgrenze 30 s
-  (`AbortController`); aufgegeben nur bei 4xx ausser 408/429 (→ `tell`; 409 = die Aufnahme ist
-  schon abgeschlossen → sofort beenden, klarer Satz). Solange ein Stück wartet, steht ruhig
-  «wartet auf Netz» (eine Meldung beim ersten Hängen). Stopp = auf das `stop`-Ereignis jedes
-  Recorders warten (Sicherheitsgrenze 60 s), Mikrofon zu, Warteschlange leeren,
-  `POST …/stop {segments}`; **30 s Stille** (`silence`: Pegel unter `VOICE_LEVEL`) halten von selbst an
-  wie «Stopp». Die Laufzeit «mm:ss» / «h:mm:ss» steht EINMAL dort (`runtime` –
-  eine Dauer, kein Datum).
-- **Anschluss** `lib/use-recorder.ts`: Mono, Opus/WebM → MP4 → Vorgabe, 24 kbit/s; Pegel
-  (`AnalyserNode`, 10 × je s); Wake Lock (beim Zurückkehren neu, verweigert = fehlt);
-  `beforeunload`, solange Mikrofon offen oder Stücke unterwegs; `pagehide`/unsichtbar →
-  `requestData` (das Letzte geht sofort hoch). **Fällt das Mikrofon aus** (`MediaRecorder.onerror`,
-  Spur `ended`, länger als 5 s `mute`): einmal «Mikrofon getrennt – Aufnahme beendet», dann
-  sauber beenden. Wird das Bauteil entfernt, hält die Aufnahme an wie mit «Stopp» (abgeschrieben
-  im Takt). Spuren, `AudioContext` und Wake Lock werden in jedem Fall freigegeben.
-- `Recording` kommt generiert aus `src/types/api.ts` (Alias in `src/types/index.ts`).
+## Diktieren (Stand: `docs/stand/assistent.md`)
+- **Logik ohne Browser** in `lib/dictation.ts` (`LiveText`): Ton vor `ready` wird aufgehoben und geht nach; `end()` wartet höchstens
+  12 s; jeder Abriss heisst `complete: false`. Die Laufzeit steht EINMAL dort (`runtime` – eine Dauer, kein Datum).
+- **Anschluss** `lib/use-dictation.ts`: Mikrofon und Leitung gehen miteinander auf; Ton-Faden `public/dictation-<n>.js` (AudioWorklet
+  auf 16 kHz, je 100 ms ein Stück; **bei jeder Änderung `<n>` hochzählen**), daneben die Sicherheitskopie (`MediaRecorder`, Opus/WebM →
+  MP4, 24 kbit/s, nur im Speicher); Pegel, Wake Lock, `beforeunload`. Ein ausgefallenes Mikrofon hält an wie ■. Mikrofon, `AudioContext`
+  und Wake Lock werden in jedem Fall freigegeben.
