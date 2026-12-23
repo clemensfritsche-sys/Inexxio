@@ -399,7 +399,7 @@ def flat_lines(m, t: Optional[TimeIn], out: _Out) -> list:
     lines, total = [], ZERO
     month_days = calendar.monthrange(m.month.year, m.month.month)[1]
     full = len(m.sections) == 1 and m.sections[0].start == m.month and \
-        m.sections[0].end == pr.month_end(m.month)
+        m.sections[0].end == clock.month_end(m.month)
     for s in m.sections:
         if not s.flat:
             continue
@@ -435,13 +435,13 @@ def _half(day: Optional[_Day]) -> bool:
 
 def _after_absences(t: TimeIn, out: _Out) -> None:
     """Familienzulage bei Ausfall (§1.7) und NBU-Hinweis (§1.1)."""
-    last = pr.month_end(t.month)
+    last = clock.month_end(t.month)
     if t.chain_start is not None and _without(out.days.get(last)):
         start = t.chain_start.replace(day=1)
-        if pr.next_month(t.month) > pr._shift(start, months=3)[0]:
+        if clock.next_month(t.month) > pr._shift(start, months=3)[0]:
             out.stop_allowances = (
                 f"seit {_word(t.chain_start)} an der Arbeit verhindert – Anspruch endet nach 3 Monaten "
-                f"(FamZV Art. 10). Bei Wiederaufnahme der Arbeit im {_word(pr.next_month(t.month))}: "
+                f"(FamZV Art. 10). Bei Wiederaufnahme der Arbeit im {_word(clock.next_month(t.month))}: "
                 f"Nachzahlung von Hand.")
     paid = [d for d in _month_days(t.month) if _half(out.days.get(d))]
     last_paid = paid[-1] if paid else t.paid_before
@@ -453,7 +453,7 @@ def _after_absences(t: TimeIn, out: _Out) -> None:
 
 
 def _month_days(month: date) -> list[date]:
-    return [month + timedelta(days=i) for i in range(pr.month_end(month).day)]
+    return [month + timedelta(days=i) for i in range(clock.month_end(month).day)]
 
 
 def _block(t: TimeIn, out: _Out) -> dict:
@@ -474,7 +474,7 @@ def _block(t: TimeIn, out: _Out) -> dict:
     sick = None
     if t.sick is not None:
         s = t.sick
-        last = pr.month_end(t.month)
+        last = clock.month_end(t.month)
         sy = service_year_of(s.service_from, last)
         used = s.used.get(sy.start, ZERO) + Decimal(out.sums.get("sick", {}).get(
             sy.start.isoformat(), "0"))
@@ -482,7 +482,7 @@ def _block(t: TimeIn, out: _Out) -> dict:
         sick = {"year": sy.n, "budget": _days(sy.budget), "left": _days(max(ZERO, sy.budget - used)),
                 "until": sy.end.isoformat(),
                 "karenz_until": (first - timedelta(days=1)).isoformat() if last < first else None}
-    return {"month": t.month.isoformat(), "day": (b.day if b else pr.month_end(t.month)).isoformat(),
+    return {"month": t.month.isoformat(), "day": (b.day if b else clock.month_end(t.month)).isoformat(),
             "account": b.account if b else None, "vacation": b.vacation if b else None,
             "vacation_days": (f"{Decimal(b.vacation) / b.daily:.1f}" if b and b.daily else None),
             "sick": sick, "absences": rows}

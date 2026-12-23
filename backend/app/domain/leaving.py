@@ -18,11 +18,11 @@ Fristlos (A = Zugang), Tod (Todestag), Aufhebung (vereinbart) und befristet (End
 
 from __future__ import annotations
 
-import calendar
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Callable, Mapping, Optional
 
+from ..core import clock
 from . import payroll as pr
 
 #: Kündigungen im engen Sinn (Zugang zu beweisen, fristlos möglich).
@@ -81,19 +81,9 @@ def short(d: date) -> str:
     return f"{d.day}.{d.month}.{d.year}"
 
 
-def month_end(d: date) -> date:
-    return d.replace(day=calendar.monthrange(d.year, d.month)[1])
-
-
-def _add_months(d: date, n: int) -> date:
-    m = d.month - 1 + n
-    return date(d.year + m // 12, m % 12 + 1, 1)
-
-
 def six_months_before(end: date) -> date:
     """Der Tag 6 Monate vor ``end`` – am Monatsende sauber (31.8. → 28.2., nie in den März)."""
-    m = _add_months(end.replace(day=1), -6)
-    return m.replace(day=min(end.day, calendar.monthrange(m.year, m.month)[1]))
+    return clock.add_months(end, -6)
 
 
 @dataclass(frozen=True)
@@ -311,7 +301,7 @@ def _ordinary(inp: Inputs, n: Notice, out: Exit) -> Exit:
     e = inp.employment
     year = pr.service_year(e.service_from, n.received)
     months = pr.legal_notice_months(year)
-    end = month_end(_add_months(n.received.replace(day=1), months))
+    end = clock.month_end(clock.add_months(n.received.replace(day=1), months))
     src = f"{year}. Dienstjahr"
     out.steps.append(Step(end, f"Frist {months} Monat{'e' if months > 1 else ''} ({src}) auf das "
                                f"Monatsende: E = {short(end)}.", "OR 335c Abs. 1"))
@@ -320,7 +310,7 @@ def _ordinary(inp: Inputs, n: Notice, out: Exit) -> Exit:
                          f"{short(end)}.")
         out.steps.append(Step(end, out.too_early, "OR 335c"))
     elif n.requested is not None and n.requested > end:
-        end = month_end(n.requested)
+        end = clock.month_end(n.requested)
         out.steps.append(Step(end, f"Genannter Termin {short(n.requested)} – Ende auf "
                                    f"{short(end)}.", ""))
     a = end
@@ -351,7 +341,7 @@ def _bans(inp: Inputs, n: Notice, out: Exit, end: date, months: int) -> Optional
         out.earliest = first
         out.steps.append(Step(n.received, out.void, "OR 336c Abs. 2"))
         return None
-    start = _add_months(end.replace(day=1), -(months - 1))
+    start = clock.add_months(end.replace(day=1), -(months - 1))
     length = (end - start).days + 1
     d, count, hit = start, 0, 0
     while True:
@@ -366,7 +356,7 @@ def _bans(inp: Inputs, n: Notice, out: Exit, end: date, months: int) -> Optional
         out.steps.append(Step(end, f"Fenster {short(start)}–{short(end)}: keine Sperrtage.",
                               "OR 336c"))
         return end
-    a = month_end(d)
+    a = clock.month_end(d)
     out.steps.append(Step(d, f"Fenster {short(start)}–{short(end)} ({length} Tage): {hit} Sperrtage "
                              f"zählen nicht → Restfrist endet am {short(d)}.", "OR 336c Abs. 2"))
     out.steps.append(Step(a, f"Nächster Endtermin: A = {short(a)}.", "OR 336c Abs. 3"))

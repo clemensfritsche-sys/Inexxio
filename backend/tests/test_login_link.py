@@ -28,7 +28,7 @@ CH = "c999999993"
 def world(db, monkeypatch):
     db.commit = db.flush            # zurückrollbar bleiben
     quiet_outbox(db)
-    box = SimpleNamespace(problem=None, address="info@example.ch", picture="")
+    box = SimpleNamespace(problem=None, address="info@example.ch")
     monkeypatch.setattr(mb, "active", lambda _db, ch: box if ch == CH else None)
     monkeypatch.setattr(mb, "company", lambda _db, _ch: None)
     monkeypatch.setattr(nl, "sending_channel", lambda _db, _c=None: CH)

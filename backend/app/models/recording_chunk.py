@@ -23,7 +23,7 @@ class RecordingChunk(Base, TimestampMixin):
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     #: Die Aufnahme – Log-Id ihres ``recording.start``.
-    recording: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    recording: Mapped[int] = mapped_column(BigInteger, nullable=False)
     #: Der Abschnitt (ab 0; je 5 Minuten eine eigene, vollständige Datei).
     segment: Mapped[int] = mapped_column(Integer, nullable=False)
     #: Das Stück im Abschnitt (ab 0; je 30 s).

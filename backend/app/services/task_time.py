@@ -75,8 +75,7 @@ def by_month(db: Session, person: UserProfile) -> dict[tuple[date, Optional[int]
 
 def month(db: Session, person: UserProfile, first: date) -> dict[Optional[int], int]:
     """Minuten je Datensatz in einem Monat (``first`` = der Erste)."""
-    nxt = (first.replace(day=28) + timedelta(days=4)).replace(day=1)
-    return minutes(db, person, first, nxt)
+    return minutes(db, person, first, clock.next_month(first))
 
 
 def year(db: Session, person: UserProfile, y: int) -> dict[Optional[int], int]:

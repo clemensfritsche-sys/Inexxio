@@ -40,16 +40,16 @@ POSTED, PLAN = "books.posted", "books.plan"
 # ---------------------------------------------------------------------------
 
 def end_of(month: date) -> date:
-    return lg.next_month(month) - timedelta(days=1)
+    return clock.next_month(month) - timedelta(days=1)
 
 
 def due(book: Book) -> list[date]:
     """Die abgeschlossenen Monate, die noch nicht festgeschrieben sind – ab dem ersten mit einer Buchung, ohne Lücke."""
-    start = lg.next_month(book.last) if book.last else min((p.period for p in book.derived), default=None)
+    start = clock.next_month(book.last) if book.last else min((p.period for p in book.derived), default=None)
     out = []
     while start is not None and book.closed is not None and end_of(start) <= book.closed:
         out.append(start)
-        start = lg.next_month(start)
+        start = clock.next_month(start)
     return out
 
 

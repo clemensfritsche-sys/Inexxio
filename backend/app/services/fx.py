@@ -39,15 +39,6 @@ SHOWN_MONTHS = 12
 DUE_DAY = 25
 
 
-def month_of(day: date) -> date:
-    """Der Monat eines Tages – sein Erster (so steht er in ``fx_rates.month``)."""
-    return day.replace(day=1)
-
-
-def _next_month(day: date) -> date:
-    return (month_of(day) + timedelta(days=32)).replace(day=1)
-
-
 def month_words(month: date) -> str:
     """«März 2027»."""
     return f"{clock.MONTHS[month.month - 1]} {month.year}"
@@ -73,7 +64,7 @@ def entry_problem(currency: str, month: date, rate: Any, today: Optional[date] =
                             + ", ".join(c for c in cur.CURRENCIES if c != money.HOME_CURRENCY) + ".")
     if month.day != 1:
         return "month", f"Ein Kurs gilt für einen Monat – der Erste, nicht der {month:%d.%m.%Y}."
-    limit = _next_month(today or clock.today())
+    limit = clock.next_month(today or clock.today())
     if month > limit:
         return "month", (f"Eingetragen wird höchstens der Kurs für {month_words(limit)} – "
                          f"nicht für {month_words(month)}.")
@@ -121,19 +112,19 @@ def enter(db: Session, actor: UserProfile, *, currency: str, month: date, rate: 
 
 def rate_of(db: Session, currency: str, day: date) -> Optional[FxRate]:
     """►► **Der geltende Kurs am Tag** – die jüngste Zeile für die Währung und den Monat des Tages. ◄◄"""
-    return (db.query(FxRate).filter(FxRate.currency == currency, FxRate.month == month_of(day))
+    return (db.query(FxRate).filter(FxRate.currency == currency, FxRate.month == clock.month_of(day))
             .order_by(FxRate.id.desc()).first())
 
 
 def latest_before(db: Session, currency: str, day: date) -> Optional[FxRate]:
     """Der jüngste Kurs eines früheren Monats – nur der Rückfall des Zahlungsdienstes (D4)."""
-    return (db.query(FxRate).filter(FxRate.currency == currency, FxRate.month < month_of(day))
+    return (db.query(FxRate).filter(FxRate.currency == currency, FxRate.month < clock.month_of(day))
             .order_by(FxRate.month.desc(), FxRate.id.desc()).first())
 
 
 def missing_words(currency: str, day: date) -> str:
     """Der Satz, wenn der Kurs fehlt (W3a)."""
-    return (f"Kurs {currency} {month_words(month_of(day))} fehlt – der Admin trägt ihn ein "
+    return (f"Kurs {currency} {month_words(clock.month_of(day))} fehlt – der Admin trägt ihn ein "
             f"({money.ESTV}).")
 
 
@@ -217,16 +208,16 @@ def _open_currencies(db: Session) -> dict[str, date]:
     since: dict[str, date] = {}
     for v in (db.query(Voucher).filter(Voucher.currency != money.HOME_CURRENCY)
               .order_by(Voucher.id)):
-        if v.currency in since and since[v.currency] <= month_of(clock.local_day(v.created_at)):
+        if v.currency in since and since[v.currency] <= clock.month_of(clock.local_day(v.created_at)):
             continue
         if beleg.cancellation_of(db, v) is not None or payments.balance_of(db, v).state == "settled":
             continue
-        since[v.currency] = min(since.get(v.currency, date.max), month_of(clock.local_day(v.created_at)))
+        since[v.currency] = min(since.get(v.currency, date.max), clock.month_of(clock.local_day(v.created_at)))
     # Ein laufendes Konto in fremder Währung braucht jeden Monat seinen Kurs (Buchhaltung 3).
     for code, first in (db.query(BankAccount.currency, func.min(BankLine.booked_on)).join(BankLine, BankLine.account_id == BankAccount.id)
                         .filter(BankAccount.is_active, BankAccount.closed_on.is_(None), BankAccount.currency != money.HOME_CURRENCY)
                         .group_by(BankAccount.currency)):
-        since[code] = min(since.get(code, date.max), month_of(first))
+        since[code] = min(since.get(code, date.max), clock.month_of(first))
     return since
 
 
@@ -237,14 +228,14 @@ def due_months(db: Session, today: Optional[date] = None) -> list[tuple[str, dat
     today = today or clock.today()
     out = []
     for currency, first in sorted(_open_currencies(db).items()):
-        last = _next_month(today) if today.day >= DUE_DAY else month_of(today)
+        last = clock.next_month(today) if today.day >= DUE_DAY else clock.month_of(today)
         have = {r.month for r in db.query(FxRate.month).filter(FxRate.currency == currency,
                                                               FxRate.month >= first)}
         month = first
         while month <= last:
             if month not in have:
                 out.append((currency, month))
-            month = _next_month(month)
+            month = clock.next_month(month)
     return out
 
 
@@ -274,7 +265,7 @@ def view(db: Session, today: Optional[date] = None) -> dict[str, Any]:
     """►► **Die Kurse für den Teil «Kurse»** – je Währung die letzten zwölf Monate (der nächste dazu, sobald
     er eingetragen werden kann), je Monat der geltende Kurs und wie oft er berichtigt wurde. ◄◄"""
     today = today or clock.today()
-    last = _next_month(today)
+    last = clock.next_month(today)
     months = [last]
     while len(months) < SHOWN_MONTHS + 1:
         months.append((months[-1] - timedelta(days=1)).replace(day=1))

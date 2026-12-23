@@ -21,6 +21,8 @@ from __future__ import annotations
 from datetime import date
 from typing import Optional
 
+from ..core import clock
+
 #: Die gesetzliche Frist gegenüber Konsumenten (OR 210 Abs. 4) und ohne angenommene AGB (OR 210 Abs. 1, 371 Abs. 1).
 LAW_MONTHS = 24
 #: Gebraucht – gegenüber Konsumenten das Mindeste, in unseren AGB für alle (Ziffer 10).
@@ -51,25 +53,17 @@ def legal_months(private: bool, used: bool, terms_accepted: bool, country: Optio
     return LAW_MONTHS if private else BUSINESS_TERMS_MONTHS
 
 
-def add_months(start: date, months: int) -> date:
-    """``start`` plus ganze Monate – am Monatsende der letzte Tag (31.1. + 1 → 28./29.2.)."""
-    import calendar
-    y, m = divmod(start.month - 1 + months, 12)
-    year, month = start.year + y, m + 1
-    return date(year, month, min(start.day, calendar.monthrange(year, month)[1]))
-
-
 def legal_until(delivered: date, private: bool, used: bool, terms_accepted: bool, country: Optional[str] = None,
                 work: bool = False, used_agreed: bool = False) -> date:
     """«Gewährleistung bis» – Lieferung bzw. Abnahme plus die Frist (``legal_months``)."""
-    return add_months(delivered, legal_months(private, used, terms_accepted, country, work, used_agreed))
+    return clock.add_months(delivered, legal_months(private, used, terms_accepted, country, work, used_agreed))
 
 
 def warranty_until(delivered: date, months: Optional[int], extended: int = 0) -> Optional[date]:
     """«Garantie bis» – Lieferung bzw. Abnahme plus die Garantie des Artikels und jede Verlängerung; ohne Garantie
     keine (``None``) – dann gilt nur die Gewährleistung."""
     total = (months or 0) + extended
-    return add_months(delivered, total) if total > 0 else None
+    return clock.add_months(delivered, total) if total > 0 else None
 
 
 # ─── Die Garantieverlängerung (E10b, U30; Expertenrunde 21.12.2026) ─────────────────────────────────────────

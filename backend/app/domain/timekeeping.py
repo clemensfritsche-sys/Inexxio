@@ -9,7 +9,6 @@ in ``services/time_ledger`` · ``time_entries``; gespeichert wird dort nur, was 
 Zahl ist eine Menge Minuten. Ein «Tag» ist nur eine Anzeige: das Tagessoll aus dem Vertrag.
 """
 
-import calendar
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -123,10 +122,6 @@ def closed_sentence(d: date, what: str = "Tag") -> str:
 
 # ─── Abgeschlossen mit dem Lohn: Absenzen, Verträge, Feiertage ─────────────────────
 
-def _month_end(month: date) -> date:
-    return month.replace(day=calendar.monthrange(month.year, month.month)[1])
-
-
 def paid_until(filed: Iterable[tuple[date, str]], *, wage: bool = False) -> Optional[date]:
     """►►► **Bis zu welchem Tag ist abgerechnet?** ◄◄◄ ``filed`` = (Monat, Art) jeder Abrechnung, die
     sich nicht mehr ändert: sie steht in einer Zahlungsdatei, oder ein späterer Monat ist freigegeben
@@ -135,7 +130,7 @@ def paid_until(filed: Iterable[tuple[date, str]], *, wage: bool = False) -> Opti
     den **Lohn** (``wage=True``: der Vertrag) rechnet sie für M selbst. Zurück der letzte Tag, den eine
     solche Abrechnung rechnet – ``None``, solange es keine gibt (dann ist alles offen). Die
     Abrechnungen gehen der Reihe nach (``payroll.order_problem``): was davor liegt, ist es auch."""
-    ends = [_month_end(m) if wage or kind == "final" else m - timedelta(days=1) for m, kind in filed]
+    ends = [clock.month_end(m) if wage or kind == "final" else m - timedelta(days=1) for m, kind in filed]
     return max(ends) if ends else None
 
 

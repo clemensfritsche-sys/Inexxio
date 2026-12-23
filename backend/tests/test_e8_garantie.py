@@ -6,6 +6,7 @@ from datetime import date
 
 import pytest
 
+from app.core import clock
 from app.domain import warranty as w
 
 
@@ -25,6 +26,6 @@ def test_dates_count_from_delivery_and_warranty_is_extra():
     """Ab Lieferung bzw. Abnahme; die Garantie ist ein eigenes Datum, ohne Garantie keines; Monatsende bleibt
     Monatsende."""
     assert w.legal_until(date(2027, 3, 15), True, False, True) == date(2029, 3, 15)
-    assert w.add_months(date(2027, 1, 31), 1) == date(2027, 2, 28)
+    assert clock.add_months(date(2027, 1, 31), 1) == date(2027, 2, 28)
     assert w.warranty_until(date(2027, 3, 15), None) is None
     assert w.warranty_until(date(2027, 3, 15), 36, extended=12) == date(2031, 3, 15)

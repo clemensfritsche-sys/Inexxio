@@ -70,7 +70,7 @@ def sections(book: time_book.Book, company: int, month: date) -> list[pr.Section
     if time_book.company_id(book.person) != company:
         return out                          # angestellt bei der Firma der Person
     current, start, day = None, None, month
-    end = pr.month_end(month)
+    end = clock.month_end(month)
     while day <= end + timedelta(days=1):
         c = time_book.contract_on(book, day) if day <= end else None
         if c is not current:
@@ -91,7 +91,7 @@ def employees(db: Session, company: int, month: date) -> list[UserProfile]:
     oids = {o for (o,) in db.query(TimeContract.person_object_id).join(
         UserProfile, UserProfile.object_id == TimeContract.person_object_id).filter(
         UserProfile.company_object_id == company,
-        TimeContract.valid_from <= pr.month_end(month)).distinct().all()}
+        TimeContract.valid_from <= clock.month_end(month)).distinct().all()}
     found = []
     for oid in sorted(oids):
         person = people.by_object_id(db, oid)
@@ -171,7 +171,7 @@ def _required_halts(person: UserProfile, rows, day: date) -> list[str]:
 def _qst_in(db: Session, person: UserProfile, rows, company: int, month: date,
             rates: pr.Rates) -> tuple[Optional[pr.QstIn], list[str]]:
     """►► **Die Quellensteuer der Person** – oder die Sätze, warum sie anhält (Soll F17). ◄◄"""
-    last = pr.month_end(month)
+    last = clock.month_end(month)
     liable = liable_days(rows, month)
     if not liable:
         return None, []
@@ -209,7 +209,7 @@ def _qst_in(db: Session, person: UserProfile, rows, company: int, month: date,
 
 
 def days_of(month: date) -> list[date]:
-    return [month + timedelta(days=i) for i in range(pr.month_end(month).day)]
+    return [month + timedelta(days=i) for i in range(clock.month_end(month).day)]
 
 
 def liable_days(rows, month: date) -> list[date]:
@@ -256,8 +256,8 @@ def _allowances(rows, month: date) -> list[pr.AllowanceIn]:
         claim = payroll_time.month_claim(rows, key, month)
         if claim is None:
             continue
-        child = staff_facts.value_at(rows, "child", pr.month_end(month), key) or {}
-        out.append(pr.AllowanceIn(claim[0], child.get("first_name", ""), month, pr.month_end(month),
+        child = staff_facts.value_at(rows, "child", clock.month_end(month), key) or {}
+        out.append(pr.AllowanceIn(claim[0], child.get("first_name", ""), month, clock.month_end(month),
                                   Decimal(claim[1]) if claim[1] else None))
     return out
 
@@ -269,7 +269,7 @@ def _months_employed(book: time_book.Book, company: int, year: int) -> int:
 def _month_in(db: Session, person: UserProfile, rows, book, company: int, month: date,
               rates: pr.Rates, secs: list[pr.Section], leave=None
               ) -> tuple[Optional[pr.MonthIn], list[str]]:
-    halts = _required_halts(person, rows, pr.month_end(month))
+    halts = _required_halts(person, rows, clock.month_end(month))
     if leave is not None:
         halts += _final_halts(db, person, book, company, month, leave)
     last = secs[-1]
@@ -385,7 +385,7 @@ def creditor(db: Session, person: UserProfile, rows, month: date):
     """Name, private Anschrift und Lohnkonto der Person – wie sie in die Zahlungsdatei gehen."""
     from ..domain import pain001
     from . import address_book
-    account = staff_facts.value_at(rows, "iban", pr.month_end(month))
+    account = staff_facts.value_at(rows, "iban", clock.month_end(month))
     if account is None:
         return None
     a = address_book.default(db, person.id, "delivery", address_book.PRIVATE)
@@ -436,8 +436,8 @@ def _head(db: Session, person: UserProfile, company: CompanySettings, rows, mont
     lines = [person.display_name] + ([a.street1, f"{a.zip} {a.city}".strip()] if a else [])
     rates = pay_rates.at(db, company.object_id, month)
     pct = pr.pensum(secs[-1].minutes, rates.normal_weekly_minutes)
-    ahv = staff_facts.value_at(rows, "ahv_nr", pr.month_end(month)) or {}
-    iban = (staff_facts.value_at(rows, "iban", pr.month_end(month)) or {}).get("iban", "")
+    ahv = staff_facts.value_at(rows, "ahv_nr", clock.month_end(month)) or {}
+    iban = (staff_facts.value_at(rows, "iban", clock.month_end(month)) or {}).get("iban", "")
     owner = sites.legal_name(company)
     return payroll_docs.Head(
         person=[x for x in lines if x], employer=owner,
@@ -496,7 +496,7 @@ def order_problem(db: Session, person: UserProfile, company: int, month: date) -
     freigegeben ist, sofern sie in M−1 einen Lohnvertrag hatte; der erste Monat (vor der Übernahme
     oder ohne Vertrag im Vormonat) ist frei. Die Zeit von M−1 und die Jahressummen hängen daran. ◄◄
     Zweite Form: ``release`` weist damit ab (409 ``order``)."""
-    prev = pr.prev_month(month)
+    prev = clock.prev_month(month)
     book = time_book.load(db, person)
     if prev < pr.TAKEOVER or not sections(book, company, prev):
         return None

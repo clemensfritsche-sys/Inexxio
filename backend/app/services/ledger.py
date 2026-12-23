@@ -291,7 +291,7 @@ class Book:
                 stands += left
                 self._add(source, month, [(ac.BANK_EUR, left), (ac.RATES, -left)],
                           About(month, f"{code}-Konto zum Kurs {month:%m.%Y}", object_id=self.nr))
-                month = lg.next_month(month)
+                month = clock.next_month(month)
 
     def _bank_entries(self) -> dict[int, tuple[lg.Moves, str]]:
         """Freie Buchung und Kartenauszahlung; ein Übertrag braucht nichts – seine zwei Zeilen heben sich auf."""
@@ -328,7 +328,7 @@ class Book:
         groups: list[tuple[str, list[int], list[int], Optional[date]]] = []
         for x in self.explained:
             if x.undoes_id is None and all(i in self.bank for i in x.line_ids):
-                ends = [periods.month_of(clock.local_day(undone[x.id].created_at))] if x.id in undone else []
+                ends = [clock.month_of(clock.local_day(undone[x.id].created_at))] if x.id in undone else []
                 ends += [back[i] for i in x.event_ids if i in back]
                 groups.append((f"x{x.id}", x.line_ids, [*x.event_ids, *([x.money_event_id] if x.money_event_id else [])],
                                min(ends) if ends else None))
@@ -352,11 +352,11 @@ class Book:
     def _by_hand(self) -> None:
         rows = {r.id: r for r in self._rows(VatEntry)}
         for r in rows.values():
-            month = lg.next_month(lg.next_month(r.quarter))
+            month = clock.next_month(clock.next_month(r.quarter))
             moves = lg.hand_entry(r.box, r.amount, r.cost_kind or "other")
             day = clock.local_day(r.created_at)
             if r.voids_id is not None:
-                month, moves = max(month, periods.month_of(day)), lg.negated(moves)
+                month, moves = max(month, clock.month_of(day)), lg.negated(moves)
             self._add(f"v{r.id}", month, moves, About(day, words.joined([f"MWST von Hand, Ziffer {r.box}", r.reason])[:TEXT_MAX],
                                                       object_id=self.nr))
 
@@ -372,7 +372,7 @@ class Book:
                 lost += chf
                 self._add(f"t{t.id}:{month:%Y-%m}", month, lg.goodwill_moves(chf), About(month, "Abschreibung Goodwill",
                                                                                          object_id=self.nr))
-                month = lg.next_month(month)
+                month = clock.next_month(month)
             if nr in back:
                 self._add(f"t{t.id}:x", back[nr], lg.negated(lg.goodwill_moves(lost)),
                           About(back[nr], "Abschreibung Goodwill zurückgenommen", object_id=self.nr))
