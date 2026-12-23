@@ -19,16 +19,10 @@ interface Props {
   title: string;
   eyebrow?: string;
   sub?: string;
-  /** Hauptknopf; ohne Angabe «Anfrage stellen» zur Anfrage dieser Seite. */
-  primary?: { label: string; href: string };
-  /** Telefon als zweiter Knopf (Standard: ja). */
-  phone?: boolean;
-  /** Niedriger für Unterseiten. */
-  size?: 'full' | 'page';
 }
-const { photo, title, eyebrow, sub, primary = { label: site.cta.label, href: '#anfrage' }, phone = true, size = 'full' } = Astro.props;
+const { photo, title, eyebrow, sub } = Astro.props;
 ---
-<section class:list={['stage', `stage--${size}`]} aria-labelledby="stage-title" data-motion>
+<section class="stage" aria-labelledby="stage-title" data-motion>
   <Media id={photo} motion priority sizes="100vw" class="stage__media" />
   <span class="stage__shade" aria-hidden="true"></span>
   <div class="wrap stage__in" data-hero>
@@ -36,8 +30,8 @@ const { photo, title, eyebrow, sub, primary = { label: site.cta.label, href: '#a
     <Rich as="h1" id="stage-title" class="stage__title" text={title} />
     {sub && <Rich as="p" class="stage__sub" text={sub} />}
     <div class="stage__btns">
-      <a class="btn btn--primary stage__btn" href={primary.href}>{primary.label} <Icon name="arrow-right" size={18} class="btn__arrow" /></a>
-      {phone && <a class="btn stage__btn stage__btn--glass" href={`tel:${site.phone.e164}`}><Icon name="phone" size={18} /><span class="tnum">{site.phone.display}</span></a>}
+      <a class="btn btn--primary stage__btn" href="#anfrage">{site.cta.label} <Icon name="arrow-right" size={18} class="btn__arrow" /></a>
+      <a class="btn stage__btn stage__btn--glass" href={`tel:${site.phone.e164}`}><Icon name="phone" size={18} /><span class="tnum">{site.phone.display}</span></a>
     </div>
   </div>
   <button type="button" class="stage__still" hidden data-motion-toggle aria-pressed="false" aria-label={T.pause} data-label-pause={T.pause} data-label-play={T.play}>
@@ -46,11 +40,11 @@ const { photo, title, eyebrow, sub, primary = { label: site.cta.label, href: '#a
 </section>
 
 <style>
-  .stage { position: relative; display: flex; align-items: flex-end; overflow: hidden; background: var(--black); color: var(--white); }
   /* Volle Fensterhöhe: 100vh als Rückfall, 100svh ohne die Leisten des Handy-Browsers. */
-  .stage--full { height: 100vh; height: 100svh; min-height: 560px; }
-  .stage--page { height: clamp(560px, 82svh, 780px); }
-  @media (max-width: 767px) { .stage--page { height: min(640px, 84svh); min-height: 520px; } }
+  .stage {
+    position: relative; display: flex; align-items: flex-end; height: 100vh; height: 100svh; min-height: 560px;
+    overflow: hidden; background: var(--black); color: var(--white);
+  }
   .stage :global(.stage__media) { z-index: 0; }
   .stage :global(.stage__media .photo) { animation: stage-zoom 18s ease-in-out infinite alternate; }
   @keyframes stage-zoom { from { transform: scale(1); } to { transform: scale(1.07); } }
@@ -65,8 +59,6 @@ const { photo, title, eyebrow, sub, primary = { label: site.cta.label, href: '#a
     font-size: 2.5rem; line-height: 1.04; letter-spacing: -0.03em;
   }
   @media (min-width: 960px) { .stage__in :global(.stage__title) { margin-top: 12px; font-size: 4.5rem; line-height: 1.02; } }
-  .stage--page .stage__in :global(.stage__title) { max-width: 960px; }
-  @media (min-width: 960px) { .stage--page .stage__in :global(.stage__title) { font-size: 4rem; } }
   .stage__in :global(.stage__sub) { margin-top: 10px; font-size: 1.125rem; line-height: 1.45; color: rgba(255, 255, 255, 0.9); max-width: 40em; }
   @media (min-width: 960px) { .stage__in :global(.stage__sub) { margin-top: 14px; font-size: 1.375rem; } }
   .stage__btns { margin-top: 24px; display: grid; gap: 10px; }

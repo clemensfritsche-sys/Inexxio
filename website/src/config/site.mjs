@@ -51,7 +51,7 @@ const ownerCareer = [
  * @typedef {{ label: string, href: string, text: string, photo: string, dd: string, illo: string }} SubPage
  * @typedef {{
  *   id: 'krantechnik' | 'fahrzeugtechnik' | 'spezialloesungen',
- *   label: string, href: string, overview: string, ddText?: string, text: string, photo: string,
+ *   label: string, href: string, overview: string, text: string, photo: string,
  *   dd: string, illo: string,
  *   ogTitle: string,
  *   industries: string,
@@ -76,7 +76,6 @@ const areas = [
     label: 'Fahrzeugtechnik',
     href: '/fahrzeugtechnik',
     overview: 'Alle Leistungen Fahrzeugtechnik',
-    ddText: 'Übersicht des Bereichs',
     text: 'Trommeltausch und Verschleissteile für Fahrmischer.',
     photo: 'fahrmischer-werkstatt',
     dd: 'Trommeltausch und Verschleissteile für Fahrmischer.',
@@ -93,7 +92,6 @@ const areas = [
     label: 'Krantechnik',
     href: '/krantechnik',
     overview: 'Alle Leistungen Krantechnik',
-    ddText: 'Übersicht des Bereichs',
     text: 'Krane nach Mass, auch um Ecken und über Steigungen. Kranservice und Heukrananlagen.',
     photo: 'heukran-einsatz',
     dd: 'Krane nach Mass, auch um Ecken und über Steigungen. Kranservice und Heukrananlagen.',
@@ -281,7 +279,6 @@ export const site = t('site', {
     /** Die Übersichtskachel (ddSelf) heisst wie die Seite, nicht wie der Menüpunkt. */
     selfLabel: 'Über uns',
     overview: 'Mehr über uns',
-    ddText: 'Standort, Team, Geschichte',
     text: 'Standort, Team, Geschichte und die Übergabe von HS Steiner.',
     photo: 'werkstatt-aussen',
     dd: 'Seit {{history.founded}} in Tuttwil – aus HS Steiner wird {{brand.name}}.',
@@ -408,11 +405,11 @@ export const site = t('site', {
  * zusätzlich am gebauten HTML.
  * Ein Punkt ohne Unterseiten ist im Kopf ein einfacher Link – Übersichts-Zeile und Bild hat
  * nur, wer ein Untermenü trägt.
- * @typedef {{ id: string, label: string, href: string, overview?: string, ddText?: string, text: string, photo?: string, dd: string, illo: string, ddSelf?: boolean, selfLabel?: string, children: SubPage[] }} NavGroup
+ * @typedef {{ id: string, label: string, href: string, overview?: string, text: string, photo?: string, dd: string, illo: string, ddSelf?: boolean, selfLabel?: string, children: SubPage[] }} NavGroup
  * @type {NavGroup[]}
  */
 export const navigation = [
-  ...site.areas.map(({ id, label, href, overview, ddText, text, photo, dd, illo, children }) => ({ id, label, href, overview, ddText, text, photo, dd, illo, children })),
+  ...site.areas.map(({ id, label, href, overview, text, photo, dd, illo, children }) => ({ id, label, href, overview, text, photo, dd, illo, children })),
   { id: 'service', ...site.service },
   site.about,
 ];
