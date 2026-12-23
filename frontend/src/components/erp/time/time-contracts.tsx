@@ -90,6 +90,7 @@ function WageLines({ c }: { c: TimeContract }) {
     c.probation_end ? `Probezeit bis ${dayText(c.probation_end)}` : c.probation_months === 0 ? 'Keine Probezeit' : null,
     c.service_year != null && `${c.service_year}. Dienstjahr${c.service_start ? ` (ab ${dayText(c.service_start)})` : ''}`,
     c.notice_months ? `Kündigung ${c.notice_months} Mt. (Gesetz)` : null,
+    c.overtime_included ? 'Überstunden im Lohn enthalten, kein Stundenkonto' : null,
     c.flat_expenses ? `Pauschalspesen ${chf(c.flat_expenses)}${c.flat_expenses_kind ? ` (${lookupWord(FLAT_WORD, c.flat_expenses_kind)})` : ''}` : null,
   ].filter(Boolean);
   return (
@@ -145,7 +146,7 @@ interface Draft {
   from: string; amount: string; days: number[]; weeks: string;
   monthly: string; fn: string; thirteenth: boolean;
   flat: string; flatKind: string; probation: string;
-  service: string; waived: boolean;
+  service: string; waived: boolean; included: boolean;
 }
 
 /** Vorbelegt mit dem Vertrag `base`; ohne ihn die Normalarbeitszeit der Gesellschaft (Lohn-Sätze). */
@@ -163,6 +164,7 @@ function draftOf(base: TimeContract | null, keepDay: boolean, normal: number | n
     probation: keepDay && base?.probation_months != null ? String(base.probation_months) : '',
     service: keepDay && base?.service_from ? base.service_from : '',
     waived: !!base?.ahv_allowance_waived,
+    included: !!base?.overtime_included,
   };
 }
 
@@ -182,6 +184,7 @@ function payload(d: Draft, first: boolean, replaces: number | null): TimeContrac
     thirteenth: d.thirteenth,
     flat_expenses: num(d.flat), flat_expenses_kind: (d.flatKind || null) as TimeContractIn['flat_expenses_kind'],
     ahv_allowance_waived: d.waived,
+    overtime_included: d.included,
     ...(first ? {
       probation_months: d.probation.trim() ? Number(d.probation) : null,
       service_from: d.service || null,
@@ -249,6 +252,8 @@ function WageFields({ d, set, fe, first, waiver }: {
           onChange={(v) => set('flatKind', v)} info={INFO.flat_expenses_kind} error={fe('flat_expenses_kind')}
           options={[{ value: '', label: 'Wählen …' }, ...options(FLAT_WORD)]} />
       )}
+      <YesNo label="Überstunden im Lohn enthalten" info={INFO.overtime_included}
+        value={d.included} onChange={(v) => set('included', v)} />
       {waiver && (
         <YesNo label="Verzicht auf den AHV-Freibetrag" info={INFO.ahv_allowance_waived}
           value={d.waived} onChange={(v) => set('waived', v)} />

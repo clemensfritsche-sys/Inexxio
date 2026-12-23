@@ -366,6 +366,23 @@ def workdays_in(book: Book, a: date, b: date) -> list[date]:
     return out
 
 
+def case_of(book: Book, a: TimeEntry) -> TimeEntry:
+    """►►► **Derselbe Unfall?** ◄◄◄ Eine Absenz «Unfall» mit demselben Unfalltag, die lückenlos an eine
+    frühere anschliesst (nur freie Tage dazwischen – 100 %, danach 50 %), ist derselbe Fall: eine
+    Suva-Meldung, eine Sperrfrist, kein Rückfall. Zurück die erste Absenz des Falls; liegt Arbeit
+    dazwischen, ist es ein neuer (Rückfall). Jede andere Art ist immer ihr eigener Fall."""
+    if a.art != tk.ACCIDENT or a.event_day is None:
+        return a
+    first = a
+    before = sorted((x for x in absences(book) if x is not a and x.art == a.art and x.event_day == a.event_day
+                     and (x.day, book.root(x)) < (a.day, book.root(a))),
+                    key=lambda x: (x.day, book.root(x)), reverse=True)
+    for x in before:
+        if not workdays_in(book, (x.until or x.day) + timedelta(days=1), first.day - timedelta(days=1)):
+            first = x
+    return first
+
+
 def proof_due(book: Book, a: TimeEntry) -> Optional[date]:
     """Ab welchem Tag diese Absenz einen Nachweis braucht – ``None`` = keinen."""
     art = tk.ART_BY_KEY.get(a.art or "")
@@ -385,6 +402,14 @@ def is_running(b: Block, now: datetime) -> bool:
 
 
 # ─── Wer darf was ───────────────────────────────────────────────────────────────────
+
+def stamp_closed(book: Book, actor: UserProfile, d: date, today: date) -> bool:
+    """►►► **Sind die Stempel dieses Tages für ``actor`` abgeschlossen?** ◄◄◄ Die Person trägt 7 Tage lang
+    selbst nach; danach nur noch der Admin, bis die Abrechnung, die den Tag rechnet, sich nicht mehr
+    ändert (``Book.paid``, wie eine Absenz). EINE Regel für Tor (``time_entries`` · ``task_time.assign``) und
+    Ansicht (``time_view``)."""
+    return tk.closed(d, today) and (not policy.may(actor, "time.late") or tk.paid(d, book.paid))
+
 
 def may_see(actor: UserProfile, person: UserProfile) -> bool:
     """Jede Person sieht nur ihre eigene Zeiterfassung, der Admin alle."""
@@ -459,9 +484,10 @@ def inputs(db: Session, book: Book, rows, day: date) -> Optional[lv.Inputs]:
         if a.art not in END_ARTS:
             continue
         d = a.day
+        case = book.root(case_of(book, a))
         while d <= (a.until or a.day):
             if covering(book, d) is a:
-                days[d] = lv.Day(a.art, a.minutes is None, book.root(a))
+                days[d] = lv.Day(a.art, a.minutes is None, case)
             d += timedelta(days=1)
     births = tuple(date.fromisoformat(r.value["born"]) for r in rows
                    if r.kind == "child" and r.value and r.value.get("born")

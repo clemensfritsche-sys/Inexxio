@@ -89,12 +89,14 @@ def _closed(prog: Any, n: int) -> bool:
 # ─── Die Woche ──────────────────────────────────────────────────────────────────────────────────────
 
 def _absent(db: Session, staff: list[UserProfile], days: list[date]) -> dict[date, set[int]]:
-    """Wer an welchem Tag fehlt – an einem Arbeitstag mit Absenz (aus der Zeiterfassung, ohne Grund)."""
+    """Wer an welchem Tag fehlt – an einem Arbeitstag mit ganztägiger Absenz (aus der Zeiterfassung, ohne Grund);
+    wer nur Stunden fehlt, ist da."""
     out: dict[date, set[int]] = {d: set() for d in days}
     for p in staff:
         book = time_book.load(db, p)
         for d in days:
-            if time_book.absence_on(book, d) is not None:
+            a = time_book.absence_on(book, d)
+            if a is not None and a.minutes is None:
                 out[d].add(p.object_id)
     return out
 

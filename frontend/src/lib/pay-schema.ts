@@ -237,7 +237,7 @@ export const CONTRACT_FIELDS = [
     "key": "valid_from",
     "type": "date",
     "required": true,
-    "description": "Gilt ab diesem Tag (JJJJ-MM-TT), höchstens 7 Tage zurück."
+    "description": "Gilt ab diesem Tag (JJJJ-MM-TT) – zurück nur, solange der Lohn dieses Tages nicht abgerechnet ist."
   },
   {
     "key": "weekly_minutes",
@@ -315,10 +315,16 @@ export const CONTRACT_FIELDS = [
     "description": "Verzicht auf den AHV-Freibetrag nach dem Referenzalter (Beiträge auf dem ganzen Lohn) – zählt erst ab dem Referenzalter; leer = nein."
   },
   {
+    "key": "overtime_included",
+    "type": "boolean",
+    "required": false,
+    "description": "Höhere leitende Tätigkeit: Überstunden sind mit dem Lohn abgegolten, ein Stundenkonto läuft nicht (gestempelt wird weiter, für die Kosten der Aufträge) – nur, wer den Betrieb wirklich führt (ArG Art. 3 lit. d); gilt erst mit unterschriebenem Vertrag (OR 321c Abs. 3); leer = nein."
+  },
+  {
     "key": "replaces_id",
     "type": "integer",
     "required": false,
-    "description": "Id des Vertrags, den dieser berichtigt – nur solange sein Stichtag nicht abgeschlossen ist (höchstens 7 Tage zurück); der berichtigte gilt dann nie."
+    "description": "Id des Vertrags, den dieser berichtigt – nur solange der Lohn ab seinem Stichtag nicht abgerechnet ist; der berichtigte gilt dann nie."
   }
 ] as const satisfies readonly SchemaField[];
 

@@ -23872,7 +23872,7 @@
             "type": "string",
             "format": "date",
             "title": "Valid From",
-            "description": "Gilt ab diesem Tag (JJJJ-MM-TT), höchstens 7 Tage zurück."
+            "description": "Gilt ab diesem Tag (JJJJ-MM-TT) – zurück nur, solange der Lohn dieses Tages nicht abgerechnet ist."
           },
           "weekly_minutes": {
             "type": "integer",
@@ -24015,6 +24015,18 @@
             "title": "Ahv Allowance Waived",
             "description": "Verzicht auf den AHV-Freibetrag nach dem Referenzalter (Beiträge auf dem ganzen Lohn) – zählt erst ab dem Referenzalter; leer = nein."
           },
+          "overtime_included": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overtime Included",
+            "description": "Höhere leitende Tätigkeit: Überstunden sind mit dem Lohn abgegolten, ein Stundenkonto läuft nicht (gestempelt wird weiter, für die Kosten der Aufträge) – nur, wer den Betrieb wirklich führt (ArG Art. 3 lit. d); gilt erst mit unterschriebenem Vertrag (OR 321c Abs. 3); leer = nein."
+          },
           "replaces_id": {
             "anyOf": [
               {
@@ -24025,7 +24037,7 @@
               }
             ],
             "title": "Replaces Id",
-            "description": "Id des Vertrags, den dieser berichtigt – nur solange sein Stichtag nicht abgeschlossen ist (höchstens 7 Tage zurück); der berichtigte gilt dann nie."
+            "description": "Id des Vertrags, den dieser berichtigt – nur solange der Lohn ab seinem Stichtag nicht abgerechnet ist; der berichtigte gilt dann nie."
           }
         },
         "type": "object",
@@ -24034,7 +24046,7 @@
           "weekly_minutes"
         ],
         "title": "ContractIn",
-        "description": "►► **Die Anstellung ab Stichtag** – Zeit und Lohn. ◄◄ Jeder Vertrag trägt den Lohn; die\nAnstellung endet nur über die Kündigung (Personalangabe «Kündigung», am Austrittstag A von\nselbst), ein Vertrag mit späterem Stichtag ist ein Wiedereintritt; Kündigungsfristen nach Gesetz (OR 335b/335c), Überstunden mit 125 %.\nMit ``replaces_id`` die Berichtigung eines Vertrags, solange sein Stichtag nicht abgeschlossen ist\n(höchstens 7 Tage zurück; er gilt dann nie)."
+        "description": "►► **Die Anstellung ab Stichtag** – Zeit und Lohn. ◄◄ Jeder Vertrag trägt den Lohn; die\nAnstellung endet nur über die Kündigung (Personalangabe «Kündigung», am Austrittstag A von\nselbst), ein Vertrag mit späterem Stichtag ist ein Wiedereintritt; Kündigungsfristen nach Gesetz (OR 335b/335c), Überstunden mit 125 %, ausser sie sind mit dem Lohn abgegolten (`overtime_included`).\nMit ``replaces_id`` die Berichtigung eines Vertrags, solange sein Stichtag nicht abgeschlossen ist\n(die Lohnabrechnung, die ihn rechnet, ist noch offen; er gilt dann nie)."
       },
       "ContractOut": {
         "properties": {
@@ -24153,6 +24165,17 @@
               }
             ],
             "title": "Ahv Allowance Waived"
+          },
+          "overtime_included": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overtime Included"
           },
           "pensum": {
             "anyOf": [
@@ -26020,7 +26043,7 @@
               }
             ],
             "title": "Day",
-            "description": "Der Tag (JJJJ-MM-TT), höchstens 7 Tage zurück; bei einer Absenz der erste Tag."
+            "description": "Der Tag (JJJJ-MM-TT) – Stempel und Pause höchstens 7 Tage zurück (die Administration bis zur Lohnabrechnung), eine Buchung höchstens 7 Tage; bei einer Absenz der erste Tag, offen bis zur Lohnabrechnung."
           },
           "time": {
             "anyOf": [
@@ -26072,7 +26095,7 @@
               }
             ],
             "title": "Art",
-            "description": "Absenz: 'ferien' (Ferien), 'krank' (Krankheit), 'unfall' (Unfall), 'militaer' (Militär/Zivildienst), 'mutter' (Mutterschaft), 'vater' (Vaterschaft), 'bezahlt' (Bezahlte Absenz), 'unbezahlt' (Unbezahlter Urlaub). Buchung (Pflicht): 'transfer' (Übertrag bei Einführung), 'payout' (Auszahlung), 'correction' (Korrektur), 'vacation_cut' (Ferienkürzung OR 329b) – eine Auszahlung (payout) ist das Stundenkonto in Geld, im Lohn des Folgemonats."
+            "description": "Absenz: 'ferien' (Ferien), 'krank' (Krankheit), 'unfall' (Unfall), 'militaer' (Militär/Zivildienst), 'mutter' (Mutterschaft), 'vater' (Vaterschaft), 'kompensation' (Kompensation), 'bezahlt' (Bezahlte Absenz), 'unbezahlt' (Unbezahlter Urlaub). Buchung (Pflicht): 'transfer' (Übertrag bei Einführung), 'payout' (Auszahlung), 'correction' (Korrektur), 'vacation_cut' (Ferienkürzung OR 329b) – eine Auszahlung (payout) ist das Stundenkonto in Geld, im Lohn des Folgemonats."
           },
           "event_day": {
             "anyOf": [
@@ -26237,6 +26260,17 @@
               }
             ],
             "title": "Vacation After"
+          },
+          "account_after": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account After"
           },
           "proof": {
             "anyOf": [

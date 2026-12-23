@@ -20,7 +20,8 @@ import dataclasses
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from decimal import Decimal
-from typing import Optional
+from types import SimpleNamespace
+from typing import Iterable, Optional
 
 from sqlalchemy.orm import Session
 
@@ -219,31 +220,39 @@ def liable_days(rows, month: date) -> list[date]:
     return [d for d in days_of(month) if staff_facts.qst_liable(rows, d)]
 
 
-_ADDRESS_KEYS = ("region", "zip", "city", "country", "is_default_delivery", "is_active", "account")
-
-
 def moved_in(db: Session, person: UserProfile, month: date) -> Optional[str]:
-    """►► **Ein Wechsel der privaten Anschrift im Monat** – der Satz, oder ``None``. ◄◄ Gilt nur,
+    """►► **Ein Wechsel des Wohnkantons seit Monatsbeginn** – der Satz, oder ``None``. ◄◄ Gilt nur,
     wenn die Person schon vor dem Monat eine private Anschrift hatte (ein Eintritt mit neuer
-    Anschrift ist kein Wechsel); geändert heisst: eine neue private Standardanschrift seit
-    Monatsbeginn oder eine Änderung an Ort, PLZ, Kanton, Land oder Standard (aus dem Log). Die Abrechnung des
-    Monats friert Kanton und Gemeinde ein; ein Kantonswechsel im Monat ist nicht gebaut."""
+    Anschrift ist kein Wechsel). Ein Umzug im selben Kanton ändert die Quellensteuer nicht und hält
+    nichts auf. Gezählt wird bis heute, nicht bis Monatsende: gerechnet wird mit der Anschrift von
+    heute – zog die Person danach in einen anderen Kanton, wäre es für den Monat der falsche. Verglichen
+    werden die Kantone jeder Standardanschrift seit Monatsbeginn (die Anschriften und ihre Änderungen im Log)."""
     since = datetime.combine(month, datetime.min.time(), tzinfo=clock.ZONE)
     mine = db.query(Address).filter(Address.owner_id == person.id,
                                     Address.account == "private").all()
     if not any(a.created_at < since for a in mine):
         return None
-    changed = any(a.created_at >= since and a.is_active and a.is_default_delivery for a in mine)
-    if not changed:
-        rows = db.query(Log.changes).filter(
-            Log.table_name == "addresses", Log.row_key.in_([str(a.id) for a in mine]),
-            Log.at >= since).all()
-        changed = any(set(c or {}) & set(_ADDRESS_KEYS) for (c,) in rows)
-    if not changed:
+    if len(_cantons_since(db, mine, since)) < 2:
         return None
-    return (f"Die private Anschrift änderte sich im {clock.MONTHS[month.month - 1]} {month.year} – "
-            f"Wohnort und Kanton gelten für den ganzen Monat; ein Wechsel im Monat ist nicht "
-            f"gebaut.")
+    return (f"Der Wohnkanton änderte sich seit dem 1. {clock.MONTHS[month.month - 1]} {month.year} – "
+            f"die Quellensteuer gilt für den ganzen Monat in einem Kanton; ein Wechsel ist nicht gebaut.")
+
+
+def _cantons_since(db: Session, mine: list[Address], since: datetime) -> set[str]:
+    """Die Kantone jeder Anschrift, die seit ``since`` irgendwann Standard war – aus dem Stand von heute,
+    rückwärts mit den Änderungen im Log (``changes``: Feld → [alt, neu])."""
+    rows = db.query(Log.row_key, Log.changes).filter(
+        Log.table_name == "addresses", Log.action.in_(["update", "delete"]), Log.row_key.in_([str(a.id) for a in mine]),
+        Log.at >= since).order_by(Log.id.desc()).all()
+    out: set[str] = set()
+    for a in mine:
+        state = {"region": a.region, "country": a.country, "is_default_delivery": a.is_default_delivery,
+                 "is_active": a.is_active, "account": a.account}
+        for change in [{}] + [c or {} for key, c in rows if key == str(a.id)]:
+            state.update({k: v[0] for k, v in change.items() if k in state})
+            if state["is_active"] and state["is_default_delivery"] and state["account"] == "private":
+                out.add(pr.canton_of(SimpleNamespace(**state))[0] or "")
+    return out
 
 
 def _allowances(rows, month: date) -> list[pr.AllowanceIn]:
@@ -519,6 +528,7 @@ def release(db: Session, actor: UserProfile, company: int, month: date,
     locks.xact(db, locks.PAYROLL, company)
     if not shown:
         raise Invalid("Niemand zum Freigeben gewählt.", field="people")
+    _hold_people(db, shown)
     written: list[WageSlip] = []
     ready: list[PersonMonth] = []
     waiting: list[str] = []
@@ -706,6 +716,7 @@ def make_file(db: Session, actor: UserProfile, company: int, month: date):
     from . import documents, log, pay_journal, payroll_docs
     firm = require_company(db, actor, company)
     locks.xact(db, locks.PAYROLL, company)
+    _hold_people(db, {s.person_object_id for s in pay_slips.slips(db, company=company, month=month)})
     todo = pending(db, firm, month)
     order = pay_journal.require_second(db, actor, firm, month, todo)
     debtor = _debtor(firm)
@@ -740,13 +751,24 @@ def admin_only(db: Session, doc) -> None:
         db.flush()
 
 
+def _hold_people(db: Session, oids: Iterable[int]) -> None:
+    """►► **Niemand ändert Zeit, Vertrag oder Angaben, während freigegeben oder bezahlt wird** – die Sperre
+    jeder Person (``locks.person``), nach ``locks.PAYROLL`` und der Reihe nach (wie
+    ``pay_slips.lock_lines``: so wartet nie einer auf den anderen im Kreis). ◄◄"""
+    for (pid,) in db.query(UserProfile.id).filter(UserProfile.object_id.in_(set(oids))).order_by(UserProfile.id).all():
+        locks.person(db, pid)
+
+
 def _no_stale(db: Session, company: int, month: date, open_slips: list[WageSlip]) -> None:
-    """409 ``stale``, solange eine freigegebene Abrechnung heute anders rechnet – die Datei
-    zahlte sonst einen Betrag, den niemand mehr so freigeben würde."""
+    """409, solange eine freigegebene Abrechnung heute anders rechnet (``stale``) oder anhält
+    (``halt``, mit dem Grund) – die Datei zahlte sonst einen Betrag, den niemand mehr so freigeben würde."""
     for s in open_slips:
         person = people.by_object_id(db, s.person_object_id)
         pm = compute(db, person, company, month)
-        if pm.checksum is not None and pm.checksum != s.checksum:
+        if pm.checksum is None:
+            raise Conflict(f"Die Abrechnung von «{person.display_name}» hält inzwischen an: "
+                           f"{' '.join(pm.halts)}", code="halt")
+        if pm.checksum != s.checksum:
             raise Conflict(f"Die Abrechnung von «{person.display_name}» rechnet inzwischen anders "
                            f"– erst neu freigeben, dann die Zahlungsdatei.", code="stale")
 

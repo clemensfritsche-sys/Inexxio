@@ -108,7 +108,8 @@ def _event(book: time_book.Book, company: int, rows, rates: pr.Rates, a: pt.Abse
     entry = next(r for r in time_book.absences(book) if book.root(r) == a.id)
     ev = entry.event_day or entry.day
     c = _wage(book, company, ev) or _wage(book, company, a.days[0].day)
-    return pt.AbsenceIn(a.id, a.art, a.start, a.end, a.days, ev, c.weekly_minutes,
+    # Schliesst sie lückenlos an (100 %, danach 50 %), beginnt der Fall mit der ersten Absenz – kein Rückfall.
+    return pt.AbsenceIn(a.id, a.art, time_book.case_of(book, entry).day, a.end, a.days, ev, c.weekly_minutes,
                         Decimal(c.monthly_wage), bool(c.thirteenth), allowances_on(rows, rates, ev))
 
 
@@ -238,7 +239,8 @@ def time_in(db: Session, book: time_book.Book, rows, company: int, month: date,
         prev_flat=Decimal(last.slip["sums"].get("flat") or 0) if last else ZERO,
         prev_no_work=_no_work(book, led, company, prev),
         paid_before=date.fromisoformat(paid) if paid else prev - timedelta(days=1),
-        chain_start=chain_start(book, prev), balance=_balance(book, led, prev))
+        chain_start=chain_start(book, prev), balance=_balance(book, led, prev),
+        special=tuple(time_ledger.special_work(book, prev, clock.month_end(prev))))
 
 
 # ─── Spesen (Soll §1.6) ─────────────────────────────────────────────────────────────────────
@@ -435,6 +437,8 @@ def registrations_open(db: Session, person: UserProfile) -> list[Registration]:
         if kind is None or (a.until or a.day) < pr.TAKEOVER:
             continue
         root = book.root(a)
+        if time_book.case_of(book, a) is not a:
+            continue                        # derselbe Unfall – gemeldet wird er einmal
         if registration_part(kind, root) not in done:
             first = next((r for r in book.rows if r.id == root), a)
             out.append(Registration(kind, root, a.art, a.day, a.until or a.day, first.created_at))

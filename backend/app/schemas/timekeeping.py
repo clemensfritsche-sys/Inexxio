@@ -36,7 +36,7 @@ class EntryIn(BaseModel):
     """
     kind: Literal["in", "out", "pause", "absence", "booking", "void"] = Field(
         description="'in'/'out' = Stempel Kommen/Gehen, 'pause' = Pause von time bis until_time in einen Arbeitsblock einfügen (schreibt «Gehen» und «Kommen» zusammen), 'absence' = Absenz, 'booking' = Buchung (nur Admin), 'void' = Eintrag zurücknehmen. Der Nachweis einer Absenz ist ein Dokument im Pflichtfeld time.proof (POST …/documents/{nummer}/field, Teil time:<Id der Absenz>).")
-    day: Optional[date] = Field(None, description="Der Tag (JJJJ-MM-TT), höchstens 7 Tage zurück; bei einer Absenz der erste Tag.")
+    day: Optional[date] = Field(None, description="Der Tag (JJJJ-MM-TT) – Stempel und Pause höchstens 7 Tage zurück (die Administration bis zur Lohnabrechnung), eine Buchung höchstens 7 Tage; bei einer Absenz der erste Tag, offen bis zur Lohnabrechnung.")
     time: Optional[str] = Field(None, pattern=_tk.CLOCK_PATTERN, description="Uhrzeit eines Stempels, bei einer Pause ihr Beginn: «13:40», «13.40», «1340» oder «13» (= 13:00).")
     until_time: Optional[str] = Field(None, pattern=_tk.CLOCK_PATTERN, description="Nur Pause (Pflicht): ihr Ende am selben Tag, nach time und vor dem «Gehen» des Blocks, z. B. «12:45» – Pausen unter der Mindestpause muss niemand stempeln, die fehlende wird abgezogen.")
     until: Optional[date] = Field(None, description="Absenz: letzter Tag (leer = nur day).")
@@ -56,10 +56,10 @@ class EntryIn(BaseModel):
 class ContractIn(BaseModel):
     """►► **Die Anstellung ab Stichtag** – Zeit und Lohn. ◄◄ Jeder Vertrag trägt den Lohn; die
     Anstellung endet nur über die Kündigung (Personalangabe «Kündigung», am Austrittstag A von
-    selbst), ein Vertrag mit späterem Stichtag ist ein Wiedereintritt; Kündigungsfristen nach Gesetz (OR 335b/335c), Überstunden mit 125 %.
+    selbst), ein Vertrag mit späterem Stichtag ist ein Wiedereintritt; Kündigungsfristen nach Gesetz (OR 335b/335c), Überstunden mit 125 %, ausser sie sind mit dem Lohn abgegolten (`overtime_included`).
     Mit ``replaces_id`` die Berichtigung eines Vertrags, solange sein Stichtag nicht abgeschlossen ist
-    (höchstens 7 Tage zurück; er gilt dann nie)."""
-    valid_from: date = Field(description="Gilt ab diesem Tag (JJJJ-MM-TT), höchstens 7 Tage zurück.")
+    (die Lohnabrechnung, die ihn rechnet, ist noch offen; er gilt dann nie)."""
+    valid_from: date = Field(description="Gilt ab diesem Tag (JJJJ-MM-TT) – zurück nur, solange der Lohn dieses Tages nicht abgerechnet ist.")
     weekly_minutes: int = Field(ge=1, description="Sollzeit je Woche in Minuten (mindestens 1), z. B. 2040 (= 34 h; das Pensum folgt aus der Normalarbeitszeit der Gesellschaft). Ein Austritt ist kein Vertrag, sondern die Kündigung.")
     workdays: list[int] = Field([], description="Arbeitstage: 0 = Montag … 6 = Sonntag.")
     vacation_weeks: Optional[Decimal] = Field(None, description="Ferienwochen je Jahr, mindestens gesetzlich (OR 329a: 4, bis zum 20. Geburtstag 5); leer = Gesetz, z. B. 5.")
@@ -71,7 +71,8 @@ class ContractIn(BaseModel):
     probation_months: Optional[int] = Field(None, ge=0, le=_pr.PROBATION_MAX, description="Probezeit in Monaten (0–3), nur am ersten Vertrag des Arbeitsverhältnisses; leer = 3. Gilt nur mit unterschriebenem Arbeitsvertrag, sonst 1 Monat (OR 335b Abs. 2); Frist darin fest 7 Tage, z. B. 3.")
     service_from: Optional[date] = Field(None, description="Dienstjahre zählen ab (≤ Stichtag) – Pflicht am ersten Vertrag mit Lohn; bei Übernahme der Eintritt bei Steiner, z. B. 2015-06-01.")
     ahv_allowance_waived: Optional[bool] = Field(None, description="Verzicht auf den AHV-Freibetrag nach dem Referenzalter (Beiträge auf dem ganzen Lohn) – zählt erst ab dem Referenzalter; leer = nein.")
-    replaces_id: Optional[int] = Field(None, description="Id des Vertrags, den dieser berichtigt – nur solange sein Stichtag nicht abgeschlossen ist (höchstens 7 Tage zurück); der berichtigte gilt dann nie.")
+    overtime_included: Optional[bool] = Field(None, description="Höhere leitende Tätigkeit: Überstunden sind mit dem Lohn abgegolten, ein Stundenkonto läuft nicht (gestempelt wird weiter, für die Kosten der Aufträge) – nur, wer den Betrieb wirklich führt (ArG Art. 3 lit. d); gilt erst mit unterschriebenem Vertrag (OR 321c Abs. 3); leer = nein.")
+    replaces_id: Optional[int] = Field(None, description="Id des Vertrags, den dieser berichtigt – nur solange der Lohn ab seinem Stichtag nicht abgerechnet ist; der berichtigte gilt dann nie.")
 
 
 class HolidayIn(BaseModel):
@@ -209,6 +210,7 @@ class ContractOut(BaseModel):
     probation_months: Optional[int] = None
     service_from: Optional[date] = None
     ahv_allowance_waived: Optional[bool] = None
+    overtime_included: Optional[bool] = None
     #: Abgeleitet (Soll §C.2; ``N`` aus den Sätzen der Gesellschaft am Stichtag, sonst leer).
     pensum: Optional[Decimal] = None
     wage_100: Optional[Decimal] = None
@@ -368,6 +370,8 @@ class EntryPreview(BaseModel):
     replaces: Optional[str] = None
     #: Ferienguthaben heute, wenn dieser Eintrag gilt (Minuten).
     vacation_after: Optional[int] = None
+    #: Stundenkonto danach (Minuten) – nur bei einer Kompensation: Stand heute − geplante Kompensationen.
+    account_after: Optional[int] = None
     proof: Optional[str] = None
     proof_from: Optional[int] = None
 

@@ -169,13 +169,15 @@ def _own_people(db: Session, staff: list[UserProfile], now: datetime) -> list[Ta
     for person in staff:
         oid = person.object_id
         if oid in with_contract:
-            for kind, day, _label in time_ledger.tasks(time_book.load(db, person), now):
-                out.append(Task(key=f"time:{oid}:{kind}:{day.isoformat()}", object_id=oid,
-                                part="zeiterfassung", since=start_of(day), competence=None, only=oid))
-                # Kurz bevor der Tag abschliesst, sieht ihn auch der Admin – er kann ihn bis
-                # dahin noch selbst richtigstellen; danach ginge er still verloren.
-                if (kind != "proof" and (today - day).days >= tk.ESCALATE_DAYS
-                        and not policy.is_admin(person)):
+            admin = policy.is_admin(person)
+            for kind, day, _label in time_ledger.tasks(time_book.load(db, person), now, late=True):
+                late = tk.closed(day, today) and kind != "proof"    # nur der Admin kann noch
+                if admin or not late:
+                    out.append(Task(key=f"time:{oid}:{kind}:{day.isoformat()}", object_id=oid,
+                                    part="zeiterfassung", since=start_of(day), competence=None, only=oid))
+                # Ab dem 5. Tag sieht ihn auch der Admin – er kann ihn bis zur Lohnabrechnung
+                # richtigstellen; sonst ginge er still verloren.
+                if kind != "proof" and (today - day).days >= tk.ESCALATE_DAYS and not admin:
                     out.append(Task(key=f"time-admin:{oid}:{kind}:{day.isoformat()}",
                                     object_id=oid, part="zeiterfassung", since=start_of(day),
                                     competence=None, rule="admin"))

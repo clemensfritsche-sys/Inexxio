@@ -112,14 +112,14 @@ def _minute(at: datetime) -> datetime:
 def assign(db: Session, actor: UserProfile, person: UserProfile, day: date, start: str, end: str,
            order: Optional[int]) -> TaskTake:
     """►►► **Zuordnen** – von, bis, Auftrag (leer: ohne Auftrag). ◄◄◄ Nur die Person selbst (niemand sonst weiss, woran
-    sie war), nur gestempelte Zeit eines Tages der letzten 7 Tage (dieselbe Grenze wie die Stempel). Eine neue Zeile, die
+    sie war), nur gestempelte Zeit eines Tages, dessen Stempel sie noch ändern kann (``time_book.stamp_closed``). Eine neue Zeile, die
     jüngere gilt; Stempel und Lohn bleiben, wie sie sind – die Stunden und Kosten des Auftrags folgen (abgeleitet)."""
     from . import orders
     if actor.object_id != person.object_id:
         raise Forbidden("Die Zeit ordnet nur die Person selbst einem Auftrag zu.")
     now = clock.utcnow()
-    if tk.closed(day, clock.local_day(now)):
-        raise Conflict(f"Der {clock.day(day)} ist abgeschlossen (älter als {tk.CORRECTION_DAYS} Tage) – die Zuordnung "
+    if time_book.stamp_closed(time_book.load(db, person), actor, day, clock.local_day(now)):
+        raise Conflict(f"Der {clock.day(day)} ist abgeschlossen – die Zuordnung "
                        f"lässt sich nicht mehr ändern.", code="closed")
     a, b = _at(day, start, "start"), _at(day, end, "end")
     if b <= a:                      # über Mitternacht: der Block gehört zum Tag des Kommens

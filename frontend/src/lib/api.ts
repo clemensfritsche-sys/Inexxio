@@ -61,9 +61,6 @@ function offline(): ApiError {
   return new ApiError('Keine Verbindung zum Server', 0, 'offline');
 }
 
-/** Schreibende Wege mit eigenem Schlüssel je Handlung – der Server nimmt sie nur einmal an (`time_entries.swipe`). */
-const KEYED = /^\/api\/v1\/erp\/time\/\d+\/swipe$/;
-
 /** Keine Antwort auf etwas, das anlegt: vielleicht ist es schon gespeichert. */
 function unsure(status = 0): ApiError {
   return new ApiError('Keine Antwort vom Server. Bitte zuerst nachsehen, ob es schon gespeichert ist, dann noch einmal.', status, 'unsure');
@@ -204,7 +201,7 @@ class ApiClient {
     const method = (options.method ?? 'GET').toUpperCase();
     const idempotent = method === 'GET' || method === 'HEAD';
     const MAX_ATTEMPTS = 3;
-    const again = base === API_BASE && (method !== 'POST' || KEYED.test(path));
+    const again = base === API_BASE && method !== 'POST';
     let lastError: Error = offline();
     let refreshed = false;   // Token-Erneuerung: höchstens EINMAL je Anfrage
 
@@ -756,9 +753,10 @@ class ApiClient {
       { path: { object_id: person }, query: { month: month || undefined } }, req);
   }
 
-  timeSwipe(person: number, direction: 'in' | 'out', key: string, month?: string) {
+  /** Ein Wisch – nie von selbst wiederholt: ohne Antwort sagt `lib/swipe`, was gilt. */
+  timeSwipe(person: number, direction: 'in' | 'out', key: string, month?: string, req: Req = {}) {
     return this.call('post', '/api/v1/erp/time/{object_id}/swipe',
-      { path: { object_id: person }, query: { month: month || undefined }, body: { direction, key } });
+      { path: { object_id: person }, query: { month: month || undefined }, body: { direction, key } }, req);
   }
 
   /** Zeit einem Auftrag zuordnen (`task_time.assign`) – nur die eigene, gestempelte, 7 Tage. */

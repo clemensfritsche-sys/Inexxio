@@ -112,6 +112,9 @@ def test_open_and_changed_read_the_indexes(db):
     Öffnen eines Datensatzes Sekunden."""
     from sqlalchemy import text
     db.execute(text("SET LOCAL enable_seqscan = off"))
+    # Auf der kleinen Tabelle des Testlaufs kostet der allgemeine Index gleich viel, und die Statistik entschied, welcher
+    # gewinnt. Ohne ihn (nur in dieser Transaktion) zeigt sich, ob die Abfrage die eigenen Indizes treffen KANN.
+    db.execute(text("DROP INDEX ix_log_event_at"))
 
     def plan(sql):
         return "\n".join(r[0] for r in db.execute(text(f"EXPLAIN {sql}")))

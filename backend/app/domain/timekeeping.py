@@ -34,6 +34,7 @@ EFFECTS: dict[str, tuple[str, str]] = {
     "fulfilled": ("Erfüllt", "Zählt als Arbeitszeit."),
     "vacation": ("Ferien", "Zählt als Arbeitszeit, wird vom Ferienguthaben abgezogen."),
     "unpaid": ("Entfällt", "Die Sollzeit fällt weg, der Ferienanspruch sinkt anteilig."),
+    "comp": ("Vom Stundenkonto", "Das Stundenkonto sinkt um diese Stunden, Lohn und Ferien bleiben."),
 }
 
 
@@ -47,8 +48,8 @@ class Art:
     effect: str
     #: Welcher Nachweis – ``None`` = keiner.
     proof: Optional[str] = None
-    #: Ab dem wievielten Arbeitstag der Nachweis nötig ist (1 = immer). Das Gesetz kennt
-    #: keine feste Frist; sie gilt fest je Art (Inhaber 15.12.2026).
+    #: Ab dem wievielten Arbeitstag der Nachweis nötig ist (1 = immer); ``None`` = **nur auf
+    #: Verlangen** (Arztzeugnis: das Gesetz kennt keine Frist, Inhaber 23.12.2026, U65).
     proof_from: Optional[int] = None
 
 
@@ -56,11 +57,12 @@ class Art:
 #: verschiedene Versicherungen (KTG/OR 324a ↔ UVG), Militär und Elternschaft die EO.
 ARTS: tuple[Art, ...] = (
     Art("ferien", "Ferien", "sun", "vacation"),
-    Art("krank", "Krankheit", "thermometer", "fulfilled", "Arztzeugnis", 3),
-    Art("unfall", "Unfall", "activity", "fulfilled", "Arztzeugnis", 3),
+    Art("krank", "Krankheit", "thermometer", "fulfilled", "Arztzeugnis"),
+    Art("unfall", "Unfall", "activity", "fulfilled", "Arztzeugnis"),
     Art("militaer", "Militär/Zivildienst", "shield", "fulfilled", "Dienstbescheinigung", 1),
     Art("mutter", "Mutterschaft", "baby", "fulfilled", "Bescheinigung", 1),
-    Art("vater", "Vaterschaft", "baby", "fulfilled", "Bescheinigung", 1),
+    Art("vater", "Vaterschaft", "users", "fulfilled", "Bescheinigung", 1),
+    Art("kompensation", "Kompensation", "timer-reset", "comp"),
     Art("bezahlt", "Bezahlte Absenz", "calendar-check", "fulfilled"),
     Art("unbezahlt", "Unbezahlter Urlaub", "calendar-x", "unpaid"),
 )
@@ -88,8 +90,11 @@ REST_U18 = 12 * 60            # ArGV 5 Art. 16
 DAY_MAX_U18 = 9 * 60          # ArG Art. 31
 NIGHT_FROM, NIGHT_TO = 23 * 60, 6 * 60   # ArG Art. 10/16: Nacht 23–06 Uhr
 #: Mindestpausen (ArG Art. 15): über so viel Arbeit → so viel Pause. Was davon nicht gestempelt
-#: ist, wird abgezogen (``pause_deduction``) – Pausen sind nicht bezahlt.
+#: ist, wird abgezogen (``pause_deduction``) – Pausen sind nicht bezahlt. ►► **Die Stunde gilt nur, wo
+#: der Vertrag mehr als 9 h am Tag verlangt** ◄◄: bei flexibler Arbeitszeit zählt für die Pause die
+#: durchschnittliche tägliche Arbeitszeit (ArGV 1 Art. 18 Abs. 4), nicht der einzelne lange Tag (``pauses_for``).
 PAUSES: tuple[tuple[int, int], ...] = ((9 * 60, 60), (7 * 60, 30), (330, 15))
+LONG_DAY = 9 * 60
 #: Ein «Kommen» läuft am selben Tag, bis «Gehen» kommt; über Mitternacht höchstens so lange
 #: (ArG Art. 10 Abs. 3: die Tagesarbeit liegt in 14 Stunden – Nachtschicht). Danach fehlt
 #: «Gehen», und der nächste Wisch ist wieder «Kommen» (``services/time_book.reaches``).
@@ -98,26 +103,33 @@ RUNNING_MAX = 14 * 60
 #: wer um 18 Uhr kommt und das Gehen vergisst, hat am Morgen einen offenen Tag – keine
 #: 13-Stunden-Nachtschicht.
 SHIFT_FROM = 20 * 60
-#: ►►► **Die 7-Tage-Regel – für Stempel und Buchungen, für alle** (Änderungsakte U17). ◄◄◄ Was länger
-#: zurückliegt, ist abgeschlossen: kein Stempel, keine Buchung davor – auch nicht durch den Admin. Die
-#: Vergangenheit korrigiert eine Buchung im offenen Zeitraum. **Absenzen, Verträge und Feiertage**
+#: ►►► **Die 7-Tage-Regel** (Änderungsakte U17, U63). ◄◄◄ So lange trägt die Person ihre Stempel selbst
+#: nach. Danach kann es nur noch der Admin, bis der Lohn den Tag abschliesst (``time_book.stamp_closed``).
+#: Eine **Buchung** trägt für alle höchstens 7 Tage alte Daten. **Absenzen, Verträge und Feiertage**
 #: schliesst nicht der Kalender, sondern der Lohn (``paid_until``): ein spätes Arztzeugnis zählt noch
 #: in Skala, Unfalltaggeld und Sperrfrist, solange die Abrechnung, die den Tag rechnet, sich ändern kann.
 CORRECTION_DAYS = 7
 
-#: Bleibt ein unvollständiger Tag so lange liegen, sieht ihn auch der Admin als Aufgabe – er kann
-#: ihn bis zum Abschluss noch selbst richtigstellen (danach ändert ihn niemand mehr).
+#: Bleibt ein unvollständiger Tag so lange liegen, sieht ihn auch der Admin als Aufgabe – bis er
+#: richtiggestellt oder abgerechnet ist (``time_ledger.tasks``).
 ESCALATE_DAYS = CORRECTION_DAYS - 2
 
 
 def closed(d: date, today: date) -> bool:
-    """Liegt der Tag ausserhalb der 7 Tage? Dann ändert ihn niemand mehr."""
+    """Liegt der Tag ausserhalb der 7 Tage?"""
     return d < today - timedelta(days=CORRECTION_DAYS)
 
 
-def closed_sentence(d: date, what: str = "Tag") -> str:
-    return (f"Der {clock.day(d)} ist abgeschlossen (älter als {CORRECTION_DAYS} Tage) – {what} lässt sich "
-            f"nicht mehr ändern. Korrigiert wird mit einer Buchung.")
+def closed_sentence(d: date) -> str:
+    """Eine Buchung trägt keinen Tag, der länger als 7 Tage zurückliegt."""
+    return (f"Der {clock.day(d)} liegt mehr als {CORRECTION_DAYS} Tage zurück – so weit zurück bucht niemand. "
+            f"Die Buchung auf heute legen, der Grund nennt den Tag.")
+
+
+def late_sentence(d: date) -> str:
+    """Was die Person nach 7 Tagen liest – der Admin kann noch."""
+    return (f"Der {clock.day(d)} liegt mehr als {CORRECTION_DAYS} Tage zurück – abgeschlossen. Nachtragen kann nur "
+            f"noch die Administration, bis zur Lohnabrechnung.")
 
 
 # ─── Abgeschlossen mit dem Lohn: Absenzen, Verträge, Feiertage ─────────────────────
@@ -153,11 +165,11 @@ RULE_FACTS: tuple[tuple[str, str], ...] = (
     ("Arbeitstage", "Mo–Fr (Vorschlag)"),
     ("Höchstens", "45 h pro Woche"),
     ("Ruhezeit", "11 h, unter 18: 12 h"),
-    ("Pausen", "15, 30 oder 60 min ab 5½, 7 oder 9 h – fehlende abgezogen"),
-    ("Nacht", "23–06 Uhr, gesperrt"),
-    ("Sonntag", "gesperrt"),
+    ("Pausen", "über 5½ h: 15 min, über 7 h: 30 min – fehlende abgezogen"),
+    ("Nacht", "23–06 Uhr: Hinweis"),
+    ("Sonntag und Feiertag", "Hinweis"),
     ("Mindestferien", "4 Wochen, bis 20: 5"),
-    ("Korrektur", f"Stempel {CORRECTION_DAYS} Tage, Absenzen bis zur Lohnzahlung"),
+    ("Korrektur", f"Stempel {CORRECTION_DAYS} Tage, danach die Administration bis zum Lohn"),
 )
 
 #: Die Kantone – der Kanton einer Gesellschaft bestimmt den Vorschlag der Feiertage.
@@ -182,21 +194,28 @@ HINTS: dict[str, tuple[str, str, str]] = {
     "rest": ("Ruhezeit zu kurz", "danger", "octagon-alert"),
     "week": ("Über 45 h/Woche", "danger", "octagon-alert"),
     "sunday": ("Sonntagsarbeit", "danger", "octagon-alert"),
+    "holiday": ("Arbeit am Feiertag", "danger", "octagon-alert"),
     "open": ("Stempel fehlt", "warning", "alert-triangle"),
+    "empty": ("Zeit fehlt", "warning", "alert-triangle"),
     "proof": ("Nachweis fehlt", "warning", "file-warning"),
     "contract": ("Ohne Vertrag – zählt nicht", "warning", "alert-triangle"),
 }
 
 # ─── Das Reglement – an der Stelle, an der es gilt ─────────────────────────────────
 
+#: Der Satz zum Arztzeugnis – derselbe wie im Arbeitsvertrag (``assets/ai/arbeitsvertrag.md`` Ziffer 17).
+PROOF_RULE = ("Eine Arbeitsverhinderung ist sofort zu melden und auf Verlangen der Arbeitgeberin mit einem "
+              "Arztzeugnis zu belegen, auch ab dem ersten Tag.")
+
 TEXTS: dict[str, str] = {
     "card": ("Kleinen Knopf wischen: «Kommen» nach rechts, «Gehen» nach links – im Betrieb, "
-             "beim Kunden, unterwegs und zu Hause. Mittagspause stempeln: «Gehen», danach «Kommen» – "
-             "oder nachträglich «Erfassen» → «Pause». Kürzere Pausen müssen nicht gestempelt werden – "
-             "die gesetzliche Mindestpause wird abgezogen. Sie sehen nur Ihre eigenen Daten, die "
+             "beim Kunden, unterwegs und zu Hause. Pausen ab 30 Minuten werden gestempelt: «Gehen», danach «Kommen» – "
+             "oder nachträglich «Erfassen» → «Pause». Ist weniger erfasst, wird "
+             "die gesetzliche Mindestpause abgezogen. War keine Pause möglich: der Administration "
+             "melden, sie bucht die Zeit. Sie sehen nur Ihre eigenen Daten, die "
              "Administration alle. Gelöscht wird nichts – jede Änderung bleibt sichtbar."),
     "account": ("Stand gestern – heute zählt ab morgen. Mehr- und Minderzeit landen hier; "
-                "Ausgleich durch Freizeit, abgesprochen mit dem Team. Ein Tag mit fehlendem "
+                "Ausgleich durch Freizeit, abgesprochen mit dem Team: Absenz «Kompensation». Ein Tag mit fehlendem "
                 "«Gehen» zählt erst, wenn er vollständig ist."),
     "vacation": ("Am 1. Januar steht der ganze Anspruch des Jahres auf dem Konto – bei Ein- oder "
                  "Austritt im Jahr anteilig. Frei = Übertrag aus dem Vorjahr + Anspruch − bezogen − "
@@ -206,13 +225,13 @@ TEXTS: dict[str, str] = {
                  "«Erfassen»."),
     "contract": ("Soll pro Arbeitstag = Wochenstunden ÷ Anzahl Arbeitstage (z. B. 25 h an "
                  "Mo–Mi = 8:20 h); an Feiertagen 0. Eintritt = erster Vertrag, jede Änderung "
-                 "= neuer Vertrag ab Stichtag; die Anstellung endet am Austrittstag aus der Kündigung. Die Gesellschaft im Vertrag "
-                 "bestimmt Feiertage und Gesetz. Die Verträge pflegt die Administration."),
+                 "= neuer Vertrag ab Stichtag; die Anstellung endet am Austrittstag aus der Kündigung. Die Firma der Person "
+                 "bestimmt die Feiertage. Die Verträge pflegt die Administration."),
     "calendar": ("Punkt orange: Hinweis oder es fehlt etwas. Punkt rot: gesetzliche Grenze. "
-                 "Grau hinterlegt: ganztägige Absenz. Blass: abgeschlossen – Stempel älter als "
-                 f"{CORRECTION_DAYS} Tage und der Lohn, der den Tag rechnet, bezahlt. Tag "
+                 "Grau hinterlegt: ganztägige Absenz. Blass: abgeschlossen – hier ändern Sie nichts mehr. Tag "
                  "antippen: Stempel, Nachtrag, Absenz."),
-    "locked": (f"Stempel und Buchungen lassen sich {CORRECTION_DAYS} Tage lang ändern. Absenzen, "
+    "locked": (f"Stempel ändern Sie {CORRECTION_DAYS} Tage lang selbst, danach trägt die Administration "
+               "nach. Ihre Nachträge und alle Absenzen, "
                "Verträge und Feiertage bleiben offen, bis die Lohnabrechnung, die den Tag rechnet, "
                "in einer Zahlungsdatei steht oder ein späterer Monat freigegeben ist (die Zeit eines Monats "
                "rechnet der Lohn des Folgemonats) – "
@@ -221,10 +240,12 @@ TEXTS: dict[str, str] = {
                "für alle; korrigiert wird mit einer Buchung. Einen Nachweis kann man jederzeit "
                "nachreichen."),
     "pause": ("Mindestpausen (ArG Art. 15): über 5½ h Arbeit 15 Minuten, über 7 h 30 Minuten, über 9 h "
-              "1 Stunde. Ist weniger Pause gestempelt, wird die Differenz von der Arbeitszeit abgezogen "
-              "– nie mehr, als die verbleibende Arbeit verlangt. Pausen sind nicht bezahlt."),
+              "1 Stunde – die Stunde nur, wenn der Vertrag mehr als 9 h am Tag verlangt (ArGV 1 Art. 18). "
+              "Ist weniger Pause gestempelt, wird die Differenz von der Arbeitszeit abgezogen "
+              "– nie mehr, als die verbleibende Arbeit verlangt. Pausen sind nicht bezahlt. War keine Pause "
+              "möglich: der Administration melden, sie bucht die Zeit."),
     "limits": ("Höchstens 45 h pro Woche, mindestens 11 h Ruhe zwischen zwei Arbeitstagen "
-               "(unter 18: 12 h), keine Arbeit am Sonntag und zwischen 23 und 6 Uhr, unter 18 "
+               "(unter 18: 12 h), keine Arbeit am Sonntag, am Feiertag und zwischen 23 und 6 Uhr, unter 18 "
                "höchstens 9 h pro Tag. Das System warnt nur."),
     "capture": ("Ein Tag besteht aus Einträgen: Stempel (Kommen/Gehen) oder Absenz – ganzer "
                 "Tag oder Stunden. Gerechnet wird immer in Stunden; ein ganzer Tag ist das "
@@ -236,9 +257,8 @@ TEXTS: dict[str, str] = {
     "bookings": ("Wirken direkt auf Stundenkonto und Ferien: Übertrag bei Einführung, "
                  "ausbezahlte Stunden, Korrektur. Nie geändert, nie gelöscht – ein Fehler "
                  "wird mit einer Gegenbuchung behoben."),
-    "proof": ("Das Gesetz kennt keine feste Frist – sie gilt fest je Art, z. B. ein Arztzeugnis "
-              "ab dem 3. Arbeitstag."),
-    "holidays": ("Feiertage gelten für alle, deren Vertrag auf diese Gesellschaft lautet; an "
+    "proof": PROOF_RULE,
+    "holidays": ("Feiertage gelten für alle, die bei dieser Gesellschaft angestellt sind; an "
                  "einem Feiertag ist das Soll 0. Der Vorschlag kommt aus OpenHolidays "
                  "(openholidaysapi.org, CC BY 4.0) für den gewählten Kanton – es zählt nur, "
                  "was Sie übernehmen. Fällig: ab 1. Oktober fürs nächste Jahr, ab 1. Dezember "
@@ -267,15 +287,20 @@ def legal_weeks_label(born: Optional[date], on: date) -> str:
     return "4 Wochen (Gesetz)"
 
 
-def needed_pause(work: float) -> int:
-    """Mindestpause in Minuten für so viel Arbeit (ArG Art. 15)."""
-    for threshold, pause in PAUSES:
+def pauses_for(daily: int) -> tuple[tuple[int, int], ...]:
+    """Die Stufen der Mindestpause bei diesem Tagessoll des Vertrags (``PAUSES``)."""
+    return tuple(x for x in PAUSES if x[0] < LONG_DAY or daily > LONG_DAY)
+
+
+def needed_pause(work: float, daily: int = 0) -> int:
+    """Mindestpause in Minuten für so viel Arbeit (ArG Art. 15); ``daily``: das Tagessoll des Vertrags."""
+    for threshold, pause in pauses_for(daily):
         if work > threshold:
             return pause
     return 0
 
 
-def pause_deduction(work: int, taken: int) -> int:
+def pause_deduction(work: int, taken: int, daily: int = 0) -> int:
     """►►► **Der Pausenabzug** (Minuten) – ist weniger Pause gestempelt (``taken``) als die
     Mindestpause verlangt, wird die Differenz von der gestempelten Arbeit (``work``) abgezogen. ◄◄◄
 
@@ -284,10 +309,10 @@ def pause_deduction(work: int, taken: int) -> int:
     grösste N mit ``N + max(0, needed_pause(N) − taken) ≤ work``. So drückt der Abzug die Arbeit
     nie unter die Schwelle, die ihn verlangt (5:40 ohne Pause → 5:30, nicht 5:25; 7:10 → 6:55)."""
     best = 0
-    lows = [0] + sorted(t for t, _ in PAUSES)
+    lows = [0] + sorted(t for t, _ in pauses_for(daily))
     for i, low in enumerate(lows):
         high = lows[i + 1] if i + 1 < len(lows) else work
-        n = min(high, work - max(0, needed_pause(low + 1) - taken))
+        n = min(high, work - max(0, needed_pause(low + 1, daily) - taken))
         if n > low or low == 0:
             best = max(best, n)
     return work - best
@@ -340,5 +365,5 @@ def clock_minute(raw: Optional[str]) -> Optional[int]:
 
 
 def proof_from(art: Art) -> Optional[int]:
-    """Ab welchem Arbeitstag diese Art einen Nachweis braucht – fest je Art (``ARTS``)."""
+    """Ab welchem Arbeitstag diese Art einen Nachweis braucht (``ARTS``); ``None``: nur auf Verlangen oder keinen."""
     return art.proof_from if art.proof is not None else None

@@ -156,12 +156,16 @@ class TimeIn:
     #: Der Beginn der Absenz-Kette, die den letzten Tag von M−1 deckt (§1.7) – sonst ``None``.
     chain_start: Optional[date] = None
     balance: Optional[Balance] = None
+    #: Arbeit am Sonntag, am Feiertag, in der Nacht: (Hinweis, Tag, Minuten) – ``time_ledger.special_work``.
+    special: tuple[tuple[str, date, int], ...] = ()
 
 
 # ─── Die Arten ───────────────────────────────────────────────────────────────────────────────
 
 #: Was eine Absenz im Lohn tut (§1.1–1.4). Nicht genannt (Ferien, bezahlte Absenz): nichts.
 SICK, ACCIDENT, UNPAID = "krank", "unfall", "unbezahlt"
+#: Ein freier Tag gegen Überstunden – der Lohn läuft, das Stundenkonto sinkt.
+COMPENSATION = "kompensation"
 #: Die EO-Fälle: Lohn 100 %, die EO an die Firma (Entscheid 19, Inhaber 15.12.2026 Frage 1).
 EO_ARTS = ("militaer", "vater")
 #: Nicht gebaut – die Person hält an (§2): Mutterschaft.
@@ -452,6 +456,22 @@ def _after_absences(t: TimeIn, out: _Out) -> None:
                             f"wenn die Arbeitsunfähigkeit andauert – Abredeversicherung anbieten.")
 
 
+#: Arbeit, die einen Zuschlag verlangen kann: Hinweis → (Wort, Zuschlag).
+SPECIAL = {"sunday": ("Sonntag", "50 %"), "holiday": ("Feiertag", "50 %"), "night": ("Nacht", "25 %")}
+
+
+def _special(t: TimeIn, out: _Out) -> None:
+    """►► **Sonntag, Feiertag, Nacht** (ArG Art. 19 Abs. 3, 17b Abs. 1) – ein Satz, kein Betrag. ◄◄ Ob der
+    Zuschlag geschuldet ist, sagt nicht die Uhr (nur vorübergehende Arbeit; ein Feiertag nur, wenn der
+    Kanton ihn dem Sonntag gleichstellt) – darum erfasst ihn ein Mensch als Zeile von Hand."""
+    if not t.special:
+        return
+    rows = [f"{SPECIAL[k][0]} {d.day}.{d.month}. {tk.hm(m)} h ({SPECIAL[k][1]})" for k, d, m in t.special]
+    out.warnings.append(f"Arbeit mit möglichem Zuschlag: {', '.join(rows)} – wenn geschuldet, als Zeile von Hand "
+                        f"erfassen (ArG Art. 17b und 19; ein Feiertag zählt, wenn der Kanton ihn dem Sonntag "
+                        f"gleichstellt).")
+
+
 def _month_days(month: date) -> list[date]:
     return [month + timedelta(days=i) for i in range(clock.month_end(month).day)]
 
@@ -497,6 +517,7 @@ def apply(m, t: Optional[TimeIn]) -> _Out:
     _absences(t, out, m.fed)
     _payouts(t, out)
     _after_absences(t, out)
+    _special(t, out)
     out.after = flat_lines(m, t, out)
     out.block = _block(t, out)
     return out
@@ -538,6 +559,7 @@ def time_lines(block: Optional[dict]) -> list[str]:
     for a in block.get("absences", []):
         a0, a1 = date.fromisoformat(a["from"]), date.fromisoformat(a["to"])
         what = ("Lohn läuft, EO an die Firma" if a["eo"] else
-                f"davon {_num(a['unpaid'])} ohne Lohn" if Decimal(a["unpaid"]) > 0 else "bezahlt")
+                f"davon {_num(a['unpaid'])} ohne Lohn" if Decimal(a["unpaid"]) > 0 else
+                "vom Stundenkonto" if a["art"] == COMPENSATION else "bezahlt")
         out.append(f"{a['label']} {pr._span(a0, a1)} ({_num(a['days'])} Tage) – {what}")
     return out

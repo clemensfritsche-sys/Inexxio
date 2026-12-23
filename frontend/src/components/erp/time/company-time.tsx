@@ -152,7 +152,7 @@ function Arts({ v }: { v: CompanyTimeView }) {
       <div className="erp-cells">
         {v.vocab.arts.map((a) => {
           const Icon = timeIcon(a.icon);
-          const proof = a.proof ? (a.proof_from ? (a.proof_from > 1 ? `${a.proof} ab Tag ${a.proof_from}` : `${a.proof} immer`) : 'ohne Nachweis') : 'ohne Nachweis';
+          const proof = !a.proof ? 'ohne Nachweis' : a.proof_from ? `${a.proof} immer` : `${a.proof} auf Verlangen`;
           return (
             <div key={a.key} className="erp-cell">
               <Icon size={18} strokeWidth={1.75} aria-hidden />

@@ -9,7 +9,7 @@ Tarifdatei und Abrechnung, wer was sieht, das Log, die Aufgaben.
 
 import re
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -611,8 +611,9 @@ def test_the_report_reads_the_town_frozen_in_the_slip(db, office, clock):
 
 
 def test_a_new_home_within_the_month_halts(db, office, clock):
-    """Befund Review W6 – ein Wechsel im Monat hält an (Kantonswechsel im Monat ist nicht gebaut).
-    Gegenprobe: im Januar (die Anschrift kam mit dem Eintritt) hält nichts an."""
+    """Befund Review W6 – ein Wechsel des Wohnkantons im Monat hält an (nicht gebaut). Gegenproben: im Januar
+    (die Anschrift kam mit dem Eintritt) hält nichts an; ein Umzug im selben Kanton auch nicht – die Bug-Form
+    hielt jeden Umzug an. Auch die geänderte Anschrift zählt, nicht nur eine neue."""
     company, admin, anna = office
     clock["t"] = EARLY
     ivo = _foreign(db, admin, company)
@@ -624,9 +625,17 @@ def test_a_new_home_within_the_month_halts(db, office, clock):
     address_book.add(db, ivo, {"street1": "Dorfstrasse 1", "zip": "9200", "city": "Gossau",
                                "country": "CH", "region": "SG", "is_default_delivery": True})
     db.flush()
-    feb = payroll.compute(db, ivo, company.object_id, date(2027, 2, 1))
-    assert any("Anschrift änderte sich im Februar 2027" in h for h in feb.halts), feb.halts
+    assert not payroll.compute(db, ivo, company.object_id, date(2027, 2, 1)).halts, "St. Gallen → Gossau"
     assert not payroll.compute(db, ivo, company.object_id, JAN).halts
+    a = address_book.default(db, ivo.id, "delivery", address_book.PRIVATE)
+    address_book.change(db, ivo, a.id, {"city": "Frauenfeld", "zip": "8500", "region": "TG"})
+    db.flush()
+    # Das Log trägt die Zeit der Datenbank, nicht die der Uhr hier – darum der Monat von heute.
+    first = datetime.now(ZONE).date().replace(day=1)
+    a.created_at = datetime(2020, 1, 1, tzinfo=ZONE)
+    db.flush()
+    assert "Wohnkanton änderte sich seit dem 1. " in (payroll.moved_in(db, ivo, first) or "")
+    assert payroll.moved_in(db, ivo, (first + timedelta(days=32)).replace(day=1)) is None, "danach nicht mehr"
 
 
 def test_the_withholding_registration_is_due_eight_days_after_the_start(db, office, clock):

@@ -69,6 +69,7 @@ RULES: dict[str, Rule] = {
     "time.see": Rule(SELF, "Die Zeiterfassung führt nur die Person selbst oder der Admin."),
     "time.contract": Rule(ADMIN, "Verträge pflegt nur der Admin."),
     "time.booking": Rule(ADMIN, "Buchungen macht nur der Admin."),
+    "time.late": Rule(ADMIN, "Nach 7 Tagen trägt nur noch die Administration nach, bis zur Lohnabrechnung."),
     "time.company": Rule(ADMIN, "Feiertage und Regeln der Gesellschaft pflegt nur der Admin."),
     "pay.see": Rule(OWN, "Die Personalangaben sieht nur die Person selbst oder der Admin."),
     "pay.admin": Rule(ADMIN, "Lohnangaben bestätigt und pflegt nur der Admin."),

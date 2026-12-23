@@ -8851,15 +8851,15 @@ export interface components {
          * ContractIn
          * @description ►► **Die Anstellung ab Stichtag** – Zeit und Lohn. ◄◄ Jeder Vertrag trägt den Lohn; die
          *     Anstellung endet nur über die Kündigung (Personalangabe «Kündigung», am Austrittstag A von
-         *     selbst), ein Vertrag mit späterem Stichtag ist ein Wiedereintritt; Kündigungsfristen nach Gesetz (OR 335b/335c), Überstunden mit 125 %.
+         *     selbst), ein Vertrag mit späterem Stichtag ist ein Wiedereintritt; Kündigungsfristen nach Gesetz (OR 335b/335c), Überstunden mit 125 %, ausser sie sind mit dem Lohn abgegolten (`overtime_included`).
          *     Mit ``replaces_id`` die Berichtigung eines Vertrags, solange sein Stichtag nicht abgeschlossen ist
-         *     (höchstens 7 Tage zurück; er gilt dann nie).
+         *     (die Lohnabrechnung, die ihn rechnet, ist noch offen; er gilt dann nie).
          */
         ContractIn: {
             /**
              * Valid From
              * Format: date
-             * @description Gilt ab diesem Tag (JJJJ-MM-TT), höchstens 7 Tage zurück.
+             * @description Gilt ab diesem Tag (JJJJ-MM-TT) – zurück nur, solange der Lohn dieses Tages nicht abgerechnet ist.
              */
             valid_from: string;
             /**
@@ -8919,8 +8919,13 @@ export interface components {
              */
             ahv_allowance_waived?: boolean | null;
             /**
+             * Overtime Included
+             * @description Höhere leitende Tätigkeit: Überstunden sind mit dem Lohn abgegolten, ein Stundenkonto läuft nicht (gestempelt wird weiter, für die Kosten der Aufträge) – nur, wer den Betrieb wirklich führt (ArG Art. 3 lit. d); gilt erst mit unterschriebenem Vertrag (OR 321c Abs. 3); leer = nein.
+             */
+            overtime_included?: boolean | null;
+            /**
              * Replaces Id
-             * @description Id des Vertrags, den dieser berichtigt – nur solange sein Stichtag nicht abgeschlossen ist (höchstens 7 Tage zurück); der berichtigte gilt dann nie.
+             * @description Id des Vertrags, den dieser berichtigt – nur solange der Lohn ab seinem Stichtag nicht abgerechnet ist; der berichtigte gilt dann nie.
              */
             replaces_id?: number | null;
         };
@@ -8960,6 +8965,8 @@ export interface components {
             service_from?: string | null;
             /** Ahv Allowance Waived */
             ahv_allowance_waived?: boolean | null;
+            /** Overtime Included */
+            overtime_included?: boolean | null;
             /** Pensum */
             pensum?: string | null;
             /** Wage 100 */
@@ -9825,7 +9832,7 @@ export interface components {
             kind: "in" | "out" | "pause" | "absence" | "booking" | "void";
             /**
              * Day
-             * @description Der Tag (JJJJ-MM-TT), höchstens 7 Tage zurück; bei einer Absenz der erste Tag.
+             * @description Der Tag (JJJJ-MM-TT) – Stempel und Pause höchstens 7 Tage zurück (die Administration bis zur Lohnabrechnung), eine Buchung höchstens 7 Tage; bei einer Absenz der erste Tag, offen bis zur Lohnabrechnung.
              */
             day?: string | null;
             /**
@@ -9845,7 +9852,7 @@ export interface components {
             until?: string | null;
             /**
              * Art
-             * @description Absenz: 'ferien' (Ferien), 'krank' (Krankheit), 'unfall' (Unfall), 'militaer' (Militär/Zivildienst), 'mutter' (Mutterschaft), 'vater' (Vaterschaft), 'bezahlt' (Bezahlte Absenz), 'unbezahlt' (Unbezahlter Urlaub). Buchung (Pflicht): 'transfer' (Übertrag bei Einführung), 'payout' (Auszahlung), 'correction' (Korrektur), 'vacation_cut' (Ferienkürzung OR 329b) – eine Auszahlung (payout) ist das Stundenkonto in Geld, im Lohn des Folgemonats.
+             * @description Absenz: 'ferien' (Ferien), 'krank' (Krankheit), 'unfall' (Unfall), 'militaer' (Militär/Zivildienst), 'mutter' (Mutterschaft), 'vater' (Vaterschaft), 'kompensation' (Kompensation), 'bezahlt' (Bezahlte Absenz), 'unbezahlt' (Unbezahlter Urlaub). Buchung (Pflicht): 'transfer' (Übertrag bei Einführung), 'payout' (Auszahlung), 'correction' (Korrektur), 'vacation_cut' (Ferienkürzung OR 329b) – eine Auszahlung (payout) ist das Stundenkonto in Geld, im Lohn des Folgemonats.
              */
             art?: string | null;
             /**
@@ -9922,6 +9929,8 @@ export interface components {
             replaces?: string | null;
             /** Vacation After */
             vacation_after?: number | null;
+            /** Account After */
+            account_after?: number | null;
             /** Proof */
             proof?: string | null;
             /** Proof From */
