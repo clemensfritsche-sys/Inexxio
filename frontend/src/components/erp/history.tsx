@@ -16,8 +16,7 @@
  * Die volle Eingabe gibt es nur an der Person (`communication.tsx`); jeder andere Datensatz hat
  * darunter EINE Zeile für eine Notiz (`note-line.tsx`).
  *
- * **Unten beim Neuesten steht «Auf einen Blick»** (`pinned.tsx`): offene Vorschläge, dann die
- * Hinweise der KI – an jedem Datensatz, der einen Verlauf hat, auch wenn er noch leer ist.
+ * **Unten beim Neuesten stehen meine offenen Vorschläge** (`pinned.tsx`) – an jedem Datensatz, der einen Verlauf hat, auch wenn er noch leer ist.
  *
  * ►►► **Die Änderungen sind da, aber nicht ungefragt.** ◄◄◄ Der Schalter «Änderungen zeigen»
  * (`ChangesSwitch`, standardmässig aus) blendet die Blöcke aus dem Log ein; geladen, gespeichert und
@@ -222,7 +221,7 @@ export function History({ objectId, mirror = true, personId, meId, onReply, onDo
     const named = !!m && (mirror || (m.ours ? m.sender.object_id !== meId : m.sender.object_id !== personId));
     const row = m ? <Bubble m={m} at={objectId} mirror={mirror} named={named} onReply={onReply} onDone={onDone} />
       : e.document ? <DocumentRow e={e} /> : e.change ? <ChangeRow c={e.change} at={e.at} /> : null;
-    // Die Adresse des Eintrags für einen Hinweis «Auf einen Blick» – ohne eigene Box.
+    // Die Adresse des Eintrags – ohne eigene Box.
     if (row) rows.push(<div key={e.key} data-entry={e.key} style={{ display: 'contents' }}>{row}</div>);
   }
   // ►►► Der Verlauf steht beim NEUESTEN. ◄◄◄ `column-reverse` verankert das Rollen am unteren

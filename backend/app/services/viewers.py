@@ -10,7 +10,7 @@
 * **Die KI liest genau als die Person, für die sie arbeitet** (Inhaber 06.12.2026): ihre Werkzeuge
   bekommen diese Person ausdrücklich als ``viewer`` (``ai_tools.tools_for``) – im «+» wem das
   Gespräch gehört, in Claude über MCP wer angemeldet ist, bei einer Mail wer das Postfach verbunden
-  hat. Nur was ohne Person für alle gespeichert wird («Auf einen Blick», das Wissen), liest sie als
+  hat. Nur was ohne Person für alle gespeichert wird (das Wissen), liest sie als
   ``ai_tools.reader`` – ohne eigene Nummer, also nur Offenes. Kein Betrachter heisst nur Offenes.
 * Ändern (Personen, öffnen) darf **wer es angelegt hat, und der Admin** (``policy`` «lock»); jede
   Änderung steht im Log (der Trigger der Tabelle).
