@@ -6,9 +6,8 @@ sie als Argument.
 * **Steuercodes mit Gültigkeit** (R63): ``CODES`` (Schlüssel → Wort, Pflichtsatz, Art) und
   ``RATES`` – je Stichtag der ganze Satz (wie ``payroll_federal``). ``rate_of(code, day)`` sagt den
   Satz am Leistungsdatum; vor dem ersten Stichtag gibt es keinen (abgewiesen, nie geraten).
-* **Rundung je Satz auf der Summe** – EINE Stelle: ``tax_on`` (kaufmännisch, ``currency.round_to``);
-  ``domain/voucher`` (Bibliothek bis E3) rundet über dieselbe Funktion. ``split`` teilt Positionen
-  je Steuercode auf, ``totals`` sagt Netto · Steuer · Brutto.
+* **Rundung je Satz auf der Summe** – EINE Stelle: ``tax_on`` (kaufmännisch, ``currency.round_to``).
+  ``split`` teilt Positionen je Steuercode auf, ``totals`` sagt Netto · Steuer · Brutto.
 * **Welcher Code an einer Position wählbar ist** folgt dem Ort der Leistung (``choices`` →
   ``vat_place.decide``, EINE Regel: Art der Position, Ort der Arbeit, Lieferland, Firma oder privat,
   Lieferbedingung, Montage).
@@ -54,16 +53,20 @@ from typing import Any, Iterable, Optional
 from . import currency as cur
 from . import gates
 from . import hs
+from . import papers
 from . import template
 from .words import SEP, either
 from . import vat_place as vp
-from . import voucher as vo
 from .errors import Conflict, Invalid
 
 D = Decimal
 
 #: Die Hauswährung – in ihr wird gebucht; verkauft wird auch in EUR (E5b-1, ``SALE_CURRENCIES``).
 HOME_CURRENCY = "CHF"
+
+#: Die Richtung eines Belegs (``vouchers.direction``): Geld kommt herein (wir stellen Rechnung) oder geht hinaus
+#: (wir bekommen Rechnung).
+IN, OUT = "in", "out"
 
 #: Die Rechnungsarten (``money_events.kind``, R61): die Rechnung am Schluss – allein «Rechnung», nach
 #: Anzahlungs- oder Teilrechnungen die «Schlussrechnung» (E4) –, die Anzahlungs- und die Teilrechnung,
@@ -78,7 +81,7 @@ def paper_title(art: str) -> str:
     einer Rechnung – Schluss-, Anzahlungs-, Teilrechnung, Stornogebühr – heisst dort «Rechnung»; die Art
     selbst bleibt im ERP (``Document.art``, Listen) und steht auf dem Papier als erste Zeile. Alle übrigen
     Papiere behalten ihr Wort. ◄◄"""
-    return vo.INVOICE_NOUN if art in INVOICE_KINDS.values() else art
+    return papers.INVOICE_NOUN if art in INVOICE_KINDS.values() else art
 
 
 #: Was vor der Schlussrechnung gestellt wird – sie zieht es je Satz ab.
@@ -153,16 +156,23 @@ DAMAGES = "damages"
 ABROAD = "abroad"
 #: ►► E15 (R73): der Code der **Vermietung** (``vat_place.RENT``). ◄◄
 RENT = vp.RENT
-#: ►►► **Die Steuercodes unseres Verkaufs.** ◄◄◄ Wort und Pflichtsatz aus der Bibliothek
-#: (``voucher.VAT_RATES``, eine Stelle für die Wörter); dazu die Lieferung im Ausland und der Schadenersatz.
-CODES: dict[str, Code] = {
-    v.key: Code(key=v.key, word=v.label, note=v.note, domestic=v.key in vo.DOMESTIC_VAT)
-    for v in vo.VAT_RATES if v.key != vo.NONE_VAT
-} | {ABROAD: Code(key=ABROAD, word="Lieferung im Ausland",
-                  note="Ort der Lieferung im Ausland (Art. 7 Abs. 1 Bst. a MWSTG) – in der Schweiz nicht steuerbar.",
-                  domestic=False),
-     RENT: Code(key=RENT, word="Vermietung", note="Vermietung – das Mietobjekt bleibt Eigentum der Vermieterin."),
-     DAMAGES: Code(key=DAMAGES, word="Nicht steuerbar (Schadenersatz)", note=None, taxable=False)}
+#: Die Ware ins Ausland.
+EXPORT = vp.EXPORT
+#: Die Wörter der drei Sätze im Inland – im Verkauf (``CODES``) und im Einkauf (``PURCHASE_CODES``) dieselben.
+DOMESTIC_WORDS: dict[str, str] = {"normal": "Normalsatz", "reduced": "Reduziert", "lodging": "Beherbergung"}
+#: ►►► **Die Steuercodes unseres Verkaufs.** ◄◄◄ Der Nullsatz trägt mehrere Tatbestände, je mit eigenem
+#: Pflichtsatz – gespeichert wird darum der Schlüssel, nicht die Zahl.
+CODES: dict[str, Code] = {c.key: c for c in (
+    *(Code(key, word) for key, word in DOMESTIC_WORDS.items()),
+    Code(EXPORT, "Export", "Steuerfreie Ausfuhr (Art. 23 Abs. 2 MWSTG)", domestic=False),
+    Code(vp.REVERSE, "Reverse Charge", "Steuerschuldnerschaft des Leistungsempfängers", domestic=False),
+    Code(vp.OUTSIDE, "Nicht im Inland steuerbar",
+         "Ort der Dienstleistung im Ausland (MWSTG Art. 8 Abs. 1) – nicht im Inland steuerbar", domestic=False),
+    Code(ABROAD, "Lieferung im Ausland",
+         "Ort der Lieferung im Ausland (Art. 7 Abs. 1 Bst. a MWSTG) – in der Schweiz nicht steuerbar.", domestic=False),
+    Code(RENT, "Vermietung", "Vermietung – das Mietobjekt bleibt Eigentum der Vermieterin."),
+    Code(DAMAGES, "Nicht steuerbar (Schadenersatz)", taxable=False),
+)}
 
 #: ►►► **Die Sätze je Stichtag – der ganze Satz** (R63). ◄◄◄ Ein neuer Satz ist eine neue Zeile;
 #: eine alte ändert sich nie (gestellte Rechnungen tragen ihren Satz eingefroren).
@@ -262,9 +272,9 @@ def choices(kind: str, work_place: Optional[str], place: vp.Place,
 def paper_word(gross: Decimal, codes: Iterable[str]) -> str:
     """Wie das Papier heisst: über 0 ins Ausland ohne Preis die «Proforma-Rechnung», sonst
     «Rechnung»."""
-    if gross == 0 and vo.EXPORT_VAT in set(codes):
-        return vo.PROFORMA_WORD
-    return vo.INVOICE_NOUN
+    if gross == 0 and EXPORT in set(codes):
+        return papers.PROFORMA_WORD
+    return papers.INVOICE_NOUN
 
 
 #: ►► **In diesen Währungen verkauft das ERP** (E5b-1, D3): der QR-Zahlteil kennt nur sie. ◄◄
@@ -1529,9 +1539,9 @@ def refund_problem(b: Balance, amount: Decimal, currency: str = HOME_CURRENCY, *
     return None
 
 
-#: ►► **Die Mahnstufen** (M1, M2) – drei, je ``REMIND_DAYS`` Tage Frist; Wörter aus der Bibliothek. ◄◄
-REMIND_DAYS = vo.REMIND_DAYS
-REMIND_LEVELS: tuple[str, ...] = vo.REMIND_LEVELS
+#: ►► **Die Mahnstufen** (M1, M2) – drei, je ``REMIND_DAYS`` Tage Frist; Wörter und Sätze in ``domain/papers``. ◄◄
+REMIND_DAYS = 10
+REMIND_LEVELS: tuple[str, ...] = papers.REMIND_LEVELS
 
 
 @dataclass(frozen=True)
@@ -1631,7 +1641,7 @@ def collect_due(*, owed: bool, sent: list[date], today: date) -> bool:
 
 
 def credit_lead(*, amount: Decimal, invoice: str, after: Balance, currency: str = HOME_CURRENCY) -> str:
-    """►► **Der Satz der Mail einer Gutschrift** (Soll «Mail») – ``vo.PAPERS[credit]`` mit Betrag und Rechnung,
+    """►► **Der Satz der Mail einer Gutschrift** (Soll «Mail») – ``papers.CREDIT_LEAD`` mit Betrag und Rechnung,
     dazu je nach Saldo danach (``after``): «Sie mindert den offenen Betrag auf …» (noch offen) · «Was Sie zu
     viel bezahlt haben, überweisen wir Ihnen zurück.» (Geld ist zurückzuzahlen) · nichts. ◄◄"""
     if after.owed:
@@ -1640,18 +1650,18 @@ def credit_lead(*, amount: Decimal, invoice: str, after: Balance, currency: str 
         rest = " Was Sie zu viel bezahlt haben, überweisen wir Ihnen zurück."
     else:
         rest = ""
-    return vo.PAPERS[vo.CREDIT_DOC].lead.format(
+    return papers.CREDIT_LEAD.format(
         amount=f"{currency} {cur.shown(D(amount), currency)}", invoice=invoice, rest=rest)
 
 
 def storno_lead(*, credits: int, fee: bool) -> str:
-    """►► **Der Satz der Mail eines Storno** – ``vo.PAPERS[storno]``; ``{papers}`` nennt, was beiliegt: die
+    """►► **Der Satz der Mail eines Storno** – ``papers.STORNO_LEAD``; ``{papers}`` nennt, was beiliegt: die
     Gutschrift(en) und bzw. oder die Rechnung über die Stornogebühr. ◄◄"""
     parts = (["die Gutschrift" if credits == 1 else "die Gutschriften"] if credits else []) \
         + (["die Rechnung über die Stornogebühr"] if fee else [])
     many = credits > 1 or len(parts) > 1
     text = " und ".join(parts) + (" liegen bei" if many else " liegt bei")
-    return vo.PAPERS[vo.STORNO_DOC].lead.format(papers=text[:1].upper() + text[1:])
+    return papers.STORNO_LEAD.format(papers=text[:1].upper() + text[1:])
 
 
 # ---------------------------------------------------------------------------
@@ -1661,12 +1671,11 @@ def storno_lead(*, credits: int, fee: bool) -> str:
 #: ►►► **Die Steuercodes des Einkaufs** – was auf dem Papier eines Lieferanten stehen kann (B31): die drei Sätze
 #: des Inlands und «Ohne MWST» (ein Lieferant unter der Umsatzgrenze, Ware aus dem Ausland); seit E6-2 die
 #: **Bezugsteuer** (Dienstleistung aus dem Ausland, D13 – gespeichert mit Steuer 0, die Steuer ist abgeleitet:
-#: ``acquisition_tax``) und die **Einfuhrsteuer** (nur an der Einfuhr, D12 – Netto 0, die Zeile ist ganz Steuer).
-#: Wörter der Inlandsätze aus der Bibliothek (``voucher.VAT_RATES``). ◄◄◄
-NONE = vo.NONE_VAT
+#: ``acquisition_tax``) und die **Einfuhrsteuer** (nur an der Einfuhr, D12 – Netto 0, die Zeile ist ganz Steuer). ◄◄◄
+NONE = "none"
 ACQUISITION = "acquisition"
-PURCHASE_CODES: dict[str, str] = {v.key: v.label for v in vo.VAT_RATES if v.key in (*vo.DOMESTIC_VAT, NONE)} | {
-    ACQUISITION: "Bezugsteuer", IMPORT: "Einfuhrsteuer"}
+PURCHASE_CODES: dict[str, str] = DOMESTIC_WORDS | {
+    NONE: "Ohne MWST", ACQUISITION: "Bezugsteuer", IMPORT: "Einfuhrsteuer"}
 #: Codes, deren Zeile keine Steuer trägt (gespeichert 0.00): «Ohne MWST» und die Bezugsteuer (sie schuldet nicht
 #: der Lieferant, sie ist abgeleitet – D13).
 UNTAXED: tuple[str, ...] = (NONE, ACQUISITION)
@@ -1719,8 +1728,8 @@ def purchase_choices(supplier_country: Optional[str], kind: str = COST) -> tuple
     Art: im Inland normal · reduced · lodging · none; im Ausland Ware nur none (die Einfuhrsteuer kommt mit der
     Veranlagungsverfügung), Kosten zuerst die Bezugsteuer, Bezugskosten zuerst none (die Fracht über die Grenze ist
     befreit, MWSTG Art. 23 Abs. 2 Ziff. 5 und 45a). Die Einfuhrsteuer ist nie wählbar – sie ist die Einfuhr (``import_rows``). ◄◄"""
-    if not vo.abroad(supplier_country):
-        return vo.purchase_vat_choices(supplier_country)
+    if vp.inland(supplier_country):
+        return (*DOMESTIC_WORDS, NONE)
     if kind == GOODS:
         return (NONE,)
     return (NONE, ACQUISITION) if kind == LANDED else (ACQUISITION, NONE)

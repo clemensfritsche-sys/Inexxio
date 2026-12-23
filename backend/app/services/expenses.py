@@ -44,7 +44,6 @@ from ..domain import competences as comp
 from ..domain import cost_kinds as ck
 from ..domain import currency as cur
 from ..domain import gates, money, number, pay_reference, policy, uid
-from ..domain import voucher as vo
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..models import Document, DocumentRef, MoneyEvent, MoneyLine, Order, UserProfile, Voucher, VoucherLine
 from . import access, address, address_book, bill_supplier, documents, fx, journal, log, objects, payments, people, periods
@@ -100,7 +99,7 @@ def voucher_out(db: Session, place: Place, party: int, cost_kind: Optional[str],
     """►►► **Der Ausgabe-Beleg** (L1) – je Auftrag und Lieferant bzw. je Gesellschaft, Lieferant und Kostenart einer
     (``uq_vouchers_order_party`` · ``uq_vouchers_company_party_kind``). Mit ``currency`` angelegt, wenn es ihn noch
     nicht gibt. ◄◄◄"""
-    query = db.query(Voucher).filter(Voucher.direction == vo.OUT, Voucher.party_object_id == party)
+    query = db.query(Voucher).filter(Voucher.direction == money.OUT, Voucher.party_object_id == party)
     if place.order is not None:
         query = query.filter(Voucher.order_id == place.order.id)
     else:
@@ -110,7 +109,7 @@ def voucher_out(db: Session, place: Place, party: int, cost_kind: Optional[str],
     if row is None and currency is not None:
         row = Voucher(order_id=place.order.id if place.order is not None else None, company_object_id=place.company,
                       cost_kind=None if place.order is not None else cost_kind, party_object_id=party,
-                      direction=vo.OUT, currency=currency, due_days=money.BILL_DUE_DAYS,
+                      direction=money.OUT, currency=currency, due_days=money.BILL_DUE_DAYS,
                       created_by=actor.id if actor is not None else None)
         db.add(row)
         db.flush()
@@ -119,7 +118,7 @@ def voucher_out(db: Session, place: Place, party: int, cost_kind: Optional[str],
 
 def vouchers_at(db: Session, place: Place) -> list[Voucher]:
     """Die Ausgabe-Belege an einem Ort, älteste zuerst."""
-    query = db.query(Voucher).filter(Voucher.direction == vo.OUT)
+    query = db.query(Voucher).filter(Voucher.direction == money.OUT)
     if place.order is not None:
         query = query.filter(Voucher.order_id == place.order.id)
     else:
@@ -130,7 +129,7 @@ def vouchers_at(db: Session, place: Place) -> list[Voucher]:
 def voucher_by_id(db: Session, voucher_id: int) -> Voucher:
     """Ein Ausgabe-Beleg – sonst 404."""
     row = db.get(Voucher, voucher_id)
-    if row is None or row.direction != vo.OUT:
+    if row is None or row.direction != money.OUT:
         raise NotFound(f"Einen Ausgabe-Beleg {voucher_id} gibt es nicht.")
     return row
 
@@ -852,7 +851,7 @@ def order_lines(db: Session, order: Order, kinds: tuple[str, ...] = (money.GOODS
     darauf nach Wert (``money.spread``, kein Rappen verloren). ``known`` = die Aufträge, die es an einem Stichtag schon gab: was zu
     einem späteren gehört, zählt dann noch beim Auftrag seiner Rechnung (Jahresende)."""
     events = [i for (i,) in db.query(VoucherLine.money_event_id).join(Voucher, Voucher.id == VoucherLine.voucher_id).filter(
-        Voucher.direction == vo.OUT, VoucherLine.money_event_id.isnot(None),
+        Voucher.direction == money.OUT, VoucherLine.money_event_id.isnot(None),
         or_(Voucher.order_id == order.id, VoucherLine.order_id == order.id)).distinct()]
     if not events:
         return []
@@ -960,7 +959,7 @@ SELECT v.id FROM vouchers v
   JOIN money_events e ON e.voucher_id = v.id
   LEFT JOIN money_events o ON o.id = e.reverses_id
   LEFT JOIN money_lines l ON l.money_event_id = e.id
- WHERE v.direction = '{vo.OUT}' AND (CAST(:company AS bigint) IS NULL OR v.company_object_id = :company)
+ WHERE v.direction = '{money.OUT}' AND (CAST(:company AS bigint) IS NULL OR v.company_object_id = :company)
  GROUP BY v.id
 HAVING CASE WHEN :back THEN -{_OPEN_SUM} ELSE {_OPEN_SUM} END > :tolerance
  ORDER BY v.id
@@ -1069,7 +1068,7 @@ def event_of(db: Session, voucher: Voucher, event_id: int) -> MoneyEvent:
 def sale_problem(voucher: Voucher) -> Optional[str]:
     """►► **Gehört das zu unserem Verkauf?** – an einem Ausgabe-Beleg der Satz, wo es hingehört (Zahlung,
     Gegenbuchung und Bestätigung am Auftrag sind für das Geld, das hereinkommt). ↔ ``assert_sale``. ◄◄"""
-    if voucher.direction != vo.OUT:
+    if voucher.direction != money.OUT:
         return None
     return ("Das ist Geld an einen Lieferanten – bezahlt, ausgebucht und gegengebucht wird es im Teil «Ausgaben» "
             "bei diesem Lieferanten.")

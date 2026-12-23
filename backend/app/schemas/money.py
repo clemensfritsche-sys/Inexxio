@@ -743,7 +743,7 @@ class MoneyOut(BaseModel):
     #: «Rechnung stellen» – und, wenn nicht, der Satz, warum (R84).
     may_issue: bool = False
     why: Optional[str] = None
-    invoice_word: str = Field(_m.vo.INVOICE_NOUN, description=(
+    invoice_word: str = Field(_m.papers.INVOICE_NOUN, description=(
         "Wie die nächste Rechnung heisst: «Rechnung», über 0 mit Ausfuhr «Proforma-Rechnung» (`money.paper_word`)."))
     invoice_lead: Optional[str] = Field(None, description="Der Satz der Mail zur Proforma-Rechnung – sonst leer.")
     #: Der Saldo (E3): offen (negativ = überzahlt), Zustand, bezahlt, «Zahlbar bis», fällig.

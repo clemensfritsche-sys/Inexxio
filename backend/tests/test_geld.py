@@ -107,8 +107,6 @@ def test_rates_follow_the_service_date_and_one_rounding():
         money.rate_of("normal", date(2017, 1, 1))
     assert money.rate_problem("normal", date(2023, 12, 1), date(2024, 1, 31))
     assert money.rate_problem("normal", date(2024, 1, 1), date(2024, 1, 31)) is None
-    from app.domain import voucher as vo
-    assert vo._row.__code__.co_names.count("tax_on") == 1, "voucher rundet über money.tax_on"
 
 
 # ---------------------------------------------------------------------------

@@ -27,8 +27,8 @@ from ..core import clock
 from ..domain import competences as comp
 from ..domain import currency as cur
 from ..domain import money, policy
-from ..domain import voucher as vo
 from ..domain.errors import Invalid, NotFound
+from ..domain.papers import REMINDER_LEADS
 from ..models import Document, DocumentRef, MoneyEvent, MoneyLine, Order, Reminder, UserProfile, Voucher
 from . import a4, documents, fields, invoices, log, objects, sites, tasks
 from . import money as beleg
@@ -146,7 +146,7 @@ def _entries(events: list[MoneyEvent], lines: dict[int, list[MoneyLine]]) -> lis
 
 def of_voucher(db: Session, voucher: Optional[Voucher]) -> list[InvoiceState]:
     """Die Rechnungen eines Belegs, wie das Mahnen sie sieht."""
-    if voucher is None or voucher.direction != vo.IN:
+    if voucher is None or voucher.direction != money.IN:
         return []
     return states(db, [voucher]).get(voucher.id, [])
 
@@ -199,12 +199,12 @@ def draft(db: Session, order_nr: int, data: Any) -> ReminderDraft:
 
 
 def lead(r: ReminderDraft) -> str:
-    """Der Satz der Stufe (Bibliothek ``voucher.REMINDER_LEADS``) – auf dem Papier und für die Mail."""
+    """Der Satz der Stufe (``papers.REMINDER_LEADS``) – auf dem Papier und für die Mail."""
     return _lead(r.level, r.state, r.voucher.currency)
 
 
 def _lead(level: int, s: InvoiceState, code: str) -> str:
-    return vo.REMINDER_LEADS[level - 1].format(invoice=s.number, amount=f"{code} {cur.shown(s.open, code)}",
+    return REMINDER_LEADS[level - 1].format(invoice=s.number, amount=f"{code} {cur.shown(s.open, code)}",
                                                due=clock.written(s.due))
 
 
@@ -331,7 +331,7 @@ def hint(db: Session, order: Order, voucher: Optional[Voucher]) -> Optional[str]
     ids = [vid for (vid,) in rows if voucher is None or vid != voucher.id]
     if not ids:
         return None
-    vouchers = db.query(Voucher).filter(Voucher.id.in_(ids), Voucher.direction == vo.IN).all()
+    vouchers = db.query(Voucher).filter(Voucher.id.in_(ids), Voucher.direction == money.IN).all()
     worst = None
     for found in states(db, vouchers).values():
         for s in found:

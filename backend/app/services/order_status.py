@@ -11,7 +11,6 @@ from sqlalchemy.orm import Session
 
 from ..domain import money, order_states
 from ..domain import template as tpl
-from ..domain import voucher as vo
 from ..models import Cancellation, MoneyEvent, Order, Voucher
 from . import finish, steps
 
@@ -23,7 +22,7 @@ def of(db: Session, orders: Iterable[Order]) -> dict[int, Optional[str]]:
     orders = list(orders)
     ids = [o.id for o in orders]
     vouchers = {(v.order_id, v.party_object_id): v for v in db.query(Voucher).filter(
-        Voucher.order_id.in_(ids), Voucher.direction == vo.IN)} if ids else {}
+        Voucher.order_id.in_(ids), Voucher.direction == money.IN)} if ids else {}
     mine = {o.id: vouchers.get((o.id, o.party_object_id)) for o in orders}
     vids = [v.id for v in mine.values() if v is not None]
     gone = {n for (n,) in db.query(Cancellation.voucher_id).filter(Cancellation.voucher_id.in_(vids))} if vids else set()
