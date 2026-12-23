@@ -211,7 +211,7 @@
 
 ## MWST der Schweiz
 
-- **MWST CH** (Steuercodes `domain/money.CODES` aus `domain/voucher.VAT_RATES`, mit Gültigkeit, R63): 8.1 % ·
+- **MWST CH** (Steuercodes `domain/money.CODES` aus `money.VAT_RATES`, mit Gültigkeit, R63): 8.1 % ·
   2.6 % · 3.8 % · 0 % Export «Steuerfreie Ausfuhr (Art. 23 Abs. 2 MWSTG)» (Ware ins Ausland, Ausfuhrnachweis
   im Feld `money.export_proof`, sonst 8.1 % im Hundert – keine Umbuchung) · 0 % `abroad` «Ort der Lieferung im
   Ausland» (Ziff. 221: Arbeit oder Montage mit Einbau beim Kunden im Ausland; an Unternehmer DE/AT dazu
