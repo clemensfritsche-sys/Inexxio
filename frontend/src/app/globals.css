@@ -524,17 +524,6 @@ input.kt-input:read-only:focus, textarea.kt-input:read-only:focus { background: 
   }
 }
 
-@layer components {
-  .container { @apply max-w-7xl mx-auto px-4 sm:px-6 lg:px-8; }
-  .section { @apply py-16 sm:py-24; }
-  .card {
-    @apply rounded-xl;
-    background: #fff;
-    border: 1px solid var(--border-1);
-    box-shadow: var(--shadow-sm);
-  }
-}
-
 /* ============================================================
    ERP UI — geteilte Interaktions-Bausteine (Design System)
    Hover-Zustände & Hover-Tooltips für ERP-Detail/Feed. Inline-
@@ -610,87 +599,6 @@ input.kt-input:read-only:focus, textarea.kt-input:read-only:focus { background: 
 .erp-fieldaction:hover { background: var(--bg-3); color: var(--fg-1); }
 .erp-fieldaction:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .erp-fieldaction:disabled, .erp-fieldaction:disabled:hover { background: transparent; color: var(--fg-4); cursor: not-allowed; }
-
-/* ══════════════════════════════════════════════════════════════════════════════
-   ►►► EIN WERT, DEN MAN ÄNDERN KANN — die eine Auszeichnung (Testnotiz #922)
-   ══════════════════════════════════════════════════════════════════════════════
-
-   *«Ich finde es total cool, dass es so ausschaut wie im finalen Beleg … Eine Sache
-   fehlt noch, nämlich dass man erkennt, dass es veränderbar ist. Es soll sehr
-   minimalistisch sichtbar sein – also nicht durch Veränderung der Grösse, Form,
-   Schriftart oder so. Vielleicht der Farbe. ACHTUNG: Ich will das auch für alle anderen
-   Angaben auf dem Beleg.»*
-
-   Also **eine** Regel, an **einer** Stelle, geerbt von allem: Währung, Zahlungsfrist,
-   Lieferfrist, Lieferbedingung, Preis, MWST, Zolltarifnummer, Ursprungsland und die
-   Gegenpartei tragen dieselbe Auszeichnung.
-
-   ►►► **EINE FLÄCHE, KEIN UNTERSTRICH** (Testnotiz #949). ◄◄◄
-
-   *«Jetzt haben wir veränderbare Variablen mit so einem Unterstrich gehighlighted. Wie
-   gesagt gefällt mir das sehr gut, ich möchte es jedoch noch etwas abändern: keinen
-   Unterstrich, sondern wie jetzt beim Hover, dass der ganze Eingabebereich leicht farblich
-   hintersetzt ist – also standardmässig schon ohne Hover, und der Unterstrich dafür weg.
-   Beim Hover vielleicht nochmals eine dezent kräftigere Farbe. Wende das bei allen solchen
-   Feldern an.»*
-
-   Der Unterstrich sagte «hier steht ein Wert, den man ändern kann» mit einer Linie unter
-   einem Wort; eine **Fläche** sagt es über dem Bereich, der wirklich gemeint ist – und das
-   ist die ehrlichere Auskunft, weil man den Bereich anklickt, nicht die Linie.
-
-   **Ohne Layoutwirkung, unverändert die Bedingung aus #922**: die Tönung ist eine
-   `background`, und damit sie nicht knapp am Text klebt, wächst sie über einen
-   **äusseren** `box-shadow` um zwei Pixel nach allen Seiten. Ein Schatten belegt keinen
-   Platz – Grösse, Form und Schrift bleiben, wie sie gedruckt würden. Polsterung hätte
-   genau das gebrochen.
-
-   **Die Farbe ist die leise Stimme des Hauses** (`--accent-soft`), zur Ruhe hin
-   abgeschwächt und beim Zeigen voll – abgeleitet aus dem Token, nicht daneben notiert; das
-   frühere `rgba(44, 110, 143, .38)` war eine zweite Farbangabe im Blatt.
-   `:focus-within`, nicht `:focus`: das Bedienelement darin ist oft ein `<select>` oder ein
-   `<input>`, und die Fläche soll mit ihm leuchten.
-
-   **Rot ist hier falsch** – es ist im ERP die Warnfarbe; «änderbar» ist eine Einladung,
-   keine Meldung (Design-System §4). */
-.ix-editable {
-  cursor: pointer;
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--accent-soft) 58%, transparent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-soft) 58%, transparent);
-  transition: background-color .12s, box-shadow .12s;
-}
-.ix-editable:hover,
-.ix-editable:focus-within {
-  background: var(--accent-soft);
-  box-shadow: 0 0 0 2px var(--accent-soft);
-}
-/* ►►► **Ein Pflichtwert, der fehlt, sagt es an SEINER Stelle** (Testnotiz #964). ◄◄◄
-   «Alle Eingabefelder – alles, was so leicht blau hinterlegt ist – sollen Muss-Felder
-   sein.» Es ist darum **dieselbe** Auszeichnung in einer anderen Stimme: Fläche und
-   Rahmen wechseln von der leisen (`--accent-soft`) in die Warnfarbe, Grösse, Form und
-   Schrift bleiben unverändert (die Bedingung aus #922/#948 gilt weiter – Δb 0, Δh 0).
-   Kein Sternchen und kein Ausrufezeichen daneben: eine zweite Form wäre eine zweite
-   Aussage über dieselbe Sache, und sie bräuchte Platz, den ein Beleg nicht hat. */
-.ix-editable.is-missing {
-  background: color-mix(in srgb, var(--danger) 12%, transparent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--danger) 12%, transparent);
-}
-.ix-editable.is-missing:hover,
-.ix-editable.is-missing:focus-within {
-  background: color-mix(in srgb, var(--danger) 20%, transparent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--danger) 20%, transparent);
-}
-/* Ein gesperrter Wert ist keine Einladung mehr: ab der Zusage steht der Beleg fest, und
-   eine Fläche, die Änderbarkeit verspricht, wäre dort eine Unwahrheit. Und wo nichts mehr
-   zu ändern ist, gibt es auch keine Pflichtangabe – der Beleg ist gedruckt. */
-.ix-editable[aria-disabled='true'],
-.ix-editable[aria-disabled='true'].is-missing,
-fieldset:disabled .ix-editable,
-fieldset:disabled .ix-editable.is-missing {
-  cursor: default;
-  box-shadow: none;
-  background: transparent;
-}
 
 /* ── Detail-Kopf: Status-Aktionsknöpfe (Freigeben/Deaktivieren …) ── */
 .erp-actbtn {
@@ -942,7 +850,6 @@ button.erp-line:hover .erp-line-text { color: var(--accent-ink); }
   transition: border-color .15s, box-shadow .15s;
 }
 .erp-composer:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-.erp-composer-wait { opacity: .55; }
 .erp-composer-input {
   width: 100%; min-height: 48px; max-height: 40dvh; resize: none; field-sizing: content; border: none; outline: none;
   background: transparent; padding: 2px 0; font: 400 16px/1.45 var(--font-body); color: var(--fg-1);
@@ -1117,39 +1024,9 @@ html[data-embed] .ix-shell { display: none !important; }
 .ix-scanbeam { animation: ix-scanbeam 2.4s cubic-bezier(.45,0,.55,1) infinite; }
 @media (prefers-reduced-motion: reduce) { .ix-scanbeam { animation: none; opacity: .7; } }
 
-/* ── Prozessschritt-Palette: Symbol, das beim Hover seinen Namen freigibt ──────
-   Symbol statt Text (Design-Leitsatz), Modulfarbe statt Neutral – und der Name
-   erscheint erst, wenn man hinzeigt. */
-/* ── Palette: ein Symbol, im Hover sein Name (Notizen #502/#503/#509/#510/#518) ─────
-   Drei Wege sind daran gescheitert: wuchs der Knopf SELBST, brach die Zeile um und er
-   wanderte unter dem Cursor weg (Hover an → aus → an: das «Springen und Hüpfen», #502);
-   wuchs die Pille aus ihm HERAUS, überdeckte sie die Nachbarn (#509/#510); eine Zeile
-   darunter schrieb den Namen zweimal hin (#518). Übrig bleibt das Einfachste: der Knopf
-   bewegt sich nie, und der Hover sagt seinen Namen. */
-/* ── Palettenknopf: der Name wächst im Hover DANEBEN heraus (Testnotiz #624) ───
-   Drei Anläufe sind an derselben Sache gescheitert: der Knopf wuchs IM FLUSS
-   (#502/#503), also brach die Zeile um, er wanderte unter dem Cursor weg, der Hover
-   endete, er schrumpfte – eine Rückkopplung, die als «Zucken» sichtbar war. Eine
-   Pille darüber (#509/#510) sah gelöst aus, und eine Namenszeile darunter (#518)
-   schrieb den Namen zweimal hin.
-
-   Die Lösung trennt die beiden Grössen: **im Fluss** belegt der Knopf eine feste
-   Zelle (44×44) – daran ändert der Hover NICHTS, also kann auch nichts umbrechen
-   oder springen. **Gezeichnet** wird er absolut in dieser Zelle und wächst nach
-   rechts über den Nachbarn, den er für die Dauer des Hovers verdeckt. Das Umbrechen
-   in eine zweite Reihe passiert damit rein statisch (feste Zellen) – genau das, was
-   «sauber und ohne Smashes» heisst.
-
-   Animiert wird über `max-width` – **gemessen, nicht vermutet**: die sonst übliche
-   `grid-template-columns: 0fr → 1fr`-Technik greift hier nicht, weil der Knopf seine
-   Breite aus dem Inhalt zieht (absolut positioniert = shrink-to-fit); in Chromium blieb
-   er dabei stehen (44 → 44 statt 44 → 169). */
-/* ── Segment-Umschalter: derselbe Hover wie an der Palette (Testnotiz #624) ────
-   Wo das Wort ohnehin steht (aktive Option), passiert nichts; sonst wächst der
-   Name im Hover neben dem Symbol heraus – gleiche Mechanik (`0fr → 1fr`), gleiche
-   Dauer. Hier darf er IM FLUSS wachsen: der Umschalter ist eine kurze Reihe, die
-   Optionen links vom Cursor bleiben stehen, und der gleitende Reiter wird gemessen,
-   folgt der neuen Breite also von selbst. */
+/* ── Segment-Umschalter: im Hover wächst neben dem Symbol der Name heraus ────
+   Wo das Wort ohnehin steht (aktive Option), passiert nichts. Er darf IM FLUSS wachsen: die Reihe ist
+   kurz, was links vom Zeiger steht, bleibt stehen, und der gleitende Reiter wird gemessen. */
 .ix-seg .ix-seg-label { display: flex; opacity: 0; transition: opacity .15s ease; text-transform: none; letter-spacing: normal; }
 .ix-seg:hover .ix-seg-label, .ix-seg:focus-visible .ix-seg-label { opacity: 1; }
 .ix-seg .ix-seg-label > span {
