@@ -8,7 +8,7 @@ entschied, in **entschiedenen Handgriffen** (Fälle). Jeder solche Eintrag bekom
 * ``KINDS`` – ``handgriff`` · ``note`` · ``document``; je Art EINE Stelle, die sagt, was eingebettet
   wird (``_TEXT``) und welche noch fehlen (``_MISSING``). Der Takt holt nach (``catch_up``).
 * **Nur, was jedes Personal sehen darf:** ein Handgriff aus einem Gespräch erst, wenn er
-  ausgeführt ist (dann steht sein Ergebnis ohnehin da); weggelegte nur aus Mails. Notizen und
+  ausgeführt ist (dann steht sein Ergebnis ohnehin da); weggelegte nur alte aus Mails. Notizen und
   Dokumente werden beim Suchen gegen die Rechte des Lesers geprüft (``ai_tools.reader``).
 * ``search`` – die ähnlichsten Einträge zu einem Text, mit Datum und Datensatz.
 

@@ -80,9 +80,25 @@ def problem() -> str:
     return _PROBLEM.get()
 
 
+#: Bricht der Anbieter **mitten im Stream** ab, trägt die Ausnahme den Status der begonnenen Antwort (200);
+#: was es wirklich war, steht nur in ihrem Rumpf.
+_STREAM_STATUS = {"overloaded_error": 529, "rate_limit_error": 429, "api_error": 500, "timeout_error": 504}
+
+
+def status_of(exc: Exception) -> Optional[int]:
+    """Der Status eines Fehlers – auch, wenn er erst mitten in der Antwort kam."""
+    status = getattr(exc, "status_code", None)
+    if status is None or status >= 400:
+        return status
+    body = getattr(exc, "body", None)
+    error = body.get("error") if isinstance(body, dict) else None
+    kind = error.get("type") if isinstance(error, dict) else None
+    return _STREAM_STATUS.get(str(kind), 500)
+
+
 def problem_of(exc: Exception) -> str:
     """Ein Fehler der Schnittstelle als ein Satz für den Menschen."""
-    status = getattr(exc, "status_code", None)
+    status = status_of(exc)
     text = str(getattr(exc, "message", "") or exc)
     if status == 401:
         return "Der KI-Schlüssel wird abgelehnt (ungültig oder gelöscht) – bitte im Secret Manager ersetzen."
@@ -460,7 +476,7 @@ CUT_OFF = "[Hier bricht die Antwort ab, sie war zu lang. Schreib «weiter», dan
 
 
 def _overloaded(exc: Exception) -> bool:
-    status = getattr(exc, "status_code", None)
+    status = status_of(exc)
     return status == 429 or status is not None and status >= 500
 
 
@@ -550,7 +566,7 @@ def converse(db: Session, *, task: str, actor: Optional[UserProfile], system: st
                 messages=_cached(messages), **extra, **final), spec, deadline, on_step)
             usage.update({**_tokens(response.usage), "stop": response.stop_reason, "ms": _ms(began)})
         except Exception as exc:                               # noqa: BLE001
-            usage.update({"error": type(exc).__name__, "status": getattr(exc, "status_code", None),
+            usage.update({"error": type(exc).__name__, "status": status_of(exc),
                           "ms": _ms(began)})
             _record(db, task, spec.model, actor, usage)
             _PROBLEM.set(problem_of(exc))

@@ -2,8 +2,7 @@
 
 Unten im Verlauf jedes Datensatzes, zwei Teile:
 
-* **offene Handgriffe** (immer, zuerst) – aus Mails für jedes Personal, aus Gesprächen nur die
-  eigenen (``handgriff.open_at``);
+* **offene Handgriffe** (immer, zuerst) – nur die eigenen, aus dem «+» oder aus Claude (``handgriff.open_at``);
 * **das Wissen, das jetzt zählt** – höchstens ``MAX`` Aussagen, jede mit Datum und Quelle (eine
   Notiz, ein Dokument). Gewählt von der KI, als Ereignis ``pin`` mit der **Marke** – der jüngsten
   Log-Id am Datensatz selbst (``_mark``). **Nur auf Bedarf**: erst wenn die Person danach fragt,

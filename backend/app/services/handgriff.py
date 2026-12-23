@@ -276,7 +276,7 @@ def _pattern(o: Operation) -> str:
 
 def private_patterns() -> list[str]:
     """►► **Die Pfade der privaten Handlungen** als Muster (``policy.PRIVATE_ROUTE``) – EINE
-    Liste für ``prepare`` (nicht aus einer Mail) und ``memory`` (nie Wissen). ◄◄"""
+    Liste für ``memory`` (nie Wissen). ◄◄"""
     return [_pattern(o) for o in operations() if o.private]
 
 
@@ -980,8 +980,8 @@ SELECT h.id FROM log h
 
 
 def open_at(db: Session, object_id: int, viewer: UserProfile) -> list[Any]:
-    """►►► **Die offenen Handgriffe an einem Datensatz** – aus Mails für jedes Personal, aus
-    Gesprächen nur die eigenen (ein Gespräch ist privat). ◄◄◄"""
+    """►►► **Die offenen Handgriffe an einem Datensatz** – nur die
+    eigenen (ein Gespräch ist privat; alte aus Mails legt der Takt weg). ◄◄◄"""
     from .proposal_view import view
     ids = [r.id for r in db.execute(_OPEN_AT, {"o": object_id, "me": viewer.object_id or 0})]
     return view(db, load(db, ids), viewer)
@@ -998,6 +998,6 @@ SELECT {PLACE_SQL} AS object_id, CASE WHEN {PRIVATE_SQL} THEN h.actor_id END AS 
 
 def open_where(db: Session) -> list[Any]:
     """►► **Wo offene Vorschläge stehen** – je Datensatz (``object_id``) und, bei privaten, je
-    Person (``only``; aus Mails ``None`` = jedes Personal), mit dem ältesten (``since``). Sie
+    Person (``only``; ``None`` nur bei alten aus Mails), mit dem ältesten (``since``). Sie
     zählen dort in «zu tun» (EINE Abfrage). ◄◄"""
     return list(db.execute(_OPEN_WHERE))

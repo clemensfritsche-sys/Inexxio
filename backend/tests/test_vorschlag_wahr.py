@@ -190,6 +190,19 @@ def test_an_overloaded_provider_is_asked_again(db, monkeypatch):
     assert len(calls) == 1
 
 
+def test_an_overload_in_the_middle_of_the_answer_counts():
+    """Bug-Form: bricht der Stream ab, trägt die Ausnahme Status 200 – sie galt als «weist die Anfrage ab (200)»
+    und wurde nie wiederholt."""
+    class Broken(Exception):
+        status_code = 200
+
+        def __init__(self, kind):
+            self.body = {"type": "error", "error": {"type": kind}}
+    busy = Broken("overloaded_error")
+    assert ai._overloaded(busy) and ai.status_of(busy) == 529 and "200" not in ai.problem_of(busy)
+    assert ai.status_of(Broken("rate_limit_error")) == 429
+
+
 def test_no_past_decision_steers_the_answer():
     """Bug-Form: «früher so entschieden, richte dich danach» – ein alter Fall übersteuerte den Datensatz."""
     from app.services import memory, talk

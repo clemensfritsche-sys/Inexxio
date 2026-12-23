@@ -18,7 +18,7 @@ const M = await load('lib/open-message.ts', {
 const { staysHome } = await load('lib/mail-draft.ts', {});
 
 const PERSON = 100000005, OTHER = 100000009, ARTICLE = 100000300;
-const h = (more) => ({ id: 7, object_id: PERSON, method: 'POST', path: '/api/v1/erp/x', body: {}, state: 'open',
+const h = (more) => ({ id: 7, object_id: PERSON, method: 'POST', path: '/api/v1/erp/orders', body: {}, state: 'open',
   waits_for: [], ...more });
 const msg = (body, more) => h({ path: '/api/v1/erp/messages', body: { subject: 'S', body: 'T', ...body }, ...more });
 const mail = (body, more) => msg({ channel: 'c100000001', to: [PERSON], ...body }, more);
@@ -65,7 +65,7 @@ test('was fehlt, sperrt «Übernehmen» mit Grund – und lässt einen Ausweg', 
 
 test('das Formular am Datensatz: nie «Übernehmen», und es springt an seine Stelle', () => {
   assert.equal(P.planOf(h({ opens: 'form' }), 'record', false).act, 'form');
-  const spot = (path) => P.spotOf({ path: `/api/v1/erp${path}`, object_id: 1 });
+  const spot = (path) => P.spotOf({ path: ["", "api", "v1", "erp"].join("/") + path, object_id: 1 });
   assert.deepEqual(spot('/orders/100000200/money/bills'), { objectId: 100000200, part: 'ausgaben' });
   assert.deepEqual(spot('/orders/100000200/invoice'), { objectId: 100000200, part: 'geld' });
   assert.deepEqual(spot('/templates/100000201/versions'), { objectId: 100000201, part: 'fassungen' });
