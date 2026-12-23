@@ -9,11 +9,7 @@ import { ErrorText } from '@/components/erp/hints';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { Field } from '@/components/form/field';
 import type { UseForm } from '@/lib/template-draft';
-
-interface Choice { object_id: number; name: string }
-
-const findArticles = (q: string): Promise<Choice[]> => api.articles(q)
-  .then((rows) => rows.map((a) => ({ object_id: a.object_id, name: a.name })));
+import { findArticles, type Choice } from '@/lib/find';
 
 /** Ein Eintrag: der Artikel und – nur bei Material – die Menge. Ob er ein Betriebsmittel ist, sagt seine Fassung. */
 function UseLine({ base, u, may, error, onChange, onRemove }: {

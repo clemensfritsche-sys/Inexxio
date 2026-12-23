@@ -15,11 +15,11 @@ import { Segmented } from '@/components/erp/controls';
 import { ErrorText, InfoHint, Quiet } from '@/components/erp/hints';
 import { ObjId } from '@/components/erp/obj-id';
 import { ObjectSelect } from '@/components/erp/object-select';
-import { findDocuments } from '@/components/erp/document-field';
 import { VatRelease } from '@/components/erp/vat-release';
 import { Skeleton } from '@/components/erp/skeleton';
 import { Field, SelectField } from '@/components/form/field';
 import { COST_KINDS, type CostKind } from '@/lib/vocab';
+import { findDocuments } from '@/lib/find';
 
 /** «2027-Q1» → «Q1 2027». */
 const quarterWord = (q: string) => `${q.slice(5)} ${q.slice(0, 4)}`;

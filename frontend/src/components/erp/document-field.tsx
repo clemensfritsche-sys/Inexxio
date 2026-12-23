@@ -10,13 +10,7 @@ import { FieldFrame } from '@/components/form/field';
 import { useErpNav } from '@/components/erp/obj-id';
 import { DraftSheet, type DraftSeed } from '@/components/erp/document-draft';
 import type { DocumentDetail, DocumentProposal, DocumentTarget } from '@/types';
-import { SEP } from '@/lib/words';
-
-/** Ein Dokument zum Wählen – in der Form, die `ObjectSelect` kennt. */
-export interface DocumentOption { object_id: number; name: string }
-
-export const findDocuments = (q: string): Promise<DocumentOption[]> =>
-  api.getDocuments(q, 20).then((rows) => rows.map((d) => ({ object_id: d.object_id, name: `${d.art}${SEP}${d.name}` })));
+import { findDocuments, type Choice } from '@/lib/find';
 
 /**
  * ►►► **Ein Pflichtfeld, in dem ein Dokument steht** (Regel 6: änderbar, nie leer). ◄◄◄
@@ -88,7 +82,7 @@ export function DocumentField({ value, label, field, required = !!field, target,
       ) : (
         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', minWidth: 0 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <ObjectSelect<DocumentOption> value={null} find={findDocuments} disabled={disabled}
+            <ObjectSelect<Choice> value={null} find={findDocuments} disabled={disabled}
               label={field} required={required}
               placeholder={field ? 'Nummer oder Name' : 'Dokument – Nummer oder Name'} onChange={(id) => { if (id) pick(id); }} />
           </div>

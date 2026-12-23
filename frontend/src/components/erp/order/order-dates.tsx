@@ -8,16 +8,12 @@ import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
 import { joined } from '@/lib/words';
 import { daySpan } from '@/lib/when';
+import { findStaff, type Choice } from '@/lib/find';
 import { ErrorText } from '@/components/erp/hints';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { ActionButton, ACT_H, Steady } from '@/components/erp/ui/action';
 import { DayField } from '@/components/form/field';
 import type { StepDate } from '@/types';
-
-interface Choice { object_id: number; name: string }
-
-const findStaff = (q: string): Promise<Choice[]> => api.searchPeople(q, 20, true)
-  .then((rows) => rows.map((p) => ({ object_id: p.object_id, name: p.name ?? '' })));
 
 /** Die Termine eines Auftrags – einmal gelesen, je Schritt gezeigt. */
 export function useOrderDates(order: number): StepDate[] {

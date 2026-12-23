@@ -6,8 +6,7 @@ const report = tell('Suche', 'Nicht gesucht');
 /**
  * **Eine Suche beim Tippen – entprellt, mit Veralterungs-Schutz.** Die eine Stelle für
  * «tippen sucht»: Referenzfeld (`SearchSelect`), Scanner-Vorschläge, Empfänger einer
- * Nachricht, Artikelnamen. Vorher stand dasselbe Muster (`setTimeout` + `stale = true`)
- * an jeder dieser Stellen ausgeschrieben.
+ * Nachricht, Artikelnamen.
  *
  * - **Entprellt** um `delay` ms – nicht jede Taste fragt den Server.
  * - **Eine ältere Antwort überholt nie eine neuere** (tippen und sofort löschen).

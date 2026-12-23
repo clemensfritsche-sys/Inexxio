@@ -7,7 +7,7 @@
  * `components/form/field.tsx` (`Field` · `SelectField` · `DayField`, für anderes `FieldFrame`):
  * Beschriftung mit dem Feld verbunden, «· fehlt», solange ein Pflichtwert leer ist.
  *
- * 1. **Keine Beschriftung neben einem losen Feld** – ein `Input`/`Select`/`TextArea`/`DayInput`
+ * 1. **Keine Beschriftung neben einem losen Feld** – ein `Input`/`Select`/`TextArea`
  *    (oder ein rohes Element) mit einer Beschriftung daneben (`<label>`, `<Label>`, `kt-f-label`,
  *    `MICRO_LABEL`; nicht `sr-only`) oder in einem `<label>`, das es umschliesst, ist ein Feld vorbei am
  *    Baustein. Ein loses Feld ist eine Zelle einer Zeile und trägt `aria-label`. Kästchen
@@ -23,7 +23,7 @@ import { files, find, line, parse, ts } from './lib/source.mjs';
 
 /** Der Baustein selbst – dort steht die eine Beschriftung neben ihrem Element. */
 const HOME = 'components/form/field.tsx';
-const FIELDS = new Set(['Input', 'Select', 'TextArea', 'DayInput', 'input', 'select', 'textarea']);
+const FIELDS = new Set(['Input', 'Select', 'TextArea', 'input', 'select', 'textarea']);
 const LABELS = new Set(['label', 'Label', 'MicroLabel']);
 
 const tagOf = (el) => {
@@ -104,7 +104,7 @@ test('Gegenprobe: die Wächter schlagen bei der Bug-Form an', () => {
   assert.equal(labelProblems(sample(`const A = () => <label style={{ display: 'flex' }}>
     <span style={{ ...MICRO_LABEL }}>Grund</span><Input name="r" value={v} onChange={f} /></label>;`)).length >= 1, true);
   assert.equal(labelProblems(sample(`const A = () => <div><span className="kt-f-label">Bis</span>
-    <DayInput name="d" value={v} aria-label="Bis" /></div>;`)).length, 1);
+    <Input name="d" value={v} aria-label="Bis" /></div>;`)).length, 1);
   // Erlaubt: das eine Feld, eine Zelle mit aria-label, ein Kästchen in seinem <label>.
   assert.equal(labelProblems(sample(`const A = () => <div><Field name="n" label="Grund" value={v} onChange={f} />
     <Input name="q" className={inputCls} aria-label="Menge" value={v} onChange={f} /></div>;`)).length, 0);

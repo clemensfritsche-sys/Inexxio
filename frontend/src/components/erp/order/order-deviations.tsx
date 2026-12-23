@@ -2,8 +2,8 @@
 
 import { useState } from 'react';
 import { Check, GitBranch, ListX, Plus, Receipt, ShieldCheck, Undo2, X } from 'lucide-react';
-import { api, ApiError } from '@/lib/api';
-import { useAction } from '@/lib/use-action';
+import { api } from '@/lib/api';
+import { useAction, fieldOf } from '@/lib/use-action';
 import { CHECK_WORDS, MONEY_UNITS, lookup, type MoneyUnit } from '@/lib/vocab';
 import { joined } from '@/lib/words';
 import { formatWhen } from '@/lib/when';
@@ -218,7 +218,7 @@ function BillForm({ order, d, onDone }: { order: number; d: Deviation; onDone: (
             setField(null);
             await api.billDeviation(order, d.id, { text: text.trim(), quantity: quantity.trim(), unit, price: price.trim(), kind });
             onDone();
-          }, (e) => setField(e instanceof ApiError ? e.field ?? null : null))} />
+          }, (e) => setField(fieldOf(e)))} />
       </Steady>
       {act.error && !field && <ErrorText msg={act.error} />}
     </div>

@@ -206,12 +206,6 @@ export function messageOf(h: Handgriff): ProposedMessage | null {
   };
 }
 
-/** ►► **Eine Notiz aus einem Vorschlag** (an niemanden) – oder `null`. ◄◄ */
-export function noteOf(h: Handgriff): ProposedMessage | null {
-  const m = messageOf(h);
-  return m?.note ? m : null;
-}
-
 /** Nennt das Papier seinen Auftrag? Ohne ihn könnte die Mail es nicht stellen. */
 const hasOrder = (raw: unknown): raw is Body => !!raw && typeof raw === 'object' && typeof (raw as Body).order === 'number';
 

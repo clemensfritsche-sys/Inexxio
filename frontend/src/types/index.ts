@@ -85,7 +85,6 @@ export type BankRow = components['schemas']['BankRow'];
 export type BankDebitRow = components['schemas']['BankDebitRow'];
 /** **Geld geht hinaus** (E6-1): der Teil «Ausgaben» am Auftrag, ein Lieferant an einem Ort, die Vorschau einer
  *  Lieferantenrechnung, die Ausgaben einer Gesellschaft je Kostenart, offene Lieferantenrechnungen. */
-export type Expenses = components['schemas']['ExpensesOut'];
 export type ExpenseVoucher = components['schemas']['ExpenseVoucherOut'];
 export type OpenBillDoc = components['schemas']['OpenBillDocOut'];
 export type OpenImportDoc = components['schemas']['OpenImportDocOut'];
@@ -93,7 +92,6 @@ export type ImportIn = components['schemas']['CompanyImportIn'];
 export type Landed = components['schemas']['LandedOut'];
 export type BillIn = components['schemas']['CompanyBillIn'];
 export type BillPreview = components['schemas']['BillPreviewOut'];
-export type CompanyExpenses = components['schemas']['CompanyExpensesOut'];
 export type Payable = components['schemas']['PayableOut'];
 /** Ein Monat der Kurse (E5b-1, «Kurse» am Betreiber). */
 export type RateMonth = components['schemas']['RateMonthOut'];
@@ -176,7 +174,6 @@ export type YearNotes = components['schemas']['YearNotes'];
 export type VatReturn = components['schemas']['VatReturnOut'];
 export type VatLine = components['schemas']['VatLineOut'];
 export type PayRegistration = components['schemas']['RegistrationOut'];
-export type PayPaymentsView = components['schemas']['PayPaymentsView'];
 export type HolidayOut = components['schemas']['HolidayOut'];
 export type NewsletterState = components['schemas']['NewsletterState'];
 export type Mailbox = components['schemas']['MailboxOut'];
@@ -200,7 +197,6 @@ export type Talk = components['schemas']['TalkOut'];
 export type TalkFile = components['schemas']['FileRef'];
 /** Ein Wert in Worten – die Oberfläche baut selbst Zeilen (Art, Versand), darum nur Feld und Wort Pflicht. */
 export type HandgriffValue = Pick<components['schemas']['Value'], 'field' | 'word'> & Partial<components['schemas']['Value']>;
-export type HandgriffMail = components['schemas']['MailOut'];
 export type Handgriff = components['schemas']['HandgriffOut'];
 export type Pinned = components['schemas']['PinnedOut'];
 
@@ -214,7 +210,6 @@ export type FinishUnit = components['schemas']['FinishUnitOut'];
 
 // ─── Neubau E14: Termine, Fristen, Kosten, Anlagen (`schemas/planning.py`) ────
 export type Loop = components['schemas']['LoopOut'];
-export type Supply = components['schemas']['SupplyOut'];
 export type StepDate = components['schemas']['StepDateOut'];
 export type WeekDay = components['schemas']['WeekDay'];
 export type WeekItem = components['schemas']['WeekItem'];

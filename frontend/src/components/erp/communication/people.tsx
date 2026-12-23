@@ -42,7 +42,7 @@ function PersonChip({ children, onRemove, onMove, moveTip, tip }: {
 }
 
 /** «An»-Feld wie in einem Mailprogramm: Chips, und tippen sucht (Nummer oder Name). */
-export function People({ value, onChange, placeholder, locked, onMove, moveTip, max, staff, autoFocus,
+export function People({ value, onChange, placeholder, locked, onMove, moveTip, staff, autoFocus,
   onLeave, lockedTip, more }: {
   value: Person[]; onChange: (v: Person[]) => void; placeholder?: string;
   /** Hinweis im Feld, wenn schon jemand darin steht – sonst sieht man nicht, dass es weitergeht. */
@@ -58,8 +58,6 @@ export function People({ value, onChange, placeholder, locked, onMove, moveTip, 
   locked?: ReadonlySet<number>; onMove?: (p: Person) => void; moveTip?: string;
   /** Warum ein fester Chip fest ist (Hover). */
   lockedTip?: string;
-  /** Höchstens so viele (ein Anrufer ist einer). */
-  max?: number;
 }) {
   const [q, setQ] = useState('');
   const find = useCallback((text: string) => api.searchPeople(text, 8, staff), [staff]);
@@ -75,11 +73,11 @@ export function People({ value, onChange, placeholder, locked, onMove, moveTip, 
         ? <PersonChip key={p.object_id} onMove={onMove && (() => onMove(p))} moveTip={moveTip}
             tip={lockedTip ?? 'Eine Antwort geht an den, der geschrieben hat – wer frei schreiben will, beginnt eine neue Nachricht'}>{p.name}</PersonChip>
         : <PersonChip key={p.object_id} onRemove={() => onChange(value.filter((v) => v !== p))}>{p.name}</PersonChip>)}
-      {(max === undefined || value.length < max) && <input value={q} onChange={(e) => setQ(e.target.value)}
+      <input value={q} onChange={(e) => setQ(e.target.value)}
         autoFocus={autoFocus} placeholder={value.length ? (more ?? '') : placeholder}
         onBlur={() => { if (!value.length && !q.trim()) onLeave?.(); }}
         style={{ border: 0, outline: 'none', font: 'inherit', fontSize: 13, flex: 1, minWidth: 140,
-          background: 'transparent' }} />}
+          background: 'transparent' }} />
       {hits.length > 0 && (
         <div style={LIST}>
           {hits.map((h) => (

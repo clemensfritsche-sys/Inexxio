@@ -17,7 +17,7 @@ export function StatusDot({ color, style }: { color: string; style?: React.CSSPr
 
 /**
  * Der Zustand als Pille: Symbol + Farbe + Wort – **eine** Form, überall dieselbe (Feed wie
- * Detail-Kopf, #334): derselbe Zustand darf nicht je nach Ort anders aussehen.
+ * Detail-Kopf): derselbe Zustand darf nicht je nach Ort anders aussehen.
  */
 export function StatusBadge({ cfg, size = 10 }: { cfg: StatusCfg; size?: number }) {
   const Icon = cfg.icon;
@@ -59,15 +59,15 @@ export function Row({ k, v, hint }: {
  * Nummern»), sonst «<noun> laden». In einer klickbaren Karte öffnet er sie nicht. `ref` für
  * ein Nachladen beim Hineinscrollen.
  */
-export function MoreButton({ left, noun, busy, onMore, ref }: {
-  left?: number; noun: string; busy: boolean; onMore: () => void;
+export function MoreButton({ noun, busy, onMore, ref }: {
+  noun: string; busy: boolean; onMore: () => void;
   ref?: React.Ref<HTMLButtonElement>;
 }) {
   return (
     <button ref={ref} type="button" disabled={busy}
       onClick={(e) => { e.stopPropagation(); onMore(); }}
       className="mt-1 self-start text-[12.5px] text-fg-3 hover:text-fg-1 disabled:opacity-50">
-      {busy ? 'lädt …' : left != null ? `weitere ${left} ${noun}` : `${noun} laden`}
+      {busy ? 'lädt …' : `${noun} laden`}
     </button>
   );
 }

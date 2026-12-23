@@ -32,7 +32,7 @@ export const TYPE_META: Record<ErpRecordType, TypeMeta> = {
 };
 
 /**
- * **Ein Scan sucht einen Datensatz – also trägt er dessen Symbol** (#754).
+ * **Ein Scan sucht einen Datensatz – also trägt er dessen Symbol**.
  *
  * `ScanKind` ist die Sicht des Scanners auf einen Typ, `ErpRecordType` die des ERP; wo
  * beide dasselbe meinen, steht es hier – an EINER Stelle, neben der Zuordnung selbst.

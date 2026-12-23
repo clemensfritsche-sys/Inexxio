@@ -17,13 +17,9 @@ import { ObjectSelect } from '@/components/erp/object-select';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
+import { findPeople, type Choice } from '@/lib/find';
 import type { PayRunView } from '@/types';
 import { DocLink } from './pay-ui';
-
-interface Choice { object_id: number; name: string }
-
-const findPeople = (q: string): Promise<Choice[]> => api.searchPeople(q)
-  .then((rows) => rows.map((p) => ({ object_id: p.object_id, name: p.name ?? '' })));
 
 const ORDER_WORD: Record<string, string> = {
   waiting: 'wartet auf die Unterschrift',

@@ -3,9 +3,9 @@
 import { useState } from 'react';
 import { AlarmClock, Ban, CircleCheck, Clock, TriangleAlert, type LucideIcon } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { api, ApiError } from '@/lib/api';
+import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
-import { useAction } from '@/lib/use-action';
+import { useAction, refusalOf, type Refusal } from '@/lib/use-action';
 import { CREDIT_MODES, FEE_KINDS, INVOICE_STATES, MONEY_STAGES, lookup, type CreditMode, type FeeKind, type InvoiceState as InvoiceStateKey } from '@/lib/vocab';
 import { PAPER_WORDS } from '@/lib/mail-draft';
 import { TONE, type StatusCfg } from '@/lib/status-tone';
@@ -30,10 +30,6 @@ import { SEP } from '@/lib/words';
  * Papier wie jedes andere: per Mail («Freigeben und senden» in der Eingabe der Partei), Vorschau ohne
  * Nummer, oder ohne Mail.
  */
-
-type Refusal = { field: string | null; msg: string } | null;
-const refusalOf = (e: unknown, fallback: string): Refusal =>
-  ({ field: e instanceof ApiError ? e.field ?? null : null, msg: e instanceof Error ? e.message : fallback });
 
 const ROW = { display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' } as const;
 const FORM = { display: 'flex', flexDirection: 'column', gap: 12, padding: '12px 0 4px' } as const;

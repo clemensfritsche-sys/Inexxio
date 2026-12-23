@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { api } from '@/lib/api';
 import { useAutosaveValue } from '@/lib/use-autosave';
+import { type Choice } from '@/lib/find';
 import { Card } from '@/components/erp/detail-frame';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { SaveStatusIndicator } from '@/components/form/save-status';
@@ -14,8 +15,6 @@ interface Books {
   min_stock: string; check_months: string; check_meter: string; warranty_months: string;
   deadline_lead_days: string; deadline_template: number | null;
 }
-
-interface Choice { object_id: number; name: string }
 
 const str = (v: unknown): string => (v == null ? '' : String(v));
 const whole = (v: string): number | null => (v.trim() ? Number(v.trim()) : null);

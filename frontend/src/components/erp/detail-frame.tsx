@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, ChevronDown, ExternalLink, Hand, Home, Undo2, X } from 'lucide-react';
-import type { StatusTone, StatusCfg } from '@/lib/status-tone';
+import type { StatusCfg } from '@/lib/status-tone';
 import { TYPE_META } from '@/lib/erp-record';
 import type { ErpRecordType, Todo, TodoItem } from '@/types';
 import { PAGE_TOP, UNFOLD, jumpTo } from '@/lib/jump';
@@ -105,9 +105,7 @@ function FoldMarks({ object, parts }: { object: number; parts?: string[] }) {
 // ─── Breite, Fläche, Seite ──────────────────────────────────────────────────
 
 /**
- * ►►► **Die Breite eines Datensatz-Fensters — EINE Zahl für alle.** ◄◄◄ Ausnahme ist das
- * Prozessbild mit seinen drei Spuren – es misst seine Breite selbst.
- */
+ * ►►► **Die Breite eines Datensatz-Fensters — EINE Zahl für alle.** ◄◄◄ */
 const DETAIL_MAXW = 1040;
 
 /**
@@ -120,17 +118,15 @@ export const ERP_HEAD_H = 125;
  * Der Inhalt eines Datensatz-Reiters: **zentriert, auf {@link DETAIL_MAXW} begrenzt** – und der
  * Behälter der Abschnitte (`.erp-secs`: sie stapeln sich, wenn er schmal wird).
  */
-export function DetailBody({ children, gap, style }: {
+export function DetailBody({ children, gap }: {
   children: ReactNode;
   /** Abstand zwischen den Teilen; ohne ihn stapelt der Aufrufer selbst. */
   gap?: number;
-  style?: React.CSSProperties;
 }) {
   return (
     <div className="erp-secs" style={{
       maxWidth: DETAIL_MAXW, marginInline: 'auto', width: '100%',
       ...(gap ? { display: 'flex', flexDirection: 'column', gap } : null),
-      ...style,
     }}>
       {children}
     </div>
@@ -161,11 +157,7 @@ export const DETAIL_PANE: React.CSSProperties = {
  * und werden hier gefunden – kein zweites Verzeichnis, das vom Inhalt abweichen kann. Unter zwei
  * Einträgen bleibt die Leiste weg. Ohne Kopf daneben steht sie über der Fläche.
  */
-export function RecordPane({ children, label = 'Abschnitte', style }: {
-  children: ReactNode; label?: string;
-  /** Abweichende Fläche – nur das Prozessbild des Auftrags misst seine Breite selbst. */
-  style?: React.CSSProperties;
-}) {
+export function RecordPane({ children }: { children: ReactNode }) {
   const pane = useRef<HTMLDivElement>(null);
   const { marks, active } = useJumpMarks(pane);
   // Der Platz im Kopf: der Kopf ist ein Geschwister der Fläche (`DetailHeader` davor).
@@ -179,19 +171,19 @@ export function RecordPane({ children, label = 'Abschnitte', style }: {
       onClick={(e) => { e.preventDefault(); go(i); }}>{m.label}</a>
   ));
   const nav = marks.length > 1 && (slot
-    ? createPortal(<nav aria-label={label}>{links}</nav>, slot)
-    : <nav className="kt-nav erp-jump" aria-label={label}><div>{links}</div></nav>);
+    ? createPortal(<nav aria-label="Abschnitte">{links}</nav>, slot)
+    : <nav className="kt-nav erp-jump" aria-label="Abschnitte"><div>{links}</div></nav>);
   return (
     <>
       {nav}
-      <div ref={pane} data-record-pane="" style={{ ...DETAIL_PANE, ...style }}>{children}</div>
+      <div ref={pane} data-record-pane="" style={DETAIL_PANE}>{children}</div>
     </>
   );
 }
 
 /** **Erst laden, wenn es ins Bild kommt** – was teuer fragt und weit unten steht (die
  *  Statistik der Website), fragt erst, wenn man hinscrollt; bis dahin hält es seinen Platz. */
-export function WhenSeen({ children, height = 480 }: { children: ReactNode; height?: number }) {
+export function WhenSeen({ children }: { children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const [seen, setSeen] = useState(false);
   useEffect(() => {
@@ -201,7 +193,7 @@ export function WhenSeen({ children, height = 480 }: { children: ReactNode; heig
     io.observe(el);
     return () => io.disconnect();
   }, [seen]);
-  return <div ref={box} style={seen ? undefined : { minHeight: height }}>{seen && children}</div>;
+  return <div ref={box} style={seen ? undefined : { minHeight: 480 }}>{seen && children}</div>;
 }
 
 type JumpMark = { label: string; el: HTMLElement };
@@ -246,18 +238,18 @@ function linkHost(href: string): string {
 /**
  * ►►► **Ein Wert, der nur gelesen wird – die Lese-Form des Feldes** (`form/field`). ◄◄◄
  * Dieselbe Beschriftung wie jedes Feld (13 px, `fg-3`), darunter der Wert wie ein Feld mit
- * `readOnly` (Text ohne Fläche) – so sehen Artikel, Instanz, Dokument, Person und Firma gleich
+ * `readOnly` (Text ohne Fläche) – so sehen Artikel, Stück, Dokument, Person und Firma gleich
  * aus, ob ein Wert änderbar ist oder nicht. Dazu, was ein Feld nicht kann: Einheit, Festbreite
  * (`mono`), ein Link (`value` oder Host + Pfeil – nur ins Web, sonst Text), ⓘ bei abgeleiteten
  * Werten (`autoHint`).
  */
-export function ReadField({ label, value, unit, mono, full, autoHint, link }: {
+export function ReadField({ label, value, unit, mono, autoHint, link }: {
   label: string; value?: ReactNode; unit?: string;
-  mono?: boolean; full?: boolean; autoHint?: string; link?: string;
+  mono?: boolean; autoHint?: string; link?: string;
 }) {
   const href = webHref(link);
   return (
-    <div className="kt-f" style={{ gridColumn: full ? '1 / -1' : undefined }}>
+    <div className="kt-f">
       <div className="kt-f-h">
         <span className="kt-f-label">{label}</span>
         {autoHint && <InfoHint text={autoHint} />}
@@ -278,16 +270,13 @@ export function ReadField({ label, value, unit, mono, full, autoHint, link }: {
 
 /** ►►► **Ein Zeichen am Symbol – eine Form für alle.** ◄◄◄ Unten rechts, was der Datensatz
  *  **ist** (eigene Gesellschaft, Abweichung), oben rechts, was **zu tun** ist; ab zehn «9+». */
-function IconMark({ corner, size, bg, tip, children, list, onClick }: {
+function IconMark({ corner, size, bg, tip, children, onClick }: {
   corner: 'top' | 'bottom'; size: number; bg: string; tip: string; children: ReactNode;
-  /** Mehrzeiliger Hover (je Abschnitt eine Zeile). */
-  list?: boolean;
   /** Klick springt zur Stelle (nur im Kopf). */
   onClick?: () => void;
 }) {
   return (
     <span className="tabular-nums" data-tip={tip} aria-label={tip}
-      data-tip-list={list ? '' : undefined} data-tip-pos={list ? 'bottom' : undefined}
       role={onClick ? 'button' : undefined} tabIndex={onClick ? 0 : undefined}
       onClick={onClick ? (e) => { e.stopPropagation(); onClick(); } : undefined}
       onKeyDown={onClick ? (e) => { if (e.key === 'Enter') onClick(); } : undefined}
@@ -374,19 +363,16 @@ export function TodoAt({ part, objectId, children }: {
 }
 
 /** ►►► **Hier beginnt ein Bereich** – Haarlinie und Titel wie ein Abschnitt (`Card`), die Sache
- *  folgt darunter in voller Breite (Verlauf, Zahlungen, Dokumente); daneben die Zahl «zu tun». */
-export function SectionSep({ label, todo, anchor, tip, jump }: {
-  label: string; todo?: TodoItem[]; anchor?: string;
+ *  folgt darunter in voller Breite (Dokumente, Website). */
+export function SectionSep({ label, jump }: {
+  label: string;
   /** Ein Eintrag der Sprungleiste – wie `Card.jump`. */
   jump?: boolean | string;
-  /** Was der Bereich ist – im Hover am Wort, nicht als Zeile darunter. */
-  tip?: string;
 }) {
   return (
-    <div className="erp-sep" role="separator" aria-label={label} data-todo={anchor}
+    <div className="erp-sep" role="separator" aria-label={label}
       data-jump={jump ? (jump === true ? label : jump) : undefined}>
-      <h2 {...(tip ? { 'data-tip': tip } : {})}>{label}</h2>
-      {todo && <TodoChip items={todo} />}
+      <h2>{label}</h2>
     </div>
   );
 }
@@ -458,7 +444,7 @@ export const DetailClose = createContext<(() => void) | null>(null);
  *               Objektnummer · Symbol-Aktionen · Status-Aktionen        [Status rechts]
  */
 export function DetailHeader({
-  type, photoUrl, initials, own, todo, title, placeholder = 'Ohne Bezeichnung',
+  type, photoUrl, initials, todo, title, placeholder = 'Ohne Bezeichnung',
   objectId, objectIdText, objectIdHint, actions, status, right, onBack, children,
 }: {
   /** **Der Datensatztyp — und sonst nichts**: Symbol, Farbe und Eyebrow aus `TYPE_META`. */
@@ -467,8 +453,6 @@ export function DetailHeader({
   photoUrl?: string | null;
   /** Fällt das Foto weg: Initialen im selben runden Kasten. */
   initials?: string;
-  /** **Eigenes Unternehmen** – ein Zeichen am Symbol, siehe `RecordIcon`. */
-  own?: boolean;
   /** **Was zu tun ist** – die Zahl am Symbol, siehe `RecordIcon`; ein Klick springt hin. */
   todo?: Todo | null;
   /** `null` = dieser Datensatz hat (noch) keinen Namen → Platzhalter, kursiv. */
@@ -505,7 +489,7 @@ export function DetailHeader({
       <div className="erp-head-top">
         <div className="erp-head-icon">
           <RecordIcon type={type} size={56} photoUrl={photoUrl} initials={initials}
-            own={own} todo={todo}
+            todo={todo}
             onTodo={todo ? () => jumpToTodo(todo.items) : undefined} />
         </div>
         <div className="erp-head-text">
@@ -540,12 +524,12 @@ export function DetailHeader({
 
 /** Status-Aktion in der Kopf-Aktionszeile – **exakt so hoch wie die 28-px-Symbolknöpfe**,
  *  damit die Zeile nicht springt. */
-export function HeaderAction({ label, tone = 'primary', hint, disabled, onClick }: {
-  label: string; tone?: StatusTone; hint?: string; disabled?: boolean; onClick: () => void;
+export function HeaderAction({ label, hint, disabled, onClick }: {
+  label: string; hint?: string; disabled?: boolean; onClick: () => void;
 }) {
   return (
     <button type="button"
-      className={`erp-actbtn ${tone === 'primary' ? 'erp-actbtn-primary' : 'erp-actbtn-neutral'}`}
+      className="erp-actbtn erp-actbtn-primary"
       style={{ height: 28, padding: '0 12px', fontSize: 12 }}
       data-tip={hint} data-tip-pos="bottom"
       disabled={disabled} onClick={onClick}>

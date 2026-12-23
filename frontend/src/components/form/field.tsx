@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react';
-import type { CSSProperties, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
+import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
 import { InfoHint } from '@/components/erp/hints';
 import { day, parseDay, typeDay } from '@/lib/when';
 import { useT } from '@/lib/lang';
@@ -119,23 +119,19 @@ export function Field({ label, id, placeholder, list, rows, info, aside, autoCom
 
 interface SelectFieldProps extends Omit<FieldSpec, 'type' | 'readOnly' | 'onEnter' | 'hint' | 'decimals' | 'signed' | 'currency'> {
   label: string;
-  id?: string;
   onChange: (v: string) => void;
   options: { value: string; label: string }[];
   info?: string;
-  aside?: ReactNode;
-  /** Gesperrt – der Wert bleibt sichtbar. */
-  disabled?: boolean;
 }
 
 /** **Eine Auswahl** aus wenigen festen Werten (Rolle, Währung …) – dieselbe Form wie `Field`. */
-export function SelectField({ label, id, options, info, aside, disabled, ...spec }: SelectFieldProps) {
+export function SelectField({ label, options, info, ...spec }: SelectFieldProps) {
   const f = useField(spec);
   return (
-    <FieldFrame id={id} label={label} info={info} aside={aside} note={f.note} mark={f.empty && 'missing'}>
+    <FieldFrame label={label} info={info} note={f.note} mark={f.empty && 'missing'}>
       {(fid) => (
         <select id={fid} name={spec.name} value={f.control.value} onChange={f.control.onChange}
-          disabled={disabled} className="kt-input kt-select">
+          className="kt-input kt-select">
           {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
       )}
@@ -166,7 +162,7 @@ interface DayFieldProps {
   required?: boolean; readOnly?: boolean;
   /** Früheste und späteste erlaubte Tage («JJJJ-MM-TT») – z. B. ein Geburtstag nicht in der Zukunft. */
   min?: string; max?: string;
-  info?: string; hint?: string; error?: string | null; placeholder?: string; autoComplete?: string;
+  info?: string; error?: string | null; placeholder?: string; autoComplete?: string;
 }
 
 /**
@@ -176,7 +172,7 @@ interface DayFieldProps {
  * `min`…`max` (oder leer): mit vierstelligem Jahr sofort, sonst beim Verlassen (Enter, Fokus weg) –
  * dann steht er als «TT.MM.JJJJ» da. `invalid`: der Text ist kein solcher Tag.
  */
-function useDay({ name, value, onChange, onEnter, required, readOnly, min, max, hint, error }: Omit<DayFieldProps, 'label' | 'id' | 'info' | 'placeholder' | 'autoComplete'>) {
+function useDay({ name, value, onChange, onEnter, required, readOnly, min, max, error }: Omit<DayFieldProps, 'label' | 'id' | 'info' | 'placeholder' | 'autoComplete'>) {
   const [text, setText] = useState(() => dayText(value));
   const [left, setLeft] = useState(false);
   // Ein neuer Wert von aussen (anderer Datensatz) ersetzt die Eingabe – der eigene nicht.
@@ -190,7 +186,7 @@ function useDay({ name, value, onChange, onEnter, required, readOnly, min, max, 
     if (iso) setText(dayText(iso));
   };
   const f = useField({
-    name, value: text, required, readOnly, error, hint,
+    name, value: text, required, readOnly, error,
     onChange: onChange && ((raw) => {
       const next = typeDay(text, raw);
       setText(next);
@@ -219,22 +215,6 @@ export function DayField({ label, id, info, placeholder, autoComplete = 'off', .
           autoComplete={autoComplete} onBlur={onBlur} {...f.control} inputMode="numeric" />
       )}
     </FieldFrame>
-  );
-}
-
-/**
- * **Ein Tag ohne Beschriftung** – dieselbe Logik (`useDay`) als Zelle einer Zeile («Ab» der
- * Wiederholung, «ab»/«bis» am Auftrag); Klasse und Stil vom Aufrufer, ungültig = rote Linie.
- */
-export function DayInput({ className, style, 'aria-label': ariaLabel, ...spec }: Omit<DayFieldProps, 'label' | 'id' | 'info' | 'autoComplete'> & {
-  className?: string; style?: CSSProperties; 'aria-label': string;
-}) {
-  const t = useT();
-  const { f, invalid, onBlur } = useDay(spec);
-  return (
-    <input name={spec.name} className={className} style={style} aria-label={ariaLabel} autoComplete="off"
-      placeholder={spec.readOnly ? undefined : spec.placeholder ?? t('TT.MM.JJJJ')}
-      onBlur={onBlur} {...f.control} aria-invalid={invalid || f.control['aria-invalid'] || undefined} inputMode="numeric" />
   );
 }
 

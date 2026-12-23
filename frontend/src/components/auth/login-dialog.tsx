@@ -6,18 +6,13 @@
  * Gestaltung: Glas-Karte ohne ✕ (Klick daneben/`Esc`), auf dem Handy ein Blatt von unten –
  * Stile in `app/globals.css` («Anmeldung»).
  *
- * Vorher war `/login` eine Route mit deckendem, animiertem Farbverlauf: wer sich anmelden
- * wollte, verliess die Seite, auf der er war, und fand nur über einen eigenen Link
- * («Zurück zur Startseite») zurück. Jetzt ist es ein Dialog über dem, was man ansieht –
- * halbtransparenter Scrim, Klick daneben und `Esc` schliessen.
+ * Wer sich anmelden will, verlässt die Seite nicht, auf der er ist: der Dialog liegt über dem,
+ * was man ansieht – halbtransparenter Scrim, Klick daneben und `Esc` schliessen.
  *
  * **Zwei Orte, EINE Komponente.** Der Knopf in der Navigation öffnet sie an Ort und
  * Stelle (keine Navigation); die **Route** bleibt der Weg, auf dem ein geschützter
  * Bereich umleitet und auf dem ein Lesezeichen landet – sie rendert denselben Dialog,
  * nur heisst «daneben klicken» dort «zur Startseite», weil hinter ihr nichts steht.
- *
- * Damit ist **«Zurück zur Startseite» entfallen**: nicht gestrichen, sondern in die
- * Geste aufgegangen, die ein Pop-up ohnehin hat.
  */
 
 import { useState, useEffect } from 'react';

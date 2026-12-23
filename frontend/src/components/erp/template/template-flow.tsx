@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CircleSlash, HandCoins, Handshake, ReceiptSwissFranc, type LucideIcon } from 'lucide-react';
 import { jumpTo } from '@/lib/jump';
 import { api, ApiError } from '@/lib/api';
-import { useAction } from '@/lib/use-action';
+import { useAction, fieldOf } from '@/lib/use-action';
 import { TEMPLATE_WORDS } from '@/lib/vocab';
 import { WORDS } from '@/lib/words';
 import { Label } from '@/components/erp/controls';
@@ -135,7 +135,7 @@ function Release({ template, form, billing, draft, onReleased, onError }: {
     const content = contentOf(template, { ...form, billing }) as Template['draft'];
     const done = await run(() => api.releaseVersion(template.object_id, { content, reason, name: first ? null : form.name.trim() || null }),
       (e) => {
-        const f = e instanceof ApiError ? e.field ?? null : null;
+        const f = fieldOf(e);
         setField(f);
         onError({ field: f, msg: e instanceof ApiError ? e.message : null });
       });

@@ -17,7 +17,6 @@ import { SEP } from '@/lib/words';
 export interface ValidFromProps {
   /** Das Wort davor – «Gilt ab», «Geändert ab», «Letzter Arbeitstag» … */
   word: string;
-  name?: string;
   /** Der Tag als «JJJJ-MM-TT»; leer = `fallback` (für den Server: heute). */
   value: string;
   onChange: (v: string) => void;
@@ -25,18 +24,16 @@ export interface ValidFromProps {
   fallback?: string;
   error?: string | null;
   info?: string;
-  min?: string;
-  max?: string;
   required?: boolean;
 }
 
-export function ValidFrom({ word, name = 'valid_from', value, onChange, fallback, error, info, min, max, required }: ValidFromProps) {
+export function ValidFrom({ word, value, onChange, fallback, error, info, required }: ValidFromProps) {
   const t = useT();
   const [open, setOpen] = useState(false);
   if (open || error) {
     return (
-      <DayField name={name} label={word} value={value} onChange={onChange} error={error ?? null} info={info}
-        min={min} max={max} required={required} placeholder={fallback ? day(fallback) : t('heute')} />
+      <DayField name="valid_from" label={word} value={value} onChange={onChange} error={error ?? null} info={info}
+        required={required} placeholder={fallback ? day(fallback) : t('heute')} />
     );
   }
   const shown = value || fallback || today();
