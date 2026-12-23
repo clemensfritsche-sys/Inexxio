@@ -51,10 +51,6 @@ def slip_part(month: date) -> str:
     return f"pay:{month:%Y-%m}"
 
 
-def first_of(month: date) -> date:
-    return month.replace(day=1)
-
-
 def month_of(text: str) -> date:
     """«2027-01» → 1.1.2027 – sonst abgewiesen."""
     try:

@@ -21,8 +21,8 @@ from ..domain import payroll as pr
 from ..domain import policy
 from ..domain import timekeeping as tk
 from ..domain.errors import Conflict, Forbidden, Invalid, Rejected
-from ..models import CompanySettings, TimeContract, UserProfile
-from . import pay_rates, people, sites
+from ..models import TimeContract, UserProfile
+from . import pay_rates, people
 from .time_book import Book, company_id, load, starts_anew
 
 
@@ -30,11 +30,6 @@ from .time_book import Book, company_id, load, starts_anew
 
 #: Nur am ersten Vertrag eines Arbeitsverhältnisses (dem mit ``service_from``).
 FIRST_FIELDS = ("service_from", "probation_months")
-
-
-def employer(db: Session, book: Book) -> Optional[CompanySettings]:
-    """Die Gesellschaft der Anstellung (``company_id``) – ``None`` ohne Vertrag."""
-    return sites.by_object_id(db, company_id(book.person)) if book.contracts else None
 
 
 def normal_minutes(db: Session, company: Optional[int], d: date) -> Optional[int]:

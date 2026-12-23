@@ -19,19 +19,14 @@ from typing import Optional
 
 from ..core import clock
 
-#: Was ein Eintrag ist. Eine Tabelle für alles, was einen Tag füllt oder ein Konto bewegt:
-#: ``in``/``out`` (Stempel) · ``absence`` · ``booking`` (nur Admin) · ``void`` (nimmt einen
-#: Eintrag zurück, gelöscht wird nichts). Eine Änderung ist ein neuer Eintrag mit
-#: ``replaces_id`` – er ersetzt den alten.
-KINDS = ("in", "out", "absence", "booking", "void")
+#: Was ein Eintrag ist (``time_entries.kind``). Eine Tabelle für alles, was einen Tag füllt oder ein Konto bewegt:
+#: ``in``/``out`` (Stempel) · ``absence`` · ``booking`` (nur Admin) · ``void`` (nimmt einen Eintrag zurück,
+#: gelöscht wird nichts). Eine Änderung ist ein neuer Eintrag mit ``replaces_id`` – er ersetzt den alten.
 STAMPS = ("in", "out")
 #: ►► **Eine Pause ist keine Eintragsart** – sie ist die Lücke zwischen «Gehen» und «Kommen». ◄◄
 #: Als Eingabe (``EntryIn.kind``) nimmt die Schreibstelle sie trotzdem als EINE Handlung: von–bis
 #: wird das Paar ``out`` @ von, ``in`` @ bis (``time_entries._pause``), ganz oder gar nicht.
 PAUSE = "pause"
-
-#: Woher ein Stempel kommt: gewischt (Serverzeit) oder von Hand nachgetragen.
-SOURCES = ("swipe", "manual")
 
 # ─── Wirkungen und Absenzarten ─────────────────────────────────────────────────────
 

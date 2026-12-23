@@ -221,18 +221,6 @@ def _side(root: ET.Element, side: str) -> list[Credit | Debit]:
             for row in rows_of(entry, side, seen)]
 
 
-def credits(raw: bytes) -> list[Credit]:
-    """►►► **Die Gutschriften einer Bankdatei** – in der Reihenfolge der Datei; Belastungen,
-    vorgemerkte und stornierte Buchungen gehören nicht dazu. ◄◄◄"""
-    return [r for r in _side(parse(raw), "CRDT") if isinstance(r, Credit)]
-
-
-def debits(raw: bytes) -> list[Debit]:
-    """►►► **Die Belastungen einer Bankdatei** (E6-3, L16) – in der Reihenfolge der Datei; Gutschriften,
-    vorgemerkte und stornierte Buchungen gehören nicht dazu. ◄◄◄"""
-    return [r for r in _side(parse(raw), "DBIT") if isinstance(r, Debit)]
-
-
 def both(raw: bytes) -> tuple[list[Credit], list[Debit]]:
     """Gutschriften und Belastungen derselben Datei – einmal gelesen."""
     root = parse(raw)

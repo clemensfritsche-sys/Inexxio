@@ -318,7 +318,7 @@ def test_the_lists_equal_the_slips_to_the_cent():
     ahv = {r["number"]: r for r in py.ahv_list(people, RATES, FED, {})["rows"]}
     suva = {r["number"]: r for r in py.suva_list(people, RATES, FED)["rows"]}
     for p in people:
-        for key in py.SUMS:
+        for key in ("ahv_due", "allowance", "ahv_base", "alv_base", "uvg_due", "uvg_base"):
             total = sum(D(s["sums"][key]) for s in p.slips)
             row = ahv.get(p.number) if key in ("ahv_due", "allowance", "ahv_base", "alv_base") else None
             if row is not None:

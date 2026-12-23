@@ -54,11 +54,6 @@ def _version_id(order: Order, devs: list[OrderDeviation]) -> int:
     return adopted[-1] if adopted else order.version_id
 
 
-def steps_of(db: Session, order: Order) -> list[dict[str, Any]]:
-    """Die Schritte der wirksamen Fassung (R24: fest seit dem Anlegen, ausser übernommen)."""
-    return _steps_in(order, effective(db, order))
-
-
 def _steps_in(order: Order, version: Optional[Version]) -> list[dict[str, Any]]:
     """Die Schritte einer Fassung an diesem Auftrag – eine Mietperiode (E15) hat keine, nur Zeitraum und Rechnung."""
     if version is None or order.loop_to is not None:

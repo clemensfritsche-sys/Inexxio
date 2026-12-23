@@ -372,7 +372,6 @@ CATALOG: dict[str, Kind] = {k.key: k for k in (
     Kind("qst_tariff", "Quellensteuer-Tarif", QstTariff, ADMIN),
     Kind("notice", "Kündigung", Notice, ADMIN, words={"by": NOTICE_BY}),
 )}
-KINDS = tuple(CATALOG)
 
 #: Art → Pflichtfeld ihres Dokuments (``document_id`` mit ``x-pick: document``) – aus dem Schema.
 DOCUMENT_FIELDS: dict[str, str] = {

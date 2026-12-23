@@ -22,7 +22,6 @@ from ..models import Document, UserProfile, WageSlip
 from . import documents, leaving, pay_slips, payroll, payroll_year, staff_facts, time_book
 
 RELEASED, FILED, PAID = "released", "filed", "paid"
-STATE_WORDS = {RELEASED: "freigegeben", FILED: "in Datei", PAID: "bezahlt"}
 
 
 def _doc_nr(db: Session, document_id: Optional[int]) -> Optional[int]:

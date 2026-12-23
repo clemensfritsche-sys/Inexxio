@@ -287,9 +287,9 @@ def test_r50_taking_and_letting_go_are_recorded_with_time(db, staff, builder):
 
 def test_now_shows_my_task_and_the_next_without_a_button(db, staff, builder):
     order, _ = _with_pieces(db, staff)
-    assert now.view(db, builder).mine is None
+    assert now.both(db, builder).now.mine is None
     tasks.take(db, builder, steps.key_of(order, 1))
-    seen = now.view(db, builder)
+    seen = now.both(db, builder).now
     assert (seen.mine.key, seen.mine.what, seen.mine.count) == (steps.key_of(order, 1), "Demontieren", "0/6")
     assert steps.key_of(order, 1) not in [m.key for m in seen.next] and len(seen.next) <= now.NEXT
     assert [o.object_id for o in seen.orders] == []      # der Auftrag meiner Aufgabe steht nicht zweimal

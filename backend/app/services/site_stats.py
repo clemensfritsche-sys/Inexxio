@@ -33,7 +33,7 @@ import re
 from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Any, Optional
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs
 
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
@@ -177,14 +177,6 @@ def convert(db: Session, w: Who, kind: str, page: Optional[str], country: Option
                   device=device_of(w.ua), country=country, message_id=message_id)
     _attach_entry(hit, _entry_of(db, day, visitor_key(db, w, day)))
     db.add(hit)
-
-
-def page_of(referer: Optional[str]) -> Optional[str]:
-    """Die Seite aus dem ``Referer`` einer Anfrage (für Abschlüsse ohne eigene Angabe)."""
-    try:
-        return clean_path(urlsplit(referer or "").path)
-    except ValueError:
-        return None
 
 
 def prune(db: Session) -> dict[str, int]:

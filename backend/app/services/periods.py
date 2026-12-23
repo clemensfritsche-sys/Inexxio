@@ -19,7 +19,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ..core import clock, locks
-from ..domain import money, policy
+from ..domain import policy
 from ..domain.errors import Conflict
 from ..models import Period, UserProfile
 from . import sites
@@ -47,11 +47,6 @@ def booking_period(db: Session, company: int, doc_date: date) -> date:
     if closed is not None and period <= closed:
         period = _next_month(closed)
     return period
-
-
-def period_problem(closed: Optional[date], period: date) -> Optional[str]:
-    """Tor T13 – der Satz steht in ``domain/money.period_problem`` (rein, beim Tor registriert)."""
-    return money.period_problem(closed, period)
 
 
 def close_problem(closed: Optional[date], until: date,

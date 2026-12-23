@@ -20,7 +20,7 @@ sie als Argument.
 * **Tor T7** (``invoice_problem``): die Rechnung kommt am Schluss – nur, wenn die Fassung des
   Auftrags «Rechnung am Schluss» sagt –, und jede Position zu Preis 0 trägt einen Grund.
 * **E4 «Offerte, Zusage, Anzahlung, Schlussrechnung»** (unten): Stufe des Belegs ``stage``, Tor T2
-  ``work_problem`` ↔ ``assert_work``, Eigentumswahl ``ownership_problem`` ↔ ``assert_ownership``,
+  ``work_problem``, Eigentumswahl ``ownership_problem``,
   Anzahlung und Teil ``part_problem`` ↔ ``part_amount``, Abzug je Satz ``final_rows``, Fingerabdruck
   der Offerte ``fingerprint`` und wann sie sich annehmen lässt ``offer_state``.
 * **E5a «Korrigieren und mahnen»** (unten): Gutschrift ``credit_left`` · ``credit_whole`` ·
@@ -29,8 +29,7 @@ sie als Argument.
   was zu viel bezahlt ist (``keepable`` · ``keep_problem``); Mahnung ``next_reminder`` ·
   ``remind_problem`` ↔ ``assert_remind``; der Storno als Stufe ``cancelled``.
 * **E6-1 «Lieferantenrechnung»** (unten): die Steuercodes des Einkaufs ``PURCHASE_CODES`` (normal, reduced,
-  lodging, none – ``purchase_choices`` nach dem Sitz des Lieferanten, ``purchase_code_problem`` ↔
-  ``assert_purchase_code``), die Positionsarten ``BILL_KINDS`` (Ware · Kosten, ``bill_line_problem`` ↔
+  lodging, none – ``purchase_choices`` nach dem Sitz des Lieferanten, ``purchase_code_problem``), die Positionsarten ``BILL_KINDS`` (Ware · Kosten, ``bill_line_problem`` ↔
   ``assert_bill_line``) und die Zeilen je Satz **wie gedruckt** (``bill_rows``, Hinweis ``printed_tax_hint``).
 * **E6-2 «Einfuhr, Bezugsteuer, Einstand»** (unten): die Einfuhr ``import_rows`` (eine Zeile ``import``, Netto 0,
   ``import_problem``), die Bezugsteuer abgeleitet ``acquisition_tax`` (gespeichert 0, ``UNTAXED``), wie viel eines
@@ -315,8 +314,6 @@ RATE_SOURCES: dict[str, str] = {ESTV: "ESTV-Monatsmittelkurs, publiziert um den 
                                 CASH_RATE: "Der Betrag in Franken, den die Kasse bei der Barzahlung festhielt"}
 #: Nachkommastellen eines Kurses (``fx_rates.rate``, ``money_events.rate``).
 RATE_PLACES = 6
-#: Der kleinste Franken-Betrag – auf ihn wird gerundet.
-CHF_CENT = D("0.01")
 
 
 def to_chf(amount: Decimal, rate: Optional[Decimal]) -> Decimal:
@@ -856,13 +853,6 @@ def rent_problem(codes: Iterable[str], due_days: int) -> Optional[str]:
     return None
 
 
-def assert_ownership(kinds: Iterable[str], ownership: Optional[str]) -> None:
-    """Dieselbe Regel als Tor – ``Invalid`` am Feld ``ownership``."""
-    why = ownership_problem(kinds, ownership)
-    if why:
-        raise Invalid(why, field="ownership")
-
-
 @dataclass(frozen=True)
 class Deposit:
     """Die Anzahlung, auf die T2 wartet: Nummer der (ersten) Anzahlungsrechnung, was davon offen ist."""
@@ -890,12 +880,6 @@ def work_problem(content: dict[str, Any], *, accepted: bool,
         return "Wartet auf die Anzahlung – die Anzahlungsrechnung ist noch nicht gestellt."
     return (f"Wartet auf die Anzahlung von {deposit.currency} {cur.shown(deposit.open, deposit.currency)} "
             f"(Rechnung {deposit.number}).")
-
-
-def assert_work(content: dict[str, Any], *, accepted: bool, deposit: Optional[Deposit] = None,
-                deposited: bool = False) -> None:
-    """Das Tor T2 – wirft ``Invalid`` mit dem Satz von ``work_problem`` (Code ``gate_T2``)."""
-    gates.require("T2", content, accepted=accepted, deposit=deposit, deposited=deposited)
 
 
 def deposit_open(deposits: Decimal, claimed: Decimal, open_: Decimal) -> Decimal:
@@ -1752,14 +1736,6 @@ def purchase_code_problem(code: Any, choices: Iterable[str]) -> Optional[str]:
     return (f"«{PURCHASE_CODES[code]}» steht auf der Rechnung dieses Lieferanten nicht – ein Lieferant im "
             f"Ausland stellt keine Schweizer MWST, ausser er hat eine Schweizer MWST-Nummer (CHE-…), dann diese an der "
             f"Firma eintragen (möglich: {possible}).")
-
-
-def assert_purchase_code(code: Any, choices: Iterable[str], field: str = "tax_code") -> str:
-    """Dieselbe Regel als Tor, am Feld ``field``."""
-    why = purchase_code_problem(code, choices)
-    if why:
-        raise Invalid(why, field=field)
-    return str(code)
 
 
 def bill_line_problem(line: dict[str, Any], *, at_order: bool, supplier_country: Optional[str]

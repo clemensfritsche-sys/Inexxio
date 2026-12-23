@@ -177,10 +177,6 @@ def certificate(slips: list[dict], *, year: int, start: date, end: date, part_ti
 
 # ─── Die Jahreslisten (§4) ──────────────────────────────────────────────────────────────────
 
-#: Die Summen einer Abrechnung, die die Listen lesen (``slip["sums"]``) – Invariante §4.4 Nr. 1.
-SUMS = ("ahv_due", "allowance", "ahv_base", "alv_base", "uvg_due", "uvg_base")
-
-
 @dataclass
 class PersonYear:
     """Eine Person im Jahr bei einer Gesellschaft – was die Listen über sie wissen."""

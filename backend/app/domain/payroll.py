@@ -51,9 +51,6 @@ def _chf(lo: str, hi: str, why: str, example: str):
                  description=f"{why} In Franken ({lo}–{hi}), z. B. {example}.")
 
 
-QST_PERIODS = ("monthly", "quarterly")
-
-
 class QstCanton(BaseModel):
     """Die Quellensteuer eines Kantons in den Sätzen der Gesellschaft (Befund B1)."""
     model_config = ConfigDict(extra="forbid")
@@ -244,18 +241,6 @@ def probation_in_force(months: Optional[int], written: bool) -> tuple[Optional[i
     return PROBATION_LEGAL, (
         f"Probezeit 1 Monat statt {months or 0}: ohne unterschriebenen Arbeitsvertrag gilt die "
         f"gesetzliche Probezeit – eine andere braucht die Schriftform (OR 335b Abs. 2).")
-
-
-def earliest_exit(*, start: date, probation_months: Optional[int], received: date) -> date:
-    """►► **Frühester Austritt** bei Zugang der Kündigung am Tag ``received`` (OR 335b/335c). ◄◄
-    In der Probezeit: Zugang + 7 Tage, an jedem Wochentag. Danach: das Gesetz – 1/2/3 Monate nach
-    dem Dienstjahr am Tag des Zugangs, auf das Monatsende."""
-    end = probation_end(start, probation_months)
-    if end is not None and received <= end:
-        return received + timedelta(days=PROBATION_NOTICE_DAYS)
-    n = legal_notice_months(service_year(start, received))
-    target, _ = _shift(received.replace(day=1), months=n)
-    return target.replace(day=calendar.monthrange(target.year, target.month)[1])
 
 
 # ─── Quellensteuer und Wohnkanton (Soll §0.1, §D) ───────────────────────────────────────

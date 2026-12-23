@@ -638,10 +638,6 @@ def embed_ready() -> bool:
     return _vertex_ready(EMBED_MODEL)
 
 
-def transcribe_ready() -> bool:
-    return _vertex_ready(TRANSCRIBE_MODEL)
-
-
 def refused() -> bool:
     """Hat das Modell beim letzten ``transcribe`` **den Inhalt** abgelehnt (400, blockiert, keine
     Antwort)? Nicht: Deckel, keine Einrichtung, keine Zeit, Netz – das geht später wieder."""
