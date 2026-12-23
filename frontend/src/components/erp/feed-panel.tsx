@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Loader2, Plus, ScanLine, Search, X } from 'lucide-react';
 import { cn, formatObjectId } from '@/lib/utils';
 import { FILTER_TYPES, TYPE_META } from '@/lib/erp-record';
-import { CLOSE_TIP, typedNumber } from '@/lib/feed';
+import { CLOSE_TIP, pinnedRows, typedNumber } from '@/lib/feed';
 import { type Row, rowStatus, rowTitle } from '@/lib/use-feed-lists';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
@@ -268,7 +268,7 @@ function Empty({ search, typeFilter, onNumber }: {
 }
 
 export function FeedPanel({ show, search, query, onSearch, typeFilter, onTypeFilter, rows, count, loading, pending, onNumber,
-  more, onMore, isSelected, onSelect, todos, mine, offered, selected, onOpen, staff, onScan, onCapture }: {
+  more, onMore, isSelected, onSelect, todos, me, mine, offered, selected, onOpen, staff, onScan, onCapture }: {
   /** Schmal ist entweder die Liste oder das Detail zu sehen. */
   show: boolean;
   search: string; onSearch: (q: string) => void;
@@ -288,6 +288,8 @@ export function FeedPanel({ show, search, query, onSearch, typeFilter, onTypeFil
   isSelected: (row: Row) => boolean;
   onSelect: (row: Row) => void;
   todos: Map<number, Todo>;
+  /** Der eigene Datensatz (Nummer) – er steht zuoberst (`lib/feed.pinnedRows`). */
+  me: number | null;
   /** Meine Aufgabe und die, die ich nehmen kann – ohne Filter und Suche zuoberst (`services/tasks`). */
   mine: TodoItem | null;
   offered: TodoItem[];
@@ -307,8 +309,7 @@ export function FeedPanel({ show, search, query, onSearch, typeFilter, onTypeFil
   //    kann; nur ohne Filter und Suche. Ihr Datensatz rückt mit SEINER Zeile nach oben und steht
   //    darunter nicht noch einmal – ein Datensatz, eine Zeile. ◄◄
   const top = !typeFilter && !search ? mine ?? offered[0] ?? null : null;
-  const topRow = top ? rows.find((r) => r.objectId === top.object_id) ?? null : null;
-  const list = topRow ? rows.filter((r) => r.key !== topRow.key) : rows;
+  const { own, task: topRow, rest: list } = pinnedRows(rows, { me, task: top?.object_id ?? null, filter: typeFilter, search });
   // Wechselt die Suche oder der Filter, beginnt die Liste wieder oben.
   useEffect(() => { setVisible(CHUNK); }, [typeFilter, search]);
   const next = useRef(() => {});
@@ -344,10 +345,16 @@ export function FeedPanel({ show, search, query, onSearch, typeFilter, onTypeFil
         {!loading && rows.length === 0 && (pending
           ? <Skeleton rows={4} label="Suche läuft" style={{ padding: 16 }} />
           : !hits.length && <Empty search={search} typeFilter={typeFilter} onNumber={onNumber} />)}
+        {own && (
+          <div className="border-b border-border-1">
+            <FeedItem row={own} sel={isSelected(own)} onClick={() => onSelect(own)}
+              todo={own.objectId != null ? todos.get(own.objectId) : null} />
+          </div>
+        )}
         {/* Am Handy steht «Jetzt» oben in der Liste und scrollt mit weg (am Computer füllt es den
             leeren Detailbereich; ohne Aufgabe die Haltung) – nur ohne Suche und Filter. */}
         {!search && !typeFilter && <div className="md:hidden"><Now compact /></div>}
-        {top && (
+        {top && top.object_id !== own?.objectId && (
           <div className="border-b border-border-1">
             {topRow ? (
               <FeedItem row={topRow} sel={isSelected(topRow)} onClick={() => onSelect(topRow)}

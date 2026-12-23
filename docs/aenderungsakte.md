@@ -83,6 +83,7 @@ Stand: 09.11.2026
 | U50 | Geld im Auftrag (22.12.2026) | Geld bleibt im Auftrag. Variante A: eine Zahlung für mehrere Rechnungen und eine Lieferantenrechnung für mehrere Aufträge jetzt · Geldsicht je Kunde im ersten Quartal 2027 · Sammelrechnung erst bei Bedarf. Bericht: `docs/history/2026-12-22-geld-im-auftrag.md`. | umgesetzt (die ersten zwei) |
 | U51 | Dokumente (22.12.2026) | Variante B: zuerst der Absturz (PDF nur im eigenen Prozess, keine Vorschaubilder), dann die übrigen Lücken in einer zweiten Runde, mit einer Liste statt Kacheln. Rückwärtskompatibel, keine grosse Sicherungsaktion. Bericht: `docs/history/2026-12-22-dokumente-stabil.md`. | erster Teil umgesetzt |
 | U52 | KI (22.12.2026) | Variante B «Die Maske ist der Vorschlag»: die KI findet alles, schlägt aber nur vor, was der Mensch ganz sieht und ändern kann · eine Firma darf in der Maske «Neue Person» entstehen (zweite Runde) · Vorschläge aus Mails aus, bis sie sicher sind · «die KI führt nie aus» bleibt. Nach vier Wochen wird gezählt, was übernommen wurde. Bericht: `docs/history/2026-12-22-ki-variante-b.md`. | erste Runde umgesetzt |
+| U53 | Einfachheit und Altlasten (23.12.2026) | Aufräumen im Code: ja. Stempeln kommt nicht unter «Jetzt», dafür steht der eigene Datensatz zuoberst im Feed. Fachliche Änderungen erst nach einer neuen Bewertung und Freigabe. | umgesetzt (Aufräumen, Feed) |
 
 ## 3. Vorschläge: Entscheid offen
 

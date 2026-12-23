@@ -249,3 +249,17 @@ export function typedNumber(search: string): number | null {
   const n = Number(bare);
   return n >= 100000001 ? n : null;
 }
+
+/**
+ * ►► **Was zuoberst steht** – ohne Suche: der **eigene Datensatz** (dort wird gestempelt, Inhaber 23.12.2026; auch
+ * im Filter «Person»), darunter ohne Filter die eine Aufgabe. Jeder Datensatz steht genau einmal da: eine Zeile
+ * rückt nach oben, sie wird nicht kopiert. ◄◄
+ */
+export function pinnedRows<R extends { type: string; objectId: number | null }>(
+  rows: R[], at: { me: number | null; task: number | null; filter: string | null; search: string },
+): { own: R | null; task: R | null; rest: R[] } {
+  const find = (nr: number | null) => (nr == null ? null : rows.find((r) => r.objectId === nr) ?? null);
+  const own = !at.search && (!at.filter || at.filter === 'user') ? find(at.me) : null;
+  const task = !at.search && !at.filter && at.task !== at.me ? find(at.task) : null;
+  return { own, task, rest: own || task ? rows.filter((r) => r !== own && r !== task) : rows };
+}

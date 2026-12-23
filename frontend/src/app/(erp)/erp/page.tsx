@@ -272,7 +272,7 @@ export default function ErpPage() {
                 if (rowClick(shown, openedAt.current, Date.now()) === 'close') handlers.onReset();
                 else open(r.type, r.objectId);
               }}
-              todos={todos} mine={mine} offered={offered} selected={creating ? null : sel?.objectId ?? null}
+              todos={todos} me={me?.object_id ?? null} mine={mine} offered={offered} selected={creating ? null : sel?.objectId ?? null}
               onOpen={open} staff={staff} onScan={openScanner}
               onCapture={() => setCapture(true)} />
             <DetailPane show={mobileView !== 'list'} creating={creating} sel={sel} activeRow={activeRow}
