@@ -22,6 +22,8 @@ export const qk = {
   model: (url: string, id?: number) => key('document', id ?? 0, 'model', url),
   /** Mit oder ohne Änderungen aus dem Log – zwei Abfragen, je nur, was gezeigt wird. */
   history: (objectId: number, changes = false) => key('history', objectId, changes),
+  /** Unter `history`: eine neue oder zurückgenommene Nachricht lädt auch die Suche neu. */
+  messageHits: (q: string) => key('history', 'search', q),
   senders: () => key('senders'),
   mailboxes: (company: number) => key('mailboxes', company),
   newsletter: (person: number) => key('newsletter', person),

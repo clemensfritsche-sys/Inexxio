@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { Check, Clock, ExternalLink, FileCheck, Loader2, LockKeyhole, LockKeyholeOpen, Megaphone, MoreHorizontal, Newspaper, Paperclip, Phone, Reply } from 'lucide-react';
+import { Check, Clock, ExternalLink, FileCheck, Loader2, LockKeyhole, LockKeyholeOpen, Megaphone, MoreHorizontal, Newspaper, Paperclip, Phone, Reply, Undo2 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAction } from '@/lib/use-action';
 import { formatWhen, whenTitle } from '@/lib/when';
@@ -89,12 +89,14 @@ function details(m: Message): string {
 
 /** Was man mit einer Nachricht tun kann – beim Zeigen, an ihr selbst (`.ix-rowactions`):
  *  antworten, ohne Antwort erledigen (nur eine offene), in Gmail öffnen. */
-function MessageActions({ m, onReply, onDone, onLock }: {
+function MessageActions({ m, onReply, onDone, onLock, onRetract }: {
   m: Message; onReply?: (m: Message) => void; onDone?: (m: Message) => void;
   /** Das Schloss ändern – nur wer sie schrieb, und der Admin (`may_lock`). */
   onLock?: () => void;
+  /** Eine Notiz zurücknehmen – nur wer sie schrieb, und der Admin (`may_retract`). */
+  onRetract?: () => void;
 }) {
-  if (!onReply && !m.gmail_url && !onLock) return null;
+  if (!onReply && !m.gmail_url && !onLock && !onRetract) return null;
   return (
     <span className="ix-rowactions" style={{ display: 'inline-flex', gap: 2, flex: 'none' }}>
       {onReply && (
@@ -109,6 +111,10 @@ function MessageActions({ m, onReply, onDone, onLock }: {
         <button type="button" style={ICON_BTN} onClick={onLock}
           data-tip={m.viewers ? 'Wer sie sieht' : 'Vertraulich machen'} aria-label="Vertraulich">
           <LockKeyhole size={14} /></button>
+      )}
+      {onRetract && (
+        <button type="button" style={ICON_BTN} onClick={onRetract}
+          data-tip="Notiz zurücknehmen" aria-label="Notiz zurücknehmen"><Undo2 size={14} /></button>
       )}
       {m.gmail_url && (
         <a href={m.gmail_url} target="_blank" rel="noreferrer" style={ICON_BTN}
@@ -179,8 +185,44 @@ function Time({ m, state }: { m: Message; state: boolean }) {
   );
 }
 
-export function Bubble({ m, mirror, named, onReply, onDone }: {
+/** ►► **Was die Nachricht sonst noch betrifft** – die anderen Datensätze unter «Betrifft», je ein Klick dorthin.
+ *  Der, an dem man steht, sagt es schon; eine Person, die beteiligt ist, auch. ◄◄ */
+export function othersOf(m: Message, at: number): Person[] {
+  const party = new Set([at, m.sender.object_id, ...[...m.to, ...m.cc, ...m.bcc].map((p) => p.object_id)]);
+  return m.about.filter((p) => !party.has(p.object_id));
+}
+
+function Concerns({ m, at }: { m: Message; at: number }) {
+  const others = othersOf(m, at);
+  if (!others.length) return null;
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 8px', marginTop: 4, fontSize: 12, color: 'var(--fg-3)' }}>
+      Betrifft {others.map((p) => (
+        <span key={p.object_id} style={{ display: 'inline-flex', gap: 4, minWidth: 0 }}>
+          <ObjId value={p.object_id} /><span className="truncate">{p.name}</span></span>
+      ))}
+    </div>
+  );
+}
+
+/** Zurücknehmen fragt einmal nach – die Notiz steht danach nirgends mehr. */
+function Retract({ m, onClose }: { m: Message; onClose: () => void }) {
+  const { busy, error, run } = useAction('Die Notiz liess sich nicht zurücknehmen.');
+  const style = { ...ICON_BTN, width: 'auto', padding: '0 6px', minHeight: 28, alignItems: 'center' } as const;
+  return (
+    <div style={{ marginTop: 6, paddingTop: 6, borderTop: '1px solid var(--border-1)', fontSize: 12 }}>
+      <button type="button" disabled={busy} style={{ ...style, color: 'var(--danger)', fontWeight: 600 }}
+        onClick={() => void run(() => api.retractMessage(m.id))}>Zurücknehmen</button>
+      <button type="button" style={style} onClick={onClose}>Behalten</button>
+      {error && <ErrorText msg={error} />}
+    </div>
+  );
+}
+
+export function Bubble({ m, at, mirror, named, onReply, onDone }: {
   m: Message; mirror: boolean;
+  /** Der Datensatz, in dessen Verlauf sie steht. */
+  at: number;
   /** Den Namen trägt die Blase nur, wo die Seite ihn nicht schon sagt. */
   named: boolean;
   onReply?: (m: Message) => void; onDone?: (m: Message) => void;
@@ -199,8 +241,10 @@ export function Bubble({ m, mirror, named, onReply, onDone }: {
   // «An», nicht aus dem Text: wer gefragt ist, sieht man, ohne zu zeigen. ◄◄◄
   const mentions = !m.channel.outside ? [...m.to, ...m.cc] : [];
   const [locking, setLocking] = useState(false);
+  const [retracting, setRetracting] = useState(false);
   return (
-    <div className="ix-row" style={{ display: 'flex', justifyContent: m.ours ? 'flex-end' : 'flex-start' }}>
+    <div className="ix-row" data-todo={`message:${m.id}`}
+      style={{ display: 'flex', justifyContent: m.ours ? 'flex-end' : 'flex-start' }}>
       <div style={{ maxWidth: '74%', minWidth: 0, background: bg, opacity: m.planned ? 0.65 : 1,
         borderRadius: m.ours ? '12px 12px 4px 12px' : '12px 12px 12px 4px', padding: '8px 12px 6px',
         boxShadow: m.channel.outside && !m.ours ? '0 1px 0 var(--border-1)' : 'none' }}>
@@ -217,12 +261,15 @@ export function Bubble({ m, mirror, named, onReply, onDone }: {
           <div style={{ color: 'var(--fg-3)', fontStyle: 'italic' }}>Erledigt ohne Antwort</div>
         )}
         {(m.signature || m.quote) && <Folded signature={m.signature} quote={m.quote} />}
+        <Concerns m={m} at={at} />
         <MailFoot m={m} />
+        {retracting && <Retract m={m} onClose={() => setRetracting(false)} />}
         {locking && <LockEdit m={m} onClose={() => setLocking(false)} />}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6,
           fontSize: 11, lineHeight: '16px', color: 'var(--fg-3)', marginTop: 2, minWidth: 0 }}>
           <MessageActions m={m} onReply={onReply} onDone={onDone}
-            onLock={m.may_lock ? () => setLocking((v) => !v) : undefined} />
+            onLock={m.may_lock ? () => setLocking((v) => !v) : undefined}
+            onRetract={m.may_retract ? () => setRetracting((v) => !v) : undefined} />
           {m.viewers && <LockMark viewers={m.viewers} size={12} />}
           {/* Die Blase hängt an einer Hülle ohne ``overflow`` – ``truncate`` schnitte sie weg. */}
           <span data-tip={details(m)} data-tip-list="" data-tip-pos="bottom"

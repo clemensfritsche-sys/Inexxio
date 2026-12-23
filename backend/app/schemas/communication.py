@@ -85,14 +85,14 @@ class MessageIn(BaseModel):
         + f" oder für eine E-Mail das Postfach '{_domain.COMPANY_PREFIX}<Objektnummer der eigenen "
           "Gesellschaft>' – welche es gibt, nennt GET /erp/messages/channels. "
           f"'{_domain.NOTE}' = Wissen an einem Datensatz (`about`), an niemanden (`to` leer), mit "
-          "`subject` und `body`: geht nie hinaus und wartet auf keine Antwort.")
+          "`body` (ein `subject` ist freiwillig): geht nie hinaus und wartet auf keine Antwort.")
     #: Kein ``sender``: geschrieben wird **immer im eigenen Namen** – der Absender ist, wer
     #: angemeldet ist. Ein trotzdem gesendeter Wert wird verworfen.
     to: list[int] = Field(default_factory=list, description="Empfänger: Objektnummern von Personen (nie Firmen).")
     cc: list[int] = Field(default_factory=list, description="In Kopie: Objektnummern von Personen.")
     bcc: list[int] = Field(default_factory=list, description="Blindkopie: Objektnummern von Personen.")
     about: list[int] = Field(default_factory=list, description="«Betrifft»: Objektnummern beliebiger Datensätze (Auftrag, Artikel, Firma …) – dort steht die Nachricht im Verlauf.")
-    subject: Optional[str] = Field(None, max_length=255, description="Betreff = das Anliegen (ohne «Re:»). Ohne Text Pflicht.")
+    subject: Optional[str] = Field(None, max_length=255, description="Betreff = das Anliegen (ohne «Re:»). Pflicht, ausser bei einer Notiz.")
     body: str = Field("", max_length=20000, description="Der Text.")
     #: Leer heisst «jetzt»; in der Zukunft ist es eine Erinnerung bzw. später gesendet.
     at: Optional[datetime] = Field(None, description="Zeitpunkt; leer = jetzt, in der Zukunft = Erinnerung bzw. später senden.")
@@ -164,6 +164,20 @@ class MessageOut(BaseModel):
     #: (wer sie geschrieben hat, und der Admin).
     viewers: Optional[list[PersonRef]] = None
     may_lock: bool = False
+    #: Darf ich diese Notiz zurücknehmen (``communication.retract_problem``)?
+    may_retract: bool = False
+
+
+class MessageHit(BaseModel):
+    """**Eine Fundstelle der Suche in Nachrichten und Notizen** – der Datensatz, an dem sie steht, und die Stelle."""
+    message_id: int
+    #: Der Datensatz, in dessen Verlauf sie steht (seine Nummer, Art und Name).
+    object_id: int
+    type: str
+    name: str
+    at: datetime
+    subject: Optional[str] = None
+    snippet: str = ""
 
 
 class ViewersIn(BaseModel):

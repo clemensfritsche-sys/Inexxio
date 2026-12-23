@@ -1009,6 +1009,16 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/messages/{message_id}/resend', { path: { message_id: id } });
   }
 
+  /** Eine Notiz zurücknehmen – sie steht danach nirgends mehr (nur wer sie schrieb, und der Admin). */
+  retractMessage(id: number) {
+    return this.call('post', '/api/v1/erp/messages/{message_id}/retract', { path: { message_id: id } });
+  }
+
+  /** Nachrichten und Notizen nach Wörtern – je Datensatz die neueste Fundstelle. */
+  searchMessages(q: string, req?: Req) {
+    return this.call('get', '/api/v1/erp/messages/search', { query: { q } }, req);
+  }
+
   /** **Das Schloss einer Nachricht** – wer sie sehen darf (`null` = offen). */
   setMessageViewers(id: number, viewers: number[] | null) {
     return this.call('post', '/api/v1/erp/messages/{message_id}/viewers',

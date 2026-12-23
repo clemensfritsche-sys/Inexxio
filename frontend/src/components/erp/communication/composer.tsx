@@ -297,9 +297,9 @@ function Fields(p: {
         {spread && <Spread delivery={delivery} setDelivery={setDelivery} />}
         {!fixed && (
           <ComposerRow label="Betreff">
-            {/* Ein bestehendes Anliegen wählen oder ein neues tippen – Pflicht für jede Art. */}
+            {/* Ein bestehendes Anliegen wählen oder ein neues tippen – Pflicht, ausser bei einer Notiz. */}
             <input value={subject} onChange={(e) => setSubject(e.target.value)} list="msg-topics"
-              aria-label="Betreff" placeholder="Worum geht es?"
+              aria-label="Betreff" placeholder={mode === 'internal' && !to.length ? 'Freiwillig bei einer Notiz' : 'Worum geht es?'}
               style={{ border: 0, outline: 'none', font: 'inherit', fontSize: 13, flex: 1,
                 minWidth: 0, background: 'transparent', minHeight: 28 }} />
             <datalist id="msg-topics">{topics.map((t) => <option key={t} value={t} />)}</datalist>
@@ -516,8 +516,10 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   const home = away && (!homeOff || orphan);
   const homeChip = home ? { ref: { object_id: person.object_id, name: person.name },
     onDrop: others.some((p) => p.object_id !== me.object_id) ? () => patch({ homeOff: true }) : null } : null;
+  /** Intern an niemanden: Wissen, keine Bitte – sie braucht keinen Betreff (`domain.is_note`). */
+  const isNote = mode === 'internal' && !to.length;
   const verb = mode === 'phone' ? 'Anruf festhalten'
-    : mode === 'internal' ? (later ? 'Erinnerung setzen' : 'Speichern')
+    : mode === 'internal' ? (isNote ? 'Notiz speichern' : later ? 'Erinnerung setzen' : 'Speichern')
       : later ? 'Später senden'
         : kind === 'mail' ? (invoice ? 'Freigeben und senden' : 'Senden') : `${DELIVERIES.find((d) => d.key === kind)?.label} senden`;
 
@@ -527,7 +529,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     ? (lost ? 'Postfach wählen – das dieser Mail ist nicht verbunden' : 'Kein Postfach verbunden')
     : 'Kein Kanal verfügbar')
     : mode === 'email' && !to.length ? 'Mindestens ein Empfänger im «An»'
-      : !theSubject.trim() ? 'Betreff fehlt'
+      : !theSubject.trim() && !isNote ? 'Betreff fehlt'
           : !reached ? `${reply?.sender.name} muss im «An» oder «Cc» stehen`
             : !body.trim() ? 'Text fehlt' : null;
 

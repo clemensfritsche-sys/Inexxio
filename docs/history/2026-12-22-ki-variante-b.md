@@ -49,10 +49,22 @@ Beides fehlte in der ersten Begutachtung.
   2.7 s → 13 ms, Zahl am «+» 3.5 s → 45 ms; die Muster privater Handlungen im Wissen sind eines statt 44 (Takt 3.2 s → 0.25 s); frühere
   Antworten werden beim Schreiben der KI nicht mehr neu gezeichnet.
 - **Bleibt, wie es ist:** Verlauf, Datensatz öffnen, Aufgaben, Grösse der Oberfläche, Katalog; keine neuen Indizes.
-- **Zweite Runde dazu:** Notizzeile an jedem Datensatz, Notiz ohne Betreff und zurücknehmbar, «Betrifft» an der Blase, letzter Eintrag am zugeklappten Verlauf,
-  Suche im Feed auch über Nachrichten, offene Gespräche ohne Ist-Werte. Eigene Runde: die Listen im Feed (Artikel 23 Abfragen je Zeile).
+- **Zweite Runde dazu:** offene Gespräche ohne Ist-Werte. Eigene Runde: die Listen im Feed (Artikel 23 Abfragen je Zeile).
 
-## Zweite Runde
+## Zweite Runde, Teil 1: Notizen (gebaut 23.12.2026)
+- Eine Zeile «Notiz» unter dem Verlauf an Auftrag, Artikel, Stück, Vorlage, Dokument und Firma. Kein Betreff, keine Empfänger.
+- Zurücknehmen mit einer Rückfrage, nur die eigene (und der Admin). Keine Versionen: berichtigen heisst neu schreiben.
+- «Betrifft …» an der Blase, der letzte Eintrag am zugeklappten Verlauf.
+- Die Suche im Feed findet auch, was in Nachrichten und Notizen steht. Gewöhnliche Wörter, keine KI, kein Index (bei einigen tausend
+  Nachrichten unnötig; danach `pg_trgm`).
+- Eine übernommene Notiz steht im Wissen nur noch einmal.
+- **Bewusst so gelassen:** das Schloss erbt auch eine Notiz, wenn ihr Betreff derselbe ist wie der einer vertraulichen Nachricht. Zu viel verschlossen
+  ist harmloser als zu wenig; ohne Betreff geschieht es nie.
+- **Später:** Zeichen «aus der KI» an der Blase, Notizen der Stücke am laufenden Auftrag.
+
+Im Browser geprüft (390 und 1440 px, eigene Datenbank): ablegen, zurücknehmen, suchen, zur Nachricht springen.
+
+## Zweite Runde, Teil 2: die Masken (offen)
 Ohne Rückwärtskompatibilität: alte offene Ketten verfallen, es gibt keinen zweiten Leser für sie. Neuer Auftrag, neue Person mit Firma, Artikel und Dokument ganz vorbelegt, ein Klick; Offerte öffnet vorbereitet; ein Vorschlag lässt sich
 ändern statt ersetzen; die Ketten («wartet auf») fallen weg; «Entwurf» direkt in der Mail-Eingabe. Danach vier Wochen messen: unter zehn
 echten Anliegen oder unter 60 % übernommen heisst, das Gespräch wird zurückgebaut.

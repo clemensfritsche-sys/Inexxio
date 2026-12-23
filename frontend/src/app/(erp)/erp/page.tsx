@@ -260,7 +260,7 @@ export default function ErpPage() {
             unter die Adressleiste. */}
         <div className="erp-area" style={{ display: 'flex', flexDirection: 'column', height: 'calc(100dvh - var(--site-header-h, 64px))' }}>
           <div className="flex overflow-hidden" style={{ flex: 1, minHeight: 0 }}>
-            <FeedPanel show={mobileView === 'list'} search={search} onSearch={setSearch}
+            <FeedPanel show={mobileView === 'list'} search={search} query={query} onSearch={setSearch}
               typeFilter={typeFilter} onTypeFilter={setTypeFilter} rows={filtered} count={count}
               loading={feed.loading} pending={!!search.trim() && (!current || feed.searching)}
               onNumber={(nr) => void openByObjectId(nr)} more={more} onMore={loadMore}

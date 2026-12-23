@@ -1584,6 +1584,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/messages/{message_id}/retract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retract
+         * @description Eine Notiz zurücknehmen – nur wer sie schrieb, und der Admin; berichtigen heisst zurücknehmen und neu schreiben.
+         */
+        post: operations["retract_api_v1_erp_messages__message_id__retract_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/messages/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search
+         * @description Nachrichten und Notizen nach Wörtern suchen – die neuesten Fundstellen mit ihrem Datensatz.
+         */
+        get: operations["search_api_v1_erp_messages_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/messages/{message_id}/viewers": {
         parameters: {
             query?: never;
@@ -12506,6 +12546,32 @@ export interface components {
             may_decide: boolean;
         };
         /**
+         * MessageHit
+         * @description **Eine Fundstelle der Suche in Nachrichten und Notizen** – der Datensatz, an dem sie steht, und die Stelle.
+         */
+        MessageHit: {
+            /** Message Id */
+            message_id: number;
+            /** Object Id */
+            object_id: number;
+            /** Type */
+            type: string;
+            /** Name */
+            name: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Subject */
+            subject?: string | null;
+            /**
+             * Snippet
+             * @default
+             */
+            snippet: string;
+        };
+        /**
          * MessageIn
          * @description **Eine neue Nachricht.** Alle Arten haben dieselbe Form; was sie ist, sagen die
          *     Angaben. Ohne Text braucht sie einen Betreff – das ist «erledigt ohne Antwort» für
@@ -12514,7 +12580,7 @@ export interface components {
         MessageIn: {
             /**
              * Channel
-             * @description Der Kanal: 'phone' (Telefon), 'intern' (Intern), 'note' (Notiz) oder für eine E-Mail das Postfach 'c<Objektnummer der eigenen Gesellschaft>' – welche es gibt, nennt GET /erp/messages/channels. 'note' = Wissen an einem Datensatz (`about`), an niemanden (`to` leer), mit `subject` und `body`: geht nie hinaus und wartet auf keine Antwort.
+             * @description Der Kanal: 'phone' (Telefon), 'intern' (Intern), 'note' (Notiz) oder für eine E-Mail das Postfach 'c<Objektnummer der eigenen Gesellschaft>' – welche es gibt, nennt GET /erp/messages/channels. 'note' = Wissen an einem Datensatz (`about`), an niemanden (`to` leer), mit `body` (ein `subject` ist freiwillig): geht nie hinaus und wartet auf keine Antwort.
              */
             channel: string;
             /**
@@ -12539,7 +12605,7 @@ export interface components {
             about?: number[];
             /**
              * Subject
-             * @description Betreff = das Anliegen (ohne «Re:»). Ohne Text Pflicht.
+             * @description Betreff = das Anliegen (ohne «Re:»). Pflicht, ausser bei einer Notiz.
              */
             subject?: string | null;
             /**
@@ -12694,6 +12760,11 @@ export interface components {
              * @default false
              */
             may_lock: boolean;
+            /**
+             * May Retract
+             * @default false
+             */
+            may_retract: boolean;
         };
         /** MissOut */
         MissOut: {
@@ -22102,6 +22173,67 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MessageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retract_api_v1_erp_messages__message_id__retract_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_api_v1_erp_messages_search_get: {
+        parameters: {
+            query?: {
+                /** @description Wörter aus Betreff oder Text; alle müssen vorkommen, ab drei Zeichen. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageHit"][];
                 };
             };
             /** @description Validation Error */

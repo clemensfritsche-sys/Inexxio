@@ -4094,6 +4094,103 @@
         }
       }
     },
+    "/api/v1/erp/messages/{message_id}/retract": {
+      "post": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "Retract",
+        "description": "Eine Notiz zurücknehmen – nur wer sie schrieb, und der Admin; berichtigen heisst zurücknehmen und neu schreiben.",
+        "operationId": "retract_api_v1_erp_messages__message_id__retract_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "message_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Message Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/messages/search": {
+      "get": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "Search",
+        "description": "Nachrichten und Notizen nach Wörtern suchen – die neuesten Fundstellen mit ihrem Datensatz.",
+        "operationId": "search_api_v1_erp_messages_search_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "Wörter aus Betreff oder Text; alle müssen vorkommen, ab drei Zeichen.",
+              "default": "",
+              "title": "Q"
+            },
+            "description": "Wörter aus Betreff oder Text; alle müssen vorkommen, ab drei Zeichen."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MessageHit"
+                  },
+                  "title": "Response Search Api V1 Erp Messages Search Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/messages/{message_id}/viewers": {
       "post": {
         "tags": [
@@ -31575,12 +31672,63 @@
         "title": "MaterialOut",
         "description": "Eine Entnahme, bei der Eigentum wechselt (E12, R16) – mit Entscheid."
       },
+      "MessageHit": {
+        "properties": {
+          "message_id": {
+            "type": "integer",
+            "title": "Message Id"
+          },
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "snippet": {
+            "type": "string",
+            "title": "Snippet",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "message_id",
+          "object_id",
+          "type",
+          "name",
+          "at"
+        ],
+        "title": "MessageHit",
+        "description": "**Eine Fundstelle der Suche in Nachrichten und Notizen** – der Datensatz, an dem sie steht, und die Stelle."
+      },
       "MessageIn": {
         "properties": {
           "channel": {
             "type": "string",
             "title": "Channel",
-            "description": "Der Kanal: 'phone' (Telefon), 'intern' (Intern), 'note' (Notiz) oder für eine E-Mail das Postfach 'c<Objektnummer der eigenen Gesellschaft>' – welche es gibt, nennt GET /erp/messages/channels. 'note' = Wissen an einem Datensatz (`about`), an niemanden (`to` leer), mit `subject` und `body`: geht nie hinaus und wartet auf keine Antwort."
+            "description": "Der Kanal: 'phone' (Telefon), 'intern' (Intern), 'note' (Notiz) oder für eine E-Mail das Postfach 'c<Objektnummer der eigenen Gesellschaft>' – welche es gibt, nennt GET /erp/messages/channels. 'note' = Wissen an einem Datensatz (`about`), an niemanden (`to` leer), mit `body` (ein `subject` ist freiwillig): geht nie hinaus und wartet auf keine Antwort."
           },
           "to": {
             "items": {
@@ -31625,7 +31773,7 @@
               }
             ],
             "title": "Subject",
-            "description": "Betreff = das Anliegen (ohne «Re:»). Ohne Text Pflicht."
+            "description": "Betreff = das Anliegen (ohne «Re:»). Pflicht, ausser bei einer Notiz."
           },
           "body": {
             "type": "string",
@@ -31911,6 +32059,11 @@
           "may_lock": {
             "type": "boolean",
             "title": "May Lock",
+            "default": false
+          },
+          "may_retract": {
+            "type": "boolean",
+            "title": "May Retract",
             "default": false
           }
         },
