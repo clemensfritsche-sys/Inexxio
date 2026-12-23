@@ -55,6 +55,8 @@ class Model:
     parts: list[str] = field(default_factory=list)
     dims: list[Dim] = field(default_factory=list)
     marks: list[Dim] = field(default_factory=list)     # Grafik ohne Mass (Schweisssymbol …)
+    #: Woraus eine Baugruppe besteht: (Baugruppe, Teil, Anzahl).
+    uses: list[tuple[str, str, int]] = field(default_factory=list)
 
 
 def _args(body: str) -> list[str]:
@@ -117,6 +119,8 @@ class _File:
     def __init__(self, text: str):
         start = text.find("DATA;")
         data = text[start:] if start >= 0 else text
+        # Mit sicherem Ende: ohne suchte jeder unvollständige Eintrag bis zum Schluss, bei einer kaputten Datei minutenlang.
+        data = data[:data.rfind(";") + 1] + "ENDSEC"
         self.ents: dict[str, str] = {
             "#" + m.group(1): " ".join(m.group(2).split()) for m in _ENTITY.finditer(data)}
         self.types: dict[str, str] = {}
@@ -236,6 +240,24 @@ def _graphics(f: _File, scale: float) -> tuple[dict[str, tuple[list, list]], dic
     return out, points
 
 
+def _uses(f: _File) -> list[tuple[str, str, int]]:
+    """Die Stückliste – welche Baugruppe welches Teil wie oft enthält (je Einbau ein Eintrag in der Datei)."""
+    def name(definition: str) -> str:
+        """Von der Definition über ihre Fassung zum Namen des Teils."""
+        ref = definition
+        for at in (2, 2):
+            args = _args(f.ents[ref]) if ref in f.ents else []
+            ref = args[at] if len(args) > at else ""
+        return _str(_args(f.ents[ref])[0]) if ref in f.ents else ""
+    found: dict[tuple[str, str], int] = {}
+    for _, body in f.of("NEXT_ASSEMBLY_USAGE_OCCURRENCE"):
+        args = _args(body)
+        if len(args) > 4 and (part := name(args[4])):
+            pair = (name(args[3]), part)
+            found[pair] = found.get(pair, 0) + 1
+    return [(whole, part, n) for (whole, part), n in found.items()]
+
+
 def parse(text: str) -> Model:
     """►►► **Das Modell aus einer STEP-Datei** – Teile, Masse mit Toleranz, Grafik. ◄◄◄"""
     f = _File(text)
@@ -243,6 +265,7 @@ def parse(text: str) -> Model:
     names = [_str(_args(b)[0]) for _, b in f.of("PRODUCT")]
     model.parts = list(dict.fromkeys(n for n in names if n))
     model.product = model.parts[0] if model.parts else ""
+    model.uses = _uses(f)
     tol: dict[str, tuple[Optional[float], Optional[float]]] = {}
     for _, body in f.of("PLUS_MINUS_TOLERANCE"):
         tv, dim = _args(body)[:2]
@@ -291,7 +314,10 @@ def label(d: Dim) -> str:
 def summary(m: Model) -> str:
     """Was die KI aus einem 3D-Modell liest – ein paar Zeilen statt der rohen Datei."""
     rows = ["3D-Modell (STEP).", f"Teil: {m.product or 'ohne Namen'}"]
-    if len(m.parts) > 1:
+    if m.uses:
+        rows.append("Stückliste: " + "; ".join(f"{n} × {part}" + (f" in {whole}" if whole else "")
+                                               for whole, part, n in m.uses[:80]))
+    elif len(m.parts) > 1:
         rows.append("Teile: " + ", ".join(m.parts[:60]))
     rows.append("Masse im Modell: " + ("; ".join(label(d) for d in m.dims[:80]) or "keine"))
     if m.marks:

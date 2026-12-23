@@ -117,7 +117,7 @@ export function NewOrder({ initial, proposal, onSaved, onBack }: {
       <div style={DETAIL_PANE}>
         <DetailBody>
           {error && <ErrorText msg={error} />}
-          <ProposalLeft items={lost} />
+          <ProposalLeft items={lost} missing={missing} />
           {deadline && <Quiet>Für die Frist aus dem Dokument {formatObjectId(deadline)} – solange der Auftrag läuft, ruht sie.</Quiet>}
           <Card title="Auftrag">
             <div className="kt-grid2">

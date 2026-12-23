@@ -97,7 +97,7 @@ export function NewPerson({ isAdmin, initial, proposal, onSaved, onBack }: {
       <div style={DETAIL_PANE}>
         <DetailBody>
           {error && <ErrorText msg={error} />}
-          <ProposalLeft items={lost} />
+          <ProposalLeft items={lost} missing={missing} />
           <Card title="Person">
             <div className="kt-grid2">
               <Field name="first_name" label="Vorname" required value={first} onChange={setFirst} placeholder="Max" />
@@ -205,7 +205,7 @@ export function NewCompany({ isAdmin, initial, proposal, onSaved, onBack }: {
           onClick={() => void create()} />} />
       <div style={DETAIL_PANE}>
         <DetailBody>
-          <ProposalLeft items={lost} />
+          <ProposalLeft items={lost} missing={missing} />
           {/* Derselbe Abschnitt wie am Datensatz (`CompanyIdentity`) – alles Weitere danach dort. */}
           <Card title="Allgemeine Angaben">
             <CompanyIdentity isAdmin={isAdmin} own={own} onOwn={setOwn}

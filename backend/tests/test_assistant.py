@@ -25,7 +25,7 @@ from app.core.auth import ACTING, get_current_user
 from app.core.database import AMBIENT, get_db
 from app.main import app
 from app.models import Log, Message, UserProfile
-from app.services import ai, handgriff, talk, tasks
+from app.services import ai, handgriff, proposal_view, talk, tasks
 from tests import factories
 from tests.runner import session
 from tests.test_ai_core import _Block, _Script, _answer, _ready
@@ -229,13 +229,14 @@ def test_drop_and_the_conversation_closes(db, api, house, monkeypatch):
 
 
 def test_a_document_is_made_in_its_draft(db, house):
-    """Ein Dokument braucht seine Datei – der Vorschlag entsteht ohne Probelauf (die Datei kommt
-    mit dem Entwurf); «im Entwurf erledigt» schliesst ihn, und er nennt, was entstand."""
+    """Ein Dokument ohne Datei ist unvollständig, die Person wählt sie im Entwurf; «im Entwurf erledigt» schliesst
+    ihn, und er nennt, was entstand."""
     boss, _staff, firm = house
     hid, out = handgriff.prepare(db, boss, method="POST", path="/api/v1/erp/documents",
                                  body={"art": "Lieferschein", "name": "LS 1"}, line="Dokument",
                                  home=firm.object_id, mcp=1)
-    assert hid and out.ok
+    assert hid and handgriff.incomplete(out)
+    assert proposal_view.view(db, [handgriff.get(db, hid)], boss)[0].missing == "Datei"
     done = handgriff.settle(db, boss, hid, 100000123)
     assert done.done is not None and done.done["result"] == 100000123
     with pytest.raises(Rejected):
@@ -492,10 +493,11 @@ def test_proposals_from_claude_stand_at_their_record_not_in_the_plus(db, house):
     assert not [t for t in tasks._proposals(db) if t.only == staff.object_id]
 
 
-def test_claude_drops_only_its_own(db, house):
-    """B11: Claude legt einen eigenen Vorschlag weg, nie einen aus einer anderen Verbindung."""
+def test_claude_drops_only_what_belongs_to_its_person(db, house):
+    """B11, geändert 23.12.2026: Claude räumt auf, was seine Person vorbereiten liess, auch aus einer früheren
+    Verbindung – nie, was jemand anderem gehört, auch nicht, wenn der Admin fragt."""
     from app.services import log as logsvc, mcp
-    _boss, staff, firm = house
+    boss, staff, firm = house
     grant = logsvc.event(db, "mcp.grant", staff.object_id, {"nonce": "n2", "client": "Claude"})
     other = logsvc.event(db, "mcp.grant", staff.object_id, {"nonce": "n3", "client": "Claude"})
     ids = []
@@ -507,6 +509,10 @@ def test_claude_drops_only_its_own(db, house):
         ids.append(hid)
     drop = next(t for t in mcp.tools(db, staff, grant) if t.name == "weglegen")
     assert "weggelegt" in drop.run({"handgriff": ids[1]})
-    with pytest.raises(Exception, match="stammt nicht von hier"):
-        drop.run({"handgriff": ids[2]})
-    assert [h.id for h in handgriff.open_at(db, firm.object_id, staff)] == [ids[0], ids[2]]
+    foreign = next(t for t in mcp.tools(db, boss, grant) if t.name == "weglegen")
+    with pytest.raises(Exception, match="gehört jemand anderem"):
+        foreign.run({"handgriff": ids[2]})
+    seen = next(t for t in mcp.tools(db, staff, grant) if t.name == "vorschlaege")
+    assert seen.reads and f"[{ids[2]}]" in seen.run({}) and f"[{ids[1]}]" not in seen.run({})
+    assert "weggelegt" in drop.run({"handgriff": ids[2]})
+    assert [h.id for h in handgriff.open_at(db, firm.object_id, staff)] == [ids[0]]

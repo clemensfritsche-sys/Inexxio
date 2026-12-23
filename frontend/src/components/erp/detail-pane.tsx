@@ -9,6 +9,7 @@ import { ErpNavContext } from '@/components/erp/obj-id';
 import { ErrorBoundary } from '@/components/erp/error-boundary';
 import dynamic from 'next/dynamic';
 import type { DraftSeed } from '@/components/erp/document-draft';
+import { DraftOrigin } from '@/components/erp/capture/proposal-left';
 import { DETAIL_HOST, DetailClose } from '@/components/erp/detail-frame';
 import { DetailSkeleton } from '@/components/erp/skeleton';
 import type { Creatable } from '@/components/erp/feed-panel';
@@ -56,7 +57,7 @@ export function DetailPane({ show, creating, sel, activeRow, seeds, isAdmin, me,
   creating: Creatable | null;
   /** Was ein Entwurf schon mitbringt – aus «+» (Foto, Datei) oder einem Handgriff
    *  («Entwurf öffnen»); `no` zählt je Anlage hoch, damit ein neuer Entwurf neu beginnt. */
-  seeds: { no: number; draft: DraftSeed | null; record: Record<string, string> | null;
+  seeds: { no: number; handgriff: number | null; draft: DraftSeed | null; record: Record<string, string> | null;
     proposal: Proposal | null };
   sel: { type: ErpRecordType; objectId: number } | null;
   activeRow: Row | null;
@@ -73,6 +74,8 @@ export function DetailPane({ show, creating, sel, activeRow, seeds, isAdmin, me,
     window.addEventListener(HANDGRIFF_TAKEN, bump);
     return () => window.removeEventListener(HANDGRIFF_TAKEN, bump);
   }, []);
+  // Nach «Nicht mehr nötig» zurück zur Liste – die Karte ist weg, der Entwurf auch.
+  const origin = seeds.handgriff ? { handgriff: seeds.handgriff, onDropped: h.onCancelCreate } : null;
   const live = creating ? null : activeRow;
   const row = live && { ...live, key: `${live.key}:${taken}` } as Row;
   // Dokument, Vorlage und Auftrag holen sich selbst (über ihre Nummer) – auch ausserhalb der Liste.
@@ -83,6 +86,7 @@ export function DetailPane({ show, creating, sel, activeRow, seeds, isAdmin, me,
       <ErrorBoundary resetKey={creating ?? (sel ? `${sel.type}-${sel.objectId}` : 'none')} onReset={h.onReset}>
        <DetailClose.Provider value={creating ? h.onCancelCreate : h.onReset}>
         <ErpNavContext.Provider value={null}>
+         <DraftOrigin.Provider value={origin}>
           {creating === 'person' && (
             <NewPerson key={`new-person-${seeds.no}`} isAdmin={isAdmin} initial={seeds.record} proposal={seeds.proposal} onSaved={(u) => h.onCreated('user', u.object_id)} onBack={h.onCancelCreate} />
           )}
@@ -106,6 +110,7 @@ export function DetailPane({ show, creating, sel, activeRow, seeds, isAdmin, me,
               onFiled={(d) => h.onCreated('document', d.object_id)}
               onOpen={(oid) => h.onOpen({ type: 'document', objectId: oid })} />
           )}
+         </DraftOrigin.Provider>
         </ErpNavContext.Provider>
         {row?.type === 'user' && (
           <UserDetail key={row.key} record={row.data} isAdmin={isAdmin}

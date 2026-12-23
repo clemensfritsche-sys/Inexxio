@@ -143,9 +143,16 @@ Eine Tür (`services/ai.ask`), Aufgaben und Modelle in `TASKS` (Lesen: Haiku 5.5
 Sonnet 5.5), feste Antwortform (structured outputs), Tagesdeckel in Franken `AI_DAILY_CAP_CHF` (10), jeder
 Aufruf ein Ereignis im Log (`ai.call`, Handelnder `ai` im Namen der Person). Ohne `ANTHROPIC_API_KEY` geht alles
 ausser Verfassen; ein ohne KI freigegebenes Dokument wird beim Öffnen nachgelesen, sobald es
-sie gibt. **Suchen** ist reine Datenbank (Nummer, Art, Name, Volltext über Gelesenes).
+sie gibt. **Suchen** ist reine Datenbank: Nummer, Art, Name und Dateiname als Teil, dazu
+jedes Wort über Art, Name, Dateiname und Gelesenes hinweg («Meldung 2026» findet «Meldung | Kanton TG 2026»).
+**Welche Datei gelesen wird** (`ai.content_of`, dieselbe Regel für Entwurf und Gespräch): PDF und Bild (JPEG, PNG, WebP, GIF)
+sieht die KI selbst. Den Text der übrigen holt das ERP ohne KI und ohne Bibliothek (`domain/file_text`): Excel, Word, PowerPoint, LibreOffice,
+E-Mail (`.eml`), Text und CSV, DXF (Texte und Masse), ZIP (nur die Liste der Dateien), STEP – er ist auch ohne KI durchsuchbar.
+Die Sorte sagt der Inhalt, nicht der Absender (`file_text.kind`). Nicht gelesen werden HEIC, PDF mit Passwort, Video und
+die alten Formate `.doc`, `.xls`, `.msg`: der Entwurf sagt warum, schlägt den Namen aus dem Dateinamen vor, und die Felder stehen
+vor dem Papier.
 **Ein 3D-Modell (STEP)** geht nie roh an die KI: sie liest, was `domain/step` aus ihm zieht
-(Teil, Teile, Masse mit Toleranz, Angaben wie Schweisssymbol) – ein paar Zeilen statt Tausender
+(Teil, Stückliste mit Anzahl, Masse mit Toleranz, Angaben wie Schweisssymbol; nie die Form – die wäre geraten) – ein paar Zeilen statt Tausender
 Koordinaten, genauer und unter einem Rappen.
 **Jede Seite eines PDF** (`services/pages`, Befund 06.12.2026): das Lesen im Entwurf schlägt Art,
 Name und Angaben vor; den ganzen Text schreibt danach der Takt ab, **Seite für Seite** – der Text

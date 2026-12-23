@@ -16,7 +16,6 @@ Gespräch (ihre Id); jede weitere nennt es (``talk``). Was die KI vorbereitet, s
 
 from __future__ import annotations
 
-import base64
 import json
 import queue
 import threading
@@ -30,7 +29,7 @@ from sqlalchemy.orm import Session
 from ..core import clock, locks
 from ..models import UserProfile
 from ..schemas.assistant import FileRef, TalkMessage, TalkOut
-from . import ai, handgriff, log, people, proposal_view, record_labels
+from . import ai, documents, handgriff, log, people, proposal_view, record_labels
 from ..domain.errors import Forbidden, Invalid, NotFound, Rejected
 from ..domain import communication as dc
 from ..domain import policy
@@ -237,22 +236,19 @@ def _transcript(db: Session, talk_id: int, person: UserProfile, owner: UserProfi
                 raw = b""
             if not raw or len(raw) > READ_LIMIT:
                 blocks.append({"type": "text", "text": f"[Datei {f.name}: nicht lesbar]"})
-            elif f.mime.startswith("image/"):
-                blocks.append({"type": "image", "source": {"type": "base64", "media_type": f.mime,
-                                                           "data": base64.b64encode(raw).decode()}})
-            elif f.mime == "application/pdf":
-                blocks.append({"type": "document", "source": {"type": "base64",
-                               "media_type": "application/pdf",
-                               "data": base64.b64encode(raw).decode()}})
+            else:
+                mime = documents.sniff(raw, f.mime)
+                block, why = ai.readable(raw, mime)
+                blocks.append({"type": "text", "text": f"[Datei {f.name}: {why}]"} if why else block)
             blocks.append({"type": "text", "text": f"[Datei «{f.name}» – Schlüssel {f.token}]"})
     if t.handgriffe:
         lines = ["Vorschläge in diesem Gespräch:"]
-        lines += [_proposal_line(db, h) for h in t.handgriffe]
+        lines += [proposal_line(db, h) for h in t.handgriffe]
         blocks.append({"type": "text", "text": "\n".join(lines)})
     return blocks
 
 
-def _proposal_line(db: Session, h: Any) -> str:
+def proposal_line(db: Session, h: Any) -> str:
     """Ein Vorschlag, wie die KI ihn liest – mit seinen Werten (sonst rät sie, was sie selbst
     schrieb), dem, was fehlt, und woran «Übernehmen» zuletzt scheiterte."""
     line = f"- [{h.id}] {_STATE.get(h.state, h.state)}: {h.line} ({h.method} {h.path})"

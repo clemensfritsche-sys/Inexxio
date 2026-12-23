@@ -188,7 +188,7 @@ def _company_fields(db: Session, fields: dict[str, Any], *, staff: bool) -> None
     if oid is not None:
         company = sites.by_object_id(db, oid)
         if company is None or not company.is_active:
-            raise Invalid(f"«{oid}» ist keine Firma.")
+            raise Invalid(f"«{oid}» ist keine Firma.", field="company_object_id")
 
 
 def apply_profile_update(db: Session, user: UserProfile, data, *, staff: bool) -> UserProfile:
@@ -346,7 +346,7 @@ def create_person(db: Session, data, actor: UserProfile) -> UserProfile:
     if missing:
         raise Invalid(f"Für eine neue Person fehlt: {', '.join(missing)}.")
     if not is_email(email):
-        raise Invalid(f"«{email}» ist keine E-Mail-Adresse.")
+        raise Invalid(f"«{email}» ist keine E-Mail-Adresse.", field="email")
     if role in policy.STAFF_ROLES:
         policy.require(actor, "person.staff")
     taken = by_email(db, email)

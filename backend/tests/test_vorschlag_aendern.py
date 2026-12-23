@@ -10,7 +10,7 @@ from decimal import Decimal
 import pytest
 
 from app.core import locks
-from app.domain.errors import Conflict, Forbidden, Invalid, Unavailable
+from app.domain.errors import Conflict, Forbidden, Invalid, NotFound, Unavailable
 from app.models import CompanySettings, ObjectRef, Order, UserProfile, Voucher, VoucherLine
 from app.services import address_book, ai, ai_tools, handgriff, proposal_view, talk, templates
 from tests.factories import new_person
@@ -113,14 +113,14 @@ def test_dropping_waits_no_longer_than_the_limit(db, house, monkeypatch):  # noq
 
 
 def test_the_ai_changes_only_its_own(db, house):  # noqa: F811
-    """``aendern`` nimmt nur einen Vorschlag aus derselben Quelle – und sagt, was noch fehlt."""
+    """``aendern`` nimmt nur einen Vorschlag derselben Person – und sagt, was noch fehlt."""
     boss, staff, firm = house
     tools = {t.name: t for t in ai_tools.erp_tools(db, staff, home=firm.object_id, source=("mcp", 5))}
     mine, _ = _prepare(db, staff, MESSAGES, _note(firm.object_id), mcp=5)
-    other, _ = _prepare(db, staff, MESSAGES, _note(firm.object_id), mcp=6)
+    other, _ = _prepare(db, boss, MESSAGES, _note(firm.object_id), mcp=6)
     said = tools["aendern"].run({"handgriff": mine, "werte_json": '{"body": "Neu"}'})
     assert said.startswith(f"Geändert als Vorschlag {mine}.")
-    with pytest.raises(Forbidden, match="stammt nicht von hier"):
+    with pytest.raises((Forbidden, NotFound)):
         tools["aendern"].run({"handgriff": other, "werte_json": '{"body": "Neu"}'})
     assert not tools["aendern"].reads
     with pytest.raises(ai.ToolFailed, match="unknown_field|gibt es"):

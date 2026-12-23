@@ -34,7 +34,7 @@ export function NewArticle({ initial, proposal, onSaved, onBack }: {
       <div style={DETAIL_PANE}>
         <DetailBody>
           {error && <ErrorText msg={error} />}
-          <ProposalLeft items={leftOver(proposal, ['name'])} />
+          <ProposalLeft items={leftOver(proposal, ['name'])} missing={name.trim() ? [] : ['Name']} />
           <Card title="Stammdaten">
             <div className="kt-grid2">
               <Field name="name" label="Name" required value={name} onChange={setName} maxLength={200}
