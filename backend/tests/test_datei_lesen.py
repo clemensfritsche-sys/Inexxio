@@ -3,6 +3,7 @@
 Auslöser (23.12.2026): eine Excel-Datei blieb als Vorschlag hängen, weil die KI sie nicht lesen konnte."""
 
 import io
+import time
 import zipfile
 
 import pytest
@@ -112,14 +113,71 @@ def test_the_kind_comes_from_the_content_not_from_the_sender():
     """Bug-Form: über MCP kam Excel als «unbekannt» an und blieb es."""
     assert documents.sniff(_xlsx(SHEET), "application/octet-stream") == ft.XLSX
     assert documents.sniff(_zip(a="x"), "model/3mf") == "model/3mf"
+    assert documents.sniff(_zip(a="x"), "application/x-zip-compressed") == ft.ZIP
+    assert documents.sniff(b"Pos;Text\n1;Rohr", "application/vnd.ms-excel") == "text/plain"
+    assert documents.sniff(b"\xd0\xcf\x11\xe0", "application/vnd.ms-excel") == "application/vnd.ms-excel"
     assert documents.sniff(b"\x00\x00\x00\x18ftypheic", "application/octet-stream") == ft.HEIC
 
 
 def test_the_ai_gets_what_it_can_read_and_a_reason_for_the_rest():
     """Bug-Form: ein PDF mit Passwort oder ein HEIC ging roh an den Anbieter – er wies ab, und mit ihm jede weitere
     Antwort im Gespräch."""
-    assert ai.unreadable(_pdf(1), "application/pdf") == ""
-    assert "Passwort" in ai.unreadable(b"%PDF-1.4 kaputt", "application/pdf")
-    assert "HEIC" in ai.unreadable(b"x", ft.HEIC) and ai.content_of(b"x", ft.HEIC) is None
-    assert ai.unreadable(b"\x00", "video/mp4") and not ai.unreadable(_xlsx(SHEET), ft.XLSX)
-    assert "Kranhaken" in ai.content_of(_xlsx(SHEET), ft.XLSX)["text"]
+    block, why = ai.readable(_pdf(1), "application/pdf")
+    assert block["type"] == "document" and not why
+    for raw, mime, said in ((b"%PDF-1.4 kaputt", "application/pdf", "Passwort"), (b"x", ft.HEIC, "HEIC"),
+                            (b"\x00", "video/mp4", "nicht lesen")):
+        block, why = ai.readable(raw, mime)
+        assert block is None and said in why
+    assert "Kranhaken" in ai.readable(_xlsx(SHEET), ft.XLSX)[0]["text"]
+
+
+def test_an_empty_cell_keeps_its_place():
+    """Bug-Form: eine Zeile nur mit Haben stand als «Miete | 100» da, also im Soll."""
+    at = '<row><c r="{}" t="inlineStr"><is><t>Miete</t></is></c><c r="{}"><v>100</v></c></row>'.format
+    assert ft.read(_xlsx(at("A1", "C1")), ft.XLSX).endswith("Miete |  | 100")
+    o = ('xmlns:t="urn:oasis:names:tc:opendocument:xmlns:text:1.0" '
+         'xmlns:b="urn:oasis:names:tc:opendocument:xmlns:table:1.0"')
+    ods = _zip(mimetype=ft.ODF + "spreadsheet", **{"content.xml":
+               f'<d {o}><b:table><b:table-row><b:table-cell><t:p>Miete</t:p></b:table-cell><b:table-cell b:number-columns-repeated="2"/>'
+               '<b:table-cell><t:p>1<t:tab/>2<t:line-break/>3</t:p></b:table-cell><b:table-cell b:number-columns-repeated="16000"/>'
+               "</b:table-row></b:table></d>"})
+    assert ft.read(ods, ft.kind(ods)) == "Miete |  |  | 1 2 3"
+
+
+def test_a_drawing_keeps_long_text_and_tolerances():
+    pairs = ["0", "SECTION", "0", "MTEXT", "3", "Erster Teil ", "1", "\\fArial|b0;Rohr \\S+0.1^-0.2; \\Lbitte\\l nicht; lackieren",
+             "0", "EOF"]
+    assert ft.read("\n".join(pairs).encode(), ft.DXF).endswith("Erster Teil Rohr +0.1/-0.2 bitte nicht; lackieren")
+
+
+def _broken() -> bytes:
+    """Das Verzeichnis stimmt, der Inhalt ist beschädigt."""
+    raw = bytearray(_xlsx(SHEET))
+    at = raw.find(b"xl/worksheets/sheet1.xml") + 24
+    raw[at:at + 40] = b"\xff" * 40
+    return bytes(raw)
+
+
+def test_a_damaged_file_never_breaks_the_answer():
+    """Bug-Form: ``zlib.error`` ging durch – 500, und jede weitere Antwort im Gespräch scheiterte."""
+    ft.read(_broken(), ft.XLSX)
+    mail = b"From: a@example.test\nContent-Type: text/plain; charset=gibts-nicht\n\nHallo"
+    assert ft.read(mail, ft.EML).endswith("Hallo")
+
+
+def test_nothing_the_database_refuses_comes_out():
+    """Bug-Form: eine CSV in UTF-16 ohne Kennung ergab Text mit NUL – «Freigeben» antwortete 500."""
+    assert ft.read("Name;Preis\nBügel;3".encode("utf-16-le"), "text/csv") == "Name;Preis\nBügel;3"
+    assert ft.read(b"From: a@example.test\n\nA\x00B", ft.EML).endswith("AB")
+
+
+@pytest.mark.parametrize("raw,mime", [
+    (b" " * 3_000_000 + b"x", "text/plain"), (b"<script>" * 200_000, "text/html"), (b"<" * 1_000_000, "text/html"),
+    (b"DATA;" + b"#1=(" * 200_000, ft.step.MIME),
+    (_zip(mimetype=ft.ODF + "text", **{"content.xml": "<p>" * 20_000 + "x" + "</p>" * 20_000}), ft.ODF + "text"),
+    (_xlsx("<row/>" * 3_000_000), ft.XLSX)])
+def test_no_file_keeps_the_service_busy(raw, mime):
+    """Bug-Form: 80 KB Leerzeichen brauchten sieben Sekunden, ein MB viele Minuten."""
+    start = time.process_time()
+    ft.read(raw, mime)
+    assert time.process_time() - start < 15

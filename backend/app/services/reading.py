@@ -26,7 +26,7 @@ from sqlalchemy.orm import Session
 
 from ..models import Document, UserProfile
 from ..core import clock
-from ..domain import bill_reading, file_text, number, uid
+from ..domain import bill_reading, number, uid
 from ..domain.words import joined
 from . import ai, objects, record_labels
 from .requirements import FIELD_KEYS, Requirement, expense, open_for
@@ -348,9 +348,8 @@ def propose(db: Session, *, raw: bytes, mime: str, actor: UserProfile,
     hinted = hint if reqs and reqs[0].key == hint else None
     out = Proposal()
     # Was nicht PDF und nicht Bild ist, liest das ERP selbst – ganz und auch ohne KI (so findet es die Suche).
-    out.text = (file_text.read(raw, mime) or "")[:20000]
-    out.problem = ai.unreadable(raw, mime)
-    content = None if out.problem else ai.content_of(raw, mime)
+    content, out.problem = ai.readable(raw, mime)
+    out.text = (content or {}).get("text", "")[:20000]
     found: Optional[Read] = None
     if content is not None:
         found = ai.ask(db, task="read", actor=actor, system=SYSTEM, schema=Read,

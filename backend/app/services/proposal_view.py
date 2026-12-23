@@ -6,7 +6,6 @@ und wo entschieden wird, sagt ``handgriff.opens``. Gelesen wird als die Person, 
 
 from __future__ import annotations
 
-import json
 import re
 from decimal import Decimal, InvalidOperation
 from typing import Any, Optional
@@ -60,16 +59,6 @@ def word(op: Optional[hg.Operation], key: str) -> str:
     said = str((props.get(key) or {}).get("description") or "")
     first = re.split(r"[.,;:(–=]| \|", said, maxsplit=1)[0].strip(" «»'")
     return first if 2 < len(first) <= 32 and not first.startswith("Objektnummer") else key.replace("_", " ")
-
-
-def _unpacked(value: Any) -> Any:
-    """Eine Liste oder ein Objekt als JSON-Text (so nimmt es eine Form mit Datei) – ausgepackt."""
-    if isinstance(value, str) and value[:1] in "[{":
-        try:
-            return json.loads(value)
-        except ValueError:
-            return value
-    return value
 
 
 def _choice(key: str, value: Any) -> str:
@@ -146,7 +135,7 @@ def _values(h: hg.Handgriff, op: Optional[hg.Operation], body: Any, now: Optiona
     changes = h.payload.get("method") in ("PATCH", "PUT")
     out = _targets(h, op, now, names)
     for key, raw in body.items():
-        value = _unpacked(raw)
+        value = hg.unpacked(raw)
         after = shown(value, names)
         known = now is not None and key in now
         before = shown(now[key], names) if known else ""
@@ -214,7 +203,7 @@ def view(db: Session, found: list[hg.Handgriff], viewer: Optional[UserProfile] =
         if now.get(h.id) and isinstance(bodies[h.id], dict):
             wanted |= hg._numbers([now[h.id].get(k) for k in bodies[h.id]])
         if isinstance(bodies[h.id], dict):
-            wanted |= hg._numbers([_unpacked(v) for v in bodies[h.id].values()])
+            wanted |= hg._numbers([hg.unpacked(v) for v in bodies[h.id].values()])
     names = record_labels.labels(db, wanted)
     out = []
     for h in found:

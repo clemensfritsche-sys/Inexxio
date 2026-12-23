@@ -119,6 +119,8 @@ class _File:
     def __init__(self, text: str):
         start = text.find("DATA;")
         data = text[start:] if start >= 0 else text
+        # Mit sicherem Ende: ohne suchte jeder unvollständige Eintrag bis zum Schluss, bei einer kaputten Datei minutenlang.
+        data = data[:data.rfind(";") + 1] + "ENDSEC"
         self.ents: dict[str, str] = {
             "#" + m.group(1): " ".join(m.group(2).split()) for m in _ENTITY.finditer(data)}
         self.types: dict[str, str] = {}

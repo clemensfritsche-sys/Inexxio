@@ -694,8 +694,19 @@ def _body_target(body: Any) -> Optional[int]:
     return None
 
 
+def unpacked(value: Any) -> Any:
+    """Eine Liste oder ein Objekt als JSON-Text (so nimmt es eine Form mit Datei) – ausgepackt."""
+    if isinstance(value, str) and value[:1] in ("[", "{"):
+        try:
+            return json.loads(value)
+        except ValueError:
+            return value
+    return value
+
+
 def _numbers(value: Any) -> set[int]:
     """Alle Objektnummern in einem Wertesatz."""
+    value = unpacked(value)
     if isinstance(value, int) and not isinstance(value, bool):
         return {value} if 100_000_001 <= value <= 999_999_999 else set()
     inner = value.values() if isinstance(value, dict) else value if isinstance(value, list) else ()
@@ -721,6 +732,7 @@ def _carries(body: Any, key: str) -> bool:
     """Steht an diesem Feld (``new_company.legal_form``, ``lines.0.price``) ein einzelner Wert?"""
     value = body
     for part in key.split("."):
+        value = unpacked(value)
         if isinstance(value, dict):
             value = value.get(part)
         elif isinstance(value, list) and part.isdigit() and int(part) < len(value):
@@ -777,10 +789,16 @@ def prepare(db: Session, person: UserProfile, *, method: str, path: str, body: A
         return None, out
     # Je Herkunft eine Sperre: das Gespräch im «+» hält seine Sitzung lange offen, Claude soll nicht darauf warten.
     locks.xact(db, locks.PROPOSE, talk or person.object_id)
-    twin = next((h.id for h in open_of(db, person) if h.talk == talk and h.payload.get("method") == method
+    twin = next((h for h in open_of(db, person) if h.talk == talk and h.payload.get("method") == method
                  and h.payload.get("path") == path and dumps(h.payload.get("body")) == dumps(body)), None)
     if twin is not None:
-        return twin, out
+        # Was er sah und was ihm fehlte, kann inzwischen anders sein – sonst wiese «Übernehmen» ihn ewig als veraltet ab.
+        if any(dumps(twin.payload.get(k)) != dumps(payload.get(k)) for k in ("seen", "missing", "missing_fields")):
+            _locked(db, twin.id)
+            log.event(db, "handgriff.changed", twin.object_id, {"handgriff": twin.id, **payload}, kind="ai",
+                      actor=person.object_id)
+            db.flush()
+        return twin.id, out
     payload.update(method=method, path=path)
     if talk is not None:
         payload["talk"] = talk

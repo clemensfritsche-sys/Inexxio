@@ -236,11 +236,19 @@ def sniff(raw: bytes, mime: str) -> str:
         return "image/png"
     if raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
         return "image/webp"
+    said = (mime or "").split(";")[0].strip().lower()[:100] or "application/octet-stream"
     found = file_text.kind(raw)
     # Ein ZIP kann auch etwas Genaueres sein (3MF …) – dann gilt, was der Absender sagt.
-    if found and not (found == file_text.ZIP and mime and mime != "application/octet-stream"):
+    if found and (found != file_text.ZIP or said in _VAGUE):
         return found
-    return (mime or "application/octet-stream").split(";")[0].strip()[:100]
+    if said in _VAGUE and file_text.is_text(raw):
+        return "text/plain"
+    return said
+
+
+#: Was ein Absender sagt, wenn er es nicht genau weiss – Windows meldet ein ZIP so und eine CSV als Excel.
+_VAGUE = {"application/octet-stream", "application/x-zip-compressed", "application/x-zip", "application/x-compressed",
+          "application/zip", "application/vnd.ms-excel"}
 
 
 def name_of(filename: Optional[str]) -> str:
@@ -313,7 +321,8 @@ def file(db: Session, *, raw: bytes, filename: Optional[str], mime: str, art: st
     doc = Document(object_id=object_id or objects.next_object_id(db, "document"), art=art, name=name,
                    source=source, file_id=att.id, mime=mime, filename=filename or None,
                    byte_size=len(raw), sha256=digest, created_by=by,
-                   text=(text or None) and text[:20000], keywords=(keywords or None) and keywords[:4000],
+                   text=(text or "").replace("\x00", "")[:20000] or None,
+                   keywords=(keywords or "").replace("\x00", "")[:4000] or None,
                    facts=facts or None,
                    viewers=viewers_of(db, viewers, actor))
     db.add(doc)

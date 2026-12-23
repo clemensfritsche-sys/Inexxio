@@ -8,7 +8,7 @@ import uuid
 
 import pytest
 
-from app.models import Document
+from app.models import Document, UserProfile
 from app.services import ai, ai_tools, attachments, documents, handgriff, proposal_view, talk
 from tests.test_assistant import house  # noqa: F401 – die Fixture
 from tests.test_datei_lesen import SHEET, _xlsx
@@ -47,11 +47,13 @@ def test_a_document_is_tried_like_everything_else(db, house):  # noqa: F811
 
 
 @pytest.mark.parametrize("wrong,said", [
-    ({"file": "gibt-es-nicht"}, "gibt es nicht"), ({"refs": [{"object_id": GONE}]}, str(GONE))])
+    ({"file": "gibt-es-nicht"}, "gibt es nicht"), ({"refs": [{"object_id": GONE}]}, str(GONE)),
+    ({"refs": json.dumps([{"object_id": GONE}])}, str(GONE)), ({"viewers": "nur ich"}, "viewers"),
+    ({"facts": "abc"}, "facts"), ({"target": {"object_id": 1, "field": "quatsch"}}, "quatsch")])
 def test_a_wrong_file_or_record_never_becomes_one(db, house, wrong, said):  # noqa: F811
     _boss, staff, _firm = house
     hid, out = _prepare(db, staff, DOCS, {"file": _file(db), "art": "Formular", "name": "M", **wrong})
-    assert hid is None and out.wrong and said in out.detail
+    assert hid is None and out.wrong and said in out.detail, out
 
 
 def test_what_is_missing_stays_one_and_says_it_in_words(db, house):  # noqa: F811
@@ -101,6 +103,25 @@ def test_the_same_twice_is_one(db, house):  # noqa: F811
     assert _prepare(db, boss, path, note, mcp=1)[0] != first, "jede Person hat ihren eigenen"
     handgriff.drop(db, staff, first)
     assert _prepare(db, staff, path, note, mcp=1)[0] != first, "weggelegt ist weg – neu ist neu"
+
+
+def test_a_stale_twin_is_renewed(db, house):  # noqa: F811
+    """Bug-Form: wer denselben Vorschlag nach einer Änderung noch einmal bekam, bekam den veralteten – «Übernehmen» wies ihn
+    ewig ab."""
+    boss, _staff, _firm = house
+    path = f"/api/v1/erp/records/{boss.object_id}"
+
+    def again():
+        return handgriff.prepare(db, boss, method="PATCH", path=path, body={"phone": "+41 44 000 00 09"}, line="Telefon",
+                                 home=boss.object_id, mcp=1)
+    first, out = again()
+    assert first, out.detail
+    seen = handgriff.get(db, first).payload["seen"]
+    db.query(UserProfile).filter_by(id=boss.id).one().phone = "+41 44 000 00 01"
+    db.commit()             # der Probelauf liest in eigener Sitzung
+    assert again()[0] == first and handgriff.get(db, first).payload["seen"] != seen
+    before = handgriff.get(db, first).payload
+    assert again()[0] == first and handgriff.get(db, first).payload == before
 
 
 def test_a_dead_file_in_the_talk_is_a_sentence(db, house):  # noqa: F811

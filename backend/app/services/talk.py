@@ -238,8 +238,8 @@ def _transcript(db: Session, talk_id: int, person: UserProfile, owner: UserProfi
                 blocks.append({"type": "text", "text": f"[Datei {f.name}: nicht lesbar]"})
             else:
                 mime = documents.sniff(raw, f.mime)
-                why = ai.unreadable(raw, mime)
-                blocks.append({"type": "text", "text": f"[Datei {f.name}: {why}]"} if why else ai.content_of(raw, mime))
+                block, why = ai.readable(raw, mime)
+                blocks.append({"type": "text", "text": f"[Datei {f.name}: {why}]"} if why else block)
             blocks.append({"type": "text", "text": f"[Datei «{f.name}» – Schlüssel {f.token}]"})
     if t.handgriffe:
         lines = ["Vorschläge in diesem Gespräch:"]

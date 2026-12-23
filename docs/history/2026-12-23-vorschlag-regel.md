@@ -20,6 +20,11 @@ nicht: ohne CAD-Kern wäre sie geraten, und das ERP zeigt das Modell ohnehin in 
 **Geprüft.** Zwölf Fälle im Browser (Computer und 390 px) gegen einen ganzen Dienst. Dabei gefunden und behoben: der Entwurf stürzte
 bei einem Vorschlag ohne Datei ab (`files[0].name`), das Feld hiess für die KI `files` statt `file`.
 
+**Unabhängige Prüfung.** Zehn Befunde, alle behoben und mit Test: beschädigte ZIP-Dateien brachen das Gespräch ab, kleine
+bösartige Dateien banden den Dienst für Minuten, Text mit NUL liess sich nicht ablegen, leere Zellen verloren ihren Platz (Haben
+stand im Soll), LibreOffice klebte Werte zusammen, DXF verlor lange Texte und Toleranzen, ein ZIP oder eine CSV aus Windows blieb
+unerkannt, ein veralteter Vorschlag kam bei der Wiederholung veraltet zurück, und mehrere Abweisungen nannten ihr Feld nicht.
+
 **Verworfen.** Eine Bibliothek für Office (openpyxl, python-docx): mehr Abhängigkeiten für Text, den 200 Zeilen lesen. HEIC: braucht
 Maschinencode im Dienst – genau das liess ihn im Dezember abstürzen (PDFium). «Von Hand erledigt» in «Nicht mehr nötig» aufgehen
 lassen: dann stünde Erledigtes als weggelegt im Log, und die Zählung aus U52 stimmte nicht.

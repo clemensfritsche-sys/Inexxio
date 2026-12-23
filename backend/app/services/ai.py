@@ -233,7 +233,7 @@ def available(db: Session) -> bool:
 def content_of(raw: bytes, mime: str) -> Optional[dict]:
     """►► **Eine Datei als Eingabe der KI – EINE Stelle** für den Entwurf, das Gespräch und die Seiten. ◄◄ PDF und Bilder
     sieht sie selbst, alles andere bekommt sie als Text (``domain/file_text``: Excel, Word, Mail, STEP …). ``None``:
-    diese Datei kann sie nicht lesen (``unreadable`` sagt warum) – dann tippt der Mensch Art und Name selbst."""
+    diese Datei kann sie nicht lesen (``readable`` sagt warum) – dann tippt der Mensch Art und Name selbst."""
     if mime in ("application/pdf", *IMAGE_TYPES):
         return {"type": "document" if mime == "application/pdf" else "image", "source": {
             "type": "base64", "media_type": mime, "data": base64.standard_b64encode(raw).decode("ascii")}}
@@ -241,18 +241,20 @@ def content_of(raw: bytes, mime: str) -> Optional[dict]:
     return {"type": "text", "text": text} if text else None
 
 
-def unreadable(raw: bytes, mime: str) -> str:
-    """►► **Warum die KI diese Datei nicht lesen kann** – ein Satz, leer: sie kann. ◄◄ Ein PDF wird dafür geöffnet: eines mit
-    Passwort oder ein beschädigtes wiese der Anbieter ab, und im Gespräch risse es jede weitere Antwort mit."""
+def readable(raw: bytes, mime: str) -> tuple[Optional[dict], str]:
+    """►► **Die Eingabe – oder ein Satz, warum die KI diese Datei nicht lesen kann.** ◄◄ Ein PDF wird dafür geöffnet: eines
+    mit Passwort oder ein beschädigtes wiese der Anbieter ab, und im Gespräch risse es jede weitere Antwort mit."""
     if mime == "application/pdf":
         from . import pdf
         try:
-            return "" if pdf.pages(raw) else "Das PDF ist mit einem Passwort geschützt oder beschädigt."
+            if not pdf.pages(raw):
+                return None, "Das PDF ist mit einem Passwort geschützt oder beschädigt."
         except Unavailable:             # gerade besetzt – das sagt nichts über die Datei
-            return ""
+            pass
     if mime == file_text.HEIC:
-        return "Fotos im Format HEIC kann die KI nicht lesen – als JPEG geht es."
-    return "" if content_of(raw, mime) is not None else "Diese Datei kann die KI nicht lesen."
+        return None, "Fotos im Format HEIC kann die KI nicht lesen – als JPEG geht es."
+    block = content_of(raw, mime)
+    return block, "" if block else "Diese Datei kann die KI nicht lesen."
 
 
 def _client(timeout: float = 90.0, retries: int = 1):
