@@ -129,13 +129,12 @@ def _held(db: Session) -> list[Task]:
 
 
 def _proposals(db: Session) -> list[Task]:
-    """Offene Vorschläge am Datensatz: aus Mails für jedes Personal («Büro»), aus dem «+»
-    oder aus Claude nur für die Person, die sie vorbereiten liess (privat, ``only``). Datum = der
-    älteste offene Vorschlag dort."""
+    """Offene Vorschläge am Datensatz, aus dem «+» oder aus Claude – nur für die Person, die sie
+    vorbereiten liess (privat, ``only``). Datum = der älteste offene Vorschlag dort."""
     from . import handgriff
-    return [Task(key=f"proposal:{r.object_id}" + (f":{r.only}" if r.only else ""),
+    return [Task(key=f"proposal:{r.object_id}:{r.only}",
                  object_id=r.object_id, part="handgriffe", since=r.since,
-                 competence=None if r.only else comp.COMMUNICATION, only=r.only)
+                 competence=None, only=r.only)
             for r in handgriff.open_where(db)]
 
 

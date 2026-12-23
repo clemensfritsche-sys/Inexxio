@@ -1,0 +1,209 @@
+"""►►► **Was ein Vorschlag zeigt – alles, in Worten.** ◄◄◄
+
+Der Mensch entscheidet nur über das, was er sieht: jeder Wert steht da (``values``), Datensätze mit
+Nummer und Name, eine Änderung mit dem, was jetzt dort steht. Was fehlt, steht dabei (``missing``),
+und wo entschieden wird, sagt ``handgriff.opens``. Gelesen wird als die Person, die hinsieht."""
+
+from __future__ import annotations
+
+import json
+import re
+from decimal import Decimal, InvalidOperation
+from typing import Any, Optional
+
+from sqlalchemy.orm import Session
+
+from ..models import UserProfile
+from ..schemas.assistant import HandgriffOut, MailOut, Value
+from . import handgriff as hg
+from . import record_labels
+
+#: Wörter, wo der erste Satzteil der Beschreibung keines ist («Objektnummer (9-stellig) der …»).
+WORDS = {
+    "about": "Betrifft", "account": "Konto", "amount": "Betrag", "article": "Artikel", "at": "Zeitpunkt",
+    "bcc": "Bcc", "belongs_to": "Gehört zu", "body": "Text", "business": "Für die Firma",
+    "cc": "Cc", "channel": "Kanal", "city": "Ort", "company": "Gesellschaft", "company_name": "Firma",
+    "company_object_id": "Firma", "count": "Anzahl", "country": "Land", "day": "Tag", "deadline": "Frist aus",
+    "device": "Gerät", "document": "Dokument", "documents": "Dokumente", "due": "Fertig bis", "holder": "Ort",
+    "is_own": "Eigene Gesellschaft", "kind": "Art", "language": "Sprache", "legal_form": "Rechtsform",
+    "line": "Ware-Zeile", "lines": "Positionen", "lot": "Los", "name": "Name", "not_before": "Nicht vor",
+    "object_id": "Datensatz", "order": "Auftrag", "party": "Person", "person": "Person", "piece": "Stück",
+    "price": "Preis", "quantity": "Menge", "reason": "Grund", "refs": "Hängt an", "removals": "Ausbau",
+    "role": "Rolle", "street1": "Strasse", "street2": "Zusatz", "subject": "Betreff", "tax_code": "MWST",
+    "template": "Vorlage", "text": "Bezeichnung", "to": "An", "uid_number": "UID", "unit": "Einheit",
+    "version": "Fassung", "viewers": "Nur sichtbar für", "zip": "PLZ",
+}
+
+
+def word(op: Optional[hg.Operation], key: str) -> str:
+    """Wie ein Feld heisst – das feste Wort, sonst der Anfang seiner Beschreibung, sonst es selbst."""
+    if key in WORDS:
+        return WORDS[key]
+    props = (op.schema.get("properties") or {}) if op else {}
+    said = str((props.get(key) or {}).get("description") or "")
+    first = re.split(r"[.,;:(–=]| \|", said, maxsplit=1)[0].strip(" «»'")
+    return first if 2 < len(first) <= 32 and not first.startswith("Objektnummer") else key.replace("_", " ")
+
+
+def _numbers(value: Any) -> set[int]:
+    """Alle Objektnummern in einem Wertesatz."""
+    if isinstance(value, bool):
+        return set()
+    if isinstance(value, int):
+        return {value} if 100_000_001 <= value <= 999_999_999 else set()
+    if isinstance(value, dict):
+        return {n for v in value.values() for n in _numbers(v)}
+    if isinstance(value, list):
+        return {n for v in value for n in _numbers(v)}
+    return set()
+
+
+def _unpacked(value: Any) -> Any:
+    """Eine Liste oder ein Objekt als JSON-Text (so nimmt es eine Form mit Datei) – ausgepackt."""
+    if isinstance(value, str) and value[:1] in "[{":
+        try:
+            return json.loads(value)
+        except ValueError:
+            return value
+    return value
+
+
+def shown(value: Any, names: dict[int, Any]) -> str:
+    """Ein Wert, wie ein Mensch ihn liest – nie gekürzt."""
+    if value is None or value == "":
+        return ""
+    if isinstance(value, bool):
+        return "Ja" if value else "Nein"
+    if isinstance(value, int) and value in names:
+        return f"{value} {names[value].name}".strip()
+    if isinstance(value, dict):
+        if set(value) == {"$handgriff"}:
+            return f"aus Vorschlag {value['$handgriff']}"
+        if set(value) == {"object_id"}:
+            return shown(value["object_id"], names)
+        return ", ".join(f"{word(None, k)}: {s}" for k, v in value.items() if (s := shown(v, names)))
+    if isinstance(value, list):
+        return " | ".join(s for v in value if (s := shown(v, names)))
+    return str(value)
+
+
+def _targets(h: hg.Handgriff, op: Optional[hg.Operation], now: Optional[dict[str, Any]],
+             names: dict[int, Any]) -> list[Value]:
+    """►► **Was die Handlung trifft, soweit es im Pfad steht** ◄◄ – ein anderer Datensatz als der der Karte, der
+    Schritt, der Monat, und bei einer Zeile (Anschrift, Position), welche es ist."""
+    path = str(h.payload.get("path") or "")
+    if op is None:
+        return []
+    out = []
+    if op.method in ("POST", "DELETE") and path != "/api/v1/erp/messages" and hg.opens(op, None) == "take":
+        # Was wirklich geschieht, sagt die Handlung selbst – die Zeile darüber schrieb die KI.
+        out.append(Value(field="path.what", word="Was geschieht", after=re.sub(r"\s*\([A-Z]\d+[^)]*\)", "", op.summary)))
+    for name, said in hg.path_values(op, path):
+        number = int(said) if said.isdigit() else 0
+        if name == "object_id" and number and number != h.object_id:
+            out.append(Value(field="path.object", word="Datensatz", after=shown(number, names)))
+        elif name in hg.PATH_WORDS:
+            out.append(Value(field=f"path.{name}", word=hg.PATH_WORDS[name],
+                             after=shown(number, names) if number in names else said))
+    if now is not None and re.search(r"/(lines|addresses)/\d+$", path):
+        row = now.get("text") or ", ".join(str(now[k]) for k in ("street1", "zip", "city") if now.get(k))
+        out.append(Value(field="path.row", word="Zeile", after=str(row)))
+    return out
+
+
+def _same(before: str, after: str) -> bool:
+    """Derselbe Wert – auch «100» und «100.00»."""
+    if before == after:
+        return True
+    try:
+        return Decimal(before) == Decimal(after)
+    except InvalidOperation:
+        return False
+
+
+def _empty(key: str, value: Any) -> str:
+    """Ein Wert, der ausdrücklich leer ist, ist auch einer – beim Schloss der wichtigste."""
+    if key == "viewers":
+        return "nur ich" if value == [] else "alle (offen, ohne Schloss)"
+    return "keine" if value == [] else "leer"
+
+
+def _values(h: hg.Handgriff, op: Optional[hg.Operation], body: Any, now: Optional[dict[str, Any]],
+            names: dict[int, Any]) -> list[Value]:
+    """Jeder Wert – eine Änderung mit dem, was jetzt dort steht; was schon so ist, fällt weg."""
+    if not isinstance(body, dict):
+        return []
+    changes = h.payload.get("method") in ("PATCH", "PUT")
+    out = _targets(h, op, now, names)
+    for key, raw in body.items():
+        value = _unpacked(raw)
+        after = shown(value, names)
+        known = now is not None and key in now
+        before = shown(now[key], names) if known else ""
+        if known and _same(before, after):
+            continue
+        if not after and not changes:
+            # Beim Anlegen ist ein leeres Feld nichts; sonst sagt es, was geschieht.
+            if key != "viewers" and hg.opens(op, body) != "take":
+                continue
+            after = _empty(key, value)
+        out.append(Value(field=key, word=word(op, key), before=before, after=after, known=known))
+    return out
+
+
+def _mail(h: hg.Handgriff, body: Any, names: dict[int, Any]) -> Optional[MailOut]:
+    if h.payload.get("path") != "/api/v1/erp/messages" or not isinstance(body, dict):
+        return None
+
+    def who(key: str) -> list[str]:
+        found = body.get(key)
+        return [shown(n, names) for n in found] if isinstance(found, list) else []
+    return MailOut(to=who("to"), cc=who("cc"), bcc=who("bcc"), documents=who("documents"),
+                   subject=str(body.get("subject") or ""), body=str(body.get("body") or ""),
+                   incoming=body.get("incoming") is True)
+
+
+def _state(h: hg.Handgriff, waiting: bool) -> str:
+    if h.done is not None:
+        return "done"
+    if h.dropped:
+        return "dropped"
+    return "waiting" if waiting else "open"
+
+
+def view(db: Session, found: list[hg.Handgriff], viewer: Optional[UserProfile] = None) -> list[HandgriffOut]:
+    """►► **Die Karten** – Name des Datensatzes, Quelle, Zustand, jeder Wert; ``viewer`` = wer
+    hinsieht (ohne: nur Offenes). ◄◄"""
+    from .ai_tools import reader
+    viewer = viewer or reader()
+    deps = hg.load(db, sorted({d for h in found for d in h.depends}))
+    # Was schon angelegt ist, steht im Wertesatz – der Entwurf eines wartenden Vorschlags bekommt
+    # die Nummer, sobald der davor übernommen ist.
+    results = {d.id: int(d.done["result"]) for d in deps if d.done and d.done.get("result")}
+    finished = {d.id for d in deps if d.done is not None}
+    bodies = {h.id: hg.fill_known(h.payload.get("body"), results) for h in found}
+    now = {h.id: hg.current(h, viewer, db) for h in found if h.is_open}
+    wanted = {h.object_id for h in found} | _numbers(list(bodies.values()))
+    wanted |= {int(n) for h in found for n in re.findall(r"(?<!\d)\d{9}(?!\d)", str(h.payload.get("path") or ""))}
+    for h in found:
+        if now.get(h.id) and isinstance(bodies[h.id], dict):
+            wanted |= _numbers([now[h.id].get(k) for k in bodies[h.id]])
+        if isinstance(bodies[h.id], dict):
+            wanted |= _numbers([_unpacked(v) for v in bodies[h.id].values()])
+    names = record_labels.labels(db, wanted)
+    out = []
+    for h in found:
+        op = hg.operation_for(h.payload.get("method") or "", hg.route_of(h.payload.get("path") or ""))
+        waits = [d for d in h.depends if d not in finished]
+        rec, body = names.get(h.object_id), bodies[h.id]
+        out.append(HandgriffOut(
+            id=h.id, at=h.at, object_id=h.object_id, label=rec.name if rec else "",
+            line=str(h.payload.get("line") or ""), method=h.payload.get("method") or "",
+            path=h.payload.get("path") or "", body=body, state=_state(h, bool(waits)),
+            result=(h.done or {}).get("result"), talk=h.talk, waits_for=waits,
+            source="Claude" if h.payload.get("mcp") is not None else "Gespräch",
+            summary=op.summary if op else "", opens=hg.opens(op, body),
+            missing=str(h.payload.get("missing") or "") if h.is_open else "",
+            missing_fields=h.payload.get("missing_fields") or {} if h.is_open else {},
+            values=_values(h, op, body, now.get(h.id), names), mail=_mail(h, body, names)))
+    return out

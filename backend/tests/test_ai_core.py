@@ -236,21 +236,21 @@ def test_a_flow_with_a_time_limit_never_gives_a_call_more_time(db, monkeypatch):
 
 # ─── Webseiten lesen, Pause des Anbieters, Zwischenspeicher des Verlaufs ─────────────────
 
-def test_the_conversation_may_read_a_web_page_mails_may_not(db, monkeypatch):
-    """Bug-Form: die KI hat kein Werkzeug für einen Link (Amazon) – oder auch eine fremde Mail
-    könnte sie Seiten lesen lassen."""
+def test_the_conversation_may_read_a_web_page_others_may_not(db, monkeypatch):
+    """Bug-Form: die KI hat kein Werkzeug für einen Link (Amazon) – oder jede andere
+    Aufgabe (ein fremdes Papier) könnte sie Seiten lesen lassen."""
     staff = new_person(db, "employee")
     script = _Script(_answer(parsed=Out(answer="a")), _answer(parsed=Out(answer="b")))
     _ready(monkeypatch, script)
     ai.converse(db, task="talk", actor=staff, system="s", schema=Out, content=[])
-    ai.converse(db, task="follow", actor=staff, system="s", schema=Out, content=[])
+    ai.converse(db, task="compose", actor=staff, system="s", schema=Out, content=[])
     talk_tools = [t.get("type") for t in script.seen[0].get("tools", [])]
-    follow_tools = [t.get("type") for t in script.seen[1].get("tools", [])]
+    other_tools = [t.get("type") for t in script.seen[1].get("tools", [])]
     assert ai.WEB_FETCH["type"] in talk_tools, "Das Gespräch kann keine Webseite lesen."
-    assert ai.WEB_FETCH["type"] not in follow_tools, "Eine fremde Mail liesse Webseiten lesen."
+    assert ai.WEB_FETCH["type"] not in other_tools, "Ein fremdes Papier liesse Webseiten lesen."
     assert ai.WEB_FETCH["max_uses"] <= 3
     assert ai.WEB_SEARCH["type"] in talk_tools, "Das Gespräch kann nicht im Web suchen."
-    assert ai.WEB_SEARCH["type"] not in follow_tools, "Eine fremde Mail liesse im Web suchen."
+    assert ai.WEB_SEARCH["type"] not in other_tools, "Ein fremdes Papier liesse im Web suchen."
     assert ai.WEB_SEARCH["max_uses"] <= 5
 
 

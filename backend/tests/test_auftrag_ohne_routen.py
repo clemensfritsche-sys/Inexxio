@@ -1,19 +1,18 @@
 """Was die KI kann, sagen die Routen und ihre Felder – nicht ihr Auftrag (Inhaber 08.12.2026).
 
-Der Auftrag (``assets/ai/auftrag.md``, ``talk.FORMAT``, ``follow.FOLLOW_FORMAT``) beschreibt nur, wie
+Der Auftrag (``assets/ai/auftrag.md``, ``talk.FORMAT``) beschreibt nur, wie
 sie arbeitet. Nennt er eine Route, steht dort eine Regel, die nur die KI kennt – Claude über MCP
 sähe sie nie, ein Mensch auch nicht. Sie gehört an das Feld der Route."""
 
 import re
 
-from app.services import follow, talk
+from app.services import talk
 
 ROUTE = re.compile(r"/api/v1/|\b(GET|POST|PATCH|PUT|DELETE) /")
 
 
 def _texts() -> dict[str, str]:
-    return {"auftrag.md": talk.AUFTRAG, "talk.FORMAT": talk.FORMAT,
-            "follow.FOLLOW_FORMAT": follow.FOLLOW_FORMAT}
+    return {"auftrag.md": talk.AUFTRAG, "talk.FORMAT": talk.FORMAT}
 
 
 def test_the_brief_names_no_route():

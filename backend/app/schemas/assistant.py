@@ -31,11 +31,26 @@ class DoorOut(BaseModel):
     url: str = ""
 
 
-class Change(BaseModel):
-    """Was ein Vorschlag an einem Feld ändert – wie es jetzt ist und wie es würde."""
+class Value(BaseModel):
+    """Ein Wert eines Vorschlags, in Worten – bei einer Änderung mit dem, was jetzt dort steht."""
     field: str
+    #: Wie das Feld heisst («Telefon»).
+    word: str
     before: str = ""
     after: str = ""
+    #: Ist bekannt, was jetzt dort steht? (``False``: ``before`` sagt nichts)
+    known: bool = False
+
+
+class MailOut(BaseModel):
+    """Eine Nachricht, die ein Vorschlag schreibt – an wen sie geht und was sie mitträgt."""
+    to: list[str] = Field(default_factory=list)
+    cc: list[str] = Field(default_factory=list)
+    bcc: list[str] = Field(default_factory=list)
+    subject: str = ""
+    body: str = ""
+    documents: list[str] = Field(default_factory=list)
+    incoming: bool = False
 
 
 class HandgriffOut(BaseModel):
@@ -62,8 +77,15 @@ class HandgriffOut(BaseModel):
     waits_for: list[int] = Field(default_factory=list)
     #: Was die Handlung tut – ihr Satz aus dem ERP.
     summary: str = ""
-    #: Ändert er einen Datensatz: je Feld alt → neu, wie es jetzt ist (``handgriff.changes_of``).
-    changes: list[Change] = Field(default_factory=list)
+    #: Wo entschieden wird (``handgriff.opens``): ``take`` = «Übernehmen» an der Karte · ``draft`` = die
+    #: Maske bzw. die Eingabe öffnet ausgefüllt · ``form`` = das Formular mit Vorschau am Datensatz.
+    opens: Literal["take", "draft", "form"] = "take"
+    #: Was noch fehlt – ein Satz, und je Feld der Satz der Route; leer = vollständig.
+    missing: str = ""
+    missing_fields: dict[str, str] = Field(default_factory=dict)
+    #: **Jeder Wert, in Worten** – nichts wird verschwiegen (``services/proposal_view``).
+    values: list[Value] = Field(default_factory=list)
+    mail: Optional[MailOut] = None
 
 
 class TalkMessage(BaseModel):

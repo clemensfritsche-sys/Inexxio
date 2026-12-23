@@ -1,14 +1,15 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, Eye, Plus, X } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, assetUrl, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
-import { day, parseDay, today } from '@/lib/when';
+import { jumpTo } from '@/lib/jump';
+import { day, today } from '@/lib/when';
 import { BILL_KINDS, COST_KINDS, MONEY_UNITS, PURCHASE_CODES, PURCHASE_RATES, type BillKind, type PurchaseCode } from '@/lib/vocab';
-import { SEP } from '@/lib/words';
+import { SEP, joined } from '@/lib/words';
 import { Label, Segmented } from '@/components/erp/controls';
 import { DocumentPaper } from '@/components/erp/document-detail';
 import { Sheet } from '@/components/erp/document-draft';
@@ -18,6 +19,7 @@ import { SearchSelect } from '@/components/erp/search-select';
 import { Skeleton } from '@/components/erp/skeleton';
 import { Amount, LedgerRow } from '@/components/erp/ui/ledger';
 import { DayField, Field } from '@/components/form/field';
+import { CODES, doubtsLeft, seeded, spot, withParty, type BillForm, type LineDraft } from './bill-seed';
 import { findOrders, type OrderChoice } from './find-orders';
 import { HOME, findPayers, type Choice } from './order-payments';
 import type { BillIn, BillPreview, OpenBillDoc } from '@/types';
@@ -25,54 +27,33 @@ import type { BillIn, BillPreview, OpenBillDoc } from '@/types';
 /** Wo gebucht wird: ein Auftrag (Ware oder Kosten) oder eine eigene Gesellschaft (nur Kosten, mit Kostenart). */
 export interface BillPlace { objectId: number; label: string; order: boolean }
 
-/** Eine Position, wie getippt. */
-interface LineDraft { kind: string; text: string; quantity: string; unit: string; price: string; tax_code: string;
-  /** Gehört sie zu einem anderen Auftrag als dem, an dem gebucht wird? `undefined` = nicht gefragt. */
-  order?: OrderChoice | null }
 /** Die Einheit einer Position – dieselbe feste Liste wie am Verkauf; der Eingang am Artikel liest Menge in ihr. */
 const UNIT_OPTIONS = Object.keys(MONEY_UNITS).map((u) => ({ value: u, label: u }));
 
 /** Die Währungen als Etiketten – CHF zuerst; eine gelesene andere kommt dazu. */
 const CURRENCIES = [HOME, 'EUR', 'USD'];
-/** Die Sätze einer Position – ohne die Einfuhrsteuer (sie kommt nur mit der Veranlagungsverfügung, `ImportSheet`). */
-const CODES: PurchaseCode[] = (Object.keys(PURCHASE_CODES) as PurchaseCode[]).filter((c) => c !== 'import');
 /** Sätze ohne gedruckte Steuer: «Ohne MWST» und die Bezugsteuer (abgeleitet, nie gespeichert). */
 const UNTAXED: PurchaseCode[] = ['none', 'acquisition'];
 const COST_OPTIONS = Object.entries(COST_KINDS).filter(([, c]) => !c.retired)
   .map(([value, c]) => ({ value, label: c.word, name: c.hint }));
 
-/** Ein gelesenes Datum («21.12.2026» oder schon ISO) → ISO; unlesbar → leer. */
-const isoOf = (t?: string | null) => (!t ? '' : /^\d{4}-\d{2}-\d{2}$/.test(t) ? t : parseDay(t) ?? '');
-
-/** Was die KI gelesen hat → die Vorbelegung: je Satz mit Netto eine Position, die gedruckte Steuer je Satz. */
-function seeded(doc: OpenBillDoc, order: boolean) {
-  const r = doc.read as Record<string, string | null | undefined>;
-  const lines: LineDraft[] = CODES.filter((c) => r[`net_${c}`])
-    .map((c) => ({ kind: 'cost', text: doc.name, quantity: '1', unit: 'Stk', price: r[`net_${c}`] ?? '', tax_code: c }));
-  const taxes: Record<string, string> = {};
-  for (const c of CODES) if (r[`tax_${c}`]) taxes[c] = r[`tax_${c}`]!;
-  return {
-    number: r.reference ?? '', day: isoOf(r.billed_on), due: isoOf(r.due_on), currency: r.currency ?? HOME, taxes,
-    payRef: r.pay_reference ?? '',
-    lines: lines.length ? lines : [{ kind: order ? 'goods' : 'cost', text: doc.name, quantity: '1', unit: 'Stk', price: '', tax_code: 'normal' }],
-  };
-}
-
-/**
- * ►►► **«Lieferantenrechnung buchen» – ein Blatt** (E6-1, §4.7). ◄◄◄ Links das Papier, rechts was darauf steht:
- * Lieferant, Nummer, Datum, fällig, Währung, an der Gesellschaft die Kostenart (Suchblatt – 15 Arten), die
- * Positionen (Art Ware · Kosten · Bezugskosten, der Satz als Etiketten) und die MWST je Satz wie gedruckt – vorbelegt aus dem
- * Gelesenen. «Vorschau» rechnet am Server (Zeilen, Hinweise, Vergleich mit dem gelesenen Betrag), erst danach
- * «Buchen». Jede Abweisung steht an ihrem Feld (`lines.0.tax_code`, `taxes.0.tax`, `number` …).
- */
-export function BillSheet({ place, doc, onClose }: { place: BillPlace; doc: OpenBillDoc; onClose: () => void }) {
+/** **Die Maske im Gang** – Eingabe, Zweifel am Gelesenen, Vorschau (beim Öffnen von selbst), Buchen, Abweisung am Feld. */
+function useBill({ place, doc, onClose }: { place: BillPlace; doc: OpenBillDoc; onClose: () => void }) {
   const qc = useQueryClient();
-  const [form, setForm] = useState(() => ({ ...seeded(doc, place.order), party: null as number | null,
-    costKind: '', reason: '' }));
+  const [form, setForm] = useState(() => seeded(doc, place.order));
+  const [doubts, setDoubts] = useState<Record<string, string>>(doc.doubts ?? {});
   const [shown, setShown] = useState<BillPreview | null>(null);
   const [refusal, setRefusal] = useState<{ field: string | null; msg: string } | null>(null);
   const { busy, run } = useAction('Nicht gebucht.');
-  const change = (patch: Partial<typeof form>) => { setForm((f) => ({ ...f, ...patch })); setShown(null); };
+  const pane = useRef<HTMLDivElement>(null);
+  /** Wie oft geändert wurde – eine Vorschau von vor der Änderung gilt nicht mehr. */
+  const edits = useRef(0);
+  const change = (patch: Partial<BillForm>) => {
+    edits.current += 1;
+    setForm((f) => ({ ...f, ...patch }));
+    setDoubts((d) => doubtsLeft(d, patch));
+    setShown(null);
+  };
   const body: BillIn = {
     document: doc.object_id, party: form.party, number: form.number.trim(), day: form.day || null,
     due_on: form.due || null, currency: form.currency, reason: form.reason.trim() || null,
@@ -82,14 +63,23 @@ export function BillSheet({ place, doc, onClose }: { place: BillPlace; doc: Open
     taxes: Object.entries(form.taxes).filter(([c, t]) => t.trim() && form.lines.some((l) => l.tax_code === c))
       .map(([code, tax]) => ({ code, tax: tax.trim() })),
   };
-  const fail = (e: unknown) => setRefusal({ field: e instanceof ApiError ? e.field ?? null : null,
-    msg: e instanceof Error ? e.message : 'Nicht gebucht.' });
-  const check = async () => {
+  const show = (field?: string | null) => { if (field) requestAnimationFrame(() => jumpTo(spot(pane.current, field), 'center')); };
+  const fail = (e: unknown) => {
+    const field = e instanceof ApiError ? e.field ?? null : null;
+    setRefusal({ field, msg: e instanceof Error ? e.message : 'Nicht gebucht.' });
+    show(field);
+  };
+  const check = async (opening = false) => {
     setRefusal(null);
+    const asked = edits.current;
     const res = await run(() => (place.order ? api.orderBillPreview(place.objectId, body)
       : api.companyBillPreview(place.objectId, body)), fail);
-    if (res) setShown(res);
+    if (!res || asked !== edits.current) return;
+    const doubt = opening ? Object.keys(doubts)[0] : undefined;
+    if (doubt) show(doubt); else setShown(res);
   };
+  const first = useRef(check);
+  useEffect(() => { void first.current(true); }, []);
   const book = async () => {
     setRefusal(null);
     const ok = await run(async () => {
@@ -100,16 +90,30 @@ export function BillSheet({ place, doc, onClose }: { place: BillPlace; doc: Open
     if (ok) onClose();
   };
   const at = (f: string) => (refusal?.field === f ? refusal.msg : null);
+  return { form, doubts, shown, refusal, busy, pane, change, check, book, at };
+}
+
+/**
+ * ►►► **«Lieferantenrechnung buchen» – ein Blatt** (E6-1, §4.7). ◄◄◄ Links das Papier, rechts was darauf steht:
+ * Lieferant, Nummer, Datum, fällig, Währung, an der Gesellschaft die Kostenart (Suchblatt – 15 Arten), die
+ * Positionen (Art Ware · Kosten · Bezugskosten, der Satz als Etiketten) und die MWST je Satz wie gedruckt – vorbelegt aus dem
+ * Gelesenen und dem erkannten Lieferanten (`bill-seed`). «Vorschau» rechnet am Server (Zeilen, Hinweise, Vergleich mit
+ * dem gelesenen Betrag), erst danach «Buchen». **Beim Öffnen rechnet sie von selbst**: geht alles auf, genügt ein Klick
+ * auf «Buchen»; sonst steht der Satz am ersten Feld, das fehlt oder zu prüfen ist, und es rückt ins Bild. Gebucht wird
+ * nie von selbst. Jede Abweisung steht an ihrem Feld (`lines.0.tax_code`, `taxes.0.tax`, `number` …).
+ */
+export function BillSheet({ place, doc, onClose }: { place: BillPlace; doc: OpenBillDoc; onClose: () => void }) {
+  const { form, doubts, shown, refusal, busy, pane, change, check, book, at } = useBill({ place, doc, onClose });
   return (
     <Sheet label="Lieferantenrechnung buchen" onClose={onClose}>
-      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '24px 20px 40px' }}>
+      <div ref={pane} style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '24px 20px 40px' }}>
         <div style={{ display: 'grid', gap: 28, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))',
                       maxWidth: 1200, margin: '0 auto' }}>
           <DocPreview nr={doc.object_id} />
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>
             <h2 style={{ margin: 0, font: '600 20px var(--font-display)', color: 'var(--fg-1)' }}>Lieferantenrechnung buchen</h2>
-            <BillHead place={place} form={form} change={change} at={at} uid={doc.read.party_uid} hint={shown?.party_hint} />
-            <BillLines place={place} billed={form.day} lines={form.lines} change={(lines) => change({ lines })} refusal={refusal} />
+            <BillHead place={place} form={form} change={change} at={at} doc={doc} doubt={doubts.currency} hint={shown?.party_hint} />
+            <BillLines place={place} billed={form.day} lines={form.lines} change={(lines) => change({ lines })} refusal={refusal} doubt={doubts.lines} />
             <BillTaxes lines={form.lines} taxes={form.taxes} currency={form.currency} at={at}
               change={(taxes) => change({ taxes })} />
             {(shown && Number(shown.gross) < 0 || refusal?.field === 'reason' || form.reason) && (
@@ -144,29 +148,37 @@ export function DocPreview({ nr }: { nr: number }) {
   );
 }
 
-type Form = ReturnType<typeof seeded> & { party: number | null; costKind: string; reason: string };
+/** Was am Gelesenen zu prüfen ist – der Satz des Servers, bis der Mensch das Feld anfasst. */
+function Doubt({ msg }: { msg?: string | null }) {
+  return msg ? <p style={{ margin: '6px 0 0', fontSize: 12.5, color: 'var(--warning)' }}>{msg}</p> : null;
+}
 
-function BillHead({ place, form, change, at, uid, hint }: {
-  place: BillPlace; form: Form; change: (p: Partial<Form>) => void; at: (f: string) => string | null;
-  uid?: string | null; hint?: string | null;
+function BillHead({ place, form, change, at, doc, doubt, hint }: {
+  place: BillPlace; form: BillForm; change: (p: Partial<BillForm>) => void; at: (f: string) => string | null;
+  doc: OpenBillDoc; doubt?: string; hint?: string | null;
 }) {
-  const [party, setParty] = useState<Choice | null>(null);
+  const [party, setParty] = useState<Choice | null>(doc.supplier ?? null);
+  const suggested = !!doc.supplier && form.party === doc.supplier.object_id;
+  const read = joined([doc.read.party_name, doc.read.party_uid && `MWST-Nummer ${doc.read.party_uid}`]);
   const currencies = CURRENCIES.includes(form.currency) ? CURRENCIES : [...CURRENCIES, form.currency];
   const grid = { display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))' } as const;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div>
+      <div data-at="party">
         <ObjectSelect<Choice> label="Lieferant" required value={form.party} selected={party} find={findPayers}
           placeholder="Firma oder Person – Nummer, Name oder MWST-Nummer"
-          onChange={(id, opt) => { setParty(opt); change({ party: id }); }} />
-        {uid && !form.party && <Quiet>Gelesen: MWST-Nummer {uid} – danach suchen.</Quiet>}
+          onChange={(id, opt) => { setParty(opt); change(withParty(form, doc, id)); }} />
+        {suggested && <Quiet>{`Vorgeschlagen: ${doc.supplier!.why}.`}</Quiet>}
+        {read && !form.party && <Quiet>{`Gelesen: ${read} – danach suchen.`}</Quiet>}
         {at('party') && <ErrorText msg={at('party')!} />}
-        {hint && <p style={{ margin: '6px 0 0', fontSize: 12.5, color: 'var(--warning)' }}>{hint}</p>}
+        <Doubt msg={hint} />
       </div>
       {!place.order && (
-        <div>
+        <div data-at="cost_kind">
           <SearchSelect label="Kostenart" required value={form.costKind} options={COST_OPTIONS}
             placeholder="Wofür ging das Geld?" onChange={(costKind) => change({ costKind })} />
+          {suggested && !!form.costKind && form.costKind === doc.cost_kind
+            && <Quiet>Vorgeschlagen: wie bei der letzten Rechnung dieses Lieferanten.</Quiet>}
           {at('cost_kind') && <ErrorText msg={at('cost_kind')!} />}
         </div>
       )}
@@ -181,10 +193,11 @@ function BillHead({ place, form, change, at, uid, hint }: {
       <Field name="pay_reference" label="Zahlungsreferenz" value={form.payRef} onChange={(payRef) => change({ payRef })}
         maxLength={40} error={at('pay_reference')}
         info="Aus dem Zahlteil: QR-Referenz (27 Ziffern) oder RF… – über sie findet die Bankdatei die Belastung. Leer = von Hand bezahlen." />
-      <div>
+      <div data-at="currency">
         <Label>Währung</Label>
         <Segmented value={form.currency} onChange={(currency) => change({ currency })}
           options={currencies.map((c) => ({ value: c, label: c }))} />
+        <Doubt msg={doubt} />
         {at('currency') && <ErrorText msg={at('currency')!} />}
       </div>
     </div>
@@ -210,18 +223,20 @@ function codeOptions(billed: string) {
   return CODES.map((c) => ({ value: c, label: rates[c] ? `${PURCHASE_CODES[c]} ${rates[c]} %` : PURCHASE_CODES[c] }));
 }
 
-function BillLines({ place, billed, lines, change, refusal }: {
+function BillLines({ place, billed, lines, change, refusal, doubt }: {
   place: BillPlace; billed: string; lines: LineDraft[]; change: (l: LineDraft[]) => void;
-  refusal: { field: string | null; msg: string } | null;
+  refusal: { field: string | null; msg: string } | null; doubt?: string;
 }) {
   const codes = codeOptions(billed);
   const set = (i: number, patch: Partial<LineDraft>) => change(lines.map((l, n) => (n === i ? { ...l, ...patch } : l)));
   const at = (i: number, f: string) => (refusal?.field === `lines.${i}.${f}` ? refusal.msg : null);
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+    <div data-at="lines" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <Label>Positionen</Label>
+      <Doubt msg={doubt} />
+      {refusal?.field === 'lines' && <ErrorText msg={refusal.msg} />}
       {lines.map((l, i) => (
-        <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '10px 0',
+        <div key={i} data-at={`lines.${i}`} style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '10px 0',
                               borderTop: '1px solid var(--border-1)' }}>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             {place.order && <Segmented value={l.kind} onChange={(kind) => set(i, { kind })} options={KIND_OPTIONS} />}
@@ -270,7 +285,7 @@ function BillTaxes({ lines, taxes, currency, change, at }: {
   if (!used.length) return null;
   const sent = Object.keys(taxes).filter((c) => taxes[c].trim() && used.includes(c as PurchaseCode));
   return (
-    <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))' }}>
+    <div data-at="taxes" style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))' }}>
       {used.map((c) => (
         <Field key={c} name={`tax-${c}`} label={`MWST ${PURCHASE_CODES[c]}`} value={taxes[c] ?? ''} decimals={2}
           currency={currency} onChange={(v) => change({ ...taxes, [c]: v })}

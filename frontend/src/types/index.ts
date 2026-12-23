@@ -198,6 +198,9 @@ export type McpGrant = components['schemas']['GrantOut'];
  *  offen ist abgeleitet. */
 export type Talk = components['schemas']['TalkOut'];
 export type TalkFile = components['schemas']['FileRef'];
+/** Ein Wert in Worten – die Oberfläche baut selbst Zeilen (Art, Versand), darum nur Feld und Wort Pflicht. */
+export type HandgriffValue = Pick<components['schemas']['Value'], 'field' | 'word'> & Partial<components['schemas']['Value']>;
+export type HandgriffMail = components['schemas']['MailOut'];
 export type Handgriff = components['schemas']['HandgriffOut'];
 export type Pinned = components['schemas']['PinnedOut'];
 

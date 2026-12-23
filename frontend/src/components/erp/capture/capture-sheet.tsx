@@ -109,8 +109,9 @@ export function CaptureSheet({ hint, onClose, onCreate, host }: {
   const dropPlace = () => { forget(); setPlace(''); setAbout(hint); setHomeless(''); };
 
   /** Ein Schritt der KI, live – er steht unter dem Gespräch, bis die Antwort da ist. */
+  // Ein neuer Schritt: was bis dahin stand, ist nicht die Antwort – sie ist, was die KI zuletzt sagt.
   const step = (st: string) => {
-    if (alive.current) setPhase((p) => (p.k === 'working' ? { ...p, steps: [...(p.steps ?? []), st] } : p));
+    if (alive.current) setPhase((p) => (p.k === 'working' ? { ...p, steps: [...(p.steps ?? []), st], said: '' } : p));
   };
   /** Ein Stück ihrer Antwort, Wort für Wort. */
   const piece = (t: string) => {

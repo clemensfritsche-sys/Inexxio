@@ -893,27 +893,6 @@ def test_private_routes_stand_at_one_place():
                for p in handgriff.private_patterns())
 
 
-def test_a_mail_never_prepares_a_private_handgriff(db, office):
-    """Befund 3: ein Vorschlag aus einer Mail (für jedes Personal) bereitet keine Personalangabe
-    vor – auch nicht, wenn das Postfach dem Admin gehört; aus dem Gespräch der Person schon."""
-    from app.models import Message
-    from app.services import handgriff
-    company, admin, anna = office
-    msg = Message(sender_object_id=anna.object_id, channel="note", subject="Mail", body="x")
-    db.add(msg)
-    db.flush()
-    body = {"kind": "civil_status", "value": {"status": "married"}, "valid_from": "2026-12-01"}
-    path = f"/api/v1/erp/records/{anna.object_id}/staff-facts"
-    hid, out = handgriff.prepare(db, admin, method="POST", path=path, body=body, line="Heirat",
-                                 home=anna.object_id, mail=msg.id)
-    assert hid is None and out.status == 403 and "privat" in out.detail
-    # Aus dem Gespräch geht es in den Probelauf (der hier, in eigener Sitzung, die nicht
-    # gespeicherte Person nicht findet) – abgewiesen wird es nicht als privat.
-    _, out = handgriff.prepare(db, admin, method="POST", path=path, body=body, line="Heirat",
-                               home=anna.object_id, talk=1)
-    assert out.status != 403 and "privat" not in out.detail
-
-
 def test_a_private_handgriff_never_becomes_knowledge(db, office, monkeypatch):
     """Befund 3: ein ausgeführter Handgriff auf eine private Route bekommt keine Zahlen, und
     schon vorhandene finden nichts mehr; ein gewöhnlicher bleibt Wissen."""

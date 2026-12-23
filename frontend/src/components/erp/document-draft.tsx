@@ -16,6 +16,7 @@ import { DocScanner } from '@/components/scan/doc-scanner';
 import { ComposeChat, type ComposeSeed } from '@/components/erp/compose-chat';
 import { RefChip } from '@/components/erp/documents';
 import { LockButton, LockPeople, withCreator } from '@/components/erp/lock';
+import { ProposalLeft } from '@/components/erp/capture/proposal-left';
 import type { Person } from '@/components/erp/communication/shared';
 import {
   DocumentPaper, RefEditor,
@@ -59,6 +60,8 @@ export interface DraftSeed {
   /** Löst dieses Dokument ab (von Hand fertig unterschrieben): der Server hängt um – die
    *  Referenzen des alten kommen mit, das alte hängt danach am neuen. */
   replaces?: number;
+  /** Was der Vorschlag sonst noch sagte und hier keinen Platz hat – oben genannt. */
+  lost?: string[];
 }
 
 /** Eine Referenz im Entwurf: ganzer Datensatz oder (vom Vorschlag) ein Pflichtfeld. */
@@ -177,6 +180,7 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
       <div style={DETAIL_PANE}>
         <DetailBody>
           {error && <ErrorText msg={error} />}
+          <ProposalLeft items={seed?.lost} />
           {existing && (
             <div style={{ background: 'var(--bg-1)', border: '1px solid var(--border-1)', borderRadius: 12,
                           padding: 18, display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>

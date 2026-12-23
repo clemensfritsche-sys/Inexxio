@@ -7820,6 +7820,8 @@ export interface components {
             amount?: string | null;
             /** Currency */
             currency?: string | null;
+            /** Party Name */
+            party_name?: string | null;
             /** Party Uid */
             party_uid?: string | null;
             /** Iban */
@@ -8189,24 +8191,6 @@ export interface components {
              * @description Link der Datei – auch nach dem Austritt im Konto
              */
             url?: string | null;
-        };
-        /**
-         * Change
-         * @description Was ein Vorschlag an einem Feld ändert – wie es jetzt ist und wie es würde.
-         */
-        Change: {
-            /** Field */
-            field: string;
-            /**
-             * Before
-             * @default
-             */
-            before: string;
-            /**
-             * After
-             * @default
-             */
-            after: string;
         };
         /**
          * ChangeBlock
@@ -10939,8 +10923,24 @@ export interface components {
              * @default
              */
             summary: string;
-            /** Changes */
-            changes?: components["schemas"]["Change"][];
+            /**
+             * Opens
+             * @default take
+             * @enum {string}
+             */
+            opens: "take" | "draft" | "form";
+            /**
+             * Missing
+             * @default
+             */
+            missing: string;
+            /** Missing Fields */
+            missing_fields?: {
+                [key: string]: string;
+            };
+            /** Values */
+            values?: components["schemas"]["Value"][];
+            mail?: components["schemas"]["MailOut"] | null;
         };
         /** HeldFile */
         HeldFile: {
@@ -12388,6 +12388,35 @@ export interface components {
             kind: "risk" | "manual";
         };
         /**
+         * MailOut
+         * @description Eine Nachricht, die ein Vorschlag schreibt – an wen sie geht und was sie mitträgt.
+         */
+        MailOut: {
+            /** To */
+            to?: string[];
+            /** Cc */
+            cc?: string[];
+            /** Bcc */
+            bcc?: string[];
+            /**
+             * Subject
+             * @default
+             */
+            subject: string;
+            /**
+             * Body
+             * @default
+             */
+            body: string;
+            /** Documents */
+            documents?: string[];
+            /**
+             * Incoming
+             * @default false
+             */
+            incoming: boolean;
+        };
+        /**
          * MailPreview
          * @description Die Mail, wie sie hinausginge (HTML der einen Vorlage) – nichts gespeichert.
          */
@@ -13678,6 +13707,20 @@ export interface components {
              */
             created_at: string;
             read: components["schemas"]["BillReadOut"];
+            /**
+             * Doubts
+             * @description Was zu prüfen ist, je Feld der Maske ein Satz (`lines`: die Beträge gehen nicht auf und sind leer; `currency`). Leer = das Gelesene geht auf.
+             */
+            doubts?: {
+                [key: string]: string;
+            };
+            /** @description Der Lieferant, den das ERP aus MWST-Nummer, IBAN oder Name erkennt – nur wenn es genau einer ist. */
+            supplier?: components["schemas"]["SupplierHintOut"] | null;
+            /**
+             * Cost Kind
+             * @description An der Gesellschaft: die Kostenart der letzten Rechnung dieses Lieferanten, als Vorschlag.
+             */
+            cost_kind?: string | null;
         };
         /**
          * OpenImportDocOut
@@ -17102,6 +17145,21 @@ export interface components {
             note?: string | null;
         };
         /**
+         * SupplierHintOut
+         * @description Der vorgeschlagene Lieferant einer gelesenen Rechnung.
+         */
+        SupplierHintOut: {
+            /** Object Id */
+            object_id: number;
+            /** Name */
+            name: string;
+            /**
+             * Why
+             * @description Woher der Vorschlag kommt, z. B. «gleiche MWST-Nummer CHE-123.456.788».
+             */
+            why: string;
+        };
+        /**
          * SupplyOut
          * @description Was an einem Artikel zu beschaffen ist – aus den Wiederholungen der nächsten Monate.
          */
@@ -18082,6 +18140,31 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /**
+         * Value
+         * @description Ein Wert eines Vorschlags, in Worten – bei einer Änderung mit dem, was jetzt dort steht.
+         */
+        Value: {
+            /** Field */
+            field: string;
+            /** Word */
+            word: string;
+            /**
+             * Before
+             * @default
+             */
+            before: string;
+            /**
+             * After
+             * @default
+             */
+            after: string;
+            /**
+             * Known
+             * @default false
+             */
+            known: boolean;
         };
         /**
          * VatEntryIn

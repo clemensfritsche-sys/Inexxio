@@ -15,7 +15,7 @@ from sqlalchemy import func
 
 from app.core import outside
 from app.models import Log, Message
-from app.services import handgriff
+from app.services import handgriff, proposal_view
 from tests import factories
 from tests.runner import session
 
@@ -208,17 +208,17 @@ def test_a_handlung_without_a_number_does_not_keep_the_next_one_waiting(people):
     db, staff, _boss = people
     first, out = handgriff.prepare(db, staff, method="POST", path="/api/v1/erp/messages",
                                    body=_note(staff.object_id, "Erst das"), line="Erst das",
-                                   home=staff.object_id)
+                                   home=staff.object_id, mcp=1)
     assert first, out.detail
     second, out = handgriff.prepare(db, staff, method="POST", path="/api/v1/erp/messages",
                                     body=_note(staff.object_id, "Dann das"), line="Dann das",
-                                    home=staff.object_id, depends=[first])
+                                    home=staff.object_id, depends=[first], mcp=1)
     assert second, out.detail
     db.commit()
-    assert handgriff.view(db, [handgriff.get(db, second)])[0].state == "waiting"
+    assert proposal_view.view(db, [handgriff.get(db, second)])[0].state == "waiting"
     _h, out = handgriff.run(db, staff, first)
     assert out.ok, out.detail
     db.expire_all()
-    assert handgriff.view(db, [handgriff.get(db, second)])[0].state == "open"
+    assert proposal_view.view(db, [handgriff.get(db, second)])[0].state == "open"
     _h, out = handgriff.run(db, staff, second)
     assert out.ok, out.detail

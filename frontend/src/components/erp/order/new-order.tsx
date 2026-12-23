@@ -15,6 +15,8 @@ import { ErrorText, Quiet } from '@/components/erp/hints';
 import { findPiece } from '@/components/erp/piece/piece-ui';
 import { NO_REMOVALS, removalsOut } from '@/lib/removal-draft';
 import { Removals } from './new-order-removals';
+import { ProposalLeft } from '@/components/erp/capture/proposal-left';
+import { leftOver, type Proposal } from '@/lib/proposal';
 import type { Order } from '@/types';
 
 /** Ein Datensatz zur Wahl – die Form, die `ObjectSelect` kennt. */
@@ -45,9 +47,11 @@ const idOf = (raw: string | undefined): number | null => (Number(raw) > 0 ? Numb
  * das Gerät und was herauskommt; mit vorhandenen gleich eines, wer mag. «Starten» an einer Frist füllt vor (`deadline`). Die Gesellschaft ist die der handelnden Person; alles Weitere am Datensatz.
  * `initial` füllt aus einem Vorschlag vor («Entwurf öffnen»).
  */
-export function NewOrder({ initial, onSaved, onBack }: {
+export function NewOrder({ initial, proposal, onSaved, onBack }: {
   onSaved: (o: Order) => void; onBack: () => void;
   initial?: Record<string, string> | null;
+  /** Der ganze Vorschlag – für das, was hier keinen Platz hat. */
+  proposal?: Proposal | null;
 }) {
   const [template, setTemplate] = useState<number | null>(idOf(initial?.template));
   const [party, setParty] = useState<number | null>(idOf(initial?.party));
@@ -71,6 +75,14 @@ export function NewOrder({ initial, onSaved, onBack }: {
   const { busy, error, run } = useAction('Anlegen nicht möglich.');
   const missing = [!template && 'Vorlage', !party && 'Person', makes && !article && 'Artikel',
     makes && !(Number(count) >= 1) && 'Anzahl', from && !piece && 'Gerät', from && !removals.length && 'was ausgebaut wird'].filter(Boolean) as string[];
+  // Artikel, Anzahl, Stück und Gerät gibt es nur mit dem passenden Start – solange die Vorlage lädt, ist das offen.
+  const known = !!chosen.data || template == null;
+  const last = chosen.data?.versions.at(-1);
+  const lost = leftOver(proposal, ['template', 'party', 'title', 'due', 'deadline',
+    ...(!known || makes ? ['article', 'count'] : []), ...(!known || takes ? ['piece'] : []),
+    ...(!known || from ? ['device'] : []),
+    // Der Auftrag läuft immer nach der jüngsten Fassung.
+    ...(!known || last?.version_nr === `${template}-${initial?.version}` ? ['version'] : [])]);
   const create = () => run(async () => {
     if (!template || !party) return;
     onSaved(await api.createOrder({ template, party, title: title.trim() || null, due: due || null,
@@ -88,6 +100,7 @@ export function NewOrder({ initial, onSaved, onBack }: {
       <div style={DETAIL_PANE}>
         <DetailBody>
           {error && <ErrorText msg={error} />}
+          <ProposalLeft items={lost} />
           {deadline && <Quiet>Für die Frist aus dem Dokument {formatObjectId(deadline)} – solange der Auftrag läuft, ruht sie.</Quiet>}
           <Card title="Auftrag">
             <div className="kt-grid2">

@@ -21649,6 +21649,17 @@
             ],
             "title": "Currency"
           },
+          "party_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Party Name"
+          },
           "party_uid": {
             "anyOf": [
               {
@@ -22374,30 +22385,6 @@
         ],
         "title": "CertificateOut",
         "description": "Ein gültiger Lohnausweis (ein Rektifikat ersetzt den alten – der steht nicht da)."
-      },
-      "Change": {
-        "properties": {
-          "field": {
-            "type": "string",
-            "title": "Field"
-          },
-          "before": {
-            "type": "string",
-            "title": "Before",
-            "default": ""
-          },
-          "after": {
-            "type": "string",
-            "title": "After",
-            "default": ""
-          }
-        },
-        "type": "object",
-        "required": [
-          "field"
-        ],
-        "title": "Change",
-        "description": "Was ein Vorschlag an einem Feld ändert – wie es jetzt ist und wie es würde."
       },
       "ChangeBlock": {
         "properties": {
@@ -28382,12 +28369,44 @@
             "title": "Summary",
             "default": ""
           },
-          "changes": {
+          "opens": {
+            "type": "string",
+            "enum": [
+              "take",
+              "draft",
+              "form"
+            ],
+            "title": "Opens",
+            "default": "take"
+          },
+          "missing": {
+            "type": "string",
+            "title": "Missing",
+            "default": ""
+          },
+          "missing_fields": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Missing Fields"
+          },
+          "values": {
             "items": {
-              "$ref": "#/components/schemas/Change"
+              "$ref": "#/components/schemas/Value"
             },
             "type": "array",
-            "title": "Changes"
+            "title": "Values"
+          },
+          "mail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MailOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -31318,6 +31337,56 @@
         "title": "MachineIn",
         "description": "Ein Papier für die Mappe zur Konformität: für welches Stück und welches."
       },
+      "MailOut": {
+        "properties": {
+          "to": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "To"
+          },
+          "cc": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Cc"
+          },
+          "bcc": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Bcc"
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject",
+            "default": ""
+          },
+          "body": {
+            "type": "string",
+            "title": "Body",
+            "default": ""
+          },
+          "documents": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Documents"
+          },
+          "incoming": {
+            "type": "boolean",
+            "title": "Incoming",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "MailOut",
+        "description": "Eine Nachricht, die ein Vorschlag schreibt – an wen sie geht und was sie mitträgt."
+      },
       "MailPreview": {
         "properties": {
           "html": {
@@ -33773,6 +33842,37 @@
           },
           "read": {
             "$ref": "#/components/schemas/BillReadOut"
+          },
+          "doubts": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Doubts",
+            "description": "Was zu prüfen ist, je Feld der Maske ein Satz (`lines`: die Beträge gehen nicht auf und sind leer; `currency`). Leer = das Gelesene geht auf."
+          },
+          "supplier": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SupplierHintOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Der Lieferant, den das ERP aus MWST-Nummer, IBAN oder Name erkennt – nur wenn es genau einer ist."
+          },
+          "cost_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Kind",
+            "description": "An der Gesellschaft: die Kostenart der letzten Rechnung dieses Lieferanten, als Vorschlag."
           }
         },
         "type": "object",
@@ -41495,6 +41595,31 @@
         "title": "SuggestionOut",
         "description": "Was diese Zeile wahrscheinlich ist – gebucht wird erst, wenn ein Mensch es bestätigt."
       },
+      "SupplierHintOut": {
+        "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "why": {
+            "type": "string",
+            "title": "Why",
+            "description": "Woher der Vorschlag kommt, z. B. «gleiche MWST-Nummer CHE-123.456.788»."
+          }
+        },
+        "type": "object",
+        "required": [
+          "object_id",
+          "name",
+          "why"
+        ],
+        "title": "SupplierHintOut",
+        "description": "Der vorgeschlagene Lieferant einer gelesenen Rechnung."
+      },
       "SupplyOut": {
         "properties": {
           "unit": {
@@ -43476,6 +43601,40 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "Value": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "title": "Field"
+          },
+          "word": {
+            "type": "string",
+            "title": "Word"
+          },
+          "before": {
+            "type": "string",
+            "title": "Before",
+            "default": ""
+          },
+          "after": {
+            "type": "string",
+            "title": "After",
+            "default": ""
+          },
+          "known": {
+            "type": "boolean",
+            "title": "Known",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "field",
+          "word"
+        ],
+        "title": "Value",
+        "description": "Ein Wert eines Vorschlags, in Worten – bei einer Änderung mit dem, was jetzt dort steht."
       },
       "VatEntryIn": {
         "properties": {
