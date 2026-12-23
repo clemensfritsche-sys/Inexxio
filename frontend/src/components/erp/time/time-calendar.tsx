@@ -5,7 +5,7 @@
  *
  * Unten im Feld: Stunden · Symbol einer ganztägigen Absenz · Summe + kleines Symbol bei
  * Stunden-Absenz · «?» wenn «Gehen» fehlt · «Feiertag». Punkt oben rechts: orange = Hinweis
- * oder es fehlt etwas, rot = gesetzliche Grenze. **Abgeschlossen (älter als 7 Tage) ist
+ * oder es fehlt etwas, rot = gesetzliche Grenze. **Abgeschlossen ist
  * blass** – antippen geht trotzdem, der Tag sagt dann, warum er sich nicht mehr ändern lässt.
  * Monatswechsel: ‹ › oder seitwärts wischen.
  */

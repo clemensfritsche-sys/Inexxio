@@ -219,6 +219,7 @@ def _built(book: Book, data, weekly: int) -> TimeContract:
     c.monthly_wage, c.function = data.monthly_wage, data.function.strip()
     c.thirteenth = data.thirteenth if data.thirteenth is not None else True
     c.ahv_allowance_waived = bool(data.ahv_allowance_waived)
+    c.overtime_included = bool(data.overtime_included)
     c.flat_expenses, c.flat_expenses_kind = data.flat_expenses, data.flat_expenses_kind
     if first:
         c.service_from = data.service_from

@@ -19,7 +19,7 @@ from ..core.clock import ZONE
 from ..domain import timekeeping as tk
 from ..models import TimeContract, TimeEntry
 from .time_book import (Block, Book, absence_minutes, absence_on, absences, contract_on, covering,
-                        has_proof, in_pattern, is_running, minutes, pair, proof_due, soll)
+                        daily_soll, has_proof, holiday, in_pattern, instant, is_running, minutes, pair, proof_due, soll)
 
 
 # ─── Ein Tag und das ganze Konto ────────────────────────────────────────────────────
@@ -55,7 +55,6 @@ class Ledger:
     account: int                # Stundenkonto, Stand gestern (+ Buchungen), ganze Minuten
     vacation: int               # Ferienguthaben heute (Minuten)
     closings: dict[date, tuple[int, int]]  # Austrittstag A → (Konto, Ferien) am Ende von A
-    tasks: list[tuple[str, date, str]]         # (Art, Tag, Satz)
     #: Je Tag (Konto, Ferien) am Ende des Vortags – vor den Buchungen dieses Tages.
     opening: dict[date, tuple[int, int]] = field(default_factory=dict)
     #: Je Tag das Konto gleich nach seinen Buchungen (vor dem Saldo des Tages).
@@ -81,7 +80,7 @@ def _day(book: Book, d: date, blocks: list[Block], now: datetime) -> Day:
         effect = tk.ART_BY_KEY[a.art].effect if a.art in tk.ART_BY_KEY else "fulfilled"
         if effect == "unpaid":
             day.soll -= m
-        else:
+        elif effect != "comp":              # Kompensation: keine Gutschrift, das Konto sinkt
             day.credit = m
             if effect == "vacation":
                 day.vacation_used = m
@@ -97,7 +96,8 @@ def _day(book: Book, d: date, blocks: list[Block], now: datetime) -> Day:
                 day.open = True
     gross = tk.whole(ist)
     if not day.open and not day.running:
-        day.pause_deducted = tk.pause_deduction(gross, pause_taken(blocks))
+        c = contract_on(book, d)
+        day.pause_deducted = tk.pause_deduction(gross, pause_taken(blocks), daily_soll(c) if c is not None else 0)
     day.ist = gross - day.pause_deducted
     day.accrual = accrual(book, d)
     return day
@@ -173,7 +173,10 @@ def _accrues(book: Book, d: date, base: float) -> float:
 
 
 def _hints(book: Book, day: Day, prev_end: Optional[datetime], week: int) -> None:
-    """Die Ampel eines Tages – sie warnt nur."""
+    """Die Ampel eines Tages – sie warnt nur. Bei höherer leitender Tätigkeit gelten die Arbeits- und
+    Ruhezeiten nicht (ArG Art. 3 lit. d) – dann kein Hinweis."""
+    if not runs(book, day.d):
+        return
     closed = [b for b in day.blocks if b.end is not None]
     if closed and prev_end is not None:
         limit = tk.REST_U18 if _u18(book, day.d) else tk.REST
@@ -190,7 +193,9 @@ def _hints(book: Book, day: Day, prev_end: Optional[datetime], week: int) -> Non
         day.hints.append("u18")
     if week <= tk.WEEK_MAX < week + work:
         day.hints.append("week")
-    if closed and day.d.weekday() == 6 and not in_pattern(book, day.d):
+    if closed and holiday(book, day.d) is not None:
+        day.hints.append("holiday")
+    elif closed and day.d.weekday() == 6 and not in_pattern(book, day.d):
         day.hints.append("sunday")
 
 
@@ -200,6 +205,32 @@ def pause_taken(blocks: list[Block]) -> int:
     closed = [b for b in blocks if b.end is not None]
     return tk.whole(sum(minutes(closed[i - 1].end.at, closed[i].start.at)
                         for i in range(1, len(closed))))
+
+
+def special_work(book: Book, first: date, last: date) -> list[tuple[str, date, int]]:
+    """►► **Die Arbeit, die einen Zuschlag verlangen kann** – (Hinweis, Tag, Minuten) je Tag der Blöcke
+    von ``first`` bis ``last``: Sonntag und Feiertag (0–24 Uhr des Tages), sonst Nacht (23–06 Uhr). ◄◄ Der
+    Betrag bleibt beim Menschen: ob der Zuschlag geschuldet ist, hängt am Kanton und an der Dauer."""
+    out: dict[tuple[str, date], float] = defaultdict(float)
+    for b in pair([r for r in book.live if r.kind in tk.STAMPS]):
+        if b.end is None or not first <= b.day <= last or not runs(book, b.day):
+            continue
+        for d in (b.day, b.day + timedelta(days=1)):
+            start, end = max(b.start.at, instant(d, 0)), min(b.end.at, instant(d + timedelta(days=1), 0))
+            if end <= start:
+                continue
+            # Ist der Sonntag laut Vertrag Arbeitstag, ist es kein vorübergehender Einsatz.
+            kind = "holiday" if holiday(book, d) is not None else \
+                "sunday" if d.weekday() == 6 and not in_pattern(book, d) else None
+            if kind is not None:
+                out[kind, d] += minutes(start, end)
+                continue
+            for a, z in ((0, tk.NIGHT_TO), (tk.NIGHT_FROM, 24 * 60)):
+                x = max(start, instant(d, a))
+                y = min(end, instant(d, z) if z < 24 * 60 else instant(d + timedelta(days=1), 0))
+                if y > x:
+                    out["night", d] += minutes(x, y)
+    return sorted(((k, d, tk.whole(m)) for (k, d), m in out.items() if tk.whole(m)), key=lambda t: (t[1], t[0]))
 
 
 def _u18(book: Book, d: date) -> bool:
@@ -268,8 +299,8 @@ def ledger(book: Book, until: date, now: Optional[datetime] = None) -> Ledger:
         week += day.ist
         # ►► **Ohne Vertrag zählt nichts** (vor dem Eintritt, nach dem Austritt): die Zeit steht am Tag, das Konto
         # bleibt – sonst ginge sie als Plus bis in die Schlussabrechnung. ◄◄
-        counts = contract_on(book, d) is not None
-        if not counts and (day.ist or day.credit):
+        counts = runs(book, d)
+        if contract_on(book, d) is None and (day.ist or day.credit):
             day.hints.append("contract")
         if d < today and not day.open and not day.running and counts:
             account += day.saldo
@@ -277,17 +308,49 @@ def ledger(book: Book, until: date, now: Optional[datetime] = None) -> Ledger:
             vacation -= day.vacation_used
         if day.open:
             day.hints.insert(0, "open")
+        elif d < today and missing(day) and counts:
+            day.hints.insert(0, "empty")
         days[d] = day
         d += timedelta(days=1)
-    return Ledger(days, account, vacation, closings, tasks(book, now), opening, booked, carry,
+    return Ledger(days, account, vacation, closings, opening, booked, carry,
                   entitled)
 
 
-def tasks(book: Book, now: Optional[datetime] = None) -> list[tuple[str, date, str]]:
-    """►►► **Was die Person selbst noch richtigstellen kann** – EINE Regel. ◄◄◄
+def runs(book: Book, d: date) -> bool:
+    """►►► **Läuft an diesem Tag ein Stundenkonto?** ◄◄◄ Nur mit Vertrag – und nicht, wo Überstunden mit
+    dem Lohn abgegolten sind (``TimeContract.overtime_included``): dort entstehen weder Plus- noch
+    Minusstunden, ein Stand von früher bleibt stehen (er ist verdient) und wird wie jeder ausbezahlt."""
+    c = contract_on(book, d)
+    return c is not None and not c.overtime_included
+
+
+def planned_comp(book: Book, since: date, until: Optional[date] = None) -> int:
+    """►► **Die geplante Kompensation** von ``since`` (heute) bis ``until`` (leer: alle), in Minuten – sie
+    senkt das Konto erst an ihrem Tag; wer es vorher auszahlt, muss sie abziehen, sonst gälte dieselbe
+    Stunde zweimal (``payout_problem`` · ``payroll_final.closing``). ◄◄"""
+    comp = {k for k, a in tk.ART_BY_KEY.items() if a.effect == "comp"}
+    ends = [a.until or a.day for a in absences(book) if a.art in comp]
+    last = min(max(ends), until or date.max) if ends else since - timedelta(days=1)
+    total, d = 0, since
+    while d <= last:
+        a = absence_on(book, d)
+        if a is not None and a.art in comp and runs(book, d):
+            total += absence_minutes(book, a, d)
+        d += timedelta(days=1)
+    return total
+
+
+def missing(day: Day) -> bool:
+    """Ein Arbeitstag ganz ohne Eintrag – kein Stempel, keine Absenz."""
+    return not day.blocks and day.soll > 0 and day.absence is None
+
+
+def tasks(book: Book, now: Optional[datetime] = None, late: bool = False) -> list[tuple[str, date, str]]:
+    """►►► **Was noch richtigzustellen ist** – EINE Regel. ◄◄◄
 
     Ein Tag der letzten 7 Tage (bis gestern), an dem etwas fehlt: «Gehen» fehlt (``open``) oder
-    ein Arbeitstag ganz ohne Eintrag (``empty``: kein Stempel, keine Absenz). Eine zu kurze Pause
+    ein Arbeitstag ganz ohne Eintrag (``empty``: kein Stempel, keine Absenz). ``late``: für den Admin
+    weiter zurück – jeder Tag, den der Lohn noch nicht abgerechnet hat (``time_book.stamp_closed``). Ohne Stundenkonto (``runs``) fehlt ein leerer Tag nie. Eine zu kurze Pause
     fehlt nicht – die Mindestpause wird abgezogen (``_day``). Dazu ein fälliger Nachweis (jederzeit). Ist der Tag
     abgeschlossen, ist es keine Aufgabe mehr – niemand könnte sie erledigen (der Kalender zeigt
     ihn weiter orange). Gesetzliche Grenzen (Ruhezeit, Nacht, 45 h, Sonntag) sind Tatsachen,
@@ -298,12 +361,16 @@ def tasks(book: Book, now: Optional[datetime] = None) -> list[tuple[str, date, s
     for b in pair([r for r in book.live if r.kind in tk.STAMPS]):
         by_day[b.day].append(b)
     out: list[tuple[str, date, str]] = []
-    for back in range(1, tk.CORRECTION_DAYS + 1):
+    first = today - timedelta(days=tk.CORRECTION_DAYS)
+    if late and book.contracts:
+        begun = min(c.valid_from for c in book.contracts)
+        first = min(first, max(begun, book.paid + timedelta(days=1)) if book.paid else begun)
+    for back in range(1, (today - first).days + 1):
         d = today - timedelta(days=back)
         blocks = by_day.get(d, [])
         if any(b.end is None and not is_running(b, now) for b in blocks):
             out.append(("open", d, f"«Gehen» fehlt am {_clock.day(d)}"))
-        elif not blocks and soll(book, d) > 0 and absence_on(book, d) is None:
+        elif not blocks and runs(book, d) and soll(book, d) > 0 and absence_on(book, d) is None:
             out.append(("empty", d, f"Zeit fehlt am {_clock.day(d)}"))
     for a in absences(book):
         due = proof_due(book, a)

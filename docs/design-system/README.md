@@ -227,7 +227,7 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
 - **Art-Farben** (`--type-*`, je Datensatz-Art eine leise Farbe mit hellem Ton, kühl gestimmt, keine
   erinnert an Rot): nur noch bei «Neu anlegen» im «+». In Liste und Kopf stehen die Symbole schwarz
   bzw. weiss auf Schwarz.
-- **Die Liste steht offen auf Weiss** (Inhaber 23.12.2026, U64): keine Kacheln, das Symbol leise ohne Kasten (`.erp-tile-ic`), die gewählte
+- **Die Liste steht offen auf Weiss** (Inhaber 23.12.2026, U65): keine Kacheln, das Symbol leise ohne Kasten (`.erp-tile-ic`), die gewählte
   Zeile hellgrau, Filter als Wörter. **Ein roter Punkt** heisst «zu tun», sonst gibt es keine Farbe; ein Zustand steht nur bei der
   Ausnahme (`use-feed-lists.rowNote`). Zuoberst der eigene Datensatz, dann «Zu tun» (höchstens drei, `feed.TODO_ROWS`), dann «Alle». Das «+» ist eine rote Wölbung von unten.
 - **Die Hülle am Handy** (unter 768 px, `globals.css` «Die Hülle des ERP»; Inhaber 23.12.2026): ist ein Datensatz offen, liegt

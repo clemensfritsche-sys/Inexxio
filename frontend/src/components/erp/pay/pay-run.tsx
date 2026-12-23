@@ -181,7 +181,7 @@ function PayFile({ run, company }: { run: PayRunView; company: number }) {
   const reload = () => { void qc.invalidateQueries({ queryKey: qk.payRun(company, run.month) }); };
   const unfiled = run.people.filter((p) => p.released?.state === 'released' && Number(p.released.payout) > 0);
   const open = unfiled.length > 0;
-  const finals = unfiled.some((p) => finalOf(p));
+  const finals = unfiled.some((p) => finalOf(p) && !p.halts.length);
   const files = run.files ?? [];
   const f = run.file && !run.file.paid ? run.file : null;
   if (!files.length && !open) return null;

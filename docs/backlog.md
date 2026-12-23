@@ -15,6 +15,9 @@ gehört hierher, bis er behoben ist.
 | HEIC lesen (iPhone-Fotos als Datei): braucht eine Bibliothek mit eigenem Maschinencode, die nur in einem eigenen Prozess laufen dürfte (wie PDFium) | wenn jemand HEIC-Dateien wirklich ablegt; der Scanner und das Foto im «+» liefern JPEG |
 | Ein PDF, dessen erstes Lesen scheiterte, holt der Takt nicht nach (`pages._DUE` überspringt `text IS NULL`), erst das Öffnen | wenn ein Dokument deshalb nicht gefunden wird |
 | Die erste Datei im Portal der ESTV hochladen und jede Ziffer mit dem ERP vergleichen, bevor man einreicht (Schema und Nummern sind gegen eCH-0217 geprüft, das Portal selbst nicht) | vor der ersten Einreichung (Q1 2027, bis 31.5.2027) |
+| **Zeiterfassung, drittes Paket**: Monatsblatt zum Drucken | wenn eine Kontrolle oder die Treuhand es verlangt |
+| Zeiterfassung: Wiedereintritt (das alte Guthaben zählt sonst doppelt), ganzer unbezahlter Monat nach Arbeitstagen, zwei Absenzen am selben Tag, 45 Stunden in Wochen mit Feiertag | der erste Fall |
+| Quellensteuer in einem anderen Kanton als St. Gallen (heute hält der Lohn an, auch im Thurgau); Wechsel des Wohnkantons im Monat | bevor eine quellensteuerpflichtige Person angestellt wird |
 | Meldeverfahren (Ziffer 225) | der erste Kauf oder Verkauf damit |
 | Der Satz zum Knopf «Vertrag widerrufen» in AGB Ziff. 12.3 (bis dahin läuft die Frist 12 Monate länger, `domain/withdrawal`) | Freigabe des Inhabers |
 | Auftrag am Handy: eigene Ansicht für den Schritt | nach dem Zuschauen in der Halle |

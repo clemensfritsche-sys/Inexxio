@@ -37,7 +37,7 @@ function TodoDot({ todo }: { todo?: Todo | null }) {
   return <span className="erp-tile-dot" role="img" aria-label={tip} data-tip={tip} />;
 }
 
-/** **Eine Zeile steht offen auf Weiss** (U64 «Offen»): das Symbol leise davor, Name, darunter Nummer und nur die Ausnahme.
+/** **Eine Zeile steht offen auf Weiss** (U65 «Offen»): das Symbol leise davor, Name, darunter Nummer und nur die Ausnahme.
  *  Kein Kasten, keine Farbe; die gewählte ist hellgrau hinterlegt. */
 function Tile({ type, photo, own, title, empty, sub, todo, sel, onClick }: {
   type: ErpRecordType; photo?: string | null;

@@ -159,7 +159,8 @@ def rates_valid_from_problem(d: date) -> Optional[str]:
 #: Zeiterfassung ist. EINE Liste: geheim im Log (``domain/log.SECRET_BY_TABLE``), gezeigt in der
 #: Anstellung (``time_view``). ◄◄
 CONTRACT_COLUMNS = ("monthly_wage", "function", "thirteenth", "flat_expenses",
-                    "flat_expenses_kind", "probation_months", "service_from", "ahv_allowance_waived")
+                    "flat_expenses_kind", "probation_months", "service_from", "ahv_allowance_waived",
+                    "overtime_included")
 
 FLAT_KINDS = ("small", "car", "other")
 #: Probezeit: vorbelegt 3 Monate, höchstens 3 (OR 335b Abs. 2, schriftlich); ohne Schriftform gilt

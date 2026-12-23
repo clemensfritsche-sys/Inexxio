@@ -106,7 +106,7 @@ def _day(book: time_book.Book, actor: UserProfile, day: time_ledger.Day, today: 
     stamps = sorted((s for b in day.blocks for s in (b.start, b.end) if s is not None),
                     key=lambda s: s.at)
     hired = time_book.contract_on(book, d) is not None
-    stamps_locked = hired and tk.closed(d, today)
+    stamps_locked = hired and time_book.stamp_closed(book, actor, d, today)
     absences_locked = hired and time_entries.absence_closed(book, d)
     return DayOut(
         day=d, workday=time_book.is_workday(book, d), holiday=time_book.holiday(book, d),
@@ -118,7 +118,8 @@ def _day(book: time_book.Book, actor: UserProfile, day: time_ledger.Day, today: 
         stamps=[StampOut(id=s.id, kind=s.kind, at=s.at, time=time_book.clock(s.at), mark=_mark(book, s),
                          missing_out=s.id in missing) for s in stamps],
         absence=_absence(book, actor, day.absence, d, today) if day.absence else None,
-        work=work, may_assign=bool(work) and actor.object_id == book.person.object_id and not tk.closed(d, today))
+        work=work, may_assign=bool(work) and actor.object_id == book.person.object_id
+        and not time_book.stamp_closed(book, actor, d, today))
 
 
 def _contracts(db: Session, book: time_book.Book, led: time_ledger.Ledger, today: date) -> list[ContractOut]:
@@ -176,6 +177,10 @@ def _employment(db: Session, book: time_book.Book, c, today: date, papers: Optio
                    service_year=year, notice_months=pr.legal_notice_months(year))
         if why is not None and c is first:
             warnings.append(why)
+    # Jeder Vertrag mit dieser Abrede braucht sein eigenes unterschriebenes Papier (Schriftform).
+    own = (papers or {}).get(c.id)
+    if c.overtime_included and (own is None or own.signed is None):
+        warnings.append("Überstunden sind erst mit dem unterschriebenen Vertrag abgegolten (OR 321c Abs. 3).")
     out["warnings"] = warnings
     return out
 
@@ -213,7 +218,8 @@ def view(db: Session, actor: UserProfile, person: UserProfile, month: Optional[s
     while d <= last:
         month_days.append(_day(book, actor, led.days.get(d) or time_ledger.Day(d), today, now, work.get(d, [])))
         d += timedelta(days=1)
-    opened = [x for x in sorted(led.days) if led.days[x].open and today - timedelta(14) <= x < today]
+    tasks = time_ledger.tasks(book, now, late=policy.may(actor, "time.late"))
+    lacking = [x for k, x, _ in tasks if k != "proof"]
     return TimeView(
         person_object_id=person.object_id, has_contract=bool(book.contracts), now=now,
         today=today, present_since=since,
@@ -238,9 +244,9 @@ def view(db: Session, actor: UserProfile, person: UserProfile, month: Optional[s
                   for r in sorted((r for r in book.live if r.kind == "booking"),
                                   key=lambda r: (r.day, r.id))],
         month=f"{first:%Y-%m}", days=month_days,
-        default_day=opened[-1] if opened else today,
+        default_day=lacking[-1] if lacking else today,
         tasks=[TaskOut(kind=k, day=x, label=label, age=(today - x).days)
-               for k, x, label in led.tasks],
+               for k, x, label in tasks],
         vocab=vocab(), overtime=overtime(book, led, today),
         vacation_year=_vacation_year(book, led, today),
         vacation_legal=tk.legal_weeks_label(person.date_of_birth, today),

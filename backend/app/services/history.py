@@ -53,6 +53,9 @@ from ..domain.errors import Invalid, NotFound
 HIDDEN = frozenset({"messages", "message_parties", "mail_links", "objects", "webauthn_challenges", "task_focus",
                     "task_takes", "bank_lines", "ledger_posts"})
 _EVENTS = sorted(EVENTS_HIDDEN)
+#: Stempel: vier und mehr je Tag – sie stehen im Abschnitt «Zeit», mit ihrer Korrektur an der
+#: Zeile. Absenzen, Buchungen und Rücknahmen zeigt der Verlauf weiter; das Log hält alles.
+_STAMPS = ["in", "out"]
 #: Was die Maschine laufend schreibt: der Abgleich des Postfachs (alle 5 Minuten eine Zeile). Verborgen ist nur, was sie
 #: selbst schrieb – verbindet oder trennt ein Mensch das Postfach, steht es da.
 MACHINE = frozenset({"mailboxes"})
@@ -147,7 +150,8 @@ def _payload_of(payload: Optional[dict[str, Any]]) -> dict[str, str]:
 
 #: Welche Zeilen des Logs der Betrachter sieht – EINE Bedingung für alle drei Stellen; ``{l}`` ist der Name der Tabelle.
 _SEEN = """(CASE WHEN {l}action = 'event' THEN {l}event <> ALL(:hidden_events) AND NOT ({l}event LIKE ANY(:hidden_like))
-       ELSE {l}table_name <> ALL(:hidden) AND NOT ({l}actor_kind = 'system' AND {l}table_name = ANY(:machine)) END)"""
+       ELSE {l}table_name <> ALL(:hidden)
+            AND NOT ({l}table_name = 'time_entries' AND coalesce({l}changes ->> 'kind', '') = ANY(:stamps)) AND NOT ({l}actor_kind = 'system' AND {l}table_name = ANY(:machine)) END)"""
 
 #: Gruppiert wird nur ein Fenster der neuesten sichtbaren Zeilen (``_SCAN`` je gesuchtem Block):
 #: sonst kostete jede Seite so viel wie das ganze Leben des Datensatzes.
@@ -179,13 +183,13 @@ def _changes(db: Session, oid: int, hidden: list[str], before: Optional[Key], n:
              machine: list[str], like: tuple[str, ...] = ()) -> list[HistoryEntry]:
     bound = _bound(before, "change") or (datetime(9999, 1, 1, tzinfo=timezone.utc), _BIG)
     blocks = db.execute(_BLOCKS, {"o": oid, "hidden": hidden, "hidden_events": _EVENTS,
-                                  "hidden_like": list(like), "machine": machine, "bat": bound[0],
+                                  "hidden_like": list(like), "machine": machine, "stamps": _STAMPS, "bat": bound[0],
                                   "bid": bound[1], "n": n, "scan": n * _SCAN}).all()
     if not blocks:
         return []
     rows: dict[Any, list[Any]] = {}
     for r in db.execute(_ROWS, {"o": oid, "hidden": hidden, "hidden_events": _EVENTS,
-                                "hidden_like": list(like), "machine": machine,
+                                "hidden_like": list(like), "machine": machine, "stamps": _STAMPS,
                                 "r": [str(b.request_id) for b in blocks]}):
         rows.setdefault(r.request_id, []).append(r)
     actors = _names(db, {r[0].actor_id for r in rows.values() if r[0].actor_id})

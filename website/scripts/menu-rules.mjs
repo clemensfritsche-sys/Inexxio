@@ -32,7 +32,7 @@ export function menuProblems(html) {
     if (!menu.includes(`data-mnav-in="${id}"`)) out.push(`Menü am Handy: die Ebene «${id}» öffnet niemand`);
     if (id !== 'menue-sprache' && pagesOf(part).size < 3) out.push(`Menü am Handy: die Ebene «${id}» hat nur eine Seite – der Bereich öffnet direkt`);
   }
-  // «Alles zu …» steht als eigene Kachel zuoberst, wie am PC (U64) – nie als leise Zeile am Schluss.
+  // «Alles zu …» steht als eigene Kachel zuoberst, wie am PC (U65) – nie als leise Zeile am Schluss.
   for (const m of levels.matchAll(/<a\b[^>]*\shref="([^"#]+)"[^>]*\sdata-mnav-in="([^"]+)"/g)) {
     const first = pagesOf(levels.split(` id="${m[2]}"`)[1]?.split('</nav>')[0] ?? '').values().next().value;
     if (first && first !== m[1]) out.push(`Menü am Handy: in «${m[2]}» steht «${first}» zuoberst statt der Übersicht «${m[1]}»`);

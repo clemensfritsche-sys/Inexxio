@@ -2,7 +2,7 @@
  * ►►► Der Körper am rechten Rand – nur auf der Website (U60, U61). ◄◄◄
  *
  * Mail, Menü und Anrufen in einer Wölbung. **Auf Unterseiten steht er immer da**, von Anfang an und
- * ohne Bewegung (U64); der Seitenkopf lässt ihm rechts Platz (global.css). **Auf der Startseite**
+ * ohne Bewegung (U65); der Seitenkopf lässt ihm rechts Platz (global.css). **Auf der Startseite**
  * (`data-hero="stage"`, die Bühne) fliesst er erst herein, wenn sie aus dem Bild ist, stupst beim ersten
  * Mal je Sitzung nach innen und weicht über der Anfrage und dem Fuss. Solange jemand etwas eintippt,
  * macht er überall Platz.

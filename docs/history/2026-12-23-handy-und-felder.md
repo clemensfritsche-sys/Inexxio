@@ -25,7 +25,7 @@ Echte Geräte (iPhone, Android). Gemessen wurde in Chromium mit echten Berührun
 Auf dem iPhone schliesst die Zurück-Geste das Menü der **Website** nicht (Safari kennt `CloseWatcher` nicht); dort schliessen
 Kreuz, Griff und der dunkle Rand.
 
-## Zweite Runde (Akte U64), nach dem Test des Inhabers
+## Zweite Runde (Akte U65), nach dem Test des Inhabers
 - **Ruckeln:** der Körper stand auf 52 % der Fensterhöhe; änderte die Adresszeile die Höhe, wurde er neu gesetzt. Jetzt `52svh` im Stylesheet.
 - **«+» der Website** war ein eigener, älterer Knopf und bei der ersten Runde übersehen; jetzt `lib/wave.hump`.
 - **Liste im ERP** offen statt in Kacheln; Zahl am Symbol, Haus-Zeichen und Etiketten des Normalfalls fielen weg.
