@@ -200,10 +200,6 @@ export type HandgriffValue = Pick<components['schemas']['Value'], 'field' | 'wor
 export type Handgriff = components['schemas']['HandgriffOut'];
 export type Pinned = components['schemas']['PinnedOut'];
 
-/** Eine **Aufnahme** (Phase 4): Nummer = Log-Id von `recording.start`; `talk`, sobald der Text
- *  im Gespräch steht (`docs/konzept/phase4-bauplan.md`). */
-export type Recording = components['schemas']['Recording'];
-
 /** **Der Schluss** (E13) – je Stück wohin, Papiere, Befunde ohne Nachweis. */
 export type OrderFinish = components['schemas']['FinishOut'];
 export type FinishUnit = components['schemas']['FinishUnitOut'];

@@ -5,12 +5,12 @@ import { QueryClient, useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { tell } from '@/lib/notice';
 import { qk } from '@/lib/queries';
-import type { Pinned, Recording, Talk } from '@/types';
+import type { Pinned, Talk } from '@/types';
 
 /**
  * ►►► **Der Assistent – gelesen an EINER Stelle** (Projektakte, Phase 5). ◄◄◄
  *
- * Gespräche (`qk.openTalks`), Aufnahmen (`qk.openRecordings`) und die Vorschläge an einem Datensatz (`qk.pins`)
+ * Gespräche (`qk.talks`) und die Vorschläge an einem Datensatz (`qk.pins`)
  * sind Queries wie alles im ERP; was ein Handgriff ändert, lädt `lib/feed` nach (ein Handgriff
  * kann alles, was das ERP kann). **Nur im ERP**: der Assistent ist Sache des Personals – ausserhalb
  * gibt es keinen `AssistantClient`, und nichts fragt.
@@ -21,37 +21,20 @@ export const AssistantClient = createContext<QueryClient | null>(null);
 let idle: QueryClient | null = null;
 const idleClient = () => (idle ??= new QueryClient());
 
-/** Meine offenen Gespräche – die neuesten zuerst. */
-export function useOpenTalks() {
+/** Meine Gespräche – die offenen, dann die der letzten Tage. */
+export function useTalks() {
   const client = useContext(AssistantClient);
   return useQuery<Talk[]>({
-    queryKey: qk.openTalks(),
-    queryFn: ({ signal }) => api.openTalks({ signal }),
+    queryKey: qk.talks(),
+    queryFn: ({ signal }) => api.talks({ signal }),
     enabled: !!client,
     meta: { what: 'Gespräche' },
   }, client ?? idleClient());
 }
 
-/** Meine Aufnahmen, die noch nicht fertig sind (wird abgeschrieben, gescheitert). */
-export function useOpenRecordings() {
-  const client = useContext(AssistantClient);
-  return useQuery<Recording[]>({
-    queryKey: qk.openRecordings(),
-    queryFn: ({ signal }) => api.openRecordings({ signal }),
-    enabled: !!client,
-    meta: { what: 'Aufnahmen' },
-  }, client ?? idleClient());
-}
-
-/**
- * ►►► **Die Zahl am «+»** – meine offenen Gespräche und Aufnahmen, die nicht abgeschrieben werden
- * konnten. Eine Aufnahme, die gerade abgeschrieben wird oder deren Text in der Eingabe wartet, ist
- * kein Gespräch – sie zählt nicht. Dieselben Listen wie «Offene Gespräche» im «+» – EINE Quelle. ◄◄◄
- */
+/** ►► **Die Zahl am «+»** – meine offenen Gespräche; die übrigen der letzten Tage zählen nicht. ◄◄ */
 export function useUnfinished(): { count: number } {
-  const talks = useOpenTalks().data ?? [];
-  const failed = (useOpenRecordings().data ?? []).filter((r) => r.state === 'failed');
-  return { count: talks.length + failed.length };
+  return { count: (useTalks().data ?? []).filter((t) => t.open).length };
 }
 
 /** ►► **Meine offenen Vorschläge an diesem Datensatz.** ◄◄ */

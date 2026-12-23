@@ -150,7 +150,10 @@ PENDING_DROP: set[str] = {
 }
 
 #: Dasselbe für ganze **Tabellen** (zuletzt ``document_links``: Migration 244).
-PENDING_DROP_TABLES: set[str] = set()
+PENDING_DROP_TABLES: set[str] = {
+    # Die Stücke einer Aufnahme: ein Diktat wird live Text (Mapping weg mit Migration 262).
+    "recording_chunks",
+}
 
 
 def leftovers(insp) -> list[str]:

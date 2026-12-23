@@ -7363,6 +7363,35 @@
       }
     },
     "/api/v1/erp/assistant/talks": {
+      "get": {
+        "tags": [
+          "assistent"
+        ],
+        "summary": "My Talks",
+        "description": "Meine Gespräche: die offenen (die Zahl am «+»), dann die der letzten Tage.",
+        "operationId": "my_talks_api_v1_erp_assistant_talks_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TalkOut"
+                  },
+                  "type": "array",
+                  "title": "Response My Talks Api V1 Erp Assistant Talks Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
       "post": {
         "tags": [
           "assistent"
@@ -7461,37 +7490,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DoorOut"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
-      }
-    },
-    "/api/v1/erp/assistant/talks/open": {
-      "get": {
-        "tags": [
-          "assistent"
-        ],
-        "summary": "Open Talks",
-        "description": "Meine offenen Gespräche, die neuesten zuerst (die Zahl am «+»).",
-        "operationId": "open_talks_api_v1_erp_assistant_talks_open_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/TalkOut"
-                  },
-                  "type": "array",
-                  "title": "Response Open Talks Api V1 Erp Assistant Talks Open Get"
                 }
               }
             }
@@ -7859,19 +7857,19 @@
         }
       }
     },
-    "/api/v1/erp/recordings": {
+    "/api/v1/erp/dictation": {
       "post": {
         "tags": [
-          "ki"
+          "assistent"
         ],
-        "summary": "Start",
-        "description": "**Eine Aufnahme beginnt** – am offenen Datensatz (Hinweis), sonst an der Person.",
-        "operationId": "start_api_v1_erp_recordings_post",
+        "summary": "Whole",
+        "description": "**Eine Aufnahme am Stück abschreiben** – eine Tondatei, oder das Diktat, dessen Leitung abriss.",
+        "operationId": "whole_api_v1_erp_dictation_post",
         "requestBody": {
           "content": {
-            "application/json": {
+            "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/RecordingIn"
+                "$ref": "#/components/schemas/Body_whole_api_v1_erp_dictation_post"
               }
             }
           },
@@ -7883,7 +7881,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Recording"
+                  "$ref": "#/components/schemas/SpokenOut"
                 }
               }
             }
@@ -7904,249 +7902,6 @@
             "HTTPBearer": []
           }
         ]
-      }
-    },
-    "/api/v1/erp/recordings/open": {
-      "get": {
-        "tags": [
-          "ki"
-        ],
-        "summary": "Open Recordings",
-        "description": "Meine Aufnahmen, die nicht fertig sind.",
-        "operationId": "open_recordings_api_v1_erp_recordings_open_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/Recording"
-                  },
-                  "type": "array",
-                  "title": "Response Open Recordings Api V1 Erp Recordings Open Get"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
-      }
-    },
-    "/api/v1/erp/recordings/{recording_id}/chunks": {
-      "post": {
-        "tags": [
-          "ki"
-        ],
-        "summary": "Chunk",
-        "description": "**Ein Stück** (alle 30 s) – höchstens 4 MB; dasselbe Stück zweimal ersetzt es.",
-        "operationId": "chunk_api_v1_erp_recordings__recording_id__chunks_post",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "recording_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Recording Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "$ref": "#/components/schemas/Body_chunk_api_v1_erp_recordings__recording_id__chunks_post"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Recording"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/erp/recordings/{recording_id}/stop": {
-      "post": {
-        "tags": [
-          "ki"
-        ],
-        "summary": "Stop",
-        "description": "**Stopp** – mit der Zahl der Abschnitte.",
-        "operationId": "stop_api_v1_erp_recordings__recording_id__stop_post",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "recording_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Recording Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/StopIn"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Recording"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/erp/recordings/{recording_id}/advance": {
-      "post": {
-        "tags": [
-          "ki"
-        ],
-        "summary": "Advance",
-        "description": "**Weiter abschreiben**, so weit die Zeit reicht (unter den 60 s von Firebase Hosting) –\ndie Oberfläche fragt nach, bis ``state`` ``done`` oder ``failed`` ist.",
-        "operationId": "advance_api_v1_erp_recordings__recording_id__advance_post",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "recording_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Recording Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Recording"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/erp/recordings/{recording_id}/dismiss": {
-      "post": {
-        "tags": [
-          "ki"
-        ],
-        "summary": "Dismiss",
-        "description": "**Verwerfen** – eine gescheiterte Aufnahme verschwindet aus dem «+».",
-        "operationId": "dismiss_api_v1_erp_recordings__recording_id__dismiss_post",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "recording_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Recording Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Recording"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
       }
     },
     "/api/v1/internal/tick": {
@@ -22062,33 +21817,6 @@
         ],
         "title": "Body_bank_file_preview_api_v1_erp_companies__object_id__bank_file_preview_post"
       },
-      "Body_chunk_api_v1_erp_recordings__recording_id__chunks_post": {
-        "properties": {
-          "segment": {
-            "type": "integer",
-            "title": "Segment",
-            "description": "Der Abschnitt (je 5 Minuten einer), ab 0."
-          },
-          "seq": {
-            "type": "integer",
-            "title": "Seq",
-            "description": "Das Stück im Abschnitt (je 30 s eines), ab 0."
-          },
-          "file": {
-            "type": "string",
-            "contentMediaType": "application/octet-stream",
-            "title": "File",
-            "description": "Der Ton des Stücks (höchstens 4 MB)."
-          }
-        },
-        "type": "object",
-        "required": [
-          "segment",
-          "seq",
-          "file"
-        ],
-        "title": "Body_chunk_api_v1_erp_recordings__recording_id__chunks_post"
-      },
       "Body_file_document_api_v1_erp_documents_post": {
         "properties": {
           "files": {
@@ -22247,6 +21975,29 @@
           "file"
         ],
         "title": "Body_upload_attachment_api_v1_erp_attachments_post"
+      },
+      "Body_whole_api_v1_erp_dictation_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "Die Aufnahme oder Tondatei (höchstens 14 MB)"
+          },
+          "seconds": {
+            "type": "number",
+            "maximum": 36000.0,
+            "minimum": 0.0,
+            "title": "Seconds",
+            "description": "Wie lange sie dauert, in Sekunden (0 = unbekannt)",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_whole_api_v1_erp_dictation_post"
       },
       "BookingOut": {
         "properties": {
@@ -38510,143 +38261,6 @@
         "title": "RecordOut",
         "description": "Ein Datensatz zum Referenzieren – «Typ · Name» mit Nummer."
       },
-      "Recording": {
-        "properties": {
-          "id": {
-            "type": "integer",
-            "title": "Id"
-          },
-          "at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "At"
-          },
-          "hint_object_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Hint Object Id"
-          },
-          "mime": {
-            "type": "string",
-            "title": "Mime"
-          },
-          "state": {
-            "type": "string",
-            "enum": [
-              "recording",
-              "transcribing",
-              "filing",
-              "done",
-              "failed"
-            ],
-            "title": "State"
-          },
-          "segments": {
-            "type": "integer",
-            "title": "Segments",
-            "default": 0
-          },
-          "transcribed": {
-            "type": "integer",
-            "title": "Transcribed",
-            "default": 0
-          },
-          "seconds": {
-            "type": "integer",
-            "title": "Seconds",
-            "default": 0
-          },
-          "text": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Text"
-          },
-          "context": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Context"
-          },
-          "problem": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Problem"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "at",
-          "mime",
-          "state"
-        ],
-        "title": "Recording",
-        "description": "►►► **Eine Aufnahme** – ``id`` ist die Nummer ihres ``recording.start`` im Log. ◄◄◄\n\n``state``: ``recording`` (kein Stopp, nicht abgebrochen) · ``transcribing`` (gestoppt,\nAbschnitte fehlen) · ``filing`` (alles abgeschrieben, wird fertig) · ``done`` (``text`` steht\nbereit – das «+» legt ihn in die Eingabe) · ``failed`` (``problem``)."
-      },
-      "RecordingIn": {
-        "properties": {
-          "hint_object_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Hint Object Id",
-            "description": "Objektnummer des Datensatzes, der offen war."
-          },
-          "mime": {
-            "type": "string",
-            "maxLength": 100,
-            "title": "Mime",
-            "description": "Tonformat des Browsers, z. B. audio/webm;codecs=opus."
-          },
-          "context": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 600
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Context",
-            "description": "Die Stecknadel: Stelle, an der die Aufnahme ansetzt."
-          }
-        },
-        "type": "object",
-        "required": [
-          "mime"
-        ],
-        "title": "RecordingIn",
-        "description": "**Eine Aufnahme beginnen** – der Datensatz, der offen war (Hinweis), und die Sorte, die\nder Browser aufnimmt (``audio/webm;codecs=opus``, Safari ``audio/mp4``)."
-      },
       "RefIn": {
         "properties": {
           "object_id": {
@@ -40601,6 +40215,20 @@
         ],
         "title": "SplitOut"
       },
+      "SpokenOut": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "SpokenOut",
+        "description": "Was gesprochen wurde – leer, wenn nichts zu hören war."
+      },
       "StaffFactIn": {
         "properties": {
           "kind": {
@@ -41803,22 +41431,6 @@
         "title": "StockOut",
         "description": "Der Bestand am Artikel: «frei bei uns» (R14) und die Stücke."
       },
-      "StopIn": {
-        "properties": {
-          "segments": {
-            "type": "integer",
-            "minimum": 0.0,
-            "title": "Segments",
-            "description": "Wie viele Abschnitte (je 5 Minuten, ab 0 gezählt) es gab."
-          }
-        },
-        "type": "object",
-        "required": [
-          "segments"
-        ],
-        "title": "StopIn",
-        "description": "**Stopp** – wie viele Abschnitte (je 5 Minuten, ab 0 gezählt) es gab."
-      },
       "SubOrderOut": {
         "properties": {
           "object_id": {
@@ -42238,14 +41850,6 @@
             "type": "array",
             "maxItems": 10,
             "title": "Files"
-          },
-          "recordings": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array",
-            "maxItems": 20,
-            "title": "Recordings"
           }
         },
         "type": "object",

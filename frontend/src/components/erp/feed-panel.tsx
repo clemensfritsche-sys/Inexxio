@@ -178,8 +178,7 @@ function TypeChips({ typeFilter, onTypeFilter, count }: {
  * **«+» = der Assistent** – öffnet das «+» (`capture/capture-sheet.tsx`): oben die Eingabe, darunter
  * das Gespräch und die offenen Gespräche, unten neu anlegen. Er schwebt über der Liste (Schatten
  * der schwebenden Ebene); der rote Schatten ist nur der Hover-Akzent des roten Knopfs.
- * **Die Zahl daran** sind meine offenen Gespräche – im ERP und aus Claude – und Aufnahmen, die nicht
- * abgeschrieben werden konnten (`useUnfinished`): im Rot der Aufgaben («zu tun», wie `TodoChip`),
+ * **Die Zahl daran** sind meine offenen Gespräche (`useUnfinished`): im Rot der Aufgaben («zu tun», wie `TodoChip`),
  * mit weissem Rand, damit sie auf dem roten Knopf steht.
  */
 function CaptureButton({ onCapture }: { onCapture: () => void }) {

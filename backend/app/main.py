@@ -19,10 +19,10 @@ from .core.actor import system_session
 from .core.database import Base
 from .domain import log as log_domain
 from .routers import (
-    access, admin, articles, assistant, attachments, auth, communication, contact, documents, erp, legal,
+    access, admin, articles, assistant, attachments, auth, communication, contact, dictation, documents, erp, legal,
     health, history, internal, website,
     bank, conformity, expenses, ledger, mcp, money, newsletter, onshape, orders, passkey, pay, payments, pieces, planning, vat, steps, finish, loops, year,
-    public_documents, recordings, site_stats, spam, tasks, templates, timekeeping,
+    public_documents, site_stats, spam, tasks, templates, timekeeping,
 )
 from .core import report
 
@@ -326,7 +326,7 @@ app.include_router(pay.me_pay_router)
 app.include_router(tasks.router)
 app.include_router(spam.router)
 app.include_router(assistant.router)
-app.include_router(recordings.router)
+app.include_router(dictation.router)
 app.include_router(internal.router)
 app.include_router(mcp.router)
 app.include_router(site_stats.router)

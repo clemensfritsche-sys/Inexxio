@@ -117,6 +117,17 @@ def _first_sentence(doc: str) -> str:
     return text.strip()[:_SUMMARY]
 
 
+#: ►► **Die Zahlen der Bücher** – Bank, MWST, Bilanz, Jahresabschluss, Kosten und Ergebnis, Kurse: nur der Admin sieht
+#:    sie, und seine KI für ihn (Inhaber, 23.12.2026). **Nie der Lohn** (``routers.pay``). ◄◄
+BOOKS = ("routers.bank", "routers.ledger", "routers.vat", "routers.year", "routers.planning", "routers.money")
+
+
+def _books(route: Any, op: dict[str, Any]) -> bool:
+    """Eine Zahl der Bücher, die man lesen kann – keine Datei zum Herunterladen."""
+    answer = ((op.get("responses") or {}).get("200") or {}).get("content") or {}
+    return route.endpoint.__module__.endswith(BOOKS) and bool((answer.get("application/json") or {}).get("schema"))
+
+
 @lru_cache(maxsize=2)
 def _routes(reading: bool) -> tuple[Operation, ...]:
     """Die Routen des Personals – schreibende (``reading=False``) oder lesende (``GET``)."""
@@ -137,14 +148,15 @@ def _routes(reading: bool) -> tuple[Operation, ...]:
         # aussen und lässt sich nicht proben) sind keine Handlungen der KI.
         if route.endpoint.__module__.endswith(("routers.assistant", "routers.mcp", "routers.access",
                                                "routers.passkey", "routers.onshape",
-                                               "routers.recordings")) \
+                                               "routers.dictation")) \
                 or c.path.endswith("/onshape"):
             continue
         # Was eine Maschine ist, ob ihre Unterlagen stimmen und die Erklärung selbst: das sagt ein Mensch.
         if not reading and "/conformity" in c.path:
             continue
         calls = _calls(route.dependant)
-        # Lesen darf die KI, was jedes Personal darf – nur Admin ist für sie nicht lesbar. Eine
+        # Lesen darf die KI, was jedes Personal darf, dazu die Zahlen der Bücher (``BOOKS``) – sie liest
+        # als die Person, einem anderen als dem Admin sagt die Route nein. Eine
         # lesende Route für JEDE angemeldete Person (der Auftrag: ein Partner sieht sein Modul)
         # zeigt dem Personal erst recht alles – sie zählt mit (Testlauf 29.11.2026, B26: Claude
         # fand den Auftrag, konnte ihn aber nicht öffnen).
@@ -155,10 +167,11 @@ def _routes(reading: bool) -> tuple[Operation, ...]:
         open_to_all = get_current_user in calls and require_admin not in calls
         staff = require_employee in calls or (
             open_to_all and (reading or c.path.startswith("/api/v1/erp/")))
-        if not staff and (reading or require_admin not in calls):
-            continue
         method = sorted(methods)[0]
         op = spec["paths"].get(c.path, {}).get(method.lower(), {})
+        books = reading and _books(route, op)
+        if not staff and (not books if reading else require_admin not in calls):
+            continue
         content = (op.get("requestBody") or {}).get("content") or {}
         # Mit Datei (multipart): die Felder der Form – sie sagen selbst, was ein Vorschlag trägt
         # (statt der Bytes den Schlüssel der Datei im Korb).
@@ -247,7 +260,7 @@ def operations() -> tuple[Operation, ...]:
 
 def reads() -> tuple[Operation, ...]:
     """►►► **Alles, was das ERP jedem Personal zeigt** – die lesenden Routen (``GET``), die die KI
-    mit ``look`` abruft. Abgeleitet wie ``operations``; Admin-Routen sind für sie nicht lesbar. ◄◄◄"""
+    mit ``look`` abruft –, dazu für den Admin die Zahlen der Bücher (``BOOKS``). Abgeleitet wie ``operations``. ◄◄◄"""
     return _routes(True)
 
 

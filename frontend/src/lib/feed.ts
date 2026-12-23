@@ -28,7 +28,7 @@ type FeedList = (typeof FEED_LISTS)[number];
 
 /** Die Bereiche der Detailansichten – je einer ist das erste Glied ihrer Schlüssel. */
 export const DETAILS = ['document', 'documentsOf', 'history', 'senders', 'mailboxes',
-  'newsletter', 'access', 'company', 'pins', 'talks', 'recordings', 'time', 'catalog', 'siteStats',
+  'newsletter', 'access', 'company', 'pins', 'talks', 'time', 'catalog', 'siteStats',
   'held', 'pay', 'template', 'order', 'article', 'piece', 'now'] as const;
 export type Detail = (typeof DETAILS)[number];
 type Area = FeedList | Detail;
@@ -179,18 +179,14 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   ['admin', ['companies', 'todo', 'company', 'documentsOf', ...LOGGED]],
   // Phase 5 · Der Assistent: ein Handgriff kann ALLES ändern, was das ERP kann – er lädt
   // alles nach (wie ein unbekannter Pfad). Sagen, Weglegen, eine Datei ändern nur Gespräche,
-  // «zu tun», die Vorschläge am Datensatz und die Aufnahmen (gesendet ist gesendet).
+  // «zu tun», die Vorschläge am Datensatz.
   ['=erp/assistant/handgriffe/*/run', AREAS],
   ['=erp/assistant/handgriffe/*/done', AREAS],
   ['=erp/assistant/files', []],
   ['erp/assistant/pins', ['pins']],
-  ['erp/assistant', ['talks', 'todo', 'pins', 'recordings']],
-  // Phase 4 · Sprache: ein Stück (alle 30 s) ändert nichts, was eine Ansicht zeigt; «weiter
-  // abschreiben» bringt den Text (er geht in die Eingabe); Start und Stopp ändern die offenen
-  // Aufnahmen und «zu tun».
-  ['=erp/recordings/*/chunks', []],
-  ['=erp/recordings/*/advance', ['todo', 'recordings']],
-  ['erp/recordings', ['todo', 'recordings']],
+  ['erp/assistant', ['talks', 'todo', 'pins']],
+  // Diktieren bringt nur Text ins Feld – gespeichert ist nichts.
+  ['erp/dictation', []],
 ];
 
 /** Trifft die Regel den Pfad? (`=` genau, sonst Präfix ganzer Pfadteile; `*` = ein Pfadteil.) */

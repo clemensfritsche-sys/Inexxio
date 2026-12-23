@@ -135,7 +135,7 @@ test('Phase 5: jede Änderung lädt das Angeheftete; ein Handgriff lädt alles, 
     for (const d of DETAILS) assert.ok(areas(p).has(d), `${p} → ${d}`);
   }
   for (const p of [`${API}/erp/assistant/talks`, `${API}/erp/assistant/handgriffe/${oid}/drop`]) {
-    for (const d of ['talks', 'todo', 'pins', 'recordings']) assert.ok(areas(p).has(d), `${p} → ${d}`);
+    for (const d of ['talks', 'todo', 'pins']) assert.ok(areas(p).has(d), `${p} → ${d}`);
     assert.ok(!areas(p).has('documents'), p);
   }
   // Eine Datei ändert nichts; das Wissen neu wählen nur «Auf einen Blick».
@@ -144,22 +144,11 @@ test('Phase 5: jede Änderung lädt das Angeheftete; ein Handgriff lädt alles, 
   assert.deepEqual([...areas(`${API}/erp/documents/compose`)], []);
 });
 
-test('Phase 4: ein Stück der Aufnahme lädt nichts nach, «weiter abschreiben» bringt den Text', () => {
-  const areas = (p) => new Set(touchedBy(p));
-  const rec = 4711;
-  // Alle 30 s ein Stück – lüde es alles nach (unbekannt → alle), liefe der Feed während eines
-  // Meetings im Kreis.
-  assert.deepEqual([...areas(`${API}/erp/recordings/${rec}/chunks`)], []);
-  for (const d of ['recordings', 'todo']) {
-    assert.ok(areas(`${API}/erp/recordings/${rec}/advance`).has(d), d);
-  }
-  for (const p of [`${API}/erp/recordings`, `${API}/erp/recordings/${rec}/stop`]) {
-    assert.ok(areas(p).has('recordings') && areas(p).has('todo'), p);
-  }
+test('Diktieren bringt nur Text ins Feld – es lädt nichts nach', () => {
+  assert.deepEqual([...touchedBy(`${API}/erp/dictation`)], []);
   // `*` ist genau EIN Pfadteil – nicht null, nicht zwei.
-  assert.ok(areas(`${API}/erp/recordings/${rec}/x/chunks`).has('recordings'));
-  assert.ok(areas(`${API}/erp/recordings//chunks`).has('recordings'));
-  assert.ok(areas(`${API}/erp/recordings/${rec}/chunks/x`).has('recordings'));
+  assert.ok(touchedBy(`${API}/erp/assistant/handgriffe/1/run`).includes('documents'));
+  assert.ok(!touchedBy(`${API}/erp/assistant/handgriffe/1/2/run`).includes('documents'));
 });
 
 test('jede Liste des Feeds blättert, bis eine Seite nicht voll ist', () => {

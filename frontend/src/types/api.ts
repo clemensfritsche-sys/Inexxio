@@ -2693,7 +2693,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * My Talks
+         * @description Meine Gespräche: die offenen (die Zahl am «+»), dann die der letzten Tage.
+         */
+        get: operations["my_talks_api_v1_erp_assistant_talks_get"];
         put?: never;
         /**
          * Say
@@ -2741,26 +2745,6 @@ export interface paths {
          *     leer = dieselbe Adresse wie alles andere.
          */
         get: operations["door_api_v1_erp_assistant_door_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/erp/assistant/talks/open": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Open Talks
-         * @description Meine offenen Gespräche, die neuesten zuerst (die Zahl am «+»).
-         */
-        get: operations["open_talks_api_v1_erp_assistant_talks_open_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2911,7 +2895,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/erp/recordings": {
+    "/api/v1/erp/dictation": {
         parameters: {
             query?: never;
             header?: never;
@@ -2921,111 +2905,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Start
-         * @description **Eine Aufnahme beginnt** – am offenen Datensatz (Hinweis), sonst an der Person.
+         * Whole
+         * @description **Eine Aufnahme am Stück abschreiben** – eine Tondatei, oder das Diktat, dessen Leitung abriss.
          */
-        post: operations["start_api_v1_erp_recordings_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/erp/recordings/open": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Open Recordings
-         * @description Meine Aufnahmen, die nicht fertig sind.
-         */
-        get: operations["open_recordings_api_v1_erp_recordings_open_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/erp/recordings/{recording_id}/chunks": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Chunk
-         * @description **Ein Stück** (alle 30 s) – höchstens 4 MB; dasselbe Stück zweimal ersetzt es.
-         */
-        post: operations["chunk_api_v1_erp_recordings__recording_id__chunks_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/erp/recordings/{recording_id}/stop": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Stop
-         * @description **Stopp** – mit der Zahl der Abschnitte.
-         */
-        post: operations["stop_api_v1_erp_recordings__recording_id__stop_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/erp/recordings/{recording_id}/advance": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Advance
-         * @description **Weiter abschreiben**, so weit die Zeit reicht (unter den 60 s von Firebase Hosting) –
-         *     die Oberfläche fragt nach, bis ``state`` ``done`` oder ``failed`` ist.
-         */
-        post: operations["advance_api_v1_erp_recordings__recording_id__advance_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/erp/recordings/{recording_id}/dismiss": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Dismiss
-         * @description **Verwerfen** – eine gescheiterte Aufnahme verschwindet aus dem «+».
-         */
-        post: operations["dismiss_api_v1_erp_recordings__recording_id__dismiss_post"];
+        post: operations["whole_api_v1_erp_dictation_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7959,24 +7842,6 @@ export interface components {
              */
             file: string;
         };
-        /** Body_chunk_api_v1_erp_recordings__recording_id__chunks_post */
-        Body_chunk_api_v1_erp_recordings__recording_id__chunks_post: {
-            /**
-             * Segment
-             * @description Der Abschnitt (je 5 Minuten einer), ab 0.
-             */
-            segment: number;
-            /**
-             * Seq
-             * @description Das Stück im Abschnitt (je 30 s eines), ab 0.
-             */
-            seq: number;
-            /**
-             * File
-             * @description Der Ton des Stücks (höchstens 4 MB).
-             */
-            file: string;
-        };
         /** Body_file_document_api_v1_erp_documents_post */
         Body_file_document_api_v1_erp_documents_post: {
             /**
@@ -8082,6 +7947,20 @@ export interface components {
              * @description Das Bild (höchstens 20 MB; abgelegt als JPEG).
              */
             file: string;
+        };
+        /** Body_whole_api_v1_erp_dictation_post */
+        Body_whole_api_v1_erp_dictation_post: {
+            /**
+             * File
+             * @description Die Aufnahme oder Tondatei (höchstens 14 MB)
+             */
+            file: string;
+            /**
+             * Seconds
+             * @description Wie lange sie dauert, in Sekunden (0 = unbekannt)
+             * @default 0
+             */
+            seconds: number;
         };
         /** BookingOut */
         BookingOut: {
@@ -15972,75 +15851,6 @@ export interface components {
             /** Label */
             label: string;
         };
-        /**
-         * Recording
-         * @description ►►► **Eine Aufnahme** – ``id`` ist die Nummer ihres ``recording.start`` im Log. ◄◄◄
-         *
-         *     ``state``: ``recording`` (kein Stopp, nicht abgebrochen) · ``transcribing`` (gestoppt,
-         *     Abschnitte fehlen) · ``filing`` (alles abgeschrieben, wird fertig) · ``done`` (``text`` steht
-         *     bereit – das «+» legt ihn in die Eingabe) · ``failed`` (``problem``).
-         */
-        Recording: {
-            /** Id */
-            id: number;
-            /**
-             * At
-             * Format: date-time
-             */
-            at: string;
-            /** Hint Object Id */
-            hint_object_id?: number | null;
-            /** Mime */
-            mime: string;
-            /**
-             * State
-             * @enum {string}
-             */
-            state: "recording" | "transcribing" | "filing" | "done" | "failed";
-            /**
-             * Segments
-             * @default 0
-             */
-            segments: number;
-            /**
-             * Transcribed
-             * @default 0
-             */
-            transcribed: number;
-            /**
-             * Seconds
-             * @default 0
-             */
-            seconds: number;
-            /** Text */
-            text?: string | null;
-            /** Context */
-            context?: string | null;
-            /** Problem */
-            problem?: string | null;
-        };
-        /**
-         * RecordingIn
-         * @description **Eine Aufnahme beginnen** – der Datensatz, der offen war (Hinweis), und die Sorte, die
-         *     der Browser aufnimmt (``audio/webm;codecs=opus``, Safari ``audio/mp4``).
-         */
-        RecordingIn: {
-            /**
-             * Hint Object Id
-             * @description Objektnummer des Datensatzes, der offen war.
-             */
-            hint_object_id?: number | null;
-            /**
-             * Mime
-             * @description Tonformat des Browsers, z. B. audio/webm;codecs=opus.
-             */
-            mime: string;
-            /**
-             * Context
-             * @description Die Stecknadel: Stelle, an der die Aufnahme ansetzt.
-             */
-            context?: string | null;
-        };
         /** RefIn */
         RefIn: {
             /**
@@ -16924,6 +16734,14 @@ export interface components {
             tax: string;
         };
         /**
+         * SpokenOut
+         * @description Was gesprochen wurde – leer, wenn nichts zu hören war.
+         */
+        SpokenOut: {
+            /** Text */
+            text: string;
+        };
+        /**
          * StaffFactIn
          * @description ►► **Eine Personalangabe melden oder (Admin) eintragen** – sie ersetzt die jüngste ihrer
          *     Art (und ihres ``key``). ◄◄ Was die Person meldet, gilt erst mit der Bestätigung des Admins.
@@ -17250,17 +17068,6 @@ export interface components {
             needs_certificate: boolean;
         };
         /**
-         * StopIn
-         * @description **Stopp** – wie viele Abschnitte (je 5 Minuten, ab 0 gezählt) es gab.
-         */
-        StopIn: {
-            /**
-             * Segments
-             * @description Wie viele Abschnitte (je 5 Minuten, ab 0 gezählt) es gab.
-             */
-            segments: number;
-        };
-        /**
          * SubOrderOut
          * @description Ein Auftrag, der zu diesem gehört – wie weit er ist.
          */
@@ -17497,8 +17304,6 @@ export interface components {
             hint_object_id?: number | null;
             /** Files */
             files?: components["schemas"]["FileRef"][];
-            /** Recordings */
-            recordings?: number[];
         };
         /** TalkMessage */
         TalkMessage: {
@@ -24158,6 +23963,26 @@ export interface operations {
             };
         };
     };
+    my_talks_api_v1_erp_assistant_talks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TalkOut"][];
+                };
+            };
+        };
+    };
     say_api_v1_erp_assistant_talks_post: {
         parameters: {
             query?: never;
@@ -24236,26 +24061,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DoorOut"];
-                };
-            };
-        };
-    };
-    open_talks_api_v1_erp_assistant_talks_open_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TalkOut"][];
                 };
             };
         };
@@ -24487,7 +24292,7 @@ export interface operations {
             };
         };
     };
-    start_api_v1_erp_recordings_post: {
+    whole_api_v1_erp_dictation_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -24496,7 +24301,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RecordingIn"];
+                "multipart/form-data": components["schemas"]["Body_whole_api_v1_erp_dictation_post"];
             };
         };
         responses: {
@@ -24506,159 +24311,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Recording"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    open_recordings_api_v1_erp_recordings_open_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Recording"][];
-                };
-            };
-        };
-    };
-    chunk_api_v1_erp_recordings__recording_id__chunks_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                recording_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "multipart/form-data": components["schemas"]["Body_chunk_api_v1_erp_recordings__recording_id__chunks_post"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Recording"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    stop_api_v1_erp_recordings__recording_id__stop_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                recording_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StopIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Recording"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    advance_api_v1_erp_recordings__recording_id__advance_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                recording_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Recording"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    dismiss_api_v1_erp_recordings__recording_id__dismiss_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                recording_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Recording"];
+                    "application/json": components["schemas"]["SpokenOut"];
                 };
             };
             /** @description Validation Error */

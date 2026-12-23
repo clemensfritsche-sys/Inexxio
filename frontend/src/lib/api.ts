@@ -616,7 +616,7 @@ class ApiClient {
   /**
    * ►►► **Dem Assistenten etwas sagen – die Antwort kommt live** (wie bei Claude). ◄◄◄ Ohne `talk`
    * beginnt ein Gespräch (am offenen Datensatz `hint`); ohne Text, aber mit `talk`, antwortet die KI
-   * auf das, was dasteht. `recordings` = die Aufnahmen, deren Text darin steht. Je Zeile des Streams:
+   * auf das, was dasteht. Je Zeile des Streams:
    * `onTalk` (das Gespräch – sofort mit der Nachricht, am Ende mit der Antwort), `onStep` (was die KI
    * gerade tut), `onText` (ein Stück ihrer Antwort, Wort für Wort). Läuft direkt am
    * Dienst – ohne die 60 s des Hostings; begrenzt durch Schritte, Deckel und «Stopp».
@@ -624,7 +624,6 @@ class ApiClient {
    */
   async say(text: string, opts: {
     talk?: number | null; hint?: number | null; files?: In<'post', '/api/v1/erp/assistant/talks'>['files'];
-    recordings?: number[];
     onTalk?: (t: Talk) => void; onStep?: (step: string) => void; onText?: (piece: string) => void;
     signal?: AbortSignal;
   } = {}): Promise<Talk> {
@@ -632,7 +631,6 @@ class ApiClient {
     const payload: In<'post', '/api/v1/erp/assistant/talks'> = {
       text, ...(opts.talk ? { talk: opts.talk } : {}), ...(opts.hint ? { hint_object_id: opts.hint } : {}),
       ...(opts.files?.length ? { files: opts.files } : {}),
-      ...(opts.recordings?.length ? { recordings: opts.recordings } : {}),
     };
     const body = JSON.stringify(payload);
     const base = await this.talkDoor();
@@ -665,9 +663,9 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/assistant/talks/{talk_id}/stop', { path: { talk_id: id } });
   }
 
-  /** Meine offenen Gespräche – die Zahl am «+». */
-  openTalks(req?: Req) {
-    return this.call('get', '/api/v1/erp/assistant/talks/open', {}, req);
+  /** Meine Gespräche – die offenen (die Zahl am «+»), dann die der letzten Tage. */
+  talks(req?: Req) {
+    return this.call('get', '/api/v1/erp/assistant/talks', {}, req);
   }
 
   /** Ein Gespräch (nur, wer es führt, und der Admin). */
@@ -715,43 +713,32 @@ class ApiClient {
     return this.call('get', '/api/v1/erp/assistant/pins/{object_id}', { path: { object_id: objectId } }, req);
   }
 
-  // ─── Phase 4 · Sprache: Aufnehmen (docs/konzept/phase4-bauplan.md) ─────────
-  /** Eine Aufnahme beginnen – `hint` = der Datensatz, der dabei offen war; `context` = die
-   *  Stecknadel («Stelle: …»), sie kommt mit dem abgeschriebenen Text zurück. */
-  startRecording(mime: string, hint?: number | null, context?: string | null) {
-    return this.call('post', '/api/v1/erp/recordings', {
-      body: { mime, ...(hint ? { hint_object_id: hint } : {}), ...(context ? { context } : {}) },
+  // ─── Diktieren (`lib/dictation`, Server: `services/dictation`) ─────────────
+  /** **Die Leitung fürs Diktat** – ein WebSocket direkt am Dienst (das Hosting reicht keinen durch); wer spricht, sagt
+   *  die erste Nachricht: das Token steht nie in der Adresse. */
+  async dictationLine(): Promise<WebSocket> {
+    const path: Route<'post'> = '/api/v1/erp/dictation';
+    const [base, token] = await Promise.all([this.talkDoor(), this.tokenProvider?.(false) ?? null]);
+    const line = new WebSocket(`${(base || window.location.origin).replace(/^http/, 'ws')}${path}/live`);
+    line.binaryType = 'arraybuffer';
+    await new Promise<void>((resolve, reject) => {
+      line.onopen = () => resolve();
+      line.onerror = () => reject(new Error('Keine Verbindung zum Mitschreiben.'));
     });
+    line.send(JSON.stringify({ token }));
+    return line;
   }
 
-  /** **Ein Stück** (alle 30 s) – Abschnitt und Stück ab 0; dasselbe Stück noch einmal ersetzt es. */
-  recordingChunk(id: number, segment: number, seq: number, file: Blob, req?: Req) {
+  /** **Eine Aufnahme am Stück abschreiben** – eine Tondatei, oder ein Diktat, dessen Leitung abriss. Direkt am Dienst:
+   *  eine lange Datei braucht mehr als die 60 s des Hostings. */
+  async transcribe(audio: Blob, name: string, seconds = 0): Promise<string> {
     const form = new FormData();
-    form.append('segment', String(segment));
-    form.append('seq', String(seq));
-    form.append('file', file, `${segment}-${seq}`);
-    return this.upload('/api/v1/erp/recordings/{recording_id}/chunks', form, { recording_id: id }, req);
-  }
-
-  /** **Stopp** – `segments` = wie viele Abschnitte es gibt. */
-  stopRecording(id: number, segments: number) {
-    return this.call('post', '/api/v1/erp/recordings/{recording_id}/stop',
-      { path: { recording_id: id }, body: { segments } });
-  }
-
-  /** **Weiter abschreiben** – so weit es in einer Anfrage geht (≤ 60 s); dann wieder fragen. */
-  advanceRecording(id: number, req?: Req) {
-    return this.call('post', '/api/v1/erp/recordings/{recording_id}/advance', { path: { recording_id: id } }, req);
-  }
-
-  /** Meine Aufnahmen, die noch nicht fertig sind. */
-  openRecordings(req?: Req) {
-    return this.call('get', '/api/v1/erp/recordings/open', {}, req);
-  }
-
-  /** **Verwerfen** – eine gescheiterte Aufnahme verschwindet aus dem «+». */
-  dismissRecording(id: number) {
-    return this.call('post', '/api/v1/erp/recordings/{recording_id}/dismiss', { path: { recording_id: id } });
+    form.append('file', audio, name);
+    form.append('seconds', String(Math.round(seconds)));
+    const path: Route<'post'> = '/api/v1/erp/dictation';
+    const out = await this.request<Res<'post', '/api/v1/erp/dictation'>>(
+      path, { method: 'POST', body: form }, 'json', await this.talkDoor());
+    return out.text;
   }
 
   // ─── Website-Statistik ─────────────────────────────────────────────────────

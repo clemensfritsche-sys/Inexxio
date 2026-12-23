@@ -35,3 +35,5 @@ pypdfium2==5.14.0
 # Laufzeit**: ohne ANTHROPIC_API_KEY ruft niemand die KI, und alles andere läuft weiter.
 anthropic==2.3.0
 pytest==9.2.0
+# Die Leitung zu Google beim Diktieren (services/dictation); uvicorn nimmt dieselbe für den Browser
+websockets==17.3

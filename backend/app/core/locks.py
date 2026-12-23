@@ -1,7 +1,7 @@
 """►►► **Jede Sperre – EINE Stelle** (Advisory-Locks: die Räume, die Schlüssel, zwei Arten). ◄◄◄
 
 * **bis zum Ende der Transaktion** (``xact``): Start, ein Handgriff, ein Gespräch.
-* **über Commits hinweg** (``hold`` · ``let_go``): eine Aufgabe des Takts, eine Aufnahme –
+* **über Commits hinweg** (``hold`` · ``let_go``): eine Aufgabe des Takts –
   siehe unten.
 * **eine Zeile** (``person``): eine Person zur Zeit – Zeiterfassung, Verträge, Personalangaben und
   Zeilen von Hand derselben Person laufen nacheinander, nie gegeneinander.
@@ -13,8 +13,7 @@ nebeneinander, eine neue Zahl hiesse zwei Sperren für dieselbe Sache.
 Eine Sitzung gibt ihre Verbindung beim Commit an den Pool zurück; eine Sitzungs-Sperre bliebe
 dann an einer fremden Verbindung hängen. Darum hält ``hold`` die Sperre auf einer **eigenen**
 Verbindung, bis ``let_go`` sie freigibt – und gibt eine Verbindung nie mit halber Sperre in den
-Pool zurück (dann wird sie verworfen). Leser: der Takt (``services/tick``, je Aufgabe) und das
-Abschreiben einer Aufnahme (``services/recordings``, je Aufnahme).
+Pool zurück (dann wird sie verworfen). Leser: der Takt (``services/tick``, je Aufgabe).
 """
 
 from typing import Any, Optional
@@ -23,7 +22,6 @@ from sqlalchemy import text
 
 # ─── Die Räume (zwei Schlüssel: Raum, Nummer) ────────────────────────────────────────────
 TICK = 778_899          # eine Aufgabe des Takts (``services/tick``)
-RECORDING = 778_900     # eine Aufnahme (``services/recordings``)
 HANDGRIFF = 5051        # «dieser Handgriff läuft gerade» (``services/handgriff``)
 TALK = 5052             # «die KI antwortet in diesem Gespräch» – Stream und Takt nie beide
 SPAM = 5053             # «über diese aussortierte Anfrage wird entschieden» (``services/spam``)

@@ -21,7 +21,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 from app.domain import communication, competences, countries, payroll, payroll_federal, policy  # noqa: E402
 from app.domain import conformity, template  # noqa: E402
-from app.domain import article, assets, checks, finish, loop, piece, steps  # noqa: E402
+from app.domain import article, assets, audio, checks, finish, loop, piece, steps  # noqa: E402
 from app.domain import staff_facts, timekeeping, year  # noqa: E402
 from app.domain import cost_kinds, hs, incoterms, money, vat_place  # noqa: E402
 
@@ -233,6 +233,9 @@ def build() -> str:
                   "AssetClass")
     lines += ["/** Ab diesem Nettowert (CHF) ist ein Betriebsmittel eine Anlage (`assets.LIMIT`). */",
               f"export const ASSET_LIMIT = {int(assets.LIMIT)};", ""]
+    lines += _list("AUDIO_ENDINGS", "Eine Tondatei, die sich abschreiben lässt (`audio.ENDINGS`).", list(audio.ENDINGS), "AudioEnding")
+    lines += ["/** So gross darf eine Tondatei sein, in MB (`audio.MAX_MB`). */",
+              f"export const AUDIO_MAX_MB = {audio.MAX_MB};", ""]
     lines += _list("ROLES", "Die Rollen – die Rolle ist der Zugang (`policy.ROLES`).",
                    list(policy.ROLES), "Role")
     lines += _list("STAFF_ROLES", "Wer ins ERP darf (`policy.STAFF_ROLES`) – gefragt nur über "

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, ArrowLeft, ArrowUp, Camera, Check, ChevronRight, FileText, Loader2, MessageSquare, Mic, MapPin, Square, X } from 'lucide-react';
 import { jumpTo } from '@/lib/jump';
 import { api, ApiError } from '@/lib/api';
@@ -10,21 +10,21 @@ import { notify, tell } from '@/lib/notice';
 import { when } from '@/lib/when';
 import { qk } from '@/lib/queries';
 import { TYPE_META } from '@/lib/erp-record';
-import { useOpenRecordings, useOpenTalks, useTalk } from '@/lib/assistant';
-import { canRecord } from '@/lib/use-recorder';
-import { runtime } from '@/lib/recorder';
-import { follow } from '@/lib/transcribe';
+import { useTalk, useTalks } from '@/lib/assistant';
+import { canRecord, type Dictated } from '@/lib/use-dictation';
+import { join, under } from '@/lib/dictation';
+import { AUDIO_ENDINGS, AUDIO_MAX_MB } from '@/lib/vocab';
 import { PIN_UI, describePlace, pickPlace } from '@/lib/pin-point';
 import { ObjId } from '@/components/erp/obj-id';
 import { TextArea } from '@/components/form/field';
 import { HandgriffCard } from '@/components/erp/capture/handgriff-card';
-import { RecordingBar, recordingWord } from '@/components/erp/capture/recorder';
+import { DictationBar } from '@/components/erp/capture/dictation-bar';
 import { Markdown } from '@/components/erp/capture/markdown';
 import { DocScanner } from '@/components/scan/doc-scanner';
 import { EMPTY_DRAFT, loadDraft, saveDraft, type Draft } from '@/lib/draft';
 import type { Creatable } from '@/components/erp/feed-panel';
-import type { ErpRecordType, Recording, Talk, TalkFile } from '@/types';
-import { errorText, useAction } from '@/lib/use-action';
+import type { ErpRecordType, Talk, TalkFile } from '@/types';
+import { errorText } from '@/lib/use-action';
 import { useDialog } from '@/lib/use-dialog';
 import { SEP } from '@/lib/words';
 
@@ -44,15 +44,11 @@ const CREATE: { type: Creatable; record: ErpRecordType; label: string }[] = [
   { type: 'article', record: 'article', label: 'Artikel' },
 ];
 
-/**
- * Was das «+» gerade tut – EIN Zustand: bereit · nimmt auf · die KI antwortet · eine gescheiterte
- * Aufnahme ist offen. (Ob eine Aufnahme abgeschrieben wird, sagt die Liste der Aufnahmen.)
- */
+/** Was das «+» gerade tut – EIN Zustand: bereit · jemand diktiert · die KI antwortet. */
 type Phase =
   | { k: 'idle' }
-  | { k: 'recording' }
-  | { k: 'working'; steps?: string[]; said?: string }
-  | { k: 'failed'; recording: Recording };
+  | { k: 'dictating' }
+  | { k: 'working'; steps?: string[]; said?: string };
 
 /**
  * ►►► **«+» = der Assistent – EIN Gespräch, wie das Eingabefeld bei Claude.** ◄◄◄
@@ -60,15 +56,15 @@ type Phase =
  *
  * Die Eingabe: schreiben (Enter = ab, Umschalt+Enter = neue Zeile), 📷 Scannen (der Dokumentscanner; mehrere Seiten werden ein PDF) und 📄 Datei (auch
  * einfügen mit Ctrl+V oder hineinziehen; sie kommen **ins Gespräch** – die KI liest sie und bereitet
- * das Dokument vor), 📌 Stecknadel (Rückmeldung zur Software, als Chip im Feld), 🎤 Aufnehmen –
- * **das Feld bleibt stehen**, in der Leiste laufen Punkt, Zeit und Pegel; nach 30 s Stille hält es
- * von selbst. Der abgeschriebene Text kommt **in das Feld**: ergänzen, dann senden. **Vor dem Senden
+ * das Dokument vor; eine **Tondatei** wird abgeschrieben, ihr Text kommt ins Feld), 📌 Stecknadel (Rückmeldung zur
+ * Software, als Chip im Feld), 🎤 Diktieren – **der Text erscheint im Feld, während man spricht**; danach ergänzen und
+ * senden, oder ✕: nichts davon bleibt. **Vor dem Senden
  * gibt es kein Gespräch** – was im Feld steht, ist der Entwurf (`lib/draft`, bleibt beim Schliessen).
  * Darüber das Gespräch: was ich sagte, was die KI antwortet (live, Wort für Wort, mit Markdown), und
  * ihre **Vorschläge** als Karten – Öffnen, ✕. Während sie antwortet, ist ➤ der Stopp. «←» führt zur
- * Übersicht: «Offene Gespräche» und «Neu anlegen».
+ * Übersicht: die offenen und die letzten Gespräche und «Neu anlegen».
  *
- * Schliessen (daneben tippen, Esc) geht immer, **ausser während einer Aufnahme**. Antwortet die KI
+ * Schliessen (daneben tippen, Esc) geht immer, **ausser solange eine Aufnahme noch nicht Text ist**. Antwortet die KI
  * erst nach dem Schliessen, meldet es sich.
  */
 export function CaptureSheet({ hint, onClose, onCreate, host }: {
@@ -89,17 +85,16 @@ export function CaptureSheet({ hint, onClose, onCreate, host }: {
   const alive = useAlive();
   const client = useQueryClient();
   const talk = useTalk(talkId).data ?? null;
-  const locked = phase.k === 'recording';
-  const dismiss = locked ? undefined : onClose;
   const setDraft = (next: Draft | ((d: Draft) => Draft)) => setDraftState((d) => {
     const v = typeof next === 'function' ? next(d) : next;
     saveDraft(v);
     return v;
   });
   const setPlace = (place: string) => setDraft((d) => ({ ...d, place }));
-  const transcribing = useDictation(phase.k === 'recording', setDraft);
+  const spoken = useSpoken({ draft, setDraft, alive, done: () => setPhase({ k: 'idle' }), setProblem });
+  const dismiss = phase.k === 'dictating' || spoken.unsaved ? undefined : onClose;
 
-  // Escape schliesst (nicht während einer Aufnahme und nicht beim Zeigen der Stecknadel), Fokus
+  // Escape schliesst (nicht während eines Diktats und nicht beim Zeigen der Stecknadel), Fokus
   // zurück, Tab im Kreis – das eine Verhalten (`lib/use-dialog`).
   const dialog = useDialog(picking ? null : dismiss, { focus: 'none' });
 
@@ -132,7 +127,7 @@ export function CaptureSheet({ hint, onClose, onCreate, host }: {
     let id = into;                                // ein neues Gespräch hat seine Nummer ab der ersten Zeile
     try {
       await api.say(sent.place ? `${sent.place}\n\n${text}` : text, {
-        talk: into, hint: into ? null : about?.objectId, files, recordings: sent.recordings,
+        talk: into, hint: into ? null : about?.objectId, files,
         onTalk: (x) => { id = x.id; if (alive.current) keep(x); }, onStep: step, onText: piece,
       });
       if (!alive.current) notify('Der Assistent hat geantwortet – das Gespräch steht im «+».', Date.now(), { tone: 'info' });
@@ -142,7 +137,7 @@ export function CaptureSheet({ hint, onClose, onCreate, host }: {
       // Abgewiesen (4xx): nichts ist gespeichert – der Entwurf kommt zurück. Sonst riss nur die
       // Leitung: die Nachricht steht, die KI arbeitet zu Ende (das Gespräch zeigt es).
       const refused = e instanceof ApiError && e.status >= 400 && e.status < 500;
-      if (refused) setDraft((d) => (d.text || d.recordings.length ? d : sent));
+      if (refused) setDraft((d) => (d.text ? d : sent));
       if (alive.current) {
         const why = errorText(e, 'Nicht gesendet.');
         setProblem(refused ? why : `${why} Die KI arbeitet weiter – das Gespräch zeigt ihre Antwort, sobald sie da ist.`);
@@ -168,18 +163,15 @@ export function CaptureSheet({ hint, onClose, onCreate, host }: {
             onChanged={() => void client.invalidateQueries({ queryKey: qk.talk(talk.id) })} />}
           {!talk && phase.k === 'working' && <Skeleton steps={phase.steps} said={phase.said} />}
           <Composer phase={phase} draft={draft} setDraft={setDraft} about={talk ? null : about}
-            talk={talk?.id ?? null} transcribing={transcribing}
+            talk={talk?.id ?? null} spoken={spoken}
             onDropPlace={dropPlace} onSend={send} onPin={pin} onHalt={talkId ? halt : undefined}
-            onRecord={() => { setProblem(''); setPhase({ k: 'recording' }); }}
-            onStopped={(r) => { setPhase({ k: 'idle' }); setProblem(''); remember(client, r); }}
-            onMicFailed={(why) => { setPhase({ k: 'idle' }); setProblem(why); }} />
+            onRecord={() => { setProblem(''); spoken.begin(); setPhase({ k: 'dictating' }); }} />
           {!talk && <HintLine about={about} onDrop={phase.k === 'idle' && about ? () => setAbout(null) : undefined} />}
           {homeless && <p className="erp-capture-hint" style={{ marginTop: -6 }}>{homeless}</p>}
           {problem && <p role="alert" className="erp-capture-problem"><AlertCircle size={15} aria-hidden />{problem}</p>}
-          {phase.k === 'failed' && <FailedRecording recording={phase.recording} onDone={() => setPhase({ k: 'idle' })} />}
+          {spoken.missing && <Missing why={spoken.missing.why} busy={spoken.busy} onAgain={spoken.again} onLeave={spoken.leave} />}
           <div className="erp-capture-rest" aria-disabled={phase.k !== 'idle' || undefined}>
-            <OpenList current={talkId} onTalk={(t) => { keep(t); setPhase({ k: 'idle' }); }}
-              onFailed={(r) => setPhase({ k: 'failed', recording: r })} />
+            <TalkList current={talkId} onTalk={(t) => { keep(t); setPhase({ k: 'idle' }); }} />
             {!talk && <CreateTiles onCreate={onCreate} />}
           </div>
         </div>
@@ -189,53 +181,83 @@ export function CaptureSheet({ hint, onClose, onCreate, host }: {
   );
 }
 
-/** Eine eben gestoppte Aufnahme steht sofort in der Liste – das Abschreiben beginnt ohne Warten. */
-function remember(client: QueryClient, r: Recording) {
-  client.setQueryData<Recording[]>(qk.openRecordings(), (list) => [r, ...(list ?? []).filter((x) => x.id !== r.id)]);
-}
+/** Eine Tondatei? (Windows nennt die Sorte oft nicht – dann zählt die Endung.) */
+const isAudio = (f: File) => f.type.startsWith('audio/')
+  || (AUDIO_ENDINGS as readonly string[]).includes(f.name.split('.').pop()?.toLowerCase() ?? '');
+
+type Spoken = ReturnType<typeof useSpoken>;
 
 /**
- * ►► **Diktieren** – jede meiner Aufnahmen, die noch abgeschrieben wird, wird hier zu Ende
- * abgeschrieben (`lib/transcribe.follow`, eine Schleife je Aufnahme, auch wenn das «+» zugeht);
- * ist sie fertig, kommt ihr Text **ans Ende des Feldes** (einmal, `Draft.recordings`), die
- * Stecknadel davor. Gibt zurück, ob gerade etwas abgeschrieben wird. ◄◄
+ * ►► **Gesprochenes wird Text im Feld** – EINE Stelle für Diktat und Tondatei. ◄◄ Beim Diktieren steht jeder feste
+ * Satz gleich im Entwurf (`lib/draft`), das Vorläufige nur in der Anzeige (`preview`). Fehlte live etwas, schreibt der
+ * Server die ganze Aufnahme am Stück ab, und ihr Text ersetzt den halben. Scheitert auch das, bleibt die Aufnahme hier
+ * (`missing`), bis jemand sagt: noch einmal, oder so lassen.
  */
-function useDictation(recordingNow: boolean, setDraft: (f: (d: Draft) => Draft) => void): boolean {
-  const client = useQueryClient();
-  const open = useOpenRecordings().data ?? [];
-  const pending = open.filter((r) => r.state === 'transcribing' || r.state === 'filing'
-    || (r.state === 'recording' && !recordingNow));
-  const done = open.filter((r) => r.state === 'done');
-  const pendingKey = pending.map((r) => r.id).join(',');
-  const doneKey = done.map((r) => r.id).join(',');
-  useEffect(() => {
-    const put = (r: Recording) => client.setQueryData<Recording[]>(qk.openRecordings(),
-      (list) => (list ?? []).map((x) => (x.id === r.id ? r : x)));
-    const runs = pending.map((r) => {
-      const run = follow(r, put);
-      run.promise.then(put, tell('Aufnahme', 'Nicht abgeschrieben'));
-      return run;
-    });
-    return () => runs.forEach((run) => run.leave());
-    // Eine Schleife je Aufnahme – die Liste selbst ändert sich mit jedem Zwischenstand.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pendingKey]);
-  useEffect(() => {
-    if (!done.length) return;
-    setDraft((d) => {
-      const fresh = done.filter((r) => !d.recordings.includes(r.id));
-      if (!fresh.length) return d;
-      const said = fresh.map((r) => (r.text ?? '').trim()).filter(Boolean).join('\n\n');
-      return {
-        text: said ? (d.text.trim() ? `${d.text.trimEnd()}\n\n${said}` : said) : d.text,
-        place: d.place || fresh.find((r) => r.context)?.context || '',
-        recordings: [...d.recordings, ...fresh.map((r) => r.id)],
-      };
-    });
-    // Einmal je neu fertiger Aufnahme.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [doneKey]);
-  return pending.length > 0;
+function useSpoken({ draft, setDraft, alive, done, setProblem }: {
+  draft: Draft; setDraft: (f: (d: Draft) => Draft) => void; alive: { current: boolean };
+  done: () => void; setProblem: (s: string) => void;
+}) {
+  const [preview, setPreview] = useState<string | null>(null);
+  /** So viele Tondateien und Aufnahmen werden gerade am Stück abgeschrieben. */
+  const [running, setRunning] = useState(0);
+  const [missing, setMissing] = useState<(NonNullable<Dictated['missing']> & { left: string }) | null>(null);
+  /** Was im Feld stand, als das Diktat begann. */
+  const base = useRef('');
+  const write = (text: string) => setDraft((d) => (d.text === text ? d : { ...d, text }));
+
+  async function rescue(m: { audio: Blob; seconds: number; left: string }) {
+    setRunning((n) => n + 1);
+    try {
+      const said = await api.transcribe(m.audio, 'Diktat', m.seconds);
+      // Hat unterdessen jemand ins Feld geschrieben, kommt der Text dazu – ersetzt wird nur der halbe von vorhin.
+      if (said) setDraft((d) => ({ ...d, text: under(d.text === m.left ? base.current : d.text, said) }));
+      else if (alive.current && m.left === base.current) setProblem('Es war nichts zu hören.');
+      setMissing(null);
+    } catch (e) {
+      setMissing({ ...m, why: errorText(e, 'Die Aufnahme liess sich nicht abschreiben.') });
+    } finally { setRunning((n) => n - 1); }
+  }
+
+  /** Eine Tondatei – der Text kommt ans Ende des Feldes, auch wenn das «+» unterdessen zu ist. */
+  async function file(f: File) {
+    if (f.size > AUDIO_MAX_MB * 1024 * 1024) {
+      setProblem(`«${f.name}» ist zu gross (höchstens ${AUDIO_MAX_MB} MB).`);
+      return;
+    }
+    setRunning((n) => n + 1);
+    try {
+      const said = await api.transcribe(f, f.name);
+      if (!said) notify(`In «${f.name}» war nichts zu hören.`, Date.now(), { tone: 'info' });
+      else if (alive.current) setDraft((d) => ({ ...d, text: under(d.text, said) }));
+      else {
+        const d = loadDraft();
+        saveDraft({ ...d, text: under(d.text, said) });
+        notify(`«${f.name}» ist abgeschrieben – der Text steht im «+».`, Date.now(), { tone: 'info' });
+      }
+    } catch (e) { tell(`Tondatei «${f.name}»`, 'Nicht abgeschrieben')(e); }
+    finally { setRunning((n) => n - 1); }
+  }
+
+  return {
+    preview, missing, file, busy: running > 0, unsaved: !!missing,
+    begin: () => { base.current = draft.text; setPreview(draft.text); setMissing(null); },
+    onText: (text: string, now: string) => {
+      write(under(base.current, text));
+      setPreview(under(base.current, join(text, now)));
+    },
+    onDone: (d: Dictated) => {
+      const left = under(base.current, d.text);
+      write(left);
+      setPreview(null);
+      done();
+      if (d.missing) { setMissing({ ...d.missing, left }); void rescue({ ...d.missing, left }); }
+      else if (!d.text) setProblem('Es war nichts zu hören.');
+    },
+    onDiscard: () => { write(base.current); setPreview(null); done(); },
+    onFailed: (why: string) => { setPreview(null); done(); setProblem(why); },
+    again: () => { if (missing) void rescue(missing); },
+    leave: () => setMissing(null),
+  };
 }
 
 /** Lebt das Fenster noch? (Eine Antwort, die nach dem Schliessen kommt, meldet sich.) */
@@ -314,17 +336,15 @@ function HintLine({ about, onDrop }: { about: CaptureHint | null; onDrop?: () =>
 }
 
 /**
- * ►► **Die Eingabe** – das Feld bleibt immer stehen. Darin: die Stecknadel und Anhänge als Chips,
- * «schreibt ab …», solange eine Aufnahme abgeschrieben wird. Darunter die Leiste: 📷 📄 📌 … 🎤 ➤ –
- * während einer Aufnahme Punkt · Zeit · Pegel · ■, während die KI antwortet ist ➤ der Stopp.
- * Dateien kommen auch mit Ctrl+V oder per Hineinziehen. ◄◄
+ * ►► **Die Eingabe** – das Feld bleibt immer stehen. Darin: die Stecknadel und Anhänge als Chips, «schreibt ab …»,
+ * solange eine Aufnahme oder Tondatei abgeschrieben wird. Darunter die Leiste: 📷 📄 📌 … 🎤 ➤ – beim Diktieren ✕, Zeit,
+ * Pegel, ■; während die KI antwortet ist ➤ der Stopp. Dateien kommen auch mit Ctrl+V oder per Hineinziehen. ◄◄
  */
-function Composer({ phase, draft, setDraft, about, talk, transcribing, onDropPlace, onSend, onPin, onHalt,
-  onRecord, onStopped, onMicFailed }: {
+function Composer({ phase, draft, setDraft, about, talk, spoken, onDropPlace, onSend, onPin, onHalt, onRecord }: {
   phase: Phase; draft: Draft; setDraft: (f: (d: Draft) => Draft) => void; about: CaptureHint | null;
-  talk: number | null; transcribing: boolean; onDropPlace: () => void;
+  talk: number | null; spoken: Spoken; onDropPlace: () => void;
   onSend: (text: string, files: TalkFile[]) => Promise<boolean>; onPin: () => void; onHalt?: () => void;
-  onRecord: () => void; onStopped: (r: Recording) => void; onMicFailed: (why: string) => void;
+  onRecord: () => void;
 }) {
   const [files, setFiles] = useState<TalkFile[]>([]);
   const [uploading, setUploading] = useState(0);
@@ -333,8 +353,16 @@ function Composer({ phase, draft, setDraft, about, talk, transcribing, onDropPla
   const [scanning, setScanning] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const idle = phase.k === 'idle';
-  const recording = phase.k === 'recording';
-  const ready = idle && !uploading && (!!draft.text.trim() || files.length > 0);
+  const dictating = phase.k === 'dictating';
+  const stopDictation = useRef<() => void>(() => undefined);
+  // Gesendet wird erst, wenn alles Gesprochene dasteht.
+  const ready = idle && !uploading && !spoken.busy && !spoken.missing && (!!draft.text.trim() || files.length > 0);
+  // Beim Diktieren sieht man das Neueste.
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const field = spoken.preview === null ? null : box.current?.querySelector('textarea');
+    if (field) field.scrollTop = field.scrollHeight;
+  }, [spoken.preview]);
   /** Eine Datei in den Korb – mehrere gescannte Seiten werden dort EIN PDF. */
   async function upload(parts: Blob[], name: string) {
     setUploading((n) => n + 1);
@@ -345,7 +373,7 @@ function Composer({ phase, draft, setDraft, about, talk, transcribing, onDropPla
     finally { setUploading((n) => n - 1); }
   }
   async function attach(list: FileList | File[] | null) {
-    for (const f of Array.from(list ?? [])) await upload([f], f.name || 'Datei');
+    for (const f of Array.from(list ?? [])) await (isAudio(f) ? spoken.file(f) : upload([f], f.name || 'Datei'));
   }
   async function submit() {
     if (!ready) return;
@@ -355,7 +383,7 @@ function Composer({ phase, draft, setDraft, about, talk, transcribing, onDropPla
     if (!(await onSend(draft.text.trim(), with_))) setFiles((f) => (f.length ? f : with_));
   }
   return (
-    <div className={over ? 'erp-composer erp-composer-drop' : 'erp-composer'}
+    <div ref={box} className={over ? 'erp-composer erp-composer-drop' : 'erp-composer'}
       onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setOver(true); } }}
       onDragLeave={() => setOver(false)}
       onDrop={(e) => {
@@ -364,7 +392,7 @@ function Composer({ phase, draft, setDraft, about, talk, transcribing, onDropPla
         setOver(false);
         void attach(e.dataTransfer.files);
       }}>
-      {(draft.place || files.length > 0 || uploading > 0 || transcribing) && (
+      {(draft.place || files.length > 0 || uploading > 0 || spoken.busy) && (
         <div className="erp-composer-files">
           {draft.place && (
             <span className="erp-talk-file erp-composer-pin" data-tip={draft.place}>
@@ -381,11 +409,11 @@ function Composer({ phase, draft, setDraft, about, talk, transcribing, onDropPla
             </span>
           ))}
           {uploading > 0 && <span className="erp-talk-file"><Loader2 size={13} className="animate-spin" />lädt …</span>}
-          {transcribing && <span className="erp-talk-file" role="status"><Loader2 size={13} className="animate-spin" />schreibt ab …</span>}
+          {spoken.busy && <span className="erp-talk-file" role="status"><Loader2 size={13} className="animate-spin" />schreibt ab …</span>}
         </div>
       )}
-      <TextArea name="capture" value={draft.text} onChange={(text) => setDraft((d) => ({ ...d, text }))}
-        autoFocus rows={2} placeholder={recording ? 'Sprechen …' : talk ? 'Antworten …' : 'Was gibt’s? Schreiben oder aufnehmen …'}
+      <TextArea name="capture" value={spoken.preview ?? draft.text} onChange={(text) => setDraft((d) => ({ ...d, text }))} readOnly={dictating}
+        autoFocus rows={2} placeholder={dictating ? 'Sprechen …' : talk ? 'Antworten …' : 'Was gibt’s? Schreiben oder diktieren …'}
         aria-label="Was ich dem Assistenten sage" className="erp-composer-input"
         onPaste={(e) => {
           if (!e.clipboardData.files.length) return;
@@ -395,16 +423,16 @@ function Composer({ phase, draft, setDraft, about, talk, transcribing, onDropPla
         onKeyDownCapture={(e) => {
           if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
           e.preventDefault();
-          void submit();
+          if (dictating) stopDictation.current(); else void submit();
         }} />
       <div className="erp-composer-bar">
-        {recording ? (
-          <RecordingBar hint={about?.objectId ?? null} context={draft.place || null}
-            onStopped={onStopped} onFailed={onMicFailed} />
+        {dictating ? (
+          <DictationBar onText={spoken.onText} onDone={spoken.onDone} onDiscard={spoken.onDiscard}
+            onFailed={spoken.onFailed} stopRef={stopDictation} />
         ) : (
           <>
             <button type="button" disabled={!idle} onClick={() => setScanning(true)} className="erp-icbtn" aria-label="Scannen" data-tip="Scannen – ins Gespräch (mehrere Seiten werden ein PDF)"><Camera size={18} /></button>
-            <button type="button" disabled={!idle} onClick={() => file.current?.click()} className="erp-icbtn" aria-label="Datei" data-tip="Datei – ins Gespräch (auch einfügen oder hineinziehen)"><FileText size={18} /></button>
+            <button type="button" disabled={!idle} onClick={() => file.current?.click()} className="erp-icbtn" aria-label="Datei" data-tip="Datei – ins Gespräch (auch einfügen oder hineinziehen); eine Tondatei wird Text"><FileText size={18} /></button>
             <button type="button" disabled={!idle} onClick={onPin} className={draft.place ? 'erp-icbtn erp-icbtn-on' : 'erp-icbtn'}
               aria-label="Stelle zeigen" data-tip="Auf eine Stelle zeigen – Rückmeldung zur Software"><MapPin size={18} /></button>
             {/* Dateiwahl: begründete Ausnahme von RAW_FIELD (eslint.config.mjs) */}
@@ -418,7 +446,7 @@ function Composer({ phase, draft, setDraft, about, talk, transcribing, onDropPla
             <input ref={file} type="file" multiple hidden
               onChange={(e) => { void attach(e.target.files); e.target.value = ''; }} />
             <span style={{ flex: 1 }} />
-            {mic && <button type="button" disabled={!idle} onClick={onRecord} className="erp-icbtn" aria-label="Aufnehmen" data-tip="Aufnehmen – der Text kommt ins Feld"><Mic size={18} /></button>}
+            {mic && <button type="button" disabled={!idle || spoken.busy || !!spoken.missing} onClick={onRecord} className="erp-icbtn" aria-label="Diktieren" data-tip="Diktieren – der Text erscheint, während du sprichst"><Mic size={18} /></button>}
             {phase.k === 'working' ? (
               <button type="button" disabled={!onHalt} onClick={onHalt} aria-label="Stopp" data-tip="Stopp – die KI hält an"
                 className="erp-send erp-send-stop"><Square size={13} fill="currentColor" /></button>
@@ -463,8 +491,8 @@ function TalkView({ talk, phase, onBack, onLeave, onChanged }: {
   return (
     <div className="erp-talk">
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <button type="button" onClick={onBack} disabled={working || phase.k === 'recording'} className="erp-icbtn"
-          aria-label="Zur Übersicht" data-tip="Zur Übersicht – das Gespräch bleibt unter «Offene Gespräche»">
+        <button type="button" onClick={onBack} disabled={working || phase.k === 'dictating'} className="erp-icbtn"
+          aria-label="Zur Übersicht" data-tip="Zur Übersicht – das Gespräch bleibt dort">
           <ArrowLeft size={16} />
         </button>
         <MessageSquare size={14} aria-hidden style={{ color: 'var(--fg-3)' }} />
@@ -518,62 +546,54 @@ function Skeleton({ steps, said }: { steps?: string[]; said?: string }) {
   );
 }
 
-/** Eine Aufnahme, die nicht abgeschrieben werden konnte – der Grund, dann Verwerfen. */
-function FailedRecording({ recording, onDone }: { recording: Recording; onDone: () => void }) {
-  const { busy, run } = useAction();
-  const dismiss = () => run(async () => { await api.dismissRecording(recording.id); onDone(); },
-                            tell('Aufnahme', 'Nicht verworfen'));
+/** Ein Diktat, das nicht vollständig Text wurde: die Aufnahme ist noch da – noch einmal, oder so lassen. */
+function Missing({ why, busy, onAgain, onLeave }: { why: string; busy: boolean; onAgain: () => void; onLeave: () => void }) {
+  useEffect(() => {
+    const ask = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', ask);
+    return () => window.removeEventListener('beforeunload', ask);
+  }, []);
+  if (busy) return null;            // «schreibt ab …» steht schon im Feld
   return (
     <div className="erp-capture-part" role="alert">
       <p className="erp-capture-problem" style={{ margin: 0 }}>
-        <AlertCircle size={15} aria-hidden />{recording.problem || 'Die Aufnahme liess sich nicht abschreiben.'}
+        <AlertCircle size={15} aria-hidden />Nicht alles ist Text geworden: {why}
       </p>
-      <span style={{ fontSize: 12.5, color: 'var(--fg-3)' }}>{runtime(recording.seconds * 1000)}{SEP}{when(recording.at)}</span>
       <div style={{ display: 'flex', gap: 8 }}>
-        <button type="button" onClick={onDone} className="erp-actbtn erp-actbtn-neutral" style={{ height: 44, flex: 1 }}>Zurück</button>
-        <button type="button" onClick={() => void dismiss()} disabled={busy} className="erp-actbtn erp-actbtn-primary"
-          style={{ height: 44, flex: 1 }}>Verwerfen</button>
+        <button type="button" onClick={onLeave} className="erp-actbtn erp-actbtn-neutral" style={{ height: 44, flex: 1 }}>So lassen</button>
+        <button type="button" onClick={onAgain} className="erp-actbtn erp-actbtn-primary" style={{ height: 44, flex: 1 }}>Noch einmal</button>
       </div>
     </div>
   );
 }
 
-/** Offene Gespräche und Aufnahmen – je Zeile ein Knopf: antippen öffnet es hier, im selben Fenster. */
-function OpenList({ current, onTalk, onFailed }: {
-  current: number | null; onTalk: (t: Talk) => void; onFailed: (r: Recording) => void;
-}) {
-  const talks = (useOpenTalks().data ?? []).filter((t) => t.id !== current);
-  // Nur, was nicht abgeschrieben werden konnte – alles andere geht von selbst in die Eingabe.
-  const recordings = (useOpenRecordings().data ?? []).filter((r) => r.state === 'failed');
-  if (!talks.length && !recordings.length) return null;
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <span className="ix-micro is-quiet">Offene Gespräche</span>
-      {recordings.map((r) => (
-        <button key={`r${r.id}`} type="button" onClick={() => onFailed(r)} data-tip={r.problem ?? undefined}
-          className="erp-capture-row erp-capture-row-warn">
-          <Mic size={15} style={{ flex: 'none', color: 'var(--danger)' }} />
-          <span className="truncate" style={{ flex: 1, minWidth: 0 }}>{recordingWord(r)}</span>
-          <span className="tabular-nums erp-capture-when">{runtime(r.seconds * 1000)}{SEP}{when(r.at)}</span>
-          <ChevronRight size={15} aria-hidden style={{ flex: 'none', color: 'var(--fg-4)' }} />
-        </button>
-      ))}
-      {talks.map((t) => {
-        const open = t.handgriffe.filter((h) => h.state === 'open').length;
-        return (
-          <button key={`t${t.id}`} type="button" onClick={() => onTalk(t)} className="erp-capture-row">
-            <MessageSquare size={15} style={{ flex: 'none', color: 'var(--fg-3)' }} />
-            <span className="truncate" style={{ flex: 1, minWidth: 0 }}>
-              {t.messages[0]?.text || 'Gespräch'}
-            </span>
-            <span className="tabular-nums erp-capture-when">
-              {open ? `${open} Vorschl${open === 1 ? 'ag' : 'äge'}${SEP}` : t.waiting ? `wartet${SEP}` : ''}{when(t.at)}
-            </span>
-            <ChevronRight size={15} aria-hidden style={{ flex: 'none', color: 'var(--fg-4)' }} />
-          </button>
-        );
-      })}
+/** Meine Gespräche: die offenen, darunter die der letzten Tage – antippen öffnet es hier, im selben Fenster. */
+function TalkList({ current, onTalk }: { current: number | null; onTalk: (t: Talk) => void }) {
+  const talks = (useTalks().data ?? []).filter((t) => t.id !== current);
+  const groups = [
+    { title: 'Offene Gespräche', rows: talks.filter((t) => t.open) },
+    { title: 'Zuletzt', rows: talks.filter((t) => !t.open) },
+  ].filter((g) => g.rows.length > 0);
+  return groups.map((g) => (
+    <div key={g.title} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <span className="ix-micro is-quiet">{g.title}</span>
+      {g.rows.map((t) => <TalkRow key={t.id} t={t} onOpen={() => onTalk(t)} />)}
     </div>
+  ));
+}
+
+function TalkRow({ t, onOpen }: { t: Talk; onOpen: () => void }) {
+  const open = t.handgriffe.filter((h) => h.state === 'open').length;
+  return (
+    <button type="button" onClick={onOpen} className="erp-capture-row">
+      <MessageSquare size={15} style={{ flex: 'none', color: 'var(--fg-3)' }} />
+      <span className="truncate" style={{ flex: 1, minWidth: 0 }}>{t.messages[0]?.text || 'Gespräch'}</span>
+      <span className="tabular-nums erp-capture-when">
+        {open ? `${open} Vorschl${open === 1 ? 'ag' : 'äge'}${SEP}` : t.waiting ? `wartet${SEP}` : ''}
+        {when(t.messages[t.messages.length - 1]?.at ?? t.at)}
+      </span>
+      <ChevronRight size={15} aria-hidden style={{ flex: 'none', color: 'var(--fg-4)' }} />
+    </button>
   );
 }
 

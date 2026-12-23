@@ -614,6 +614,13 @@ export type AssetClass = keyof typeof ASSET_CLASSES;
 /** Ab diesem Nettowert (CHF) ist ein Betriebsmittel eine Anlage (`assets.LIMIT`). */
 export const ASSET_LIMIT = 1000;
 
+/** Eine Tondatei, die sich abschreiben lässt (`audio.ENDINGS`). */
+export const AUDIO_ENDINGS = ["m4a", "mp3", "wav", "ogg", "opus", "aac", "flac"] as const;
+export type AudioEnding = (typeof AUDIO_ENDINGS)[number];
+
+/** So gross darf eine Tondatei sein, in MB (`audio.MAX_MB`). */
+export const AUDIO_MAX_MB = 14;
+
 /** Die Rollen – die Rolle ist der Zugang (`policy.ROLES`). */
 export const ROLES = ["admin", "employee", "user"] as const;
 export type Role = (typeof ROLES)[number];

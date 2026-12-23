@@ -13,7 +13,6 @@ from .newsletter import NewsletterConsent
 from .timekeeping import Holiday, TimeContract, TimeEntry
 from .payroll import PayAkonto, PayLine, PayRate, StaffFact, WageSlip
 from .ai_memory import AiMemory
-from .recording_chunk import RecordingChunk
 from .task_focus import TaskFocus
 from .site_hit import SiteHit, SiteSalt
 from .process import Article, Order, OrderLoop, Template, Version, VersionConfirmation
@@ -32,7 +31,7 @@ __all__ = ["ConformityEntry", "LedgerClosing", "LedgerMove", "LedgerPost", "Year
     "WebAuthnCredential", "WebAuthnChallenge",
     "Log", "LogSeal", "ObjectRef",
     "MailLink", "Message", "MessageParty", "Mailbox", "NewsletterConsent",
-    "TimeContract", "TimeEntry", "Holiday", "AiMemory", "RecordingChunk", "TaskFocus",
+    "TimeContract", "TimeEntry", "Holiday", "AiMemory", "TaskFocus",
     "SiteHit", "SiteSalt", "StaffFact", "PayRate", "WageSlip", "PayLine", "PayAkonto",
     "Template", "Version", "Article", "VersionConfirmation", "Order", "Voucher", "VoucherLine", "MoneyEvent", "MoneyLine", "Period", "Offer", "Acceptance",
     "CreditLine", "Cancellation", "Reminder", "Rejection", "Withdrawal", "FxRate", "Piece", "PieceMove", "PieceMark", "OrderPiece", "StepFact", "TaskTake", "CheckAnswer", "OrderDeviation", "StepUse", "OrderFinish", "VoucherLinePiece",
