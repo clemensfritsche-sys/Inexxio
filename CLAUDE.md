@@ -462,7 +462,7 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   den Referenzen; mit der Freigabe ist der Vorschlag erledigt (`…/done`). **Wartet** ein Vorschlag
   mit Entwurf auf einen anderen, ist «Öffnen» gesperrt, und «erledigt» weist ab (`handgriff.settle`
   wie «Übernehmen»). **Eine Notiz** aus dem Gespräch öffnet in der Eingabe ihres Datensatzes
-  (Intern, an niemanden; `lib/note-draft`) – dort ändern, «Speichern» erledigt den Vorschlag. Die Zahl am «+» = meine offenen Gespräche und
+  (Intern, an niemanden; `lib/open-message`, wie jede Nachricht) – dort ändern, «Speichern» erledigt den Vorschlag. Die Zahl am «+» = meine offenen Gespräche und
   Aufnahmen, die nicht abgeschrieben werden konnten (`lib/assistant.useUnfinished`) – im Rot der Aufgaben.
   **Ein Vorschlag hat genau einen Ort, den Datensatz, den er betrifft** – dort wird entschieden; ein offener
   eigener Vorschlag (aus dem «+» oder aus Claude) ist eine Aufgabe nur für die Person (`tasks._proposals`).

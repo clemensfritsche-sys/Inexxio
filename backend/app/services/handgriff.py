@@ -788,20 +788,21 @@ def current(h: Handgriff, viewer: UserProfile, db: Session) -> Optional[dict[str
     return _now(h.payload.get("method") or "", h.payload.get("path") or "", h.payload.get("body"), viewer, db)
 
 
-def _stale(h: Handgriff, viewer: UserProfile, db: Session) -> str:
-    """Was sich an den betroffenen Feldern seit dem Vorschlag geändert hat – ein Satz, oder leer."""
+def _stale(h: Handgriff, viewer: UserProfile, db: Session) -> None:
+    """Was sich an den betroffenen Feldern seit dem Vorschlag geändert hat – dann weist «Übernehmen» ab."""
     seen, body = h.payload.get("seen"), h.payload.get("body")
     if not seen:
-        return ""
+        return
     now = current(h, viewer, db) or {}
     changed = [k for k, v in seen.items() if k in now and dumps(now[k]) != dumps(v)
                and dumps(now[k]) != dumps(body.get(k))]
     if not changed:
-        return ""
+        return
     from .proposal_view import word
     op = operation_for(h.payload["method"], h.payload["path"])
-    return (f"Inzwischen geändert: {', '.join(word(op, k) for k in changed)}. Bitte die Karte neu ansehen "
-            f"und den Vorschlag weglegen oder neu vorbereiten lassen.")
+    raise Conflict(f"Inzwischen geändert: {', '.join(word(op, k) for k in changed)}. Bitte die Karte neu ansehen "
+            f"und den Vorschlag weglegen oder neu vorbereiten lassen.",
+                   code="stale", field=changed[0])
 
 
 def _chain(db: Session, person: UserProfile, first: list[Handgriff],
@@ -892,9 +893,7 @@ def run(db: Session, viewer: UserProfile, hid: int) -> tuple[Handgriff, Outcome]
         # entstand nichts und niemand sagte es. Er entsteht im Entwurf, mit «Freigeben».
         # Ebenso, was hinausgeht oder ein Papier stellt: der Mensch sieht es, bevor es geschieht.
         raise Conflict(f"Vorschlag «{hid}» entsteht im Entwurf – öffnen und dort freigeben.", code="in_draft")
-    stale = _stale(h, viewer, db)
-    if stale:
-        raise Conflict(stale, code="stale")
+    _stale(h, viewer, db)
 
     def done(s: Session, data: Any) -> None:
         log.event(s, "handgriff.done", h.object_id, {"handgriff": h.id, "result": result_of(data)})

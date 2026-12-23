@@ -259,7 +259,7 @@ def test_a_change_shows_old_and_new_as_it_is_now(db, api, house, monkeypatch):
     (seen,) = api.as_(boss).get(f"/api/v1/erp/assistant/handgriffe/{h['id']}").json()["values"]
     assert seen["before"] == "+41 52 999 99 99", "(c) wie es jetzt ist"
     r = api.as_(boss).post(f"/api/v1/erp/assistant/handgriffe/{h['id']}/run")
-    assert r.status_code == 409 and r.json()["code"] == "stale" and "Telefon" in r.json()["detail"], r.text
+    assert r.status_code == 409 and r.json()["code"] == "stale" and r.json()["field"] == "phone" and "Telefon" in r.json()["detail"], r.text
     db.expire_all()
     assert "999 99 99" in db.query(UserProfile).filter(UserProfile.id == staff.id).one().phone, "überschrieben"
     # neu vorbereitet (er sah den heutigen Stand): dann geht es
