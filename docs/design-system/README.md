@@ -158,7 +158,7 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
 | `ContactSection` · `InquiryForm` · `ContactPanel` | Die Anfrage auf der Standortkarte, in zwei Schritten (erst ein Feld, dann Kontakt); darunter der direkte Kontakt. |
 | `CallPanel` | Dunkle Karte für den direkten Weg (Notfall, Bewerbung). |
 | `Footer` | Dunkel: Logo oben links, je Menüpunkt eine Spalte, unten der grosse Schriftzug. |
-| `MobileMenu` | Unter 1200 px: Menü-Symbol im Kopf und (nur Website) der Körper am rechten Rand mit Mail, Menü und Anrufen im roten Fuss; innen gleitet nur ein Bereich mit Unterseiten hinein. |
+| `MobileMenu` | Unter 1200 px: Menü-Symbol im Kopf und (nur Website) der Körper am rechten Rand mit Mail, Menü und Anrufen im roten Fuss; auf Unterseiten immer da (der Seitenkopf lässt rechts 56 px frei), auf der Startseite nach der Bühne. Innen liegt ein Bereich mit Unterseiten wie ein Blatt über der ersten Ebene, zuoberst «Alles zu …» als Kachel. |
 | `Media` · `Photo` · `Icon` · `Logo` | Bild oder Video · ein Foto aus der Fotoliste · Lucide inline (Strich 1.75) · das Logo als `<symbol>` (`wordmark` · `ehemals`, Ton `light` · `dark`) – Grösse nur über `--logo-h`, die Breite rechnet es selbst (Höhe × Verhältnis des viewBox); nie nur `height` + `aspect-ratio` (Safari: 300 px breit, Wächter `website/scripts/logo.test.mjs`). |
 
 ## 7. Konto und ERP
@@ -227,14 +227,16 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
 - **Art-Farben** (`--type-*`, je Datensatz-Art eine leise Farbe mit hellem Ton, kühl gestimmt, keine
   erinnert an Rot): nur noch bei «Neu anlegen» im «+». In Liste und Kopf stehen die Symbole schwarz
   bzw. weiss auf Schwarz.
-- **Die Liste sind Kacheln:** grauer Grund, Suche, Filter und Zeilen weiss, das Gewählte schwarz; zuoberst der eigene
-  Datensatz, dann «Zu tun» (höchstens drei, `feed.TODO_ROWS`), dann «Alle». Das «+» ist eine rote Wölbung von unten.
+- **Die Liste steht offen auf Weiss** (Inhaber 23.12.2026, U64): keine Kacheln, das Symbol leise ohne Kasten (`.erp-tile-ic`), die gewählte
+  Zeile hellgrau, Filter als Wörter. **Ein roter Punkt** heisst «zu tun», sonst gibt es keine Farbe; ein Zustand steht nur bei der
+  Ausnahme (`use-feed-lists.rowNote`). Zuoberst der eigene Datensatz, dann «Zu tun» (höchstens drei, `feed.TODO_ROWS`), dann «Alle». Das «+» ist eine rote Wölbung von unten.
 - **Die Hülle am Handy** (unter 768 px, `globals.css` «Die Hülle des ERP»; Inhaber 23.12.2026): ist ein Datensatz offen, liegt
-  die Liste hinter einer **schwarzen Wölbung am linken Rand** (ziehen oder tippen; beim Öffnen wird sie weiss), das «+» in einer
+  die Liste hinter einer **schwarzen Wölbung am linken Rand** (ziehen oder tippen; beim Öffnen wird sie weiss; sie ragt 43 px herein, weil die äussersten rund 20 px der
+  Zurück-Geste des Handys gehören), das «+» in einer
   roten von unten, immer über dem Balken des Handys. **Eine Form für alle Wölbungen**: `lib/wave` (ERP `ui/wave-sheet`, Website
   `scripts/menu.ts`). Senkrecht scrollt **eine** Fläche (`.erp-scroll`), das ERP hat keinen Fuss, Schreiben öffnet ein Blatt über
   den ganzen Bildschirm. **Zurück schliesst die oberste Ebene** (`lib/use-back`); eine angefangene Anlage fragt vorher (`erp/page.leave`), eine
-  unberührte nicht. **Gewählt ist überall schwarz** (`.erp-seg`, `.erp-pick`, `.erp-choice-tile`, Filter, Zeile der Liste). Gesten sind immer der zweite Weg, Tippen genügt:
+  unberührte nicht. **Gewählt ist überall schwarz** (`.erp-seg`, `.erp-pick`, `.erp-choice-tile`; nur die Zeile der Liste ist hellgrau). Gesten sind immer der zweite Weg, Tippen genügt:
   Zeile zur Seite = ihre Knöpfe, Liste nach unten = neu laden, Blatt nach unten = schliessen.
 - **Einen Schritt erledigt die Bahn mit Ziel** (`ui/slide-rail`): den Griff bis zum Haken schieben oder den Haken antippen; fehlt
   etwas, ist sie gesperrt und sagt es. Kommen und Gehen nutzen dieselbe Grundlage (`lib/use-slide`).

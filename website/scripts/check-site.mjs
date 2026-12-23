@@ -273,7 +273,7 @@ function checkHeadings(p) {
   }
   const kranbahn = (p.html.match(/data-kranbahn/g) ?? []).length;
   if (kranbahn > 3) fail(p.path, `${kranbahn} Kranbahn-Linien (höchstens 3)`);
-  // Der Körper am rechten Rand erscheint, sobald der Seitenkopf aus dem Bild ist (scripts/rim.ts).
+  // Der Körper am rechten Rand: der Seitenkopf lässt ihm Platz bzw. gibt ihn auf der Startseite frei (scripts/rim.ts).
   // Markiert war einmal der ganze Artikel – dann kam er erst am Seitenende.
   const heroes = [...p.html.matchAll(/<([a-z0-9]+)\b[^>]*\sdata-hero(?=[\s>=])/g)];
   if (heroes.length === 1) checkHeroImages(p, heroes[0]);

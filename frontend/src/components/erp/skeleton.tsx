@@ -12,7 +12,7 @@ import type { CSSProperties } from 'react';
  *
  * - `lines` – Textzeilen (Verlauf, Protokoll, eine Karte)
  * - `rows`  – Listenzeilen mit Symbol (Nummern, der Kopf eines Datensatzes)
- * - `tiles` – die weissen Kacheln der Liste (Feed)
+ * - `tiles` – die Zeilen der Liste (Feed)
  * - `block` – eine Fläche bestimmter Höhe (Karte, Bild)
  */
 export function Skeleton({ lines, rows, tiles, block, label = 'Wird geladen', style }: {
@@ -20,11 +20,11 @@ export function Skeleton({ lines, rows, tiles, block, label = 'Wird geladen', st
 }) {
   return (
     <div role="status" aria-busy="true" aria-label={label}
-      style={{ display: 'flex', flexDirection: 'column', gap: rows ? 14 : tiles ? 6 : 8, ...style }}>
+      style={{ display: 'flex', flexDirection: 'column', gap: rows ? 14 : tiles ? 0 : 8, ...style }}>
       {block != null && <span className="erp-skel" style={{ height: block, borderRadius: 'var(--r)' }} />}
       {Array.from({ length: tiles ?? 0 }, (_, i) => (
         <div key={i} className="erp-tile" aria-hidden>
-          <span className="erp-skel" style={{ width: 36, height: 36, borderRadius: 'var(--r)', flex: 'none' }} />
+          <span className="erp-tile-ic"><span className="erp-skel" style={{ width: 20, height: 20, borderRadius: 'var(--r)' }} /></span>
           <span className="erp-tile-text">
             <span className="erp-skel" style={{ height: 11, width: `${70 - (i % 3) * 12}%` }} />
             <span className="erp-skel" style={{ height: 9, width: `${42 - (i % 2) * 10}%` }} />

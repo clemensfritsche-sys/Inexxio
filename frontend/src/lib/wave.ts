@@ -36,8 +36,8 @@ export interface Wave {
   readonly open: boolean;
   /** `from`: wohin der Fokus nach dem Schliessen zurückgeht. */
   set: (open: boolean, from?: HTMLElement | null) => void;
-  /** Ein- oder ausblenden (0), bewegt. */
-  rest: (px: number) => void;
+  /** Ein- oder ausblenden (0), bewegt – `still`: gleich da, ohne Bewegung. */
+  rest: (px: number, still?: boolean) => void;
   /** Neu messen – z. B. wenn `size` jetzt etwas anderes sagt. */
   redraw: () => void;
   destroy: () => void;
@@ -117,6 +117,10 @@ export function place([u, w]: Point, side: WaveSide, width: number, height: numb
 
 const path = (pts: Point[], side: WaveSide, w: number, h: number) => (pts.length
   ? `M${pts.map((p) => place(p, side, w, h).map((n) => n.toFixed(1)).join(' ')).join('L')}Z` : '');
+
+/** Eine feste Wölbung aus dem unteren Rand, `w` breit und `h` hoch – das «+» am PC und auf der Website. */
+export const hump = (w: number, h: number) => path(
+  shape({ pull: 0, rest: h, half: w / 2, size: w * 3, along: w, at: w / 2 }).outline, 'bottom', w, h);
 
 /** Eine Bewegung in EINE Richtung; quer dazu gehört sie dem Scrollen. `begin` = false: nicht unsere. */
 export function onPull(el: HTMLElement, axis: 'x' | 'y', on: {
@@ -336,12 +340,12 @@ export function createWave(root: HTMLElement, o: WaveOptions): Wave {
     get open() { return open; },
     set,
     redraw: measure,
-    rest: (px) => {
+    rest: (px, still = false) => {
       cancelAnimationFrame(restFrame);
       const from = rest;
       const t0 = performance.now();
       const tick = (now: number) => {
-        const k = calm.matches ? 1 : clamp((now - t0) / 280);
+        const k = still || calm.matches ? 1 : clamp((now - t0) / 280);
         rest = lerp(from, px, 1 - (1 - k) ** 3);
         draw();
         if (k < 1) restFrame = requestAnimationFrame(tick);

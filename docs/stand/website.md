@@ -13,9 +13,11 @@ später»). Der ursprüngliche Auftrag liegt in `docs/history/2026-10-04-website
   Was nicht feststeht, steht nicht da (keine Platzhalter-Vermerke).
 - **Menü und Kontakt unter 1200 px – EINE Fläche** (`components/MobileMenu.astro`, `scripts/menu.ts`; Form und Bewegung aus
   `frontend/src/lib/wave.ts`, demselben Kern wie im ERP): das Menü-Symbol im Kopf (Striche werden zum Kreuz) und der **Körper am
-  rechten Rand** (`scripts/rim.ts`, nur Website: Mail, Menü, Anrufen im roten Fuss) öffnen dasselbe Menü. Der Körper erscheint,
-  sobald `data-hero` aus dem Bild ist, weicht über Anfrage und Fuss und beim Tippen und stupst einmal je Sitzung. Innen: vier
-  Bereiche mit Bild, nur einer mit Unterseiten gleitet hinein (zurück: Pfeil, Wischen, Esc); unten fest Anfrage und Anrufen. Alles
+  rechten Rand** (`scripts/rim.ts`, nur Website: Mail, Menü, Anrufen im roten Fuss) öffnen dasselbe Menü. Auf Unterseiten
+  steht der Körper von Anfang an und überall, der Seitenkopf lässt ihm rechts Platz; auf der Startseite (`data-hero="stage"`) erst nach
+  der Bühne und nicht über Anfrage und Fuss. Beim Tippen weicht er immer. Seine Höhe steht im Stylesheet (`52svh`), darum bewegt ihn
+  die Adresszeile nicht. Innen: vier Bereiche mit Bild; einer mit Unterseiten legt sich wie ein Blatt darüber, die erste Ebene schaut
+  links hervor (zurück: dorthin tippen, Pfeil, Wischen, Esc), zuoberst «Alles zu …» als Kachel; unten fest Anfrage und Anrufen. Alles
   aus `navigation`; ohne JavaScript über `#menue` (`:target`). Wächter `scripts/menu-rules.mjs` (in `check-site`).
 - **Gestaltung v4** (Regeln und Liste der Bausteine: `docs/design-system/README.md` §6):
   Startseite aus `components/home/*`. Die drei Bereiche, ihre Unterseiten, «Über uns», Service, Karriere und Ratgeber haben je ein

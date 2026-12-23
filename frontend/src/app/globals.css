@@ -711,10 +711,9 @@ button.erp-cell { border: 0; font-family: inherit; text-align: left; cursor: poi
   .erp-head { padding-top: 10px; }
   .erp-head:not(:has(> .erp-head-jump:not(:empty))) { padding-bottom: 10px; }
 }
-/* Die Fläche hinter dem Symbol: im Kopf schwarz, in der Liste grau, auf der gewählten Zeile weiss. */
+/* Die Fläche hinter dem Symbol: im Kopf schwarz, sonst grau. */
 .erp-recicon { background: var(--bg-3); color: var(--fg-1); }
 .erp-head .erp-recicon { background: var(--bg-dark); color: var(--fg-on-dark); }
-.erp-tile[aria-current] .erp-recicon { background: var(--bg-1); color: var(--fg-1); }
 .erp-recicon[data-photo] { background: none !important; }
 
 /* ── Kopf und Fuss des Konto-/ERP-Bereichs ────────────────────
@@ -1073,8 +1072,8 @@ button.erp-line:hover .erp-line-text { color: var(--accent-ink); }
 .erp-note-field button { flex: none; align-self: flex-end; min-height: 24px; padding: 0 4px; border: 0; background: none; font: 600 13px/24px var(--font-body); color: var(--accent); cursor: pointer; }
 @media (hover: none) { .erp-note-field button { min-height: 44px; margin: -10px 0; padding: 0 8px; } .erp-note-field textarea { font-size: 16px; } }
 /* Fundstellen in Nachrichten und Notizen (`feed-panel.MessageHits`). */
-.erp-hit { display: block; width: 100%; padding: 10px 14px; border: 0; border-radius: var(--r); background: var(--bg-1); text-align: left; cursor: pointer; }
-.erp-hit:hover { background: var(--bg-3); }
+.erp-hit { display: block; width: 100%; padding: 8px 10px; border: 0; border-radius: var(--r); background: var(--bg-1); text-align: left; cursor: pointer; }
+.erp-hit:hover { background: var(--bg-2); }
 .erp-composer {
   display: flex; flex-direction: column; gap: 6px; padding: 10px 10px 8px 12px;
   border: 1px solid var(--field-line-empty); border-radius: var(--r); background: var(--bg-1);
@@ -1124,7 +1123,7 @@ button.erp-line:hover .erp-line-text { color: var(--accent-ink); }
 /* «Jetzt» (`components/erp/now.tsx`, E10a): statt der leeren Seite meine Aufgabe, die nächsten, meine
    Aufträge – am Handy oben in der Liste. Zeilen öffnen den Datensatz (dort «Nehmen»). */
 .erp-now { width: min(100%, 560px); display: flex; flex-direction: column; }
-.erp-now-mob { width: 100%; padding: 14px 14px 6px; border-radius: var(--r); background: var(--bg-1); }
+.erp-now-mob { width: 100%; padding: 0 10px 6px; }
 .erp-now-h { margin: 0; font: 700 26px/1.1 var(--font-display); letter-spacing: -.02em; color: var(--fg-1); }
 .erp-now-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 0; text-align: left; border-bottom: 1px solid var(--border-2); color: var(--fg-2); cursor: pointer; }
 .erp-now-row:hover { color: var(--fg-1); }
@@ -1155,7 +1154,7 @@ button.erp-line:hover .erp-line-text { color: var(--accent-ink); }
 .erp-haltung-pic { position: relative; aspect-ratio: 1; width: 100%; }
 .erp-haltung-pic img { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transform: scale(.97); transition: opacity .7s ease, transform .9s ease; }
 .erp-haltung-pic img[data-on] { opacity: 1; transform: none; }
-.erp-haltung-mob { display: grid; gap: 6px; padding: 16px 14px 6px; border-radius: var(--r); background: var(--bg-1); }
+.erp-haltung-mob { display: grid; gap: 6px; padding: 16px 10px 6px; }
 .erp-haltung-mob .erp-haltung-motto { font-size: 26px; }
 .erp-haltung-list { list-style: none; margin: 4px 0 0; padding: 0; }
 .erp-haltung-list li { position: relative; display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 0 12px; align-items: center; padding: 4px 0; border-top: 1px solid var(--border-2); cursor: pointer; animation: erp-haltung-in .5s ease both; }
@@ -1458,39 +1457,45 @@ body:has(.erp-root) .ix-shell ~ .ix-shell { display: none; }
 .erp-wave-n { position: absolute; margin: -20px 0 0 14px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; display: grid; place-items: center;
   background: var(--bg-1); color: var(--inexxio-red-deep); font: 700 11px/1 var(--font-body); }
 
-.erp-feed { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--bg-2); }
-.erp-feed-top { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 12px 12px 8px; }
-.erp-find { display: flex; align-items: center; height: 44px; padding-left: 14px; border-radius: var(--r); background: var(--bg-1); color: var(--fg-3); }
+.erp-feed { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--bg-1); }
+.erp-feed-top { flex: none; display: flex; flex-direction: column; padding: 8px 10px 4px; }
+.erp-find { display: flex; align-items: center; height: 44px; padding-left: 10px; border-radius: var(--r); color: var(--fg-3); }
 .erp-find > svg { flex: none; }
-.erp-find input { flex: 1; min-width: 0; height: 100%; padding: 0 10px; border: 0; outline: none; background: none; font-size: 15px; color: var(--fg-1); }
+.erp-find input { flex: 1; min-width: 0; height: 100%; padding: 0 14px; border: 0; outline: none; background: none; font-size: 15px; color: var(--fg-1); }
 .erp-find input::placeholder { color: var(--fg-3); }
 .erp-find:focus-within { box-shadow: inset 0 0 0 2px var(--border-focus); }
 .erp-find button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; color: var(--fg-2); }
 .erp-find button:hover { color: var(--fg-1); }
-.erp-chips { display: flex; gap: 6px; }
-.erp-chips button { flex: 1 1 0; min-width: 0; height: 44px; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: var(--r);
-  background: var(--bg-1); color: var(--fg-2); font: 600 13px var(--font-body); }
-.erp-chips button:hover { background: var(--bg-3); color: var(--fg-1); }
-.erp-chips button[aria-pressed='true'] { flex: 1.8 1 0; background: var(--bg-dark); color: var(--fg-on-dark); }
-.erp-chips svg { flex: none; }
-.erp-feed-list { flex: 1; min-height: 0; overflow-y: auto; overflow-x: clip; display: flex; flex-direction: column; gap: 6px; padding: 0 12px 72px; scroll-padding-bottom: 72px; }
+/* Der Filter: Wörter, die zur Seite wischen – am Rand laufen sie aus. */
+.erp-chips { display: flex; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding-right: 20px;
+  -webkit-mask: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
+.erp-chips::-webkit-scrollbar { display: none; }
+.erp-chips button { flex: none; height: 44px; padding: 0 9px; border-radius: var(--r); color: var(--fg-3); font: 500 14px var(--font-body); }
+.erp-chips button:first-child { padding-left: 10px; }
+.erp-chips button:hover { color: var(--fg-1); }
+.erp-chips button:focus-visible { outline: 2px solid var(--border-focus); outline-offset: -4px; }
+.erp-chips button[aria-pressed='true'] { color: var(--fg-1); font-weight: 600; }
+.erp-feed-list { flex: 1; min-height: 0; overflow-y: auto; overflow-x: clip; display: flex; flex-direction: column; padding: 0 10px 72px; scroll-padding-bottom: 72px; }
 .erp-feed-list > * { flex: none; }
-.erp-feed-part { display: flex; flex-direction: column; gap: 6px; }
-.erp-feed-h { margin: 10px 2px 2px; font: var(--overline); color: var(--fg-3); }
-/* Eine Zeile: weisse Kachel, die gewählte schwarz mit weisser Schrift. */
-.erp-tile { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 12px; border: 0; border-radius: var(--r); background: var(--bg-1);
-  text-align: left; color: var(--fg-1); cursor: pointer; transition: background var(--dur-fast), color var(--dur-fast); }
+.erp-feed-part { display: flex; flex-direction: column; }
+.erp-feed-h { margin: 16px 10px 4px; font: 500 13px/1.4 var(--font-body); color: var(--fg-3); }
+/* Eine Zeile: offen auf Weiss, das Symbol leise davor; die gewählte hellgrau (U64). */
+.erp-tile { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 56px; padding: 8px 10px; border: 0; border-radius: var(--r); background: var(--bg-1);
+  text-align: left; color: var(--fg-1); cursor: pointer; transition: background var(--dur-fast); }
 div.erp-tile { cursor: default; }
 .erp-tile:focus-visible { outline: 2px solid var(--border-focus); outline-offset: -2px; }
-.erp-tile-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.erp-tile-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14.5px; font-weight: 600; line-height: 1.3; }
+.erp-tile-ic { flex: none; display: grid; place-items: center; width: 24px; height: 24px; color: var(--fg-3); }
+.erp-tile-ic img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
+.erp-tile-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.erp-tile-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600; line-height: 1.35; }
 .erp-tile-name.is-empty { color: var(--fg-3); font-weight: 500; }
-.erp-tile-sub { display: flex; align-items: center; gap: 4px 10px; min-width: 0; overflow: hidden; font-size: 12.5px; line-height: 1.4; color: var(--fg-3); white-space: nowrap; }
-.erp-tile[aria-current] { background: var(--bg-dark); color: var(--fg-on-dark); }
-.erp-tile[aria-current] :is(.erp-tile-sub, .erp-tile-name) { color: inherit; }
-@media (hover: hover) { button.erp-tile:not([aria-current]):hover { background: var(--bg-3); } }
+.erp-tile-sub { display: flex; align-items: center; gap: 4px 10px; min-width: 0; overflow: hidden; font-size: 13px; line-height: 1.4; color: var(--fg-3); white-space: nowrap; }
+.erp-tile-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--inexxio-red); }
+.erp-tile[aria-current] { background: var(--bg-3); }
+.erp-tile[aria-current] :is(.erp-tile-ic, .erp-tile-sub) { color: var(--fg-1); }
+@media (hover: hover) { button.erp-tile:not([aria-current]):hover { background: var(--bg-2); } }
 /* Die Wölbung der Liste steht am linken Rand – der Griff einer Bahn beginnt daneben, nie darunter. */
-@media (max-width: 767px) { .erp-area :is(.erp-rail, .erp-swipe) { margin-left: 16px; width: calc(100% - 16px); } }
+@media (max-width: 767px) { .erp-area :is(.erp-rail, .erp-swipe) { margin-left: 30px; width: calc(100% - 30px); } }
 /* Zur Seite geschoben: dahinter liegen ihre Knöpfe (`feed-gestures.SwipeRow`). */
 .erp-row { position: relative; border-radius: var(--r); overflow: clip; }
 .erp-row-face { position: relative; }
@@ -1502,7 +1507,7 @@ div.erp-tile { cursor: default; }
 .erp-row-acts > :focus-visible { outline: 2px solid var(--fg-on-dark); outline-offset: -4px; }
 @media (hover: none) { .erp-row-face { touch-action: pan-y; } }
 /* Nach unten ziehen lädt neu (`feed-gestures.PullRefresh`). */
-.erp-refresh { height: 0; overflow: hidden; margin-bottom: -6px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 12.5px; color: var(--fg-2);
+.erp-refresh { height: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 12.5px; color: var(--fg-2);
   transition: height var(--dur-base) var(--ease-out); }
 .erp-refresh[data-state='ready'] svg { transform: rotate(180deg); }
 .erp-refresh svg { transition: transform var(--dur-base); }
@@ -1518,7 +1523,7 @@ div.erp-tile { cursor: default; }
 .erp-hump:focus-visible > span > svg { outline: 2px solid var(--fg-on-dark); outline-offset: 1px; border-radius: var(--r); }
 @media (min-width: 768px) {
   .erp-listcol { width: 300px; border-right: 1px solid var(--border-1); }
-  .erp-chips button { height: 34px; }
+  .erp-chips button { height: 36px; }
 }
 @media (min-width: 1024px) { .erp-listcol { width: 336px; } }
 

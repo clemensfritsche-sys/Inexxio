@@ -24,3 +24,10 @@ Bilder blättern und Vorher-nachher per Wischen · ein Untermenü mit nur einer 
 Echte Geräte (iPhone, Android). Gemessen wurde in Chromium mit echten Berührungen bei 390, 360×640, quer und am PC.
 Auf dem iPhone schliesst die Zurück-Geste das Menü der **Website** nicht (Safari kennt `CloseWatcher` nicht); dort schliessen
 Kreuz, Griff und der dunkle Rand.
+
+## Zweite Runde (Akte U64), nach dem Test des Inhabers
+- **Ruckeln:** der Körper stand auf 52 % der Fensterhöhe; änderte die Adresszeile die Höhe, wurde er neu gesetzt. Jetzt `52svh` im Stylesheet.
+- **«+» der Website** war ein eigener, älterer Knopf und bei der ersten Runde übersehen; jetzt `lib/wave.hump`.
+- **Liste im ERP** offen statt in Kacheln; Zahl am Symbol, Haus-Zeichen und Etiketten des Normalfalls fielen weg.
+- **Verworfen:** ein Körper unten mit Liste und «+» (Empfehlung, vom Inhaber nicht gewählt) · «Zurück» öffnet die Liste.
+- **Nicht geprüft:** die Zurück-Geste und die Adresszeile auf echten Geräten – der Browser im Test hat beides nicht.

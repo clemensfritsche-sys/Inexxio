@@ -1,10 +1,11 @@
 /**
  * ►►► Der Körper am rechten Rand – nur auf der Website (U60, U61). ◄◄◄
  *
- * Mail, Menü und Anrufen in einer Wölbung. Er fliesst herein, sobald der Seitenkopf aus dem Bild
- * ist (das EINE Element mit `data-hero` – H1 und die erste Handlung; check-site prüft es), und
- * macht Platz, wo er im Weg wäre: über der Anfrage und dem Fuss (dort stehen dieselben Wege im
- * Inhalt) und solange jemand etwas eintippt. Beim ersten Mal je Sitzung stupst er kurz nach innen.
+ * Mail, Menü und Anrufen in einer Wölbung. **Auf Unterseiten steht er immer da**, von Anfang an und
+ * ohne Bewegung (U64); der Seitenkopf lässt ihm rechts Platz (global.css). **Auf der Startseite**
+ * (`data-hero="stage"`, die Bühne) fliesst er erst herein, wenn sie aus dem Bild ist, stupst beim ersten
+ * Mal je Sitzung nach innen und weicht über der Anfrage und dem Fuss. Solange jemand etwas eintippt,
+ * macht er überall Platz.
  */
 import type { Wave } from '../../../frontend/src/lib/wave';
 
@@ -29,12 +30,13 @@ export function initRim(root: HTMLElement, wave: Wave): void {
   /** Was ihn gerade fernhält – leer heisst: er ist da. */
   const away = new Set<unknown>();
   let shown = false;
+  const stage = document.querySelector('[data-hero="stage"]');
   const update = () => {
     if (shown === !away.size) return;
     shown = !away.size;
     root.classList.toggle('is-in', shown);
     if (!shown) { wave.rest(0); return; }
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !firstTime()) { wave.rest(REST); return; }
+    if (!stage || window.matchMedia('(prefers-reduced-motion: reduce)').matches || !firstTime()) { wave.rest(REST); return; }
     wave.rest(REST + NUDGE);
     window.setTimeout(() => { if (shown) wave.rest(REST); }, 480);
   };
@@ -46,9 +48,9 @@ export function initRim(root: HTMLElement, wave: Wave): void {
     const seen = new IntersectionObserver((entries) => entries.forEach((e) => keep(e.target, e.isIntersecting)), { rootMargin });
     for (const el of els) seen.observe(el);
   };
-  if ('IntersectionObserver' in window) {
-    const hero = document.querySelector('[data-hero]');
-    if (hero) { away.add(hero); watch([hero], '0px'); }
+  if (stage && 'IntersectionObserver' in window) {
+    away.add(stage);
+    watch([stage], '0px');
     // Nur das Band, in dem er steht (52 % der Höhe, rund 140 px nach oben und unten).
     const ends = Array.from(document.querySelectorAll('#anfrage:not([data-hero]), .site-footer'));
     watch(ends, '-32% 0px -28% 0px');
@@ -57,4 +59,5 @@ export function initRim(root: HTMLElement, wave: Wave): void {
   document.addEventListener('focusin', (e) => keep(FIELD, typing(e.target)));
   document.addEventListener('focusout', (e) => { if (!typing(e.relatedTarget)) keep(FIELD, false); });
   update();
+  if (!stage) wave.rest(REST, true);
 }

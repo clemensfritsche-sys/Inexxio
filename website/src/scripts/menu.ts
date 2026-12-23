@@ -37,6 +37,7 @@ function asButton(el: HTMLElement, run: () => void): void {
 /** Die Ebenen im Menü: höchstens eine liegt über der ersten; verdeckt ist sie `inert`. */
 function initLevels(root: HTMLElement): { show: (id: string, focus?: boolean) => void; focus: () => void } {
   const main = root.querySelector<HTMLElement>('[data-mnav-main]')!;
+  const stack = main.parentElement!;
   const subs = Array.from(root.querySelectorAll<HTMLElement>('[data-mnav-sub]'));
   const into = Array.from(root.querySelectorAll<HTMLElement>('[data-mnav-in]'));
   let now = '';
@@ -63,6 +64,8 @@ function initLevels(root: HTMLElement): { show: (id: string, focus?: boolean) =>
     // Die Sprache steht über den Ebenen: ein zweiter Tipp geht zurück.
     asButton(b, () => show(now === b.dataset.mnavIn ? '' : b.dataset.mnavIn ?? ''));
   }
+  // Die erste Ebene schaut links hervor – sie ist `inert`, der Tipp landet auf der Fläche darunter.
+  stack.addEventListener('click', (e) => { if (now && e.target === stack) show(''); });
   for (const s of subs) {
     asButton(s.querySelector<HTMLElement>('[data-mnav-back]')!, () => show(''));
     // Wischen nach rechts geht zurück – der Zug gehört der Ebene, nicht der Fläche darunter.
@@ -91,6 +94,7 @@ export function initMenu(header: HTMLElement): void {
   html.classList.remove('menu-open');
   const site = html.hasAttribute('data-site');
   const grip = root.querySelector<HTMLElement>('[data-wave-grip]')!;
+  const rim = root.querySelector<HTMLElement>('.mnav__rim')!;
   const levels = initLevels(root);
   const label = (open: boolean) => {
     for (const b of [toggle, grip]) b.setAttribute('aria-label', (open ? toggle.dataset.close : root.dataset.label) ?? '');
@@ -105,7 +109,8 @@ export function initMenu(header: HTMLElement): void {
   let unwatch = () => {};
   const wave = createWave(root, {
     side: 'right', rest: 0, half: 142, plateau: true, foot: 27,
-    at: (h) => h * 0.52,
+    // Ein fester Abstand vom oberen Rand (das Stylesheet): die Adresszeile verschiebt nichts.
+    at: () => rim.offsetTop,
     size: (w) => Math.min(360, w * 0.88),
     onBegin: () => { root.classList.add('is-used'); levels.show('', false); },
     onChange: (open) => {

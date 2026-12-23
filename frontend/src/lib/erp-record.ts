@@ -9,6 +9,8 @@ import type { ErpRecordType } from '@/types';
  */
 interface TypeMeta {
   label: string;
+  /** Mehrere davon – der Filter der Liste. */
+  many: string;
   icon: ElementType;
   /** Heller Ton: Füllung des Symbols. */
   bg: string;
@@ -17,17 +19,17 @@ interface TypeMeta {
 }
 
 export const TYPE_META: Record<ErpRecordType, TypeMeta> = {
-  user:             { label: 'Benutzer',    icon: Users,         bg: 'var(--type-user-bg)',     fg: 'var(--type-user)' },
-  organization:     { label: 'Unternehmen', icon: Building2,     bg: 'var(--type-company-bg)',  fg: 'var(--type-company)' },
+  user:             { label: 'Benutzer',    many: 'Benutzer',    icon: Users,         bg: 'var(--type-user-bg)',     fg: 'var(--type-user)' },
+  organization:     { label: 'Unternehmen', many: 'Unternehmen', icon: Building2,     bg: 'var(--type-company-bg)',  fg: 'var(--type-company)' },
   // Jede freigegebene Datei (`services/documents`).
-  document:         { label: 'Dokument',    icon: FileText,      bg: 'var(--type-document-bg)', fg: 'var(--type-document)' },
+  document:         { label: 'Dokument',    many: 'Dokumente',   icon: FileText,      bg: 'var(--type-document-bg)', fg: 'var(--type-document)' },
   // Neubau E2: so machen wir es immer (Start · Schritte · Schluss), und einmal danach.
-  template:         { label: 'Vorlage',     icon: Workflow,      bg: 'var(--type-template-bg)', fg: 'var(--type-template)' },
-  order:            { label: 'Auftrag',     icon: ClipboardList, bg: 'var(--type-order-bg)',    fg: 'var(--type-order)' },
+  template:         { label: 'Vorlage',     many: 'Vorlagen',    icon: Workflow,      bg: 'var(--type-template-bg)', fg: 'var(--type-template)' },
+  order:            { label: 'Auftrag',     many: 'Aufträge',    icon: ClipboardList, bg: 'var(--type-order-bg)',    fg: 'var(--type-order)' },
   // Neubau E8: was wir bauen, kaufen oder nutzen – mit Fassungen.
-  article:          { label: 'Artikel',     icon: Package,       bg: 'var(--type-article-bg)',  fg: 'var(--type-article)' },
+  article:          { label: 'Artikel',     many: 'Artikel',     icon: Package,       bg: 'var(--type-article-bg)',  fg: 'var(--type-article)' },
   // Neubau E9: ein Ding mit eigener Nummer – kein Eintrag im Feed, erreicht über Artikel, Auftrag und Scan.
-  piece:            { label: 'Stück',       icon: Box,           bg: 'var(--type-piece-bg)',    fg: 'var(--type-piece)' },
+  piece:            { label: 'Stück',       many: 'Stücke',      icon: Box,           bg: 'var(--type-piece-bg)',    fg: 'var(--type-piece)' },
 };
 
 /**

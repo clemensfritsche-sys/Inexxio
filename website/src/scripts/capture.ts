@@ -2,7 +2,8 @@
  * ►►► **Das «+» auf der Website – nur für Personal.** ◄◄◄
  *
  * Wer als Mitarbeiter oder Admin angemeldet ist (`html[data-account="staff"]`, der
- * Anzeige-Cache aus scripts/early.js), sieht unten rechts dasselbe «+» wie im ERP. Es ist kein
+ * Anzeige-Cache aus scripts/early.js), sieht dasselbe «+» wie im ERP: eine rote Wölbung aus dem unteren Rand (`lib/wave.hump`),
+ * am Handy in der Mitte, am PC rechts. Es ist kein
  * Nachbau: ein Tipp öffnet die ERP-Seite `/erp/erfassen` in einem Rahmen über der Seite – mit
  * ihrer eigenen Anmeldung und Prüfung (wer kein Personal ist, kommt dort nicht hinein). Die
  * Stecknadel zeigt von dort aus auf diese Seite (gleicher Ursprung); das Gespräch mit dem
@@ -16,8 +17,11 @@
  * Gesprochen wird über `postMessage` vom selben Ursprung: `ready` (erst dann wird der Rahmen
  * sichtbar – vorher sähe man die Seite laden) und `close`.
  */
+import { hump } from '../../../frontend/src/lib/wave';
+
 const FRAME_ID = 'ix-capture-frame';
 const FAB_ID = 'ix-capture-fab';
+const HUMP = { w: 132, h: 38 };
 const SOURCE = 'inexxio-capture';
 /** So lange darf die eingebettete Seite brauchen, bis sie bereit ist – auch nach einem
  *  Kaltstart des Dienstes (der beim Start erst die Datenbank prüft). */
@@ -79,7 +83,8 @@ function fab(): HTMLButtonElement {
   b.className = 'ix-capture-fab';
   b.setAttribute('aria-label', 'Assistent');
   b.title = 'Assistent – sagen, was ist, aufnehmen, auf eine Stelle zeigen';
-  b.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+  b.innerHTML = `<svg viewBox="0 0 ${HUMP.w} ${HUMP.h}" preserveAspectRatio="none" aria-hidden="true"><path d="${hump(HUMP.w, HUMP.h)}"/></svg>`
+    + '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
     + 'stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
   b.addEventListener('click', open);
   return b;

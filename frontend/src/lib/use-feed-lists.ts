@@ -96,6 +96,14 @@ export function rowStatus(row: Row): StatusCfg | null {
   return documentStatus(row.data);
 }
 
+/** **In der Liste steht nur die Ausnahme** (U64): «Freigegeben» und die Rolle sind der Normalfall – sie stehen im Datensatz. */
+export function rowNote(row: Row): StatusCfg | null {
+  if (row.type === 'user') return null;
+  if (row.type === 'organization' && row.data.is_active !== false) return null;
+  if (row.type === 'document' && row.data.status === 'freigegeben') return null;
+  return rowStatus(row);
+}
+
 // Gesucht wird über Name + Typ-Wort + Objektnummer: «dokument» bleibt als Suchwort nützlich,
 // obwohl es nicht mehr als Bezeichnung angezeigt wird.
 function rowSearchText(row: Row): string {

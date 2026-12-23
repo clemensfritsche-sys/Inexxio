@@ -10,9 +10,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { load } from './lib/source.mjs';
 
-const { shape, round, plateau, place } = await load('lib/wave.ts', {});
+const { shape, round, plateau, place, hump } = await load('lib/wave.ts', {});
 const MENU = { rest: 40, half: 142, size: 340, along: 660, at: 340, plateau: true, foot: 27 };
-const LIST = { rest: 28, half: 70, size: 336, along: 600, at: 360 };
+const LIST = { rest: 43, half: 75, size: 336, along: 600, at: 360 };
 const at = (o, pull) => shape({ ...o, pull });
 
 test('die Spitze ist rund: sie fällt sofort ab und hat an den Enden keinen Knick', () => {
@@ -24,7 +24,7 @@ test('die Spitze ist rund: sie fällt sofort ab und hat an den Enden keinen Knic
 
 test('ruhend liegt sie am Rand, offen reicht die Fläche genau bis zu ihrer Breite', () => {
   const rest = at(LIST, 0);
-  assert.deepEqual([rest.edge, rest.bulge, rest.tint], [0, 28, 0]);
+  assert.deepEqual([rest.edge, rest.bulge, rest.tint], [0, 43, 0]);
   const open = at(LIST, 336);
   assert.deepEqual([open.edge, Math.round(open.bulge), open.tint], [336, 26, 1]);
   assert.equal(at({ ...LIST, rest: 0 }, 0).outline.length, 0, 'ausgeblendet ist nichts gezeichnet');
@@ -49,4 +49,10 @@ test('jeder Rand hat seine Richtung', () => {
   assert.deepEqual(place([10, 50], 'left', 390, 600), [10, 50]);
   assert.deepEqual(place([10, 50], 'right', 390, 600), [380, 50]);
   assert.deepEqual(place([10, 50], 'bottom', 390, 600), [50, 590]);
+});
+
+test('die feste Wölbung («+» am PC und auf der Website) füllt genau ihren Kasten', () => {
+  const pts = hump(132, 38).slice(1, -1).split('L').map((p) => p.split(' ').map(Number));
+  assert.equal(Math.min(...pts.map(([, y]) => y)), 0, 'die Spitze berührt oben');
+  assert.ok(pts.every(([x]) => x >= 0 && x <= 132));
 });

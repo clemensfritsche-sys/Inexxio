@@ -2,27 +2,25 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { List, Loader2, Plus, ScanLine, Search, X } from 'lucide-react';
+import { Home, Loader2, Plus, ScanLine, Search, X } from 'lucide-react';
 import { cn, formatObjectId } from '@/lib/utils';
 import { FILTER_TYPES, TYPE_META } from '@/lib/erp-record';
 import { CLOSE_TIP, pinnedRows } from '@/lib/feed';
 import { typedNumber } from '@/lib/ident';
-import { type Row, rowStatus, rowTitle } from '@/lib/use-feed-lists';
+import { type Row, rowNote, rowTitle } from '@/lib/use-feed-lists';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useErpNav } from '@/components/erp/obj-id';
 import { useUnfinished } from '@/lib/assistant';
-import { RecordIcon } from '@/components/erp/detail-frame';
 import { PullRefresh, rowActs, SwipeRow, type RowAct } from '@/components/erp/feed-gestures';
 import { IdentText } from '@/components/erp/ident-text';
-import { StatusBadge } from '@/components/erp/fields';
-import { userInitials } from '@/components/erp/user-detail';
 import { when } from '@/lib/when';
 import type { ErpRecordType, Todo, TodoItem } from '@/types';
 import { Skeleton } from './skeleton';
 import { Now } from './now';
 import { SEP } from '@/lib/words';
-import { place, shape } from '@/lib/wave';
+import { hump } from '@/lib/wave';
+import { todoTip } from '@/lib/todo';
 
 /** Was «+» anlegen kann – ein Anlageweg je Sorte (`capture/capture-sheet.CREATE`). */
 export type Creatable = 'order' | 'person' | 'company' | 'document' | 'template' | 'article';
@@ -32,38 +30,50 @@ const CHUNK = 50;
 
 // ─── Feed item ───────────────────────────────────────────────────────────────
 
-/** **Eine Zeile = eine weisse Kachel auf grauem Grund** (U56, m1 «Kacheln»): Symbol, Name, darunter Nummer und Zustand.
- *  Die gewählte ist schwarz mit weisser Schrift – man sieht sofort, wo man ist. Farbe bleibt für das, was zu tun ist. */
-function Tile({ icon, title, empty, sub, sel, onClick }: {
-  icon: ReactNode; title: string; empty?: boolean; sub: ReactNode; sel: boolean; onClick: () => void;
+/** **Was zu tun ist – EIN roter Punkt**, das einzige Rot der Liste; wie viel es ist, steht im Datensatz (Grund im Hover). */
+function TodoDot({ todo }: { todo?: Todo | null }) {
+  if (!todo?.count) return null;
+  const tip = todoTip(todo.items);
+  return <span className="erp-tile-dot" role="img" aria-label={tip} data-tip={tip} />;
+}
+
+/** **Eine Zeile steht offen auf Weiss** (U64 «Offen»): das Symbol leise davor, Name, darunter Nummer und nur die Ausnahme.
+ *  Kein Kasten, keine Farbe; die gewählte ist hellgrau hinterlegt. */
+function Tile({ type, photo, own, title, empty, sub, todo, sel, onClick }: {
+  type: ErpRecordType; photo?: string | null;
+  /** Eine **unserer** Gesellschaften – das Haus statt des Gebäudes. */
+  own?: boolean;
+  title: string; empty?: boolean; sub: ReactNode; todo?: Todo | null; sel: boolean; onClick: () => void;
 }) {
+  const Icon = own ? Home : TYPE_META[type].icon;
   return (
     <button type="button" className="erp-tile" onClick={onClick} aria-current={sel || undefined}
       data-tip={sel ? CLOSE_TIP : undefined}>
-      {icon}
+      <span className="erp-tile-ic">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {photo ? <img src={photo} alt="" /> : <Icon size={19} strokeWidth={1.75} aria-hidden />}
+      </span>
       <span className="erp-tile-text">
         <span className={cn('erp-tile-name', empty && 'is-empty')}>{title}</span>
         <span className="erp-tile-sub">{sub}</span>
       </span>
+      <TodoDot todo={todo} />
     </button>
   );
 }
 
 function FeedItem({ row, sel, onClick, todo }: {
   row: Row; sel: boolean; onClick: () => void;
-  /** Was zu tun ist – das rote Zeichen am Symbol (`lib/todo`). */
+  /** Was zu tun ist – der rote Punkt (`lib/todo`). */
   todo?: Todo | null;
 }) {
   const title = rowTitle(row);
-  const badge = rowStatus(row);
+  const note = rowNote(row);
   return (
-    <Tile sel={sel} onClick={onClick} empty={!title}
+    <Tile type={row.type} sel={sel} onClick={onClick} empty={!title} todo={todo}
       title={title ?? (row.type === 'user' ? 'Kein Name' : 'Ohne Bezeichnung')}
-      // **Dieselbe Komponente wie im Detail-Kopf** – nur die Grösse unterscheidet sie.
-      icon={<RecordIcon type={row.type} size={36} photoUrl={row.type === 'user' ? row.data.photo_url : undefined}
-        initials={row.type === 'user' ? userInitials(title ?? '', row.data.email) : undefined}
-        own={row.type === 'organization' && !!row.data.is_own} todo={todo} />}
-      sub={<><IdentText text={formatObjectId(row.objectId)} />{badge && <StatusBadge cfg={badge} size={11} />}</>} />
+      photo={row.type === 'user' ? row.data.photo_url : undefined} own={row.type === 'organization' && !!row.data.is_own}
+      sub={<><IdentText text={formatObjectId(row.objectId)} />{note && <span>{note.label}</span>}</>} />
   );
 }
 
@@ -79,15 +89,13 @@ function TaskItem({ task, sel, onOpen }: {
   const type = isRecordType(task.type) ? task.type : null;
   if (!type) return null;
   return (
-    <Tile sel={sel} onClick={() => onOpen(type, task.object_id)} title={task.name || formatObjectId(task.object_id)}
-      icon={<RecordIcon type={type} size={36} initials={type === 'user' ? userInitials(task.name ?? '', '') : undefined}
-        todo={{ object_id: task.object_id, count: 1, orphan: false, items: [task] }} />}
+    <Tile type={type} sel={sel} onClick={() => onOpen(type, task.object_id)} title={task.name || formatObjectId(task.object_id)}
+      todo={{ object_id: task.object_id, count: 1, orphan: false, items: [task] }}
       sub={<><IdentText text={formatObjectId(task.object_id)} /><span>{when(task.since)}</span></>} />
   );
 }
 
-/** Suche + Scan – die eine Eingabe über der Liste: eine weisse Fläche auf dem grauen Grund, darin Lupe, Eingabe und der
- *  Scan als Symbol (kein Kasten im Kasten). */
+/** Suche + Scan – die eine Eingabe über der Liste: Lupe, Eingabe und der Scan als Symbol, ohne Kasten. */
 function SearchBar({ search, onSearch, onScan }: {
   search: string; onSearch: (q: string) => void; onScan: () => void;
 }) {
@@ -105,35 +113,37 @@ function SearchBar({ search, onSearch, onScan }: {
   );
 }
 
-/** Typ-Filter – «Alle» und je Art ihr Symbol; der gewählte ist schwarz und nennt seine Anzahl (das Wort im Hover).
- *  **Eine Zeile, nie zwei**: die Symbole teilen sich die Breite. */
+/** Typ-Filter – Wörter in einer Zeile, die zur Seite wischt; das gewählte ist schwarz und fett (die Anzahl im Hover). */
 function TypeChips({ typeFilter, onTypeFilter, count }: {
   typeFilter: ErpRecordType | null; onTypeFilter: (t: ErpRecordType | null) => void;
   count: (t: ErpRecordType) => number;
 }) {
+  const box = useRef<HTMLDivElement>(null);
+  // Zur Seite wischen gehört hier den Filtern, nicht der Liste dahinter (`lib/wave` hört an der Fläche selbst).
+  useEffect(() => {
+    const el = box.current;
+    const mine = (e: PointerEvent) => e.stopPropagation();
+    el?.addEventListener('pointerdown', mine);
+    return () => el?.removeEventListener('pointerdown', mine);
+  }, []);
   return (
-    <div className="erp-chips" role="group" aria-label="Art">
-      <button type="button" onClick={() => onTypeFilter(null)} aria-pressed={!typeFilter} aria-label="Alle zeigen" data-tip="Alle">
-        <List size={17} aria-hidden />{!typeFilter && <span>Alle</span>}
-      </button>
+    <div ref={box} className="erp-chips" role="group" aria-label="Art">
+      <button type="button" onClick={() => onTypeFilter(null)} aria-pressed={!typeFilter} aria-label="Alle zeigen">Alle</button>
       {FILTER_TYPES.filter((t) => count(t) || typeFilter === t).map((t) => {
         const active = typeFilter === t;
-        const { label, icon: Icon } = TYPE_META[t];
+        const { many } = TYPE_META[t];
         return (
           <button key={t} type="button" onClick={() => onTypeFilter(active ? null : t)} aria-pressed={active}
-            aria-label={`Nur ${label} zeigen (${count(t)})`} data-tip={`${label}${SEP}${count(t)}`}>
-            <Icon size={17} aria-hidden />{active && <span className="tabular-nums">{count(t)}</span>}
-          </button>
+            aria-label={`Nur ${many} zeigen (${count(t)})`} data-tip={`${many}${SEP}${count(t)}`}>{many}</button>
         );
       })}
     </div>
   );
 }
 
-/** Die Wölbung am PC: dieselbe Form wie am Handy (`lib/wave.shape`), hier fest gezeichnet. */
+/** Die Wölbung am PC: dieselbe Form wie am Handy (`lib/wave.hump`), hier fest gezeichnet. */
 const HUMP = { w: 150, h: 42 };
-const HUMP_PATH = `M${shape({ pull: 0, rest: HUMP.h, half: HUMP.w / 2, size: 400, along: HUMP.w, at: HUMP.w / 2 }).outline
-  .map((p) => place(p, 'bottom', HUMP.w, HUMP.h).map((n) => n.toFixed(1)).join(' ')).join('L')}Z`;
+const HUMP_PATH = hump(HUMP.w, HUMP.h);
 
 /**
  * **«+» = der Assistent** – öffnet das «+» (`capture/capture-sheet.tsx`). Am PC eine kleine rote Wölbung aus dem unteren
@@ -299,7 +309,7 @@ export function FeedPanel({ search, query, onSearch, typeFilter, onTypeFilter, r
             {marked.map(line)}
           </section>
         )}
-        {/* Am Handy steht «Jetzt» unter «Zu tun» in der Liste und scrollt mit weg (am Computer füllt es den
+        {/* Am Handy stehen meine Aufträge und die Woche unter «Zu tun» und scrollen mit weg (am Computer füllt «Jetzt» den
             leeren Detailbereich; ohne Aufgabe die Haltung) – nur ohne Suche und Filter. */}
         {narrow && !search && !typeFilter && <Now compact />}
         {list.length > 0 && (

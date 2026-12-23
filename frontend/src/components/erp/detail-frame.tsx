@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useFollow } from '@/lib/use-follow';
 import { createPortal } from 'react-dom';
-import { ChevronDown, ExternalLink, Hand, Home, Phone, Undo2, X, type LucideIcon } from 'lucide-react';
+import { ChevronDown, ExternalLink, Hand, Phone, Undo2, X, type LucideIcon } from 'lucide-react';
 import type { StatusCfg } from '@/lib/status-tone';
 import { TYPE_META } from '@/lib/erp-record';
 import type { ErpRecordType, Todo, TodoItem } from '@/types';
@@ -305,10 +305,9 @@ export function ReadField({ label, value, unit, mono, autoHint, link }: {
   );
 }
 
-/** ►►► **Ein Zeichen am Symbol – eine Form für alle.** ◄◄◄ Unten rechts, was der Datensatz
- *  **ist** (eigene Gesellschaft, Abweichung), oben rechts, was **zu tun** ist; ab zehn «9+». */
-function IconMark({ corner, size, bg, tip, children, onClick }: {
-  corner: 'top' | 'bottom'; size: number; bg: string; tip: string; children: ReactNode;
+/** ►►► **Ein Zeichen am Symbol – eine Form für alle.** ◄◄◄ Oben rechts, was **zu tun** ist; ab zehn «9+». */
+function IconMark({ size, bg, tip, children, onClick }: {
+  size: number; bg: string; tip: string; children: ReactNode;
   /** Klick springt zur Stelle (nur im Kopf). */
   onClick?: () => void;
 }) {
@@ -318,7 +317,7 @@ function IconMark({ corner, size, bg, tip, children, onClick }: {
       onClick={onClick ? (e) => { e.stopPropagation(); onClick(); } : undefined}
       onKeyDown={onClick ? (e) => { if (e.key === 'Enter') onClick(); } : undefined}
       style={{
-        position: 'absolute', right: -5, [corner]: -5, cursor: onClick ? 'pointer' : undefined, zIndex: 1,
+        position: 'absolute', right: -5, top: -5, cursor: onClick ? 'pointer' : undefined, zIndex: 1,
         minWidth: size, height: size, padding: '0 3px', borderRadius: 999,
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         background: bg, color: '#fff', font: `700 ${Math.round(size * 0.66)}px/1 var(--font-body)`,
@@ -427,14 +426,10 @@ export function SectionSep({ label, jump, icon, anchor }: {
  * U56) – Farbe bleibt für das, was zu tun ist. Ein Benutzer ist rund, eine eigene Gesellschaft trägt ein
  * Zeichen am Symbol, kein Textlabel.
  */
-export function RecordIcon({ type, size, photoUrl, initials, own, todo, onTodo }: {
+export function RecordIcon({ type, photoUrl, initials, todo, onTodo }: {
   type: ErpRecordType;
-  /** Ohne Angabe füllt es seinen Platz (im Kopf: `.erp-head-icon`). */
-  size?: number;
   photoUrl?: string | null;
   initials?: string;
-  /** Eine **unserer** Gesellschaften – ein Zeichen am Symbol, kein Text daneben. */
-  own?: boolean;
   /** **Was zu tun ist** (`lib/todo`) – Zahl oben rechts, rot wenn dringend, Hover je Abschnitt. */
   todo?: Todo | null;
   /** Klick auf die Zahl (Kopf): zur ersten Stelle springen. */
@@ -443,29 +438,21 @@ export function RecordIcon({ type, size, photoUrl, initials, own, todo, onTodo }
   const meta = TYPE_META[type];
   const Icon = meta.icon;
   const round = type === 'user';
-  const px = size ?? 48;
-  const mark = Math.max(16, Math.round(px * 0.4));
   return (
-    <div style={{ position: 'relative', width: size ?? '100%', height: size ?? '100%', flex: 'none' }}>
+    <div style={{ position: 'relative', width: '100%', height: '100%', flex: 'none' }}>
       <div className="erp-recicon" data-photo={photoUrl ? '' : undefined} style={{
         width: '100%', height: '100%', overflow: 'hidden',
         borderRadius: round ? '50%' : 'var(--r)',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
-        font: `700 ${Math.round(px * 0.34)}px var(--font-body)`,
+        font: `700 16px var(--font-body)`,
       }}>
         {photoUrl
           // eslint-disable-next-line @next/next/no-img-element
           ? <img src={photoUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-          : initials || <Icon size={Math.round(px * 0.46)} />}
+          : initials || <Icon size={22} />}
       </div>
-      {own && (
-        <IconMark corner="bottom" size={mark} bg="var(--accent)"
-          tip="Eigenes Unternehmen – eine unserer Gesellschaften">
-          <Home size={Math.round(mark * 0.62)} />
-        </IconMark>
-      )}
       {!!todo?.count && (
-        <IconMark corner="top" size={mark} onClick={onTodo}
+        <IconMark size={19} onClick={onTodo}
           bg="var(--inexxio-red)" tip={todoTip(todo.items)}>
           {todo.orphan ? '!' : todo.count > 9 ? '9+' : todo.count}
         </IconMark>

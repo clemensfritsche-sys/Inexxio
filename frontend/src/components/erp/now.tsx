@@ -19,7 +19,7 @@ import type { NowTask, NowView } from '@/types';
 
 /**
  * ►►► **«Jetzt»** (E10a) – was ich gerade tue, was als Nächstes kommt, meine laufenden Aufträge, die Woche (E14). Statt der
- * leeren Seite; am Handy oben in der Liste. **Kein «Nehmen» hier** (R78): ein Klick öffnet den Datensatz,
+ * leeren Seite; am Handy in der Liste, dort ohne «Jetzt» und «Als Nächstes»: das steht darüber unter «Zu tun» (U64). **Kein «Nehmen» hier** (R78): ein Klick öffnet den Datensatz,
  * an der Stelle, genommen wird dort. «Loslassen» schon – die Zeit läuft danach auf keine Aufgabe. Steht
  * gar nichts da: die Haltung. ◄◄◄
  */
@@ -30,10 +30,10 @@ export function Now({ compact = false }: { compact?: boolean }) {
   if (!data) return compact ? null : <div style={{ width: 'min(100%, 560px)' }}><Skeleton lines={4} /></div>;
   const empty = !data.mine && !data.next.length && !data.orders.length && !week.data?.days.some(hasContent);
   if (empty) return <Haltung compact={compact} />;
+  if (compact && !data.orders.length && !week.data?.days.some(hasContent)) return null;
   return (
     <div className={compact ? 'erp-now erp-now-mob' : 'erp-now'}>
-      <Mine data={data} />
-      <List title="Als Nächstes" items={data.next} />
+      {!compact && <><Mine data={data} /><List title="Als Nächstes" items={data.next} /></>}
       <List title="Meine Aufträge" items={data.orders} />
       <Week compact={compact} />
     </div>

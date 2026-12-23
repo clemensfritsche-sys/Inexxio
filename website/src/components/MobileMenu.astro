@@ -8,7 +8,9 @@
  *
  * Innen («Hineingleiten»): oben klein Anmelden bzw. Konto, ERP und Sprache; je Bereich eine grosse
  * Zeile mit Bild. Ein Bereich MIT Unterseiten gleitet von rechts herein, einer ohne öffnet direkt
- * (nie eine Ebene mit nur einer Karte); darunter das Unternehmen als leise Zeile. Unten fest
+ * (nie eine Ebene mit nur einer Karte). Er liegt wie ein Blatt auf der ersten Ebene, sie schaut links
+ * hervor – ein Tipp darauf, Wischen oder der Pfeil geht zurück (U64). Zuoberst steht «Alles zu …» als
+ * eigene Kachel, wie am PC. Darunter das Unternehmen als leise Zeile. Unten fest
  * Anfrage und Anrufen – Anrufen ist am Handy das Ziel und darum rot.
  * Alles aus `navigation` (site.mjs), keine zweite Liste (check-site prüft es am gebauten HTML).
  *
@@ -95,13 +97,16 @@ const here = langs.find((l) => l.on)?.label ?? '';
           <nav class="mlv mlv--sub" id={`menue-${a.id}`} aria-label={a.label} data-mnav-sub>
             <div class="mlv__in">
               <a class="mlv__back" href="#menue" data-mnav-back><Icon name="chevron-left" size={22} />{a.label}</a>
+              <a class="mrow" href={a.href} aria-current={current(a.href)}>
+                <span class="mrow__deck" aria-hidden="true">{a.pages.slice(0, 2).map((p) => <img src={p.img} alt="" loading="lazy" decoding="async" width="94" height="66" data-menu-img />)}</span>
+                <span>{T.all.replace('{label}', a.label)}</span>
+              </a>
               {a.pages.map((p) => (
                 <a class="mrow" href={p.href} aria-current={current(p.href)}>
                   <img src={p.img} alt="" loading="lazy" decoding="async" width="94" height="66" data-menu-img />
                   <span>{p.label}</span>
                 </a>
               ))}
-              <a class="mlv__all" href={a.href} aria-current={current(a.href)}>{T.all.replace('{label}', a.label)}<Icon name="arrow-right" size={18} /></a>
             </div>
           </nav>
         ))}
@@ -140,9 +145,11 @@ const here = langs.find((l) => l.on)?.label ?? '';
     position: absolute; right: 0; width: 44px; height: 54px; display: grid; place-items: center; padding-left: 4px;
     color: var(--white); outline-offset: -6px; opacity: 0; visibility: hidden; transition: opacity 120ms, visibility 0s linear 120ms;
   }
-  /* Die Mitte des Körpers liegt auf 52 % der Höhe (scripts/menu.ts), die Zeichen 54 px darüber und darunter. */
-  .mnav__rim .mnav__mail { top: calc(52% - 81px); }
-  .mnav__rim .mnav__tel { top: calc(52% + 27px); }
+  /* Die Mitte des Körpers – scripts/menu.ts liest sie hier. `svh`: die Höhe OHNE die Leisten des Browsers; sie bleibt
+     gleich, wenn die Adresszeile kommt oder geht (mit `%` sprang der Körper jedes Mal). Die Zeichen 54 px darüber und darunter. */
+  .mnav__rim { position: absolute; right: 0; top: 52vh; top: 52svh; }
+  .mnav__rim .mnav__mail { top: -81px; }
+  .mnav__rim .mnav__tel { top: 27px; }
   .mnav.is-in[data-wave='rest'] .mnav__rim a { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 250ms 120ms, visibility 0s 120ms; }
 
   /* ---------- Die Fläche ---------- */
@@ -168,9 +175,19 @@ const here = langs.find((l) => l.on)?.label ?? '';
   .mlv::-webkit-scrollbar { display: none; }
   /* Mittig, solange es Platz hat (beim Daumen) – sonst von oben scrollbar. */
   .mlv__in { margin: auto 0; }
-  .mlv--sub { transform: translateX(100%); visibility: hidden; transition: transform 360ms var(--ease), visibility 0s linear 360ms; }
+  /* Ein Blatt über der ersten Ebene: links schaut sie 56 px hervor, abgedunkelt – dort geht es zurück. */
+  .mlv--sub {
+    left: 56px; padding-inline: 16px 14px; box-shadow: -14px 0 32px -10px rgba(10, 10, 11, 0.3); transform: translateX(calc(100% + 24px)); visibility: hidden;
+    transition: transform 360ms var(--ease), visibility 0s linear 360ms;
+  }
   .mlv--sub.is-on { transform: none; visibility: visible; transition: transform 360ms var(--ease), visibility 0s; }
-  .mlv.is-away { transform: translateX(-30%); opacity: 0; visibility: hidden; transition: transform 360ms var(--ease), opacity 250ms var(--ease), visibility 0s linear 360ms; }
+  .mlv--sub::before { content: ''; position: absolute; left: 6px; top: 50%; width: 4px; height: 44px; margin-top: -22px; border-radius: 999px; background: var(--gray-500); opacity: 0.5; }
+  .mlv.is-away { transform: translateX(-6px); }
+  .mnav__levels::before {
+    content: ''; position: absolute; inset: 0; z-index: 1; background: var(--ink); opacity: 0; pointer-events: none; transition: opacity 360ms var(--ease);
+  }
+  .mnav__levels:has(> .is-away)::before { opacity: 0.16; }
+  .mlv--sub { z-index: 2; }
 
   .mrow {
     display: flex; align-items: center; gap: 10px; height: 80px; margin-bottom: 6px; padding: 6px 10px 6px 6px; border-radius: var(--r);
@@ -179,6 +196,11 @@ const here = langs.find((l) => l.on)?.label ?? '';
   }
   a.mrow:hover, a.mrow:active { background: var(--gray-100); }
   .mrow img { flex: none; width: 94px; height: 66px; object-fit: contain; }
+  .mlv--sub .mrow img { width: 80px; height: 56px; }
+  /* «Alles zu …»: die ersten zwei Seiten als Stapel, wie die erste Kachel am PC. */
+  .mrow > .mrow__deck { flex: none; position: relative; width: 80px; height: 60px; }
+  .mlv--sub .mrow__deck img { position: absolute; left: 0; top: 0; width: 57px; height: 40px; }
+  .mlv--sub .mrow__deck img + img { left: auto; right: -2px; top: auto; bottom: 0; }
   .mrow > span { flex: 1; min-width: 0; }
   .mrow :global(.icon) { flex: none; }
   .mrow--text { height: auto; min-height: 60px; padding: 8px 16px; }
@@ -190,7 +212,6 @@ const here = langs.find((l) => l.on)?.label ?? '';
   .mlv__about { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 4px; margin-top: 10px; padding-top: 4px; border-top: 1px solid var(--gray-200); }
   .mlv__about a { display: inline-flex; align-items: center; min-width: 44px; height: 44px; font-size: 0.875rem; font-weight: 500; color: var(--ink-2); text-decoration: none; }
   .mlv__back { display: flex; align-items: center; gap: 6px; min-height: 48px; margin: 0 0 4px -6px; font-family: var(--font-display); font-size: 1.1875rem; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); text-decoration: none; }
-  .mlv__all { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; font-size: 0.9375rem; font-weight: 600; color: var(--ink); text-decoration: none; }
 
   /* ---------- Fuss: Anfrage und Anrufen ---------- */
   .mnav__foot { flex: none; display: grid; grid-template-columns: 2fr 3fr; }
@@ -211,5 +232,5 @@ const here = langs.find((l) => l.on)?.label ?? '';
   :global(.site-header:not([data-ready])) .mlv--sub:target { transform: none; visibility: visible; }
 
   @media (min-width: 1200px) { .mnav { display: none !important; } }
-  @media (prefers-reduced-motion: reduce) { .mlv, .mlv--sub, .mlv--sub.is-on, .mlv.is-away, .mnav__rim a { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .mlv, .mlv--sub, .mlv--sub.is-on, .mlv.is-away, .mnav__levels::before, .mnav__rim a { transition: none; } }
 </style>
