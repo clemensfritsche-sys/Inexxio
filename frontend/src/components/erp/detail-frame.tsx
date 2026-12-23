@@ -172,7 +172,8 @@ export function TileStack({ children }: { children: ReactNode }) {
 export const DETAIL_HOST = 'erp-detail';
 
 export const DETAIL_PANE: React.CSSProperties = {
-  flex: 1, overflowY: 'auto', background: 'var(--bg-1)',
+  // Quer steht die Seite fest: was zu breit ist, bricht um oder scrollt in sich selbst.
+  flex: 1, overflowY: 'auto', overflowX: 'hidden', background: 'var(--bg-1)',
   padding: `${PAGE_TOP}px clamp(16px, 4vw, 32px) 96px`,
 };
 

@@ -38,13 +38,13 @@ import { Skeleton } from './skeleton';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { SEP } from '@/lib/words';
 
-/** Was gezeigt wird – `null` ist alles. */
+/** Was gezeigt wird – `null` ist alles. Vorgabe sind die Nachrichten: um sie geht es fast immer. */
 export type HistoryKind = 'message' | 'document' | 'change';
 const FILTERS: { kind: HistoryKind | null; word: string; none: string }[] = [
-  { kind: null, word: 'Alles', none: 'Noch nichts im Verlauf.' },
   { kind: 'message', word: 'Nachrichten', none: 'Noch keine Nachricht oder Notiz.' },
   { kind: 'document', word: 'Dokumente', none: 'Noch kein Dokument.' },
   { kind: 'change', word: 'Änderungen', none: 'Noch keine Änderung.' },
+  { kind: null, word: 'Alles', none: 'Noch nichts im Verlauf.' },
 ];
 
 /** Die Seiten des Verlaufs – eine Query je Nummer und Filter (die Eingabe der Person liest daraus die Nachrichten). */
@@ -142,7 +142,7 @@ export function lastLine(entries: HistoryEntry[]): string {
 /** ►►► **Der Abschnitt «Verlauf»** – an jedem Datensatz derselbe: Titel und Filter, die Zeile für eine Notiz, der Verlauf.
  *  Person und Firma setzen ihre Kommunikation ein (`children`). ◄◄◄ */
 export function HistoryCard({ objectId, children }: { objectId: number; children?: (kind: HistoryKind | null) => ReactNode }) {
-  const [kind, setKind] = useState<HistoryKind | null>(null);
+  const [kind, setKind] = useState<HistoryKind | null>('message');
   const { data } = useHistory(objectId);
   // Eine Nachricht aus der Suche: zwischen vielen Änderungen läge sie Seiten tief.
   const want = useSyncExternalStore(onSought, sought, () => null);

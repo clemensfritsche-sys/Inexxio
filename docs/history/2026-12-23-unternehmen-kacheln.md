@@ -30,3 +30,8 @@ Dunkelmodus («Nacht»), schwarze Bereichsbänder, abgeschrägte Ecken, Kacheln 
 - «Eigenes Geld» springt zum Bereich, nicht zu «Bücher»; das KI-Budget hat keinen Knopf, der nichts tut; ein gescheiterter Abruf
   sagt es in der Kachel; eine Gesellschaft ohne Franken trägt die Währung an jeder Zahl.
 - Kontrast auf dem Foto gerechnet: ≥ 4.5:1, wo Text steht. **Freier Text im untersten Fünftel fiele darunter** – dort nur auf Glas.
+
+## Nachtrag: zwei Korrekturen im Verlauf
+- **Am Handy liess sich die Seite seitlich schieben**: ein langer Anhang- oder Firmenname zog die Fläche einer Nachricht auf
+  609 px (Spalte ohne `minmax(0, 1fr)`). Ursache behoben, und die Datensatz-Fläche steht quer fest (`overflow-x: hidden`).
+- **Vorgabe des Filters ist «Nachrichten»**, «Alles» steht zuletzt; die vier Filter stehen am Handy in einer Zeile.

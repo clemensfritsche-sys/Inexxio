@@ -216,7 +216,7 @@ function Concerns({ m, at }: { m: Message; at: number }) {
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 8px', marginTop: 4, fontSize: 12, color: 'var(--fg-3)' }}>
       Betrifft {others.map((p) => (
-        <span key={p.object_id} style={{ display: 'inline-flex', gap: 4, minWidth: 0 }}>
+        <span key={p.object_id} style={{ display: 'inline-flex', gap: 4, minWidth: 0, maxWidth: '100%' }}>
           <ObjId value={p.object_id} /><span className="truncate">{p.name}</span></span>
       ))}
     </div>

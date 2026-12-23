@@ -229,8 +229,8 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
 - **Feed ohne Kästen:** Suche als graue Fläche (Scan als Symbol darin), Filter nur als Symbole,
   Zeilen über die ganze Breite; «+» links unten. Der Kopf des Feeds ist so hoch wie der Kopf eines
   Datensatzes (`ERP_HEAD_H`) – die Linien treffen sich.
-- **Verlauf – EIN Baustein an jedem Datensatz** (`history.tsx`, Inhaber 23.12.2026): oben die Filter «Alles | Nachrichten |
-  Dokumente | Änderungen», darunter die Eingabe, dann je Tag eine Linie mit Datum und je Eintrag dieselbe Zeile (`timeline.Entry`):
+- **Verlauf – EIN Baustein an jedem Datensatz** (`history.tsx`, Inhaber 23.12.2026): oben die Filter «Nachrichten |
+  Dokumente | Änderungen | Alles» (Vorgabe: Nachrichten), darunter die Eingabe, dann je Tag eine Linie mit Datum und je Eintrag dieselbe Zeile (`timeline.Entry`):
   Kästchen mit Symbol, fett was, grau wer, rechts Nummer und Uhrzeit, darunter der Inhalt. Eine Haarlinie verbindet die
   Kästchen. Eine Änderung steht technisch darunter (`feld: alt → neu`, Festbreite), auf drei Zeilen gekürzt mit «n weitere».
 - **Die Bausteine** (nicht neu erfinden): `detail-frame.tsx` (Anatomie eines Datensatzes:
