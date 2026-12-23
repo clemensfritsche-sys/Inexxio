@@ -19,6 +19,8 @@ import { type Creatable, FeedPanel } from '@/components/erp/feed-panel';
 import { DetailPane, type DetailHandlers } from '@/components/erp/detail-pane';
 import type { DraftSeed } from '@/components/erp/document-draft';
 import dynamic from 'next/dynamic';
+import type { Proposal } from '@/lib/proposal';
+import { namedPeople, namedRecords } from '@/lib/open-message';
 import type { CaptureHint } from '@/components/erp/capture/capture-sheet';
 
 // Das «+» (Gespräch, Aufnahme, Kamera) kommt erst beim ersten Öffnen.
@@ -37,8 +39,8 @@ const SUGGEST_LIMIT = 8;
 /** Was ein Entwurf mitbringt (aus «+» oder einem Handgriff). */
 interface Seeds {
   no: number; draft: DraftSeed | null; record: Record<string, string> | null; handgriff: number | null;
-  /** Der ganze Wertesatz eines Vorschlags. */
-  body: Record<string, unknown> | null;
+  /** Der ganze Vorschlag – Werte und Worte. */
+  proposal: Proposal | null;
 }
 
 export default function ErpPage() {
@@ -61,7 +63,7 @@ export default function ErpPage() {
   const [creating, setCreating] = useState<Creatable | null>(null);
   /** Was ein Entwurf aus «+» oder einem Handgriff mitbringt; `no` beginnt ihn neu;
    *  `handgriff` ist erledigt, sobald der Entwurf freigegeben ist. */
-  const [seeds, setSeeds] = useState<Seeds>({ no: 0, draft: null, record: null, handgriff: null, body: null });
+  const [seeds, setSeeds] = useState<Seeds>({ no: 0, draft: null, record: null, handgriff: null, proposal: null });
   /** Das «+» (Erfassen) – offen oder zu. */
   const [capture, setCapture] = useState(false);
   const [mobileView, setMobileView] = useState<'list' | 'detail'>('list');
@@ -169,10 +171,10 @@ export default function ErpPage() {
 
   function startCreate(type: Creatable,
     more: { draft?: DraftSeed; record?: Record<string, string>; handgriff?: number;
-      body?: Record<string, unknown> } = {}) {
+      proposal?: Proposal } = {}) {
     setSel(null);
     setSeeds((s) => ({ no: s.no + 1, draft: more.draft ?? null, record: more.record ?? null,
-      handgriff: more.handgriff ?? null, body: more.body ?? null }));
+      handgriff: more.handgriff ?? null, proposal: more.proposal ?? null }));
     setCreating(type);
     setCapture(false);
     setMobileView('detail');
@@ -198,7 +200,7 @@ export default function ErpPage() {
   async function openDraft(d: DraftFromHandgriff) {
     if (d.kind !== 'document') {
       const type: Creatable = CREATABLE_OF[d.kind];
-      startCreate(type, { record: d.values, handgriff: d.handgriff, body: d.body });
+      startCreate(type, { record: d.values, handgriff: d.handgriff, proposal: d.proposal });
       return;
     }
     // Verfassen (Gespräch und/oder fertiges Papier): der Entwurf setzt es selbst.
@@ -208,17 +210,12 @@ export default function ErpPage() {
         tell('Datei aus dem Gespräch', 'Nicht geladen')(e);
         return null;
       }) : null,
-      // Die Referenzen mit ihrem Namen – dieselbe Suche wie das Feld im Entwurf (Nummer ODER Name).
-      Promise.all(d.refs.map((id) => api.documentTargets(String(id)).then(
-        (found) => ({ object_id: id, label: found.find((r) => r.object_id === id)?.label ?? String(id) }),
-        (e: unknown) => { tell(`Datensatz ${id}`, 'Nicht geladen')(e); return { object_id: id, label: String(id) }; }))),
-      // Das Schloss mit Namen – dieselbe Personensuche wie im Entwurf (nur Personal).
-      d.viewers && Promise.all(d.viewers.map((id) => api.searchPeople(String(id), 5, true).then(
-        (found) => ({ object_id: id, name: found.find((p) => p.object_id === id)?.name || String(id) }),
-        (e: unknown) => { tell(`Person ${id}`, 'Nicht geladen')(e); return { object_id: id, name: String(id) }; }))),
+      namedRecords(d.refs).then((found) => found.map((r) => ({ object_id: r.object_id, label: r.name }))),
+      d.viewers && namedPeople(d.viewers),
     ]);
+    const lost = d.values.file && !file ? ['Datei (nicht geladen – bitte neu wählen)', ...d.lost] : d.lost;
     startCreate('document', { handgriff: d.handgriff, draft: {
-      ...(file ? { files: [file], source: 'file' as const } : {}), art: d.values.art, name: d.values.name, refs,
+      ...(file ? { files: [file], source: 'file' as const } : {}), art: d.values.art, name: d.values.name, refs, lost,
       ...(viewers ? { viewers } : {}),
       ...(compose ? { compose } : {}),
     } });
