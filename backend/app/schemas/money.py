@@ -743,7 +743,7 @@ class MoneyOut(BaseModel):
     #: «Rechnung stellen» – und, wenn nicht, der Satz, warum (R84).
     may_issue: bool = False
     why: Optional[str] = None
-    invoice_word: str = Field(_m.vo.INVOICE_NOUN, description=(
+    invoice_word: str = Field(_m.papers.INVOICE_NOUN, description=(
         "Wie die nächste Rechnung heisst: «Rechnung», über 0 mit Ausfuhr «Proforma-Rechnung» (`money.paper_word`)."))
     invoice_lead: Optional[str] = Field(None, description="Der Satz der Mail zur Proforma-Rechnung – sonst leer.")
     #: Der Saldo (E3): offen (negativ = überzahlt), Zustand, bezahlt, «Zahlbar bis», fällig.
@@ -786,6 +786,8 @@ class MoneyOut(BaseModel):
                                       description="Vorschläge für den Grund einer Gutschrift.")
     fee_codes: list[str] = Field(default_factory=list, description="Die Codes einer Stornogebühr als "
                                  "Vergütung erbrachter Leistung – die der Positionen.")
+    sample_hint: Optional[str] = Field(None, description="Der Auftrag baut ein Muster, eine Ware hat einen Preis – ein "
+                                       "Muster wird nicht verkauft (R27); mit dem Ausweg. Sonst leer.")
     delivery_hint: Optional[str] = Field(None, description="Lieferstopp als Hinweis: eine andere Rechnung "
                                          "der Partei ist ab der 2. Mahnung offen.")
     #: E4 – die Stufe, Offerte, Zusage, Anzahlung, Eigentum, T2.

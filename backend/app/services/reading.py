@@ -311,22 +311,12 @@ def values_for(db: Session, doc: Document, *, field: str, part: Optional[str],
     return (p.values, p.why) if p.requirement == key and p.read else ({}, "")
 
 
-#: ►► **Wer eine Referenz auf dem Blatt kennt** (eine Bestellreferenz → der Datensatz dazu) – jede
-#: Stelle meldet sich an (heute keine – der Neubau meldet die Bestellung an, E2). ◄◄
-REFERENCES: list[Callable[[Session, list[str]], Optional[tuple[int, str]]]] = []
-
-
 def _by_number(db: Session, numbers: list[str]) -> Optional[tuple[int, str]]:
-    """Stufe 2: eine unserer Nummern auf dem Blatt – Objektnummer oder Bestellreferenz."""
+    """Stufe 2: eine unserer Objektnummern auf dem Blatt."""
     for n in numbers:
         digits = re.sub(r"\D", "", n)
         if len(digits) == 9 and objects.resolve_object_type(db, int(digits)):
             return int(digits), n
-    refs = [n.strip() for n in numbers if n.strip()]
-    for find in REFERENCES if refs else ():
-        hit = find(db, refs)
-        if hit:
-            return hit
     return None
 
 

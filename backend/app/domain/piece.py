@@ -48,8 +48,6 @@ STATES = {"free": "frei bei uns", "scrapped": "verschrottet", "blocked": "gesper
 MARKS = {"blocked": "Gesperrt", "released": "Sperre aufgehoben", "scrapped": "Verschrottet"}
 #: Tor T12: ab diesem Wert in CHF verschrottet nur, wer eine zweite Person hat (oder wenn der Preis fehlt).
 LOSS_LIMIT = Decimal("500")
-#: Die Stände eines Auftrags zum Verschrotten – wie beim Zahlungsauftrag (``domain/pay_check``).
-PAPER_STATES = ("none", "waiting", "signed", "declined")
 
 
 @dataclass(frozen=True)

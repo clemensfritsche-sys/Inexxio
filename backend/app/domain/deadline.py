@@ -10,22 +10,17 @@ Rein: keine Datenbank.
 
 from __future__ import annotations
 
-import calendar
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import ROUND_FLOOR, Decimal
 from typing import Iterable, Optional
 
+from ..core import clock
+
 #: Vorlauf ohne Angabe am Artikel und an allem, was kein Stück ist (Tage).
 LEAD_DEFAULT = 30
 #: Weiter als so viele Jahre schlägt das Prüfintervall nichts vor.
 YEARS_MAX = 20
-
-
-def add_months(d: date, months: int) -> date:
-    """Derselbe Tag n Monate später – am Monatsende der letzte Tag, den es gibt."""
-    y, m = divmod(d.year * 12 + d.month - 1 + months, 12)
-    return date(y, m + 1, min(d.day, calendar.monthrange(y, m + 1)[1]))
 
 
 @dataclass(frozen=True)
@@ -89,7 +84,7 @@ def propose(base: date, months: Optional[int], meter: Optional[int], readings: l
     at = last.value + meter if last is not None and meter else None
     found: list[Proposal] = []
     if months:
-        found.append(Proposal(add_months(base, months), "months", at))
+        found.append(Proposal(clock.add_months(base, months), "months", at))
     rate = per_day(readings)
     if meter and rate:
         days = int((Decimal(meter) / rate).to_integral_value(ROUND_FLOOR))

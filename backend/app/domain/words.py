@@ -53,9 +53,6 @@ WORDS: tuple[Word, ...] = (
     Word("voucher", "Geld", avoid=("Zahlung als Datensatz", "Modul «Zahlung»")),
 )
 
-#: Code-Schlüssel → Wort der Oberfläche.
-BY_KEY: dict[str, str] = {w.key: w.word for w in WORDS}
-
 #: Jedes Wort, das nie vorkommt – gegen sie prüft der Wächter.
 NEVER: tuple[str, ...] = tuple(n for w in WORDS for n in w.never)
 

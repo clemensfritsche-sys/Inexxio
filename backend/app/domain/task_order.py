@@ -19,10 +19,13 @@ Tag Arbeit ist das Mindeste, mehr wird nicht erfunden. Kein Feld zum Pflegen.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from typing import Optional
 
 MINE, TODAY, AGE, LATER = range(4)
+
+#: So viele Tage vor einer Frist (MWST, Quellensteuer, AHV, Jahresende) steht ihre Aufgabe bei «heute nötig».
+LEAD_DAYS = 14
 
 
 @dataclass(frozen=True)
@@ -35,6 +38,12 @@ class Timing:
     due: Optional[date] = None
     start: Optional[date] = None
     run: Optional[int] = None
+
+
+def deadline(due: Optional[date]) -> Optional[Timing]:
+    """►► **Eine Frist** – ab ``LEAD_DAYS`` Tagen davor «heute nötig», danach erst recht. ◄◄ Das Datum der Aufgabe (``since``)
+    ist der erste Tag, an dem es geht, **nie die Frist**: ``place`` liest ein späteres Datum als «nicht vor»."""
+    return None if due is None else Timing(due=due, start=due - timedelta(days=LEAD_DAYS))
 
 
 @dataclass(frozen=True)

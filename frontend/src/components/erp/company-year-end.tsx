@@ -11,8 +11,8 @@ import { day, dayWritten } from '@/lib/when';
 import { formatAmount } from '@/lib/utils';
 import { joined } from '@/lib/words';
 import { YEAR_ROWS, type YearRow } from '@/lib/vocab';
+import { findDocuments, type Choice } from '@/lib/find';
 import type { YearCard, YearEnd, YearSource } from '@/types';
-import { findDocuments, type DocumentOption } from '@/components/erp/document-field';
 import { ErrorText, InfoHint, Quiet } from '@/components/erp/hints';
 import { ObjId } from '@/components/erp/obj-id';
 import { ObjectSelect } from '@/components/erp/object-select';
@@ -331,7 +331,7 @@ function PaperPart({ y, year, company, ready }: Part & { ready: boolean }) {
 
 function Approve({ y, year, company }: Part) {
   const [on, setOn] = useState('');
-  const [review, setReview] = useState<DocumentOption | null>(null);
+  const [review, setReview] = useState<Choice | null>(null);
   const [bad, setBad] = useState<Rejection>(NO_ERROR);
   const { busy, run } = useAction('Nicht gespeichert.');
   const go = () => run(() => api.approveYear(company, year, { day: on, review: review?.object_id ?? null }), (e) => setBad(rejection(e, 'Nicht gespeichert.')));
@@ -341,7 +341,7 @@ function Approve({ y, year, company }: Part) {
         {Number(y.reserve ?? 0) > 0 && <>Dabei gehen CHF {minus(y.reserve!)} in die gesetzliche Reserve, der Rest bleibt in der Firma.{' '}
           <InfoHint text="5 % des Gewinns, bis die Reserven die Hälfte des Stammkapitals erreichen (OR 672). Eine Dividende bespricht man vorher mit dem Treuhänder." /></>}</span>
       <DayField name="day" label="Tag der Versammlung" value={on} onChange={setOn} error={bad.fields.day ?? null} />
-      {y.capital_loss && <ObjectSelect<DocumentOption> label="Bericht des Revisors" value={review?.object_id ?? null} selected={review} kind="object"
+      {y.capital_loss && <ObjectSelect<Choice> label="Bericht des Revisors" value={review?.object_id ?? null} selected={review} kind="object"
         find={findDocuments} onChange={(_, d) => setReview(d)} placeholder="Dokument – Nummer oder Name" error={bad.fields.review ?? null} />}
       <span style={{ fontSize: 13, color: 'var(--fg-2)' }}>Danach lässt sich das Jahr nicht mehr öffnen.</span>
       <div><button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy || !on} onClick={() => void go()}>

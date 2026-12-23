@@ -2,7 +2,7 @@
 
 > **Kopfstatus:** gebaut (07.11.2026) · gehört zur Projektakte
 > `docs/konzept/lernende-firma.md` (§4.4 «Aufnehmen», «Abschreiben», §6 Phase 4). Baut auf
-> Phase 3 (`docs/konzept/phase3-bauplan.md`): aus einer Aufnahme wird eine **Erfassung**
+> Phase 3 (`docs/history/konzept/phase3-bauplan.md`): aus einer Aufnahme wird eine **Erfassung**
 > (`intake`), danach ist alles wie beim Schreiben («Abgelegt», «Stimmt so»).
 
 ## Grundsätze (aus der Akte, verbindlich)

@@ -40,9 +40,6 @@ KINDS: dict[str, tuple[str, str]] = {
 }
 AGB = "agb"
 
-#: Was ein Text aus dem ERP einsetzen darf.
-FIELDS = ("firma", "strasse", "plz", "ort", "telefon", "email", "uid")
-
 _SLOT = re.compile(r"\{\{\s*([a-z]+)\s*\}\}")
 
 

@@ -105,7 +105,7 @@ export const inquiry = t('inquiry', {
     urgent: 'Eilt es? Dann rufen Sie uns an:',
   },
   /**
-   * ►►► **Der Brief des Hauses – gilt für JEDE Mail des ERP** (`backend/services/mail_layout`). ◄◄◄
+   * ►►► **Der Brief des Hauses – gilt für JEDE Mail des ERP** (`backend/app/services/mail_layout`). ◄◄◄
    * Der Gruss vor der Unterschrift (`{city}` = Ort der Gesellschaft) und der Streifen unten: eine
    * kleine Werbefläche mit Bild, Stichwort, Titel, Satz und Link. Wer ihn tauscht, tauscht ihn hier –
    * in jeder Sprache, das Bild liegt in `frontend/public/mail/`.

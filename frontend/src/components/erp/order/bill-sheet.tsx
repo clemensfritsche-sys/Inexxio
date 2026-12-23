@@ -3,13 +3,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Eye, Plus, X } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, assetUrl, ApiError } from '@/lib/api';
+import { api, assetUrl } from '@/lib/api';
 import { qk } from '@/lib/queries';
-import { useAction } from '@/lib/use-action';
+import { useAction, fieldOf, refusalOf, type Refusal } from '@/lib/use-action';
 import { jumpTo } from '@/lib/jump';
 import { day, today } from '@/lib/when';
 import { BILL_KINDS, COST_KINDS, MONEY_UNITS, PURCHASE_CODES, PURCHASE_RATES, type BillKind, type PurchaseCode } from '@/lib/vocab';
 import { SEP, joined } from '@/lib/words';
+import { findOrders, type Choice } from '@/lib/find';
 import { Label, Segmented } from '@/components/erp/controls';
 import { DocumentPaper } from '@/components/erp/document-detail';
 import { Sheet } from '@/components/erp/document-draft';
@@ -20,8 +21,7 @@ import { Skeleton } from '@/components/erp/skeleton';
 import { Amount, LedgerRow } from '@/components/erp/ui/ledger';
 import { DayField, Field } from '@/components/form/field';
 import { CODES, doubtsLeft, seeded, spot, withParty, type BillForm, type LineDraft } from './bill-seed';
-import { findOrders, type OrderChoice } from './find-orders';
-import { HOME, findPayers, type Choice } from './order-payments';
+import { HOME, findPayers } from './order-payments';
 import type { BillIn, BillPreview, OpenBillDoc } from '@/types';
 
 /** Wo gebucht wird: ein Auftrag (Ware oder Kosten) oder eine eigene Gesellschaft (nur Kosten, mit Kostenart). */
@@ -43,7 +43,7 @@ function useBill({ place, doc, onClose }: { place: BillPlace; doc: OpenBillDoc; 
   const [form, setForm] = useState(() => seeded(doc, place.order));
   const [doubts, setDoubts] = useState<Record<string, string>>(doc.doubts ?? {});
   const [shown, setShown] = useState<BillPreview | null>(null);
-  const [refusal, setRefusal] = useState<{ field: string | null; msg: string } | null>(null);
+  const [refusal, setRefusal] = useState<Refusal>(null);
   const { busy, run } = useAction('Nicht gebucht.');
   const pane = useRef<HTMLDivElement>(null);
   /** Wie oft geändert wurde – eine Vorschau von vor der Änderung gilt nicht mehr. */
@@ -65,9 +65,8 @@ function useBill({ place, doc, onClose }: { place: BillPlace; doc: OpenBillDoc; 
   };
   const show = (field?: string | null) => { if (field) requestAnimationFrame(() => jumpTo(spot(pane.current, field), 'center')); };
   const fail = (e: unknown) => {
-    const field = e instanceof ApiError ? e.field ?? null : null;
-    setRefusal({ field, msg: e instanceof Error ? e.message : 'Nicht gebucht.' });
-    show(field);
+    setRefusal(refusalOf(e, 'Nicht gebucht.'));
+    show(fieldOf(e));
   };
   const check = async (opening = false) => {
     setRefusal(null);
@@ -225,7 +224,7 @@ function codeOptions(billed: string) {
 
 function BillLines({ place, billed, lines, change, refusal, doubt }: {
   place: BillPlace; billed: string; lines: LineDraft[]; change: (l: LineDraft[]) => void;
-  refusal: { field: string | null; msg: string } | null; doubt?: string;
+  refusal: Refusal; doubt?: string;
 }) {
   const codes = codeOptions(billed);
   const set = (i: number, patch: Partial<LineDraft>) => change(lines.map((l, n) => (n === i ? { ...l, ...patch } : l)));
@@ -261,7 +260,7 @@ function BillLines({ place, billed, lines, change, refusal, doubt }: {
             <div><button type="button" className="erp-linkbtn" data-tip="Eine Rechnung für mehrere Aufträge: jede Position kostet dort, wo sie hingehört"
               onClick={() => set(i, { order: null })}>Gehört zu einem anderen Auftrag</button></div>
           ) : (
-            <ObjectSelect<OrderChoice> label="Gehört zu Auftrag" value={l.order?.object_id ?? null} selected={l.order}
+            <ObjectSelect<Choice> label="Gehört zu Auftrag" value={l.order?.object_id ?? null} selected={l.order}
               onChange={(_, o) => set(i, { order: o })} find={findOrders} kind="object" scanLabel="Auftrag" emptyOption={l.kind === 'landed' ? 'Nach der Ware verteilt' : 'Zu diesem Auftrag'}
               placeholder="Nummer oder Name" error={at(i, 'order')} />
           ))}

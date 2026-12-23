@@ -22,7 +22,6 @@ from ..models import Document, UserProfile, WageSlip
 from . import documents, leaving, pay_slips, payroll, payroll_year, staff_facts, time_book
 
 RELEASED, FILED, PAID = "released", "filed", "paid"
-STATE_WORDS = {RELEASED: "freigegeben", FILED: "in Datei", PAID: "bezahlt"}
 
 
 def _doc_nr(db: Session, document_id: Optional[int]) -> Optional[int]:
@@ -178,7 +177,7 @@ def person(db: Session, actor: UserProfile, who: UserProfile) -> dict:
                          for d in reversed(payroll_time.expense_documents(db, who.object_id))],
             "registrations": [{"task": r.key(who.object_id), "kind": r.kind, "part": r.part,
                                "art": r.art, "label": _label(r.art), "day": r.day,
-                               "until": r.until, "since": r.since} for r in regs],
+                               "until": r.until, "since": r.since, "due": r.due} for r in regs],
             "death_pay": leaving.death_due(db, who) if admin else None,
             "vacation_cut": _cuts(db, who) if admin else [],
             "certificates": payroll_year.certificates(db, who)}

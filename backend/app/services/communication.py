@@ -147,7 +147,7 @@ def _assert_people(db: Session, ids: set[int]) -> None:
 
 def _assert_records(db: Session, ids: set[int]) -> None:
     """**«Betrifft» darf jeder Datensatz sein** – eine Person, eine Firma, ein Auftrag, ein
-    Artikel, eine Instanz, ein Dokument. Er muss nur existieren."""
+    Artikel, ein Stück, ein Dokument. Er muss nur existieren."""
     from .record_labels import labels
     missing = sorted(ids - set(_people(db, ids)) - set(labels(db, ids)))
     if missing:

@@ -12,6 +12,7 @@ Wer handelt, sagt ``core/actor.act`` – nie ein Parameter hier, ausser bei Erei
 ausdrücklich jemand anderes trägt (die KI im Namen einer Person).
 """
 
+from datetime import date
 from typing import Any, Optional
 
 from sqlalchemy import bindparam, text
@@ -52,15 +53,16 @@ def seal_due(db: Session) -> int:
     return int(db.execute(text("SELECT log_seal_due()")).scalar_one())
 
 
-def verify(db: Session) -> list[dict[str, Any]]:
-    """Jeder versiegelte Tag: stimmt die Kette noch? ``redacted``: an dem Tag wurde
-    geschwärzt (dann ist ``ok = False`` erklärt, nicht verdächtig)."""
-    return [dict(r._mapping) for r in db.execute(text("SELECT * FROM log_verify()"))]
+def verify(db: Session, first: Optional[date] = None, last: Optional[date] = None) -> list[dict[str, Any]]:
+    """Jeder versiegelte Tag (von ``first`` bis ``last``, sonst alle): stimmt die Kette noch? ``redacted``: an dem Tag
+    wurde geschwärzt (dann ist ``ok = False`` erklärt, nicht verdächtig)."""
+    return [dict(r._mapping) for r in db.execute(
+        text("SELECT * FROM log_verify(CAST(:first AS date), CAST(:last AS date))"), {"first": first, "last": last})]
 
 
-def tampered(db: Session) -> list[str]:
-    """Tage, deren Siegel nicht mehr stimmt, ohne dass dort geschwärzt wurde."""
-    return [str(r["day"]) for r in verify(db) if not r["ok"] and not r["redacted"]]
+def tampered(db: Session, first: Optional[date] = None, last: Optional[date] = None) -> list[str]:
+    """Tage, deren Siegel nicht mehr stimmt, ohne dass dort geschwärzt wurde – monatlich im Takt (``log_check``)."""
+    return [str(r["day"]) for r in verify(db, first, last) if not r["ok"] and not r["redacted"]]
 
 
 def redact(db: Session, object_id: int, reason: str) -> int:

@@ -2,7 +2,7 @@
 
 > Rechtsprüfer, 15.12.2026. Grundlage: `docs/konzept/lohn-bauplan.md` (freigegeben) §8.12, §10, §13,
 > §14; gebaut sind Anstellung, Fristen, Probezeit und `exit_kind` (`d1_soll.md` §C, `domain/payroll`
-> `probation_end` · `earliest_exit`) und die Vertragsregeln (`assets/ai/arbeitsvertrag.md`). Fall: GmbH
+> `probation_end`) und die Vertragsregeln (`assets/ai/arbeitsvertrag.md`). Fall: GmbH
 > mit Sitz TG, rund 10 Mitarbeitende, kein GAV, Monatslohn, Verträge nach OR.
 >
 > **Dieses Soll gilt vor dem Code**: widerspricht der Bau einem Satz hier, ist das ein Befund, keine
@@ -442,7 +442,7 @@ Nachweise). Grund: die erste Frist läuft frühestens 5 Jahre nach dem ersten Au
 ## 10 · Fälle auf den Tag genau
 
 Gemeinsam: Firma TG, Monatsende als Endtermin, 5 Arbeitstage (Mo–Fr). DJ = Dienstjahr am Tag Z
-(`service_year`). «Sperr» = Sperrtage nach §2.2. Jeder Fall ist ein Soll für `earliest_exit` (erweitert) und
+(`service_year`). «Sperr» = Sperrtage nach §2.2. Jeder Fall ist ein Soll für `leaving.compute` und
 für `notice_problem`.
 
 | # | Lage | Eingaben | Rechenweg | Ergebnis |

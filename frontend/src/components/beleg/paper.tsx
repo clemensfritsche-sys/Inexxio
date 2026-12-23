@@ -34,7 +34,7 @@ function framed(html: string): string {
 /**
  * ►►► **Das Papier – das Dokument, wie der Server es eingefroren hat.** ◄◄◄
  *
- * Hier wird nichts nachgebaut: das A4-HTML (`services/document.py`) steht in einem
+ * Hier wird nichts nachgebaut: das A4-HTML (`services/a4.py`) steht in einem
  * `<iframe srcdoc>`, so hoch wie sein Inhalt, alle Seiten untereinander. Ohne Skripte
  * (`sandbox`); «Als PDF speichern» ist der Druck des Browsers über genau diesen Rahmen (die
  * Vorlage trägt ihren A4-Druckstil selbst). **EIN Betrachter** für die Dokumentseite `/dokument`

@@ -22,6 +22,7 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Iterable, Mapping, Optional, Sequence
 
+from ..core import clock
 from . import accounts as ac
 from . import money as m
 from . import vat_return as vr
@@ -393,17 +394,13 @@ def balances(postings: Iterable[Posting], until: date, since: Optional[date] = N
 # Festschreiben
 # ---------------------------------------------------------------------------
 
-def next_month(month: date) -> date:
-    return date(month.year + month.month // 12, month.month % 12 + 1, 1)
-
-
 def placed(derived: Iterable[Posting], written: Sequence[Posting], last: Optional[date]) -> list[Posting]:
     """►►► **Festgeschriebenes bleibt, wo und wie es steht; was erst danach dazukam, steht im nächsten Monat.** ◄◄◄ ``last``:
     der letzte festgeschriebene Monat."""
     have = {p.source for p in written}
     rest = [p for p in derived if p.source not in have]
     if last is not None:
-        rest = [replace(p, period=max(p.period, next_month(last))) for p in rest]
+        rest = [replace(p, period=max(p.period, clock.next_month(last))) for p in rest]
     return [*written, *rest]
 
 
@@ -436,6 +433,6 @@ def deviations(derived: Iterable[Posting], written: Iterable[Posting]) -> list[s
 def corrections(derived: Iterable[Posting], written: Iterable[Posting], last: date) -> list[Posting]:
     """►►► **Ist die Übersetzung im Code geändert, wird der Unterschied berichtigt** ◄◄◄ – je Quelle eine Buchung im ersten
     offenen Monat. Das Festgeschriebene bleibt; Kontrollkonten, die niemand umbuchen darf, stimmen danach von selbst."""
-    month = next_month(last)
+    month = clock.next_month(last)
     return [Posting(f"{source}{_CORRECTS}{month:%Y-%m}", month, a, chf)
             for source, moves in _gaps(derived, written).items() for a, chf in moves.items()]

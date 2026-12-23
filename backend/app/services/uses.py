@@ -31,7 +31,8 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from ..core import locks
-from ..domain import competences, policy
+from ..domain import competences, money, policy
+from ..domain import currency as cur
 from ..domain import piece as dp
 from ..domain import template as tpl
 from ..domain import uses as du
@@ -297,7 +298,7 @@ def value_of(db: Session, u: StepUse) -> Optional[Decimal]:
     cost = pieces.costs(db, [p])[p.id]
     if cost is None or not p.content or u.quantity is None:
         return None
-    return (cost * u.quantity / p.content).quantize(Decimal("0.01"))
+    return cur.round_to(cost * u.quantity / p.content, money.HOME_CURRENCY)
 
 
 # ─── Entscheiden (R16) ──────────────────────────────────────────────────────────────────────────────

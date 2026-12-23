@@ -12,7 +12,7 @@ const ScanDialog = dynamic(
 );
 
 // Zentrale Scan-Funktion: ein Aufruf öffnet den globalen Scanner-Dialog.
-// Genau EINE Dialog-Instanz hängt am Wurzel-Layout (`app/layout.tsx`) – nicht am ERP:
+// Genau EIN Dialog hängt am Wurzel-Layout (`app/layout.tsx`) – nicht am ERP:
 // Referenzfelder mit Kamera stehen auch im Konto; jede Funktion triggert
 // sie über `useScan()` – das ist die «zentrale Grundfunktion».
 type ScanFn = (req: ScanRequest) => void;
@@ -27,8 +27,7 @@ export function useScan(): ScanFn {
 
 export function ScanProvider({ children }: { children: React.ReactNode }) {
   // Jede Anfrage bekommt eine eigene id → der Dialog wird per `key` frisch
-  // gemountet. Wichtig für Scan-Sequenzen (Bewegung/Ressource/Datenerfassung),
-  // die `scan()` mehrfach hintereinander aufrufen: kein Zustands-Recycling.
+  // gemountet. Wichtig, wenn `scan()` mehrfach hintereinander gerufen wird: kein Zustands-Recycling.
   const [req, setReq] = useState<{ id: number; req: ScanRequest } | null>(null);
   const idRef = useRef(0);
   const scan = useCallback<ScanFn>((r) => {

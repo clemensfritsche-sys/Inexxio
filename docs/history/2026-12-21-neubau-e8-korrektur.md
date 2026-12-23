@@ -33,7 +33,7 @@ Anlass: sieben Rückmeldungen des Inhabers zum Test von E8 auf Dev.
 ## Geprüft
 - Backend: `test_e8_artikel.py` 35, `test_e8_garantie.py` 7, ganze Suite (siehe PR).
 - Frontend: Typen, ESLint, `npm test`.
-- Nicht auf Dev geprüft: F5 muss mit einer echten Freigabe neu getestet werden (`docs/testanleitung-e8.md` F).
+- Nicht auf Dev geprüft: F5 muss mit einer echten Freigabe neu getestet werden (`docs/history/testanleitungen/testanleitung-e8.md` F).
 
 ## Zweite Expertenrunde und Entscheid (21.12.2026)
 

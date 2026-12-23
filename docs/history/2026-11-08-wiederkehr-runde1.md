@@ -1,6 +1,6 @@
 # Wiederkehrende Aufträge – Runde 1: Fundament (08.11.2026)
 
-Projektakte `docs/konzept/wiederkehr.md` (Bauplan §8, Runde 1 = Schritte 0–2).
+Projektakte `docs/history/konzept/wiederkehr.md` (Bauplan §8, Runde 1 = Schritte 0–2).
 
 ## Was gebaut wurde
 

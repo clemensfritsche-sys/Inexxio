@@ -22,7 +22,6 @@ from typing import Optional
 
 MIME = "model/step"
 MAGIC = b"ISO-10303-21"
-EXTENSIONS = (".step", ".stp")
 
 _ENTITY = re.compile(r"#(\d+)\s*=\s*(.*?);\s*(?=#\d+\s*=|ENDSEC)", re.S)
 _TYPE = re.compile(r"^([A-Z_0-9]+)\s*\(")
@@ -272,20 +271,6 @@ def parse(text: str) -> Model:
             model.marks.append(Dim(ref, _MARKS.get(word, word or "Hinweis"), None,
                                    lines=graphics[ref][0], tris=graphics[ref][1]))
     return model
-
-
-#: **Allgemeintoleranz ISO 2768-m** (Längenmasse): bis (mm, einschliesslich) → ± (mm).
-#: Gilt für ein Mass ohne eigene Toleranz (Entscheid des Inhabers, 05.12.2026).
-ISO_2768_M: tuple[tuple[float, float], ...] = (
-    (6, 0.1), (30, 0.2), (120, 0.3), (400, 0.5), (1000, 0.8), (2000, 1.2), (4000, 2.0))
-
-
-def general_tolerance(value: float) -> float:
-    """± nach ISO 2768-m – über 4000 mm wie die letzte Stufe."""
-    for upto, tol in ISO_2768_M:
-        if abs(value) <= upto:
-            return tol
-    return ISO_2768_M[-1][1]
 
 
 def fmt(v: Optional[float]) -> str:

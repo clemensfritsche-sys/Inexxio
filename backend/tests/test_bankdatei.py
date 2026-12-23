@@ -37,6 +37,14 @@ NS054 = "urn:iso:std:iso:20022:tech:xsd:camt.054.001.08"
 NS053 = "urn:iso:std:iso:20022:tech:xsd:camt.053.001.08"
 
 
+def _credits(raw):
+    return camt.both(raw)[0]
+
+
+def _debits(raw):
+    return camt.both(raw)[1]
+
+
 @pytest.fixture
 def db():
     s = session()
@@ -123,43 +131,43 @@ def test_credits_are_read_per_txdtls_and_debits_are_ignored():
     raw = _camt054(_entry("300.00", [_tx("100.00", "RF18539007547034", acct_ref="TX-A"),
                                      _tx("200.00", None, name="Beat Muster")], ref="E-9"),
                    _entry("50.00", [_tx("50.00", "X")], ind="DBIT", ref="E-10"))
-    rows = camt.credits(raw)
+    rows = _credits(raw)
     assert [(r.key, r.amount, r.reference, r.debtor) for r in rows] == [
         ("TX-A", D("100.00"), "RF18539007547034", "Muster AG"),
         ("E-9-2", D("200.00"), None, "Beat Muster")]
-    assert camt.credits(_camt054(_entry("300.00", [_tx("300.00")], ind="DBIT"))) == []
+    assert _credits(_camt054(_entry("300.00", [_tx("300.00")], ind="DBIT"))) == []
 
 
 def test_namespace_and_version_do_not_matter_and_the_key_is_stable():
     """camt.053 und camt.054 (beliebiger Namensraum) lesen gleich; ohne AcctSvcrRef eine Prüfsumme; zweimal gelesen derselbe Schlüssel. Valuta vor Buchungsdatum, sonst Buchungsdatum."""
     entry = _entry("10.00", [_tx("10.00")], ref="R1", day=date(2026, 12, 1))
-    a, b = camt.credits(_camt054(entry)), camt.credits(_camt053(entry))
+    a, b = _credits(_camt054(entry)), _credits(_camt053(entry))
     assert [r.key for r in a] == [r.key for r in b] == ["R1-1"]
     old = _camt054(entry).replace(b"camt.054.001.08", b"camt.054.001.04")
-    assert camt.credits(old) == a
-    no_val = camt.credits(_camt054(_entry("10.00", [_tx("10.00")], val=False, day=date(2026, 11, 3))))
+    assert _credits(old) == a
+    no_val = _credits(_camt054(_entry("10.00", [_tx("10.00")], val=False, day=date(2026, 11, 3))))
     assert no_val[0].day == date(2026, 11, 3)
     plain = _camt054(_entry("10.00", [_tx("10.00")], ref="R1").replace("<AcctSvcrRef>R1</AcctSvcrRef>", ""))
     # Ohne sie eine Prüfsumme – nie ``NtryRef`` allein: dort steht bei Sammelgutschriften die QR-IBAN, jeden Tag dieselbe.
-    assert camt.credits(plain)[0].key.startswith("#")
+    assert _credits(plain)[0].key.startswith("#")
     other = _camt054(_entry("10.00", [_tx("10.00")], ref="R1", day=date(2026, 12, 2))
                      .replace("<AcctSvcrRef>R1</AcctSvcrRef>", ""))
-    assert camt.credits(other)[0].key != camt.credits(plain)[0].key
+    assert _credits(other)[0].key != _credits(plain)[0].key
 
 
 def test_unsafe_or_foreign_files_are_refused_with_a_sentence():
     """DOCTYPE/ENTITY, kein XML, kein camt, zu gross – je ein Satz am Feld ``file``."""
     bomb = b'<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "aaaa">]><Document>&a;</Document>'
     with pytest.raises(Invalid) as e:
-        camt.credits(bomb)
+        _credits(bomb)
     assert e.value.field == "file" and "DOCTYPE" in e.value.detail
     for raw in (b"kein xml", b"<Document xmlns='urn:iso:std:iso:20022:tech:xsd:pain.001.001.09'>"
                              b"<CstmrCdtTrfInitn/></Document>"):
         with pytest.raises(Invalid) as e:
-            camt.credits(raw)
+            _credits(raw)
         assert e.value.field == "file" and "camt.054" in e.value.detail
     with pytest.raises(TooLarge):
-        camt.credits(b" " * (camt.MAX_BYTES + 1))
+        _credits(b" " * (camt.MAX_BYTES + 1))
 
 
 # ---------------------------------------------------------------------------
@@ -312,12 +320,12 @@ def test_debits_are_read_from_dbit_only():
     raw = _camt054(_entry("427.00", [_dbit("427.00", QRR_A, acct_ref="D-1")], ind="DBIT", ref="E-1"),
                    _entry("50.00", [_tx("50.00", "X", acct_ref="C-1")], ref="E-2"),
                    _entry("940.00", [_dbit("940.00", RF_B, instructed=("1000.00", "EUR"))], ind="DBIT", ref="E-3"))
-    rows = camt.debits(raw)
+    rows = _debits(raw)
     assert [(r.key, r.amount, r.reference, r.creditor, r.instructed) for r in rows] == [
         ("D-1", D("427.00"), QRR_A, "Verzinkerei Rheintal AG", None),
         ("E-3-1", D("940.00"), RF_B, "Verzinkerei Rheintal AG", (D("1000.00"), "EUR"))]
-    assert [r.key for r in camt.credits(raw)] == ["C-1"]
-    assert camt.debits(_camt054(_entry("10.00", [_tx("10.00")]))) == []
+    assert [r.key for r in _credits(raw)] == ["C-1"]
+    assert _debits(_camt054(_entry("10.00", [_tx("10.00")]))) == []
 
 
 def test_pay_reference_is_checked_by_the_code():

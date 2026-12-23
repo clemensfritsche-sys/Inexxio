@@ -12,7 +12,7 @@
 > Stand: November 2026. Einzelinstanz-Modell, Entscheide A1–A6; §1–§12 sind gebaut. Fünf
 > Module: **Datenerfassung** (§9.0–§9.3, §9.5) · **Aussondern** (§9.4) · **Verbrauch** (§9.6) ·
 > **Bewegen** (§9.8) · **Zahlung** (`beleg`, §9.15). Entfernte Module: §9.9/§9.9a/§9.12–9.14
-> (Verweis auf `docs/attic.md`). Zeichenregeln des Prozessbilds: `docs/prozessbild.md`.
+> (Verweis auf `docs/attic.md`). Zeichenregeln des Prozessbilds: `docs/history/prozessbild.md`.
 
 ---
 
@@ -340,7 +340,7 @@ die Regel nicht.
 
 ### 6.6 Die Wiederholung (Schlaufe)
 
-Projektakte `docs/konzept/wiederkehr.md`, Sätze `SYSTEM_LOGIC.md` §5.10, Code `domain/loop.py` ·
+Projektakte `docs/history/konzept/wiederkehr.md`, Sätze `SYSTEM_LOGIC.md` §5.10, Code `domain/loop.py` ·
 `services/loop.py` (Einzelheiten auch in CLAUDE.md «Die Wiederholung»). Ein Auftrag, der sich im
 Takt wiederholt — im **Prozess**, nicht am Preis.
 
@@ -399,7 +399,7 @@ Zustand je Objekt und aktuelle Stelle; nichts an der Struktur). Der Entwurf ist 
 freigegebene Auftrag `ausfuehrung`. Die Liste der Einzelinstanzen ist ein Slot **über** dem
 Diagramm, nicht Teil davon.
 
-### 8.1a Das Bild — Zeichenregeln in `docs/prozessbild.md`
+### 8.1a Das Bild — Zeichenregeln in `docs/history/prozessbild.md`
 
 **Der Server liefert einen Graph** (`services/flow.build`, Knoten `start · module · end · fork ·
 join`, eine Position ist immer eine Kante), abgeleitet aus dem **Log**, nicht aus dem Zustand.
@@ -726,7 +726,7 @@ Offen: `docs/backlog.md`.
 ### 10.2 Technologie
 
 Fluss-Layout mit SVG-Overlay auf gemessenen Ankern (kein Canvas, keine Graph-Bibliothek) –
-Einzelheiten in `docs/prozessbild.md`.
+Einzelheiten in `docs/history/prozessbild.md`.
 
 ### 10.3 Der Bestand — eine Frage, drei Ebenen, kein Filter
 

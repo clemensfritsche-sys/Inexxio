@@ -3,9 +3,9 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronRight, Plus } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, ApiError } from '@/lib/api';
+import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
-import { useAction } from '@/lib/use-action';
+import { useAction, fieldOf } from '@/lib/use-action';
 import { day, monthTitle } from '@/lib/when';
 import type { BankAccount, BankView } from '@/types';
 import { Segmented } from '@/components/erp/controls';
@@ -151,7 +151,7 @@ function AddAccount({ company, onDone }: { company: number; onDone: () => void }
   const go = async () => {
     setField(null);
     const got = await run(() => api.addBankAccount(company, { iban, currency: currency === 'EUR' ? 'EUR' : 'CHF' }),
-      (e) => setField(e instanceof ApiError ? e.field ?? null : null));
+      (e) => setField(fieldOf(e)));
     if (got) { qc.setQueryData(qk.companyBank(company), got); onDone(); }
   };
   return (

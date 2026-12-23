@@ -3,9 +3,9 @@
 import { useState, type ReactNode } from 'react';
 import { ArrowLeftRight, ChevronDown, ChevronRight, Download } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
-import { api, ApiError } from '@/lib/api';
+import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
-import { useAction } from '@/lib/use-action';
+import { useAction, fieldsOf } from '@/lib/use-action';
 import { saveFile } from '@/lib/save-file';
 import { day, dayWritten, monthTitle, today } from '@/lib/when';
 import { formatAmount } from '@/lib/utils';
@@ -105,15 +105,15 @@ const ROW = { display: 'flex', alignItems: 'center', gap: 8, width: '100%', padd
   color: 'var(--fg-1)', background: 'none', border: 'none', fontFamily: 'inherit' } as const;
 
 /** Eine Zeile, die sich aufklappen lässt – Name links, Betrag rechts. */
-function Fold({ word, amount, hint, strong, depth = 0, start = false, children }: {
-  word: string; amount: string; hint?: string | null; strong?: boolean; depth?: number; start?: boolean; children: ReactNode;
+function Fold({ word, amount, hint, depth = 0, start = false, children }: {
+  word: string; amount: string; hint?: string | null; depth?: number; start?: boolean; children: ReactNode;
 }) {
   const [open, setOpen] = useState(start);
   const Icon = open ? ChevronDown : ChevronRight;
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', borderBottom: '1px solid var(--border-1)', paddingLeft: depth * 17 }}>
-        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} style={{ ...ROW, cursor: 'pointer', fontWeight: strong ? 600 : 400 }}>
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} style={{ ...ROW, cursor: 'pointer', fontWeight: 400 }}>
           <Icon size={13} style={{ flex: 'none', color: 'var(--fg-3)' }} />
           <span style={{ minWidth: 0 }}>{word}</span>
           <span className="ix-tnum" style={{ marginLeft: 'auto', whiteSpace: 'nowrap' }}>{minus(amount)}</span>
@@ -249,7 +249,7 @@ function Rebook({ r, company, onDone }: { r: Ledger; company: number; onDone: ()
     setFields({});
     const got = await run(() => api.rebookLedger(company, { day: form.day, credit: Number(form.credit), debit: Number(form.debit),
       amount: form.amount.trim(), reason: form.reason.trim() }),
-      (e) => setFields(e instanceof ApiError ? e.fields ?? (e.field ? { [e.field]: e.message } : {}) : {}));
+      (e) => setFields(fieldsOf(e)));
     if (got) onDone();
   };
   const ready = form.day && form.credit && form.debit && form.amount.trim() && form.reason.trim();

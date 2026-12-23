@@ -3,19 +3,19 @@
 import { useState } from 'react';
 import { Check, X } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, ApiError } from '@/lib/api';
+import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
-import { useAction } from '@/lib/use-action';
+import { useAction, fieldOf } from '@/lib/use-action';
 import { day } from '@/lib/when';
 import { formatAmount } from '@/lib/utils';
 import { joined } from '@/lib/words';
+import { findDocuments } from '@/lib/find';
 import type { BankChoices, BankLine } from '@/types';
 import { ErrorText } from '@/components/erp/hints';
 import { ObjId } from '@/components/erp/obj-id';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { SearchSelect } from '@/components/erp/search-select';
 import { Skeleton } from '@/components/erp/skeleton';
-import { findDocuments } from '@/components/erp/document-field';
 import { Amount, LedgerRow } from '@/components/erp/ui/ledger';
 import { Field, SelectField } from '@/components/form/field';
 
@@ -31,7 +31,7 @@ function useExplain(company: number, line: number) {
   const { busy, error, run } = useAction('Nicht gebucht.');
   const go = async (body: Ask) => {
     setField(null);
-    const got = await run(() => api.explainBankLine(company, line, body), (e) => setField(e instanceof ApiError ? e.field ?? null : null));
+    const got = await run(() => api.explainBankLine(company, line, body), (e) => setField(fieldOf(e)));
     if (got) qc.setQueryData(qk.companyBank(company), got);
     return !!got;
   };

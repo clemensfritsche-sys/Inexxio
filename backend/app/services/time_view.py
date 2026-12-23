@@ -6,7 +6,6 @@ in die Form gebracht, die über die API-Grenze geht.
 
 from __future__ import annotations
 
-import calendar
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Optional
@@ -195,7 +194,7 @@ def view(db: Session, actor: UserProfile, person: UserProfile, month: Optional[s
     now = clock.utcnow()
     today = clock.local_day(now)
     first = _month(month, today)
-    last = first.replace(day=calendar.monthrange(first.year, first.month)[1])
+    last = clock.month_end(first)
     book = time_book.load(db, person)
     led = time_ledger.ledger(book, last, now)
     run = time_book.running(book, now)

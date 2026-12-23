@@ -29,7 +29,6 @@ from sqlalchemy.orm import Session
 
 from ..core import clock, locks, reading
 from ..domain import hs, incoterms, money, number, policy, vat_place, warranty
-from ..domain import voucher as vo
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..models import Cancellation, MoneyEvent, MoneyLine, Order, Version, Voucher, VoucherLine
 from ..schemas.money import LineIn, LinePatch
@@ -77,7 +76,7 @@ def voucher_of(db: Session, order: Order, *, create: bool = False) -> Optional[V
     nicht mehr; geändert wird bis zum ersten Papier mit ``set_currency``)."""
     def many(ids: list[int]) -> dict[Any, Voucher]:
         rows = {v.order_id: v for v in db.query(Voucher).join(Order, Order.id == Voucher.order_id).filter(
-            Voucher.order_id.in_(ids), Voucher.party_object_id == Order.party_object_id, Voucher.direction == vo.IN)}
+            Voucher.order_id.in_(ids), Voucher.party_object_id == Order.party_object_id, Voucher.direction == money.IN)}
         reading.expect("voucher", (v.id for v in rows.values()))
         return rows
 
@@ -87,7 +86,7 @@ def voucher_of(db: Session, order: Order, *, create: bool = False) -> Optional[V
         country = billing(db, order).get("country")
         currency = money.sale_currency(address.iso2(country) if country else None)
         row = Voucher(order_id=order.id, company_object_id=order.company_object_id,
-                      party_object_id=order.party_object_id, direction=vo.IN,
+                      party_object_id=order.party_object_id, direction=money.IN,
                       currency=currency, due_days=DUE_DAYS)
         db.add(row)
         db.flush()
@@ -116,7 +115,7 @@ def free(db: Session, voucher: Optional[Voucher]) -> bool:
 def gratis(db: Session, voucher: Optional[Voucher]) -> bool:
     """►► **Es gibt nichts zu verrechnen** – alles gratis (``free``) und nichts davon wird ausgeführt (die Proforma für
     den Zoll bleibt nötig). EINE Lesart für den Zustand des Auftrags, «Als Nächstes» und die Aufgabe. ◄◄"""
-    return free(db, voucher) and not any(r.tax_code == vo.EXPORT_VAT for r in lines_of(db, voucher))
+    return free(db, voucher) and not any(r.tax_code == money.EXPORT for r in lines_of(db, voucher))
 
 
 def issued(db: Session, voucher: Optional[Voucher]) -> list[MoneyEvent]:
@@ -403,7 +402,7 @@ def _place(db: Session, voucher: Voucher) -> int:
 def edit_problem(db: Session, order: Order, voucher: Optional[Voucher]) -> Optional[str]:
     """►► **Warum sich Positionen und Eigentumswahl nicht mehr ändern** – oder ``None``: es gibt eine
     Zusage oder eine Rechnung (auch eine Anzahlung, E4), oder der Auftrag ist storniert (E5a);
-    Nachträge kommen mit E10. ◄◄"""
+    ein Nachtrag ist ein neuer Auftrag. ◄◄"""
     from . import offers
     nr = objects.obj_nr(order.object_id)
     gone = cancelled_problem(db, order, voucher)
@@ -417,7 +416,7 @@ def edit_problem(db: Session, order: Order, voucher: Optional[Voucher]) -> Optio
     yes = offers.acceptance_of(db, voucher)
     if yes is not None:
         return (f"Der Auftrag {nr} ist zugesagt (von {yes.name} am {clock.day(yes.at)}) – Positionen "
-                f"und Eigentum ändern sich nicht mehr; Nachträge kommen mit E10.")
+                f"und Eigentum ändern sich nicht mehr; ein Nachtrag ist ein neuer Auftrag.")
     return None
 
 
@@ -813,6 +812,7 @@ def view(db: Session, order_nr: int, viewer: Optional[Any] = None) -> dict[str, 
             "why": why, **payments.view(db, voucher, viewer),
             **offers.view(db, order, voucher, viewer),
             **credits.view(db, order, voucher, viewer),
+            "sample_hint": finish.sample_hint(db, order, voucher, rows),
             "expenses": expenses.place_view(db, order.object_id, viewer, at_order=True)}
 
 

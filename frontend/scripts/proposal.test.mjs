@@ -75,13 +75,14 @@ test('die Offerte öffnet ausgefüllt und meldet sich selbst zurück – «Von H
 });
 
 test('die Notiz behält Schloss und «Betrifft» – unlesbar heisst zu, nie offen', () => {
-  const note = (body) => P.noteOf(msg({ channel: 'note', ...body }));
+  const note = (body) => P.messageOf(msg({ channel: 'note', ...body }));
   assert.deepEqual(note({ viewers: [OTHER], about: [ARTICLE] }).viewers, [OTHER]);
   assert.deepEqual(note({ about: [ARTICLE] }).about, [ARTICLE]);
   assert.deepEqual(note({ viewers: 'kaputt' }).viewers, []);
   assert.deepEqual(note({ viewers: {} }).viewers, []);
   assert.equal(note({}).viewers, null);
-  assert.equal(P.noteOf(msg({ channel: 'intern', to: [OTHER] })), null);
+  assert.equal(note({}).note, true);
+  assert.equal(P.messageOf(msg({ channel: 'intern', to: [OTHER] })).note, false);
 });
 
 test('die Mail kommt ganz an; was die Eingabe nicht zeigt, ist genannt', () => {

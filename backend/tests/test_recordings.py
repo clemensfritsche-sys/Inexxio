@@ -466,7 +466,7 @@ def test_a_refusing_vertex_is_paused_for_transcribing_too(db, gemini):
     assert ai.transcribe(db, b"x", "audio/webm", actor=None) is None and "setup-vertex" in ai.problem()
     assert not ai.refused()                                 # nicht eingerichtet ≠ Inhalt abgelehnt
     assert ai.transcribe(db, b"x", "audio/webm", actor=None) is None and len(g.seen) == 1
-    assert "in einer Stunde" in ai.problem() and not ai.transcribe_ready()
+    assert "in einer Stunde" in ai.problem() and not ai._vertex_ready(ai.TRANSCRIBE_MODEL)
 
 
 def test_no_call_to_vertex_outside_the_gate():

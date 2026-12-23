@@ -19,6 +19,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Mapping, Optional, Sequence
 
+from ..core import clock
 from . import currency as cur
 from .errors import Invalid
 from .money import TOLERANCE
@@ -213,10 +214,6 @@ def assert_takeover(price: Decimal, parts: Mapping[str, Decimal]) -> None:
 # Welcher Auszug fehlt
 # ---------------------------------------------------------------------------
 
-def month_end(day: date) -> date:
-    return (day.replace(day=1) + timedelta(days=32)).replace(day=1) - timedelta(days=1)
-
-
 def reaches(until: Optional[date], end: date) -> bool:
     """Reicht der letzte Auszug bis zu diesem Monatsende? Er darf ein paar Tage vorher enden (Wochenende)."""
     return until is not None and until >= end - timedelta(days=END_SLACK)
@@ -225,9 +222,9 @@ def reaches(until: Optional[date], end: date) -> bool:
 def missing_month(until: Optional[date], since: date, today: date) -> Optional[date]:
     """►► **Das Ende des ältesten Monats, dessen Auszug fehlt** – oder ``None``. ◄◄ ``until``: bis wann Auszüge da sind (sonst zählt
     ``since``, seit wann es das Konto gibt). Ein Monat zählt ab dem fünften Tag danach."""
-    end = month_end(since if until is None else until)
+    end = clock.month_end(since if until is None else until)
     if reaches(until, end):
-        end = month_end(end + timedelta(days=1))
+        end = clock.month_end(end + timedelta(days=1))
     return end if end + timedelta(days=STATEMENT_DAYS) <= today else None
 
 

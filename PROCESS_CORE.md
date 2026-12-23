@@ -1,6 +1,6 @@
 # PROCESS_CORE — die Prozesslogik
 
-> **Im Neubau.** Verbindlich ist ab jetzt das Zielbild
+> **Der neue Kern, E0 bis E15 gebaut.** Verbindlich ist das Zielbild
 > **`docs/konzept/neubau/zielbild-fassung-9.md`** (eingefroren 18.12.2026, Änderungen nur über einen
 > Entscheid des Inhabers). Gebaut wird in Etappen nach **`docs/konzept/neubau/bauplan.md`**.
 > Diese Datei sagt nur, was davon heute gebaut ist.
@@ -43,7 +43,7 @@ Stand: `SYSTEM_LOGIC.md`.
 | Auftrag | `models/process.Order` (Fassung fest per Trigger `trg_orders_version_fixed`, R24), `services/orders.py`, `routers/orders.py` |
 | Nummer mit Fassung | `services/objects.version_nr` – «Nr-n», EIN Format (R4), wo eine Fassung von aussen genannt wird (Auftrag, Auswahl im neuen Auftrag, Papier); an der Vorlage selbst nur «Fassung n» (`VersionOut.n`, Inhaber 19.12.2026) |
 | Tore | `domain/gates.py` (`gate` · `check` · `require` · `off`; Code `gate_<Tor>`); T1 in `domain/template`, T7 und T13 in `domain/money` |
-| Geld (rein) | `domain/money.py`: Steuercodes mit Gültigkeit je Jahr (R63), Rundung je Satz auf der Summe (`tax_on`, auch für `domain/voucher`), Preis-0-Gründe (R68), T7, T13 |
+| Geld (rein) | `domain/money.py`: Steuercodes mit Gültigkeit je Jahr (R63), Rundung je Satz auf der Summe (`tax_on`), Preis-0-Gründe (R68), T7, T13 |
 | Beleg und Positionen | `models/money.py` (Voucher, VoucherLine), `services/money.py` (die einzige Schreibstelle für Positionen), `routers/money.py` |
 | Rechnung | `services/invoices.py`: Vorschau ohne Nummer; Leistungsdatum = Rechnungsdatum, ausser am Auftrag («Rechnung stellen», die EINE Stelle) anders gewählt – die Mail zeigt es nur als Text; auf dem Papier die Frist nur als «Zahlbar bis»; Freigeben in einer Transaktion – Objektnummer ziehen → Papier → `documents.file(object_id=…)` → `money_events` + `money_lines` (die einzige Schreibstelle, R59); Papier nie ablösbar, nie löschbar (`documents.FROZEN`, R60); Mail «Freigeben und senden» über `MessageIn.invoice` (`sending.INVOICE`), die Vorschau der Mail zieht keine Nummer (`sending.PREVIEW`) |
 | Journal und Perioden | `services/journal.py` (max+1 unter `locks.JOURNAL`, lückenlos je Gesellschaft, R5), `services/periods.py` (nur vorwärts, höchstens bis Ende des laufenden Monats, Buchungsperiode = Monat des Belegdatums oder der nächste offene, R66) |
@@ -235,7 +235,7 @@ ab Auftrag» später) · **die Stunden aus «Nehmen» abgeleitet** (jede gestemp
 gerade hatte; Stempel und Lohn bleiben unberührt) · **jede Person auf ihrem eigenen Gerät** (angemeldet wie heute) ·
 **«Jetzt» statt der leeren Seite** (am Handy oben in der Liste; ohne Aufgabe die Haltung). Dazu: **eine Aufgabe je
 Auftrag und Schritt, nicht je Stück** – sonst zehn gleiche Aufgaben für zehn Stücke. Rundenbericht
-`docs/history/2026-12-21-neubau-e10a.md`, Testanleitung `docs/testanleitung-e10.md` (mit den Tests von E9).
+`docs/history/2026-12-21-neubau-e10a.md`, Testanleitung `docs/history/testanleitungen/testanleitung-e10.md` (mit den Tests von E9).
 
 | Teil | Code |
 |---|---|
@@ -329,7 +329,7 @@ Entscheide des Inhabers 21.12.2026 (S1–S8 in `docs/konzept/neubau/e13-schluss.
 |---|---|
 | Schluss in der Vorlage | `content.finish` = `{good, papers}` (`domain/template.clean_finish`): `good` Pflichtwahl `stock` · `customer` (Lücke `content.finish.good`, nur mit Stücken), `papers` aus `protocol` · `conformity`; am Prüfpunkt Ja/Nein `paper_if` (`domain/checks`) |
 | Schluss je Stück | Tabelle `order_finishes` (append-only, Migration 239): Stück, Ziel, Tag, Halter, gescannt oder Grund, Rücknahme mit Grund; `services/finish.finish` · `undo` unter `locks.STEP`; Ziele `domain/finish.TARGETS` (`targets`, `target_problem`), Tore T5 `blocked_problem`, T6 `out_problem`, T10 `version_problem` (auch in `pieces.grip` und `uses._take`); Aufgabe `finish:<Auftrag>` (Lager, Teil `schluss`); «erledigt» zurücknehmen geht nicht mehr, solange das Stück einen Schluss hat |
-| Papiere | `services/finish_papers`: Lieferschein (Feld `order.delivery`, nur gelieferte, jedes einmal), Prüfprotokoll (`order.protocol`, wenn jedes Stück durch ist), Konformitätserklärung (`piece.conformity`, aus der Mappe am Stück, CLAUDE.md «Konformität»; Block für `company_settings.conformity_signer_object_id`, leer = der Admin; gilt nur unterschrieben); `papers_problem` hält den Schluss «zum Kunden» |
+| Papiere | `services/finish_papers`: Lieferschein (Feld `order.delivery`, nur gelieferte, jedes einmal), Prüfprotokoll (`order.protocol`, wenn jedes Stück durch ist), Konformitätserklärung (`piece.conformity`, aus der Mappe am Stück, `docs/stand/konformitaet.md`; Block für `company_settings.conformity_signer_object_id`, leer = der Admin; gilt nur unterschrieben); `papers_problem` hält den Schluss «zum Kunden» |
 | Positionen | Tabelle `voucher_line_pieces` (Migration 239): `finish.assign` · `remove` (`domain/finish.line_piece_problem`: nur abgeschlossen zum Kunden, unser, nie gesperrt, höchstens auf einer Position, ein Muster nur gratis mit Grund «Muster»); Vorschlag `finish.unbilled`; Halt der Schlussrechnung `finish.halt_problem` (T7, in `invoices.issue_problem`); auf Lieferschein und Rechnung die Stücknummern |
 | Nachweis (R47) | `company_settings.proof_skills` (Fähigkeit → Art des Dokuments), `documents.valid_until`; `services/proofs`: ohne gültigen Nachweis bietet die Aufgabe des Schritts sich nicht an (`unfit` → `Task.not_for`), eine Antwort trotzdem ist ein **Befund** (`findings`), der den Schluss hält, bis jemand anderes ihn bestätigt (`confirm`, Abweichung `proof`, Aufgabe `proof:<Auftrag>:<Tatsache>`) |
 | Garantie | `finish.cover` → `PieceOut.delivered` · `legal_until` · `warranty_until` (`domain/warranty`); Garantiefall `voucher_lines.claim_piece_object_id` (`finish.claim_problem`), Liste je Jahr `finish.claims` (`GET /erp/companies/{nr}/claims`); die Verlängerung nimmt auch ein geliefertes Stück unter Deckung |
@@ -392,7 +392,7 @@ des Inhabers 21.12.2026: Stücke entstehen **am Artikel** (der Weg über den Auf
 und nutzt dieselbe Schreibstelle `pieces.receive`) · **ein Lagerplatz ist ein Stück** (eines Betriebsmittels) · die
 **zweite Person beim Verschrotten ist die des Lohns** (`company_settings.pay_checker_object_id`; hinterlegt = nie allein,
 niemand = allein) · **Mindestbestand als Aufgabe** «Nachbestellen» (Büro). Rundenbericht
-`docs/history/2026-12-21-neubau-e9.md`, Testanleitung `docs/testanleitung-e9.md`.
+`docs/history/2026-12-21-neubau-e9.md`, Testanleitung `docs/history/testanleitungen/testanleitung-e9.md`.
 
 | Teil | Code |
 |---|---|
@@ -420,4 +420,4 @@ Stücke (E4).
 
 1. `docs/konzept/neubau/zielbild-fassung-9.md` – Glossar, Datenmodell, Regeln R1–R84, Tore T1–T13.
 2. `docs/konzept/neubau/bauplan.md` – Etappen, Abnahme, Definition of Done (§8).
-3. `docs/konzept/neubau/bestandsaufnahme-code.md` – was im Code war, Weg der Datenbank, Befunde.
+3. `docs/history/neubau/bestandsaufnahme-code.md` – was im Code war, Weg der Datenbank, Befunde.

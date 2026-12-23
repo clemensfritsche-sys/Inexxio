@@ -44,7 +44,7 @@ export function noticeValue(v: Value, probation = false): Value {
 type Preview = Awaited<ReturnType<typeof api.noticePreview>>;
 
 /** **Die Vorschau** – `null`, solange Art oder Zugang fehlen. Die Abweisung des Servers (am Feld)
- *  gibt sie an das Formular weiter (`onFields`). */
+ *  steht in `error`; das Formular schreibt sie ans Feld. */
 export function useNoticePreview(person: number, value: Value, from: string) {
   const ready = !!value.by && !!from;
   return useDebouncedQuery({

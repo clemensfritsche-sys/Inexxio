@@ -3,7 +3,7 @@
 > **Kopfstatus:** **freigegeben** vom Inhaber am 14.12.2026 (Fassung 2, nach zwei unabhängigen
 > Prüfungen – §17; Entscheide 17 und 18 vom Inhaber geändert). Durchlauf 1 **gebaut** (14.12.2026, auf Staging, `docs/history/2026-12-14-lohn-durchlauf-1.md`); Durchlauf 2a **gebaut** (15.12.2026, auf Staging, `docs/history/2026-12-15-lohn-durchlauf-2a.md`); Durchlauf 2b **gebaut** (15.12.2026, auf Staging, `docs/history/2026-12-15-lohn-durchlauf-2b.md`); Durchlauf 3 **gebaut** (15.12.2026, auf Staging, `docs/history/2026-12-15-lohn-durchlauf-3.md`); offen ist nur, was CLAUDE.md unter «Noch nicht gebaut» nennt. Inhaber 15.12.2026: kein GAV; Quellensteuer hat der Inhaber selbst, Wohnkanton SG. Konzept und klickbares Mockup: https://claude.ai/artifact/7r4RWZb4fomcb7nEhWggmu ·
 > https://claude.ai/artifact/5HGtKt6C8mLXcHFnbTrfy6. **Wo Mockup oder Konzept diesem Plan
-> widersprechen, gilt der Plan.** Gilt, bis es gebaut ist; danach gilt CLAUDE.md, und dieser Plan
+> widersprechen, gilt der Plan.** Gilt, bis es gebaut ist; danach gilt `docs/stand/lohn.md`, und dieser Plan
 > bekommt «gebaut» in den Kopf.
 >
 > **Vereinfacht am 15.12.2026** (Entscheide des Inhabers, `docs/history/2026-12-15-lohn-einfach.md`): keine
@@ -12,7 +12,7 @@
 > QST-Anmeldung als Dokument (`staff.registration`, Teil `staff:qst-in`) · keine 60-s-Sperre beim Wisch · **kein
 > Austrittsvertrag** (die Anstellung endet an A aus der Kündigung; `exit_kind` · `exit_reason` · `arg_group` weg) ·
 > **eine** Lohnart «Überstunden und Überzeit» zu 125 % · **die Bundeswerte stehen im Code**
-> (`domain/payroll_federal`). Wo dieser Plan anderes sagt, gilt CLAUDE.md.
+> (`domain/payroll_federal`). Wo dieser Plan anderes sagt, gilt `docs/stand/lohn.md`.
 
 ## 1 · Ziel
 

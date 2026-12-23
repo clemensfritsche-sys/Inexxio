@@ -3,15 +3,15 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { api, ApiError } from '@/lib/api';
+import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
-import { useAction } from '@/lib/use-action';
+import { useAction, fieldOf } from '@/lib/use-action';
 import { day as dayText } from '@/lib/when';
+import { findDocuments } from '@/lib/find';
 import type { BankView, Takeover } from '@/types';
 import { ErrorText } from '@/components/erp/hints';
 import { ObjId } from '@/components/erp/obj-id';
 import { ObjectSelect } from '@/components/erp/object-select';
-import { findDocuments } from '@/components/erp/document-field';
 import { Amount, LedgerRow } from '@/components/erp/ui/ledger';
 import { DayField, Field } from '@/components/form/field';
 
@@ -93,7 +93,7 @@ function Form({ company, onDone }: { company: number; onDone: () => void }) {
     setField(null);
     const filled = Object.fromEntries(PARTS.map(([k]) => [k, parts[k].trim() || '0'])) as Record<Part, string>;
     const got = await run(() => api.enterTakeover(company, { day: when, seller: seller.trim(), price: price.trim(), ...filled, document: doc!.object_id }),
-      (e) => setField(e instanceof ApiError ? e.field ?? null : null));
+      (e) => setField(fieldOf(e)));
     if (got) { qc.setQueryData<BankView>(qk.companyBank(company), got); onDone(); }
   };
   const known = ['day', 'seller', 'price', 'document', ...PARTS.map(([k]) => k)];

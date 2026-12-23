@@ -62,6 +62,3 @@ def _check(catalog: tuple[State, ...] = CATALOG) -> None:
 
 
 _check()
-
-#: Wert → Wort, in Anzeige-Reihenfolge.
-LABELS: dict[str, str] = {s.value: s.label for s in CATALOG}

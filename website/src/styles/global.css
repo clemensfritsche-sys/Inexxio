@@ -61,8 +61,6 @@
   /* Overline/Index: Rot des Hauses – auf getöntem Grund die tiefe Stufe (Kontrast ≥ 4.5:1
      auch bei 12 px), auf dunklem die helle. */
   --overline: var(--red-hover);
-  /* Roter Text auf dunklem Grund (DS color-primary-text, dark). */
-  --red-on-dark: #F47C76;
   color-scheme: light;
 }
 @media (min-width: 768px) {
@@ -401,8 +399,6 @@ a:hover .garrow--ink { background: rgba(10, 10, 11, 0.14); }
   }
 }
 
-/* Einblenden von Dropdown und Profilmenü (150 ms, nur Deckkraft und Versatz). */
-@keyframes drop-in { from { opacity: 0; transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }
 
 /* Anmeldezustand (nur Anzeige): scripts/early.js setzt html[data-account] = user | staff aus

@@ -80,12 +80,6 @@ def count(text: Optional[str]) -> Optional[int]:
     return int(m.group(2)) if m else None
 
 
-def complete(text: Optional[str], of: int) -> bool:
-    """Ist jede Seite gelesen (oder als nicht lesbar vermerkt)?"""
-    pages = split(text)
-    return pages is not None and all(n in pages and pages[n][0] != MISSING for n in range(1, of + 1))
-
-
 def read_page(db: Session, raw: bytes, n: int, of: int) -> tuple[str, str]:
     """►► **Eine Seite lesen** – ``(vermerk, text)``: zuerst der Text der Seite selbst, sonst
     liest die KI ihr Bild. Kommt nichts (Deckel, Netz, abgelehnt), ist der Vermerk «noch nicht

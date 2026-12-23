@@ -3,11 +3,12 @@
 import { useState } from 'react';
 import { Check } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { api, ApiError } from '@/lib/api';
+import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
-import { useAction } from '@/lib/use-action';
+import { useAction, refusalOf, type Refusal } from '@/lib/use-action';
 import { parseDay } from '@/lib/when';
 import { COST_KINDS } from '@/lib/vocab';
+import { type Choice } from '@/lib/find';
 import { Sheet } from '@/components/erp/document-draft';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { ObjectSelect } from '@/components/erp/object-select';
@@ -15,7 +16,7 @@ import { SearchSelect } from '@/components/erp/search-select';
 import { Amount, LedgerRow } from '@/components/erp/ui/ledger';
 import { DayField, Field } from '@/components/form/field';
 import { DocPreview, type BillPlace } from './bill-sheet';
-import { HOME, findPayers, type Choice } from './order-payments';
+import { HOME, findPayers } from './order-payments';
 import type { ImportIn, Landed, OpenImportDoc } from '@/types';
 
 /** Die Art des Papiers der Einfuhr (`services/expenses.IMPORT_ART`). */
@@ -39,14 +40,13 @@ export function ImportSheet({ place, doc, onClose }: { place: BillPlace; doc: Op
   const [form, setForm] = useState({ party: null as number | null, costKind: '', number: r.reference ?? '',
     day: isoOf(r.date), due: '', tax: r.import_tax ?? '' });
   const [party, setParty] = useState<Choice | null>(null);
-  const [refusal, setRefusal] = useState<{ field: string | null; msg: string } | null>(null);
+  const [refusal, setRefusal] = useState<Refusal>(null);
   const { busy, run } = useAction('Nicht gebucht.');
   const change = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
   const body: ImportIn = { document: doc.object_id, party: form.party, number: form.number.trim(),
     day: form.day || null, due_on: form.due || null, tax: form.tax.trim() || null,
     cost_kind: place.order ? null : form.costKind || null };
-  const fail = (e: unknown) => setRefusal({ field: e instanceof ApiError ? e.field ?? null : null,
-    msg: e instanceof Error ? e.message : 'Nicht gebucht.' });
+  const fail = (e: unknown) => setRefusal(refusalOf(e, 'Nicht gebucht.'));
   const book = async () => {
     setRefusal(null);
     const ok = await run(async () => {

@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from app.core import clock
 from app.domain import payroll as pr
 from app.domain import payroll_federal as pf
 from app.domain import qst_tariff as qt
@@ -64,7 +65,7 @@ def sec(start, end, wage, minutes=2550, thirteenth=True, waived=False):
 def month(m=JAN, wage="6700.00", minutes=2550, start=None, **kw):
     first = m.replace(day=1)
     sections = kw.pop("sections", None) or [
-        sec(start or first, pr.month_end(first), wage, minutes, kw.pop("thirteenth", True),
+        sec(start or first, clock.month_end(first), wage, minutes, kw.pop("thirteenth", True),
             kw.pop("waived", False))]
     return pr.MonthIn(month=first, rates=kw.pop("rates", RATES), sections=sections,
                       born=kw.pop("born", BORN), sex=kw.pop("sex", "male"), **kw)
@@ -305,7 +306,7 @@ def test_ages(born, sex, ahv_from, reference):
     if reference:
         assert pr.reference_day(born, sex) == reference
         assert not pr.retired(reference.replace(day=1), born, sex)
-        assert pr.retired(pr.next_month(reference), born, sex)
+        assert pr.retired(clock.next_month(reference), born, sex)
 
 
 def test_days_360():

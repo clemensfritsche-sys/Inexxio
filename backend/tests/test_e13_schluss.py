@@ -21,11 +21,12 @@ from app.domain import template as tpl
 from app.domain.errors import Conflict, Invalid
 from app.models import Attachment
 from app.schemas.money import ServiceIn
-from app.services import articles, attachments, finish, finish_papers, objects, proofs, signing, invoices, pieces, steps, tasks
+from app.services import articles, attachments, finish, finish_papers, objects, proofs, signing, invoices, offers, pieces, steps, tasks
 from app.services import money as beleg
 from tests.factories import fill_conformity, house, new_person, party
 from tests.runner import session
 from tests.test_geld import line, make_order
+from tests.test_offerte_schluss import _accept
 
 DAY = date(2027, 3, 10)
 PART = {"unit": "Stk", "trace": "none", "safety": False, "asset": False, "maturity": "series", "spec": ["Konsole"]}
@@ -204,6 +205,38 @@ def test_t7_with_ownership_to_the_party_every_delivered_piece_is_on_a_line(db, s
     finish.assign(db, staff, order, ware.id, p.object_id)
     assert finish.halt_problem(db, order, voucher) is None
     assert f"Stück {p.object_id}" in invoices.preview(db, order.object_id, ServiceIn())["html"]
+
+
+def test_after_the_acceptance_a_delivered_piece_still_goes_on_its_line(db, staff):
+    """Geliefert wird nach der Zusage – die Positionen sind fest, die Stücke noch nicht (Bug-Form: nur im Editor)."""
+    order, (p,) = _order(db, staff, billing="at_end")
+    ware = beleg.add_line(db, order.object_id, line(kind="goods", text="Konsole", quantity="1", price="80.00"))
+    beleg.set_ownership(db, order.object_id, "party")
+    offers.release(db, staff, order.object_id, None)
+    _accept(db, staff, order)
+    _done(db, staff, order, p)
+    finish.finish(db, staff, order, p.object_id, "customer", scanned=True)
+    seen = beleg.view(db, order.object_id, staff)
+    assert not seen["may_edit"] and seen["stage"] == "accepted" and "auf keiner Position" in seen["why"]
+    assert finish.view(db, staff, order).unbilled == [p.object_id]
+    finish.assign(db, staff, order, ware.id, p.object_id)
+    assert "auf keiner Position" not in (beleg.view(db, order.object_id, staff)["why"] or "")
+
+
+def test_a_sample_with_a_price_is_said_before_the_offer(db, staff):
+    """Gegenprobe: gratis, eine Arbeit oder ein Serienteil sagt nichts."""
+    console = _article(db, staff, {**PART, "maturity": "sample"})
+    [p] = pieces.receive(db, staff, console, pieces.Incoming(origin="found", count=1, reason="Anfangsbestand"))
+    order = make_order(db, staff, content=_flow("customer", "at_end"), customer=party(db, "Kunde"))
+    pieces.grip(db, staff, order, p)
+    hint = lambda o: beleg.view(db, o.object_id, staff)["sample_hint"]  # noqa: E731
+    beleg.add_line(db, order.object_id, line(price="500.00"))
+    assert hint(order) is None
+    beleg.add_line(db, order.object_id, line(kind="goods", text="Konsole", price="80.00"))
+    assert str(p.object_id) in hint(order) and "«Serie»" in hint(order)
+    series, _ = _order(db, staff, billing="at_end")
+    beleg.add_line(db, series.object_id, line(kind="goods", text="Konsole", price="80.00"))
+    assert hint(series) is None
 
 
 def test_an_order_without_pieces_has_no_finish():

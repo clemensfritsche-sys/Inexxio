@@ -385,10 +385,10 @@ def test_a_reversed_prepayment_is_not_received(db, staff):
 def test_a_closed_period_books_into_the_next_open(db, staff):
     _, v = _invoiced(db, staff)
     company = v.company_object_id
-    end = periods._next_month(clock.today()) - timedelta(days=1)
+    end = clock.next_month(clock.today()) - timedelta(days=1)
     periods.close(db, staff, company, end)
     event = _pay(db, staff, v, "10.00")
-    assert event.doc_date == clock.today() and event.period == periods._next_month(clock.today())
+    assert event.doc_date == clock.today() and event.period == clock.next_month(clock.today())
 
 
 def test_an_overdue_invoice_is_a_task_until_it_is_paid(db, staff, monkeypatch):

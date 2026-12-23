@@ -1,0 +1,65 @@
+# Log, Dokumente, Schloss
+
+> **Ist-Stand, sonst nichts.** Regeln für alles stehen in `CLAUDE.md`; wie es so wurde, in `docs/history/`. Ändert sich hier
+> etwas, wird dieser Stand nachgezogen; der Rundenbericht gehört nach `docs/history/`. Im Zweifel gilt der Code.
+> «siehe ‹CRM›» und Ähnliches meint den Abschnitt gleichen Namens in einer der Dateien in `docs/stand/`.
+>
+> Die Ablage im Einzelnen: `docs/dokumente.md`.
+
+- **Das Log** (`log`, Projektakte `docs/konzept/lernende-firma.md` §1): **eine** Tabelle,
+  append-only, für alles, was geschieht. **Die Datenbank schreibt es selbst**: ein Trigger
+  (`domain/log.log_row`) an jeder Tabelle hält jede Änderung fest – wer (`actor_kind`
+  person · ai · system · external, `actor_id` = Objektnummer), woher (`source`, `request_id`
+  je Anfrage), an welchem Ding (`object_id`, `domain/log.OBJECT`), nur das Geänderte
+  (`changes`); Geheimes und Binäres nie im Klartext. **Wer handelt**, setzt `core/actor.act`
+  an einer Stelle (Anmeldung, `public(…)` an öffentlichen Routen, Start, Migration) – **ohne
+  Handelnden scheitert jedes Schreiben**. Fachliche Ereignisse ohne Zeilen-Änderung schreibt
+  `services/log.event` (z. B. `ai.call`, `mail.send_failed`, `document.read`). Unveränderlich per
+  Trigger (auch `TRUNCATE`); einzige Ausnahme die Schwärzung `log.redact`, die sich selbst einträgt.
+  Je abgeschlossenem Tag ein verkettetes Siegel (`log_seal`, `log.seal_due` beim Start und im Takt,
+  `log.verify`). Alte `process.*`-Ereignisse bleiben im Log; keine neue Ableitung liest sie
+  (Bauplan L5).
+- **Ein PDF öffnet nur `services/pdf`** (Seiten zählen, Text, Bild einer Seite): ein kleiner Prozess je Frage, einer zur Zeit, mit Zeit-
+  und Speichergrenze – PDFium im Dienst liess den ganzen Server abstürzen. Vorschaubilder gibt es nicht. Im Browser geht ein `POST` nie von
+  selbst zweimal hinaus (`lib/api`, ausser der Wisch mit Schlüssel).
+- **Dokument** (`docs/dokumente.md`): Datei + Art + Name + Referenz(en), eigene
+  Objektnummer. Neun Regeln; die wichtigsten: dieselbe Datei ist dasselbe Dokument, vorher gibt
+  es nichts (Entwurf im Browser, «Freigeben» legt an), es erscheint genau dort, wohin seine
+  Referenz zeigt – **auch an einem anderen Dokument** (die abgelöste Fassung am neuen, die Anlage
+  an ihrem Vertrag; nie an sich selbst), ein **Pflichtfeld** (`domain/documents.FIELDS`) ist änderbar, nie leer,
+  gelöscht wird nur, was nirgends hängt; die Angaben (`facts`) sind ein JSON-Objekt bis 64 KB
+  (`domain/documents.clean_facts`). Zustand abgeleitet: Freigegeben · Unterschrift offen · Unterschrift
+  angefragt · Abgelehnt · Gelöscht. **Senden ist eine Mail an der Person** (`services/sending`, Änderungsakte U20): die Dokumente
+  stehen als «Betrifft» an ihr, vertraulich nur, wenn jeder Empfänger im Schloss steht (`send_problem` ↔
+  `assert_send`), die Mail erbt das Schloss. **Um eine Unterschrift gebeten wird, wer einen Block auf dem
+  Papier hat und die Mail bekommt** (`signing.ask`, nur mit E-Mail); **Am Dokument steht EINE Liste der Blöcke**
+  (`signing.signers`: offen · angefragt · unterschrieben · abgelehnt, je Zeile die Handlung): «Anfragen» legt eine
+  Mail an genau diese Person an (das Dokument darin), «Unterschreiben» ist mein eigener Block gleich im ERP (`POST
+  /auth/me/documents/{nr}/sign`, nie ein Vorschlag der KI); «Unterschriebenes Papier ablegen» scannt das von Hand
+  gezeichnete Papier – **der Scan löst das Original ab** (`replaces`, `documents.replace`): er übernimmt dessen
+  Referenzen (ausser Pflichtfeldern) und Schloss, das Original hängt an ihm («hängt an <Nr>», keine Handlung mehr,
+  offene Bitten zählen nicht, alte Links unterschreiben nicht); wird diese Referenz entfernt, ist alles wie vorher.
+  Ein Senden-Knopf am Dokument gibt es nicht. Beim
+  Verfassen ist das Feld «Unterschreiben» die Liste der Blöcke (Objektnummern); die KI ergänzt nur
+  Partei, Firma, Funktion, nie eine Person. **Jedes verfasste Papier hat einen Titel** – frei, nie leer,
+  nie nur die Art (`composing.title_problem` ↔ `assert_title`), als Überschrift unter dem Kopf; Text im
+  Blocksatz (auch Rechtstexte), Unterschriftsblöcke ohne Überschrift, in gewöhnlicher Schrift auf einer Höhe; die
+  Unterschrift selbst ist nur Tinte, eng zugeschnitten, bis 16 mm hoch (eine breite begrenzt die Spalte), sitzt mit
+  dem Datum davor auf der Linie und deckt sie nie (`lib/signature-ink.paperSignature`).
+- **Das Schloss** (`services/viewers`, Migration 195, Änderungsakte U19): Dokument und Nachricht
+  tragen `viewers` (Objektnummern von Personen, auch von aussen; `NULL` = offen). Abgeschlossen sehen
+  es im ERP nur das Personal darin und der Admin; **nach aussen öffnet der Link es nur, wer angemeldet
+  darin steht** (`viewers.may_open`, bei jedem Aufruf – wer herausgenommen wird, dessen Link öffnet es
+  nicht mehr; Senden U20). Sonst keine Kachel, keine Zeile im Verlauf, keine Aufgabe, kein
+  Treffer, der Name eines Dokuments heisst «vertraulich» (`record_labels.LOCKED`). Wer es anlegt,
+  steht immer darin; ändern (`POST …/documents/{nr}/viewers` · `…/messages/{id}/viewers`) nur er
+  und der Admin (`policy` «lock»). **Die KI liest genau als die Person, für die sie arbeitet**
+  (Inhaber 06.12.2026, siehe «Der Assistent») – ihr Schloss gilt; was ohne Person für alle
+  gespeichert wird (das Wissen), liest nur Offenes (`ai_tools.reader`). Eine Nachricht
+  ohne Schloss im Faden einer abgeschlossenen (Gmail-Faden, oder Anliegen + gemeinsame Person)
+  erbt es (`communication._inherited`, in `write`); ein Dokument aus dem Anhang einer
+  abgeschlossenen Mail ebenso. Oberfläche: `components/erp/lock.tsx` (Knopf, Personen, Zeichen)
+  in Entwurf, Eingabe, Dokumentseite, Kachel und Blase.
+- **Zustände eines Dokuments** sind ein eigener Katalog (`domain/document_states`, generiert nach
+  `frontend/src/lib/status-catalog.ts` als `DOCUMENT_STATE_CATALOG`).
+- **Person, Firma, Adressbuch, Nachricht** – siehe «CRM».

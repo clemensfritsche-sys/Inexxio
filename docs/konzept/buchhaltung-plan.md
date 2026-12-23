@@ -1,6 +1,6 @@
 # Buchhaltung – Plan zum Entscheiden (22.12.2026)
 
-> Status: **Weg entschieden**, noch nichts gebaut. Die Entscheide unten gehen dem Kalender und den Varianten weiter hinten vor. Wo Treuhand-Antworten nötig waren, gilt
+> Status: **entschieden und gebaut** (Stufen 1 bis 4, 22.12.2026; Ist-Stand `docs/stand/mwst-bank-bilanz.md`, dort auch, was noch fehlt). Der Text unten ist der Plan, wie er war. Die Entscheide unten gehen dem Kalender und den Varianten weiter hinten vor. Wo Treuhand-Antworten nötig waren, gilt
 > `docs/history/2026-12-22-treuhand-antworten.md`; sie gehen diesem Plan vor.
 
 ## Eine Seite für den Inhaber

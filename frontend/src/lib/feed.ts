@@ -65,7 +65,6 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   ['=erp/documents/model', []],
   // Eine Kündigung prüfen (Lohn 3) speichert nichts.
   ['=erp/records/*/staff-facts/notice/preview', []],
-  ['=erp/onshape/step', []],
   // Die Vorschau einer Mail, Rechnung, Offerte, Anzahlungs- oder Teilrechnung, Gutschrift, Mahnung
   // oder eines Storno zieht keine Nummer
   // und speichert nichts.
@@ -86,10 +85,10 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   // Ein Dokument, das ein Feld setzt, kann die AGB einer Gesellschaft sein: der Knopf «Neue Vorlage …
   // übernehmen» (`legal_updates`) steht an ihrem Datensatz.
   ...(['=erp/documents', '=erp/documents/template', '=erp/documents/*/field'] as const).map((rule) =>
-    [rule, ['companies', 'documents', 'todo', 'document', 'documentsOf', 'pay', 'order', ...LOGGED]] as const),
+    [rule, ['companies', 'company', 'documents', 'todo', 'document', 'documentsOf', 'pay', 'order', ...LOGGED]] as const),
   // Ein Dokument im Feld des Lohns (Spesenquittung, Anmeldung EO/Suva) bzw. des Geldes (Zahlungsbefehl im
-  // Feld «Betreibung») ändert dessen Ansicht.
-  ['erp/documents', ['documents', 'todo', 'document', 'documentsOf', 'pay', 'order', ...LOGGED]],
+  // Feld «Betreibung») ändert dessen Ansicht; eine Lieferantenrechnung wartet an der Gesellschaft auf «Buchen».
+  ['erp/documents', ['company', 'documents', 'todo', 'document', 'documentsOf', 'pay', 'order', ...LOGGED]],
   ['erp/attachments', ['documents', 'todo', 'document', 'documentsOf', ...LOGGED]],
   // Eine Person kann dabei eine Firma anlegen (`sites.resolve`); fehlende Angaben zählen.
   // Der Zugang einer Person (Passkeys zählen in der Liste der Personen).
@@ -248,4 +247,18 @@ export function typedNumber(search: string): number | null {
   if (!/^\d{9}$/.test(bare)) return null;
   const n = Number(bare);
   return n >= 100000001 ? n : null;
+}
+
+/**
+ * ►► **Was zuoberst steht** – ohne Suche: der **eigene Datensatz** (dort wird gestempelt, Inhaber 23.12.2026; auch
+ * im Filter «Person»), darunter ohne Filter die eine Aufgabe. Jeder Datensatz steht genau einmal da: eine Zeile
+ * rückt nach oben, sie wird nicht kopiert. ◄◄
+ */
+export function pinnedRows<R extends { type: string; objectId: number | null }>(
+  rows: R[], at: { me: number | null; task: number | null; filter: string | null; search: string },
+): { own: R | null; task: R | null; rest: R[] } {
+  const find = (nr: number | null) => (nr == null ? null : rows.find((r) => r.objectId === nr) ?? null);
+  const own = !at.search && (!at.filter || at.filter === 'user') ? find(at.me) : null;
+  const task = !at.search && !at.filter && at.task !== at.me ? find(at.task) : null;
+  return { own, task, rest: own || task ? rows.filter((r) => r !== own && r !== task) : rows };
 }

@@ -30,7 +30,10 @@ class Due:
     """Eine Aufgabe an der Person, Abschnitt «Lohn» – nur der Admin, ohne Beträge."""
     key: str
     person: int
+    #: Der erste Tag, an dem es geht.
     day: date
+    #: Bis wann es sein muss – ``None``: keine Frist (``task_order.deadline``).
+    due: Optional[date] = None
 
 
 #: Unter 8 h je Woche keine Nichtberufsunfall-Versicherung, also keine Abredeversicherung.
@@ -140,7 +143,7 @@ def _exit_due(db: Session, person: UserProfile, book, rows, a: date, today: date
         filed = pay_slips.filed_slips(db, company, month)
         if not valid or valid[-1].kind != "final" or valid[-1].id not in filed:
             pay = payroll_final.Leave(a, "").payday(pay_slips.holidays_of(db, company, a.year))
-            out.append(Due(f"pay-final:{oid}:{month:%Y-%m}", oid, pay))
+            out.append(Due(f"pay-final:{oid}:{month:%Y-%m}", oid, pay, due=pay))
         elif correction_open(db, person, a.year):
             out.append(Due(f"pay-late:{oid}:{month:%Y-%m}", oid, a))
     done = payroll_time.registered(db, oid)

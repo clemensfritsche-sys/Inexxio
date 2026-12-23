@@ -1,0 +1,137 @@
+# Artikel, Stück, Schritte, Prüfen, Termine
+
+> **Ist-Stand, sonst nichts.** Regeln für alles stehen in `CLAUDE.md`; wie es so wurde, in `docs/history/`. Ändert sich hier
+> etwas, wird dieser Stand nachgezogen; der Rundenbericht gehört nach `docs/history/`. Im Zweifel gilt der Code.
+> «siehe ‹CRM›» und Ähnliches meint den Abschnitt gleichen Namens in einer der Dateien in `docs/stand/`.
+>
+> Verbindlich ist das Zielbild `docs/konzept/neubau/zielbild-fassung-9.md`; welche Datei was tut, steht je Etappe in
+> `PROCESS_CORE.md`, die Regeln als prüfbare Sätze in `SYSTEM_LOGIC.md`. Was am Auftrag mit Geld, Sperre und zweiter Person
+> gilt, steht auch in `geld-und-auftrag.md` («Der Ablauf und das Geld im Auftrag»).
+
+## E8 – Artikel mit Fassung
+
+- der Artikel mit Fassungen `<Nr>-<n>` in derselben Tabelle `versions` wie die Vorlage – Rückverfolgung,
+  sicherheitsrelevant und Reifegrad Pflichtwahl ohne Vorbelegung (R9), Freigabe mit Grund und ohne Lücke (T1), «Passt
+  das neue Teil überall?» (R20: Ja → nächste Fassung, Vorfassung «aufbrauchen» (Tag freiwillig, «spätestens bis») oder
+  «gesperrt»; Nein → ein neuer Artikel – «unsicher» heisst «Nein», der den alten ersetzt,
+  `articles.replaces_object_id`), **die zweite Person** bei sicherheitsrelevant und «Ja» (T9: eine andere interne
+  Person mit «Konstruieren» oder der Admin, nie wer freigab; bis dahin gilt die vorherige – `version_confirmations`),
+  die Spezifikation als Merkmale (Liste, Vorschläge aus den Merkmalen im Gebrauch), der STEP-Abzug aus Onshape je
+  Fassung eingefroren (Feld `article.step`), an jeder Fassung ob die Nummer in Onshape steht (sonst warum, «Nummer
+  nach Onshape» holt nach), Stammdaten (Mindestbestand, Prüfintervall, Vorlauf und Vorlage einer Frist, Garantie –
+  freiwillig und zusätzlich zur gesetzlichen Gewährleistung, beide ab Lieferung bzw. Abnahme, `domain/warranty`),
+  Etikett 62 × 29 mm mit QR «Nr-n» – `services/articles`, `domain/article`, Migration 233, `PROCESS_CORE.md`
+
+## E9 – Stück, Ort, Lager
+
+- **das Stück** mit eigener Nummer (R2), entstanden am Artikel – vom Lieferanten mit Los und Zeugnis nach der
+  Rückverfolgung und der Ware-Zeile seiner Lieferantenrechnung (Einstand, `pieces.costs`), vom Kunden (bleibt seins)
+  oder «gefunden» mit Grund –, nur nach einer freigegebenen Fassung, die es trägt (R25, R27);
+- EINE Schreibstelle `pieces.receive` (auch für den Start einer Vorlage, E10);
+- **der Ort** ist ein Zeiger auf einen Halter – ein Stück (Lagerplatz = ein Stück eines Betriebsmittels), eine Person,
+  eine Firma –, ohne Kreis;
+- «frei bei uns» abgeleitet (`domain/piece.state`, R14, R18), gespeichert nur Tatsachen (`pieces` · `piece_moves` ·
+  `piece_marks` append-only, verschrottet endgültig per Trigger `piece_final`);
+- im Auftrag greifen und loslassen, nie in zwei laufenden (`order_pieces`, R8), ein gesperrtes nur mit Grund (R17);
+- **Verschrotten ab CHF 500 oder ohne Preis** mit der zweiten Person des Lohns (T12, Papier «Auftrag zum Verschrotten»
+  im Feld `piece.scrap`);
+- Aufgabe «Nachbestellen» (`article-stock:<Artikel>`, Büro) unter dem Mindestbestand;
+- «aufbrauchen» ohne Tag endet als «aufgebraucht», wenn kein Stück der Fassung mehr frei ist;
+- der Scan eines Stücks in einem laufenden Auftrag öffnet den Auftrag;
+- gesucht wird ein Stück über seine Nummer oder Nummer und Name seines Artikels (`pieces.search`, `GET
+  /erp/pieces?for=grip|place`: zum Greifen die freien zuerst, zum Umlagern die Lagerplätze, je mit Zustand,
+  verschrottete nie);
+- das Stück nennt seine Lieferantenrechnung (`PieceOut.bill`) – `services/pieces`, Migration 234, `PROCESS_CORE.md`
+
+## E10a – Schritte, Aufgaben, Zeit, Jetzt
+
+- **die Vorlage mit Start** – ohne Stück · neue Stücke (am Auftrag Artikel und Anzahl, `pieces.receive` mit Herkunft
+  «gemacht») · vorhandene Stücke – **und Schritten** (Was, Text, Wer = Fähigkeiten, Wo, immer · manchmal,
+  `domain/template`);
+- am Auftrag je Stück der Reihe nach «‹Schritt› erledigen» mit Scan oder ohne Scan mit Grund (bei Rückverfolgung),
+  «Nicht nötig» an «manchmal» mit Grund, Zurücknehmen (60 s ohne Grund, sonst mit), alles als Tatsache in `step_facts`
+  (append-only), «fertig» abgeleitet (`domain/steps` – nicht `domain/step`, der STEP-Leser);
+- **je Auftrag und Schritt EINE Aufgabe** `step:<Auftrag>:<n>` (eine Fähigkeit aus «Wer» genügt, T2 hält sie zurück), **«Nehmen»
+  nur am Datensatz** (R78, `detail-frame.TakeTask`, Wächter `nehmen.test.mjs`);
+- jedes «Nehmen» und «Loslassen» mit Zeitpunkt (`task_takes`) – **die Stunden je Auftrag sind abgeleitet**: jede
+  gestempelte Minute gehört der Aufgabe, die die Person gerade hatte (`domain/steps.assign`, Stempel und Lohn
+  unberührt), am Auftrag und in der Zeitkarte;
+- **«Jetzt»** statt der leeren Seite (meine Aufgabe mit «Loslassen», die nächsten drei, meine Aufträge; ohne Aufgabe
+  die Haltung) – `services/steps` · `task_time` · `now`, Migration 235, `PROCESS_CORE.md`
+
+## E10b – aufbrauchen bis Auftrag, Jahresstunden, Garantieverlängerung
+
+- «aufbrauchen, bis Auftrag N fertig ist» (`articles.use_up_order_problem`, abgeleitet über `steps.finished`), die
+  Stunden je Auftrag auch für ein Jahr (`task_time.year`, `?year=`), die **Garantieverlängerung** als Position mit
+  Stück und Monaten – nur mit dem Stück im selben Auftrag, nur CH und LI, immer 8.1 %
+  (`domain/warranty.extension_problem`, `money.extension_problem`, Migration 236, Änderungsakte U41);
+- die Garantie selbst mit E13
+
+## E11 – Prüfen
+
+- **Prüfpunkte am Schritt** der Vorlage – Frage, Form Ja/Nein · Zahl · Text · Foto · Unterschrift, Soll mit Toleranz,
+  wer prüft (wer es macht · jemand anderes, am Foto erlaubt), wenn nicht gut (nacharbeiten höchstens n-mal · sperren),
+  am Los n Werte (Stichprobe) – `domain/checks`;
+- erledigt nur mit den Antworten (`check_answers`, append-only, Berichtigen mit Grund), nicht gut → «Nacharbeit k von
+  n» bzw. das Stück gesperrt (T4);
+- **die zweite Person** (T3: eine Fähigkeit aus «Wer» oder der Admin, nie wer es machte; Aufgabe `check:<Auftrag>:<n>`);
+- **Abweichungen** mit Grund und Namen (`order_deviations`, append-only: vor der Prüfung gemacht · Prüfpunkt
+  weggelassen · nicht nötig mit Prüfpunkten – beides gilt erst mit der zweiten Person, T8 – · anders gemacht mit
+  «Verrechnen?» → Position, 0 = Kulanz);
+- **die Fassung einer Vorlage, die Prüfpunkte ändert, gilt erst mit der zweiten Person** (T9, `templates.confirm`),
+  eine neuere gültige Fassung erscheint am Auftrag als Vorschlag – übernehmen nur vor dem ersten «erledigt», sonst
+  behalten mit Grund (R24) – `services/checking`, Migration 237, `PROCESS_CORE.md`
+
+## E12 – Womit
+
+- **«Womit» am Schritt** der Vorlage – Material mit Menge je Stück, ein Betriebsmittel ohne (`content.steps.<i>.uses`,
+  `domain/uses`, beim Freigeben geprüft `uses.assert_release`);
+- jedes «erledigt» nimmt aus **gescannten** Stücken (ohne Scan mit Grund; ein Betriebsmittel ist vorbelegt, wenn es
+  genau eines gibt), als Tatsache in `step_uses` (append-only, gilt mit ihrem «erledigt», zurückgenommen ist das
+  Material wieder da);
+- **der Rest bleibt im Stück** – abgeleitet `pieces.taken`, bei 0 «aufgebraucht» (R11);
+- fehlt Material, weist es ab mit der Zeile «gebraucht | frei | fehlt» (R39), die ältesten schlägt der Server vor
+  (R40, «am Ort» = frei bei uns oder im Auftrag gegriffen);
+- ein Betriebsmittel wird belegt, nie verbraucht (R18);
+- **wechselt das Eigentum** (R16): unser Material im Stück des Kunden hält bei «Rechnung am Schluss» die
+  Schlussrechnung, bis je Entnahme «Verrechnen» (Position, vorbelegt mit dem Einstand, R72) oder «Im Preis enthalten»
+  entschieden ist – bei Offerte und ohne Rechnung keine Frage –, Material des Kunden in unserem Stück ist immer eine
+  Aufgabe für das Büro (`material:<Auftrag>`: «Anrechnen» mit Minus oder «Beigestellt»), gespeichert in
+  `order_deviations.use_id`;
+- am Stück «Steckt in», «Enthält», «Wo steckt das Los» – `services/uses`, Migration 238, `PROCESS_CORE.md`
+
+## E13 – Schluss als Tor
+
+- **der Schluss je Stück** – gute nach der Vorlage «ins Lager» oder «zum Kunden» (`content.finish.good`, Pflichtwahl),
+  gesperrte «bleibt» oder «zurück zum Kunden»;
+- hinaus nur durch und gut (T6), nie gesperrt (T5), nie eine gesperrte oder noch nicht gültige Fassung (T10, auch beim
+  Greifen und Entnehmen);
+- `order_finishes` append-only, Zurücknehmen mit Grund, Aufgabe `finish:<Auftrag>` (Lager, Teil `schluss`);
+- **Papiere** Lieferschein (`order.delivery`), Prüfprotokoll (`order.protocol`), Konformitätserklärung am Stück
+  (`piece.conformity`, siehe «Konformität», unterschrieben von der hinterlegten Person der Gesellschaft, sonst dem
+  Admin; ein Ja/Nein-Prüfpunkt kann sie verlangen, `paper_if`);
+- **Positionen tragen Stücke** (`voucher_line_pieces`, Schlussrechnung nur über abgeschlossene gute Stücke, T7),
+  zugeordnet auch nach der Zusage bis zur Schlussrechnung; ein Muster im Auftrag mit einer bezahlten Ware sagt es vor der
+  Offerte (`finish.sample_hint`, R27);
+- **Nachweis einer Fähigkeit** (`company_settings.proof_skills`, `documents.valid_until`: ohne gültigen Nachweis kein
+  Angebot der Aufgabe, eine Antwort trotzdem ist ein Befund, der den Schluss bis zur Bestätigung hält,
+  `services/proofs`);
+- **Garantie am Stück** (Lieferdatum, Gewährleistung bis, Garantie bis, Garantiefall `claim_piece` an der Position,
+  Liste je Jahr an der Gesellschaft);
+- **«Abteilen»** am Stück (`pieces.split`) – `services/finish` · `finish_papers`, Migration 239, `PROCESS_CORE.md`
+
+## E14 – Termine, Fristen, Kosten
+
+- **Termin je Schritt** mit freiwilligen Namen (`step_dates` append-only), **die Woche** unter «Jetzt» – Warnungen
+  (doppelt belegt, abwesend, ohne Nachweis, Betriebsmittel), nie eine Sperre;
+- «Fertig bis» vorbei → Aufgabe `order-due:<Auftrag>`;
+- **Fristen** aus `documents.valid_until` (je Ding und Art das längste, Vorlauf und Vorlage am Artikel, Aufgabe
+  `deadline:<Dokument>:<Ding>`, «Starten» füllt den Auftrag vor und greift das Stück, «Nicht mehr erinnern» mit Grund
+  nur für dieses Datum), Vorschlag aus dem Prüfintervall (Monate oder Zählerstand);
+- **«Gehört zu»** jederzeit änderbar, ohne Kreis, Stunden und Kosten rechnen hinauf;
+- **Ausbau** als Start «Aus einem Stück» (`piece_removals`; ein ganzes Stück behält seine Nummer, das Eigentum folgt dem Gerät);
+- **die Anlage am Stück** (`piece_assets`: linear, höchstens der halbe Satz des Merkblatts der ESTV, gebucht mit
+  «abgeschlossen bis» als `depreciation`);
+- **Kosten nur für den Admin** – Arbeitssatz = Lohnkosten ÷ gestempelte Stunden der letzten 12 Monate, je Auftrag
+  Preis − Material − Fremdleistungen − Arbeit, je Gesellschaft die Stunden im Jahr, eine Lücke wird genannt, nie 0 –
+  `services/planning` · `deadlines` · `removals` · `assets` · `costing`, Migration 240

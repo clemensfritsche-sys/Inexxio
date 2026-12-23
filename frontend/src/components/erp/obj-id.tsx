@@ -19,8 +19,8 @@ export function useErpNav(): Nav | null {
 export function ObjId({ value, mono = true, label, still = false, part, style }: {
   value: number | null | undefined;
   mono?: boolean;
-  /** **Wie die Nummer heisst**, wenn sie genauer ist als der Datensatz (Einzelinstanz
-   *  `100000123-3` → geöffnet wird die Instanz). */
+  /** **Wie die Nummer heisst**, wenn sie genauer ist als der Datensatz (Fassung
+   *  `100000123-3` → geöffnet wird der Artikel oder die Vorlage). */
   label?: string;
   /** Die Zeile darum ist schon der Weg zum Datensatz – die Nummer ist nur Kennung (kein Knopf
    *  im Knopf), sieht aber gleich aus und leuchtet mit der Zeile (`.erp-objid`). */

@@ -76,9 +76,9 @@ def test_now_shows_the_step_whose_date_names_me_first(db, staff, worker, monkeyp
                       people_nrs=[worker.object_id])
     tasks.take(db, worker, steps.key_of(mine, 1))
     tasks.let_go(db, worker)
-    assert mine.object_id not in [t.object_id for t in now.view(db, worker).next]
+    assert mine.object_id not in [t.object_id for t in now.both(db, worker).now.next]
     monkeypatch.setattr(clock, "today", lambda: DAY + timedelta(days=9))
-    seen = now.view(db, worker)
+    seen = now.both(db, worker).now
     first = seen.next[0]
     assert first.why == "Dein Termin: heute"
     assert (first.key, first.day, first.until) == (steps.key_of(mine, 1), DAY + timedelta(days=9), DAY + timedelta(days=10))

@@ -19,19 +19,10 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ..core import clock, locks
-from ..domain import money, policy
+from ..domain import policy
 from ..domain.errors import Conflict
 from ..models import Period, UserProfile
 from . import sites
-
-
-def month_of(day: date) -> date:
-    """Der erste Tag des Monats von ``day`` – so steht eine Periode in ``money_events.period``."""
-    return day.replace(day=1)
-
-
-def _next_month(day: date) -> date:
-    return (month_of(day) + timedelta(days=32)).replace(day=1)
 
 
 def closed_until(db: Session, company: int) -> Optional[date]:
@@ -43,15 +34,10 @@ def closed_until(db: Session, company: int) -> Optional[date]:
 def booking_period(db: Session, company: int, doc_date: date) -> date:
     """►► **Die Buchungsperiode**: der Monat des Belegdatums – ist er zu, der nächste offene. ◄◄"""
     closed = closed_until(db, company)
-    period = month_of(doc_date)
+    period = clock.month_of(doc_date)
     if closed is not None and period <= closed:
-        period = _next_month(closed)
+        period = clock.next_month(closed)
     return period
-
-
-def period_problem(closed: Optional[date], period: date) -> Optional[str]:
-    """Tor T13 – der Satz steht in ``domain/money.period_problem`` (rein, beim Tor registriert)."""
-    return money.period_problem(closed, period)
 
 
 def close_problem(closed: Optional[date], until: date,
@@ -59,9 +45,9 @@ def close_problem(closed: Optional[date], until: date,
     """Warum sich nicht bis ``until`` schliessen lässt – oder ``None``. Höchstens bis zum Ende
     des laufenden Monats: weil eine Periode sich nie wieder öffnet, sperrte ein Tippfehler
     («2036») sonst die Bücher für Jahre."""
-    if _next_month(until) - timedelta(days=1) != until:
+    if clock.next_month(until) - timedelta(days=1) != until:
         return f"Geschlossen wird bis zum Ende eines Monats – nicht bis {until:%d.%m.%Y}."
-    limit = _next_month(today or clock.today()) - timedelta(days=1)
+    limit = clock.next_month(today or clock.today()) - timedelta(days=1)
     if until > limit:
         return (f"Geschlossen wird höchstens bis zum Ende des laufenden Monats "
                 f"({limit:%d.%m.%Y}) – nicht bis {until:%d.%m.%Y}.")

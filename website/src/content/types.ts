@@ -57,8 +57,6 @@ export interface SubPage {
   service: { name: string; serviceType: string };
 }
 
-export interface Entry { title: string; text: string; href: string; icon: IconName }
-
 /** «Auf einen Blick» – die drei Zeilen in fester Reihenfolge (Seite und llms-full.txt). */
 const GLANCE = t('ui', { forWhom: 'Für wen', what: 'Was wir tun', deliverables: 'Was Sie erhalten' });
 export const glanceRows = (g: SubPage['glance']): { label: string; text: string }[] => [

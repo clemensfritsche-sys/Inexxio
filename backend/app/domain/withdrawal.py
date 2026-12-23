@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Optional
 
-from .warranty import add_months
+from ..core import clock
 
 #: Die Mitgliedstaaten der EU und des EWR (IS, LI, NO) – die Schweiz gehört nicht dazu.
 COUNTRIES = frozenset("AT BE BG CY CZ DE DK EE ES FI FR GR HR HU IE IT LT LU LV MT NL PL PT RO SE SI SK IS LI NO".split())
@@ -76,11 +76,11 @@ def period(*, goods: bool, concluded: date, sent: Optional[date], informed: bool
     start = sent if goods and sent is not None else concluded
     until = start + timedelta(days=DAYS)
     if goods:
-        return Period(last_day(add_months(until, LONGER_MONTHS)),
+        return Period(last_day(clock.add_months(until, LONGER_MONTHS)),
                       f"14 Tage ab dem Erhalt der Ware. Den Tag des Erhalts kennt das ERP nicht, die Ware ging am "
                       f"{start:%d.%m.%Y} hinaus.")
     if not informed:
-        return Period(last_day(add_months(until, LONGER_MONTHS)),
+        return Period(last_day(clock.add_months(until, LONGER_MONTHS)),
                       f"14 Tage ab der Zusage und 12 Monate länger, weil die AGB der Offerte den Knopf «{BUTTON}» "
                       f"nicht nennen.")
     return Period(last_day(until), "14 Tage ab der Zusage.")

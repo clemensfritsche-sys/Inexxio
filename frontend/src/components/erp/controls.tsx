@@ -15,8 +15,7 @@ import { SEP } from '@/lib/words';
  * Zeile (`form/field.Input` in einer Tabelle). ◄◄◄ Dieselbe Haut wie das Feld (`.kt-input`: graue
  * Fläche ohne Rahmen, beim Tippen weiss mit dunkler Linie), nur so hoch wie eine Zeile; je Lage
  * ändert sich nur die Farbe. **Ein Feld mit Beschriftung ist nie das hier**, sondern
- * `form/field` (Wächter `scripts/field.test.mjs`). Ein Wert auf dem Beleg ist gedruckter Text mit
- * `.ix-editable` (`beleg/shared.DOC_FIELD`).
+ * `form/field` (Wächter `scripts/field.test.mjs`).
  */
 const INPUT_FORM = 'w-full rounded-ds-md border px-3 py-2 text-sm outline-none placeholder:text-fg-4 transition-colors';
 const INPUT_TONE = {

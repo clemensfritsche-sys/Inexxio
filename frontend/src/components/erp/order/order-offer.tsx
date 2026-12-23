@@ -6,9 +6,9 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { api, ApiError } from '@/lib/api';
+import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
-import { useAction } from '@/lib/use-action';
+import { useAction, refusalOf, type Refusal } from '@/lib/use-action';
 import { dayWritten, today } from '@/lib/when';
 import { formatAmount } from '@/lib/utils';
 import { ACCEPT_WAYS, OWNERSHIP, type Ownership } from '@/lib/vocab';
@@ -28,6 +28,7 @@ import { leftOver } from '@/lib/proposal';
 import type { ProposedForm } from './order-form';
 import type { Order, OrderMoney as Money } from '@/types';
 import { SEP } from '@/lib/words';
+import { findDocuments, findPeople, type Choice } from '@/lib/find';
 
 /**
  * ►►► **Die Formulare der Papiere am Abschnitt «Geld»** (E4, `docs/konzept/neubau/e4-offerte-schluss.md`;
@@ -36,11 +37,6 @@ import { SEP } from '@/lib/words';
  * eines Papiers (`PaperButtons`: per Mail – der eine schwarze –, Vorschau, ohne Mail) und die Eigentumswahl.
  * Die Oberfläche baut keine Regel nach: jede Antwort ist der ganze Abschnitt.
  */
-
-/** Eine Abweisung des Servers und ihr Feld – sie steht dort, nicht oben. */
-type Refusal = { field: string | null; msg: string } | null;
-const refusalOf = (e: unknown, fallback: string): Refusal =>
-  ({ field: e instanceof ApiError ? e.field ?? null : null, msg: e instanceof Error ? e.message : fallback });
 
 /** Ein Tag in `n` Tagen als «JJJJ-MM-TT» – «gültig bis» ist vorbelegt mit heute + 30. */
 const inDays = (n: number) => today(new Date(Date.now() + n * 86_400_000));
@@ -301,12 +297,6 @@ export function RejectForm({ order, money, onDone }: { order: Order; money: Mone
 const HAND_WAYS = Object.entries(ACCEPT_WAYS).filter(([k]) => k !== 'link').map(([value, label]) => ({ value, label }));
 type Via = 'mail' | 'phone' | 'letter' | 'site';
 type Reason = 'price' | 'date' | 'competitor' | 'postponed' | 'other';
-
-interface Choice { object_id: number; name: string }
-const findPeople = (q: string): Promise<Choice[]> => api.searchPeople(q)
-  .then((rows) => rows.map((p) => ({ object_id: p.object_id, name: p.name ?? '' })));
-const findDocuments = (q: string): Promise<Choice[]> => api.getDocuments(q, 20)
-  .then((rows) => rows.map((d) => ({ object_id: d.object_id, name: `${d.art}${SEP}${d.name}` })));
 
 /**
  * **Zusage erfassen** – wer (Name vorbelegt mit der Partei, die Person dazu), wie (Mail · Telefon ·

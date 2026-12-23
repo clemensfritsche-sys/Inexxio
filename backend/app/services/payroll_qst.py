@@ -35,12 +35,12 @@ class Period:
         out, m = [], self.start
         while m <= self.end:
             out.append(m)
-            m = pr.next_month(m)
+            m = clock.next_month(m)
         return out
 
     @property
     def last_day(self) -> date:
-        return pr.month_end(self.end)
+        return clock.month_end(self.end)
 
     @property
     def word(self) -> str:
@@ -88,7 +88,7 @@ def _rows(db: Session, company: int, canton: str, period: Period,
         before = earlier[-1].slip.get("qst") if earlier else None
         if before and before["code"] != q["code"]:
             mutation.append(f"TW {s.month:%d.%m.%Y}")
-        if end < pr.month_end(s.month):
+        if end < clock.month_end(s.month):
             mutation.append(f"A {end:%d.%m.%Y}")
         out.append(payroll_docs.QstRow(
             number=person.object_id, born=person.date_of_birth,
@@ -177,7 +177,7 @@ def akonto_period(month: date, monthly: bool) -> Period:
 
 def akonto_due(period: Period) -> date:
     """Fällig am 10. nach dem Ende der Periode (Merkblatt AHV 2.01)."""
-    return pr.next_month(period.end).replace(day=AKONTO_DAY)
+    return clock.next_month(period.end).replace(day=AKONTO_DAY)
 
 
 def akonto_reported(db: Session, company: int, label: str) -> Optional[datetime]:
@@ -264,12 +264,15 @@ def _akonto_label_ok(label: str) -> bool:
 
 @dataclass(frozen=True)
 class Due:
-    """Eine fällige Sache des Lohns an der Gesellschaft – der Schlüssel und das Datum."""
+    """Eine fällige Sache des Lohns an der Gesellschaft – der Schlüssel, ab wann es geht und die Frist."""
     key: str
     company: int
+    #: Der erste Tag, an dem es geht.
     day: date
     #: Die Stelle am Abschnitt «Lohn» (``data-todo``) – sonst der Abschnitt selbst.
     part: str = payroll.SECTION
+    #: Bis wann es sein muss – ``None``: keine Frist (``task_order.deadline``).
+    due: Optional[date] = None
 
 
 def _paying(db: Session) -> list[CompanySettings]:
@@ -287,7 +290,7 @@ def due(db: Session, today: Optional[date] = None) -> list[Due]:
     for firm in _paying(db):
         c = firm.object_id
         month = today.replace(day=1)
-        for m in (pr.prev_month(month), month):
+        for m in (clock.prev_month(month), month):
             if m < pr.TAKEOVER:
                 continue
             out += _run_due(db, c, m, today)
@@ -318,8 +321,10 @@ def _run_due(db: Session, c: int, m: date, today: date) -> list[Due]:
         out.append(Due(f"pay-run:{c}:{m:%Y-%m}", c, m.replace(day=payroll.RELEASE_FROM_DAY)))
     pay = pr.payday(m, pay_slips.holidays_of(db, c, m.year))
     filed = pay_slips.filed_slips(db, c, m)
-    if any(s.id not in filed and Decimal(s.slip["payout"]) > 0 for s in released.values()):
-        out.append(Due(f"pay-file:{c}:{m:%Y-%m}", c, pr.execution_day(pay)))
+    open_ = [s for s in released.values() if s.id not in filed and Decimal(s.slip["payout"]) > 0]
+    if open_:
+        out.append(Due(f"pay-file:{c}:{m:%Y-%m}", c, min(clock.local_day(s.created_at) for s in open_),
+                       due=pr.execution_day(pay)))
     if payroll.unpaid_files(db, c, m) and today > pay:
         out.append(Due(f"pay-paid:{c}:{m:%Y-%m}", c, pay))
     return out
@@ -333,7 +338,7 @@ def _qst_due(db: Session, c: int, today: date) -> list[Due]:
     seen: set[str] = set()
     m = today.replace(day=1)
     for _ in range(3):
-        m = pr.prev_month(m)
+        m = clock.prev_month(m)
         rates = pay_rates.at(db, c, m)
         if rates is None or m < pr.TAKEOVER:
             continue
@@ -349,8 +354,8 @@ def _qst_due(db: Session, c: int, today: date) -> list[Due]:
                        and period.start <= s.month <= period.end for s in years[period.start.year]):
                 continue
             if documents.field_document(db, c, "pay.qst", part) is None:
-                out.append(Due(f"pay-qst:{c}:{part}", c,
-                               period.last_day + timedelta(days=setting.deadline_days)))
+                out.append(Due(f"pay-qst:{c}:{part}", c, period.last_day + timedelta(days=1),
+                               due=period.last_day + timedelta(days=setting.deadline_days)))
     return list({d.key: d for d in out}.values())
 
 
@@ -358,7 +363,7 @@ def _akonto_due(db: Session, c: int, today: date) -> list[Due]:
     rates = pay_rates.at(db, c, today)
     if rates is None:
         return []
-    last = pr.prev_month(today)
+    last = clock.prev_month(today)
     period = akonto_period(last, rates.ahv_akonto_monthly)
     if period.last_day >= today or period.start < pr.TAKEOVER:
         return []
@@ -366,6 +371,6 @@ def _akonto_due(db: Session, c: int, today: date) -> list[Due]:
         return []
     if any(e.payload.get("period") == period.label for e in pay_slips.events(db, c, "pay.akonto")):
         return []
-    return [Due(f"pay-akonto:{c}:{period.label}", c, akonto_due(period))]
+    return [Due(f"pay-akonto:{c}:{period.label}", c, period.last_day + timedelta(days=1), due=akonto_due(period))]
 
 

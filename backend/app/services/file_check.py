@@ -41,10 +41,11 @@ def month_start() -> datetime:
     return tasks.start_of(clock.today().replace(day=1))
 
 
-def reached(db: Session) -> int:
-    """Bis zu welchem Dokument (``documents.id``) dieser Monat schon verglichen ist."""
+def reached(db: Session, event: str = EVENT) -> int:
+    """Bis zu welchem Dokument (``documents.id``) dieser Monat schon verglichen ist (``log_check``: bis zu welchem
+    Tag)."""
     return int(db.query(func.max(cast(Log.payload["through"].astext, BigInteger)))
-               .filter(Log.event == EVENT, Log.at >= month_start()).scalar() or 0)
+               .filter(Log.event == event, Log.at >= month_start()).scalar() or 0)
 
 
 def due(db: Session, after: int, limit: int) -> list[int]:

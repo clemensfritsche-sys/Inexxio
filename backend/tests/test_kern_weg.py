@@ -72,18 +72,17 @@ def test_the_old_tables_are_gone(db):
 
 def test_nothing_of_the_old_core_is_registered():
     """Die Registries sind ohne Kern: keine Pflichtfelder des Belegs, der Erfassung oder des
-    Schritts; keine Referenz-, Papier- oder Ort-Quelle. Die Wiederholung ist seit E15 neu gebaut
+    Schritts; keine alte Ort-Quelle. Die Wiederholung ist seit E15 neu gebaut
     (``domain/loop``, ``services/loops``): der Takt kennt nur sie, die alte Datei ``services/loop`` bleibt weg."""
     import app.main  # noqa: F401 – alles, was sich anmeldet, hat sich angemeldet
     from app.domain import documents as dd
-    from app.services import fields, payroll_exit, reading, tick
+    from app.services import fields, payroll_exit, tick
 
     old = {"voucher.original", "voucher.export", "voucher.doc", "capture.photo", "step.document"}
     assert not old & (set(fields.HANDLERS) | set(dd.FIELDS))
-    assert not reading.REFERENCES
     # E9: der Ort der Stücke meldet sich wieder an – nur der neue (``services/pieces``), kein alter
     assert all(fn.__module__ == "app.services.pieces" for fn in payroll_exit.HOLDS)
-    assert {t.name for t in tick.TASKS} == {"seal", "site", "loop", "mail", "voice", "ai", "files"}
+    assert {t.name for t in tick.TASKS} == {"seal", "site", "loop", "mail", "voice", "ai", "seals", "files"}
     assert not (APP / "services" / "loop.py").exists()
 
 

@@ -1,4 +1,4 @@
-"""Wiederkehr: je Auftrag höchstens ein Nachfolger (Projektakte ``docs/konzept/wiederkehr.md``).
+"""Wiederkehr: je Auftrag höchstens ein Nachfolger (Projektakte ``docs/history/konzept/wiederkehr.md``).
 
 Die Schlaufe ist keine Tabelle, sondern drei Ereignisse im Log (``services/loop``): ``loop.set``
 (die eingefrorene Schlaufe am Auftrag), ``loop.next`` (der Nachfolger, ``from`` = Vorgänger),

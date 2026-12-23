@@ -248,8 +248,8 @@ export function PayRegistrations({ person, todo }: { person: number; todo: TodoI
             state={<span data-tip={REG_WORD[r.kind].tip} style={{ display: 'inline-flex' }}>
               <TodoChip items={todo.filter((i) => i.key === r.task)} /></span>}
             value={<span style={{ color: 'var(--fg-3)' }}>
-              {r.kind === 'qst'
-                ? `pflichtig ab ${day(r.day)}${SEP}anmelden bis ${day(r.since)}`
+              {r.due
+                ? `pflichtig ab ${day(r.day)}${SEP}anmelden bis ${day(r.due)}`
                 : `${r.label} ${r.day === r.until ? day(r.day) : `${dayShort(r.day)}–${day(r.until)}`}${SEP}erfasst ${when(r.since)}`}</span>}
             actions={<ActionButton icon={FilePlus2} label="Ablegen" onClick={() => setFiling(r)} />} />
         ))}

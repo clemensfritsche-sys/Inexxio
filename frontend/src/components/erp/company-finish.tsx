@@ -9,6 +9,7 @@ import { useAction } from '@/lib/use-action';
 import { useAutosaveSignature } from '@/lib/use-autosave';
 import { COMPETENCES } from '@/lib/vocab';
 import { day, today } from '@/lib/when';
+import { findStaff, type Choice } from '@/lib/find';
 import { Card } from '@/components/erp/detail-frame';
 import { Segmented } from '@/components/erp/controls';
 import { ErrorText, Quiet } from '@/components/erp/hints';
@@ -18,11 +19,7 @@ import { Skeleton } from '@/components/erp/skeleton';
 import { ActionButton, Steady } from '@/components/erp/ui/action';
 import { Field } from '@/components/form/field';
 
-interface Choice { object_id: number; name: string }
 type Rule = { skill: string; art: string };
-
-const findPeople = (q: string): Promise<Choice[]> => api.searchPeople(q, 20, true)
-  .then((rows) => rows.map((p) => ({ object_id: p.object_id, name: p.name ?? '' })));
 
 /**
  * ►►► **Der Schluss an der Gesellschaft** (E13): welche Fähigkeit einen gültigen Nachweis braucht (R47 – ohne ihn wird
@@ -104,7 +101,7 @@ function Signer({ company, signer, name, role, may }: {
   return (
     <div style={{ display: 'grid', gap: 4, maxWidth: 420 }}>
       <ObjectSelect<Choice> label="Unterschreibt die Konformitätserklärung" value={signer} selected={selected}
-        find={findPeople} kind="user" scanLabel="Person" emptyOption="Niemand hinterlegt – der Admin"
+        find={findStaff} kind="user" scanLabel="Person" emptyOption="Niemand hinterlegt – der Admin"
         placeholder="Person – Nummer oder Name" disabled={!may}
         onChange={(id) => { setSaid(''); void save(id, ''); }} />
       <Field name="function" label="Ihre Funktion auf der Erklärung" value={said} onChange={setSaid} maxLength={80} required readOnly={!may}
