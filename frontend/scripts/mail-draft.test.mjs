@@ -12,7 +12,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { load } from './lib/source.mjs';
 
-const { paperBody, offerBody } = await load('lib/mail-draft.ts', {});
+const { greetingFor, paperBody, offerBody, withoutGreeting } = await load('lib/mail-draft.ts', {});
 const order = { object_id: 100000001, name: 'Auftrag' };
 
 test('die Offerte bringt ihre Anzahlung in die Mail – als Betrag und als Prozent', () => {
@@ -29,4 +29,10 @@ test('ein Papier ohne Anteil schickt keinen', () => {
   const mail = paperBody({ paper: 'invoice', order, service_from: '', service_to: '', percent: 30, amount: '5' });
   assert.equal(mail.percent, null);
   assert.equal(mail.amount, null);
+});
+
+test('die vorbelegte Anrede bleibt nicht in der Notiz – eine selbst geschriebene schon', () => {
+  assert.equal(withoutGreeting(greetingFor('Kim Probe'), 'Kim Probe'), '');
+  assert.equal(withoutGreeting(`${greetingFor('Kim Probe')}Liefert nur dienstags`, 'Kim Probe'), 'Liefert nur dienstags');
+  assert.equal(withoutGreeting('Guten Tag zusammen', 'Kim Probe'), 'Guten Tag zusammen');
 });

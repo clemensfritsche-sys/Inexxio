@@ -8,6 +8,12 @@
  * er bis dahin im Browser (`sessionStorage`, übersteht auch den Sprung vom «+» der Website ins ERP).
  */
 import type { CancelIn, CreditIn } from '@/types';
+import { GREETING } from '@/lib/vocab';
+
+/** **Die vorbelegte Anrede einer Mail** – und der Text ohne sie: nur genau diese geht weg, nie, was jemand selbst schrieb. */
+export const greetingFor = (name: string) => `${GREETING} ${name}\n\n`;
+export const withoutGreeting = (body: string, name: string) =>
+  (body.startsWith(greetingFor(name).trimEnd()) ? body.slice(greetingFor(name).trimEnd().length).trimStart() : body);
 
 /** ►► **Die Werte der Offerte – EINE Stelle** für Vorschau, «Ohne Mail stellen» und die Mail (R1 Punkt 4): der
  *  Rumpf der Route (`OfferIn`) und der Entwurf der Mail entstehen aus denselben Eingaben. ◄◄ */
