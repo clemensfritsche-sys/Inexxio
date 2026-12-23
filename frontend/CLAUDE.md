@@ -355,8 +355,7 @@ eine Antwort, keine Meldung «Nicht geladen» (`lib/use-feed`).
   mit einer Liste begründeter Ausnahmen. Eine Frage nach einer Nummer trennt 404 vom Ausfall
   (`api.absentOn404`).
 - **Datum nur über `lib/when.ts`**: `when()` = Auskunft («vor 3 Tagen», «gerade eben»),
-  `day()` = Tag auf dem Papier, `formatWhen()` gibt beides (Hover), `happened()`
-  setzt Zeit + Zustandswort. Die Wörter stehen im Modul, nicht im ICU. Wächter:
+  `day()` = Tag auf dem Papier, `formatWhen()` gibt beides (Hover). Die Wörter stehen im Modul, nicht im ICU. Wächter:
   `scripts/when.test.mjs`.
 - **Ein Stichtag = «Gilt ab heute | ändern»** (`components/form/valid-from.tsx`, `ValidFrom`): der
   vorgeschlagene Tag als Satz (heute, `nextMonthFirst()`, der Tag der Kündigung), ein anderer

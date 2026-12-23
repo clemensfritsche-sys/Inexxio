@@ -28,16 +28,14 @@ const CHUNK = 50;
 
 // ─── Feed item ───────────────────────────────────────────────────────────────
 
-function FeedItem({ row, sel, onClick, todo, after }: {
+function FeedItem({ row, sel, onClick, todo }: {
   row: Row; sel: boolean; onClick: () => void;
   /** Was zu tun ist – das rote Zeichen am Symbol (`lib/todo`). */
   todo?: Todo | null;
-  /** Rechts neben der Zeile (die Aufgabe zuoberst: «Nehmen»). */
-  after?: React.ReactNode;
 }) {
   const title = rowTitle(row);
   const badge = rowStatus(row);
-  const item = (
+  return (
     <button
       type="button"
       onClick={onClick}
@@ -73,13 +71,6 @@ function FeedItem({ row, sel, onClick, todo, after }: {
         </div>
       </div>
     </button>
-  );
-  if (!after) return item;
-  return (
-    <div className="flex items-center pr-5" style={sel ? { background: TYPE_META[row.type].bg } : undefined}>
-      <div className="min-w-0 flex-1">{item}</div>
-      {after}
-    </div>
   );
 }
 
