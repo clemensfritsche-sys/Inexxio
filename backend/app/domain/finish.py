@@ -166,6 +166,13 @@ def line_piece_problem(*, word: str, finished_here: bool, to_customer: bool, blo
     return None
 
 
+def sample_hint(word: str) -> str:
+    """►► **Der Satz vor der Offerte** – ein Muster im Auftrag und eine Ware mit Preis: am Schluss passt das nicht zusammen
+    (R27, ``line_piece_problem``). Er nennt den Ausweg, solange noch nichts gebaut ist. ◄◄"""
+    return (f"Das Stück {word} ist ein Muster und kann nicht verkauft werden. Soll der Kunde es bezahlen: am Artikel eine "
+            "Fassung «Serie» freigeben und den Auftrag neu eröffnen.")
+
+
 # ─── Die Garantie am Stück (E13, U41) ───────────────────────────────────────────────────────────────
 
 def claim_problem(*, price: Decimal, zero_reason: Optional[str], word: str, delivered: bool,

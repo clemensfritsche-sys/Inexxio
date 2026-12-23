@@ -409,6 +409,8 @@ class Registration:
     day: date
     until: date
     since: datetime
+    #: Bis wann – nur bei der Quellensteuer; bei EO und Suva ohne Frist.
+    due: Optional[date] = None
 
     def key(self, person: int) -> str:
         return f"pay-{self.kind}:{person}" + (f":{self.root}" if self.root else "")
@@ -438,8 +440,8 @@ def registrations_open(db: Session, person: UserProfile) -> list[Registration]:
             out.append(Registration(kind, root, a.art, a.day, a.until or a.day, first.created_at))
     qst = None if QST_PART in done else _qst_start(db, person, book)
     if qst is not None:
-        due = time_book.instant(qst + timedelta(days=QST_REGISTER_DAYS), 0)
-        out.append(Registration("qst", 0, "qst", qst, qst, due))
+        out.append(Registration("qst", 0, "qst", qst, qst, time_book.instant(qst, 0),
+                                due=qst + timedelta(days=QST_REGISTER_DAYS)))
     return out
 
 
@@ -458,6 +460,7 @@ class Due:
     key: str
     person: int
     since: datetime
+    due: Optional[date] = None
 
 
 def due(db: Session, staff: list[UserProfile]) -> list[Due]:
@@ -468,7 +471,7 @@ def due(db: Session, staff: list[UserProfile]) -> list[Due]:
         oid = person.object_id
         if not time_book.load(db, person).contracts:
             continue
-        out += [Due(r.key(oid), oid, r.since) for r in registrations_open(db, person)]
+        out += [Due(r.key(oid), oid, r.since, r.due) for r in registrations_open(db, person)]
         ok = seen(db, oid)
         for doc in expense_documents(db, oid):
             if doc.id not in ok:

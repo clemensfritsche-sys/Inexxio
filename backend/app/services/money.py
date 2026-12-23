@@ -402,7 +402,7 @@ def _place(db: Session, voucher: Voucher) -> int:
 def edit_problem(db: Session, order: Order, voucher: Optional[Voucher]) -> Optional[str]:
     """►► **Warum sich Positionen und Eigentumswahl nicht mehr ändern** – oder ``None``: es gibt eine
     Zusage oder eine Rechnung (auch eine Anzahlung, E4), oder der Auftrag ist storniert (E5a);
-    Nachträge kommen mit E10. ◄◄"""
+    ein Nachtrag ist ein neuer Auftrag. ◄◄"""
     from . import offers
     nr = objects.obj_nr(order.object_id)
     gone = cancelled_problem(db, order, voucher)
@@ -416,7 +416,7 @@ def edit_problem(db: Session, order: Order, voucher: Optional[Voucher]) -> Optio
     yes = offers.acceptance_of(db, voucher)
     if yes is not None:
         return (f"Der Auftrag {nr} ist zugesagt (von {yes.name} am {clock.day(yes.at)}) – Positionen "
-                f"und Eigentum ändern sich nicht mehr; Nachträge kommen mit E10.")
+                f"und Eigentum ändern sich nicht mehr; ein Nachtrag ist ein neuer Auftrag.")
     return None
 
 
@@ -812,6 +812,7 @@ def view(db: Session, order_nr: int, viewer: Optional[Any] = None) -> dict[str, 
             "why": why, **payments.view(db, voucher, viewer),
             **offers.view(db, order, voucher, viewer),
             **credits.view(db, order, voucher, viewer),
+            "sample_hint": finish.sample_hint(db, order, voucher, rows),
             "expenses": expenses.place_view(db, order.object_id, viewer, at_order=True)}
 
 

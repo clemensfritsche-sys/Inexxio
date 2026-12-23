@@ -285,7 +285,7 @@ def _payroll(db: Session) -> list[Task]:
     AHV-Akonto, Jahresende – nur der Admin, **ohne Beträge** (``payroll_qst.due``)."""
     from . import payroll_qst
     return [Task(key=d.key, object_id=d.company, part=d.part, since=start_of(d.day),
-                 competence=None, rule="pay.admin") for d in payroll_qst.due(db)]
+                 competence=None, rule="pay.admin", timing=task_order.deadline(d.due)) for d in payroll_qst.due(db)]
 
 
 def _pay_time(db: Session, staff: list[UserProfile]) -> list[Task]:
@@ -294,7 +294,7 @@ def _pay_time(db: Session, staff: list[UserProfile]) -> list[Task]:
     (``payroll_time.due``)."""
     from . import payroll_time, staff_facts
     return [Task(key=d.key, object_id=d.person, part=staff_facts.SECTION, since=d.since,
-                 competence=None, rule="pay.admin") for d in payroll_time.due(db, staff)]
+                 competence=None, rule="pay.admin", timing=task_order.deadline(d.due)) for d in payroll_time.due(db, staff)]
 
 
 def _leaving(db: Session, staff: list[UserProfile]) -> list[Task]:
@@ -303,7 +303,7 @@ def _leaving(db: Session, staff: list[UserProfile]) -> list[Task]:
     Ferienkürzung (``payroll_exit.due``)."""
     from . import payroll_exit, staff_facts
     return [Task(key=d.key, object_id=d.person, part=staff_facts.SECTION, since=start_of(d.day),
-                 competence=None, rule="pay.admin") for d in payroll_exit.due(db, staff)]
+                 competence=None, rule="pay.admin", timing=task_order.deadline(d.due)) for d in payroll_exit.due(db, staff)]
 
 
 def staff_of(db: Session) -> list[UserProfile]:

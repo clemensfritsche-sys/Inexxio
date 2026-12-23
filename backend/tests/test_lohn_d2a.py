@@ -21,7 +21,7 @@ from app.core.actor import act
 from app.core.auth import get_current_user
 from app.core.clock import ZONE
 from app.core.database import get_db
-from app.domain import pain001
+from app.domain import pain001, task_order
 from app.domain import payroll as pr
 from app.domain.errors import Conflict, Forbidden, Invalid
 from app.main import app
@@ -467,6 +467,11 @@ def _pay_tasks(db, company):
                   if x.object_id == company.object_id and x.key.split(":")[0] in ("pay-run", "pay-file", "pay-paid", "pay-qst", "pay-akonto"))
 
 
+def _deadline(db, company, art):
+    [t] = [x for x in tasks.collect(db) if x.object_id == company.object_id and x.key.split(":")[0] == art]
+    return t.since.astimezone(ZONE).date(), t.timing.due, tasks.place_of(t, None).group
+
+
 def test_tasks_of_the_run_carry_no_amount(db, office, clock):
     company, admin, anna = office
     assert _pay_tasks(db, company) == ["pay-run"]
@@ -475,6 +480,9 @@ def test_tasks_of_the_run_carry_no_amount(db, office, clock):
     assert run.key == f"pay-run:{company.object_id}:2027-01" and run.rule == "pay.admin"
     [row] = _release(db, admin, company)
     assert _pay_tasks(db, company) == ["pay-file"]
+    # Zahltag 25.1., also Ausführung am 22.: heute nötig, nie «Erst ab 22.01.» (die Frist war einmal das Datum).
+    since, due, group = _deadline(db, company, "pay-file")
+    assert since <= uhr.today() < due == date(2027, 1, 22) and group == task_order.TODAY
     payroll.make_file(db, admin, company.object_id, JAN)
     db.flush()
     assert _pay_tasks(db, company) == []
@@ -485,6 +493,7 @@ def test_tasks_of_the_run_carry_no_amount(db, office, clock):
     assert _pay_tasks(db, company) == []
     clock["t"] = datetime(2027, 2, 9, 9, 0, tzinfo=ZONE)
     assert _pay_tasks(db, company) == ["pay-akonto", "pay-run"]
+    assert _deadline(db, company, "pay-akonto") == (date(2027, 2, 1), date(2027, 2, 10), task_order.TODAY)
     payroll_qst.akonto(db, admin, company.object_id, "2027-01", Decimal("1500.00"))
     db.flush()
     assert _pay_tasks(db, company) == ["pay-run"]
@@ -635,11 +644,12 @@ def test_the_withholding_registration_is_due_eight_days_after_the_start(db, offi
     db.flush()
     key = f"pay-qst:{ivo.object_id}"
     [task] = [x for x in tasks.collect(db) if x.key == key]
-    assert task.since.astimezone(ZONE).date() == date(2027, 3, 23) and task.rule == "pay.admin"
+    assert (task.since.astimezone(ZONE).date(), task.timing.due) == (date(2027, 3, 15), date(2027, 3, 23))
+    assert task.rule == "pay.admin"
     assert task.object_id == ivo.object_id
     assert f"pay-qst:{anna.object_id}" not in {x.key for x in tasks.collect(db)}   # Schweizerin
     [reg] = [r for r in payroll_time.registrations_open(db, ivo) if r.kind == "qst"]
-    assert (reg.part, reg.day) == ("staff:qst-in", date(2027, 3, 15))
+    assert (reg.part, reg.day, reg.due) == ("staff:qst-in", date(2027, 3, 15), date(2027, 3, 23))
     doc, _ = documents.file(db, raw=b"%PDF-1.4\n" + uuid.uuid4().bytes, filename="qst.pdf",
                             mime="application/pdf", art="Anmeldung Quellensteuer", name="QST",
                             source="file", refs=[], actor=admin)

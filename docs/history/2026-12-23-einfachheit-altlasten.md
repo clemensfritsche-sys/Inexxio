@@ -12,7 +12,9 @@ Inhabers bewerteten zwei Gremien jeden Fund neu, mit den Entscheiden und mit Pro
   Zielbild Fall 2 nennt die Einzelanfertigung «Muster», R27 verbietet deren Verkauf (Hinweistext fehlt) · die Liste an der
   Gesellschaft lädt nach dem Ablegen nicht nach (`lib/feed.ts`, Bereich `company`) · Fristen stehen als `since` statt als
   `due` (`vat_release`, `year_close`, `payroll_qst`, `payroll_year`) · Pflichtangaben am ersten Tag führen an die gesperrte
-  Stelle · veralteter Satz der Bankdatei. Gebaut erst nach Freigabe.
+  Stelle · veralteter Satz der Bankdatei. Freigegeben und gebaut am 23.12.2026 (unten).
+- **Dazugekommen beim Bauen:** dieselbe falsche Frist trugen auch die Lohn-Zahlungsdatei, die Schlussabrechnung und die
+  Anmeldung zur Quellensteuer («Erst ab 22.01.» für eine Datei, die am 22.01. ausgeführt sein muss).
 - **Absicht, bleibt:** Eigentum als Pflichtwahl (R15) · zweite Person (R22, T9) · Halt bei Adresse im Ausland nach der Zusage ·
   Schritt ohne Stück · Prüfpunkt ohne Soll (R31) · «1 Stk» fasst ein Stück · Aufgabe ohne Satz · Ziel nach dem Senden (U20).
 - **Verworfen:** «Serie» und «Gut ist: Ja» vorbelegen · Sperre ohne Stück · Buchen an der Bankzeile (zweiter Weg, Doppelbuchung) ·
@@ -28,6 +30,16 @@ Inhabers bewerteten zwei Gremien jeden Fund neu, mit den Entscheiden und mit Pro
 - Neu im Takt: `seals` rechnet jedes Siegel des Logs einmal im Monat nach (vorher prüfte es niemand).
 - `uses.value_of` rundet kaufmännisch (vorher zur geraden Zahl, höchstens ein Rappen).
 - CLAUDE.md von 158'000 auf 35'000 Zeichen; der Stand je Modul in `docs/stand/`, Wächter `test_doku`.
+
+## Die sechs Korrekturen
+1. Stücke zuordnen geht nach der Zusage bis zur Schlussrechnung; fehlt eines, stehen die Positionen von selbst offen.
+2. «Serie: Wird verkauft – auch ein Einzelstück.» · «Muster: … wird nie verkauft.» Ein Muster im Auftrag mit einer bezahlten
+   Ware sagt es vor der Offerte (`finish.sample_hint`). Zielbild Fall 2 nennt jetzt «Serie».
+3. Ein abgelegtes Dokument lädt die Gesellschaft nach (`lib/feed.ts`).
+4. Der Satz der Bankdatei zeigt auf «Bank»; «Nachträge kommen mit E10» heisst jetzt «ein Nachtrag ist ein neuer Auftrag».
+5. Am eigenen Datensatz ohne Recht: «Ergänzen im Konto» statt «Nehmen».
+6. Fristen: `task_order.deadline`, 14 Tage davor «heute nötig»; `since` ist der erste Tag, an dem es geht. Feiertage und
+   Bundeswerte blieben: ihr Datum (1. Dezember) ist bewusst «ab dann dringend».
 
 ## Bewusst stehen gelassen
 Rückfälle für alte Daten (erst zählen) · vier Rundungsstellen, aus denen der Jahresabschluss rechnet · `money_events.tax_point` ·

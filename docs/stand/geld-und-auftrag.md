@@ -192,7 +192,7 @@
   `domain/pay_reference`, Migration 231);
 - die Bankdatei liest auch **Belastungen** (`camt.debits`, `DBIT`) und zeigt sie als eigene Gruppe «Belastungen»:
   zugeordnet **nur über die Referenz** (`expenses.bills_by_reference`: genau eine Lieferantenrechnung der
-  Gesellschaft, nie über Betrag oder Name), sonst «ohne Zuordnung» mit Satz – bezahlt wird dann von Hand;
+  Gesellschaft, nie über Betrag oder Name), sonst «ohne Zuordnung» mit Satz – erklärt wird die Zeile nach dem Übernehmen unter «Bank»;
 - gebucht über `payments.record` am Ausgabe-Beleg **an genau die Rechnung der Referenz** (`money_events.pays_id`; eine
   Zahlung von Hand bleibt der Reihe nach angerechnet), Invariante I38
 

@@ -786,6 +786,8 @@ class MoneyOut(BaseModel):
                                       description="Vorschläge für den Grund einer Gutschrift.")
     fee_codes: list[str] = Field(default_factory=list, description="Die Codes einer Stornogebühr als "
                                  "Vergütung erbrachter Leistung – die der Positionen.")
+    sample_hint: Optional[str] = Field(None, description="Der Auftrag baut ein Muster, eine Ware hat einen Preis – ein "
+                                       "Muster wird nicht verkauft (R27); mit dem Ausweg. Sonst leer.")
     delivery_hint: Optional[str] = Field(None, description="Lieferstopp als Hinweis: eine andere Rechnung "
                                          "der Partei ist ab der 2. Mahnung offen.")
     #: E4 – die Stufe, Offerte, Zusage, Anzahlung, Eigentum, T2.

@@ -103,6 +103,8 @@ test('die Detailansichten hängen an derselben Tabelle', () => {
   }
   assert.ok(areas(`${API}/erp/documents/${oid}/refs`).has('documentsOf'), 'Kacheln am Datensatz');
   assert.ok(areas(`${API}/erp/documents`).has('document'));
+  // Eine Lieferantenrechnung, an der Gesellschaft abgelegt, wartet dort auf «Buchen» – sofort, nicht erst nach Neuladen.
+  for (const p of [`${API}/erp/documents`, `${API}/erp/documents/${oid}/field`]) assert.ok(areas(p).has('company'), p);
   assert.ok(areas(`${API}/erp/messages`).has('history'));
   // Jede Änderung steht im Log – jeder Schreibvorgang lädt den Verlauf nach.
   for (const p of [`${API}/erp/pay/companies/${oid}/runs/${month}/release`, `${API}/erp/records/${oid}`,

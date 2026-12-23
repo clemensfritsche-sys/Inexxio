@@ -110,7 +110,9 @@
 - **Papiere** Lieferschein (`order.delivery`), Prüfprotokoll (`order.protocol`), Konformitätserklärung am Stück
   (`piece.conformity`, siehe «Konformität», unterschrieben von der hinterlegten Person der Gesellschaft, sonst dem
   Admin; ein Ja/Nein-Prüfpunkt kann sie verlangen, `paper_if`);
-- **Positionen tragen Stücke** (`voucher_line_pieces`, Schlussrechnung nur über abgeschlossene gute Stücke, T7);
+- **Positionen tragen Stücke** (`voucher_line_pieces`, Schlussrechnung nur über abgeschlossene gute Stücke, T7),
+  zugeordnet auch nach der Zusage bis zur Schlussrechnung; ein Muster im Auftrag mit einer bezahlten Ware sagt es vor der
+  Offerte (`finish.sample_hint`, R27);
 - **Nachweis einer Fähigkeit** (`company_settings.proof_skills`, `documents.valid_until`: ohne gültigen Nachweis kein
   Angebot der Aufgabe, eine Antwort trotzdem ist ein Befund, der den Schluss bis zur Bestätigung hält,
   `services/proofs`);

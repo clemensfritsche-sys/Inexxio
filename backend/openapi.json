@@ -32866,6 +32866,18 @@
             "title": "Fee Codes",
             "description": "Die Codes einer Stornogebühr als Vergütung erbrachter Leistung – die der Positionen."
           },
+          "sample_hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sample Hint",
+            "description": "Der Auftrag baut ein Muster, eine Ware hat einen Preis – ein Muster wird nicht verkauft (R27); mit dem Ausweg. Sonst leer."
+          },
           "delivery_hint": {
             "anyOf": [
               {
@@ -38860,6 +38872,19 @@
             "type": "string",
             "format": "date-time",
             "title": "Since"
+          },
+          "due": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due",
+            "description": "Bis wann anzumelden ist (Quellensteuer: 8 Tage) – sonst leer."
           }
         },
         "type": "object",

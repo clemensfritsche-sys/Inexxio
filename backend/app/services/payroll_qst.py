@@ -264,12 +264,15 @@ def _akonto_label_ok(label: str) -> bool:
 
 @dataclass(frozen=True)
 class Due:
-    """Eine fällige Sache des Lohns an der Gesellschaft – der Schlüssel und das Datum."""
+    """Eine fällige Sache des Lohns an der Gesellschaft – der Schlüssel, ab wann es geht und die Frist."""
     key: str
     company: int
+    #: Der erste Tag, an dem es geht.
     day: date
     #: Die Stelle am Abschnitt «Lohn» (``data-todo``) – sonst der Abschnitt selbst.
     part: str = payroll.SECTION
+    #: Bis wann es sein muss – ``None``: keine Frist (``task_order.deadline``).
+    due: Optional[date] = None
 
 
 def _paying(db: Session) -> list[CompanySettings]:
@@ -318,8 +321,10 @@ def _run_due(db: Session, c: int, m: date, today: date) -> list[Due]:
         out.append(Due(f"pay-run:{c}:{m:%Y-%m}", c, m.replace(day=payroll.RELEASE_FROM_DAY)))
     pay = pr.payday(m, pay_slips.holidays_of(db, c, m.year))
     filed = pay_slips.filed_slips(db, c, m)
-    if any(s.id not in filed and Decimal(s.slip["payout"]) > 0 for s in released.values()):
-        out.append(Due(f"pay-file:{c}:{m:%Y-%m}", c, pr.execution_day(pay)))
+    open_ = [s for s in released.values() if s.id not in filed and Decimal(s.slip["payout"]) > 0]
+    if open_:
+        out.append(Due(f"pay-file:{c}:{m:%Y-%m}", c, min(clock.local_day(s.created_at) for s in open_),
+                       due=pr.execution_day(pay)))
     if payroll.unpaid_files(db, c, m) and today > pay:
         out.append(Due(f"pay-paid:{c}:{m:%Y-%m}", c, pay))
     return out
@@ -349,8 +354,8 @@ def _qst_due(db: Session, c: int, today: date) -> list[Due]:
                        and period.start <= s.month <= period.end for s in years[period.start.year]):
                 continue
             if documents.field_document(db, c, "pay.qst", part) is None:
-                out.append(Due(f"pay-qst:{c}:{part}", c,
-                               period.last_day + timedelta(days=setting.deadline_days)))
+                out.append(Due(f"pay-qst:{c}:{part}", c, period.last_day + timedelta(days=1),
+                               due=period.last_day + timedelta(days=setting.deadline_days)))
     return list({d.key: d for d in out}.values())
 
 
@@ -366,6 +371,6 @@ def _akonto_due(db: Session, c: int, today: date) -> list[Due]:
         return []
     if any(e.payload.get("period") == period.label for e in pay_slips.events(db, c, "pay.akonto")):
         return []
-    return [Due(f"pay-akonto:{c}:{period.label}", c, akonto_due(period))]
+    return [Due(f"pay-akonto:{c}:{period.label}", c, period.last_day + timedelta(days=1), due=akonto_due(period))]
 
 

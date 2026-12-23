@@ -39,6 +39,15 @@ def test_four_groups_and_one_sentence_each():
         assert (got.group, got.why) == (group, why)
 
 
+def test_a_deadline_waits_first_and_is_urgent_two_weeks_before():
+    """MWST, Quellensteuer, AHV, Jahresende: ``since`` ist der erste Tag, an dem es geht, die Frist steht im Termin."""
+    for left, group, why in [(15, to.AGE, "Wartet seit 22.11.2026"), (14, to.TODAY, "Fertig bis 05.01.2027"),
+                             (-1, to.TODAY, "Fertig bis gestern")]:
+        got = _at(to.deadline(TODAY + left * D))
+        assert (got.group, got.why) == (group, why)
+    assert to.deadline(None) is None
+
+
 def test_a_date_of_the_step_is_more_precise_than_the_calculation():
     """Die Planung sagt Donnerstag – dann drängt «Fertig bis» den Schritt nicht nach vorn."""
     assert _at(Timing(term=TODAY + 2 * D, due=TODAY + D)).group == to.LATER

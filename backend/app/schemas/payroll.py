@@ -364,6 +364,7 @@ class RegistrationOut(BaseModel):
     day: date
     until: date
     since: datetime
+    due: Optional[date] = Field(None, description="Bis wann anzumelden ist (Quellensteuer: 8 Tage) – sonst leer.")
 
 
 class ExpenseOut(BaseModel):

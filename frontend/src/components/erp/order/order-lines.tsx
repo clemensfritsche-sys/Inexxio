@@ -1,8 +1,8 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { Check, Plus, Trash2, TriangleAlert, Undo2, X } from 'lucide-react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction, refusalOf, type Refusal } from '@/lib/use-action';
@@ -21,6 +21,7 @@ import { Amount } from '@/components/erp/ui/ledger';
 import { Field } from '@/components/form/field';
 import { SaveStatusIndicator } from '@/components/form/save-status';
 import { formatAmount } from '@/lib/utils';
+import { useOrderFinish } from './order-finish';
 import { useMoneyForm } from './order-form';
 import type { MoneyLine, OrderMoney } from '@/types';
 import { SEP } from '@/lib/words';
@@ -275,19 +276,23 @@ function ClaimField({ form, set, at }: {
 }
 
 /** **Die Stücke einer Position** (E13, S3) – auf Lieferschein und Rechnung; vorgeschlagen werden die gelieferten,
- *  die noch auf keiner Position stehen. Ein gesperrtes Stück kommt nie darauf (der Server sagt es). */
-function LinePieces({ order, line }: { order: number; line: MoneyLine }) {
+ *  die noch auf keiner Position stehen. Ein gesperrtes Stück kommt nie darauf (der Server sagt es). Geliefert wird nach
+ *  der Zusage: darum stehen sie auch an der festen Position, bis die Schlussrechnung gestellt ist. */
+function LinePieces({ order, line, below = false }: {
+  order: number; line: MoneyLine;
+  /** Unter der festen Zeile: eingerückt, mit derselben Haarlinie. */
+  below?: boolean;
+}) {
   const qc = useQueryClient();
-  const finish = useQuery({
-    queryKey: qk.orderFinish(order), queryFn: ({ signal }) => api.orderFinish(order, { signal }), meta: { what: 'Schluss' },
-  });
+  const finish = useOrderFinish(order);
   const act = useAction('Nicht gespeichert.');
   const unbilled = finish.data?.unbilled ?? [];
   const on = line.pieces ?? [];
   if (!on.length && !unbilled.length) return null;
   const put = (fn: () => Promise<OrderMoney>) => void act.run(async () => { qc.setQueryData(qk.orderMoney(order), await fn()); });
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6,
+      ...(below ? { padding: '8px 0 12px 17px', borderBottom: '1px solid var(--border-1)' } : null) }}>
       <Label>Stücke</Label>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         {on.map((p) => (
@@ -379,7 +384,13 @@ function NewLine({ order, money, onClose }: { order: number; money: OrderMoney; 
  */
 export function LineList({ order, money }: { order: number; money: OrderMoney }) {
   const form = useMoneyForm();
-  const [shown, setShown] = useState(money.may_edit);
+  const finish = useOrderFinish(order);
+  const [unfolded, setUnfolded] = useState<boolean | null>(null);
+  // Nach der Zusage bis zur Schlussrechnung: Stücke zuordnen geht noch (`finish.assign`), sonst nichts.
+  const assigning = !money.may_edit && !money.cancelled && money.stage !== 'invoiced';
+  // Hält ein geliefertes Stück ohne Position die Schlussrechnung (T7), stehen die Positionen von selbst offen da.
+  const waiting = assigning && money.ownership === 'party' && !!finish.data?.unbilled.length;
+  const shown = unfolded ?? (money.may_edit || waiting);
   const editing = form.open?.key.startsWith('line:') ? form.open.key.slice(5) : null;
   const close = () => form.close();
   const rates = money.split.length > 1;
@@ -388,7 +399,7 @@ export function LineList({ order, money }: { order: number; money: OrderMoney })
     <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
       <span className="ix-micro is-quiet">Positionen</span>
       {!money.may_edit && money.lines.length > 0 && (
-        <button type="button" className="erp-linkbtn" aria-expanded={shown} onClick={() => setShown((v) => !v)}>
+        <button type="button" className="erp-linkbtn" aria-expanded={shown} onClick={() => setUnfolded(!shown)}>
           {shown ? 'zuklappen' : `${money.lines.length} ${money.lines.length === 1 ? 'Position' : 'Positionen'} zeigen`}
         </button>
       )}
@@ -401,8 +412,13 @@ export function LineList({ order, money }: { order: number; money: OrderMoney })
       <div style={{ borderTop: '1px solid var(--border-1)', marginTop: 4 }}>
         {money.lines.map((l) => (money.may_edit && editing === String(l.id)
           ? <LineEditor key={l.id} order={order} line={l} money={money} onClose={close} />
-          : <LineRow key={l.id} line={l} currency={cur} rates={rates}
-              onOpen={money.may_edit ? () => form.show(`line:${l.id}`, 'row') : undefined} />))}
+          : (
+            <Fragment key={l.id}>
+              <LineRow line={l} currency={cur} rates={rates}
+                onOpen={money.may_edit ? () => form.show(`line:${l.id}`, 'row') : undefined} />
+              {assigning && l.kind === 'goods' && <LinePieces order={order} line={l} below />}
+            </Fragment>
+          )))}
         {money.may_edit && (editing === 'new'
           ? <NewLine order={order} money={money} onClose={close} />
           : (

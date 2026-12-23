@@ -298,10 +298,14 @@ function IconMark({ corner, size, bg, tip, children, onClick }: {
  *  hier, am Datensatz** (Zielbild 7.1 Regel 2, R78): ist eine frei und ich kann sie, steht «Nehmen»
  *  daneben – nie in der Liste des Feeds und nie in «Jetzt». Ist sie meine, steht hier «Loslassen» (B32):
  *  wo ich nehme, lasse ich los – und in «Jetzt». ◄◄◄ */
-export function TodoChip({ items, size = 16 }: { items: TodoItem[]; size?: number }) {
+export function TodoChip({ items, size = 16, take = true }: {
+  items: TodoItem[]; size?: number;
+  /** `false`: nur das Zeichen – hier lässt sich die Aufgabe nicht erledigen (die eigenen Angaben: im Konto). */
+  take?: boolean;
+}) {
   if (!items.length) return null;
   const mine = items.find((i) => i.mine);
-  const free = mine ? null : items.find((i) => i.offered) ?? null;
+  const free = mine || !take ? null : items.find((i) => i.offered) ?? null;
   const chip = <TodoMark items={items} size={size} />;
   if (!free && !mine) return chip;
   return (

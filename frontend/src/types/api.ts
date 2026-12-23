@@ -13240,6 +13240,11 @@ export interface components {
              */
             fee_codes?: string[];
             /**
+             * Sample Hint
+             * @description Der Auftrag baut ein Muster, eine Ware hat einen Preis – ein Muster wird nicht verkauft (R27); mit dem Ausweg. Sonst leer.
+             */
+            sample_hint?: string | null;
+            /**
              * Delivery Hint
              * @description Lieferstopp als Hinweis: eine andere Rechnung der Partei ist ab der 2. Mahnung offen.
              */
@@ -16181,6 +16186,11 @@ export interface components {
              * Format: date-time
              */
             since: string;
+            /**
+             * Due
+             * @description Bis wann anzumelden ist (Quellensteuer: 8 Tage) – sonst leer.
+             */
+            due?: string | null;
         };
         /**
          * RejectIn

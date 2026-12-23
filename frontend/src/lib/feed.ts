@@ -85,10 +85,10 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   // Ein Dokument, das ein Feld setzt, kann die AGB einer Gesellschaft sein: der Knopf «Neue Vorlage …
   // übernehmen» (`legal_updates`) steht an ihrem Datensatz.
   ...(['=erp/documents', '=erp/documents/template', '=erp/documents/*/field'] as const).map((rule) =>
-    [rule, ['companies', 'documents', 'todo', 'document', 'documentsOf', 'pay', 'order', ...LOGGED]] as const),
+    [rule, ['companies', 'company', 'documents', 'todo', 'document', 'documentsOf', 'pay', 'order', ...LOGGED]] as const),
   // Ein Dokument im Feld des Lohns (Spesenquittung, Anmeldung EO/Suva) bzw. des Geldes (Zahlungsbefehl im
-  // Feld «Betreibung») ändert dessen Ansicht.
-  ['erp/documents', ['documents', 'todo', 'document', 'documentsOf', 'pay', 'order', ...LOGGED]],
+  // Feld «Betreibung») ändert dessen Ansicht; eine Lieferantenrechnung wartet an der Gesellschaft auf «Buchen».
+  ['erp/documents', ['company', 'documents', 'todo', 'document', 'documentsOf', 'pay', 'order', ...LOGGED]],
   ['erp/attachments', ['documents', 'todo', 'document', 'documentsOf', ...LOGGED]],
   // Eine Person kann dabei eine Firma anlegen (`sites.resolve`); fehlende Angaben zählen.
   // Der Zugang einer Person (Passkeys zählen in der Liste der Personen).

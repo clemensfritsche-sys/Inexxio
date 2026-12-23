@@ -212,7 +212,7 @@ def offer_problem(db: Session, order: Order, voucher: Optional[Voucher]) -> Opti
         return (f"Der Auftrag {nr} gehört zur Wiederholung von {objects.obj_nr(root.object_id)} – eine Offerte gibt es "
                 "nur dort, hier nur die Rechnung.")
     if acceptance_of(db, voucher) is not None:
-        return f"Der Auftrag {nr} ist zugesagt – eine neue Offerte gibt es nicht; Nachträge kommen mit E10."
+        return f"Der Auftrag {nr} ist zugesagt – eine neue Offerte gibt es nicht; ein Nachtrag ist ein neuer Auftrag."
     if beleg.billed(db, voucher):
         return f"Am Auftrag {nr} ist schon eine Rechnung gestellt – eine Offerte gibt es nicht mehr."
     rows = beleg.lines_of(db, voucher)
@@ -657,7 +657,7 @@ def _frozen(db: Session, doc: Document) -> Optional[str]:
     if offer is None or db.query(Acceptance.id).filter(Acceptance.offer_id == offer.id).first() is None:
         return None
     return (f"Die Offerte {objects.obj_nr(doc.object_id)} ist angenommen – ihr Papier wird nie "
-            f"abgelöst und nie gelöscht; Nachträge kommen mit E10.")
+            f"abgelöst und nie gelöscht; ein Nachtrag ist ein neuer Auftrag.")
 
 
 documents.FROZEN.append(_frozen)

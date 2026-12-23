@@ -226,7 +226,8 @@ export function ReminderForm({ order, inv, onDone }: { order: Order; inv: Issued
 
 /** **Storniert** als Etikett mit Wort, daneben «Storniert am …»; dazu der Lieferstopp als Hinweis (R75). */
 export function MoneyNotes({ money }: { money: Money }) {
-  if (!money.cancelled && !money.delivery_hint) return null;
+  const hints = [money.sample_hint, money.delivery_hint].filter((h): h is string => !!h);
+  if (!money.cancelled && !hints.length) return null;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       {money.cancelled && (
@@ -235,12 +236,12 @@ export function MoneyNotes({ money }: { money: Money }) {
           <StatusBadge cfg={{ label: MONEY_STAGES.cancelled, color: 'var(--fg-2)', bg: 'var(--bg-3)', icon: Ban }} size={11} />
         </div>
       )}
-      {money.delivery_hint && (
-        <div role="note" style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 13, color: 'var(--fg-2)' }}>
+      {hints.map((h) => (
+        <div key={h} role="note" style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 13, color: 'var(--fg-2)' }}>
           <TriangleAlert size={15} aria-hidden style={{ flex: 'none', marginTop: 2, color: 'var(--warning)' }} />
-          <span>{money.delivery_hint}</span>
+          <span>{h}</span>
         </div>
-      )}
+      ))}
     </div>
   );
 }

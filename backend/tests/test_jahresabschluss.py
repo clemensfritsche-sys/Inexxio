@@ -648,10 +648,11 @@ def test_the_folder_for_the_accountant(db, staff, year):
 
 def test_the_task_runs_until_the_approval(db, staff, year, on):
     key = f"books-year:{year.object_id}:2027"
-    due = lambda: {t.key: t.since for t in tasks.collect(db)}.get(key)  # noqa: E731
+    due = lambda: {t.key: t.timing.due for t in tasks.collect(db) if t.timing}.get(key)  # noqa: E731
     first = due()
     decide(db, staff, year)
-    assert first == tasks.start_of(date(2028, 1, 31)) and due() == tasks.start_of(date(2028, 6, 30))
+    assert first == date(2028, 1, 31) and due() == date(2028, 6, 30)
+    assert next(t.since for t in tasks.collect(db) if t.key == key) == tasks.start_of(date(2027, 12, 20))
     signed(db, staff, year)
     assert due()
     year_close.approve(db, staff, year.object_id, 2027, date(2028, 1, 10))

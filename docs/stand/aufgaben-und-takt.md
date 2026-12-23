@@ -27,7 +27,8 @@
 - **Eine Liste, kein Zuteilen** (Inhaber 06.12.2026, `tasks.view`): jedes Personal sieht **jede
   Aufgabe, die es darf und kann** (Recht und Kompetenz, `tasks.may`; Eigenes nur die Person, Admin-
   Rechtliches nur der Admin), **was heute nötig ist, zuerst** (EINE Reihenfolge `domain/task_order` für
-  Feed und «Jetzt», mit Grund im Hover; fehlt die Dauer, zählt das Datum). **Wer eine nimmt,
+  Feed und «Jetzt», mit Grund im Hover; fehlt die Dauer, zählt das Datum; eine **Frist** – MWST, Lohn, Jahresende – steht als `task_order.deadline`, 14 Tage
+  davor «heute nötig»; das Datum der Aufgabe ist der erste Tag, an dem es geht, nie die Frist). **Wer eine nimmt,
   hat sie** («Nehmen», `POST /erp/tasks/{key}/take`, `tasks.take`): **eine Person, eine Aufgabe**
   (`task_focus`). An einem Schritt (`step:…`) dürfen mehrere sein («Mitmachen», auch ohne die Fähigkeit; allein nehmen nicht),
   an jeder anderen Aufgabe eine Person (Teilindex, Migration 249). Wer mitmachte, prüft den Schritt nicht. «Erledigt» ohne

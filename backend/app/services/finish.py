@@ -422,6 +422,19 @@ def unbilled(db: Session, order: Order) -> list[Piece]:
     return [p for p in rows if ours[p.id] and p.id not in placed and done[p.id].outcome == "good"]
 
 
+def sample_hint(db: Session, order: Order, voucher: Optional[Voucher], rows: list[VoucherLine]) -> Optional[str]:
+    """►► **Ein Muster im Auftrag, eine Ware mit Preis** – gesagt vor dem Bauen, nicht erst beim Zuordnen (R27). ◄◄ Nur
+    unsere Stücke; bis zur Schlussrechnung."""
+    from . import money, steps
+    if not any(ln.kind == "goods" and ln.price != 0 for ln in rows) or money.issued(db, voucher) \
+            or money.cancelled_problem(db, order, voucher):
+        return None
+    found = steps_pieces(db, steps.load(db, order))
+    ours = pieces.ours(db, found)
+    hit = next((p for p in found if ours[p.id] and _sample(db, p)), None)
+    return dfin.sample_hint(objects.obj_nr(hit.object_id)) if hit is not None else None
+
+
 def halt_problem(db: Session, order: Order, voucher: Optional[Voucher]) -> Optional[str]:
     """►► **Tor T7 am Schluss** (E13) – vor der Schlussrechnung: jedes Stück des Auftrags ist abgeschlossen; und geht
     das Eigentum an die Partei, steht jedes gelieferte Stück von uns auf einer Position. ◄◄"""

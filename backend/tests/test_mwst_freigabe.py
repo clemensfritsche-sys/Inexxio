@@ -10,6 +10,7 @@ import pytest
 from sqlalchemy.exc import DBAPIError
 
 from app.core import clock as uhr
+from app.domain import task_order
 from app.domain.errors import Conflict, Forbidden, Invalid, NotFound
 from app.models import Document, Log, MoneyEvent, VatRelease
 from app.services import attachments, documents, history, periods, sites, tasks, vat_package, vat_release, vat_returns
@@ -145,7 +146,15 @@ def test_the_task_lives_from_the_first_day_after_to_submitted(db, staff, quarter
     [t] = _due(db)
     assert vat(db, staff, None)[0]["quarter"] == "2027-Q1"
     assert (t.key, t.rule, t.part) == (f"vat-return:{home(db)}:2027-Q1", "costs", "mwst")
-    assert uhr.local_day(t.since) == date(2027, 5, 31)
+    # Seit dem ersten Tag, an dem es geht; die Frist ist der Termin, nicht «nicht vor» (Bug-Form: «Erst ab 31.05.»).
+    assert (uhr.local_day(t.since), t.timing.due) == (date(2027, 4, 1), date(2027, 5, 31))
+    assert tasks.place_of(t, None).why == "Wartet seit heute"
+    on(2027, 5, 17)
+    at = tasks.place_of(_due(db)[0], None)
+    assert (at.group, at.why) == (task_order.TODAY, "Fertig bis 31.05.2027")
+    on(2027, 6, 3)
+    assert tasks.place_of(_due(db)[0], None).group == task_order.TODAY       # nach der Frist erst recht
+    on(2027, 4, 1)
     assert t.key in {x.key for x in tasks.collect(db)}
     row = release(db, staff)
     assert len(_due(db)) == 1

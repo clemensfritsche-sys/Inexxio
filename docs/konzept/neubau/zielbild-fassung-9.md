@@ -586,7 +586,7 @@ Disziplin · **L** Lücke, nicht im Neubau · **A** gehört nicht ins ERP.
 | # | Fall | im Modell Fassung 9 | B |
 |---|---|---|---|
 | 1 | Anfrage Heukran mit Optionen | Mail → KI-Vorschlag → Auftrag nach Vorlage HK; Optionen als Zeilen bzw. «manchmal»-Schritte; Offerte per Link | ✓ |
-| 2 | Einzelanfertigung ohne Artikel | Offerte mit Leistungsbeschreibung; Artikel-Fassung «-1» (Muster) erst vor «entstehen neu» | R |
+| 2 | Einzelanfertigung ohne Artikel | Offerte mit Leistungsbeschreibung; Artikel-Fassung «-1» (Serie – ein Muster wird nie verkauft, R27) erst vor «entstehen neu» | R |
 | 3 | Offerte ohne Antwort / abgelehnt | Gültigkeit = Frist am Offerten-Dokument → Aufgabe; Ablehnung → Ausgang gescheitert | ✓ |
 | 4 | Nachtrag Funk mitten im Bau | Abweichung «Schritt dazu» + «verrechnen?» → Nachtrag per Link | ✓ |
 | 5 | Kundenrabatt, Preisliste | Preis am Beleg von Hand | H |
