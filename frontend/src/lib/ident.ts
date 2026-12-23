@@ -23,6 +23,24 @@ const GAPS = /[\s'’‘ʼ]|\.(?=\d{3}(?!\d))/g;
 const byThree = (nr: string) => [nr.slice(0, 3), nr.slice(3, 6), nr.slice(6)];
 const byFour = (iban: string) => iban.match(/.{1,4}/g) ?? [];
 
+/** Die Prüfziffern stimmen (ISO 7064, mod 97) – «KW52 2026 8000» sieht nur so aus. */
+function ibanHolds(text: string): boolean {
+  const t = plainIban(text);
+  let rest = 0;
+  for (const c of t.slice(4) + t.slice(0, 4)) {
+    const n = parseInt(c, 36);
+    rest = (rest * (n > 9 ? 100 : 10) + n) % 97;
+  }
+  return t.length >= 15 && rest === 1;
+}
+
+/** Die IBAN am Anfang des Treffers – steht dahinter noch ein Betrag («… 3201 1500 EUR»), gehört er nicht dazu. */
+function realIban(text: string): string {
+  let t = text;
+  while (t.length >= 15 && !ibanHolds(t)) t = t.replace(/[ \u00a0]?[A-Z0-9]{1,4}$/, '');
+  return t.length >= 15 ? t : '';
+}
+
 /** Ein Text in Stücken: gewöhnlicher Text, oder eine Kennung als ihre Gruppen. */
 export type IdentPart = string | string[];
 
@@ -31,9 +49,11 @@ export function identParts(text: string): IdentPart[] {
   let last = 0;
   for (const m of text.matchAll(EITHER)) {
     const at = m.index + m[1].length;
+    const iban = m[2] ? '' : realIban(m[3]);
+    if (!m[2] && !iban) continue;
     if (at > last) out.push(text.slice(last, at));
-    out.push(m[2] ? byThree(m[2]) : byFour(plainIban(m[3])));
-    last = m.index + m[0].length;
+    out.push(m[2] ? byThree(m[2]) : byFour(plainIban(iban)));
+    last = at + (m[2] ?? iban).length;
   }
   if (last < text.length) out.push(text.slice(last));
   return out;
@@ -44,12 +64,16 @@ export function groupNr(text: string): string {
   return identParts(text).map((p) => (typeof p === 'string' ? p : p.join('\u00a0'))).join('');
 }
 
+/** Mit Abständen erst ab sechs Ziffern: «10 000» meint 10 000 kg, nicht jede Nummer mit «10000» darin. */
+const GAPPED = 6;
+
 /** ►► **Was jemand als Nummer tippt oder einfügt, ohne die Abstände** ◄◄ – «100 000 216», «100'000'216» und ein Teil
  *  davon («000 216»); anderer Text bleibt, wie er ist. */
 export function plainNr(text: string): string {
   const t = text.trim();
   const bare = t.replace(GAPS, '');
-  return /^\d+(-\d*)?$/.test(bare) ? bare : t;
+  if (!/^(\d{9}-\d*|\d+)$/.test(bare)) return t;
+  return bare !== t && bare.length < GAPPED ? t : bare;
 }
 
 /** Trifft die Suche diesen Text? So wie getippt oder als Nummer ohne Abstände – die eine Regel jeder Liste. */

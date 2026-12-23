@@ -83,6 +83,9 @@ export default function ErpPage() {
   /** Am Handy: liegt die Liste gerade über dem Datensatz? */
   const [listOpen, setListOpen] = useState(false);
   const narrow = useNarrow();
+  // Solange das «+» offen ist, behält es seine Form: sonst nähme ein Drehen des Handys Aufnahme und Gespräch weg.
+  const plusFrom = useRef(narrow);
+  if (!capture) plusFrom.current = narrow;
   const { count: talks } = useUnfinished();
   const scan = useScan();
 
@@ -306,14 +309,14 @@ export default function ErpPage() {
               seeds={seeds} isAdmin={isAdmin} me={me} todos={todos} h={handlers} />
           </div>
         </div>
-        {staff && narrow && (
+        {staff && plusFrom.current && (
           <WaveSheet shape={PLUS_WAVE} open={capture} onOpen={setCapture} {...captureNeeds} lazy count={talks}
             label="Assistent" icon={<Plus size={22} aria-hidden />} className="erp-plus" style={PLUS_COLORS}>
             <CaptureSheet hint={hint} onClose={() => setCapture(false)} onCreate={(t) => startCreate(t, seedHere(t))}
               onNeeds={setCaptureNeeds} />
           </WaveSheet>
         )}
-        {capture && !narrow && (
+        {capture && !plusFrom.current && (
           <CaptureSheet hint={hint} onClose={() => setCapture(false)} onCreate={(t) => startCreate(t, seedHere(t))} />
         )}
       </CaptureContext.Provider>

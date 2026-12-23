@@ -127,6 +127,8 @@ export function initMenu(header: HTMLElement): void {
   label(false);
   toggle.setAttribute('aria-controls', root.id);
   asButton(toggle, () => wave.set(!wave.open, toggle));
+  // Das Symbol liegt ausserhalb der Fläche – Esc schliesst auch von dort.
+  toggle.addEventListener('keydown', (e) => { if (e.key === 'Escape' && wave.open) wave.set(false, toggle); });
   // Offen bleibt der Fokus im Menü und beim Symbol im Kopf – die Seite dahinter ist verdeckt. Der
   // Griff ist das letzte Element, das Symbol das erste: dort geht die Tabulatortaste im Kreis.
   const round = (el: HTMLElement, back: boolean, to: HTMLElement) => el.addEventListener('keydown', (e) => {

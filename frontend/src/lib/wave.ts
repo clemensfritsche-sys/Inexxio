@@ -126,30 +126,41 @@ export function onPull(el: HTMLElement, axis: 'x' | 'y', on: {
   let from: { x: number; y: number; id: number } | null = null;
   let live = false;
   let swallow = false;
+  // Gehört wird am Fenster, ab dem Drücken: eine schnelle Maus ist weg vom Griff, bevor er sie fängt.
+  const hear = (yes: boolean) => {
+    const f = yes ? 'addEventListener' : 'removeEventListener';
+    window[f]('pointermove', move as EventListener);
+    window[f]('pointerup', up as EventListener);
+    window[f]('pointercancel', up as EventListener);
+  };
+  const drop = () => { from = null; hear(false); };
   const down = (e: PointerEvent) => {
     if (e.button || !e.isPrimary) return;
+    hear(true);
     from = { x: e.clientX, y: e.clientY, id: e.pointerId };
     live = false;
     swallow = false;
   };
   const move = (e: PointerEvent) => {
     if (!from || e.pointerId !== from.id) return;
+    // Die Taste ist längst los (ausserhalb des Fensters): zu Ende, ohne dass etwas geschieht.
+    if (!e.buttons) { up(e); return; }
     const dx = e.clientX - from.x;
     const dy = e.clientY - from.y;
     if (!live) {
       const [main, cross] = axis === 'x' ? [Math.abs(dx), Math.abs(dy)] : [Math.abs(dy), Math.abs(dx)];
-      if (cross > 10 && cross > main) { from = null; return; }
+      if (cross > 10 && cross > main) { drop(); return; }
       if (main < 6) return;
-      if (on.begin?.(dx, dy) === false) { from = null; return; }
+      if (on.begin?.(dx, dy) === false) { drop(); return; }
       live = true;
-      try { el.setPointerCapture(e.pointerId); } catch { from = null; live = false; return; }
+      try { el.setPointerCapture(e.pointerId); } catch { /* schon los – das Fenster hört weiter */ }
     }
     on.move(dx, dy);
   };
   const up = (e: PointerEvent) => {
     if (!from || e.pointerId !== from.id) return;
     const { x, y } = from;
-    from = null;
+    drop();
     if (!live) return;
     live = false;
     swallow = e.type === 'pointerup';
@@ -159,16 +170,11 @@ export function onPull(el: HTMLElement, axis: 'x' | 'y', on: {
   const click = (e: Event) => { if (swallow) { swallow = false; e.preventDefault(); e.stopPropagation(); } };
   const still = (e: Event) => e.preventDefault();
   el.addEventListener('pointerdown', down);
-  el.addEventListener('pointermove', move);
-  el.addEventListener('pointerup', up);
-  el.addEventListener('pointercancel', up);
   el.addEventListener('click', click, true);
   el.addEventListener('dragstart', still);
   return () => {
+    drop();
     el.removeEventListener('pointerdown', down);
-    el.removeEventListener('pointermove', move);
-    el.removeEventListener('pointerup', up);
-    el.removeEventListener('pointercancel', up);
     el.removeEventListener('click', click, true);
     el.removeEventListener('dragstart', still);
   };

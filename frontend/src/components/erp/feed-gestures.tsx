@@ -115,6 +115,7 @@ export function PullRefresh({ scroller, onRefresh }: { scroller: RefObject<HTMLE
       bar.querySelector('span')!.textContent = word;
     };
     const down = (e: TouchEvent) => {
+      if (pulled) show(0, '');          // ein zweiter Finger bricht den Zug ab
       from = !busy && e.touches.length === 1 && el.scrollTop <= 0 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
       pulled = 0;
     };

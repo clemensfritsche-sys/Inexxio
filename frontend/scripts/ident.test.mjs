@@ -28,6 +28,9 @@ test('eine IBAN im Text wird zu Vierergruppen – kompakt oder schon gruppiert, 
   assert.deepEqual(id.identParts('Das Konto CH93 0076 2011 6238 5295 7 gehört uns.'), ['Das Konto ', groups, ' gehört uns.']);
   assert.deepEqual(id.identParts('AT61 1904 3002 3457 3201 EUR').at(-1), ' EUR');
   assert.deepEqual(id.identParts('DE89370400440532013000')[0].at(-1), '00');
+  // Bug-Form: der Betrag dahinter zählte mit, und eine Kalenderwoche galt als IBAN.
+  assert.deepEqual(id.identParts('AT61 1904 3002 3457 3201 1500 EUR').at(-1), ' 1500 EUR');
+  for (const other of ['DN50 ROHR MUFF 2026', 'KW52 2026 8000', 'CH00 0076 2011 6238 5295 7']) assert.deepEqual(id.identParts(other), [other]);
 });
 
 test('kopiert wird ohne Abstände: die Stücke einer Kennung ergeben sie genau', () => {
@@ -48,6 +51,9 @@ test('die Suche findet beide Formen, auch eingefügt', () => {
   assert.ok(id.identMatch('Kran 12 500', '12 500'));                 // was wörtlich dasteht, bleibt findbar
   assert.equal(id.plainNr('Kran 12 500'), 'Kran 12 500');
   assert.ok(!id.identMatch('Heukran 100000216', '100 000 217'));
+  // Bug-Form: «10 000» (kg) steckte als «10000» in jeder Nummer – die Suche zeigte alles.
+  assert.ok(!id.identMatch('Heukran Auftrag 100000216', '10 000'));
+  assert.equal(id.plainNr('10-2'), '10-2');
 });
 
 test('B14: eine getippte Objektnummer – neun Ziffern im Kreis, mit oder ohne Trennzeichen', () => {

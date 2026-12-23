@@ -21,8 +21,10 @@ from sqlalchemy import String, func, or_
 
 #: Was zwischen den Ziffern stehen darf: jede Art Leerzeichen und Apostroph, ein Punkt vor drei Ziffern.
 _GAPS = re.compile(r"[\s'’‘ʼ]|\.(?=\d{3}(?!\d))")
-#: Eine Nummer oder ein Teil davon, auch mit ihrer Fassung («100000202-2», R4).
-_NUMBER = re.compile(r"(\d+)(?:-\d*)?", re.ASCII)
+#: Eine Nummer oder ein Teil davon; mit ihrer Fassung nur ganz («100000202-2», R4) – «10-2» ist keine.
+_NUMBER = re.compile(r"(\d{9})-\d*|(\d+)", re.ASCII)
+#: Mit Abständen erst ab sechs Ziffern: «10 000» meint 10 000 kg, nicht jede Nummer mit «10000» darin.
+_GAPPED = 6
 
 
 def plain(query: Any) -> str:
@@ -30,7 +32,9 @@ def plain(query: Any) -> str:
     ``lib/ident.plainNr``)."""
     text = str(query or "").strip()
     bare = _GAPS.sub("", text)
-    return bare if _NUMBER.fullmatch(bare) else text
+    if not _NUMBER.fullmatch(bare) or (bare != text and len(bare) < _GAPPED):
+        return text
+    return bare
 
 
 def matches(query: str, object_id_col: Any, *name_cols: Any):
@@ -48,6 +52,6 @@ def matches(query: str, object_id_col: Any, *name_cols: Any):
         return True
     like = f"%{q.lower()}%"
     number = _NUMBER.fullmatch(plain(q))
-    tests = [func.cast(object_id_col, String).like(f"%{number.group(1) if number else q}%")]
+    tests = [func.cast(object_id_col, String).like(f"%{(number[1] or number[2]) if number else q}%")]
     tests += [func.lower(func.coalesce(c, "")).like(like) for c in name_cols]
     return or_(*tests)

@@ -75,7 +75,7 @@ def test_plain_touches_only_numbers():
 
     assert plain(" 100 000 216 ") == "100000216" == plain("100.000.216")
     assert plain("100 000 216-3") == "100000216-3"
-    for other in ("Kran 12 500", "+41 44 000 00 00", "CHE-109.322.551", "", "12.5"):
+    for other in ("Kran 12 500", "10 000", "12 500", "10-2", "+41 44 000 00 00", "CHE-109.322.551", "", "12.5"):
         assert plain(other) == other
 
 
