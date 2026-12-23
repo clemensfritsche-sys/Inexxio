@@ -103,6 +103,9 @@ def speaker(monkeypatch):
         return db.get(type(staff), (staff if token == "staff" else guest).id)
     monkeypatch.setattr(dictation, "person_of", person_of)
     yield staff
+    # Der Server liest in eigener Sitzung, darum ist sie gespeichert – danach zählt sie nicht mehr als Personal.
+    staff.role = "user"
+    s.commit()
     s.close()
 
 

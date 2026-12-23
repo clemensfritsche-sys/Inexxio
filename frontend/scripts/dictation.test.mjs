@@ -122,6 +122,30 @@ test('Text zusammensetzen', () => {
   assert.equal(D.under('Oben', '  '), 'Oben');
 });
 
+test('die ganze Abschrift ersetzt nur den halben Text', () => {
+  // Bug-Form: jemand tippte weiter, während abgeschrieben wurde – das Diktat stand doppelt da.
+  assert.equal(D.instead('Oben\n\nHalb', 'Oben', 'Oben\n\nHalb', 'Halb und ganz.'), 'Oben\n\nHalb und ganz.');
+  assert.equal(D.instead('Halb plus', '', 'Halb', 'Halb und ganz.'), 'Halb und ganz. plus');
+  assert.equal(D.instead('Neu geschrieben', '', 'Halb', 'Ganz.'), 'Neu geschrieben\n\nGanz.');
+});
+
+test('fehlt Ton auf dem Weg hinaus, zählt die Sicherheitskopie', async () => {
+  // Bug-Form: der Ton-Faden startete spät oder setzte aus, der Server meldete trotzdem «vollständig».
+  const { l, t } = await live();
+  l.says({ ready: true });
+  for (let i = 0; i < 40; i++) t.push(new ArrayBuffer(3200));
+  assert.ok(Math.abs(t.sent - 4) < 1e-6);
+  assert.equal(D.gap(7, t.sent), true);
+  assert.equal(D.gap(4.2, t.sent), false);
+});
+
+test('hört der Server von selbst auf, sagt es die Leiste', async () => {
+  const { l, t } = await live();
+  l.says({ ready: true });
+  l.says({ done: true, complete: false });
+  assert.ok(t.why);
+});
+
 test('30 s Stille halten an, ein Laut setzt sie zurück', () => {
   const s = D.silence(0);
   assert.equal(s.hear(0, 29_000), false);

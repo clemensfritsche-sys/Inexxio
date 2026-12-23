@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { notify, tell } from '@/lib/notice';
-import { LiveText, MAX_MS, VOICE_LEVEL, pickMime, silence, type Said } from '@/lib/dictation';
+import { LiveText, MAX_MS, VOICE_LEVEL, gap, pickMime, silence, type Said } from '@/lib/dictation';
 
 /**
  * ►►► **Diktieren im Browser** – ein Mikrofon, zwei Wege. ◄◄◄
@@ -31,6 +31,8 @@ const LEVEL_BARS = 44;
 const LEVEL_MS = 100;
 /** So lange darf das Mikrofon stumm sein (`mute`), bevor es als getrennt gilt. */
 const MUTE_MS = 5_000;
+/** So lange wartet «los» auf den Ton-Faden – danach nimmt nur die Sicherheitskopie auf. */
+const READY_MS = 2_000;
 
 /** Was beim Anhalten herauskommt: der Text – und die Aufnahme, falls er nicht vollständig ist. */
 export interface Dictated { text: string; missing: { audio: Blob; seconds: number; why: string } | null }
@@ -143,6 +145,9 @@ export function useDictation(handlers: Handlers) {
     let finishing = false;
     let began = 0;
     let spoke = false;
+    /** Ab hier zeigt die Leiste «los» – ab hier muss jeder Ton hinaus. */
+    let shown = 0;
+    const quiet = silence(Date.now());
     let stream: MediaStream | null = null;
     let copy: ReturnType<typeof copyOf> | null = null;
     let lastPiece: () => Promise<void> = () => Promise.resolve();
@@ -150,6 +155,7 @@ export function useDictation(handlers: Handlers) {
     const live = new LiveText(() => api.dictationLine(), () => {
       if (over) return;
       setBroken(live.why);
+      quiet.hear(1, Date.now());                // es kommt Text: auch leise gesprochen ist gesprochen
       to.current.onText(live.text, live.now);
     });
 
@@ -165,15 +171,16 @@ export function useDictation(handlers: Handlers) {
       finishing = true;
       setPhase('finishing');
       const seconds = (Date.now() - began) / 1000;
+      const due = (Date.now() - (shown || began)) / 1000;
       await lastPiece();
       const both: Promise<[Blob, Said]> = Promise.all([copy.stop(), live.end()]);
       free();
       const [audio, said] = await both;
       if (over) return;
       over = true;
-      // Jemand sprach, und es kam nichts: auch dann fehlt etwas.
-      const silent = !said.text && spoke;
-      to.current.onDone({ text: said.text, missing: said.complete && !silent ? null
+      // Jemand sprach, und es kam nichts – oder nicht aller Ton ging hinaus: auch dann fehlt etwas.
+      const whole = said.complete && !gap(due, live.sent) && (!!said.text || !spoke);
+      to.current.onDone({ text: said.text, missing: whole ? null
         : { audio, seconds, why: said.why || 'Live kam nicht alles an.' } });
     }
     act.current = { stop: () => void finish(), discard: drop };
@@ -186,14 +193,16 @@ export function useDictation(handlers: Handlers) {
 
     async function hearLive(src: MediaStream) {
       const audio = new AudioContext();
-      frees.push(() => { void audio.close().catch(tell('Ton', 'Nicht geschlossen')); });
-      if (audio.state === 'suspended') void audio.resume().catch(tell('Ton', 'Nicht gestartet'));
+      frees.push(() => { audio.onstatechange = null; void audio.close().catch(tell('Ton', 'Nicht geschlossen')); });
+      // Ein Anruf oder Siri hält den Ton an: gleich wieder los (was dazwischen fehlt, sieht `gap`).
+      const wake = () => { if (audio.state !== 'running' && audio.state !== 'closed') void audio.resume().catch(tell('Ton', 'Nicht gestartet')); };
+      audio.onstatechange = wake;
+      wake();
       const source = audio.createMediaStreamSource(src);
       const analyser = audio.createAnalyser();
       analyser.fftSize = 1024;
       source.connect(analyser);
       const buf = new Float32Array(analyser.fftSize);
-      const quiet = silence(Date.now());
       const t = setInterval(() => {
         analyser.getFloatTimeDomainData(buf);
         const level = levelOf(buf);
@@ -213,8 +222,14 @@ export function useDictation(handlers: Handlers) {
         if (over) { free(); return; }
         copy = copyOf(stream, lost);
         began = Date.now();
-        setPhase('live');
         frees.push(watch(stream, lost), keepAwake());
+        // Ohne Ton-Faden kein Live-Text und kein Pegel – die Sicherheitskopie läuft trotzdem.
+        const hearing = hearLive(stream).catch((e: unknown) => { spoke = true; if (!over) tell('Mitschreiben', 'Geht hier nicht')(e); });
+        await Promise.race([hearing, new Promise((resolve) => { setTimeout(resolve, READY_MS); })]);
+        if (over || finishing) return;
+        shown = Date.now();
+        quiet.hear(1, shown);
+        setPhase('live');
         const clock = setInterval(() => {
           setElapsed(Date.now() - began);
           if (Date.now() - began < MAX_MS || finishing) return;
@@ -226,10 +241,7 @@ export function useDictation(handlers: Handlers) {
         if (over) return;
         drop();
         to.current.onFailed(micProblem(e));
-        return;
       }
-      // Ohne Ton-Faden kein Live-Text und kein Pegel – die Sicherheitskopie läuft trotzdem.
-      hearLive(stream).catch((e: unknown) => { spoke = true; if (!over) tell('Mitschreiben', 'Geht hier nicht')(e); });
     }
 
     const onLeave = (e: BeforeUnloadEvent) => { if (!over && copy) { e.preventDefault(); e.returnValue = ''; } };

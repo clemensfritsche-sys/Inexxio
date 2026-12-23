@@ -1080,7 +1080,12 @@ button.erp-line:hover .erp-line-text { color: var(--accent-ink); }
 .erp-send-stop { background: var(--fg-1); color: var(--bg-1); cursor: pointer; }
 .erp-send-stop:hover:not(:disabled) { background: var(--fg-2); }
 .erp-send-stop:disabled { opacity: .6; cursor: default; }
-.erp-rec-trouble { display: flex; align-items: center; gap: 6px; flex: none; margin: 0; font-size: 12px; color: var(--fg-3); }
+.erp-rec-line > [hidden] { display: none; }
+.erp-rec-line .erp-icbtn { flex: none; }
+/* 44 px zum Treffen, auch wenn der Knopf kleiner aussieht. */
+.erp-composer-bar .erp-icbtn, .erp-composer-bar .erp-send { position: relative; }
+.erp-composer-bar .erp-icbtn::after, .erp-composer-bar .erp-send::after { content: ''; position: absolute; inset: -4px; }
+.erp-rec-trouble { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; margin: 0; font-size: 12px; color: var(--fg-3); }
 /* «Jetzt» (`components/erp/now.tsx`, E10a): statt der leeren Seite meine Aufgabe, die nächsten, meine
    Aufträge – am Handy oben in der Liste. Zeilen öffnen den Datensatz (dort «Nehmen»). */
 .erp-now { width: min(100%, 560px); display: flex; flex-direction: column; }

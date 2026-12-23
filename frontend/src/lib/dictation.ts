@@ -55,6 +55,16 @@ export function under(base: string, said: string): string {
   return said.trim() ? (base.trim() ? `${base.trimEnd()}\n\n${said.trim()}` : said.trim()) : base;
 }
 
+/** Die ganze Abschrift statt der halben: `left` stand da (über `base`), was jemand seither dahinter schrieb, bleibt. */
+export function instead(text: string, base: string, left: string, said: string): string {
+  return text.startsWith(left) ? join(under(base, said), text.slice(left.length)) : under(text, said);
+}
+
+/** So viel Ton darf live fehlen (Anlauf des Mikrofons), bevor die Sicherheitskopie zählt. */
+const GAP_S = 0.5;
+/** Fehlt live etwas? `spoken` Sekunden liefen, `sent` gingen hinaus – die Leitung selbst weiss nur, was sie bekam. */
+export const gap = (spoken: number, sent: number) => spoken - sent > GAP_S;
+
 /** Was vom WebSocket gebraucht wird. */
 export type Line = Pick<WebSocket, 'send' | 'close' | 'onmessage' | 'onclose'>;
 
@@ -66,6 +76,8 @@ export class LiveText {
   now = '';
   /** Leer, solange die Leitung hält – sonst, warum nicht. */
   why = '';
+  /** So viele Sekunden Ton gingen hinein (16 kHz, 16 Bit). */
+  sent = 0;
   private line: Line | null = null;
   private waiting: ArrayBuffer[] | null = [];
   private ended = false;
@@ -84,6 +96,7 @@ export class LiveText {
   /** Ein Stück Ton. */
   push(pcm: ArrayBuffer): void {
     if (this.result || this.ended) return;
+    this.sent += pcm.byteLength / 32_000;
     if (this.waiting) this.waiting.push(pcm); else this.line?.send(pcm);
   }
 
@@ -113,7 +126,8 @@ export class LiveText {
     if (m.text) { this.text = join(this.text, m.text); this.now = ''; }
     if (m.problem) { this.lost(m.problem); return; }
     // «Fertig», bevor jemand anhielt: der Server hörte zu früh auf – die Aufnahme läuft noch.
-    if (m.done) { this.finish({ text: this.text, complete: !!m.complete && this.ended, why: '' }); return; }
+    if (m.done) { this.finish({ text: this.text, complete: !!m.complete && this.ended,
+      why: this.ended ? '' : 'Das Mitschreiben hat aufgehört.' }); return; }
     this.onChange();
   }
 

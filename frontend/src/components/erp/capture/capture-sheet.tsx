@@ -12,7 +12,7 @@ import { qk } from '@/lib/queries';
 import { TYPE_META } from '@/lib/erp-record';
 import { useTalk, useTalks } from '@/lib/assistant';
 import { canRecord, type Dictated } from '@/lib/use-dictation';
-import { join, under } from '@/lib/dictation';
+import { instead, join, under } from '@/lib/dictation';
 import { AUDIO_ENDINGS, AUDIO_MAX_MB } from '@/lib/vocab';
 import { PIN_UI, describePlace, pickPlace } from '@/lib/pin-point';
 import { ObjId } from '@/components/erp/obj-id';
@@ -92,7 +92,8 @@ export function CaptureSheet({ hint, onClose, onCreate, host }: {
   });
   const setPlace = (place: string) => setDraft((d) => ({ ...d, place }));
   const spoken = useSpoken({ draft, setDraft, alive, done: () => setPhase({ k: 'idle' }), setProblem });
-  const dismiss = phase.k === 'dictating' || spoken.unsaved ? undefined : onClose;
+  const locked = phase.k === 'dictating' || spoken.unsaved;
+  const dismiss = locked ? undefined : onClose;
 
   // Escape schliesst (nicht während eines Diktats und nicht beim Zeigen der Stecknadel), Fokus
   // zurück, Tab im Kreis – das eine Verhalten (`lib/use-dialog`).
@@ -159,7 +160,7 @@ export function CaptureSheet({ hint, onClose, onCreate, host }: {
         role="dialog" aria-modal="true" aria-label="Assistent" className="erp-capture-sheet"
         {...{ [PIN_UI]: 'true' }} onClick={(e) => e.stopPropagation()}>
         <div className="erp-capture-body">
-          {talk && <TalkView talk={talk} phase={phase} onBack={overview} onLeave={onClose}
+          {talk && <TalkView talk={talk} phase={phase} locked={locked} onBack={overview} onLeave={onClose}
             onChanged={() => void client.invalidateQueries({ queryKey: qk.talk(talk.id) })} />}
           {!talk && phase.k === 'working' && <Skeleton steps={phase.steps} said={phase.said} />}
           <Composer phase={phase} draft={draft} setDraft={setDraft} about={talk ? null : about}
@@ -170,7 +171,8 @@ export function CaptureSheet({ hint, onClose, onCreate, host }: {
           {homeless && <p className="erp-capture-hint" style={{ marginTop: -6 }}>{homeless}</p>}
           {problem && <p role="alert" className="erp-capture-problem"><AlertCircle size={15} aria-hidden />{problem}</p>}
           {spoken.missing && <Missing why={spoken.missing.why} busy={spoken.busy} onAgain={spoken.again} onLeave={spoken.leave} />}
-          <div className="erp-capture-rest" aria-disabled={phase.k !== 'idle' || undefined}>
+          {/* `inert`: auch mit der Tastatur geht hier nichts zu, solange eine Aufnahme noch nicht Text ist. */}
+          <div className="erp-capture-rest" aria-disabled={phase.k !== 'idle' || locked || undefined} inert={phase.k !== 'idle' || locked}>
             <TalkList current={talkId} onTalk={(t) => { keep(t); setPhase({ k: 'idle' }); }} />
             {!talk && <CreateTiles onCreate={onCreate} />}
           </div>
@@ -205,15 +207,24 @@ function useSpoken({ draft, setDraft, alive, done, setProblem }: {
   const base = useRef('');
   const write = (text: string) => setDraft((d) => (d.text === text ? d : { ...d, text }));
 
+  /** Der Text ins Feld – ist das «+» unterdessen zu, in den Entwurf, und es meldet sich. */
+  function put(change: (text: string) => string, what: string) {
+    if (alive.current) { setDraft((d) => ({ ...d, text: change(d.text) })); return; }
+    const d = loadDraft();
+    saveDraft({ ...d, text: change(d.text) });
+    notify(`${what} ist abgeschrieben – der Text steht im «+».`, Date.now(), { tone: 'info' });
+  }
+
   async function rescue(m: { audio: Blob; seconds: number; left: string }) {
     setRunning((n) => n + 1);
     try {
       const said = await api.transcribe(m.audio, 'Diktat', m.seconds);
-      // Hat unterdessen jemand ins Feld geschrieben, kommt der Text dazu – ersetzt wird nur der halbe von vorhin.
-      if (said) setDraft((d) => ({ ...d, text: under(d.text === m.left ? base.current : d.text, said) }));
-      else if (alive.current && m.left === base.current) setProblem('Es war nichts zu hören.');
+      if (said) put((text) => instead(text, base.current, m.left, said), 'Das Diktat');
+      else if (m.left !== base.current) throw new Error('am Stück war nichts zu hören.');
+      else if (alive.current) setProblem('Es war nichts zu hören.');
       setMissing(null);
     } catch (e) {
+      if (!alive.current) tell('Diktat', 'Nicht alles ist Text geworden')(e);
       setMissing({ ...m, why: errorText(e, 'Die Aufnahme liess sich nicht abschreiben.') });
     } finally { setRunning((n) => n - 1); }
   }
@@ -228,12 +239,7 @@ function useSpoken({ draft, setDraft, alive, done, setProblem }: {
     try {
       const said = await api.transcribe(f, f.name);
       if (!said) notify(`In «${f.name}» war nichts zu hören.`, Date.now(), { tone: 'info' });
-      else if (alive.current) setDraft((d) => ({ ...d, text: under(d.text, said) }));
-      else {
-        const d = loadDraft();
-        saveDraft({ ...d, text: under(d.text, said) });
-        notify(`«${f.name}» ist abgeschrieben – der Text steht im «+».`, Date.now(), { tone: 'info' });
-      }
+      else put((text) => under(text, said), `«${f.name}»`);
     } catch (e) { tell(`Tondatei «${f.name}»`, 'Nicht abgeschrieben')(e); }
     finally { setRunning((n) => n - 1); }
   }
@@ -359,6 +365,12 @@ function Composer({ phase, draft, setDraft, about, talk, spoken, onDropPlace, on
   const ready = idle && !uploading && !spoken.busy && !spoken.missing && (!!draft.text.trim() || files.length > 0);
   // Beim Diktieren sieht man das Neueste.
   const box = useRef<HTMLDivElement>(null);
+  // Der Knopf, der den Fokus hatte, ist weg (🎤 ↔ ■): er gehört ins Feld – so hält Enter an, und danach schreibt man weiter.
+  const dictated = useRef(dictating);
+  useEffect(() => {
+    if (dictated.current !== dictating) box.current?.querySelector('textarea')?.focus();
+    dictated.current = dictating;
+  }, [dictating]);
   useEffect(() => {
     const field = spoken.preview === null ? null : box.current?.querySelector('textarea');
     if (field) field.scrollTop = field.scrollHeight;
@@ -373,6 +385,7 @@ function Composer({ phase, draft, setDraft, about, talk, spoken, onDropPlace, on
     finally { setUploading((n) => n - 1); }
   }
   async function attach(list: FileList | File[] | null) {
+    if (dictating) { notify('Zuerst das Diktat beenden, dann die Datei.', Date.now(), { tone: 'info' }); return; }
     for (const f of Array.from(list ?? [])) await (isAudio(f) ? spoken.file(f) : upload([f], f.name || 'Datei'));
   }
   async function submit() {
@@ -409,9 +422,10 @@ function Composer({ phase, draft, setDraft, about, talk, spoken, onDropPlace, on
             </span>
           ))}
           {uploading > 0 && <span className="erp-talk-file"><Loader2 size={13} className="animate-spin" />lädt …</span>}
-          {spoken.busy && <span className="erp-talk-file" role="status"><Loader2 size={13} className="animate-spin" />schreibt ab …</span>}
+          {spoken.busy && <span className="erp-talk-file" aria-hidden><Loader2 size={13} className="animate-spin" />schreibt ab …</span>}
         </div>
       )}
+      <span role="status" className="sr-only">{spoken.busy ? 'Schreibt ab …' : ''}</span>
       <TextArea name="capture" value={spoken.preview ?? draft.text} onChange={(text) => setDraft((d) => ({ ...d, text }))} readOnly={dictating}
         autoFocus rows={2} placeholder={dictating ? 'Sprechen …' : talk ? 'Antworten …' : 'Was gibt’s? Schreiben oder diktieren …'}
         aria-label="Was ich dem Assistenten sage" className="erp-composer-input"
@@ -465,8 +479,8 @@ function Composer({ phase, draft, setDraft, about, talk, spoken, onDropPlace, on
  * ►► **Das Gespräch** – was ich sagte (rechts), was die KI antwortet (links), die Vorschläge als
  * Karten, der Reihe nach. Oben «←» zur Übersicht; während die KI antwortet, ihr Text live. ◄◄
  */
-function TalkView({ talk, phase, onBack, onLeave, onChanged }: {
-  talk: Talk; phase: Phase; onBack: () => void; onLeave: () => void; onChanged: () => void;
+function TalkView({ talk, phase, locked, onBack, onLeave, onChanged }: {
+  talk: Talk; phase: Phase; locked: boolean; onBack: () => void; onLeave: () => void; onChanged: () => void;
 }) {
   const working = phase.k === 'working';
   const steps = working ? phase.steps : undefined;
@@ -489,9 +503,9 @@ function TalkView({ talk, phase, onBack, onLeave, onChanged }: {
   ].sort((a, b) => a.order - b.order);
   const pending = talk.handgriffe.filter(live).sort((a, b) => a.id - b.id);
   return (
-    <div className="erp-talk">
+    <div className="erp-talk" inert={locked}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <button type="button" onClick={onBack} disabled={working || phase.k === 'dictating'} className="erp-icbtn"
+        <button type="button" onClick={onBack} disabled={working} className="erp-icbtn"
           aria-label="Zur Übersicht" data-tip="Zur Übersicht – das Gespräch bleibt dort">
           <ArrowLeft size={16} />
         </button>

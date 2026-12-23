@@ -30,6 +30,14 @@ schreibt der Server die Sicherheitskopie ab. Dazu: nur ein sauberes Ende zählt 
 keine Antwort mehr · eine Abweisung nach dem Verbinden meldet sich und pausiert · Anklopfen ohne Anmeldung löst keinen Alarm aus ·
 höchstens zwei Aufnahmen am Stück zugleich.
 
+## Was die Prüfung im Browser fand
+In Chromium mit künstlichem Mikrofon, 360 px breit, vor und nach der Korrektur durchgespielt. Der Browser zählt jetzt die Sekunden, die
+wirklich hinausgingen (`lib/dictation.gap`): startet der Ton-Faden spät oder setzt er aus, zählt die Sicherheitskopie – vorher galt der
+lückenhafte Text als vollständig. Solange eine Aufnahme noch nicht Text ist, sind auch Kacheln, Gesprächsliste und Vorschläge gesperrt,
+auch für die Tastatur (`inert`) – vorher ging sie mit einem Tipp auf «Auftrag» verloren. Eine Datei während des Diktats wird mit einem
+Satz abgewiesen. Tippt jemand während «schreibt ab», steht nichts mehr doppelt. Enter hält das Diktat an (der Fokus bleibt im Feld). ■
+bleibt am Handy im Bild. Leises Sprechen hält nicht mehr nach 30 s an.
+
 **Zu wissen:** in Bank und Büchern steht der Lohnlauf als eine Zeile; eine Lohnzahlung, die jemand von Hand überweist, steht mit Namen im
 Kontoauszug, und die KI des Admins liest sie wie er. Eine Aufnahme, die genau während des Rollouts läuft, geht verloren.
 
