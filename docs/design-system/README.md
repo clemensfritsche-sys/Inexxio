@@ -181,7 +181,7 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
   danach** (dieselbe Fläche, dieselben Abschnitte – bei der Firma derselbe Baustein); **kein
   «Abbrechen», kein «Verwerfen»** im Kopf: einen Entwurf verlässt man wie jeden Datensatz, ein Blatt
   über der Seite (`Sheet`) schliesst sich selbst mit ×. **Neben der Liste schliesst ein ✕ im Kopf den Datensatz**
-  (ab 768 px, `DetailClose`; am Handy «Zurück»); Escape tut nichts. Wächter `frontend/scripts/record-page.test.mjs`.
+  (ab 768 px, `DetailClose`; am Handy die Wölbung oder die Zurück-Geste); Escape tut nichts. Wächter `frontend/scripts/record-page.test.mjs`.
 - **Die Kachelseite – «Hell | Schwarz | Foto»** (Inhaber 23.12.2026, zuerst nur das Unternehmen; `RecordPane tiles` ·
   `DetailBody tiles`, Klassen `.erp-tiles`, Breite 1240 px): dieselben Abschnitte (`Card`), jeder als Kachel.
   - **Hell:** weisser Grund, Kacheln Grau-50 ohne Rahmen und Schatten; Felder, Zeilen und innere Flächen (`.erp-cell`) weiss.
@@ -225,17 +225,25 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
   schwarz, Fehler rot mit Satz; nur lesbar ist Text ohne Rahmen. «Leer» bestimmt eine Stelle (`use-field`, `data-empty`); **ein Feld für alles** (`form/field.tsx`: `Field`, `SelectField`, `DayField`, Rahmen `FieldFrame`;
   Pflicht «| fehlt» nur solange leer). Wächter `frontend/scripts/field.test.mjs`.
 - **Art-Farben** (`--type-*`, je Datensatz-Art eine leise Farbe mit hellem Ton, kühl gestimmt, keine
-  erinnert an Rot): im Symbol, in der Überschrift des Kopfs und als Ton der gewählten Zeile im Feed.
-  Der Kopf selbst bleibt weiss.
-- **Feed ohne Kästen:** Suche als graue Fläche (Scan als Symbol darin), Filter nur als Symbole,
-  Zeilen über die ganze Breite; «+» links unten. Der Kopf des Feeds ist so hoch wie der Kopf eines
-  Datensatzes (`ERP_HEAD_H`) – die Linien treffen sich.
+  erinnert an Rot): nur noch bei «Neu anlegen» im «+». In Liste und Kopf stehen die Symbole schwarz
+  bzw. weiss auf Schwarz.
+- **Die Liste sind Kacheln:** grauer Grund, Suche, Filter und Zeilen weiss, das Gewählte schwarz; zuoberst der eigene
+  Datensatz, dann «Zu tun» (höchstens drei, `feed.TODO_ROWS`), dann «Alle». Das «+» ist eine rote Wölbung von unten.
+- **Die Hülle am Handy** (unter 768 px, `globals.css` «Die Hülle des ERP»; Inhaber 23.12.2026): ist ein Datensatz offen, liegt
+  die Liste hinter einer **schwarzen Wölbung am linken Rand** (ziehen oder tippen; beim Öffnen wird sie weiss), das «+» in einer
+  roten von unten, immer über dem Balken des Handys. **Eine Form für alle Wölbungen**: `lib/wave` (ERP `ui/wave-sheet`, Website
+  `scripts/menu.ts`). Senkrecht scrollt **eine** Fläche (`.erp-scroll`), das ERP hat keinen Fuss, Schreiben öffnet ein Blatt über
+  den ganzen Bildschirm. **Zurück schliesst die oberste Ebene** (`lib/use-back`). Gesten sind immer der zweite Weg, Tippen genügt:
+  Zeile zur Seite = ihre Knöpfe, Liste nach unten = neu laden, Blatt nach unten = schliessen.
+- **Einen Schritt erledigt die Bahn mit Ziel** (`ui/slide-rail`): den Griff bis zum Haken schieben oder den Haken antippen; fehlt
+  etwas, ist sie gesperrt und sagt es. Kommen und Gehen nutzen dieselbe Grundlage (`lib/use-slide`).
+- **Karten sind randlos:** kein Kasten, kein Meer, Länder ohne Daten hellgrau.
 - **Verlauf – EIN Baustein an jedem Datensatz** (`history.tsx`, Inhaber 23.12.2026): oben die Filter «Nachrichten |
   Dokumente | Änderungen | Alles» (Vorgabe: Nachrichten), darunter die Eingabe, dann je Tag eine Linie mit Datum und je Eintrag dieselbe Zeile (`timeline.Entry`):
   Kästchen mit Symbol, fett was, grau wer, rechts Nummer und Uhrzeit, darunter der Inhalt. Eine Haarlinie verbindet die
   Kästchen. Eine Änderung steht technisch darunter (`feld: alt → neu`, Festbreite), auf drei Zeilen gekürzt mit «n weitere».
 - **Die Bausteine** (nicht neu erfinden): `detail-frame.tsx` (Anatomie eines Datensatzes:
-  `DetailHeader`, `RecordIcon`, `Card`, `SectionSep`, `TileIcon`, `TileRow`, `DETAIL_PANE`, `DetailBody`, `ERP_HEAD_H`,
+  `DetailHeader`, `RecordIcon`, `Card`, `SectionSep`, `TileIcon`, `TileRow`, `DETAIL_PANE`, `DetailBody`,
   `SpecSection`, `ReadField`, `DETAIL_MAXW`) · `history.tsx` (`HistoryCard`) · `controls.tsx`
   (`Label`, `Segmented`, `Dialog`) · `fields.tsx` (`StatusDot`)
   · `hints.tsx` (die eine Hover-Blase) · `ui/` (`ActionButton`, `LedgerRow`,

@@ -4,16 +4,15 @@ import type { ErpRecordType } from '@/types';
 
 /**
  * EINE Quelle der Wahrheit für die visuelle Identität jedes ERP-Datensatztyps: Symbol und
- * **Art-Farbe** (Tokens `--type-*` im Design System, `colors_and_type.css`). Die Farbe steht im
- * Symbol, in der Überschrift des Kopfs und als heller Ton der gewählten Zeile im Feed – so gehören
- * Zeile und Datensatz sichtbar zusammen. Rot bleibt für «zu tun».
+ * **Art-Farbe** (Tokens `--type-*` im Design System, `colors_and_type.css`). Die Farbe steht nur
+ * noch bei «Neu anlegen» im «+»; in Liste und Kopf sind die Symbole schwarz. Rot bleibt für «zu tun».
  */
 interface TypeMeta {
   label: string;
   icon: ElementType;
-  /** Heller Ton: Füllung des Symbols, gewählte Zeile im Feed, aktiver Filter. */
+  /** Heller Ton: Füllung des Symbols. */
   bg: string;
-  /** Die Farbe: Symbol, Überschrift im Kopf. */
+  /** Die Farbe des Symbols. */
   fg: string;
 }
 

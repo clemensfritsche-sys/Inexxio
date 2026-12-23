@@ -30,8 +30,7 @@ description: >-
 - **Status trägt sein Wort** – im ERP als Etikett (`fields.StatusBadge`), in Zeilen Punkt + Wort
   (`fields.StatusDot`). **Icons nur Lucide**, kein Emoji.
 - **ERP-Datensatz = Abschnitte wie im Konto** (`detail-frame.Card` = `.kt-sec`, weiss, keine Karte
-  in der Karte); Felder weiss mit Beschriftung in der Linie (`form/field`); **Art-Farben** `--type-*` nur in Symbol,
-  Überschrift des Kopfs und gewählter Feed-Zeile.
+  in der Karte); Felder weiss mit Beschriftung in der Linie (`form/field`); **Art-Farben** `--type-*` nur bei «Neu anlegen» im «+».
 - **Unternehmen = Kachelseite** (`DetailBody tiles`, README §7): weisse Kacheln auf Grau, eine schwarze, Rot als Akzent.
 - **Das Unternehmen ist die Kachelseite** (README §7 «Hell | Schwarz | Foto»): weisser Grund, Kacheln Grau-50, Felder weiss,
   Symbol weiss auf Schwarz vor jedem Titel, EINE schwarze Kachel mit Foto und Glasfeldern, die Sprungleiste aus Glas.
