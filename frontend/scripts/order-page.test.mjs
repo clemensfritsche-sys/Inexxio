@@ -25,13 +25,12 @@ test('Felder in einem grauen Kasten stehen in `.erp-box` – dort sind sie weiss
 });
 
 test('an der Person kommt der Lohn nach Person, Adressen und Firma', () => {
-  const text = read('components/erp/user-detail.tsx');
-  const form = parse('components/erp/user-detail.tsx');
-  const [profile] = find(form, (n) => ts.isJsxElement(n) && n.openingElement.tagName.getText() === 'ProfileForm');
-  assert.ok(profile && /<Pay\w+/.test(profile.getText()), 'der Lohn steht in ProfileForm');
-  const body = text.slice(text.indexOf('function ProfileForm'));
-  const at = (s) => { const i = body.indexOf(s); assert.ok(i > 0, s); return i; };
-  assert.ok(at('title="Person"') < at('title="Firma"') && at('title="Firma"') < at('{children}'));
+  const [page] = find(parse('components/erp/user-detail.tsx'), (n) => ts.isFunctionDeclaration(n) && n.name?.text === 'PersonTiles');
+  const body = page.body.getText();
+  const pay = body.indexOf('<PayCard');
+  assert.ok(pay > 0, 'der Lohn steht in PersonTiles');
+  // Zwei Anordnungen (mit und ohne Zeit) – in beiden steht der Lohn danach.
+  for (const s of ['{person}', '{address}', '<CompanyTile']) assert.ok(body.includes(s) && body.lastIndexOf(s) < pay, s);
 });
 
 const when = await load('lib/when.ts', {});

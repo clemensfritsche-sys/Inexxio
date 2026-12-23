@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Mail } from 'lucide-react';
+import { BriefcaseBusiness, Building2, Fingerprint, Mail, MapPin, MonitorCog, UserRound } from 'lucide-react';
 import { ClaudeList, PasskeyList } from '@/components/erp/person-access';
 import { Communication } from '@/components/erp/communication';
 import { nn, userDisplayName } from '@/lib/utils';
@@ -11,9 +11,11 @@ import { ROLE_CFG, isStaff, userStatus } from '@/lib/record-status';
 import { ROLES, lookup } from '@/lib/vocab';
 import { api } from '@/lib/api';
 import { Deadlines } from '@/components/erp/deadlines';
-import { CallLink, Card, RecordPane, DetailBody, DetailHeader, ReadField, TodoAt, TodoChip } from '@/components/erp/detail-frame';
+import { CallLink, Card, RecordPane, DetailBody, DetailHeader, ReadField, TileRow, TileStack, TodoAt, TodoChip } from '@/components/erp/detail-frame';
 import { DocumentTiles } from '@/components/erp/documents';
-import { TimeCard } from '@/components/erp/time/time-card';
+import { TimeMonth, TimeToday } from '@/components/erp/time/time-card';
+import { TodoTiles } from '@/components/erp/overview-ui';
+import { PersonOverview, userInitials } from '@/components/erp/user-overview';
 import { PayCard, useFormerPay } from '@/components/erp/pay/pay-card';
 import { sectionItems, todoChanged } from '@/lib/todo';
 // **ERP ist Master, das Profil ist der Spiegel** – der Profil-Teil nutzt dieselben Bausteine
@@ -32,10 +34,10 @@ import { qk } from '@/lib/queries';
 import { errorText, useAction } from '@/lib/use-action';
 import { SEP } from '@/lib/words';
 
-// ►►► **Eine Seite aus Abschnitten – dieselben wie im Konto** (`Card` = `.kt-sec`, Felder `form/field`). ◄◄◄
-// Keine Reiter, keine Karten: Verlauf · Zeit · Zahlungen · Person · Adressen · Firma · Mitarbeit ·
-// Newsletter · Sicherheit · System, getrennt von Haarlinien. Was die Person im Konto sieht, sieht
-// das Personal hier genauso – dazu nur die ERP-Extras (Mitarbeit, System).
+// ►►► **Die Kachelseite einer Person** (Design-System §7, wie das Unternehmen). ◄◄◄ Zuoberst der Überblick, daneben beim
+// Personal die Zeit von heute (der Wischknopf ist am Handy gleich da), bei allen anderen die Person; dann «Zu tun»,
+// Verlauf, Kalender, Stammdaten, Lohn, Zugang, Fristen, Dokumente. Was die Person im Konto sieht, sieht das Personal
+// hier mit denselben Bausteinen – dazu nur die ERP-Extras (Mitarbeit, System).
 
 /**
  * ►► **Die E-Mail** ◄◄ – sie ist die Anmeldung, darum speichert sie nie von selbst: gezeigt, und ändern lässt sie der
@@ -62,15 +64,6 @@ function EmailField({ record }: { record: UserProfile }) {
           <button type="button" className="erp-linkbtn" onClick={() => setValue(null)}>Abbrechen</button>
         </span>)} />
   );
-}
-
-// ─── Helpers ─────────────────────────────────────────────────────────────────
-
-export function userInitials(name: string, email: string): string {
-  if (name && name !== email) {
-    return name.split(' ').filter(Boolean).map(n => n[0]).join('').toUpperCase().slice(0, 2);
-  }
-  return email[0]?.toUpperCase() ?? '?';
 }
 
 // ─── Formular (Spiegel des Profils + ERP-Extras) ───────────────────────────────
@@ -180,23 +173,13 @@ function AccountLink({ anchor }: { anchor: 'person' | 'adressen' }) {
 }
 
 /**
- * Die Stammdaten in Abschnitten: Person · Adressen · Firma · Mitarbeit · Newsletter · Sicherheit ·
- * System. **Ein Formular, ein Auto-Save** für Person und Rolle (der Stand steht unter «Person»);
- * Adressen, Firma, Kompetenzen und Newsletter speichern selbst.
+ * **Ein Formular, ein Auto-Save** für Person und Rolle (der Stand steht unter «Person»); Adressen, Firma, Fähigkeiten und
+ * Newsletter speichern selbst.
  */
-function ProfileForm({ record, isAdmin, own, todo, children }: {
-  record: UserProfile; isAdmin: boolean; todo?: Todo | null;
-  /** Der eigene Datensatz: wer ihn hier nicht ändern darf, tut es im Konto. */
-  own: boolean;
-  /** Was zwischen «Firma» und «Mitarbeit» steht: der Lohn. */
-  children?: ReactNode;
-}) {
+function usePersonForm(record: UserProfile) {
   // Ändern darf, wem der Server es sagt (`may_edit`, `domain/policy`): Kunden jedes Personal,
   // Mitarbeitende nur der Admin. Die Rolle vergibt nur der Admin.
   const canEdit = record.may_edit;
-  const ro = !canEdit;
-  const viaAccount = own && ro;
-  const mapsKey = useMapsApiKey();
   // **Einmal befüllt** – ein neuer `record` nach dem Auto-Save überschreibt nichts, was gerade
   // getippt wird. Ein anderer Datensatz ist ein neues Formular (`key` am Aufrufer).
   const [form, setForm] = useState<ERPForm>(() => buildForm(record));
@@ -210,93 +193,116 @@ function ProfileForm({ record, isAdmin, own, todo, children }: {
       todoChanged();
     },
   );
+  const set = <K extends keyof ERPForm>(key: K, value: ERPForm[K]) => setForm((prev) => ({ ...prev, [key]: value }));
+  return { form, set, saveNow, saved: <SaveStatusIndicator status={status} errorMsg={errorMsg} /> };
+}
+type PersonForm = ReturnType<typeof usePersonForm>;
 
-  function set<K extends keyof ERPForm>(key: K, value: ERPForm[K]) {
-    setForm((prev) => ({ ...prev, [key]: value }));
-  }
-  const str = (k: StrKey) => (canEdit ? (val: string) => setForm((prev) => ({ ...prev, [k]: val })) : undefined);
+/** Was eine Kachel der Stammdaten wissen muss. */
+interface TileProps {
+  record: UserProfile; todo?: Todo | null;
+  /** Der eigene Datensatz, den man hier nicht ändern darf: man tut es im Konto. */
+  viaAccount: boolean;
+}
+
+function PersonTile({ record, todo, viaAccount, f }: TileProps & { f: PersonForm }) {
+  const { form, set, saveNow } = f;
+  const ro = !record.may_edit;
+  const str = (k: StrKey) => (ro ? undefined : (val: string) => set(k, val));
   // **Pflicht sagt der Server** (`people.required_fields`) – hier nur die Markierung «| fehlt».
   const needed = (k: StrKey) => (record.required_fields ?? []).includes(k);
-  const staff = isStaff(record.role);
-
   return (
-    <>
-      <Card title="Person" anchor="person" jump extra={<TodoChip items={sectionItems(todo, 'person')} take={!viaAccount} />}
-        right={canEdit ? <SaveStatusIndicator status={status} errorMsg={errorMsg} />
-          : viaAccount ? <AccountLink anchor="person" /> : undefined}>
-        <div className="kt-grid2">
-          <Field name="first_name" label="Vorname" value={form.first_name} onChange={str('first_name')}
-            readOnly={ro} placeholder="Max" onEnter={saveNow} required={needed('first_name')} />
-          <Field name="last_name" label="Nachname" value={form.last_name} onChange={str('last_name')}
-            readOnly={ro} placeholder="Muster" onEnter={saveNow} required={needed('last_name')} />
-          <Field name="phone" label="Telefon" type="tel" value={form.phone} onChange={str('phone')}
-            readOnly={ro} placeholder="+41 44 000 00 00" onEnter={saveNow} required={needed('phone')} />
-          <DayField name="date_of_birth" label="Geburtsdatum" value={form.date_of_birth} readOnly={ro}
-            onChange={(v) => set('date_of_birth', v)} onEnter={saveNow} required={needed('date_of_birth')} max={today()} />
-          <EmailField key={record.email} record={record} />
-          {/* Gesetzt, wenn die Person uns zum ersten Mal schreibt; automatische Mails folgen ihr. */}
-          {ro ? (
-            <ReadField label="Sprache" value={LANGUAGES[form.language]} />
-          ) : (
-            <SelectField name="language" label="Sprache" value={form.language}
-              onChange={(x) => set('language', x as Language)}
-              options={(Object.keys(LANGUAGES) as Language[]).map((l) => ({ value: l, label: LANGUAGES[l] }))} />
-          )}
-        </div>
-      </Card>
+    <Card title="Person" icon={UserRound} anchor="person" jump extra={<TodoChip items={sectionItems(todo, 'person')} take={!viaAccount} />}
+      right={!ro ? f.saved : viaAccount ? <AccountLink anchor="person" /> : undefined}>
+      <div className="kt-grid2">
+        <Field name="first_name" label="Vorname" value={form.first_name} onChange={str('first_name')}
+          readOnly={ro} placeholder="Max" onEnter={saveNow} required={needed('first_name')} />
+        <Field name="last_name" label="Nachname" value={form.last_name} onChange={str('last_name')}
+          readOnly={ro} placeholder="Muster" onEnter={saveNow} required={needed('last_name')} />
+        <Field name="phone" label="Telefon" type="tel" value={form.phone} onChange={str('phone')}
+          readOnly={ro} placeholder="+41 44 000 00 00" onEnter={saveNow} required={needed('phone')} />
+        <DayField name="date_of_birth" label="Geburtsdatum" value={form.date_of_birth} readOnly={ro}
+          onChange={(v) => set('date_of_birth', v)} onEnter={saveNow} required={needed('date_of_birth')} max={today()} />
+        <EmailField key={record.email} record={record} />
+        {/* Gesetzt, wenn die Person uns zum ersten Mal schreibt; automatische Mails folgen ihr. */}
+        {ro ? (
+          <ReadField label="Sprache" value={LANGUAGES[form.language]} />
+        ) : (
+          <SelectField name="language" label="Sprache" value={form.language}
+            onChange={(x) => set('language', x as Language)}
+            options={(Object.keys(LANGUAGES) as Language[]).map((l) => ({ value: l, label: LANGUAGES[l] }))} />
+        )}
+      </div>
+    </Card>
+  );
+}
 
-      {/* Dieselbe Maske wie im Konto. */}
-      <Card title="Adressen" anchor="adressen" jump extra={<TodoChip items={sectionItems(todo, 'adressen')} take={!viaAccount} />}
-        right={viaAccount ? <AccountLink anchor="adressen" /> : undefined}>
-        <AddressBook owner={record.object_id ?? null} account="private"
+/** Die privaten Anschriften – dieselbe Maske wie im Konto. */
+function AddressTile({ record, todo, viaAccount, mapsKey }: TileProps & { mapsKey: string | null | undefined }) {
+  return (
+    <Card title="Adressen" icon={MapPin} anchor="adressen" jump extra={<TodoChip items={sectionItems(todo, 'adressen')} take={!viaAccount} />}
+      right={viaAccount ? <AccountLink anchor="adressen" /> : undefined}>
+      <AddressBook owner={record.object_id ?? null} account="private"
+        addresses={record.addresses ?? []} loginEmail={record.email} readOnly={!record.may_edit}
+        mapsKey={mapsKey} />
+    </Card>
+  );
+}
+
+/** ►►► **Das Personal ordnet zu – aus den bestehenden Firmen.** ◄◄◄ Neu angelegt wird über «+» im Feed. Eine fremde
+ *  Firma ist nur ihre Identität; für Personal muss es eine unserer Gesellschaften sein (`people.assert_employment`). */
+function CompanyTile({ record, mapsKey }: { record: UserProfile; mapsKey: string | null | undefined }) {
+  const ro = !record.may_edit;
+  return (
+    <Card title="Firma" icon={Building2} jump>
+      <CompanyField company={record.company} readOnly={ro} search
+        country={record.addresses?.[0]?.country}
+        onLink={(id) => api.updateErpRecord(record.object_id as number,
+          { company_object_id: id }).then(() => undefined)} />
+      {record.company && (
+        <AddressBook owner={record.object_id ?? null} account="business"
           addresses={record.addresses ?? []} loginEmail={record.email} readOnly={ro}
           mapsKey={mapsKey} />
-      </Card>
+      )}
+    </Card>
+  );
+}
 
-      {/* ►►► **Das Personal ordnet zu – aus den bestehenden Firmen.** ◄◄◄ Neu angelegt wird
-          über «+» im Feed. Eine fremde Firma ist nur ihre Identität; für Personal muss es eine
-          unserer Gesellschaften sein (`people.assert_employment`). */}
-      <Card title="Firma" jump>
-        <CompanyField company={record.company} readOnly={ro} search
-          country={record.addresses?.[0]?.country}
-          onLink={(id) => api.updateErpRecord(record.object_id as number,
-            { company_object_id: id }).then(() => undefined)} />
-        {record.company && (
-          <AddressBook owner={record.object_id ?? null} account="business"
-            addresses={record.addresses ?? []} loginEmail={record.email} readOnly={ro}
-            mapsKey={mapsKey} />
-        )}
-      </Card>
+/** ►►► **Die Rolle ist der ZUGANG** (`people.STAFF_ROLES`) – nur im ERP. ◄◄◄ Lieferant ↔ Kunde ist eine Eigenschaft
+ *  des Vorgangs, nicht der Person. */
+function RoleTile({ record, isAdmin, f }: { record: UserProfile; isAdmin: boolean; f: PersonForm }) {
+  const staff = isStaff(record.role);
+  return (
+    <Card title={staff ? 'Mitarbeit' : 'Rolle'} icon={BriefcaseBusiness}>
+      {record.may_edit && isAdmin ? (
+        <SelectField name="role" label="Rolle" value={f.form.role} onChange={(x) => f.set('role', x as UserRole)}
+          options={ROLES.map((r) => ({ value: r, label: ROLE_CFG[r].label }))} />
+      ) : (
+        <ReadField label="Rolle" value={lookup(ROLE_CFG, f.form.role)?.label ?? f.form.role} />
+      )}
+      {staff && <Competences record={record} />}
+    </Card>
+  );
+}
 
-      {children}
+function NewsletterTile({ person }: { person: number }) {
+  return <Card title="Newsletter" icon={Mail}><NewsletterConsent person={person} /></Card>;
+}
 
-      {/* ►►► **Die Rolle ist der ZUGANG** (`people.STAFF_ROLES`) – nur im ERP. ◄◄◄ Lieferant ↔ Kunde
-          ist eine Eigenschaft des Vorgangs, nicht der Person. */}
-      <Card title={staff ? 'Mitarbeit' : 'Rolle'}>
-        {canEdit && isAdmin ? (
-          <SelectField name="role" label="Rolle" value={form.role} onChange={(x) => set('role', x as UserRole)}
-            options={ROLES.map((r) => ({ value: r, label: ROLE_CFG[r].label }))} />
-        ) : (
-          <ReadField label="Rolle" value={lookup(ROLE_CFG, form.role)?.label ?? form.role} />
-        )}
-        {staff && <Competences record={record} />}
-      </Card>
-
-      <Card title="Newsletter">
-        {record.object_id != null && <NewsletterConsent person={record.object_id} />}
-      </Card>
-
-      {/* ►►► **Sicherheit – dasselbe Bauteil wie im Konto** (ERP ist Master): Passkeys und
-          Verbindungen mit Claude. Nur die Person selbst und der Admin (`may_access`, «person.access»). */}
-      {record.may_access && record.object_id != null && (
-        <Card title="Sicherheit" anchor="zugang"
+/** ►►► **Sicherheit – dasselbe Bauteil wie im Konto** (ERP ist Master): Passkeys und Verbindungen mit Claude. Nur die
+ *  Person selbst und der Admin (`may_access`, «person.access»). Daneben, was das System über sie weiss. */
+function AccessTiles({ record, isAdmin }: { record: UserProfile; isAdmin: boolean }) {
+  const access = record.may_access && record.object_id != null;
+  return (
+    <TileRow cols={access ? '6-6' : undefined}>
+      {access && (
+        <Card title="Sicherheit" icon={Fingerprint} anchor="zugang"
           info="Wie die Person hereinkommt: ihre Passkeys und ihre Verbindungen mit Claude. Entfernen und Trennen gelten sofort.">
-          <PasskeyList owner={record.object_id} />
-          {staff && <ClaudeList owner={record.object_id} />}
+          <PasskeyList owner={record.object_id as number} />
+          {isStaff(record.role) && <ClaudeList owner={record.object_id as number} />}
         </Card>
       )}
-
-      <Card title="System">
+      <Card title="System" icon={MonitorCog}>
         <div className="kt-grid2">
           <ReadField label="Anmeldung" value={signInLabel(record.last_sign_in_provider)} />
           {/* Die Passkeys selbst stehen in «Sicherheit» – wer sie nicht sieht, sieht hier ihre Zahl. */}
@@ -306,12 +312,10 @@ function ProfileForm({ record, isAdmin, own, todo, children }: {
           <ReadField label="Letzte Anmeldung" value={when(record.last_login_at)} />
           <ReadField label="Erstellt" value={when(record.created_at)} />
           <ReadField label="Zuletzt geändert" value={when(record.updated_at)} />
+          {isAdmin && <ReadField label="Firebase UID" value={record.firebase_uid} />}
         </div>
-        {isAdmin && (
-          <ReadField label="Firebase UID" value={record.firebase_uid} />
-        )}
       </Card>
-    </>
+    </TileRow>
   );
 }
 
@@ -331,57 +335,88 @@ function passkeyLabel(count: number | null | undefined): string {
   return n === 0 ? 'Keiner eingerichtet' : `${n} Gerät${n === 1 ? '' : 'e'}`;
 }
 
+/** Wer gerade arbeitet – Absender einer neuen Nachricht. */
+type Me = { object_id: number; name: string } | null;
+
+/** Alle Kacheln einer Person, von oben nach unten; am Handy dieselbe Reihenfolge in einer Spalte. */
+function PersonTiles({ record, id, isAdmin, me, todo, title, initials }: {
+  record: UserProfile; id: number; isAdmin: boolean; me?: Me; todo?: Todo | null; title: string; initials: string;
+}) {
+  const f = usePersonForm(record);
+  const mapsKey = useMapsApiKey();
+  const own = me?.object_id === id;
+  const staff = isStaff(record.role);
+  // ►►► **Zeit und Lohn** – eigener Datensatz oder Admin, und nur für Personal. Der Server prüft es noch einmal
+  // (`time_book.may_see`). Nach dem Austritt sieht der Admin den Lohn weiter, solange Lohnpapiere da sind.
+  const seesTime = staff && (isAdmin || own);
+  const formerPay = useFormerPay(id, isAdmin && !staff);
+  const tile = { record, todo, viaAccount: own && !record.may_edit };
+  const person = <PersonTile {...tile} f={f} />;
+  const address = <AddressTile {...tile} mapsKey={mapsKey} />;
+  const role = <RoleTile record={record} isAdmin={isAdmin} f={f} />;
+  const news = <NewsletterTile person={id} />;
+  // Gleich hohe Spalten: eine Firma bringt ihr Adressbuch mit – dann steht der höhere Newsletter links, sonst die Rolle. Bestimmt einmal beim Öffnen, damit nichts springt.
+  const [firm] = useState(!!record.company);
+  return (
+    <>
+      <TileRow cols="5-7">
+        <PersonOverview record={record} initials={initials} seesTime={seesTime} todo={todo} />
+        {seesTime ? <TimeToday person={id} /> : person}
+      </TileRow>
+      <TodoTiles items={todo?.items ?? []} />
+      <HistoryCard objectId={id}>{(kind) => (
+        <TodoAt part="kommunikation" objectId={id}>
+          <Communication me={me} kind={kind} person={{ object_id: id, name: title }} />
+        </TodoAt>
+      )}</HistoryCard>
+      {seesTime ? (
+        <>
+          <TimeMonth person={id} todo={sectionItems(todo, 'zeiterfassung')} />
+          <TileRow cols="6-6">{person}{address}</TileRow>
+          <TileRow cols="6-6">
+            <CompanyTile record={record} mapsKey={mapsKey} />
+            <TileStack>{role}{news}</TileStack>
+          </TileRow>
+        </>
+      ) : (
+        <TileRow cols="6-6">
+          <TileStack>{address}{firm ? news : role}</TileStack>
+          <TileStack><CompanyTile record={record} mapsKey={mapsKey} />{firm ? role : news}</TileStack>
+        </TileRow>
+      )}
+      {(seesTime || formerPay) && <PayCard person={id} me={me?.object_id} todo={sectionItems(todo, 'lohn')} />}
+      <AccessTiles record={record} isAdmin={isAdmin} />
+      <Deadlines objectId={id} start={{ party: String(id) }} />
+      <DocumentTiles objectId={id} />
+    </>
+  );
+}
+
 export function UserDetail({ record, isAdmin, me, todo }: {
   record: UserProfile;
   isAdmin: boolean;
-  /** Wer gerade arbeitet – Absender einer neuen Nachricht. */
-  me?: { object_id: number; name: string } | null;
+  me?: Me;
   /** Was zu tun ist – die Zahl am Symbol (wie im Feed), dazu je Abschnitt. */
   todo?: Todo | null;
 }) {
-  const rc       = userStatus(record);
   const name     = userDisplayName(record);
   const hasName  = !!name && name !== record.email;
   const initials = userInitials(name, record.email);
   const id = record.object_id;
-  const formerPay = useFormerPay(id, isAdmin && !isStaff(record.role));
-
-  // Eine Person wird nicht deaktiviert – sie wechselt die Rolle (Abschnitt «Mitarbeit»).
-
+  // Eine Person wird nicht deaktiviert – sie wechselt die Rolle («Mitarbeit»).
   return (
     <div className="flex flex-col h-full">
       {/* Kopf – die EINE Anatomie aller Datensatz-Fenster (`DetailHeader`). */}
       <DetailHeader
         type="user" title={hasName ? name : null} placeholder="Kein Name"
         objectId={id}
-        status={rc} actions={id !== me?.object_id && <CallLink phone={record.phone} />}
+        status={userStatus(record)} actions={id !== me?.object_id && <CallLink phone={record.phone} />}
         photoUrl={record.photo_url} initials={initials} todo={todo}
       />
-
-      <RecordPane>
-        <DetailBody>
-          {id != null && (
-            <HistoryCard objectId={id}>{(kind) => (
-              <TodoAt part="kommunikation" objectId={id}>
-                <Communication me={me} kind={kind}
-                  person={{ object_id: id, name: hasName ? name : record.email }} />
-              </TodoAt>
-            )}</HistoryCard>
-          )}
-          {/* ►►► **Zeit** – eigener Datensatz oder Admin, und nur für Personal. Der Server prüft es
-              noch einmal (`time_book.may_see`). */}
-          {id != null && isStaff(record.role) && (isAdmin || me?.object_id === id) && (
-            <TimeCard person={id} todo={sectionItems(todo, 'zeiterfassung')} />
-          )}
-          <ProfileForm key={id} record={record} isAdmin={isAdmin} own={id != null && me?.object_id === id} todo={todo}>
-            {/* ►►► **Lohn** – dieselbe Sicht wie «Zeit», nach dem, wer die Person ist (gemeldet wird er einmal); nach
-                dem Austritt für den Admin weiter, solange Lohnpapiere da sind. */}
-            {id != null && ((isStaff(record.role) && (isAdmin || me?.object_id === id)) || formerPay) && (
-              <PayCard person={id} me={me?.object_id} todo={sectionItems(todo, 'lohn')} />
-            )}
-          </ProfileForm>
-          {id != null && <Deadlines objectId={id} start={{ party: String(id) }} />}
-          <DocumentTiles objectId={id} />
+      <RecordPane tiles>
+        <DetailBody tiles>
+          {id != null && <PersonTiles key={id} record={record} id={id} isAdmin={isAdmin} me={me} todo={todo}
+            title={hasName ? name : record.email} initials={initials} />}
         </DetailBody>
       </RecordPane>
     </div>

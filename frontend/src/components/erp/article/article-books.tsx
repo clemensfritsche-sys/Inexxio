@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { SlidersHorizontal } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAutosaveValue } from '@/lib/use-autosave';
 import { type Choice } from '@/lib/find';
@@ -47,35 +48,30 @@ export function ArticleBooks({ article, onChanged }: { article: Article; onChang
     }));
   });
   const set = (p: Partial<Books>) => setB((x) => ({ ...x, ...p }));
-  const grid = { display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))' } as const;
+  // Höchstens drei nebeneinander.
+  const grid = { display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, max(240px, 30%)), 1fr))' } as const;
   const template = article.deadline_template;
   return (
-    <Card title="Stammdaten" jump right={<SaveStatusIndicator status={status} errorMsg={errorMsg} />}
+    <Card title="Stammdaten" icon={SlidersHorizontal} jump anchor="stammdaten" right={<SaveStatusIndicator status={status} errorMsg={errorMsg} />}
       info="Gilt ohne Fassung – ändert sich jederzeit.">
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <div style={grid}>
-          <Field name="min_stock" label="Mindestbestand" value={b.min_stock} onChange={(min_stock) => set({ min_stock })}
-            decimals={3} info="In der Einheit des Artikels; leer = keiner." />
-          <Field name="warranty_months" label="Garantie (Monate)" value={b.warranty_months}
-            onChange={(warranty_months) => set({ warranty_months })} decimals={0}
-            info="Freiwillig, zusätzlich zur gesetzlichen Gewährleistung – die gilt immer. Ab Lieferung bzw. Abnahme, 1 bis 240 Monate; leer = keine Garantie." />
-        </div>
-        <div style={grid}>
-          <Field name="check_months" label="Prüfintervall (Monate)" value={b.check_months}
-            onChange={(check_months) => set({ check_months })} decimals={0} info="1 bis 240; leer = keins." />
-          <Field name="check_meter" label="Prüfintervall (Zähler)" value={b.check_meter}
-            onChange={(check_meter) => set({ check_meter })} decimals={0}
-            info="Alle so viele Betriebsstunden oder Kilometer; mit den Monaten gilt das frühere. Den Stand liefert ein Prüfpunkt «Zählerstand». Leer = keins." />
-          <Field name="deadline_lead_days" label="Frist (Tage vorher)" value={b.deadline_lead_days} placeholder="30"
-            onChange={(deadline_lead_days) => set({ deadline_lead_days })} decimals={0}
-            info="So viele Tage vor «gültig bis» wird die Frist eines Stücks zur Aufgabe; leer = 30." />
-        </div>
-        <div style={{ maxWidth: 420 }}>
-          <ObjectSelect<Choice> label="Vorlage für «Starten»" value={b.deadline_template} find={findTemplates}
-            selected={template && template.object_id === b.deadline_template ? { object_id: template.object_id, name: template.name ?? '' } : null}
-            placeholder="Vorlage – Nummer oder Name" emptyOption="Keine"
-            onChange={(id) => set({ deadline_template: id })} />
-        </div>
+      <div style={grid}>
+        <Field name="min_stock" label="Mindestbestand" value={b.min_stock} onChange={(min_stock) => set({ min_stock })}
+          decimals={3} info="In der Einheit des Artikels; leer = keiner." />
+        <Field name="warranty_months" label="Garantie (Monate)" value={b.warranty_months}
+          onChange={(warranty_months) => set({ warranty_months })} decimals={0}
+          info="Freiwillig, zusätzlich zur gesetzlichen Gewährleistung – die gilt immer. Ab Lieferung bzw. Abnahme, 1 bis 240 Monate; leer = keine Garantie." />
+        <Field name="check_months" label="Prüfintervall (Monate)" value={b.check_months}
+          onChange={(check_months) => set({ check_months })} decimals={0} info="1 bis 240; leer = keins." />
+        <Field name="check_meter" label="Prüfintervall (Zähler)" value={b.check_meter}
+          onChange={(check_meter) => set({ check_meter })} decimals={0}
+          info="Alle so viele Betriebsstunden oder Kilometer; mit den Monaten gilt das frühere. Den Stand liefert ein Prüfpunkt «Zählerstand». Leer = keins." />
+        <Field name="deadline_lead_days" label="Frist (Tage vorher)" value={b.deadline_lead_days} placeholder="30"
+          onChange={(deadline_lead_days) => set({ deadline_lead_days })} decimals={0}
+          info="So viele Tage vor «gültig bis» wird die Frist eines Stücks zur Aufgabe; leer = 30." />
+        <ObjectSelect<Choice> label="Vorlage für «Starten»" value={b.deadline_template} find={findTemplates}
+          selected={template && template.object_id === b.deadline_template ? { object_id: template.object_id, name: template.name ?? '' } : null}
+          placeholder="Vorlage – Nummer oder Name" emptyOption="Keine"
+          onChange={(id) => set({ deadline_template: id })} />
       </div>
     </Card>
   );

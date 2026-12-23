@@ -14,7 +14,6 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from ..core import clock, reading
-from ..domain.words import joined
 from ..models import Order, StepDate, TaskTake, UserProfile
 from ..schemas.step import NowOut, NowTaskOut
 from ..schemas.tasks import TaskMark, TasksOut
@@ -27,40 +26,18 @@ NEXT = 3
 RECENT_DAYS = 30
 
 
-#: Was an einer Stelle zu tun ist, wo der Name der Stelle es nicht sagt – je Art der Aufgabe (und Stufe am Geld).
-WORDS = {"money-next:offer": "Offerte stellen", "money-next:deposit": "Anzahlungsrechnung stellen",
-         "money-next:invoice": "Rechnung stellen", "money-next:cancel": "Stornieren", "pieces": "Stücke", "article-stock": "Nachbestellen",
-         "conformity": "Unterschreiben", "money-send": "Senden", "finish": "Abschliessen", "order-due": "Fertig bis vorbei",
-         "check": "Prüfen"}
-
-
-def _word(key: str) -> Optional[str]:
-    kind, *rest = key.split(":")
-    return WORDS.get(f"{kind}:{rest[-1]}" if rest else kind) or WORDS.get(kind)
-
-
-def _step_of(db: Session, mark: TaskMark) -> tuple[Optional[str], Optional[str]]:
-    """Am Schritt: was zu tun ist und wie weit der Auftrag ist."""
-    if not mark.part.startswith("step:"):
-        return None, None
-    order = db.query(Order).filter(Order.object_id == mark.object_id).one_or_none()
+def _count(db: Session, mark: TaskMark) -> Optional[str]:
+    """Am Schritt: wie weit der Auftrag ist."""
+    order = db.query(Order).filter(Order.object_id == mark.object_id).one_or_none() if mark.part.startswith("step:") else None
     if order is None:
-        return None, None
-    rows, prog, _ = steps.state(db, order)
-    n = int(mark.part.split(":", 1)[1])
-    done, total = prog.count()
-    return (str(rows[n - 1].get("what") or "") if 0 < n <= len(rows) else None), f"{done}/{total}"
+        return None
+    done, total = steps.state(db, order)[1].count()
+    return f"{done}/{total}"
 
 
 def _out(db: Session, mark: TaskMark, n: int = 1, at: Optional[StepDate] = None) -> NowTaskOut:
-    what, count = _step_of(db, mark)
-    word = _word(mark.key)
-    if word is not None:
-        what = joined([word, what])
-    elif what is None and mark.part.isalpha():
-        what = mark.part[:1].upper() + mark.part[1:]      # die Stelle: «Lohn», «Zeiterfassung»
     return NowTaskOut(key=mark.key, object_id=mark.object_id, part=mark.part, type=mark.type, name=mark.name,
-                      since=mark.since, why=mark.why, what=what, count=count, n=n,
+                      since=mark.since, why=mark.why, what=mark.what, count=_count(db, mark), n=n,
                       day=at.day if at else None, until=at.until if at else None)
 
 

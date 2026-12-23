@@ -19,8 +19,11 @@ export interface WaveOptions {
   half: number;
   /** Wo ihre Mitte liegt (entlang des Rands). */
   at: (along: number) => number;
-  /** Wie weit die offene Fläche reicht (quer zum Rand). */
-  size: (across: number) => number;
+  /** Wie weit die offene Fläche reicht (quer zum Rand; `along` = wie lang er ist). */
+  size: (across: number, along: number) => number;
+  /** **Offen nur ein Stück des Rands** (von, bis) – das «+» am PC: sie wächst aus der Wölbung in diese Breite,
+   *  ohne nachzuschwingen, auf jedem Bildschirm gleich schnell. Ohne: der ganze Rand. */
+  span?: (along: number) => [from: number, to: number] | null;
   /** Oben breit statt spitz – trägt mehrere Symbole. */
   plateau?: boolean;
   /** Ab diesem Abstand von der Mitte ist der Körper rot (`--wave-red`). */
@@ -78,13 +81,15 @@ export interface WaveShape {
   /** Wie weit die Wölbung darüber hinausragt. */
   bulge: number;
   half: number;
+  /** Wo ihre Mitte jetzt liegt. */
+  at: number;
   outline: Point[];
   foot: Point[] | null;
 }
 
 /** ►► **Die Form bei `pull` Pixeln** – in Koordinaten vom Rand aus (`across` nach innen, `along` am Rand entlang). ◄◄ */
 export function shape(o: { pull: number; rest: number; half: number; size: number; along: number; at: number;
-  pad?: number; plateau?: boolean; foot?: number }): WaveShape {
+  pad?: number; plateau?: boolean; foot?: number; span?: [number, number] | null }): WaveShape {
   const pad = o.pad ?? 0;
   const pull = Math.max(0, o.pull);
   const reach = Math.max(1, o.size - DETACH);
@@ -95,18 +100,32 @@ export function shape(o: { pull: number; rest: number; half: number; size: numbe
   const half = lerp(o.half + pad * 0.7, 64, t) + extra * 0.7;
   const tint = smooth((t - 0.04) / 0.5);
   const turned = o.plateau ? smooth(t * 3) : 1;
+  // Mit `span` geht sie in die Breite, bevor ihr Inhalt zu sehen ist (`paint`), und ihre Mitte wandert über die Fläche.
+  const wide = o.span ? smooth(t / 0.4) : 1;
+  const [first, last] = o.span ?? [0, o.along];
+  const mid = o.span ? lerp(o.at, (first + last) / 2, wide) : o.at;
+  const a = o.span ? Math.max(first, Math.min(mid - half, lerp(mid - half, first, wide))) : first;
+  const b = o.span ? Math.min(last, Math.max(mid + half, lerp(mid + half, last, wide))) : last;
   const line: Point[] = Array.from({ length: STEPS + 1 }, (_, i) => {
     const s = (i / STEPS) * 2 - 1;
-    return [edge + bulge * (o.plateau ? lerp(plateau(s), round(s), turned) : round(s)), o.at + s * half];
+    return [edge + bulge * (o.plateau ? lerp(plateau(s), round(s), turned) : round(s)), mid + s * half];
   });
   const visible = bulge > 1 || edge > 0;
   const from = o.at + (o.foot ?? 0);
   return {
-    t, tint, edge, bulge, half,
-    outline: visible ? [[-4, 0], [edge, 0], ...line, [edge, o.along], [-4, o.along]] : [],
+    t, tint, edge, bulge, half, at: mid,
+    outline: visible ? [...corner(edge, a, a > 0 ? 1 : 0), ...line, ...corner(edge, b, b < o.along ? -1 : 0).reverse()] : [],
     foot: o.foot != null && visible && pull < DETACH
       ? [[-4, from], ...line.filter(([, w]) => w >= from), [-4, o.at + half]] : null,
   };
+}
+
+/** Eine Ecke der Fläche – 4 px rund (`--r`), wo sie frei steht (`inward` = wohin der Rand weitergeht), sonst gerade. */
+function corner(edge: number, w: number, inward: -1 | 0 | 1): Point[] {
+  const r = Math.min(4, edge);
+  return inward && r > 0
+    ? [[-4, w], [edge - r, w], [edge - r * 0.3, w + inward * r * 0.3], [edge, w + inward * r]]
+    : [[-4, w], [edge, w]];
 }
 
 /** Von «vom Rand aus» auf die Fläche des Fensters. */
@@ -118,7 +137,7 @@ export function place([u, w]: Point, side: WaveSide, width: number, height: numb
 const path = (pts: Point[], side: WaveSide, w: number, h: number) => (pts.length
   ? `M${pts.map((p) => place(p, side, w, h).map((n) => n.toFixed(1)).join(' ')).join('L')}Z` : '');
 
-/** Eine feste Wölbung aus dem unteren Rand, `w` breit und `h` hoch – das «+» am PC und auf der Website. */
+/** Eine feste Wölbung aus dem unteren Rand, `w` breit und `h` hoch – das «+» auf der Website, bevor sein Rahmen da ist. */
 export const hump = (w: number, h: number) => path(
   shape({ pull: 0, rest: h, half: w / 2, size: w * 3, along: w, at: w / 2 }).outline, 'bottom', w, h);
 
@@ -186,6 +205,15 @@ export function onPull(el: HTMLElement, axis: 'x' | 'y', on: {
   };
 }
 
+/** Eine Feder in Millisekunden, die nie überschwingt – nach rund 0,4 s steht sie. Zurück kommt Ort und Tempo (px je ms). */
+export function settle(at: number, speed: number, goal: number, ms: number): [number, number] {
+  const k = 0.013;
+  const off = at - goal;
+  const push = (speed + k * off) * ms;
+  const fade = Math.exp(-k * ms);
+  return [goal + (off + push) * fade, (speed - k * push) * fade];
+}
+
 const css = (el: HTMLElement | SVGElement, s: Record<string, string>) => {
   for (const [k, v] of Object.entries(s)) el.style.setProperty(k, v);
 };
@@ -225,9 +253,9 @@ function paint(p: Parts, o: WaveOptions, at: { pull: number; rest: number; pad: 
   const h = p.root.clientHeight;
   if (!w || !h) return;
   const [across, along] = o.side === 'bottom' ? [h, w] : [w, h];
-  const size = o.size(across);
-  const mid = o.at(along);
-  const s = shape({ ...at, half: o.half, size, along, at: mid, plateau: o.plateau, foot: o.foot });
+  const size = o.size(across, along);
+  const span = o.span?.(along);
+  const s = shape({ ...at, half: o.half, size, along, at: o.at(along), plateau: o.plateau, foot: o.foot, span });
   p.body.setAttribute('d', path(s.outline, o.side, w, h));
   p.body.style.fill = mix('--wave-ink', s.tint);
   if (p.foot) {
@@ -238,8 +266,9 @@ function paint(p: Parts, o: WaveOptions, at: { pull: number; rest: number; pad: 
   const away = (size - s.edge) * (o.side === 'left' ? -1 : 1);
   css(p.sheet, { [bottom ? 'height' : 'width']: `${size}px`, transform: `translate${bottom ? 'Y' : 'X'}(${away}px)`,
     visibility: s.edge > 0 ? 'visible' : 'hidden', opacity: String(clamp((s.edge / size) * 2 - 0.5)) });
+  if (o.span) css(p.sheet, span ? { left: `${span[0]}px`, right: 'auto', width: `${span[1] - span[0]}px` } : { left: '0', right: '0', width: 'auto' });
   const depth = bottom && s.edge === 0 ? s.bulge - lerp(22, s.bulge / 2, s.tint) : s.bulge / 2;
-  const [x, y] = place([s.edge + depth, mid], o.side, w, h);
+  const [x, y] = place([s.edge + depth, s.at], o.side, w, h);
   // Ruhend fängt er nur, wo man ihn sieht – sonst nähme er dem Inhalt daneben die Berührung weg.
   const over = !bottom && !at.open && at.pull <= 1 ? Math.max(0, 28 - s.bulge / 2) : 0;
   css(p.grip, { 'clip-path': over ? `inset(0 ${o.side === 'left' ? over : 0}px 0 ${o.side === 'left' ? 0 : over}px)` : 'none',
@@ -265,16 +294,22 @@ export function createWave(root: HTMLElement, o: WaveOptions): Wave {
   let back: HTMLElement | null = null;
   let frame = 0;
   let restFrame = 0;
-  const size = () => o.size(o.side === 'bottom' ? root.clientHeight : root.clientWidth);
+  const size = () => (o.side === 'bottom' ? o.size(root.clientHeight, root.clientWidth) : o.size(root.clientWidth, root.clientHeight));
   const draw = () => paint(p, o, { pull, rest, pad, open });
   const measure = () => {
     pad = o.side === 'bottom' ? parseFloat(getComputedStyle(root).paddingBottom) || 0 : 0;
     if (open) { goal = size(); if (!frame) pull = goal; }
     draw();
   };
-  const step = () => {
-    speed = (speed + (goal - pull) * 0.15) * 0.7;
-    pull += speed;
+  let before = 0;
+  const step = (now: number) => {
+    if (o.span?.(root.clientWidth)) {
+      [pull, speed] = settle(pull, speed, goal, before ? Math.min(now - before, 32) : 16);
+      before = now;
+    } else {
+      speed = (speed + (goal - pull) * 0.15) * 0.7;
+      pull += speed;
+    }
     const there = Math.abs(goal - pull) < 0.4 && Math.abs(speed) < 0.4;
     if (there) { pull = goal; speed = 0; }
     frame = there ? 0 : requestAnimationFrame(step);
@@ -282,6 +317,7 @@ export function createWave(root: HTMLElement, o: WaveOptions): Wave {
   };
   const go = () => {
     cancelAnimationFrame(frame);
+    before = 0;
     if (calm.matches) { frame = 0; pull = goal; speed = 0; draw(); } else frame = requestAnimationFrame(step);
   };
   const set = (next: boolean, from?: HTMLElement | null) => {

@@ -47,8 +47,23 @@ export function Skeleton({ lines, rows, tiles, block, label = 'Wird geladen', st
   );
 }
 
-/** **Ein ganzes Datensatz-Fenster lädt** – Kopf, dann zwei Karten in der Breite des Fensters. */
-export function DetailSkeleton() {
+/** **Ein ganzes Datensatz-Fenster lädt** – Kopf, dann zwei Karten in der Breite des Fensters; `tiles` = die Kachelseite
+ *  (Benutzer, Dokument, Artikel, Unternehmen): dieselben Reihen wie danach, damit nichts springt. */
+export function DetailSkeleton({ tiles }: { tiles?: boolean }) {
+  if (tiles) {
+    return (
+      <div role="status" aria-busy="true" aria-label="Datensatz wird geladen" style={{ flex: 1, overflow: 'hidden', background: 'var(--bg-1)' }}>
+        <div className="erp-head" style={{ paddingBottom: 16 }}><Skeleton rows={1} /></div>
+        <div className="erp-secs erp-tiles" style={{ maxWidth: 1240, marginInline: 'auto', padding: 'clamp(12px, 2vw, 20px)' }}>
+          {(['5-7', '7-5'] as const).map((cols, i) => (
+            <div key={cols} className={`erp-tilerow is-${cols}`}>
+              <Skeleton block={i ? 420 : 300} /><Skeleton block={i ? 420 : 300} />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
   return (
     <div style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 20 }}>
       <Skeleton rows={1} label="Datensatz wird geladen" />

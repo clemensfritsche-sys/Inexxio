@@ -190,7 +190,7 @@ export const TILES_PANE: React.CSSProperties = {
  */
 export function RecordPane({ children, tiles }: { children: ReactNode; tiles?: boolean }) {
   const pane = useRef<HTMLDivElement>(null);
-  const { marks, active } = useJumpMarks(pane);
+  const { marks, active, pick } = useJumpMarks(pane);
   const bar = useRef<HTMLElement>(null);
   useFollow(bar, active);
   // Der Platz im Kopf: der Kopf ist ein Geschwister der Fläche (`DetailHeader` davor).
@@ -198,7 +198,7 @@ export function RecordPane({ children, tiles }: { children: ReactNode; tiles?: b
   useLayoutEffect(() => {
     setSlot(pane.current?.parentElement?.querySelector<HTMLElement>(':scope > .erp-head .erp-head-jump') ?? null);
   }, []);
-  const go = (i: number) => { const el = marks[i]?.el; jumpTo(el); };
+  const go = (i: number) => { pick(i); jumpTo(marks[i]?.el); };
   const links = marks.map((m, i) => (
     <a key={`${i}-${m.label}`} href="#" aria-current={i === active ? 'true' : undefined}
       onClick={(e) => { e.preventDefault(); go(i); }}>{m.label}</a>
@@ -236,10 +236,11 @@ export function WhenSeen({ children }: { children: ReactNode }) {
 type JumpMark = { label: string; el: HTMLElement };
 
 /** Die Abschnitte mit `data-jump` in der Fläche – neu gelesen, wenn sich der Inhalt ändert –
- *  und welcher gerade oben steht (am Ende der letzte). */
+ *  und welcher gerade oben steht (am Ende der letzte). Stehen Kacheln nebeneinander, zählt die gewählte, sonst die erste. */
 function useJumpMarks(pane: React.RefObject<HTMLDivElement | null>) {
   const [marks, setMarks] = useState<JumpMark[]>([]);
   const [active, setActive] = useState(0);
+  const picked = useRef<HTMLElement | null>(null);
   useEffect(() => {
     const root = pane.current;
     if (!root) return;
@@ -255,7 +256,8 @@ function useJumpMarks(pane: React.RefObject<HTMLDivElement | null>) {
       const top = root.getBoundingClientRect().top + 96;
       const end = root.scrollTop + root.clientHeight >= root.scrollHeight - 4;
       let i = 0;
-      els.forEach((el, k) => { if (el.getBoundingClientRect().top <= top) i = k; });
+      const at = els.map((el) => Math.round(el.getBoundingClientRect().top));
+      at.forEach((y, k) => { if (y <= top && (y > at[i] || (y === at[i] && els[k] === picked.current))) i = k; });
       setActive(end ? els.length - 1 : i);
     };
     read(); spot();
@@ -264,7 +266,7 @@ function useJumpMarks(pane: React.RefObject<HTMLDivElement | null>) {
     root.addEventListener('scroll', spot, { passive: true });
     return () => { mo.disconnect(); root.removeEventListener('scroll', spot); };
   }, [pane]);
-  return { marks, active };
+  return { marks, active, pick: (i: number) => { picked.current = marks[i]?.el ?? null; setActive(i); } };
 }
 
 

@@ -432,7 +432,7 @@ textarea.kt-cell { min-height: 38px; padding: 8px 12px; }
    (Hauptknopf, Fortschritt, überfällig – das immer mit seinem Wort), nie in einer Überschrift. ◄◄◄ Zuerst nur das
    Unternehmen (Inhaber 23.12.2026). Der Abschnitt bleibt derselbe (`Card`), nur seine Form ist eine andere. */
 .erp-ic { display: none; }
-.erp-tiles .erp-ic { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: var(--r); background: var(--bg-dark); color: #fff; }
+:is(.erp-tiles, .erp-capture-in, .erp-hg) .erp-ic { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: var(--r); background: var(--bg-dark); color: #fff; }
 .erp-tiles { display: flex; flex-direction: column; gap: 14px; }
 .erp-tiles fieldset, .erp-tilestack { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .erp-tilerow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
@@ -482,8 +482,49 @@ button.erp-cell { border: 0; font-family: inherit; text-align: left; cursor: poi
   .erp-tilerow.is-4-8 { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
   .erp-tilerow.is-6-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .erp-tilerow.is-4-4-4 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* Drei Kacheln (Artikel): die dritte unter der zweiten neben der ersten, oder in voller Breite unter beiden. */
+  .erp-tilerow.is-side { grid-template-rows: auto minmax(0, 1fr); }
+  .erp-tilerow.is-side > :first-child { grid-row: 1 / span 2; }
+  .erp-tilerow.is-below > :nth-child(3) { grid-column: 1 / -1; }
 }
 @container (max-width: 760px) { .erp-tiles .erp-sec, .erp-tiles > .kt-sec:first-child { padding: 18px; } }
+/* Dokument und Entwurf (`document-detail.DocGrid`): am Handy Kopf, Papier, Rest untereinander; breiter Kopf und Rest nebeneinander,
+   das Papier darunter in lesbarer Breite; erst wo beides Platz hat, das Papier links. Ein 3D-Modell behält die ganze Breite. */
+.erp-docgrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.erp-docgrid > * { min-width: 0; }
+.erp-docgrid > .erp-tilestack:first-child > :first-child { flex: 1; }
+.erp-docgrid > .erp-tilestack:first-child > :last-child:not(:first-child) { flex: none; }
+@container (min-width: 761px) {
+  .erp-docgrid { grid-template: 'head side' auto 'paper paper' auto / minmax(0, 5fr) minmax(0, 7fr); }
+  .erp-docgrid > :nth-child(1) { grid-area: head; }
+  .erp-docgrid > :nth-child(2) { grid-area: paper; }
+  .erp-docgrid > :nth-child(3) { grid-area: side; }
+}
+/* Drei gleiche Spalten, damit das Papier früh beginnt; hat der Rest drei Kacheln, steht seine erste neben den zwei übrigen. */
+@container (min-width: 860px) {
+  .erp-docgrid:not(.is-talk) { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+  .erp-docgrid > .erp-tilestack:last-child { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .erp-docgrid > .erp-tilestack:last-child > :first-child:nth-last-child(3) { grid-row: span 2; }
+  .erp-docgrid > .erp-tilestack:last-child > :only-child { grid-column: 1 / -1; }
+}
+@container (min-width: 1140px) {
+  .erp-docgrid:not(.is-model) > .erp-tilestack:last-child { display: flex; }
+  .erp-docgrid:not(.is-model) { grid-template: 'paper head' auto 'paper side' 1fr / minmax(0, 2fr) minmax(0, 1fr); }
+  .erp-docgrid:not(.is-model) > .erp-tilestack > :last-child { flex: none; }
+  /* Neben einem langen Papier bleibt der Rest stehen – nur, wenn er ganz ins Fenster passt (höchstens zwei Kacheln). Tiefer als die
+     Marke der Sprungleiste (96 px): sonst gälte er dort als erreicht. */
+  .erp-docgrid:not(.is-model) > .erp-tilestack:last-child:not(:has(> :nth-child(3))) { align-self: start; position: sticky; top: 100px; }
+}
+/* Womit etwas beginnt – eine Kachel, die ein Knopf ist. */
+.erp-way { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; gap: 2px 14px; padding: 18px; border: 0; border-radius: var(--r); background: var(--gray-50);
+  color: var(--fg-1); font-family: inherit; text-align: left; cursor: pointer; transition: background var(--dur-fast); }
+.erp-way:hover { background: var(--gray-100); }
+.erp-way .erp-ic { grid-row: span 2; }
+.erp-way b { font: 600 19px/1.15 var(--font-display); letter-spacing: var(--tracking-snug); }
+@container (min-width: 761px) {
+  .erp-way { grid-template-columns: minmax(0, 1fr); padding: 22px; }
+  .erp-way .erp-ic { grid-row: auto; margin-bottom: 26px; }
+}
 /* **Die Leiste aus Glas** – sie klebt in der Fläche unter dem Kopf; ohne Linie dazwischen. */
 .erp-glassnav { position: sticky; top: calc(-1 * clamp(12px, 2vw, 20px)); z-index: 5; display: flex; gap: 22px; overflow-x: auto; height: 41px; box-sizing: border-box;
   margin: calc(-1 * clamp(12px, 2vw, 20px)) calc(-1 * clamp(12px, 2vw, 20px)) clamp(12px, 2vw, 20px); padding: 0 24px;
@@ -502,6 +543,8 @@ button.erp-cell { border: 0; font-family: inherit; text-align: left; cursor: poi
 .erp-big { font: 600 clamp(36px, 5cqi, 46px)/1.08 var(--font-display); letter-spacing: var(--tracking-tight); color: var(--fg-1); white-space: nowrap; }
 .erp-mid { font: 600 26px/1.1 var(--font-display); letter-spacing: var(--tracking-tight); color: var(--fg-1); white-space: nowrap; }
 .erp-lab { font-size: 13.5px; line-height: 1.4; color: var(--fg-3); }
+/* Unter null auf der schwarzen Kachel: Gelb – Rot wäre dort nicht lesbar. */
+.erp-big.is-low { color: var(--amber-500); }
 .erp-lab.is-over { color: var(--danger); font-weight: 600; }
 .erp-nums { display: flex; flex-wrap: wrap; gap: 12px 28px; }
 .erp-nums > * { display: flex; flex-direction: column; gap: 4px; }
@@ -527,7 +570,7 @@ button.erp-cell { border: 0; font-family: inherit; text-align: left; cursor: poi
 .erp-open { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: var(--r); background: none; color: var(--fg-3); cursor: pointer; }
 .erp-open:hover { background: var(--bg-1); color: var(--fg-1); }
 /* «Zu tun»: je Sache eine Kachel, die Handlung in der Ecke. */
-.erp-todos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 14px; }
+.erp-todos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 14px; }
 .erp-todo { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 18px 18px 64px; border-radius: var(--r); background: var(--gray-50); overflow: hidden; }
 .erp-todo::before { content: ''; position: absolute; left: 0; top: 18px; width: 3px; height: 36px; background: var(--border-2); }
 .erp-todo.is-first::before { background: var(--inexxio-red); }
@@ -562,8 +605,28 @@ button.erp-cell { border: 0; font-family: inherit; text-align: left; cursor: poi
 .erp-steps .is-now { color: var(--fg-1); font-weight: 600; }
 .erp-steps .is-now u { background: var(--inexxio-red); color: #fff; box-shadow: 0 0 0 4px var(--red-50); }
 .erp-steps .is-done u { background: var(--fg-1); color: #fff; }
+/* In der schwarzen Kachel umgekehrt: erledigt weiss, was noch kommt dunkel. */
+.erp-tiles .erp-sec--dark .erp-steps li:not(.is-now) u { background: var(--gray-700); color: #fff; }
+.erp-tiles .erp-sec--dark .erp-steps li.is-done u { background: #fff; color: var(--gray-950); }
+.erp-tiles .erp-sec--dark .erp-steps .is-now u { box-shadow: 0 0 0 4px var(--border-1); }
 /* Kürzel einer Person – eckig wie alles. */
 .erp-av { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: var(--r); background: var(--gray-700); color: #fff; font: 600 14px/1 var(--font-body); }
+/* Wer es ist, gross in der schwarzen Kachel: Bild oder Kürzel, daneben zwei Zeilen. */
+.erp-who { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.erp-who > .erp-av { width: 72px; height: 72px; overflow: hidden; background: #fff; color: var(--gray-950); font: 600 26px/1 var(--font-display); }
+.erp-who img { width: 100%; height: 100%; object-fit: cover; }
+.erp-who > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.erp-who b { font: 600 20px/1.2 var(--font-display); letter-spacing: var(--tracking-snug); overflow-wrap: anywhere; }
+/* Eine Karte des Kontos in der Kachel (Anschrift, Passkey, Newsletter): eckig, ohne Schatten; eine Maske darin steht frei auf dem Grau. */
+.erp-tiles .kt-card { gap: 14px; padding: 14px 16px; }
+.erp-tiles .kt-card-ic { width: 36px; height: 36px; border-radius: var(--r); background: var(--gray-50); box-shadow: none; }
+.erp-tiles .kt-card-ic.is-red { color: var(--fg-1); }
+.erp-tiles .kt-card-ic svg { width: 18px; height: 18px; }
+.erp-tiles .kt-round { border-radius: var(--r); background: var(--gray-50); }
+.erp-tiles .kt-round:hover { background: var(--gray-100); }
+.erp-tiles .kt-card:has(.kt-input) { padding: 0; background: none; }
+.erp-tiles .kt-card:has(.kt-input) > .kt-card-ic { display: none; }
+@media (hover: none) { .erp-tiles .kt-round { width: 44px; height: 44px; } }
 .erp-avs { display: flex; margin-left: auto; }
 .erp-avs > * { box-shadow: 0 0 0 3px var(--gray-50); }
 .erp-avs > * + * { margin-left: -4px; }
@@ -960,29 +1023,21 @@ button.erp-line:hover .erp-line-text { color: var(--accent-ink); }
 .erp-linkbtn { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 0; cursor: pointer; font-size: 12px; color: var(--accent); white-space: nowrap; }
 .erp-linkbtn:hover { color: var(--accent-ink); text-decoration: underline; }
 
-/* ── «+» = Erfassen (components/erp/capture/) ──────────────────────────────────
-   EINE Ansicht, wie das Eingabefeld bei Claude: oben die Eingabe (Aufnahme läuft darin), an
-   ihrer Stelle darunter das Skeleton und dann «Abgelegt», darunter «Nicht abgelegt» und «Neu
-   anlegen». Am Handy ein Blatt von unten über die ganze Breite, am Schreibtisch unten links
-   über der Liste (dort sitzt «+»). Eine echte Überlagerung – darum Schatten. */
-.erp-capture-scrim {
-  position: fixed; inset: 0; z-index: 58; display: flex; align-items: flex-end;
-  background: color-mix(in srgb, var(--bg-dark) 35%, transparent);
-}
-.erp-capture-sheet {
-  width: 100%; max-height: 92dvh; display: flex; flex-direction: column; overflow: hidden;
-  background: var(--bg-1); border-radius: var(--r) var(--r) 0 0; box-shadow: var(--shadow-lg);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-}
-@media (min-width: 768px) {
-  .erp-capture-scrim { align-items: flex-end; justify-content: flex-start; padding: 16px; }
-  .erp-capture-sheet { width: 440px; max-height: min(760px, calc(100dvh - 32px)); border-radius: var(--r); }
-}
-.erp-capture-body { display: flex; flex-direction: column; gap: 14px; padding: 16px; overflow-y: auto; }
+/* ── «+» = der Assistent (`capture/plus`, `capture-sheet`) ─────────────────────
+   Der Inhalt der Wölbung (`lib/wave`): Kopf, darunter das Gespräch oder die Übersicht – nur sie scrollen –, unten immer
+   die Eingabe. Aussehen wie die Kachelseite: Grau-50 auf Weiss, schwarze Symbolkästchen, Rot nur zum Senden. */
+.erp-capture-in { flex: 1; min-height: 0; display: flex; flex-direction: column; outline: none; }
+.erp-capture-head { flex: none; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 16px; }
+.erp-capture-head h2 { margin: 0; font: 600 26px/1.1 var(--font-display); letter-spacing: var(--tracking-snug); color: var(--fg-1); }
+.erp-capture-head .erp-icbtn { width: 44px; height: 44px; margin-left: -12px; color: var(--fg-1); }
+.erp-capture-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; padding: 6px 16px 10px; overflow-y: auto; }
+.erp-capture-foot { flex: none; max-height: 100%; display: flex; flex-direction: column; gap: 10px; padding: 6px 16px 16px; overflow-y: auto; }
 /* Was gerade nicht geht, wird blass – es verschwindet nicht. */
-.erp-capture-rest { display: flex; flex-direction: column; gap: 18px; transition: opacity .2s; }
+.erp-capture-rest { display: flex; flex-direction: column; gap: 14px; transition: opacity .2s; }
 .erp-capture-rest[aria-disabled] { opacity: .4; pointer-events: none; }
-.erp-capture-hint { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--fg-3); min-width: 0; margin-top: -6px; }
+.erp-capture-rest .erp-feed-do { margin: 0; }
+.erp-capture-h { margin: 0 0 10px; font: 600 16px/1.3 var(--font-display); color: var(--fg-1); }
+.erp-capture-hint { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; color: var(--fg-3); min-width: 0; }
 .erp-capture-x {
   display: inline-flex; flex: none; padding: 4px; border: none; background: none; cursor: pointer;
   color: var(--fg-4); border-radius: var(--r);
@@ -990,7 +1045,7 @@ button.erp-line:hover .erp-line-text { color: var(--accent-ink); }
 .erp-capture-x:hover { color: var(--fg-2); background: var(--bg-2); }
 .erp-capture-problem { display: flex; gap: 8px; margin: 0; font-size: 13px; line-height: 1.45; color: var(--danger); }
 .erp-capture-problem svg { flex: none; margin-top: 2px; }
-.erp-capture-part { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--border-1); border-radius: var(--r); }
+.erp-capture-part { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: var(--r); background: var(--bg-2); }
 .erp-capture-skel { display: flex; flex-direction: column; gap: 14px; }
 /* Was die KI gerade tut – live, Schritt für Schritt (der letzte dreht sich). */
 .erp-talk-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px;
@@ -999,27 +1054,16 @@ button.erp-line:hover .erp-line-text { color: var(--accent-ink); }
 .erp-talk-steps li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .erp-talk-step-now { color: var(--fg-2); }
 .erp-capture-create { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.erp-capture-tile {
-  height: 64px; border: none; border-radius: var(--r); cursor: pointer;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-  font: 700 12.5px var(--font-body); transition: filter .15s;
-}
-.erp-capture-tile:hover { filter: brightness(.97); }
-/* «Nicht abgelegt»: je Zeile ein Knopf (Fläche, Pfeil). */
-.erp-capture-row {
-  display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 10px 0 12px; width: 100%;
-  background: var(--bg-2); border: 1px solid var(--border-1); border-radius: var(--r); cursor: pointer;
-  font: 500 13.5px var(--font-body); color: var(--fg-1); text-align: left; transition: background .15s;
-}
-.erp-capture-row:hover { background: var(--bg-3); }
-.erp-capture-when { flex: none; font-size: 12px; color: var(--fg-4); }
+.erp-capture-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; min-width: 0; padding: 12px; border: 0; border-radius: var(--r);
+  background: var(--bg-2); font: 600 14.5px/1.2 var(--font-body); color: var(--fg-1); text-align: left; cursor: pointer; transition: background var(--dur-fast); }
+.erp-capture-tile:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; }
+@media (hover: hover) { .erp-capture-tile:hover { background: var(--bg-3); } }
 
-/* Die Eingabe: Text, darunter die Leiste (📷 📄 📌 … 🎤 ➤). */
-/* Phase 5 · Der Assistent: das Gespräch im «+» und die Vorschlag-Karte (auch «Auf einen Blick») */
+/* Phase 5 · Der Assistent: das Gespräch im «+» und die Vorschlag-Karte (auch am Datensatz, `pinned`) */
 .erp-talk { display: flex; flex-direction: column; gap: 10px; }
-.erp-bubble { align-self: flex-start; max-width: 88%; display: flex; flex-direction: column; gap: 6px; padding: 8px 12px;
-  border-radius: var(--r); background: var(--bg-2); font-size: 13.5px; line-height: 1.45; color: var(--fg-1); }
-.erp-bubble-me { align-self: flex-end; border-radius: var(--r); background: var(--accent-soft); }
+.erp-bubble { align-self: flex-start; max-width: 92%; display: flex; flex-direction: column; gap: 6px; padding: 10px 14px;
+  border-radius: var(--r); background: var(--bg-2); font-size: 14px; line-height: 1.5; color: var(--fg-1); }
+.erp-bubble-me { align-self: flex-end; max-width: 86%; background: var(--bg-dark); color: var(--fg-on-dark); }
 .erp-md { display: flex; flex-direction: column; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
 .erp-md p, .erp-md ul, .erp-md ol, .erp-md blockquote, .erp-md pre { margin: 0; }
 .erp-md ul, .erp-md ol { padding-left: 18px; display: flex; flex-direction: column; gap: 2px; }
@@ -1034,14 +1078,17 @@ button.erp-line:hover .erp-line-text { color: var(--accent-ink); }
 .erp-talk-file { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 3px 8px; border-radius: var(--r);
   border: 1px solid var(--border-1); background: var(--bg-1); font-size: 12px; color: var(--fg-2); overflow-wrap: anywhere; }
 .erp-composer-files { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 2px; }
-.erp-hg { display: flex; flex-direction: column; gap: 10px; padding: 10px 12px; min-width: 0;
-  background: var(--bg-1); border: 1px solid var(--border-1); border-radius: var(--r);
+.erp-hg { display: flex; flex-direction: column; gap: 12px; padding: 14px; min-width: 0;
+  background: var(--bg-2); border-radius: var(--r);
   outline: 2px solid transparent; outline-offset: 2px; transition: outline-color .4s; }
-.erp-hg[data-state="done"], .erp-hg[data-state="dropped"] { background: transparent; }
+.erp-hg-top { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+/* Entschieden: das Kästchen wird leise. */
+.erp-hg[data-state="done"] .erp-ic, .erp-hg[data-state="dropped"] .erp-ic { background: var(--bg-4); color: var(--fg-2); }
+.erp-hg[data-state="done"] .erp-ic { color: var(--success); }
 /* «Öffnen» führte hierher (B33): kurz hervorgehoben, dann ruhig. */
 .erp-hg[data-wanted] { outline-color: var(--accent); }
 .erp-hg[data-state="dropped"] .erp-hg-line { color: var(--fg-3); text-decoration: line-through; }
-.erp-hg-line { font: 600 13px var(--font-body); color: var(--fg-1); overflow-wrap: anywhere; }
+.erp-hg-line { font: 600 14.5px/1.35 var(--font-body); color: var(--fg-1); overflow-wrap: anywhere; }
 .erp-hg-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-size: 12px; color: var(--fg-3); min-width: 0; }
 .erp-hg-state { font-size: 12px; color: var(--fg-3); display: inline-flex; align-items: center; gap: 4px; }
 .erp-hg-values { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; margin: 2px 0 0; font-size: 12.5px; }
@@ -1060,7 +1107,8 @@ button.erp-line:hover .erp-line-text { color: var(--accent-ink); }
 .erp-hg-missing svg { flex: none; margin-top: 2px; color: var(--warning); }
 .erp-hg-missing > span { min-width: 0; }
 .erp-hg-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.erp-hg-btn { height: 32px; padding: 0 12px; font-size: 12.5px; }
+.erp-hg-btn { height: 36px; padding: 0 10px; font-size: 13px; }
+@media (hover: none) { .erp-hg-btn { height: 44px; } }
 /* Im Entwurf: woher er kommt, und der Ausweg daneben. */
 .erp-hg-origin { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; font-size: 13px; color: var(--fg-3); }
 /* Die Zeile für eine Notiz unter dem Verlauf (`note-line`): ein Feld, das mit dem Text wächst, der Knopf erst mit Text. */
@@ -1097,7 +1145,7 @@ button.erp-line:hover .erp-line-text { color: var(--accent-ink); }
 .erp-icbtn:disabled { opacity: .4; cursor: default; }
 .erp-icbtn-on { background: var(--bg-2); color: var(--inexxio-red); }
 .erp-send {
-  width: 36px; height: 36px; margin-left: 4px; border-radius: 999px; border: none; flex: none;
+  width: 36px; height: 36px; margin-left: 4px; border-radius: var(--r); border: none; flex: none;
   display: inline-flex; align-items: center; justify-content: center; background: var(--bg-3); color: var(--fg-4);
   cursor: default; transition: background .15s;
 }
@@ -1119,6 +1167,7 @@ button.erp-line:hover .erp-line-text { color: var(--accent-ink); }
 /* 44 px zum Treffen, auch wenn der Knopf kleiner aussieht. */
 .erp-composer-bar .erp-icbtn, .erp-composer-bar .erp-send { position: relative; }
 .erp-composer-bar .erp-icbtn::after, .erp-composer-bar .erp-send::after { content: ''; position: absolute; inset: -4px; }
+@media (hover: none) { .erp-composer-bar .erp-icbtn, .erp-composer-bar .erp-send { width: 44px; height: 44px; } .erp-rec-line { height: 44px; } }
 .erp-rec-trouble { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; margin: 0; font-size: 12px; color: var(--fg-3); }
 /* «Jetzt» (`components/erp/now.tsx`, E10a): statt der leeren Seite meine Aufgabe, die nächsten, meine
    Aufträge – am Handy oben in der Liste. Zeilen öffnen den Datensatz (dort «Nehmen»). */
@@ -1418,6 +1467,8 @@ button.erp-objid { cursor: pointer; }
    Knopf; am Bildschirm mit Maus bleibt alles ruhig und niedrig. */
 @media (hover: none) {
   .erp-actbtn, .erp-pick, .erp-more, .ix-seg, .erp-seg { min-height: 44px; }
+  .erp-tiles .kt-body .erp-actbtn:not(.erp-actbtn-icon, .erp-actbtn-worded) { min-height: 44px; }
+  .erp-chipbtn { min-height: 44px !important; }
   .erp-actbtn-icon, .erp-head-close { min-width: 44px; }
   .erp-tiles .erp-open { width: 44px; height: 44px; }
   .erp-glassnav { height: 45px; }
@@ -1453,49 +1504,63 @@ body:has(.erp-root) .ix-shell ~ .ix-shell { display: none; }
 .erp-wave.is-away { visibility: hidden; }
 .erp-wave.is-away * { visibility: hidden !important; pointer-events: none !important; }
 .erp-wave > [data-wave-grip]:focus-visible { outline: 2px solid var(--wave-paper); outline-offset: -8px; border-radius: var(--r); }
+/* Das «+» ruht als kleine Wölbung: man trifft, was rot ist, nicht nur die Mitte; unter der Maus wird es dunkler. */
+.erp-wave.is-bottom[data-wave='rest'] > [data-wave-grip]::before { content: ''; position: absolute; inset: 14px -14px 0; }
+@media (hover: hover) {
+  .erp-wave.is-bottom[data-wave='rest'] > [data-wave-grip] { cursor: pointer; }
+  .erp-wave.is-bottom[data-wave='rest']:has(> [data-wave-grip]:hover) { --wave-ink: var(--inexxio-red-hover) !important; }
+}
 .erp-wave.is-bottom > [data-wave-sheet] { display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom, 0px); }
 .erp-wave-n { position: absolute; margin: -20px 0 0 14px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; display: grid; place-items: center;
   background: var(--bg-1); color: var(--inexxio-red-deep); font: 700 11px/1 var(--font-body); }
 
 .erp-feed { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--bg-1); }
-.erp-feed-top { flex: none; display: flex; flex-direction: column; padding: 8px 10px 4px; }
-.erp-find { display: flex; align-items: center; height: 44px; padding-left: 10px; border-radius: var(--r); color: var(--fg-3); }
+.erp-feed-top { flex: none; display: flex; flex-direction: column; gap: 4px; padding: 10px 10px 4px; }
+.erp-find { display: flex; align-items: center; height: 44px; padding-left: 12px; border-radius: var(--r); background: var(--bg-2); color: var(--fg-3); }
 .erp-find > svg { flex: none; }
 .erp-find input { flex: 1; min-width: 0; height: 100%; padding: 0 14px; border: 0; outline: none; background: none; font-size: 15px; color: var(--fg-1); }
 .erp-find input::placeholder { color: var(--fg-3); }
 .erp-find:focus-within { box-shadow: inset 0 0 0 2px var(--border-focus); }
 .erp-find button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; color: var(--fg-2); }
 .erp-find button:hover { color: var(--fg-1); }
-/* Der Filter: Wörter, die zur Seite wischen – am Rand laufen sie aus. */
-.erp-chips { display: flex; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding-right: 20px;
-  -webkit-mask: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
-.erp-chips::-webkit-scrollbar { display: none; }
-.erp-chips button { flex: none; height: 44px; padding: 0 9px; border-radius: var(--r); color: var(--fg-3); font: 500 14px var(--font-body); }
-.erp-chips button:first-child { padding-left: 10px; }
+/* Der Filter: je Art ihr Symbol, alle gleich breit; das gewählte schwarz mit einem Strich darunter. */
+.erp-chips { display: flex; gap: 2px; }
+.erp-chips button { position: relative; flex: 1 1 0; min-width: 0; display: grid; place-items: center; height: 44px; border-radius: var(--r); color: var(--fg-3); }
 .erp-chips button:hover { color: var(--fg-1); }
 .erp-chips button:focus-visible { outline: 2px solid var(--border-focus); outline-offset: -4px; }
-.erp-chips button[aria-pressed='true'] { color: var(--fg-1); font-weight: 600; }
+.erp-chips button[aria-pressed='true'] { color: var(--fg-1); }
+.erp-chips button[aria-pressed='true']::after { content: ''; position: absolute; left: 25%; right: 25%; bottom: 4px; height: 2px; background: currentColor; }
 .erp-feed-list { flex: 1; min-height: 0; overflow-y: auto; overflow-x: clip; display: flex; flex-direction: column; padding: 0 10px 72px; scroll-padding-bottom: 72px; }
 .erp-feed-list > * { flex: none; }
 .erp-feed-part { display: flex; flex-direction: column; }
 .erp-feed-h { margin: 16px 10px 4px; font: 500 13px/1.4 var(--font-body); color: var(--fg-3); }
-/* Eine Zeile: offen auf Weiss, das Symbol leise davor; die gewählte hellgrau (U67). */
-.erp-tile { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 56px; padding: 8px 10px; border: 0; border-radius: var(--r); background: var(--bg-1);
+/* «Zu tun»: eine hellgraue Kachel wie auf der Kachelseite, das Symbol in einem weissen Kästchen (Inhaber 23.12.2026). */
+.erp-feed-do { display: flex; flex-direction: column; margin: 6px 0 8px; padding: 2px 6px 6px; border-radius: var(--r); background: var(--bg-2); }
+.erp-feed-do > h3 { display: flex; justify-content: space-between; margin: 0; padding: 12px 6px 6px; font: 600 16px/1.3 var(--font-display); color: var(--fg-1); }
+.erp-feed-do > h3 span { font: 500 13px/1.6 var(--font-body); color: var(--fg-2); }
+.erp-feed-do .erp-tile { min-height: 60px; padding: 7px 6px; background: var(--bg-2); }
+.erp-feed-do .erp-tile-ic { background: var(--bg-1); color: var(--fg-1); }
+.erp-feed-do .erp-tile[aria-current] { background: var(--bg-3); }
+/* Eine Zeile: offen auf Weiss, das Symbol davor; die gewählte nur grau. */
+.erp-tile { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 10px; border: 0; border-radius: var(--r); background: var(--bg-1);
   text-align: left; color: var(--fg-1); cursor: pointer; transition: background var(--dur-fast); }
 div.erp-tile { cursor: default; }
 .erp-tile:focus-visible { outline: 2px solid var(--border-focus); outline-offset: -2px; }
-.erp-tile-ic { flex: none; display: grid; place-items: center; width: 24px; height: 24px; color: var(--fg-3); }
-.erp-tile-ic img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
+.erp-tile-ic { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--r); overflow: hidden; color: var(--fg-2); }
+.erp-tile-ic img { width: 100%; height: 100%; object-fit: cover; }
 .erp-tile-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .erp-tile-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600; line-height: 1.35; }
 .erp-tile-name.is-empty { color: var(--fg-3); font-weight: 500; }
 .erp-tile-sub { display: flex; align-items: center; gap: 4px 10px; min-width: 0; overflow: hidden; font-size: 13px; line-height: 1.4; color: var(--fg-3); white-space: nowrap; }
+.erp-tile-sub > * { flex: none; }
+.erp-tile-sub > .erp-tile-what { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--fg-1); }
+.erp-tile-what + span { flex: 0 1000 auto !important; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .erp-tile-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--inexxio-red); }
 .erp-tile[aria-current] { background: var(--bg-3); }
 .erp-tile[aria-current] :is(.erp-tile-ic, .erp-tile-sub) { color: var(--fg-1); }
-@media (hover: hover) { button.erp-tile:not([aria-current]):hover { background: var(--bg-2); } }
+@media (hover: hover) { button.erp-tile:not([aria-current]):hover { background: var(--bg-2); } .erp-feed-do button.erp-tile:not([aria-current]):hover { background: var(--bg-3); } }
 /* Die Wölbung der Liste steht am linken Rand – der Griff einer Bahn beginnt daneben, nie darunter. */
-@media (max-width: 767px) { .erp-area :is(.erp-rail, .erp-swipe) { margin-left: 30px; width: calc(100% - 30px); } }
+@media (max-width: 767px) { .erp-area :is(.erp-rail, .erp-swipe-rail) { margin-left: 30px; width: calc(100% - 30px); } }
 /* Zur Seite geschoben: dahinter liegen ihre Knöpfe (`feed-gestures.SwipeRow`). */
 .erp-row { position: relative; border-radius: var(--r); overflow: clip; }
 .erp-row-face { position: relative; }
@@ -1513,17 +1578,8 @@ div.erp-tile { cursor: default; }
 .erp-refresh svg { transition: transform var(--dur-base); }
 .erp-refresh[data-state='busy'] svg { animation: erp-turn 1s linear infinite; }
 @keyframes erp-turn { to { transform: rotate(360deg); } }
-/* «+» am PC: dieselbe Wölbung, klein aus dem unteren Rand der Liste. */
-.erp-hump { position: absolute; left: 50%; bottom: 0; width: 150px; height: 42px; margin-left: -75px; color: var(--fg-on-dark); cursor: pointer; pointer-events: none; }
-.erp-hump svg { display: block; }
-.erp-hump > svg path { fill: var(--inexxio-red); pointer-events: auto; transition: fill var(--dur-fast); }
-.erp-hump:hover > svg path { fill: var(--inexxio-red-hover); }
-.erp-hump > span { position: absolute; left: 0; right: 0; bottom: 4px; display: grid; place-items: center; pointer-events: none; }
-.erp-hump:focus-visible { outline: none; }
-.erp-hump:focus-visible > span > svg { outline: 2px solid var(--fg-on-dark); outline-offset: 1px; border-radius: var(--r); }
 @media (min-width: 768px) {
   .erp-listcol { width: 300px; border-right: 1px solid var(--border-1); }
-  .erp-chips button { height: 36px; }
 }
 @media (min-width: 1024px) { .erp-listcol { width: 336px; } }
 
@@ -1534,6 +1590,7 @@ div.erp-tile { cursor: default; }
 @media (max-width: 767px) { .erp-sheet { position: fixed; z-index: 57; padding-block: env(safe-area-inset-top, 0px) env(safe-area-inset-bottom, 0px); } }
 .erp-pullbar { display: none; }
 .erp-wave .erp-pullbar { display: grid; }
+@media (hover: hover) and (min-width: 768px) { .erp-wave .erp-pullbar { height: 12px; visibility: hidden; } }
 @media (hover: none) { .erp-pullbar { display: grid; } }
 .erp-pullbar { flex: none; place-items: center; height: 24px; touch-action: none; cursor: grab; }
 .erp-pullbar i { width: 36px; height: 4px; border-radius: 999px; background: var(--border-2); }
@@ -1541,8 +1598,6 @@ div.erp-tile { cursor: default; }
 .erp-sheet .erp-head-top { padding-right: 44px; }
 .erp-idbtn.erp-sheet-x { position: absolute; top: 12px; right: 12px; z-index: 3; }
 @media (hover: none) { .erp-idbtn.erp-sheet-x { top: calc(env(safe-area-inset-top, 0px) + 24px); right: 8px; width: 44px; height: 44px; } }
-.erp-capture-in { flex: 1; min-height: 0; display: flex; flex-direction: column; outline: none; }
-.erp-capture-in > .erp-capture-body { flex: 1; min-height: 0; padding-top: 4px; }
 /* Schreiben am Handy (`communication/compose-frame`). */
 .erp-compose { position: fixed; inset: 0; z-index: 54; display: flex; flex-direction: column; outline: none; background: var(--bg-1);
   padding-top: env(safe-area-inset-top, 0px); }

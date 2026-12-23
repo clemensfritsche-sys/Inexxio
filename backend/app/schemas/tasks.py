@@ -9,12 +9,15 @@ from .step import NowOut
 
 
 class TaskMark(BaseModel):
-    """►► **Eine Aufgabe, wie man sie sieht** – kein Satz: was zu tun ist, zeigt die Stelle. ◄◄"""
+    """►► **Eine Aufgabe, wie man sie sieht** – was zu tun ist, in einem Wort; das Übrige zeigt die Stelle. ◄◄"""
     key: str
     #: Der Datensatz, an dem sie steht.
     object_id: int
     #: Die Stelle darin (``data-todo``): ein Abschnitt oder ``step:<id>``.
     part: str
+    #: Was zu tun ist («Rechnung stellen», «Schweissen») – und dasselbe zu mehreren, hinter der Zahl (``domain/task_words``).
+    what: str
+    what_many: str
     #: Ihr Datum (Arztpraxis-Modell): seit wann zu tun, am Auftrag sein Datum.
     since: datetime
     #: Warum sie an diesem Platz steht – ein Satz für den Hover («Fertig bis morgen»; ``domain/task_order``).

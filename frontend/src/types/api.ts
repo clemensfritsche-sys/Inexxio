@@ -17392,7 +17392,7 @@ export interface components {
         };
         /**
          * TaskMark
-         * @description ►► **Eine Aufgabe, wie man sie sieht** – kein Satz: was zu tun ist, zeigt die Stelle. ◄◄
+         * @description ►► **Eine Aufgabe, wie man sie sieht** – was zu tun ist, in einem Wort; das Übrige zeigt die Stelle. ◄◄
          */
         TaskMark: {
             /** Key */
@@ -17401,6 +17401,10 @@ export interface components {
             object_id: number;
             /** Part */
             part: string;
+            /** What */
+            what: string;
+            /** What Many */
+            what_many: string;
             /**
              * Since
              * Format: date-time

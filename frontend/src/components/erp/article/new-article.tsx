@@ -1,14 +1,16 @@
 'use client';
 
 import { useState } from 'react';
+import { PencilRuler } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAction } from '@/lib/use-action';
 import { NOTHING } from '@/lib/when';
-import { Card, DETAIL_PANE, DetailBody, DetailHeader, HeaderAction } from '@/components/erp/detail-frame';
+import { Card, DetailBody, DetailHeader, HeaderAction, TileRow, TILES_PANE } from '@/components/erp/detail-frame';
 import { ErrorText } from '@/components/erp/hints';
 import { ProposalLeft } from '@/components/erp/capture/proposal-left';
 import { leftOver, type Proposal } from '@/lib/proposal';
 import { Field } from '@/components/form/field';
+import { ArticleStart } from './article-overview';
 import type { Article } from '@/types';
 
 /**
@@ -30,16 +32,17 @@ export function NewArticle({ initial, proposal, onSaved }: {
         objectIdText={NOTHING} objectIdHint="Die Objektnummer entsteht beim Anlegen."
         actions={<HeaderAction label="Anlegen" disabled={busy || !name.trim()}
           hint={name.trim() ? undefined : 'Es fehlt: Name.'} onClick={() => void create()} />} />
-      <div style={DETAIL_PANE}>
-        <DetailBody>
+      <div style={TILES_PANE}>
+        <DetailBody tiles>
           {error && <ErrorText msg={error} />}
           <ProposalLeft items={leftOver(proposal, ['name'])} missing={name.trim() ? [] : ['Name']} />
-          <Card title="Stammdaten">
-            <div className="kt-grid2">
+          <TileRow cols="7-5">
+            <Card title="Inhalt" icon={PencilRuler}>
               <Field name="name" label="Name" required value={name} onChange={setName} maxLength={200}
                 placeholder="Konsole Heckkran" autoFocus />
-            </div>
-          </Card>
+            </Card>
+            <ArticleStart name={name} />
+          </TileRow>
         </DetailBody>
       </div>
     </div>

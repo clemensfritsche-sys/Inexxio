@@ -46,6 +46,9 @@
   **rote Zeichen** am Symbol und an der Stelle (`TodoChip`, `TodoAt`) –
   Hover «Zu tun». Der Admin sieht jede Aufgabe, dazu wer sie genommen hat (im Hover); alle sehen
   «!», wo **niemand im Personal** sie kann (keine Kompetenz).
+- **Was eine Aufgabe heisst, steht einmal** (`domain/task_words`, Wächter `tests/test_task_words.py`): je Art ein Wort für eine und für
+  mehrere, die Antwort trägt `what` und `what_many`; ein Schritt heisst wie der Schritt, eine Angabe trägt ihren Namen (`Task.name`).
+  Liste, «Jetzt» und die Kacheln «Zu tun» (`overview-ui.TodoTiles`) lesen nur das.
 - **Kein Auftrag verstummt** (`services/order_next`, `unsent`): EINE Aufgabe am Geld aus der Stufe der Verrechnung
   (`money-next`), «gestellt, aber
   nicht gesendet» am Papier, «Konformitätserklärung unterschreiben» für die Person des Blocks.

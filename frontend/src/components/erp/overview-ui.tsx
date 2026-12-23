@@ -1,0 +1,70 @@
+'use client';
+
+import { useState } from 'react';
+import { ArrowLeftRight, ArrowRight, ArrowUpRight, Banknote, BookOpen, CalendarDays, Clock, Coins, FileText, Landmark, ListTodo, Mail, Receipt, Scale, ShieldQuestion, Sparkles, Truck, type LucideIcon } from 'lucide-react';
+import { jumpToPart } from '@/lib/jump';
+import { todoKind } from '@/lib/todo';
+import type { TodoItem } from '@/types';
+import { TileIcon } from '@/components/erp/detail-frame';
+
+/**
+ * ►►► **Der Anfang einer Kachelseite – was jeder Datensatz teilt** (Inhaber 23.12.2026). ◄◄◄
+ * Der Pfeil zum Abschnitt (`Go`), die Zahl, die zu ihrer Stelle springt (`Jump`, in der schwarzen Kachel) und «Zu tun» als
+ * Kacheln (`TodoTiles`). Alles nur Auskunft: ein Klick springt, gehandelt wird an der Stelle.
+ */
+
+/** Zum Abschnitt – ein Pfeil rechts im Kopf der Kachel. */
+export function Go({ to, name }: { to: string; name: string }) {
+  return <button type="button" className="erp-open" aria-label={`Zum Abschnitt ${name}`} data-tip={`Zum Abschnitt ${name}`}
+    onClick={() => jumpToPart(to)}><ArrowUpRight size={20} aria-hidden /></button>;
+}
+
+/** Eine Zahl, die zu ihrer Stelle springt. */
+export function Jump({ to, value, word, icon: Icon }: { to: string; value: string; word: string; icon: LucideIcon }) {
+  return (
+    <button type="button" className="erp-go" onClick={() => jumpToPart(to)}>
+      <Icon size={18} strokeWidth={1.75} aria-hidden /><span className="erp-mid">{value}</span><span className="erp-lab">{word}</span>
+    </button>
+  );
+}
+
+/** Das Symbol je Art – nach dem Anfang des Schlüssels, der genauere zuerst; sonst die Liste. */
+const ICONS: [string, LucideIcon][] = [
+  ['money-import', Truck], ['money-rate', ArrowLeftRight], ['money-', Receipt], ['bank-', Landmark], ['vat-return', Coins], ['books-year', BookOpen],
+  ['pay-', Banknote], ['time', Clock], ['holidays', CalendarDays], ['deadline', CalendarDays], ['legal', Scale], ['msg', Mail], ['unfiled', FileText],
+  ['ai-cap', Sparkles], ['proposal', Sparkles], ['held', ShieldQuestion],
+];
+const iconOf = (i: TodoItem) => ICONS.find(([kind]) => i.key.startsWith(kind))?.[1] ?? ListTodo;
+const wordOf = (items: TodoItem[]) => (items.length === 1 ? items[0].what : `${items.length} ${items[0].what_many}`);
+
+/** So viele Kacheln auf einmal – der Rest auf einen Klick. */
+const SHOWN = 8;
+
+/** ►► **«Zu tun»** – je Sache eine Kachel, in der Reihenfolge des Servers (heute nötig zuerst); die erste trägt den einen
+ *  roten Knopf. Wie sie heisst, sagt der Server (`what`). Ohne Aufgabe steht nichts da. ◄◄ */
+export function TodoTiles({ items }: { items: TodoItem[] }) {
+  const [more, setMore] = useState(false);
+  const byKind = new Map<string, TodoItem[]>();
+  for (const i of items) { const k = `${todoKind(i)}:${i.part}`; byKind.set(k, [...(byKind.get(k) ?? []), i]); }
+  const groups = [...byKind.values()];
+  if (!groups.length) return null;
+  return (
+    <section aria-label="Zu tun" className="erp-todos">
+      {(more ? groups : groups.slice(0, SHOWN)).map((g, n) => (
+          <div key={g[0].key} className={n === 0 ? 'erp-todo is-first' : n === 1 ? 'erp-todo is-second' : 'erp-todo'}>
+            <div className="erp-todo-h">
+              <TileIcon icon={iconOf(g[0])} />
+              <span className="erp-chip">{g[0].why}</span>
+            </div>
+            <b>{wordOf(g)}</b>
+            {g[0].orphan && !g[0].mine && <span className="erp-lab">Niemand im Personal kann das</span>}
+            {/* Das Budget der KI hat keine Stelle auf der Seite – ein Knopf täte nichts. */}
+            {g[0].part !== 'ki' && <button type="button" aria-label={`${wordOf(g)}: zur Stelle`} onClick={() => jumpToPart(g[0].part)}>
+              Öffnen<ArrowRight size={17} aria-hidden /></button>}
+          </div>
+      ))}
+      {!more && groups.length > SHOWN && (
+        <button type="button" className="erp-actbtn erp-actbtn-neutral" onClick={() => setMore(true)}>Alle {groups.length} zeigen</button>)}
+    </section>
+  );
+}

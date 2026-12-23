@@ -39,7 +39,7 @@ export function ArticleTags({ label, value, onChange, at, readOnly }: {
             <span className="truncate">{t}</span>
             {!readOnly && (
               <button type="button" aria-label={`«${t}» entfernen`} onClick={() => onChange(value.filter((_, j) => j !== i))}
-                style={{ border: 0, background: 'none', padding: 2, cursor: 'pointer', color: 'var(--fg-3)', display: 'flex' }}>
+                style={{ border: 0, background: 'none', padding: '15px 10px', margin: '-13px -6px -13px -8px', cursor: 'pointer', color: 'var(--fg-3)', display: 'flex' }}>
                 <X size={13} />
               </button>
             )}

@@ -6,6 +6,8 @@
 >
 > Die Ablage im Einzelnen: `docs/dokumente.md`.
 
+- **Die Seite eines Dokuments ist eine Kachelseite** (`document-overview`, `.erp-docgrid`): Überblick, Bezug, Unterschriften, Schloss, darunter das
+  Papier (sehr breit: daneben), Verlauf; am Handy das Papier gleich nach dem Überblick. Der Entwurf ist dieselbe Seite, die Angaben stehen vor dem Papier.
 - **Das Log** (`log`, Projektakte `docs/konzept/lernende-firma.md` §1): **eine** Tabelle,
   append-only, für alles, was geschieht. **Die Datenbank schreibt es selbst**: ein Trigger
   (`domain/log.log_row`) an jeder Tabelle hält jede Änderung fest – wer (`actor_kind`

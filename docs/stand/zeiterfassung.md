@@ -11,7 +11,7 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   der Anstellung) → `time_ledger` (das Konto) → `time_entries` (die Schreibstelle) · `employment` (Verträge).
   Die Zeit liest vom Lohn nur `pay_slips` (welche Monate in einer Zahlungsdatei stehen); eine Vorschau
   rechnet auf einer Kopie des Buchs (`time_book.trial`), nie auf dem geteilten.
-- **Ein Abschnitt im Personendatensatz** («Zeit», zwischen Verlauf und den Stammdaten, EIN Abschnitt,
+- **Zwei Kacheln im Personendatensatz** («Zeit» mit der Bahn neben dem Überblick, Anker `stempeln` | «Kalender», Anker `zeiterfassung`; Stundenkonto und freie Ferien stehen im Überblick;
   `components/erp/time/`), sichtbar nur im eigenen Datensatz und für den Admin
   (`time_book.may_see`). Der Admin kann dasselbe wie die Person, dazu Verträge und Buchungen.
 - **Gespeichert wird nur Eingegebenes**: `time_contracts` (Vertrag ab Stichtag – Wochenstunden,

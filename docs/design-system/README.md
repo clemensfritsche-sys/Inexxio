@@ -182,7 +182,7 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
   «Abbrechen», kein «Verwerfen»** im Kopf: einen Entwurf verlässt man wie jeden Datensatz, ein Blatt
   über der Seite (`Sheet`) schliesst sich selbst mit ×. **Neben der Liste schliesst ein ✕ im Kopf den Datensatz**
   (ab 768 px, `DetailClose`; am Handy die Wölbung oder die Zurück-Geste); Escape tut nichts. Wächter `frontend/scripts/record-page.test.mjs`.
-- **Die Kachelseite – «Hell | Schwarz | Foto»** (Inhaber 23.12.2026, zuerst nur das Unternehmen; `RecordPane tiles` ·
+- **Die Kachelseite – «Hell | Schwarz | Foto»** (Inhaber 23.12.2026: Unternehmen, Benutzer, Dokument, Artikel samt Entwurf und Lade-Form; `RecordPane tiles` ·
   `DetailBody tiles`, Klassen `.erp-tiles`, Breite 1240 px): dieselben Abschnitte (`Card`), jeder als Kachel.
   - **Hell:** weisser Grund, Kacheln Grau-50 ohne Rahmen und Schatten; Felder, Zeilen und innere Flächen (`.erp-cell`) weiss.
   - **Schwarz:** vor jedem Titel ein Lucide-Symbol weiss auf schwarzem Kästchen (36 px, `Card icon` · `SectionSep icon` →
@@ -197,8 +197,9 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
     (`Card dashed`), wo etwas fehlt und angeboten wird.
   - **Rot ist hier auch Akzent**: der eine Hauptknopf, Fortschritt, Ring – nie in einer Überschrift; was überfällig ist, trägt
     immer sein Wort. Zahlen gross in ganzen Franken, die Rappen stehen im Abschnitt. Kein Dunkelmodus.
-  - Der Anfang der Seite (`company-overview`) ist nur Auskunft: jede Zahl aus der Abfrage ihres Abschnitts, ein Klick springt
-    dorthin. Person, Artikel, Auftrag, Stück und Dokument stehen noch in der weissen Seite.
+  - Der Anfang der Seite (`company-overview` · `user-overview` · `document-overview` · `article-overview`, gemeinsam
+    `overview-ui`: `Go` · `Jump` · `TodoTiles`) ist nur Auskunft: jede Zahl aus der Abfrage ihres Abschnitts, ein Klick springt
+    dorthin. Auftrag, Stück und Vorlage stehen noch in der weissen Seite.
 - **Der Auftrag: zuerst die Arbeit** (Klickprüfung H15, Inhaber 22.12.2026): Schritte, Stücke, Schluss, Geld, Ausgaben,
   Kosten, dann das Nachschlagen; ist jeder Schritt fertig, rückt der Schluss nach oben, danach das Geld
   (`lib/order-sections`). Dieselbe Seite für alle, bestimmt **einmal beim Öffnen** – ein Neuladen ordnet nie um.
@@ -224,12 +225,15 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
   Beschriftung sitzt in der oberen Linie. Gefüllt `--field-line`, leer `--field-line-empty` (mindestens 3:1), beim Tippen
   schwarz, Fehler rot mit Satz; nur lesbar ist Text ohne Rahmen. «Leer» bestimmt eine Stelle (`use-field`, `data-empty`); **ein Feld für alles** (`form/field.tsx`: `Field`, `SelectField`, `DayField`, Rahmen `FieldFrame`;
   Pflicht «| fehlt» nur solange leer). Wächter `frontend/scripts/field.test.mjs`.
-- **Art-Farben** (`--type-*`, je Datensatz-Art eine leise Farbe mit hellem Ton, kühl gestimmt, keine
-  erinnert an Rot): nur noch bei «Neu anlegen» im «+». In Liste und Kopf stehen die Symbole schwarz
-  bzw. weiss auf Schwarz.
-- **Die Liste steht offen auf Weiss** (Inhaber 23.12.2026, U67): keine Kacheln, das Symbol leise ohne Kasten (`.erp-tile-ic`), die gewählte
-  Zeile hellgrau, Filter als Wörter. **Ein roter Punkt** heisst «zu tun», sonst gibt es keine Farbe; ein Zustand steht nur bei der
-  Ausnahme (`use-feed-lists.rowNote`). Zuoberst der eigene Datensatz, dann «Zu tun» (höchstens drei, `feed.TODO_ROWS`), dann «Alle». Das «+» ist eine rote Wölbung von unten.
+- **Keine Farbe je Art**: das Symbol eines Datensatzes ist in Liste, Kopf und «+» schwarz bzw. weiss auf Schwarz.
+- **Das «+»** (`capture/plus`, Inhaber 23.12.2026) wächst auf jeder Breite aus derselben roten Wölbung (`lib/wave`): am Handy über
+  die ganze Breite, ab 768 px als Blatt unten links (460 px). Darin Grau-50-Kacheln mit schwarzem Kästchen, unten immer das weisse Feld.
+- **Die Liste: «Zu tun» in einer Kachel, der Rest offen auf Weiss** (Inhaber 23.12.2026, gleich am Handy und am PC): oben ein graues
+  Suchfeld, darunter der Filter als **Symbole**, gleich breit, das gewählte schwarz mit einem Strich (Name und Anzahl im Hover). Zuoberst
+  der eigene Datensatz, dann die Kachel «Zu tun» (Grau-50, `.erp-feed-do`, höchstens drei Zeilen, `feed.TODO_ROWS`; rechts, wie viele Datensätze
+  warten), dann «Alle». Wo etwas zu tun ist, sagt die Zeile **was und seit wann** statt der Nummer (`what` vom Server, `lib/todo.todoWord`); beim
+  Suchen und Filtern steht überall die Nummer. **Ein roter Punkt** heisst «zu tun», sonst keine Farbe; die gewählte Zeile ist nur grau; ein
+  Zustand steht nur bei der Ausnahme (`use-feed-lists.rowNote`).
 - **Die Hülle am Handy** (unter 768 px, `globals.css` «Die Hülle des ERP»; Inhaber 23.12.2026): ist ein Datensatz offen, liegt
   die Liste hinter einer **schwarzen Wölbung am linken Rand** (ziehen oder tippen; beim Öffnen wird sie weiss; sie ragt 43 px herein, weil die äussersten rund 20 px der
   Zurück-Geste des Handys gehören), das «+» in einer

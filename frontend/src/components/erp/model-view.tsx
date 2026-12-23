@@ -17,12 +17,14 @@ import { SEP, joined } from '@/lib/words';
  * gespeichert über die Nummer, im Entwurf aus der Datei selbst. Ein Klick auf ein Mass (im Modell
  * oder in der Liste) hebt es hervor. Navigation wie im CAD (`lib/model-controls`): drehen um den angefassten Punkt,
  * schieben, zoomen zum Zeiger; «Einpassen» oder Doppelklick holt das ganze Modell mittig zurück.
- * Die Höhe folgt der Breite (am Handy kleiner), höchstens 340 px.
+ * Die Höhe folgt der Breite (am Handy kleiner), höchstens 340 px; auf der Dokumentseite (`wide`) dem Fenster.
  */
-export function ModelView({ url, file, objectId }: {
+export function ModelView({ url, file, objectId, wide }: {
   /** Im Entwurf die Datei selbst (eine `blob:`-Adresse liesse die CSP nicht lesen); ohne
    *  `url` holt der Betrachter die Adresse über die Nummer (am Schritt, im Editor). */
   url?: string; file?: Blob; objectId?: number;
+  /** Auf der Seite des Dokuments: die ganze Breite der Kachel, höher. */
+  wide?: boolean;
 }) {
   const el = useRef<HTMLDivElement>(null);
   const scene = useRef<Scene | null>(null);
@@ -81,9 +83,9 @@ export function ModelView({ url, file, objectId }: {
   useEffect(() => { scene.current?.mark(chosen); }, [chosen, model]);
 
   return (
-    <div className="flex flex-col gap-2" style={{ width: '100%', maxWidth: 640 }}>
+    <div className="flex flex-col gap-2" style={{ width: '100%', maxWidth: wide ? undefined : 640 }}>
       <div ref={el} data-where-part="model" style={{ position: 'relative', width: '100%',
-        height: 'clamp(200px, 66vw, 340px)',
+        height: wide ? 'clamp(260px, 60vh, 640px)' : 'clamp(200px, 66vw, 340px)',
         border: '1px solid var(--border-1)', borderRadius: 'var(--r)', background: 'var(--bg-2)', overflow: 'hidden',
         touchAction: 'none' }}>
         {state !== 'ready' && (

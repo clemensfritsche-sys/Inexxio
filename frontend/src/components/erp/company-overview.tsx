@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
-import { ArrowLeftRight, ArrowRight, ArrowUpRight, Banknote, BookOpen, CalendarDays, Coins, FileUp, Landmark, LayoutDashboard, ListTodo, Mail, PiggyBank, Receipt, Scale, ShieldQuestion, Sparkles, Truck, type LucideIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { ArrowLeftRight, Banknote, Coins, FileUp, Landmark, LayoutDashboard, PiggyBank, Receipt, Truck } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { jumpToPart } from '@/lib/jump';
@@ -10,9 +10,10 @@ import { qk } from '@/lib/queries';
 import { formatAmount } from '@/lib/utils';
 import { day, dayWritten, monthTitle, today } from '@/lib/when';
 import { joined } from '@/lib/words';
-import type { PayRunView, Todo, TodoItem, VatReturn } from '@/types';
-import { Card, TileRow, TileIcon } from '@/components/erp/detail-frame';
+import type { PayRunView, Todo, VatReturn } from '@/types';
+import { Card, TileRow } from '@/components/erp/detail-frame';
 import { Quiet } from '@/components/erp/hints';
+import { Go, Jump, TodoTiles } from '@/components/erp/overview-ui';
 import { Skeleton } from '@/components/erp/skeleton';
 
 /**
@@ -30,7 +31,7 @@ export function CompanyOverview({ company, currency, isAdmin, todo }: {
         <Summary company={company} currency={currency} isAdmin={isAdmin} todo={todo} />
         <Flow company={company} currency={currency} />
       </TileRow>
-      <Tasks items={todo?.items ?? []} />
+      <TodoTiles items={todo?.items ?? []} />
       {isAdmin && (
         <TileRow cols="4-4-4">
           <Vat company={company} />
@@ -50,21 +51,6 @@ export function Initials({ name }: { name: string }) {
 
 /** Ganze Franken: hier zählt die Grösse, die Rappen stehen im Abschnitt. */
 const whole = (v: string | number) => (Number(v) < 0 ? `−${formatAmount(Math.abs(Number(v)), 0)}` : formatAmount(v, 0));
-
-/** Zum Abschnitt – ein Pfeil rechts im Kopf der Kachel. */
-function Go({ to, name }: { to: string; name: string }) {
-  return <button type="button" className="erp-open" aria-label={`Zum Abschnitt ${name}`} data-tip={`Zum Abschnitt ${name}`}
-    onClick={() => jumpToPart(to)}><ArrowUpRight size={20} aria-hidden /></button>;
-}
-
-/** Eine Zahl, die zu ihrer Stelle springt. */
-function Jump({ to, value, word, icon: Icon }: { to: string; value: string; word: string; icon: LucideIcon }) {
-  return (
-    <button type="button" className="erp-go" onClick={() => jumpToPart(to)}>
-      <Icon size={18} strokeWidth={1.75} aria-hidden /><span className="erp-mid">{value}</span><span className="erp-lab">{word}</span>
-    </button>
-  );
-}
 
 // ─── Die schwarze Kachel ────────────────────────────────────────────────────
 
@@ -185,67 +171,6 @@ function Flow({ company, currency }: { company: number; currency: string }) {
       {others.length > 0 && <Quiet>Dazu Rechnungen in {others.join(' und ')}, hier nicht mitgezählt.</Quiet>}
       {d.cut && <Quiet>Das Bild zeigt die {PAGES * 30} ältesten Rechnungen je Seite.</Quiet>}
     </Card>
-  );
-}
-
-// ─── Zu tun ─────────────────────────────────────────────────────────────────
-
-/** Was eine Aufgabe hier heisst – nach dem Anfang ihres Schlüssels, einzeln und zu mehreren. Eine unbekannte heisst wie ihre
- *  Stelle («Lohn»): sie fehlt nie, sie ist nur weniger genau. */
-const WORDS: Record<string, [string, string?]> = {
-  'money-pay': ['Rechnung bezahlen', 'Rechnungen bezahlen'], 'money-bill': ['Lieferantenrechnung buchen', 'Lieferantenrechnungen buchen'],
-  'money-import': ['Einfuhr buchen', 'Einfuhren buchen'], 'money-rate': ['Kurs eintragen', 'Kurse eintragen'],
-  'bank-statement': ['Kontoauszug einlesen', 'Kontoauszüge einlesen'], 'bank-lines': ['Bankzeilen klären'],
-  'vat-return': ['MWST einreichen', 'MWST-Quartale einreichen'], 'books-year': ['Jahr abschliessen', 'Jahre abschliessen'],
-  'pay-run': ['Löhne freigeben', 'Lohnmonate freigeben'], 'pay-file': ['Zahlungsdatei erstellen', 'Zahlungsdateien erstellen'],
-  'pay-paid': ['Löhne als bezahlt markieren'], 'pay-akonto': ['AHV-Akonto melden'], 'pay-qst': ['Quellensteuer abrechnen'],
-  'pay-year': ['Jahresliste Lohn freigeben', 'Jahreslisten Lohn freigeben'], 'pay-rates': ['Lohn-Sätze eintragen'],
-  'pay-federal': ['Bundeswerte eintragen'], 'pay-tariff': ['Quellensteuer-Tarif ablegen', 'Quellensteuer-Tarife ablegen'],
-  holidays: ['Feiertage eintragen'], legal: ['Rechtstext prüfen', 'Rechtstexte prüfen'], msg: ['Nachricht beantworten', 'Nachrichten beantworten'],
-  'ai-cap': ['Tagesbudget der KI fast aufgebraucht'], held: ['Aussortierte Anfrage prüfen', 'Aussortierte Anfragen prüfen'], proposal: ['Vorschlag prüfen', 'Vorschläge prüfen'],
-};
-/** Das Symbol je Art – nach dem Anfang bis zum Strich; sonst die Liste. */
-const ICONS: Record<string, LucideIcon> = {
-  'money-pay': Receipt, 'money-bill': Receipt, 'money-import': Truck, 'money-rate': ArrowLeftRight, 'bank-statement': Landmark, 'bank-lines': Landmark,
-  'vat-return': Coins, 'books-year': BookOpen, 'pay-run': Banknote, 'pay-file': Banknote, 'pay-paid': Banknote, 'pay-akonto': Banknote, 'pay-qst': Banknote,
-  'pay-year': Banknote, 'pay-rates': Banknote, 'pay-federal': Banknote, 'pay-tariff': Banknote, holidays: CalendarDays, legal: Scale, msg: Mail, 'ai-cap': Sparkles, held: ShieldQuestion,
-};
-const kindOf = (i: TodoItem) => i.key.split(':')[0];
-const placeWord = (part: string) => part.charAt(0).toUpperCase() + part.slice(1).replace(/-/g, ' ');
-
-function wordOf(items: TodoItem[]): string {
-  const [one, many] = WORDS[kindOf(items[0])] ?? [placeWord(items[0].part)];
-  return items.length === 1 ? one : `${items.length} ${many ?? `× ${one}`}`;
-}
-
-/** So viele Kacheln auf einmal – der Rest auf einen Klick. */
-const SHOWN = 8;
-
-/** Je Sache eine Kachel, in der Reihenfolge des Servers (heute nötig zuerst); die erste trägt den einen roten Knopf. */
-function Tasks({ items }: { items: TodoItem[] }) {
-  const [more, setMore] = useState(false);
-  const byKind = new Map<string, TodoItem[]>();
-  for (const i of items) { const k = `${kindOf(i)}:${i.part}`; byKind.set(k, [...(byKind.get(k) ?? []), i]); }
-  const groups = [...byKind.values()];
-  if (!groups.length) return null;
-  return (
-    <section aria-label="Zu tun" className="erp-todos">
-      {(more ? groups : groups.slice(0, SHOWN)).map((g, n) => (
-          <div key={g[0].key} className={n === 0 ? 'erp-todo is-first' : n === 1 ? 'erp-todo is-second' : 'erp-todo'}>
-            <div className="erp-todo-h">
-              <TileIcon icon={ICONS[kindOf(g[0])] ?? ListTodo} />
-              <span className="erp-chip">{g[0].why}</span>
-            </div>
-            <b>{wordOf(g)}</b>
-            {g[0].orphan && !g[0].mine && <span className="erp-lab">Niemand im Personal kann das</span>}
-            {/* Das Budget der KI hat keine Stelle auf der Seite – ein Knopf täte nichts. */}
-            {g[0].part !== 'ki' && <button type="button" aria-label={`${wordOf(g)}: zur Stelle`} onClick={() => jumpToPart(g[0].part)}>
-              Öffnen<ArrowRight size={17} aria-hidden /></button>}
-          </div>
-      ))}
-      {!more && groups.length > SHOWN && (
-        <button type="button" className="erp-actbtn erp-actbtn-neutral" onClick={() => setMore(true)}>Alle {groups.length} zeigen</button>)}
-    </section>
   );
 }
 

@@ -389,8 +389,8 @@ def test_now_shows_one_row_per_place_so_the_step_is_not_hidden():
     from app.schemas.tasks import TaskMark
     from app.services import now as now_service
     at = lambda h: datetime(2027, 3, 10, h, tzinfo=timezone.utc)  # noqa: E731
-    marks = [TaskMark(key=f"field:5:{k}", object_id=5, part="lohn", since=at(8)) for k in ("ahv", "civil", "iban")]
-    marks += [TaskMark(key="step:7:1", object_id=7, part="step:1", since=at(9))]
+    marks = [TaskMark(key=f"field:5:{k}", object_id=5, part="lohn", what="", what_many="", since=at(8)) for k in ("ahv", "civil", "iban")]
+    marks += [TaskMark(key="step:7:1", object_id=7, part="step:1", what="", what_many="", since=at(9))]
     places = now_service._places(marks)
     assert [(m.object_id, n) for m, n in places] == [(5, 3), (7, 1)]
     assert [m.object_id for m in marks[:now_service.NEXT]] == [5, 5, 5]

@@ -1,13 +1,15 @@
 'use client';
 
 import { useCallback, useState } from 'react';
+import { BriefcaseBusiness, Building2, LayoutDashboard, MapPin, UserRound } from 'lucide-react';
 import { api } from '@/lib/api';
-import { Card, DETAIL_PANE, DetailBody, TILES_PANE, DetailHeader, HeaderAction } from '@/components/erp/detail-frame';
+import { Card, DetailBody, TILES_PANE, DetailHeader, HeaderAction, TileRow, TileStack } from '@/components/erp/detail-frame';
 import { DayField, Field, SelectField } from '@/components/form/field';
 import { AddressBook, addressGaps } from '@/components/erp/address-book';
 import { CompanyField, CompanyFields, namesCompany } from '@/components/erp/company-field';
 import { Segmented } from '@/components/erp/controls';
 import { LANGUAGES, type Language } from '@/components/erp/user-detail';
+import { Who, userInitials } from '@/components/erp/user-overview';
 import { useMapsApiKey } from '@/lib/use-maps-key';
 import { ErrorText } from '@/components/erp/hints';
 import { ProposalLeft } from '@/components/erp/capture/proposal-left';
@@ -93,46 +95,68 @@ export function NewPerson({ isAdmin, initial, proposal, onSaved }: {
         actions={<HeaderAction label="Anlegen" disabled={busy || missing.length > 0}
           hint={missing.length ? `Es fehlt: ${missing.join(', ')}.` : undefined}
           onClick={() => void create()} />} />
-      <div style={DETAIL_PANE}>
-        <DetailBody>
+      <div style={TILES_PANE}>
+        <DetailBody tiles>
           {error && <ErrorText msg={error} />}
           <ProposalLeft items={lost} missing={missing} />
-          <Card title="Person">
-            <div className="kt-grid2">
-              <Field name="first_name" label="Vorname" required value={first} onChange={setFirst} placeholder="Max" />
-              <Field name="last_name" label="Nachname" required value={last} onChange={setLast} placeholder="Muster" />
-              <Field name="phone" label="Telefon" type="tel" value={phone} onChange={setPhone}
-                placeholder="+41 44 000 00 00" />
-              <DayField name="date_of_birth" label="Geburtsdatum" value={born} onChange={setBorn} max={today()} />
-              <Field name="email" label="E-Mail" required type="email" value={email} onChange={setEmail}
-                placeholder="max.muster@firma.ch" />
-              <SelectField name="language" label="Sprache" value={language}
-                onChange={(x) => setLanguage(x as Language)}
-                options={(Object.keys(LANGUAGES) as Language[]).map((l) => ({ value: l, label: LANGUAGES[l] }))} />
-            </div>
-          </Card>
-          <Card title="Adressen">
-            <AddressBook {...book} account="private" />
-          </Card>
-          <Card title="Firma">
-            <Segmented value={firm ? 'new' : 'pick'} onChange={(v) => setFirm(v === 'new' ? firm ?? NO_FIRM : null)}
-              options={[{ value: 'pick', label: 'Bestehende oder keine' }, { value: 'new', label: 'Neue Firma' }]} />
-            {firm ? <CompanyFields draft={firm} onChange={setFirm} country={addresses[0]?.country} />
-              : <CompanyField company={company && company.object_id === companyId ? company : null} search
-              country={addresses[0]?.country}
-              onLink={async (id) => {
-                setCompanyId(id);
-                setCompany(id == null ? null : (await api.searchCompanies(String(id)))
-                  .find((c) => c.object_id === id) ?? null);
-              }} />}
-            {withFirm && <AddressBook {...book} account="business" />}
-          </Card>
-          <Card title="Rolle">
-            <SelectField name="role" label="Rolle" value={role} onChange={(x) => setRole(x as UserRole)} options={roles} />
-          </Card>
+          <TileRow cols="5-7">
+            <DraftOverview name={title} email={email} role={role} missing={missing} />
+            <Card title="Person" icon={UserRound}>
+              <div className="kt-grid2">
+                <Field name="first_name" label="Vorname" required value={first} onChange={setFirst} placeholder="Max" />
+                <Field name="last_name" label="Nachname" required value={last} onChange={setLast} placeholder="Muster" />
+                <Field name="phone" label="Telefon" type="tel" value={phone} onChange={setPhone}
+                  placeholder="+41 44 000 00 00" />
+                <DayField name="date_of_birth" label="Geburtsdatum" value={born} onChange={setBorn} max={today()} />
+                <Field name="email" label="E-Mail" required type="email" value={email} onChange={setEmail}
+                  placeholder="max.muster@firma.ch" />
+                <SelectField name="language" label="Sprache" value={language}
+                  onChange={(x) => setLanguage(x as Language)}
+                  options={(Object.keys(LANGUAGES) as Language[]).map((l) => ({ value: l, label: LANGUAGES[l] }))} />
+              </div>
+            </Card>
+          </TileRow>
+          <TileRow cols="6-6">
+            <Card title="Adressen" icon={MapPin}>
+              <AddressBook {...book} account="private" />
+            </Card>
+            <TileStack>
+              <Card title="Firma" icon={Building2}>
+                <Segmented value={firm ? 'new' : 'pick'} onChange={(v) => setFirm(v === 'new' ? firm ?? NO_FIRM : null)}
+                  options={[{ value: 'pick', label: 'Bestehende oder keine' }, { value: 'new', label: 'Neue Firma' }]} />
+                {firm ? <CompanyFields draft={firm} onChange={setFirm} country={addresses[0]?.country} />
+                  : <CompanyField company={company && company.object_id === companyId ? company : null} search
+                  country={addresses[0]?.country}
+                  onLink={async (id) => {
+                    setCompanyId(id);
+                    setCompany(id == null ? null : (await api.searchCompanies(String(id)))
+                      .find((c) => c.object_id === id) ?? null);
+                  }} />}
+                {withFirm && <AddressBook {...book} account="business" />}
+              </Card>
+              <Card title="Rolle" icon={BriefcaseBusiness}>
+                <SelectField name="role" label="Rolle" value={role} onChange={(x) => setRole(x as UserRole)} options={roles} />
+              </Card>
+            </TileStack>
+          </TileRow>
         </DetailBody>
       </div>
     </div>
+  );
+}
+
+/** Der Überblick des Entwurfs: wer es wird und was bis «Anlegen» noch fehlt – am Handy gibt es keinen Hover am Knopf. */
+function DraftOverview({ name, email, role, missing }: {
+  name: string; email: string; role: UserRole; missing: string[];
+}) {
+  return (
+    <Card title="Überblick" icon={LayoutDashboard} dark>
+      <Who initials={name || email ? userInitials(name, email) : '?'} title={name || 'Neue Person'} sub={ROLE_CFG[role].label} />
+      <div className="erp-nums">
+        <div><span className="erp-big">{missing.length || 'Bereit'}</span>
+          <span className="erp-lab">{missing.length ? `${missing.length === 1 ? 'Angabe fehlt' : 'Angaben fehlen'} noch: ${missing.join(', ')}` : 'zum Anlegen'}</span></div>
+      </div>
+    </Card>
   );
 }
 

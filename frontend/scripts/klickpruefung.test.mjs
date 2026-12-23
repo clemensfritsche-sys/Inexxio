@@ -152,9 +152,9 @@ test('«Jetzt» ohne Aufgabe: steht unten eine, sagt der Satz es – nie «Nicht
 test('Lohn vor dem ersten Vertrag: ein Satz, keine leeren Kästen', async () => {
   const none = (...n) => n.map((x) => `export const ${x} = () => null;`).join('\n');
   const { PayCard } = await load('components/erp/pay/pay-card.tsx', { ...realField(stubs),
-    '@/components/erp/detail-frame': 'export const Card = ({ children }) => children; export const TodoChip = () => null;',
+    '@/components/erp/detail-frame': 'export const Card = ({ children }) => children; export const TileRow = Card; export const TileStack = Card; export const SectionSep = () => null; export const TodoChip = () => null;',
     '@/components/erp/document-draft': none('DraftSheet'),
-    '../time/time-contracts': none('Contracts'), '../time/time-ui': 'export const HR = null; export const Sect = ({ title, children }) => [title, children];',
+    '../time/time-contracts': none('Contracts'), '../time/time-ui': 'export const HR = null;',
     './pay-leaving': none('PayCut', 'PayLeaving'), './pay-lines': 'export const PayLines = () => "Abrechnungen";',
     './pay-time': none('PayRegistrations'), './pay-year': 'export const PayCertificate = () => "Ausweis";',
     './staff-facts': none('StaffFacts') });

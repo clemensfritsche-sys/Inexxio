@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { ArrowLeft, Trash2, List, Plus } from 'lucide-react';
+import { ArrowLeft, Trash2, List } from 'lucide-react';
 import { formatObjectId } from '@/lib/utils';
 import { TYPE_META } from '@/lib/erp-record';
 import { absentOn404, api } from '@/lib/api';
@@ -10,7 +10,7 @@ import { ErpNavContext } from '@/components/erp/obj-id';
 import { useScan } from '@/components/scan/scan-provider';
 import type { ScanCandidate } from '@/lib/scan';
 import { tell } from '@/lib/notice';
-import { settleProposal, useUnfinished } from '@/lib/assistant';
+import { settleProposal } from '@/lib/assistant';
 import { ActionButton } from '@/components/erp/ui/action';
 import { Dialog } from '@/components/erp/controls';
 import { useBack, useBackHost } from '@/lib/use-back';
@@ -26,21 +26,16 @@ import { useUrlParams } from '@/lib/use-url-params';
 import { type Creatable, FeedPanel } from '@/components/erp/feed-panel';
 import { DetailPane, type DetailHandlers } from '@/components/erp/detail-pane';
 import type { DraftSeed } from '@/components/erp/document-draft';
-import dynamic from 'next/dynamic';
 import type { Proposal } from '@/lib/proposal';
 import { namedPeople, namedRecords } from '@/lib/open-message';
 import type { CaptureHint } from '@/components/erp/capture/capture-sheet';
-
-// Das «+» (Gespräch, Aufnahme, Kamera) kommt erst beim ersten Öffnen.
-const CaptureSheet = dynamic(() => import('@/components/erp/capture/capture-sheet').then((m) => m.CaptureSheet), { ssr: false });
+import { Plus } from '@/components/erp/capture/plus';
 import { CaptureContext, CREATABLE_OF, draftFrom, type CaptureActions, type DraftFromHandgriff } from '@/components/erp/capture/capture-context';
 
-// ►►► **Die zwei Wölbungen am Handy** (U56, U58; `lib/wave`): die Liste links auf Daumenhöhe, das «+» unten in der Mitte. ◄◄◄
-// Die linke ragt weit herein (U67): die äussersten rund 20 px gehören der Zurück-Geste des Handys – gezogen wird daneben.
+// ►►► **Die Wölbung der Liste am Handy** (U56; `lib/wave`): links auf Daumenhöhe – die des «+» steht in `capture/plus`. ◄◄◄
+// Sie ragt weit herein (U67): die äussersten rund 20 px gehören der Zurück-Geste des Handys – gezogen wird daneben.
 const LIST_WAVE = { side: 'left', rest: 43, half: 75, at: (h: number) => h * 0.6, size: (w: number) => Math.min(w - 56, 440) } as const;
-const PLUS_WAVE = { side: 'bottom', rest: 38, half: 66, at: (w: number) => w / 2, size: (h: number) => h - Math.min(72, h * 0.14) } as const;
 const LIST_COLORS = { '--wave-ink': 'var(--bg-dark)', '--wave-paper': 'var(--bg-1)' } as CSSProperties;
-const PLUS_COLORS = { '--wave-ink': 'var(--inexxio-red)', '--wave-paper': 'var(--bg-1)' } as CSSProperties;
 
 // Wie viele Vorschläge der Scanner höchstens anbietet (er zeigt ohnehin nur die ersten).
 const SUGGEST_LIMIT = 8;
@@ -81,15 +76,9 @@ export default function ErpPage() {
   const [seeds, setSeeds] = useState<Seeds>({ no: 0, draft: null, record: null, handgriff: null, proposal: null });
   /** Das «+» (Erfassen) – offen oder zu. */
   const [capture, setCapture] = useState(false);
-  /** Was das «+» gerade verlangt: nicht schliessbar (Aufnahme) · beiseite (die Stecknadel zeigt). */
-  const [captureNeeds, setCaptureNeeds] = useState({ hold: false, away: false });
   /** Am Handy: liegt die Liste gerade über dem Datensatz? */
   const [listOpen, setListOpen] = useState(false);
   const narrow = useNarrow();
-  // Solange das «+» offen ist, behält es seine Form: sonst nähme ein Drehen des Handys Aufnahme und Gespräch weg.
-  const plusFrom = useRef(narrow);
-  if (!capture) plusFrom.current = narrow;
-  const { count: talks } = useUnfinished();
   const scan = useScan();
 
   useMailSync(staff);
@@ -316,13 +305,12 @@ export default function ErpPage() {
                 else {
                   open(r.type, r.objectId);
                   // Der eigene Datensatz steht zuoberst, weil dort gestempelt wird – er öffnet bei «Zeit».
-                  if (r.type === 'user' && r.objectId === me?.object_id) jumpWhenThere('zeiterfassung');
+                  if (r.type === 'user' && r.objectId === me?.object_id) jumpWhenThere('stempeln');
                 }
               }}
               todos={todos} me={me?.object_id ?? null} mine={mine} offered={offered} selected={creating ? null : sel?.objectId ?? null}
               onOpen={open} staff={staff} onScan={openScanner}
-              onWrite={(r) => { if (r.objectId != null) { open(r.type, r.objectId); askCompose(r.objectId); } }}
-              onCapture={() => setCapture(true)} />
+              onWrite={(r) => { if (r.objectId != null) { open(r.type, r.objectId); askCompose(r.objectId); } }} />
             </WaveSheet>
             <DetailPane show={shown} behind={narrow && listOpen} creating={creating} sel={sel} activeRow={activeRow}
               seeds={seeds} isAdmin={isAdmin} me={me} todos={todos} h={handlers} />
@@ -337,16 +325,7 @@ export default function ErpPage() {
             </div>
           </Dialog>
         )}
-        {staff && plusFrom.current && (
-          <WaveSheet shape={PLUS_WAVE} open={capture} onOpen={setCapture} {...captureNeeds} lazy count={talks}
-            label="Assistent" icon={<Plus size={22} aria-hidden />} className="erp-plus" style={PLUS_COLORS}>
-            <CaptureSheet hint={hint} onClose={() => setCapture(false)} onCreate={(t) => startCreate(t, seedHere(t))}
-              onNeeds={setCaptureNeeds} />
-          </WaveSheet>
-        )}
-        {capture && !plusFrom.current && (
-          <CaptureSheet hint={hint} onClose={() => setCapture(false)} onCreate={(t) => startCreate(t, seedHere(t))} />
-        )}
+        {staff && <Plus open={capture} onOpen={setCapture} hint={hint} onCreate={(t) => startCreate(t, seedHere(t))} />}
       </CaptureContext.Provider>
      </TodoContext.Provider>
     </ErpNavContext.Provider>

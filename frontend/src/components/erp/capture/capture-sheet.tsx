@@ -1,9 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, ArrowLeft, ArrowUp, Camera, Check, ChevronRight, FileText, Loader2, MessageSquare, Mic, MapPin, Square, X } from 'lucide-react';
+import { AlertCircle, ArrowLeft, ArrowUp, Camera, Check, FileText, Loader2, MessageSquare, Mic, MapPin, Square, X } from 'lucide-react';
 import { jumpTo } from '@/lib/jump';
 import { api, ApiError } from '@/lib/api';
 import { notify, tell } from '@/lib/notice';
@@ -26,8 +25,8 @@ import type { Creatable } from '@/components/erp/feed-panel';
 import type { ErpRecordType, Talk, TalkFile } from '@/types';
 import { errorText } from '@/lib/use-action';
 import { useDialog } from '@/lib/use-dialog';
-import { PullBar } from '@/components/erp/ui/wave-sheet';
-import { SEP } from '@/lib/words';
+import { TileIcon } from '@/components/erp/detail-frame';
+import { joined } from '@/lib/words';
 
 /** Der Datensatz, der beim Sagen offen ist – der erste Hinweis für die KI (nur seine Nummer). */
 export interface CaptureHint { objectId: number; label: string }
@@ -35,7 +34,7 @@ export interface CaptureHint { objectId: number; label: string }
 /** Wo die Stecknadel zeigt: im eigenen Fenster (ERP) oder im Fenster dahinter (Website). */
 export interface PinHost { doc: Document; win: Window; hide: () => void; show: () => void }
 
-/** Neu anlegen – dieselben Wege wie bisher, in den Farben des Feeds. */
+/** Neu anlegen – ein Weg je Sorte. */
 const CREATE: { type: Creatable; record: ErpRecordType; label: string }[] = [
   { type: 'order', record: 'order', label: 'Auftrag' },
   { type: 'person', record: 'user', label: 'Person' },
@@ -61,22 +60,24 @@ type Phase =
  * Software, als Chip im Feld), 🎤 Diktieren – **der Text erscheint im Feld, während man spricht**; danach ergänzen und
  * senden, oder ✕: nichts davon bleibt. **Vor dem Senden
  * gibt es kein Gespräch** – was im Feld steht, ist der Entwurf (`lib/draft`, bleibt beim Schliessen).
- * Darüber das Gespräch: was ich sagte, was die KI antwortet (live, Wort für Wort, mit Markdown), und
+ * **Sie steht immer unten.** Darüber das Gespräch: was ich sagte, was die KI antwortet (live, Wort für Wort, mit Markdown), und
  * ihre **Vorschläge** als Karten – Öffnen, ✕. Während sie antwortet, ist ➤ der Stopp. «←» führt zur
- * Übersicht: die offenen und die letzten Gespräche und «Neu anlegen».
+ * Übersicht: die offenen Gespräche, «Neu anlegen» und die letzten. Fläche, Griff und Bewegung kommen von der Wölbung
+ * (`capture/plus`) – hier steht nur der Inhalt.
  *
  * Schliessen (daneben tippen, Esc) geht immer, **ausser solange eine Aufnahme noch nicht Text ist**. Antwortet die KI
  * erst nach dem Schliessen, meldet es sich.
  */
-export function CaptureSheet({ hint, onClose, onCreate, host, onNeeds }: {
+export function CaptureSheet({ hint, onClose, onCreate, host, focus, onNeeds }: {
   hint: CaptureHint | null;
   onClose: () => void;
   onCreate: (type: Creatable) => void;
   /** Wo die Stecknadel zeigt (Vorgabe: dieses Fenster). */
   host?: PinHost;
-  /** **In der Wölbung am Handy** (`ui/wave-sheet`): Fläche, Griff und Schliessen kommen von ihr – hier steht nur der Inhalt.
-   *  Gemeldet wird, was sie wissen muss: gerade nicht schliessbar (Aufnahme) · beiseite (die Stecknadel zeigt). */
-  onNeeds?: (needs: { hold: boolean; away: boolean }) => void;
+  /** Gleich tippen können – am Handy nicht: die Tastatur nähme die halbe Fläche, dabei will man oft diktieren oder scannen. */
+  focus: boolean;
+  /** Was die Wölbung wissen muss: gerade nicht schliessbar (Aufnahme) | beiseite (die Stecknadel zeigt). */
+  onNeeds: (needs: { hold: boolean; away: boolean }) => void;
 }) {
   const [phase, setPhase] = useState<Phase>({ k: 'idle' });
   const [talkId, setTalkId] = useState<number | null>(null);
@@ -105,8 +106,8 @@ export function CaptureSheet({ hint, onClose, onCreate, host, onNeeds }: {
 
   const needs = useRef(onNeeds);
   needs.current = onNeeds;
-  useEffect(() => { needs.current?.({ hold: locked, away: picking }); }, [locked, picking]);
-  useEffect(() => () => needs.current?.({ hold: false, away: false }), []);
+  useEffect(() => { needs.current({ hold: locked, away: picking }); }, [locked, picking]);
+  useEffect(() => () => needs.current({ hold: false, away: false }), []);
 
   const { pin, forget } = usePin({ host, hint, setPicking, setPlace, setAbout, setHomeless });
   const keep = (t: Talk) => { client.setQueryData(qk.talk(t.id), t); setTalkId(t.id); };
@@ -162,43 +163,46 @@ export function CaptureSheet({ hint, onClose, onCreate, host, onNeeds }: {
 
   // Beim Zeigen tritt das «+» nur beiseite (unsichtbar, nicht ausgehängt) – der getippte Text,
   // die Aufnahme, das Warten bleiben, wie sie sind.
-  const body = (
-    <div className="erp-capture-body erp-scroll">
-      {talk && <TalkView talk={talk} phase={phase} locked={locked} onBack={overview} onLeave={onClose}
-        onChanged={() => void client.invalidateQueries({ queryKey: qk.talk(talk.id) })} />}
-      {!talk && phase.k === 'working' && <Skeleton steps={phase.steps} said={phase.said} />}
-      <Composer phase={phase} focus={!onNeeds} draft={draft} setDraft={setDraft} about={talk ? null : about}
-        talk={talk?.id ?? null} spoken={spoken}
-        onDropPlace={dropPlace} onSend={send} onPin={pin} onHalt={talkId ? halt : undefined}
-        onRecord={() => { setProblem(''); spoken.begin(); setPhase({ k: 'dictating' }); }} />
-      {!talk && <HintLine about={about} onDrop={phase.k === 'idle' && about ? () => setAbout(null) : undefined} />}
-      {homeless && <p className="erp-capture-hint" style={{ marginTop: -6 }}>{homeless}</p>}
-      {problem && <p role="alert" className="erp-capture-problem"><AlertCircle size={15} aria-hidden />{problem}</p>}
-      {spoken.missing && <Missing why={spoken.missing.why} busy={spoken.busy} onAgain={spoken.again} onLeave={spoken.leave} />}
-      {/* `inert`: auch mit der Tastatur geht hier nichts zu, solange eine Aufnahme noch nicht Text ist. */}
-      <div className="erp-capture-rest" aria-disabled={phase.k !== 'idle' || locked || undefined} inert={phase.k !== 'idle' || locked}>
-        <TalkList current={talkId} onTalk={(t) => { keep(t); setPhase({ k: 'idle' }); }} />
-        {!talk && <CreateTiles onCreate={onCreate} />}
+  const working = phase.k === 'working';
+  return (
+    <div ref={dialog.ref} onKeyDown={dialog.onKeyDown} role="dialog" aria-modal="true" aria-label="Assistent"
+      className="erp-capture-in" {...{ [PIN_UI]: 'true' }}>
+      <Head talk={talk} busy={working || locked} onBack={overview} />
+      <div className="erp-capture-body erp-scroll">
+        {talk && <TalkView talk={talk} phase={phase} locked={locked} onLeave={onClose}
+          onChanged={() => void client.invalidateQueries({ queryKey: qk.talk(talk.id) })} />}
+        {!talk && phase.k === 'working' && <Skeleton steps={phase.steps} said={phase.said} />}
+        {/* `inert`: auch mit der Tastatur geht hier nichts auf, solange eine Aufnahme noch nicht Text ist. */}
+        {!talk && !working && (
+          <div className="erp-capture-rest" aria-disabled={locked || undefined} inert={locked}>
+            <Overview onTalk={(t) => { keep(t); setPhase({ k: 'idle' }); }} onCreate={onCreate} />
+          </div>
+        )}
+      </div>
+      <div className="erp-capture-foot">
+        {problem && <p role="alert" className="erp-capture-problem"><AlertCircle size={15} aria-hidden />{problem}</p>}
+        {spoken.missing && <Missing why={spoken.missing.why} busy={spoken.busy} onAgain={spoken.again} onLeave={spoken.leave} />}
+        {homeless && <p className="erp-capture-hint">{homeless}</p>}
+        {!talk && <HintLine about={about} onDrop={phase.k === 'idle' && about ? () => setAbout(null) : undefined} />}
+        <Composer phase={phase} focus={focus} draft={draft} setDraft={setDraft} about={talk ? null : about}
+          talk={talk?.id ?? null} spoken={spoken}
+          onDropPlace={dropPlace} onSend={send} onPin={pin} onHalt={talkId ? halt : undefined}
+          onRecord={() => { setProblem(''); spoken.begin(); setPhase({ k: 'dictating' }); }} />
       </div>
     </div>
   );
-  if (onNeeds) {
-    return (
-      <div ref={dialog.ref} onKeyDown={dialog.onKeyDown} role="dialog" aria-modal="true" aria-label="Assistent"
-        className="erp-capture-in" {...{ [PIN_UI]: 'true' }}>{body}</div>
-    );
-  }
-  return createPortal(
-    <div className="erp-capture-scrim" onClick={dismiss}
-      style={picking ? { visibility: 'hidden', pointerEvents: 'none' } : undefined}>
-      <div ref={dialog.ref} onKeyDown={dialog.onKeyDown}
-        role="dialog" aria-modal="true" aria-label="Assistent" className="erp-capture-sheet"
-        {...{ [PIN_UI]: 'true' }} onClick={(e) => e.stopPropagation()}>
-        <PullBar sheet={() => dialog.ref.current} onClose={dismiss} />
-        {body}
-      </div>
-    </div>,
-    document.body,
+}
+
+/** Der Kopf: wo man ist – im Gespräch mit «←» zur Übersicht und dem Datensatz, bei dem es begann. */
+function Head({ talk, busy, onBack }: { talk: Talk | null; busy: boolean; onBack: () => void }) {
+  if (!talk) return <header className="erp-capture-head"><h2>Assistent</h2></header>;
+  return (
+    <header className="erp-capture-head">
+      <button type="button" onClick={onBack} disabled={busy} className="erp-icbtn"
+        aria-label="Zur Übersicht" data-tip="Zur Übersicht – das Gespräch bleibt dort"><ArrowLeft size={20} /></button>
+      <h2>Gespräch</h2>
+      {talk.hint_object_id ? <ObjId value={talk.hint_object_id} /> : null}
+    </header>
   );
 }
 
@@ -344,7 +348,7 @@ async function operatorHome(): Promise<CaptureHint | null> {
   return op?.object_id ? { objectId: op.object_id, label: op.legal_name || op.company_name } : null;
 }
 
-/** «zu 100000123 · Hans Muster ✕» – wohin die KI zuerst schaut. */
+/** «zu 100 000 123 Hans Muster ✕» – wohin die KI zuerst schaut. */
 function HintLine({ about, onDrop }: { about: CaptureHint | null; onDrop?: () => void }) {
   if (!about) return null;
   return (
@@ -367,7 +371,6 @@ function HintLine({ about, onDrop }: { about: CaptureHint | null; onDrop?: () =>
  */
 function Composer({ phase, focus, draft, setDraft, about, talk, spoken, onDropPlace, onSend, onPin, onHalt, onRecord }: {
   phase: Phase; draft: Draft;
-  /** Gleich tippen können – am Handy nicht: die Tastatur nähme die halbe Fläche, dabei will man oft diktieren oder scannen. */
   focus: boolean; setDraft: (f: (d: Draft) => Draft) => void; about: CaptureHint | null;
   talk: number | null; spoken: Spoken; onDropPlace: () => void;
   onSend: (text: string, files: TalkFile[]) => Promise<boolean>; onPin: () => void; onHalt?: () => void;
@@ -498,10 +501,10 @@ function Composer({ phase, focus, draft, setDraft, about, talk, spoken, onDropPl
 
 /**
  * ►► **Das Gespräch** – was ich sagte (rechts), was die KI antwortet (links), die Vorschläge als
- * Karten, der Reihe nach. Oben «←» zur Übersicht; während die KI antwortet, ihr Text live. ◄◄
+ * Karten, der Reihe nach; während die KI antwortet, ihr Text live. ◄◄
  */
-function TalkView({ talk, phase, locked, onBack, onLeave, onChanged }: {
-  talk: Talk; phase: Phase; locked: boolean; onBack: () => void; onLeave: () => void; onChanged: () => void;
+function TalkView({ talk, phase, locked, onLeave, onChanged }: {
+  talk: Talk; phase: Phase; locked: boolean; onLeave: () => void; onChanged: () => void;
 }) {
   const working = phase.k === 'working';
   const steps = working ? phase.steps : undefined;
@@ -525,17 +528,6 @@ function TalkView({ talk, phase, locked, onBack, onLeave, onChanged }: {
   const pending = talk.handgriffe.filter(live).sort((a, b) => a.id - b.id);
   return (
     <div className="erp-talk" inert={locked}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <button type="button" onClick={onBack} disabled={working} className="erp-icbtn"
-          aria-label="Zur Übersicht" data-tip="Zur Übersicht – das Gespräch bleibt dort">
-          <ArrowLeft size={16} />
-        </button>
-        <MessageSquare size={14} aria-hidden style={{ color: 'var(--fg-3)' }} />
-        <span className="ix-micro" style={{ flex: 1 }}>
-          Gespräch
-          {talk.hint_object_id ? <>{SEP}<ObjId value={talk.hint_object_id} /></> : null}
-        </span>
-      </div>
       {items.map((x) => x.el)}
       {working && <Skeleton steps={steps} said={said} />}
       {pending.map(card)}
@@ -602,54 +594,46 @@ function Missing({ why, busy, onAgain, onLeave }: { why: string; busy: boolean; 
   );
 }
 
-/** Meine Gespräche: die offenen, darunter die der letzten Tage – antippen öffnet es hier, im selben Fenster. */
-function TalkList({ current, onTalk }: { current: number | null; onTalk: (t: Talk) => void }) {
-  const talks = (useTalks().data ?? []).filter((t) => t.id !== current);
-  const groups = [
-    { title: 'Offene Gespräche', rows: talks.filter((t) => t.open) },
-    { title: 'Zuletzt', rows: talks.filter((t) => !t.open) },
-  ].filter((g) => g.rows.length > 0);
-  return groups.map((g) => (
-    <div key={g.title} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <span className="ix-micro">{g.title}</span>
-      {g.rows.map((t) => <TalkRow key={t.id} t={t} onOpen={() => onTalk(t)} />)}
-    </div>
-  ));
-}
-
-function TalkRow({ t, onOpen }: { t: Talk; onOpen: () => void }) {
-  const open = t.handgriffe.filter((h) => h.state === 'open').length;
+/** ►► **Die Übersicht** – was offen ist, was man anlegen kann, und die Gespräche der letzten Tage. ◄◄ */
+function Overview({ onTalk, onCreate }: { onTalk: (t: Talk) => void; onCreate: (type: Creatable) => void }) {
+  const talks = useTalks().data ?? [];
   return (
-    <button type="button" onClick={onOpen} className="erp-capture-row">
-      <MessageSquare size={15} style={{ flex: 'none', color: 'var(--fg-3)' }} />
-      <span className="truncate" style={{ flex: 1, minWidth: 0 }}>{t.messages[0]?.text || 'Gespräch'}</span>
-      <span className="tabular-nums erp-capture-when">
-        {open ? `${open} Vorschl${open === 1 ? 'ag' : 'äge'}${SEP}` : t.waiting ? `wartet${SEP}` : ''}
-        {when(t.messages[t.messages.length - 1]?.at ?? t.at)}
-      </span>
-      <ChevronRight size={15} aria-hidden style={{ flex: 'none', color: 'var(--fg-4)' }} />
-    </button>
+    <>
+      <TalkList title="Offene Gespräche" talks={talks.filter((t) => t.open)} onTalk={onTalk} />
+      <section aria-label="Neu anlegen">
+        <h3 className="erp-capture-h">Neu anlegen</h3>
+        <div className="erp-capture-create">
+          {CREATE.map(({ type, record, label }) => (
+            <button key={type} type="button" onClick={() => onCreate(type)} className="erp-capture-tile">
+              <TileIcon icon={TYPE_META[record].icon} />{label}
+            </button>
+          ))}
+        </div>
+      </section>
+      <TalkList title="Zuletzt" talks={talks.filter((t) => !t.open)} onTalk={onTalk} />
+    </>
   );
 }
 
-/** «Neu anlegen» – wie bisher, eckig in den Farben des Feeds. */
-function CreateTiles({ onCreate }: { onCreate: (type: Creatable) => void }) {
+/** Gespräche als ruhige Zeilen in einer Kachel – wie «Zu tun» in der Liste; antippen öffnet es hier, im selben Blatt. */
+function TalkList({ title, talks, onTalk }: { title: string; talks: Talk[]; onTalk: (t: Talk) => void }) {
+  if (!talks.length) return null;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <span className="ix-micro">Neu anlegen</span>
-      <div className="erp-capture-create">
-        {CREATE.map(({ type, record, label }) => {
-          const meta = TYPE_META[record];
-          const Icon = meta.icon;
-          return (
-            <button key={type} type="button" onClick={() => onCreate(type)} className="erp-capture-tile"
-              style={{ background: meta.bg, color: meta.fg }}>
-              <Icon size={20} />
-              <span>{label}</span>
-            </button>
-          );
-        })}
-      </div>
-    </div>
+    <section aria-label={title} className="erp-feed-do">
+      <h3>{title}<span className="ix-tnum">{talks.length}</span></h3>
+      {talks.map((t) => {
+        const open = t.handgriffe.filter((h) => h.state === 'open').length;
+        const state = open ? `${open} Vorschl${open === 1 ? 'ag' : 'äge'}` : t.waiting ? 'wartet' : null;
+        return (
+          <button key={t.id} type="button" onClick={() => onTalk(t)} className="erp-tile">
+            <span className="erp-tile-ic"><MessageSquare size={18} strokeWidth={1.75} aria-hidden /></span>
+            <span className="erp-tile-text">
+              <span className="erp-tile-name">{t.messages[0]?.text || 'Gespräch'}</span>
+              <span className="erp-tile-sub">{joined([state, when(t.messages[t.messages.length - 1]?.at ?? t.at)])}</span>
+            </span>
+          </button>
+        );
+      })}
+    </section>
   );
 }

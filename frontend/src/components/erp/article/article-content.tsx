@@ -63,18 +63,20 @@ export function ArticleContent({ articleId, form, set, at, readOnly }: {
         <Segmented value={form.unit} onChange={(unit) => set({ unit })} disabled={readOnly}
           options={UNITS.map((u) => ({ value: u, label: u, tip: MONEY_UNITS[u as keyof typeof MONEY_UNITS].word }))} />
       </div>
-      <Pick label={W.trace} value={form.trace as keyof typeof ARTICLE_WORDS.trace | null} words={ARTICLE_WORDS.trace}
-        tips={TRACE_TIP} onChange={(trace) => set({ trace })} error={at('content.trace')} readOnly={readOnly} />
-      <Pick label={W.safety} value={yn(form.safety)} words={YES_NO} onChange={(v) => set({ safety: v === 'yes' })}
-        tips={{ yes: 'Ein Fehler daran kann Menschen gefährden – eine neue Fassung gilt erst nach einer zweiten Person.',
-          no: 'Nicht sicherheitsrelevant.' }}
-        error={at('content.safety')} readOnly={readOnly} />
-      <Pick label={W.maturity} value={form.maturity as keyof typeof ARTICLE_WORDS.maturity | null}
-        words={ARTICLE_WORDS.maturity} tips={MATURITY_TIP} onChange={(maturity) => set({ maturity })}
-        error={at('content.maturity')} readOnly={readOnly} />
-      <Pick label={W.asset} value={yn(form.asset)} words={YES_NO} onChange={(v) => set({ asset: v === 'yes' })}
-        tips={{ yes: 'Wir nutzen oder vermieten ihn selbst – nie verkauft, nie verbraucht.', no: 'Wir verkaufen oder verbauen ihn.' }}
-        readOnly={readOnly} />
+      <div style={{ ...GRID, rowGap: 20, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, max(200px, 40%)), 1fr))' }}>
+        <Pick label={W.trace} value={form.trace as keyof typeof ARTICLE_WORDS.trace | null} words={ARTICLE_WORDS.trace}
+          tips={TRACE_TIP} onChange={(trace) => set({ trace })} error={at('content.trace')} readOnly={readOnly} />
+        <Pick label={W.safety} value={yn(form.safety)} words={YES_NO} onChange={(v) => set({ safety: v === 'yes' })}
+          tips={{ yes: 'Ein Fehler daran kann Menschen gefährden – eine neue Fassung gilt erst nach einer zweiten Person.',
+            no: 'Nicht sicherheitsrelevant.' }}
+          error={at('content.safety')} readOnly={readOnly} />
+        <Pick label={W.maturity} value={form.maturity as keyof typeof ARTICLE_WORDS.maturity | null}
+          words={ARTICLE_WORDS.maturity} tips={MATURITY_TIP} onChange={(maturity) => set({ maturity })}
+          error={at('content.maturity')} readOnly={readOnly} />
+        <Pick label={W.asset} value={yn(form.asset)} words={YES_NO} onChange={(v) => set({ asset: v === 'yes' })}
+          tips={{ yes: 'Wir nutzen oder vermieten ihn selbst – nie verkauft, nie verbraucht.', no: 'Wir verkaufen oder verbauen ihn.' }}
+          readOnly={readOnly} />
+      </div>
       <ArticleTags label={W.spec} value={form.spec} onChange={(spec) => set({ spec })} at={at} readOnly={readOnly} />
       <div style={GRID}>
         <Field name="hs_code" label={W.hs_code} value={form.hs_code} onChange={(hs_code) => set({ hs_code })}

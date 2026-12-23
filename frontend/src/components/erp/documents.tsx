@@ -25,7 +25,7 @@ export function DocumentTiles({ objectId }: { objectId: number | null | undefine
   if (!docs.length) return null;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginTop: 8 }}>
-      <SectionSep label="Dokumente" icon={FolderOpen} jump />
+      <SectionSep label="Dokumente" icon={FolderOpen} jump anchor="ablage" />
       <div className="erp-docs">
         {docs.map((d) => <DocumentTile key={d.object_id} doc={d} />)}
       </div>

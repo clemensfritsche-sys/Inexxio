@@ -29,7 +29,7 @@ from sqlalchemy.orm import Session
 from ..core import clock, locks, report
 from ..core.database import SessionLocal
 from ..domain import competences as comp
-from ..domain import policy, task_order
+from ..domain import policy, task_order, task_words
 from ..domain.errors import Conflict, Forbidden, Invalid, NotFound
 from ..models import CompanySettings, ObjectRef, TaskFocus, TimeContract, UserProfile
 from ..schemas.tasks import TaskMark, TasksOut
@@ -59,6 +59,8 @@ class Task:
     second: bool = False
     #: Was der Auftrag über die Zeit sagt (Termin, «Fertig bis») – nur für die Reihenfolge (``domain/task_order``).
     timing: Optional[task_order.Timing] = None
+    #: Wie die Sache heisst, wo die Art allein es nicht sagt: der Schritt, die Angabe (``domain/task_words``).
+    name: Optional[str] = None
 
     @property
     def shared(self) -> bool:
@@ -183,7 +185,7 @@ def _own_people(db: Session, staff: list[UserProfile], now: datetime) -> list[Ta
                                     competence=None, rule="admin"))
         for m in people.missing_fields(person):
             out.append(Task(key=f"field:{oid}:{m['key']}", object_id=oid, part=m["section"],
-                            since=person.created_at, competence=None, only=oid))
+                            since=person.created_at, competence=None, only=oid, name=m["label"]))
     return out
 
 
@@ -211,15 +213,15 @@ def _pay(db: Session, staff: list[UserProfile], now: datetime) -> list[Task]:
             if m["by"] == sf.ADMIN:
                 out.append(Task(key=f"pay-admin:{oid}:{m['key']}", object_id=oid,
                                 part=staff_facts.SECTION, since=since, competence=None,
-                                rule="admin"))
+                                rule="admin", name=m["label"]))
                 continue
             out.append(Task(key=f"field:{oid}:{m['key']}", object_id=oid,
-                            part=staff_facts.SECTION, since=since, competence=None, only=oid))
+                            part=staff_facts.SECTION, since=since, competence=None, only=oid, name=m["label"]))
             if (today - clock.local_day(since)).days >= tk.ESCALATE_DAYS \
                     and not policy.is_admin(person):
                 out.append(Task(key=f"pay-admin:{oid}:{m['key']}", object_id=oid,
                                 part=staff_facts.SECTION, since=since, competence=None,
-                                rule="admin"))
+                                rule="admin", name=m["label"]))
         out += [Task(key=f"pay-contract:{c.id}", object_id=oid, part=staff_facts.SECTION,
                      since=c.created_at, competence=None, rule="admin")
                 for c in _unsigned(db, book, today)]
@@ -577,6 +579,7 @@ def view(db: Session, actor: UserProfile) -> TasksOut:
     for t, why, mine, offered, orphan, has in shown:
         record = names.get(t.object_id)
         out.append(TaskMark(key=t.key, object_id=t.object_id, part=t.part, since=t.since, why=why,
+                            what=task_words.word(t.key, t.part, t.name), what_many=task_words.many(t.key, t.part),
                             type=record.type if record else None,
                             name=record.name if record else None,
                             mine=mine, offered=offered, orphan=orphan, holders=has,

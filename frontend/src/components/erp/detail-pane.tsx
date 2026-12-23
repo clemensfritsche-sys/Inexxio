@@ -18,19 +18,22 @@ import type { Proposal } from '@/lib/proposal';
 
 // ►►► **Jede Ansicht wird erst geladen, wenn man sie öffnet** (Änderungsakte U18) – das ERP
 // startet schlank, die Gebietskarte oder der Lohn kommen beim ersten Öffnen nach; bis dahin steht die graue Form des Fensters. ◄◄◄
-const OrganizationDetail = dynamic(() => import('@/components/erp/organization-detail').then((m) => m.OrganizationDetail), { loading: () => <DetailSkeleton />, ssr: false });
-const UserDetail = dynamic(() => import('@/components/erp/user-detail').then((m) => m.UserDetail), { loading: () => <DetailSkeleton />, ssr: false });
-const NewCompany = dynamic(() => import('@/components/erp/new-record').then((m) => m.NewCompany), { loading: () => <DetailSkeleton />, ssr: false });
-const NewPerson = dynamic(() => import('@/components/erp/new-record').then((m) => m.NewPerson), { loading: () => <DetailSkeleton />, ssr: false });
-const DocumentDetail = dynamic(() => import('@/components/erp/document-detail').then((m) => m.DocumentDetail), { loading: () => <DetailSkeleton />, ssr: false });
+const OrganizationDetail = dynamic(() => import('@/components/erp/organization-detail').then((m) => m.OrganizationDetail), { loading: () => <DetailSkeleton tiles />, ssr: false });
+const UserDetail = dynamic(() => import('@/components/erp/user-detail').then((m) => m.UserDetail), { loading: () => <DetailSkeleton tiles />, ssr: false });
+const NewCompany = dynamic(() => import('@/components/erp/new-record').then((m) => m.NewCompany), { loading: () => <DetailSkeleton tiles />, ssr: false });
+const NewPerson = dynamic(() => import('@/components/erp/new-record').then((m) => m.NewPerson), { loading: () => <DetailSkeleton tiles />, ssr: false });
+const DocumentDetail = dynamic(() => import('@/components/erp/document-detail').then((m) => m.DocumentDetail), { loading: () => <DetailSkeleton tiles />, ssr: false });
 const TemplateDetail = dynamic(() => import('@/components/erp/template/template-detail').then((m) => m.TemplateDetail), { loading: () => <DetailSkeleton />, ssr: false });
 const NewTemplate = dynamic(() => import('@/components/erp/template/new-template').then((m) => m.NewTemplate), { loading: () => <DetailSkeleton />, ssr: false });
 const OrderDetail = dynamic(() => import('@/components/erp/order/order-detail').then((m) => m.OrderDetail), { loading: () => <DetailSkeleton />, ssr: false });
 const NewOrder = dynamic(() => import('@/components/erp/order/new-order').then((m) => m.NewOrder), { loading: () => <DetailSkeleton />, ssr: false });
-const ArticleDetail = dynamic(() => import('@/components/erp/article/article-detail').then((m) => m.ArticleDetail), { loading: () => <DetailSkeleton />, ssr: false });
-const NewArticle = dynamic(() => import('@/components/erp/article/new-article').then((m) => m.NewArticle), { loading: () => <DetailSkeleton />, ssr: false });
+const ArticleDetail = dynamic(() => import('@/components/erp/article/article-detail').then((m) => m.ArticleDetail), { loading: () => <DetailSkeleton tiles />, ssr: false });
+const NewArticle = dynamic(() => import('@/components/erp/article/new-article').then((m) => m.NewArticle), { loading: () => <DetailSkeleton tiles />, ssr: false });
 const PieceDetail = dynamic(() => import('@/components/erp/piece/piece-detail').then((m) => m.PieceDetail), { loading: () => <DetailSkeleton />, ssr: false });
-const DocumentDraft = dynamic(() => import('@/components/erp/document-draft').then((m) => m.DocumentDraft), { loading: () => <DetailSkeleton />, ssr: false });
+const DocumentDraft = dynamic(() => import('@/components/erp/document-draft').then((m) => m.DocumentDraft), { loading: () => <DetailSkeleton tiles />, ssr: false });
+
+/** Was schon auf Kacheln steht – die graue Lade-Form ist dann dieselbe. */
+const TILED: readonly ErpRecordType[] = ['user', 'organization', 'document', 'article'];
 
 /** Was sich über seine Nummer selbst lädt (nicht über die Zeile des Feeds). */
 const SELF_LOADING: readonly ErpRecordType[] = ['document', 'template', 'order', 'article', 'piece'];
@@ -150,7 +153,7 @@ export function DetailPane({ show, behind, creating, sel, activeRow, seeds, isAd
             todo={todoOf(row.data.object_id)} />
         )}
         {/* Gewählt, aber die Zeile ist noch nicht da (eben angelegt, die Liste lädt nach). */}
-        {!hasDetail && sel && <DetailSkeleton />}
+        {!hasDetail && sel && <DetailSkeleton tiles={TILED.includes(sel.type)} />}
         {!hasDetail && !sel && (
           // Mittig, solange es Platz hat (`my-auto`) – mit `justify-center` stünde bei viel Inhalt der Anfang über dem Rand.
           <div className="erp-scroll flex-1 flex flex-col items-center bg-bg-2 overflow-y-auto px-8 py-9">

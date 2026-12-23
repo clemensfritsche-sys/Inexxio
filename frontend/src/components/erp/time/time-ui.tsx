@@ -60,6 +60,12 @@ export function sgn(min: number): string {
   return Math.round(min) > 0 ? `+${hm(min)}` : hm(min);
 }
 
+/** «12» oder «2.5» – Tage aus Minuten (Tagessoll des Vertrags). */
+export function daysOf(min: number, daySoll: number): string {
+  const d = Math.round((min / daySoll) * 10) / 10;
+  return `${d < 0 ? '−' : ''}${Math.abs(d).toFixed(1).replace(/\.0$/, '')}`;
+}
+
 /** «121:48 h (14.5 Tage)» – Ferien in Stunden, in Klammern in Tagen (Tagessoll). */
 export function vacationText(min: number, daySoll: number, signed = false): { h: string; d: string } {
   const h = `${signed ? sgn(min) : hm(min)} h`;

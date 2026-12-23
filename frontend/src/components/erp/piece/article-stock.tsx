@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Check, PackagePlus } from 'lucide-react';
+import { Boxes, Check, PackagePlus } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
@@ -21,41 +21,66 @@ import type { Article, OpenLine, Stock } from '@/types';
 
 type Origin = keyof typeof PIECE_WORDS.origin;
 
-/**
- * ►►► **Bestand** am Artikel (E9): «frei bei uns» (R14) neben dem Mindestbestand – darunter liegt die Aufgabe
- * «Nachbestellen» (Sprungziel `bestand`) –, die Stücke, und «Eingang»: Stücke entstehen vom Lieferanten, vom Kunden
- * oder gefunden, je Stück eine Nummer. ◄◄◄
- */
-export function ArticleStock({ article }: { article: Article }) {
-  const id = article.object_id;
-  const stock = useQuery({
+/** So viele Stücke stehen im Abschnitt, die übrigen auf einen Klick darunter in voller Breite. */
+const SHOWN = 3;
+
+function useStock(id: number) {
+  return useQuery({
     queryKey: qk.stock(id),
     queryFn: ({ signal }) => api.articleStock(id, { signal }),
     meta: { what: 'Bestand' },
   });
+}
+
+/**
+ * ►►► **Bestand** am Artikel (E9): «frei bei uns» (R14) neben dem Mindestbestand – darunter liegt die Aufgabe
+ * «Nachbestellen» (Sprungziel `bestand`) –, die Stücke, und «Eingang»: Stücke entstehen vom Lieferanten, vom Kunden
+ * oder gefunden, je Stück eine Nummer. Ohne Stück ist die Kachel gestrichelt und bietet den Eingang an. ◄◄◄
+ */
+export function ArticleStock({ article }: { article: Article }) {
+  const id = article.object_id;
   const [open, setOpen] = useState(false);
-  const s = stock.data;
+  const s = useStock(id).data;
+  const none = !!s && !open && !s.below && !Object.keys(s.by_state).length;
   return (
-    <Card title="Bestand" jump info="Frei bei uns zählt nur, was uns gehört, bei uns liegt, nicht gesperrt und in keinem Auftrag ist.">
-      <TodoAt part="bestand" objectId={id}>
+    <TodoAt part="bestand" objectId={id}>
+      <Card title="Bestand" icon={Boxes} jump dashed={none} info="Frei bei uns zählt nur, was uns gehört, bei uns liegt, nicht gesperrt und in keinem Auftrag ist.">
         {!s ? <Skeleton lines={3} /> : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <Summary s={s} />
+          <>
+            {none ? s.may_receive && <span className="erp-lab">Noch keine Stücke.</span> : <Summary s={s} />}
             <SupplyNotice article={id} />
             {s.may_receive ? (
               open ? <Receive article={id} s={s} onDone={() => setOpen(false)} />
                 : (
-                  <Steady>
-                    <ActionButton icon={PackagePlus} label="Eingang" tone="primary" height={ACT_H.inline}
+                  <div>
+                    <ActionButton icon={PackagePlus} label="Eingang" tone="primary" height={ACT_H.main}
                       onClick={() => setOpen(true)} />
-                  </Steady>
+                  </div>
                 )
-            ) : s.receive_problem && <Quiet>{s.receive_problem}</Quiet>}
-            {s.pieces.length ? s.pieces.map((p) => <PieceLine key={p.object_id} p={p} />)
-              : <Quiet>Noch keine Stücke.</Quiet>}
-          </div>
+            ) : s.receive_problem && <span className="erp-lab">{s.receive_problem}</span>}
+            {s.pieces.length > 0 && <div>{s.pieces.slice(0, SHOWN).map((p) => <PieceLine key={p.object_id} p={p} />)}</div>}
+          </>
         )}
-      </TodoAt>
+      </Card>
+    </TodoAt>
+  );
+}
+
+/** ►► **Die übrigen Stücke** – unter dem Bestand, in voller Breite, zuerst nur ihre Zahl: hundert Zeilen machten sonst die
+ *  Kachel daneben so hoch wie sich. Dieselbe Abfrage. ◄◄ */
+export function ArticlePieces({ article }: { article: Article }) {
+  const [all, setAll] = useState(false);
+  const rest = useStock(article.object_id).data?.pieces.slice(SHOWN) ?? [];
+  if (!rest.length) return null;
+  if (!all) {
+    return (
+      <button type="button" className="erp-actbtn erp-actbtn-neutral" style={{ height: ACT_H.stage }} onClick={() => setAll(true)}>
+        {rest.length === 1 ? 'Ein weiteres Stück zeigen' : `${rest.length} weitere Stücke zeigen`}</button>
+    );
+  }
+  return (
+    <Card title="Weitere Stücke" icon={Boxes}>
+      <div>{rest.map((p) => <PieceLine key={p.object_id} p={p} />)}</div>
     </Card>
   );
 }

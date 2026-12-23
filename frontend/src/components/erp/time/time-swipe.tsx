@@ -25,7 +25,7 @@ export function TimeSwipe({ present, since, lastOut, ist, soll, busy, onSwipe }:
   const tip = `${present ? `Anwesend seit ${since}` : lastOut ? `Gegangen um ${lastOut}` : 'Noch nicht gekommen'}`
     + (soll > 0 ? `${SEP}heute ${hm(ist)} h von ${hm(soll)} h` : `${SEP}heute ${hm(ist)} h – kein Arbeitstag, kein Soll`);
   return (
-    <div ref={rail} data-tip={tip} style={{ position: 'relative', height: 48, borderRadius: 'var(--r)',
+    <div ref={rail} className="erp-swipe-rail" data-tip={tip} style={{ position: 'relative', height: 56, borderRadius: 'var(--r)',
       background: 'var(--bg-3)', userSelect: 'none', WebkitUserSelect: 'none', touchAction: 'pan-y' }}>
       <div aria-hidden style={{ position: 'absolute', inset: 0, borderRadius: 'var(--r)', overflow: 'hidden' }}>
         <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${pct}%`,
@@ -43,10 +43,10 @@ export function TimeSwipe({ present, since, lastOut, ist, soll, busy, onSwipe }:
             e.preventDefault(); onSwipe();
           }
         }}
-        className="erp-swipe" style={{ position: 'absolute', top: 4, ...(present ? { right: 4 } : { left: 4 }), height: 40,
-          padding: '0 16px', borderRadius: 'var(--r)', border: 0, color: '#fff', display: 'flex',
-          alignItems: 'center', gap: 6, font: '600 14px var(--font-body)', touchAction: 'pan-y',
-          cursor: busy ? 'wait' : 'grab', boxShadow: 'var(--shadow-sm)',
+        className="erp-swipe" style={{ position: 'absolute', top: 4, ...(present ? { right: 4 } : { left: 4 }), height: 48,
+          padding: '0 18px', borderRadius: 'var(--r)', border: 0, color: '#fff', display: 'flex',
+          alignItems: 'center', gap: 6, font: '600 15px var(--font-body)', touchAction: 'pan-y',
+          cursor: busy ? 'wait' : 'grab',
           background: present ? 'var(--danger)' : 'var(--success)',
           transform: `translateX(calc(var(--slide, 0px) * ${present ? -1 : 1}))` }}>
         {present ? <><ChevronLeft size={16} />Gehen</> : <>Kommen<ChevronRight size={16} /></>}

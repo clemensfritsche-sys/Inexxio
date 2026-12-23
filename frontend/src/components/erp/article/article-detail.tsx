@@ -1,8 +1,8 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useContext, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Ban, CheckCircle2, Clock, Printer, RefreshCw } from 'lucide-react';
+import { Ban, CheckCircle2, Clock, Layers, PencilRuler, Printer, RefreshCw } from 'lucide-react';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { articleStatus } from '@/lib/record-status';
@@ -12,23 +12,26 @@ import { useAutosaveValue } from '@/lib/use-autosave';
 import { formatWhen, day } from '@/lib/when';
 import { ARTICLE_WORDS, lookup } from '@/lib/vocab';
 import { WORDS, SEP } from '@/lib/words';
-import { Card, DetailBody, DetailHeader, RecordPane } from '@/components/erp/detail-frame';
+import { Card, DetailBody, DetailHeader, RecordPane, TileRow, TileStack } from '@/components/erp/detail-frame';
 import { IdentText } from '@/components/erp/ident-text';
 import { StatusBadge } from '@/components/erp/fields';
 import { HistoryCard } from '@/components/erp/history';
-import { ErrorText, Quiet } from '@/components/erp/hints';
-import { ObjId, useErpNav } from '@/components/erp/obj-id';
+import { ErrorText } from '@/components/erp/hints';
+import { useErpNav } from '@/components/erp/obj-id';
+import { TodoTiles } from '@/components/erp/overview-ui';
 import { DetailSkeleton } from '@/components/erp/skeleton';
 import { Field } from '@/components/form/field';
 import { SaveStatusIndicator } from '@/components/form/save-status';
 import { printHtml } from '@/lib/print-paper';
 import { contentOf, dirtyOf, formOf, NO_CHANGE, type ArticleForm, type ChangeForm, type OnshapeLink } from '@/lib/article-draft';
+import { TodoContext } from '@/lib/todo';
 import { useVersionDraft } from '@/lib/use-version-draft';
 import { DraftBadge } from '@/components/erp/version-draft-note';
 import { ArticleContent, OnshapeLinkText, StepOpen } from './article-content';
-import { ArticleRelease, ChangeQuestion } from './article-release';
+import { ArticleRelease, ReleaseHint } from './article-release';
+import { ArticleOverview, ArticleStart } from './article-overview';
 import { ArticleBooks } from './article-books';
-import { ArticleStock } from '@/components/erp/piece/article-stock';
+import { ArticlePieces, ArticleStock } from '@/components/erp/piece/article-stock';
 import type { Article, ArticleVersion } from '@/types';
 
 /**
@@ -47,7 +50,7 @@ export function ArticleDetail({ objectId, initial }: {
   if (!query.data) {
     return query.error
       ? <div className="flex-1 flex items-center justify-center text-sm" style={{ color: 'var(--danger)' }}>{query.error.message}</div>
-      : <DetailSkeleton />;
+      : <DetailSkeleton tiles />;
   }
   return <ArticlePage key={objectId} article={query.data} />;
 }
@@ -55,8 +58,9 @@ export function ArticleDetail({ objectId, initial }: {
 /** Was am Entwurf eines Artikels eingegeben ist: Inhalt, Wechsel, Name. */
 interface Draft { form: ArticleForm; change: ChangeForm; name: string }
 
-/** Die Seite: Kopf (Name, Nummer, gültige Fassung); sobald eine Fassung gilt, zuerst der **Bestand** – danach fragt man
- *  täglich, geändert wird selten –, dann Entwurf, Fassungen, Stammdaten, Verlauf. */
+/** Die Seite: Kopf (Name, Nummer, gültige Fassung), dann Kacheln: Überblick und **Bestand** – danach fragt man täglich,
+ *  geändert wird selten –, was zu tun ist, Inhalt mit Freigabe, Fassungen und Stammdaten, Verlauf. **Vor der ersten
+ *  Fassung steht der Inhalt vorne**, statt leerer Zahlen sagt die schwarze Kachel, was noch fehlt. */
 function ArticlePage({ article }: { article: Article }) {
   const qc = useQueryClient();
   const nav = useErpNav();
@@ -91,6 +95,7 @@ function ArticlePage({ article }: { article: Article }) {
     draft.reset(start(a), a.versions.length);
   };
   const readOnly = !article.may_release;
+  const todo = useContext(TodoContext).get(id)?.items ?? [];
   // ►► **Am Ding selbst «Fassung n»**, der Strich nur, wo man sie von aussen nennt (U22) – keine Nummer doppelt. ◄◄
   const valid = article.versions.find((v) => v.version_nr === article.version_nr);
   return (
@@ -103,46 +108,36 @@ function ArticlePage({ article }: { article: Article }) {
             data-tip={`Die gültige ${WORDS.version} – aussen (Etikett, Bestellung) heisst sie «${valid.version_nr}».`}
             data-tip-pos="bottom">{`${WORDS.version} ${valid.n}`}</span>
         )} />
-      <RecordPane>
-        <DetailBody>
-          <Lineage article={article} />
-          {valid && <ArticleStock article={article} />}
-          <Card title="Inhalt" jump info={`Was in der nächsten ${WORDS.version} steht – es gilt erst mit ihr.`}
-            right={dirty && <DraftBadge base={draft.base} latest={count} />}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-              <div className="kt-grid2">
+      <RecordPane tiles>
+        <DetailBody tiles>
+          {count > 0 && <TileRow cols="5-7"><ArticleOverview article={article} /><ArticleStock article={article} /></TileRow>}
+          {count > 0 && <ArticlePieces article={article} />}
+          <TodoTiles items={todo} />
+          {/* Ohne Entwurf stehen die Stammdaten neben dem Inhalt; mit der Freigabe daneben rücken sie darunter – dasselbe Bauteil. */}
+          <div className={count > 0 && !dirty ? 'erp-tilerow is-7-5 is-side' : 'erp-tilerow is-7-5 is-below'}>
+            <Card title="Inhalt" icon={PencilRuler} jump anchor="inhalt" info={`Was in der nächsten ${WORDS.version} steht – es gilt erst mit ihr.`}
+              right={dirty && <DraftBadge base={draft.base} latest={count} />}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+                <ReleaseHint article={article} dirty={dirty} />
                 <Field name="name" label="Name" required value={name} onChange={(n) => draft.setForm((x) => ({ ...x, name: n }))} maxLength={200} readOnly={readOnly}
                   info={`Der Name gehört zur ${WORDS.version} – nach der ersten ändert er sich nur mit der nächsten.`} />
+                <ArticleContent articleId={id} form={form} set={set} at={at} readOnly={readOnly} />
               </div>
-              <ArticleContent articleId={id} form={form} set={set} at={at} readOnly={readOnly} />
-              {article.versions.length > 0 && dirty && !readOnly && (
-                <ChangeQuestion change={change} set={(c) => { draft.setForm((x) => ({ ...x, change: c })); setFieldErrors({}); }} at={at} />
-              )}
-              <ArticleRelease article={article} form={form} name={free ? '' : name} change={change} dirty={dirty} base={draft.base}
+            </Card>
+            <TileStack>
+              {!count && <ArticleStart article={article} name={name} form={form} />}
+              <ArticleRelease article={article} form={form} name={free ? '' : name} change={change} dirty={dirty} base={draft.base} at={at}
+                onChange={(c) => { draft.setForm((x) => ({ ...x, change: c })); setFieldErrors({}); }}
                 onAt={setFieldErrors} onReset={reset} onReleased={released} />
-            </div>
-          </Card>
-          <Card title={`${WORDS.version}en`} jump>
-            <Versions article={article} onChanged={put} />
-          </Card>
-          {!valid && <ArticleStock article={article} />}
-          <ArticleBooks article={article} onChanged={put} />
+              {count > 0 && (
+                <Card title={`${WORDS.version}en`} icon={Layers} jump anchor="fassungen"><Versions article={article} onChanged={put} /></Card>)}
+              {!count && <ArticleStock article={article} />}
+            </TileStack>
+            <ArticleBooks article={article} onChanged={put} />
+          </div>
           <HistoryCard objectId={id} />
         </DetailBody>
       </RecordPane>
-    </div>
-  );
-}
-
-/** «Ersetzt …» und «ersetzt durch …» (R20) – der Weg zum Vorgänger und Nachfolger. */
-function Lineage({ article }: { article: Article }) {
-  if (!article.replaces && !article.replaced_by) return null;
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13, color: 'var(--fg-2)' }}>
-      {article.replaced_by && (
-        <span>Ersetzt durch <ObjId value={article.replaced_by.object_id} /> {article.replaced_by.name}</span>
-      )}
-      {article.replaces && <span>Ersetzt <ObjId value={article.replaces.object_id} /> {article.replaces.name}</span>}
     </div>
   );
 }
@@ -173,7 +168,6 @@ function Versions({ article, onChanged }: { article: Article; onChanged: (a: Art
   const label = useAction('Etikett nicht gedruckt.');
   const again = useAction('Nicht nach Onshape geschrieben.');
   const nav = useErpNav();
-  if (!article.versions.length) return <Quiet>Noch keine {WORDS.version} – erst mit ihr ist der Artikel gültig.</Quiet>;
   return (
     <div style={{ display: 'flex', flexDirection: 'column' }}>
       {error && <ErrorText msg={error} />}

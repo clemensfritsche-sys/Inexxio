@@ -8,6 +8,7 @@ import { api, ApiError } from '@/lib/api';
 import { areaKey, HANDGRIFF_TAKEN } from '@/lib/feed';
 import { useAction } from '@/lib/use-action';
 import { when, whenTitle } from '@/lib/when';
+import { TileIcon } from '@/components/erp/detail-frame';
 import { ObjId, useErpNav } from '@/components/erp/obj-id';
 import { draftFrom, useCapture } from '@/components/erp/capture/capture-context';
 import { NOT_NEEDED } from '@/components/erp/capture/proposal-left';
@@ -95,8 +96,8 @@ export function HandgriffCard({ h, at = 'talk', onChanged, onLeave }: {
   const said = Object.values(placed).flat();
   return (
     <div ref={ref} className="erp-hg" data-state={h.state} data-wanted={lit || undefined}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, minWidth: 0 }}>
-        <StateIcon h={h} />
+      <div className="erp-hg-top">
+        <TileIcon icon={h.state === 'done' ? Check : h.state === 'dropped' ? X : Sparkles} />
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
           <span className="erp-hg-line">{h.line || h.summary}</span>
           <span className="erp-hg-meta">
@@ -186,13 +187,6 @@ function useWanted(id: number, on: boolean) {
     return () => window.clearTimeout(t);
   }, [lit]);
   return { ref, lit };
-}
-
-function StateIcon({ h }: { h: Handgriff }) {
-  const style = { flex: 'none', marginTop: 1 } as const;
-  if (h.state === 'done') return <Check size={15} aria-hidden style={{ ...style, color: 'var(--success)' }} />;
-  if (h.state === 'dropped') return <X size={15} aria-hidden style={{ ...style, color: 'var(--fg-4)' }} />;
-  return <Sparkles size={15} aria-hidden style={{ ...style, color: 'var(--warning)' }} />;
 }
 
 function StateLine({ h, onLeave }: { h: Handgriff; onLeave?: () => void }) {

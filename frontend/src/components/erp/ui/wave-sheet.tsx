@@ -8,15 +8,16 @@ import { createWave, onPull, type Wave, type WaveOptions } from '@/lib/wave';
 
 /**
  * ►►► **Eine Fläche, die aus dem Rand fliesst** – die React-Hülle um den einen Kern `lib/wave` (U56–U58). ◄◄◄
- * Im ERP zweimal: die Liste (links, schwarz) und das «+» (unten, rot), beide nur am Handy.
+ * Im ERP zweimal: die Liste (links, schwarz, nur am Handy) und das «+» (unten, rot, überall – am PC ein Blatt unten links;
+ * auch im Rahmen auf der Website, `erp/erfassen`).
  *
  * **`active: false` heisst: keine Wölbung** – dann ist `children` ein gewöhnlicher Block an seinem Platz. Es ist immer
  * dasselbe Element: die Liste behält Scrollstand und Suche, ob sie die ganze Seite ist oder hinter dem Rand liegt.
  */
-export function WaveSheet({ shape, active = true, open, onOpen, hold = false, away = false, lazy = false, label, icon, count = 0,
-  className, style, children }: {
+export function WaveSheet({ shape, active = true, open, onOpen, hold = false, away = false, lazy = false, focus, onGone, label, tip,
+  icon, count = 0, className, style, children }: {
   /** Form und Rand – fest, ausserhalb des Bauteils angelegt. */
-  shape: Pick<WaveOptions, 'side' | 'rest' | 'half' | 'at' | 'size'>;
+  shape: Pick<WaveOptions, 'side' | 'rest' | 'half' | 'at' | 'size' | 'span'>;
   active?: boolean;
   open: boolean;
   onOpen: (open: boolean) => void;
@@ -26,8 +27,14 @@ export function WaveSheet({ shape, active = true, open, onOpen, hold = false, aw
   away?: boolean;
   /** Der Inhalt ist nur da, solange man etwas von ihm sieht. */
   lazy?: boolean;
+  /** Wohin der Fokus beim Öffnen geht (Selektor) – ohne: auf die Fläche. */
+  focus?: string;
+  /** Wieder ganz im Rand (mit `lazy`). */
+  onGone?: () => void;
   /** Was der Griff öffnet – sein Name. */
   label: string;
+  /** Seine Blase, solange sie zu ist. */
+  tip?: string;
   icon: ReactNode;
   /** Die Zahl am Griff; 0 = keine. */
   count?: number;
@@ -40,16 +47,16 @@ export function WaveSheet({ shape, active = true, open, onOpen, hold = false, aw
   const wave = useRef<Wave | null>(null);
   const id = useId();
   const [seen, setSeen] = useState(false);
-  const now = useRef({ open, onOpen, hold });
-  now.current = { open, onOpen, hold };
+  const now = useRef({ open, onOpen, hold, focus, onGone });
+  now.current = { open, onOpen, hold, focus, onGone };
 
   useEffect(() => {
     const el = root.current;
     if (!el || !active) return undefined;
-    // Sie wächst aus dem Rand, statt einfach dazustehen.
+    // Sie wächst aus dem Rand, statt einfach dazustehen – ausser sie geht gleich auf.
     const w = createWave(el, { ...shape, rest: 0, hold: () => now.current.hold, onChange: (o) => now.current.onOpen(o) });
     wave.current = w;
-    w.rest(shape.rest);
+    w.rest(shape.rest, now.current.open);
     if (now.current.open) w.set(true);
     return () => {
       w.destroy();
@@ -62,7 +69,13 @@ export function WaveSheet({ shape, active = true, open, onOpen, hold = false, aw
   useEffect(() => {
     const el = root.current;
     if (!el || !lazy) return undefined;
-    const look = () => setSeen(!!el.dataset.wave && el.dataset.wave !== 'rest');
+    let was = false;
+    const look = () => {
+      const is = !!el.dataset.wave && el.dataset.wave !== 'rest';
+      setSeen(is);
+      if (was && !is) now.current.onGone?.();
+      was = is;
+    };
     const watch = new MutationObserver(look);
     watch.observe(el, { attributeFilter: ['data-wave'] });
     look();
@@ -74,10 +87,12 @@ export function WaveSheet({ shape, active = true, open, onOpen, hold = false, aw
     if (!w) return undefined;
     if (w.open !== open) w.set(open);
     if (!open) return undefined;
-    // Der Fokus geht hinein, sobald die Fläche zu sehen ist – auf sie, nicht in ein Feld: am Handy käme die Tastatur.
+    // Der Fokus geht hinein, sobald die Fläche zu sehen ist – am Handy auf sie, nicht in ein Feld: sonst käme die Tastatur.
     const t = window.setTimeout(() => {
       const sheet = root.current?.querySelector<HTMLElement>('[data-wave-sheet]');
-      if (sheet && !sheet.contains(document.activeElement)) sheet.focus({ preventScroll: true });
+      if (!sheet || (sheet !== document.activeElement && sheet.contains(document.activeElement))) return;
+      const field = now.current.focus ? sheet.querySelector<HTMLElement>(now.current.focus) : null;
+      (field ?? sheet).focus({ preventScroll: true });
     }, 160);
     return () => window.clearTimeout(t);
   }, [open, active]);
@@ -104,7 +119,7 @@ export function WaveSheet({ shape, active = true, open, onOpen, hold = false, aw
         {shape.side === 'bottom' && <div data-wave-handle="" className="erp-pullbar" aria-hidden><i /></div>}
         {(!lazy || open || seen) && children}
       </div>
-      <button type="button" data-wave-grip="" aria-controls={id}
+      <button type="button" data-wave-grip="" aria-controls={id} data-tip={open ? undefined : tip}
         aria-label={open ? 'Schliessen' : count ? `${label}, ${count} zu tun` : label}>
         <span data-wave-icon="">{icon}{count > 0 && <b className="erp-wave-n tabular-nums">{count > 9 ? '9+' : count}</b>}</span>
         <span data-wave-close=""><X size={20} aria-hidden /></span>

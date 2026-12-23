@@ -6,6 +6,8 @@
 
 ## CRM
 
+- **Die Person ist eine Kachelseite** (`user-overview`): Überblick und Zeit (ohne Zeit: Person), Zu tun, Verlauf, Kalender, Stammdaten, Lohn,
+  Sicherheit, Dokumente; «Neue Person» ist dieselbe Seite.
 - **Die Rolle ist der Zugang**: `admin` · `employee` · `user` (`policy.ROLES`). Ins ERP darf
   genau `policy.STAFF_ROLES` (admin, employee), im Frontend **nur** über `isStaff()` · `isAdmin()`
   (`lib/record-status.ts`). **Wer was darf, steht in `domain/policy.RULES`** (Wächter

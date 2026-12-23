@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { ErpNavContext } from '@/components/erp/obj-id';
-import { CaptureSheet, type PinHost } from '@/components/erp/capture/capture-sheet';
+import type { PinHost } from '@/components/erp/capture/capture-sheet';
+import { Plus } from '@/components/erp/capture/plus';
 import { CaptureContext, CREATABLE_OF, type CaptureActions } from '@/components/erp/capture/capture-context';
 
 /** Wer die Seite einbettet (die Website, gleicher Ursprung) – hört auf `ready` und `close`. */
@@ -12,22 +13,25 @@ const SOURCE = 'inexxio-capture';
  * ►►► **Das «+» zum Einbetten** – die Website zeigt es Personal über jeder Seite
  * (`website/src/scripts/capture.ts`) in einem Rahmen. ◄◄◄
  *
- * Es ist dasselbe «+» wie im ERP (`CaptureSheet`) mit derselben Anmeldung (ERP-Layout,
+ * Es ist dasselbe «+» wie im ERP (`capture/plus`): es wächst aus der Wölbung, wo die Website ihre zeigt, und meldet sich
+ * erst ab, wenn es wieder darin ist (`close`) – mit derselben Anmeldung (ERP-Layout,
  * `AuthGate staffOnly`) – das Gespräch, Foto und Datei laufen hier im Rahmen. Nur die Wege nach
  * draussen gehen ins Fenster dahinter: die Stecknadel zeigt auf die Website (gleicher Ursprung),
  * «Neu anlegen» und «Entwurf öffnen» öffnen das ERP (`/erp?neu=…&handgriff=…`, `/erp?open=…`),
- * schliessen meldet `close`. Kopf und Fuss der Seite selbst sind aus (`html[data-embed]`).
+ * Kopf und Fuss der Seite selbst sind aus (`html[data-embed]`).
  *
  * Ohne Rahmen (direkt aufgerufen) gibt es nichts einzubetten: dann geht es ins ERP.
  */
 export default function EmbeddedCapture() {
   const [inFrame, setInFrame] = useState<boolean | null>(null);
+  const [open, setOpen] = useState(true);
   useEffect(() => {
     const framed = window.parent !== window && sameOrigin();
     if (!framed) { window.location.replace('/erp'); return; }
     document.documentElement.setAttribute('data-embed', '');
-    setInFrame(true);
-    tellParent('ready');
+    // Erst mit dem Gespräch zeigen – bis dahin sagt der Knopf der Website, dass er lädt. Fehlt es, meldet es `Plus`.
+    const show = () => { setInFrame(true); tellParent('ready'); };
+    import('@/components/erp/capture/capture-sheet').then(show, show);
   }, []);
   if (!inFrame) return null;
 
@@ -48,7 +52,7 @@ export default function EmbeddedCapture() {
   return (
     <ErpNavContext.Provider value={(objectId) => go(`/erp?open=${objectId}`)}>
       <CaptureContext.Provider value={actions}>
-        <CaptureSheet hint={null} host={host} onClose={() => tellParent('close')}
+        <Plus open={open} onOpen={setOpen} onGone={() => tellParent('close')} hint={null} host={host}
           onCreate={(type) => go(`/erp?neu=${type}`)} />
       </CaptureContext.Provider>
     </ErpNavContext.Provider>

@@ -3,16 +3,15 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { createPortal } from 'react-dom';
-import { FileText, Loader2, PenLine, ScanLine, Sparkles, TriangleAlert, Upload, X } from 'lucide-react';
+import { ClipboardList, Files, FileText, Link2, Loader2, PenLine, ScanLine, Sparkles, TriangleAlert, Upload, X, type LucideIcon } from 'lucide-react';
 import { api } from '@/lib/api';
 import { jumpTo } from '@/lib/jump';
 import { useAction } from '@/lib/use-action';
 import { useDialog } from '@/lib/use-dialog';
 import { PullBar } from '@/components/erp/ui/wave-sheet';
 import { IdentText } from '@/components/erp/ident-text';
-import { Card, DETAIL_HOST, DETAIL_PANE, DetailBody, DetailClose, DetailHeader, HeaderAction } from '@/components/erp/detail-frame';
+import { Card, DETAIL_HOST, DetailBody, DetailClose, DetailHeader, HeaderAction, TILES_PANE, TileIcon, TileRow } from '@/components/erp/detail-frame';
 import { ErrorText } from '@/components/erp/hints';
-import { Label } from '@/components/erp/controls';
 import { Field } from '@/components/form/field';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { DocScanner } from '@/components/scan/doc-scanner';
@@ -21,10 +20,9 @@ import { RefChip } from '@/components/erp/documents';
 import { LockButton, LockPeople, withCreator } from '@/components/erp/lock';
 import { DraftOrigin, ProposalLeft } from '@/components/erp/capture/proposal-left';
 import type { Person } from '@/components/erp/communication/shared';
-import {
-  DocumentPaper, RefEditor,
-} from '@/components/erp/document-detail';
+import { DocGrid, DocumentPaper, LockCard, RefEditor } from '@/components/erp/document-detail';
 import type { DocumentDetail, DocumentProposal, DocumentTarget } from '@/types';
+import { isStep } from '@/lib/model';
 import { formatObjectId } from '@/lib/utils';
 import { NOTHING } from '@/lib/when';
 import { SEP } from '@/lib/words';
@@ -76,7 +74,7 @@ interface DraftRef { object_id: number; label: string; target?: DocumentTarget; 
 /**
  * ►►► **Der Entwurf eines Dokuments – lebt nur im Browser.** ◄◄◄
  *
- * Zuerst nur die drei Quellen (Scannen · Datei · Verfassen); ist die Wahl getroffen, steht
+ * Zuerst nur die drei Quellen (Scannen, Datei, Verfassen); ist die Wahl getroffen, steht
  * sie fest – wer sich vertan hat, verwirft den Entwurf. Dann liest die KI (falls es sie gibt)
  * und füllt **Art, Name und Referenz** vor; das sind gewöhnliche Felder, ohne KI tippt sie der
  * Mensch. «Freigeben» legt das Dokument an – erst dann gibt es eine Nummer (Regel 2).
@@ -172,69 +170,68 @@ export function DocumentDraft({ seed, onFiled, onOpen }: {
   const why = !files.length ? 'Erst eine Quelle wählen.' : !art.trim() || !name.trim()
     ? 'Art und Name sind Pflicht – ohne KI tippt man sie selbst.' : undefined;
   const missing = [!art.trim() && 'Art', !name.trim() && 'Name'].filter(Boolean) as string[];
-  // Konnte die KI die Datei nicht lesen, stehen die Felder vor dem Papier: dort geht es weiter.
-  const byHand = source !== 'compose' && !reading && (!!readError || (!!proposal && !proposal.read));
   const fromProposal = useContext(DraftOrigin) != null;
   const mime = files[0]?.type || (files.length > 1 ? 'application/pdf' : '');
   const lockOf = (r: DraftRef) => (r.target ? (seed?.target?.lock ?? (r.proposed ? null : 'Feld des Datensatzes')) : null);
 
-  const paper = () => (
-    <Card key="paper" title="Dokument" wide>
-      <div style={{ display: 'flex', justifyContent: 'center' }}>
-        {source === 'compose'
-          ? (composed ? <DocumentPaper url={null} mime="text/html" html={composed} wide /> : <ComposeHint />)
-          : files.length > 1 && files.every((f) => f.type.startsWith('image/'))
-            ? <Pages files={files} />
-            : <DocumentPaper url={preview} mime={mime} filename={(files[0] as File).name} file={files[0]} wide />}
+  const compose = source === 'compose';
+  const paper = compose && !composed ? (
+    <Card title="Dokument" icon={FileText} dashed>
+      <span className="erp-lab" style={{ maxWidth: 260 }}>Hier steht das Papier, sobald die KI es geschrieben hat.</span>
+    </Card>
+  ) : (
+    <Card title="Dokument" icon={FileText}>
+      <div style={{ display: 'flex', justifyContent: 'center', minWidth: 0 }}>
+        {compose ? <DocumentPaper url={null} mime="text/html" html={composed} wide />
+          : files.length > 1 && files.every((f) => f.type.startsWith('image/')) ? <Pages files={files} />
+            : <DocumentPaper url={preview} mime={mime} filename={(files[0] as File | undefined)?.name} file={files[0]} wide />}
       </div>
     </Card>
   );
-  const bezug = () => (
-    <Card key="ref" title="Bezug">
-      {seed?.from && <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>{seed.from}</div>}
-      {source !== 'compose' && (
-        <ReadState reading={reading} proposal={proposal} error={readError} />
-      )}
+  const facts = (
+    <Card title="Angaben" icon={ClipboardList}>
+      {seed?.from && <span className="erp-lab">{seed.from}</span>}
+      {!compose && <ReadState reading={reading} proposal={proposal} error={readError} />}
       <Field name="art" label="Art" required value={art} maxLength={80} placeholder="z. B. Lieferantenrechnung"
         onChange={(v) => { setArt(v); setTyped((x) => ({ ...x, art: !!v.trim() })); }} />
       <Field name="name" label="Name" required value={name} maxLength={200}
         placeholder="was es von anderen derselben Art unterscheidet"
         onChange={(v) => { setName(v); setTyped((x) => ({ ...x, name: !!v.trim() })); }} />
-      <RefEditor count={refs.length}
-        onAdd={(id, label) => {
-          if (!refs.some((r) => r.object_id === id)) setRefs((rs) => [...rs, { object_id: id, label }]);
-        }}
-        after={!reading && proposal?.why && (
-          <span style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12.5, lineHeight: 1.45,
-                         color: 'var(--fg-2)', background: 'var(--warning-bg)', borderRadius: 'var(--r)', padding: '8px 10px' }}>
-            <Sparkles size={14} style={{ color: 'var(--warning)', flex: 'none', marginTop: 2 }} />
-            <span><b style={{ color: 'var(--fg-1)' }}>Vorschlag{proposal.read ? ' der KI' : ''}.</b> {proposal.why}</span>
-          </span>
-        )}>
-        {refs.length > 0 && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            {refs.map((r) => (
-              <RefChip key={`${r.object_id}-${r.target?.field ?? ''}`} objectId={r.object_id} label={r.label}
-                proposed={r.proposed} lockTip={lockOf(r)}
-                onRemove={() => setRefs((rs) => rs.filter((x) => x !== r))} />
-            ))}
-          </div>
-        )}
-      </RefEditor>
+      {compose && <Signers signers={signers} onChange={setSigners} />}
+    </Card>
+  );
+  const side = (
+    <>
+      {compose && facts}
+      <Card title="Bezug" icon={Link2}>
+        <RefEditor count={refs.length}
+          onAdd={(id, label) => {
+            if (!refs.some((r) => r.object_id === id)) setRefs((rs) => [...rs, { object_id: id, label }]);
+          }}
+          after={!reading && proposal?.why && <Why proposal={proposal} />}>
+          {refs.length > 0 && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {refs.map((r) => (
+                <RefChip key={`${r.object_id}-${r.target?.field ?? ''}`} objectId={r.object_id} label={r.label}
+                  proposed={r.proposed} lockTip={lockOf(r)}
+                  onRemove={() => setRefs((rs) => rs.filter((x) => x !== r))} />
+              ))}
+            </div>
+          )}
+        </RefEditor>
+      </Card>
       <Confidential value={viewers} onChange={setViewers} />
-      {source === 'compose' && <Signers signers={signers} onChange={setSigners} />}
-      {source === 'compose' && (
-        <div>
-          <Label>Verfassen</Label>
-          <ComposeChat seed={seed?.compose} signers={signers.map((x) => x.object_id)} onPaper={(p) => {
-            setComposed(p.html);
-            setFiles([new File([p.html], `${p.art || 'Dokument'}.html`, { type: 'text/html' })]);
-            if (p.art && !typed.art) setArt(p.art);
-            if (p.name && !typed.name) setName(p.name);
-            setSigners(p.signers);
-          }} />
-        </div>
-      )}
+    </>
+  );
+  const chat = compose && (
+    <Card title="Verfassen" icon={PenLine}>
+      <ComposeChat seed={seed?.compose} signers={signers.map((x) => x.object_id)} onPaper={(p) => {
+        setComposed(p.html);
+        setFiles([new File([p.html], `${p.art || 'Dokument'}.html`, { type: 'text/html' })]);
+        if (p.art && !typed.art) setArt(p.art);
+        if (p.name && !typed.name) setName(p.name);
+        setSigners(p.signers);
+      }} />
     </Card>
   );
 
@@ -243,10 +240,10 @@ export function DocumentDraft({ seed, onFiled, onOpen }: {
       <DetailHeader type="document" title={art || name ? `${art || '…'}${SEP}${name || '…'}` : null}
         placeholder="Neues Dokument" objectIdText={NOTHING} objectIdHint="Die Nummer entsteht mit der Freigabe."
         actions={<HeaderAction label={busy ? 'Freigeben…' : 'Freigeben'} disabled={!ready} hint={why} onClick={release} />} />
-      {/* Dieselbe Seite wie das Dokument danach (`document-detail`): Fläche, Abschnitt «Dokument»
-          breit, Abschnitt «Bezug» – kein eigener Rahmen für den Entwurf. */}
-      <div style={DETAIL_PANE}>
-        <DetailBody>
+      {/* Dieselbe Seite wie das Dokument danach (`document-detail.DocGrid`): Papier, Bezug, Schloss – wo dort der Überblick
+          steht, ist hier, was zu tun ist (Angaben bzw. das Gespräch). */}
+      <div style={TILES_PANE}>
+        <DetailBody tiles>
           {error && <ErrorText msg={error} />}
           <ProposalLeft items={seed?.lost} note={source ? undefined : seed?.noFile}
             missing={source && !reading && !existing ? missing : undefined} />
@@ -264,12 +261,13 @@ export function DocumentDraft({ seed, onFiled, onOpen }: {
             }} />
           )}
           {!source && (
-            <Card title="Dokument" wide>
-              <SourceTiles onScan={() => setScanning(true)} onFile={() => picker.current?.click()}
-                onCompose={() => setSource('compose')} />
-            </Card>
+            <SourceTiles onScan={() => setScanning(true)} onFile={() => picker.current?.click()}
+              onCompose={() => setSource('compose')} />
           )}
-          {(files.length > 0 || source === 'compose') && (byHand ? [bezug(), paper()] : [paper(), bezug()])}
+          {(files.length > 0 || compose) && (
+            <DocGrid head={chat || facts} paper={paper} side={side}
+              kind={compose ? 'talk' : isStep(mime, (files[0] as File | undefined)?.name) ? 'model' : undefined} />
+          )}
         </DetailBody>
       </div>
     </div>
@@ -288,15 +286,9 @@ function Confidential({ value, onChange }: { value: Person[] | null; onChange: (
     ? { object_id: me.object_id, name: [me.first_name, me.last_name].filter(Boolean).join(' ') } : null;
   const shown = withCreator(value, mine);
   return (
-    <div>
-      <Label>Vertraulich</Label>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-        <LockButton value={shown} onChange={onChange} me={mine} size={32} />
-        {shown === null
-          ? <span style={{ fontSize: 13, color: 'var(--fg-3)' }}>Offen – wer den Datensatz sieht, sieht das Dokument.</span>
-          : <LockPeople value={shown} onChange={onChange} creator={mine?.object_id ?? null} />}
-      </div>
-    </div>
+    <LockCard button={<LockButton value={shown} onChange={onChange} me={mine} size={44} />}>
+      {shown && <LockPeople value={shown} onChange={onChange} creator={mine?.object_id ?? null} />}
+    </LockCard>
   );
 }
 
@@ -305,15 +297,12 @@ function Existing({ doc, settles, onTake }: { doc: DocumentDetail; settles: bool
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => { if (box.current) jumpTo(box.current, 'center'); }, []);
   return (
-    <div ref={box} style={{ background: 'var(--bg-1)', border: '1px solid var(--border-1)', borderRadius: 'var(--r)',
-                            padding: 18, display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
-      <FileText size={20} style={{ color: 'var(--accent)' }} />
-      <div style={{ flex: 1, minWidth: 'min(100%, 200px)' }}>
-        <div style={{ font: '700 15px var(--font-body)', color: 'var(--fg-1)' }}>Diese Datei gibt es schon</div>
-        <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>{doc.art}{SEP}{doc.name}{SEP}<IdentText text={formatObjectId(doc.object_id)} /></div>
-        {settles && <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>Der Vorschlag ist damit erledigt.</div>}
-      </div>
-      <HeaderAction label={settles ? 'Vorhandenes nehmen' : 'Öffnen'} onClick={onTake} />
+    <div ref={box}>
+      <Card title="Diese Datei gibt es schon" icon={Files}
+        right={<HeaderAction label={settles ? 'Vorhandenes nehmen' : 'Öffnen'} onClick={onTake} />}>
+        <span className="erp-lab">{doc.art}{SEP}{doc.name}{SEP}<IdentText text={formatObjectId(doc.object_id)} />
+          {settles && <><br />Der Vorschlag ist damit erledigt.</>}</span>
+      </Card>
     </div>
   );
 }
@@ -346,40 +335,34 @@ function Signers({ signers, onChange }: { signers: SignerRef[]; onChange: (s: Si
   );
 }
 
-function ComposeHint() {
+/** Warum die Referenz vorgeschlagen ist. */
+function Why({ proposal }: { proposal: DocumentProposal }) {
   return (
-    <div style={{ width: '100%', maxWidth: 440, aspectRatio: '210 / 297', border: '1.5px dashed var(--border-2)',
-                  borderRadius: 'var(--r)', display: 'grid', placeItems: 'center', padding: 24, textAlign: 'center',
-                  fontSize: 13, color: 'var(--fg-3)' }}>
-      Hier steht das Papier, sobald die KI es geschrieben hat.
-    </div>
+    <span style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 13, lineHeight: 1.45,
+                   color: 'var(--fg-2)', background: 'var(--warning-bg)', borderRadius: 'var(--r)', padding: '8px 10px' }}>
+      <Sparkles size={14} style={{ color: 'var(--warning)', flex: 'none', marginTop: 2 }} aria-hidden />
+      <span><b style={{ color: 'var(--fg-1)' }}>Vorschlag{proposal.read ? ' der KI' : ''}.</b> {proposal.why}</span>
+    </span>
   );
 }
 
-/** Die drei Quellen – zu Beginn das Einzige, was zu sehen ist. */
+/** Die drei Quellen – zu Beginn das Einzige, was zu sehen ist: je Quelle eine Kachel. */
 function SourceTiles({ onScan, onFile, onCompose }: {
   onScan: () => void; onFile: () => void; onCompose: () => void;
 }) {
-  const tiles: Array<[string, string, React.ElementType, () => void]> = [
+  const tiles: [string, string, LucideIcon, () => void][] = [
     ['Scannen', 'Kamera, mehrere Seiten', ScanLine, onScan],
     ['Datei', 'PDF, Bild, Excel, Video …', Upload, onFile],
-    ['Verfassen', 'im Chat mit der KI', PenLine, onCompose],
+    ['Verfassen', 'im Gespräch mit der KI', PenLine, onCompose],
   ];
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10 }}>
-      {tiles.map(([label, sub, Icon, run]) => (
-        <button key={label} type="button" onClick={run}
-          style={{ border: '1px solid var(--border-1)', background: 'var(--bg-1)', borderRadius: 'var(--r)',
-                   padding: '18px 12px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6,
-                   textAlign: 'center', cursor: 'pointer',
-                   boxShadow: 'var(--shadow-sm)' }}>
-          <span style={{ width: 40, height: 40, borderRadius: 'var(--r)', display: 'grid', placeItems: 'center',
-                         background: '#EEEAF4', color: '#6B5A8E' }}><Icon size={19} /></span>
-          <span style={{ font: '700 14px var(--font-body)', color: 'var(--fg-1)' }}>{label}</span>
-          <span style={{ fontSize: 12, color: 'var(--fg-3)' }}>{sub}</span>
+    <TileRow cols="4-4-4">
+      {tiles.map(([label, sub, icon, run]) => (
+        <button key={label} type="button" className="erp-way" onClick={run}>
+          <TileIcon icon={icon} /><b>{label}</b><span className="erp-lab">{sub}</span>
         </button>
       ))}
-    </div>
+    </TileRow>
   );
 }
 
@@ -459,7 +442,7 @@ function useObjectUrls(files: Blob[]): string[] {
 function ReadState({ reading, proposal, error }: {
   reading: boolean; proposal: DocumentProposal | null; error: string;
 }) {
-  const box: React.CSSProperties = { display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 12.5,
+  const box: React.CSSProperties = { display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 13,
     lineHeight: 1.45, borderRadius: 'var(--r)', padding: '8px 10px', background: 'var(--bg-3)', color: 'var(--fg-2)' };
   if (reading) {
     return (

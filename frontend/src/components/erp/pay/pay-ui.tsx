@@ -56,8 +56,9 @@ export function FactLine({ title, state, value, date, actions }: {
         <span style={{ marginLeft: 'auto', flex: 'none' }}>{state}</span>
       </div>
       {(value || date || actions) && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, fontSize: 13 }}>
-          <span className="tabular-nums" style={{ color: 'var(--fg-1)', flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{value}</span>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '2px 8px', minWidth: 0, fontSize: 13 }}>
+          {/* Was nicht bricht (eine IBAN), schiebt den Stichtag auf die nächste Zeile, statt ihn zu überdecken. */}
+          <span className="tabular-nums" style={{ color: 'var(--fg-1)', flex: 1, minWidth: 'min-content', overflowWrap: 'anywhere' }}>{value}</span>
           {date && <span className="tabular-nums" style={{ color: 'var(--fg-4)', fontSize: 12, flex: 'none' }}>{date}</span>}
           {actions}
         </div>
