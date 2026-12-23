@@ -100,7 +100,7 @@ Hauptweg; Tippen ist der Rückfall und muss dann wenigstens finden.
 - `state` gibt für das Personal also **`person`, nicht `free`**; `free_at_us` ist nur `state == "free"`. Ein Stück beim
   Mitarbeiter zählt **nicht** zum Bestand, und «Nachbestellen» (`pieces._reorder`, liest `stock`) kann dadurch
   ausgelöst werden.
-- Testanleitung `docs/testanleitung-e9.md` D.1: «Umlagern nach dich selbst → ‹bei einer Person›; Frei bei uns sinkt».
+- Testanleitung `docs/history/testanleitungen/testanleitung-e9.md` D.1: «Umlagern nach dich selbst → ‹bei einer Person›; Frei bei uns sinkt».
   **Code und Anleitung stimmen überein.** Die Erwartung des Inhabers («an Personal = frei bei uns») stimmt mit
   beiden **nicht** überein – das ist kein Fehler im Code, sondern eine Frage an den Entscheid.
 - Zielbild R14 sagt «Halter-Kette endet **bei uns**» – ob eine Person des Personals «uns» ist, lässt der Satz offen.

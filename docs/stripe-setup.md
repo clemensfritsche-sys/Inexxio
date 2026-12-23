@@ -330,8 +330,8 @@ nicht (`stripe_pay.offer` gibt `None`).
 | Ein `manual`-Provider | Er simulierte einen Zahlungsdienstleister samt eigener Bezahlseite. Eine Überweisung braucht keine Simulation — sie braucht ein Feld. |
 | Ein Provider-Rahmen mit zwei Implementierungen | Eine Abstraktion über einer Zeile. |
 | Stripe Tax | Es berechnete eine Zahl, die wir nicht kennen. |
-| Customer Portal / Subscriptions | Wiederkehrende Aufträge werden eine **Schlaufe im Prozess** (PROCESS_CORE §6.6), kein Abo-Objekt beim Zahlungsdienst. |
-| `stripe_customer_id` & Co. | Die Id steht in `voucher_entries.reference` — in derselben Spalte, in der bei einer Überweisung der Zahlungszweck steht. Ein Feld, zwei Wege. |
+| Customer Portal / Subscriptions | Wiederkehrende Aufträge sind im ERP eine **Wiederholung des Auftrags** (E15, `services/loops`), kein Abo-Objekt beim Zahlungsdienst. |
+| `stripe_customer_id` & Co. | Die Id steht in `money_events.reference` — in derselben Spalte, in der bei einer Überweisung der Zahlungszweck steht. Ein Feld, zwei Wege. |
 | Ein zweiter Weg für die **Buchung** einer Erstattung | Ausgelöst wird eine Erstattung im ERP («Mit Karte erstatten») oder im Dashboard; **gebucht** wird sie nur vom Webhook (`charge.refunded` · `charge.refund.updated`) – eine Quelle. Die Route bucht nichts. |
 | Eine Überweisung beim Dienst | Für **CHF** bietet er gar keine an, und wo er sie anbietet, kostet sie Gebühren für Geld, das sonst gratis ankommt. Genau deshalb überweist man — die **QR-Rechnung** (`services/qrbill`) ist eine Auskunft, keine Buchung. |
 

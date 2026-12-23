@@ -1,6 +1,6 @@
 # Konformitätserklärung – Expertenrunde und Vorschlag (22.12.2026)
 
-> **Status: Variante B entschieden (Inhaber 22.12.2026, U49) und gebaut.** Ist-Stand: CLAUDE.md «Konformität»; Bericht
+> **Status: Variante B entschieden (Inhaber 22.12.2026, U49) und gebaut.** Ist-Stand: `docs/stand/konformitaet.md`; Bericht
 > `docs/history/2026-12-22-konformitaet.md`, dort auch, was anders wurde als hier vorgeschlagen. Gremium aus KI-Fachpersonen (Maschinenrecht · Kran- und Stahlbau · Fahrzeugbau · Skeptiker).
 > Es ersetzt keine Prüfstelle und haftet nicht.
 > Quellen und Artikel: §7.

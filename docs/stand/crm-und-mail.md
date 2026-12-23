@@ -1,0 +1,203 @@
+# CRM, Kommunikation, Mail, Newsletter
+
+> **Ist-Stand, sonst nichts.** Regeln für alles stehen in `CLAUDE.md`; wie es so wurde, in `docs/history/`. Ändert sich hier
+> etwas, wird dieser Stand nachgezogen; der Rundenbericht gehört nach `docs/history/`. Im Zweifel gilt der Code.
+> «siehe ‹CRM›» und Ähnliches meint den Abschnitt gleichen Namens in einer der Dateien in `docs/stand/`.
+
+## CRM
+
+- **Die Rolle ist der Zugang**: `admin` · `employee` · `user` (`policy.ROLES`). Ins ERP darf
+  genau `policy.STAFF_ROLES` (admin, employee), im Frontend **nur** über `isStaff()` · `isAdmin()`
+  (`lib/record-status.ts`). **Wer was darf, steht in `domain/policy.RULES`** (Wächter
+  `test_policy`: kein Rollenvergleich daneben). **Kundendaten ändert jedes Personal**, Rollen und
+  Mitarbeitende nur der Admin (`person.edit` · `person.staff`; die Oberfläche fragt `may_edit`). **Lieferant ↔ Kunde
+  ist eine Eigenschaft des Vorgangs**, nicht
+  der Person. **Admin wird nur `initial_admin_email`** (beim Login), nie «wer zuerst
+  kommt». Personen werden nicht deaktiviert; die E-Mail eines nie angemeldeten Kontakts berichtigt der Admin
+  (`person.email`); Personal kann eine Person anlegen
+  (`POST /erp/records`; die Anlegemaske hat **dieselben Abschnitte wie der Datensatz** – Person,
+  Adressen, Firma mit Geschäftskonto, Rolle –, Pflicht nur Name und E-Mail, alles andere kommt mit
+  «Anlegen» in einem Aufruf, die Anschriften über `address_book.add`; das Anmeldekonto
+  entsteht bei der ersten Anmeldung; eine neue Firma zeigt denselben Abschnitt «Allgemeine Angaben»
+  wie ihr Datensatz, `organization-detail.CompanyIdentity`). **Eine neue Firma lässt sich in derselben Maske angeben**
+  («Neue Firma», `PersonCreate.new_company`: Name, Rechtsform, UID; mit einer Nummer zusammen abgewiesen) – sie geht durch dieselbe
+  Erkennung (`sites.resolve`), eine Dublette entsteht nie; ein Feld, das es an einer Handlung nicht gibt, ist `unknown_field` und wird
+  kein Vorschlag.
+- **Der Zugang einer Person** (Abschnitt «Sicherheit» am Personendatensatz, `components/erp/person-access`
+  – dasselbe Bauteil wie «Sicherheit» im Konto; `routers/access.py`): ihre Passkeys (entfernen) und
+  ihre Verbindungen mit Claude (trennen), sichtbar und änderbar nur für sie selbst und den Admin
+  (`policy` «person.access», `may_access`). Einen Passkey einrichten kann nur die Person auf ihrem
+  Gerät (Konto).
+- **Die Sprache gehört zur Person** (`user_profiles.language`: de · fr · en · it, `schemas.admin.Language`):
+  eine neue Person bekommt die Sprache der Seite, von der sie uns zum ersten Mal schreibt (Formular,
+  Newsletter, `people.ensure(language=…)`); das öffentliche Formular ändert eine bestehende nie. Die
+  Person ändert sie im Konto (die Sprachwahl dort merkt sie sich), das Personal im ERP (Stammdaten,
+  «Sprache»). Automatische Mails mit übersetztem Text folgen ihr (Bestätigung und Newsletter-Bitte in
+  der Sprache der Seite bzw. der Person); Belege und Antworten von Hand sind noch deutsch.
+- **Es bestellt immer eine Person**; die Firma ist höchstens Rechnungsempfänger «z. H.». Personal einer eigenen
+  Gesellschaft bestellt privat (`people.buying_firm`: nur eine fremde Firma bestellt mit).
+  **Eine fremde Firma ist ihre Identität** – Name, Rechtsform, UID (`sites.EXTERNAL_FIELDS`).
+  Eigene Gesellschaften (`is_own`, nur Admin) tragen Anschrift, Bank, Währung, Gebiete und
+  stellen Belege; genau eine ist **Betreiber** der Website (`sites.find_operator`). Die
+  Firma einer Person ist eine **Zuordnung** (`user_profiles.company_object_id`).
+- **Jeder darf eine Firma anlegen – der Schlüssel entscheidet**: `uid_key` (UID ohne
+  Satzzeichen, Prüfziffer eCH-0097 selbst geprüft) bzw. `name_key` (Name + Rechtsform),
+  beide eindeutig in der DB; `sites.resolve` erkennt oder legt an. Eine Dublette ist
+  unmöglich, nicht verboten. Kunden sehen keine fremden Firmen.
+- **Adressbuch** (`services/address_book.py`): die Anschriften gehören der Person, in zwei
+  Konten (`private` · `business`, Letzteres nur mit Firma), dieselbe Maske in Konto und ERP;
+  je Konto genau ein Standard je Art.
+- **Kommunikation** (`domain/communication.py`, `services/communication.py`,
+  `components/erp/communication.tsx`): **Alles ist eine Nachricht** (E-Mail, Anruf, intern,
+  Notiz, Erinnerung) – ohne Objektnummer, ohne Status, ohne Typfeld. **Jede Nachricht hat einen
+  Betreff (nur eine Notiz braucht keinen), und das Anliegen IST der Betreff** (ohne «Re:» usw.; als Spalte `messages.topic` mit
+  Index `(topic, at)`, gesetzt nur vom Modell mit dem Betreff, `Message._topic`). **Offen** = an
+  uns, Zeitpunkt erreicht, keine spätere Nachricht von uns mit demselben Betreff; **überfällig
+  nach 2 h** – «beantwortet» ist EINE Abfrage (`communication._ANSWERED`), die je Kandidatin nur
+  ihr Anliegen liest; eine Antwort zählt erst, wenn sie draussen ist (nicht wartend, nicht
+  aufgegeben – `mail.gave_up`). **Die Richtung ist eine Tatsache der Nachricht**
+  (`messages.inbound`, gesetzt, wenn sie entsteht) – nicht die Rolle des Absenders: schreibt ein
+  Mitarbeiter von seiner privaten Adresse an das Postfach, kam die Mail von aussen. Intern heisst
+  intern (nur Mitarbeitende); was von aussen kam, bekommt die Antwort nach aussen. Die Beteiligten sind **Datensätze**
+  (`message_parties.object_id`):
+  An/Cc/Bcc immer Personen, **«Betrifft» jeder Datensatz**. **Wo eine Nachricht hingehört, steht sichtbar in der
+  Eingabe**: ist die Person, an der geschrieben wird, nicht selbst Empfänger, steht sie unter «Betrifft» (intern über
+  einen Kunden, Mail an den Lieferanten wegen eines Kunden) – ✕ nimmt sie weg, sobald jemand anderes die Nachricht
+  bekommt; nie still angehängt. Verlauf einer Firma = der ihrer
+  Personen. Feed-Zeichen am Symbol (`detail-frame` → `RecordIcon`).
+- **Notiz** (Kanal `note`, `domain/communication.NOTE`): Wissen an einem Datensatz, keine Bitte –
+  nie offen (`asks` aus, `quiet`), nie hinaus, **nie eine Antwort** (schliesst kein Anliegen). **Der Server
+  entscheidet**: eine interne Nachricht an niemanden mit Text IST eine Notiz (`dc.NOTE`); ohne Text bleibt sie intern
+  («Erledigt ohne Antwort» schliesst das Anliegen). **Ein Betreff ist
+  freiwillig** (`dc.is_note`). An jedem Datensatz ausser der Person steht unter dem Verlauf EINE Zeile dafür
+  (`components/erp/note-line`). **Zurücknehmen** kann sie, wer sie schrieb, und der Admin (`communication.retract_problem` ↔
+  `assert_retract`): sie steht dann nirgends mehr, auch nicht im Wissen; berichtigen = neu schreiben. An der Blase steht, welche
+  anderen Datensätze sie betrifft. **Die Suche des Feeds liest Betreff und Text der Nachrichten mit** (`services/message_search`,
+  alle Wörter, ab drei Zeichen, unter dem Schloss; ein Klick springt zur Nachricht).
+  «Notiz gehört woandershin» gibt es noch nicht (`docs/attic.md`).
+- **Der Verlauf** (`services/history.py`, `GET /erp/history/{nummer}`,
+  `components/erp/history.tsx`): **ein Verlauf für jeden Datensatz** – Person, Firma, Dokument –, gemischt nach Zeit
+  und **in Seiten** (30, Cursor `before` =
+  Zeit · Art · Nummer; nie alles): Nachrichten (`communication.page`, Rundschreiben einmal),
+  Dokumente an ihm (`access.visible`) und Änderungen aus dem Log an seiner Nummer – **je Handlung
+  (`request_id`) ein Block**, technisch `feld: alt → neu`, Ereignisse mit Name und einfachen
+  Angaben; übersetzt nur die Tabellennamen (`domain/log.TABLE_WORDS`). Nicht gezeigt: die
+  Log-Zeilen von Nachrichten und die Nummernvergabe (`history.HIDDEN`, EINE Liste); die
+  Zeiterfassung einer Person nur ihr selbst und dem Admin. An Person und Firma ist er die Liste
+  der Kommunikation; die volle Eingabe steht nur an der Person, sonst die Zeile «Notiz». Am Handy sagt die zugeklappte
+  Zeile, was zuletzt kam.
+- **Gmail-Postfach je eigener Gesellschaft** (`services/mailbox.py`, Kanal `c<Objektnummer>`,
+  verbindet nur ein Admin; persönliche Postfächer gibt es nicht). Die Kontakt-E-Mail der
+  Gesellschaft **ist** das Postfach (gesetzt durch Verbinden, geleert durch Trennen). Abgleich
+  über **Push**: Gmail meldet jede neue Mail über Pub/Sub (`POST /api/v1/mail/push`, angemeldet
+  wie der Takt), das Postfach wird sofort abgeholt (`mailbox.push`); die Anmeldung bei Gmail
+  (`mailbox.watch`, 7 Tage) erneuert der Takt (`mailboxes.watch_until`; einmal
+  `infra/setup-gmail-push.sh`). Der Takt holt alle 5 Minuten als Netz ab und sendet Fälliges
+  (Rundschreiben, Newsletter); **der Browser gleicht nichts ab** – das offene ERP fragt nur, ob
+  etwas Neues da ist (`GET /erp/messages/latest`, jede Minute). Ein unbekannter
+  Absender wird Person (`people.ensure`), Massenpost nicht; eine eigene Adresse ist nie eine
+  Person; eine Mail, die sich nicht verarbeiten lässt, wird übersprungen (Log). Senden: jede
+  Mail genau einmal (einzeln gesperrt, sofort festgeschrieben), nur über ein verbundenes
+  Postfach; **die Kennung vergibt Gmail** (eine eigene `Message-ID` ersetzt es beim Senden, gemessen
+  14.12.2026): nach dem Senden hält das ERP **Gmails Nummer sofort fest** (`mail.sent`, eigene Sitzung –
+  der Abgleich holt eine eigene Mail nie herein, auch eine an eine blosse Adresse wie Newsletter-Bitte
+  oder Anmeldelink, die so nie eine Person anlegt) und speichert **Gmails `Message-ID`** an der Nachricht
+  (`rfc_id`, sie trägt den Faden `In-Reply-To`/`References`); nach drei Abweisungen durch Gmail ist
+  sie **nicht gesendet** (`communication._FAILED`, an der Mail mit «Neu senden»,
+  `POST /erp/messages/{id}/resend`; die Versuche zählen danach von vorn) und der Grund steht als
+  interne Nachricht im Verlauf. **Ein Rückläufer** (Unzustellbar-Meldung, die die Kennung einer Mail im ERP nennt,
+  `mail_parse.bounce`) wird keine Nachricht: er steht an der Mail, die nicht ankam (`mail.bounced`,
+  «nicht zugestellt» mit Adresse und Grund, `communication.undelivered`), sie beantwortet nichts,
+  und eine interne Nachricht sagt es (`mailbox._bounced`). **Was die Gesellschaft schreibt, schreibt die
+  Gesellschaft**: automatische Mails (Bestätigung, Newsletter-Bitte) und was direkt
+  in Gmail hinausging, haben die Gesellschaft als Absenderin, nicht den Admin des Postfachs. Ist
+  das Postfach einer Mail getrennt, wählt die Antwort ihres von Hand – nie still ein anderes.
+  **Eine eigene Mail mit Anmelde-Code holt der Abgleich nie herein** (`login_link.carries_code`, Migration 242).
+  **Nie verloren**: dasselbe Postfach neu verbunden macht weiter, wo es aufhörte; ist Gmails Stand zu
+  alt, kommen alle Mails seit dem letzten Abgleich (seitenweise). Erledigt im ERP =
+  gelesen in Gmail. **Ein Anhang** bleibt in Gmail, bis ihn jemand öffnet – dann geht er in den
+  Entwurf eines Dokuments (`mailbox.attachment`); ebenso die Fotos des Kontaktformulars. Mit der
+  Freigabe merkt sich das Ereignis `document.origin`, aus welcher Mail und welchem Anhang die Datei
+  kam (`communication.note_origin`): an der Mail steht dann **das Dokument statt des Anhangs**
+  (Nummer, «Art | Name», ein Klick öffnet es – `communication.filed`).
+- **Eine Stelle für jede Mail des Hauses** (`services/outbox.py`): `deliver` (anlegen, bauen, zum
+  Versand geben – Dokument, Eingangsbestätigung, Newsletter-Bitte), `build` (auch die
+  Antwort aus dem Verlauf), `firm`, `signer`. **Gebaut beim Anlegen, nie beim Versand.**
+- **Eine Mail-Vorlage – wie ein Brief** (`services/mail_layout.py`, `compose`; Inhaber 28.11.2026,
+  **Richtung E «Leicht»** 07.12.2026): eine weisse Karte (4 px wie der Kopf der Website, Knopf ebenso) mit Haarlinie auf hellem Grau, kein
+  Kasten im Kasten · **Briefkopf = ein weisses Band, randlos** (EIN Bild wie unten: links INEXXIO mit
+  «Kranbau · Fahrzeugbau · Service», rechts «ehemals HS Steiner»; 64 px hoch, ein Klick führt zur Website; in jedem
+  Modus lesbar), darunter eine Haarlinie so breit wie der Text · Betreff als Überschrift · **drei Schriftgrössen**
+  (Betreff 20 · alles andere 14 wie eine gewöhnliche Gmail-Mail · Fusszeile 12, `mail_layout.TEXT_SIZE`) · Inhalt und
+  «Beste Grüsse aus <Ort der Gesellschaft>» **in derselben Schrift**, gleich darunter (ohne Strich) die **Unterschrift**
+  (das Zeichen in der Schräge, Name des Menschen im Namen der Gesellschaft – ohne Funktion –, darunter die E-Mail des
+  Postfachs und das Telefon der Gesellschaft; eine automatische Mail unterschreibt die Gesellschaft)
+  · **ein Knopf** («… ansehen» aus `mail_link.button`, «Anmelden» …), ohne Adresse darunter · **keine Tabelle in der Mail**
+  (Inhaber 10.12.2026): was zählt, steht im Satz, Daten ausgeschrieben («9. Januar 2027»,
+  `core/clock.written`), der Rest auf dem Papier hinter dem Knopf; Sätze nahbar, wie man schreibt
+  (die Sätze der Papiermails liegen als Bibliothek in `domain/voucher.PAPERS` ·
+  `REMINDER_LEADS` · `UNCLEAR`; Gutschrift und Storno lesen sie über `domain/money`, die Mahnung über `services/reminders`)
+  · unten **ein Bild randlos** (150 px) als einzige Werbefläche (heute die Nachfolge HS Steiner → INEXXIO;
+  **Stichwort und Titel stehen im Bild**, je Sprache – Gmail kehrt im dunklen Modus Schriftfarben um,
+  Bilder nicht; der Satz steht im `alt`) · unter der Karte, mittig, die **Fusszeile** (Gesellschaft,
+  Anschrift, E-Mail, Website, grau; beim Newsletter der Abmeldelink). Outlook am PC bekommt feste 600 px und kein verstecktes Bild
+  (`<!--[if mso]>`). Gruss und Bild stehen EINMAL in
+  `website/src/config/inquiry.mjs` (`letter`, in jeder Sprache), die Bilder erzeugt
+  `website/scripts/make-assets.mjs --mail` nach
+  `frontend/public/mail/`; Links öffnen ein neues Fenster, Radien wie v4. Was
+  im Verlauf steht, ist Wort für Wort, was hinausging (`messages.html`). Antworten nennen den
+  ganzen Faden (`References`); Zitate trennt das Abholen vom Text – **wo das Mailprogramm sie
+  markiert** (HTML-Teil: Gmail `gmail_quote`, Outlook `divRplyFwdMsg`, Apple `blockquote
+  type=cite` …, `mail_parse.QUOTE_CLASSES` · `QUOTE_STOPS`), sonst an ihren Mustern im Text
+  (`mail_parse._QUOTE`) – und **behält sie**: das Zitat steht in `messages.quote` (Migration 193,
+  `mail_parse.text_and_quote`), an der Mail zugeklappt hinter «···» (mit der Signatur), und die KI liest
+  es mit (im Verlauf) – bei einer Weiterleitung steht dort die eigentliche Sache;
+  eine Grussformel-Erkennung (`domain/communication.is_greeting`). **Ein Unterzeichner**
+  für jede Mail (`mail_layout.as_signer`: der Name; im «Von» «Name | INEXXIO», eine automatische Mail nur «INEXXIO»,
+  `sender_name`). **Die Eingangsbestätigung** grüsst
+  mit dem Namen aus dem Formular, aber nur, wenn er wie ein Name aussieht (`inquiry.salutation_name`:
+  Buchstaben, Bindestrich, Apostroph, höchstens 4 Wörter und 40 Zeichen) – sonst «Guten Tag». **Das Bild der Unterschrift**
+  ist **EIN Bild für jede Mail** (`mail_layout.SIGNET`, Inhaber 10.12.2026): das Zeichen von INEXXIO
+  weiss auf Rot in der Schräge, ohne Schatten, Ecken 3 px, durchsichtiger Grund, 50 px – so hoch wie
+  der Text daneben (Oberkante erste Zeile bis Grundlinie der dritten), mittig –
+  kein Profilbild, keine Initialen, nichts zu rechnen; die Form steckt im Bild, also überall gleich
+  (erzeugt von `make-assets.mjs --mail`). Ältere Mails fragen `/api/v1/mail/portrait/…` und werden
+  auf dieses Bild umgeleitet.
+- **Drei Versandarten einer E-Mail** (`domain/communication.DELIVERIES`): **Mail** (An/Cc
+  sehen einander, Bcc bleibt Bcc) · **Rundschreiben** (Information an mehrere: je Person
+  eine eigene Nachricht mit Anrede, im «An» nur sie) · **Newsletter** (ebenso, aber nur an
+  Angemeldete, mit Abmeldelink im Fuss und `List-Unsubscribe`-Kopf). Rundschreiben und
+  Newsletter sind **je Empfänger eine Nachricht** (`messages.group_id` → die erste,
+  `messages.newsletter`) – im Verlauf steht, was hinausging; der Verlauf zeigt die Gruppe
+  einmal («an 23»). Hinaus gehen sie im Takt (`mailbox.send_due`, 20 je Lauf, alle 5 Minuten);
+  ein Newsletter prüft die Einwilligung beim Senden noch einmal. Die Empfänger wählt heute
+  der Mensch von Hand (`MessageIn.to` = Liste von Personen, kein Filter); eine Auswahl per
+  KI setzt später genau dort an. **Die Leiste hat drei Arten** (Mail · Anruf · Intern); stehen
+  zwei oder mehr im «An» einer neuen Mail, fragt dieselbe Eingabe in der Zeile **«Versand»**:
+  «Alle sehen einander» · «Jede Person einzeln» (Rundschreiben), dazu «Als Newsletter» –
+  keine eigene Maske; Anrede und Newsletter-Fuss fest sichtbar. **Nur ein Modus**: eine Mail
+  geht hinaus oder wartet auf ihr Postfach («nur erfassen» gibt es nicht; ohne verbundenes
+  Postfach bietet die Eingabe keine E-Mail an). **Gruss und Unterschrift stehen im Entwurf**
+  (Senden U20, Entscheid 12): der Gruss des Postfachs vorbelegt und änderbar (`MessageIn.closing`,
+  leer = keiner; `mail_layout.greeting_of`), darunter grau die Unterschrift aus den Stammdaten
+  (`ChannelOut.closing` · `signature`); **«Vorschau»** zeigt die Mail selbst
+  (`POST /erp/messages/preview`: dieselbe Anlage, zurückgerollt), ein Papier darunter. In der Zeile
+  «Dokumente» bietet die Auswahl ein vertrauliches nur an, wenn jeder Empfänger im Schloss steht;
+  «Neues ablegen» öffnet den Entwurf eines Dokuments an der Person.
+- **Newsletter «Post von INEXXIO»** (`domain/newsletter.py`, `services/newsletter.py`,
+  `routers/newsletter.py`): **Einwilligung ist ein Nachweis** (`newsletter_consents`,
+  append-only, Quelle + Wortlaut + Zeitpunkt); angemeldet = jüngste Zeile, **zwei
+  Zustände**. Double Opt-in über eine Mail mit einem Knopf, immer an eine Person (in ihrem
+  Verlauf); nur das Konto meldet direkt an (Adresse bestätigt). **Das ERP meldet niemanden an** – es schickt die Bitte, oder es meldet ab.
+  Links signiert an einer Stelle (`core/signed`, Schlüssel `LINK_SECRET`, der frühere aus
+  `database_url` prüft mit); Bestätigungs- und Abmeldeseite mit Knopf (gegen Link-Scanner),
+  One-Click nach RFC 8058. Anmeldestellen:
+  Häkchen im Anfrage-Formular (nie vorausgewählt; nur dann bittet die Eingangsbestätigung um
+  den Klick – ohne Häkchen keine Einladung, Rechtsprüfung November 2026; das Formular geht
+  durch die Spam-Prüfung), Konto, Bitte aus dem ERP. **Eine Anmeldeseite auf der Website gibt
+  es nicht** (16.12.2026: Bots trugen fremde Adressen ein, jede bekam eine Mail, `docs/attic.md`);
+  `/newsletter` leitet auf die Startseite, Links in Bitten an eine blosse Adresse sagen «abgelaufen».
+  Die Website trägt nur noch die Ziele der Links (`/newsletter/bestaetigt` · `/abgemeldet`).
+  Wörter: `website/src/config/newsletter.mjs`.
+- **Kontaktformular der Website** → offene Nachricht im ERP (`services/inquiry`), siehe
+  «Website».

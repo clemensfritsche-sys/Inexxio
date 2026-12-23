@@ -1,4 +1,4 @@
-"""**Ein Link gehört zur Mail** (Änderungsakte U20, ``docs/konzept/senden-bauplan.md``).
+"""**Ein Link gehört zur Mail** (Änderungsakte U20, ``docs/history/konzept/senden-bauplan.md``).
 
 * ``mail_links``: je Mail höchstens ein Link (``token`` eindeutig, ``message_id`` eindeutig). Die
   Dokumente der Mail sind ihre Parteien mit Rolle ``about`` – keine eigene Liste.

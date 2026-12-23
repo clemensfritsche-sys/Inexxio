@@ -1,11 +1,11 @@
 # Zielbild «Fassung 9» – der Neubau von Prozess, Artikel, Stück, Auftrag und Geld
 
 > **Status: eingefroren, 18.12.2026 – Änderungen nur über Entscheid des Inhabers.**
-> Dieses Dokument ersetzt Fassung 8 (`runden/r9-synthese.md`) und alle Änderungen danach. Wie es so wurde, steht in
-> `runden/`; hier steht nur, was gilt. Rangfolge bei Widerspruch: **Entscheid des Inhabers** (`runden/r10-entscheide.md`,
-> `runden/r12-entscheide.md`) > späteste Runde > frühere Runde. Aufgelöste Widersprüche: Teil 11.
-> **Nachgezogen 18.12.2026: Entscheide E-1 bis E-4 des Inhabers** (`runden/r12-entscheide.md` 13,
-> `runden/r14-nummer-w19.md`, `runden/r14-objektnummer.md`): E-1 Rechnungsnummer = Objektnummer des Rechnungspapiers ·
+> Dieses Dokument ersetzt Fassung 8 (`docs/history/neubau/runden/r9-synthese.md`) und alle Änderungen danach. Wie es so wurde, steht in
+> `docs/history/neubau/runden/`; hier steht nur, was gilt. Rangfolge bei Widerspruch: **Entscheid des Inhabers** (`docs/history/neubau/runden/r10-entscheide.md`,
+> `docs/history/neubau/runden/r12-entscheide.md`) > späteste Runde > frühere Runde. Aufgelöste Widersprüche: Teil 11.
+> **Nachgezogen 18.12.2026: Entscheide E-1 bis E-4 des Inhabers** (`docs/history/neubau/runden/r12-entscheide.md` 13,
+> `docs/history/neubau/runden/r14-nummer-w19.md`, `docs/history/neubau/runden/r14-objektnummer.md`): E-1 Rechnungsnummer = Objektnummer des Rechnungspapiers ·
 > E-2 W19 bestätigt · E-3 «Betriebsmittel» statt «Anlagegut» · E-4 Kernwörter allgemeingültig. (E-5 und E-6 betreffen
 > nur den Bauplan.)
 
@@ -31,7 +31,7 @@ buchbar – und dabei so einfach, dass der Inhaber eine Vorlage ohne Schulung ba
 6. **Ein Ort, ein Muster.** Eine Handlung steht nur an ihrem Datensatz; Listen finden und öffnen.
 7. **Umbau ohne Rückwärtskompatibilität** für Prozess, Artikel, Stück, Auftrag, Beleg (Prod: 0 Aufträge, 0 Artikel,
    0 Instanzen). **Personen, Firmen, eigene Gesellschaften, Dokumente (mit Schloss und Referenzen), Kommunikation,
-   Zeit, Lohn und Log bleiben** und bleiben aufrufbar (`prod-bestand.md`).
+   Zeit, Lohn und Log bleiben** und bleiben aufrufbar (`docs/history/neubau/prod-bestand.md`).
 8. **Recht wird beachtet, auch wo es (noch) nicht gilt:** EU-Maschinenverordnung 2023/1230, EN 1090 / ISO 3834 /
    ISO 9606, MWSTG (effektive Methode), GeBüV.
 9. **Allgemeingültig** (Entscheid Inhaber E-4). Jedes Wort und jede Regel im Kern gilt für jedes produzierende KMU,
@@ -581,7 +581,7 @@ verbotene Wörter.
 Bewertung: **✓** trägt ohne Zusatz · **R** mit Regel/Angabe aus diesem Zielbild · **H** geht nur von Hand bzw. mit
 Disziplin · **L** Lücke, nicht im Neubau · **A** gehört nicht ins ERP.
 
-### 9.1 Die 105 Fälle (`runden/r9-faelle.md`)
+### 9.1 Die 105 Fälle (`docs/history/neubau/runden/r9-faelle.md`)
 
 | # | Fall | im Modell Fassung 9 | B |
 |---|---|---|---|
@@ -693,7 +693,7 @@ Disziplin · **L** Lücke, nicht im Neubau · **A** gehört nicht ins ERP.
 
 Zählung: **✓ 60 · R 28 · H 10 · L 5 · A 2** (Fassung 8: 43 ✓ · 35 R · 23 L · 4 A).
 
-### 9.2 Abo, Miete, Betriebsstunden (`runden/r13-abo.md`, `r13-betriebsstunden.md`)
+### 9.2 Abo, Miete, Betriebsstunden (`docs/history/neubau/runden/r13-abo.md`, `r13-betriebsstunden.md`)
 
 | Fall | im Modell | B |
 |---|---|---|

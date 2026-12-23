@@ -1,8 +1,8 @@
 # INEXXIO GmbH – Enterprise Central System
 
-Zentrales Unternehmenssystem für ein produzierendes Schweizer KMU (AG, Maschinenbau):
-öffentliche Website + ERP. Buchhaltung, HR und Qualitätsmanagement sind geplant, aber
-nicht gebaut – was heute wirklich steht, sagt `CLAUDE.md` («Was heute steht»).
+Zentrales Unternehmenssystem für ein produzierendes Schweizer KMU (GmbH, Maschinenbau):
+öffentliche Website + ERP mit Aufträgen, Geld, Lohn und Buchhaltung. Was heute wirklich steht, sagt
+`docs/stand/ueberblick.md`.
 
 ## Technologie-Stack
 | Bereich | Technologie |
@@ -64,10 +64,10 @@ cd backend  && python -m scripts.deadcode   # findet, was niemand mehr liest   (
 ## Dokumentation
 | Datei | Inhalt |
 |---|---|
-| `CLAUDE.md` | Kontext, was heute steht, verbindliche Regeln |
-| `PROCESS_CORE.md` | Der Kern im Neubau: Verweis auf das Zielbild und was davon gebaut ist |
+| `CLAUDE.md` | Kontext, verbindliche Regeln, je Modul der Weg zum Stand |
+| `docs/stand/` | Der Ist-Stand je Modul |
+| `PROCESS_CORE.md` | Der Kern: Verweis auf das Zielbild und was davon gebaut ist (E0 bis E15) |
 | `SYSTEM_LOGIC.md` | Regeln R1–R84 und Tore T1–T13 mit Stand (Massstab der Tests) |
-| `docs/prozessbild.md` | Wie das Prozessbild gezeichnet wird |
 | `docs/backlog.md` | Was offen ist (benannt, nicht gebaut) |
 | `website/WEBSITE_PLAN.md` | Die geltenden Entscheide der Website |
 | `docs/konzept/` | Projektakten (Ziel, Entscheide, Bauplan je Vorhaben) |

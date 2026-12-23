@@ -1,8 +1,8 @@
 # Zeiterfassung – Spezifikation
 
 INEXXIO ECS · Stand 10.11.2026 · Status: **umgesetzt** (Migration 154). Im Zweifel gilt der
-Code: `backend/app/domain/timekeeping.py` (Regeln, Wörter), `services/timekeeping.py`
-(rechnen, die eine Schreibstelle), `frontend/src/components/erp/time/`.
+Code: `backend/app/domain/timekeeping.py` (Regeln, Wörter), `services/time_book.py` ·
+`time_ledger.py` · `time_entries.py` (Buch, Konto, die eine Schreibstelle), `frontend/src/components/erp/time/`.
 Rundenbericht: `docs/history/2026-10-24-zeiterfassung.md`.
 
 ---
@@ -275,16 +275,12 @@ Tippen kommt der Doppelpunkt nach der Stunde von selbst (`lib/clock.typeClock`: 
 
 ## 7. «Zu tun» – die Zahl am Symbol
 
-`GET /api/v1/erp/todo` (`services/todo`): je Datensatz eine Zahl oben rechts am Symbol (Feed
-und Kopf) – **offene Nachrichten + Aufgaben der Zeiterfassung (offener Tag, fälliger
-Nachweis) + fehlende Pflichtangaben**, an einer eigenen Gesellschaft **fehlende Feiertage**.
-Orange; **rot**, sobald etwas dringend ist (überfällige Nachricht, Aufgabe ab 5 Tagen).
-Hover listet je Abschnitt, Klick im Kopf springt hin; dieselbe kleine Zahl steht an
-«Zeiterfassung», «Stammdaten», «Person», «Adressen», «Feiertage». Die Zeiterfassung zählt nur
-für die Person selbst und den Admin, die Feiertage nur für den Admin.
+`GET /api/v1/erp/tasks` (`services/tasks`): die Aufgaben der Zeiterfassung (offener Tag, fälliger Nachweis), fehlende
+Pflichtangaben und an einer eigenen Gesellschaft fehlende Feiertage sind gewöhnliche Aufgaben – rotes Zeichen am Symbol
+und an der Stelle, Stand in `docs/stand/aufgaben-und-takt.md`. Die der Zeiterfassung sieht nur die Person selbst, ab dem
+5. Tag auch der Admin; die Feiertage nur der Admin.
 
-**Feiertage fällig**: laufendes Jahr ohne Feiertag → sofort rot; nächstes Jahr ab 1. Oktober
-orange, ab 1. Dezember rot – nur für eine Gesellschaft, bei der eine Person mit Vertrag angestellt ist (ihre Firma).
+**Feiertage fällig**: laufendes Jahr ohne Feiertag → sofort; nächstes Jahr ab 1. Oktober – nur für eine Gesellschaft, bei der eine Person mit Vertrag angestellt ist (ihre Firma).
 
 **Pflichtangaben** stehen **im Backend** (`people.required_fields` / `missing_fields`):
 Vorname, Nachname, Telefon, eine Adresse, für Personal das Geburtsdatum. Das Konto zeigt

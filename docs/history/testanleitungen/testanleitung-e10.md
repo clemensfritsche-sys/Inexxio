@@ -1,6 +1,6 @@
 # Testanleitung E10a «Schritte, Aufgaben, Zeit, Jetzt» (Dev)
 
-Nur auf https://inexxio-dev.web.app. **Zuerst E9** nach `docs/testanleitung-e9.md` (A bis I) – E10a baut darauf auf
+Nur auf https://inexxio-dev.web.app. **Zuerst E9** nach `docs/history/testanleitungen/testanleitung-e9.md` (A bis I) – E10a baut darauf auf
 (Stücke, Artikel, Lagerplatz). Danach diese Anleitung.
 
 Du brauchst:
