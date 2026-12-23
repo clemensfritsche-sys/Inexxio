@@ -6,9 +6,9 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { api, ApiError } from '@/lib/api';
+import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
-import { useAction } from '@/lib/use-action';
+import { useAction, refusalOf, type Refusal } from '@/lib/use-action';
 import { dayWritten, today } from '@/lib/when';
 import { formatAmount } from '@/lib/utils';
 import { ACCEPT_WAYS, OWNERSHIP, type Ownership } from '@/lib/vocab';
@@ -36,11 +36,6 @@ import { SEP } from '@/lib/words';
  * eines Papiers (`PaperButtons`: per Mail – der eine schwarze –, Vorschau, ohne Mail) und die Eigentumswahl.
  * Die Oberfläche baut keine Regel nach: jede Antwort ist der ganze Abschnitt.
  */
-
-/** Eine Abweisung des Servers und ihr Feld – sie steht dort, nicht oben. */
-type Refusal = { field: string | null; msg: string } | null;
-const refusalOf = (e: unknown, fallback: string): Refusal =>
-  ({ field: e instanceof ApiError ? e.field ?? null : null, msg: e instanceof Error ? e.message : fallback });
 
 /** Ein Tag in `n` Tagen als «JJJJ-MM-TT» – «gültig bis» ist vorbelegt mit heute + 30. */
 const inDays = (n: number) => today(new Date(Date.now() + n * 86_400_000));

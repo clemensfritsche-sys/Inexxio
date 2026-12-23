@@ -2,8 +2,8 @@
 
 import { useState } from 'react';
 import { Check, Coins, PackageCheck, ScanLine, X } from 'lucide-react';
-import { api, ApiError } from '@/lib/api';
-import { useAction } from '@/lib/use-action';
+import { api } from '@/lib/api';
+import { useAction, fieldOf } from '@/lib/use-action';
 import { formatObjectId } from '@/lib/utils';
 import { joined } from '@/lib/words';
 import { needsMore, type UseDraft } from '@/lib/step-work';
@@ -200,7 +200,7 @@ function UseBillForm({ order, m, onDone }: { order: number; m: Material; onDone:
             setField(null);
             await api.useBill(order, m.id, { text: text.trim(), quantity: quantity.trim(), unit: m.unit, price: price.trim() });
             onDone();
-          }, (e) => setField(e instanceof ApiError ? e.field ?? null : null))} />
+          }, (e) => setField(fieldOf(e)))} />
       </Steady>
       {act.error && !field && <ErrorText msg={act.error} />}
     </div>

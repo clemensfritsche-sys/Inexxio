@@ -3,9 +3,9 @@
 import { useState } from 'react';
 import { PenLine } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, ApiError } from '@/lib/api';
+import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
-import { useAction } from '@/lib/use-action';
+import { useAction, fieldOf } from '@/lib/use-action';
 import { Segmented } from '@/components/erp/controls';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { Skeleton } from '@/components/erp/skeleton';
@@ -57,7 +57,7 @@ function RateRow({ currency, month: m }: { currency: string; month: Month }) {
   const save = async () => {
     setField(null);
     const res = await run(() => api.enterRate({ currency, month: m.month, rate: rate.trim() }),
-      (e) => setField(e instanceof ApiError ? e.field ?? null : null));
+      (e) => setField(fieldOf(e)));
     if (res) { qc.setQueryData(qk.rates(), res); setOpen(false); setRate(''); }
   };
   const label = m.rate ? 'Berichtigen' : 'Kurs eintragen';

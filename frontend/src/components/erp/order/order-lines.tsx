@@ -3,9 +3,9 @@
 import { useMemo, useState } from 'react';
 import { Check, Plus, Trash2, TriangleAlert, Undo2, X } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, ApiError } from '@/lib/api';
+import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
-import { useAction } from '@/lib/use-action';
+import { useAction, refusalOf, type Refusal } from '@/lib/use-action';
 import { useAutosaveValue } from '@/lib/use-autosave';
 import {
   COUNTRIES, HS_RULE, MONEY_LINE_KINDS, MONEY_UNITS, ORIGIN_FIRST, WORK_PLACES, WORK_WHERE, ZERO_REASONS, lookup,
@@ -38,7 +38,6 @@ interface LineForm {
 }
 
 /** Eine Abweisung des Servers und ihr Feld (`ApiError.field`) – sie steht dort, nicht oben. */
-type Refusal = { field: string | null; msg: string } | null;
 
 /** Die Einheiten in der Reihenfolge des Servers – die erste («Stk») ist der Vorschlag. */
 const UNITS = Object.keys(MONEY_UNITS) as MoneyUnit[];
@@ -92,9 +91,6 @@ function bodyOf(f: LineForm, money: OrderMoney) {
       : {}),
   };
 }
-
-const refusalOf = (e: unknown): Refusal =>
-  ({ field: e instanceof ApiError ? e.field ?? null : null, msg: e instanceof Error ? e.message : 'Nicht gespeichert.' });
 
 /** **Die Felder einer Position** – Art (bei Arbeit der Ort), Bezeichnung, Menge, Einheit, Preis, Steuercode, bei Preis 0
  *  der Grund. Gewählt wird mit Knöpfen, nie mit einer Auswahlliste (R82). */
@@ -324,7 +320,7 @@ function LineEditor({ order, line, money, onClose }: {
     try {
       qc.setQueryData(qk.orderMoney(order), await api.changeOrderLine(order, line.id, bodyOf(v, money)));
       setRefusal(null);
-    } catch (e) { setRefusal(refusalOf(e)); throw e; }
+    } catch (e) { setRefusal(refusalOf(e, 'Nicht gespeichert.')); throw e; }
   });
   const remove = async () => {
     const res = await drop.run(() => api.dropOrderLine(order, line.id));
@@ -357,7 +353,7 @@ function NewLine({ order, money, onClose }: { order: number; money: OrderMoney; 
   const { busy, run } = useAction('Nicht hinzugefügt.');
   const add = async () => {
     setRefusal(null);
-    const res = await run(() => api.addOrderLine(order, bodyOf(form, money)), (e) => setRefusal(refusalOf(e)));
+    const res = await run(() => api.addOrderLine(order, bodyOf(form, money)), (e) => setRefusal(refusalOf(e, 'Nicht gespeichert.')));
     if (res) { qc.setQueryData(qk.orderMoney(order), res); onClose(); }
   };
   return (

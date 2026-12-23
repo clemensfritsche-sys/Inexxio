@@ -3,9 +3,9 @@
 import { useState, type ReactNode } from 'react';
 import { ArrowLeftRight, ChevronDown, ChevronRight, Download } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
-import { api, ApiError } from '@/lib/api';
+import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
-import { useAction } from '@/lib/use-action';
+import { useAction, fieldsOf } from '@/lib/use-action';
 import { saveFile } from '@/lib/save-file';
 import { day, dayWritten, monthTitle, today } from '@/lib/when';
 import { formatAmount } from '@/lib/utils';
@@ -249,7 +249,7 @@ function Rebook({ r, company, onDone }: { r: Ledger; company: number; onDone: ()
     setFields({});
     const got = await run(() => api.rebookLedger(company, { day: form.day, credit: Number(form.credit), debit: Number(form.debit),
       amount: form.amount.trim(), reason: form.reason.trim() }),
-      (e) => setFields(e instanceof ApiError ? e.fields ?? (e.field ? { [e.field]: e.message } : {}) : {}));
+      (e) => setFields(fieldsOf(e)));
     if (got) onDone();
   };
   const ready = form.day && form.credit && form.debit && form.amount.trim() && form.reason.trim();

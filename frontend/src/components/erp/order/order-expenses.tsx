@@ -3,7 +3,7 @@
 import { useState, type ComponentProps } from 'react';
 import { Banknote, FilePlus2, Landmark, ReceiptText, Undo2, XCircle } from 'lucide-react';
 import { api } from '@/lib/api';
-import { useAction } from '@/lib/use-action';
+import { useAction, refusalOf, type Refusal } from '@/lib/use-action';
 import { day, today } from '@/lib/when';
 import { EXPENSE_STATES, PAYMENT_METHODS, WRITEOFF_REASONS, lookup, type ExpenseState } from '@/lib/vocab';
 import { TONE, type StatusCfg } from '@/lib/status-tone';
@@ -23,7 +23,7 @@ import { IMPORT_ART, ImportSheet, LandedTable } from './import-sheet';
 import { findOrders, type OrderChoice } from './find-orders';
 import { BackButton } from './order-offer';
 import { ObjectSelect } from '@/components/erp/object-select';
-import { HAND_METHODS, HOME, chfInfo, refusalOf, type Refusal } from './order-payments';
+import { HAND_METHODS, HOME, chfInfo } from './order-payments';
 import { Row } from './order-timeline';
 import type { ExpenseVoucher, MoneyEvent, OpenBillDoc, OpenImportDoc, Order, OrderMoney as Money } from '@/types';
 
@@ -328,7 +328,7 @@ function PayOutForm({ v, onDone }: { v: ExpenseVoucher; onDone: () => void }) {
     setRefusal(null);
     const res = await run(() => api.payOut(v.voucher, { amount: amount.trim(), day: when || null, method, payer: method === 'private' ? payer : null,
       reference: reference.trim() || null, chf: foreign ? chf.trim() || null : null,
-      pays: pays ? Number(pays) : null }), (e) => setRefusal(refusalOf(e)));
+      pays: pays ? Number(pays) : null }), (e) => setRefusal(refusalOf(e, 'Nicht gebucht.')));
     if (res) onDone();
   };
   const grid = { display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))' } as const;

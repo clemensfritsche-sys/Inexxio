@@ -2,8 +2,8 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { api, ApiError } from '@/lib/api';
-import { useAction } from '@/lib/use-action';
+import { api } from '@/lib/api';
+import { useAction, fieldsOf } from '@/lib/use-action';
 import { NOTHING } from '@/lib/when';
 import { qk } from '@/lib/queries';
 import { formatObjectId } from '@/lib/utils';
@@ -111,7 +111,7 @@ export function NewOrder({ initial, proposal, onSaved, onBack }: {
       ...(lines.length ? { lines: linesOut(lines) as OrderLines, currency } : {}),
       ...(makes ? { article, count: Number(count) } : {}), ...(takes && piece ? { piece } : {}),
       ...(from ? { device: piece, removals } : {}), ...(deadline ? { deadline } : {}) }));
-  }, (e) => { if (e instanceof ApiError) setRefused(e.fields ?? (e.field ? { [e.field]: e.message } : {})); });
+  }, (e) => setRefused(fieldsOf(e)));
   return (
     <div className="flex-1 flex flex-col min-h-0">
       <DetailHeader type="order" title={title.trim() || null} placeholder="Neuer Auftrag"

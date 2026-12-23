@@ -3,9 +3,9 @@
 import { useState } from 'react';
 import { Banknote, CreditCard, MailCheck, Redo2, Undo2, XCircle } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { api, ApiError } from '@/lib/api';
+import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
-import { useAction } from '@/lib/use-action';
+import { useAction, refusalOf, type Refusal } from '@/lib/use-action';
 import { NOTHING, today } from '@/lib/when';
 import { PAYMENT_METHODS, WRITEOFF_REASONS } from '@/lib/vocab';
 import { Label, Segmented } from '@/components/erp/controls';
@@ -22,11 +22,6 @@ import type { MoneyEvent, Order, OrderMoney as Money } from '@/types';
  * sagt der Server (`may_*`, `can_*`). Jede Antwort ist der ganze Abschnitt – sie geht in den Cache.
  */
 
-/** Eine Abweisung des Servers und ihr Feld – sie steht dort, nicht oben. */
-export type Refusal = { field: string | null; msg: string } | null;
-export const refusalOf = (e: unknown): Refusal =>
-  ({ field: e instanceof ApiError ? e.field ?? null : null, msg: e instanceof Error ? e.message : 'Nicht gebucht.' });
-
 /** **Gegenbuchen** – mit Grund; die Gegenbuchung hebt die Zeile auf, nichts wird gelöscht. */
 export function Reverse({ order, event, onDone }: { order: number; event: MoneyEvent; onDone: () => void }) {
   const qc = useQueryClient();
@@ -35,7 +30,7 @@ export function Reverse({ order, event, onDone }: { order: number; event: MoneyE
   const { busy, run } = useAction('Nicht gegengebucht.');
   const go = async () => {
     setRefusal(null);
-    const res = await run(() => api.reverseMoney(event.id, reason.trim()), (e) => setRefusal(refusalOf(e)));
+    const res = await run(() => api.reverseMoney(event.id, reason.trim()), (e) => setRefusal(refusalOf(e, 'Nicht gebucht.')));
     if (res) { qc.setQueryData(qk.orderMoney(order), res); onDone(); }
   };
   return (
@@ -97,7 +92,7 @@ export function CardRefund({ order, money, event, onDone }: { order: number; mon
   const go = async () => {
     setRefusal(null);
     const res = await run(() => api.cardRefund(order, { payment: event.id, amount: amount.trim(), key }),
-      (e) => { setRefusal(refusalOf(e)); setKey(dialogKey()); });
+      (e) => { setRefusal(refusalOf(e, 'Nicht gebucht.')); setKey(dialogKey()); });
     if (res) { qc.setQueryData(qk.orderMoney(order), res); onDone(); }
   };
   return (
@@ -177,7 +172,7 @@ export function PaymentForm({ order, money, onDone }: { order: Order; money: Mon
     const res = await run(() => api.recordPayment(order.object_id, {
       amount: amount.trim(), day: when || null, method,
       payer: payer ?? null, reference: reference.trim() || null, chf: foreign ? chf.trim() || null : null,
-    }), (e) => setRefusal(refusalOf(e)));
+    }), (e) => setRefusal(refusalOf(e, 'Nicht gebucht.')));
     if (res) { qc.setQueryData(qk.orderMoney(order.object_id), res); onDone(); }
   };
   const grid = { display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))' } as const;
@@ -228,7 +223,7 @@ export function WriteOffForm({ order, onDone }: { order: number; onDone: () => v
   const { busy, run } = useAction('Nicht ausgebucht.');
   const save = async () => {
     setRefusal(null);
-    const res = await run(() => api.writeOff(order, { reason: reason.trim() }), (e) => setRefusal(refusalOf(e)));
+    const res = await run(() => api.writeOff(order, { reason: reason.trim() }), (e) => setRefusal(refusalOf(e, 'Nicht gebucht.')));
     if (res) { qc.setQueryData(qk.orderMoney(order), res); onDone(); }
   };
   return (
@@ -269,7 +264,7 @@ export function RefundForm({ order, money, onDone }: { order: Order; money: Mone
     const res = await run(() => api.recordRefund(order.object_id, {
       amount: amount.trim(), day: when || null, method,
       payee: payee ?? preset.object_id, reference: reference.trim() || null, chf: foreign ? chf.trim() || null : null,
-    }), (e) => setRefusal(refusalOf(e)));
+    }), (e) => setRefusal(refusalOf(e, 'Nicht gebucht.')));
     if (res) { qc.setQueryData(qk.orderMoney(order.object_id), res); onDone(); }
   };
   const grid = { display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))' } as const;
