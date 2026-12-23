@@ -133,6 +133,8 @@ class NewCompany(BaseModel):
     Der Server erkennt sie (gleiche UID · ohne UID gleicher Name **und** gleiche
     Rechtsform) oder legt sie an (``sites.resolve``). Bei einer bekannten UID zählt der
     getippte Name nicht – die Firma heisst, wie sie heisst."""
+    model_config = ConfigDict(extra="forbid")
+
     company_name: str = Field("", description="Name der Firma ohne Rechtsform.")
     legal_form: str = Field("", description="Rechtsform, z. B. «AG».")
     uid_number: Optional[str] = Field(None, description="UID – mit ihr wird eine bekannte Firma erkannt statt neu angelegt. Öffentlich im UID-Register (uid.admin.ch) und in Zefix (zefix.ch), oft auch im Impressum der Firma.")
@@ -335,18 +337,18 @@ class PersonCreate(BaseModel):
 
     **Was man schon weiss, kommt gleich mit** (Telefon, Sprache, Geburtsdatum) – ein Vorschlag
     statt zwei (Testlauf 29.11.2026, B12) – **auch die Anschriften** (``addresses``, dieselbe Form
-    und dieselbe Stelle wie das Adressbuch, T3). **Eine Firma wird nie nebenbei angelegt** (B14):
-    sie ist ein eigener Datensatz und damit ein eigener Schritt – zuerst die Firma, dann die
-    Person, die auf sie zeigt."""
+    und dieselbe Stelle wie das Adressbuch, T3) **und die Firma**: gewählt (``company_object_id``)
+    oder genannt (``new_company``, erkannt oder angelegt – wie am Datensatz, Inhaber 22.12.2026)."""
     first_name: str = Field(description="Vorname. Ein Shop ohne Menschen heisst nach der Rolle, z. B. «Bestellung».")
     last_name: str = Field(description="Nachname. Bei einem Shop der Shop, z. B. «Galaxus».")
     email: str = Field(description="E-Mail – mit ihr meldet sie sich an und bekommt Belege.")
     role: Role = Field("user", description="'user' für Kunden und Lieferanten; Personal ('employee', 'admin') legt nur der Admin an.")
     company_object_id: Optional[int] = Field(None, description=(
         "Objektnummer der Firma, zu der sie gehört; leer = Privatperson. Gibt es die Firma noch "
-        "nicht, ist sie ein eigener Schritt davor: zuerst die Firma anlegen "
-        "(«POST /api/v1/admin/companies»), dann hier auf sie zeigen – bei einem Vorschlag mit "
-        '{"$handgriff": <Nummer des Firmen-Vorschlags>}.'))
+        "nicht, statt dessen `new_company`."))
+    new_company: Optional[NewCompany] = Field(None, description=(
+        "Statt einer Nummer: die Firma nennen – UID, sonst Name und Rechtsform. Sie wird erkannt oder mit der Person "
+        "angelegt."))
     phone: Optional[str] = Field(None, max_length=50, description=UserProfileUpdate.model_fields["phone"].description)
     language: Optional[Language] = Field(None, description=LANGUAGE_HELP)
     date_of_birth: Optional[date] = Field(None, description=UserProfileUpdate.model_fields["date_of_birth"].description)

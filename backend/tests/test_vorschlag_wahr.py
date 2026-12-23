@@ -65,7 +65,7 @@ def test_an_empty_value_and_the_target_are_said(db, house):  # noqa: F811
 
     def card(path, body, method="POST"):
         hid = log.event(db, "handgriff", firm.object_id, {"method": method, "path": path, "line": "Stichworte ergänzen",
-                        "mcp": 1, "depends": [], "body": body}, kind="ai", actor=boss.object_id)
+                        "mcp": 1, "body": body}, kind="ai", actor=boss.object_id)
         db.flush()
         return {v.word: v.after for v in _card(db, hid, boss).values}
     lock = card(f"/api/v1/erp/documents/{staff.object_id}/viewers", {"viewers": None})
@@ -83,7 +83,7 @@ def test_what_goes_out_opens_the_composer(db, house):  # noqa: F811
     boss, _staff, firm = house
     from app.services import log
     hid = log.event(db, "handgriff", firm.object_id, {
-        "method": "POST", "path": MESSAGES, "line": "Mail", "mcp": 1, "depends": [],
+        "method": "POST", "path": MESSAGES, "line": "Mail", "mcp": 1,
         "body": {"channel": f"c{firm.object_id}", "to": [boss.object_id], "subject": "x", "body": "y"}},
         kind="ai", actor=boss.object_id)
     db.flush()
@@ -107,7 +107,7 @@ def test_a_proposal_belongs_to_one_person(db, house):  # noqa: F811
         handgriff.assert_may(db, mail, boss)
 
 
-def test_open_and_place_read_the_indexes(db):
+def test_open_and_changed_read_the_indexes(db):
     """Bug-Form: ``event IN (…)`` bzw. die Nummer als Text trafen keinen Index – bei 4'000 Vorschlägen dauerte jedes
     Öffnen eines Datensatzes Sekunden."""
     from sqlalchemy import text
@@ -117,8 +117,9 @@ def test_open_and_place_read_the_indexes(db):
         return "\n".join(r[0] for r in db.execute(text(f"EXPLAIN {sql}")))
     found = plan(f"SELECT 1 FROM log h WHERE h.event = 'handgriff' AND h.id = 1 AND {handgriff.OPEN_SQL}")
     assert "ix_log_handgriff_done" in found and "ix_log_handgriff_dropped" in found, found
-    found = plan(f"SELECT {handgriff.PLACE_SQL} FROM log h WHERE h.id = 1")
-    assert "ix_log_handgriff_done" in found, found
+    found = plan("SELECT x.id FROM log x WHERE x.event = 'handgriff.changed' AND (x.payload ->> 'handgriff')::bigint = 1 "
+                 "ORDER BY x.id DESC LIMIT 1")
+    assert "ix_log_handgriff_changed" in found, found
 
 
 # ─── Nichts fällt still weg ────────────────────────────────────────────────────────────

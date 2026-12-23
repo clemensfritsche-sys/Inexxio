@@ -65,7 +65,8 @@ class Found:
 _HANDGRIFFE = """
 SELECT h.id AS ref_id, d.at, h.object_id,
        concat('Quelle: ', CASE WHEN h.payload ->> 'mcp' IS NOT NULL THEN 'Claude' ELSE 'Gespräch' END,
-              E'\\nHandgriff: ', h.payload ->> 'line', ' (', h.payload ->> 'method', ' ',
+              E'\\nHandgriff: ', coalesce((SELECT x.payload ->> 'line' FROM log x WHERE x.event = 'handgriff.changed'
+                  AND (x.payload ->> 'handgriff')::bigint = h.id ORDER BY x.id DESC LIMIT 1), h.payload ->> 'line'), ' (', h.payload ->> 'method', ' ',
               h.payload ->> 'path', E')\\n⇒ ',
               'ausgeführt') AS text
   FROM log h

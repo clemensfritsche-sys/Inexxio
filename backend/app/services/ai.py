@@ -140,7 +140,7 @@ class Task:
     again: int = 0
 
 
-#: ►►► **Die Aufgaben – und welches Modell sie macht.** ◄◄◄ Lesen und «Auf einen Blick» sind
+#: ►►► **Die Aufgaben – und welches Modell sie macht.** ◄◄◄ Lesen und Spam sind
 #: Masse: das schnelle, günstige Modell. Verfassen und Gespräch: das mittlere Modell. Was im Weg
 #: einer Anfrage oder des Takts läuft, bleibt unter 60 s und versucht es nicht zweimal.
 TASKS: dict[str, Task] = {
@@ -148,15 +148,14 @@ TASKS: dict[str, Task] = {
     "read": Task(model="claude-haiku-5-5", max_tokens=6000, timeout=50.0, retries=0),
     # Ein Papier von zwei, drei Seiten – ebenfalls unter den 60 s.
     "compose": Task(model="claude-sonnet-5-5", max_tokens=4000, timeout=55.0, retries=0),
+    # Der Text einer Mail (``services/mail_write``) – über das Hosting (60 s), darum wenige Züge.
+    "mail": Task(model="claude-sonnet-5-5", max_tokens=2500, timeout=50.0, retries=0, rounds=4, effort="low"),
     # Risikobeurteilung und Anleitung: sechs, sieben Seiten – direkt am Dienst (Cloud Run 300 s), nie über das Hosting.
     "draft": Task(model="claude-sonnet-5-5", max_tokens=14000, timeout=240.0, retries=0),
     # Ein Zug im Gespräch, live direkt am Dienst (``talk.stream``): begrenzt durch Schritte,
     # Deckel und «Stopp»; die Uhr ist das äussere Netz (Cloud Run 300 s), im Takt ``until``.
     "talk": Task(model="claude-sonnet-5-5", max_tokens=6000, timeout=240.0, retries=0,
                  rounds=10, effort="low", web=True, again=2),
-    # «Auf einen Blick»: was an einem Datensatz jetzt zählt – das schnelle Modell, nur auf Bedarf
-    # (die Person fragt danach, ``pins.refresh``).
-    "pin": Task(model="claude-haiku-5-5", max_tokens=3000, timeout=45.0, retries=0, rounds=3),
     # Ist eine Anfrage der Website Spam (``services/spam``)? Im Weg des Formulars: kurz,
     # das schnelle Modell, kein zweiter Versuch – sonst geht sie ohne Urteil durch.
     # Eine Anfrage der Website: die Antwort mit Grund braucht Platz (sonst bricht sie ab und die
@@ -303,7 +302,7 @@ class Tool:
     doing: str = ""
     #: Welcher Wert der Eingabe dahinter steht – leer: der erste.
     shows: str = ""
-    #: **Liest nur** – ändert nichts (Standard). ``False`` für die zwei, die einen Vorschlag anlegen
+    #: **Liest nur** – ändert nichts (Standard). ``False`` für die, die einen Vorschlag anlegen, ändern
     #: oder weglegen; ein Claude-Client gruppiert danach und fragt bei «liest nur» nicht nach
     #: (MCP ``annotations``, ``services/mcp._schema``).
     reads: bool = True

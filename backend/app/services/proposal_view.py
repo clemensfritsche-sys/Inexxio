@@ -19,7 +19,7 @@ from . import handgriff as hg
 from . import record_labels
 
 #: Wörter, wo der erste Satzteil der Beschreibung keines ist («Objektnummer (9-stellig) der …»).
-WORDS = {
+WORDS = {"currency": "Währung", 
     "about": "Betrifft", "account": "Konto", "amount": "Betrag", "article": "Artikel", "at": "Zeitpunkt",
     "bcc": "Bcc", "belongs_to": "Gehört zu", "body": "Text", "business": "Für die Firma",
     "cc": "Cc", "channel": "Kanal", "city": "Ort", "company": "Gesellschaft", "company_name": "Firma",
@@ -32,7 +32,23 @@ WORDS = {
     "role": "Rolle", "street1": "Strasse", "street2": "Zusatz", "subject": "Betreff", "tax_code": "MWST",
     "template": "Vorlage", "text": "Bezeichnung", "to": "An", "uid_number": "UID", "unit": "Einheit",
     "version": "Fassung", "viewers": "Nur sichtbar für", "zip": "PLZ",
+    "email": "E-Mail", "facts": "Angaben", "replaces": "Löst ab", "signers": "Unterschreiben",
+    "machine": "Maschine", "key": "Schlüssel", "monthly_wage": "Monatslohn brutto",
+    "flat_expenses": "Pauschalspesen je Monat", "flat_expenses_kind": "Art der Pauschale",
+    "ahv_allowance_waived": "Verzicht auf AHV-Freibetrag", "rates": "Sätze", "people": "Personen",
+    "content": "Inhalt", "min_stock": "Mindestbestand", "deadline_template": "Vorlage für die Frist",
+    "deadline_lead_days": "Vorlauf der Frist in Tagen", "part": "Teil", "certificate": "Zeugnis",
+    "answers": "Antworten", "rate": "Satz", "checksum": "Prüfsumme", "events": "Zahlungen",
+    "staff": "Vollzeitstellen", "audit": "Verzicht auf Revisionsstelle", "review": "Bericht der Revisionsstelle",
+    "rules": "Regeln", "pay_reference": "Zahlungsreferenz", "number": "Nummer", "pays": "Bezahlt",
+    "customs_value": "Zollwert", "due_days": "Zahlungsfrist in Tagen", "ownership": "Eigentum",
+    "incoterm_place": "Ort der Lieferbedingung", "deposit_percent": "Anzahlung in Prozent",
+    "deposit_amount": "Anzahlung brutto", "title": "Titel",
 }
+
+#: Eine Auswahl in einer Zeile (Position, Anschrift) – ihr Wort statt des Schlüssels.
+CHOICES = {("kind", "goods"): "Ware", ("kind", "service"): "Arbeit", ("kind", "work"): "Arbeit",
+           ("account", "private"): "Privat", ("account", "business"): "Geschäft"}
 
 
 def word(op: Optional[hg.Operation], key: str) -> str:
@@ -68,6 +84,10 @@ def _unpacked(value: Any) -> Any:
     return value
 
 
+def _choice(key: str, value: Any) -> str:
+    return CHOICES.get((key, value), "") if isinstance(value, str) else ""
+
+
 def shown(value: Any, names: dict[int, Any]) -> str:
     """Ein Wert, wie ein Mensch ihn liest – nie gekürzt."""
     if value is None or value == "":
@@ -77,11 +97,13 @@ def shown(value: Any, names: dict[int, Any]) -> str:
     if isinstance(value, int) and value in names:
         return f"{value} {names[value].name}".strip()
     if isinstance(value, dict):
-        if set(value) == {"$handgriff"}:
-            return f"aus Vorschlag {value['$handgriff']}"
         if set(value) == {"object_id"}:
             return shown(value["object_id"], names)
-        return ", ".join(f"{word(None, k)}: {s}" for k, v in value.items() if (s := shown(v, names)))
+        said, rest = [], dict(value)
+        if {"text", "quantity", "unit", "price"} <= set(rest):     # eine Position liest sich wie auf der Rechnung
+            said = [f"{rest.pop('quantity')} {rest.pop('unit')} {rest.pop('text')}, {rest.pop('price')}"]
+        return ", ".join(said + [f"{word(None, k)}: {_choice(k, v) or s}"
+                                 for k, v in rest.items() if (s := shown(v, names))])
     if isinstance(value, list):
         return " | ".join(s for v in value if (s := shown(v, names)))
     return str(value)
@@ -163,26 +185,19 @@ def _mail(h: hg.Handgriff, body: Any, names: dict[int, Any]) -> Optional[MailOut
                    incoming=body.get("incoming") is True)
 
 
-def _state(h: hg.Handgriff, waiting: bool) -> str:
-    if h.done is not None:
-        return "done"
-    if h.dropped:
-        return "dropped"
-    return "waiting" if waiting else "open"
+def _state(h: hg.Handgriff) -> str:
+    return "done" if h.done is not None else "dropped" if h.dropped else "open"
 
 
-def view(db: Session, found: list[hg.Handgriff], viewer: Optional[UserProfile] = None) -> list[HandgriffOut]:
+def view(db: Session, found: list[hg.Handgriff], viewer: Optional[UserProfile] = None, *,
+         fresh: bool = True) -> list[HandgriffOut]:
     """►► **Die Karten** – Name des Datensatzes, Quelle, Zustand, jeder Wert; ``viewer`` = wer
-    hinsieht (ohne: nur Offenes). ◄◄"""
+    hinsieht (ohne: nur Offenes). ``fresh=False`` lässt weg, wie es jetzt ist (je Änderung ein Abruf) – für Listen,
+    die keine Karte zeigen. ◄◄"""
     from .ai_tools import reader
     viewer = viewer or reader()
-    deps = hg.load(db, sorted({d for h in found for d in h.depends}))
-    # Was schon angelegt ist, steht im Wertesatz – der Entwurf eines wartenden Vorschlags bekommt
-    # die Nummer, sobald der davor übernommen ist.
-    results = {d.id: int(d.done["result"]) for d in deps if d.done and d.done.get("result")}
-    finished = {d.id for d in deps if d.done is not None}
-    bodies = {h.id: hg.fill_known(h.payload.get("body"), results) for h in found}
-    now = {h.id: hg.current(h, viewer, db) for h in found if h.is_open}
+    bodies = {h.id: h.payload.get("body") for h in found}
+    now = {h.id: hg.current(h, viewer, db) for h in found if fresh and h.is_open}
     wanted = {h.object_id for h in found} | _numbers(list(bodies.values()))
     wanted |= {int(n) for h in found for n in re.findall(r"(?<!\d)\d{9}(?!\d)", str(h.payload.get("path") or ""))}
     for h in found:
@@ -193,14 +208,13 @@ def view(db: Session, found: list[hg.Handgriff], viewer: Optional[UserProfile] =
     names = record_labels.labels(db, wanted)
     out = []
     for h in found:
-        op = hg.operation_for(h.payload.get("method") or "", hg.route_of(h.payload.get("path") or ""))
-        waits = [d for d in h.depends if d not in finished]
+        op = hg.operation_for(h.payload.get("method") or "", h.payload.get("path") or "")
         rec, body = names.get(h.object_id), bodies[h.id]
         out.append(HandgriffOut(
             id=h.id, at=h.at, object_id=h.object_id, label=rec.name if rec else "",
             line=str(h.payload.get("line") or ""), method=h.payload.get("method") or "",
-            path=h.payload.get("path") or "", body=body, state=_state(h, bool(waits)),
-            result=(h.done or {}).get("result"), talk=h.talk, waits_for=waits,
+            path=h.payload.get("path") or "", body=body, state=_state(h), rev=h.rev,
+            result=(h.done or {}).get("result"), talk=h.talk,
             source="Claude" if h.payload.get("mcp") is not None else "Gespräch",
             summary=op.summary if op else "", opens=hg.opens(op, body),
             missing=str(h.payload.get("missing") or "") if h.is_open else "",

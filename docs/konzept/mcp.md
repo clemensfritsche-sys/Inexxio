@@ -19,9 +19,9 @@ das ERP wird damit ein «Connector».
 - **Wer handelt**: die Person. Claude liest mit **ihren** Rechten und hinter dem Schloss, was sie
   sieht – wie jede KI, die für eine Person arbeitet (EINE Regel, `ai_tools`, Inhaber 06.12.2026).
 - **Ändern = vorbereiten.** Ein Handgriff aus Claude ist privat wie ein Gespräch (`payload.mcp`)
-  und steht nur am Datensatz («Auf einen Blick», dazu eine Aufgabe nur für die Person – nicht im
+  und steht nur am Datensatz (im Verlauf, dazu eine Aufgabe nur für die Person – nicht im
   «+»); ausgeführt wird er dort von der Person (Quelle
-  «Claude»). Claude bekommt den Link `…/erp?open=<Nummer>`.
+  «Claude»). Claude bekommt den Link auf die ausgefüllte Maske (`…/erp?neu=…&handgriff=…`), sonst auf den Datensatz, und kann den Vorschlag mit `aendern` nachbessern.
 
 ## Anmelden (OAuth 2.1, ohne Tabelle)
 
@@ -82,6 +82,6 @@ claude mcp add --transport http inexxio https://inexxio-dev.web.app/api/v1/mcp
 ## Entschieden: kein Ausführen über MCP
 
 Seit Runde 15 führt **keine KI** aus – weder das «+» noch Claude über MCP. Ein Vorschlag aus
-Claude steht in «Auf einen Blick» am Datensatz; dort sieht die Person, was sich ändert (alt →
+Claude steht im Verlauf des Datensatzes; dort sieht die Person, was sich ändert (alt →
 neu), und übernimmt ihn. Ein Werkzeug `ausfuehren` gibt es darum nicht
 (`docs/history/2026-11-09-assistent-runde15.md`).

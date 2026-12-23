@@ -1,16 +1,16 @@
 'use client';
 
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext } from 'react';
 import { QueryClient, useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
-import { qk } from '@/lib/queries';
 import { tell } from '@/lib/notice';
+import { qk } from '@/lib/queries';
 import type { Pinned, Recording, Talk } from '@/types';
 
 /**
  * ►►► **Der Assistent – gelesen an EINER Stelle** (Projektakte, Phase 5). ◄◄◄
  *
- * Gespräche (`qk.openTalks`), Aufnahmen (`qk.openRecordings`) und das Angeheftete (`qk.pins`)
+ * Gespräche (`qk.openTalks`), Aufnahmen (`qk.openRecordings`) und die Vorschläge an einem Datensatz (`qk.pins`)
  * sind Queries wie alles im ERP; was ein Handgriff ändert, lädt `lib/feed` nach (ein Handgriff
  * kann alles, was das ERP kann). **Nur im ERP**: der Assistent ist Sache des Personals – ausserhalb
  * gibt es keinen `AssistantClient`, und nichts fragt.
@@ -55,27 +55,15 @@ export function useUnfinished(): { count: number } {
   return { count: talks.length + failed.length };
 }
 
-/**
- * ►►► **Auf einen Blick** – die offenen Vorschläge kommen sofort; das **Wissen nur auf Bedarf**:
- * erst `ask` fragt die KI, und auch dann nur, wenn sich am Datensatz seither etwas geändert hat
- * (sonst bleibt der letzte Stand – kein Aufruf, keine Kosten, `services/pins`). ◄◄◄
- */
+/** ►► **Meine offenen Vorschläge an diesem Datensatz.** ◄◄ */
 export function usePinned(objectId: number) {
   const client = useContext(AssistantClient);
-  const query = useQuery<Pinned>({
+  return useQuery<Pinned>({
     queryKey: qk.pins(objectId),
     queryFn: ({ signal }) => api.pins(objectId, { signal }),
     enabled: !!client,
-    meta: { what: 'Angeheftetes' },
+    meta: { what: 'Vorschläge' },
   }, client ?? idleClient());
-  const [choosing, setChoosing] = useState(false);
-  function ask() {
-    if (!client || choosing) return;
-    setChoosing(true);
-    api.refreshPins(objectId).then((next) => client.setQueryData(qk.pins(objectId), next),
-      tell('Angeheftetes', 'Nicht neu gewählt')).finally(() => setChoosing(false));
-  }
-  return { ...query, choosing, ask };
 }
 
 /** Ein Gespräch – gelesen, solange es offen ist. */
@@ -88,3 +76,7 @@ export function useTalk(id: number | null) {
     meta: { what: 'Gespräch' },
   }, client ?? idleClient());
 }
+
+/** **Von Hand erledigt** – der Entwurf, die Mail oder das Formular ist gespeichert; `result` = was entstand. */
+export const settleProposal = (handgriff: number, result: number | null = null) =>
+  void api.handgriffDone(handgriff, result).catch(tell(`Vorschlag ${handgriff}`, 'Nicht als erledigt vermerkt'));

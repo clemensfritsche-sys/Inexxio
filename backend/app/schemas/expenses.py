@@ -55,8 +55,8 @@ class BillIn(BaseModel):
     """**Eine Lieferantenrechnung buchen** – aus dem abgelegten Papier (Art «Lieferantenrechnung»)."""
 
     document: Optional[int] = Field(None, description="Die Objektnummer des Dokuments «Lieferantenrechnung» – "
-                                    "abgelegt, nicht gelöscht, noch nicht gebucht. Liegt es erst im Vorschlag "
-                                    "«Dokument ablegen» bereit, dessen Nummer als `{\"$handgriff\": n}`.")
+                                    "abgelegt, nicht gelöscht, noch nicht gebucht. Liegt es noch nicht ab: zuerst "
+                                    "das Dokument ablegen.")
     party: Optional[int] = Field(None, description="Die Objektnummer des Lieferanten – eine fremde Firma (zuerst "
                                  "über ihre MWST-Nummer suchen) oder eine Person; nie eine unserer Gesellschaften.")
     number: str = Field(max_length=60, description="Die Nummer der Rechnung, wie der Lieferant sie druckt "
@@ -91,8 +91,8 @@ class ImportIn(BaseModel):
     Einfuhrsteuer, die der Spediteur oder das BAZG belastet."""
 
     document: Optional[int] = Field(None, description="Die Objektnummer des Dokuments «Veranlagungsverfügung "
-                                    "Einfuhr» – abgelegt, nicht gelöscht, noch nicht gebucht; liegt es erst im "
-                                    "Vorschlag «Dokument ablegen» bereit, dessen Nummer als `{\"$handgriff\": n}`.")
+                                    "Einfuhr» – abgelegt, nicht gelöscht, noch nicht gebucht; sonst zuerst "
+                                    "das Dokument ablegen.")
     party: Optional[int] = Field(None, description="Die Objektnummer dessen, der die Einfuhrsteuer belastet – der "
                                  "Spediteur (eine fremde Firma) oder das BAZG; nie eine unserer Gesellschaften.")
     number: str = Field(max_length=60, description="Die Nummer der Veranlagungsverfügung, wie gedruckt (höchstens "

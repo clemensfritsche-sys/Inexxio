@@ -19,7 +19,7 @@ const { staysHome } = await load('lib/mail-draft.ts', {});
 
 const PERSON = 100000005, OTHER = 100000009, ARTICLE = 100000300;
 const h = (more) => ({ id: 7, object_id: PERSON, method: 'POST', path: '/api/v1/erp/orders', body: {}, state: 'open',
-  waits_for: [], opens: 'take', values: [], ...more });
+  opens: 'take', values: [], ...more });
 const msg = (body, more) => h({ path: '/api/v1/erp/messages', body: { subject: 'S', body: 'T', ...body }, ...more });
 const mail = (body, more) => msg({ channel: 'c100000001', to: [PERSON], ...body }, more);
 
@@ -66,8 +66,12 @@ test('das Formular am Datensatz: nie «Übernehmen», und es springt an seine St
   assert.deepEqual(spot('/templates/100000201/versions'), { objectId: 100000201, part: 'fassungen' });
 });
 
-test('wer wartet, ist gesperrt', () => {
-  assert.match(P.planOf(h({ state: 'waiting', waits_for: [3] }), 'record', false).locked, /Vorschlag 3/);
+test('die Offerte öffnet ausgefüllt und meldet sich selbst zurück – «Von Hand erledigt» steht nur bei den anderen', () => {
+  const at = (path) => h({ method: 'POST', opens: 'form', state: 'open', path: ['', 'api', 'v1', 'erp'].join('/') + path });
+  assert.equal(P.filledForm(at('/orders/100000200/money/offer')), 'offer');
+  assert.equal(P.filledForm(at('/orders/100000200/money/offer/preview')), null);
+  assert.equal(P.planOf(at('/orders/100000200/money/offer'), 'record', false).byHand, false);
+  assert.equal(P.planOf(at('/orders/100000200/invoice'), 'record', false).byHand, true);
 });
 
 test('die Notiz behält Schloss und «Betrifft» – unlesbar heisst zu, nie offen', () => {
@@ -86,7 +90,7 @@ test('die Mail kommt ganz an; was die Eingabe nicht zeigt, ist genannt', () => {
     [[PERSON], [OTHER], [OTHER], [100000400], [ARTICLE], [OTHER], 'c100000001', []]);
   assert.match(P.messageOf(mail({ neu: 'x' })).lost.join(), /neu: x/);
   assert.match(P.messageOf(mail({ delivery: 'circular', to: [PERSON, OTHER], cc: [ARTICLE] })).lost.join(), /cc/);
-  assert.match(P.messageOf(mail({ to: [PERSON, { $handgriff: 3 }] })).lost.join(), /aus Vorschlag 3/);
+  assert.match(P.messageOf(mail({ to: [PERSON, 'Meier'] })).lost.join(), /Meier/);
   assert.match(P.messageOf(mail({ invoice: { paper: 'invoice' } })).lost.join(), /invoice/);
   assert.match(P.messageOf(msg({ channel: 'phone', to: [PERSON], documents: [100000400] })).lost.join(), /documents/);
 });
@@ -117,9 +121,9 @@ test('die Abweisung steht am Wert, den sie meint – der Rest darunter, nichts d
 });
 
 test('was der Entwurf nicht zeigt, nennt er in den Worten des Servers', () => {
-  const p = { body: { name: 'A', due: '2027-01-01', leer: '', x: { $handgriff: 4 } },
+  const p = { body: { name: 'A', due: '2027-01-01', leer: '', x: 4 },
     values: [{ field: 'due', word: 'Fertig bis', after: '2027-01-01' }] };
-  assert.deepEqual(P.leftOver(p, ['name', 'x']), ['Fertig bis: 2027-01-01', 'x: aus Vorschlag 4']);
+  assert.deepEqual(P.leftOver(p, ['name', 'x']), ['Fertig bis: 2027-01-01']);
   assert.deepEqual(P.leftOver(null, []), []);
 });
 
@@ -133,8 +137,8 @@ function drafts(sf) {
       a.elements.filter(ts.isStringLiteral).map((e) => e.text)))),
   }));
 }
-/** Die Anschriften sind eine Liste und kommen aus dem ganzen Vorschlag, nicht aus `initial`. */
-const LISTS = new Set(['addresses']);
+/** Listen und die neue Firma kommen aus dem ganzen Vorschlag, nicht aus `initial`. */
+const LISTS = new Set(['addresses', 'new_company', 'lines', 'removals']);
 const wrong = (d) => [...d.used].filter((k) => !d.read.has(k) && !LISTS.has(k)).concat([...d.read].filter((k) => !d.used.has(k)));
 
 test('jeder Entwurf nennt den Rest – und behauptet nur, was er wirklich liest', () => {

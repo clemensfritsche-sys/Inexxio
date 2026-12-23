@@ -64,10 +64,28 @@ Beides fehlte in der ersten Begutachtung.
 
 Im Browser geprüft (390 und 1440 px, eigene Datenbank): ablegen, zurücknehmen, suchen, zur Nachricht springen.
 
-## Zweite Runde, Teil 2: die Masken (offen)
-Ohne Rückwärtskompatibilität: alte offene Ketten verfallen, es gibt keinen zweiten Leser für sie. Neuer Auftrag, neue Person mit Firma, Artikel und Dokument ganz vorbelegt, ein Klick; Offerte öffnet vorbereitet; ein Vorschlag lässt sich
-ändern statt ersetzen; die Ketten («wartet auf») fallen weg; «Entwurf» direkt in der Mail-Eingabe. Danach vier Wochen messen: unter zehn
-echten Anliegen oder unter 60 % übernommen heisst, das Gespräch wird zurückgebaut.
+## Zweite Runde, Teil 2: die Masken (gebaut 23.12.2026)
+- **Was zusammengehört, ist ein Vorschlag.** Neue Person mit neuer Firma, Auftrag mit Positionen: eine Maske, ein Klick, ganz oder gar nicht. Offene Ketten
+  legte Migration 260 weg.
+- **Ändern statt ersetzen:** dieselbe Nummer, neuer Probelauf. Wer eine ältere Fassung vor sich hat, kann sie nicht übernehmen.
+- **Die Offerte öffnet ausgefüllt** am Auftrag; geht sie noch nicht, steht dort, was fehlt. Gestellt (mit oder ohne Mail) ist der Vorschlag erledigt.
+- **«Entwurf» in der Mail:** Text aus Stichworten und Verlauf; mit «[prüfen: …]» geht sie nicht hinaus.
+- **Aufträge eines Kunden mit Preisen** in einer Abfrage.
+- **Weg:** das Wissen in «Auf einen Blick», die Ketten, der ganze Katalog im Auftrag der KI (nur noch die häufigsten Handlungen, der Rest auf Nachfrage).
+- Jeder Wert einer Karte hat ein deutsches Wort (Wächter), eine Position liest sich wie auf der Rechnung.
+- **Nebenbei behoben:** ein Sicherungspunkt im Probelauf galt als «speichert zwischendurch» und machte eine Handlung fälschlich zur Handarbeit.
+
+**Unabhängige Prüfung (23.12.2026)** – kein Datenverlust, kein doppeltes Übernehmen, kein Rechteleck; behoben:
+- Aus CHF 1000 wurde bei Kundschaft in DE still EUR 1000: die Währung steht jetzt in der Maske (`OrderIn.currency`); ohne sie fragt die Route danach.
+- «Falscher Kunde» geändert → der Vorschlag steht danach am richtigen Datensatz (Karte, Aufgabe, Link).
+- Mail-Entwurf: Fremdes steht in einer zufälligen Marke, Notizen, Internes, Stücke und Artikel bekommt die KI gar nicht; ein Entwurf gilt nur für die
+  Nachricht, für die er bestellt war; bei Rundschreiben und Newsletter gibt es ihn nicht.
+- Papier aus der Mail genommen → der Offerten-Vorschlag bleibt offen. «Weg» und «erledigt» warten höchstens 8 s. `aendern` meldet nur, was geschrieben wurde.
+- Beim Ausbau wird die Menge eines nie erfassten Teils nicht mehr zur Stückzahl.
+- Bewusst gelassen: `outside` erkennt ein `commit` in einem offenen Sicherungspunkt erst an der Wurzel – abgewiesen wird es, kein Pfad ruft es so.
+
+Artikel und Dokument brauchten nichts: ihre Masken zeigen schon jedes Feld. Im Browser geprüft (390 und 1440 px, nachgestellte KI): Person mit Firma,
+Auftrag, Offerte, gesperrte Offerte, Mail-Entwurf.
 
 ## Offen für Dev
 Geprüft ist mit einer nachgestellten KI. Ob das echte Modell die neuen Betragsfelder richtig trennt und leere Seiten meldet, zeigt erst Dev.

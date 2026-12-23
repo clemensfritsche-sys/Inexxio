@@ -15,7 +15,7 @@ from sqlalchemy import func
 
 from app.core import outside
 from app.models import Log, Message
-from app.services import handgriff, proposal_view
+from app.services import handgriff
 from tests import factories
 from tests.runner import session
 
@@ -37,7 +37,7 @@ def _counts(db) -> tuple[int, int]:
 
 
 def _one(person, method: str, path: str, body, **kw):
-    return handgriff.call(person.id, [handgriff.Step(method, path, body)], **kw)
+    return handgriff.call(person.id, method, path, body, **kw)
 
 
 def _note(about: int, text: str = "Kran 3 quietscht") -> dict:
@@ -164,10 +164,9 @@ def test_a_request_that_fails_after_writing_leaves_nothing(people):
     assert _counts(db) == before
 
 
-def test_a_person_comes_with_what_is_known_and_never_with_a_new_firm(people):
+def test_a_person_comes_with_what_is_known_and_only_known_fields(people):
     """**Person anlegen** (Testlauf 29.11.2026, B12 · B14): Telefon und Sprache kommen gleich mit
-    (ein Vorschlag statt zwei); eine Firma entsteht nie nebenbei. Bug-Formen: ``new_company`` wurde
-    still verworfen (Person ohne Firma) bzw. ein unbekanntes Feld wurde als «fehlt nur ein Wert»
+    (ein Vorschlag statt zwei). Bug-Form: ein unbekanntes Feld wurde als «fehlt nur ein Wert»
     trotzdem ein Vorschlag, dessen Entwurf es fallen liess."""
     import uuid
     db, staff, _boss = people
@@ -184,14 +183,6 @@ def test_a_person_comes_with_what_is_known_and_never_with_a_new_firm(people):
     assert not handgriff.incomplete(nested)
 
 
-def test_a_waiting_draft_gets_the_number_once_the_one_before_is_taken():
-    """Der Wertesatz eines wartenden Vorschlags (Person nach ihrer Firma) zeigt die Nummer,
-    sobald der Vorschlag davor übernommen ist – vorher bleibt der Platzhalter stehen."""
-    body = {"first_name": "Marc", "company_object_id": {"$handgriff": 7}}
-    assert handgriff.fill_known(body, {}) == body
-    assert handgriff.fill_known(body, {7: 100000045})["company_object_id"] == 100000045
-
-
 def test_no_public_door_is_a_handlung():
     """Eine öffentliche Tür (Link, Website) ist nie eine Handlung der KI – Bug-Form: der Katalog
     nimmt jede Route, die JSON nimmt."""
@@ -199,26 +190,3 @@ def test_no_public_door_is_a_handlung():
     paths = {(o.method, o.path) for o in handgriff.operations()}
     assert ("POST", "/api/v1/erp/messages") in paths
     assert not any(p.startswith("/api/v1/public/") for _m, p in paths)
-
-
-def test_a_handlung_without_a_number_does_not_keep_the_next_one_waiting(people):
-    """Befund 16.12.2026 (Pause als Kette von Stempeln): wer auf einen Vorschlag wartet, der
-    nichts anlegt (Stempel, Notiz – keine Nummer), ist frei, sobald jener übernommen ist.
-    Bug-Form: «Wartet auf Vorschlag …» für immer, weil nur eine Nummer als «übernommen» galt."""
-    db, staff, _boss = people
-    first, out = handgriff.prepare(db, staff, method="POST", path="/api/v1/erp/messages",
-                                   body=_note(staff.object_id, "Erst das"), line="Erst das",
-                                   home=staff.object_id, mcp=1)
-    assert first, out.detail
-    second, out = handgriff.prepare(db, staff, method="POST", path="/api/v1/erp/messages",
-                                    body=_note(staff.object_id, "Dann das"), line="Dann das",
-                                    home=staff.object_id, depends=[first], mcp=1)
-    assert second, out.detail
-    db.commit()
-    assert proposal_view.view(db, [handgriff.get(db, second)])[0].state == "waiting"
-    _h, out = handgriff.run(db, staff, first)
-    assert out.ok, out.detail
-    db.expire_all()
-    assert proposal_view.view(db, [handgriff.get(db, second)])[0].state == "open"
-    _h, out = handgriff.run(db, staff, second)
-    assert out.ok, out.detail

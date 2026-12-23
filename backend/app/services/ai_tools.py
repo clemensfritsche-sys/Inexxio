@@ -7,8 +7,7 @@ dessen Rechten und dessen Schloss (``services/viewers``) liest es:
 * im **«+»** die Person, der das Gespräch gehört (``talk.answer``);
 * in **Claude über MCP** die angemeldete Person (``mcp.tools``);
 
-Nur was **ohne Person für alle gespeichert** wird – das Wissen in «Auf einen Blick» (``pins``) und
-der Index des Wissens (``memory``) – liest als ``reader``: Rolle ``employee``, **ohne eigene
+Nur was **ohne Person für alle gespeichert** wird – der Index des Wissens (``memory``) – liest als ``reader``: Rolle ``employee``, **ohne eigene
 Nummer**, also nichts «Eigenes» und hinter einem Schloss nichts (nur Offenes). Fehlt der
 Betrachter, gilt ``reader`` – nie «alles». Wer handelt, steht trotzdem im Log (``ai.call``).
 
@@ -23,7 +22,7 @@ Vier Werkzeuge, alle **nur lesend** (``tools_for``):
 * ``wissen`` – im Wissen suchen, nach Bedeutung (``memory.search``: Notizen, Dokumente, Fälle –
   der Index hält nur Offenes).
 
-Dazu ``erp_tools``: nachschlagen, abrufen, vorbereiten, weglegen – EINE Stelle für das «+» und
+Dazu ``erp_tools``: nachschlagen, abrufen, vorbereiten, ändern, weglegen – EINE Stelle für das «+» und
 Claude. Es gibt keinen eigenen Weg an den Regeln vorbei: jedes Werkzeug fragt dieselben
 Dienste wie die Oberfläche. Was der Betrachter nicht sehen darf, gibt es für die KI nicht.
 """
@@ -221,42 +220,50 @@ def _op_line(o: Any) -> str:
 
 
 @lru_cache(maxsize=1)
-def catalog() -> str:
-    """►►► **Was das ERP kann – als Text für den Auftrag** (Schlüssel und Satz je Handlung). ◄◄◄
-    Niemand pflegt sie: sie entsteht aus den Routen (``handgriff.operations`` · ``reads``), einmal
-    je Start. Steht sie im Auftrag, schlägt die KI nicht erst nach (ein Zug weniger); im
-    Zwischenspeicher des Anbieters kostet sie einen Zehntel."""
+def common() -> str:
+    """►► **Was am häufigsten gebraucht wird** – anlegen, wofür es eine Maske gibt, und die Nachricht. ◄◄ Aus den
+    Routen, nie gepflegt; alles Übrige schlägt die KI mit `handlungen` nach."""
     from . import handgriff
-    return ("Die Handlungen des ERP (schreibende mit `vorbereiten`, lesende mit `abrufen`):\n"
-            + "\n".join(_op_line(o) for o in (*handgriff.operations(), *handgriff.reads())))
+    keys = (*handgriff._MASKS, handgriff._MESSAGES, "GET /api/v1/erp/records/{object_id}/orders")
+    return ("Häufig gebraucht (`vorbereiten`, Felder mit `handlung`; alles andere findest du mit `handlungen`):\n"
+            + "\n".join(_op_line(o) for o in (*handgriff.operations(), *handgriff.reads()) if o.key in keys))
 
 
 def erp_tools(db: Session, person: UserProfile, *, home: int, source: tuple[str, int],
-              lookup: bool = True, drops: bool = False,
               where: Callable[[int], str] = lambda hid: "") -> list[Tool]:
     """►►► **Was das ERP kann – EINE Stelle für jede KI** (das «+», Claude über MCP):
     nachschlagen, abrufen (eine lesende Route mit den Rechten von ``person``), vorbereiten
     (Probelauf als ``person``, dann ein Vorschlag am Datensatz; ``home`` = wo er ohne eigenes Ziel
     steht, ``source`` = woher – ``("talk", id)`` · ``("mcp", grant)``; ``where``
     hängt an, wo ihn die Person findet). Ausführen gehört nicht hierher – das tut die Person.
-    ``lookup=False``: die Liste der Handlungen steht schon im Auftrag (``catalog``). ``drops``
-    legt einen **eigenen** Vorschlag weg – aus derselben Quelle (ersetzen = neu vorbereiten, den
-    alten weglegen; B11). Was nicht geht, ist ein ``ToolFailed`` – die KI liest es als Fehler. ◄◄◄"""
+    Ändern und weglegen lässt sich nur ein **eigener** Vorschlag, aus derselben Quelle. Was nicht geht, ist ein ``ToolFailed`` – die KI liest es als Fehler. ◄◄◄"""
     from . import handgriff
     key, origin = source
 
-    def prepare(method: str, path: str, body: Any, line: str, depends: list[int]):
-        return handgriff.prepare(db, person, method=method, path=path, body=body, line=line,
-                                 home=home, depends=depends, **{key: origin})
+    def own(a: dict[str, Any]) -> int:
+        hid = int(a.get("handgriff") or 0)
+        if handgriff.get(db, hid).payload.get(key) != origin:
+            raise Forbidden(f"Vorschlag «{hid}» stammt nicht von hier – ändern und weglegen kannst du nur einen eigenen.")
+        return hid
 
-    def drop(hid: int) -> str:
-        h = handgriff.get(db, hid)
-        if h.payload.get(key) != origin:
-            raise Forbidden(f"Vorschlag «{hid}» stammt nicht von hier – weglegen kannst du nur "
-                            f"einen eigenen.")
-        also = handgriff.waiting_on(db, h.id)
-        handgriff.drop(db, person, h.id, by="ai")
-        return f"Vorschlag {h.id} ist weggelegt." + handgriff.also_text(also)
+    def drop(a: dict[str, Any]) -> str:
+        return f"Vorschlag {handgriff.drop(db, person, own(a), by='ai').id} ist weggelegt."
+
+    def values_of(a: dict[str, Any]) -> Any:
+        try:
+            return json.loads(a.get("werte_json") or "null")
+        except ValueError as exc:
+            raise ToolFailed(f"Die Werte sind kein JSON: {exc}") from exc
+
+    def said(hid: Optional[int], out: Any, done: str) -> str:
+        if hid is None:
+            lacks = handgriff.incomplete(out)
+            raise ToolFailed(f"{'Es fehlt etwas' if lacks else f'Geht nicht ({out.status})'}: {out.detail}"
+                             + (" Weisst du es nicht sicher, frag die Person danach – rate nie." if lacks else ""))
+        if handgriff.incomplete(out):
+            return (f"{done} als Vorschlag {hid}, noch unvollständig: {out.detail} Die Person ergänzt es in "
+                    f"der Maske; sag ihr, was fehlt.{where(hid)}")
+        return f"{done} als Vorschlag {hid}.{where(hid)}"
 
     def find_ops(a: dict[str, Any]) -> str:
         found = handgriff.find(str(a.get("woerter") or ""))
@@ -281,27 +288,22 @@ def erp_tools(db: Session, person: UserProfile, *, home: int, source: tuple[str,
 
     def prepared(a: dict[str, Any]) -> str:
         method, _, path = str(a.get("handlung") or "").partition(" ")
-        try:
-            body = json.loads(a.get("werte_json") or "null")
-        except ValueError as exc:
-            raise ToolFailed(f"Die Werte sind kein JSON: {exc}") from exc
-        hid, out = prepare(method, str(a.get("pfad") or path), body, str(a.get("zeile") or ""),
-                           [int(x) for x in a.get("wartet_auf") or []])
-        if hid is None and handgriff.incomplete(out):
-            raise ToolFailed(f"Noch kein Vorschlag, es fehlt etwas: {out.detail} Weisst du es nicht sicher, frag "
-                             f"die Person danach – rate nie.")
-        if hid is None:
-            raise ToolFailed(f"Geht nicht ({out.status}): {out.detail}")
-        if handgriff.incomplete(out):
-            return (f"Vorbereitet als Vorschlag {hid}, noch unvollständig: {out.detail} Die Person ergänzt es in "
-                    f"der Maske; sag ihr, was fehlt.{where(hid)}")
-        return f"Vorbereitet als Vorschlag {hid}.{where(hid)}"
+        hid, out = handgriff.prepare(db, person, method=method, path=str(a.get("pfad") or path), body=values_of(a),
+                                     line=str(a.get("zeile") or ""), home=home, **{key: origin})
+        return said(hid, out, "Vorbereitet")
 
-    int_list = {"type": "array", "items": {"type": "integer"}}
+    def changed(a: dict[str, Any]) -> str:
+        hid, values = own(a), values_of(a) or {}
+        if not isinstance(values, dict):
+            raise ToolFailed("Die Werte sind ein JSON-Objekt: nur die Felder, die sich ändern.")
+        ok, out = handgriff.change(db, person, hid, values=values, without=[str(x) for x in a.get("ohne") or []],
+                               line=str(a.get("zeile") or ""))
+        return said(hid if ok else None, out, "Geändert")
+
     return [
-        *([] if not lookup else [Tool("handlungen", "Was das ERP kann und zeigt, zu Stichwörtern: Schlüssel und Satz "
+        Tool("handlungen", "Was das ERP kann und zeigt, zu Stichwörtern: Schlüssel und Satz "
              "(lesende mit `abrufen`, schreibende mit `vorbereiten`).",
-             {"woerter": {"type": "string"}}, find_ops, doing="schlägt nach:")]),
+             {"woerter": {"type": "string"}}, find_ops, doing="schlägt nach:"),
         Tool("handlung", "Felder einer Handlung bzw. Angaben einer Abfrage (Schlüssel "
              "«METHODE /pfad»).", {"handlung": {"type": "string"}}, describe,
              doing="liest die Handlung"),
@@ -313,20 +315,21 @@ def erp_tools(db: Session, person: UserProfile, *, home: int, source: tuple[str,
         Tool("vorbereiten", "Einen Vorschlag vorbereiten – mit Probelauf; die Person öffnet und "
              "übernimmt ihn selbst. `handlung` ist der Schlüssel, `pfad` der konkrete Pfad "
              "(Platzhalter durch Nummern ersetzt), `werte_json` die Werte als JSON, `zeile` ein "
-             "kurzer Satz in Alltagssprache, was geschieht, mit dem Namen. Braucht er, was ein "
-             "anderer Vorschlag anlegt: dessen Nummer in `wartet_auf` und in den Werten "
-             "{\"$handgriff\": nummer}. **Was du weisst und ein Feld hat, gehört gleich hinein** "
+             "kurzer Satz in Alltagssprache, was geschieht, mit dem Namen. Braucht er einen Datensatz, "
+             "den es noch nicht gibt: lass das Feld weg, die Person wählt ihn in der Maske. **Was du weisst und ein Feld hat, gehört gleich hinein** "
              "(Telefon, Anschrift, UID aus Mail, Rechnung, Impressum) – die Quelle nennst du in der "
              "`zeile`.",
              {"handlung": {"type": "string"}, "pfad": {"type": "string"},
-              "werte_json": {"type": "string"}, "zeile": {"type": "string"},
-              "wartet_auf": int_list}, prepared, doing="bereitet vor:", shows="zeile", reads=False),
-        *([] if not drops else [Tool(
-            "weglegen", "Einen eigenen Vorschlag weglegen – die Person will ihn nicht, oder du "
-            "ersetzt ihn: zuerst den neuen vorbereiten, dann den alten weglegen. Was auf den alten wartet "
-            "(`wartet_auf`), geht mit – bereite es neu vor, auf den neuen.",
-            {"handgriff": {"type": "integer"}}, lambda a: drop(int(a.get("handgriff") or 0)),
-            doing="legt weg: Vorschlag", reads=False)]),
+              "werte_json": {"type": "string"}, "zeile": {"type": "string"}},
+             prepared, doing="bereitet vor:", shows="zeile", reads=False),
+        Tool("aendern", "Einen eigenen offenen Vorschlag ändern – er behält seine Nummer, nichts entsteht doppelt. "
+             "`werte_json`: nur die Felder, die sich ändern (eine Liste immer ganz); `ohne`: Felder, die wegfallen; "
+             "`zeile`: der neue Satz, wenn der alte nicht mehr stimmt.",
+             {"handgriff": {"type": "integer"}, "werte_json": {"type": "string"},
+              "ohne": {"type": "array", "items": {"type": "string"}}, "zeile": {"type": "string"}},
+             changed, doing="ändert Vorschlag", reads=False),
+        Tool("weglegen", "Einen eigenen Vorschlag weglegen – die Person will ihn nicht.",
+             {"handgriff": {"type": "integer"}}, drop, doing="legt weg: Vorschlag", reads=False),
     ]
 
 

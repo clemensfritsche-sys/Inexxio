@@ -53,7 +53,7 @@ Zahlung:   Stripe Embedded Checkout (services/stripe_pay): «Mit Karte bezahlen�
 E-Mail:    Gmail API – je eigener Gesellschaft ein Postfach, Abgleich + Versand.
            OPTIONAL: ohne OAuth-Client wird eine Mail nur erfasst (docs/gmail-setup.md)
 KI:        Claude API (Anthropic SDK) – EINE Tür services/ai.py: Lesen (Haiku 5.5),
-           Verfassen, Gespräch (Sonnet 5.5, mit Werkzeugen), «Auf einen Blick» und Spam-Prüfung (Haiku 5.5), Deckel
+           Verfassen, Gespräch (Sonnet 5.5, mit Werkzeugen), Spam-Prüfung (Haiku 5.5), Deckel
            10 CHF je Tag, jeder Aufruf im Log (Kosten, Dauer); im Gespräch Websuche und Lesen
            von Seiten (Werkzeuge des Anbieters, je Suche 1 Rappen unter dem Deckel). Abschreiben: Gemini über
            Vertex AI; Bedeutungs-Zahlen: Vertex AI + pgvector. OPTIONAL: ohne ANTHROPIC_API_KEY
@@ -158,7 +158,7 @@ und `…-system-logic.md`; was darin entschieden war: `docs/attic.md` («Der alt
   steht immer darin; ändern (`POST …/documents/{nr}/viewers` · `…/messages/{id}/viewers`) nur er
   und der Admin (`policy` «lock»). **Die KI liest genau als die Person, für die sie arbeitet**
   (Inhaber 06.12.2026, siehe «Der Assistent») – ihr Schloss gilt; was ohne Person für alle
-  gespeichert wird («Auf einen Blick», das Wissen), liest nur Offenes (`ai_tools.reader`). Eine Nachricht
+  gespeichert wird (das Wissen), liest nur Offenes (`ai_tools.reader`). Eine Nachricht
   ohne Schloss im Faden einer abgeschlossenen (Gmail-Faden, oder Anliegen + gemeinsame Person)
   erbt es (`communication._inherited`, in `write`); ein Dokument aus dem Anhang einer
   abgeschlossenen Mail ebenso. Oberfläche: `components/erp/lock.tsx` (Knopf, Personen, Zeichen)
@@ -214,9 +214,10 @@ Schlussrechnung seit E4 (`services/offers`); Zahlungseingang steht seit E3 (`ser
   Adressen, Firma mit Geschäftskonto, Rolle –, Pflicht nur Name und E-Mail, alles andere kommt mit
   «Anlegen» in einem Aufruf, die Anschriften über `address_book.add`; das Anmeldekonto
   entsteht bei der ersten Anmeldung; eine neue Firma zeigt denselben Abschnitt «Allgemeine Angaben»
-  wie ihr Datensatz, `organization-detail.CompanyIdentity`). **Eine Firma entsteht nie nebenbei**: zuerst die Firma, dann
-  die Person, die auf sie zeigt (bei Vorschlägen `{"$handgriff": n}`; ein Feld, das es an einer
-  Handlung nicht gibt, ist `unknown_field` und wird kein Vorschlag).
+  wie ihr Datensatz, `organization-detail.CompanyIdentity`). **Eine neue Firma lässt sich in derselben Maske angeben**
+  («Neue Firma», `PersonCreate.new_company`: Name, Rechtsform, UID; mit einer Nummer zusammen abgewiesen) – sie geht durch dieselbe
+  Erkennung (`sites.resolve`), eine Dublette entsteht nie; ein Feld, das es an einer Handlung nicht gibt, ist `unknown_field` und wird
+  kein Vorschlag.
 - **Der Zugang einer Person** (Abschnitt «Sicherheit» am Personendatensatz, `components/erp/person-access`
   – dasselbe Bauteil wie «Sicherheit» im Konto; `routers/access.py`): ihre Passkeys (entfernen) und
   ihre Verbindungen mit Claude (trennen), sichtbar und änderbar nur für sie selbst und den Admin
@@ -413,19 +414,20 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   Dokument und jedes `form` ab (409 `in_draft`). **Die Karte zeigt jeden Wert in Worten** (`services/proposal_view`:
   `values`, Datensätze mit Nummer und Name, alt → neu, wie es jetzt ist; `mail`; `missing` und `missing_fields` = was
   fehlt). Hat sich ein betroffenes Feld seit dem Vorschlag geändert, weist «Übernehmen» ab (409 `stale`).
-  Was eine Maske nicht übernimmt, nennt sie oben. **Wissen** ist das Ergebnis: Notizen und Dokumente am richtigen Datensatz.
+  Was eine Maske nicht übernimmt, nennt sie oben. **Jede Maske kommt ganz ausgefüllt**: der Auftrag mit seinen Positionen
+  (`OrderIn.lines`, höchstens 50, ganz oder gar nicht, mit ihrer Währung `currency` – nie still die der Anschrift), die Person mit ihrer neuen Firma, das Dokument mit Datei; die Offerte öffnet ihr
+  Formular am Auftrag ausgefüllt (`lib/proposal.filledForm`, `order-form.proposeMoneyForm`) und erledigt den Vorschlag selbst. **Wissen** ist das Ergebnis: Notizen und Dokumente am richtigen Datensatz.
 - **Ein Vorschlag ist die echte Route** (`services/handgriff.py`): Methode, Pfad, Werte; übernommen
   im selben Prozess über ASGI, **mit den Rechten der Person** (`core/auth.ACTING`) und denselben
   Prüfungen – kein zweiter Weg. Welche Handlungen es gibt, **folgt aus den Routen**
   (`handgriff.operations`: schreibt, verlangt Personal – auch eine ERP-Route, die jede angemeldete
   Person nimmt –, nimmt JSON; mit Datei → nur von Hand; nichts aus
-  `routers/assistant`; ein Vorschlag, der auf andere wartet, probt mit der ganzen Kette davor;
+  `routers/assistant`;
   was die KI weiss und ein Feld hat, gehört gleich hinein, mit Quelle in der Zeile – so sagt es
   «vorbereiten» selbst, für «+» und Claude) – **keine Liste, nur Rechte**. Nie ein Vorschlag
   ist, was selbst nichts tut oder die Hand braucht (Vorschau, Upload, Postfach verbinden, Geld auf eine Karte zurück –
-  `handgriff._proposable`). Ein Feld oder ein Filter, den es nicht gibt, wird abgewiesen, mit den richtigen Namen (`unknown_field`). Die KI bekommt sie als
-  **Katalog** (`ai_tools.catalog`, aus den Routen erzeugt, nie gepflegt) im zwischengespeicherten
-  Auftrag, die Felder einer Handlung schlägt sie nach (`handlung`) – **jedes Feld sagt dort selbst,
+  `handgriff._proposable`). Ein Feld oder ein Filter, den es nicht gibt, wird abgewiesen, mit den richtigen Namen (`unknown_field`). Die KI bekommt die
+  häufigsten im Auftrag (`ai_tools.common`), alle findet sie mit `handlungen` (aus den Routen erzeugt, nie gepflegt); die Felder einer Handlung schlägt sie nach (`handlung`) – **jedes Feld sagt dort selbst,
   was es braucht** (siehe Leitbild «Das Feld erklärt sich»), keine Regel nur für die KI. **Lesen** ebenso: `abrufen` ruft
   jede lesende Route des Personals (auch die, die jede angemeldete Person sieht) (`handgriff.reads` · `look`), als die Person, für die sie arbeitet,
   hinter einem Sicherungspunkt, verworfen; den offenen Datensatz bekommt sie gleich mit der Nachricht.
@@ -434,16 +436,15 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   Route. **Fehlen nur Werte** (400/422, `handgriff.incomplete`) und gibt es eine Maske, wird es trotzdem
   ein Vorschlag, die Karte sagt, was fehlt; ohne Maske fragt die KI danach. Was die Person nicht darf,
   wird nie eine Karte. **Übernehmen genau einmal** (`handgriff.done`, eindeutiger Index
-  `ix_log_handgriff_done`), ganz oder gar nicht. **Aufeinander aufbauen:** `{"$handgriff": n}` in
-  den Werten (im Pfad `{$handgriff:n}`), der Vorschlag wartet, das ERP setzt die Nummer ein; ein
-  Vorschlag mit Platzhalter im Pfad steht an dem Datensatz, den der andere anlegt, sobald es ihn gibt
-  (`handgriff.PLACE_SQL`). **Was auf einen weggelegten wartet, geht mit** (`handgriff.waiting_on`) –
-  nie bleibt ein Platzhalter still leer; ein Vorgänger ohne Nummer heisst «wartet … weggelegt». **Was im Entwurf entsteht** (mit Datei, oder `x-draft` an der Route wie
+  `ix_log_handgriff_done`), ganz oder gar nicht. **Kein Vorschlag wartet auf einen
+  anderen**: was zusammengehört, ist einer. **Ändern statt ersetzen** (`handgriff.change`, Ereignis `handgriff.changed`, Werkzeug `aendern`): dieselbe
+  Nummer, dieselbe Handlung, neuer Probelauf; geht er nicht, bleibt der alte Stand; betrifft er danach einen anderen Datensatz, steht er dort. Die jüngste Fassung gilt; «Übernehmen» nennt die gesehene (`rev`,
+  sonst 409 `stale`). **Was im Entwurf entsteht** (mit Datei, oder `x-draft` an der Route wie
   Verfassen – sie speichert nichts) hat kein «Übernehmen» (409 `in_draft`), nur «Entwurf öffnen»;
   ein fertiges Papier (Vertrag) bringt Claude als `POST …/documents/compose` mit `current`.
 - **Alles sind Ereignisse im Log**, keine Tabelle: `talk` (eine Nachricht, `by` person · ai; die
-  erste IST das Gespräch), `handgriff`, `handgriff.done`, `handgriff.dropped`, `talk.failed`,
-  `talk.stop`, `pin`. **Offen ist abgeleitet.** Ein Gespräch ist **privat** (wer es führt, und der Admin), offen,
+  erste IST das Gespräch), `handgriff`, `handgriff.changed`, `handgriff.done`, `handgriff.dropped`, `talk.failed`,
+  `talk.stop`. **Offen ist abgeleitet.** Ein Gespräch ist **privat** (wer es führt, und der Admin), offen,
   solange ein Handgriff offen ist oder die KI nicht geantwortet hat; abgeschlossen wird es nicht
   mehr gezeigt. Was die KI selbst weglegt (einen Handgriff ersetzt), steht nicht im Gespräch –
   die Person sieht nur das Ergebnis. Diese Ereignisse stehen nicht im Verlauf (`domain/log.EVENTS_HIDDEN`, EINE Liste).
@@ -464,11 +465,8 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   (derselbe wie «Dokument scannen»; mehrere Seiten werden EIN PDF, `documents.one_file`), 📄 eine
   Datei – beide legen sie in den Korb und hängen sie an die Nachricht; die KI liest sie und bereitet
   das Dokument vor: die Felder der Route mit Datei (die Form) sagen, dass der Vorschlag den Schlüssel
-  der Datei in `file` trägt, dazu Art, Name und `refs` (auch `{"$handgriff": n}` – Visitenkarte:
-  Firma → Person → Dokument an ihr). «Öffnen» öffnet den Dokument-Entwurf mit Datei, Art, Name und
-  den Referenzen; mit der Freigabe ist der Vorschlag erledigt (`…/done`). **Wartet** ein Vorschlag
-  mit Entwurf auf einen anderen, ist «Öffnen» gesperrt, und «erledigt» weist ab (`handgriff.settle`
-  wie «Übernehmen»). **Eine Notiz** aus dem Gespräch öffnet in der Eingabe ihres Datensatzes
+  der Datei in `file` trägt, dazu Art, Name und `refs`. «Öffnen» öffnet den Dokument-Entwurf mit Datei, Art, Name und
+  den Referenzen; mit der Freigabe ist der Vorschlag erledigt (`…/done`). **Eine Notiz** aus dem Gespräch öffnet in der Eingabe ihres Datensatzes
   (Intern, an niemanden; `lib/open-message`, wie jede Nachricht) – dort ändern, «Speichern» erledigt den Vorschlag. Die Zahl am «+» = meine offenen Gespräche und
   Aufnahmen, die nicht abgeschrieben werden konnten (`lib/assistant.useUnfinished`) – im Rot der Aufgaben.
   **Ein Vorschlag hat genau einen Ort, den Datensatz, den er betrifft** – dort wird entschieden; ein offener
@@ -487,7 +485,7 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   `erp_tools`, dazu `gespraeche` = ihre früheren Gespräche im «+», `talk.past`), aber mit ihren Rechten. Der Server
   sagt selbst, wo er läuft (`mcp.title`: «INEXXIO ERP» bzw. «… – Testumgebung», aus `APP_ENV`), auch auf
   der Seite «Claude verbinden» (gestaltet wie die Anmeldung). Er liest und bereitet vor; ein Vorschlag aus Claude ist
-  privat (`payload.mcp`) und steht **nur am Datensatz**: in «Auf einen Blick», dort übernommen – nie
+  privat (`payload.mcp`) und steht **nur am Datensatz**, unten im Verlauf, dort übernommen – nie
   über MCP –, und als Aufgabe nur für die Person (`tasks._proposals`); im «+» steht er nicht (Claude
   legt eigene weg oder ersetzt sie mit «weglegen»); das Gespräch selbst führt die Person in Claude. Anmelden ist OAuth 2.1 über die bestehende Anmeldung, **ohne Tabelle**:
   Client-Kennung, Code und Zugang sind signiert (`core/signed`), der Code (PKCE S256) gilt genau
@@ -506,12 +504,13 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   Browser braucht dafür die Domain in der erlaubten Netzwerkliste seiner Code-Ausführung.
 - **Aus Mails bereitet die KI nichts vor** (aus seit 22.12.2026, `docs/attic.md`): der Vorschlag lief mit den Rechten dessen,
   dem das Postfach gehört, aus dem Text eines Fremden. Einen Vorschlag sieht immer nur die Person, die ihn vorbereiten liess (und der Admin).
-- **Auf einen Blick** (`services/pins.py`, `components/erp/pinned.tsx`) unten im Verlauf: offene
-  eigene Vorschläge, dann **das Wissen, das
-  jetzt zählt** (höchstens drei Aussagen mit Datum und Quelle) – **nur auf Bedarf**: erst der Knopf
-  «Anzeigen» fragt die KI (`pins.refresh`), und auch dann nur, wenn sich am Datensatz etwas geändert
-  hat (die Marke ist die jüngste Log-Id an ihm, `pins._mark`; Ereignisse des Assistenten und das
-  Lesen zählen nicht) – sonst kommt der letzte Stand. Der Takt rechnet nichts vorab; Öffnen allein kostet nichts. Am Deckel bleibt der letzte Stand.
+- **Vorschläge am Datensatz** (`components/erp/pinned.tsx`, `GET …/assistant/pins/{nr}`) unten im Verlauf: nur meine offenen; ohne
+  einen steht nichts da. Eine Zusammenfassung des Wissens durch die KI gibt es nicht (`docs/attic.md`); gesucht wird in den Notizen selbst.
+- **«Entwurf» in der Mail** (`services/mail_write`, `POST /erp/messages/write`): die KI schreibt den Text aus Stichworten, Verlauf und der Mail, auf die
+  geantwortet wird – liest als die schreibende Person, nie Notizen, Internes, Stücke oder Artikel, speichert und sendet nichts; «Vorheriger Text» holt das Getippte zurück. Was sie nicht weiss,
+  steht als «[prüfen: …]», und so geht keine Mail hinaus (`mail-draft.openGap`). Nie ein Vorschlag.
+- **«Was haben wir für … gemacht, zu welchem Preis?»**: `GET /erp/records/{nr}/orders` – die Aufträge einer Person oder Firma mit
+  Positionen, Total netto und Zustand in einer Abfrage.
 - **Im Wissen suchen** (`services/memory.py`, Migration 174): Notizen, Dokumente und entschiedene
   Handgriffe (aus Gesprächen nur ausgeführte, nie eine Nachricht – die Notiz steht selbst da) bekommen Bedeutungs-Zahlen (Vertex AI, `ai_memory`,
   pgvector; der Takt holt nach). Werkzeug `wissen` der KI; gefunden wird nur, was jedes Personal
@@ -521,13 +520,12 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   Werkzeuge bekommen diese Person ausdrücklich (`ai_tools.tools_for(db, person)` ·
   `erp_tools(db, person, home=…, source=…)` – Lesen, Abrufen, Probelauf, Weglegen aus EINER Stelle),
   mit ihren Rechten und ihrem Schloss: im «+» wem das Gespräch gehört (auch wenn der Admin
-  hineinschreibt), in Claude die angemeldete Person. Was jedes Personal sieht – das Wissen in «Auf
-  einen Blick» und der Index des Wissens – liest als `ai_tools.reader` (Rolle `employee`, ohne eigene Nummer: nur Offenes); ein
+  hineinschreibt), in Claude die angemeldete Person. Was jedes Personal sieht – der Index des Wissens – liest als `ai_tools.reader` (Rolle `employee`, ohne eigene Nummer: nur Offenes); ein
   Werkzeug ohne Person ebenso, nie «alles». Wächter `test_schloss` (`…reads_exactly_as_its_person`,
   `…every_door_binds…`). **Einen Datensatz liest sie über die Route, die ihn einem
   Menschen zeigt** (`ai_tools.ROUTES` → `handgriff.look`): dieselben Felder, dieselben Rechte; ein
   Dokument dazu mit seinem gelesenen Text (nach `access`). Eine Tür: `services/ai.py` (`converse` mit Werkzeugen,
-  Aufgaben `talk` · `pin` · `read` · `compose`, je Zug ein `ai.call` mit Kosten und Dauer
+  Aufgaben `talk` · `read` · `compose` · `mail`, je Zug ein `ai.call` mit Kosten und Dauer
   `ms`; Anleitung und Werkzeuge im Zwischenspeicher des Anbieters, `cache_control`; `ai.until` hält
   jede Anfrage über das Hosting unter 60 s). Ist der Anbieter überlastet, versucht das Gespräch es zweimal neu; die Antwort ist,
   was die KI zuletzt sagt; ein gekürztes Ergebnis und eine abgebrochene Antwort sagen es. Der Auftrag steht wörtlich in `backend/app/assets/ai/auftrag.md`.
@@ -1384,7 +1382,7 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
 - **Der Assistent** (Bauplan-Phasen 3–5): das «+» als Gespräch wie bei Claude (Schreiben, Aufnehmen im
   Feld, Foto, Datei, Stecknadel; auch auf der Website für Personal); die Antwort live, Wort für
   Wort, als Markdown; Diktieren ins Feld mit Auto-Stopp nach 30 s Stille; die KI bereitet Vorschläge vor – alles, was das ERP kann, mit Probelauf; im Gespräch nur
-  «Öffnen», übernommen nur von der Person am Datensatz, genau einmal; «Auf einen Blick» mit dem Wissen, das jetzt zählt (auf Bedarf); im Wissen
+  «Öffnen», übernommen nur von der Person am Datensatz, genau einmal; «Entwurf» in der Mail; im Wissen
   suchen nach Bedeutung; Deckel in Franken (siehe «Der Assistent»); Rückmeldungen zur Software
   als Notiz an der Betreiber-Gesellschaft («ERP» bzw. «Website» in der Zeile «Stelle»); **Claude über MCP** (lesen, vorbereiten) für
   jeden Claude-Client der Person.

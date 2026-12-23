@@ -1,6 +1,6 @@
 'use client';
 
-import { AlertCircle, Check, CheckCheck, Clock, Loader2, Sparkles, SquareArrowOutUpRight, TriangleAlert, X } from 'lucide-react';
+import { AlertCircle, Check, CheckCheck, Loader2, Sparkles, SquareArrowOutUpRight, TriangleAlert, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { jumpTo } from '@/lib/jump';
@@ -11,13 +11,14 @@ import { when, whenTitle } from '@/lib/when';
 import { ObjId, useErpNav } from '@/components/erp/obj-id';
 import { draftFrom, useCapture } from '@/components/erp/capture/capture-context';
 import { ProposalValues } from '@/components/erp/capture/proposal-values';
-import { messageOf, missingOf, placeErrors, planOf, rowsOf, spotOf } from '@/lib/proposal';
+import { filledForm, messageOf, missingOf, placeErrors, planOf, proposalOf, rowsOf, spotOf } from '@/lib/proposal';
+import { proposeMoneyForm } from '@/components/erp/order/order-form';
 import { openMessage } from '@/lib/open-message';
 import type { Handgriff } from '@/types';
 import { SEP } from '@/lib/words';
 
 /**
- * ►►► **Ein Vorschlag als Karte** – im Gespräch und am Datensatz («Auf einen Blick»). ◄◄◄
+ * ►►► **Ein Vorschlag als Karte** – im Gespräch und am Datensatz, den er betrifft. ◄◄◄
  *
  * Die KI führt nie aus; sie schlägt vor, der Mensch entscheidet – **und er sieht alles, worüber er entscheidet**: jeden
  * Wert in Worten, bei einer Änderung alt → neu, und was noch fehlt (`lib/proposal`).
@@ -36,7 +37,7 @@ export function HandgriffCard({ h, at = 'talk', onChanged, onLeave }: {
   h: Handgriff;
   /** Wo die Karte steht: im Gespräch (`talk`) oder am Datensatz (`record`). */
   at?: 'talk' | 'record';
-  /** Nach einer Handlung – das Gespräch bzw. «Auf einen Blick» lädt nach (`lib/feed`). */
+  /** Nach einer Handlung – das Gespräch bzw. der Datensatz lädt nach (`lib/feed`). */
   onChanged?: () => void;
   /** Öffnen führt woandershin – das «+» tritt zur Seite. */
   onLeave?: () => void;
@@ -47,7 +48,7 @@ export function HandgriffCard({ h, at = 'talk', onChanged, onLeave }: {
   const nav = useErpNav();
   const qc = useQueryClient();
   const draft = capture ? draftFrom(h) : null;
-  const live = h.state === 'open' || h.state === 'waiting';
+  const live = h.state === 'open';
   const plan = planOf(h, at, !!draft);
   const missing = missingOf(h);
   const { ref, lit } = useWanted(h.id, at === 'record' && live);
@@ -65,14 +66,19 @@ export function HandgriffCard({ h, at = 'talk', onChanged, onLeave }: {
   // die Detailansicht beginnt dann mit den neuen Werten (`HANDGRIFF_TAKEN`). Eine Notiz ändert nur den Verlauf: er
   // bleibt offen, und sie steht darin.
   const take = () => act(async () => {
-    await api.runHandgriff(h.id);
+    await api.runHandgriff(h.id, h.rev ?? 0);
     await qc.refetchQueries({ type: 'active' });
     if (!messageOf(h)) window.dispatchEvent(new Event(HANDGRIFF_TAKEN));
   });
   const toCard = () => { want(h.id); nav?.(h.object_id); };
   const open = () => run(async () => {
     if (plan.act === 'draft' && draft) capture?.openDraft(draft);
-    else if (plan.act === 'form') { const spot = spotOf(h); nav?.(spot.objectId, spot.part); }
+    else if (plan.act === 'form') {
+      const spot = spotOf(h);
+      const form = filledForm(h);
+      if (form) proposeMoneyForm({ order: spot.objectId, key: form, handgriff: h.id, proposal: proposalOf(h) });
+      nav?.(spot.objectId, spot.part);
+    }
     else if (plan.act === 'message') {
       const person = await openMessage(messageOf(h)!);
       // Kein Datensatz mit Eingabe dabei (die Notiz an einem Artikel): sie wird an ihrer Karte abgelegt.
@@ -101,7 +107,7 @@ export function HandgriffCard({ h, at = 'talk', onChanged, onLeave }: {
             <span className="tabular-nums" data-tip={whenTitle(h.at)}>{when(h.at)}</span>
           </span>
           <ProposalValues h={h} rows={rows} problems={placed} />
-          <StateLine h={h} />
+          <StateLine h={h} onLeave={onLeave} />
         </div>
       </div>
       {live && missing && (
@@ -186,15 +192,17 @@ function StateIcon({ h }: { h: Handgriff }) {
   const style = { flex: 'none', marginTop: 1 } as const;
   if (h.state === 'done') return <Check size={15} aria-hidden style={{ ...style, color: 'var(--success)' }} />;
   if (h.state === 'dropped') return <X size={15} aria-hidden style={{ ...style, color: 'var(--fg-4)' }} />;
-  if (h.state === 'waiting') return <Clock size={15} aria-hidden style={{ ...style, color: 'var(--fg-3)' }} />;
   return <Sparkles size={15} aria-hidden style={{ ...style, color: 'var(--warning)' }} />;
 }
 
-function StateLine({ h }: { h: Handgriff }) {
+function StateLine({ h, onLeave }: { h: Handgriff; onLeave?: () => void }) {
+  const nav = useErpNav();
   if (h.state === 'done') {
-    return <span className="erp-hg-state">Übernommen{h.result ? <>{SEP}<ObjId value={h.result} /></> : null}</span>;
+    const made = h.method === 'POST' && !!h.result && h.result !== h.object_id;
+    return <span className="erp-hg-state">{made ? 'Angelegt' : 'Übernommen'}{h.result ? <>{SEP}<ObjId value={h.result} /></> : null}
+      {made && nav && <>{SEP}<button type="button" className="erp-linkbtn" onClick={() => { nav(h.result!); onLeave?.(); }}>Öffnen</button></>}
+    </span>;
   }
   if (h.state === 'dropped') return <span className="erp-hg-state">Weggelegt</span>;
-  if (h.state === 'waiting') return <span className="erp-hg-state">Wartet auf Vorschlag {(h.waits_for ?? []).join(', ')}</span>;
   return null;
 }

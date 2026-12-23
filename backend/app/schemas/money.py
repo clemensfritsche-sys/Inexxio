@@ -67,7 +67,7 @@ class LineIn(BaseModel):
                           "drei Nachkommastellen («1», «2.5», «1'000»).")
     unit: Optional[str] = Field(None, max_length=20, description=(
         f"Die Einheit, genau eine aus der Liste: {_UNITS}; leer = «{_m.DEFAULT_UNIT}»."))
-    price: str = Field(max_length=20, description="Der Preis je Einheit NETTO in CHF, zwei "
+    price: str = Field(max_length=20, description="Der Preis je Einheit NETTO in der Währung des Belegs, zwei "
                        "Nachkommastellen («120.00», «1'250.50»); 0 nur mit Grund (`zero_reason`).")
     tax_code: Optional[str] = Field(None, max_length=20, description=_CODE_HELP)
     zero_reason: Optional[ZeroReason] = Field(None, description=f"Nur bei Preis 0, dann Pflicht: "

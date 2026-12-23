@@ -5,14 +5,15 @@ import { api } from '@/lib/api';
 import { Card, DETAIL_PANE, DetailBody, DetailHeader, HeaderAction } from '@/components/erp/detail-frame';
 import { DayField, Field, SelectField } from '@/components/form/field';
 import { AddressBook, addressGaps } from '@/components/erp/address-book';
-import { CompanyField } from '@/components/erp/company-field';
+import { CompanyField, CompanyFields, namesCompany } from '@/components/erp/company-field';
+import { Segmented } from '@/components/erp/controls';
 import { LANGUAGES, type Language } from '@/components/erp/user-detail';
 import { useMapsApiKey } from '@/lib/use-maps-key';
 import { ErrorText } from '@/components/erp/hints';
 import { ProposalLeft } from '@/components/erp/capture/proposal-left';
 import { leftOver, type Proposal } from '@/lib/proposal';
 import { CompanyIdentity } from '@/components/erp/organization-detail';
-import type { AddressEntry, AddressInput, CompanySettings, CompanyRef, UserProfile, UserRole } from '@/types';
+import type { AddressEntry, AddressInput, CompanySettings, CompanyRef, NewCompany as NamedCompany, UserProfile, UserRole } from '@/types';
 import { useAction } from '@/lib/use-action';
 import { NOTHING, today } from '@/lib/when';
 import { ROLES } from '@/lib/vocab';
@@ -47,6 +48,9 @@ export function NewPerson({ isAdmin, initial, proposal, onSaved, onBack }: {
   const [company, setCompany] = useState<CompanyRef | null>(null);
   const [companyId, setCompanyId] = useState<number | null>(
     Number(initial?.company_object_id) > 0 ? Number(initial?.company_object_id) : null);
+  /** Eine Firma, die es noch nicht gibt: sie entsteht mit der Person, in einem Schritt (`sites.resolve`). */
+  const [firm, setFirm] = useState<NamedCompany | null>(() => firmOf(proposal?.body));
+  const withFirm = firm != null || companyId != null;
   const [addresses, setAddresses] = useState<AddressEntry[]>(() => addressesOf(proposal?.body));
   // Was in einer offenen Maske schon steht, aber noch keine Zeile ist (`AddressBook.typing`) – es geht mit.
   const [typed, setTyped] = useState<Partial<Record<'private' | 'business', AddressInput | null>>>({});
@@ -57,13 +61,13 @@ export function NewPerson({ isAdmin, initial, proposal, onSaved, onBack }: {
 
   // Das Geschäftskonto gibt es nur mit Firma – wie am Datensatz. Eine leere Anschrift ist keine.
   const sent = [...addresses.map(({ id: _id, ...a }): AddressInput => a), typed.private, typed.business]
-    .filter((a): a is AddressInput => !!a && (companyId != null || a.account !== 'business')
+    .filter((a): a is AddressInput => !!a && (withFirm || a.account !== 'business')
       && !!(a.street1?.trim() || addressGaps(a).length));
   const missing = [!first.trim() && 'Vorname', !last.trim() && 'Nachname',
-                   !email.trim() && 'E-Mail', ...sent.flatMap((a) => addressGaps(a).map((g) => `${g} der Adresse`))]
+                   !email.trim() && 'E-Mail', firm && !namesCompany(firm) && 'Firmenname und Rechtsform (oder UID)', ...sent.flatMap((a) => addressGaps(a).map((g) => `${g} der Adresse`))]
     .filter(Boolean) as string[];
   const create = () => run(async () => onSaved(await api.createErpRecord({
-    first_name: first, last_name: last, email, role, company_object_id: companyId,
+    first_name: first, last_name: last, email, role, company_object_id: firm ? null : companyId, new_company: firm ? namedOf(firm) : null,
     phone: phone.trim() || null, language, date_of_birth: born || null,
     addresses: sent,
   })));
@@ -75,8 +79,9 @@ export function NewPerson({ isAdmin, initial, proposal, onSaved, onBack }: {
   const lost = leftOver(proposal, ['first_name', 'last_name', 'email', 'phone', 'date_of_birth', 'addresses',
     ...(!initial?.language || initial.language in LANGUAGES ? ['language'] : []),
     ...(!initial?.role || roleOf(initial.role, isAdmin) === initial.role ? ['role'] : []),
+    ...(firmOf(proposal?.body) ? ['new_company'] : []),
     ...(Number(initial?.company_object_id) > 0 ? ['company_object_id'] : [])]);
-  if (proposal && companyId == null && addresses.some((a) => a.account === 'business')) {
+  if (proposal && !withFirm && addresses.some((a) => a.account === 'business')) {
     lost.push('Geschäftsadresse (sie braucht eine Firma)');
   }
   const book = { owner: null, loginEmail: email, mapsKey, draft: setAddresses, typing, addresses };
@@ -111,14 +116,17 @@ export function NewPerson({ isAdmin, initial, proposal, onSaved, onBack }: {
             <AddressBook {...book} account="private" />
           </Card>
           <Card title="Firma">
-            <CompanyField company={company && company.object_id === companyId ? company : null} search
+            <Segmented value={firm ? 'new' : 'pick'} onChange={(v) => setFirm(v === 'new' ? firm ?? NO_FIRM : null)}
+              options={[{ value: 'pick', label: 'Bestehende oder keine' }, { value: 'new', label: 'Neue Firma' }]} />
+            {firm ? <CompanyFields draft={firm} onChange={setFirm} country={addresses[0]?.country} />
+              : <CompanyField company={company && company.object_id === companyId ? company : null} search
               country={addresses[0]?.country}
               onLink={async (id) => {
                 setCompanyId(id);
                 setCompany(id == null ? null : (await api.searchCompanies(String(id)))
                   .find((c) => c.object_id === id) ?? null);
-              }} />
-            {companyId != null && <AddressBook {...book} account="business" />}
+              }} />}
+            {withFirm && <AddressBook {...book} account="business" />}
           </Card>
           <Card title="Rolle">
             <SelectField name="role" label="Rolle" value={role} onChange={(x) => setRole(x as UserRole)} options={roles} />
@@ -127,6 +135,19 @@ export function NewPerson({ isAdmin, initial, proposal, onSaved, onBack }: {
       </div>
     </div>
   );
+}
+
+const NO_FIRM: NamedCompany = { company_name: '', legal_form: '', uid_number: '' };
+const namedOf = (c: NamedCompany): NamedCompany => ({ company_name: (c.company_name ?? '').trim(),
+  legal_form: (c.legal_form ?? '').trim(), uid_number: c.uid_number?.trim() || null });
+
+/** Die neue Firma aus einem Vorschlag – oder `null`. */
+function firmOf(body: Record<string, unknown> | null | undefined): NamedCompany | null {
+  const c = body?.new_company;
+  if (!c || typeof c !== 'object') return null;
+  const said = c as Record<string, unknown>;
+  const at = (k: string) => (typeof said[k] === 'string' ? said[k] as string : '');
+  return { company_name: at('company_name'), legal_form: at('legal_form'), uid_number: at('uid_number') };
 }
 
 /** Die Anschriften aus einem Vorschlag – dieselbe Form wie im Adressbuch (`AddressIn`). */

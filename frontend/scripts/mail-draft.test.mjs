@@ -12,7 +12,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { load } from './lib/source.mjs';
 
-const { greetingFor, paperBody, offerBody, withoutGreeting } = await load('lib/mail-draft.ts', {});
+const { greetingFor, openGap, paperBody, offerBody, withoutGreeting } = await load('lib/mail-draft.ts', {});
 const order = { object_id: 100000001, name: 'Auftrag' };
 
 test('die Offerte bringt ihre Anzahlung in die Mail – als Betrag und als Prozent', () => {
@@ -35,4 +35,10 @@ test('die vorbelegte Anrede bleibt nicht in der Notiz – eine selbst geschriebe
   assert.equal(withoutGreeting(greetingFor('Kim Probe'), 'Kim Probe'), '');
   assert.equal(withoutGreeting(`${greetingFor('Kim Probe')}Liefert nur dienstags`, 'Kim Probe'), 'Liefert nur dienstags');
   assert.equal(withoutGreeting('Guten Tag zusammen', 'Kim Probe'), 'Guten Tag zusammen');
+});
+
+test('was die KI nicht wusste, hält die Mail auf', () => {
+  assert.equal(openGap('Wir kommen am [prüfen: Datum] um 8 Uhr.'), 'Datum');
+  assert.equal(openGap('[prüfen:]'), '');
+  assert.equal(openGap('Bitte prüfen: der Kran [2].'), null);
 });

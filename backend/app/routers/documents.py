@@ -179,8 +179,8 @@ def file_document(
         f"'{k}' ({v})" for k, v in dd.SOURCES.items()) + "."),
     refs: str = Form("[]", description=(
         "Die Datensätze, an denen das Dokument hängt: Liste [{\"object_id\": Objektnummer}] (in der "
-        "Form als JSON-Text, im Vorschlag als Liste). Legt ein anderer Vorschlag den Datensatz erst "
-        "an: {\"object_id\": {\"$handgriff\": n}}.")),
+        "Form als JSON-Text, im Vorschlag als Liste). Gibt es ihn noch nicht: leer lassen, "
+        "die Person wählt ihn im Entwurf.")),
     target: str = Form("", description="Ein Pflichtfeld, das die Freigabe gleich setzt – als "
                                        "JSON wie bei POST …/documents/{object_id}/field."),
     text: str = Form("", description="Der gelesene Text – im Vorschlag weglassen, der Entwurf "

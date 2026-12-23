@@ -300,6 +300,11 @@ Otsu-Schwelle) – der Browser nahm Papier und Schatten von einem Foto der Unter
 **Entscheidung (Inhaber 15.12.2026):** unterschrieben wird gezeichnet, mit der hinterlegten
 Unterschrift oder auf Papier, dessen Scan das Original ablöst – ein vierter Weg war einer zu viel. Letzte Fassung: Commit `4f3d9347`.
 
+**Vorschläge, die aufeinander warten** (`{"$handgriff": n}`, `depends`, «wartet auf») und **das Wissen in «Auf einen Blick»** (`services/pins`,
+höchstens drei Aussagen der KI auf Knopfdruck). **Entscheidung (Inhaber 22.12.2026, U52):** was zusammengehört, ist EIN Vorschlag (Person mit neuer
+Firma, Auftrag mit Positionen); drei Karten in der richtigen Reihenfolge zu übernehmen, verstand niemand. Die Zusammenfassung wiederholte, was im Verlauf steht,
+und konnte sich irren; die Suche findet die Notiz selbst. Letzte Fassung: Commit `4f472354`.
+
 **«Auf einen Blick» mit Umfeld** (`services/surroundings`: was in denselben Handlungen geschah und
 worauf die eigenen Zeilen zeigen, eine Stufe, höchstens 50, als Marke für «hat sich etwas
 geändert» und als Stoff für die KI). **Entscheidung (Inhaber 15.12.2026):** die Marke ist die

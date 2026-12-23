@@ -446,13 +446,13 @@ function TalkView({ talk, phase, onBack, onLeave, onChanged }: {
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { jumpTo(end.current, 'nearest'); },
     [talk.messages.length, talk.handgriffe.length, steps?.length, said?.length]);
-  // **Was noch zu entscheiden ist, steht zuunterst** (Rückmeldung 22.11.2026): offene und wartende
+  // **Was noch zu entscheiden ist, steht zuunterst** (Rückmeldung 22.11.2026): offene
   // Vorschläge gesammelt unter der letzten Antwort, in der Reihe, in der sie entstanden – wie eine
   // Liste «noch zu tun». Übernommene und weggelegte bleiben, wo sie geschahen: hinter der Antwort der
   // KI, die sie vorbereitete (sie entsteht vor ihrem Text, darum hinter der nächsten Antwort).
   const answers = talk.messages.filter((m) => m.by === 'ai').map((m) => m.id);
   const after = (id: number) => (answers.find((a) => a > id) ?? id) + 0.5;
-  const live = (h: Talk['handgriffe'][number]) => h.state === 'open' || h.state === 'waiting';
+  const live = (h: Talk['handgriffe'][number]) => h.state === 'open';
   const card = (h: Talk['handgriffe'][number]) =>
     <HandgriffCard key={`h${h.id}`} h={h} onChanged={onChanged} onLeave={onLeave} />;
   const items = [
@@ -559,7 +559,7 @@ function OpenList({ current, onTalk, onFailed }: {
         </button>
       ))}
       {talks.map((t) => {
-        const open = t.handgriffe.filter((h) => h.state === 'open' || h.state === 'waiting').length;
+        const open = t.handgriffe.filter((h) => h.state === 'open').length;
         return (
           <button key={`t${t.id}`} type="button" onClick={() => onTalk(t)} className="erp-capture-row">
             <MessageSquare size={15} style={{ flex: 'none', color: 'var(--fg-3)' }} />

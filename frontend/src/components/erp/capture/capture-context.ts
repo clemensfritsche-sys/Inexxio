@@ -16,8 +16,7 @@ export interface DraftFromHandgriff {
   proposal: Proposal;
   /** Was der Entwurf eines Dokuments nicht zeigen kann – die übrigen sagen es selbst (`leftOver`). */
   lost: string[];
-  /** Die Datensätze, an denen ein Dokument hängen soll (`refs`) – schon als Nummern, also erst,
-   *  wenn der Vorschlag davor übernommen ist. */
+  /** Die Datensätze, an denen ein Dokument hängen soll (`refs`). */
   refs: number[];
   handgriff: number;
   /** Ein Vorschlag «Verfassen»: das Gespräch und/oder das fertige Papier. */
@@ -55,8 +54,7 @@ export function draftFrom(h: Handgriff): DraftFromHandgriff | null {
   const kind = h.method === 'POST' ? DRAFTS[h.path] : undefined;
   if (!kind) return null;
   const body = (h.body && typeof h.body === 'object' ? h.body : {}) as Record<string, unknown>;
-  // Die einfachen Werte als Text für die Felder; ein Verweis auf einen anderen Vorschlag
-  // ({"$handgriff": n}) ist noch keine Nummer und bleibt leer, bis jener übernommen ist.
+  // Die einfachen Werte als Text für die Felder; Listen liest der Entwurf aus dem ganzen Vorschlag.
   const values = Object.fromEntries(Object.entries(body)
     .filter(([, v]) => typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean')
     .map(([k, v]) => [k, String(v)]));
@@ -86,7 +84,7 @@ function listed(raw: unknown): number {
 
 /**
  * **Was ein Handgriff im Feed auslösen kann** – an EINER Stelle (Feed-Seite bzw. `/erp/erfassen`)
- * gehalten, damit «Auf einen Blick» in jedem Verlauf dieselben Wege nimmt wie das «+»:
+ * gehalten, damit ein Vorschlag an jedem Datensatz dieselben Wege nimmt wie das «+»:
  *
  * - `openDraft` – «Entwurf öffnen»: der **bestehende** Anlege-Entwurf, vorausgefüllt; angelegt
  *   wird erst mit seiner Freigabe (kein zweiter Anlageweg), danach ist der Handgriff erledigt.

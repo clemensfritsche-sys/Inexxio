@@ -38,6 +38,8 @@ const MAIL_LEAD: Record<PaperKind, string> = {
 type PaperMail = Omit<InvoiceDraft, 'order' | 'service_from' | 'service_to'> & Partial<Service> & {
   /** Der erste Satz, wenn der Server ihn sagt (Gutschrift, Storno, Mahnung). */
   lead?: string;
+  /** Der Vorschlag, der mit dem Senden erledigt ist. */
+  handgriff?: number;
 };
 
 /**
@@ -52,13 +54,13 @@ export function useOfferPaper(order: Order): (paper?: PaperMail) => void {
     const party = order.party;
     const kind = p.paper ?? 'invoice';
     const name = orderName({ title: order.title ?? null, party }) ?? `Auftrag ${order.object_id}`;
-    const { lead, ...draft } = p;
+    const { lead, handgriff, ...draft } = p;
     const invoice = draft.credit?.invoice ?? draft.reminder ?? '';
     offerMail({
       // Der Betreff ist das Papier mit seiner Nummer – die setzt der Server beim Freigeben.
       person: party.object_id, to: [party], subject: draft.word ?? PAPER_WORDS[kind],
       body: `${GREETING} ${party.name}\n\n${(lead || MAIL_LEAD[kind]).replace('{name}', name).replace('{invoice}', invoice)}`,
-      about: [], documents: [],
+      about: [], documents: [], handgriff, place: party.object_id,
       invoice: { ...draft, order: { object_id: order.object_id, name }, paper: kind,
         ...(kind === 'invoice' ? servicePeriod(order) : { service_from: '', service_to: '' }),
         ...(draft.service_from ? { service_from: draft.service_from, service_to: draft.service_to ?? '' } : {}) },

@@ -60,9 +60,11 @@ getan hast. Was
 folgt, bereitest du mit `vorbereiten` als Vorschlag vor (je Handlung einer), bevor du antwortest.
 Rate nie einen Wert: kennt ihn nur die Person, lass ihn weg und sag ihr, was fehlt; ohne den es
 keinen Vorschlag gibt, frag danach – kurz, alles auf einmal. Ausführen tust du nie: die Person
-öffnet jeden Vorschlag dort, wo er wirkt, und übernimmt ihn selbst. Die Handlungen des ERP stehen
-unten; ihre Felder liest du mit `handlung`, was das ERP zeigt (Listen, Auswahlen, Bestand,
-Module) mit `abrufen`.
+öffnet jeden Vorschlag dort, wo er wirkt, und übernimmt ihn selbst. Was zusammengehört, kommt in
+EINEN Vorschlag (eine neue Person mit ihrer neuen Firma, ein Auftrag mit seinen Positionen). Stimmt an einem
+offenen Vorschlag etwas nicht, ändere ihn mit `aendern` – leg nie einen zweiten daneben. Die häufigsten
+Handlungen stehen unten, alle anderen findest du mit `handlungen`; ihre Felder liest du mit `handlung`, was das
+ERP zeigt (Listen, Auswahlen, Bestand) mit `abrufen`.
 """
 
 
@@ -96,19 +98,19 @@ def assert_may(db: Session, talk_id: int, viewer: UserProfile) -> Any:
     return r
 
 
-def view(db: Session, talk_id: int, *, problem: Optional[str] = None) -> TalkOut:
-    """►► **Ein Gespräch, wie die Oberfläche es zeigt.** ◄◄"""
+def view(db: Session, talk_id: int, *, problem: Optional[str] = None, fresh: bool = True) -> TalkOut:
+    """►► **Ein Gespräch, wie die Oberfläche es zeigt** – ``fresh=False`` ohne die Werte von jetzt (für die Liste). ◄◄"""
     first = _first(db, talk_id)
     rows = db.execute(_MESSAGES, {"t": talk_id}).all()
     messages = [TalkMessage(id=r.id, at=r.at, by=(r.payload or {}).get("by") or "person",
                             text=str((r.payload or {}).get("text") or ""),
                             files=[FileRef(**f) for f in (r.payload or {}).get("files") or []])
                 for r in rows]
-    # Was die KI selbst weglegte (ersetzt), ist kein Ergebnis – die Person sieht nur, was gilt.
+    # Was die KI selbst weglegte, ist kein Ergebnis – die Person sieht nur, was gilt.
     found = proposal_view.view(db, [h for h in handgriff.load(db, [r.id for r in db.execute(_HANDGRIFFE, {"t": talk_id})])
-                                if not h.replaced], people.by_object_id(db, first.actor_id))
+                                if not h.withdrawn], people.by_object_id(db, first.actor_id), fresh=fresh)
     waiting = bool(messages) and messages[-1].by == "person"
-    is_open = waiting or any(h.state in ("open", "waiting") for h in found)
+    is_open = waiting or any(h.state == "open" for h in found)
     if waiting and not problem:
         problem = _failure(db, talk_id) or WAITING
     return TalkOut(id=talk_id, at=first.at, hint_object_id=(first.payload or {}).get("hint"),
@@ -153,9 +155,9 @@ def open_ids(db: Session, viewer: UserProfile, limit: int = 50) -> list[int]:
 
 def open_list(db: Session, viewer: UserProfile) -> list[TalkOut]:
     """►►► **Was im «+» offen ist** – meine offenen Gespräche, die neuesten zuerst (die Zahl am
-    «+»). Ein Vorschlag aus Claude steht nicht hier, sondern am Datensatz («Auf einen Blick») und
+    «+»). Ein Vorschlag aus Claude steht nicht hier, sondern am Datensatz und
     als meine Aufgabe (``tasks._proposals``). ◄◄◄"""
-    return [view(db, t) for t in open_ids(db, viewer)]
+    return [view(db, t, fresh=False) for t in open_ids(db, viewer)]
 
 
 # ---------------------------------------------------------------------------
@@ -254,7 +256,7 @@ def _proposal_line(db: Session, h: Any) -> str:
     """Ein Vorschlag, wie die KI ihn liest – mit seinen Werten (sonst rät sie, was sie selbst
     schrieb), dem, was fehlt, und woran «Übernehmen» zuletzt scheiterte."""
     line = f"- [{h.id}] {_STATE.get(h.state, h.state)}: {h.line} ({h.method} {h.path})"
-    if h.state not in ("open", "waiting"):
+    if h.state != "open":
         return line + (f" → {h.result}" if h.result else "")
     line += " Werte: " + handgriff.dumps(h.body)[:4000]
     failed = db.execute(text("SELECT payload ->> 'detail' FROM log WHERE event = 'handgriff.failed' "
@@ -280,7 +282,7 @@ SELECT t.id, t.at, t.payload ->> 'text' AS first FROM log t
                              AND m.payload ->> 'text' ILIKE '%' || :q || '%'))
  ORDER BY t.id DESC LIMIT 20""")
 
-_STATE = {"open": "offen", "waiting": "wartet", "done": "übernommen", "dropped": "weggelegt"}
+_STATE = {"open": "offen", "done": "übernommen", "dropped": "weggelegt"}
 
 
 def _short(value: str, n: int = 90) -> str:
@@ -323,14 +325,11 @@ def past_tool(db: Session, person: UserProfile, skip: int = 0) -> ai.Tool:
 
 def tools(db: Session, owner: UserProfile, talk_id: int, home: int) -> list[ai.Tool]:
     """Lesen als die Person, der das Gespräch gehört (``ai_tools``), dazu die Handlungen des ERP:
-    Felder nachlesen, abrufen, vorbereiten (mit Probelauf), weglegen – alles als ``owner``.
-    **Ausführen gibt es nicht** – die Person übernimmt jeden Vorschlag selbst, dort, wo er wirkt.
-    Die Liste der Handlungen steht im Auftrag (``ai_tools.catalog``), darum fehlt das Nachschlagen
-    nach Stichwörtern."""
+    nachschlagen, abrufen, vorbereiten (mit Probelauf), ändern, weglegen – alles als ``owner``.
+    **Ausführen gibt es nicht** – die Person übernimmt jeden Vorschlag selbst, dort, wo er wirkt."""
     from . import ai_tools
     return [*ai_tools.tools_for(db, owner), past_tool(db, owner, skip=talk_id),
-            *ai_tools.erp_tools(db, owner, home=home, source=("talk", talk_id), lookup=False,
-                                drops=True)]
+            *ai_tools.erp_tools(db, owner, home=home, source=("talk", talk_id))]
 
 
 def _claim(db: Session, talk_id: int) -> bool:
@@ -367,7 +366,7 @@ def answer(db: Session, talk_id: int, person: UserProfile, *,
     oder Takt), wartet diese Antwort nicht darauf.
 
     **Schnell, weil sie mitbekommt, was sie braucht:** den offenen Datensatz (im Gespräch) und die
-    Liste der Handlungen (im Auftrag, im Zwischenspeicher) – sie schlägt nicht erst nach. ◄◄◄"""
+    häufigsten Handlungen (im Auftrag, im Zwischenspeicher). ◄◄◄"""
     from . import ai_tools
     first = _first(db, talk_id)
     if not _claim(db, talk_id):
@@ -382,7 +381,7 @@ def answer(db: Session, talk_id: int, person: UserProfile, *,
         return "Die Person dieses Gesprächs gibt es nicht."
     content = _transcript(db, talk_id, person, owner) if ai.available(db) else []
     said = ai.converse(db, task="talk", actor=person,
-                       system=AUFTRAG + "\n" + FORMAT + "\n" + ai_tools.catalog(),
+                       system=AUFTRAG + "\n" + FORMAT + "\n" + ai_tools.common(),
                        content=content, schema=None, tools=tools(db, owner, talk_id, first.object_id),
                        on_step=on_step, on_text=on_text, stopped=lambda: _stopped(db, talk_id))
     if said is None and ai.problem() == ai.STOPPED:
