@@ -7820,6 +7820,8 @@ export interface components {
             amount?: string | null;
             /** Currency */
             currency?: string | null;
+            /** Party Name */
+            party_name?: string | null;
             /** Party Uid */
             party_uid?: string | null;
             /** Iban */
@@ -13705,6 +13707,20 @@ export interface components {
              */
             created_at: string;
             read: components["schemas"]["BillReadOut"];
+            /**
+             * Doubts
+             * @description Was zu prüfen ist, je Feld der Maske ein Satz (`lines`: die Beträge gehen nicht auf und sind leer; `currency`). Leer = das Gelesene geht auf.
+             */
+            doubts?: {
+                [key: string]: string;
+            };
+            /** @description Der Lieferant, den das ERP aus MWST-Nummer, IBAN oder Name erkennt – nur wenn es genau einer ist. */
+            supplier?: components["schemas"]["SupplierHintOut"] | null;
+            /**
+             * Cost Kind
+             * @description An der Gesellschaft: die Kostenart der letzten Rechnung dieses Lieferanten, als Vorschlag.
+             */
+            cost_kind?: string | null;
         };
         /**
          * OpenImportDocOut
@@ -17127,6 +17143,21 @@ export interface components {
             line?: number | null;
             /** Note */
             note?: string | null;
+        };
+        /**
+         * SupplierHintOut
+         * @description Der vorgeschlagene Lieferant einer gelesenen Rechnung.
+         */
+        SupplierHintOut: {
+            /** Object Id */
+            object_id: number;
+            /** Name */
+            name: string;
+            /**
+             * Why
+             * @description Woher der Vorschlag kommt, z. B. «gleiche MWST-Nummer CHE-123.456.788».
+             */
+            why: string;
         };
         /**
          * SupplyOut

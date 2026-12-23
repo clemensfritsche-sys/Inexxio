@@ -47,7 +47,7 @@ from ..domain import gates, money, number, pay_reference, policy, uid
 from ..domain import voucher as vo
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..models import Document, DocumentRef, MoneyEvent, MoneyLine, Order, UserProfile, Voucher, VoucherLine
-from . import access, address, address_book, documents, fx, journal, log, objects, payments, people, periods
+from . import access, address, address_book, bill_supplier, documents, fx, journal, log, objects, payments, people, periods
 from . import reading, record_labels, sites, tasks
 
 #: Die Art des Dokuments, aus dem eine Lieferantenrechnung entsteht (§8: nur aus ihm).
@@ -382,8 +382,8 @@ def prepare(db: Session, actor: UserProfile, object_id: int, data: Any, *, at_or
     nennt ihr Feld; fehlt der Kurs, 409 ``rate``. ◄◄◄"""
     policy.require(actor, "money.payment")
     place = place_of(db, object_id, at_order=at_order)
-    kind = None if at_order else ck.assert_cost_kind(getattr(data, "cost_kind", None))
     party = assert_party(db, data.party)
+    kind = None if at_order else ck.assert_cost_kind(getattr(data, "cost_kind", None))
     doc = assert_document(db, data.document, actor)
     nr, day, due, code = _head(db, data, place)
     lines = _lines(db, place, data, country=supplier_country(db, party), currency=code)
@@ -654,15 +654,27 @@ def _home(db: Session, doc_id: int, art: str = ART) -> Optional[int]:
 def documents_at(db: Session, place: int, viewer: Optional[UserProfile], art: str = ART) -> list[dict[str, Any]]:
     """►► **Die Lieferantenrechnungen (bzw. Veranlagungsverfügungen), die an diesem Ort auf das Buchen warten** – mit
     dem Gelesenen (Nummer, Datum, Betrag, MWST je Satz … – ``reading.bill_read`` bzw. ``reading.import_read``, die
-    Vorbelegung des Dialogs); nur, was ``viewer`` sieht. ◄◄"""
+    Vorbelegung des Dialogs) und, an einer Lieferantenrechnung, dem Vorschlag dazu (``_proposed``); nur, was
+    ``viewer`` sieht. ◄◄"""
     rows = [r for r in unbooked(db, art=art) if r["home"] == place]
     if not rows:
         return []
     seen = {d.id for d in access.visible(db.query(Document).filter(Document.id.in_([r["id"] for r in rows])),
                                          viewer)}
     return [{"object_id": r["doc"], "name": r["name"], "created_at": r["created_at"],
-             "read": (reading.bill_read if art == ART else reading.import_read)(r["facts"] or {})}
+             **(_proposed(db, place, r["facts"] or {}, viewer) if art == ART
+                else {"read": reading.import_read(r["facts"] or {})})}
             for r in rows if r["id"] in seen]
+
+
+def _proposed(db: Session, place: int, facts: dict[str, Any], viewer: Optional[UserProfile]) -> dict[str, Any]:
+    """►► **Die Vorbelegung der Maske** – das nachgerechnete Gelesene, je Feld der Satz, was zu prüfen ist, der
+    vorgeschlagene Lieferant mit seiner Herkunft und an der Gesellschaft die Kostenart wie beim letzten Mal. Gebucht
+    wird nie von selbst. ◄◄"""
+    read = reading.bill_checked(facts)
+    party = bill_supplier.suggest(db, read.values, viewer)
+    kind = bill_supplier.cost_kind_before(db, place, party["object_id"]) if party else None
+    return {"read": read.values, "doubts": read.doubts, "supplier": party, "cost_kind": kind}
 
 
 def _bill_tasks(db: Session) -> list[tasks.Task]:

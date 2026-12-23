@@ -18,7 +18,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from decimal import Decimal
-from datetime import date
+from datetime import date, datetime
 from typing import Callable, Optional
 
 from pydantic import BaseModel, Field
@@ -26,7 +26,7 @@ from sqlalchemy.orm import Session
 
 from ..models import Document, UserProfile
 from ..core import clock
-from ..domain import number, step, uid
+from ..domain import bill_reading, number, step, uid
 from ..domain.words import joined
 from . import ai, objects, record_labels
 from .requirements import FIELD_KEYS, Requirement, expense, open_for
@@ -91,9 +91,9 @@ def _prompt(reqs: list[Requirement], arts: list[str], hint: Optional[str] = None
              "- keywords_de / keywords_en: je 5 bis 15 Stichworte für die Suche.",
              "- numbers: jede Nummer und Referenz (Bestellnummer, Rechnungsnummer, neunstellige "
              "Nummern, Lose).",
-             "- facts: die wichtigsten Angaben (höchstens 30) als Bezeichnung und Wert. Ist es die Rechnung eines "
+             "- facts: die wichtigsten Angaben (höchstens 40) als Bezeichnung und Wert. Ist es die Rechnung eines "
              "Lieferanten an uns (art «Lieferantenrechnung»), nimm dazu genau diese Bezeichnungen, soweit sie auf "
-             "dem Blatt stehen – " + "; ".join(f"«{f}»: {_help(f)}" for f in BILL_FIELDS) + ". Ist es eine "
+             "dem Blatt stehen – " + "; ".join(f"«{f}»: {_bill_help(f)}" for f in BILL_FIELDS) + ". Ist es eine "
              "Veranlagungsverfügung der Einfuhr an uns als Importeurin (art «Veranlagungsverfügung Einfuhr»), "
              "nimm diese Bezeichnungen – " + "; ".join(f"«{f}»: {_help(f)}" for f in IMPORT_FIELDS) + ".",
              "- requirement und values: Passt das Dokument zu einer dieser offenen Anforderungen, "
@@ -178,14 +178,34 @@ _KINDS["iban"] = ("die IBAN aus dem Zahlteil, z. B. CH93 0076 2011 6238 5295 7",
 #: ►► **Die Felder einer Lieferantenrechnung** (E6-1, §4.4) – die KI liest sie in ``facts`` ab, sobald das Blatt die
 #: Rechnung eines Lieferanten an uns ist; die Leser bringen sie in die Form des Dialogs «Lieferantenrechnung buchen»
 #: (``bill_read``). Netto und MWST je Satz heissen nach dem Satz von heute, gespeichert unter dem Code. ◄◄
+#: **Das Nettototal hat ein eigenes Feld**: es stand sonst im steuerfreien Teil (Befund Dezember 2026, «Total exkl.
+#: MWST» ↔ «ohne MWST»); nachgerechnet wird in ``domain/bill_reading``.
 BILL_FIELDS: tuple[str, ...] = (
-    "Rechnungsnummer", "Rechnungsdatum", "Fälligkeit", "Gesamtbetrag", "Währung", "MWST-Nummer", "IBAN",
-    "Zahlungsreferenz",
-    "Netto 8.1 %", "MWST 8.1 %", "Netto 2.6 %", "MWST 2.6 %", "Netto 3.8 %", "MWST 3.8 %", "ohne MWST")
+    "Name des Lieferanten", "Rechnungsnummer", "Rechnungsdatum", "Fälligkeit", "Gesamtbetrag", "Währung",
+    "MWST-Nummer", "IBAN", "Zahlungsreferenz",
+    "Netto 8.1 %", "MWST 8.1 %", "Netto 2.6 %", "MWST 2.6 %", "Netto 3.8 %", "MWST 3.8 %",
+    "Total exkl. MWST", "Total MWST", "steuerfreier Betrag zu 0 %")
+#: Wie ein Feld früher hiess – so steht es in den Angaben älterer Dokumente, gelesen wird es weiter.
+OLD_BILL_FIELDS: tuple[str, ...] = ("ohne MWST",)
+#: Was die KI zu einem Feld wissen muss, damit sie es nicht mit einem anderen verwechselt.
+_BILL_HELP: dict[str, str] = {
+    "Name des Lieferanten": "wer die Rechnung stellt, mit Rechtsform, wie gedruckt – nie der Empfänger",
+    "Gesamtbetrag": "was zu bezahlen ist, inklusive MWST",
+    "MWST-Nummer": "die des Lieferanten, nie die des Empfängers",
+    "IBAN": "das Konto des Lieferanten",
+    **{f"Netto {rate} %": f"nur der Betrag, auf dem {rate} % MWST liegen, ohne diese MWST"
+       for rate in ("8.1", "2.6", "3.8")},
+    "Total exkl. MWST": "die Summe aller Beträge vor der MWST (auch «Nettototal», «Zwischentotal», «ohne MWST»)",
+    "Total MWST": "die Summe der MWST über alle Sätze",
+    "steuerfreier Betrag zu 0 %": "nur der Teil, auf dem ausdrücklich keine MWST liegt (0 %, von der Steuer "
+                                  "ausgenommen) – NIE das Total exkl. MWST; gibt es keinen, weglassen",
+}
 FIELD_KEYS.update({"Währung": "currency", "IBAN": "iban", "Zahlungsreferenz": "pay_reference",
                    "Netto 8.1 %": "net_normal", "MWST 8.1 %": "tax_normal",
                    "Netto 2.6 %": "net_reduced", "MWST 2.6 %": "tax_reduced", "Netto 3.8 %": "net_lodging",
-                   "MWST 3.8 %": "tax_lodging", "ohne MWST": "net_none"})
+                   "MWST 3.8 %": "tax_lodging", "steuerfreier Betrag zu 0 %": "net_none", "ohne MWST": "net_none",
+                   "Total exkl. MWST": bill_reading.NET_TOTAL, "Total MWST": bill_reading.TAX_TOTAL,
+                   "Name des Lieferanten": "party_name"})
 
 #: ►► **Die Felder einer Veranlagungsverfügung Einfuhr** (E6-2, §4.7) – Nummer, Datum und die Einfuhrsteuer
 #: (der Betrag «Mehrwertsteuer» der Verfügung); in der Form des Dialogs «Einfuhr buchen» (``import_read``). ◄◄
@@ -194,21 +214,45 @@ IMPORT_FIELDS: tuple[str, ...] = ("Nummer der Veranlagungsverfügung", "Datum de
 FIELD_KEYS.update({"Datum der Veranlagungsverfügung": "date", "Einfuhrsteuer": "import_tax"})
 
 _KIND_OF = {"billed_on": "day", "due_on": "day", "date": "day", "from": "day", "to": "day",
-            "amount": "amount", "vat": "amount", "import_tax": "amount", "party_uid": "uid", "currency": "currency", "iban": "iban",
+            "amount": "amount", "vat": "amount", "net": "amount", "import_tax": "amount", "party_uid": "uid", "currency": "currency", "iban": "iban",
             "pay_reference": "pay_reference",
             **{f"{side}_{code}": "amount" for side in ("net", "tax") for code in ("normal", "reduced", "lodging", "none")}}
 
 
+def _bill_label(label: str) -> Optional[str]:
+    """Der Name des Feldes zu einer Bezeichnung in den Angaben – «MWST 8.1%» ist «MWST 8.1 %»."""
+    def plain(text: str) -> str:
+        return "".join(text.split()).casefold()
+    return next((f for f in OLD_BILL_FIELDS + BILL_FIELDS if plain(f) == plain(label)), None)
+
+
+def bill_checked(facts: dict) -> bill_reading.Settled:
+    """►►► **Was von einer Lieferantenrechnung gelesen ist, nachgerechnet** – aus den Angaben des Dokuments
+    (``facts``) die Felder ``BILL_FIELDS`` (und ``OLD_BILL_FIELDS``), je durch ihren Leser (``clean``), die Beträge
+    durch ``bill_reading.settle``: was nicht aufgeht, fehlt, mit dem Satz am Feld (``doubts``). ◄◄◄"""
+    named = [(_bill_label(k), str(v)) for k, v in (facts or {}).items()]
+    read: dict[str, str] = {}
+    for old in (True, False):                                        # der neue Name gilt vor dem alten
+        read.update(clean({k: v for k, v in named if k and (k in OLD_BILL_FIELDS) is old}))
+    billed = read.get("billed_on")
+    return bill_reading.settle(read, clock.today(), datetime.strptime(billed, "%d.%m.%Y").date() if billed else None)
+
+
 def bill_read(facts: dict) -> dict[str, str]:
-    """►► **Was von einer Lieferantenrechnung gelesen ist** – aus den Angaben des Dokuments (``facts``) die Felder
-    ``BILL_FIELDS``, je durch ihren Leser (``clean``); was er nicht versteht, fehlt. ◄◄"""
-    return clean({k: str(v) for k, v in (facts or {}).items() if k in BILL_FIELDS})
+    """Nur die Werte von ``bill_checked``."""
+    return bill_checked(facts).values
 
 
 def import_read(facts: dict) -> dict[str, str]:
     """►► **Was von einer Veranlagungsverfügung Einfuhr gelesen ist** – ``IMPORT_FIELDS`` durch ihre Leser
     (``reference`` · ``date`` · ``import_tax``); was der Leser nicht versteht, fehlt. ◄◄"""
     return clean({k: str(v) for k, v in (facts or {}).items() if k in IMPORT_FIELDS})
+
+
+def _bill_help(label: str) -> str:
+    """Was die KI für ein Feld der Lieferantenrechnung abliest – die Form, und was es nicht ist."""
+    said = [_BILL_HELP.get(label), _help(label)]
+    return ", ".join(t for t in said if t and not (t == "wie gedruckt" and said[0]))
 
 
 def _help(label: str) -> str:

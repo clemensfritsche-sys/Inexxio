@@ -21649,6 +21649,17 @@
             ],
             "title": "Currency"
           },
+          "party_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Party Name"
+          },
           "party_uid": {
             "anyOf": [
               {
@@ -33831,6 +33842,37 @@
           },
           "read": {
             "$ref": "#/components/schemas/BillReadOut"
+          },
+          "doubts": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Doubts",
+            "description": "Was zu prüfen ist, je Feld der Maske ein Satz (`lines`: die Beträge gehen nicht auf und sind leer; `currency`). Leer = das Gelesene geht auf."
+          },
+          "supplier": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SupplierHintOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Der Lieferant, den das ERP aus MWST-Nummer, IBAN oder Name erkennt – nur wenn es genau einer ist."
+          },
+          "cost_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Kind",
+            "description": "An der Gesellschaft: die Kostenart der letzten Rechnung dieses Lieferanten, als Vorschlag."
           }
         },
         "type": "object",
@@ -41552,6 +41594,31 @@
         ],
         "title": "SuggestionOut",
         "description": "Was diese Zeile wahrscheinlich ist – gebucht wird erst, wenn ein Mensch es bestätigt."
+      },
+      "SupplierHintOut": {
+        "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "why": {
+            "type": "string",
+            "title": "Why",
+            "description": "Woher der Vorschlag kommt, z. B. «gleiche MWST-Nummer CHE-123.456.788»."
+          }
+        },
+        "type": "object",
+        "required": [
+          "object_id",
+          "name",
+          "why"
+        ],
+        "title": "SupplierHintOut",
+        "description": "Der vorgeschlagene Lieferant einer gelesenen Rechnung."
       },
       "SupplyOut": {
         "properties": {
