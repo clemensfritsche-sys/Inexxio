@@ -6,8 +6,8 @@
 
 Ein **Dokument** ist **Datei + Art + Name + Referenz(en)**, mit eigener Objektnummer. Jede Datei
 im Haus, die etwas belegt, ist eines: Lieferantenrechnung, Ausfuhrnachweis, Nachweis einer
-Absenz, Bild der Datenerfassung, Anhang einer Mail, Foto aus dem Kontaktformular, jeder Beleg
-(Offerte, AB, Rechnung, Quittung, Storno, Gutschrift, Mahnung), AGB und Datenschutz, Verfasstes.
+Absenz, Zeugnis eines Stücks, Anhang einer Mail, Foto aus dem Kontaktformular, jedes Papier des Geldes
+(Offerte, Rechnung, Quittung, Gutschrift, Mahnung), Lieferschein und Prüfprotokoll, AGB und Datenschutz, Verfasstes.
 
 ## Die neun Regeln
 
@@ -24,12 +24,12 @@ Absenz, Bild der Datenerfassung, Anhang einer Mail, Foto aus dem Kontaktformular
    AGB) am neuen Dokument, eine Anlage an ihrem Vertrag – sie steht dort als Kachel, ist keine
    Aufgabe und nicht löschbar, solange sie hängt. Nie auf sich selbst (`documents.add_refs`, die eine Schreibstelle einer Referenz). Ein
    eigenes «Ersetzt» gibt es nicht: man liest es aus der Referenz.
-5. **Zuordnung als Vorschlag** (`services/reading`): ein wartendes Modul geht vor
+5. **Zuordnung als Vorschlag** (`services/reading`): eine wartende Anforderung geht vor
    (`services/requirements`), dann unsere Nummer auf dem Blatt, dann der Absender. Den Betrag
    vergleicht der Code (±5 %), nie die KI. Gesetzt wird erst mit der Freigabe.
 6. **Ein Pflichtfeld ist änderbar, nie leer** (`documents.set_field`; Schloss statt × am Chip).
-   Felder: `voucher.original` · `voucher.export` · `voucher.doc` · `time.proof` ·
-   `capture.photo` · `company.agb` · `company.privacy` (`domain/documents.FIELDS`), je mit
+   Welche es gibt, steht an EINER Stelle: `domain/documents.FIELDS` (Zeit, Personalakte, Lohn, Gesellschaft, Geld,
+   Artikel, Stück, Schluss; z. B. `time.proof`, `money.invoice`, `company.agb`), je mit
    seinem Auslöser in `services/fields.HANDLERS` – in derselben Transaktion wie die Freigabe.
 7. **Gültig ist erst, was alle unterschrieben haben.** Zustand (abgeleitet): Freigegeben ·
    Unterschrift offen (ein Block auf dem Papier, um den noch niemand gebeten wurde; die Personen der
@@ -37,8 +37,8 @@ Absenz, Bild der Datenerfassung, Anhang einer Mail, Foto aus dem Kontaktformular
    nur mit «Senden»** (nie bei der Freigabe) – und nur, wer eine E-Mail hat (`signing.recipient`,
    dieselbe Prüfung wie der Link).
 8. **Gelöscht wird nur, was nirgends hängt** – mit Grund; Datei und Gelesenes sind weg, der
-   Datensatz bleibt im Feed mit Art, Name, wer, wann, warum. Ein Beleg hängt immer
-   (`voucher.doc`) und ist damit nie löschbar (10 Jahre).
+   Datensatz bleibt im Feed mit Art, Name, wer, wann, warum. Ein Papier des Geldes hängt immer
+   (`money.*`) und ist damit nie löschbar (10 Jahre).
 9. **Wer die Referenz sehen darf, sieht das Dokument** (`services/access`): nur Personal; ein
    Teil `time:` nur die Person selbst und der Admin. **Dazu das Schloss** (`services/viewers`,
    Inhaber 05.12.2026, Änderungsakte U19): ein Dokument kann vertraulich sein – dann sehen es nur
@@ -85,14 +85,12 @@ Absenz, Bild der Datenerfassung, Anhang einer Mail, Foto aus dem Kontaktformular
   Grossbuchstaben); die Zeile «Partei · Firma» steht in jedem Block, auch leer – alle Linien auf einer Höhe;
   jeder Block nennt seine Partei, auch wer für sich selbst unterschreibt. **Keine Überschrift** über den
   Blöcken (Inhaber 09.12.2026): 12 mm Abstand trennen sie vom Text.
-- **Ein Feld eines Moduls** (`document-field.tsx`): vorhandenes Dokument wählen oder «Neu».
+- **Ein Pflichtfeld** (`document-field.tsx`): vorhandenes Dokument wählen oder «Neu».
 - **Anhang einer Mail / Foto der Anfrage**: Klick öffnet den Entwurf
   (`GET /erp/messages/{id}/attachments/{i}`, aus Gmail geholt, wenn ein Mensch öffnet).
-- **Bild der Datenerfassung**: nur Kamera, dann der Entwurf (Feld `capture.photo`).
-- **Beleg**: `voucher_docs.issue` legt das Papier als Dokument ab. Davor zeigt die Karte es
-  (Vorschau → Freigeben, `voucher_docs.preview`, ein zurückgerollter Lauf derselben Handlung).
-  AB und Quittung gehen nie von selbst: sie stehen an (`voucher.papers_due`, «zu tun») und
-  gehen mit «Prüfen und freigeben» (Verb `release`).
+- **Papier des Geldes** (Offerte, Rechnung, Quittung, Gutschrift, Mahnung): es entsteht nicht im Entwurf, sondern mit
+  der Handlung am Auftrag (`services/offers` · `invoices` · `payments` · `credits` · `reminders`), davor eine Vorschau
+  (`offers.preview`, `invoices.preview`). Es ist danach eingefroren.
 
 ## Wege hinaus
 
@@ -115,17 +113,14 @@ Absenz, Bild der Datenerfassung, Anhang einer Mail, Foto aus dem Kontaktformular
   Anfrage): er übernimmt die Referenzen ohne Pflichtfeld und das Schloss; das Original hängt an ihm
   (Regel 4) – «hängt an <Nr>», keine Handlung, offene Bitten zählen nicht mehr, alte Links
   unterschreiben nicht. Wird diese Referenz entfernt, gilt das Original wieder.
-  **Senden ist Teilen, nicht Ausstellen**: ein Papier eines Belegs ist mit seiner Freigabe
-  ausgestellt und zählt einmal je Dokument (`voucher.documents_of`, die Partei in `facts.party`).
-  Eine weitere Mail ist keine neue Mahnstufe und keine neue Fassung; wer nicht die Partei ist,
-  sieht auf `/dokument` den Vorgang, kann aber nicht annehmen oder ablehnen (bezahlen kann jeder
-  mit dem Link) und bekommt keine Storno-Mail.
+  **Senden ist Teilen, nicht Ausstellen**: ein Papier des Geldes ist mit seiner Handlung am Auftrag
+  ausgestellt. Eine weitere Mail ist keine neue Mahnstufe und keine neue Fassung.
 - **Wer auf `/dokument` handelt** (`mail_link.acting`): angemeldet die Person selbst; ohne Anmeldung
   die eine Person im «An» ohne Cc/Bcc – aber nur, wenn nichts davon vertraulich ist. Wen das Dokument
   nicht nennt, hat keinen Knopf (kein Hinweis). Ein vertrauliches Dokument fehlt ohne Anmeldung, die
   Seite bittet um sie (`login`) und kehrt danach zurück.
-- **Zustimmen ist eine Knopfreihe** (`beleg/deal.Consent`): grün «Als <Name> zahlungspflichtig
-  annehmen» bzw. «… unterschreiben», rot «Ablehnen» (fragt einmal nach, beim Unterschreiben mit Grund).
+- **Unterschreiben ist eine Knopfreihe** (`beleg/consent.Consent`): grün «Als <Name> unterschreiben», rot «Ablehnen»
+  (fragt einmal nach, mit Grund). Eine Offerte nimmt man dort mit dem eigenen Namen an («Offerte annehmen»).
 - **Unterschreiben** auf `/dokument`: ein Zug (PNG) oder Ablehnen mit Grund. Die Unterschrift
   steht auf dem Papier (`signing.signed_html` ersetzt die Marke `<!--sig:…-->`; das Papier
   selbst ändert sich nie). Gelöscht → 410 mit einem Satz.
@@ -138,7 +133,7 @@ Absenz, Bild der Datenerfassung, Anhang einer Mail, Foto aus dem Kontaktformular
   der Unterschrift gibt es nicht (entfernt 15.12.2026): von Hand gezeichnet wird auf dem Papier, und
   der Scan löst das Original ab. Am
   Papier liegt immer eine **Kopie**: Ersetzen oder Entfernen ändert kein unterschriebenes Papier.
-  Bei der Datenerfassung (Punkt «Signatur») wird sie nicht angeboten – dort unterschreibt oft
+  Bei einem Prüfpunkt der Form «Unterschrift» wird sie nicht angeboten – dort unterschreibt oft
   jemand anderes auf dem Gerät. Rechtlich ist sie dasselbe wie die gezeichnete: eine einfache
   elektronische Signatur.
 

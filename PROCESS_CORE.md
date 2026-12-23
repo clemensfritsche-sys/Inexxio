@@ -1,6 +1,6 @@
 # PROCESS_CORE — die Prozesslogik
 
-> **Im Neubau.** Verbindlich ist ab jetzt das Zielbild
+> **Der neue Kern, E0 bis E15 gebaut.** Verbindlich ist das Zielbild
 > **`docs/konzept/neubau/zielbild-fassung-9.md`** (eingefroren 18.12.2026, Änderungen nur über einen
 > Entscheid des Inhabers). Gebaut wird in Etappen nach **`docs/konzept/neubau/bauplan.md`**.
 > Diese Datei sagt nur, was davon heute gebaut ist.
@@ -235,7 +235,7 @@ ab Auftrag» später) · **die Stunden aus «Nehmen» abgeleitet** (jede gestemp
 gerade hatte; Stempel und Lohn bleiben unberührt) · **jede Person auf ihrem eigenen Gerät** (angemeldet wie heute) ·
 **«Jetzt» statt der leeren Seite** (am Handy oben in der Liste; ohne Aufgabe die Haltung). Dazu: **eine Aufgabe je
 Auftrag und Schritt, nicht je Stück** – sonst zehn gleiche Aufgaben für zehn Stücke. Rundenbericht
-`docs/history/2026-12-21-neubau-e10a.md`, Testanleitung `docs/testanleitung-e10.md` (mit den Tests von E9).
+`docs/history/2026-12-21-neubau-e10a.md`, Testanleitung `docs/history/testanleitungen/testanleitung-e10.md` (mit den Tests von E9).
 
 | Teil | Code |
 |---|---|
@@ -392,7 +392,7 @@ des Inhabers 21.12.2026: Stücke entstehen **am Artikel** (der Weg über den Auf
 und nutzt dieselbe Schreibstelle `pieces.receive`) · **ein Lagerplatz ist ein Stück** (eines Betriebsmittels) · die
 **zweite Person beim Verschrotten ist die des Lohns** (`company_settings.pay_checker_object_id`; hinterlegt = nie allein,
 niemand = allein) · **Mindestbestand als Aufgabe** «Nachbestellen» (Büro). Rundenbericht
-`docs/history/2026-12-21-neubau-e9.md`, Testanleitung `docs/testanleitung-e9.md`.
+`docs/history/2026-12-21-neubau-e9.md`, Testanleitung `docs/history/testanleitungen/testanleitung-e9.md`.
 
 | Teil | Code |
 |---|---|
@@ -420,4 +420,4 @@ Stücke (E4).
 
 1. `docs/konzept/neubau/zielbild-fassung-9.md` – Glossar, Datenmodell, Regeln R1–R84, Tore T1–T13.
 2. `docs/konzept/neubau/bauplan.md` – Etappen, Abnahme, Definition of Done (§8).
-3. `docs/konzept/neubau/bestandsaufnahme-code.md` – was im Code war, Weg der Datenbank, Befunde.
+3. `docs/history/neubau/bestandsaufnahme-code.md` – was im Code war, Weg der Datenbank, Befunde.
