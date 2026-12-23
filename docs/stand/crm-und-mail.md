@@ -135,8 +135,8 @@
   · **ein Knopf** («… ansehen» aus `mail_link.button`, «Anmelden» …), ohne Adresse darunter · **keine Tabelle in der Mail**
   (Inhaber 10.12.2026): was zählt, steht im Satz, Daten ausgeschrieben («9. Januar 2027»,
   `core/clock.written`), der Rest auf dem Papier hinter dem Knopf; Sätze nahbar, wie man schreibt
-  (die Sätze der Papiermails liegen als Bibliothek in `domain/papers`
-  (`CREDIT_LEAD` · `STORNO_LEAD` · `REMINDER_LEADS`); Gutschrift und Storno lesen sie über `domain/money`, die Mahnung über `services/reminders`)
+  (die Sätze der Papiermails stehen in `domain/papers`:
+  Gutschrift und Storno lesen sie über `domain/money`, die Mahnung über `services/reminders`)
   · unten **ein Bild randlos** (150 px) als einzige Werbefläche (heute die Nachfolge HS Steiner → INEXXIO;
   **Stichwort und Titel stehen im Bild**, je Sprache – Gmail kehrt im dunklen Modus Schriftfarben um,
   Bilder nicht; der Satz steht im `alt`) · unter der Karte, mittig, die **Fusszeile** (Gesellschaft,

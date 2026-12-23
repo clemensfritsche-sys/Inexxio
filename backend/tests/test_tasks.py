@@ -106,7 +106,8 @@ def test_everyone_sees_what_they_can_do_earliest_first(office):
     new = _mail(db, lea, minutes_ago=10, subject="Neu")
     for person in (lea, marco):
         view = tasks.view(db, person)
-        offered = [m.object_id for m in view.visible if m.offered]
+        # Nur diese zwei: Aufträge, die ein anderer Test festschrieb, gehören nicht zur Frage.
+        offered = [m.object_id for m in view.visible if m.offered and m.object_id in (old.object_id, new.object_id)]
         assert offered == [old.object_id, new.object_id], "Das früheste Datum zuerst."
         assert view.mine is None, "Niemand hat etwas, bevor er nimmt."
         first = next(m for m in view.visible if m.object_id == old.object_id)
