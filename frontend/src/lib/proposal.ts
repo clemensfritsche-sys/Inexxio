@@ -5,9 +5,9 @@ import { DELIVERY_LABELS } from '@/lib/vocab';
  * ►►► **Was ein Vorschlag sagt – und wo er entschieden wird.** ◄◄◄
  *
  * Rein und ohne Browser: die Karte (`capture/handgriff-card`), die Entwürfe und die Eingabe der Kommunikation
- * lesen dieselben Funktionen. **Nichts wird still weggelassen**: jeder Wert steht auf der Karte (`valuesOf`), und was
- * ein Entwurf nicht darstellen kann, nennt er oben (`leftOver`). Ein älterer Dienst schickt die Worte nicht mit –
- * dann stehen die Felder so da, wie die Handlung sie nennt.
+ * lesen dieselben Funktionen. **Nichts wird still weggelassen**: jeder Wert steht auf der Karte (`rowsOf`), und was
+ * ein Entwurf nicht darstellen kann, nennt er oben (`leftOver`). Die Worte kommen vom Server
+ * (`services/proposal_view`).
  *
  * Getestet in `scripts/proposal.test.mjs`.
  */
@@ -36,19 +36,12 @@ export function plain(v: unknown): string {
   return String(v);
 }
 
-/** ►► **Jeder Wert eines Vorschlags, in Worten** – vom Server; ohne ihn aus dem Wertesatz selbst. ◄◄ */
-export function valuesOf(h: Handgriff): HandgriffValue[] {
-  if (h.values) return h.values;
-  return Object.entries(bodyOf(h)).filter(([, v]) => isChange(h) || !empty(v))
-    .map(([field, v]) => ({ field, word: field, after: plain(v) }));
-}
-
 /**
  * ►► **Die Zeilen der Karte** – bei einer Nachricht zuerst, wohin sie geht: Art, An, Cc, Bcc, Betreff, Text, Dokumente; danach alles
  * Übrige («Betrifft», Schloss, Zeitpunkt …). Sonst jeder Wert der Reihe nach. ◄◄
  */
 export function rowsOf(h: Handgriff): HandgriffValue[] {
-  const rows = valuesOf(h);
+  const rows = h.values ?? [];
   const m = messageOf(h);
   if (!m) return rows;
   const said = (field: string, list: string[] | undefined, ids: number[]) =>
@@ -79,10 +72,10 @@ export function missingOf(h: Handgriff): string {
 }
 
 /** ►► **Wo er entschieden wird**: `take` an der Karte · `draft` im Entwurf bzw. in der Eingabe · `form` im Formular am
- *  Datensatz. **Eine E-Mail nie an der Karte** – auch wenn der Dienst nichts dazu sagt. ◄◄ */
-export function opensOf(h: Handgriff, hasDraft: boolean): 'take' | 'draft' | 'form' {
+ *  Datensatz. **Eine E-Mail nie an der Karte**. ◄◄ */
+export function opensOf(h: Handgriff): 'take' | 'draft' | 'form' {
   if (messageOf(h)?.mode === 'email') return 'draft';
-  return h.opens ?? (hasDraft ? 'draft' : 'take');
+  return h.opens;
 }
 
 /** Was die Karte tut: den Entwurf oder die Eingabe öffnen, an die Stelle im Datensatz führen, zur Karte dort führen – oder
@@ -98,7 +91,7 @@ export interface Plan {
 
 /** ►►► **Die eine Entscheidung der Karte** – im Gespräch (`talk`) wird nie übernommen, nur geöffnet. ◄◄◄ */
 export function planOf(h: Handgriff, at: 'talk' | 'record', hasDraft: boolean): Plan {
-  const where = opensOf(h, hasDraft);
+  const where = opensOf(h);
   const missing = missingOf(h);
   const message = messageOf(h);
   const open = h.state === 'open';

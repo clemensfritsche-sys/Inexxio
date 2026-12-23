@@ -13,7 +13,7 @@ from typing import Any, Optional
 
 from sqlalchemy.orm import Session
 
-from ..models import Message, UserProfile
+from ..models import UserProfile
 from ..schemas.assistant import HandgriffOut, MailOut, Value
 from . import handgriff as hg
 from . import record_labels
@@ -191,7 +191,6 @@ def view(db: Session, found: list[hg.Handgriff], viewer: Optional[UserProfile] =
         if isinstance(bodies[h.id], dict):
             wanted |= _numbers([_unpacked(v) for v in bodies[h.id].values()])
     names = record_labels.labels(db, wanted)
-    mails = _mail_sources(db, [int(h.payload["mail"]) for h in found if h.payload.get("mail")])
     out = []
     for h in found:
         op = hg.operation_for(h.payload.get("method") or "", hg.route_of(h.payload.get("path") or ""))
@@ -202,20 +201,9 @@ def view(db: Session, found: list[hg.Handgriff], viewer: Optional[UserProfile] =
             line=str(h.payload.get("line") or ""), method=h.payload.get("method") or "",
             path=h.payload.get("path") or "", body=body, state=_state(h, bool(waits)),
             result=(h.done or {}).get("result"), talk=h.talk, waits_for=waits,
-            source=mails.get(int(h.payload.get("mail") or 0),
-                             "Claude" if h.payload.get("mcp") is not None else "Gespräch"),
+            source="Claude" if h.payload.get("mcp") is not None else "Gespräch",
             summary=op.summary if op else "", opens=hg.opens(op, body),
             missing=str(h.payload.get("missing") or "") if h.is_open else "",
             missing_fields=h.payload.get("missing_fields") or {} if h.is_open else {},
             values=_values(h, op, body, now.get(h.id), names), mail=_mail(h, body, names)))
     return out
-
-
-def _mail_sources(db: Session, ids: list[int]) -> dict[int, str]:
-    """Woher ein früherer Vorschlag aus einer Mail kam (seit dem 22.12.2026 gibt es keine neuen)."""
-    if not ids:
-        return {}
-    msgs = db.query(Message).filter(Message.id.in_(ids)).all()
-    names = record_labels.labels(db, {m.sender_object_id for m in msgs if m.sender_object_id})
-    return {m.id: f"Mail von {names[m.sender_object_id].name if m.sender_object_id in names else '?'}: "
-                  f"{m.subject or ''}"[:200] for m in msgs}

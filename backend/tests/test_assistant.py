@@ -355,7 +355,7 @@ def test_a_document_is_made_in_its_draft(db, house):
     boss, _staff, firm = house
     hid, out = handgriff.prepare(db, boss, method="POST", path="/api/v1/erp/documents",
                                  body={"art": "Lieferschein", "name": "LS 1"}, line="Dokument",
-                                 home=firm.object_id, talk=None)
+                                 home=firm.object_id, mcp=1)
     assert hid and out.ok
     done = handgriff.settle(db, boss, hid, 100000123)
     assert done.done is not None and done.done["result"] == 100000123
@@ -375,14 +375,14 @@ def test_a_composed_paper_is_made_in_its_draft_not_taken_over(db, house):
     assert handgriff.operation("POST /api/v1/erp/documents/compose").in_draft
     hid, out = handgriff.prepare(db, boss, method="POST", path="/api/v1/erp/documents/compose",
                                  body={"current": paper}, line="Arbeitsvertrag verfassen",
-                                 home=firm.object_id, talk=None)
+                                 home=firm.object_id, mcp=1)
     assert hid and out.ok and "Ab 1. Januar 2027." in out.data["html"], out.detail
     with pytest.raises(Rejected) as no:
         handgriff.run(db, boss, hid)
     assert no.value.code == "in_draft" and "öffnen" in no.value.detail
     assert handgriff.settle(db, boss, hid, 100000124).done["result"] == 100000124
     _, bad = handgriff.prepare(db, boss, method="POST", path="/api/v1/erp/documents/compose",
-                               body={}, line="leer", home=firm.object_id, talk=None)
+                               body={}, line="leer", home=firm.object_id, mcp=1)
     assert bad.status in (400, 422) and "current" in (bad.detail or "")
 
 
@@ -395,12 +395,12 @@ def test_a_business_card_is_filed_at_the_person_made_before(db, house):
     person, out = handgriff.prepare(
         db, boss, method="POST", path="/api/v1/erp/records", line="Person Marc anlegen",
         body={"first_name": "Marc", "last_name": "Kaeselau",
-              "email": f"{random.randint(1, 10**9)}@example.test"}, home=firm.object_id)
+              "email": f"{random.randint(1, 10**9)}@example.test"}, home=firm.object_id, mcp=1)
     assert person and out.ok, out.detail
     card = {"file": "tok123", "art": "Visitenkarte", "name": "Marc Kaeselau",
             "refs": [{"object_id": {"$handgriff": person}}]}
     hid, out = handgriff.prepare(db, boss, method="POST", path="/api/v1/erp/documents", body=card,
-                                 line="Visitenkarte ablegen", home=firm.object_id, depends=[person])
+                                 line="Visitenkarte ablegen", home=firm.object_id, depends=[person], mcp=1)
     assert hid and out.ok
     (waiting,) = proposal_view.view(db, handgriff.load(db, [hid]))
     assert waiting.state == "waiting" and waiting.waits_for == [person]

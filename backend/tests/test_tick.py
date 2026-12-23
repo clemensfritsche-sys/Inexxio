@@ -347,28 +347,6 @@ def test_a_broken_item_costs_only_itself_and_gives_up_after_its_tries():
         db.close()
 
 
-def test_open_proposals_from_mails_are_put_away_once():
-    """Vorschläge aus Mails gibt es nicht mehr (22.12.2026): was offen war, legt der Takt weg, Entschiedenes und
-    andere bleiben. Bug-Form: sie blieben für jedes Personal stehen, mit den Rechten des Postfachs."""
-    from app.services import handgriff, log
-    from tests.factories import new_person
-    db = session()
-    try:
-        staff = new_person(db, "employee")
-        base = {"method": "POST", "path": "/api/v1/erp/messages", "line": "x"}
-        mail = log.event(db, "handgriff", staff.object_id, {**base, "mail": 1}, kind="ai", actor=staff.object_id)
-        own = log.event(db, "handgriff", staff.object_id, {**base, "mcp": 1}, kind="ai", actor=staff.object_id)
-        db.flush()
-        assert handgriff.drop_from_mail(db) >= 1
-        a, b = handgriff.get(db, mail), handgriff.get(db, own)
-        assert not a.is_open and b.is_open
-        assert handgriff.drop_from_mail(db) == 0
-    finally:
-        db.rollback()
-        db.close()
-
-
-
 def test_a_broken_entry_is_counted_and_left_after_its_tries():
     """Der gewöhnliche Fehlschlag eines Eintrags (``tick.item_failed``): je Ausnahme einer, der
     Nachbar läuft, ``STOP`` endet den Lauf und behält das Getane, nach ``TRIES`` ist er

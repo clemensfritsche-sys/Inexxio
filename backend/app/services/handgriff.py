@@ -606,7 +606,7 @@ def dumps(body: Any) -> str:
 # Der vorbereitete Handgriff – Ereignisse im Log
 # ---------------------------------------------------------------------------
 #
-# ``handgriff``          am Datensatz, den er betrifft: {talk? · mail? · mcp?, method, path, body,
+# ``handgriff``          am Datensatz, den er betrifft: {talk · oder mcp, method, path, body,
 #                        line, depends} – vorbereitet, der Probelauf gelang (oder es fehlen Werte)
 # ``handgriff.done``     {handgriff, result?}: ausgeführt – eindeutig je Handgriff
 # ``handgriff.dropped``  {handgriff, by}: weggelegt (oder durch einen neuen ersetzt)
@@ -686,11 +686,9 @@ def get(db: Session, hid: int) -> Handgriff:
 
 def may(h: Handgriff, viewer: UserProfile) -> bool:
     """►►► **Wer einen Handgriff sieht und entscheidet**: aus einem Gespräch nur, wer es führt
-    (und der Admin) – ein Gespräch ist privat, ebenso was ihr Claude vorbereitet (MCP); aus einer
-    Mail jedes Personal. ◄◄◄"""
-    if not h.private:
-        return True
-    return policy.may(viewer, "private", h.actor_id)
+    (und der Admin) – ein Gespräch ist privat, ebenso was ihr Claude vorbereitet (MCP). Einen
+    anderen Vorschlag gibt es nicht. ◄◄◄"""
+    return h.private and policy.may(viewer, "private", h.actor_id)
 
 
 def assert_may(db: Session, hid: int, viewer: UserProfile) -> Handgriff:
@@ -902,8 +900,6 @@ def run(db: Session, viewer: UserProfile, hid: int) -> tuple[Handgriff, Outcome]
     jetzt ist). Als ``viewer`` (seine Rechte), durch die echte Route. Abgewiesen wird, was nicht
     offen ist und worauf er noch wartet; was die Route abweist, sagt ihr Satz."""
     h = assert_may(db, hid, viewer)
-    if h.payload.get("mail") is not None:
-        raise Conflict("Vorschläge aus Mails gibt es nicht mehr – bitte von Hand eintragen.")
     if not h.is_open:
         raise Conflict(f"Vorschlag «{hid}» ist schon "
                        f"{'übernommen' if h.done else 'weggelegt'}.")
@@ -929,17 +925,6 @@ def run(db: Session, viewer: UserProfile, hid: int) -> tuple[Handgriff, Outcome]
         log.event(db, "handgriff.failed", h.object_id, {"handgriff": h.id, "detail": out.detail})
         release(db)         # die Abweisung selbst nimmt sonst alles zurück
     return get(db, hid), out
-
-
-def drop_from_mail(db: Session) -> int:
-    """**Offene Vorschläge aus Mails weglegen** – sie entstanden mit den Rechten dessen, dem das
-    Postfach gehört, aus dem Text eines Fremden, und standen für jedes Personal da (Inhaber
-    22.12.2026: aus). Läuft im Takt; danach gibt es keine mehr."""
-    rows = db.execute(text(f"SELECT h.id, h.object_id FROM log h WHERE h.event = 'handgriff' "
-                           f"AND h.payload ->> 'mail' IS NOT NULL AND {OPEN_SQL}")).all()
-    for r in rows:
-        log.event(db, "handgriff.dropped", r.object_id, {"handgriff": r.id, "by": "system"})
-    return len(rows)
 
 
 def drop(db: Session, viewer: UserProfile, hid: int, by: str = "person") -> Handgriff:
@@ -998,30 +983,29 @@ def settle(db: Session, viewer: UserProfile, hid: int, result: Optional[int]) ->
 _OPEN_AT = text(f"""
 SELECT h.id FROM log h
  WHERE h.event = 'handgriff' AND {PLACE_SQL} = :o
-   AND (NOT {PRIVATE_SQL} OR h.actor_id = :me)
+   AND {PRIVATE_SQL} AND h.actor_id = :me
    AND {OPEN_SQL}
  ORDER BY h.id""")
 
 
 def open_at(db: Session, object_id: int, viewer: UserProfile) -> list[Any]:
     """►►► **Die offenen Handgriffe an einem Datensatz** – nur die
-    eigenen (ein Gespräch ist privat; alte aus Mails legt der Takt weg). ◄◄◄"""
+    eigenen (ein Gespräch ist privat). ◄◄◄"""
     from .proposal_view import view
     ids = [r.id for r in db.execute(_OPEN_AT, {"o": object_id, "me": viewer.object_id or 0})]
     return view(db, load(db, ids), viewer)
 
 
 _OPEN_WHERE = text(f"""
-SELECT {PLACE_SQL} AS object_id, CASE WHEN {PRIVATE_SQL} THEN h.actor_id END AS only,
+SELECT {PLACE_SQL} AS object_id, h.actor_id AS only,
        min(h.at) AS since FROM log h
  WHERE h.event = 'handgriff'
-   AND (h.payload ->> 'mail' IS NOT NULL OR ({PRIVATE_SQL} AND h.actor_id IS NOT NULL))
+   AND {PRIVATE_SQL} AND h.actor_id IS NOT NULL
    AND {OPEN_SQL}
  GROUP BY 1, 2""")
 
 
 def open_where(db: Session) -> list[Any]:
-    """►► **Wo offene Vorschläge stehen** – je Datensatz (``object_id``) und, bei privaten, je
-    Person (``only``; ``None`` nur bei alten aus Mails), mit dem ältesten (``since``). Sie
-    zählen dort in «zu tun» (EINE Abfrage). ◄◄"""
+    """►► **Wo offene Vorschläge stehen** – je Datensatz (``object_id``) und Person
+    (``only``), mit dem ältesten (``since``). Sie zählen dort in «zu tun» (EINE Abfrage). ◄◄"""
     return list(db.execute(_OPEN_WHERE))

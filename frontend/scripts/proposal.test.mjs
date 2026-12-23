@@ -19,18 +19,13 @@ const { staysHome } = await load('lib/mail-draft.ts', {});
 
 const PERSON = 100000005, OTHER = 100000009, ARTICLE = 100000300;
 const h = (more) => ({ id: 7, object_id: PERSON, method: 'POST', path: '/api/v1/erp/orders', body: {}, state: 'open',
-  waits_for: [], ...more });
+  waits_for: [], opens: 'take', values: [], ...more });
 const msg = (body, more) => h({ path: '/api/v1/erp/messages', body: { subject: 'S', body: 'T', ...body }, ...more });
 const mail = (body, more) => msg({ channel: 'c100000001', to: [PERSON], ...body }, more);
 
-test('jeder Wert steht da – auch Listen, auch der zehnte, auch ohne die Worte des Servers', () => {
-  const body = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`f${i}`, i]));
-  const rows = P.rowsOf(h({ body: { ...body, no: false, lines: [{ text: 'Kran', price: '5' }], leer: '' } }));
-  assert.equal(rows.length, 14);
-  assert.equal(rows.find((r) => r.field === 'lines').after, 'text: Kran, price: 5');
-  assert.equal(rows.find((r) => r.field === 'no').after, 'Nein');
-  const values = [{ field: 'phone', word: 'Telefon', before: '1', after: '2', known: true }];
-  assert.deepEqual(P.rowsOf(h({ values, body })), values);
+test('jeder Wert des Servers steht da – auch der zehnte', () => {
+  const values = Array.from({ length: 12 }, (_, i) => ({ field: `f${i}`, word: `F${i}`, before: '1', after: '2', known: true }));
+  assert.deepEqual(P.rowsOf(h({ values })), values);
 });
 
 test('eine Nachricht nennt An, Cc, Bcc, Betreff, Text, Dokumente – und den Rest danach', () => {
@@ -42,14 +37,14 @@ test('eine Nachricht nennt An, Cc, Bcc, Betreff, Text, Dokumente – und den Res
 });
 
 test('eine E-Mail wird nie an der Karte übernommen – auch nicht, wenn der Server es sagt', () => {
-  for (const opens of [undefined, 'take', 'draft', 'form']) for (const at of ['talk', 'record']) {
+  for (const opens of ['take', 'draft', 'form']) for (const at of ['talk', 'record']) {
     assert.equal(P.planOf(mail({}, { opens }), at, false).act, 'message');
   }
   assert.equal(P.planOf(msg({ channel: 'note' }), 'record', false).act, 'take');   // Gegenprobe: die Notiz schon
 });
 
 test('im Gespräch wird nie übernommen', () => {
-  for (const opens of [undefined, 'take', 'draft', 'form']) for (const draft of [true, false]) {
+  for (const opens of ['take', 'draft', 'form']) for (const draft of [true, false]) {
     assert.notEqual(P.planOf(h({ opens }), 'talk', draft).act, 'take');
   }
 });
@@ -69,15 +64,6 @@ test('das Formular am Datensatz: nie «Übernehmen», und es springt an seine St
   assert.deepEqual(spot('/orders/100000200/money/bills'), { objectId: 100000200, part: 'ausgaben' });
   assert.deepEqual(spot('/orders/100000200/invoice'), { objectId: 100000200, part: 'geld' });
   assert.deepEqual(spot('/templates/100000201/versions'), { objectId: 100000201, part: 'fassungen' });
-});
-
-test('ein älterer Dienst ohne die neuen Felder: wie bisher', () => {
-  assert.equal(P.planOf(h({}), 'record', false).act, 'take');
-  assert.equal(P.planOf(h({}), 'record', true).act, 'draft');
-  assert.equal(P.missingOf(h({})), '');
-  // Eine Änderung, die leert, bleibt sichtbar; was vorher dort stand, weiss niemand (kein `known`).
-  assert.deepEqual(P.rowsOf(h({ method: 'PATCH', body: { phone: '2', note: '' } })),
-    [{ field: 'phone', word: 'phone', after: '2' }, { field: 'note', word: 'note', after: '' }]);
 });
 
 test('wer wartet, ist gesperrt', () => {

@@ -499,7 +499,7 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   Datei liegt im Korb wie aus dem «+», mit ihrem Schlüssel bereitet Claude das Dokument vor. Claude.ai im
   Browser braucht dafür die Domain in der erlaubten Netzwerkliste seiner Code-Ausführung.
 - **Aus Mails bereitet die KI nichts vor** (aus seit 22.12.2026, `docs/attic.md`): der Vorschlag lief mit den Rechten dessen,
-  dem das Postfach gehört, aus dem Text eines Fremden. Alte offene legt der Takt weg (`handgriff.drop_from_mail`).
+  dem das Postfach gehört, aus dem Text eines Fremden. Einen Vorschlag sieht immer nur die Person, die ihn vorbereiten liess (und der Admin).
 - **Auf einen Blick** (`services/pins.py`, `components/erp/pinned.tsx`) unten im Verlauf: offene
   eigene Vorschläge, dann **das Wissen, das
   jetzt zählt** (höchstens drei Aussagen mit Datum und Quelle) – **nur auf Bedarf**: erst der Knopf

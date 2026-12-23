@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.domain.errors import Conflict
+from app.domain.errors import Conflict, NotFound
 from app.services import ai, ai_tools, handgriff, proposal_view
 from tests.factories import new_person
 from tests.test_ai_core import _Block, _Script, _answer, _ready
@@ -65,7 +65,7 @@ def test_an_empty_value_and_the_target_are_said(db, house):  # noqa: F811
 
     def card(path, body, method="POST"):
         hid = log.event(db, "handgriff", firm.object_id, {"method": method, "path": path, "line": "Stichworte ergänzen",
-                        "depends": [], "body": body}, kind="ai", actor=boss.object_id)
+                        "mcp": 1, "depends": [], "body": body}, kind="ai", actor=boss.object_id)
         db.flush()
         return {v.word: v.after for v in _card(db, hid, boss).values}
     lock = card(f"/api/v1/erp/documents/{staff.object_id}/viewers", {"viewers": None})
@@ -83,13 +83,28 @@ def test_what_goes_out_opens_the_composer(db, house):  # noqa: F811
     boss, _staff, firm = house
     from app.services import log
     hid = log.event(db, "handgriff", firm.object_id, {
-        "method": "POST", "path": MESSAGES, "line": "Mail", "depends": [],
+        "method": "POST", "path": MESSAGES, "line": "Mail", "mcp": 1, "depends": [],
         "body": {"channel": f"c{firm.object_id}", "to": [boss.object_id], "subject": "x", "body": "y"}},
         kind="ai", actor=boss.object_id)
     db.flush()
     with pytest.raises(Conflict) as no:
         handgriff.run(db, boss, hid)
     assert no.value.code == "in_draft"
+
+
+def test_a_proposal_belongs_to_one_person(db, house):  # noqa: F811
+    """Bug-Form: ein Vorschlag aus einer Mail (alt) stand für jedes Personal da. Ohne Gespräch und ohne Claude sieht
+    ihn niemand, auch der Admin nicht."""
+    from app.services import log
+    boss, _staff, firm = house
+    base = {"method": "PATCH", "path": f"/api/v1/erp/records/{firm.object_id}", "line": "x", "body": {}}
+    mail = log.event(db, "handgriff", firm.object_id, {**base, "mail": 1}, kind="ai", actor=boss.object_id)
+    own = log.event(db, "handgriff", firm.object_id, {**base, "mcp": 1}, kind="ai", actor=boss.object_id)
+    db.flush()
+    assert [h.id for h in handgriff.open_at(db, firm.object_id, boss)] == [own]
+    assert [r.only for r in handgriff.open_where(db) if r.object_id == firm.object_id] == [boss.object_id]
+    with pytest.raises(NotFound):
+        handgriff.assert_may(db, mail, boss)
 
 
 # ─── Nichts fällt still weg ────────────────────────────────────────────────────────────

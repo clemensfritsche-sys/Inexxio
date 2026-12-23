@@ -148,7 +148,7 @@ def test_a_handgriff_from_claude_belongs_to_the_person():
     owner = type("P", (), {"role": "employee", "object_id": 100000002})()
     other = type("P", (), {"role": "employee", "object_id": 100000003})()
     assert handgriff.may(mine, owner) and not handgriff.may(mine, other)
-    assert handgriff.may(handgriff.Handgriff(2, None, 100000001, None, {"mail": 3}), other)
+    assert not handgriff.may(handgriff.Handgriff(2, None, 100000001, 100000003, {}), other)   # ohne Herkunft: niemand
 
 
 def test_the_door_says_where_to_log_in():

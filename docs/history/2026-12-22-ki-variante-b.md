@@ -37,8 +37,12 @@ weg); wo es keine lesende Route mit denselben Feldern gibt, fehlt «alt → neu�
 Kein neues Modell, keine neue Tabelle, kein Formular aus dem Schema, keine automatische Buchung. Schon gelesene Dokumente werden nicht
 neu gelesen.
 
+## Ohne Rücksicht auf alte Vorschläge (Inhaber 23.12.2026)
+Was nur für alte Vorschläge da war, ist weg: das Weglegen im Takt, die Sicht jedes Personals auf Vorschläge aus Mails, «Mail» als Quelle
+und im Wissen, der Notbehelf der Karte ohne Angaben des Servers. Ein alter offener aus einer Mail erscheint einfach nirgends mehr.
+
 ## Zweite Runde
-Neuer Auftrag, neue Person mit Firma, Artikel und Dokument ganz vorbelegt, ein Klick; Offerte öffnet vorbereitet; ein Vorschlag lässt sich
+Ohne Rückwärtskompatibilität: alte offene Ketten verfallen, es gibt keinen zweiten Leser für sie. Neuer Auftrag, neue Person mit Firma, Artikel und Dokument ganz vorbelegt, ein Klick; Offerte öffnet vorbereitet; ein Vorschlag lässt sich
 ändern statt ersetzen; die Ketten («wartet auf») fallen weg; «Entwurf» direkt in der Mail-Eingabe. Danach vier Wochen messen: unter zehn
 echten Anliegen oder unter 60 % übernommen heisst, das Gespräch wird zurückgebaut.
 

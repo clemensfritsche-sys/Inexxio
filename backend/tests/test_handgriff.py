@@ -208,11 +208,11 @@ def test_a_handlung_without_a_number_does_not_keep_the_next_one_waiting(people):
     db, staff, _boss = people
     first, out = handgriff.prepare(db, staff, method="POST", path="/api/v1/erp/messages",
                                    body=_note(staff.object_id, "Erst das"), line="Erst das",
-                                   home=staff.object_id)
+                                   home=staff.object_id, mcp=1)
     assert first, out.detail
     second, out = handgriff.prepare(db, staff, method="POST", path="/api/v1/erp/messages",
                                     body=_note(staff.object_id, "Dann das"), line="Dann das",
-                                    home=staff.object_id, depends=[first])
+                                    home=staff.object_id, depends=[first], mcp=1)
     assert second, out.detail
     db.commit()
     assert proposal_view.view(db, [handgriff.get(db, second)])[0].state == "waiting"

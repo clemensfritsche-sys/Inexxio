@@ -8,7 +8,7 @@ entschied, in **entschiedenen Handgriffen** (Fälle). Jeder solche Eintrag bekom
 * ``KINDS`` – ``handgriff`` · ``note`` · ``document``; je Art EINE Stelle, die sagt, was eingebettet
   wird (``_TEXT``) und welche noch fehlen (``_MISSING``). Der Takt holt nach (``catch_up``).
 * **Nur, was jedes Personal sehen darf:** ein Handgriff aus einem Gespräch erst, wenn er
-  ausgeführt ist (dann steht sein Ergebnis ohnehin da); weggelegte nur alte aus Mails. Notizen und
+  ausgeführt ist (dann steht sein Ergebnis ohnehin da), weggelegte nie. Notizen und
   Dokumente werden beim Suchen gegen die Rechte des Lesers geprüft (``ai_tools.reader``).
 * ``search`` – die ähnlichsten Einträge zu einem Text, mit Datum und Datensatz.
 
@@ -59,22 +59,18 @@ class Found:
 # Was eingebettet wird – je Art EINE Abfrage, die Text und Datum liefert
 # ---------------------------------------------------------------------------
 
-#: Handgriffe mit Entscheid, die jedes Personal sehen darf; der Entscheid ist Teil des Texts. Eine
+#: Ausgeführte Handgriffe (ihr Ergebnis sieht jedes Personal); weggelegte bleiben privat. Eine
 #: private Handlung (``handgriff.private_patterns``: Personalangaben, Zeit, Lohn) nie.
 _HANDGRIFFE = """
-SELECT h.id AS ref_id, coalesce(d.at, x.at) AS at, h.object_id,
-       concat('Quelle: ', CASE WHEN h.payload ->> 'mail' IS NOT NULL THEN 'Mail'
-                             WHEN h.payload ->> 'mcp' IS NOT NULL THEN 'Claude' ELSE 'Gespräch' END,
+SELECT h.id AS ref_id, d.at, h.object_id,
+       concat('Quelle: ', CASE WHEN h.payload ->> 'mcp' IS NOT NULL THEN 'Claude' ELSE 'Gespräch' END,
               E'\\nHandgriff: ', h.payload ->> 'line', ' (', h.payload ->> 'method', ' ',
               h.payload ->> 'path', E')\\n⇒ ',
-              CASE WHEN d.id IS NOT NULL THEN 'ausgeführt' ELSE 'verworfen' END) AS text
+              'ausgeführt') AS text
   FROM log h
-  LEFT JOIN log d ON d.event = 'handgriff.done' AND (d.payload ->> 'handgriff')::bigint = h.id
-  LEFT JOIN log x ON x.event = 'handgriff.dropped' AND (x.payload ->> 'handgriff')::bigint = h.id
-                 AND x.payload ->> 'by' = 'person'
+  JOIN log d ON d.event = 'handgriff.done' AND (d.payload ->> 'handgriff')::bigint = h.id
  WHERE h.event = 'handgriff'
-   AND NOT (h.payload ->> 'path') ~ ANY(CAST(:private AS text[]))
-   AND (d.id IS NOT NULL OR (x.id IS NOT NULL AND h.payload ->> 'mail' IS NOT NULL))"""
+   AND NOT (h.payload ->> 'path') ~ ANY(CAST(:private AS text[]))"""
 
 #: Notizen (Wissen an einem Datensatz) – Betreff und Text, am Datensatz, an dem sie hängen.
 _NOTES = """
