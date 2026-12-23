@@ -479,7 +479,7 @@ function Body({ view }: { view: View }) {
         <iframe title={view.name} src={assetUrl(view.url)}
           style={{ width: '100%', maxWidth: 880, aspectRatio: '210 / 297', border: '1px solid var(--border-1)', background: '#fff' }} />
       )}
-      {view.mime.startsWith('image/') && (
+      {/^image\/(jpeg|png|webp|gif|svg\+xml|avif)$/.test(view.mime) && (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={assetUrl(view.url)} alt={view.name} style={{ maxWidth: '100%', border: '1px solid var(--border-1)' }} />
       )}

@@ -23,8 +23,9 @@ from app.models import Attachment, Document, Log
 from app.routers import attachments as att_router
 from app.routers import documents as router
 from app.services import access, documents as docs, objects, pdf
+from tests.test_pdf import _pdf
 
-PDF = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF"
+PDF = _pdf(1)           # ein echtes: ein beschädigtes liest die KI nicht
 
 
 def _person(db, role="employee"):

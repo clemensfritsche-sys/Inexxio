@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { createPortal } from 'react-dom';
 import { FileText, Loader2, PenLine, ScanLine, Sparkles, TriangleAlert, Upload, X } from 'lucide-react';
 import { api } from '@/lib/api';
+import { jumpTo } from '@/lib/jump';
 import { useAction } from '@/lib/use-action';
 import { useDialog } from '@/lib/use-dialog';
 import { Card, DETAIL_HOST, DETAIL_PANE, DetailBody, DetailClose, DetailHeader, HeaderAction } from '@/components/erp/detail-frame';
@@ -16,12 +17,13 @@ import { DocScanner } from '@/components/scan/doc-scanner';
 import { ComposeChat, type ComposeSeed } from '@/components/erp/compose-chat';
 import { RefChip } from '@/components/erp/documents';
 import { LockButton, LockPeople, withCreator } from '@/components/erp/lock';
-import { ProposalLeft } from '@/components/erp/capture/proposal-left';
+import { DraftOrigin, ProposalLeft } from '@/components/erp/capture/proposal-left';
 import type { Person } from '@/components/erp/communication/shared';
 import {
   DocumentPaper, RefEditor,
 } from '@/components/erp/document-detail';
 import type { DocumentDetail, DocumentProposal, DocumentTarget } from '@/types';
+import { formatObjectId } from '@/lib/utils';
 import { NOTHING } from '@/lib/when';
 import { SEP } from '@/lib/words';
 
@@ -60,6 +62,8 @@ export interface DraftSeed {
   /** Löst dieses Dokument ab (von Hand fertig unterschrieben): der Server hängt um – die
    *  Referenzen des alten kommen mit, das alte hängt danach am neuen. */
   replaces?: number;
+  /** Ein Vorschlag ohne (lesbare) Datei – der Satz dazu, bis eine gewählt ist. */
+  noFile?: string;
   /** Was der Vorschlag sonst noch sagte und hier keinen Platz hat – oben genannt. */
   lost?: string[];
 }
@@ -166,8 +170,72 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
   const ready = files.length > 0 && art.trim() && name.trim() && !busy;
   const why = !files.length ? 'Erst eine Quelle wählen.' : !art.trim() || !name.trim()
     ? 'Art und Name sind Pflicht – ohne KI tippt man sie selbst.' : undefined;
+  const missing = [!art.trim() && 'Art', !name.trim() && 'Name'].filter(Boolean) as string[];
+  // Konnte die KI die Datei nicht lesen, stehen die Felder vor dem Papier: dort geht es weiter.
+  const byHand = source !== 'compose' && !reading && (!!readError || (!!proposal && !proposal.read));
+  const fromProposal = useContext(DraftOrigin) != null;
   const mime = files[0]?.type || (files.length > 1 ? 'application/pdf' : '');
   const lockOf = (r: DraftRef) => (r.target ? (seed?.target?.lock ?? (r.proposed ? null : 'Feld des Datensatzes')) : null);
+
+  const paper = () => (
+    <Card key="paper" title="Dokument" wide>
+      <div style={{ display: 'flex', justifyContent: 'center' }}>
+        {source === 'compose'
+          ? (composed ? <DocumentPaper url={null} mime="text/html" html={composed} wide /> : <ComposeHint />)
+          : files.length > 1 && files.every((f) => f.type.startsWith('image/'))
+            ? <Pages files={files} />
+            : <DocumentPaper url={preview} mime={mime} filename={(files[0] as File).name} file={files[0]} wide />}
+      </div>
+    </Card>
+  );
+  const bezug = () => (
+    <Card key="ref" title="Bezug">
+      {seed?.from && <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>{seed.from}</div>}
+      {source !== 'compose' && (
+        <ReadState reading={reading} proposal={proposal} error={readError} />
+      )}
+      <Field name="art" label="Art" required value={art} maxLength={80} placeholder="z. B. Lieferantenrechnung"
+        onChange={(v) => { setArt(v); setTyped((x) => ({ ...x, art: !!v.trim() })); }} />
+      <Field name="name" label="Name" required value={name} maxLength={200}
+        placeholder="was es von anderen derselben Art unterscheidet"
+        onChange={(v) => { setName(v); setTyped((x) => ({ ...x, name: !!v.trim() })); }} />
+      <RefEditor count={refs.length}
+        onAdd={(id, label) => {
+          if (!refs.some((r) => r.object_id === id)) setRefs((rs) => [...rs, { object_id: id, label }]);
+        }}
+        after={!reading && proposal?.why && (
+          <span style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12.5, lineHeight: 1.45,
+                         color: 'var(--fg-2)', background: 'var(--warning-bg)', borderRadius: 8, padding: '8px 10px' }}>
+            <Sparkles size={14} style={{ color: 'var(--warning)', flex: 'none', marginTop: 2 }} />
+            <span><b style={{ color: 'var(--fg-1)' }}>Vorschlag{proposal.read ? ' der KI' : ''}.</b> {proposal.why}</span>
+          </span>
+        )}>
+        {refs.length > 0 && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {refs.map((r) => (
+              <RefChip key={`${r.object_id}-${r.target?.field ?? ''}`} objectId={r.object_id} label={r.label}
+                proposed={r.proposed} lockTip={lockOf(r)}
+                onRemove={() => setRefs((rs) => rs.filter((x) => x !== r))} />
+            ))}
+          </div>
+        )}
+      </RefEditor>
+      <Confidential value={viewers} onChange={setViewers} />
+      {source === 'compose' && <Signers signers={signers} onChange={setSigners} />}
+      {source === 'compose' && (
+        <div>
+          <Label>Verfassen</Label>
+          <ComposeChat seed={seed?.compose} signers={signers.map((x) => x.object_id)} onPaper={(p) => {
+            setComposed(p.html);
+            setFiles([new File([p.html], `${p.art || 'Dokument'}.html`, { type: 'text/html' })]);
+            if (p.art && !typed.art) setArt(p.art);
+            if (p.name && !typed.name) setName(p.name);
+            setSigners(p.signers);
+          }} />
+        </div>
+      )}
+    </Card>
+  );
 
   return (
     <div className="flex-1 flex flex-col min-h-0">
@@ -180,17 +248,12 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
       <div style={DETAIL_PANE}>
         <DetailBody>
           {error && <ErrorText msg={error} />}
-          <ProposalLeft items={seed?.lost} />
+          <ProposalLeft items={seed?.lost} note={source ? undefined : seed?.noFile}
+            missing={source && !reading && !existing ? missing : undefined} />
           {existing && (
-            <div style={{ background: 'var(--bg-1)', border: '1px solid var(--border-1)', borderRadius: 12,
-                          padding: 18, display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
-              <FileText size={20} style={{ color: 'var(--accent)' }} />
-              <div style={{ flex: 1, minWidth: 'min(100%, 200px)' }}>
-                <div style={{ font: '700 15px var(--font-body)', color: 'var(--fg-1)' }}>Diese Datei gibt es schon</div>
-                <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>{existing.art}{SEP}{existing.name}</div>
-              </div>
-              <HeaderAction label="Öffnen" onClick={() => (onOpen ? onOpen(existing.object_id) : onFiled(existing, proposal))} />
-            </div>
+            <Existing doc={existing} settles={fromProposal}
+              // Aus einem Vorschlag: das vorhandene Dokument IST das Ergebnis – er ist damit erledigt.
+              onTake={() => (onOpen && !fromProposal ? onOpen(existing.object_id) : onFiled(existing, proposal))} />
           )}
           <input ref={picker} type="file" hidden onChange={(e) => choose(e.target.files, 'file')} />
           {scanning && (
@@ -206,63 +269,7 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
                 onCompose={() => setSource('compose')} />
             </Card>
           )}
-          {(files.length > 0 || source === 'compose') && (<>
-            <Card title="Dokument" wide>
-              <div style={{ display: 'flex', justifyContent: 'center' }}>
-                {source === 'compose'
-                  ? (composed ? <DocumentPaper url={null} mime="text/html" html={composed} wide /> : <ComposeHint />)
-                  : files.length > 1 && files.every((f) => f.type.startsWith('image/'))
-                    ? <Pages files={files} />
-                    : <DocumentPaper url={preview} mime={mime} filename={(files[0] as File).name} file={files[0]} wide />}
-              </div>
-            </Card>
-            <Card title="Bezug">
-              {seed?.from && <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>{seed.from}</div>}
-              {source !== 'compose' && (
-                <ReadState reading={reading} proposal={proposal} error={readError} />
-              )}
-              <Field name="art" label="Art" required value={art} maxLength={80} placeholder="z. B. Lieferantenrechnung"
-                onChange={(v) => { setArt(v); setTyped((x) => ({ ...x, art: !!v.trim() })); }} />
-              <Field name="name" label="Name" required value={name} maxLength={200}
-                placeholder="was es von anderen derselben Art unterscheidet"
-                onChange={(v) => { setName(v); setTyped((x) => ({ ...x, name: !!v.trim() })); }} />
-              <RefEditor count={refs.length}
-                onAdd={(id, label) => {
-                  if (!refs.some((r) => r.object_id === id)) setRefs((rs) => [...rs, { object_id: id, label }]);
-                }}
-                after={!reading && proposal?.why && (
-                  <span style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12.5, lineHeight: 1.45,
-                                 color: 'var(--fg-2)', background: 'var(--warning-bg)', borderRadius: 8, padding: '8px 10px' }}>
-                    <Sparkles size={14} style={{ color: 'var(--warning)', flex: 'none', marginTop: 2 }} />
-                    <span><b style={{ color: 'var(--fg-1)' }}>Vorschlag{proposal.read ? ' der KI' : ''}.</b> {proposal.why}</span>
-                  </span>
-                )}>
-                {refs.length > 0 && (
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                    {refs.map((r) => (
-                      <RefChip key={`${r.object_id}-${r.target?.field ?? ''}`} objectId={r.object_id} label={r.label}
-                        proposed={r.proposed} lockTip={lockOf(r)}
-                        onRemove={() => setRefs((rs) => rs.filter((x) => x !== r))} />
-                    ))}
-                  </div>
-                )}
-              </RefEditor>
-              <Confidential value={viewers} onChange={setViewers} />
-              {source === 'compose' && <Signers signers={signers} onChange={setSigners} />}
-              {source === 'compose' && (
-                <div>
-                  <Label>Verfassen</Label>
-                  <ComposeChat seed={seed?.compose} signers={signers.map((x) => x.object_id)} onPaper={(p) => {
-                    setComposed(p.html);
-                    setFiles([new File([p.html], `${p.art || 'Dokument'}.html`, { type: 'text/html' })]);
-                    if (p.art && !typed.art) setArt(p.art);
-                    if (p.name && !typed.name) setName(p.name);
-                    setSigners(p.signers);
-                  }} />
-                </div>
-              )}
-            </Card>
-          </>)}
+          {(files.length > 0 || source === 'compose') && (byHand ? [bezug(), paper()] : [paper(), bezug()])}
         </DetailBody>
       </div>
     </div>
@@ -289,6 +296,24 @@ function Confidential({ value, onChange }: { value: Person[] | null; onChange: (
           ? <span style={{ fontSize: 13, color: 'var(--fg-3)' }}>Offen – wer den Datensatz sieht, sieht das Dokument.</span>
           : <LockPeople value={shown} onChange={onChange} creator={mine?.object_id ?? null} />}
       </div>
+    </div>
+  );
+}
+
+/** **Diese Datei gibt es schon** – mit dem Weg zum vorhandenen Dokument, gleich im Blick. */
+function Existing({ doc, settles, onTake }: { doc: DocumentDetail; settles: boolean; onTake: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (box.current) jumpTo(box.current, 'center'); }, []);
+  return (
+    <div ref={box} style={{ background: 'var(--bg-1)', border: '1px solid var(--border-1)', borderRadius: 'var(--r-lg)',
+                            padding: 18, display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+      <FileText size={20} style={{ color: 'var(--accent)' }} />
+      <div style={{ flex: 1, minWidth: 'min(100%, 200px)' }}>
+        <div style={{ font: '700 15px var(--font-body)', color: 'var(--fg-1)' }}>Diese Datei gibt es schon</div>
+        <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>{doc.art}{SEP}{doc.name}{SEP}{formatObjectId(doc.object_id)}</div>
+        {settles && <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>Der Vorschlag ist damit erledigt.</div>}
+      </div>
+      <HeaderAction label={settles ? 'Vorhandenes nehmen' : 'Öffnen'} onClick={onTake} />
     </div>
   );
 }
@@ -456,7 +481,7 @@ function ReadState({ reading, proposal, error }: {
   return (
     <span style={box}>
       <TriangleAlert size={14} style={{ flex: 'none', marginTop: 2, color: 'var(--warning)' }} />
-      <span>{why} Art und Name bitte selbst eintragen.</span>
+      <span>{why} Art und Name eintragen, dann freigeben.</span>
     </span>
   );
 }

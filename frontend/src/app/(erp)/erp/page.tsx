@@ -214,9 +214,12 @@ export default function ErpPage() {
       namedRecords(d.refs).then((found) => found.map((r) => ({ object_id: r.object_id, label: r.name }))),
       d.viewers && namedPeople(d.viewers),
     ]);
-    const lost = d.values.file && !file ? ['Datei (nicht geladen – bitte neu wählen)', ...d.lost] : d.lost;
+    // Mit ihrem Namen: ohne ihn hiesse das Dokument danach «blob», und eine Excel-Datei wäre keine mehr.
+    const named = file && new File([file], d.proposal.values.find((v) => v.field === 'file')?.after || 'datei', { type: file.type });
+    const gone = compose ? undefined : d.values.file ? 'Die Datei ist nicht mehr da. Bitte neu wählen.'
+      : 'Zu diesem Vorschlag fehlt die Datei. Bitte wählen.';
     startCreate('document', { handgriff: d.handgriff, draft: {
-      ...(file ? { files: [file], source: 'file' as const } : {}), art: d.values.art, name: d.values.name, refs, lost,
+      ...(named ? { files: [named], source: 'file' as const } : { noFile: gone }), art: d.values.art, name: d.values.name, refs, lost: d.lost,
       ...(viewers ? { viewers } : {}),
       ...(compose ? { compose } : {}),
     } });

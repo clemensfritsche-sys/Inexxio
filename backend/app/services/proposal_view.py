@@ -43,7 +43,8 @@ WORDS = {"currency": "Währung",
     "rules": "Regeln", "pay_reference": "Zahlungsreferenz", "number": "Nummer", "pays": "Bezahlt",
     "customs_value": "Zollwert", "due_days": "Zahlungsfrist in Tagen", "ownership": "Eigentum",
     "incoterm_place": "Ort der Lieferbedingung", "deposit_percent": "Anzahlung in Prozent",
-    "deposit_amount": "Anzahlung brutto", "title": "Titel",
+    "deposit_amount": "Anzahlung brutto", "title": "Titel", "file": "Datei", "files": "Datei", "art": "Art",
+    "first_name": "Vorname", "last_name": "Nachname", "new_company": "Neue Firma",
 }
 
 #: Eine Auswahl in einer Zeile (Position, Anschrift) – ihr Wort statt des Schlüssels.
@@ -59,19 +60,6 @@ def word(op: Optional[hg.Operation], key: str) -> str:
     said = str((props.get(key) or {}).get("description") or "")
     first = re.split(r"[.,;:(–=]| \|", said, maxsplit=1)[0].strip(" «»'")
     return first if 2 < len(first) <= 32 and not first.startswith("Objektnummer") else key.replace("_", " ")
-
-
-def _numbers(value: Any) -> set[int]:
-    """Alle Objektnummern in einem Wertesatz."""
-    if isinstance(value, bool):
-        return set()
-    if isinstance(value, int):
-        return {value} if 100_000_001 <= value <= 999_999_999 else set()
-    if isinstance(value, dict):
-        return {n for v in value.values() for n in _numbers(v)}
-    if isinstance(value, list):
-        return {n for v in value for n in _numbers(v)}
-    return set()
 
 
 def _unpacked(value: Any) -> Any:
@@ -189,6 +177,28 @@ def _state(h: hg.Handgriff) -> str:
     return "done" if h.done is not None else "dropped" if h.dropped else "open"
 
 
+def _missing(h: hg.Handgriff, op: Optional[hg.Operation]) -> str:
+    """Was noch fehlt – in den Worten der Maske («E-Mail»), nicht in denen der Schnittstelle («email: fehlt»)."""
+    fields = h.payload.get("missing_fields") or {}
+    # Der Server nennt den genauen Pfad und dazu das Feld oben – einmal genügt.
+    exact = {k: v for k, v in fields.items() if not any(o.startswith(f"{k}.") for o in fields)}
+    if exact and all(str(v).strip(" .") == "fehlt" for v in exact.values()):
+        return ", ".join(dict.fromkeys(word(op, k.rpartition(".")[2]) for k in exact))
+    return str(h.payload.get("missing") or "")
+
+
+def _file_name(db: Session, h: hg.Handgriff) -> Optional[Value]:
+    """Die Datei mit ihrem Namen statt ihres Schlüssels."""
+    body = h.payload.get("body")
+    key = body.get("file") if isinstance(body, dict) else None
+    if not isinstance(key, str) or not key:
+        return None
+    from ..models import Attachment
+    found = db.query(Attachment.filename).filter(Attachment.token == key).first()
+    return Value(field="file", word="Datei", known=False,
+                 after=(found[0] or "ohne Namen") if found else "nicht mehr da")
+
+
 def view(db: Session, found: list[hg.Handgriff], viewer: Optional[UserProfile] = None, *,
          fresh: bool = True) -> list[HandgriffOut]:
     """►► **Die Karten** – Name des Datensatzes, Quelle, Zustand, jeder Wert; ``viewer`` = wer
@@ -198,13 +208,13 @@ def view(db: Session, found: list[hg.Handgriff], viewer: Optional[UserProfile] =
     viewer = viewer or reader()
     bodies = {h.id: h.payload.get("body") for h in found}
     now = {h.id: hg.current(h, viewer, db) for h in found if fresh and h.is_open}
-    wanted = {h.object_id for h in found} | _numbers(list(bodies.values()))
+    wanted = {h.object_id for h in found} | hg._numbers(list(bodies.values()))
     wanted |= {int(n) for h in found for n in re.findall(r"(?<!\d)\d{9}(?!\d)", str(h.payload.get("path") or ""))}
     for h in found:
         if now.get(h.id) and isinstance(bodies[h.id], dict):
-            wanted |= _numbers([now[h.id].get(k) for k in bodies[h.id]])
+            wanted |= hg._numbers([now[h.id].get(k) for k in bodies[h.id]])
         if isinstance(bodies[h.id], dict):
-            wanted |= _numbers([_unpacked(v) for v in bodies[h.id].values()])
+            wanted |= hg._numbers([_unpacked(v) for v in bodies[h.id].values()])
     names = record_labels.labels(db, wanted)
     out = []
     for h in found:
@@ -217,7 +227,8 @@ def view(db: Session, found: list[hg.Handgriff], viewer: Optional[UserProfile] =
             result=(h.done or {}).get("result"), talk=h.talk,
             source="Claude" if h.payload.get("mcp") is not None else "Gespräch",
             summary=op.summary if op else "", opens=hg.opens(op, body),
-            missing=str(h.payload.get("missing") or "") if h.is_open else "",
+            missing=_missing(h, op) if h.is_open else "",
             missing_fields=h.payload.get("missing_fields") or {} if h.is_open else {},
-            values=_values(h, op, body, now.get(h.id), names), mail=_mail(h, body, names)))
+            values=[file if v.field == "file" and (file := _file_name(db, h)) else v
+                    for v in _values(h, op, body, now.get(h.id), names)], mail=_mail(h, body, names)))
     return out

@@ -41,9 +41,14 @@
   hinter einem Sicherungspunkt, verworfen; den offenen Datensatz bekommt sie gleich mit der Nachricht.
 - **Vorbereiten = Probelauf** in eigener Sitzung, dann verworfen (Regel 1: nach aussen erst nach
   dem Speichern, `core/outside`); was nicht geht, wird keine Karte, die KI erfährt den Satz der
-  Route. **Fehlen nur Werte** (400/422, `handgriff.incomplete`) und gibt es eine Maske, wird es trotzdem
-  ein Vorschlag, die Karte sagt, was fehlt; ohne Maske fragt die KI danach. Was die Person nicht darf,
-  wird nie eine Karte. **Übernehmen genau einmal** (`handgriff.done`, eindeutiger Index
+  Route. Auch eine Handlung mit Datei wird geprobt, mit der Datei aus dem Korb (`handgriff._file_of`).
+  **«Fehlen darf etwas, falsch sein nichts»** (Inhaber 23.12.2026, U54): fehlen nur Werte (400/422,
+  `handgriff.incomplete`) und gibt es eine Maske, wird es trotzdem ein Vorschlag, die Karte sagt in den Worten der Maske, was
+  fehlt; ohne Maske fragt die KI danach. **Trägt das abgewiesene Feld einen Wert, oder nennt der Vorschlag einen Datensatz,
+  den es nicht gibt** (`handgriff._wrong`), entsteht keiner: die KI korrigiert sofort. Ebenso, wenn die Datei schon
+  ein Dokument ist. Was die Person nicht darf, wird nie eine Karte. **Derselbe Vorschlag noch einmal** (die Antwort kam nicht an)
+  ist derselbe, mit seiner Nummer. Er steht nur an einem Datensatz, den es gibt (`handgriff.target_of`, beim Dokument an
+  dem, an dem es hängen soll). **Übernehmen genau einmal** (`handgriff.done`, eindeutiger Index
   `ix_log_handgriff_done`), ganz oder gar nicht. **Kein Vorschlag wartet auf einen
   anderen**: was zusammengehört, ist einer. **Ändern statt ersetzen** (`handgriff.change`, Ereignis
   `handgriff.changed`, Werkzeug `aendern`): dieselbe
@@ -77,13 +82,17 @@
   Datei – beide legen sie in den Korb und hängen sie an die Nachricht; die KI liest sie und bereitet
   das Dokument vor: die Felder der Route mit Datei (die Form) sagen, dass der Vorschlag den Schlüssel
   der Datei in `file` trägt, dazu Art, Name und `refs`. «Öffnen» öffnet den Dokument-Entwurf mit Datei, Art, Name und
-  den Referenzen; mit der Freigabe ist der Vorschlag erledigt (`…/done`). **Eine Notiz** aus dem Gespräch öffnet in
+  den Referenzen; mit der Freigabe ist der Vorschlag erledigt (`…/done`). Gibt es die Datei schon, erledigt ihn «Vorhandenes
+  nehmen». **Was die KI nicht lesen kann** (HEIC, PDF mit Passwort, Video …), überspringt sie im Gespräch mit einem Satz
+  (`ai.unreadable`), statt dass die Antwort scheitert. **Eine Notiz** aus dem Gespräch öffnet in
   der Eingabe ihres Datensatzes
   (Intern, an niemanden; `lib/open-message`, wie jede Nachricht) – dort ändern, «Speichern» erledigt den Vorschlag.
   Die Zahl am «+» = meine offenen Gespräche und
   Aufnahmen, die nicht abgeschrieben werden konnten (`lib/assistant.useUnfinished`) – im Rot der Aufgaben.
   **Ein Vorschlag hat genau einen Ort, den Datensatz, den er betrifft** – dort wird entschieden; ein offener
   eigener Vorschlag (aus dem «+» oder aus Claude) ist eine Aufgabe nur für die Person (`tasks._proposals`).
+  **Jeder lässt sich erledigen**: zuoberst im Entwurf steht, was fehlt und was nicht hineinpasste
+  (`capture/proposal-left`); Zurück lässt ihn offen, **«Nicht mehr nötig»** (dort und an der Karte) legt ihn weg.
 - **Die Stecknadel = Rückmeldung zur Software** (`lib/pin-point.ts`): auf eine Stelle zeigen →
   «Stelle: ERP | Seite | Datensatz | Herkunft (`data-where-*`) | Element» vor dem Text («ERP» auf
   `/erp`, sonst «Website»); der Hinweis ist die **Betreiber-Gesellschaft** (`is_operator`) – dort
@@ -99,8 +108,9 @@
   sagt selbst, wo er läuft (`mcp.title`: «INEXXIO ERP» bzw. «… – Testumgebung», aus `APP_ENV`), auch auf
   der Seite «Claude verbinden» (gestaltet wie die Anmeldung). Er liest und bereitet vor; ein Vorschlag aus Claude ist
   privat (`payload.mcp`) und steht **nur am Datensatz**, unten im Verlauf, dort übernommen – nie
-  über MCP –, und als Aufgabe nur für die Person (`tasks._proposals`); im «+» steht er nicht (Claude
-  legt eigene weg oder ersetzt sie mit «weglegen»); das Gespräch selbst führt die Person in Claude. Anmelden ist OAuth
+  über MCP –, und als Aufgabe nur für die Person (`tasks._proposals`); im «+» steht er nicht. Claude sieht
+  mit «vorschlaege» alle offenen der Person, auch aus früheren Gesprächen, und ändert oder legt weg nur solche dieser Person
+  (`ai_tools.erp_tools`); das Gespräch selbst führt die Person in Claude. Anmelden ist OAuth
   2.1 über die bestehende Anmeldung, **ohne Tabelle**:
   Client-Kennung, Code und Zugang sind signiert (`core/signed`), der Code (PKCE S256) gilt genau
   einmal (`mcp.grant`, eindeutiger Index), getrennt ist getrennt (`mcp.revoked`); nur Personal.
@@ -109,7 +119,7 @@
   Anfrage) – trennt jemand in Claude selbst, fällt sie so von selbst weg. Gesehen und getrennt im
   Konto (Sicherheit) und am ERP-Datensatz (Abschnitt «Sicherheit», selbst · Admin). Erlauben auf `/erp/verbinden`; das Hosting leitet
   `/.well-known/oauth-*` an den Dienst. Protokoll: JSON-RPC über einen `POST`, ohne SDK. **Jedes Werkzeug sagt, ob es nur liest**
-  (MCP `annotations`, `ai.Tool.reads`, `mcp._schema`): alle lesen ausser «vorbereiten», «weglegen» und «datei_ablegen»; keines ändert etwas
+  (MCP `annotations`, `ai.Tool.reads`, `mcp._schema`): alle lesen ausser «vorbereiten», «aendern», «weglegen» und «datei_ablegen»; keines ändert etwas
   unwiderruflich – so gruppiert der Client sie und fragt bei «liest nur» nicht bei jedem Aufruf nach.
   **Eine Datei hinein** (`datei_ablegen`, nur über MCP): nie als Text im Aufruf, sondern ein **Link zum
   Hochladen** – signiert, für die Person und ihre offene Verbindung, 15 Minuten, genau einmal (`mcp.upload`,

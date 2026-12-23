@@ -243,13 +243,15 @@ def read_draft(
 ):
     """►►► **Einen Entwurf lesen – ohne ihn zu speichern.** ◄◄◄ Die KI schlägt Art, Name und
     Referenz vor; ohne KI kommt ein leerer Vorschlag (Absender als Referenz, wenn bekannt)."""
-    raw, mime, _ = _upload(files)
+    raw, mime, filename = _upload(files)
     p = reading.propose(db, raw=raw, mime=docs.sniff(raw, mime), actor=user,
                         sender_object_id=sender, hint=hint or None)
     db.flush()
+    if not p.read and not mime.startswith("image/"):        # «IMG_1234» sagt nichts, «Offerte Müller» schon
+        p.name = docs.name_of(filename)
     return ProposalOut(art=p.art, name=p.name, text=p.text, keywords=p.keywords, facts=p.facts,
                        refs=[ProposedRef(**r.__dict__) for r in p.refs], why=p.why, read=p.read,
-                       ai=ai.ready(), ai_problem="" if p.read else ai.problem(),
+                       ai=ai.ready(), ai_problem="" if p.read else p.problem or ai.problem(),
                        values=p.values, requirement=p.requirement)
 
 

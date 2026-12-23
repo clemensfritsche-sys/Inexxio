@@ -11,6 +11,8 @@ gehört hierher, bis er behoben ist.
 ## Wartet auf einen Auslöser
 | Was | Auslöser |
 |---|---|
+| HEIC lesen (iPhone-Fotos als Datei): braucht eine Bibliothek mit eigenem Maschinencode, die nur in einem eigenen Prozess laufen dürfte (wie PDFium) | wenn jemand HEIC-Dateien wirklich ablegt; der Scanner und das Foto im «+» liefern JPEG |
+| Ein PDF, dessen erstes Lesen scheiterte, holt der Takt nicht nach (`pages._DUE` überspringt `text IS NULL`), erst das Öffnen | wenn ein Dokument deshalb nicht gefunden wird |
 | Die erste Datei im Portal der ESTV hochladen und jede Ziffer mit dem ERP vergleichen, bevor man einreicht (Schema und Nummern sind gegen eCH-0217 geprüft, das Portal selbst nicht) | vor der ersten Einreichung (Q1 2027, bis 31.5.2027) |
 | Meldeverfahren (Ziffer 225) | der erste Kauf oder Verkauf damit |
 | Der Satz zum Knopf «Vertrag widerrufen» in AGB Ziff. 12.3 (bis dahin läuft die Frist 12 Monate länger, `domain/withdrawal`) | Freigabe des Inhabers |

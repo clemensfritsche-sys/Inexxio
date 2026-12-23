@@ -38,6 +38,7 @@ from sqlalchemy.orm import Session
 from ..models import (Document, DocumentRef, UserProfile)
 from . import access, record_labels
 from .ai import Tool, ToolFailed
+from ..core import clock
 from ..domain.errors import Forbidden, Rejected
 from ..domain import policy
 
@@ -223,15 +224,23 @@ def erp_tools(db: Session, person: UserProfile, *, home: int, source: tuple[str,
     (Probelauf als ``person``, dann ein Vorschlag am Datensatz; ``home`` = wo er ohne eigenes Ziel
     steht, ``source`` = woher – ``("talk", id)`` · ``("mcp", grant)``; ``where``
     hängt an, wo ihn die Person findet). Ausführen gehört nicht hierher – das tut die Person.
-    Ändern und weglegen lässt sich nur ein **eigener** Vorschlag, aus derselben Quelle. Was nicht geht, ist ein ``ToolFailed`` – die KI liest es als Fehler. ◄◄◄"""
+    Ändern und weglegen lässt sich nur ein Vorschlag **dieser Person**, aus jedem Gespräch (`vorschlaege` zeigt sie):
+    ändern löst nichts aus, und «Übernehmen» gilt nur für die Fassung, die sie sah. Was nicht geht, ist ein ``ToolFailed`` – die KI liest es als Fehler. ◄◄◄"""
     from . import handgriff
     key, origin = source
 
     def own(a: dict[str, Any]) -> int:
         hid = int(a.get("handgriff") or 0)
-        if handgriff.get(db, hid).payload.get(key) != origin:
-            raise Forbidden(f"Vorschlag «{hid}» stammt nicht von hier – ändern und weglegen kannst du nur einen eigenen.")
+        if handgriff.assert_may(db, hid, person).actor_id != person.object_id:
+            raise Forbidden(f"Vorschlag «{hid}» gehört jemand anderem – ändern und weglegen kannst du nur eigene von "
+                            f"{person.display_name}.")
         return hid
+
+    def mine(a: dict[str, Any]) -> str:
+        from . import proposal_view, talk
+        cards = proposal_view.view(db, handgriff.open_of(db, person), person, fresh=False)
+        return "\n".join(f"{clock.stamp(h.at)}, bei {h.object_id} {h.label}: {talk.proposal_line(db, h)}"
+                         for h in cards) or "Keine offenen Vorschläge."
 
     def drop(a: dict[str, Any]) -> str:
         return f"Vorschlag {handgriff.drop(db, person, own(a), by='ai').id} ist weggelegt."
@@ -245,8 +254,10 @@ def erp_tools(db: Session, person: UserProfile, *, home: int, source: tuple[str,
     def said(hid: Optional[int], out: Any, done: str) -> str:
         if hid is None:
             lacks = handgriff.incomplete(out)
-            raise ToolFailed(f"{'Es fehlt etwas' if lacks else f'Geht nicht ({out.status})'}: {out.detail}"
-                             + (" Weisst du es nicht sicher, frag die Person danach – rate nie." if lacks else ""))
+            raise ToolFailed(
+                f"{'Es fehlt etwas' if lacks else 'Ein Wert ist falsch' if out.wrong else f'Geht nicht ({out.status})'}: {out.detail}"
+                + (" Korrigiere ihn und bereite noch einmal vor." if out.wrong else "")
+                + (" Weisst du es nicht sicher, frag die Person danach – rate nie." if lacks or out.wrong else ""))
         if handgriff.incomplete(out):
             return (f"{done} als Vorschlag {hid}, noch unvollständig: {out.detail} Die Person ergänzt es in "
                     f"der Maske; sag ihr, was fehlt.{where(hid)}")
@@ -302,13 +313,18 @@ def erp_tools(db: Session, person: UserProfile, *, home: int, source: tuple[str,
         Tool("vorbereiten", "Einen Vorschlag vorbereiten – mit Probelauf; die Person öffnet und "
              "übernimmt ihn selbst. `handlung` ist der Schlüssel, `pfad` der konkrete Pfad "
              "(Platzhalter durch Nummern ersetzt), `werte_json` die Werte als JSON, `zeile` ein "
-             "kurzer Satz in Alltagssprache, was geschieht, mit dem Namen. Braucht er einen Datensatz, "
-             "den es noch nicht gibt: lass das Feld weg, die Person wählt ihn in der Maske. **Was du weisst und ein Feld hat, gehört gleich hinein** "
+             "kurzer Satz in Alltagssprache, was geschieht, mit dem Namen. **Was zusammengehört, ist EIN Vorschlag:** "
+             "eine Person mit ihrer neuen Firma ist `POST /api/v1/erp/records` mit `new_company`, die Anschrift der Firma "
+             "gleich dabei in `addresses` (`account` «business»). Fehlt sonst ein Datensatz, den es noch nicht gibt: lass das Feld "
+             "weg, die Person wählt ihn in der Maske. **Was du weisst und ein Feld hat, gehört gleich hinein** "
              "(Telefon, Anschrift, UID aus Mail, Rechnung, Impressum) – die Quelle nennst du in der "
              "`zeile`.",
              {"handlung": {"type": "string"}, "pfad": {"type": "string"},
               "werte_json": {"type": "string"}, "zeile": {"type": "string"}},
              prepared, doing="bereitet vor:", shows="zeile", reads=False),
+        Tool("vorschlaege", "Alle offenen Vorschläge der Person, auch aus früheren Gesprächen: Datum, Datensatz, Nummer in [], "
+             "Werte und was fehlt. Zum Nachsehen und Aufräumen; weggelegt wird nur, was die Person nicht mehr will.",
+             {}, mine, doing="liest die offenen Vorschläge"),
         Tool("aendern", "Einen eigenen offenen Vorschlag ändern – er behält seine Nummer, nichts entsteht doppelt. "
              "`werte_json`: nur die Felder, die sich ändern (eine Liste immer ganz); `ohne`: Felder, die wegfallen; "
              "`zeile`: der neue Satz, wenn der alte nicht mehr stimmt.",

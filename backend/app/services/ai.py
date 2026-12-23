@@ -18,12 +18,10 @@ from __future__ import annotations
 
 import base64
 import json
-import re
 import time as _time
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import datetime, time, timezone
-from html import unescape
 from pathlib import Path
 from typing import Any, Callable, Optional, TypeVar
 
@@ -33,7 +31,8 @@ from sqlalchemy.orm import Session
 
 from ..core import clock, outside
 from ..core.config import get_settings
-from ..domain import door_links
+from ..domain import door_links, file_text
+from ..domain.errors import Unavailable
 from ..models import Log, UserProfile
 from . import log
 from ..core import report
@@ -232,23 +231,28 @@ def available(db: Session) -> bool:
 
 
 def content_of(raw: bytes, mime: str) -> Optional[dict]:
-    """**Eine Datei als Eingabe der KI** – oder ``None``, wenn sie diese Sorte nicht liest
-    (Video, STEP, Office): dann tippt der Mensch Art und Name selbst."""
+    """►► **Eine Datei als Eingabe der KI – EINE Stelle** für den Entwurf, das Gespräch und die Seiten. ◄◄ PDF und Bilder
+    sieht sie selbst, alles andere bekommt sie als Text (``domain/file_text``: Excel, Word, Mail, STEP …). ``None``:
+    diese Datei kann sie nicht lesen (``unreadable`` sagt warum) – dann tippt der Mensch Art und Name selbst."""
+    if mime in ("application/pdf", *IMAGE_TYPES):
+        return {"type": "document" if mime == "application/pdf" else "image", "source": {
+            "type": "base64", "media_type": mime, "data": base64.standard_b64encode(raw).decode("ascii")}}
+    text = file_text.read(raw, mime)
+    return {"type": "text", "text": text} if text else None
+
+
+def unreadable(raw: bytes, mime: str) -> str:
+    """►► **Warum die KI diese Datei nicht lesen kann** – ein Satz, leer: sie kann. ◄◄ Ein PDF wird dafür geöffnet: eines mit
+    Passwort oder ein beschädigtes wiese der Anbieter ab, und im Gespräch risse es jede weitere Antwort mit."""
     if mime == "application/pdf":
-        return {"type": "document", "source": {
-            "type": "base64", "media_type": "application/pdf",
-            "data": base64.standard_b64encode(raw).decode("ascii")}}
-    if mime in IMAGE_TYPES:
-        return {"type": "image", "source": {
-            "type": "base64", "media_type": mime,
-            "data": base64.standard_b64encode(raw).decode("ascii")}}
-    if mime.startswith("text/") or mime in ("application/json", "application/xml"):
-        text = raw.decode("utf-8", "replace")
-        if mime == "text/html":
-            text = unescape(re.sub(r"<[^>]+>", " ", re.sub(
-                r"<(script|style)[^>]*>.*?</\1>", " ", text, flags=re.S | re.I)))
-        return {"type": "text", "text": " ".join(text.split())[:60000]}
-    return None
+        from . import pdf
+        try:
+            return "" if pdf.pages(raw) else "Das PDF ist mit einem Passwort geschützt oder beschädigt."
+        except Unavailable:             # gerade besetzt – das sagt nichts über die Datei
+            return ""
+    if mime == file_text.HEIC:
+        return "Fotos im Format HEIC kann die KI nicht lesen – als JPEG geht es."
+    return "" if content_of(raw, mime) is not None else "Diese Datei kann die KI nicht lesen."
 
 
 def _client(timeout: float = 90.0, retries: int = 1):

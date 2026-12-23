@@ -10,6 +10,7 @@ import { useAction } from '@/lib/use-action';
 import { when, whenTitle } from '@/lib/when';
 import { ObjId, useErpNav } from '@/components/erp/obj-id';
 import { draftFrom, useCapture } from '@/components/erp/capture/capture-context';
+import { NOT_NEEDED } from '@/components/erp/capture/proposal-left';
 import { ProposalValues } from '@/components/erp/capture/proposal-values';
 import { filledForm, messageOf, missingOf, placeErrors, planOf, proposalOf, rowsOf, spotOf } from '@/lib/proposal';
 import { proposeMoneyForm } from '@/components/erp/order/order-form';
@@ -23,7 +24,7 @@ import { SEP } from '@/lib/words';
  * Die KI führt nie aus; sie schlägt vor, der Mensch entscheidet – **und er sieht alles, worüber er entscheidet**: jeden
  * Wert in Worten, bei einer Änderung alt → neu, und was noch fehlt (`lib/proposal`).
  *
- * - **Im Gespräch** nur **Öffnen** und **✕**. Öffnen führt hin: zum Entwurf (überall, wo es «Neu
+ * - **Im Gespräch** nur **Öffnen** und **Nicht mehr nötig**. Öffnen führt hin: zum Entwurf (überall, wo es «Neu
  *   anlegen» gibt: ausgefüllt, angelegt erst mit «Freigeben»), in die Eingabe (jede Nachricht) oder zum Datensatz.
  * - **Am Datensatz** entscheidet `planOf`: **Übernehmen** – genau einmal, durch die echte Route, mit meinen Rechten –,
  *   «Entwurf öffnen», oder «Öffnen» an der Stelle mit dem Formular und seiner Vorschau. **Eine E-Mail wird nie an der
@@ -141,8 +142,7 @@ export function HandgriffCard({ h, at = 'talk', onChanged, onLeave }: {
           )}
           <span style={{ flex: 1 }} />
           <button type="button" disabled={busy} onClick={() => void act(() => api.dropHandgriff(h.id))}
-            aria-label="Weg" data-tip="Weg – geschieht nicht" className="erp-actbtn erp-actbtn-neutral erp-actbtn-icon erp-hg-x">
-            <X size={14} />
+            data-tip={NOT_NEEDED} className="erp-actbtn erp-actbtn-neutral erp-hg-btn">Nicht mehr nötig
           </button>
         </div>
       )}

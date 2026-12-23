@@ -84,6 +84,7 @@ Stand: 09.11.2026
 | U51 | Dokumente (22.12.2026) | Variante B: zuerst der Absturz (PDF nur im eigenen Prozess, keine Vorschaubilder), dann die übrigen Lücken in einer zweiten Runde, mit einer Liste statt Kacheln. Rückwärtskompatibel, keine grosse Sicherungsaktion. Bericht: `docs/history/2026-12-22-dokumente-stabil.md`. | erster Teil umgesetzt |
 | U52 | KI (22.12.2026) | Variante B «Die Maske ist der Vorschlag»: die KI findet alles, schlägt aber nur vor, was der Mensch ganz sieht und ändern kann · eine Firma darf in der Maske «Neue Person» entstehen (zweite Runde) · Vorschläge aus Mails aus, bis sie sicher sind · «die KI führt nie aus» bleibt. Nach vier Wochen wird gezählt, was übernommen wurde. Bericht: `docs/history/2026-12-22-ki-variante-b.md`. | erste Runde umgesetzt |
 | U53 | Einfachheit und Altlasten (23.12.2026) | Aufräumen im Code: ja. Stempeln kommt nicht unter «Jetzt», dafür steht der eigene Datensatz zuoberst im Feed. Fachliche Änderungen erst nach einer neuen Bewertung und Freigabe. | umgesetzt (Aufräumen, Feed; die sechs Korrekturen, freigegeben 23.12.2026) |
+| U54 | Vorschläge, die hängen bleiben (23.12.2026) | Variante B «Die Regel und Auswege»: fehlen darf etwas, falsch sein nichts · «Nicht mehr nötig» als Wort statt ✕ (ändert B17 «✕ genügt») · «Vorhandenes nehmen» · Claude räumt die offenen Vorschläge seiner Person auf · dazu weitere Dateitypen lesen; STEP: Text ja, Form nein. Nicht: automatisches Verfallen, Ketten, «Rückgängig». Bericht: `docs/history/2026-12-23-vorschlag-regel.md`. | umgesetzt |
 
 ## 3. Vorschläge: Entscheid offen
 

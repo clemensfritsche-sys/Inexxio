@@ -40,6 +40,9 @@ interface TargetOption { object_id: number; name: string }
 const findTargets = (q: string): Promise<TargetOption[]> =>
   api.documentTargets(q).then((rows) => rows.map((r) => ({ object_id: r.object_id, name: r.label })));
 
+/** Bilder, die jeder Browser zeigt – ein HEIC oder eine DXF wäre ein leeres Feld. */
+const SHOWN_IMAGES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/svg+xml', 'image/avif'];
+
 /**
  * ►►► **Das Papier – so, wie die Datei ist.** ◄◄◄ Ein Papier aus unserer Vorlage (Beleg,
  * Verfasstes) im EINEN Betrachter `beleg/paper.Paper` (alle Seiten untereinander wie auf
@@ -63,7 +66,7 @@ export function DocumentPaper({ url, mime, html, filename, objectId, file, wide 
   if (url && mime === 'application/pdf') {
     return <iframe title="Dokument" src={url} style={{ ...box, aspectRatio: '210 / 297', display: 'block' }} />;
   }
-  if (url && mime.startsWith('image/')) {
+  if (url && SHOWN_IMAGES.includes(mime)) {
     // eslint-disable-next-line @next/next/no-img-element
     return <img src={url} alt={filename ?? ''} style={{ ...box, display: 'block', height: 'auto' }} />;
   }
