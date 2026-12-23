@@ -299,6 +299,23 @@ def test_a_paused_turn_goes_on_without_a_new_message(db, monkeypatch):
     assert steps == [ai.WEB_STEP]
 
 
+def test_a_pause_is_one_answer(db, monkeypatch):
+    """Bug-Formen: von zwei Pausen blieb nur die letzte · mitten im Satz ein Absatz · Selbstgespräch vor der Suche."""
+    staff = new_person(db, "employee")
+
+    def words(t):
+        return _Block(type="text", text=t)
+
+    def said(*answers):
+        _ready(monkeypatch, _Script(*answers))
+        return ai.converse(db, task="talk", actor=staff, system="s", schema=None, content=[{"type": "text", "text": "x"}])
+    assert said(_answer(stop="pause_turn", content=[words("Der Kran ")]), _answer(stop="pause_turn", content=[words("kostet ")]),
+                _answer(content=[words("100 Franken.")])) == "Der Kran kostet 100 Franken."
+    search = _Block(type="server_tool_use", id="s1", name="web_search", input={"query": "x"})
+    assert said(_answer(stop="pause_turn", content=[words("Ich lese noch."), search]),
+                _answer(content=[words("Fertig.")])) == "Fertig."
+
+
 def test_what_the_ai_says_to_itself_before_a_search_is_no_answer(db, monkeypatch):
     """Bug-Form (Prod, 22.12.2026): «Ergebnis ist ein String; parsen» stand in der Antwort – die Websuche läuft beim
     Anbieter, davor und danach steht Text in DERSELBEN Antwort. Mit Quellen kommt ein Satz in mehreren Blöcken."""

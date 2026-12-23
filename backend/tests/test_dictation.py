@@ -49,12 +49,21 @@ class Google:
 
     def __call__(self, con):
         self.setup = json.loads(con.recv())
+        if isinstance(self.ready, int):
+            con.close(self.ready, "model not found")
+            return
         con.send(json.dumps(self.ready))
         for raw in con:
             got = json.loads(raw)["realtimeInput"]
             if got.get("audioStreamEnd"):
                 self.ended = True
                 for item in self.after:
+                    if isinstance(item, float):
+                        time.sleep(item)
+                        continue
+                    if item == "close":
+                        con.close(1011)
+                        return
                     time.sleep(0.05)
                     con.send(json.dumps(item).encode())        # Google schickt Bytes
                 continue
@@ -77,7 +86,7 @@ def google(monkeypatch):
     monkeypatch.setattr(ai, "live_line", lambda words: (f"ws://localhost:{port}", {}, {"setup": {"words": words}}))
     monkeypatch.setattr(dictation, "TAIL_S", 1.0)
     monkeypatch.setattr(dictation, "QUIET_S", 0.4)
-    monkeypatch.setattr(dictation, "QUIET_AFTER_TEXT_S", 0.2)
+    monkeypatch.setattr(dictation, "LAG_S", 0.0)
     yield g
     server.shutdown()
 
@@ -152,6 +161,53 @@ def test_when_google_hangs_up_it_is_not_complete(google, speaker, before):
     google.during = [*before, "close"]
     got = talk(2, end=False)
     assert got[-1] == {"done": True, "complete": False} or got[-1].get("problem"), got
+
+
+def test_when_google_hangs_up_after_the_end_it_is_not_complete(google, speaker):
+    """Bug-Form: «vollständig», weil nichts Vorläufiges offen war – der Browser warf die Aufnahme weg."""
+    google.during, google.after = [final("Satz eins.")], ["close"]
+    assert talk(1)[-1] == {"done": True, "complete": False}
+
+
+def test_a_late_second_sentence_still_comes(google, speaker):
+    """Bug-Form: nach dem ersten festen Satz oder ``turnComplete`` war Schluss."""
+    google.after = [final("Eins."), {"serverContent": {"turnComplete": True}}, 0.25, final("Zwei.")]
+    got = talk(1)
+    assert {"text": "Zwei."} in got and got[-1]["complete"]
+
+
+def test_audio_in_a_burst_gets_more_time(monkeypatch):
+    now = time.monotonic()
+    slow = dictation._Talk(seconds=5, began=now - 7, ended=now - 2)
+    burst = dictation._Talk(seconds=5, began=now - 2.1, ended=now - 2)
+    assert slow.settled() and not burst.settled()
+
+
+@pytest.mark.parametrize("first", ["[]", "null", "kein json", b"x"])
+def test_a_stranger_raises_no_alarm(google, speaker, monkeypatch, first):
+    """Bug-Form: jeder ohne Anmeldung löste eine Alarm-Mail aus."""
+    monkeypatch.setattr(dictation.report, "error", lambda *a, **k: pytest.fail("Alarm"))
+    with TestClient(app).websocket_connect(LIVE) as ws:
+        (ws.send_bytes if isinstance(first, bytes) else ws.send_text)(first)
+        assert "problem" in ws.receive_json()
+
+
+def test_a_refusal_after_the_greeting_pauses_too(google, speaker, monkeypatch):
+    """Google nimmt die Leitung an und schliesst dann mit Grund – sonst wäre live still tot."""
+    monkeypatch.setattr(ai, "_vertex_paused", {})
+    google.ready = 1008
+    assert "problem" in talk()[0]
+    assert ai.LIVE_MODEL in ai._vertex_paused
+
+
+def test_only_two_whole_at_once(vertex, db):
+    assert dictation._AT_ONCE.acquire() and dictation._AT_ONCE.acquire()
+    try:
+        with pytest.raises(Unavailable):
+            dictation.whole(db, b"x", "audio/webm", "Diktat", 1, factories.new_person(db, "employee"))
+    finally:
+        dictation._AT_ONCE.release()
+        dictation._AT_ONCE.release()
 
 
 def test_google_must_be_ready_first(google, speaker):
@@ -285,7 +341,8 @@ def test_silence_is_empty_text(vertex, db):
     assert dictation.whole(db, b"ton", "audio/webm;codecs=opus", "Diktat", 3, factories.new_person(db, "employee")) == ""
 
 
-@pytest.mark.parametrize("answer,kind", [(503, Unavailable), (said({"text": "x"}, stop="MAX_TOKENS"), Unavailable),
+@pytest.mark.parametrize("answer,kind", [(503, Unavailable), (said({"text": "x"}, stop="MAX_TOKENS"), Invalid),
+                                         (said({"text": "x"}, stop="CONTINUATION"), Invalid), (said({"text": "x"}, stop="MODEL_ARMOR"), Invalid),
                                          (said(stop="SAFETY"), Invalid), (400, Invalid)])
 def test_what_did_not_work_is_said(vertex, db, answer, kind):
     """Abgeschnitten ist nie still übernommen; «noch einmal» (503) nur, wo es hilft."""

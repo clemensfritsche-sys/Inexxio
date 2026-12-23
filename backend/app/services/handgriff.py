@@ -118,7 +118,8 @@ def _first_sentence(doc: str) -> str:
 
 
 #: ►► **Die Zahlen der Bücher** – Bank, MWST, Bilanz, Jahresabschluss, Kosten und Ergebnis, Kurse: nur der Admin sieht
-#:    sie, und seine KI für ihn (Inhaber, 23.12.2026). **Nie der Lohn** (``routers.pay``). ◄◄
+#:    sie, und seine KI für ihn (Inhaber, 23.12.2026). **Nicht der Lohnlauf** (``routers.pay``); in Bank und Büchern
+#:    steht der Lohn als eine Zeile, eine von Hand überwiesene Zahlung mit dem Namen aus dem Kontoauszug. ◄◄
 BOOKS = ("routers.bank", "routers.ledger", "routers.vat", "routers.year", "routers.planning", "routers.money")
 
 

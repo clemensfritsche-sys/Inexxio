@@ -76,7 +76,7 @@ RULES: dict[str, Rule] = {
     "person.access": Rule(SELF, "Den Zugang einer Person sieht und ändert nur sie selbst oder der Admin."),
     # Die E-Mail eines Kontakts, der sich noch nie angemeldet hat (``people.change_contact_email``)
     "person.email": Rule(ADMIN, "Die E-Mail einer Person ändert nur der Admin."),
-    # Privates: Gespräche, Aufnahmen, Handgriffe aus dem eigenen Claude, private Dokumentteile
+    # Privates: Gespräche, Handgriffe aus dem eigenen Claude, private Dokumentteile
     "private": Rule(SELF, "Das sieht nur die Person selbst und der Admin."),
     # Das Schloss an Dokument und Nachricht (``services/viewers``): wer es angelegt hat, und der Admin
     "lock": Rule(SELF, "Das Schloss ändert nur, wer es angelegt hat, und der Admin."),

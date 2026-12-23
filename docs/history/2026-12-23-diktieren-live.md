@@ -23,6 +23,16 @@ das Mikrofon ging erst auf, wenn der Server den Beginn bestätigt hatte.
 Gegen einen nachgebauten Google-Server (`tests/test_dictation.py`), der Ton-Faden mit echten Sinustönen aus 44,1 und 48 kHz
 (`scripts/dictation.test.mjs`).
 
+## Was die unabhängige Prüfung fand (Server)
+Der erste Bau meldete zu leicht «vollständig»: schloss Google nach dem Ende, oder kam nach dem ersten festen Satz ein zweiter, fehlte er
+still. Jetzt gilt es nur, wenn Google noch da ist und 1,5 s lang nichts mehr kam (länger, wenn der Ton auf einen Schlag kam); sonst
+schreibt der Server die Sicherheitskopie ab. Dazu: nur ein sauberes Ende zählt als ganze Abschrift · eine Pause des Anbieters zerteilt
+keine Antwort mehr · eine Abweisung nach dem Verbinden meldet sich und pausiert · Anklopfen ohne Anmeldung löst keinen Alarm aus ·
+höchstens zwei Aufnahmen am Stück zugleich.
+
+**Zu wissen:** in Bank und Büchern steht der Lohnlauf als eine Zeile; eine Lohnzahlung, die jemand von Hand überweist, steht mit Namen im
+Kontoauszug, und die KI des Admins liest sie wie er. Eine Aufnahme, die genau während des Rollouts läuft, geht verloren.
+
 ## Nicht geprüft
 Der echte Google-Dienst: von hier gibt es keinen Zugang. Wie schnell der Text kommt und wie gut Google Mundart hört, zeigen erst echte
 Diktate auf Dev; `first_ms` und `tail_ms` im `ai.call` messen es mit.

@@ -20,6 +20,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
+import threading
 import time
 from dataclasses import dataclass, field
 from typing import Any, Optional
@@ -28,7 +29,7 @@ from fastapi import WebSocket, WebSocketDisconnect
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 from websockets.asyncio.client import connect
-from websockets.exceptions import InvalidStatus, WebSocketException
+from websockets.exceptions import ConnectionClosed, InvalidStatus, WebSocketException
 
 from ..core import report
 from ..core.actor import act
@@ -47,13 +48,18 @@ MAX_S = 9 * 60 + 40
 MAX_FRAME = 512 * 1024
 #: Kommt so lange nichts vom Browser, ist er weg.
 IDLE_S = 30.0
-#: Nach dem Ende: so lange still, dann war das letzte Wort da – kürzer, wenn danach schon Text kam.
-QUIET_S, QUIET_AFTER_TEXT_S = 1.5, 0.4
+#: Nach dem Ende und nach jedem Wort danach: so lange still, dann war es das letzte. Google sagt nicht, welches das
+#: letzte ist (die Reihenfolge ist nicht zugesichert) – ``turnComplete`` zählt darum nicht.
+QUIET_S = 1.5
+#: Kam der Ton schneller als gesprochen (die Leitung stand spät), arbeitet Google nach: so viel länger höchstens.
+LAG_S = 4.0
 #: … und so lange höchstens; dann fehlt etwas, und der Browser schickt die Aufnahme ganz.
 TAIL_S = 8.0
 #: Stille am Schluss, damit der Anbieter den Satz abschliesst.
 SILENCE = b"\0" * int(BYTES_PER_S * 0.8)
 MAX_WHOLE = audio.MAX_MB * 1024 * 1024
+#: So viele Aufnahmen am Stück zugleich: jede hält eine Datenbankverbindung (von zehn) und viel Speicher.
+_AT_ONCE = threading.BoundedSemaphore(2)
 #: So viele Namen nimmt der Anbieter höchstens (1000) – je Art die neuesten.
 WORDS_EACH = 300
 
@@ -79,7 +85,12 @@ def whole(db: Session, raw: bytes, mime: str, name: str, seconds: float, person:
     if len(raw) > MAX_WHOLE:
         raise TooLarge(f"«{name}» ist zu gross ({len(raw) // 1024 // 1024} MB, höchstens {audio.MAX_MB} MB).",
                        field="file")
-    text = ai.transcribe(db, raw, kind, actor=person, seconds=seconds or _seconds(raw, kind), words=words(db))
+    if not _AT_ONCE.acquire(blocking=False):
+        raise Unavailable("Es werden gerade schon zwei Aufnahmen abgeschrieben – gleich noch einmal.")
+    try:
+        text = ai.transcribe(db, raw, kind, actor=person, seconds=seconds or _seconds(raw, kind), words=words(db))
+    finally:
+        _AT_ONCE.release()
     if text is None:
         why = ai.problem() or "Die Aufnahme liess sich nicht abschreiben."
         raise Invalid(why, field="file") if ai.refused() else Unavailable(why)
@@ -95,23 +106,19 @@ def _seconds(raw: bytes, kind: str) -> float:
 class _Talk:
     """Ein Diktat: was hereinkam, was dasteht, wann zuletzt etwas geschah."""
     seconds: float = 0.0
-    said: bool = False
     #: Vorläufiger Text, dem noch kein fester folgte.
     pending: bool = False
     began: float = field(default_factory=time.monotonic)
     first_ms: Optional[int] = None
     ended: Optional[float] = None
     heard: float = 0.0
-    turn_over: bool = False
 
     def settled(self) -> bool:
         """Ist nach dem Ende alles da?"""
-        now, ended = time.monotonic(), self.ended or 0.0
-        if self.pending:
+        if self.pending or self.ended is None:
             return False
-        if self.heard > ended:
-            return self.turn_over or now - self.heard > QUIET_AFTER_TEXT_S
-        return now - ended > QUIET_S
+        lag = min(LAG_S, max(0.0, self.seconds - (self.ended - self.began)))
+        return time.monotonic() - max(self.heard, self.ended) > QUIET_S + lag
 
 
 def _open(token: str) -> tuple[int, str, dict[str, str], dict[str, Any]]:
@@ -141,6 +148,28 @@ def _close(person_id: int, usage: dict[str, Any]) -> None:
         db.close()
 
 
+def _said(raw: Optional[str]) -> dict[str, Any]:
+    """Eine Nachricht des Browsers – was keine ist, ist leer (hier darf jeder anklopfen)."""
+    try:
+        got = json.loads(raw or "{}")
+    except ValueError:
+        return {}
+    return got if isinstance(got, dict) else {}
+
+
+async def _ready(google: Any, setup: dict[str, Any]) -> None:
+    """Die erste Nachricht und Googles Antwort. Eine Abweisung kommt manchmal erst hier, als Schluss mit Grund."""
+    try:
+        await google.send(json.dumps(setup))
+        answer = json.loads(await asyncio.wait_for(google.recv(), 10))
+    except ConnectionClosed as e:
+        code, why = (e.rcvd.code, e.rcvd.reason) if e.rcvd else (None, "")
+        report.warn(f"Mitschreiben: Google schliesst nach der ersten Nachricht ({code}: {why})")
+        raise Unavailable(ai.live_refused(404 if code in (1007, 1008) else None))
+    if "setupComplete" not in answer:
+        raise ValueError("Google hat nicht mit «setupComplete» geantwortet.")
+
+
 async def _hear(ws: WebSocket, google: Any, t: _Talk) -> None:
     """Browser → Google, bis ``end`` oder die Zeit um ist."""
     while t.seconds < MAX_S:
@@ -149,7 +178,7 @@ async def _hear(ws: WebSocket, google: Any, t: _Talk) -> None:
             raise WebSocketDisconnect
         raw = got.get("bytes")
         if raw is None:
-            if json.loads(got.get("text") or "{}").get("end"):
+            if _said(got.get("text")).get("end"):
                 break
             continue
         if len(raw) > MAX_FRAME:
@@ -173,12 +202,13 @@ async def _write(ws: WebSocket, google: Any, t: _Talk) -> None:
         now = str((content.get("interimInputTranscription") or {}).get("text") or "")
         final = str((content.get("inputTranscription") or {}).get("text") or "")
         if now or final:
-            t.heard, t.said, t.pending = time.monotonic(), True, not final
+            t.heard, t.pending = time.monotonic(), bool(now)
             if t.first_ms is None:
                 t.first_ms = int((t.heard - t.began) * 1000)
-            await ws.send_json({"text": ai.swiss(final)} if final else {"now": ai.swiss(now)})
-        if content.get("turnComplete") or content.get("generationComplete"):
-            t.turn_over = t.ended is not None
+            if final:
+                await ws.send_json({"text": ai.swiss(final)})
+            if now:
+                await ws.send_json({"now": ai.swiss(now)})
 
 
 async def _relay(ws: WebSocket, google: Any, t: _Talk) -> bool:
@@ -190,9 +220,11 @@ async def _relay(ws: WebSocket, google: Any, t: _Talk) -> bool:
             write.result()
             return False
         hear.result()
-        while not t.settled() and not write.done() and time.monotonic() - (t.ended or 0) < TAIL_S:
+        while not write.done() and time.monotonic() - (t.ended or 0) < TAIL_S:
+            if t.settled():
+                return True
             await asyncio.sleep(0.05)
-        return not t.pending
+        return False                            # Google ging, oder es kam kein Ende
     finally:
         for task in (hear, write):
             task.cancel()
@@ -206,13 +238,11 @@ async def live(ws: WebSocket) -> None:
     person: Optional[int] = None
     t, stop, problem = _Talk(), "done", ""
     try:
-        first = json.loads(await asyncio.wait_for(ws.receive_text(), 10))
+        first = _said((await asyncio.wait_for(ws.receive(), 10)).get("text"))
         person, url, headers, setup = await run_in_threadpool(_open, str(first.get("token") or ""))
         async with connect(url, additional_headers=headers, open_timeout=10, close_timeout=2,
                            max_size=1024 * 1024) as google:
-            await google.send(json.dumps(setup))
-            if "setupComplete" not in json.loads(await asyncio.wait_for(google.recv(), 10)):
-                raise ValueError("Google hat nicht mit «setupComplete» geantwortet.")
+            await _ready(google, setup)
             t.began = time.monotonic()
             await ws.send_json({"ready": True})
             complete = await _relay(ws, google, t)

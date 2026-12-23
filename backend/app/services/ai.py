@@ -512,12 +512,12 @@ def _tried(turn: Callable[[float], Any], spec: "Task", deadline: float,
     return None
 
 
-def _texts(response: Any) -> str:
+def _texts(blocks: list[Any]) -> str:
     """►► **Was die KI nach ihrem letzten Werkzeug sagt.** ◄◄ Davor redet sie mit sich selbst («Ergebnis ist ein
     String; parsen»), auch wenn der Anbieter das Werkzeug in derselben Antwort ausführte (Websuche). Mit Quellen kommt
     ein Satz in mehreren Blöcken: sie gehören ohne Lücke zusammen."""
     out: list[str] = []
-    for b in getattr(response, "content", None) or []:
+    for b in blocks:
         kind = getattr(b, "type", "")
         if kind == "text":
             out.append(getattr(b, "text", "") or "")
@@ -526,11 +526,9 @@ def _texts(response: Any) -> str:
     return "".join(out).strip()
 
 
-def _spoken(response: Any, before: str) -> Optional[str]:
+def _spoken(response: Any, text: str) -> Optional[str]:
     """►► **Die Antwort an den Menschen ist, was die KI ZULETZT sagt.** ◄◄ Was sie zwischen zwei
-    Werkzeugen vor sich hin sagt, gehört nicht dazu; schweigt sie am Schluss, gilt ihr letzter Satz
-    (``before``). Eine abgebrochene Antwort sagt, dass sie abbricht."""
-    text = _texts(response) or before
+    Werkzeugen vor sich hin sagt, gehört nicht dazu; schweigt sie am Schluss, gilt ihr letzter Satz. Eine abgebrochene Antwort sagt, dass sie abbricht."""
     if response.stop_reason == "refusal" and not text:
         _PROBLEM.set("Die KI hat abgelehnt.")
     if text and response.stop_reason == "max_tokens":
@@ -568,7 +566,8 @@ def converse(db: Session, *, task: str, actor: Optional[UserProfile], system: st
     extra = _options(spec, by_name, schema)
     deadline = _time.monotonic() + _left(spec.timeout)
     cached = [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}]
-    said, paused = "", ""
+    # Was seit dem letzten eigenen Werkzeug kam – über Pausen des Anbieters hinweg EINE Antwort.
+    said, blocks = "", []
     for turn in range(1, max(1, spec.rounds) + 1):
         if stopped is not None and stopped():
             _PROBLEM.set(STOPPED)
@@ -601,29 +600,28 @@ def converse(db: Session, *, task: str, actor: Optional[UserProfile], system: st
         usage["tools"] = [b.name for b in calls] or None
         usage["web"] = _web(getattr(response, "content", None))
         _record(db, task, spec.model, actor, usage)
-        said = _texts(response) or said
+        blocks += getattr(response, "content", None) or []
+        said = _texts(blocks) or said
         if response.stop_reason == "pause_turn":
             # Der Anbieter hat beim Lesen einer Seite pausiert: dieselbe Antwort zurück, er
             # macht dort weiter – ohne neue Nachricht (sie liefe sonst doppelt).
             messages.append({"role": "assistant", "content": _replay(response.content)})
-            paused = _texts(response) + "\n\n" if _texts(response) else ""
             continue
         if response.stop_reason == "tool_use" and calls:
-            paused = ""
+            blocks = []
             messages.append({"role": "assistant", "content": _replay(response.content)})
             messages.append({"role": "user", "content": _results(
                 by_name, calls, on_step, last=turn == spec.rounds - 1)})
             continue
         if schema is None:
-            spoken = _spoken(response, "" if paused else said)
-            return (paused + (spoken or "")).strip() or None
+            return _spoken(response, said)
         result = response.parsed_output if response.stop_reason not in ("refusal", "max_tokens") else None
         if result is None:
             _PROBLEM.set("Die KI hat abgelehnt." if response.stop_reason == "refusal"
                          else "Die Antwort der KI war unvollständig.")
         return result
     _PROBLEM.set("Die KI kam zu keinem Ergebnis (zu viel nachgeschlagen).")
-    return (paused.strip() or said or None) if schema is None else None
+    return (said or None) if schema is None else None
 
 
 # ─── Vertex AI: Bedeutungs-Zahlen und Abschreiben ────────────────────────────────────────
@@ -779,8 +777,10 @@ def embed(db: Session, text: str, *, actor: Optional[UserProfile], query: bool =
 
 # ─── Abschreiben: ein Stück Ton, oder live ─────────────────────────────────────────────────
 
-#: Ein Ende, das keinen Text bringt: der Inhalt ist abgelehnt.
-_BLOCKED = frozenset({"SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "OTHER"})
+#: Nur so ist der Text ganz – jedes andere Ende (abgelehnt, abgeschnitten, unbekannt) ist keiner.
+_WHOLE = frozenset({"", "STOP"})
+#: So endet er, wenn die Aufnahme für eine Antwort zu lang war.
+_TOO_LONG = frozenset({"MAX_TOKENS", "CONTINUATION"})
 
 
 def voice_config(words: list[str]) -> dict[str, Any]:
@@ -802,7 +802,7 @@ def _transcript(data: dict[str, Any]) -> tuple[Optional[str], str]:
     if not candidates:
         return "", "none"                       # Stille: nichts gesagt
     stop = str(candidates[0].get("finishReason") or "")
-    if stop in _BLOCKED or stop == "MAX_TOKENS":
+    if stop not in _WHOLE:
         return None, stop
     parts = (candidates[0].get("content") or {}).get("parts") or []
     said = [str(p.get("text") or (p.get("audioTranscription") or {}).get("text") or "") for p in parts]
@@ -830,8 +830,9 @@ def transcribe(db: Session, raw: bytes, mime: str, *, actor: Optional[UserProfil
     if call.data is not None:
         text, usage["stop"] = _transcript(call.data)
         if text is None:
-            _REFUSED.set(usage["stop"] != "MAX_TOKENS")
-            _PROBLEM.set(f"Google hat die Aufnahme nicht abgeschrieben ({usage['stop']}).")
+            _REFUSED.set(True)
+            _PROBLEM.set("Die Aufnahme ist zu lang – in kürzeren Teilen hochladen." if usage["stop"] in _TOO_LONG
+                         else f"Google hat die Aufnahme nicht abgeschrieben ({usage['stop']}).")
     elif call.status == 400:
         _REFUSED.set(True)
     _record(db, "transcribe", TRANSCRIBE_MODEL, actor, {**usage, "seconds": round(seconds, 1), "ms": _ms(began)})
@@ -861,9 +862,11 @@ def live_line(words: list[str]) -> tuple[str, dict[str, str], dict[str, Any]]:
 
 
 def live_refused(status: Optional[int]) -> str:
-    """Google liess uns nicht herein – der Satz dazu; nach einer Abweisung ruht das Modell eine Stunde."""
+    """Google liess uns nicht herein – der Satz dazu; nach einer Abweisung ruht das Modell eine Stunde (und meldet sich
+    einmal: die Sicherheitskopie deckte es sonst still zu)."""
     if status in (401, 403, 404):
         _vertex_paused[LIVE_MODEL] = _time.monotonic() + _VERTEX_PAUSE_S
+        report.error(f"Diktieren live: Google weist ab ({status}) – eine Stunde Pause, solange am Stück.")
     return _vertex_problem(status, "", "Mitschreiben", LIVE_MODEL, get_settings().vertex_voice_region)
 
 
