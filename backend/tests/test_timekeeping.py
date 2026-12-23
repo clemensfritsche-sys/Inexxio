@@ -414,7 +414,7 @@ def test_a_pause_follows_the_rules_of_a_stamp(world, clock):
 def test_a_closed_day_is_no_task_and_the_admin_keeps_it_until_the_pay(world):
     """Soll (U63): ein offener Tag älter als 7 Tage ist für die Person keine Aufgabe mehr (sie kann ihn nicht
     ändern). Ab dem 5. Tag sieht ihn auch der Admin – und behält ihn, bis er richtiggestellt oder abgerechnet
-    ist, höchstens bis zum Beginn des Vormonats. Gegenprobe: ein junger Tag geht nur an die Person."""
+    ist – auch über mehrere Monate (Bug-Form: am Monatsersten verschwand der Vorvormonat). Gegenprobe: ein junger Tag geht nur an die Person."""
     from tests.factories import paid_slip
     db, co, admin, lena = world
     _contract(db, admin, lena, date(2026, 10, 1))
@@ -430,6 +430,8 @@ def test_a_closed_day_is_no_task_and_the_admin_keeps_it_until_the_pay(world):
     assert f"time:{oid}:empty:2026-10-20" in keys
     assert f"time-admin:{oid}:open:2026-10-15" in keys and f"time:{oid}:open:2026-10-15" not in keys
     assert f"time-admin:{oid}:empty:2026-10-01" in keys                     # der erste Vertragstag
+    much_later = {x.key for x in tasks._own_people(db, [lena], time_book.instant(date(2027, 1, 15), 8 * 60))}
+    assert f"time-admin:{oid}:empty:2026-10-01" in much_later
     paid_slip(db, oid, co, date(2026, 11, 1))                               # Zeit Oktober ist abgerechnet
     after = {x.key for x in tasks._own_people(db, [lena], uhr.utcnow())}
     assert not [k for k in after if k.endswith("2026-10-15") or k.endswith("2026-10-01")]

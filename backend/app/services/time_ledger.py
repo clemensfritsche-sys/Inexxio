@@ -350,8 +350,7 @@ def tasks(book: Book, now: Optional[datetime] = None, late: bool = False) -> lis
 
     Ein Tag der letzten 7 Tage (bis gestern), an dem etwas fehlt: «Gehen» fehlt (``open``) oder
     ein Arbeitstag ganz ohne Eintrag (``empty``: kein Stempel, keine Absenz). ``late``: für den Admin
-    weiter zurück – bis zum Beginn des Vormonats (seine Zeit rechnet der laufende Lohn), nie in eine Zeit,
-    die abgerechnet ist (``time_book.stamp_closed``). Ohne Stundenkonto (``runs``) fehlt ein leerer Tag nie. Eine zu kurze Pause
+    weiter zurück – jeder Tag, den der Lohn noch nicht abgerechnet hat (``time_book.stamp_closed``). Ohne Stundenkonto (``runs``) fehlt ein leerer Tag nie. Eine zu kurze Pause
     fehlt nicht – die Mindestpause wird abgezogen (``_day``). Dazu ein fälliger Nachweis (jederzeit). Ist der Tag
     abgeschlossen, ist es keine Aufgabe mehr – niemand könnte sie erledigen (der Kalender zeigt
     ihn weiter orange). Gesetzliche Grenzen (Ruhezeit, Nacht, 45 h, Sonntag) sind Tatsachen,
@@ -363,9 +362,9 @@ def tasks(book: Book, now: Optional[datetime] = None, late: bool = False) -> lis
         by_day[b.day].append(b)
     out: list[tuple[str, date, str]] = []
     first = today - timedelta(days=tk.CORRECTION_DAYS)
-    if late:
-        first = min(first, max(_clock.prev_month(today.replace(day=1)),
-                               book.paid + timedelta(days=1) if book.paid else date.min))
+    if late and book.contracts:
+        begun = min(c.valid_from for c in book.contracts)
+        first = min(first, max(begun, book.paid + timedelta(days=1)) if book.paid else begun)
     for back in range(1, (today - first).days + 1):
         d = today - timedelta(days=back)
         blocks = by_day.get(d, [])

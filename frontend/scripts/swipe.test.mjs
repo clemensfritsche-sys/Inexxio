@@ -26,6 +26,12 @@ test('was der Server zeigt, gilt', () => {
   assert.deepEqual(swipeTruth('out', { present_since: '07:02' }), { ok: false, text: NOT_STAMPED });
 });
 
+test('um Mitternacht sagt die Ansicht nichts über das Gehen von gestern', () => {
+  const { ok, text } = swipeTruth('out', { present_since: null, last_out: null });
+  assert.equal(ok, false);
+  assert.match(text, /Nicht bestätigt/);
+});
+
 test('ohne Antwort wird nichts behauptet', () => {
   assert.deepEqual(swipeTruth('in', null), { ok: false, text: UNKNOWN });
   assert.ok(!/nicht gestempelt/i.test(UNKNOWN));

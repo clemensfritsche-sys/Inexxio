@@ -198,12 +198,9 @@ def _absence(book: Book, data, now: datetime
         return None, Conflict(tk.paid_sentence(d, "eine Absenz an diesem Tag"))
     if not is_workday(book, d):
         return None, Invalid(f"Der {_clock.day(d)} ist kein Arbeitstag.")
-    if art.effect == "comp" and not runs(book, d):
-        return None, Invalid("Für diese Anstellung läuft kein Stundenkonto (Überstunden sind mit dem Lohn "
-                             "abgegolten) – ein freier Tag braucht keinen Eintrag.", field="art")
     if data.minutes is not None and data.minutes <= 0:
         return None, Invalid("Dauer als H:MM, grösser als 0:00.")
-    span = _span_problem(book, data.minutes, d, until)
+    span = _span_problem(book, data.minutes, d, until) or _comp_problem(book, art.key, d, until)
     if span is not None:
         return None, span
     return TimeEntry(kind="absence", day=d, until=until, art=art.key, minutes=data.minutes,
@@ -225,6 +222,17 @@ def _span_problem(book: Book, per_day: Optional[int], a: date, b: date) -> Optio
             if per_day is None and x in stamped:
                 return Invalid(f"Am {_clock.day(x)} gibt es Stempel – «Stunden» wählen.")
         x += timedelta(days=1)
+    return None
+
+
+def _comp_problem(book: Book, art: str, a: date, b: date) -> Optional[Rejected]:
+    """Kompensation nur, wo an jedem Arbeitstag von ``a`` bis ``b`` ein Stundenkonto läuft (``runs``)."""
+    if tk.ART_BY_KEY[art].effect != "comp":
+        return None
+    for d in (a + timedelta(days=i) for i in range((b - a).days + 1)):
+        if is_workday(book, d) and not runs(book, d):
+            return Invalid(f"Am {_clock.day(d)} läuft kein Stundenkonto (Überstunden sind mit dem Lohn "
+                           "abgegolten) – ein freier Tag braucht keinen Eintrag.", field="art")
     return None
 
 
@@ -280,7 +288,8 @@ def _end(book: Book, data, now: datetime) -> tuple[Optional[TimeEntry], Optional
         return None, Conflict(tk.paid_sentence(until + timedelta(days=1), "die Absenz an diesem Tag")
                               + f" Frühestes Ende: {_clock.day(earliest)}.")
     if until > was:
-        span = _span_problem(book, old.minutes, was + timedelta(days=1), until)
+        later = was + timedelta(days=1)
+        span = _span_problem(book, old.minutes, later, until) or _comp_problem(book, old.art, later, until)
         if span is not None:
             return None, span
     return TimeEntry(kind="absence", day=old.day, until=until, art=old.art, minutes=old.minutes,

@@ -661,7 +661,8 @@ def file_part(month: date, n: int) -> str:
 class Pending:
     """►► **Was eine Zahlungsdatei jetzt zahlen würde** – die gültigen Abrechnungen mit Auszahlung, die noch in
     keiner Datei stehen, und je eine Zahlung; ``final``: eine Schlussabrechnung (eigene Datei, am Tag der Datei).
-    Der Zahlungsauftrag (T11) und die Datei lesen dieselbe Liste. ◄◄"""
+    Der Zahlungsauftrag (T11) und die Datei lesen dieselbe Liste. Wessen Abrechnung inzwischen anhält, steht nicht
+    darin (``_held``): sie wird nicht bezahlt, die übrigen schon. ◄◄"""
 
     slips: list[WageSlip]
     payments: list
@@ -675,17 +676,23 @@ class Pending:
 
 def pending(db: Session, firm: CompanySettings, month: date) -> Pending:
     """Die Auszahlungen der nächsten Zahlungsdatei des Monats – 409 ``stale``, solange eine freigegebene
-    Abrechnung heute anders rechnet; 422, wenn nichts offen ist; 409 ``halt``, wenn ein Konto fehlt."""
+    Abrechnung heute anders rechnet; 422, wenn nichts offen ist; 409 ``halt``, wenn ein Konto fehlt oder
+    jede offene Abrechnung inzwischen anhält (``_held``)."""
     from ..domain import pain001
     company = firm.object_id
     filed = pay_slips.filed_slips(db, company, month)
     valid = [s for s in pay_slips.slips(db, company=company, month=month) if s.id not in filed]
+    now = {s.id: compute(db, people.by_object_id(db, s.person_object_id), company, month) for s in valid}
+    held = [now[s.id] for s in valid if now[s.id].checksum is None and Decimal(s.slip["payout"]) > 0]
+    valid = [s for s in valid if now[s.id].checksum is not None]
     todo = [s for s in valid if Decimal(s.slip["payout"]) > 0]
     # Lohn 3: eine Schlussabrechnung geht in eine eigene Datei, ausgeführt am Tag der Datei – und
     # nur ihre Art zählt für «inzwischen anders» (eine reguläre hält die Schlussabrechnung nicht auf).
     finals = [s for s in todo if s.kind != "regular"]
     todo = finals or todo
-    _no_stale(db, company, month, [s for s in valid if (s.kind != "regular") == bool(finals)])
+    _no_stale([(s, now[s.id]) for s in valid if (s.kind != "regular") == bool(finals)])
+    if not todo and held:
+        raise _held(held)
     if not todo:
         raise Invalid("Für diesen Monat ist keine Auszahlung freigegeben, die noch in keiner "
                       "Zahlungsdatei steht.", field="month")
@@ -759,17 +766,19 @@ def _hold_people(db: Session, oids: Iterable[int]) -> None:
         locks.person(db, pid)
 
 
-def _no_stale(db: Session, company: int, month: date, open_slips: list[WageSlip]) -> None:
-    """409, solange eine freigegebene Abrechnung heute anders rechnet (``stale``) oder anhält
-    (``halt``, mit dem Grund) – die Datei zahlte sonst einen Betrag, den niemand mehr so freigeben würde."""
-    for s in open_slips:
-        person = people.by_object_id(db, s.person_object_id)
-        pm = compute(db, person, company, month)
-        if pm.checksum is None:
-            raise Conflict(f"Die Abrechnung von «{person.display_name}» hält inzwischen an: "
-                           f"{' '.join(pm.halts)}", code="halt")
+def _held(rows: list[PersonMonth]) -> Conflict:
+    """►► **Freigegeben, aber inzwischen angehalten** (eine Absenz kam dazu, die der Lohn nicht rechnet) – sie wird
+    nicht bezahlt: niemand gäbe den Betrag so noch frei. ◄◄ Die übrigen hält sie nicht auf; erst wenn sonst niemand
+    offen ist, sagt es die Datei mit diesem Satz (409 ``halt``). Im Lauf steht der Grund an der Person."""
+    return Conflict(" ".join(f"Die Abrechnung von «{pm.person.display_name}» hält inzwischen an: "
+                             f"{' '.join(pm.halts)}" for pm in rows), code="halt")
+
+
+def _no_stale(rows: list[tuple[WageSlip, PersonMonth]]) -> None:
+    """409 ``stale``, solange eine freigegebene Abrechnung heute anders rechnet – neu freigeben hilft."""
+    for s, pm in rows:
         if pm.checksum != s.checksum:
-            raise Conflict(f"Die Abrechnung von «{person.display_name}» rechnet inzwischen anders "
+            raise Conflict(f"Die Abrechnung von «{pm.person.display_name}» rechnet inzwischen anders "
                            f"– erst neu freigeben, dann die Zahlungsdatei.", code="stale")
 
 

@@ -8,7 +8,8 @@ Bedienung), danach Pakete 1 und 2 in einem Zug. Entscheide: Änderungsakte U63 b
   ab; bei 8:24 sind es 30 Minuten.
 - **Vergessene Tage** gingen nach 7 Tagen verloren: niemand konnte sie nachtragen, die Aufgabe verschwand.
 - **Unfall 100 %, dann 50 %** galt als Rückfall und hielt den Lohn an, die Suva-Meldung stand doppelt da.
-- **Zahlungsdatei:** eine freigegebene Abrechnung, die inzwischen anhält, wurde trotzdem bezahlt; eine Absenz konnte zwischen
+- **Zahlungsdatei:** eine freigegebene Abrechnung, die inzwischen anhält, wurde trotzdem bezahlt (jetzt bleibt sie draussen, die übrigen werden
+  bezahlt); eine Absenz konnte zwischen
   Prüfung und Zahlung kommen.
 - **Umzug im selben Kanton** hielt den Lohn an.
 - **Sonntag, Feiertag, Nacht:** niemand sah, dass ein Zuschlag geschuldet sein kann. Jetzt ein Satz, kein Betrag.

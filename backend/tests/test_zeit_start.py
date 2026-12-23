@@ -18,7 +18,7 @@ from app.services import (composing, employment, history, payroll, payroll_final
                           time_entries)
 from app.schemas.timekeeping import ContractIn
 from tests.factories import new_person
-from tests.test_lohn_d2a import JAN, _release, clock, office  # noqa: F401 – die Fixtures
+from tests.test_lohn_d2a import JAN, _contract, _facts, _home, _release, clock, office  # noqa: F401 – die Fixtures
 from tests.test_lohn_d2b import FEB, _entry, _one, at
 
 
@@ -118,6 +118,26 @@ def test_no_payment_file_while_a_released_slip_halts(db, office, clock):  # noqa
     assert e.value.code == "halt" and anna.display_name in e.value.detail
 
 
+def test_a_halted_slip_never_blocks_the_others(db, office, clock):  # noqa: F811
+    """Soll: Annas freigegebene Abrechnung hält inzwischen an → die Datei zahlt die zweite Person, Anna nicht. Bug-Form:
+    409 für alle, und weil sich eine Mutterschaft nicht freigeben lässt, bekam niemand mehr Lohn."""
+    company, admin, anna = office
+    ben = new_person(db, "employee", company=company.object_id, date_of_birth=date(1988, 3, 2))
+    _facts(db, admin, ben)
+    _home(db, ben)
+    _contract(db, admin, ben, company)
+    clock["t"] = at(2027, 2, 9)
+    _release(db, admin, company, JAN)
+    payroll.make_file(db, admin, company.object_id, JAN)
+    _release(db, admin, company, FEB)
+    _entry(db, admin, anna, kind="absence", art="mutter", day=date(2027, 1, 18), until=date(2027, 1, 29))
+    todo = payroll.pending(db, company, FEB)
+    assert [s.person_object_id for s in todo.slips] == [ben.object_id]
+    payroll.make_file(db, admin, company.object_id, FEB)
+    with pytest.raises(Conflict, match="Mutterschaft"):
+        payroll.make_file(db, admin, company.object_id, FEB)
+
+
 def test_release_and_file_hold_every_person_after_the_payroll_lock(db, office, clock, monkeypatch):  # noqa: F811
     """Soll: erst die Sperre des Lohns, dann jede Person (dieselbe Reihenfolge wie ``pay_slips.lock_lines``) –
     sonst käme eine Absenz zwischen Prüfung und Zahlung. Bug-Form: nur der Lohn war gesperrt."""
@@ -162,6 +182,21 @@ def test_a_second_void_says_that_it_is_gone(db, office):  # noqa: F811
     time_entries.record(db, anna, anna, void)
     with pytest.raises(NotFound, match="gibt es nicht"):
         time_entries.record(db, anna, anna, void)
+
+
+def test_no_compensation_reaches_into_a_time_without_an_account(db, office):  # noqa: F811
+    """Soll: jeder Arbeitstag der Spanne braucht ein Stundenkonto, auch beim Verlängern. Bug-Form: nur der erste Tag."""
+    _, admin, anna = office
+    [c] = time_book.load(db, anna).contracts
+    employment.add_contract(db, admin, anna, ContractIn(
+        valid_from=date(2027, 2, 1), weekly_minutes=c.weekly_minutes, workdays=[0, 1, 2, 3, 4],
+        monthly_wage=Decimal("6700.00"), function="Betriebsleitung", overtime_included=True))
+    free = {"kind": "absence", "art": "kompensation", "day": date(2027, 1, 28)}
+    with pytest.raises(Rejected, match="kein Stundenkonto"):
+        time_entries.record(db, anna, anna, EntryIn(**free, until=date(2027, 2, 2)))
+    [ok] = time_entries.record(db, anna, anna, EntryIn(**free, until=date(2027, 1, 29)))
+    with pytest.raises(Rejected, match="kein Stundenkonto"):
+        time_entries.record(db, anna, anna, EntryIn(kind="absence", replaces_id=ok.id, until=date(2027, 2, 1)))
 
 
 def test_an_absence_lasts_at_most_a_year(db, office):  # noqa: F811

@@ -157,8 +157,8 @@ Das «+» als Gespräch mit der KI, Vorschläge, Sprache, Wissen, Claude über M
 ### Zeiterfassung → `docs/stand/zeiterfassung.md`, `docs/zeiterfassung-spezifikation.md`
 Stempel, Absenzen, Stundenkonto, Ferien, Verträge.
 - **Gespeichert wird nur Eingegebenes, append-only**; Konto, Ferien und Hinweise sind Ableitungen (`time_ledger.ledger`).
-- **Eine Schreibstelle** `time_entries.record`: Stempel ändert die Person 7 Tage zurück, der Admin bis zur Lohnabrechnung; was der
-  Lohn abgerechnet hat, ändert niemand mehr.
+- **Eine Schreibstelle** `time_entries.record`: Stempel ändert die Person 7 Tage zurück, der Admin bis zur Lohnabrechnung
+  (Absenzen beide bis dahin); danach korrigiert eine Buchung.
 - **Ein Wisch wird nie von selbst wiederholt**: ohne Antwort zeigt die Seite, was der Server wirklich hat.
 - Sichtbar nur für die Person selbst und den Admin.
 

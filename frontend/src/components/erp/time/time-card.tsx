@@ -19,7 +19,7 @@ import { ApiError, api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { todoChanged } from '@/lib/todo';
 import { jumpTo } from '@/lib/jump';
-import { SWIPE_WAIT, swipeTruth } from '@/lib/swipe';
+import { type Direction, SWIPE_WAIT, swipeTruth } from '@/lib/swipe';
 import type { TimeAbsence, TimeDay, TimeEntryIn, TimeView, TodoItem } from '@/types';
 import { DraftSheet } from '@/components/erp/document-draft';
 import { TimeCalendar } from './time-calendar';
@@ -125,7 +125,7 @@ export function TimeCard({ person, todo }: {
   const [sel, setSel] = useState<string | null>(null);
   const [cap, setCap] = useState<Capture | null>(null);
   const [open, setOpen] = useState(false);
-  const { busy, error: swipeErr, run } = useAction();
+  const { busy, error: swipeErr, setError: setSwipeErr, run } = useAction();
   /** Ein Satz ohne Fehler (zweiter Wisch, der nichts geschrieben hat). */
   const [notice, setNotice] = useState<string | null>(null);
   const preview = usePreview(person, cap);
@@ -161,11 +161,19 @@ export function TimeCard({ person, todo }: {
     });
   }, [view, capturing]);
 
+  // Kam der Wisch doch noch an (der Server war nur langsam), gilt der Satz «Nicht gestempelt» nicht mehr – wer ihm
+  // folgte, stempelte das Gegenteil.
+  const tried = useRef<Direction | null>(null);
+  useEffect(() => {
+    if (view && tried.current && swipeTruth(tried.current, view).ok) setSwipeErr(null);
+  }, [view, setSwipeErr]);
+
   const swipe = async () => {
     if (!view || busy) return;
     setNotice(null);
     const key = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
     const direction = view.present_since ? 'out' : 'in';
+    tried.current = direction;
     const wait = () => ({ signal: AbortSignal.timeout(SWIPE_WAIT) });
     await run(async () => {
       try {
@@ -278,7 +286,7 @@ export function TimeCard({ person, todo }: {
             {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
           </button>
         </Figure>
-        <Overtime view={view} />
+        {!current?.overtime_included && <Overtime view={view} />}
       </div>
       {open && (
         <div style={{ display: 'grid', gap: 12 }}>

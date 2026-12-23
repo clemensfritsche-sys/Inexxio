@@ -38,15 +38,15 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   ist an einem vollständigen Tag weniger gestempelt (60 Minuten nur, wenn das Tagessoll des Vertrags über 9 h liegt, sonst 30), zieht `tk.pause_deduction` die Differenz von der Arbeit
   ab – nie unter die Schwelle, die sie verlangt (5:40 → 5:30); abgeleitet im Konto (`Day.pause_deducted`,
   am Tag «Pause abgezogen»), nie gespeichert; eine fehlende Pause ist weder Hinweis noch Aufgabe.
-- Acht Absenzarten mit je EINER Wirkung (Erfüllt | Ferien | Entfällt | Vom Stundenkonto), Regeln Schweiz und
+- Neun Absenzarten mit je EINER Wirkung (Erfüllt | Ferien | Entfällt | Vom Stundenkonto), Regeln Schweiz und
   die Reglement-Sätze (ⓘ) in `domain/timekeeping`; geschickt mit der Ansicht (`vocab`).
 - **Kompensation** ist eine Absenz (`kompensation`, Wirkung `comp`): sie bringt keine Gutschrift, der freie Tag geht so vom
   Stundenkonto ab. Die Vorschau nennt den Stand danach (`EntryPreview.account_after`: bis gestern, minus alle geplanten
   Kompensationen, `time_ledger.planned_comp`), eine Auszahlung reserviert sie (`payout_problem`), die Schlussabrechnung auch.
   Ohne laufendes Stundenkonto gibt es keine.
 - **Höhere leitende Tätigkeit** (`time_contracts.overtime_included`, U64): die Überstunden sind mit dem Lohn abgegolten. Dann
-  läuft **kein Stundenkonto** (`time_ledger.runs`), es gibt keine Grenzhinweise und keine Kompensation; Stempel, Ferien und
-  Aufgaben bleiben. Ohne unterschriebenen Vertrag warnt er (OR 321c Abs. 3: nur schriftlich). Die Vorgabe für den Arbeitsvertrag
+  läuft **kein Stundenkonto** (`time_ledger.runs`), es gibt keine Grenzhinweise und keine Kompensation und keine Aufgabe «Zeit fehlt»;
+  Stempel, Ferien, «Gehen fehlt» und Nachweise bleiben. Ohne unterschriebenen Vertrag warnt er (OR 321c Abs. 3: nur schriftlich). Die Vorgabe für den Arbeitsvertrag
   (`assets/ai/arbeitsvertrag.md`) hat dafür eine eigene Ziffer 13.
 - **Der Wisch bei schlechtem Netz** (U66): nie von selbst wiederholt. Kommt keine Antwort, liest die Seite neu und sagt, was der
   Server hat: gestempelt oder nicht gestempelt; lässt sie sich nicht lesen, «nicht bestätigt» (`frontend/src/lib/swipe.ts`).

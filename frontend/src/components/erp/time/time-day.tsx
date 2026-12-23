@@ -316,7 +316,7 @@ export function TimeDayDetail({ view, d, cap, setCap, preview, onEntry, onProof,
 }) {
   const hints = d.hints.filter((h) => h !== 'open' && h !== 'proof')
     .map((h) => view.vocab.hints.find((x) => x.key === h)).filter((h) => !!h);
-  const hintInfo = hints.length ? view.vocab.texts.limits : null;
+  const hintInfo = hints.some((h) => h?.key !== 'empty') ? view.vocab.texts.limits : null;
   // Stempel schliessen für die Person nach 7 Tagen, für die Administration mit dem Lohn – wie Absenzen (`stamps_locked` · `absences_locked`).
   const editable = !d.stamps_locked && !d.future;
   const canCapture = editable || (!d.absences_locked && d.workday);

@@ -69,7 +69,8 @@
   (100 %, dann 50 %) ist ein Fall (`time_book.case_of`): eine Suva-Meldung, kein Rückfall; gearbeitete Tage dazwischen machen
   einen neuen. **Zahlungsdatei** pain.001.001.09 (`domain/pain001`, Feld `pay.file` je Datei `pay:<Monat>-<n>`, je Datei
   eine neue MsgId, EndToEndId je Person und Monat fest) → `pay.file`: **nur Abrechnungen, die noch in keiner
-  Datei stehen** (keine Doppelzahlung; eine verlorene Datei lädt man als Dokument neu), 409 `halt`, wenn eine Abrechnung inzwischen anhält, 409 `stale`, solange
+  Datei stehen** (keine Doppelzahlung; eine verlorene Datei lädt man als Dokument neu), wessen Abrechnung inzwischen anhält, wird nicht bezahlt, die übrigen schon (409
+  `halt` nur, wenn sonst niemand offen ist); 409 `stale`, solange
   eine freigegebene Abrechnung anders rechnet; **bezahlt** (die älteste offene Datei) → `pay.paid`.
   Neu-Freigeben nach einem späteren Monat derselben Person: 409 `later`. Zeilen von Hand unter
   `locks.PAYROLL`. **QST-Abrechnung** je Kanton und Periode (`services/payroll_qst.report`, Feld `pay.qst`,
