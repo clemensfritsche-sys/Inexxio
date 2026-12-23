@@ -268,9 +268,6 @@ EVENTS_HIDDEN = frozenset({
     "recording.start", "recording.stop", "recording.segment", "recording.segment_failed",
     "recording.done", "recording.failed", "recording.dismissed",
 })
-#: ►► **Was keine Änderung am Ding ist** : die Ereignisse des Assistenten, ein Aufruf der KI
-#:    und das Lesen eines Dokuments. ◄◄
-EVENTS_QUIET = EVENTS_HIDDEN | {"ai.call", "document.read", "document.viewed"}
 
 #: ►► **Ein Wort je Tabelle** – so steht eine Änderung im Verlauf (``services/history``):
 #:    «Person», nicht ``user_profiles``. Nur die Tabellennamen werden übersetzt; die Feldnamen

@@ -155,7 +155,7 @@ def open_ids(db: Session, viewer: UserProfile, limit: int = 50) -> list[int]:
 
 def open_list(db: Session, viewer: UserProfile) -> list[TalkOut]:
     """►►► **Was im «+» offen ist** – meine offenen Gespräche, die neuesten zuerst (die Zahl am
-    «+»). Ein Vorschlag aus Claude steht nicht hier, sondern am Datensatz (am Datensatz) und
+    «+»). Ein Vorschlag aus Claude steht nicht hier, sondern am Datensatz und
     als meine Aufgabe (``tasks._proposals``). ◄◄◄"""
     return [view(db, t, fresh=False) for t in open_ids(db, viewer)]
 

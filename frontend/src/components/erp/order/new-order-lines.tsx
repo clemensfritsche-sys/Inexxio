@@ -17,8 +17,8 @@ const KINDS = [{ value: 'goods', label: MONEY_LINE_KINDS.goods }, { value: 'work
  * ►► **Die Positionen, die ein Vorschlag mitbringt** – jede änderbar, bevor der Auftrag entsteht; sie gehen mit «Anlegen» in
  * einem Schritt mit. ◄◄ Weitere kommen wie immer am Auftrag dazu. Eine Abweisung steht am Feld, das sie nennt.
  */
-export function NewOrderLines({ lines, onChange, refused }: {
-  lines: DraftLine[]; onChange: (l: DraftLine[]) => void; refused: Record<string, string>;
+export function NewOrderLines({ lines, currency, onChange, refused }: {
+  lines: DraftLine[]; currency: string; onChange: (l: DraftLine[]) => void; refused: Record<string, string>;
 }) {
   const set = (i: number, part: Partial<DraftLine>) => onChange(lines.map((l, k) => (k === i ? { ...l, ...part } : l)));
   return (
@@ -36,7 +36,7 @@ export function NewOrderLines({ lines, onChange, refused }: {
             <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 120px), 1fr))' }}>
               <Field name={`lines.${i}.quantity`} label="Menge" value={l.quantity} decimals={3}
                 onChange={(quantity) => set(i, { quantity })} error={at('quantity')} />
-              <Field name={`lines.${i}.price`} label="Preis netto je Einheit" value={l.price} decimals={2} required
+              <Field name={`lines.${i}.price`} label="Preis netto je Einheit" currency={currency} value={l.price} decimals={2} required
                 onChange={(price) => set(i, { price })} error={at('price')} />
             </div>
             <div>

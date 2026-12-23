@@ -24,6 +24,9 @@ import type { Order } from '@/types';
 
 type OrderLines = NonNullable<Parameters<typeof api.createOrder>[0]['lines']>;
 
+type Currency = 'CHF' | 'EUR';
+const CURRENCIES: { value: Currency; label: string }[] = [{ value: 'CHF', label: 'CHF' }, { value: 'EUR', label: 'EUR' }];
+
 /** Ein Datensatz zur Wahl – die Form, die `ObjectSelect` kennt. */
 interface Choice { object_id: number; name: string; nr?: string }
 
@@ -71,6 +74,8 @@ export function NewOrder({ initial, proposal, onSaved, onBack }: {
   const [piece, setPiece] = useState<number | null>(idOf(initial?.piece) ?? idOf(initial?.device));
   const [out, setOut] = useState(() => removalsOf(proposal?.body));
   const [lines, setLines] = useState(() => linesOf(proposal?.body, FIRST_UNIT));
+  /** Die Währung der Preise steht immer da und geht immer mit – sie wechselt nie still mit der Anschrift. */
+  const [currency, setCurrency] = useState<Currency>(initial?.currency === 'EUR' ? 'EUR' : 'CHF');
   const [refused, setRefused] = useState<Record<string, string>>({});
   // Was sonst am Datensatz gepflegt wird, steht nur da, wenn der Vorschlag es nennt.
   const [business, setBusiness] = useState(initial?.business ?? '');
@@ -93,7 +98,7 @@ export function NewOrder({ initial, proposal, onSaved, onBack }: {
   // Artikel, Anzahl, Stück und Gerät gibt es nur mit dem passenden Start – solange die Vorlage lädt, ist das offen.
   const known = !!chosen.data || template == null;
   const last = chosen.data?.versions.at(-1);
-  const lost = leftOver(proposal, ['template', 'party', 'title', 'due', 'deadline', 'business', 'not_before', 'belongs_to', 'company', 'lines',
+  const lost = leftOver(proposal, ['template', 'party', 'title', 'due', 'deadline', 'business', 'not_before', 'belongs_to', 'company', 'lines', 'currency',
     ...(!known || makes ? ['article', 'count'] : []), ...(!known || takes ? ['piece'] : []),
     ...(!known || from ? ['device', 'removals'] : []),
     // Der Auftrag läuft immer nach der jüngsten Fassung.
@@ -103,7 +108,7 @@ export function NewOrder({ initial, proposal, onSaved, onBack }: {
     setRefused({});
     onSaved(await api.createOrder({ template, party, title: title.trim() || null, due: due || null,
       ...(business ? { business: business === 'true' } : {}), not_before: notBefore || null, belongs_to: belongs, company,
-      ...(lines.length ? { lines: linesOut(lines) as OrderLines } : {}),
+      ...(lines.length ? { lines: linesOut(lines) as OrderLines, currency } : {}),
       ...(makes ? { article, count: Number(count) } : {}), ...(takes && piece ? { piece } : {}),
       ...(from ? { device: piece, removals } : {}), ...(deadline ? { deadline } : {}) }));
   }, (e) => { if (e instanceof ApiError) setRefused(e.fields ?? (e.field ? { [e.field]: e.message } : {})); });
@@ -180,7 +185,13 @@ export function NewOrder({ initial, proposal, onSaved, onBack }: {
             {from && piece && <Removals device={piece} draft={out} onChange={setOut} findArticles={findArticles} />}
           </Card>
           {lines.length > 0 && (
-            <Card title="Positionen"><NewOrderLines lines={lines} onChange={setLines} refused={refused} /></Card>
+            <Card title="Positionen">
+              <div style={{ marginBottom: 16 }}>
+                <Label>Währung der Preise</Label>
+                <Segmented value={currency} onChange={(v) => setCurrency(v === 'EUR' ? 'EUR' : 'CHF')} options={CURRENCIES} />
+              </div>
+              <NewOrderLines lines={lines} onChange={setLines} currency={currency} refused={refused} />
+            </Card>
           )}
         </DetailBody>
       </div>

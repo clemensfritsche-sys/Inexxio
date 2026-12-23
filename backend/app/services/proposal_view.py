@@ -19,7 +19,7 @@ from . import handgriff as hg
 from . import record_labels
 
 #: Wörter, wo der erste Satzteil der Beschreibung keines ist («Objektnummer (9-stellig) der …»).
-WORDS = {
+WORDS = {"currency": "Währung", 
     "about": "Betrifft", "account": "Konto", "amount": "Betrag", "article": "Artikel", "at": "Zeitpunkt",
     "bcc": "Bcc", "belongs_to": "Gehört zu", "body": "Text", "business": "Für die Firma",
     "cc": "Cc", "channel": "Kanal", "city": "Ort", "company": "Gesellschaft", "company_name": "Firma",
@@ -39,7 +39,7 @@ WORDS = {
     "content": "Inhalt", "min_stock": "Mindestbestand", "deadline_template": "Vorlage für die Frist",
     "deadline_lead_days": "Vorlauf der Frist in Tagen", "part": "Teil", "certificate": "Zeugnis",
     "answers": "Antworten", "rate": "Satz", "checksum": "Prüfsumme", "events": "Zahlungen",
-    "staff": "Vollzeitstellen", "audit": "Verzicht auf Revision", "review": "Bericht der Revision",
+    "staff": "Vollzeitstellen", "audit": "Verzicht auf Revisionsstelle", "review": "Bericht der Revisionsstelle",
     "rules": "Regeln", "pay_reference": "Zahlungsreferenz", "number": "Nummer", "pays": "Bezahlt",
     "customs_value": "Zollwert", "due_days": "Zahlungsfrist in Tagen", "ownership": "Eigentum",
     "incoterm_place": "Ort der Lieferbedingung", "deposit_percent": "Anzahlung in Prozent",

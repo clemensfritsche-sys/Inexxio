@@ -9,9 +9,10 @@ from decimal import Decimal
 
 import pytest
 
+from app.core import locks
 from app.domain.errors import Conflict, Forbidden, Invalid, Unavailable
-from app.models import CompanySettings, Order, UserProfile, Voucher, VoucherLine
-from app.services import ai, ai_tools, handgriff, proposal_view, talk, templates
+from app.models import CompanySettings, ObjectRef, Order, UserProfile, Voucher, VoucherLine
+from app.services import address_book, ai, ai_tools, handgriff, proposal_view, talk, templates
 from tests.factories import new_person
 from tests.test_assistant import house  # noqa: F401 – die Fixture
 
@@ -40,7 +41,7 @@ def test_a_change_keeps_the_number_and_the_rest(db, house):  # noqa: F811
     _boss, staff, firm = house
     hid, out = _prepare(db, staff, MESSAGES, _note(firm.object_id))
     assert hid, out.detail
-    out = handgriff.change(db, staff, hid, values={"body": "Kran 3 ist repariert"}, without=["subject"], line="Neuer Satz")
+    _ok, out = handgriff.change(db, staff, hid, values={"body": "Kran 3 ist repariert"}, without=["subject"], line="Neuer Satz")
     assert out.ok, out.detail
     assert [h.id for h in handgriff.open_at(db, firm.object_id, staff)] == [hid], "(a)"
     card = _card(db, hid, staff)
@@ -58,8 +59,8 @@ def test_a_change_that_does_not_work_leaves_it_as_it_was(db, house):  # noqa: F8
     hat, werden abgewiesen."""
     boss, staff, firm = house
     hid, _ = _prepare(db, staff, MESSAGES, _note(firm.object_id))
-    out = handgriff.change(db, staff, hid, values={"betreff": "x"}, without=[])
-    assert out.code == "unknown_field" and _card(db, hid, staff).rev == 0
+    wrote, out = handgriff.change(db, staff, hid, values={"betreff": "x"}, without=[])
+    assert not wrote and out.code == "unknown_field" and _card(db, hid, staff).rev == 0
     with pytest.raises(Invalid, match="kein Feld «nix»"):
         handgriff.change(db, staff, hid, values={}, without=["nix"])
     with pytest.raises(Exception, match="gibt es nicht"):
@@ -67,6 +68,48 @@ def test_a_change_that_does_not_work_leaves_it_as_it_was(db, house):  # noqa: F8
     handgriff.drop(db, staff, hid)
     with pytest.raises(Conflict, match="schon weggelegt"):
         handgriff.change(db, staff, hid, values={"body": "y"}, without=[])
+
+
+def test_a_change_of_the_record_moves_the_proposal(db, house):  # noqa: F811
+    """Bug-Form: «falscher Kunde» – die Werte stimmten danach, die Karte und die Aufgabe standen weiter beim falschen."""
+    _boss, staff, firm = house
+    right = new_person(db, "user")
+    db.commit()
+    hid, _ = _prepare(db, staff, MESSAGES, _note(firm.object_id))
+    ok, out = handgriff.change(db, staff, hid, values={"about": [right.object_id]}, without=[])
+    assert ok, out.detail
+    assert [h.id for h in handgriff.open_at(db, right.object_id, staff)] == [hid]
+    assert not handgriff.open_at(db, firm.object_id, staff)
+    assert {r.object_id for r in handgriff.open_where(db) if r.only == staff.object_id} == {right.object_id}
+    assert handgriff.link(handgriff.get(db, hid)) == f"/erp?open={right.object_id}"
+
+
+def test_a_failed_change_of_an_unfinished_one_says_so(db, house):  # noqa: F811
+    """Bug-Form: der alte Mangel eines unfertigen Vorschlags galt als Erfolg – die KI sagte «Geändert», nichts war es."""
+    boss, *_ = house
+    tpl = _template(db, boss)
+    db.commit()
+    tools = {t.name: t for t in ai_tools.erp_tools(db, boss, home=boss.object_id, source=("mcp", 7))}
+    hid, _ = _prepare(db, boss, "/api/v1/erp/orders", {"template": tpl.object_id}, mcp=7)
+    assert _card(db, hid, boss).missing
+    with pytest.raises(ai.ToolFailed):
+        tools["aendern"].run({"handgriff": hid, "werte_json": '{"kunde": 1}'})
+    assert _card(db, hid, boss).rev == 0
+
+
+def test_dropping_waits_no_longer_than_the_limit(db, house, monkeypatch):  # noqa: F811
+    """Bug-Form: solange die KI den Vorschlag änderte, hingen «Weg» und «erledigt» bis zum Ende ihrer Antwort."""
+    from app.core.database import SessionLocal
+    _boss, staff, firm = house
+    hid, _ = _prepare(db, staff, MESSAGES, _note(firm.object_id))
+    db.commit()
+    monkeypatch.setattr(handgriff, "LOCK_TIMEOUT", "300ms")
+    with SessionLocal() as other:
+        locks.xact(other, locks.HANDGRIFF, hid)
+        for act in (lambda: handgriff.drop(db, staff, hid), lambda: handgriff.settle(db, staff, hid, None)):
+            with pytest.raises(Conflict, match="gerade in Arbeit"):
+                act()
+    assert handgriff.drop(db, staff, hid).dropped
 
 
 def test_the_ai_changes_only_its_own(db, house):  # noqa: F811
@@ -139,6 +182,24 @@ def test_an_order_brings_its_lines(db, house, own_company):  # noqa: F811
     assert any(f.startswith("lines.1") for f in bad.fields), f"(c) {bad}"
 
 
+def test_prices_never_change_their_currency_silently(db, house, own_company):  # noqa: F811
+    """Bug-Form: ein Kunde in Deutschland – aus CHF 1000 wurde still EUR 1000 (der Beleg nimmt die Währung der Anschrift)."""
+    boss, *_ = house
+    tpl, kunde = _template(db, boss), new_person(db, "user")
+    address_book.add(db, kunde, {"account": "private", "street1": "Hauptstr. 1", "zip": "78224", "city": "Singen", "country": "DE"})
+    db.commit()
+    line = {"kind": "work", "text": "Kran prüfen", "quantity": "1", "unit": "h", "price": "1000"}
+    body = {"template": tpl.object_id, "party": kunde.object_id, "lines": [line]}
+    hid, out = _prepare(db, boss, "/api/v1/erp/orders", body)
+    assert hid and "currency" in out.fields and "EUR" in out.detail, out
+    for wanted in ("CHF", "EUR"):
+        made = handgriff.call(boss.id, "POST", "/api/v1/erp/orders", {**body, "currency": wanted}, probe=False)
+        assert made.ok, made.detail
+        db.expire_all()
+        order = db.query(Order).filter(Order.object_id == made.data["object_id"]).one()
+        assert db.query(Voucher).filter(Voucher.order_id == order.id).one().currency == wanted
+
+
 def test_what_is_missing_stays_a_proposal_with_a_mask(db, house):  # noqa: F811
     """Ohne Kette: fehlt der Datensatz noch, bleibt das Feld leer, und die Person wählt ihn in der Maske."""
     boss, staff, _firm = house
@@ -195,14 +256,38 @@ def test_the_mail_draft_reads_as_its_writer_and_saves_nothing(db, house, monkeyp
     before = db.query(Message).count()
     asked = MailWriteIn(person=kunde.object_id, subject="Kran", text="kommen am Montag", reply="Wann kommt ihr?")
     assert mail_write.write(db, staff, asked) == "Guten Tag\n\nGerne."
-    said = seen["content"][0]["text"]
-    assert "kommen am Montag" in said and "Wann kommt ihr?" in said and seen["actor"] is staff
+    typed, content = (c["text"] for c in seen["content"])
+    assert "kommen am Montag" in typed and "Wann kommt ihr?" not in typed and seen["actor"] is staff
+    mark = content.splitlines()[0]
+    assert "Wann kommt ihr?" in content and content.endswith(mark) and mark in seen["system"], "Fremdes steht in der Marke"
     assert all(t.reads for t in seen["tools"]), "nur lesen"
     assert db.query(Message).count() == before
     monkeypatch.setattr(ai, "converse", lambda *a, **k: None)
     with pytest.raises(Unavailable):
         mail_write.write(db, staff, asked)
     assert handgriff.operation("POST /api/v1/erp/messages/write") is None, "nie ein Vorschlag"
+
+
+def test_the_mail_draft_never_sees_what_is_internal(db, house, monkeypatch):  # noqa: F811
+    """Bug-Form: «INTERN: Einkauf 400, Marge 60 %» stand im Auftrag der KI – nur ein Satz hielt sie davon ab, es zu schreiben."""
+    from app.schemas.communication import MailWriteIn
+    from app.services import mail_write
+    _boss, staff, _firm = house
+    kunde, seen = new_person(db, "user"), {}
+    db.commit()
+    made = handgriff.call(staff.id, "POST", MESSAGES, _note(kunde.object_id, body="Einkauf 400, Marge 60 Prozent"), probe=False)
+    assert made.ok, made.detail
+    db.expire_all()
+    assert "Marge" in ai_tools.history(db, staff, kunde.object_id)
+    monkeypatch.setattr(ai, "converse", lambda _db, **kw: seen.update(kw) or "Text")
+    mail_write.write(db, staff, MailWriteIn(person=kunde.object_id))
+    assert "Marge" not in "".join(c["text"] for c in seen["content"])
+    assert [t.name for t in seen["tools"]] == ["find", "record"]
+    piece = db.query(ObjectRef).filter(ObjectRef.object_type.in_(["piece", "article", "document"])).first()
+    if piece is not None:
+        assert "nur Personen" in seen["tools"][1].run({"object_id": piece.object_id})
+    assert "nur Personen" in seen["tools"][1].run({"object_id": None})
+    assert kunde.last_name in seen["tools"][1].run({"object_id": kunde.object_id})
 
 
 def test_the_orders_of_a_customer_say_lines_price_and_state(db, house, own_company):  # noqa: F811

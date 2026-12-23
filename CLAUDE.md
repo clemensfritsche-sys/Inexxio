@@ -415,7 +415,7 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   `values`, Datensätze mit Nummer und Name, alt → neu, wie es jetzt ist; `mail`; `missing` und `missing_fields` = was
   fehlt). Hat sich ein betroffenes Feld seit dem Vorschlag geändert, weist «Übernehmen» ab (409 `stale`).
   Was eine Maske nicht übernimmt, nennt sie oben. **Jede Maske kommt ganz ausgefüllt**: der Auftrag mit seinen Positionen
-  (`OrderIn.lines`, höchstens 50, ganz oder gar nicht), die Person mit ihrer neuen Firma, das Dokument mit Datei; die Offerte öffnet ihr
+  (`OrderIn.lines`, höchstens 50, ganz oder gar nicht, mit ihrer Währung `currency` – nie still die der Anschrift), die Person mit ihrer neuen Firma, das Dokument mit Datei; die Offerte öffnet ihr
   Formular am Auftrag ausgefüllt (`lib/proposal.filledForm`, `order-form.proposeMoneyForm`) und erledigt den Vorschlag selbst. **Wissen** ist das Ergebnis: Notizen und Dokumente am richtigen Datensatz.
 - **Ein Vorschlag ist die echte Route** (`services/handgriff.py`): Methode, Pfad, Werte; übernommen
   im selben Prozess über ASGI, **mit den Rechten der Person** (`core/auth.ACTING`) und denselben
@@ -438,7 +438,7 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   wird nie eine Karte. **Übernehmen genau einmal** (`handgriff.done`, eindeutiger Index
   `ix_log_handgriff_done`), ganz oder gar nicht. **Kein Vorschlag wartet auf einen
   anderen**: was zusammengehört, ist einer. **Ändern statt ersetzen** (`handgriff.change`, Ereignis `handgriff.changed`, Werkzeug `aendern`): dieselbe
-  Nummer, dieselbe Handlung, neuer Probelauf; geht er nicht, bleibt der alte Stand. Die jüngste Fassung gilt; «Übernehmen» nennt die gesehene (`rev`,
+  Nummer, dieselbe Handlung, neuer Probelauf; geht er nicht, bleibt der alte Stand; betrifft er danach einen anderen Datensatz, steht er dort. Die jüngste Fassung gilt; «Übernehmen» nennt die gesehene (`rev`,
   sonst 409 `stale`). **Was im Entwurf entsteht** (mit Datei, oder `x-draft` an der Route wie
   Verfassen – sie speichert nichts) hat kein «Übernehmen» (409 `in_draft`), nur «Entwurf öffnen»;
   ein fertiges Papier (Vertrag) bringt Claude als `POST …/documents/compose` mit `current`.
@@ -507,7 +507,7 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
 - **Vorschläge am Datensatz** (`components/erp/pinned.tsx`, `GET …/assistant/pins/{nr}`) unten im Verlauf: nur meine offenen; ohne
   einen steht nichts da. Eine Zusammenfassung des Wissens durch die KI gibt es nicht (`docs/attic.md`); gesucht wird in den Notizen selbst.
 - **«Entwurf» in der Mail** (`services/mail_write`, `POST /erp/messages/write`): die KI schreibt den Text aus Stichworten, Verlauf und der Mail, auf die
-  geantwortet wird – liest als die schreibende Person, speichert und sendet nichts; «Vorheriger Text» holt das Getippte zurück. Was sie nicht weiss,
+  geantwortet wird – liest als die schreibende Person, nie Notizen, Internes, Stücke oder Artikel, speichert und sendet nichts; «Vorheriger Text» holt das Getippte zurück. Was sie nicht weiss,
   steht als «[prüfen: …]», und so geht keine Mail hinaus (`mail-draft.openGap`). Nie ein Vorschlag.
 - **«Was haben wir für … gemacht, zu welchem Preis?»**: `GET /erp/records/{nr}/orders` – die Aufträge einer Person oder Firma mit
   Positionen, Total netto und Zustand in einer Abfrage.

@@ -296,9 +296,8 @@ def erp_tools(db: Session, person: UserProfile, *, home: int, source: tuple[str,
         hid, values = own(a), values_of(a) or {}
         if not isinstance(values, dict):
             raise ToolFailed("Die Werte sind ein JSON-Objekt: nur die Felder, die sich ändern.")
-        out = handgriff.change(db, person, hid, values=values, without=[str(x) for x in a.get("ohne") or []],
+        ok, out = handgriff.change(db, person, hid, values=values, without=[str(x) for x in a.get("ohne") or []],
                                line=str(a.get("zeile") or ""))
-        ok = out.ok or out.hand or handgriff.incomplete(out) and bool(handgriff.get(db, hid).payload.get("missing"))
         return said(hid if ok else None, out, "Geändert")
 
     return [

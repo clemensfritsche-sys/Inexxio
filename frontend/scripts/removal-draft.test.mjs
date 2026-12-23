@@ -16,5 +16,8 @@ test('Entnahmen mit und ohne Menge, nie erfasste Teile mit Anzahl', () => {
 test('ein Vorschlag kommt an und geht gleich wieder hinaus', () => {
   const removals = [{ use: 7 }, { use: 9, quantity: '0.5' }, { article: 100000200, count: 2 }];
   assert.deepEqual(removalsOut(removalsOf({ removals })), removals);
+  // Bug-Form: die Menge eines nie erfassten Teils wurde zur Stückzahl (5 Meter → 5 Stücke) oder fiel weg.
+  const meters = [{ article: 100000200, count: 1, quantity: '2.5' }];
+  assert.deepEqual(removalsOut(removalsOf({ removals: [{ article: 100000200, quantity: 2.5 }] })), meters);
   assert.deepEqual(removalsOf(null), NO_REMOVALS);
 });

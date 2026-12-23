@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 
 from ..core import clock, locks
 from ..domain import words
+from ..domain.money import HOME_CURRENCY
 from ..domain.errors import Conflict, Invalid, NotFound, Rejected
 from ..models import Document, Order, OrderPiece, Piece, Template, UserProfile, Version
 from ..schemas.money import LineIn
@@ -196,12 +197,18 @@ def create(db: Session, actor: UserProfile, data: dict[str, Any]) -> Order:
     db.add(order)
     db.flush()
     _start(db, actor, order, version, data)
-    _lines(db, order, data.get("lines") or [])
+    _lines(db, order, data.get("lines") or [], data.get("currency"))
     return order
 
 
-def _lines(db: Session, order: Order, lines: list[dict[str, Any]]) -> None:
-    """Die Positionen, die gleich mitkommen – jede über die eine Stelle; eine Abweisung nennt ihre Position."""
+def _lines(db: Session, order: Order, lines: list[dict[str, Any]], currency: Optional[str]) -> None:
+    """Die Positionen, die gleich mitkommen – jede über die eine Stelle; eine Abweisung nennt ihre Position. Die
+    Währung wechselt nie still: wäre der Beleg nach der Anschrift nicht in Franken, muss sie genannt sein."""
+    if currency:
+        beleg.set_currency(db, order.object_id, currency)
+    elif lines and (own := beleg.voucher_of(db, order, create=True).currency) != HOME_CURRENCY:
+        raise Invalid(f"Die Rechnungsanschrift steht im Ausland, der Beleg wäre in {own}. In welcher Währung sind die "
+                      "Preise – CHF oder EUR?", field="currency")
     for i, line in enumerate(lines):
         try:
             beleg.add_line(db, order.object_id, LineIn(**line))

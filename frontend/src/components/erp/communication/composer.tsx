@@ -317,8 +317,6 @@ const MODE_OF: Record<string, Mode> = { email: 'email', phone: 'phone', internal
  *  dieselbe Nachricht ein zweites Mal wirkt. */
 export type Target = { m: Message; n: number; quiet?: boolean };
 
-/** Der Vorschlag, aus dem eine gespeicherte Notiz kam, ist erledigt (`…/done`). */
-
 /** Wie lange «Rückgängig» steht, bevor eine Mail wirklich hinausgeht. */
 const UNDO_MS = 3000;
 
@@ -373,6 +371,8 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   // Absender (der Server tauscht); `delivery`: Mail · Rundschreiben · Newsletter, nur bei
   // einer neuen E-Mail. ◄◄◄
   const [draft, setDraft] = useState<Draft>(() => blank(person));
+  /** Die wievielte Nachricht in dieser Eingabe – gesendet, geleert oder ein neuer Entwurf zählt weiter. */
+  const round = useRef(0);
   const patch = (p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p }));
   const { mode, incoming, to, cc, bcc, showCc, showBcc, subject, reply, mailKey, body, later,
     delivery, viewers, about, documents, homeOff, closing, invoice } = draft;
@@ -437,6 +437,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
       const m = takeMail(person.object_id);
       if (!m) return;
       setEdit(false); setError(null); setOpen(true);
+      round.current += 1;
       const cc = m.cc ?? [];
       const bcc = m.bcc ?? [];
       setDraft({ ...blank(person, m.mode ?? 'email'), mailKey: m.channel, to: m.to, cc, bcc,
@@ -534,17 +535,20 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
               : mode === 'email' && openGap(body) != null ? `Noch offen im Text: [prüfen: ${openGap(body)}]` : null;
 
   /** ►► **«Entwurf»: die KI schreibt den Text**, der Mensch ändert und sendet. ◄◄ Was bis dahin im Feld stand, holt
-   *  «Vorheriger Text» zurück; schreibt man inzwischen etwas anderes (andere Antwort, andere Art), verfällt er. */
-  const [before, setBefore] = useState<string | null>(null);
+   *  «Vorheriger Text» zurück. Beides gilt nur für genau diese Nachricht (`letter`): ist sie inzwischen gesendet, an
+   *  jemand anderen oder eine andere Antwort, verfällt es – ein Text über Kunde A steht nie in der Mail an B. */
+  const letter = (d: Draft) => [round.current, d.mode, d.reply?.id, d.to.map((p) => p.object_id), d.invoice?.paper].join('|');
+  const [prior, setPrior] = useState<{ letter: string; body: string } | null>(null);
+  const before = prior?.letter === letter(draft) ? prior.body : null;
   const now = useRef(draft);
   now.current = draft;
   const writer = useAction('Kein Entwurf.');
   const write = () => writer.run(async () => {
-    const asked = { reply: reply?.id, mode };
+    const asked = letter(draft);
     const { text } = await api.writeMail({ person: (to[0] ?? person).object_id, subject: theSubject, text: body.slice(0, 20_000),
       reply: reply ? [reply.body, reply.quote].filter(Boolean).join('\n\n').slice(0, 20_000) : '', about: about.map((r) => r.object_id) });
-    if (now.current.reply?.id !== asked.reply || now.current.mode !== asked.mode) return;
-    setBefore(now.current.body);
+    if (letter(now.current) !== asked) return;
+    setPrior({ letter: asked, body: now.current.body });
     patch({ body: text });
   });
 
@@ -561,7 +565,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     if (shown) setPreview(shown);
   };
   // Leer – die Art bleibt, wie sie gewählt war.
-  const clear = () => { setBefore(null); setOpen(false); setEdit(false); setDraft(blank(person, mode)); };
+  const clear = () => { round.current += 1; setPrior(null); setOpen(false); setEdit(false); setDraft(blank(person, mode)); };
 
   const post = async (payload: MessageIn, draft?: Draft, handgriff?: number) => {
     const ok = await run(async () => {
@@ -746,7 +750,8 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
       {carries && (
         <AttachedRows home={homeChip} about={about} setAbout={(v) => patch({ about: v })} documents={documents}
           setDocuments={(v) => patch({ documents: v })}
-          invoice={invoice} setInvoice={(v) => patch({ invoice: v })}
+          invoice={invoice} /* Ohne das Papier ist es eine gewöhnliche Mail – der Vorschlag dafür bleibt offen. */
+          setInvoice={(v) => patch(v ? { invoice: v } : { invoice: null, handgriff: undefined })}
           recipients={[...to, ...cc, ...bcc].map((p) => p.object_id)}
           person={{ object_id: person.object_id, name: person.name }} />
       )}
@@ -796,14 +801,15 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
             disabled={busy} onClick={() => (problem ? setError(problem) : void look())} style={TOOL}>
             <Eye size={16} /></button>
         )}
-        {mode === 'email' && channel?.mail && (
+        {/* Nur für eine Mail an bestimmte Leute – ein Rundschreiben trüge sonst Angaben des ersten Empfängers an alle. */}
+        {mode === 'email' && kind === 'mail' && channel?.mail && (
           <button type="button" className="erp-linkbtn" disabled={writer.busy} onClick={() => void write()}
             data-tip="Die KI schreibt den Text aus deinen Stichworten und dem Verlauf – gesendet wird nichts"
             style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36 }}>
             <Sparkles size={14} aria-hidden /> {writer.busy ? 'Schreibt …' : 'Entwurf'}</button>
         )}
-        {before !== null && !writer.busy && (
-          <button type="button" className="erp-linkbtn" onClick={() => { patch({ body: before }); setBefore(null); }}
+        {kind === 'mail' && before !== null && !writer.busy && (
+          <button type="button" className="erp-linkbtn" onClick={() => { patch({ body: before }); setPrior(null); }}
             style={{ minHeight: 36 }}>Vorheriger Text</button>
         )}
         <span style={{ flex: 1 }} />

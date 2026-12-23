@@ -42,6 +42,11 @@ export function Removals({ device, draft, onChange, findArticles }: {
           <div style={{ width: 110 }}>
             <Field name={`removals.${i}.count`} label="Anzahl" value={x.count} onChange={(count) => extra(i, { count })} decimals={0} />
           </div>
+          {x.quantity && (
+            <div style={{ width: 110 }}>
+              <Field name={`removals.${i}.quantity`} label="Menge je Stück" value={x.quantity} onChange={(quantity) => extra(i, { quantity })} decimals={3} />
+            </div>
+          )}
           <Steady><ActionButton icon={Trash2} label="Wegnehmen" onClick={() => onChange({ ...draft, extras: draft.extras.filter((_, k) => k !== i) })} /></Steady>
         </div>
       ))}

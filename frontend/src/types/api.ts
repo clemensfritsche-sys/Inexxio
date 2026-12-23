@@ -11857,7 +11857,7 @@ export interface components {
             unit?: string | null;
             /**
              * Price
-             * @description Der Preis je Einheit NETTO in CHF, zwei Nachkommastellen («120.00», «1'250.50»); 0 nur mit Grund (`zero_reason`).
+             * @description Der Preis je Einheit NETTO in der Währung des Belegs, zwei Nachkommastellen («120.00», «1'250.50»); 0 nur mit Grund (`zero_reason`).
              */
             price: string;
             /**
@@ -14049,6 +14049,11 @@ export interface components {
              * @description Die Positionen, wenn sie schon feststehen (höchstens 50) – was der Kunde bezahlt, der Reihe nach; leer = später am Auftrag.
              */
             lines?: components["schemas"]["LineIn"][];
+            /**
+             * Currency
+             * @description Die Währung der Preise in `lines`: CHF oder EUR. Leer = CHF; steht die Rechnungsanschrift im Euroraum, ist sie mit Positionen Pflicht.
+             */
+            currency?: ("CHF" | "EUR") | null;
         };
         /**
          * OrderOut

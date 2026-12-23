@@ -75,6 +75,15 @@ Im Browser geprüft (390 und 1440 px, eigene Datenbank): ablegen, zurücknehmen,
 - Jeder Wert einer Karte hat ein deutsches Wort (Wächter), eine Position liest sich wie auf der Rechnung.
 - **Nebenbei behoben:** ein Sicherungspunkt im Probelauf galt als «speichert zwischendurch» und machte eine Handlung fälschlich zur Handarbeit.
 
+**Unabhängige Prüfung (23.12.2026)** – kein Datenverlust, kein doppeltes Übernehmen, kein Rechteleck; behoben:
+- Aus CHF 1000 wurde bei Kundschaft in DE still EUR 1000: die Währung steht jetzt in der Maske (`OrderIn.currency`); ohne sie fragt die Route danach.
+- «Falscher Kunde» geändert → der Vorschlag steht danach am richtigen Datensatz (Karte, Aufgabe, Link).
+- Mail-Entwurf: Fremdes steht in einer zufälligen Marke, Notizen, Internes, Stücke und Artikel bekommt die KI gar nicht; ein Entwurf gilt nur für die
+  Nachricht, für die er bestellt war; bei Rundschreiben und Newsletter gibt es ihn nicht.
+- Papier aus der Mail genommen → der Offerten-Vorschlag bleibt offen. «Weg» und «erledigt» warten höchstens 8 s. `aendern` meldet nur, was geschrieben wurde.
+- Beim Ausbau wird die Menge eines nie erfassten Teils nicht mehr zur Stückzahl.
+- Bewusst gelassen: `outside` erkennt ein `commit` in einem offenen Sicherungspunkt erst an der Wurzel – abgewiesen wird es, kein Pfad ruft es so.
+
 Artikel und Dokument brauchten nichts: ihre Masken zeigen schon jedes Feld. Im Browser geprüft (390 und 1440 px, nachgestellte KI): Person mit Firma,
 Auftrag, Offerte, gesperrte Offerte, Mail-Entwurf.
 

@@ -601,13 +601,13 @@ OPEN_SQL = """NOT EXISTS (SELECT 1 FROM log x WHERE x.event = 'handgriff.done'
 PRIVATE_SQL = "(h.payload ->> 'talk' IS NOT NULL OR h.payload ->> 'mcp' IS NOT NULL)"
 #: Die jüngste Fassung eines Vorschlags liegt über der ersten (``ix_log_handgriff_changed``).
 _LOAD = text("""
-SELECT h.id, h.at, h.object_id, h.actor_id, h.payload || coalesce(c.payload - 'handgriff', '{}'::jsonb) AS payload,
+SELECT h.id, h.at, coalesce(c.object_id, h.object_id) AS object_id, h.actor_id, h.payload || coalesce(c.payload - 'handgriff', '{}'::jsonb) AS payload,
        d.payload AS done, coalesce(c.id, 0) AS rev,
        (SELECT x.payload ->> 'by' FROM log x WHERE x.event = 'handgriff.dropped'
          AND (x.payload ->> 'handgriff')::bigint = h.id LIMIT 1) AS dropped_by
   FROM log h
   LEFT JOIN log d ON d.event = 'handgriff.done' AND (d.payload ->> 'handgriff')::bigint = h.id
-  LEFT JOIN LATERAL (SELECT x.id, x.payload FROM log x WHERE x.event = 'handgriff.changed'
+  LEFT JOIN LATERAL (SELECT x.id, x.object_id, x.payload FROM log x WHERE x.event = 'handgriff.changed'
                         AND (x.payload ->> 'handgriff')::bigint = h.id ORDER BY x.id DESC LIMIT 1) c ON true
  WHERE h.event = 'handgriff' AND h.id = ANY(:ids)
  ORDER BY h.id""")
@@ -665,7 +665,7 @@ def _body_target(body: Any) -> Optional[int]:
 
 
 def target_of(path: str, body: Any, home: int) -> int:
-    """►► **Der Datensatz, den ein Handgriff betrifft** – dort steht er im Angehefteten. ◄◄"""
+    """►► **Der Datensatz, den ein Handgriff betrifft** – dort steht er im Verlauf. ◄◄"""
     return _path_target(path) or _body_target(body) or home
 
 
@@ -709,12 +709,13 @@ def prepare(db: Session, person: UserProfile, *, method: str, path: str, body: A
 
 
 def change(db: Session, person: UserProfile, hid: int, *, values: dict[str, Any], without: list[str],
-           line: str = "") -> Outcome:
+           line: str = "") -> tuple[bool, Outcome]:
     """►►► **Einen offenen Vorschlag ändern – dieselbe Nummer, dieselbe Handlung.** ◄◄◄ ``values`` ersetzt die
     genannten Felder ganz, ``without`` nimmt welche weg, alles andere bleibt. Der ganze Wertesatz läuft neu durch den
-    Probelauf; geht er nicht, bleibt der Vorschlag, wie er war."""
+    Probelauf; geht er nicht, bleibt der Vorschlag, wie er war (``False``). Betrifft er danach einen anderen
+    Datensatz, steht er dort: das Ereignis der Änderung trägt den neuen Ort (``PLACE_SQL``)."""
     assert_may(db, hid, person)
-    locks.xact(db, locks.HANDGRIFF, hid)        # nie zugleich mit «Übernehmen» und «Weg»
+    _locked(db, hid)        # nie zugleich mit «Übernehmen» und «Weg»
     h = _assert_open(get(db, hid))
     old = h.payload.get("body")
     if not isinstance(old, dict):
@@ -725,9 +726,24 @@ def change(db: Session, person: UserProfile, hid: int, *, values: dict[str, Any]
     body = {**{k: v for k, v in old.items() if k not in without}, **values}
     payload, out = _tried(db, person, h.payload["method"], h.payload["path"], body, line or h.payload.get("line") or "")
     if payload is not None:
-        log.event(db, "handgriff.changed", h.object_id, {"handgriff": h.id, **payload}, kind="ai", actor=person.object_id)
+        log.event(db, "handgriff.changed", target_of(h.payload["path"], body, h.object_id),
+                  {"handgriff": h.id, **payload}, kind="ai", actor=person.object_id)
         db.flush()
-    return out
+    return payload is not None, out
+
+
+def _locked(db: Session, hid: int) -> None:
+    """Die Sperre des Vorschlags – höchstens ``LOCK_TIMEOUT`` lang gewartet, dann ein Satz statt eines Hängens
+    (die KI ändert ihn gerade, ihre Antwort speichert erst am Schluss)."""
+    try:
+        with db.begin_nested():
+            db.execute(text(f"SET LOCAL lock_timeout = '{LOCK_TIMEOUT}'"))
+            locks.xact(db, locks.HANDGRIFF, hid)
+            db.execute(text("SET LOCAL lock_timeout = DEFAULT"))
+    except OperationalError as exc:
+        if not _busy(str(exc)):
+            raise
+        raise Conflict("Der Vorschlag ist gerade in Arbeit – bitte gleich noch einmal.") from exc
 
 
 def _assert_open(h: Handgriff) -> Handgriff:
@@ -820,7 +836,7 @@ def drop(db: Session, viewer: UserProfile, hid: int, by: str = "person") -> Hand
     """**Weg** – der Vorschlag geschieht nicht. Zweimal ist einmal; ausgeführt ist ausgeführt."""
     assert_may(db, hid, viewer)
     # Dieselbe Sperre wie «Übernehmen» (``_taken``): sonst könnten beide zugleich gelingen.
-    locks.xact(db, locks.HANDGRIFF, hid)
+    _locked(db, hid)
     h = get(db, hid)
     if h.done is not None:
         raise Conflict(f"Vorschlag «{hid}» ist schon ausgeführt.")
@@ -837,7 +853,7 @@ def settle(db: Session, viewer: UserProfile, hid: int, result: Optional[int]) ->
     assert_may(db, hid, viewer)
     # Dieselbe Sperre wie «Übernehmen» und «Weg»: zwei Fenster, die zugleich freigeben, ergeben
     # einmal «erledigt» und einmal einen klaren Satz – nie zwei Einträge oder einen Absturz.
-    locks.xact(db, locks.HANDGRIFF, hid)
+    _locked(db, hid)
     h = _assert_open(get(db, hid))
     log.event(db, "handgriff.done", h.object_id, {"handgriff": h.id, "result": result,
                                                  "draft": True})
@@ -845,9 +861,15 @@ def settle(db: Session, viewer: UserProfile, hid: int, result: Optional[int]) ->
     return get(db, hid)
 
 
+#: Wo er steht: am Datensatz der jüngsten Fassung.
+PLACE_SQL = """coalesce((SELECT x.object_id FROM log x WHERE x.event = 'handgriff.changed'
+                     AND (x.payload ->> 'handgriff')::bigint = h.id ORDER BY x.id DESC LIMIT 1), h.object_id)"""
 _OPEN_AT = text(f"""
 SELECT h.id FROM log h
- WHERE h.event = 'handgriff' AND h.object_id = :o
+ WHERE h.event = 'handgriff' AND {PLACE_SQL} = :o
+   AND h.id IN (SELECT y.id FROM log y WHERE y.event = 'handgriff' AND y.object_id = :o
+                UNION SELECT (y.payload ->> 'handgriff')::bigint FROM log y
+                       WHERE y.event = 'handgriff.changed' AND y.object_id = :o)
    AND {PRIVATE_SQL} AND h.actor_id = :me
    AND {OPEN_SQL}
  ORDER BY h.id""")
@@ -862,7 +884,7 @@ def open_at(db: Session, object_id: int, viewer: UserProfile) -> list[Any]:
 
 
 _OPEN_WHERE = text(f"""
-SELECT h.object_id, h.actor_id AS only,
+SELECT {PLACE_SQL} AS object_id, h.actor_id AS only,
        min(h.at) AS since FROM log h
  WHERE h.event = 'handgriff'
    AND {PRIVATE_SQL} AND h.actor_id IS NOT NULL

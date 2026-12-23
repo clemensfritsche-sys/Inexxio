@@ -3,7 +3,7 @@
 
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -94,6 +94,9 @@ class OrderIn(BaseModel):
     lines: list[LineIn] = Field(default_factory=list, max_length=50, description=(
         "Die Positionen, wenn sie schon feststehen (höchstens 50) – was der Kunde bezahlt, der Reihe nach; leer = "
         "später am Auftrag."))
+    currency: Optional[Literal["CHF", "EUR"]] = Field(None, description=(
+        "Die Währung der Preise in `lines`: CHF oder EUR. Leer = CHF; steht die Rechnungsanschrift im Euroraum, ist sie "
+        "mit Positionen Pflicht."))
 
 
 class PartyOrderOut(BaseModel):
