@@ -41,7 +41,6 @@ from ..domain import communication as dc
 from ..domain import competences as comp
 from ..domain import currency as cur
 from ..domain import gates, money, number, pay_reference, policy
-from ..domain import voucher as vo
 from ..domain.errors import Conflict, Forbidden, Invalid, NotFound
 from ..models import Document, MoneyEvent, MoneyLine, Offer, Order, UserProfile, Voucher
 from . import a4, documents, fx, journal, log, objects, periods, qrbill, record_labels, sites
@@ -257,7 +256,7 @@ def _payer(db: Session, voucher: Voucher, payer: Optional[int], field: str = "pa
 def _voucher_ok(voucher: Voucher) -> None:
     """Ein Beleg, an dem Geld fliesst: unser Verkauf in CHF oder EUR – oder (E6-1) ein Ausgabe-Beleg in der Währung
     seiner Lieferantenrechnungen (``out_payment_problem`` prüft, was dort dazukommt)."""
-    if voucher.direction == vo.OUT:
+    if voucher.direction == money.OUT:
         return
     problem = money.currency_problem(voucher.currency)
     if problem:
@@ -272,7 +271,7 @@ def out_payment_problem(db: Session, voucher: Voucher, method: str) -> Optional[
     """►► **Warum eine Zahlung an den Lieferanten nicht geht** – oder ``None`` (E6-1, L15): nie ``online`` (wir zahlen
     nicht über den Zahlungsdienst), und nie vor einer Lieferantenrechnung – eine Quittung gibt es nur, wo wir
     verkaufen. An einem Beleg ``in`` nie ein Satz. ◄◄"""
-    if voucher.direction != vo.OUT:
+    if voucher.direction != money.OUT:
         return PRIVATE_ONLY_OUT if method == money.PRIVATE else None
     if method == money.ONLINE:
         return "Einen Lieferanten bezahlen wir nie online – Überweisung, bar oder Karte am Terminal."
@@ -285,7 +284,7 @@ def assert_out_payment(db: Session, voucher: Voucher, method: str) -> None:
     """Dieselbe Regel als Tor – am Feld ``method`` (online) bzw. ``amount``."""
     why = out_payment_problem(db, voucher, method)
     if why:
-        raise Invalid(why, field="method" if method == money.ONLINE or voucher.direction != vo.OUT else "amount")
+        raise Invalid(why, field="method" if method == money.ONLINE or voucher.direction != money.OUT else "amount")
 
 
 # ---------------------------------------------------------------------------
@@ -903,7 +902,7 @@ def refund(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day: 
     (``chf_problem``): mehrere Ereignisse teilen ihn nach ihren Beträgen, das letzte nimmt den Rest (``_chf_share``)."""
     _may(actor, source)
     _voucher_ok(voucher)
-    if voucher.direction == vo.OUT and source != BANK_FILE:
+    if voucher.direction == money.OUT and source != BANK_FILE:
         raise Invalid("Was ein Lieferant zurückgibt, ist zuerst seine Gutschrift (eine Lieferantenrechnung mit Minus) – kommt das "
                       "Geld, erklärt man seine Bankzeile unter «Bank».", field="amount")
     assert_method(method, source)
@@ -1287,7 +1286,7 @@ SELECT * FROM (
         LEFT JOIN money_events o ON o.id = e.reverses_id
         LEFT JOIN money_lines l ON l.money_event_id = e.id
         LEFT JOIN orders ord ON ord.id = v.order_id
-       WHERE v.direction = '{vo.IN}'
+       WHERE v.direction = '{money.IN}'
          AND (CAST(:company AS bigint) IS NULL OR v.company_object_id = :company)
          AND (CAST(:voucher AS bigint) IS NULL OR v.id = :voucher)
        GROUP BY v.id, ord.object_id
@@ -1333,7 +1332,7 @@ SELECT v.id AS voucher, ord.object_id AS order_nr,
   LEFT JOIN money_events o ON o.id = e.reverses_id
   LEFT JOIN money_lines l ON l.money_event_id = e.id
   JOIN orders ord ON ord.id = v.order_id
- WHERE v.direction = '{vo.IN}'
+ WHERE v.direction = '{money.IN}'
  GROUP BY v.id, ord.object_id
 HAVING sum(({_SIGN_SQL}) * coalesce(l.net + l.tax, 0)) < -:tolerance
    AND (bool_or(e.kind IN ({_KINDS_SQL}))
@@ -1416,7 +1415,7 @@ def events_out(db: Session, voucher: Optional[Voucher], viewer: Optional[UserPro
     allowed = viewer is not None and policy.may(viewer, "money.payment")
     card = _card_rows(db, voucher, events, allowed)
     sent = confirmed(db, voucher)
-    outgoing = voucher is not None and voucher.direction == vo.OUT
+    outgoing = voucher is not None and voucher.direction == money.OUT
     out = []
     for e in events:
         payer = e.payer_object_id
@@ -1585,7 +1584,7 @@ def confirm_problem(db: Session, event: MoneyEvent, *, again: bool = False) -> O
     from . import mailbox, people
     if event.kind not in CONFIRM_SUBJECT or event.reverses_id is not None:
         return "Bestätigt wird eine Zahlung oder eine Rückzahlung."
-    if voucher_of_event(db, event).direction == vo.OUT:
+    if voucher_of_event(db, event).direction == money.OUT:
         return "Eine Zahlung an einen Lieferanten bestätigt man nicht – die Bestätigung ist für unsere Kunden."
     if db.query(MoneyEvent.id).filter(MoneyEvent.reverses_id == event.id).first() is not None:
         return "Diese Buchung ist gegengebucht – es gibt nichts zu bestätigen."

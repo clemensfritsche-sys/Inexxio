@@ -86,7 +86,7 @@ def absence_days(book: time_book.Book, company: int, prev: date) -> list[pt.Abse
     sonst die Brücke; nur Tage mit Lohnvertrag bei der Gesellschaft. ◄◄"""
     by: dict[int, list[pt.AbsenceDay]] = {}
     rows: dict[int, TimeEntry] = {}
-    for d in [prev + timedelta(days=i) for i in range(pr.month_end(prev).day)]:
+    for d in [prev + timedelta(days=i) for i in range(clock.month_end(prev).day)]:
         c = _wage(book, company, d)
         if c is None:
             continue
@@ -138,7 +138,7 @@ def month_claim(rows, key: str, month: date) -> Optional[tuple[str, Optional[str
     bei Ein- oder Austritt bzw. ohne Lohn (``payroll._allowances``). EINE Lesart für den Monat
     (``payroll._allowances``) und den Unfalltag (``allowances_on``)."""
     claim = None
-    for i in range(pr.month_end(month).day):
+    for i in range(clock.month_end(month).day):
         claim = claim_on(rows, key, month + timedelta(days=i)) or claim
     return claim
 
@@ -160,7 +160,7 @@ def allowances_on(rows, rates: pr.Rates, d: date) -> Decimal:
 
 
 def _sick(book: time_book.Book, before: list, prev: date) -> Optional[pt.SickIn]:
-    end = pr.month_end(prev)
+    end = clock.month_end(prev)
     # Der Vertrag am letzten Tag mit Vertrag in M−1 – sonst (Eintritt in M) der nächste.
     c = next((x for x in (time_book.contract_on(book, end - timedelta(days=i))
                           for i in range(end.day)) if x is not None), None) \
@@ -179,7 +179,7 @@ def payouts(book: time_book.Book, company: int, prev: date) -> list[pt.PayoutIn]
     """►► **Die Auszahlungen von Stunden in M−1** – mit dem Vertrag am Buchungstag (Soll §1.5). ◄◄"""
     out = []
     for r in sorted((r for r in book.live if r.kind == "booking" and r.art == tk.PAYOUT
-                     and prev <= r.day <= pr.month_end(prev)), key=lambda r: (r.day, r.id)):
+                     and prev <= r.day <= clock.month_end(prev)), key=lambda r: (r.day, r.id)):
         c = _wage(book, company, r.day)
         if c is None:
             continue
@@ -195,7 +195,7 @@ def chain_start(book: time_book.Book, prev: date) -> Optional[date]:
         a = time_book.covering(book, d)
         return (a is not None and a.art in pt.CHAIN_ARTS) or \
             (a is None and bridged(book, d, pt.CHAIN_ARTS) is not None)
-    d = pr.month_end(prev)
+    d = clock.month_end(prev)
     if not inside(d):
         return None
     for _ in range(CHAIN_DAYS):
@@ -213,7 +213,7 @@ def _no_work(book: time_book.Book, led: time_ledger.Ledger, company: int, prev: 
 
 
 def _balance(book: time_book.Book, led: time_ledger.Ledger, prev: date) -> pt.Balance:
-    end = pr.month_end(prev)
+    end = clock.month_end(prev)
     account, vacation = time_ledger.balance_before(led, end + timedelta(days=1))
     c = time_book.contract_on(book, end)
     return pt.Balance(end, account, vacation, time_book.daily_soll(c) if c is not None else 0)
@@ -222,11 +222,11 @@ def _balance(book: time_book.Book, led: time_ledger.Ledger, prev: date) -> pt.Ba
 def time_in(db: Session, book: time_book.Book, rows, company: int, month: date,
             rates: pr.Rates) -> Optional[pt.TimeIn]:
     """►►► **Die Zeit aus M−1 für die Abrechnung von M** – ``None`` vor 2027 (Entscheid 11). ◄◄◄"""
-    prev = pr.prev_month(month)
+    prev = clock.prev_month(month)
     if prev < pr.TAKEOVER:
         return None
     before = [s for s in pay_slips.slips(db, company=company, person=book.person.object_id) if s.month < month]
-    led = time_ledger.ledger(book, pr.month_end(prev) + timedelta(days=1), clock.utcnow())
+    led = time_ledger.ledger(book, clock.month_end(prev) + timedelta(days=1), clock.utcnow())
     absences = [(_event(book, company, rows, rates, a) if a.art == pt.ACCIDENT else a)
                 for a in absence_days(book, company, prev)]
     last = next((s for s in reversed(before) if s.month == prev), None)
@@ -302,16 +302,16 @@ def _expense_month(db: Session, person: UserProfile, today: date) -> date:
     book = time_book.load(db, person)
     filed = pay_slips.filed_months(db, person.object_id)
     now = max(today.replace(day=1), pr.TAKEOVER)
-    for month in (pr.prev_month(today.replace(day=1)), now):
+    for month in (clock.prev_month(today.replace(day=1)), now):
         if month >= pr.TAKEOVER and month not in filed and _paid_in(book, month):
             return month
-    return pr.next_month(now)
+    return clock.next_month(now)
 
 
 def _paid_in(book: time_book.Book, month: date) -> bool:
     """Hat die Person in diesem Monat an irgendeinem Tag einen Lohnvertrag?"""
     return any(time_book.contract_on(book, month + timedelta(days=i)) is not None
-               for i in range(pr.month_end(month).day))
+               for i in range(clock.month_end(month).day))
 
 
 @dataclass

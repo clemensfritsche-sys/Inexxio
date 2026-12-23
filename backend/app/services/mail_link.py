@@ -117,22 +117,6 @@ def person(db: Session, link: MailLink) -> Optional[int]:
     return to[0] if len(parties) == 1 and len(to) == 1 else None
 
 
-def first_of(db: Session, document_object_ids: Iterable[int]) -> dict[int, MailLink]:
-    """►► **Mit welcher Mail ein Dokument zuerst hinausging** – je Dokument der älteste Link
-    einer Mail, die es nennt; ohne Mail (``Nur ablegen``) keiner. ◄◄"""
-    ids = list(dict.fromkeys(document_object_ids))
-    if not ids:
-        return {}
-    rows = (db.query(MessageParty.object_id, MailLink)
-            .join(MailLink, MailLink.message_id == MessageParty.message_id)
-            .filter(MessageParty.role == "about", MessageParty.object_id.in_(ids))
-            .order_by(MailLink.id).all())
-    out: dict[int, MailLink] = {}
-    for oid, link in rows:
-        out.setdefault(int(oid), link)
-    return out
-
-
 def opens(docs: list[Document], login: Optional[object]) -> list[Document]:
     """►► **Die Dokumente, die dieser Link ``login`` öffnet** – das Schloss gilt bei jedem
     Aufruf, auch nachträglich. ◄◄"""

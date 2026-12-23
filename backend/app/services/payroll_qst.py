@@ -35,12 +35,12 @@ class Period:
         out, m = [], self.start
         while m <= self.end:
             out.append(m)
-            m = pr.next_month(m)
+            m = clock.next_month(m)
         return out
 
     @property
     def last_day(self) -> date:
-        return pr.month_end(self.end)
+        return clock.month_end(self.end)
 
     @property
     def word(self) -> str:
@@ -88,7 +88,7 @@ def _rows(db: Session, company: int, canton: str, period: Period,
         before = earlier[-1].slip.get("qst") if earlier else None
         if before and before["code"] != q["code"]:
             mutation.append(f"TW {s.month:%d.%m.%Y}")
-        if end < pr.month_end(s.month):
+        if end < clock.month_end(s.month):
             mutation.append(f"A {end:%d.%m.%Y}")
         out.append(payroll_docs.QstRow(
             number=person.object_id, born=person.date_of_birth,
@@ -177,7 +177,7 @@ def akonto_period(month: date, monthly: bool) -> Period:
 
 def akonto_due(period: Period) -> date:
     """Fällig am 10. nach dem Ende der Periode (Merkblatt AHV 2.01)."""
-    return pr.next_month(period.end).replace(day=AKONTO_DAY)
+    return clock.next_month(period.end).replace(day=AKONTO_DAY)
 
 
 def akonto_reported(db: Session, company: int, label: str) -> Optional[datetime]:
@@ -287,7 +287,7 @@ def due(db: Session, today: Optional[date] = None) -> list[Due]:
     for firm in _paying(db):
         c = firm.object_id
         month = today.replace(day=1)
-        for m in (pr.prev_month(month), month):
+        for m in (clock.prev_month(month), month):
             if m < pr.TAKEOVER:
                 continue
             out += _run_due(db, c, m, today)
@@ -333,7 +333,7 @@ def _qst_due(db: Session, c: int, today: date) -> list[Due]:
     seen: set[str] = set()
     m = today.replace(day=1)
     for _ in range(3):
-        m = pr.prev_month(m)
+        m = clock.prev_month(m)
         rates = pay_rates.at(db, c, m)
         if rates is None or m < pr.TAKEOVER:
             continue
@@ -358,7 +358,7 @@ def _akonto_due(db: Session, c: int, today: date) -> list[Due]:
     rates = pay_rates.at(db, c, today)
     if rates is None:
         return []
-    last = pr.prev_month(today)
+    last = clock.prev_month(today)
     period = akonto_period(last, rates.ahv_akonto_monthly)
     if period.last_day >= today or period.start < pr.TAKEOVER:
         return []

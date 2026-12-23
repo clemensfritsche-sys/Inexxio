@@ -9,7 +9,6 @@ in ``services/time_ledger`` · ``time_entries``; gespeichert wird dort nur, was 
 Zahl ist eine Menge Minuten. Ein «Tag» ist nur eine Anzeige: das Tagessoll aus dem Vertrag.
 """
 
-import calendar
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -19,19 +18,14 @@ from typing import Optional
 
 from ..core import clock
 
-#: Was ein Eintrag ist. Eine Tabelle für alles, was einen Tag füllt oder ein Konto bewegt:
-#: ``in``/``out`` (Stempel) · ``absence`` · ``booking`` (nur Admin) · ``void`` (nimmt einen
-#: Eintrag zurück, gelöscht wird nichts). Eine Änderung ist ein neuer Eintrag mit
-#: ``replaces_id`` – er ersetzt den alten.
-KINDS = ("in", "out", "absence", "booking", "void")
+#: Was ein Eintrag ist (``time_entries.kind``). Eine Tabelle für alles, was einen Tag füllt oder ein Konto bewegt:
+#: ``in``/``out`` (Stempel) · ``absence`` · ``booking`` (nur Admin) · ``void`` (nimmt einen Eintrag zurück,
+#: gelöscht wird nichts). Eine Änderung ist ein neuer Eintrag mit ``replaces_id`` – er ersetzt den alten.
 STAMPS = ("in", "out")
 #: ►► **Eine Pause ist keine Eintragsart** – sie ist die Lücke zwischen «Gehen» und «Kommen». ◄◄
 #: Als Eingabe (``EntryIn.kind``) nimmt die Schreibstelle sie trotzdem als EINE Handlung: von–bis
 #: wird das Paar ``out`` @ von, ``in`` @ bis (``time_entries._pause``), ganz oder gar nicht.
 PAUSE = "pause"
-
-#: Woher ein Stempel kommt: gewischt (Serverzeit) oder von Hand nachgetragen.
-SOURCES = ("swipe", "manual")
 
 # ─── Wirkungen und Absenzarten ─────────────────────────────────────────────────────
 
@@ -128,10 +122,6 @@ def closed_sentence(d: date, what: str = "Tag") -> str:
 
 # ─── Abgeschlossen mit dem Lohn: Absenzen, Verträge, Feiertage ─────────────────────
 
-def _month_end(month: date) -> date:
-    return month.replace(day=calendar.monthrange(month.year, month.month)[1])
-
-
 def paid_until(filed: Iterable[tuple[date, str]], *, wage: bool = False) -> Optional[date]:
     """►►► **Bis zu welchem Tag ist abgerechnet?** ◄◄◄ ``filed`` = (Monat, Art) jeder Abrechnung, die
     sich nicht mehr ändert: sie steht in einer Zahlungsdatei, oder ein späterer Monat ist freigegeben
@@ -140,7 +130,7 @@ def paid_until(filed: Iterable[tuple[date, str]], *, wage: bool = False) -> Opti
     den **Lohn** (``wage=True``: der Vertrag) rechnet sie für M selbst. Zurück der letzte Tag, den eine
     solche Abrechnung rechnet – ``None``, solange es keine gibt (dann ist alles offen). Die
     Abrechnungen gehen der Reihe nach (``payroll.order_problem``): was davor liegt, ist es auch."""
-    ends = [_month_end(m) if wage or kind == "final" else m - timedelta(days=1) for m, kind in filed]
+    ends = [clock.month_end(m) if wage or kind == "final" else m - timedelta(days=1) for m, kind in filed]
     return max(ends) if ends else None
 
 

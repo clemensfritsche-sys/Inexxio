@@ -1,10 +1,8 @@
 """Mehrstandort/Mehr-Gesellschaften – die Regeln, die nicht auseinanderlaufen dürfen.
 
 EIN gleichrangiger Datensatztyp «Unternehmen» (``company_settings``, Feed ``organization``).
-Jede Zeile ist eine vollständige juristische Einheit; die Rolle «Betreiber der Website» wird
-**abgeleitet** (ältestes Unternehmen), nicht markiert. Diese Tests sind DB-frei (Quellcode-/
-Schema-Inspektion) – die CI hat kein Postgres; das Laufzeitverhalten prüfe ich separat gegen
-echtes Postgres.
+Eine **eigene** Gesellschaft ist eine vollständige juristische Einheit, eine fremde Firma ihre
+Identität; genau eine eigene ist **Betreiber** der Website (``sites.find_operator``).
 """
 
 import ast

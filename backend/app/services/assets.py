@@ -200,7 +200,7 @@ def _booked(db: Session, piece_ids: list[int]) -> dict[int, tuple[Decimal, Decim
 def target(a: Asset, month: date) -> tuple[Decimal, Decimal]:
     """►► **Soll kumuliert** Ende ``month``: (abgeschrieben, Buchwert des Abgangs). ◄◄"""
     done = da.due(a.posts, month, a.end)
-    away = a.end is not None and da.month_of(a.end) <= da.month_of(month)
+    away = a.end is not None and clock.month_of(a.end) <= clock.month_of(month)
     return done, (sum((da.cost_of(p) for p in a.posts), Decimal(0)) - done if away else Decimal(0))
 
 

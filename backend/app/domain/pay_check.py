@@ -16,15 +16,13 @@ from typing import Optional
 from .errors import Conflict
 from .gates import gate
 
-#: Die Stände eines Zahlungsauftrags: keiner · wartet auf die Unterschrift · unterschrieben · abgelehnt ·
-#: seither anders (andere Auszahlungen als die, die er zeigt).
-ORDER_STATES = ("none", "waiting", "signed", "declined", "changed")
-
 
 @dataclass(frozen=True)
 class Order:
     """Der jüngste Zahlungsauftrag eines Monats, wie ihn die Datei sieht."""
 
+    #: Keiner (none) · wartet auf die Unterschrift (waiting) · signed · declined · changed (andere Auszahlungen
+    #: als die, die er zeigt).
     state: str
     number: Optional[int] = None
 

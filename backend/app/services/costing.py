@@ -82,16 +82,13 @@ def _booked_net(db: Session, voucher: Voucher) -> Decimal:
 
 #: Was zum Umsatz gehört, mit Vorzeichen – Zahlungen bewegen ihn nie.
 REVENUE = {**{k: 1 for k in money.INVOICE_KINDS}, money.OVERPAYMENT: 1, money.CREDIT: -1, money.WRITEOFF: -1}
-#: Was ein Einkauf kostet – ein Skonto (Ausbuchung) mindert ihn, die Einfuhr ist nur Steuer.
-PURCHASE = {money.SUPPLIER_INVOICE: 1, money.WRITEOFF: -1}
 
 
-def _net(db: Session, events: list[MoneyEvent], signs: Optional[dict[str, int]] = None) -> Decimal:
+def _net(db: Session, events: list[MoneyEvent]) -> Decimal:
     """Σ Netto in Franken mit Vorzeichen; eine Gegenbuchung hebt ihr Original auf (ihre Zeilen sind umgekehrt)."""
-    signs = signs or REVENUE
     kinds = dict(db.query(MoneyEvent.id, MoneyEvent.kind).filter(
         MoneyEvent.id.in_([e.reverses_id for e in events if e.reverses_id])).all())
-    sign = {e.id: signs.get(kinds.get(e.reverses_id, "") if e.kind == money.OFFSET else e.kind, 0) for e in events}
+    sign = {e.id: REVENUE.get(kinds.get(e.reverses_id, "") if e.kind == money.OFFSET else e.kind, 0) for e in events}
     wanted = [i for i, s in sign.items() if s]
     rows = db.query(MoneyLine).filter(MoneyLine.money_event_id.in_(wanted)).all() if wanted else []
     return sum((sign[ln.money_event_id] * ln.net_chf for ln in rows), ZERO)

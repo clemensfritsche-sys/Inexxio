@@ -6,6 +6,7 @@ sind Ersatz, der festhält, was hinausginge. Jede Prüfung nennt die Regel, die 
 
 import random
 from types import SimpleNamespace
+from typing import get_args
 
 import pytest
 from fastapi import FastAPI
@@ -14,6 +15,7 @@ from fastapi.testclient import TestClient
 from app.core.database import get_db
 from app.models import UserProfile
 from app.routers import auth as router
+from app.schemas.admin import Language
 from app.services import login_link, visitor
 from app.services import mailbox as mb
 from app.services import newsletter as nl
@@ -26,7 +28,7 @@ CH = "c999999993"
 def world(db, monkeypatch):
     db.commit = db.flush            # zurückrollbar bleiben
     quiet_outbox(db)
-    box = SimpleNamespace(problem=None, address="info@example.ch", picture="")
+    box = SimpleNamespace(problem=None, address="info@example.ch")
     monkeypatch.setattr(mb, "active", lambda _db, ch: box if ch == CH else None)
     monkeypatch.setattr(mb, "company", lambda _db, _ch: None)
     monkeypatch.setattr(nl, "sending_channel", lambda _db, _c=None: CH)
@@ -112,6 +114,6 @@ def test_the_mail_speaks_the_language_of_the_page(world):
 
 def test_every_language_has_every_word():
     """Jede Sprache trägt dieselben Wörter wie das Deutsch – keine bleibt still zurück."""
-    assert set(login_link.WORDS) == set(login_link.LANGS)
+    assert set(login_link.WORDS) == set(get_args(Language))
     for lang, words in login_link.WORDS.items():
         assert words.keys() == login_link.WORDS["de"].keys() and all(v.strip() for v in words.values()), lang

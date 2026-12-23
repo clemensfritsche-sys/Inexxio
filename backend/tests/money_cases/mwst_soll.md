@@ -1,11 +1,11 @@
 # MWST-Soll – das Geld-Wissen der alten Beleg-Tests
 
 Etappe E0 (`docs/konzept/neubau/bauplan.md`, Zeile «Tests: MWST-Soll herausschreiben»). Herausgezogen
-aus `test_voucher_module`, `test_zahlung_ablauf` und `domain/voucher`, bevor der alte Kern fällt.
+aus `test_voucher_module`, `test_zahlung_ablauf` und dem alten Beleg, bevor der alte Kern fiel.
 
 - **Maschinenlesbar:** `mwst_soll.json` (dieselben Fälle, dieselben Zahlen).
-- **Gefahren von:** `test_mwst_soll.py` über EINE Funktion `rechne(fall)`. Heute `alt.py` (alter Kern,
-  reine Funktionen, keine Datenbank); ab E2 wird nur diese Anbindung gegen `domain/money` getauscht.
+- **Gefahren von:** `test_mwst_soll.py` über EINE Funktion `rechne(fall)`. Die Anbindung
+  ist `neu.py` (gegen `domain/money`, reine Funktionen, keine Datenbank).
 - **Befund 3:** `test_befund3_ausfuhrnachweis.py` (mit Datenbank), erwarteter Fehler bis E5.
 
 Regeln, die für jeden Fall gelten: Positionspreis **netto**, jeder andere Betrag **brutto**. Steuer
@@ -83,15 +83,16 @@ Unternehmen in DE/AT dazu «Steuerschuldnerschaft des Leistungsempfängers» und
 | `ort_arbeit_ausland_ohne_ort_haelt` | Arbeit (ohne Antwort) | DE | Firma DE123456789 | – | export | **Halt** `lines.0.work_place` «Wo und woran?» | – | MWSTG Art. 7 / Art. 8 |
 | `ort_sitz_ausland_lieferung_ch` | Arbeit (bei uns) + Planung + Arbeit (ohne Antwort) | CH, Sitz DE | Firma DE123456789 | – | normal/reduced/lodging · reverse · normal/reduced/lodging | **Halt** `lines.2.work_place` | – | MWSTG Art. 7 Abs. 1, Art. 8 Abs. 1 |
 
-## Lieferantenrechnung (Ausgabe) – brutto rückwärts
+## Lieferantenrechnung (Ausgabe) – ohne gedruckte Steuer, wählbar nach dem Sitz
 
-`netto = brutto / (1 + Satz)`, gerundet; `Steuer = brutto − netto`. Der Satz folgt dem Sitz des Lieferanten.
+Art `lieferant` (`neu._lieferant`): Nennt das Papier keine Steuer, ist sie Netto × Satz, gerundet. Der Satz folgt dem
+Sitz des Lieferanten.
 
 | Fall | Eingabe | Wählbar | Netto | Steuer |
 |---|---|---|---|---|
-| `lieferantenrechnung_inland` | CH, 427.00 brutto, 8.1 | normal · reduziert · Beherbergung · ohne MWST | 395.00 | 32.00 |
-| `lieferantenrechnung_glatt` | CH, 1081.00 brutto, 8.1 | dito | 1000.00 | 81.00 |
-| `lieferantenrechnung_ausland` | DE, 250.00 EUR, ohne MWST | nur «Ohne MWST» (Einfuhr-/Bezugsteuer separat) | 250.00 | 0.00 |
+| `lieferantenrechnung_inland` | CH, 395.00 netto (427.00 brutto), 8.1 | normal · reduziert · Beherbergung · ohne MWST | 395.00 | 32.00 |
+| `lieferantenrechnung_glatt` | CH, 1000.00 netto (1081.00 brutto), 8.1 | dito | 1000.00 | 81.00 |
+| `lieferantenrechnung_ausland` | DE, Ware 250.00 EUR, ohne MWST | nur «Ohne MWST» (Einfuhr-/Bezugsteuer separat) | 250.00 | 0.00 |
 
 ## Saldo, Ausgleich, Skonto
 
@@ -196,8 +197,7 @@ Gegenprobe (gemacht): `money.needs_customs` auf jede Ware → `inland_ohne_zolla
 Wie gedruckt (`money.bill_rows`): Netto je Satz aus den Positionen, die Steuer je Satz die gedruckte – weicht sie
 um mehr als 0.05 von der gerechneten ab, ein Hinweis; gebucht wird, was gedruckt ist. Wählbar nach dem Sitz des
 Lieferanten (`money.purchase_choices`: Inland normal · reduced · lodging · none, Ausland nur none). Ort, Journal,
-Einfrieren des Dokuments und die Dublette prüft `tests/test_ausgaben.py` (am Dienst). Die älteren Fälle
-`lieferantenrechnung_*` (brutto rückwärts) bleiben.
+Einfrieren des Dokuments und die Dublette prüft `tests/test_ausgaben.py` (am Dienst).
 
 | Fall | Eingabe | Soll |
 |---|---|---|

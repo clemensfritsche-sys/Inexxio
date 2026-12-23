@@ -25,15 +25,15 @@ WEDNESDAY = date(2026, 12, 16)
 
 
 def test_the_contract_has_no_company_and_the_employer_is_the_persons_company(db, office):  # noqa: F811
-    """Bug-Formen: (a) der Vertrag nimmt wieder eine Gesellschaft; (b) ``employer`` liest etwas
-    anderes als die Firma der Person."""
+    """Bug-Formen: (a) der Vertrag nimmt wieder eine Gesellschaft; (b) die Gesellschaft der
+    Anstellung ist etwas anderes als die Firma der Person."""
     company, admin, anna = office
     assert "company_object_id" not in ContractIn.model_fields, "(a)"
     c = employment.add_contract(db, admin, anna, _wage(company))
     assert not hasattr(c, "company_object_id"), "(a) kein Mapping mehr"
     book = time_book.load(db, anna)
-    assert time_book.company_id(anna) == company.object_id
-    assert employment.employer(db, book).object_id == company.object_id, "(b)"
+    assert time_book.company_id(anna) == company.object_id, "(b)"
+    assert book.contracts
 
 
 @pytest.mark.parametrize("foreign", [False, True])
@@ -73,7 +73,7 @@ def test_holidays_rates_and_payroll_follow_the_persons_company(db, office):  # n
     assert time_book.holiday(book, WEDNESDAY) == "Ortsfeiertag"
     assert not time_book.is_workday(book, WEDNESDAY)
     assert employment.normal_minutes(db, time_book.company_id(anna), TODAY) == 2400
-    assert employment.employer(db, book).object_id == other.object_id
+    assert time_book.company_id(anna) == other.object_id
     assert anna in payroll.employees(db, other.object_id, month)
     assert anna not in payroll.employees(db, company.object_id, month)
 

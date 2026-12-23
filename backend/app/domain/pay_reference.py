@@ -22,8 +22,6 @@ from typing import Any, Optional
 
 from .errors import Invalid
 
-#: Höchstens so lang ist eine Referenz, kompakt (QRR 27, SCOR 25) – die Spalte hat Platz für 35.
-MAX = 35
 #: Die Länge einer QR-Referenz.
 QRR_LENGTH = 27
 #: Die Tabelle des Verfahrens «Modulo 10 rekursiv» (SIX).

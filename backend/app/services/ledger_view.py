@@ -77,7 +77,7 @@ def _months(first: date, now: date, until: date) -> list[str]:
     out, last = [], max(now, until)
     while first <= last:
         out.append(f"{first:%Y-%m}")
-        first = lg.next_month(first)
+        first = clock.next_month(first)
     return out[::-1]
 
 
@@ -115,7 +115,7 @@ def _left_out(book: Book, until: date) -> list[str]:
            if item not in decided]
     if until.month != 12:
         out.append("Angefangener 13. Lohn")
-    open_from = None if book.closed is None else lg.next_month(book.closed.replace(day=1))
+    open_from = None if book.closed is None else clock.next_month(book.closed.replace(day=1))
     if open_from is None or until >= open_from:
         out.append("Abschreibungen" + (f" ab {open_from:%m.%Y}" if open_from else "") + " (mit dem Abschliessen des Monats)")
     return out

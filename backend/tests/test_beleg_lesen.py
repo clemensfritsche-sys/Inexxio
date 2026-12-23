@@ -149,7 +149,7 @@ def test_an_empty_page_is_read_once(db, monkeypatch):  # noqa: F811
     doc, ki = _scan(db), _Ki(monkeypatch, {2: "[leer]"})
     assert _run(db, doc) == 3
     assert pages.split(doc.text) == {1: ("", "Text 1"), 2: (pages.EMPTY, ""), 3: ("", "Text 3")}
-    assert pages.complete(doc.text, 3) and _run(db, doc) == 0 and ki.asked == [1, 2, 3]
+    assert _run(db, doc) == 0 and ki.asked == [1, 2, 3]
     assert pages.page_text(db, doc, 2) == (3, pages.EMPTY, "") and len(ki.asked) == 3
 
 
@@ -160,7 +160,8 @@ def test_a_failing_page_never_blocks_and_gives_up(db, monkeypatch):  # noqa: F81
     for _ in range(5):
         _run(db, doc)
     assert ki.asked == [1, 2, 3, 2, 2], "dreimal versucht, dann nie mehr bezahlt"
-    assert pages.split(doc.text)[2] == (pages.UNREADABLE, "") and pages.complete(doc.text, 3)
+    assert pages.split(doc.text)[2] == (pages.UNREADABLE, "")
+    assert pages.MISSING not in [note for note, _ in pages.split(doc.text).values()]
 
 
 def test_a_page_the_pdf_cannot_give_counts_too(db, monkeypatch):  # noqa: F811

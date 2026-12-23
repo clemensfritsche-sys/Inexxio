@@ -11,7 +11,6 @@ Jede Art ist lohnrelevant: eine Meldung der Person gilt erst mit der Bestätigun
 
 from __future__ import annotations
 
-import calendar
 import re
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -20,6 +19,7 @@ from typing import Any, Callable, Literal, Optional, get_args, get_origin
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
+from ..core import clock
 from . import iban as iban_rule
 from .countries import ISO2
 from .errors import Invalid
@@ -372,7 +372,6 @@ CATALOG: dict[str, Kind] = {k.key: k for k in (
     Kind("qst_tariff", "Quellensteuer-Tarif", QstTariff, ADMIN),
     Kind("notice", "Kündigung", Notice, ADMIN, words={"by": NOTICE_BY}),
 )}
-KINDS = tuple(CATALOG)
 
 #: Art → Pflichtfeld ihres Dokuments (``document_id`` mit ``x-pick: document``) – aus dem Schema.
 DOCUMENT_FIELDS: dict[str, str] = {
@@ -473,10 +472,6 @@ def _rejected(kind: Kind, e: ValidationError) -> Invalid:
     return Invalid(msg, field=where)
 
 
-def _end_of_month(d: date) -> date:
-    return d.replace(day=calendar.monthrange(d.year, d.month)[1])
-
-
 def _birthday(born: date, years: int) -> date:
     try:
         return born.replace(year=born.year + years)
@@ -537,9 +532,9 @@ def allowance_end(kind: str, born: date, disabled: bool = False) -> Optional[dat
     ``None``: kein Ende aus dem Alter (Differenzzahlung – sie endet mit der Verfügung). EINE Regel für
     die Prüfung der Angabe und den Anspruch im Lohn (``payroll_time.claim_on``)."""
     if kind == "child":
-        return _end_of_month(_birthday(born, 20 if disabled else 16))
+        return clock.month_end(_birthday(born, 20 if disabled else 16))
     if kind == "education":
-        return _end_of_month(_birthday(born, 25))
+        return clock.month_end(_birthday(born, 25))
     return None
 
 

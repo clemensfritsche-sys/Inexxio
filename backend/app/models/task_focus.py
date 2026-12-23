@@ -3,8 +3,7 @@
 **Eine Zeile je Person**, die je eine Aufgabe nahm (``services/tasks.take``). ``task_key`` leer =
 frei; ``since`` = seit wann so. **Eine Person hat höchstens eine Aufgabe** (der Schlüssel). Eine Aufgabe hat
 höchstens eine Person (``task_key`` eindeutig, eine Doppelvergabe ist unmöglich, nicht verboten) – ausser der
-**Schritt eines Auftrags** (``step:…``): an ihm darf man mitmachen (Migration 249, Inhaber 22.12.2026). (Die Spalte ``handed_key`` ist
-seit dem Wegfall von «Abgeben» ohne Mapping und fällt mit der nächsten Migration – Zwei-Deploy-Regel.)
+**Schritt eines Auftrags** (``step:…``): an ihm darf man mitmachen (Migration 249, Inhaber 22.12.2026).
 
 Die Aufgabe selbst ist nicht gespeichert – sie ist eine Ableitung (``services/tasks.collect``).
 Geschrieben nur von ``services/tasks``; das Log schreibt die Datenbank selbst.

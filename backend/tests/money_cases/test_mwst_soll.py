@@ -2,8 +2,7 @@
 
 Seit E2 fährt ``neu.rechne`` den Neubau (``domain/money``): Rechnung und Entgeltsminderung, seit E3
 auch Saldo und Ausgleich (``money.balance``, Skonto je Satz über ``money.allocate``), seit E5a
-Gutschrift, Storno und Mahnung; was noch nicht gebaut ist (Lieferantenrechnung), weiter die Bibliothek
-(``alt.py``). Eine Etappe ändert die Tabelle nur, wo ihr Soll es sagt (E5a: ``mwst_soll.md``).
+Gutschrift, Storno und Mahnung, seit E6 die Lieferantenrechnung. Eine Etappe ändert die Tabelle nur, wo ihr Soll es sagt (E5a: ``mwst_soll.md``).
 
 Ohne Datenbank: reine Funktionen.
 """
@@ -13,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.money_cases.neu import NichtGebaut, rechne
+from tests.money_cases.neu import rechne
 
 FAELLE = json.loads((Path(__file__).parent / "mwst_soll.json").read_text("utf-8"))["faelle"]
 
@@ -27,8 +26,4 @@ def test_the_table_is_well_formed():
 
 @pytest.mark.parametrize("fall", FAELLE, ids=[f["id"] for f in FAELLE])
 def test_mwst_soll(fall):
-    try:
-        ist = rechne(fall)
-    except NichtGebaut as e:
-        pytest.xfail(str(e))
-    assert ist == fall["soll"], f"{fall['id']} – {fall['titel']} ({fall['recht']})"
+    assert rechne(fall) == fall["soll"], f"{fall['id']} – {fall['titel']} ({fall['recht']})"

@@ -30,8 +30,6 @@ Dienste wie die Oberfläche. Was der Betrachter nicht sehen darf, gibt es für d
 from __future__ import annotations
 
 import json
-from datetime import date, datetime
-from decimal import Decimal
 from typing import Any, Callable, Optional
 from functools import lru_cache
 
@@ -60,17 +58,6 @@ RECORD_MAX = 6000
 #: So viele Einträge des Verlaufs gibt ``history`` höchstens.
 HISTORY_LIMIT = 20
 _CUT = 600
-
-
-def _value(v: Any) -> Optional[str]:
-    if v is None or v == "" or isinstance(v, (bytes, bytearray, memoryview)):
-        return None
-    if isinstance(v, (datetime, date)):
-        return v.isoformat()
-    if isinstance(v, Decimal):
-        return format(v.normalize(), "f")
-    s = str(v)
-    return s if len(s) <= _CUT else s[:_CUT] + "…"
 
 
 def _pruned(v: Any) -> Any:

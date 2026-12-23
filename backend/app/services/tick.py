@@ -238,6 +238,12 @@ def _site(db, deadline: float) -> dict[str, int]:
     return site_stats.prune(db)
 
 
+def _seals(db, deadline: float) -> dict[str, int]:
+    """**Stimmt noch jedes Siegel des Logs?** – einmal im Monat je versiegeltem Tag (``log_check``)."""
+    from . import log_check
+    return log_check.run(db)
+
+
 def _files(db, deadline: float) -> dict[str, int]:
     """**Stimmt noch jede abgelegte Datei?** – einmal im Monat je Datei die Prüfsumme (``file_check``)."""
     from . import file_check
@@ -251,7 +257,7 @@ def _files(db, deadline: float) -> dict[str, int]:
 #:    scheitert, und ein Mensch wartet auf seinen Text; vor der KI, weil ein langes Ablegen oder
 #:    Folgen sonst jeden Lauf die Zeit nähme. Dann die KI: sie braucht am längsten, wartet auf
 #:    die Mails, die der Abgleich eben holte, und legt ab, was ``voice`` eben erfasste. Zuletzt der Vergleich der
-#:    Prüfsummen (``files``): er hat den ganzen Monat Zeit.
+#:    Siegel (``seals``) und der Prüfsummen (``files``): beide haben den ganzen Monat Zeit.
 TASKS: tuple[Task, ...] = (
     Task("seal", _seal),
     Task("site", _site),
@@ -259,6 +265,7 @@ TASKS: tuple[Task, ...] = (
     Task("mail", _mail),
     Task("voice", _voice),
     Task("ai", _ai),
+    Task("seals", _seals),
     Task("files", _files),
 )
 

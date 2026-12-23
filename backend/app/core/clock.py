@@ -5,6 +5,7 @@ Zeitstempel, ein Stichtag), gilt in der Zone der Gesellschaft. Der Server läuft
 ``date.today()`` wäre zwischen Mitternacht und 01:00/02:00 der Vortag.
 """
 
+from calendar import monthrange
 from datetime import date, datetime, timezone
 from typing import Optional, Union
 from zoneinfo import ZoneInfo
@@ -31,6 +32,33 @@ def today() -> date:
 def local_day(value: datetime) -> date:
     """Der Tag eines Zeitpunkts in Europe/Zurich – gespeichert ist UTC."""
     return value.astimezone(ZONE).date()
+
+
+def month_of(day: date) -> date:
+    """►► **Der Monat eines Tages – sein Erster.** ◄◄ So steht ein Monat überall (Buchungsperiode, Kurs, Lohnmonat)."""
+    return day.replace(day=1)
+
+
+def month_end(day: date) -> date:
+    """Der letzte Tag des Monats von ``day``."""
+    return day.replace(day=monthrange(day.year, day.month)[1])
+
+
+def add_months(day: date, months: int) -> date:
+    """Derselbe Tag ganze Monate später (minus: früher) – am Monatsende der letzte Tag, den es gibt
+    (31.1. + 1 → 28./29.2.)."""
+    y, m = divmod(day.year * 12 + day.month - 1 + months, 12)
+    return date(y, m + 1, min(day.day, monthrange(y, m + 1)[1]))
+
+
+def next_month(day: date) -> date:
+    """Der Erste des Monats nach dem von ``day``."""
+    return add_months(month_of(day), 1)
+
+
+def prev_month(day: date) -> date:
+    """Der Erste des Monats vor dem von ``day``."""
+    return add_months(month_of(day), -1)
 
 
 def day(value: Optional[Union[date, datetime]]) -> str:
