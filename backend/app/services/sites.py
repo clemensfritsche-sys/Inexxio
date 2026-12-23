@@ -421,18 +421,20 @@ def uid_key_of(raw: str | None) -> str | None:
     return uid.normalize(raw) or None
 
 
+def plain_name(value: str | None) -> str:
+    """Ein Name zum Vergleichen: klein, ohne Satzzeichen – Punkte fallen ersatzlos weg («A.G.» = «AG»)."""
+    text = (value or "").replace(".", "")
+    kept = "".join(ch if (ch.isalnum() or ch == "&") else " " for ch in text)
+    return " ".join(kept.casefold().split())
+
+
 def name_key_of(name: str | None, form: str | None) -> str | None:
     """**Name und Rechtsform als Schlüssel** – ohne Gross-/Kleinschreibung, Satzzeichen
     und doppelte Leerzeichen, die Rechtsform nur einmal. Unscharfes («AG» ↔
     «Aktiengesellschaft») bleibt getrennt; die UID führt zusammen."""
-    def norm(value: str | None) -> str:
-        # Punkte fallen ersatzlos weg («A.G.» = «AG»), alles andere trennt Wörter.
-        text = (value or "").replace(".", "")
-        kept = "".join(ch if (ch.isalnum() or ch == "&") else " " for ch in text)
-        return " ".join(kept.casefold().split())
-    f = "".join(norm(form).split())
+    f = "".join(plain_name(form).split())
     # Die Rechtsform zählt einmal (wie in ``legal_name``).
-    n = " ".join(w for w in norm(name).split() if w != f)
+    n = " ".join(w for w in plain_name(name).split() if w != f)
     return f"{n}|{f}" if n and f else None
 
 
