@@ -6,6 +6,8 @@ import { useAction } from '@/lib/use-action';
 import { NOTHING } from '@/lib/when';
 import { Card, DETAIL_PANE, DetailBody, DetailHeader, HeaderAction } from '@/components/erp/detail-frame';
 import { ErrorText } from '@/components/erp/hints';
+import { ProposalLeft } from '@/components/erp/capture/proposal-left';
+import { leftOver, type Proposal } from '@/lib/proposal';
 import { Field } from '@/components/form/field';
 import type { Article } from '@/types';
 
@@ -14,9 +16,10 @@ import type { Article } from '@/types';
  * ohne Fassung – Rückverfolgung, Sicherheit, Reifegrad und die erste Fassung kommen an seinem Datensatz.
  * `initial` füllt aus einem Vorschlag vor («Entwurf öffnen»).
  */
-export function NewArticle({ initial, onSaved, onBack }: {
+export function NewArticle({ initial, proposal, onSaved, onBack }: {
   onSaved: (a: Article) => void; onBack: () => void;
   initial?: Record<string, string> | null;
+  proposal?: Proposal | null;
 }) {
   const [name, setName] = useState(initial?.name ?? '');
   const { busy, error, run } = useAction('Anlegen nicht möglich.');
@@ -31,6 +34,7 @@ export function NewArticle({ initial, onSaved, onBack }: {
       <div style={DETAIL_PANE}>
         <DetailBody>
           {error && <ErrorText msg={error} />}
+          <ProposalLeft items={leftOver(proposal, ['name'])} />
           <Card title="Stammdaten">
             <div className="kt-grid2">
               <Field name="name" label="Name" required value={name} onChange={setName} maxLength={200}

@@ -13,6 +13,7 @@ import { DETAIL_HOST, DetailClose } from '@/components/erp/detail-frame';
 import { DetailSkeleton } from '@/components/erp/skeleton';
 import type { Creatable } from '@/components/erp/feed-panel';
 import type { ErpRecordType, Todo } from '@/types';
+import type { Proposal } from '@/lib/proposal';
 
 // ►►► **Jede Ansicht wird erst geladen, wenn man sie öffnet** (Änderungsakte U18) – das ERP
 // startet schlank, die Gebietskarte oder der Lohn kommen beim ersten Öffnen nach; bis dahin steht die graue Form des Fensters. ◄◄◄
@@ -56,7 +57,7 @@ export function DetailPane({ show, creating, sel, activeRow, seeds, isAdmin, me,
   /** Was ein Entwurf schon mitbringt – aus «+» (Foto, Datei) oder einem Handgriff
    *  («Entwurf öffnen»); `no` zählt je Anlage hoch, damit ein neuer Entwurf neu beginnt. */
   seeds: { no: number; draft: DraftSeed | null; record: Record<string, string> | null;
-    body: Record<string, unknown> | null };
+    proposal: Proposal | null };
   sel: { type: ErpRecordType; objectId: number } | null;
   activeRow: Row | null;
   isAdmin: boolean;
@@ -83,21 +84,21 @@ export function DetailPane({ show, creating, sel, activeRow, seeds, isAdmin, me,
        <DetailClose.Provider value={creating ? h.onCancelCreate : h.onReset}>
         <ErpNavContext.Provider value={null}>
           {creating === 'person' && (
-            <NewPerson key={`new-person-${seeds.no}`} isAdmin={isAdmin} initial={seeds.record} proposal={seeds.body} onSaved={(u) => h.onCreated('user', u.object_id)} onBack={h.onCancelCreate} />
+            <NewPerson key={`new-person-${seeds.no}`} isAdmin={isAdmin} initial={seeds.record} proposal={seeds.proposal} onSaved={(u) => h.onCreated('user', u.object_id)} onBack={h.onCancelCreate} />
           )}
           {creating === 'company' && (
-            <NewCompany key={`new-company-${seeds.no}`} isAdmin={isAdmin} initial={seeds.record} onSaved={(c) => h.onCreated('organization', c.object_id)} onBack={h.onCancelCreate} />
+            <NewCompany key={`new-company-${seeds.no}`} isAdmin={isAdmin} initial={seeds.record} proposal={seeds.proposal} onSaved={(c) => h.onCreated('organization', c.object_id)} onBack={h.onCancelCreate} />
           )}
           {creating === 'template' && (
-            <NewTemplate key={`new-template-${seeds.no}`} initial={seeds.record}
+            <NewTemplate key={`new-template-${seeds.no}`} initial={seeds.record} proposal={seeds.proposal}
               onSaved={(t) => h.onCreated('template', t.object_id)} onBack={h.onCancelCreate} />
           )}
           {creating === 'article' && (
-            <NewArticle key={`new-article-${seeds.no}`} initial={seeds.record}
+            <NewArticle key={`new-article-${seeds.no}`} initial={seeds.record} proposal={seeds.proposal}
               onSaved={(a) => h.onCreated('article', a.object_id)} onBack={h.onCancelCreate} />
           )}
           {creating === 'order' && (
-            <NewOrder key={`new-order-${seeds.no}`} initial={seeds.record}
+            <NewOrder key={`new-order-${seeds.no}`} initial={seeds.record} proposal={seeds.proposal}
               onSaved={(o) => h.onCreated('order', o.object_id)} onBack={h.onCancelCreate} />
           )}
           {creating === 'document' && (

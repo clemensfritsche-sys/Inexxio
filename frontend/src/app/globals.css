@@ -909,10 +909,20 @@ button.erp-line:hover .erp-line-text { color: var(--accent-ink); }
 .erp-hg-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-size: 12px; color: var(--fg-3); min-width: 0; }
 .erp-hg-state { font-size: 12px; color: var(--fg-3); display: inline-flex; align-items: center; gap: 4px; }
 .erp-hg-values { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; margin: 2px 0 0; font-size: 12.5px; }
-.erp-hg-values dt { color: var(--fg-3); font-family: var(--font-mono); font-size: 11.5px; }
+.erp-hg-values dt { color: var(--fg-3); max-width: 160px; overflow-wrap: anywhere; }
 .erp-hg-values dd { margin: 0; color: var(--fg-1); overflow-wrap: anywhere; }
 .erp-hg-change { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
 .erp-hg-before { color: var(--fg-3); text-decoration: line-through; }
+/* Ein langer Text zeigt vier Zeilen und sagt, dass es weitergeht («Alles zeigen»). */
+.erp-hg-text { white-space: pre-line; }
+.erp-hg-text[data-short] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
+.erp-hg-refused { display: block; color: var(--danger); }
+/* Was fehlt oder nicht übernommen ist – in der Warnfarbe, nie zu übersehen. */
+.erp-hg-missing { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 8px; padding: 8px 10px; border-radius: var(--r-md);
+  background: var(--warning-bg); color: var(--fg-1); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.erp-hg > .erp-hg-missing { margin: 0; }
+.erp-hg-missing svg { flex: none; margin-top: 2px; color: var(--warning); }
+.erp-hg-missing > span { min-width: 0; }
 .erp-hg-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .erp-hg-btn { height: 32px; padding: 0 12px; font-size: 12.5px; }
 .erp-hg-x { height: 32px; --actbtn-w: 32px; }

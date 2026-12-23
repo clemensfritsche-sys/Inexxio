@@ -198,7 +198,22 @@ export type McpGrant = components['schemas']['GrantOut'];
  *  offen ist abgeleitet. */
 export type Talk = components['schemas']['TalkOut'];
 export type TalkFile = components['schemas']['FileRef'];
-export type Handgriff = components['schemas']['HandgriffOut'];
+/** Ein Wert eines Vorschlags, in Worten; `known` = der Server weiss, was jetzt dort steht (`before`). */
+export interface HandgriffValue { field: string; word: string; before?: string; after?: string; known?: boolean }
+/** Die Nachricht, die ein Vorschlag schreibt – an wen sie geht und was sie mitträgt. */
+export interface HandgriffMail {
+  to?: string[]; cc?: string[]; bcc?: string[]; documents?: string[];
+  subject?: string; body?: string; incoming?: boolean;
+}
+/** Ein Vorschlag. Die Felder nach `&` kennt `types/api.ts` erst, wenn es neu erzeugt ist – danach genügt das
+ *  Schema. Freiwillig, weil ein älterer Dienst sie nicht schickt (`lib/proposal` hält das aus). */
+export type Handgriff = components['schemas']['HandgriffOut'] & {
+  opens?: 'take' | 'draft' | 'form';
+  missing?: string;
+  missing_fields?: Record<string, string>;
+  values?: HandgriffValue[];
+  mail?: HandgriffMail | null;
+};
 export type Pinned = components['schemas']['PinnedOut'];
 
 /** Eine **Aufnahme** (Phase 4): Nummer = Log-Id von `recording.start`; `talk`, sobald der Text

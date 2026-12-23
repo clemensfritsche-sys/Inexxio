@@ -9,6 +9,8 @@ import { CompanyField } from '@/components/erp/company-field';
 import { LANGUAGES, type Language } from '@/components/erp/user-detail';
 import { useMapsApiKey } from '@/lib/use-maps-key';
 import { ErrorText } from '@/components/erp/hints';
+import { ProposalLeft } from '@/components/erp/capture/proposal-left';
+import { leftOver, type Proposal } from '@/lib/proposal';
 import { CompanyIdentity } from '@/components/erp/organization-detail';
 import type { AddressEntry, AddressInput, CompanySettings, CompanyRef, UserProfile, UserRole } from '@/types';
 import { useAction } from '@/lib/use-action';
@@ -30,8 +32,8 @@ export function NewPerson({ isAdmin, initial, proposal, onSaved, onBack }: {
   isAdmin: boolean; onSaved: (u: UserProfile) => void; onBack: () => void;
   /** Vorausgefüllt aus einem Vorschlag («Entwurf öffnen») – Spaltennamen wie die API. */
   initial?: Record<string, string> | null;
-  /** Der ganze Vorschlag – für die Anschriften (eine Liste, kein Text). */
-  proposal?: Record<string, unknown> | null;
+  /** Der ganze Vorschlag – für die Anschriften (eine Liste, kein Text) und was hier keinen Platz hat. */
+  proposal?: Proposal | null;
 }) {
   const [first, setFirst] = useState(initial?.first_name ?? '');
   const [last, setLast] = useState(initial?.last_name ?? '');
@@ -45,7 +47,7 @@ export function NewPerson({ isAdmin, initial, proposal, onSaved, onBack }: {
   const [company, setCompany] = useState<CompanyRef | null>(null);
   const [companyId, setCompanyId] = useState<number | null>(
     Number(initial?.company_object_id) > 0 ? Number(initial?.company_object_id) : null);
-  const [addresses, setAddresses] = useState<AddressEntry[]>(() => addressesOf(proposal));
+  const [addresses, setAddresses] = useState<AddressEntry[]>(() => addressesOf(proposal?.body));
   // Was in einer offenen Maske schon steht, aber noch keine Zeile ist (`AddressBook.typing`) – es geht mit.
   const [typed, setTyped] = useState<Partial<Record<'private' | 'business', AddressInput | null>>>({});
   const typing = useCallback((key: 'private' | 'business', input: AddressInput | null) =>
@@ -69,6 +71,14 @@ export function NewPerson({ isAdmin, initial, proposal, onSaved, onBack }: {
   const roles = ROLES.filter((r) => isAdmin || !isStaff(r))
     .map((r) => ({ value: r, label: ROLE_CFG[r].label }));
   const title = `${first} ${last}`.trim();
+  // Die Sprache und die Rolle nur, wenn sie wirklich übernommen sind; eine Geschäftsadresse gibt es nur mit Firma.
+  const lost = leftOver(proposal, ['first_name', 'last_name', 'email', 'phone', 'date_of_birth', 'addresses',
+    ...(!initial?.language || initial.language in LANGUAGES ? ['language'] : []),
+    ...(!initial?.role || roleOf(initial.role, isAdmin) === initial.role ? ['role'] : []),
+    ...(Number(initial?.company_object_id) > 0 ? ['company_object_id'] : [])]);
+  if (proposal && companyId == null && addresses.some((a) => a.account === 'business')) {
+    lost.push('Geschäftsadresse (sie braucht eine Firma)');
+  }
   const book = { owner: null, loginEmail: email, mapsKey, draft: setAddresses, typing, addresses };
 
   return (
@@ -82,6 +92,7 @@ export function NewPerson({ isAdmin, initial, proposal, onSaved, onBack }: {
       <div style={DETAIL_PANE}>
         <DetailBody>
           {error && <ErrorText msg={error} />}
+          <ProposalLeft items={lost} />
           <Card title="Person">
             <div className="kt-grid2">
               <Field name="first_name" label="Vorname" required value={first} onChange={setFirst} placeholder="Max" />
@@ -142,19 +153,23 @@ function roleOf(raw: string | undefined, isAdmin: boolean): UserRole {
  * Gesellschaften. ◄◄◄ Name und Rechtsform sind Pflicht: «Muster» ist keine Rechtsperson,
  * «Muster AG» ist eine. Alles Weitere pflegt man danach an ihrem Datensatz.
  */
-export function NewCompany({ isAdmin, initial, onSaved, onBack }: {
+export function NewCompany({ isAdmin, initial, proposal, onSaved, onBack }: {
   isAdmin: boolean; onSaved: (c: CompanySettings) => void; onBack: () => void;
   /** Vorausgefüllt aus einem Vorschlag («Entwurf öffnen») – Spaltennamen wie die API. */
   initial?: Record<string, string> | null;
+  proposal?: Proposal | null;
 }) {
   const [name, setName] = useState(initial?.company_name ?? '');
   const [form, setForm] = useState(initial?.legal_form ?? '');
   const [uid, setUid] = useState(initial?.uid_number ?? '');
-  const [own, setOwn] = useState(false);
+  const [own, setOwn] = useState(isAdmin && initial?.is_own === 'true');
   const { busy, error, run } = useAction('Anlegen nicht möglich.');
   const missing = [!name.trim() && 'Firmenname', !form.trim() && 'Rechtsform']
     .filter(Boolean) as string[];
 
+  // Eine unserer Gesellschaften legt nur ein Admin an.
+  const lost = leftOver(proposal, ['company_name', 'legal_form', 'uid_number',
+    ...(isAdmin || initial?.is_own !== 'true' ? ['is_own'] : [])]);
   const create = () => run(async () => onSaved(await api.createCompany({
     company_name: name.trim(), legal_form: form.trim(), uid_number: uid.trim() || null, is_own: own,
   })));
@@ -169,6 +184,7 @@ export function NewCompany({ isAdmin, initial, onSaved, onBack }: {
           onClick={() => void create()} />} />
       <div style={DETAIL_PANE}>
         <DetailBody>
+          <ProposalLeft items={lost} />
           {/* Derselbe Abschnitt wie am Datensatz (`CompanyIdentity`) – alles Weitere danach dort. */}
           <Card title="Allgemeine Angaben">
             <CompanyIdentity isAdmin={isAdmin} own={own} onOwn={setOwn}
