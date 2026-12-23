@@ -38,7 +38,7 @@
   aufgeräumt an EINER Stelle beim Speichern, `tasks.settle`). **Lesen schreibt nichts** (`tasks.view`: keine Sperre).
   Sicher bei Gleichzeitigkeit: «Nehmen» unter `locks.TASKS`, dazu der eindeutige Schlüssel (ein Savepoint macht aus
   ihm 409). Keine Anwesenheit, kein Abgeben, nichts im Takt.
-- **Was man sieht** (`GET /erp/tasks`): zuoberst im Feed (ohne Filter und Suche) **EINE
+- **Was man sieht** (`GET /erp/tasks`): zuoberst im Feed der eigene Datensatz (dort wird gestempelt; am Handy vor «Jetzt», `lib/feed.pinnedRows`), darunter (ohne Filter und Suche) **EINE
   Aufgabe** – meine, sonst die früheste, die ich nehmen kann (mit «Nehmen»); ihr Datensatz rückt
   mit **seiner eigenen Zeile** nach oben und steht darunter nicht noch einmal (keine Kopie;
   Inhaber 06.12.2026); das
