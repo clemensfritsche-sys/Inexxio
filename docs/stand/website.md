@@ -1,0 +1,149 @@
+# Website und Website-Statistik
+
+> **Ist-Stand, sonst nichts.** Regeln für alles stehen in `CLAUDE.md`; wie es so wurde, in `docs/history/`. Ändert sich hier
+> etwas, wird dieser Stand nachgezogen; der Rundenbericht gehört nach `docs/history/`. Im Zweifel gilt der Code.
+> «siehe ‹CRM›» und Ähnliches meint den Abschnitt gleichen Namens in einer der Dateien in `docs/stand/`.
+
+## Website (`website/`)
+Eigenes Teilprojekt (Astro 7, Node ≥ 22.12), getrennt vom ERP. **Zuerst lesen:**
+`website/WEBSITE_PLAN.md` (geltende Entscheide), `website/START.md` (Start-Checkliste),
+`website/OFFENE_PUNKTE.md` (generiert – nie von Hand ändern; «blockiert den Start» · «für
+später»). Der ursprüngliche Auftrag liegt in `docs/history/2026-10-04-website-auftrag.md`.
+- **Eine Quelle**: `website/src/config/site.mjs`; Texte setzen Werte mit `{{schlüssel}}` ein.
+  Was nicht feststeht, steht nicht da (keine Platzhalter-Vermerke).
+- **Gestaltung v4** (Regeln und Liste der Bausteine: `docs/design-system/README.md` §6):
+  Startseite aus `components/home/*`. Die drei Bereiche, ihre Unterseiten, «Über uns», Service, Karriere und Ratgeber haben je ein
+  eigenes Layout aus denselben Bausteinen (es gibt keine Bereichs-/Unterseiten-Vorlage mehr):
+  `StageHero` (Kopf wie Porsche: grosses Wort, freigestelltes Bild mit weich auslaufenden Rändern) · `spezial/FieldCards`
+  (Karten: Zeichnung, Titel, Satz, Pfeil) · `spezial/SolutionPath` (jeder Ablauf als Weg) ·
+  `home/SpecialStage` (Bühne mit Umschalter, bis vier Felder) · `home/Stagger` (drei versetzte Karten,
+  Überschrift dazwischen: `home/Guarantees`, Funk auf den Heukrananlagen) · `SeasonCalendar`
+  (Wandkalender: Winter-Tausch, Saison-Check) · `PhotoCard` (Bildkarte; mit `illo` die Zeichnung, bis das Foto da ist)
+  in `Magazine` (zwei Spalten
+  versetzt, schmal zum Wischen: Katalog, Situationen) ·
+  `ServiceTiers` (die drei Stufen als Treppe) · `FactGrid` (Sätze an Haarlinien) · `fahrzeug/*`, `kran/*`;
+  Zeichnungen per Schlüssel über `lib/illustrations.ts`. Dazu `FaqStage` (höchstens 5 Fragen je
+  Bereichsseite; links ein Bild zur offenen Frage, rechts die Fragen als Liste mit feinen Linien, alle
+  zu → Grundbild; schmal steht das Bild direkt über der offenen Frage) und `ContactSection` (Karte als Grund, Anfrage in zwei
+  Schritten, ohne Springen; auf Wunsch eine Foto-Hilfe `hint` unter dem Formular) und `CallPanel`
+  (dunkle Karte für den direkten Weg: Notfall auf /service, Bewerbung auf /karriere). Auch Service,
+  Karriere und Ratgeber (Übersicht und Artikel) haben ein eigenes v4-Layout; jeder Artikel nennt seine
+  Zeichnung in den Kopfangaben (`illo`).
+  Freigestellte Bilder (WebP mit Transparenz) liegen in `src/assets/illustrations/`, nicht in
+  der Fotoliste.
+  Glas nur unter `html[data-site]` – der exportierte Kopf bleibt im ERP deckend.
+- **Bilder und Videos**: Foto nach `website/src/assets/photos/`, in `src/config/photos.mjs` bei
+  `file` eintragen; Video (MP4) und sein erstes Bild als Standbild (gleicher Name, `.webp`) nach
+  `website/public/video/`, beim Foto `video` eintragen – in Bühne und Seitenkopf steht dann ein
+  gewöhnliches `<video autoplay muted loop playsinline poster>` statt des Fotos
+  (`components/Media.astro`) – schmale Bildschirme bekommen die Hochkant-Fassung
+  `<name>-schmal.mp4` (`VIDEO_NARROW`), bei «reduzierter Bewegung» bleibt das Standbild
+  (`VIDEO_MOTION`); der Knopf der Bühne folgt dem echten Zustand des Videos (▶ auch, wenn der
+  Browser das Abspielen verweigert, und auf Abruf). Schemata (Garantie, 365, Weg, Puls) spielen
+  erst, wenn sie im Bild sind (`[data-play]`, `scripts/play.ts`). Der
+  Bildrückfall ist WebP. Das Logo (`components/Logo.astro`) steht je Seite einmal als
+  `<symbol>` (`<use>` in Kopf und Menü – die Wortmarke, 30 px –, im Fuss mit Unterzeile und
+  «ehemals HS Steiner»). Wörter «Fixpreis» und «Werkstatt» bricht `check-site` ab;
+  das Budget zählt das Video mit.
+- **Dieselbe Hosting-Site wie das ERP** (`scripts/merge-hosting.mjs`, bricht bei Kollision
+  ab). Die Website besitzt «/»; das ERP `/erp`, `/konto`, `/login`, `/abmelden`,
+  `/dokument`, `/agb`, `/datenschutz`, `/impressum`, `/vendor`.
+- **Rechtstexte**: **AGB und Datenschutz sind Dokumente jeder eigenen Gesellschaft**
+  (Pflichtfelder `company.agb` · `company.privacy`, Karte «Rechtstexte», «Aus Vorlage
+  übernehmen» nur Admin; `services/legal.py`). `/agb` zeigt die AGB der Gesellschaft zum Land des
+  Besuchers, `/datenschutz` und `/impressum` die des Betreibers; das Impressum sind die Angaben des
+  Betreibers in der Vorlage. Vorlage: `backend/app/assets/legal/<art>/<gültig ab>.md`; Name,
+  Anschrift, Kontakt und UID setzt das ERP ein (`{{firma}}` …); ein PDF steht, wie es ist. Gezeigt als
+  A4-Dokument aus derselben A4-Vorlage wie jedes Papier (`services/a4.py`), **in echte
+  A4-Seiten geteilt** – der Download hat genau so viele Seiten, wie «Seite x von n» sagt; die Schrift
+  steckt im Dokument (kein Abruf bei Google). Seite `components/beleg/legal-page.tsx`.
+- **INEXXIO bricht nie**: jedes sichtbare INEXXIO steht beim Bauen in `<ix-brand>` (`hyphens: manual`,
+  `src/lib/whole.mjs` über `src/middleware.ts`; `check-site` prüft es). Ein Ratgeber-Artikel nennt im
+  Kopf «Name, Funktion · Datum» (`author:` in den Kopfangaben → `site.people`), Belege als Fussnote
+  (`[^name]`).
+- **Keine Beispielbilder, kein Bildnachweis**: ein fehlendes Foto ist der graue Rahmen «Foto
+  fehlt» (`Photo.astro`).
+- **Kopf-Menü = Mobil-Menü**: Hauptzeile Fahrzeugtechnik · Krantechnik · Speziallösungen · Service ·
+  Unternehmen (Über uns · Ratgeber · Kontakt · Karriere); Kontakt ist kein eigener Punkt – Telefon und
+  «Anfrage stellen» rechts sind der Weg zu uns. Ein Punkt mit Unterseiten beginnt mit seiner Übersicht
+  («Alles zu …», hellgrau, Stapel der Bilder; bei «Unternehmen» die Kachel «Über uns»), dann die Unterseiten – EINE
+  Liste (`Header.astro`, `tilesOf`). **Jede Kachel zeigt das Titelbild ihrer Seite, sonst die Zeichnung**;
+  welche Seite welches Titelbild trägt, steht EINMAL in `src/lib/titles.ts` (auch der Seitenkopf liest
+  dort). Die Menübilder laden erst, wenn der Kopf berührt wird (Kachelreihe vorher nicht im Layout).
+  Das Konto-Symbol ist ein Link (abgemeldet → Anmelden, angemeldet → Konto); im Profil-Menü ist die
+  erste Kachel (Bild, E-Mail, Firma) zugleich der Weg ins Konto, daneben nur «Abmelden».
+- **Konto und ERP tragen DENSELBEN Kopf und Fuss** (`scripts/export-shell.mjs` →
+  `frontend/scripts/site-shell.mjs`); der Anmeldezustand im Kopf ist ein **Anzeige-Cache**
+  (`frontend/src/lib/account-cache.ts`).
+- **Kontaktdaten kommen aus dem ERP** (`GET /api/v1/public/contact`, Gesellschaft zum Land
+  des Besuchers über `sites.company_for_country`, sonst der Betreiber). Eine Telefonnummer
+  für alles, keine Öffnungszeiten.
+- **Das Formular** (`POST /api/v1/contact`) wird eine offene Nachricht im Postfach der
+  Gesellschaft zum Besucherland, **Betreff immer «Anfrage»** (`inquiry.SUBJECT`; offen je Person, die
+  Bestätigung trägt «Danke für Ihre Anfrage»); E-Mail Pflicht, Anhänge nur Bilder.
+  **Spam erzeugt nichts**: Honigtopf, Mindestzeit, 5/h je Absender – und dann **liest die KI**
+  (`services/spam`, schnelles Modell; davor die feste Regel `spam.seen`: **wer schon aussortiert ist, bleibt es** –
+  gleiche E-Mail oder gleicher Name mit gleicher Firma, ohne «Kein Spam»): Spam wird **aussortiert** (`inquiry.held`
+  im Log, keine Person,
+  keine Nachricht, keine Bestätigung) und steht an der Gesellschaft im Abschnitt «Verlauf» unter
+  «Aussortiert» und in «zu tun», bis jemand «Kein Spam» (wird angelegt wie eben gekommen, samt
+  Bestätigung) oder «Spam» wählt – je Anfrage genau ein Entscheid (`ix_log_inquiry_decided`).
+  **Je Absender eine Karte und eine Aufgabe** (`spam.sender`: Name + Firma, ohne Firma die E-Mail);
+  **«Spam» gilt für den Absender** – alle seine offenen Anfragen, und was danach von ihm kommt,
+  verwirft der Eingang still (`inquiry.discarded` mit `auto`, nur im Log); ebenso gilt «Kein Spam» für den Absender
+  (alle seine aussortierten Anfragen; wer danach wieder aussortiert wird, steht neu da). Ohne KI
+  geht jede Anfrage durch. Bei einem
+  Tippfehler in der Domain eines grossen Anbieters fragt es «Meinten Sie …@gmail.com?»
+  (`src/lib/mail-typo.mjs`, nur ein Hinweis).
+  Gespeichert wird vor jedem Versand; geht das nicht → 503, die Seite zeigt Telefon und
+  mailto (an die ERP-Adresse). Das Vokabular ist generiert (`scripts/export-erp.mjs` →
+  `backend/app/assets/website_contact.json`).
+- **Mehrsprachig – Deutsch ist die Quelle** (Entscheid 136, `src/config/languages.mjs`,
+  `src/i18n/README.md`): **jeder Text der Website geht durch `t()`** (`src/i18n/t.mjs`; der deutsche
+  Text ist der Schlüssel, das Wörterbuch je Sprache `src/i18n/<sprache>/*.json`), jede Sprache hat
+  eigene Adressen `/<sprache>/…` (`pfade.json`), Ratgeber je Sprache `content/ratgeber/<sprache>/`.
+  Gebaut wird je Sprache ein Durchlauf (`scripts/languages.mjs`), zusammengeführt in `dist/`.
+  **Wer einen Text der Website ändert oder hinzufügt, übersetzt ihn im selben Zug in jede gebaute
+  Sprache** – sonst bricht der Build ab (fehlt · verwaist · Werte · Pfad · Ratgeber, `npm run sprachen`),
+  und `check-site` findet Deutsch, das an `t()` vorbeigeht. **Der Server spricht die Sprache der
+  Seite** (`?lang=` an Formular und Newsletter, Wörter je Sprache in `website_contact.json` →
+  `services/inquiry.words`): Meldungen, Bestätigungen, Danke-Seiten und der Wortlaut der Einwilligung
+  in der Sprache, in der zugestimmt wurde; die eine 404-Seite wechselt unter `/<sprache>/…`.
+  **Konto und Anmeldung folgen** (Kunden sehen sie): die Website verlinkt sie mit `?lang=`, sie zeigen
+  Kopf, Fuss und Texte in der Sprache, die Anmeldemail ebenso (`frontend/CLAUDE.md`, `lib/lang.ts`);
+  das ERP bleibt deutsch.
+  Französisch, Englisch, Italienisch: `live` (gegengelesen und freigegeben November 2026; hreflang
+  nur auf indexierten Seiten, die Organisation ist im JSON-LD EINE für alle Sprachen).
+- **Suchmaschinen – eine Regel: was nicht in den Index soll, trägt `noindex`; robots.txt sperrt nur
+  `/api/`** (eine gesperrte Seite kann Google nicht lesen, also auch ihr `noindex` nicht). Produktion
+  `live` (indexierbar, Sitemap); Staging ganz `noindex` (X-Robots-Tag auf jeder Antwort, Meta auf jeder
+  Seite). Der Kundenbereich (`/erp`, `/konto`, `/login`, `/abmelden`, `/dokument`, `site.noindexPages`)
+  trägt überall den Kopf `noindex` (`firebase.json`, Wächter `seo.test.mjs`, `check-site`).
+- **Jede Seite steht in `website/src/lib/pages.ts`** oder trägt `noindex`; `check-site.mjs`
+  prüft Links, JSON-LD, Sitemap, Weiterleitungen alter hs-steiner.ch-Pfade, Budget.
+
+## Website-Statistik (`services/site_stats` · `site_stats_view`, `domain/site_sources`)
+
+- **Was bringt Anfragen?** Eine eigene Statistik statt Google Analytics – ohne Cookies, ohne
+  Speicher im Browser, **ohne IP**, ohne Banner. Die statische Website meldet sich selbst
+  (`website/src/scripts/stats.ts` → `POST /api/v1/public/page`, `sendBeacon`): nur, was die Frage
+  braucht – Ansicht (mit Herkunft und `utm_*`) und Klick auf Telefon/Mail/Route
+  (`site_stats.BEACON_KINDS`; Lesezeit, Ladezeit und Formular-Schritte gibt es nicht, `docs/attic.md`,
+  ältere Zeilen liest die Auswertung nicht). **Die Anfrage zählt der Dienst**, wo sie entsteht
+  (`site_stats.convert` in `routers/contact`, als Kür in einem Savepoint – scheitert sie, gilt die
+  Anfrage trotzdem).
+- **Ein Besuch = ein Besucher an einem Tag**: `visitor` ist eine Prüfsumme aus dem zufälligen
+  Schlüssel des Tages (`site_salts`), IP und Browser; der Takt löscht den Schlüssel nach dem Tag
+  (`site_stats.prune`). **Eine Anfrage trägt keine Kennung**, nur Einstieg und Quelle ihres
+  Besuchs. Personal (`html[data-account="staff"]`), Roboter und `localhost` zählen nicht; nur
+  Seiten mit `html[data-site]` (Kopf und Fuss reisen ins ERP, die Statistik nicht).
+- **Eine Tabelle** `site_hits` (nicht im Log, `domain/log.EXEMPT`), Aufrufe 800 Tage; die
+  Auswertung ist eine Ableitung. **Die Quelle wird beim Lesen benannt** (`site_sources.source_of`:
+  Suchmaschinen, KI-Assistenten, soziale Medien, Mail, Kampagne) – **was keine Regel kennt, heisst
+  wie sein Rechnername** (Verweis); eine Anfrage ohne gezählten Besuch ist «Ohne gezählten Besuch».
+- **Gezeigt** im Abschnitt «Website» am Betreiber (`components/erp/site-stats.tsx`, jedes Personal,
+  `GET /erp/site-stats?days=7|30|90|365`): Anfragen · Anrufe · Besuche · Quote mit
+  Vorzeitraum, Verlauf, Quellen, Weltkarte (`components/erp/geo-map.tsx`, dieselbe wie die
+  Gebietskarte; Ausschnitt Welt · Europa),
+  Seiten nach Anfragen, Gerät und Sprache, die Anfragen mit Quelle.
+- Offen: Suchbegriffe aus der Google Search Console (Etappe 3).
