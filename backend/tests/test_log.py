@@ -249,6 +249,41 @@ def test_the_seal_notices_a_later_change(db):
     assert str(day) in log.tampered(db)
 
 
+def test_the_tick_checks_every_seal_once_a_month(db, monkeypatch):
+    """Der Takt rechnet die Siegel in Portionen nach, jedes einmal im Monat; ein verfälschter Tag meldet sich mit seinem
+    Datum. Gegenprobe: unverändert meldet nichts – und im nächsten Monat beginnt es von vorn."""
+    from app.core import clock, report
+    from app.services import log, log_check, tick
+
+    seen: list[str] = []
+    monkeypatch.setattr(report, "error", lambda message, **_: seen.append(message))
+    monkeypatch.setattr(log_check, "PER_RUN", 2)
+
+    def runs() -> list[int]:
+        """Läufe wie im Takt (das Getane steht danach im Log), bis nichts mehr zu tun ist."""
+        out: list[int] = []
+        while done := tick._counts(log_check.run(db)):
+            log.event(db, log_check.EVENT, None, done)
+            out.append(done["checked"])
+        return out
+
+    changed = _old_entries(db, 70)
+    _old_entries(db, 66)
+    log.seal_due(db)
+    assert len(runs()) >= 3 and seen == []
+    assert runs() == []
+    db.execute(text("ALTER TABLE log DISABLE TRIGGER trg_log_immutable"))
+    db.execute(text("UPDATE log SET payload = '{\"i\": 99}' WHERE event = 'test.old' "
+                    "AND (at AT TIME ZONE 'UTC')::date = :d"), {"d": changed})
+    db.execute(text("ALTER TABLE log ENABLE TRIGGER trg_log_immutable"))
+    assert runs() == [] and seen == [], "diesen Monat ist alles schon nachgerechnet"
+    later = clock.today() + dt.timedelta(days=32)
+    monkeypatch.setattr(clock, "today", lambda: later)
+    monkeypatch.setattr(log_check, "PER_RUN", 500)
+    assert log_check.run(db)["broken"] == 1
+    assert len(seen) == 1 and clock.day(changed) in seen[0]
+
+
 def test_redaction_is_the_only_change_and_logs_itself(db):
     from app.models import Log
     from app.services import log
