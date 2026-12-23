@@ -243,7 +243,7 @@ Schlussrechnung seit E4 (`services/offers`); Zahlungseingang steht seit E3 (`ser
 - **Kommunikation** (`domain/communication.py`, `services/communication.py`,
   `components/erp/communication.tsx`): **Alles ist eine Nachricht** (E-Mail, Anruf, intern,
   Notiz, Erinnerung) – ohne Objektnummer, ohne Status, ohne Typfeld. **Jede Nachricht hat einen
-  Betreff, und das Anliegen IST der Betreff** (ohne «Re:» usw.; als Spalte `messages.topic` mit
+  Betreff (nur eine Notiz braucht keinen), und das Anliegen IST der Betreff** (ohne «Re:» usw.; als Spalte `messages.topic` mit
   Index `(topic, at)`, gesetzt nur vom Modell mit dem Betreff, `Message._topic`). **Offen** = an
   uns, Zeitpunkt erreicht, keine spätere Nachricht von uns mit demselben Betreff; **überfällig
   nach 2 h** – «beantwortet» ist EINE Abfrage (`communication._ANSWERED`), die je Kandidatin nur
@@ -255,8 +255,13 @@ Schlussrechnung seit E4 (`services/offers`); Zahlungseingang steht seit E3 (`ser
   An/Cc/Bcc immer Personen, **«Betrifft» jeder Datensatz**. **Wo eine Nachricht hingehört, steht sichtbar in der Eingabe**: ist die Person, an der geschrieben wird, nicht selbst Empfänger, steht sie unter «Betrifft» (intern über einen Kunden, Mail an den Lieferanten wegen eines Kunden) – ✕ nimmt sie weg, sobald jemand anderes die Nachricht bekommt; nie still angehängt. Verlauf einer Firma = der ihrer
   Personen. Feed-Zeichen am Symbol (`detail-frame` → `RecordIcon`).
 - **Notiz** (Kanal `note`, `domain/communication.NOTE`): Wissen an einem Datensatz, keine Bitte –
-  nie offen (`asks` aus, `quiet`), nie hinaus, **nie eine Antwort** (schliesst kein Anliegen). **Der Server entscheidet**: eine interne Nachricht an niemanden mit Text IST eine Notiz (`dc.NOTE`); ohne Text bleibt sie intern («Erledigt ohne Antwort» schliesst das Anliegen). **Eine Heimat**; «Notiz gehört woandershin»
-  gibt es noch nicht (entfernt bis zur Handlung, `docs/attic.md`).
+  nie offen (`asks` aus, `quiet`), nie hinaus, **nie eine Antwort** (schliesst kein Anliegen). **Der Server entscheidet**: eine interne Nachricht an niemanden mit Text IST eine Notiz (`dc.NOTE`); ohne Text bleibt sie intern («Erledigt ohne Antwort» schliesst das Anliegen). **Ein Betreff ist
+  freiwillig** (`dc.is_note`). An jedem Datensatz ausser der Person steht unter dem Verlauf EINE Zeile dafür
+  (`components/erp/note-line`). **Zurücknehmen** kann sie, wer sie schrieb, und der Admin (`communication.retract_problem` ↔
+  `assert_retract`): sie steht dann nirgends mehr, auch nicht im Wissen; berichtigen = neu schreiben. An der Blase steht, welche
+  anderen Datensätze sie betrifft. **Die Suche des Feeds liest Betreff und Text der Nachrichten mit** (`services/message_search`,
+  alle Wörter, ab drei Zeichen, unter dem Schloss; ein Klick springt zur Nachricht).
+  «Notiz gehört woandershin» gibt es noch nicht (`docs/attic.md`).
 - **Der Verlauf** (`services/history.py`, `GET /erp/history/{nummer}`,
   `components/erp/history.tsx`): **ein Verlauf für jeden Datensatz** – Person, Firma, Dokument –, gemischt nach Zeit und **in Seiten** (30, Cursor `before` =
   Zeit · Art · Nummer; nie alles): Nachrichten (`communication.page`, Rundschreiben einmal),
@@ -265,7 +270,8 @@ Schlussrechnung seit E4 (`services/offers`); Zahlungseingang steht seit E3 (`ser
   Angaben; übersetzt nur die Tabellennamen (`domain/log.TABLE_WORDS`). Nicht gezeigt: die
   Log-Zeilen von Nachrichten und die Nummernvergabe (`history.HIDDEN`, EINE Liste); die
   Zeiterfassung einer Person nur ihr selbst und dem Admin. An Person und Firma ist er die Liste
-  der Kommunikation (mit Eingabe an der Person); andere Datensätze haben keine Eingabe.
+  der Kommunikation; die volle Eingabe steht nur an der Person, sonst die Zeile «Notiz». Am Handy sagt die zugeklappte
+  Zeile, was zuletzt kam.
 - **Gmail-Postfach je eigener Gesellschaft** (`services/mailbox.py`, Kanal `c<Objektnummer>`,
   verbindet nur ein Admin; persönliche Postfächer gibt es nicht). Die Kontakt-E-Mail der
   Gesellschaft **ist** das Postfach (gesetzt durch Verbinden, geleert durch Trennen). Abgleich
@@ -507,7 +513,7 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   hat (die Marke ist die jüngste Log-Id an ihm, `pins._mark`; Ereignisse des Assistenten und das
   Lesen zählen nicht) – sonst kommt der letzte Stand. Der Takt rechnet nichts vorab; Öffnen allein kostet nichts. Am Deckel bleibt der letzte Stand.
 - **Im Wissen suchen** (`services/memory.py`, Migration 174): Notizen, Dokumente und entschiedene
-  Handgriffe (aus Gesprächen nur ausgeführte) bekommen Bedeutungs-Zahlen (Vertex AI, `ai_memory`,
+  Handgriffe (aus Gesprächen nur ausgeführte, nie eine Nachricht – die Notiz steht selbst da) bekommen Bedeutungs-Zahlen (Vertex AI, `ai_memory`,
   pgvector; der Takt holt nach). Werkzeug `wissen` der KI; gefunden wird nur, was jedes Personal
   sehen darf. Ohne Vertex keine Suche nach Bedeutung, sonst nichts.
 - **Die KI liest genau als die Person, für die sie arbeitet – EINE Regel** (Inhaber 06.12.2026,
@@ -1334,7 +1340,7 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   Adresse) speichert der Server sie so (`services/phone.tidy`, EINE Stelle), überall wird sie so gezeigt
   (Website, Mails, Papiere, ERP); bestehende Nummern zog Migration 190 nach.
 - **Verlauf** an jedem Datensatz (Nachrichten, Notizen, Dokumente, Änderungen aus dem Log – in
-  Seiten); Notiz an jedem Datensatz (ohne eigene Eingabe ausser an der Person).
+  Seiten); eine Zeile «Notiz» an jedem Datensatz.
 - **ERP-Feed** (Master-Detail, eine Route `/erp`): Benutzer · Unternehmen · Dokumente; Objektnummer und Kamera-Scan an jedem Datensatz. **Jeder
   Datensatz ist EINE Seite** (keine Reiter, mittig die Sprungleiste, `detail-frame.RecordPane`; ein zweiter Klick auf die gewählte Zeile schliesst ihn wieder – `feed.rowClick`; findet die Suche nichts und ist sie eine Objektnummer, bietet der Feed «<Nr> öffnen» an, solange sie läuft, steht die graue Form; ein Sprung
   bewegt nur die Fläche, die Überschrift landet 56 px unter der Leiste wie die erste in Ruhe). **Der Auftrag beginnt mit der

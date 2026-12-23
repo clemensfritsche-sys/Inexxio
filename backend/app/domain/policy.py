@@ -80,6 +80,8 @@ RULES: dict[str, Rule] = {
     "private": Rule(SELF, "Das sieht nur die Person selbst und der Admin."),
     # Das Schloss an Dokument und Nachricht (``services/viewers``): wer es angelegt hat, und der Admin
     "lock": Rule(SELF, "Das Schloss ändert nur, wer es angelegt hat, und der Admin."),
+    # Eine Notiz zurücknehmen (``services/communication.retract``): wer sie schrieb, und der Admin
+    "note.retract": Rule(SELF, "Eine Notiz nimmt nur zurück, wer sie geschrieben hat, und der Admin."),
     # Überblick, den nur der Admin braucht
     "overview": Rule(ADMIN, "Diesen Überblick hat nur der Admin."),
     # E14: was ein Auftrag kostet und bringt, Anlagen und Abschreibung, das Ergebnis der Firma

@@ -62,11 +62,12 @@ export function HandgriffCard({ h, at = 'talk', onChanged, onLeave }: {
     });
   };
   // **Übernehmen kann alles ändern**: erst alles Offene neu holen, dann sagen, dass es geschah –
-  // die Detailansicht beginnt dann mit den neuen Werten (`HANDGRIFF_TAKEN`).
+  // die Detailansicht beginnt dann mit den neuen Werten (`HANDGRIFF_TAKEN`). Eine Notiz ändert nur den Verlauf: er
+  // bleibt offen, und sie steht darin.
   const take = () => act(async () => {
     await api.runHandgriff(h.id);
     await qc.refetchQueries({ type: 'active' });
-    window.dispatchEvent(new Event(HANDGRIFF_TAKEN));
+    if (!messageOf(h)) window.dispatchEvent(new Event(HANDGRIFF_TAKEN));
   });
   const toCard = () => { want(h.id); nav?.(h.object_id); };
   const open = () => run(async () => {

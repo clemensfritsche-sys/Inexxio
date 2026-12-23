@@ -33,7 +33,7 @@ test('jede Klappe um das Ziel öffnet, von aussen nach innen – auch die direkt
 
 test('zuerst öffnen, dann bewegen – gemessen wird, wenn es offen ist', () => {
   const log = [];
-  const pane = { ...el('pane', null, false), scrollTop: 100, getBoundingClientRect: () => ({ top: 50, height: 600, bottom: 650 }),
+  const pane = { ...el('pane', null, false), scrollTop: 100, scrollHeight: 2000, clientHeight: 600, getBoundingClientRect: () => ({ top: 50, height: 600, bottom: 650 }),
     scrollTo: ({ top }) => log.push(`scroll ${top}`) };
   const card = { ...el('card', pane, true), dispatchEvent: () => log.push('auf'),
     getBoundingClientRect: () => { log.push('mass'); return { top: 450, height: 200, bottom: 650 }; } };
@@ -41,6 +41,19 @@ test('zuerst öffnen, dann bewegen – gemessen wird, wenn es offen ist', () => 
   globalThis.requestAnimationFrame = (f) => f();
   jumpTo(card);
   assert.deepEqual(log, ['auf', 'mass', 'scroll 444']);      // 100 + (450 − 50) − 56
+});
+
+test('ein Ziel in einer Fläche in der Fläche kommt ganz ins Bild (ein Vorschlag im Verlauf am Auftrag)', () => {
+  const to = {};
+  const area = (name, parent, scrollTop, scrollHeight, top, height) => ({ ...el(name, parent, false), scrollTop, scrollHeight,
+    clientHeight: height, getBoundingClientRect: () => ({ top, height, bottom: top + height }), scrollTo: (o) => { to[name] = o.top; } });
+  const page = area('seite', el('body', null, false), 0, 4000, 0, 800);
+  const feed = area('verlauf', page, 0, 700, 1500, 560);
+  const card = { ...el('karte', feed, false), getBoundingClientRect: () => ({ top: 2100, height: 60, bottom: 2160 }) };
+  globalThis.getComputedStyle = (e) => ({ overflowY: e === page || e === feed ? 'auto' : 'visible', paddingTop: '0px' });
+  globalThis.requestAnimationFrame = (f) => f();
+  jumpTo(card, 'center');
+  assert.deepEqual(to, { verlauf: 140, seite: 1590 });      // innen nur bis ans Ende; 2100 − 140 − (800 − 60) / 2
 });
 
 test('im ERP springt nur `lib/jump` – nie `scrollIntoView`', () => {

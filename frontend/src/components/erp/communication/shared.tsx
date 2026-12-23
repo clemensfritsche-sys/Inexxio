@@ -39,7 +39,7 @@ export type Kind = { key: Mode; label: string; tip: string; Icon: LucideIcon };
 export const KINDS: Kind[] = [
   { key: 'email', label: 'Mail', tip: 'E-Mail über das Postfach der Gesellschaft', Icon: Mail },
   { key: 'phone', label: 'Anruf', tip: 'Gespräch festhalten', Icon: Phone },
-  { key: 'internal', label: 'Intern', tip: 'Nur im Haus sichtbar', Icon: Lock },
+  { key: 'internal', label: 'Intern', tip: 'Notiz oder Frage, nur im Haus sichtbar', Icon: Lock },
 ];
 
 /** ►►► **Gleicher Betreff, gleiche Farbe.** ◄◄◄ Fest aus dem Anliegen abgeleitet – nicht

@@ -120,7 +120,7 @@ def _choose(db: Session, object_id: int, actor: UserProfile) -> Optional[str]:
         return None
     reader = ai_tools.reader()
     try:
-        entries = history.page(db, object_id, reader, limit=ENTRIES).entries
+        entries = history.page(db, object_id, reader, limit=ENTRIES, quiet=True).entries
     except Rejected:
         return PRIVATE
     content = _content(db, object_id, reader, entries) if ai.available(db) else []

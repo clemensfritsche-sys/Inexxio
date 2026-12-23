@@ -107,6 +107,12 @@ CHANNELS: dict[str, Channel] = {
 }
 
 
+def is_note(channel_key: str, body: str, *recipients: object) -> bool:
+    """**Ist es eine Notiz?** – der Kanal «Notiz», oder intern mit Text an niemanden. EINE Regel für die
+    Eingabe (``communication.create``: sie braucht keinen Betreff) und das Speichern (``write``)."""
+    return channel_key == NOTE or (channel_key == INTERN and bool(body.strip()) and not any(recipients))
+
+
 def quiet(key: str) -> bool:
     """**Wartet auf diesem Kanal nie jemand?** – ein Gespräch (``live``) beantwortet sich
     selbst, eine Notiz (``asks`` aus) bittet um nichts."""

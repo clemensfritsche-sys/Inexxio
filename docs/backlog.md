@@ -61,6 +61,10 @@ gehört hierher, bis er behoben ist.
   Werkvertrag mit Privaten in DE und AT (zwingende Mindestfrist).
 - **Konformität:** Einbauerklärung (Baugruppe zum Einbau), wenn der erste Fall kommt · harmonisierte Normen zum neuen Recht nachsehen (Amtsblatt der EU) · Erklärung in der Sprache des Ziellands (heute von Hand übersetzen).
 
+## Tempo
+- **Listen im Feed** fragen je Zeile einzeln (gemessen 23.12.2026: Artikel rund 23 Abfragen je Zeile, Vorlagen 9, Aufträge 5; `routers/articles`,
+  `templates`, `orders`). Bei 100 Artikeln in der Cloud mehrere Sekunden (geschätzt). Lösung: schmale Listen-Antwort, Fassungen einmal für alle Zeilen holen.
+
 ## Ausserhalb des Codes
 - Stripe, Dev und Prod: am Endpunkt die Ereignisse `charge.dispute.created` und `charge.dispute.closed`
   einschalten; Zahlungsarten: TWINT an, unpassende aus.

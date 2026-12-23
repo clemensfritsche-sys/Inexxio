@@ -13,10 +13,10 @@ from ..core.config import get_settings
 from ..core.actor import public
 from ..core.database import DB
 from ..models import UserProfile
-from ..schemas.communication import (ChannelOut, MailboxOut, MailPreview, MessageIn, MessageOut,
+from ..schemas.communication import (ChannelOut, MailboxOut, MailPreview, MessageHit, MessageIn, MessageOut,
                                      LatestOut, ViewersIn)
 from ..services import communication as svc
-from ..services import mail_layout, mailbox
+from ..services import mail_layout, mailbox, message_search
 from ..domain.errors import NotFound
 
 router = APIRouter(prefix="/api/v1/erp/messages", tags=["communication"])
@@ -59,6 +59,19 @@ def resend(message_id: int, db: Session = DB, user: UserProfile = Depends(requir
     """Eine Mail, die nicht hinausging, neu senden – sie wartet wieder auf ihr Postfach."""
     msg = svc.resend(db, message_id, user)
     return svc.load(db, [msg.id], user)[0]
+
+
+@router.post("/{message_id}/retract", status_code=204)
+def retract(message_id: int, db: Session = DB, user: UserProfile = Depends(require_employee)) -> None:
+    """Eine Notiz zurücknehmen – nur wer sie schrieb, und der Admin; berichtigen heisst zurücknehmen und neu schreiben."""
+    svc.retract(db, message_id, user)
+
+
+@router.get("/search", response_model=list[MessageHit])
+def search(q: str = Query("", max_length=200, description="Wörter aus Betreff oder Text; alle müssen vorkommen, ab drei Zeichen."),
+           db: Session = DB, user: UserProfile = Depends(require_employee)):
+    """Nachrichten und Notizen nach Wörtern suchen – die neuesten Fundstellen mit ihrem Datensatz."""
+    return message_search.search(db, q, user)
 
 
 @router.post("/{message_id}/viewers", response_model=MessageOut)

@@ -926,6 +926,16 @@ button.erp-line:hover .erp-line-text { color: var(--accent-ink); }
 .erp-hg-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .erp-hg-btn { height: 32px; padding: 0 12px; font-size: 12.5px; }
 .erp-hg-x { height: 32px; --actbtn-w: 32px; }
+/* Die Zeile für eine Notiz unter dem Verlauf (`note-line`): ein Feld, das mit dem Text wächst, der Knopf erst mit Text. */
+.erp-note { margin-top: 10px; }
+.erp-note-field { display: flex; align-items: flex-start; gap: 8px; min-height: 44px; padding: 10px 12px; border-radius: var(--r-md); background: var(--bg-2); }
+.erp-note-field:focus-within { background: var(--bg-1); box-shadow: 0 0 0 1px var(--fg-1); }
+.erp-note-field textarea { flex: 1; min-width: 0; min-height: 24px; max-height: 240px; padding: 0; border: 0; outline: 0; resize: none; background: transparent; font: 400 14px/24px var(--font-body); color: var(--fg-1); field-sizing: content; }
+.erp-note-field button { flex: none; align-self: flex-end; min-height: 24px; padding: 0 4px; border: 0; background: none; font: 600 13px/24px var(--font-body); color: var(--accent); cursor: pointer; }
+@media (hover: none) { .erp-note-field button { min-height: 44px; margin: -10px 0; padding: 0 8px; } .erp-note-field textarea { font-size: 16px; } }
+/* Fundstellen in Nachrichten und Notizen (`feed-panel.MessageHits`). */
+.erp-hit { display: block; width: 100%; padding: 10px 20px; border: 0; background: none; text-align: left; cursor: pointer; }
+.erp-hit:hover { background: var(--bg-2); }
 .erp-knowledge { display: flex; align-items: flex-start; gap: 8px; padding: 6px 2px 6px 10px; border-left: 1px solid var(--border-1);
   font-size: 13px; color: var(--fg-2); }
 .erp-composer {

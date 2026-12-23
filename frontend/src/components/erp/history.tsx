@@ -13,8 +13,8 @@
  * **In Seiten wie WhatsApp**: unten das Neueste, nach oben rollen lädt die ältere Seite (der
  * Cursor kommt vom Server). Der Verlauf wächst nie mit – geladen ist, was man gesehen hat.
  *
- * Eingabe gibt es nur an Person (und dort die Kommunikation, `communication.tsx`); andere
- * Datensätze haben keine – Wissen kommt über «Erfassen» («+» im Feed).
+ * Die volle Eingabe gibt es nur an der Person (`communication.tsx`); jeder andere Datensatz hat
+ * darunter EINE Zeile für eine Notiz (`note-line.tsx`).
  *
  * **Unten beim Neuesten steht «Auf einen Blick»** (`pinned.tsx`): offene Vorschläge, dann die
  * Hinweise der KI – an jedem Datensatz, der einen Verlauf hat, auch wenn er noch leer ist.
@@ -35,6 +35,7 @@ import { ObjId } from '@/components/erp/obj-id';
 import type { ChangeBlock, HistoryEntry, Message } from '@/types';
 import { Bubble, Divider, SendingBubble, type Sending } from '@/components/erp/communication/timeline';
 import { Pinned } from '@/components/erp/pinned';
+import { NoteLine } from '@/components/erp/note-line';
 import { Card } from '@/components/erp/detail-frame';
 import { MoreButton } from '@/components/erp/fields';
 import { Skeleton } from './skeleton';
@@ -149,14 +150,25 @@ export function ChangesSwitch({ on, onChange }: { on: boolean; onChange: (on: bo
   );
 }
 
-/** ►►► **Der Abschnitt «Verlauf»** – Titel und Schalter links, der Verlauf rechts; an jedem
- *  Datensatz ohne Eingabe (Artikel, Auftrag, Instanz, Dokument). ◄◄◄ */
+/** Die zugeklappte Zeile sagt, was zuletzt geschah – «Lackfarbe | vor 2 Tagen». */
+export function lastLine(entries: HistoryEntry[]): string {
+  const e = entries.find((x) => (x.message && !x.message.planned) || x.document);
+  if (!e) return 'Noch nichts';
+  const what = e.document ? e.document.name
+    : e.message?.topic || e.message?.body.trim().split('\n')[0] || 'Nachricht';
+  return `${what}${SEP}${formatWhen(e.at).text}`;
+}
+
+/** ►►► **Der Abschnitt «Verlauf»** – Titel und Schalter links, der Verlauf rechts, darunter die Zeile für eine
+ *  Notiz; an jedem Datensatz ausser Person und Firma. ◄◄◄ */
 export function HistoryCard({ objectId }: { objectId: number }) {
   const [changes, setChanges] = useState(false);
+  const { data } = useHistory(objectId);
   return (
-    <Card title="Verlauf" jump fold={{ line: 'Nachrichten, Dokumente, Änderungen', parts: ['handgriffe'] }}
-      right={<ChangesSwitch on={changes} onChange={setChanges} />}>
+    <Card title="Verlauf" jump right={<ChangesSwitch on={changes} onChange={setChanges} />}
+      fold={{ line: data ? lastLine(entriesOf(data.pages)) : 'Nachrichten, Dokumente, Änderungen', parts: ['handgriffe'] }}>
       <History objectId={objectId} changes={changes} />
+      <NoteLine objectId={objectId} />
     </Card>
   );
 }
@@ -208,7 +220,7 @@ export function History({ objectId, mirror = true, personId, meId, onReply, onDo
     if (label !== last) rows.push(<Divider key={`d-${e.key}`} label={label} />);
     last = label;
     const named = !!m && (mirror || (m.ours ? m.sender.object_id !== meId : m.sender.object_id !== personId));
-    const row = m ? <Bubble m={m} mirror={mirror} named={named} onReply={onReply} onDone={onDone} />
+    const row = m ? <Bubble m={m} at={objectId} mirror={mirror} named={named} onReply={onReply} onDone={onDone} />
       : e.document ? <DocumentRow e={e} /> : e.change ? <ChangeRow c={e.change} at={e.at} /> : null;
     // Die Adresse des Eintrags für einen Hinweis «Auf einen Blick» – ohne eigene Box.
     if (row) rows.push(<div key={e.key} data-entry={e.key} style={{ display: 'contents' }}>{row}</div>);
