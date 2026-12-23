@@ -1707,6 +1707,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/messages/write": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write Mail
+         * @description Den Text einer Mail entwerfen (KI) – er steht danach in der Eingabe; nichts gespeichert, nichts gesendet.
+         */
+        post: operations["write_mail_api_v1_erp_messages_write_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/messages/preview": {
         parameters: {
             query?: never;
@@ -2883,32 +2903,11 @@ export interface paths {
         };
         /**
          * Pinned
-         * @description **Das Angeheftete** – offene Handgriffe (zuerst), dann das Wissen; ``stale`` = am Datensatz
-         *     hat sich seit der letzten Wahl etwas geändert.
+         * @description **Meine offenen Vorschläge an diesem Datensatz** – hier werden sie übernommen.
          */
         get: operations["pinned_api_v1_erp_assistant_pins__object_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/erp/assistant/pins/{object_id}/refresh": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Refresh
-         * @description Das Wissen neu wählen – nur, wenn sich am Datensatz etwas geändert hat (sonst kein Aufruf).
-         */
-        post: operations["refresh_api_v1_erp_assistant_pins__object_id__refresh_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5397,6 +5396,26 @@ export interface paths {
          * @description Einen Auftrag nach einer freigegebenen Fassung einer Vorlage anlegen – Anlegen ist Freigeben.
          */
         post: operations["create_order_api_v1_erp_orders_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/records/{object_id}/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Party Orders
+         * @description Die Aufträge eines Kunden (Person oder Firma) mit Positionen, Preisen, Total und Zustand – höchstens 50, der jüngste zuerst.
+         */
+        get: operations["party_orders_api_v1_erp_records__object_id__orders_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7986,7 +8005,7 @@ export interface components {
             source: string;
             /**
              * Refs
-             * @description Die Datensätze, an denen das Dokument hängt: Liste [{"object_id": Objektnummer}] (in der Form als JSON-Text, im Vorschlag als Liste). Legt ein anderer Vorschlag den Datensatz erst an: {"object_id": {"$handgriff": n}}.
+             * @description Die Datensätze, an denen das Dokument hängt: Liste [{"object_id": Objektnummer}] (in der Form als JSON-Text, im Vorschlag als Liste). Gibt es ihn noch nicht: leer lassen, die Person wählt ihn im Entwurf.
              * @default []
              */
             refs: string;
@@ -8387,7 +8406,7 @@ export interface components {
         CompanyBillIn: {
             /**
              * Document
-             * @description Die Objektnummer des Dokuments «Lieferantenrechnung» – abgelegt, nicht gelöscht, noch nicht gebucht. Liegt es erst im Vorschlag «Dokument ablegen» bereit, dessen Nummer als `{"$handgriff": n}`.
+             * @description Die Objektnummer des Dokuments «Lieferantenrechnung» – abgelegt, nicht gelöscht, noch nicht gebucht. Liegt es noch nicht ab: zuerst das Dokument ablegen.
              */
             document?: number | null;
             /**
@@ -8517,7 +8536,7 @@ export interface components {
         CompanyImportIn: {
             /**
              * Document
-             * @description Die Objektnummer des Dokuments «Veranlagungsverfügung Einfuhr» – abgelegt, nicht gelöscht, noch nicht gebucht; liegt es erst im Vorschlag «Dokument ablegen» bereit, dessen Nummer als `{"$handgriff": n}`.
+             * @description Die Objektnummer des Dokuments «Veranlagungsverfügung Einfuhr» – abgelegt, nicht gelöscht, noch nicht gebucht; sonst zuerst das Dokument ablegen.
              */
             document?: number | null;
             /**
@@ -10949,15 +10968,18 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "open" | "waiting" | "done" | "dropped";
+            state: "open" | "done" | "dropped";
+            /**
+             * Rev
+             * @default 0
+             */
+            rev: number;
             /** Result */
             result?: number | null;
             /** Source */
             source: string;
             /** Talk */
             talk?: number | null;
-            /** Waits For */
-            waits_for?: number[];
             /**
              * Summary
              * @default
@@ -11177,7 +11199,7 @@ export interface components {
         ImportIn: {
             /**
              * Document
-             * @description Die Objektnummer des Dokuments «Veranlagungsverfügung Einfuhr» – abgelegt, nicht gelöscht, noch nicht gebucht; liegt es erst im Vorschlag «Dokument ablegen» bereit, dessen Nummer als `{"$handgriff": n}`.
+             * @description Die Objektnummer des Dokuments «Veranlagungsverfügung Einfuhr» – abgelegt, nicht gelöscht, noch nicht gebucht; sonst zuerst das Dokument ablegen.
              */
             document?: number | null;
             /**
@@ -11441,20 +11463,6 @@ export interface components {
              * @description Der Tag, nicht in der Zukunft; leer = heute.
              */
             day?: string | null;
-        };
-        /**
-         * KnowledgeOut
-         * @description Eine Aussage des Wissens am Datensatz – mit Datum und Quelle.
-         */
-        KnowledgeOut: {
-            /** Text */
-            text: string;
-            /** Source Object Id */
-            source_object_id?: number | null;
-            /** Source Message Id */
-            source_message_id?: number | null;
-            /** At */
-            at?: string | null;
         };
         /**
          * LandedOut
@@ -12463,6 +12471,48 @@ export interface components {
         MailPreview: {
             /** Html */
             html: string;
+        };
+        /**
+         * MailWriteIn
+         * @description Den Text einer Mail von der KI entwerfen lassen – nichts wird gespeichert.
+         */
+        MailWriteIn: {
+            /**
+             * Person
+             * @description Objektnummer der Person, an die die Mail geht.
+             */
+            person: number;
+            /**
+             * Subject
+             * @description Der Betreff, wie er in der Eingabe steht.
+             * @default
+             */
+            subject: string;
+            /**
+             * Text
+             * @description Was schon getippt ist – Stichworte genügen.
+             * @default
+             */
+            text: string;
+            /**
+             * Reply
+             * @description Der Text der Mail, auf die geantwortet wird.
+             * @default
+             */
+            reply: string;
+            /**
+             * About
+             * @description Objektnummern der Datensätze, die sie betrifft.
+             */
+            about?: number[];
+        };
+        /**
+         * MailWriteOut
+         * @description Der Entwurf – der Mensch liest, ändert und sendet.
+         */
+        MailWriteOut: {
+            /** Text */
+            text: string;
         };
         /**
          * MailboxOut
@@ -13994,6 +14044,11 @@ export interface components {
              * @description Objektnummer (9-stellig) des Dokuments, dessen Frist («gültig bis») dieser Auftrag erledigt – solange er läuft, ruht sie; leer = keine.
              */
             deadline?: number | null;
+            /**
+             * Lines
+             * @description Die Positionen, wenn sie schon feststehen (höchstens 50) – was der Kunde bezahlt, der Reihe nach; leer = später am Auftrag.
+             */
+            lines?: components["schemas"]["LineIn"][];
         };
         /**
          * OrderOut
@@ -14380,6 +14435,55 @@ export interface components {
              */
             amount?: string | null;
         };
+        /**
+         * PartyOrderOut
+         * @description Ein Auftrag einer Person oder Firma, mit dem, was er kostet und wie er steht.
+         */
+        PartyOrderOut: {
+            /**
+             * Object Id
+             * @description Objektnummer (9-stellig) des Auftrags.
+             */
+            object_id: number;
+            /**
+             * Name
+             * @description Sein Titel, sonst der Name der Vorlage.
+             */
+            name: string;
+            /** @description Die Person, für die er ist. */
+            party: components["schemas"]["NamedRef"];
+            /**
+             * State
+             * @description Wie er steht, in Worten.
+             */
+            state: string;
+            /**
+             * Created At
+             * Format: date-time
+             * @description Wann er entstand.
+             */
+            created_at: string;
+            /**
+             * Due
+             * @description Fertig bis.
+             */
+            due?: string | null;
+            /**
+             * Currency
+             * @description Die Währung der Preise.
+             */
+            currency?: string | null;
+            /**
+             * Lines
+             * @description Je Position: Menge, Einheit, Bezeichnung, Preis netto je Einheit.
+             */
+            lines: string[];
+            /**
+             * Net
+             * @description Das Total netto; leer = noch keine Position.
+             */
+            net?: string | null;
+        };
         /** PartyOut */
         PartyOut: {
             /** Object Id */
@@ -14728,9 +14832,8 @@ export interface components {
          *
          *     **Was man schon weiss, kommt gleich mit** (Telefon, Sprache, Geburtsdatum) – ein Vorschlag
          *     statt zwei (Testlauf 29.11.2026, B12) – **auch die Anschriften** (``addresses``, dieselbe Form
-         *     und dieselbe Stelle wie das Adressbuch, T3). **Eine Firma wird nie nebenbei angelegt** (B14):
-         *     sie ist ein eigener Datensatz und damit ein eigener Schritt – zuerst die Firma, dann die
-         *     Person, die auf sie zeigt.
+         *     und dieselbe Stelle wie das Adressbuch, T3) **und die Firma**: gewählt (``company_object_id``)
+         *     oder genannt (``new_company``, erkannt oder angelegt – wie am Datensatz, Inhaber 22.12.2026).
          */
         PersonCreate: {
             /**
@@ -14757,9 +14860,11 @@ export interface components {
             role: "admin" | "employee" | "user";
             /**
              * Company Object Id
-             * @description Objektnummer der Firma, zu der sie gehört; leer = Privatperson. Gibt es die Firma noch nicht, ist sie ein eigener Schritt davor: zuerst die Firma anlegen («POST /api/v1/admin/companies»), dann hier auf sie zeigen – bei einem Vorschlag mit {"$handgriff": <Nummer des Firmen-Vorschlags>}.
+             * @description Objektnummer der Firma, zu der sie gehört; leer = Privatperson. Gibt es die Firma noch nicht, statt dessen `new_company`.
              */
             company_object_id?: number | null;
+            /** @description Statt einer Nummer: die Firma nennen – UID, sonst Name und Rechtsform. Sie wird erkannt oder mit der Person angelegt. */
+            new_company?: components["schemas"]["NewCompany"] | null;
             /**
              * Phone
              * @description Telefon, international lesbar (z. B. +41 44 123 45 67).
@@ -15174,28 +15279,11 @@ export interface components {
         };
         /**
          * PinnedOut
-         * @description **Auf einen Blick** – offene Vorschläge am Datensatz (zuerst), dann das Wissen, das jetzt
-         *     zählt.
+         * @description **Die offenen Vorschläge an einem Datensatz** – nur die eigenen.
          */
         PinnedOut: {
             /** Handgriffe */
             handgriffe: components["schemas"]["HandgriffOut"][];
-            /** Knowledge */
-            knowledge: components["schemas"]["KnowledgeOut"][];
-            /** Chosen At */
-            chosen_at?: string | null;
-            /**
-             * Stale
-             * @default false
-             */
-            stale: boolean;
-            /**
-             * Mark
-             * @default 0
-             */
-            mark: number;
-            /** Problem */
-            problem?: string | null;
         };
         /**
          * PocketOut
@@ -16369,6 +16457,17 @@ export interface components {
              * @description Die Journalnummer des Geldereignisses «Zahlungsdatei» (E7; ältere Dateien: leer)
              */
             journal_no?: number | null;
+        };
+        /**
+         * RunIn
+         * @description Übernehmen – die Fassung, die auf der Karte stand.
+         */
+        RunIn: {
+            /**
+             * Rev
+             * @default 0
+             */
+            rev: number;
         };
         /**
          * RunOrderOut
@@ -19326,7 +19425,7 @@ export interface components {
         app__schemas__expenses__BillIn: {
             /**
              * Document
-             * @description Die Objektnummer des Dokuments «Lieferantenrechnung» – abgelegt, nicht gelöscht, noch nicht gebucht. Liegt es erst im Vorschlag «Dokument ablegen» bereit, dessen Nummer als `{"$handgriff": n}`.
+             * @description Die Objektnummer des Dokuments «Lieferantenrechnung» – abgelegt, nicht gelöscht, noch nicht gebucht. Liegt es noch nicht ab: zuerst das Dokument ablegen.
              */
             document?: number | null;
             /**
@@ -22367,6 +22466,39 @@ export interface operations {
             };
         };
     };
+    write_mail_api_v1_erp_messages_write_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailWriteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailWriteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     preview_api_v1_erp_messages_preview_post: {
         parameters: {
             query?: never;
@@ -24224,7 +24356,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -24313,37 +24449,6 @@ export interface operations {
         };
     };
     pinned_api_v1_erp_assistant_pins__object_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                object_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PinnedOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    refresh_api_v1_erp_assistant_pins__object_id__refresh_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -28798,6 +28903,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    party_orders_api_v1_erp_records__object_id__orders_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyOrderOut"][];
                 };
             };
             /** @description Validation Error */

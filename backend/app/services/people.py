@@ -178,6 +178,8 @@ def _company_fields(db: Session, fields: dict[str, Any], *, staff: bool) -> None
     einzige, die sie selbst vornimmt. ``None`` (die Zuordnung lösen) darf jede Person.
     Schreibt in ``fields``."""
     new = fields.pop("new_company", None)
+    if new and fields.get("company_object_id") is not None:
+        raise Invalid("Entweder eine Firma wählen oder eine neue nennen, nicht beides.", field="new_company")
     if not staff and fields.get("company_object_id") is not None:
         raise Forbidden("Die eigene Firma nennt man über ihre UID – bzw. Firmenname und Rechtsform.")
     if new:
@@ -329,7 +331,7 @@ def create_person(db: Session, data, actor: UserProfile) -> UserProfile:
     """►►► **Eine Person anlegen** – ohne dass sie sich je angemeldet hat. ◄◄◄
 
     Minimum: Vorname, Nachname, E-Mail, Rolle; dazu, was man schon weiss (Telefon, Sprache,
-    Geburtsdatum, Anschriften, die Firma als Nummer – nie nebenbei angelegt). Die Objektnummer entsteht **sofort**; ein
+    Geburtsdatum, Anschriften, die Firma – gewählt oder genannt, ``_company_fields``). Die Objektnummer entsteht **sofort**; ein
     Anmeldekonto nicht – es entsteht bei der ersten Anmeldung, die über die bestätigte E-Mail
     genau diesen Datensatz übernimmt (``core/auth._resolve_user``). So geht beim Anlegen nichts
     nach aussen. Die E-Mail ist klein geschrieben und einmalig. Personal-Rollen vergibt nur ein

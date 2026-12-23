@@ -1,24 +1,25 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowDownUp, Check, ChevronDown, Clock, Eye, Lock, Mail, Reply, Send, X } from 'lucide-react';
+import { ArrowDownUp, Check, ChevronDown, Clock, Eye, Lock, Mail, Reply, Send, Sparkles, X } from 'lucide-react';
 import { jumpTo } from '@/lib/jump';
 import meta from '@/lib/site-meta.json';
 import { api } from '@/lib/api';
 import { useOutside } from '@/lib/use-outside';
 import type { Message, MessageChannel, MessageIn } from '@/types';
-import { notify, tell } from '@/lib/notice';
+import { notify } from '@/lib/notice';
 import { DELIVERIES, Delivery, ICON_BTN, KINDS, Kind, Mode, Person, topicColor } from '@/components/erp/communication/shared';
 import { Sending } from '@/components/erp/communication/timeline';
 import { CHIP, HIT, LIST, People } from '@/components/erp/communication/people';
 import { LockButton, LockPeople, withCreator } from '@/components/erp/lock';
 import { ProposalLeft } from '@/components/erp/capture/proposal-left';
+import { settleProposal } from '@/lib/assistant';
 import { errorText, useAction } from '@/lib/use-action';
 import { MAIL_OFFERED, paperBody, staysHome, takeMail, type InvoiceDraft, type Ref } from '@/lib/mail-draft';
 import { AttachedRows, Concerns } from '@/components/erp/communication/attached';
 import { MailPreview } from '@/components/erp/communication/preview';
 import { GREETING, REPLY_PREFIX } from '@/lib/vocab';
-import { greetingFor, withoutGreeting } from '@/lib/mail-draft';
+import { greetingFor, openGap, withoutGreeting } from '@/lib/mail-draft';
 import { SEP } from '@/lib/words';
 import { when, whenTitle } from '@/lib/when';
 
@@ -317,8 +318,6 @@ const MODE_OF: Record<string, Mode> = { email: 'email', phone: 'phone', internal
 export type Target = { m: Message; n: number; quiet?: boolean };
 
 /** Der Vorschlag, aus dem eine gespeicherte Notiz kam, ist erledigt (`…/done`). */
-const settle = (handgriff: number) =>
-  void api.handgriffDone(handgriff, null).catch(tell(`Vorschlag ${handgriff}`, 'Nicht als erledigt vermerkt'));
 
 /** Wie lange «Rückgängig» steht, bevor eine Mail wirklich hinausgeht. */
 const UNDO_MS = 3000;
@@ -531,7 +530,23 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     : mode === 'email' && !to.length ? 'Mindestens ein Empfänger im «An»'
       : !theSubject.trim() && !isNote ? 'Betreff fehlt'
           : !reached ? `${reply?.sender.name} muss im «An» oder «Cc» stehen`
-            : !body.trim() ? 'Text fehlt' : null;
+            : !body.trim() ? 'Text fehlt'
+              : mode === 'email' && openGap(body) != null ? `Noch offen im Text: [prüfen: ${openGap(body)}]` : null;
+
+  /** ►► **«Entwurf»: die KI schreibt den Text**, der Mensch ändert und sendet. ◄◄ Was bis dahin im Feld stand, holt
+   *  «Vorheriger Text» zurück; schreibt man inzwischen etwas anderes (andere Antwort, andere Art), verfällt er. */
+  const [before, setBefore] = useState<string | null>(null);
+  const now = useRef(draft);
+  now.current = draft;
+  const writer = useAction('Kein Entwurf.');
+  const write = () => writer.run(async () => {
+    const asked = { reply: reply?.id, mode };
+    const { text } = await api.writeMail({ person: (to[0] ?? person).object_id, subject: theSubject, text: body.slice(0, 20_000),
+      reply: reply ? [reply.body, reply.quote].filter(Boolean).join('\n\n').slice(0, 20_000) : '', about: about.map((r) => r.object_id) });
+    if (now.current.reply?.id !== asked.reply || now.current.mode !== asked.mode) return;
+    setBefore(now.current.body);
+    patch({ body: text });
+  });
 
   const restore = (d: Draft) => { setOpen(true); setDraft(d); };
   /** «Vorschau»: die Mail selbst, vom Server gebaut. Der Knopf ist nie
@@ -546,12 +561,12 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     if (shown) setPreview(shown);
   };
   // Leer – die Art bleibt, wie sie gewählt war.
-  const clear = () => { setOpen(false); setEdit(false); setDraft(blank(person, mode)); };
+  const clear = () => { setBefore(null); setOpen(false); setEdit(false); setDraft(blank(person, mode)); };
 
   const post = async (payload: MessageIn, draft?: Draft, handgriff?: number) => {
     const ok = await run(async () => {
       await api.createMessage(payload);
-      if (handgriff) settle(handgriff);
+      if (handgriff) settleProposal(handgriff);
       sent.current();
       return true;
     }, () => { if (draft) restore(draft); });
@@ -577,7 +592,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     clearTimeout(p.timer);
     // Die Ansicht ist weg – scheitert es, bleibt die Meldung stehen, samt Text.
     void api.createMessage(p.payload).then(() => {
-      if (p.handgriff) settle(p.handgriff);
+      if (p.handgriff) settleProposal(p.handgriff);
       sent.current();
     }).catch((e: unknown) => {
       const why = errorText(e, 'Unbekannter Fehler');
@@ -750,7 +765,9 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
           : mode === 'internal' ? `Notiz oder Frage zu ${person.name} – nur intern sichtbar. Eine Objektnummer wird zum Link.`
             : `Nachricht an ${to[0]?.name ?? person.name} …`}
         style={{ width: '100%', border: 0, outline: 'none', resize: 'vertical', font: 'inherit',
-          fontSize: 14, padding: '10px 0', minHeight: 64, background: 'transparent' }} />
+          fontSize: 14, padding: '10px 0', minHeight: 64, maxHeight: '50vh', background: 'transparent',
+          // Das Feld wächst mit dem Text – ein Entwurf steht ganz da.
+          fieldSizing: 'content' }} />
       {mode === 'email' && channel?.mail && (
         <Closing value={closing ?? channel.closing ?? ''} signature={channel.signature ?? []}
           onChange={(v) => patch({ closing: v })} />
@@ -760,7 +777,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
         <p style={{ fontSize: 12, color: 'var(--fg-4)', margin: '0 0 10px', cursor: 'default' }}>
           {meta.newsletter.footer} <span style={{ textDecoration: 'underline' }}>{meta.newsletter.unsubscribe}</span></p>
       )}
-      {error && <p style={{ color: 'var(--danger)', fontSize: 13, margin: '0 0 8px' }}>{error}</p>}
+      {(error || writer.error) && <p role="alert" style={{ color: 'var(--danger)', fontSize: 13, margin: '0 0 8px' }}>{error || writer.error}</p>}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <button type="button" aria-label={mode === 'internal' ? 'Erinnerung' : 'Später'}
           data-tip={mode === 'internal' ? 'Erinnerung' : 'Später senden'}
@@ -778,6 +795,16 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
           <button type="button" aria-label="Vorschau" data-tip="Vorschau – die Mail, wie sie hinausgeht"
             disabled={busy} onClick={() => (problem ? setError(problem) : void look())} style={TOOL}>
             <Eye size={16} /></button>
+        )}
+        {mode === 'email' && channel?.mail && (
+          <button type="button" className="erp-linkbtn" disabled={writer.busy} onClick={() => void write()}
+            data-tip="Die KI schreibt den Text aus deinen Stichworten und dem Verlauf – gesendet wird nichts"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36 }}>
+            <Sparkles size={14} aria-hidden /> {writer.busy ? 'Schreibt …' : 'Entwurf'}</button>
+        )}
+        {before !== null && !writer.busy && (
+          <button type="button" className="erp-linkbtn" onClick={() => { patch({ body: before }); setBefore(null); }}
+            style={{ minHeight: 36 }}>Vorheriger Text</button>
         )}
         <span style={{ flex: 1 }} />
         <SendButton mode={mode} verb={verb} problem={problem} busy={busy} held={!!held} />

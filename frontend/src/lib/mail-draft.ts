@@ -23,6 +23,9 @@ export function offerBody(until: string, share: { percent: number | null; amount
   return { body, draft };
 }
 
+/** **Was die KI nicht wusste**, steht als «[prüfen: …]» im Text – so geht keine Mail hinaus. */
+export const openGap = (body: string): string | null => /\[prüfen: ?([^\]]*)\]/i.exec(body)?.[1] ?? null;
+
 export interface Ref { object_id: number; name: string }
 
 /** **Welches Papier eine Mail freigibt** (`InvoiceIn.paper`, E4/E5a) – Rechnung, Offerte, Anzahlungs- oder

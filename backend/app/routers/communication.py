@@ -14,9 +14,9 @@ from ..core.actor import public
 from ..core.database import DB
 from ..models import UserProfile
 from ..schemas.communication import (ChannelOut, MailboxOut, MailPreview, MessageHit, MessageIn, MessageOut,
-                                     LatestOut, ViewersIn)
+                                     LatestOut, MailWriteIn, MailWriteOut, ViewersIn)
 from ..services import communication as svc
-from ..services import mail_layout, mailbox, message_search
+from ..services import mail_layout, mail_write, mailbox, message_search
 from ..domain.errors import NotFound
 
 router = APIRouter(prefix="/api/v1/erp/messages", tags=["communication"])
@@ -163,6 +163,12 @@ def create(
     msg = svc.create(db, data, user)
     db.flush()
     return next(m for m in svc.load(db, [msg.id], user))
+
+
+@router.post("/write", response_model=MailWriteOut, openapi_extra={"x-draft": True})
+def write_mail(data: MailWriteIn, db: Session = DB, user: UserProfile = Depends(require_employee)):
+    """Den Text einer Mail entwerfen (KI) – er steht danach in der Eingabe; nichts gespeichert, nichts gesendet."""
+    return MailWriteOut(text=mail_write.write(db, user, data))
 
 
 @router.post("/preview", response_model=MailPreview, openapi_extra={"x-draft": True})

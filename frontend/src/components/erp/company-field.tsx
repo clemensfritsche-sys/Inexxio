@@ -25,8 +25,8 @@ import { useT } from '@/lib/lang';
  * die Kundenliste ist nichts, was ein Kunde durchblättert.
  *
  * EIN Bauteil für Konto und ERP: wer speichert, sagt der Aufrufer (`onLink`/`onCreate`).
- * **Neu nennen gibt es nur ohne `search`** (Konto): das Personal legt eine Firma über den
- * regulären Weg an («+» im Feed) und ordnet sie hier zu (Testnotiz #1214).
+ * **Neu nennen** geht hier im Konto und in der Maske «Neue Person» (`CompanyFields`, Inhaber 22.12.2026); am Datensatz
+ * wählt das Personal eine bestehende.
  */
 export function CompanyField({ company, readOnly, country, search, onLink, onCreate }: {
   company: CompanyRef | null | undefined;
@@ -43,7 +43,6 @@ export function CompanyField({ company, readOnly, country, search, onLink, onCre
   const { busy, error, setError, run: act } = useAction(t('Speichern nicht möglich.'));
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState<NewCompany>({ company_name: '', legal_form: '', uid_number: '' });
-  const forms = legalForms(country ?? 'CH');
 
   const run = async (call: () => Promise<unknown>) => !!(await act(async () => { await call(); return true; }));
 
@@ -60,10 +59,7 @@ export function CompanyField({ company, readOnly, country, search, onLink, onCre
     }
   }
 
-  // **Die UID genügt** – kennt der Server sie, zählt der Name nicht; kennt er sie nicht,
-  // sagt er es, und dann gehören Name und Rechtsform dazu.
-  const ready = !!draft.uid_number?.trim()
-    || (!!draft.company_name?.trim() && !!draft.legal_form?.trim());
+  const ready = namesCompany(draft);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -95,17 +91,7 @@ export function CompanyField({ company, readOnly, country, search, onLink, onCre
         <div className="kt-card">
           <span className="kt-card-ic"><Building2 aria-hidden /></span>
           <div style={{ flex: 1, minWidth: 0, display: 'grid', gap: 12 }}>
-            <Field id="kt-uid" name="uid_number" label={t('UID')} value={draft.uid_number ?? ''} placeholder="CHE-123.456.788"
-              onChange={(v) => setDraft((d) => ({ ...d, uid_number: v }))} />
-            <div className="kt-grid2">
-              <Field id="kt-firm" name="company_name" label={t('Firmenname')} value={draft.company_name ?? ''} placeholder={t('Muster')}
-                onChange={(v) => setDraft((d) => ({ ...d, company_name: v }))} />
-              <Field id="kt-form" name="legal_form" label={t('Rechtsform')} value={draft.legal_form ?? ''} list="company-field-forms"
-                placeholder={forms[0] ?? 'AG'} onChange={(v) => setDraft((d) => ({ ...d, legal_form: v }))} />
-              <datalist id="company-field-forms">
-                {forms.map((f) => <option key={f} value={f} />)}
-              </datalist>
-            </div>
+            <CompanyFields draft={draft} onChange={setDraft} country={country} />
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button type="button" className="kt-pill" disabled={!ready || busy}
                 data-tip={ready ? undefined : t('UID – oder Firmenname und Rechtsform – fehlen.')}
@@ -123,6 +109,33 @@ export function CompanyField({ company, readOnly, country, search, onLink, onCre
 
       {error && <ErrorText msg={error} />}
     </div>
+  );
+}
+
+/** ►► **Die UID genügt** – kennt der Server sie, zählt der Name nicht; kennt er sie nicht, sagt er es, und dann gehören
+ *  Name und Rechtsform dazu. ◄◄ */
+export const namesCompany = (c: NewCompany) => !!c.uid_number?.trim() || (!!c.company_name?.trim() && !!c.legal_form?.trim());
+
+/** **Die Felder einer genannten Firma** – UID, Name, Rechtsform; im Konto und in der Maske «Neue Person» dieselben. */
+export function CompanyFields({ draft, onChange, country }: {
+  draft: NewCompany; onChange: (c: NewCompany) => void; country?: string | null;
+}) {
+  const t = useT();
+  const forms = legalForms(country ?? 'CH');
+  return (
+    <>
+      <Field id="kt-uid" name="uid_number" label={t('UID')} value={draft.uid_number ?? ''} placeholder="CHE-123.456.788"
+        onChange={(v) => onChange({ ...draft, uid_number: v })} />
+      <div className="kt-grid2">
+        <Field id="kt-firm" name="company_name" label={t('Firmenname')} value={draft.company_name ?? ''} placeholder={t('Muster')}
+          onChange={(v) => onChange({ ...draft, company_name: v })} />
+        <Field id="kt-form" name="legal_form" label={t('Rechtsform')} value={draft.legal_form ?? ''} list="company-field-forms"
+          placeholder={forms[0] ?? 'AG'} onChange={(v) => onChange({ ...draft, legal_form: v })} />
+        <datalist id="company-field-forms">
+          {forms.map((f) => <option key={f} value={f} />)}
+        </datalist>
+      </div>
+    </>
   );
 }
 

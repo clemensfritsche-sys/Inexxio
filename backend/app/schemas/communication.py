@@ -44,6 +44,20 @@ class MailPreview(BaseModel):
     html: str
 
 
+class MailWriteIn(BaseModel):
+    """Den Text einer Mail von der KI entwerfen lassen – nichts wird gespeichert."""
+    person: int = Field(description="Objektnummer der Person, an die die Mail geht.")
+    subject: str = Field("", max_length=300, description="Der Betreff, wie er in der Eingabe steht.")
+    text: str = Field("", max_length=20_000, description="Was schon getippt ist – Stichworte genügen.")
+    reply: str = Field("", max_length=20_000, description="Der Text der Mail, auf die geantwortet wird.")
+    about: list[int] = Field(default_factory=list, max_length=20, description="Objektnummern der Datensätze, die sie betrifft.")
+
+
+class MailWriteOut(BaseModel):
+    """Der Entwurf – der Mensch liest, ändert und sendet."""
+    text: str
+
+
 class Attachment(BaseModel):
     name: str
     size: int = 0

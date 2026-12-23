@@ -936,8 +936,6 @@ button.erp-line:hover .erp-line-text { color: var(--accent-ink); }
 /* Fundstellen in Nachrichten und Notizen (`feed-panel.MessageHits`). */
 .erp-hit { display: block; width: 100%; padding: 10px 20px; border: 0; background: none; text-align: left; cursor: pointer; }
 .erp-hit:hover { background: var(--bg-2); }
-.erp-knowledge { display: flex; align-items: flex-start; gap: 8px; padding: 6px 2px 6px 10px; border-left: 1px solid var(--border-1);
-  font-size: 13px; color: var(--fg-2); }
 .erp-composer {
   display: flex; flex-direction: column; gap: 6px; padding: 10px 10px 8px 12px;
   border: 1px solid var(--border-2); border-radius: 14px; background: var(--bg-1);

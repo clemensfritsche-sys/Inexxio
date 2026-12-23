@@ -25,8 +25,9 @@ from sqlalchemy.orm import Session
 
 from ..core import clock, locks
 from ..domain import words
-from ..domain.errors import Conflict, Invalid, NotFound
+from ..domain.errors import Conflict, Invalid, NotFound, Rejected
 from ..models import Document, Order, OrderPiece, Piece, Template, UserProfile, Version
+from ..schemas.money import LineIn
 from . import lookup, objects, people, sites, templates, versions
 from . import money as beleg
 
@@ -43,6 +44,15 @@ def listing(db: Session, q: str = "", limit: int = 200, offset: int = 0) -> list
     """Die Aufträge, der jüngste zuerst – mit ``q`` nur, was die Nummer oder den Titel trifft."""
     return (db.query(Order).filter(lookup.matches(q, Order.object_id, Order.title))
             .order_by(Order.id.desc()).offset(offset).limit(limit).all())
+
+
+def of_party(db: Session, object_id: int, limit: int = 50) -> list[Order]:
+    """Die Aufträge einer Person – oder aller Personen einer Firma –, der jüngste zuerst."""
+    if people.by_object_id(db, object_id) is None and sites.by_object_id(db, object_id) is None:
+        raise NotFound(f"«{object_id}» ist weder eine Person noch eine Firma.")
+    at_firm = db.query(UserProfile.object_id).filter(UserProfile.company_object_id == object_id)
+    return (db.query(Order).filter((Order.party_object_id == object_id) | Order.party_object_id.in_(at_firm))
+            .order_by(Order.id.desc()).limit(limit).all())
 
 
 def version_of(db: Session, order: Order) -> tuple[Version, Template]:
@@ -186,7 +196,18 @@ def create(db: Session, actor: UserProfile, data: dict[str, Any]) -> Order:
     db.add(order)
     db.flush()
     _start(db, actor, order, version, data)
+    _lines(db, order, data.get("lines") or [])
     return order
+
+
+def _lines(db: Session, order: Order, lines: list[dict[str, Any]]) -> None:
+    """Die Positionen, die gleich mitkommen – jede über die eine Stelle; eine Abweisung nennt ihre Position."""
+    for i, line in enumerate(lines):
+        try:
+            beleg.add_line(db, order.object_id, LineIn(**line))
+        except Rejected as e:
+            e.field = f"lines.{i}.{e.field}" if e.field else f"lines.{i}"
+            raise
 
 
 @dataclass(frozen=True)

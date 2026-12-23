@@ -66,15 +66,14 @@ class HandgriffOut(BaseModel):
     method: str
     path: str
     body: Any = None
-    #: ``open`` · ``waiting`` (auf einen anderen Handgriff) · ``done`` · ``dropped``.
-    state: Literal["open", "waiting", "done", "dropped"]
+    state: Literal["open", "done", "dropped"]
+    #: Welche Fassung – «Übernehmen» nennt sie, damit niemand übernimmt, was er nicht sah.
+    rev: int = 0
     #: Was er angelegt hat (bei ``done``), sonst ``None``.
     result: Optional[int] = None
-    #: Woher: «Gespräch» oder «Mail von …: Betreff».
+    #: Woher: «Gespräch» oder «Claude».
     source: str
     talk: Optional[int] = None
-    #: Worauf er wartet (Nummern anderer Vorschläge).
-    waits_for: list[int] = Field(default_factory=list)
     #: Was die Handlung tut – ihr Satz aus dem ERP.
     summary: str = ""
     #: Wo entschieden wird (``handgriff.opens``): ``take`` = «Übernehmen» an der Karte · ``draft`` = die
@@ -110,6 +109,11 @@ class TalkOut(BaseModel):
     problem: Optional[str] = None
 
 
+class RunIn(BaseModel):
+    """Übernehmen – die Fassung, die auf der Karte stand."""
+    rev: int = 0
+
+
 class RunOut(BaseModel):
     handgriff: HandgriffOut
     #: Die Antwort der Handlung (was sie angelegt oder geändert hat).
@@ -121,25 +125,6 @@ class DoneIn(BaseModel):
     result: Optional[int] = None
 
 
-class KnowledgeOut(BaseModel):
-    """Eine Aussage des Wissens am Datensatz – mit Datum und Quelle."""
-    text: str
-    #: Die Notiz oder das Dokument, auf das sie sich stützt.
-    source_object_id: Optional[int] = None
-    source_message_id: Optional[int] = None
-    at: Optional[datetime] = None
-
-
 class PinnedOut(BaseModel):
-    """**Auf einen Blick** – offene Vorschläge am Datensatz (zuerst), dann das Wissen, das jetzt
-    zählt."""
+    """**Die offenen Vorschläge an einem Datensatz** – nur die eigenen."""
     handgriffe: list[HandgriffOut]
-    knowledge: list[KnowledgeOut]
-    #: Wann das Wissen gewählt wurde; ``stale`` = am Datensatz hat sich seither etwas geändert –
-    #: ``POST …/refresh`` wählt neu (die Oberfläche ruft es von selbst).
-    chosen_at: Optional[datetime] = None
-    stale: bool = False
-    #: Der Stand des Datensatzes (die jüngste Änderung an ihm, eine Log-Id) – je Stand fragt die Oberfläche
-    #: höchstens einmal neu.
-    mark: int = 0
-    problem: Optional[str] = None

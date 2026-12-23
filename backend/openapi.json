@@ -4378,6 +4378,54 @@
         ]
       }
     },
+    "/api/v1/erp/messages/write": {
+      "post": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "Write Mail",
+        "description": "Den Text einer Mail entwerfen (KI) – er steht danach in der Eingabe; nichts gespeichert, nichts gesendet.",
+        "operationId": "write_mail_api_v1_erp_messages_write_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MailWriteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailWriteOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "x-draft": true
+      }
+    },
     "/api/v1/erp/messages/preview": {
       "post": {
         "tags": [
@@ -7612,6 +7660,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunIn"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -7748,56 +7806,8 @@
           "assistent"
         ],
         "summary": "Pinned",
-        "description": "**Das Angeheftete** – offene Handgriffe (zuerst), dann das Wissen; ``stale`` = am Datensatz\nhat sich seit der letzten Wahl etwas geändert.",
+        "description": "**Meine offenen Vorschläge an diesem Datensatz** – hier werden sie übernommen.",
         "operationId": "pinned_api_v1_erp_assistant_pins__object_id__get",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "object_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Object Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PinnedOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/erp/assistant/pins/{object_id}/refresh": {
-      "post": {
-        "tags": [
-          "assistent"
-        ],
-        "summary": "Refresh",
-        "description": "Das Wissen neu wählen – nur, wenn sich am Datensatz etwas geändert hat (sonst kein Aufruf).",
-        "operationId": "refresh_api_v1_erp_assistant_pins__object_id__refresh_post",
         "security": [
           {
             "HTTPBearer": []
@@ -15607,6 +15617,58 @@
         }
       }
     },
+    "/api/v1/erp/records/{object_id}/orders": {
+      "get": {
+        "tags": [
+          "orders"
+        ],
+        "summary": "Party Orders",
+        "description": "Die Aufträge eines Kunden (Person oder Firma) mit Positionen, Preisen, Total und Zustand – höchstens 50, der jüngste zuerst.",
+        "operationId": "party_orders_api_v1_erp_records__object_id__orders_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PartyOrderOut"
+                  },
+                  "title": "Response Party Orders Api V1 Erp Records  Object Id  Orders Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/orders/{object_id}": {
       "get": {
         "tags": [
@@ -22046,7 +22108,7 @@
           "refs": {
             "type": "string",
             "title": "Refs",
-            "description": "Die Datensätze, an denen das Dokument hängt: Liste [{\"object_id\": Objektnummer}] (in der Form als JSON-Text, im Vorschlag als Liste). Legt ein anderer Vorschlag den Datensatz erst an: {\"object_id\": {\"$handgriff\": n}}.",
+            "description": "Die Datensätze, an denen das Dokument hängt: Liste [{\"object_id\": Objektnummer}] (in der Form als JSON-Text, im Vorschlag als Liste). Gibt es ihn noch nicht: leer lassen, die Person wählt ihn im Entwurf.",
             "default": "[]"
           },
           "target": {
@@ -22802,7 +22864,7 @@
               }
             ],
             "title": "Document",
-            "description": "Die Objektnummer des Dokuments «Lieferantenrechnung» – abgelegt, nicht gelöscht, noch nicht gebucht. Liegt es erst im Vorschlag «Dokument ablegen» bereit, dessen Nummer als `{\"$handgriff\": n}`."
+            "description": "Die Objektnummer des Dokuments «Lieferantenrechnung» – abgelegt, nicht gelöscht, noch nicht gebucht. Liegt es noch nicht ab: zuerst das Dokument ablegen."
           },
           "party": {
             "anyOf": [
@@ -23063,7 +23125,7 @@
               }
             ],
             "title": "Document",
-            "description": "Die Objektnummer des Dokuments «Veranlagungsverfügung Einfuhr» – abgelegt, nicht gelöscht, noch nicht gebucht; liegt es erst im Vorschlag «Dokument ablegen» bereit, dessen Nummer als `{\"$handgriff\": n}`."
+            "description": "Die Objektnummer des Dokuments «Veranlagungsverfügung Einfuhr» – abgelegt, nicht gelöscht, noch nicht gebucht; sonst zuerst das Dokument ablegen."
           },
           "party": {
             "anyOf": [
@@ -28422,11 +28484,15 @@
             "type": "string",
             "enum": [
               "open",
-              "waiting",
               "done",
               "dropped"
             ],
             "title": "State"
+          },
+          "rev": {
+            "type": "integer",
+            "title": "Rev",
+            "default": 0
           },
           "result": {
             "anyOf": [
@@ -28453,13 +28519,6 @@
               }
             ],
             "title": "Talk"
-          },
-          "waits_for": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array",
-            "title": "Waits For"
           },
           "summary": {
             "type": "string",
@@ -28887,7 +28946,7 @@
               }
             ],
             "title": "Document",
-            "description": "Die Objektnummer des Dokuments «Veranlagungsverfügung Einfuhr» – abgelegt, nicht gelöscht, noch nicht gebucht; liegt es erst im Vorschlag «Dokument ablegen» bereit, dessen Nummer als `{\"$handgriff\": n}`."
+            "description": "Die Objektnummer des Dokuments «Veranlagungsverfügung Einfuhr» – abgelegt, nicht gelöscht, noch nicht gebucht; sonst zuerst das Dokument ablegen."
           },
           "party": {
             "anyOf": [
@@ -29437,54 +29496,6 @@
         "type": "object",
         "title": "KeepIn",
         "description": "**Die Überzahlung behalten** – das Zuviel wird Entgelt, je Steuersatz."
-      },
-      "KnowledgeOut": {
-        "properties": {
-          "text": {
-            "type": "string",
-            "title": "Text"
-          },
-          "source_object_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Source Object Id"
-          },
-          "source_message_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Source Message Id"
-          },
-          "at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "At"
-          }
-        },
-        "type": "object",
-        "required": [
-          "text"
-        ],
-        "title": "KnowledgeOut",
-        "description": "Eine Aussage des Wissens am Datensatz – mit Datum und Quelle."
       },
       "LandedOut": {
         "properties": {
@@ -31498,6 +31509,65 @@
         "title": "MailPreview",
         "description": "Die Mail, wie sie hinausginge (HTML der einen Vorlage) – nichts gespeichert."
       },
+      "MailWriteIn": {
+        "properties": {
+          "person": {
+            "type": "integer",
+            "title": "Person",
+            "description": "Objektnummer der Person, an die die Mail geht."
+          },
+          "subject": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Subject",
+            "description": "Der Betreff, wie er in der Eingabe steht.",
+            "default": ""
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 20000,
+            "title": "Text",
+            "description": "Was schon getippt ist – Stichworte genügen.",
+            "default": ""
+          },
+          "reply": {
+            "type": "string",
+            "maxLength": 20000,
+            "title": "Reply",
+            "description": "Der Text der Mail, auf die geantwortet wird.",
+            "default": ""
+          },
+          "about": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "About",
+            "description": "Objektnummern der Datensätze, die sie betrifft."
+          }
+        },
+        "type": "object",
+        "required": [
+          "person"
+        ],
+        "title": "MailWriteIn",
+        "description": "Den Text einer Mail von der KI entwerfen lassen – nichts wird gespeichert."
+      },
+      "MailWriteOut": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "MailWriteOut",
+        "description": "Der Entwurf – der Mensch liest, ändert und sendet."
+      },
       "MailboxOut": {
         "properties": {
           "channel": {
@@ -33158,6 +33228,7 @@
             "description": "UID – mit ihr wird eine bekannte Firma erkannt statt neu angelegt. Öffentlich im UID-Register (uid.admin.ch) und in Zefix (zefix.ch), oft auch im Impressum der Firma."
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "title": "NewCompany",
         "description": "►►► **Eine Firma NENNEN** – die UID, sonst Name und Rechtsform. ◄◄◄\n\nDer Server erkennt sie (gleiche UID · ohne UID gleicher Name **und** gleiche\nRechtsform) oder legt sie an (``sites.resolve``). Bei einer bekannten UID zählt der\ngetippte Name nicht – die Firma heisst, wie sie heisst."
@@ -34458,6 +34529,15 @@
             ],
             "title": "Deadline",
             "description": "Objektnummer (9-stellig) des Dokuments, dessen Frist («gültig bis») dieser Auftrag erledigt – solange er läuft, ruht sie; leer = keine."
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/LineIn"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Lines",
+            "description": "Die Positionen, wenn sie schon feststehen (höchstens 50) – was der Kunde bezahlt, der Reihe nach; leer = später am Auftrag."
           }
         },
         "type": "object",
@@ -35270,6 +35350,91 @@
         "title": "PartIn",
         "description": "**Eine Anzahlungs- oder Teilrechnung** – ein Anteil des Totals, brutto, verteilt nach den Sätzen."
       },
+      "PartyOrderOut": {
+        "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id",
+            "description": "Objektnummer (9-stellig) des Auftrags."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Sein Titel, sonst der Name der Vorlage."
+          },
+          "party": {
+            "$ref": "#/components/schemas/NamedRef",
+            "description": "Die Person, für die er ist."
+          },
+          "state": {
+            "type": "string",
+            "title": "State",
+            "description": "Wie er steht, in Worten."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "Wann er entstand."
+          },
+          "due": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due",
+            "description": "Fertig bis."
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency",
+            "description": "Die Währung der Preise."
+          },
+          "lines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Lines",
+            "description": "Je Position: Menge, Einheit, Bezeichnung, Preis netto je Einheit."
+          },
+          "net": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net",
+            "description": "Das Total netto; leer = noch keine Position."
+          }
+        },
+        "type": "object",
+        "required": [
+          "object_id",
+          "name",
+          "party",
+          "state",
+          "created_at",
+          "lines"
+        ],
+        "title": "PartyOrderOut",
+        "description": "Ein Auftrag einer Person oder Firma, mit dem, was er kostet und wie er steht."
+      },
       "PartyOut": {
         "properties": {
           "object_id": {
@@ -36026,7 +36191,18 @@
               }
             ],
             "title": "Company Object Id",
-            "description": "Objektnummer der Firma, zu der sie gehört; leer = Privatperson. Gibt es die Firma noch nicht, ist sie ein eigener Schritt davor: zuerst die Firma anlegen («POST /api/v1/admin/companies»), dann hier auf sie zeigen – bei einem Vorschlag mit {\"$handgriff\": <Nummer des Firmen-Vorschlags>}."
+            "description": "Objektnummer der Firma, zu der sie gehört; leer = Privatperson. Gibt es die Firma noch nicht, statt dessen `new_company`."
+          },
+          "new_company": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NewCompany"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Statt einer Nummer: die Firma nennen – UID, sonst Name und Rechtsform. Sie wird erkannt oder mit der Person angelegt."
           },
           "phone": {
             "anyOf": [
@@ -36089,7 +36265,7 @@
           "email"
         ],
         "title": "PersonCreate",
-        "description": "►►► **Eine Person anlegen** – das Minimum ist Vorname, Nachname, E-Mail und Rolle.\n◄◄◄ Sie bekommt sofort eine Objektnummer und ein Firebase-Konto; meldet sie sich\nspäter mit dieser E-Mail an, ist sie **dieser** Datensatz, samt Historie.\n\n**Was man schon weiss, kommt gleich mit** (Telefon, Sprache, Geburtsdatum) – ein Vorschlag\nstatt zwei (Testlauf 29.11.2026, B12) – **auch die Anschriften** (``addresses``, dieselbe Form\nund dieselbe Stelle wie das Adressbuch, T3). **Eine Firma wird nie nebenbei angelegt** (B14):\nsie ist ein eigener Datensatz und damit ein eigener Schritt – zuerst die Firma, dann die\nPerson, die auf sie zeigt."
+        "description": "►►► **Eine Person anlegen** – das Minimum ist Vorname, Nachname, E-Mail und Rolle.\n◄◄◄ Sie bekommt sofort eine Objektnummer und ein Firebase-Konto; meldet sie sich\nspäter mit dieser E-Mail an, ist sie **dieser** Datensatz, samt Historie.\n\n**Was man schon weiss, kommt gleich mit** (Telefon, Sprache, Geburtsdatum) – ein Vorschlag\nstatt zwei (Testlauf 29.11.2026, B12) – **auch die Anschriften** (``addresses``, dieselbe Form\nund dieselbe Stelle wie das Adressbuch, T3) **und die Firma**: gewählt (``company_object_id``)\noder genannt (``new_company``, erkannt oder angelegt – wie am Datensatz, Inhaber 22.12.2026)."
       },
       "PersonPayView": {
         "properties": {
@@ -36886,55 +37062,14 @@
             },
             "type": "array",
             "title": "Handgriffe"
-          },
-          "knowledge": {
-            "items": {
-              "$ref": "#/components/schemas/KnowledgeOut"
-            },
-            "type": "array",
-            "title": "Knowledge"
-          },
-          "chosen_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Chosen At"
-          },
-          "stale": {
-            "type": "boolean",
-            "title": "Stale",
-            "default": false
-          },
-          "mark": {
-            "type": "integer",
-            "title": "Mark",
-            "default": 0
-          },
-          "problem": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Problem"
           }
         },
         "type": "object",
         "required": [
-          "handgriffe",
-          "knowledge"
+          "handgriffe"
         ],
         "title": "PinnedOut",
-        "description": "**Auf einen Blick** – offene Vorschläge am Datensatz (zuerst), dann das Wissen, das jetzt\nzählt."
+        "description": "**Die offenen Vorschläge an einem Datensatz** – nur die eigenen."
       },
       "PocketOut": {
         "properties": {
@@ -39298,6 +39433,18 @@
           "created"
         ],
         "title": "RunFileOut"
+      },
+      "RunIn": {
+        "properties": {
+          "rev": {
+            "type": "integer",
+            "title": "Rev",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "RunIn",
+        "description": "Übernehmen – die Fassung, die auf der Karte stand."
       },
       "RunOrderOut": {
         "properties": {
@@ -45952,7 +46099,7 @@
               }
             ],
             "title": "Document",
-            "description": "Die Objektnummer des Dokuments «Lieferantenrechnung» – abgelegt, nicht gelöscht, noch nicht gebucht. Liegt es erst im Vorschlag «Dokument ablegen» bereit, dessen Nummer als `{\"$handgriff\": n}`."
+            "description": "Die Objektnummer des Dokuments «Lieferantenrechnung» – abgelegt, nicht gelöscht, noch nicht gebucht. Liegt es noch nicht ab: zuerst das Dokument ablegen."
           },
           "party": {
             "anyOf": [

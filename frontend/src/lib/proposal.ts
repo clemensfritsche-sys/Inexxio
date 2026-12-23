@@ -30,7 +30,6 @@ export function plain(v: unknown): string {
   if (typeof v === 'boolean') return v ? 'Ja' : 'Nein';
   if (Array.isArray(v)) return v.map(plain).filter(Boolean).join(', ');
   if (typeof v === 'object') {
-    if ('$handgriff' in v) return `aus Vorschlag ${plain((v as { $handgriff: unknown }).$handgriff)}`;
     return Object.entries(v).filter(([, x]) => !empty(x)).map(([k, x]) => `${k}: ${plain(x)}`).join(', ');
   }
   return String(v);
@@ -95,14 +94,13 @@ export function planOf(h: Handgriff, at: 'talk' | 'record', hasDraft: boolean): 
   const missing = missingOf(h);
   const message = messageOf(h);
   const open = h.state === 'open';
-  const after = h.state === 'waiting' ? `Erst Vorschlag ${(h.waits_for ?? []).join(', ')} übernehmen` : '';
   if (message && (message.mode === 'email' || at === 'talk' || missing)) {
-    return { act: 'message', locked: after, byHand: open && at === 'record' && !!missing };
+    return { act: 'message', locked: '', byHand: open && at === 'record' && !!missing };
   }
-  if (where === 'draft' && hasDraft) return { act: 'draft', locked: after, byHand: false };
-  if (where !== 'take') return { act: 'form', locked: '', byHand: open };
+  if (where === 'draft' && hasDraft) return { act: 'draft', locked: '', byHand: false };
+  if (where !== 'take') return { act: 'form', locked: '', byHand: open && !filledForm(h) };
   if (at === 'talk') return { act: 'record', locked: '', byHand: false };
-  return { act: 'take', locked: after || (missing && `Fehlt noch: ${missing}`), byHand: open && !!missing };
+  return { act: 'take', locked: missing && `Fehlt noch: ${missing}`, byHand: open && !!missing };
 }
 
 /** Wohin «Öffnen» am Datensatz springt – der Teil (`data-todo`), in dem das Formular steht. */
@@ -115,6 +113,11 @@ export function spotOf(h: Pick<Handgriff, 'path' | 'object_id'>): { objectId: nu
   const nr = /\/(?:orders|companies|articles|templates|pieces|records|documents)\/(\d{9})(?:\/|$)/.exec(h.path);
   return { objectId: nr ? Number(nr[1]) : h.object_id, part: PARTS.find(([rule]) => rule.test(h.path))?.[1] };
 }
+
+/** **Formulare, die ein Vorschlag ausgefüllt öffnet** – sie melden sich selbst zurück, sobald gestellt ist. */
+const FILLED: ReadonlyArray<readonly [RegExp, string]> = [[/\/orders\/\d+\/money\/offer$/, 'offer']];
+export const filledForm = (h: Pick<Handgriff, 'method' | 'path'>): string | null =>
+  (h.method === 'POST' && FILLED.find(([rule]) => rule.test(h.path))?.[1]) || null;
 
 /** ►► **Die Abweisung am richtigen Wert**: je Zeile der Satz des Servers (`lines.0.price` steht bei `lines`), dazu, was zu
  *  keiner Zeile gehört – das steht darunter, nie nirgends. ◄◄ */
@@ -131,9 +134,6 @@ export function placeErrors(rows: readonly { field: string; word: string }[], fi
   return { at, rest };
 }
 
-/** Noch keine Nummer: der Platzhalter auf einen anderen Vorschlag – kein Feld kann ihn zeigen. */
-const pending = (v: unknown) => !!v && typeof v === 'object' && '$handgriff' in v;
-
 /** Was ein Entwurf vom Vorschlag bekommt: der ganze Wertesatz und seine Worte. */
 export interface Proposal { body: Body; values: HandgriffValue[] }
 
@@ -145,7 +145,7 @@ export const proposalOf = (h: Handgriff): Proposal => ({ body: bodyOf(h), values
  */
 export function leftOver(p: Proposal | null | undefined, used: readonly string[]): string[] {
   if (!p) return [];
-  return Object.entries(p.body).filter(([k, v]) => (!used.includes(k) || pending(v)) && !empty(v)).map(([k, v]) => {
+  return Object.entries(p.body).filter(([k, v]) => !used.includes(k) && !empty(v)).map(([k, v]) => {
     const said = p.values.find((x) => x.field === k);
     return `${said?.word || k}: ${said?.after || plain(v)}`;
   });
@@ -222,7 +222,7 @@ function shows(k: (typeof LISTS)[number], mode: Mode, single: boolean, n: number
   return mode === 'email' && single;
 }
 
-/** Kam jeder Eintrag als Nummer an? Ein Platzhalter auf einen anderen Vorschlag ist noch keine. */
+/** Kam jeder Eintrag als Nummer an? */
 const whole = (raw: unknown, got: number[]) => empty(raw) || (Array.isArray(raw) && raw.length === got.length);
 
 /** Der Zeitpunkt – ein vergangener sagt nur beim Anruf etwas (wann er war). */
@@ -235,8 +235,7 @@ function timeOf(raw: unknown, mode: Mode): string | null {
 /** ►► **Das Schloss aus einem Wertesatz** – Liste oder JSON-Text; leer heisst offen, unlesbar heisst zu. ◄◄ */
 export const lockOf = (raw: unknown): number[] | null => (raw == null || raw === '' ? null : numbersOf(raw));
 
-/** Die Nummern einer Liste (`[n]`, `[{object_id: n}]`, auch als JSON-Text wie in der Form) – ein Platzhalter
- *  `{"$handgriff": n}` ist noch keine und fällt weg. */
+/** Die Nummern einer Liste (`[n]`, `[{object_id: n}]`, auch als JSON-Text wie in der Form); alles andere fällt weg. */
 export function numbersOf(refs: unknown): number[] {
   let list = refs;
   if (typeof list === 'string') {

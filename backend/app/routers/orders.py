@@ -7,10 +7,11 @@ from sqlalchemy.orm import Session
 
 from ..core.auth import require_employee
 from ..core.database import DB
+from ..domain import money, order_states
 from ..domain import template as tpl
 from ..models import Document, Order, UserProfile
 from ..schemas.common import NamedRef
-from ..schemas.process import OrderIn, OrderOut, OrderPatch, SubOrderOut
+from ..schemas.process import OrderIn, OrderOut, OrderPatch, PartyOrderOut, SubOrderOut
 from ..services import money as beleg
 from ..services import loops, offers, order_status, orders, record_labels, removals, sites, steps
 from ..services import order_next  # noqa: F401 – meldet die Aufgaben am Geld und an den Stücken an
@@ -88,6 +89,24 @@ def list_orders(q: str = Query("", max_length=200, description="Nummer oder Tite
     found = orders.listing(db, q, limit, offset)
     states = order_status.of(db, found)
     return [view(db, o, detail=False, state=states[o.id]) for o in found]
+
+
+@router.get("/records/{object_id}/orders", response_model=list[PartyOrderOut])
+def party_orders(object_id: int, db: Session = DB, _: UserProfile = Depends(require_employee)):
+    """Die Aufträge eines Kunden (Person oder Firma) mit Positionen, Preisen, Total und Zustand – höchstens 50, der jüngste zuerst."""
+    found = orders.of_party(db, object_id)
+    states, names = order_status.of(db, found), record_labels.labels(db, [o.party_object_id for o in found])
+    return [_party_order(db, o, states[o.id], names[o.party_object_id].name) for o in found]
+
+
+def _party_order(db: Session, o: Order, state: Optional[str], who: str) -> PartyOrderOut:
+    voucher = beleg.voucher_of(db, o)
+    lines = beleg.lines_of(db, voucher)
+    return PartyOrderOut(
+        object_id=o.object_id, name=o.title or orders.version_of(db, o)[0].name, created_at=o.created_at, due=o.due,
+        party=NamedRef(object_id=o.party_object_id, name=who), state=order_states.word(state),
+        currency=voucher.currency if voucher else None, net=sum(money.line_net(ln.quantity, ln.price, voucher.currency) for ln in lines) if lines else None,
+        lines=[f"{ln.quantity.normalize():f} {ln.unit} {ln.text}, {ln.price}" for ln in lines])
 
 
 @router.post("/orders", response_model=OrderOut, status_code=201)

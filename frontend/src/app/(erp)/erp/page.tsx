@@ -9,6 +9,7 @@ import { ErpNavContext } from '@/components/erp/obj-id';
 import { useScan } from '@/components/scan/scan-provider';
 import type { ScanCandidate } from '@/lib/scan';
 import { tell } from '@/lib/notice';
+import { settleProposal } from '@/lib/assistant';
 import { rowClick } from '@/lib/feed';
 import { type Row, feedMatch, isPaged, rowTitle, toCandidate, useFeedLists } from '@/lib/use-feed-lists';
 import { jumpWhenThere } from '@/lib/jump';
@@ -225,7 +226,7 @@ export default function ErpPage() {
     const id = seeds.handgriff;
     if (!id) return;
     setSeeds((s) => ({ ...s, handgriff: null }));
-    api.handgriffDone(id, objectId ?? null).catch(tell(`Handgriff ${id}`, 'Nicht als erledigt vermerkt'));
+    settleProposal(id, objectId ?? null);
   };
   const captureActions: CaptureActions = {
     openDraft: (d) => void openDraft(d),

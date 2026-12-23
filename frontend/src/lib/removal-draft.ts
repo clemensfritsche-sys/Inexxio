@@ -17,3 +17,12 @@ export function removalsOut(d: RemovalDraft): RemovalOut[] {
     .map((x): RemovalOut => ({ article: x.article as number, count: Number(x.count) || 1 }));
   return [...uses, ...extras];
 }
+
+/** Was ein Vorschlag aus dem Gerät holen will – dieselbe Form wie von Hand gewählt. */
+export function removalsOf(body: Record<string, unknown> | null | undefined): RemovalDraft {
+  const raw = (Array.isArray(body?.removals) ? body.removals : []) as RemovalOut[];
+  return {
+    uses: Object.fromEntries(raw.filter((r) => r?.use != null).map((r) => [Number(r.use), r.quantity == null ? '' : String(r.quantity)])),
+    extras: raw.filter((r) => r?.use == null && r?.article != null).map((r) => ({ article: Number(r.article), count: String(r.count ?? r.quantity ?? 1) })),
+  };
+}

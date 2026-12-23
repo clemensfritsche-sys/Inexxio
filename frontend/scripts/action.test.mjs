@@ -25,7 +25,6 @@ const src = resolve(here, '../src');
 const ALLOWED = new Map([
   ['components/erp/document-draft.tsx · setReading',
     'das Lesen des Entwurfs läuft in einem Effekt, der beim Wechsel der Datei verworfen wird (`gone`) – kein Klick'],
-  ['lib/assistant.ts · setChoosing', 'das Wissen wird still im Hintergrund neu gewählt – kein Klick, nur eine Anzeige'],
 ]);
 
 function files(dir) {

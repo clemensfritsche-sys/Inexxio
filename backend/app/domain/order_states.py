@@ -23,6 +23,11 @@ CATALOG: tuple[State, ...] = (
 )
 
 
+def word(key: Optional[str]) -> str:
+    """Wie er dasteht, in Worten – ein laufender Auftrag hat keinen Schlüssel."""
+    return next((s.label for s in CATALOG if s.value == key), "Läuft")
+
+
 def state(*, cancelled: bool, done: bool, to_bill: bool, open_amount: Decimal, tolerance: Decimal) -> Optional[str]:
     """►► **Der Zustand** – ``None``, solange der Auftrag läuft. ◄◄ ``done``: Schritte und Schluss sind fertig;
     ``to_bill``: seine Schlussrechnung fehlt noch (bei «Keine Rechnung» nie); ``open_amount``: was die Kundschaft

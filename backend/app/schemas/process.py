@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from ..domain import order_states
 from ..domain import template as tpl
 from .common import NamedRef
+from .money import LineIn
 
 _NAME = "Der Name der Vorlage, z. B. «Service Regie» (Pflicht, höchstens 200 Zeichen)."
 _NR = "Objektnummer (9-stellig)"
@@ -90,6 +91,22 @@ class OrderIn(BaseModel):
     deadline: Optional[int] = Field(None, description=(
         f"{_NR} des Dokuments, dessen Frist («gültig bis») dieser Auftrag erledigt – solange er läuft, ruht sie; "
         "leer = keine."))
+    lines: list[LineIn] = Field(default_factory=list, max_length=50, description=(
+        "Die Positionen, wenn sie schon feststehen (höchstens 50) – was der Kunde bezahlt, der Reihe nach; leer = "
+        "später am Auftrag."))
+
+
+class PartyOrderOut(BaseModel):
+    """Ein Auftrag einer Person oder Firma, mit dem, was er kostet und wie er steht."""
+    object_id: int = Field(description=f"{_NR} des Auftrags.")
+    name: str = Field(description="Sein Titel, sonst der Name der Vorlage.")
+    party: NamedRef = Field(description="Die Person, für die er ist.")
+    state: str = Field(description="Wie er steht, in Worten.")
+    created_at: datetime = Field(description="Wann er entstand.")
+    due: Optional[date] = Field(None, description="Fertig bis.")
+    currency: Optional[str] = Field(None, description="Die Währung der Preise.")
+    lines: list[str] = Field(description="Je Position: Menge, Einheit, Bezeichnung, Preis netto je Einheit.")
+    net: Optional[Decimal] = Field(None, description="Das Total netto; leer = noch keine Position.")
 
 
 class OrderPatch(BaseModel):
