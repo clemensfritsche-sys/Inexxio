@@ -1,5 +1,7 @@
 # Projektakte «Sortiment» – Fassung 2 (neu aufgesetzt)
 
+> **Abgelöst am 23.12.2026** durch die Projektakte `docs/konzept/produkte.md`. Dieser Text bleibt wörtlich stehen, er gilt nicht mehr.
+
 > **Kopfstatus:** Konzept 2 · **Vorschlag der Expertenrunde vom 16.12.2026**, nicht entschieden ·
 > Entscheid: Inhaber · Lead: Claude. Ersetzt die Akte bis Fassung 27 (archiviert:
 > `docs/history/2026-12-16-sortiment-akte-fassung-27.md`). Wie es zu dieser Fassung kam (sechs Experten,

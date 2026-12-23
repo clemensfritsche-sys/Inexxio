@@ -76,5 +76,18 @@ gehört hierher, bis er behoben ist.
 - Prod: Sicherung der Datenbank prüfen und einmal zurückspielen; Meldungen per Mail einrichten
   (`infra/setup-meldungen.sh`); Onshape-Schlüssel mit «Write».
 
+## Produkte: Befunde
+Gefunden am 23.12.2026, in einer Kopie nachgestellt (`docs/history/2026-12-23-produkte-expertenrunde/8-pruefer-code.md`). Auslöser: vor dem
+Direktkauf auf der Website (`docs/konzept/produkte.md`, Stufe 2); die erste Zeile früher, sie besteht schon heute.
+- **Ware geht ohne Geld hinaus:** «Abschliessen» fragt weder Zusage noch Anzahlung noch Storno, wenn die Vorlage keine Schritte hat
+  (`services/finish.finish`); nur die Aufgabe verschwindet. Der Lieferschein geht mit. Behebung: `finish` fragt `offers.order_lock`, sobald
+  das Stück an die Partei geht.
+- **«Umlagern»** setzt den Kunden als Ort, auch wenn ein Schritt offen ist oder das Geld fehlt (`services/pieces.move`). Der Inhaber entscheidet,
+  ob es das darf.
+- **Storno** kennt eine Gebühr, die AGB Ziff. 12.2 verlangt zwei Teile (`schemas/money`, `services/credits`).
+- **Kartenzahlung:** der Webhook antwortet Stripe immer 200, auch wenn die Buchung abgewiesen wurde; Stripe fragt dann nicht nochmals
+  (`routers/payments`).
+- **QR auf der Rechnung:** weisser Rand 2 statt 4 Felder (`services/qrbill`); prüfen, ob das Feld darum herum ihn ersetzt.
+
 ## Eigene Akten
-Shop: `docs/konzept/sortiment.md`. Buchhaltung: `docs/konzept/buchhaltung-start.md`.
+Produkte (Shop, Ersatzteile, Schild): `docs/konzept/produkte.md`. Buchhaltung: `docs/konzept/buchhaltung-start.md`.
