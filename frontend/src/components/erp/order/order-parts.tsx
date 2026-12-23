@@ -8,11 +8,11 @@ import { useAction } from '@/lib/use-action';
 import { stepsDone } from '@/lib/step-work';
 import { joined } from '@/lib/words';
 import { day } from '@/lib/when';
+import { findOrders, type Choice } from '@/lib/find';
 import { Card } from '@/components/erp/detail-frame';
 import { ErrorText } from '@/components/erp/hints';
 import { ObjId } from '@/components/erp/obj-id';
 import { ObjectSelect } from '@/components/erp/object-select';
-import { findOrders, type OrderChoice as Choice } from '@/components/erp/order/find-orders';
 import type { Order } from '@/types';
 
 /** **«Gehört zu»** (R46) – jederzeit änderbar; im Kreis weist der Server ab. Stunden und Kosten rollen hinauf. */

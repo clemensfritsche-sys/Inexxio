@@ -10,6 +10,7 @@ import { jumpTo } from '@/lib/jump';
 import { day, today } from '@/lib/when';
 import { BILL_KINDS, COST_KINDS, MONEY_UNITS, PURCHASE_CODES, PURCHASE_RATES, type BillKind, type PurchaseCode } from '@/lib/vocab';
 import { SEP, joined } from '@/lib/words';
+import { findOrders, type Choice } from '@/lib/find';
 import { Label, Segmented } from '@/components/erp/controls';
 import { DocumentPaper } from '@/components/erp/document-detail';
 import { Sheet } from '@/components/erp/document-draft';
@@ -20,8 +21,7 @@ import { Skeleton } from '@/components/erp/skeleton';
 import { Amount, LedgerRow } from '@/components/erp/ui/ledger';
 import { DayField, Field } from '@/components/form/field';
 import { CODES, doubtsLeft, seeded, spot, withParty, type BillForm, type LineDraft } from './bill-seed';
-import { findOrders, type OrderChoice } from './find-orders';
-import { HOME, findPayers, type Choice } from './order-payments';
+import { HOME, findPayers } from './order-payments';
 import type { BillIn, BillPreview, OpenBillDoc } from '@/types';
 
 /** Wo gebucht wird: ein Auftrag (Ware oder Kosten) oder eine eigene Gesellschaft (nur Kosten, mit Kostenart). */
@@ -260,7 +260,7 @@ function BillLines({ place, billed, lines, change, refusal, doubt }: {
             <div><button type="button" className="erp-linkbtn" data-tip="Eine Rechnung für mehrere Aufträge: jede Position kostet dort, wo sie hingehört"
               onClick={() => set(i, { order: null })}>Gehört zu einem anderen Auftrag</button></div>
           ) : (
-            <ObjectSelect<OrderChoice> label="Gehört zu Auftrag" value={l.order?.object_id ?? null} selected={l.order}
+            <ObjectSelect<Choice> label="Gehört zu Auftrag" value={l.order?.object_id ?? null} selected={l.order}
               onChange={(_, o) => set(i, { order: o })} find={findOrders} kind="object" scanLabel="Auftrag" emptyOption={l.kind === 'landed' ? 'Nach der Ware verteilt' : 'Zu diesem Auftrag'}
               placeholder="Nummer oder Name" error={at(i, 'order')} />
           ))}

@@ -17,9 +17,9 @@ import { NO_REMOVALS, removalsOf, removalsOut } from '@/lib/removal-draft';
 import { linesOf, linesOut } from '@/lib/order-draft-lines';
 import { Removals } from './new-order-removals';
 import { FIRST_UNIT, NewOrderLines } from './new-order-lines';
-import { findOrders } from './find-orders';
 import { ProposalLeft } from '@/components/erp/capture/proposal-left';
 import { leftOver, type Proposal } from '@/lib/proposal';
+import { findArticles, findOrders, findPeople, type Choice as Found } from '@/lib/find';
 import type { Order } from '@/types';
 
 type OrderLines = NonNullable<Parameters<typeof api.createOrder>[0]['lines']>;
@@ -28,7 +28,7 @@ type Currency = 'CHF' | 'EUR';
 const CURRENCIES: { value: Currency; label: string }[] = [{ value: 'CHF', label: 'CHF' }, { value: 'EUR', label: 'EUR' }];
 
 /** Ein Datensatz zur Wahl – die Form, die `ObjectSelect` kennt. */
-interface Choice { object_id: number; name: string; nr?: string }
+type Choice = Found & { nr?: string };
 
 /** **Nur Vorlagen mit Fassung** – nach einer ohne kann kein Auftrag laufen (R24). Gemeint ist die
  *  jüngste Fassung, nach der der Auftrag laufen wird: «100000202-2 Rechnung Test 1» – ihre Nummer
@@ -39,12 +39,6 @@ const findTemplates = (q: string): Promise<Choice[]> => api.templates(q).then((r
     const last = t.versions[t.versions.length - 1];
     return { object_id: t.object_id, name: last.name, nr: last.version_nr };
   }));
-
-const findPeople = (q: string): Promise<Choice[]> => api.searchPeople(q)
-  .then((rows) => rows.map((p) => ({ object_id: p.object_id, name: p.name ?? '' })));
-
-const findArticles = (q: string): Promise<Choice[]> => api.articles(q)
-  .then((rows) => rows.map((a) => ({ object_id: a.object_id, name: a.name })));
 
 const findOwn = (q: string): Promise<Choice[]> => api.searchCompanies(q)
   .then((rows) => rows.filter((c) => c.is_own).map((c) => ({ object_id: c.object_id, name: c.legal_name })));

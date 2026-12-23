@@ -5,11 +5,11 @@ import { Check, Pencil, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { parseClock } from '@/lib/clock';
 import { useAction } from '@/lib/use-action';
+import { findOrders } from '@/lib/find';
 import type { TimeDay, TimeView, TimeWork } from '@/types';
 import { ErrorText, InfoHint } from '@/components/erp/hints';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { ObjId } from '@/components/erp/obj-id';
-import { findOrders } from '@/components/erp/order/find-orders';
 import { ActionButton } from '@/components/erp/ui/action';
 import { ROW_FORM, TimeField, hm } from './time-ui';
 

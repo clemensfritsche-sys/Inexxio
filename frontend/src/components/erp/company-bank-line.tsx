@@ -9,13 +9,13 @@ import { useAction, fieldOf } from '@/lib/use-action';
 import { day } from '@/lib/when';
 import { formatAmount } from '@/lib/utils';
 import { joined } from '@/lib/words';
+import { findDocuments } from '@/lib/find';
 import type { BankChoices, BankLine } from '@/types';
 import { ErrorText } from '@/components/erp/hints';
 import { ObjId } from '@/components/erp/obj-id';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { SearchSelect } from '@/components/erp/search-select';
 import { Skeleton } from '@/components/erp/skeleton';
-import { findDocuments } from '@/components/erp/document-field';
 import { Amount, LedgerRow } from '@/components/erp/ui/ledger';
 import { Field, SelectField } from '@/components/form/field';
 

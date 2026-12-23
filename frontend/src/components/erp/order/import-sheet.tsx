@@ -8,6 +8,7 @@ import { qk } from '@/lib/queries';
 import { useAction, refusalOf, type Refusal } from '@/lib/use-action';
 import { parseDay } from '@/lib/when';
 import { COST_KINDS } from '@/lib/vocab';
+import { type Choice } from '@/lib/find';
 import { Sheet } from '@/components/erp/document-draft';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { ObjectSelect } from '@/components/erp/object-select';
@@ -15,7 +16,7 @@ import { SearchSelect } from '@/components/erp/search-select';
 import { Amount, LedgerRow } from '@/components/erp/ui/ledger';
 import { DayField, Field } from '@/components/form/field';
 import { DocPreview, type BillPlace } from './bill-sheet';
-import { HOME, findPayers, type Choice } from './order-payments';
+import { HOME, findPayers } from './order-payments';
 import type { ImportIn, Landed, OpenImportDoc } from '@/types';
 
 /** Die Art des Papiers der Einfuhr (`services/expenses.IMPORT_ART`). */

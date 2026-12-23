@@ -1,12 +1,12 @@
 import { parseDay } from '@/lib/when';
 import { PURCHASE_CODES, type PurchaseCode } from '@/lib/vocab';
 import type { OpenBillDoc } from '@/types';
-import type { OrderChoice } from './find-orders';
+import type { Choice } from '@/lib/find';
 
 /** Eine Position, wie getippt. */
 export interface LineDraft { kind: string; text: string; quantity: string; unit: string; price: string; tax_code: string;
   /** Gehört sie zu einem anderen Auftrag als dem, an dem gebucht wird? `undefined` = nicht gefragt. */
-  order?: OrderChoice | null }
+  order?: Choice | null }
 
 /** Die Sätze einer Position – ohne die Einfuhrsteuer (sie kommt nur mit der Veranlagungsverfügung, `ImportSheet`). */
 export const CODES: PurchaseCode[] = (Object.keys(PURCHASE_CODES) as PurchaseCode[]).filter((c) => c !== 'import');

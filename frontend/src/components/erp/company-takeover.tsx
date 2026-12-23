@@ -7,11 +7,11 @@ import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction, fieldOf } from '@/lib/use-action';
 import { day as dayText } from '@/lib/when';
+import { findDocuments } from '@/lib/find';
 import type { BankView, Takeover } from '@/types';
 import { ErrorText } from '@/components/erp/hints';
 import { ObjId } from '@/components/erp/obj-id';
 import { ObjectSelect } from '@/components/erp/object-select';
-import { findDocuments } from '@/components/erp/document-field';
 import { Amount, LedgerRow } from '@/components/erp/ui/ledger';
 import { DayField, Field } from '@/components/form/field';
 

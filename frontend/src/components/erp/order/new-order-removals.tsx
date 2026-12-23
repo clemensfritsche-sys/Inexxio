@@ -14,8 +14,7 @@ import { ActionButton, Steady } from '@/components/erp/ui/action';
 import { Field } from '@/components/form/field';
 import type { Inside } from '@/types';
 import type { Extra, RemovalDraft } from '@/lib/removal-draft';
-
-interface Choice { object_id: number; name: string }
+import { type Choice } from '@/lib/find';
 
 /**
  * ►►► **Was aus dem Gerät kommt** (E14, W15) – wählbar, was laut ERP darin steckt (ein ganzes Stück behält seine

@@ -8,6 +8,7 @@ import { qk } from '@/lib/queries';
 import { useAction, refusalOf, type Refusal } from '@/lib/use-action';
 import { NOTHING, today } from '@/lib/when';
 import { PAYMENT_METHODS, WRITEOFF_REASONS } from '@/lib/vocab';
+import { type Choice } from '@/lib/find';
 import { Label, Segmented } from '@/components/erp/controls';
 import { ErrorText } from '@/components/erp/hints';
 import { ObjectSelect } from '@/components/erp/object-select';
@@ -124,7 +125,6 @@ export function useKeep(order: number) {
 }
 
 /** Wer bezahlt hat – eine Person oder eine Firma (dieselbe Suche wie überall). */
-export interface Choice { object_id: number; name: string }
 export const findPayers = (q: string): Promise<Choice[]> => Promise.all([api.searchPeople(q), api.searchCompanies(q)])
   .then(([people, firms]) => [
     ...people.map((p) => ({ object_id: p.object_id, name: p.name ?? '' })),

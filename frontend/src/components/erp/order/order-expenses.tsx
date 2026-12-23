@@ -9,6 +9,7 @@ import { EXPENSE_STATES, PAYMENT_METHODS, WRITEOFF_REASONS, lookup, type Expense
 import { TONE, type StatusCfg } from '@/lib/status-tone';
 import { formatAmount } from '@/lib/utils';
 import { SEP, joined } from '@/lib/words';
+import { findOrders, findPeople, type Choice } from '@/lib/find';
 import { Label, Segmented } from '@/components/erp/controls';
 import { TodoAt } from '@/components/erp/detail-frame';
 import { DraftSheet } from '@/components/erp/document-draft';
@@ -20,7 +21,6 @@ import { DayField, Field } from '@/components/form/field';
 import { SearchSelect } from '@/components/erp/search-select';
 import { BillSheet, type BillPlace } from './bill-sheet';
 import { IMPORT_ART, ImportSheet, LandedTable } from './import-sheet';
-import { findOrders, type OrderChoice } from './find-orders';
 import { BackButton } from './order-offer';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { HAND_METHODS, HOME, chfInfo } from './order-payments';
@@ -257,7 +257,7 @@ function PositionRow({ v, line: l }: { v: ExpenseVoucher; line: Position }) {
         amount={<Amount value={l.net} currency={v.currency} weight={400} />} />
       {open && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingBottom: 6 }}>
-          <ObjectSelect<OrderChoice> label="Gehört zu Auftrag" value={l.order?.object_id ?? null}
+          <ObjectSelect<Choice> label="Gehört zu Auftrag" value={l.order?.object_id ?? null}
             selected={l.order ? { object_id: l.order.object_id, name: l.order.name ?? '' } : null} onChange={(id) => { if (!busy) void move(id); }}
             find={findOrders} kind="object" scanLabel="Auftrag" emptyOption={l.kind === 'landed' ? 'Nach der Ware verteilt' : 'Zu diesem Auftrag'} placeholder="Nummer oder Name" error={error} />
           <div><BackButton onClick={() => setOpen(false)} /></div>
@@ -299,9 +299,6 @@ function ReverseOut({ v, e, onDone }: { v: ExpenseVoucher; e: MoneyEvent; onDone
     </div>
   );
 }
-
-const findPeople = (q: string): Promise<{ object_id: number; name: string }[]> => api.searchPeople(q)
-  .then((rows) => rows.map((p) => ({ object_id: p.object_id, name: p.name ?? '' })));
 
 /** Beim Lieferanten dazu «Privat bezahlt»: jemand hat die Rechnung aus der eigenen Tasche bezahlt, die Firma schuldet es dieser Person. */
 const OUT_METHODS = [...HAND_METHODS, { value: 'private', label: PAYMENT_METHODS.private }];

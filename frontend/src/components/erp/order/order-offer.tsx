@@ -28,6 +28,7 @@ import { leftOver } from '@/lib/proposal';
 import type { ProposedForm } from './order-form';
 import type { Order, OrderMoney as Money } from '@/types';
 import { SEP } from '@/lib/words';
+import { findDocuments, findPeople, type Choice } from '@/lib/find';
 
 /**
  * ►►► **Die Formulare der Papiere am Abschnitt «Geld»** (E4, `docs/konzept/neubau/e4-offerte-schluss.md`;
@@ -296,12 +297,6 @@ export function RejectForm({ order, money, onDone }: { order: Order; money: Mone
 const HAND_WAYS = Object.entries(ACCEPT_WAYS).filter(([k]) => k !== 'link').map(([value, label]) => ({ value, label }));
 type Via = 'mail' | 'phone' | 'letter' | 'site';
 type Reason = 'price' | 'date' | 'competitor' | 'postponed' | 'other';
-
-interface Choice { object_id: number; name: string }
-const findPeople = (q: string): Promise<Choice[]> => api.searchPeople(q)
-  .then((rows) => rows.map((p) => ({ object_id: p.object_id, name: p.name ?? '' })));
-const findDocuments = (q: string): Promise<Choice[]> => api.getDocuments(q, 20)
-  .then((rows) => rows.map((d) => ({ object_id: d.object_id, name: `${d.art}${SEP}${d.name}` })));
 
 /**
  * **Zusage erfassen** – wer (Name vorbelegt mit der Partei, die Person dazu), wie (Mail · Telefon ·
