@@ -9,7 +9,6 @@ import { useScan } from '@/components/scan/scan-provider';
 import { LOOKUP_HINT, lookupHint, type ScanKind } from '@/lib/scan';
 import { formatObjectId } from '@/lib/utils';
 import { tell } from '@/lib/notice';
-import { ErrorText } from '@/components/erp/hints';
 
 /** **Die Form, in der ein Datensatz genannt wird** – die der API (`object_id`); ein anders
  *  benanntes Namensfeld reicht der Aufrufer in `find` als `name` durch. */
@@ -119,27 +118,25 @@ export function ObjectSelect<T extends ObjectOption>({
   }
 
   return (
-    <div style={{ display: 'grid', gap: 4, minWidth: 0 }}>
-      <SearchSelect
-        label={label}
-        required={required}
-        value={value == null ? '' : String(value)}
-        onChange={pick}
-        options={known ? [row(known)]
-          : value != null ? [{ value: String(value), label: formatObjectId(value) }]
-            : []}
-        search={search}
-        emptyOption={emptyOption}
-        // ►►► **Die Sorte steht GENAU EINMAL** ◄◄◄ – in der Beschriftung, sonst im Platzhalter.
-        placeholder={placeholder ?? (label ? LOOKUP_HINT : lookupHint(scanLabel))}
-        action={{
-          icon: <ScanLine size={15} />,
-          label: 'Scannen',
-          disabled,
-          onClick: openScanner,
-        }}
-      />
-      {error && <ErrorText msg={error} />}
-    </div>
+    <SearchSelect
+      label={label}
+      error={error}
+      disabled={disabled}
+      required={required}
+      value={value == null ? '' : String(value)}
+      onChange={pick}
+      options={known ? [row(known)]
+        : value != null ? [{ value: String(value), label: formatObjectId(value) }]
+          : []}
+      search={search}
+      emptyOption={emptyOption}
+      // ►►► **Die Sorte steht GENAU EINMAL** ◄◄◄ – in der Beschriftung, sonst im Platzhalter.
+      placeholder={placeholder ?? (label ? LOOKUP_HINT : lookupHint(scanLabel))}
+      action={{
+        icon: <ScanLine size={15} />,
+        label: 'Scannen',
+        onClick: openScanner,
+      }}
+    />
   );
 }

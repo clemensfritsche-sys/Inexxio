@@ -28,6 +28,8 @@ export interface WaveOptions {
   /** Vor dem Öffnen (auch beim Ziehen): was die Fläche zeigt, muss da sein. */
   onBegin?: () => void;
   onChange?: (open: boolean) => void;
+  /** `true`: gerade nicht von Hand schliessbar (z. B. eine laufende Aufnahme) – `set(false)` des Aufrufers gilt immer. */
+  hold?: () => boolean;
 }
 
 export interface Wave {
@@ -226,7 +228,9 @@ function paint(p: Parts, o: WaveOptions, at: { pull: number; rest: number; pad: 
     visibility: s.edge > 0 ? 'visible' : 'hidden', opacity: String(clamp((s.edge / size) * 2 - 0.5)) });
   const depth = bottom && s.edge === 0 ? s.bulge - lerp(22, s.bulge / 2, s.tint) : s.bulge / 2;
   const [x, y] = place([s.edge + depth, mid], o.side, w, h);
-  css(p.grip, { transform: `translate(${x - 28}px, ${y - 28}px)`, visibility: s.bulge > 1 ? 'visible' : 'hidden',
+  css(p.grip, { transform: `translate(${x - 28}px, ${y - 28}px)`, opacity: s.bulge > 1 ? '1' : '0',
+    // Unterwegs flacht die Wölbung kurz ganz ab – verborgen verlöre der Griff dabei den Fokus.
+    visibility: s.bulge > 1 || at.rest > 1 || at.open ? 'visible' : 'hidden',
     color: `color-mix(in srgb, var(--wave-ink) ${(s.tint * 100).toFixed(1)}%, var(--wave-paper))` });
   css(p.icon, { opacity: String(1 - s.tint), transform: `rotate(${s.tint * 90}deg) scale(${1 - s.tint * 0.4})` });
   css(p.close, { opacity: String(s.tint), transform: `rotate(${(s.tint - 1) * 90}deg)` });
@@ -277,6 +281,7 @@ export function createWave(root: HTMLElement, o: WaveOptions): Wave {
     o.onChange?.(next);
     if (!next && root.contains(document.activeElement)) (back ?? p.grip).focus({ preventScroll: true });
   };
+  const held = () => o.hold?.() ?? false;
   const inward = (dx: number, dy: number) => (o.side === 'left' ? dx : o.side === 'right' ? -dx : -dy);
   let start = 0;
   const pulling = {
@@ -290,7 +295,7 @@ export function createWave(root: HTMLElement, o: WaveOptions): Wave {
     move: (dx: number, dy: number) => { pull = clamp(start + inward(dx, dy), -8, size()); draw(); },
     end: (dx: number, dy: number, cancelled: boolean) => {
       const d = cancelled ? 0 : inward(dx, dy);
-      set(open ? d > -PULL : d > PULL, open ? back : p.grip);
+      set(open ? d > -PULL || held() : d > PULL, open ? back : p.grip);
     },
   };
   const axis = o.side === 'bottom' ? 'y' : 'x';
@@ -300,11 +305,11 @@ export function createWave(root: HTMLElement, o: WaveOptions): Wave {
     ...(o.side === 'bottom' ? [...root.querySelectorAll<HTMLElement>(WAVE_PARTS.handle)] : [p.sheet])
       .map((el) => onPull(el, axis, outward)),
   ];
-  const tap = () => set(!open, p.grip);
-  const shut = () => set(false);
+  const tap = () => { if (!open || !held()) set(!open, p.grip); };
+  const shut = () => { if (!held()) set(false); };
   // Was ein Escape schon selbst verbraucht hat (eine Liste, ein Dialog), schliesst hier nichts mehr.
   const esc = (e: KeyboardEvent) => {
-    if (e.key === 'Escape' && open && !e.defaultPrevented && root.contains(document.activeElement)) set(false);
+    if (e.key === 'Escape' && open && !e.defaultPrevented && root.contains(document.activeElement)) shut();
   };
   p.grip.addEventListener('click', tap);
   p.scrim.addEventListener('click', shut);

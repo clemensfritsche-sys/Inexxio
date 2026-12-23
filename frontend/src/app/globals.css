@@ -77,20 +77,12 @@
 }
 .ix-login-sub { margin: 8px auto 0; max-width: 24em; font: 400 14px/1.5 var(--font-body); color: var(--fg-3); }
 
-/* Das Feld trägt den roten Pfeil (wie das Anfrage-Feld der Website). */
-.ix-login-field {
-  display: flex; align-items: center; gap: 8px; margin-top: 22px; padding: 5px 5px 5px 18px;
-  border-radius: var(--r); background: rgba(255, 255, 255, 0.88); border: 1px solid rgba(255, 255, 255, 0.95);
-  box-shadow: 0 6px 18px rgba(10, 10, 11, 0.06); transition: box-shadow 0.2s;
-}
-.ix-login-field:focus-within { box-shadow: 0 0 0 3px rgba(10, 10, 11, 0.08), 0 6px 18px rgba(10, 10, 11, 0.06); }
-.ix-login-field input {
-  flex: 1; min-width: 0; padding: 12px 0; border: 0; outline: 0; background: transparent;
-  font: 500 16px/1.2 var(--font-body); color: var(--fg-1);
-}
-.ix-login-field input::placeholder { color: var(--fg-3); }
+/* Das eine Feld (`form/field`, `.kt-input`), der rote Pfeil sitzt darin. */
+.ix-login-form { margin-top: 26px; text-align: left; }
+.ix-login-field { position: relative; }
+.ix-login-field > .kt-input { height: 54px; padding-right: 60px; }
 .ix-login-go {
-  flex: none; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%;
+  position: absolute; right: 5px; top: 5px; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%;
   background: var(--inexxio-red); color: #fff; cursor: pointer; transition: background 0.2s, transform 0.2s;
 }
 .ix-login-go:hover:not(:disabled) { background: var(--inexxio-red-deep); }
@@ -288,44 +280,74 @@
 .kt-sec-h h2 { margin: 0; font: 600 28px/1.1 var(--font-display); letter-spacing: -0.03em; }
 .kt-sec-h p { margin: 10px 0 0; max-width: 22em; font-size: 14px; line-height: 1.5; color: var(--fg-3); }
 .kt-sec-h > div { margin-top: 14px; }
-.kt-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; min-width: 0; }
+.kt-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; min-width: 0; }
 .kt-body > .kt-add, .kt-body > .kt-pill, .kt-body > .kt-out { justify-self: start; }
 .kt-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.kt-f { display: grid; gap: 6px; min-width: 0; }
-.kt-f label, .kt-f-label { font-size: 13px; font-weight: 500; color: var(--fg-3); }
-.kt-f label em, .kt-f-label em { font-style: normal; color: var(--inexxio-red); }
+/* ── Das Feld ─────────────────────────────────────────────────────────────────
+   ►►► «Leise gefüllt, deutlich leer» (Inhaber U60): EINE Regel für jedes Eingabefeld in ERP, Konto und Anmeldung; die
+   Website trägt dieselbe in `website/src/styles/global.css`. ◄◄◄ Fläche immer weiss; gefüllt eine helle Linie, leer eine
+   kräftige (≥ 3:1), beim Tippen schwarz (1.5 px, die halbe Linie liegt innen – nichts springt), eine Abweisung rot. Die
+   Beschriftung sitzt in der oberen Linie. Nur lesen ist Text ohne Fläche.
+   **Was leer ist**, sagt das Feld selbst: `data-empty` aus `useField`, sonst der sichtbare Platzhalter. */
+.kt-f { display: grid; gap: 6px; min-width: 0; align-content: start; }
+.kt-f-h label, .kt-f-label { font-size: 13px; line-height: 16px; font-weight: 500; color: var(--fg-3); text-wrap: balance; }
+.kt-f-h em, .kt-f-label em { font-style: normal; color: var(--danger); }
 /* Die Beschriftung und ihr ⓘ in einer Zeile; darunter das Feld, darunter höchstens eine Meldung. */
-.kt-f-h { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.kt-f-h { display: flex; align-items: flex-end; gap: 6px; min-width: 0; }
+.kt-f-h > [data-tip] { position: relative; height: 16px; }
+.kt-f-h > [data-tip]::after { content: ''; position: absolute; inset: -10px -8px -6px; }
+.kt-f-aside { display: inline-flex; margin-left: auto; font-size: 13px; line-height: 16px; }
 .kt-f-note { margin: 0; font-size: 12px; line-height: 1.4; }
+/* Steht ein Rahmen im Feld, rückt die Beschriftung in seine obere Linie. Unterbrochen wird die Linie von zwei weissen
+   Pixeln hinter jedem Wort (die Fläche des Feldes reicht dort bis oben) – darum stimmt es auf jedem Grund. Eine lange
+   Beschriftung wächst nach oben, ihre letzte Zeile sitzt in der Linie. */
+.kt-f:has(:is(input, textarea).kt-input:read-write, select.kt-input:enabled, .kt-box) > .kt-f-h {
+  position: relative; z-index: 1; gap: 0; margin: 0 10px -14px; pointer-events: none; }
+.kt-f:has(:is(input, textarea).kt-input:read-write, select.kt-input:enabled, .kt-box) > .kt-f-h > * {
+  padding-inline: 6px; pointer-events: auto; background: linear-gradient(var(--bg-1) 0 0) left bottom 6px / 100% 2px no-repeat; }
+.kt-f:has(:is(input, textarea).kt-input:read-write, select.kt-input:enabled, .kt-box) > .kt-f-h > label + [data-tip] { padding-left: 0; }
+.kt-f:has(:is(input, textarea).kt-input:read-write, select.kt-input:enabled, .kt-box) > .kt-f-note { padding-inline: 16px; }
 /* Ein Wert nur zum Lesen (`ReadField`) – derselbe Text wie ein Feld mit `readOnly`. */
 .kt-read { min-height: 24px; padding-top: 2px; font: 500 16px/1.35 var(--font-body); color: var(--fg-1); overflow-wrap: anywhere; }
 .kt-read-unit { margin-left: 3px; font-size: 13px; color: var(--fg-3); }
-.kt-input { box-sizing: border-box; width: 100%; height: 52px; padding: 0 16px; border: 1px solid transparent; border-radius: var(--r); background: var(--bg-2);
-  font: 500 16px/1 var(--font-body); color: var(--fg-1); outline: 0; transition: background 0.2s, border-color 0.2s; }
-.kt-input:focus { background: #fff; border-color: var(--fg-1); }
-.kt-input::placeholder { color: var(--fg-4); }
+/* Der Rahmen: um ein Element (`.kt-input`) oder um das, was als Ganzes ein Feld ist (`.kt-box`: Chips, gewählte Anschrift,
+   gewähltes Dokument). */
+.kt-input, .kt-box { --ln: var(--field-line); box-sizing: border-box; width: 100%; border: 1px solid var(--ln); border-radius: var(--r);
+  background-color: var(--bg-1); color: var(--fg-1); outline: 0; transition: border-color 0.15s; }
+.kt-input { height: 52px; padding: 0 16px; font: 500 16px/1.2 var(--font-body); text-overflow: ellipsis; }
+.kt-box { min-height: 52px; padding: 9px 16px; }
+:is(.kt-input, .kt-box)[data-empty], .kt-input:placeholder-shown { --ln: var(--field-line-empty); }
+@media (hover: hover) {
+  :is(.kt-input, .kt-box):hover { --ln: var(--field-line-empty); }
+  :is(.kt-input, .kt-box)[data-empty]:hover, .kt-input:placeholder-shown:hover { --ln: var(--fg-3); }
+}
+.kt-input[aria-invalid='true'], .kt-box[aria-invalid='true'] { --ln: var(--danger) !important; }
+.kt-input[data-soft] { --ln: var(--warning) !important; }
+.kt-input:focus, .kt-box:has(input:focus) { --ln: var(--border-focus); box-shadow: inset 0 0 0 0.5px var(--ln); }
+:is(.kt-input, .kt-box input)::placeholder { color: var(--fg-3); font-weight: 400; opacity: 1; }
+/* Was der Browser von selbst einträgt, färbt er sonst blau oder gelb – die Fläche bleibt weiss. */
+:is(input, textarea).kt-input:autofill { box-shadow: inset 0 0 0 0.5px var(--ln), inset 0 0 0 60px var(--bg-1); -webkit-text-fill-color: var(--fg-1); }
 /* Ein Betrag (`Field currency`): die Zahl rechtsbündig, die Währung grau rechts im Feld (R1 Punkt 6). */
 .kt-amount { position: relative; }
 .kt-amount > .kt-input { text-align: right; padding-right: 56px; }
-.kt-amount > span { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); font-size: 13px; color: var(--fg-4); pointer-events: none; }
-.kt-input:read-only { color: var(--fg-2); }
-/* Was nicht stimmt (Format, Abweisung): die Linie sagt es, der Satz darunter warum. */
-.kt-input[aria-invalid='true'] { border-color: var(--warning); }
+.kt-amount > span { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); font-size: 13px; color: var(--fg-3); pointer-events: none; }
 textarea.kt-input { height: auto; min-height: 52px; padding: 14px 16px; line-height: 1.5; resize: vertical; }
-select.kt-input:disabled { color: var(--fg-2); cursor: default; }
-/* In einer grauen Karte (Anschrift bearbeiten) ist das Feld weiss – ebenso die gefundene Anschrift. */
-.kt-card .kt-input, .erp-box .kt-input { background: #fff; }
-.kt-addr-sum { background: var(--bg-2); }
-.kt-card .kt-addr-sum { background: #fff; }
-/* Nur lesen sieht aus wie Text, nicht wie ein Feld: keine Fläche, kein Rahmen, kein Fokus
-   (nur `input` – eine Auswahl gilt dem Browser ebenfalls als «read-only»). */
-input.kt-input:read-only, textarea.kt-input:read-only, .kt-card input.kt-input:read-only,
-.erp-box input.kt-input:read-only, .erp-box textarea.kt-input:read-only { height: auto; min-height: 24px; padding: 2px 0 0; resize: none;
-  background: transparent; border-color: transparent; color: var(--fg-1); cursor: default; }
-input.kt-input:read-only:focus, textarea.kt-input:read-only:focus { background: transparent; border-color: transparent; }
 .kt-select { appearance: none; -webkit-appearance: none; padding-right: 44px; cursor: pointer;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2371717A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235E6064' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 16px center; }
+/* Eine Zelle in einer Zeile, ohne Beschriftung (`controls.inputCls`): dieselbe Haut, so hoch wie die Zeile. */
+.kt-cell { height: 38px; padding: 0 12px; font-size: 14px; font-weight: 400; }
+textarea.kt-cell { min-height: 38px; padding: 8px 12px; }
+.kt-cell.kt-select { padding-right: 32px; background-position: right 10px center; }
+/* Am Finger 44 px und 16 px Schrift – darunter zoomt iOS beim Antippen in das Feld. */
+@media (pointer: coarse) { .kt-cell { height: 44px; font-size: 16px; } textarea.kt-cell { height: auto; min-height: 44px; } }
+/* Nur lesen oder gesperrt ist Text, kein Feld: keine Fläche, kein Rahmen, kein Fokus. Eine Auswahl gilt dem Browser immer
+   als «read-only» – dort zählt `:disabled`. */
+:is(input, textarea).kt-input.kt-input:read-only, select.kt-input.kt-input:disabled { height: auto; min-height: 24px; padding: 2px 0 0; resize: none; border-color: transparent;
+  border-width: 0; background: none; box-shadow: none; color: var(--fg-1); opacity: 1; -webkit-text-fill-color: currentColor; cursor: default; }
+.kt-amount:has(> .kt-input:read-only) { display: flex; align-items: baseline; gap: 5px; }
+.kt-amount > .kt-input:read-only { width: auto; min-width: 0; text-align: left; field-sizing: content; }
+.kt-amount > .kt-input:read-only + span { position: static; transform: none; }
 
 .kt-card { position: relative; display: flex; align-items: flex-start; gap: 16px; padding: 20px 22px; border-radius: var(--r); background: var(--bg-2); }
 .kt-card-ic { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #fff; color: var(--fg-1); box-shadow: 0 2px 8px rgba(10, 10, 11, 0.06); }
@@ -380,18 +402,13 @@ input.kt-input:read-only:focus, textarea.kt-input:read-only:focus { background: 
 /* Die Sprungleiste eines Datensatzes (`detail-frame.RecordPane`) – die des Kontos, über der
    Fläche statt klebend, etwas flacher; mittig, solange sie passt, sonst links und wischbar. */
 /* **Die Sprungleiste im Kopf** (`DetailHeader` → `.erp-head-jump`): Wörter auf der Haarlinie des
-   Kopfs, der aktive unterstrichen – wie ein Inhaltsverzeichnis, keine Reiter. Mit ihr rückt der
-   Kopf zusammen, damit er so hoch bleibt wie der Kopf des Feeds (`ERP_HEAD_H`). Passt sie nicht,
-   wischt man sie. */
+   Kopfs, der aktive unterstrichen – wie ein Inhaltsverzeichnis, keine Reiter. Passt sie nicht, wischt man sie. */
 .erp-head-jump:empty { display: none; }
 .erp-head-jump nav { display: flex; gap: 20px; overflow-x: auto; margin-bottom: -1px; }
 .erp-head-jump a { flex: none; padding: 6px 0 7px; border-bottom: 2px solid transparent; font-size: 13.5px; font-weight: 500;
   color: var(--fg-3); text-decoration: none; white-space: nowrap; transition: color 0.2s, border-color 0.2s; }
 .erp-head-jump a:hover { color: var(--fg-1); }
 .erp-head-jump a[aria-current='true'] { color: var(--fg-1); border-bottom-color: var(--fg-1); }
-.erp-head:has(.erp-head-jump:not(:empty)) > div:first-child { padding: 7px 0 3px !important; }
-.erp-head:has(.erp-head-jump:not(:empty)) .erp-head-eyebrow { margin-bottom: 3px; }
-.erp-head:has(.erp-head-jump:not(:empty)) .erp-head-sub { margin-top: 5px; }
 .kt-nav.erp-jump { position: relative; top: auto; flex: none; padding: 8px 16px; background: var(--bg-1); }
 .kt-nav.erp-jump > div { margin-inline: auto; }
 .kt-nav.erp-jump a { height: 34px; padding: 0 14px; font-size: 13.5px; }
@@ -428,7 +445,6 @@ input.kt-input:read-only:focus, textarea.kt-input:read-only:focus { background: 
 /* Auf der weissen Fläche in der Kachel ist leise wieder grau – sonst stünde Weiss auf Weiss. */
 .erp-tiles .erp-ev-box, .erp-tiles .erp-cell { --bg-2: var(--gray-50); --bg-3: var(--gray-100); }
 .erp-tiles .erp-ev-box:not(.is-ours) { background: var(--bg-1); }
-.erp-tiles .kt-input::placeholder { color: var(--gray-400); }
 .erp-tiles .erp-sec .kt-sec-h { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; min-height: 36px; }
 .erp-tiles .erp-sec .kt-sec-h h2 { flex: 1 1 0; min-width: min(100%, 120px); font-size: 19px; line-height: 1.15; letter-spacing: var(--tracking-snug); hyphens: auto; }
 .erp-tiles .erp-sec .erp-sec-right { width: auto; margin: 0 0 0 auto !important; }
@@ -468,7 +484,7 @@ button.erp-cell { border: 0; font-family: inherit; text-align: left; cursor: poi
   .erp-tilerow.is-4-4-4 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @container (max-width: 760px) { .erp-tiles .erp-sec, .erp-tiles > .kt-sec:first-child { padding: 18px; } }
-/* **Die Leiste aus Glas** – sie klebt in der Fläche unter dem Kopf; Kopf und Leiste sind zusammen so hoch wie der Kopf des Feeds. */
+/* **Die Leiste aus Glas** – sie klebt in der Fläche unter dem Kopf; ohne Linie dazwischen. */
 .erp-glassnav { position: sticky; top: calc(-1 * clamp(12px, 2vw, 20px)); z-index: 5; display: flex; gap: 22px; overflow-x: auto; height: 41px; box-sizing: border-box;
   margin: calc(-1 * clamp(12px, 2vw, 20px)) calc(-1 * clamp(12px, 2vw, 20px)) clamp(12px, 2vw, 20px); padding: 0 24px;
   border-bottom: 1px solid var(--glass-line); background: var(--glass-nav); -webkit-backdrop-filter: blur(16px) saturate(1.7); backdrop-filter: blur(16px) saturate(1.7); }
@@ -476,10 +492,7 @@ button.erp-cell { border: 0; font-family: inherit; text-align: left; cursor: poi
   text-decoration: none; white-space: nowrap; transition: color var(--dur-fast); }
 .erp-glassnav a:hover { color: var(--fg-1); }
 .erp-glassnav a[aria-current='true'] { color: var(--fg-1); border-bottom-color: var(--fg-1); }
-.erp-head:has(+ .has-glassnav) { border-bottom: 0 !important; min-height: 84px !important; }
-.erp-head:has(+ .has-glassnav) > div:first-child { padding: 6px 0 0 !important; }
-.erp-head:has(+ .has-glassnav) .erp-head-eyebrow { margin-bottom: 2px; }
-.erp-head:has(+ .has-glassnav) .erp-head-sub { margin-top: 4px; }
+.erp-head:has(+ .has-glassnav) { border-bottom: 0; padding-bottom: 8px; }
 @media (prefers-reduced-transparency: reduce) {
   .erp-glassnav { background: var(--bg-1); -webkit-backdrop-filter: none; backdrop-filter: none; }
   .erp-tiles .erp-sec--dark .erp-go { background: var(--bg-dark-2); -webkit-backdrop-filter: none; backdrop-filter: none; }
@@ -654,39 +667,53 @@ button.erp-cell { border: 0; font-family: inherit; text-align: left; cursor: poi
 .erp-more { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; min-height: 28px; padding: 0; border: 0; background: none; cursor: pointer; font: 600 12.5px var(--font-body); color: var(--fg-2); text-align: left; }
 .erp-more > span { font-weight: 400; color: var(--fg-3); }
 
-/* **Der graue Kasten** – eine Handlung in der Seite, die nach etwas fragt. Felder darin sind weiss (sonst grau auf
-   grau, H6). Kein Kasten von Hand: Wächter `scripts/order-page.test.mjs`. */
-.erp-box { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: var(--r); background: var(--bg-2); }
+/* **Der graue Kasten** – eine Handlung in der Seite, die nach etwas fragt. Ein Feld ist überall weiss (`.kt-input`). Kein Kasten von Hand: Wächter `scripts/order-page.test.mjs`. */
+.erp-box { display: flex; flex-direction: column; gap: 14px; padding: 12px; border-radius: var(--r); background: var(--bg-2); }
 /* Ja oder Nein in der Halle: zwei grosse Knöpfe, je die halbe Breite. */
 .erp-yesno { display: flex; align-items: center; gap: 12px; }
 .erp-yesno > .erp-choice-tile { flex: 1 1 0; justify-content: center; font-size: 16px; }
 
 /* ── Der Kopf eines Datensatzes (`detail-frame.DetailHeader`) ──────────────────
-   ►►► Symbol links über drei Zeilen (Eyebrow · Name · Nummer mit Aktionen), der Status oben
-   rechts. ◄◄◄ Breit steht der Status als eigene Spalte neben allem, der Name in einer Zeile.
-   **Schmal (Container unter 560 px – das Handy) gehört dem Namen die ganze Breite unter
-   Eyebrow und Status**, er bricht um (höchstens zwei Zeilen); die Aktionen ebenso – neben dem
-   Status blieben vom Namen nur ein paar Buchstaben. */
-.erp-head { container-type: inline-size; }
-.erp-head-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-areas: "icon eye right" "icon title right" "icon sub right";
-  column-gap: clamp(10px, 3vw, 16px); align-items: start; }
-.erp-head-icon { grid-area: icon; grid-row: 1 / span 3; }
-.erp-head-text { display: contents; }
-.erp-head-eyebrow { grid-area: eye; margin-bottom: 6px; }
-.erp-head-title { grid-area: title; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.erp-head-sub { grid-area: sub; margin-top: 9px; }
+   ►►► Symbol (schwarz), daneben zwei Zeilen: der Name, darunter Art, Nummer, Zustand und die Aktionen; rechts, was zum
+   Datensatz gehört, und ✕. ◄◄◄ **Schmal (Container unter 560 px – das Handy) bleiben es zwei Zeilen** (U56): kleineres
+   Symbol, die Art sagt es allein, der Name kürzt sich (ein Tipp zeigt ihn ganz). Nur der eine rote Knopf bekommt eine
+   eigene Zeile – neben dem Namen blieben von ihm ein paar Buchstaben. */
+.erp-head { container-type: inline-size; flex: none; background: var(--bg-1); border-bottom: 1px solid var(--border-1); padding: 16px clamp(16px, 4vw, 32px) 0; }
+.erp-head:not(:has(> .erp-head-jump:not(:empty))) { padding-bottom: 16px; }
+.erp-head-top { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; grid-template-areas: "icon title right" "icon sub right";
+  column-gap: 16px; row-gap: 6px; align-items: center; }
+.erp-head-icon { grid-area: icon; width: 56px; height: 56px; }
+.erp-head-title { grid-area: title; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: 700 26px/1.15 var(--font-display); letter-spacing: -.02em; color: var(--fg-1); }
+.erp-head-title.is-empty { color: var(--fg-4); }
+.erp-head-sub { grid-area: sub; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 13px; line-height: 1.4; color: var(--fg-3); }
 .erp-head-right { grid-area: right; display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
-/* Das ✕ gibt es nur neben der Liste; am Handy steht «Zurück» darüber. */
+.erp-head-jump:not(:empty) { margin-top: 8px; }
+/* Das ✕ gibt es nur neben der Liste; am Handy führen die Wölbung und «Zurück» des Geräts zu ihr. */
 @media (max-width: 767px) { .erp-idbtn.erp-head-close { display: none; } }
 @container (max-width: 560px) {
-  .erp-head-top { grid-template-areas: "icon eye right" "icon title title" "icon sub sub"; }
-  /* Der eine rote Knopf hat neben der Art keinen Platz (er lag darüber): er steht in seiner eigenen Zeile. */
-  .erp-head-top:has(.erp-head-right .erp-actbtn-main) { grid-template-areas: "icon eye eye" "icon title title" "icon sub sub" "right right right"; }
-  .erp-head-right:has(.erp-actbtn-main) { margin-top: 10px; }
+  .erp-head-top { grid-template-columns: 44px minmax(0, 1fr) auto; column-gap: 12px; row-gap: 2px; }
+  .erp-head-icon { width: 44px; height: 44px; }
+  .erp-head-title { font-size: 19px; line-height: 1.25; }
+  .erp-head-type { display: none; }
+  /* Nie eine dritte Zeile: was nicht passt, wischt man wie die Sprungleiste. */
+  .erp-head-sub { flex-wrap: nowrap; gap: 6px; overflow-x: auto; white-space: nowrap; min-height: 30px; }
+  .erp-head-sub > * { flex: none; }
+  .erp-head-jump:not(:empty) { margin-top: 4px; }
+  .erp-head-top:has(.erp-head-right .erp-actbtn-main) { grid-template-areas: "icon title title" "icon sub sub" "right right right"; }
+  .erp-head-right:has(.erp-actbtn-main) { margin-top: 8px; }
   .erp-head-right .erp-actbtn-main { flex: 1; justify-content: center; }
-  .erp-head-title { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 }
+/* `container-type` misst den Inhalt, die Abfrage kann den Kopf selbst nicht treffen – darum das Fenster. */
+@media (max-width: 767px) {
+  .erp-head { padding-top: 10px; }
+  .erp-head:not(:has(> .erp-head-jump:not(:empty))) { padding-bottom: 10px; }
+}
+/* Die Fläche hinter dem Symbol: im Kopf schwarz, in der Liste grau, auf der gewählten Zeile weiss. */
+.erp-recicon { background: var(--bg-3); color: var(--fg-1); }
+.erp-head .erp-recicon { background: var(--bg-dark); color: var(--fg-on-dark); }
+.erp-tile[aria-current] .erp-recicon { background: var(--bg-1); color: var(--fg-1); }
+.erp-recicon[data-photo] { background: none !important; }
 
 /* ── Kopf und Fuss des Konto-/ERP-Bereichs ────────────────────
    ►►► Es gibt sie hier NICHT. ◄◄◄ Kopf und Fuss sind die der Website (Header.astro,
@@ -1039,8 +1066,8 @@ button.erp-line:hover .erp-line-text { color: var(--accent-ink); }
 .erp-note-field button { flex: none; align-self: flex-end; min-height: 24px; padding: 0 4px; border: 0; background: none; font: 600 13px/24px var(--font-body); color: var(--accent); cursor: pointer; }
 @media (hover: none) { .erp-note-field button { min-height: 44px; margin: -10px 0; padding: 0 8px; } .erp-note-field textarea { font-size: 16px; } }
 /* Fundstellen in Nachrichten und Notizen (`feed-panel.MessageHits`). */
-.erp-hit { display: block; width: 100%; padding: 10px 20px; border: 0; background: none; text-align: left; cursor: pointer; }
-.erp-hit:hover { background: var(--bg-2); }
+.erp-hit { display: block; width: 100%; padding: 10px 14px; border: 0; border-radius: var(--r); background: var(--bg-1); text-align: left; cursor: pointer; }
+.erp-hit:hover { background: var(--bg-3); }
 .erp-composer {
   display: flex; flex-direction: column; gap: 6px; padding: 10px 10px 8px 12px;
   border: 1px solid var(--border-2); border-radius: var(--r); background: var(--bg-1);
@@ -1090,7 +1117,7 @@ button.erp-line:hover .erp-line-text { color: var(--accent-ink); }
 /* «Jetzt» (`components/erp/now.tsx`, E10a): statt der leeren Seite meine Aufgabe, die nächsten, meine
    Aufträge – am Handy oben in der Liste. Zeilen öffnen den Datensatz (dort «Nehmen»). */
 .erp-now { width: min(100%, 560px); display: flex; flex-direction: column; }
-.erp-now-mob { width: 100%; padding: 16px 16px 8px; border-bottom: 1px solid var(--border-1); background: var(--bg-2); }
+.erp-now-mob { width: 100%; padding: 14px 14px 6px; border-radius: var(--r); background: var(--bg-1); }
 .erp-now-h { margin: 0; font: 700 26px/1.1 var(--font-display); letter-spacing: -.02em; color: var(--fg-1); }
 .erp-now-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 0; text-align: left; border-bottom: 1px solid var(--border-2); color: var(--fg-2); cursor: pointer; }
 .erp-now-row:hover { color: var(--fg-1); }
@@ -1121,7 +1148,7 @@ button.erp-line:hover .erp-line-text { color: var(--accent-ink); }
 .erp-haltung-pic { position: relative; aspect-ratio: 1; width: 100%; }
 .erp-haltung-pic img { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transform: scale(.97); transition: opacity .7s ease, transform .9s ease; }
 .erp-haltung-pic img[data-on] { opacity: 1; transform: none; }
-.erp-haltung-mob { display: grid; gap: 6px; padding: 18px 16px 8px; border-bottom: 1px solid var(--border-1); background: var(--bg-2); }
+.erp-haltung-mob { display: grid; gap: 6px; padding: 16px 14px 6px; border-radius: var(--r); background: var(--bg-1); }
 .erp-haltung-mob .erp-haltung-motto { font-size: 26px; }
 .erp-haltung-list { list-style: none; margin: 4px 0 0; padding: 0; }
 .erp-haltung-list li { position: relative; display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 0 12px; align-items: center; padding: 4px 0; border-top: 1px solid var(--border-2); cursor: pointer; animation: erp-haltung-in .5s ease both; }
@@ -1146,12 +1173,6 @@ button.erp-line:hover .erp-line-text { color: var(--accent-ink); }
   animation: erp-skel 1.4s linear infinite;
 }
 @keyframes erp-skel { to { background-position: -200% 0; } }
-/* Die Zahl am «+»: was nicht abgelegt ist (wie «zu tun» am Symbol). */
-.erp-fab-count {
-  position: absolute; top: -3px; right: -3px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px;
-  display: flex; align-items: center; justify-content: center; color: #fff; font: 700 11px/1 var(--font-body);
-  background: var(--inexxio-red); box-shadow: 0 0 0 2px var(--bg-1);
-}
 @media (prefers-reduced-motion: reduce) {
   .erp-rec-level > span { transition: none; }
   .erp-rec-dot[data-live], .erp-skel { animation: none; }
@@ -1164,22 +1185,86 @@ html[data-embed], html[data-embed] body, html[data-embed] main, html[data-embed]
 html[data-embed] main { min-height: 0 !important; }
 html[data-embed] .ix-shell { display: none !important; }
 
-/* ── Objektnummer: eine KENNUNG, die sich anfassen lässt ──────────────────────
-   Im dichten ERP steht sie in fast jeder Zeile: blau und unterstrichen läse sich das ganze
-   Raster als Linkliste. Darum ist sie in Ruhe schlicht die Nummer (Farbe wie ihr Text) und sagt
-   erst unter dem Zeiger oder mit der Tastatur (`:focus-visible`), dass sie etwas tut.
+/* ── Kennungen (U56, U58) ─────────────────────────────────────────────────────
+   Objektnummern in Dreier-, IBAN in Vierergruppen (`IdentText`, `lib/ident`). Der Abstand ist CSS, kein Zeichen:
+   kopiert und gesucht wird ohne ihn. Umgebrochen wird nie in der Nummer. */
+.ix-id { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ix-id > * + * { margin-left: .26em; }
 
-   Die Unterstreichung bleibt der **Hover-Marker** statt eines Farbwechsels allein –
-   Farbe allein ist kein zugängliches Signal (WCAG 1.4.1). `text-underline-offset`
-   hält sie von den Ziffern weg; ohne ihn schneidet sie die 4 und die 9. */
+/* Eine Nummer, die sich öffnen lässt, ist eine Marke: graue Fläche, überall gleich, auch in Tabellen und Sätzen
+   (`ObjId`). Zeigen, Drücken und Tastatur machen sie eine Stufe dunkler. Die Marke selbst ist niedrig, damit keine Zeile
+   wächst – für den Finger reicht die Trefferfläche darüber hinaus. */
 .erp-objid {
-  border: none; background: none; padding: 0; cursor: pointer;
-  color: inherit; text-decoration: none; text-underline-offset: 2px;
-  transition: color .12s;
+  position: relative; display: inline-block; flex: none; max-width: 100%; padding: 1px 6px; border: 0; border-radius: var(--r);
+  background: var(--bg-4); color: var(--fg-1); text-align: left; overflow-wrap: anywhere;
+  font: 600 12.5px/1.45 var(--font-body); font-variant-numeric: tabular-nums; transition: background .12s;
 }
-.erp-objid:hover, .erp-objid:focus-visible {
-  color: var(--accent); text-decoration: underline;
-}
+button.erp-objid { cursor: pointer; }
+.erp-objid:hover, .erp-objid:active, button:hover > .erp-objid { background: var(--gray-300); }
+.erp-objid:focus-visible { background: var(--gray-300); outline: 2px solid var(--border-focus); outline-offset: 1px; }
+@media (pointer: coarse) { button.erp-objid::after { content: ''; position: absolute; inset: -10px -4px; } }
+
+/* ── Bahn mit Ziel (U59) ─────────────────────────────────────────────────────
+   Einen Schritt erledigen (`ui/slide-rail`): Griff, Bahn, Ziel, ein Satz. `--slide` setzt der Finger (`lib/use-slide`),
+   losgelassen gleitet der Griff. Schwarz ist nur der Schritt, der dran ist; gesperrt ist sie grau und sagt, was fehlt. */
+.erp-rail { position: relative; height: 56px; width: 100%; max-width: 440px; border-radius: var(--r); overflow: hidden;
+  background: var(--gray-800); color: #fff; user-select: none; -webkit-user-select: none; touch-action: pan-y; }
+.erp-rail-fill { position: absolute; inset: 0 auto 0 0; width: calc(var(--slide, 0px) + 72px); background: var(--gray-700); }
+.erp-rail-text { position: absolute; inset: 0 74px; display: grid; place-items: center; text-align: center; pointer-events: none;
+  font: 600 14.5px/1.25 var(--font-body); }
+.erp-rail-grip { position: absolute; left: 4px; top: 4px; bottom: 4px; width: 64px; display: grid; place-items: center; border-radius: var(--r);
+  background: #fff; color: var(--fg-1); cursor: grab; touch-action: pan-y; transform: translateX(var(--slide, 0px)); }
+.erp-rail-goal { position: absolute; right: 4px; top: 4px; bottom: 4px; width: 64px; display: grid; place-items: center; border-radius: var(--r);
+  border: 1.5px dashed var(--gray-500); background: none; color: inherit; cursor: pointer; }
+.erp-rail-goal:hover { background: rgba(255, 255, 255, .12); }
+.erp-rail-goal:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+.erp-rail-hint { background: linear-gradient(100deg, var(--gray-300) 40%, #fff 50%, var(--gray-300) 60%) 0 0 / 250% 100%; -webkit-background-clip: text; background-clip: text;
+  color: transparent; animation: erp-rail-shine 2.4s linear 3; }
+@keyframes erp-rail-shine { from { background-position: 100% 0; } to { background-position: 0 0; } }
+.erp-rail:not([data-slide]) > .erp-rail-grip, .erp-swipe { transition: transform .24s var(--ease-out); }
+.erp-rail:not([data-slide]) > .erp-rail-fill { transition: width .24s var(--ease-out), background .24s; }
+[data-slide] > .erp-swipe { transition: none; cursor: grabbing; }
+.erp-rail[data-slide] > .erp-rail-text { opacity: .35; }
+.erp-rail[data-quiet], .erp-rail[data-state='lock'] { background: var(--bg-4); color: var(--fg-2); }
+.erp-rail[data-quiet] > .erp-rail-fill, .erp-rail[data-state='lock'] > .erp-rail-fill { background: var(--gray-300); }
+.erp-rail[data-quiet] .erp-rail-hint { background: none; color: inherit; animation: none; }
+.erp-rail[data-state='lock'] > .erp-rail-fill { background: none; }
+.erp-rail-lock { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: 13px; font-weight: 500; }
+.erp-rail[data-state='lock'] > :is(.erp-rail-grip, .erp-rail-goal) { opacity: .45; cursor: default; }
+.erp-rail[data-state='good'] { color: #fff; }
+.erp-rail[data-state='good'] > .erp-rail-fill { background: var(--success); }
+.erp-rail[data-state='good'] > .erp-rail-goal { border-color: transparent; color: var(--success); z-index: 1; }
+.erp-rail[data-state='good'] > .erp-rail-grip > svg { visibility: hidden; }
+.erp-rail-spin { animation: erp-rail-spin 1s linear infinite; }
+@keyframes erp-rail-spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .erp-rail *, .erp-swipe { animation: none !important; transition: none !important; }
+  .erp-rail-hint { background-position: 0 0; } }
+
+/* ── Karten (U56) ────────────────────────────────────────────────────────────
+   Randlos: die Länder liegen auf der Fläche der Kachel oder Seite, der Spalt dazwischen trägt ihre Farbe (`geo-map`). */
+.erp-map { --map-gap: var(--bg-1); display: grid; gap: 10px; justify-items: start; }
+.erp-tiles .erp-map { --map-gap: var(--gray-50); }
+.erp-map > svg { display: block; width: 100%; height: auto; touch-action: auto; }
+.erp-map path[data-pick] { cursor: pointer; transition: filter .12s; }
+@media (hover: hover) { .erp-map path[data-pick]:hover { filter: brightness(.92); } }
+.erp-terr { position: relative; container-type: inline-size; }
+.erp-terr-name { display: none; position: absolute; transform: translate(-50%, -50%); pointer-events: none; white-space: nowrap; font: 600 12px/1 var(--font-body); color: var(--fg-1); }
+.erp-terr-name[data-on] { color: #fff; }
+@container (min-width: 520px) { .erp-terr-name { display: block; } }
+.erp-terr-key { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 0; list-style: none; font-size: 13px; font-weight: 600; }
+.erp-terr-key > li { display: flex; align-items: center; gap: 7px; }
+.erp-terr-key > li > span { font-weight: 400; color: var(--fg-3); font-variant-numeric: tabular-nums; }
+:is(.erp-terr-key, .erp-terr-pick) i { flex: none; width: 10px; height: 10px; border-radius: 50%; }
+.erp-terr-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); grid-auto-flow: dense; gap: 6px; }
+.erp-terr-pick { display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 44px; padding: 6px 11px; border: 0; border-radius: var(--r);
+  background: var(--bg-3); color: var(--fg-1); text-align: left; cursor: pointer; }
+.erp-tiles .erp-terr-pick, .erp-tiles .erp-terr-x { background: var(--bg-1); }
+.erp-terr-pick > span { flex: 1; min-width: 0; font: 400 12px/1.35 var(--font-body); color: var(--fg-3); overflow-wrap: anywhere; }
+.erp-terr-pick b { display: block; font-size: 13px; font-weight: 600; color: var(--fg-1); }
+:is(.erp-terr-pick, .erp-terr-x):not(:disabled):hover { background: var(--bg-4); }
+.erp-terr-pick:is([aria-expanded='true'], [aria-pressed='true']) { box-shadow: inset 0 0 0 1.5px var(--fg-1); }
+.erp-terr-x { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 0; border-radius: var(--r); background: var(--bg-3); color: var(--fg-2); cursor: pointer; }
+.erp-terr-set { grid-column: 1 / -1; display: grid; gap: 10px; padding: 10px 0 16px; }
 
 /* ►►► Das Mikro-Label – Versalien, klein, gedämpft: die eine Beschriftung, mit der das ERP eine
    Angabe benennt, ohne sie zu überschreien. Werte aus den Tokens (`--micro`,
@@ -1335,7 +1420,122 @@ html[data-embed] .ix-shell { display: none !important; }
   .erp-linkbtn { min-height: 44px; padding: 0 4px; margin: -10px -4px; font-size: 13px; }
 }
 
-/* Inneres Scrollen geht nie ans Fenster weiter (B7): am Ende eines Blatts, einer Liste oder eines Datensatzes
-   bleibt die Seite stehen – sonst schiebt sich der Fuss der Website über die Knöpfe. Wirkt nur an Scrollflächen;
-   die Dialoge liegen am `body` und tragen es ebenso. */
-.erp-area, .erp-area *, [role="dialog"], [role="dialog"] * { overscroll-behavior: contain; }
+/* ── Die Hülle des ERP (U56–U58): Liste, Wölbungen, Blätter, eine Scrollfläche ──────────────────
+   ►►► **Senkrecht scrollt immer nur EINE Fläche**: die Liste, der Datensatz oder das offene Blatt – nie das Fenster. ◄◄◄
+   Darum gibt es im ERP keinen Fuss, und das Fenster zieht nicht (kein Neuladen durch Ziehen: das macht die Liste).
+   Die Fläche reicht bis unter die Ränder des Geräts (`viewport-fit: cover`); quer hält das `body` den Abstand. */
+html:has(.erp-root) { overscroll-behavior: none; }
+body:has(.erp-root) { padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px); overflow-x: clip; }
+body:has(.erp-root) .ix-shell ~ .ix-shell { display: none; }
+/* Inneres Scrollen geht nie weiter (B7). **Nur echte Scrollflächen**: auf jedem Element (`*`) fing es auch Kästen mit
+   `overflow: hidden` (eine gekürzte Nachricht) – darüber liess sich in Chrome gar nicht mehr wischen. */
+.erp-scroll, [data-record-pane], [role="dialog"] { overscroll-behavior: contain; }
+
+/* Die Liste: am PC eine Spalte neben dem Datensatz, am Handy die Seite – oder hinter der Wölbung am linken Rand.
+   `[data-wave]` setzt der Kern (`lib/wave`), nur solange er läuft; ohne ihn ist sie ein gewöhnlicher Block. */
+.erp-listcol { flex: none; width: 100%; min-width: 0; height: 100%; }
+.erp-wave > [data-wave-sheet] { outline: none; }
+.erp-wave:not([data-wave]) > :is([data-wave-scrim], svg, [data-wave-grip]) { display: none; }
+.erp-wave:not([data-wave]) > [data-wave-sheet] { height: 100%; }
+.erp-wave.is-left[data-wave] { top: var(--site-header-h, 64px); bottom: 0; left: env(safe-area-inset-left, 0px); right: 0; width: auto; height: auto; z-index: 45; }
+.erp-wave.is-bottom { position: fixed; inset: 0; z-index: 46; padding-bottom: env(safe-area-inset-bottom, 0px); }
+.erp-wave.is-bottom:not([data-wave='rest']) { z-index: 58; }
+.erp-wave > [data-wave-scrim] { background: var(--bg-dark) !important; }
+.erp-wave.is-away { visibility: hidden; }
+.erp-wave.is-away * { visibility: hidden !important; pointer-events: none !important; }
+.erp-wave > [data-wave-grip]:focus-visible { outline: 2px solid var(--wave-paper); outline-offset: -8px; border-radius: var(--r); }
+.erp-wave.is-bottom > [data-wave-sheet] { display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom, 0px); }
+.erp-wave-n { position: absolute; margin: -20px 0 0 14px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; display: grid; place-items: center;
+  background: var(--bg-1); color: var(--inexxio-red-deep); font: 700 11px/1 var(--font-body); }
+
+.erp-feed { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--bg-2); }
+.erp-feed-top { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 12px 12px 8px; }
+.erp-find { display: flex; align-items: center; height: 44px; padding-left: 14px; border-radius: var(--r); background: var(--bg-1); color: var(--fg-3); }
+.erp-find > svg { flex: none; }
+.erp-find input { flex: 1; min-width: 0; height: 100%; padding: 0 10px; border: 0; outline: none; background: none; font-size: 15px; color: var(--fg-1); }
+.erp-find input::placeholder { color: var(--fg-3); }
+.erp-find:focus-within { box-shadow: inset 0 0 0 2px var(--border-focus); }
+.erp-find button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; color: var(--fg-2); }
+.erp-find button:hover { color: var(--fg-1); }
+.erp-chips { display: flex; gap: 6px; }
+.erp-chips button { flex: 1 1 0; min-width: 0; height: 40px; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: var(--r);
+  background: var(--bg-1); color: var(--fg-2); font: 600 13px var(--font-body); }
+.erp-chips button:hover { background: var(--bg-3); color: var(--fg-1); }
+.erp-chips button[aria-pressed='true'] { flex: 1.8 1 0; background: var(--bg-dark); color: var(--fg-on-dark); }
+.erp-chips svg { flex: none; }
+.erp-feed-list { flex: 1; min-height: 0; overflow-y: auto; overflow-x: clip; display: flex; flex-direction: column; gap: 6px; padding: 0 12px 72px; }
+.erp-feed-list > * { flex: none; }
+.erp-feed-part { display: flex; flex-direction: column; gap: 6px; }
+.erp-feed-h { margin: 10px 2px 2px; font: var(--overline); color: var(--fg-3); }
+/* Eine Zeile: weisse Kachel, die gewählte schwarz mit weisser Schrift. */
+.erp-tile { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 12px; border: 0; border-radius: var(--r); background: var(--bg-1);
+  text-align: left; color: var(--fg-1); cursor: pointer; transition: background var(--dur-fast), color var(--dur-fast); }
+div.erp-tile { cursor: default; }
+.erp-tile:focus-visible { outline: 2px solid var(--border-focus); outline-offset: -2px; }
+.erp-tile-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.erp-tile-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14.5px; font-weight: 600; line-height: 1.3; }
+.erp-tile-name.is-empty { color: var(--fg-4); font-weight: 500; }
+.erp-tile-sub { display: flex; align-items: center; gap: 4px 10px; min-width: 0; overflow: hidden; font-size: 12.5px; line-height: 1.4; color: var(--fg-3); white-space: nowrap; }
+.erp-tile[aria-current] { background: var(--bg-dark); color: var(--fg-on-dark); }
+.erp-tile[aria-current] :is(.erp-tile-sub, .erp-tile-name) { color: inherit; }
+@media (hover: hover) { button.erp-tile:not([aria-current]):hover { background: var(--bg-3); } }
+/* Zur Seite geschoben: dahinter liegen ihre Knöpfe (`feed-gestures.SwipeRow`). */
+.erp-row { position: relative; border-radius: var(--r); overflow: clip; }
+.erp-row-face { position: relative; }
+.erp-row-acts { position: absolute; inset: 0 auto 0 0; display: flex; background: var(--bg-dark); visibility: hidden; transition: visibility 0s var(--dur-base); }
+.erp-row[data-out] > .erp-row-acts { visibility: visible; transition: none; }
+.erp-row-acts > * { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--fg-on-dark);
+  font: 600 11.5px/1 var(--font-body); text-decoration: none; }
+.erp-row-acts > * + * { border-left: 1px solid var(--bg-dark-2); }
+.erp-row-acts > :focus-visible { outline: 2px solid var(--fg-on-dark); outline-offset: -4px; }
+@media (hover: none) { .erp-row-face { touch-action: pan-y; } }
+/* Nach unten ziehen lädt neu (`feed-gestures.PullRefresh`). */
+.erp-refresh { height: 0; overflow: hidden; margin-bottom: -6px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 12.5px; color: var(--fg-2);
+  transition: height var(--dur-base) var(--ease-out); }
+.erp-refresh[data-state='ready'] svg { transform: rotate(180deg); }
+.erp-refresh svg { transition: transform var(--dur-base); }
+.erp-refresh[data-state='busy'] svg { animation: erp-turn 1s linear infinite; }
+@keyframes erp-turn { to { transform: rotate(360deg); } }
+/* «+» am PC: dieselbe Wölbung, klein aus dem unteren Rand der Liste. */
+.erp-hump { position: absolute; left: 50%; bottom: 0; width: 150px; height: 42px; margin-left: -75px; color: var(--fg-on-dark); cursor: pointer; pointer-events: none; }
+.erp-hump svg { display: block; }
+.erp-hump > svg path { fill: var(--inexxio-red); pointer-events: auto; transition: fill var(--dur-fast); }
+.erp-hump:hover > svg path { fill: var(--inexxio-red-hover); }
+.erp-hump > span { position: absolute; left: 0; right: 0; bottom: 4px; display: grid; place-items: center; pointer-events: none; }
+.erp-hump:focus-visible { outline: none; }
+.erp-hump:focus-visible > span > svg { outline: 2px solid var(--fg-on-dark); outline-offset: 1px; border-radius: var(--r); }
+@media (min-width: 768px) {
+  .erp-listcol { width: 300px; border-right: 1px solid var(--border-1); }
+  .erp-chips button { height: 34px; }
+}
+@media (min-width: 1024px) { .erp-listcol { width: 336px; } }
+
+/* Blätter: über dem Datensatz (`document-draft.Sheet`), am Handy über der ganzen Seite. Der Griff oben (`PullBar`) steht
+   nur, wo ein Finger zieht. */
+.erp-sheet { position: absolute; inset: 0; z-index: 55; display: flex; flex-direction: column; outline: none; background: var(--bg-1); }
+.erp-sheet.is-page { position: fixed; padding-top: env(safe-area-inset-top, 0px); }
+@media (max-width: 767px) { .erp-sheet { position: fixed; z-index: 57; padding-block: env(safe-area-inset-top, 0px) env(safe-area-inset-bottom, 0px); } }
+.erp-pullbar { display: none; }
+.erp-wave .erp-pullbar { display: grid; }
+@media (hover: none) { .erp-pullbar { display: grid; } }
+.erp-pullbar { flex: none; place-items: center; height: 24px; touch-action: none; cursor: grab; }
+.erp-pullbar i { width: 36px; height: 4px; border-radius: 999px; background: var(--border-2); }
+[role="dialog"] > .erp-pullbar { position: sticky; top: 0; z-index: 2; background: inherit; }
+.erp-sheet .erp-head-top { padding-right: 44px; }
+.erp-idbtn.erp-sheet-x { position: absolute; top: 12px; right: 12px; z-index: 3; }
+@media (hover: none) { .erp-idbtn.erp-sheet-x { top: calc(env(safe-area-inset-top, 0px) + 24px); right: 8px; width: 44px; height: 44px; } }
+.erp-capture-in { flex: 1; min-height: 0; display: flex; flex-direction: column; outline: none; }
+.erp-capture-in > .erp-capture-body { flex: 1; min-height: 0; padding-top: 4px; }
+/* Schreiben am Handy (`communication/compose-frame`). */
+.erp-compose { position: fixed; inset: 0; z-index: 54; display: flex; flex-direction: column; outline: none; background: var(--bg-1);
+  padding-top: env(safe-area-inset-top, 0px); }
+.erp-compose-top { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 8px 4px 16px; }
+.erp-compose-top h2 { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 17px/1.3 var(--font-display); color: var(--fg-1); }
+.erp-compose-top .erp-idbtn { width: 44px; height: 44px; background: none; }
+.erp-compose-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
+.erp-compose-body > form { flex: 1; border: 0 !important; padding: 4px 16px 0 !important; }
+.erp-compose-text { max-height: 50vh; }
+.erp-compose .erp-compose-text { max-height: none; min-height: 120px !important; resize: none !important; }
+.erp-compose .erp-compose-acts { position: sticky; bottom: 0; z-index: 2; padding: 8px 0 calc(8px + env(safe-area-inset-bottom, 0px)); background: var(--bg-1); }
+/* Unter 16 px vergrössert iOS die Seite beim Tippen. */
+@media (hover: none) { .erp-find input, .erp-compose :is(input, textarea), .erp-composer-input { font-size: 16px !important; } }

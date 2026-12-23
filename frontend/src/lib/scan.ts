@@ -2,6 +2,8 @@
 // universelle 9-stellige Objektnummer. Der Parser ist tolerant (nackte Nummer ODER Text/URL
 // mit einer 9-stelligen Zahl), damit gedruckte Etiketten gültig bleiben.
 
+import { typedNumber } from '@/lib/ident';
+import { formatObjectId } from '@/lib/utils';
 import { SCAN_RECORD_TYPE, TYPE_META } from '@/lib/erp-record';
 
 const OBJECT_ID_MIN = 100_000_001;
@@ -13,6 +15,8 @@ const OBJECT_ID_RE = /\b([1-9]\d{8})\b/;
 /** Extrahiert aus einem gescannten Rohtext die Objektnummer (oder null). */
 function parseScannedCode(raw: string | null | undefined): number | null {
   if (!raw) return null;
+  const typed = typedNumber(raw);   // auch «100 000 216»
+  if (typed != null) return typed;
   const match = raw.match(OBJECT_ID_RE);
   if (!match) return null;
   const n = Number(match[1]);
@@ -134,11 +138,6 @@ export interface ScanReading {
   prompt(step: ScanStep | undefined): string;
 }
 
-/** Neunstellig, mit führenden Nullen – dieselbe Schreibweise wie überall im ERP. */
-function nr(objectId: number): string {
-  return String(objectId).padStart(9, '0');
-}
-
 /** Die heutige Deutung: **eine Objektnummer lesen, prüfen, benennen.** */
 export const objectCodes: ScanReading = {
   read: parseScannedCode,
@@ -146,17 +145,17 @@ export const objectCodes: ScanReading = {
   async check(objectId, step) {
     if (!validateForStep(objectId, step)) {
       return step.expected != null
-        ? `${nr(objectId)} ist nicht das erwartete Objekt`
-        : `${nr(objectId)} steht hier nicht zur Wahl`;
+        ? `${formatObjectId(objectId)} ist nicht das erwartete Objekt`
+        : `${formatObjectId(objectId)} steht hier nicht zur Wahl`;
     }
     // Gibt es die Nummer? Nur der freie Lookup fragt; eine Verifikation kennt ihr Ziel.
     if (step.exists) {
       // Scheitert die Frage selbst, sagt der Rahmen das – nicht «nicht im ERP».
       const known = await step.exists(objectId).catch((e: unknown) => e);
       if (known !== true && known !== false) {
-        return `${nr(objectId)} nicht geprüft – ${known instanceof Error && known.message ? known.message : 'keine Antwort vom Server'}`;
+        return `${formatObjectId(objectId)} nicht geprüft – ${known instanceof Error && known.message ? known.message : 'keine Antwort vom Server'}`;
       }
-      if (!known) return `${nr(objectId)} ist nicht im ERP`;
+      if (!known) return `${formatObjectId(objectId)} ist nicht im ERP`;
     }
     return null;
   },
@@ -168,7 +167,7 @@ export const objectCodes: ScanReading = {
    */
   prompt(step) {
     const kind = scanKindLabel(step);
-    if (step && typeof step.expected === 'number') return `${kind} ${nr(step.expected)} suchen`;
+    if (step && typeof step.expected === 'number') return `${kind} ${formatObjectId(step.expected)} suchen`;
     return lookupHint(kind);
   },
 };

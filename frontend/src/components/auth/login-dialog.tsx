@@ -23,6 +23,7 @@ import {
   loginWithPasskey, loginWithPasskeyAutofill, cancelPasskeyAutofill,
   passkeySupported, passkeyAutofillSupported, isPasskeyCancellation,
 } from '@/lib/passkey';
+import { FieldFrame, Input } from '@/components/form/field';
 import { api } from '@/lib/api';
 import { goTo, loginTarget, rememberFrom } from '@/lib/login-target';
 import { cachedRole, rememberName, rememberRole } from '@/lib/account-cache';
@@ -59,6 +60,29 @@ function getGoogleErrorMessage(code: string): string {
     default:
       return tr('Anmeldung fehlgeschlagen ({code}). Bitte erneut versuchen.', { code: code || '?' });
   }
+}
+
+/** **Das E-Mail-Feld der Anmeldung** – die Form jedes Feldes (`form/field`), der rote Pfeil sitzt darin; auch in
+ *  `/login/verify`. Während des Sendens ist nur der Pfeil gesperrt, nie das Feld. */
+export function EmailField({ id, value, onChange, autoComplete, busy, send }: {
+  id: string; value: string; onChange: (v: string) => void; autoComplete: string; busy?: boolean;
+  /** Was der Pfeil tut – für den Vorleser. */
+  send: string;
+}) {
+  const t = useT();
+  return (
+    <FieldFrame id={id} label={t('E-Mail-Adresse')}>
+      {(fid) => (
+        <div className="ix-login-field">
+          <Input id={fid} name="email" type="email" value={value} onChange={onChange} required autoFocus
+            autoComplete={autoComplete} placeholder="name@firma.ch" className="kt-input" />
+          <button type="submit" className="ix-login-go" disabled={busy || !value.trim()} aria-label={send}>
+            {busy ? <span className="ix-spinner" /> : <ArrowRight aria-hidden />}
+          </button>
+        </div>
+      )}
+    </FieldFrame>
+  );
 }
 
 /** Nach der Anmeldung: `?from=` · das gemerkte Ziel · der Startplatz der Rolle
@@ -143,7 +167,7 @@ export function LoginDialog({ onClose }: {
 
   async function handleMagicLink(e: React.FormEvent) {
     e.preventDefault();
-    if (!email.trim()) return;
+    if (!email.trim() || step === 'loading') return;
     setError('');
     setStep('loading');
     try {
@@ -234,27 +258,9 @@ export function LoginDialog({ onClose }: {
 
             {/* Das Feld und der rote Pfeil sind EIN Formular. Ein Passkey erscheint direkt im
                 Autofill des Feldes (`webauthn`) – darum braucht es keinen Hinweis mehr. */}
-            <form onSubmit={handleMagicLink} className="ix-login-field">
-              <label htmlFor="email" className="sr-only">{t('E-Mail-Adresse')}</label>
-              <input
-                id="email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder={t('E-Mail-Adresse')}
-                required
-                autoComplete="email webauthn"
-                autoFocus
-                disabled={step === 'loading'}
-              />
-              <button
-                type="submit"
-                className="ix-login-go"
-                disabled={step === 'loading' || !email.trim()}
-                aria-label={step === 'loading' ? t('Wird gesendet') : t('Anmeldelink senden')}
-              >
-                {step === 'loading' ? <span className="ix-spinner" /> : <ArrowRight aria-hidden />}
-              </button>
+            <form onSubmit={handleMagicLink} className="ix-login-form">
+              <EmailField id="email" value={email} onChange={setEmail} autoComplete="email webauthn"
+                busy={step === 'loading'} send={step === 'loading' ? t('Wird gesendet') : t('Anmeldelink senden')} />
             </form>
 
             {error && <p key={error} className="ix-login-error" role="alert">{error}</p>}

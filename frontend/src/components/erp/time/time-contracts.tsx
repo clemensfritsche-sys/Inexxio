@@ -20,11 +20,11 @@ import { ErrorText, Quiet } from '@/components/erp/hints';
 import { Row } from '@/components/erp/fields';
 import { FactLine, NO_ERROR, type Rejection, YesNo, rejection } from '../pay/pay-ui';
 import { LedgerRow } from '@/components/erp/ui/ledger';
-import { DocLink } from '@/components/erp/document-field';
+import { ObjId } from '@/components/erp/obj-id';
 import { DayField, Field, SelectField } from '@/components/form/field';
 import { ValidFrom } from '@/components/form/valid-from';
 import { CONTRACT_FIELDS } from '@/lib/pay-schema';
-import { formatAmount, formatObjectId } from '@/lib/utils';
+import { formatAmount } from '@/lib/utils';
 import { day as dayText, today } from '@/lib/when';
 import type { TimeContract, TimeContractIn, TimeEntryIn, TimeView } from '@/types';
 import {
@@ -73,7 +73,7 @@ function ContractPaperState({ c, paper }: { c: TimeContract; paper?: ContractPap
       {c.contract_signed != null
         ? <Pill tone="done" label="Arbeitsvertrag unterschrieben" />
         : <Pill tone="pending" label="Arbeitsvertrag nicht unterschrieben" tip={SIGNED_TIP} />}
-      {doc != null && <DocLink objectId={doc} label={formatObjectId(doc)} />}
+      {doc != null && <ObjId value={doc} />}
       {c.contract_document == null && paper && (
         <button type="button" className="kt-add" onClick={() => paper.onCompose(c)}
           data-tip="Öffnet den Entwurf «Verfassen» mit den Fakten dieser Anstellung und den Pflichtpunkten eines Arbeitsvertrags">

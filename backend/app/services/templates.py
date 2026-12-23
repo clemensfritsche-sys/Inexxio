@@ -15,7 +15,6 @@ wie **seine** Fassung.
 
 from __future__ import annotations
 
-import re
 from typing import Any, Optional
 
 from sqlalchemy import func, select
@@ -36,9 +35,6 @@ NAME = func.coalesce(
     select(Version.name).where(Version.thing_object_id == Template.object_id)
     .order_by(Version.n.desc()).limit(1).correlate(Template).scalar_subquery(),
     Template.name)
-
-#: «100000202-2» – eine bestimmte Fassung (R4); gesucht wird dann die Vorlage.
-_VERSION_NR = re.compile(r"^\s*(\d+)\s*-\s*\d+\s*$")
 
 
 def _name(raw: Any) -> str:
@@ -67,9 +63,7 @@ def name_of(db: Session, found: Template) -> str:
 def listing(db: Session, q: str = "", limit: int = 200, offset: int = 0) -> list[Template]:
     """Die Vorlagen, die jüngste zuerst – mit ``q`` nur, was die Nummer oder den Namen trifft
     («100000202-2» sucht die Vorlage 100000202)."""
-    hit = _VERSION_NR.match(q or "")
-    return (db.query(Template).filter(lookup.matches(hit.group(1) if hit else q,
-                                                     Template.object_id, NAME))
+    return (db.query(Template).filter(lookup.matches(q, Template.object_id, NAME))
             .order_by(Template.id.desc()).offset(offset).limit(limit).all())
 
 

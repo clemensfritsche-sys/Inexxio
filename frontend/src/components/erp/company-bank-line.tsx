@@ -73,7 +73,7 @@ function Explained({ company, said }: { company: number; said: NonNullable<BankL
         <span style={{ fontSize: 12.5, color: 'var(--fg-2)' }}>
           {joined([said.label, said.note, said.fee != null ? `Gebühr ${formatAmount(said.fee)}` : null, said.journal.length ? `Journal ${said.journal.join(', ')}` : null])}
         </span>
-        {said.document != null && <ObjId value={said.document} mono={false} style={{ fontSize: 12 }} />}
+        {said.document != null && <ObjId value={said.document} />}
         {reason === null && <button type="button" className="erp-linkbtn" onClick={() => setReason('')}>Zurücknehmen</button>}
       </div>
       {reason !== null && (

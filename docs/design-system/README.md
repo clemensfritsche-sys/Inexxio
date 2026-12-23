@@ -110,14 +110,13 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
   höchstens ein grauer Satz `.v4-sub` (17 / 16 px, `--ink-3`). **Immer linksbündig.** Keine Kicker,
   keine roten Wörter, kein Mono, keine gesperrte Schrift (`SectionHead.astro`).
 - **Knöpfe** (`.btn`, 40 px, gross 48 px): **Rot nur für die Anfrage** («Anfrage
-  stellen», «Weiter», «Anfrage senden», «Aufgabe schildern»). Abschnitts-Links hellgrau
+  stellen», «Weiter», «Anfrage senden», «Aufgabe schildern») – unter 1200 px heisst Rot im Körper am Rand und im Menü **Anrufen**. Abschnitts-Links hellgrau
   (`.btn--grey`). Auf Bildkarten der runde Pfeil `.garrow` (44 px, hell auf Foto, `--ink` auf Grau).
 - **Karten:** Foto randlos, Text direkt auf dem Bild über einem dunklen Verlauf oder auf der
   dunklen Fläche `.plate--dark`. **Kein Kasten im Kasten** – Text und Knopf nie gemeinsam in einem
   Rahmen. Flächen im Inhalt sind weiss mit feiner Linie (`.plate`), ohne Schatten.
 - **Glas nur, wo etwas über der Seite schwebt:** die Kopfleiste (`Header.astro`, Tokens `--glass-*`,
-  nur unter `html[data-site]` – im ERP und Konto ist derselbe Kopf deckend weiss), die Leiste unten am
-  Handy (`MobileBar`) und kleine Knöpfe auf Fotos (Telefon und Pause auf der Bühne, der runde Pfeil
+  nur unter `html[data-site]` – im ERP und Konto ist derselbe Kopf deckend weiss) und kleine Knöpfe auf Fotos (Telefon und Pause auf der Bühne, der runde Pfeil
   `.garrow`). Kein Glas im Inhalt: keine Glaskarten, keine Glasfelder, kein Glas-Akkordeon.
 - **Beim Überfahren:** ein Foto in einem Rahmen zoomt langsam um 5 % (1.4 s, `.zoom-on-hover` am
   Rahmen) – überall gleich, ob Link oder nicht. Freigestellte Bilder und Zeichnungen heben sich nur,
@@ -159,7 +158,7 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
 | `ContactSection` · `InquiryForm` · `ContactPanel` | Die Anfrage auf der Standortkarte, in zwei Schritten (erst ein Feld, dann Kontakt); darunter der direkte Kontakt. |
 | `CallPanel` | Dunkle Karte für den direkten Weg (Notfall, Bewerbung). |
 | `Footer` | Dunkel: Logo oben links, je Menüpunkt eine Spalte, unten der grosse Schriftzug. |
-| `MobileBar` | Schmal unten: «Anrufen» · «Anfrage», sobald der Kopf aus dem Bild ist. |
+| `MobileMenu` | Unter 1200 px: Menü-Symbol im Kopf und (nur Website) der Körper am rechten Rand mit Mail, Menü und Anrufen im roten Fuss; innen gleitet nur ein Bereich mit Unterseiten hinein. |
 | `Media` · `Photo` · `Icon` · `Logo` | Bild oder Video · ein Foto aus der Fotoliste · Lucide inline (Strich 1.75) · das Logo als `<symbol>` (`wordmark` · `ehemals`, Ton `light` · `dark`) – Grösse nur über `--logo-h`, die Breite rechnet es selbst (Höhe × Verhältnis des viewBox); nie nur `height` + `aspect-ratio` (Safari: 300 px breit, Wächter `website/scripts/logo.test.mjs`). |
 
 ## 7. Konto und ERP
@@ -167,7 +166,8 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
 - **Konto** sieht aus wie die Website (Kopf, Fuss, Schrift, Radien), ohne Glas; der Name als
   grosses Wort im Kopf, Karten `.kt-*`.
 - **ERP – dicht, 14 px:** Struktur vor Fläche, Haarlinien statt Kartenrahmen mit Schatten, 8-px-Raster,
-  Infotexte im Hover, Objektnummer als Kennung (`.erp-objid`), Zahlen tabellarisch. Rot nur aktiv
+  Infotexte im Hover, Zahlen tabellarisch. **Eine Nummer, die sich öffnen lässt, ist eine graue Marke** (`ObjId`) in
+  Dreiergruppen, eine IBAN steht in Vierergruppen (`lib/ident`); der Abstand ist CSS, kopiert wird ohne. Rot nur aktiv
   und «zu tun», Slate für Info und Links. Der Kopf ist der der Website.
 - **Ein Datensatz ist eine weisse Seite aus Abschnitten – dieselben wie im Konto** (November 2026):
   links der Titel (28 px, ohne Untertitel, daneben ⓘ und «zu tun»), rechts die Sache, eine Haarlinie
@@ -220,8 +220,9 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
   Bauteil, nicht der Bildschirm: der Kopf eines Datensatzes (unter 560 px gehört dem Namen die ganze
   Breite unter Eyebrow und Status, er bricht um), die Parteien eines Belegs (untereinander), das
   Datum am Prozessbild (Wort über dem Feld). Wächter `frontend/scripts/narrow.test.mjs`.
-- **Felder wie im Konto:** die eine Feldform (`inputClass`) ist eine graue Fläche ohne Rahmen, beim
-  Tippen weiss mit dunkler Linie; **ein Feld für alles** (`form/field.tsx`: `Field`, `SelectField`, `DayField`, Rahmen `FieldFrame`;
+- **Felder – «leise gefüllt, deutlich leer»** (ERP, Konto, Anmeldung, Website; Inhaber 23.12.2026): die Fläche ist weiss, die
+  Beschriftung sitzt in der oberen Linie. Gefüllt `--field-line`, leer `--field-line-empty` (mindestens 3:1), beim Tippen
+  schwarz, Fehler rot mit Satz; nur lesbar ist Text ohne Rahmen. «Leer» bestimmt eine Stelle (`use-field`, `data-empty`); **ein Feld für alles** (`form/field.tsx`: `Field`, `SelectField`, `DayField`, Rahmen `FieldFrame`;
   Pflicht «| fehlt» nur solange leer). Wächter `frontend/scripts/field.test.mjs`.
 - **Art-Farben** (`--type-*`, je Datensatz-Art eine leise Farbe mit hellem Ton, kühl gestimmt, keine
   erinnert an Rot): im Symbol, in der Überschrift des Kopfs und als Ton der gewählten Zeile im Feed.
@@ -236,7 +237,7 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
 - **Die Bausteine** (nicht neu erfinden): `detail-frame.tsx` (Anatomie eines Datensatzes:
   `DetailHeader`, `RecordIcon`, `Card`, `SectionSep`, `TileIcon`, `TileRow`, `DETAIL_PANE`, `DetailBody`, `ERP_HEAD_H`,
   `SpecSection`, `ReadField`, `DETAIL_MAXW`) · `history.tsx` (`HistoryCard`) · `controls.tsx`
-  (`inputClass` – die eine Feldform –, `Label`, `Segmented`, `Dialog`) · `fields.tsx` (`StatusDot`)
+  (`Label`, `Segmented`, `Dialog`) · `fields.tsx` (`StatusDot`)
   · `hints.tsx` (die eine Hover-Blase) · `ui/` (`ActionButton`, `LedgerRow`,
   `Amount`) · `module-ui.tsx` (`ValueBar`) · `object-select.tsx` (jedes Referenzfeld) · `form/field.tsx` (jedes
   Eingabefeld: `Field` · `SelectField` · `DayField`) · `fields.tsx` `MoreButton` (mehr laden) · `hints.tsx` `ErrorText` · `Quiet` · Klasse `.ix-micro` (Kleinschrift, Token `--micro`) · `skeleton.tsx` (Laden = die graue Form dessen, was kommt). Regeln und die ganze

@@ -5,15 +5,12 @@
   "Alles zu {label}": "All about {label}",
   "Übersicht und alle Leistungen": "Overview and all services",
   "Mit E-Mail-Link, Google oder Passkey – ohne Passwort.": "With an email link, Google or a passkey – no password.",
-  "Mein Profil": "My profile",
-  "Person, Firma und Adressbuch an einem Ort.": "Person, company and address book in one place.",
   "Auf diesem Gerät abmelden.": "Sign out on this device.",
   "Mein Konto": "My account",
   "Angemeldet": "Signed in",
   "zur Startseite": "to the home page",
   "{phone} anrufen": "Call {phone}",
   "Hauptnavigation": "Main navigation",
-  "Hauptnavigation (mobil)": "Main navigation (mobile)",
   "Untermenü {label}": "Submenu {label}",
   "Sprache: {name}": "Language: {name}",
   "Aktuelle Sprache": "Current language",
@@ -89,5 +86,8 @@
   "Genf": "Geneva",
   "Meinten Sie {mail}?": "Did you mean {mail}?",
   "Fussnoten": "Footnotes",
-  "Zurück zur Stelle {n}": "Back to reference {n}"
+  "Zurück zur Stelle {n}": "Back to reference {n}",
+  "Anfrage": "Enquiry",
+  "Konto": "Account",
+  "Sprache": "Language"
 }

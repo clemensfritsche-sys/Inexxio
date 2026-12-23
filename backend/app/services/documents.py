@@ -203,8 +203,11 @@ def search(db: Session, viewer: UserProfile, q: str = "", *, limit: int = 100,
             # «GmbH_Meldung.xlsx» wäre für den Volltext EIN Wort – in Namen trennt alles, was kein Buchstabe ist.
             title = func.regexp_replace(func.concat_ws(" ", Document.art, Document.name, Document.filename),
                                         "[^[:alnum:]]+", " ", "g")
+            # Eine Nummer mit Abständen steht im gelesenen Text meist ohne («100 000 216»).
+            nr = lookup.plain(q)
+            wanted = f"({words}:*) | {nr}:*" if nr != q and nr.isdigit() else words + ":*"
             tests.append(func.to_tsvector("simple", func.concat_ws(" ", title, Document.text, Document.keywords))
-                         .op("@@")(func.to_tsquery("simple", words + ":*")))
+                         .op("@@")(func.to_tsquery("simple", wanted)))
         query = query.filter(or_(*tests))
     return query.order_by(Document.object_id.desc()).offset(offset).limit(limit).all()
 

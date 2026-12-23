@@ -1,17 +1,20 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Loader2, Plus, ScanLine, Search, X } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { List, Loader2, Plus, ScanLine, Search, X } from 'lucide-react';
 import { cn, formatObjectId } from '@/lib/utils';
 import { FILTER_TYPES, TYPE_META } from '@/lib/erp-record';
-import { CLOSE_TIP, pinnedRows, typedNumber } from '@/lib/feed';
+import { CLOSE_TIP, pinnedRows } from '@/lib/feed';
+import { typedNumber } from '@/lib/ident';
 import { type Row, rowStatus, rowTitle } from '@/lib/use-feed-lists';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useErpNav } from '@/components/erp/obj-id';
 import { useUnfinished } from '@/lib/assistant';
-import { ERP_HEAD_H, RecordIcon } from '@/components/erp/detail-frame';
+import { RecordIcon } from '@/components/erp/detail-frame';
+import { PullRefresh, rowActs, SwipeRow, type RowAct } from '@/components/erp/feed-gestures';
+import { IdentText } from '@/components/erp/ident-text';
 import { StatusBadge } from '@/components/erp/fields';
 import { userInitials } from '@/components/erp/user-detail';
 import { when } from '@/lib/when';
@@ -19,6 +22,7 @@ import type { ErpRecordType, Todo, TodoItem } from '@/types';
 import { Skeleton } from './skeleton';
 import { Now } from './now';
 import { SEP } from '@/lib/words';
+import { place, shape } from '@/lib/wave';
 
 /** Was «+» anlegen kann – ein Anlageweg je Sorte (`capture/capture-sheet.CREATE`). */
 export type Creatable = 'order' | 'person' | 'company' | 'document' | 'template' | 'article';
@@ -28,6 +32,23 @@ const CHUNK = 50;
 
 // ─── Feed item ───────────────────────────────────────────────────────────────
 
+/** **Eine Zeile = eine weisse Kachel auf grauem Grund** (U56, m1 «Kacheln»): Symbol, Name, darunter Nummer und Zustand.
+ *  Die gewählte ist schwarz mit weisser Schrift – man sieht sofort, wo man ist. Farbe bleibt für das, was zu tun ist. */
+function Tile({ icon, title, empty, sub, sel, onClick }: {
+  icon: ReactNode; title: string; empty?: boolean; sub: ReactNode; sel: boolean; onClick: () => void;
+}) {
+  return (
+    <button type="button" className="erp-tile" onClick={onClick} aria-current={sel || undefined}
+      data-tip={sel ? CLOSE_TIP : undefined}>
+      {icon}
+      <span className="erp-tile-text">
+        <span className={cn('erp-tile-name', empty && 'is-empty')}>{title}</span>
+        <span className="erp-tile-sub">{sub}</span>
+      </span>
+    </button>
+  );
+}
+
 function FeedItem({ row, sel, onClick, todo }: {
   row: Row; sel: boolean; onClick: () => void;
   /** Was zu tun ist – das rote Zeichen am Symbol (`lib/todo`). */
@@ -36,41 +57,13 @@ function FeedItem({ row, sel, onClick, todo }: {
   const title = rowTitle(row);
   const badge = rowStatus(row);
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        // Der Feed ist eine Liste zum Überfliegen – die Trennung machen Weissraum und
-        // Ausrichtung, nicht Fläche. Eine Zeile geht über die ganze Breite (kein Kasten in der
-        // Liste); die gewählte liegt auf dem hellen Ton ihrer Art – derselbe Ton wie ihr Symbol.
-        'w-full flex items-center gap-3 px-5 py-3 text-left transition-colors',
-        !sel && 'hover:bg-bg-2',
-      )}
-      style={sel ? { background: TYPE_META[row.type].bg } : undefined}
-      aria-current={sel || undefined}
-      data-tip={sel ? CLOSE_TIP : undefined}
-    >
-      {/* **Dieselbe Komponente wie im Detail-Kopf** – Symbol, Farbfamilie, Form und Zeichen
-          kommen aus EINER Stelle; nur die Grösse unterscheidet sie. */}
-      <RecordIcon
-        type={row.type}
-        size={28}
-        photoUrl={row.type === 'user' ? row.data.photo_url : undefined}
+    <Tile sel={sel} onClick={onClick} empty={!title}
+      title={title ?? (row.type === 'user' ? 'Kein Name' : 'Ohne Bezeichnung')}
+      // **Dieselbe Komponente wie im Detail-Kopf** – nur die Grösse unterscheidet sie.
+      icon={<RecordIcon type={row.type} size={36} photoUrl={row.type === 'user' ? row.data.photo_url : undefined}
         initials={row.type === 'user' ? userInitials(title ?? '', row.data.email) : undefined}
-        own={row.type === 'organization' && !!row.data.is_own}
-        todo={todo}
-      />
-      <div className="min-w-0 flex-1">
-        <div className={cn('text-sm font-semibold truncate', title ? 'text-fg-1' : 'text-fg-4 italic')}>
-          {title ?? (row.type === 'user' ? 'Kein Name' : 'Ohne Bezeichnung')}
-        </div>
-        {/* Zweite Zeile: Kennung + Zustand – dasselbe Etikett wie im Detail-Kopf. */}
-        <div className="flex items-center gap-2.5 mt-1">
-          <span className="text-fg-4 tabular-nums" style={{ font: 'var(--mono-sm)' }}>{formatObjectId(row.objectId)}</span>
-          {badge && <StatusBadge cfg={badge} size={11} />}
-        </div>
-      </div>
-    </button>
+        own={row.type === 'organization' && !!row.data.is_own} todo={todo} />}
+      sub={<><IdentText text={formatObjectId(row.objectId)} />{badge && <StatusBadge cfg={badge} size={11} />}</>} />
   );
 }
 
@@ -84,89 +77,52 @@ function TaskItem({ task, sel, onOpen }: {
   task: TodoItem; sel: boolean; onOpen: (type: ErpRecordType, objectId: number) => void;
 }) {
   const type = isRecordType(task.type) ? task.type : null;
+  if (!type) return null;
   return (
-    <div className={cn('flex items-center gap-3 px-5 py-2.5', !sel && 'hover:bg-bg-2')}
-      style={sel && type ? { background: TYPE_META[type].bg } : undefined}>
-      <button type="button" className="min-w-0 flex-1 flex items-center gap-3 text-left"
-        onClick={() => { if (type) onOpen(type, task.object_id); }} aria-current={sel || undefined}>
-        {type && (
-          <RecordIcon type={type} size={28}
-            initials={type === 'user' ? userInitials(task.name ?? '', '') : undefined}
-            todo={{ object_id: task.object_id, count: 1, orphan: false, items: [task] }} />
-        )}
-        <div className="min-w-0 flex-1">
-          <div className="text-sm font-semibold truncate text-fg-1">{task.name || formatObjectId(task.object_id)}</div>
-          <div className="flex items-center gap-2.5 mt-1 text-fg-4" style={{ font: 'var(--mono-sm)' }}>
-            <span className="tabular-nums">{formatObjectId(task.object_id)}</span>
-            <span>{when(task.since)}</span>
-          </div>
-        </div>
-      </button>
-    </div>
+    <Tile sel={sel} onClick={() => onOpen(type, task.object_id)} title={task.name || formatObjectId(task.object_id)}
+      icon={<RecordIcon type={type} size={36} initials={type === 'user' ? userInitials(task.name ?? '', '') : undefined}
+        todo={{ object_id: task.object_id, count: 1, orphan: false, items: [task] }} />}
+      sub={<><IdentText text={formatObjectId(task.object_id)} /><span>{when(task.since)}</span></>} />
   );
 }
 
-/** Suche + Scan – die eine Eingabe über der Liste: eine graue Fläche wie die Felder im Konto,
- *  darin Lupe, Eingabe und der Scan als Symbol (kein Kasten im Kasten). */
+/** Suche + Scan – die eine Eingabe über der Liste: eine weisse Fläche auf dem grauen Grund, darin Lupe, Eingabe und der
+ *  Scan als Symbol (kein Kasten im Kasten). */
 function SearchBar({ search, onSearch, onScan }: {
   search: string; onSearch: (q: string) => void; onScan: () => void;
 }) {
   return (
-    <div className="flex items-center px-5 pt-4 pb-3">
-      <div className="flex-1 min-w-0 h-11 flex items-center gap-2.5 rounded-ds bg-bg-2 pl-3 pr-1 focus-within:bg-bg-1 focus-within:ring-1 focus-within:ring-fg-1">
-        <Search size={17} className="flex-none text-fg-4" aria-hidden />
-        <input
-          value={search}
-          onChange={(e) => onSearch(e.target.value)}
-          placeholder="Suchen…"
-          aria-label="Datensätze suchen"
-          className="flex-1 min-w-0 border-none outline-none bg-transparent text-sm text-fg-1 placeholder:text-fg-4"
-        />
-        {search && (
-          <button type="button" onClick={() => onSearch('')} data-tip="Eingabe löschen" aria-label="Eingabe löschen"
-            className="flex-none w-8 h-8 rounded-ds flex items-center justify-center text-fg-4 hover:text-fg-1 transition-colors">
-            <X size={13} />
-          </button>
-        )}
-        <button type="button" onClick={onScan} data-tip="Datensatz scannen" data-tip-pos="bottom"
-          aria-label="Datensatz scannen"
-          className="flex-none w-9 h-9 rounded-ds flex items-center justify-center text-fg-3 hover:text-fg-1 hover:bg-bg-3 transition-colors">
-          <ScanLine size={18} />
-        </button>
-      </div>
+    <div className="erp-find">
+      <Search size={18} aria-hidden />
+      <input value={search} onChange={(e) => onSearch(e.target.value)} placeholder="Suchen…" aria-label="Datensätze suchen"
+        enterKeyHint="search" />
+      {search && (
+        <button type="button" onClick={() => onSearch('')} data-tip="Eingabe löschen" aria-label="Eingabe löschen"><X size={15} /></button>
+      )}
+      <button type="button" onClick={onScan} data-tip="Datensatz scannen" data-tip-pos="bottom"
+        aria-label="Datensatz scannen"><ScanLine size={19} /></button>
     </div>
   );
 }
 
-/** Typ-Filter – nur das Symbol in seiner Art-Farbe; aktiv auf dem hellen Ton mit der Anzahl (das
- *  Wort im Hover). **Eine Zeile, nie zwei**: der Kopf ist genau `ERP_HEAD_H` hoch – eine zweite
- *  Zeile läge über der Liste. */
+/** Typ-Filter – «Alle» und je Art ihr Symbol; der gewählte ist schwarz und nennt seine Anzahl (das Wort im Hover).
+ *  **Eine Zeile, nie zwei**: die Symbole teilen sich die Breite. */
 function TypeChips({ typeFilter, onTypeFilter, count }: {
   typeFilter: ErpRecordType | null; onTypeFilter: (t: ErpRecordType | null) => void;
   count: (t: ErpRecordType) => number;
 }) {
   return (
-    <div className="flex flex-nowrap items-center gap-0.5 px-4 pb-3 min-h-[52px] overflow-hidden">
-      {FILTER_TYPES.filter((t) => count(t)).map((t) => {
+    <div className="erp-chips" role="group" aria-label="Art">
+      <button type="button" onClick={() => onTypeFilter(null)} aria-pressed={!typeFilter} aria-label="Alle zeigen" data-tip="Alle">
+        <List size={17} aria-hidden />{!typeFilter && <span>Alle</span>}
+      </button>
+      {FILTER_TYPES.filter((t) => count(t) || typeFilter === t).map((t) => {
         const active = typeFilter === t;
-        const meta = TYPE_META[t];
-        const Icon = meta.icon;
+        const { label, icon: Icon } = TYPE_META[t];
         return (
-          <button
-            key={t}
-            type="button"
-            onClick={() => onTypeFilter(active ? null : t)}
-            aria-label={`Nur ${meta.label} zeigen (${count(t)})`}
-            aria-pressed={active}
-            data-tip={`${meta.label}${SEP}${count(t)}`}
-            className={cn(
-              'h-10 rounded-ds flex flex-none items-center justify-center gap-1.5 transition-colors',
-              active ? 'px-2.5' : 'min-w-[38px] hover:bg-bg-2',
-            )}
-            style={active ? { background: meta.bg, color: meta.fg } : { color: meta.fg }}
-          >
-            <Icon size={18} />
-            {active && <span className="text-[12.5px] font-bold tabular-nums">{count(t)}</span>}
+          <button key={t} type="button" onClick={() => onTypeFilter(active ? null : t)} aria-pressed={active}
+            aria-label={`Nur ${label} zeigen (${count(t)})`} data-tip={`${label}${SEP}${count(t)}`}>
+            <Icon size={17} aria-hidden />{active && <span className="tabular-nums">{count(t)}</span>}
           </button>
         );
       })}
@@ -174,34 +130,24 @@ function TypeChips({ typeFilter, onTypeFilter, count }: {
   );
 }
 
+/** Die Wölbung am PC: dieselbe Form wie am Handy (`lib/wave.shape`), hier fest gezeichnet. */
+const HUMP = { w: 150, h: 42 };
+const HUMP_PATH = `M${shape({ pull: 0, rest: HUMP.h, half: HUMP.w / 2, size: 400, along: HUMP.w, at: HUMP.w / 2 }).outline
+  .map((p) => place(p, 'bottom', HUMP.w, HUMP.h).map((n) => n.toFixed(1)).join(' ')).join('L')}Z`;
+
 /**
- * **«+» = der Assistent** – öffnet das «+» (`capture/capture-sheet.tsx`): oben die Eingabe, darunter
- * das Gespräch und die offenen Gespräche, unten neu anlegen. Er schwebt über der Liste (Schatten
- * der schwebenden Ebene); der rote Schatten ist nur der Hover-Akzent des roten Knopfs.
- * **Die Zahl daran** sind meine offenen Gespräche (`useUnfinished`): im Rot der Aufgaben («zu tun», wie `TodoChip`),
- * mit weissem Rand, damit sie auf dem roten Knopf steht.
+ * **«+» = der Assistent** – öffnet das «+» (`capture/capture-sheet.tsx`). Am PC eine kleine rote Wölbung aus dem unteren
+ * Rand der Liste (U58), kein Kreis über den Zeilen; am Handy dieselbe Wölbung unten am Bildschirm (`erp/page`,
+ * `ui/wave-sheet`). **Die Zahl daran** sind meine offenen Gespräche (`useUnfinished`).
  */
 function CaptureButton({ onCapture }: { onCapture: () => void }) {
-  const unfiled = useUnfinished();
-  const tip = unfiled.count
-    ? `Assistent${SEP}${unfiled.count} zu tun` : 'Assistent – sagen, was ist, oder neu anlegen';
+  const { count } = useUnfinished();
+  const tip = count ? `Assistent${SEP}${count} zu tun` : 'Assistent – sagen, was ist, oder neu anlegen';
   return (
-    <div className="absolute left-5 bottom-5 z-20">
-      <button
-        type="button"
-        onClick={onCapture}
-        data-tip={tip}
-        aria-label={tip}
-        className="relative w-[54px] h-[54px] rounded-full bg-inexxio hover:bg-inexxio-deep text-fg-on-red shadow-ds-md hover:shadow-ds-red flex items-center justify-center transition-all hover:-translate-y-0.5"
-      >
-        <Plus size={24} />
-        {unfiled.count > 0 && (
-          <span aria-hidden className="erp-fab-count tabular-nums">
-            {unfiled.count > 9 ? '9+' : unfiled.count}
-          </span>
-        )}
-      </button>
-    </div>
+    <button type="button" className="erp-hump" onClick={onCapture} data-tip={tip} aria-label={tip}>
+      <svg viewBox={`0 0 ${HUMP.w} ${HUMP.h}`} width={HUMP.w} height={HUMP.h} aria-hidden><path d={HUMP_PATH} /></svg>
+      <span><Plus size={22} aria-hidden />{count > 0 && <b aria-hidden className="erp-wave-n tabular-nums">{count > 9 ? '9+' : count}</b>}</span>
+    </button>
   );
 }
 
@@ -224,8 +170,8 @@ function MessageHits({ hits }: { hits: ReturnType<typeof useMessageHits> }) {
   const nav = useErpNav();
   if (!hits.length) return null;
   return (
-    <section aria-label="In Nachrichten und Notizen" className="border-t border-border-1 pt-3">
-      <h3 className="ix-micro is-quiet" style={{ padding: '0 20px 4px' }}>In Nachrichten und Notizen</h3>
+    <section aria-label="In Nachrichten und Notizen" className="erp-feed-part">
+      <h3 className="erp-feed-h">In Nachrichten und Notizen</h3>
       {hits.map((h) => (
         <button key={h.message_id} type="button" className="erp-hit"
           onClick={() => nav?.(h.object_id, `message:${h.message_id}`)}>
@@ -257,10 +203,8 @@ function Empty({ search, typeFilter, onNumber }: {
   );
 }
 
-export function FeedPanel({ show, search, query, onSearch, typeFilter, onTypeFilter, rows, count, loading, pending, onNumber,
-  more, onMore, isSelected, onSelect, todos, me, mine, offered, selected, onOpen, staff, onScan, onCapture }: {
-  /** Schmal ist entweder die Liste oder das Detail zu sehen. */
-  show: boolean;
+export function FeedPanel({ search, query, onSearch, typeFilter, onTypeFilter, rows, count, loading, pending, onNumber,
+  more, onMore, isSelected, onSelect, todos, me, mine, offered, selected, onOpen, onWrite, staff, narrow, onScan, onCapture }: {
   search: string; onSearch: (q: string) => void;
   /** Die Suche, für die der Server gefragt wird (entprellt). */
   query: string;
@@ -287,21 +231,29 @@ export function FeedPanel({ show, search, query, onSearch, typeFilter, onTypeFil
   selected: number | null;
   /** Den Datensatz einer Aufgabe öffnen. */
   onOpen: (type: ErpRecordType, objectId: number) => void;
+  /** «Schreiben» an einer Person (Zeile zur Seite). */
+  onWrite: (row: Row) => void;
   staff: boolean;
+  /** Am Handy: «Jetzt» oben in der Liste; das «+» ist die Wölbung der Seite. */
+  narrow: boolean;
   onScan: () => void;
   /** «+» – das Blatt «Erfassen». */
   onCapture: () => void;
 }) {
+  const client = useQueryClient();
+  const scroller = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(CHUNK);
+  /** Die Zeile, die gerade zur Seite steht – höchstens eine. */
+  const [swiped, setSwiped] = useState<string | null>(null);
   const found = useMessageHits(query, staff && !typeFilter);
   const hits = search.trim() === query ? found : [];   // nie Fundstellen einer früheren Eingabe
-  // ►► **EINE Aufgabe zuoberst** (Inhaber 06.12.2026) – meine, sonst die früheste, die ich nehmen
-  //    kann; nur ohne Filter und Suche. Ihr Datensatz rückt mit SEINER Zeile nach oben und steht
-  //    darunter nicht noch einmal – ein Datensatz, eine Zeile. ◄◄
+  // ►► **«Zu tun» zuoberst** (U56): die eine Aufgabe – meine, sonst die früheste, die ich nehmen kann (Inhaber
+  //    06.12.2026) –, darunter was sonst ein rotes Zeichen trägt; nur ohne Filter und Suche. Ein Datensatz, eine Zeile. ◄◄
   const top = !typeFilter && !search ? mine ?? offered[0] ?? null : null;
-  const { own, task: topRow, rest: list } = pinnedRows(rows, { me, task: top?.object_id ?? null, filter: typeFilter, search });
+  const { own, task: topRow, marked, rest: list } = pinnedRows(rows, { me, task: top?.object_id ?? null, filter: typeFilter, search,
+    marked: (nr) => !!todos.get(nr)?.count });
   // Wechselt die Suche oder der Filter, beginnt die Liste wieder oben.
-  useEffect(() => { setVisible(CHUNK); }, [typeFilter, search]);
+  useEffect(() => { setVisible(CHUNK); setSwiped(null); scroller.current?.scrollTo({ top: 0 }); }, [typeFilter, search]);
   const next = useRef(() => {});
   next.current = () => { setVisible((c) => c + CHUNK); if (more) onMore(); };
   // Der Beobachter hängt per Callback-Ref am Ende der Liste (auch wenn es erst nach dem
@@ -314,57 +266,57 @@ export function FeedPanel({ show, search, query, onSearch, typeFilter, onTypeFil
       (entries) => { if (entries[0].isIntersecting) next.current(); }, { threshold: 0.1 });
     observer.current.observe(node);
   }, []);
+  const refresh = () => client.refetchQueries({ type: 'active', predicate: (q) => q.queryKey[0] === 'feed' || q.queryKey[0] === 'now' });
+  const line = (r: Row) => {
+    const acts: RowAct[] = rowActs(r, me, onWrite);
+    return (
+      <SwipeRow key={r.key} acts={acts} open={swiped === r.key} onOpen={(o) => setSwiped((k) => (o ? r.key : k === r.key ? null : k))}>
+        <FeedItem row={r} sel={isSelected(r)} onClick={() => onSelect(r)} todo={r.objectId != null ? todos.get(r.objectId) : null} />
+      </SwipeRow>
+    );
+  };
+  const loose = top && isRecordType(top.type) && !topRow && top.object_id !== own?.objectId ? top : null;
+  const doing = !!topRow || !!loose || marked.length > 0;
 
   return (
-    <div className={cn(
-      // Die Anzeige (`flex` · `hidden`) steht nur in der Bedingung – `cn` mischt keine
-      // Klassen, zwei widersprüchliche gälten nach ihrer Reihenfolge im CSS.
-      'flex-shrink-0 border-r border-border-1 flex-col bg-bg-1 relative',
-      'w-full md:w-[300px] lg:w-[336px]',
-      show ? 'flex' : 'hidden md:flex',
-    )}>
-      {/* Der Kopf des Feeds ist genau so hoch wie der Kopf eines Datensatzes (`ERP_HEAD_H`) –
-          die Linie darunter läuft ohne Versatz in die Linie unter dem Kopf rechts. */}
-      <div className="flex flex-col justify-end border-b border-border-1 flex-none"
-        style={{ height: ERP_HEAD_H, boxSizing: 'border-box' }}>
+    <div className="erp-feed">
+      <div className="erp-feed-top">
         <SearchBar search={search} onSearch={onSearch} onScan={onScan} />
         <TypeChips typeFilter={typeFilter} onTypeFilter={onTypeFilter} count={count} />
       </div>
-      <div className="flex-1 overflow-y-auto min-h-0 pb-24">
-        {loading && <Skeleton rows={8} label="Datensätze werden geladen" style={{ padding: 16 }} />}
+      <div ref={scroller} className="erp-feed-list erp-scroll">
+        <PullRefresh scroller={scroller} onRefresh={refresh} />
+        {loading && <Skeleton tiles={8} label="Datensätze werden geladen" />}
         {!loading && rows.length === 0 && (pending
-          ? <Skeleton rows={4} label="Suche läuft" style={{ padding: 16 }} />
+          ? <Skeleton tiles={4} label="Suche läuft" />
           : !hits.length && <Empty search={search} typeFilter={typeFilter} onNumber={onNumber} />)}
-        {own && (
-          <div className="border-b border-border-1">
-            <FeedItem row={own} sel={isSelected(own)} onClick={() => onSelect(own)}
-              todo={own.objectId != null ? todos.get(own.objectId) : null} />
-          </div>
+        {own && line(own)}
+        {doing && (
+          <section aria-label="Zu tun" className="erp-feed-part">
+            <h3 className="erp-feed-h">Zu tun</h3>
+            {topRow && line(topRow)}
+            {loose && <div className="erp-row"><TaskItem task={loose} sel={selected === loose.object_id} onOpen={onOpen} /></div>}
+            {marked.map(line)}
+          </section>
         )}
-        {/* Am Handy steht «Jetzt» oben in der Liste und scrollt mit weg (am Computer füllt es den
+        {/* Am Handy steht «Jetzt» unter «Zu tun» in der Liste und scrollt mit weg (am Computer füllt es den
             leeren Detailbereich; ohne Aufgabe die Haltung) – nur ohne Suche und Filter. */}
-        {!search && !typeFilter && <div className="md:hidden"><Now compact /></div>}
-        {top && top.object_id !== own?.objectId && (
-          <div className="border-b border-border-1">
-            {topRow ? (
-              <FeedItem row={topRow} sel={isSelected(topRow)} onClick={() => onSelect(topRow)}
-                todo={todos.get(top.object_id)} />
-            ) : <TaskItem task={top} sel={selected === top.object_id} onOpen={onOpen} />}
-          </div>
+        {narrow && !search && !typeFilter && <Now compact />}
+        {list.length > 0 && (
+          <section aria-label="Alle" className="erp-feed-part">
+            {doing && <h3 className="erp-feed-h">Alle</h3>}
+            {list.slice(0, visible).map(line)}
+          </section>
         )}
-        {list.slice(0, visible).map((r) => (
-          <FeedItem key={r.key} row={r} sel={isSelected(r)} onClick={() => onSelect(r)}
-            todo={r.objectId != null ? todos.get(r.objectId) : null} />
-        ))}
         {(visible < list.length || more) && (
-          <div ref={sentinel} className="flex items-center justify-center gap-2 p-3.5 text-fg-4 text-xs">
+          <div ref={sentinel} className="flex items-center justify-center gap-2 p-3.5 text-fg-3 text-xs">
             <Loader2 size={15} className="animate-spin" />
             <span>Weitere werden geladen…</span>
           </div>
         )}
         {!pending && <MessageHits hits={hits} />}
       </div>
-      {staff && <CaptureButton onCapture={onCapture} />}
+      {staff && !narrow && <CaptureButton onCapture={onCapture} />}
     </div>
   );
 }

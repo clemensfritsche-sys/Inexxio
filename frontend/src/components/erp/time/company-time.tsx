@@ -8,7 +8,7 @@
  * zählt nur, was übernommen ist. Fehlen die Feiertage, steht die Zahl am Symbol.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Select } from '@/components/form/field';
+import { SelectField } from '@/components/form/field';
 import { CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Download, Plus, Scale, Sun, Trash2 } from 'lucide-react';
 import { Card, SectionSep, TileRow, TodoChip } from '@/components/erp/detail-frame';
 import { ErrorText, Quiet } from '@/components/erp/hints';
@@ -49,11 +49,8 @@ function CantonSelect({ v, company, onView }: {
   // Nach dem Auto-Save-Effekt (der den Stand eben vorgemerkt hat): sofort hinaus.
   useEffect(() => { void saveNow(); }, [canton, saveNow]);
   return (
-    <Select name="canton" value={canton} onChange={setCanton}
-      style={{ padding: '4px 8px', borderRadius: 'var(--r)', border: '1px solid var(--border-1)', background: 'var(--bg-1)', fontSize: 13 }}>
-      <option value="">{NOTHING}</option>
-      {v.cantons.map(([c, name]) => <option key={c} value={c}>{`${c}${SEP}${name}`}</option>)}
-    </Select>
+    <SelectField name="canton" label="Kanton" value={canton} onChange={setCanton}
+      options={[{ value: '', label: NOTHING }, ...v.cantons.map(([c, name]) => ({ value: c, label: `${c}${SEP}${name}` }))]} />
   );
 }
 
@@ -87,10 +84,7 @@ function Holidays({ v, company, onView, onYear, todo }: {
         <IconButton icon={ChevronRight} label="Nächstes Jahr" height={24} onClick={() => year(v.year + 1)} />
       </span>}>
       {v.can_edit && (
-        <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, color: 'var(--fg-2)' }}>
-          Kanton
-          <CantonSelect key={company} v={v} company={company} onView={onView} />
-        </label>
+        <div style={{ maxWidth: 320 }}><CantonSelect key={company} v={v} company={company} onView={onView} /></div>
       )}
       {v.holidays.length > 0 && (
         <div style={GRID}>

@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { List, Plus } from 'lucide-react';
 import { formatObjectId } from '@/lib/utils';
 import { TYPE_META } from '@/lib/erp-record';
 import { absentOn404, api } from '@/lib/api';
@@ -9,7 +10,11 @@ import { ErpNavContext } from '@/components/erp/obj-id';
 import { useScan } from '@/components/scan/scan-provider';
 import type { ScanCandidate } from '@/lib/scan';
 import { tell } from '@/lib/notice';
-import { settleProposal } from '@/lib/assistant';
+import { settleProposal, useUnfinished } from '@/lib/assistant';
+import { useBack, useBackHost } from '@/lib/use-back';
+import { useNarrow } from '@/lib/use-narrow';
+import { askCompose } from '@/lib/mail-draft';
+import { WaveSheet } from '@/components/erp/ui/wave-sheet';
 import { rowClick } from '@/lib/feed';
 import { type Row, feedMatch, isPaged, rowTitle, toCandidate, useFeedLists } from '@/lib/use-feed-lists';
 import { jumpWhenThere } from '@/lib/jump';
@@ -27,6 +32,12 @@ import type { CaptureHint } from '@/components/erp/capture/capture-sheet';
 // Das «+» (Gespräch, Aufnahme, Kamera) kommt erst beim ersten Öffnen.
 const CaptureSheet = dynamic(() => import('@/components/erp/capture/capture-sheet').then((m) => m.CaptureSheet), { ssr: false });
 import { CaptureContext, CREATABLE_OF, draftFrom, type CaptureActions, type DraftFromHandgriff } from '@/components/erp/capture/capture-context';
+
+// ►►► **Die zwei Wölbungen am Handy** (U56, U58; `lib/wave`): die Liste links auf Daumenhöhe, das «+» unten in der Mitte. ◄◄◄
+const LIST_WAVE = { side: 'left', rest: 28, half: 70, at: (h: number) => h * 0.6, size: (w: number) => Math.min(w - 56, 440) } as const;
+const PLUS_WAVE = { side: 'bottom', rest: 38, half: 66, at: (w: number) => w / 2, size: (h: number) => h - Math.min(72, h * 0.14) } as const;
+const LIST_COLORS = { '--wave-ink': 'var(--bg-dark)', '--wave-paper': 'var(--bg-2)' } as CSSProperties;
+const PLUS_COLORS = { '--wave-ink': 'var(--inexxio-red)', '--wave-paper': 'var(--bg-1)' } as CSSProperties;
 
 // Wie viele Vorschläge der Scanner höchstens anbietet (er zeigt ohnehin nur die ersten).
 const SUGGEST_LIMIT = 8;
@@ -67,7 +78,12 @@ export default function ErpPage() {
   const [seeds, setSeeds] = useState<Seeds>({ no: 0, draft: null, record: null, handgriff: null, proposal: null });
   /** Das «+» (Erfassen) – offen oder zu. */
   const [capture, setCapture] = useState(false);
-  const [mobileView, setMobileView] = useState<'list' | 'detail'>('list');
+  /** Was das «+» gerade verlangt: nicht schliessbar (Aufnahme) · beiseite (die Stecknadel zeigt). */
+  const [captureNeeds, setCaptureNeeds] = useState({ hold: false, away: false });
+  /** Am Handy: liegt die Liste gerade über dem Datensatz? */
+  const [listOpen, setListOpen] = useState(false);
+  const narrow = useNarrow();
+  const { count: talks } = useUnfinished();
   const scan = useScan();
 
   useMailSync(staff);
@@ -77,7 +93,7 @@ export default function ErpPage() {
     openedAt.current = Date.now();
     setCreating(null);
     setSel({ type, objectId });
-    setMobileView('detail');
+    setListOpen(false);
   };
   useUrlParams({ onType: setTypeFilter, onOpen: open,
     onCreate: (type, camera, handgriff) => {
@@ -178,7 +194,7 @@ export default function ErpPage() {
       handgriff: more.handgriff ?? null, proposal: more.proposal ?? null }));
     setCreating(type);
     setCapture(false);
-    setMobileView('detail');
+    setListOpen(false);
   }
 
   // ►►► **Erfassen** – der offene Datensatz ist der erste Hinweis (nur seine Nummer). ◄◄◄
@@ -251,38 +267,53 @@ export default function ErpPage() {
       select({ type, objectId: objectId ?? null });
     },
     onOpen: select,
-    onCancelCreate: () => { setCreating(null); setMobileView('list'); },
-    onBack: () => setMobileView('list'),
-    onReset: () => { setSel(null); setCreating(null); setMobileView('list'); },
+    onReset: () => { setSel(null); setCreating(null); setListOpen(false); },
   };
+  // **Eine Spalte am Handy**: ohne offenen Datensatz ist die Liste die Seite, mit einem liegt sie hinter der Wölbung.
+  // «Zurück» nimmt erst die Liste weg, dann den Datensatz (`lib/use-back`).
+  const shown = !!sel || !!creating;
+  useBackHost();
+  useBack(shown, handlers.onReset);
+  useBack(narrow && shown && listOpen, () => setListOpen(false));
 
   return (
     <ErpNavContext.Provider value={(id, part) => void openByObjectId(id).then(() => { if (part) jumpWhenThere(part); })}>
      <TodoContext.Provider value={todos}>
       <CaptureContext.Provider value={captureActions}>
-        {/* 100dvh statt 100vh: auf Mobile zählt die Browser-Leiste mit – sonst rutscht «+»
-            unter die Adressleiste. */}
+        {/* 100dvh statt 100vh: am Handy zählt die Browser-Leiste mit – sonst läge das Ende unter ihr. */}
         <div className="erp-area" style={{ display: 'flex', flexDirection: 'column', height: 'calc(100dvh - var(--site-header-h, 64px))' }}>
           <div className="flex overflow-hidden" style={{ flex: 1, minHeight: 0 }}>
-            <FeedPanel show={mobileView === 'list'} search={search} query={query} onSearch={setSearch}
+            <WaveSheet shape={LIST_WAVE} active={narrow && shown} open={listOpen} onOpen={setListOpen} label="Liste"
+              icon={<List size={20} aria-hidden />} className="erp-listcol" style={LIST_COLORS}>
+            <FeedPanel narrow={narrow} search={search} query={query} onSearch={setSearch}
               typeFilter={typeFilter} onTypeFilter={setTypeFilter} rows={filtered} count={count}
               loading={feed.loading} pending={!!search.trim() && (!current || feed.searching)}
               onNumber={(nr) => void openByObjectId(nr)} more={more} onMore={loadMore}
               isSelected={(r) => !creating && !!sel && sel.type === r.type && sel.objectId === r.objectId}
               onSelect={(r) => {
                 if (r.objectId == null) return;
-                const shown = mobileView === 'detail' && !creating && sel?.type === r.type && sel.objectId === r.objectId;
-                if (rowClick(shown, openedAt.current, Date.now()) === 'close') handlers.onReset();
+                const here = !creating && sel?.type === r.type && sel.objectId === r.objectId;
+                if (here && narrow) setListOpen(false);
+                else if (rowClick(here, openedAt.current, Date.now()) === 'close') handlers.onReset();
                 else open(r.type, r.objectId);
               }}
               todos={todos} me={me?.object_id ?? null} mine={mine} offered={offered} selected={creating ? null : sel?.objectId ?? null}
               onOpen={open} staff={staff} onScan={openScanner}
+              onWrite={(r) => { if (r.objectId != null) { open(r.type, r.objectId); askCompose(r.objectId); } }}
               onCapture={() => setCapture(true)} />
-            <DetailPane show={mobileView !== 'list'} creating={creating} sel={sel} activeRow={activeRow}
+            </WaveSheet>
+            <DetailPane show={shown} behind={narrow && listOpen} creating={creating} sel={sel} activeRow={activeRow}
               seeds={seeds} isAdmin={isAdmin} me={me} todos={todos} h={handlers} />
           </div>
         </div>
-        {capture && (
+        {staff && narrow && (
+          <WaveSheet shape={PLUS_WAVE} open={capture} onOpen={setCapture} {...captureNeeds} lazy count={talks}
+            label="Assistent" icon={<Plus size={22} aria-hidden />} className="erp-plus" style={PLUS_COLORS}>
+            <CaptureSheet hint={hint} onClose={() => setCapture(false)} onCreate={(t) => startCreate(t, seedHere(t))}
+              onNeeds={setCaptureNeeds} />
+          </WaveSheet>
+        )}
+        {capture && !narrow && (
           <CaptureSheet hint={hint} onClose={() => setCapture(false)} onCreate={(t) => startCreate(t, seedHere(t))} />
         )}
       </CaptureContext.Provider>

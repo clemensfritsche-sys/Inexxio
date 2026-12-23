@@ -39,6 +39,9 @@ const MAP = {
   '--border-1': '--line',
   '--border-2': '--line-2',
   '--border-on-dark': '--line-dark',
+  // Das Feld: gefüllt leise, leer deutlich – dieselben Linien wie im ERP.
+  '--field-line': '--field-line',
+  '--field-line-empty': '--field-line-empty',
   '--success': '--ok',
   '--warning': '--amber',
   // Zeichnungen der Kran-Szenen auf der Startseite (Heu, Stahl): Stufen der Grundskala.

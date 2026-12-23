@@ -118,7 +118,7 @@ def numbers(db: Session, q: str, *, limit: int = SEARCH_LIMIT) -> list[int]:
             lookup.matches(q, model.object_id, name)).order_by(model.id.desc()).limit(limit)]
     found += [n for (n,) in pieces_query(db, q, Piece.object_id).order_by(Piece.id.desc()).limit(limit)]
     found = list(dict.fromkeys(found))
-    exact = [n for n in found if str(n) == q]
+    exact = [n for n in found if str(n) == lookup.plain(q)]
     return (exact + [n for n in found if n not in exact])[: limit * 2]
 
 

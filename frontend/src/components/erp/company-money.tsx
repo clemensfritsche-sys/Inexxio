@@ -13,6 +13,7 @@ import { ErrorText, Quiet } from '@/components/erp/hints';
 import { ObjId, useErpNav } from '@/components/erp/obj-id';
 import { Skeleton } from '@/components/erp/skeleton';
 import { Amount, LedgerRow } from '@/components/erp/ui/ledger';
+import { IdentText } from '@/components/erp/ident-text';
 import type { BankDebitRow, BankFileOut, BankRow, OpenItem } from '@/types';
 import { SEP, joined } from '@/lib/words';
 
@@ -65,7 +66,7 @@ function OpenItemRow({ item: i }: { item: OpenItem }) {
       style={{ all: 'unset', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 2,
                padding: '8px 0', borderBottom: '1px solid var(--border-1)' }}>
       <LedgerRow
-        ident={<span style={{ color: 'var(--fg-1)', fontWeight: 600 }}>Rechnung {i.invoice}</span>}
+        ident={<span style={{ color: 'var(--fg-1)', fontWeight: 600 }}>Rechnung <IdentText text={String(i.invoice)} /></span>}
         date={i.overdue
           ? <span style={{ color: 'var(--danger)', fontWeight: 600 }}>fällig seit {day(i.due)}</span>
           : <>fällig {day(i.due)}</>}
@@ -131,7 +132,7 @@ export function BankFile({ company }: { company: number }) {
         <p style={{ margin: 0, fontSize: 13, display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'baseline' }}>
           <strong>{joined([booked.statements?.length ? 'Auszug übernommen' : null,
             booked.booked || !booked.statements?.length ? `${booked.booked} gebucht` : null])}</strong>
-          {booked.document_object_id != null && <>{SEP}Bankauszug <ObjId value={booked.document_object_id} mono={false} /></>}
+          {booked.document_object_id != null && <>{SEP}Bankauszug <ObjId value={booked.document_object_id} /></>}
         </p>
       )}
       <Notes of={view ?? booked} />
@@ -170,7 +171,7 @@ function StatementLine({ statement: s }: { statement: NonNullable<BankFileOut['s
       <LedgerRow ident={<strong style={{ color: 'var(--fg-1)' }}>Auszug {daySpan(s.start, s.end)}</strong>} date="Schlussstand"
         amount={<Amount value={s.closing} currency={s.currency} />} />
       <span className="ix-tnum" style={{ fontSize: 12, color: 'var(--fg-3)' }}>
-        {joined([s.iban, `Anfangsstand ${formatAmount(s.opening)}`, count])}</span>
+        <IdentText text={joined([s.iban, `Anfangsstand ${formatAmount(s.opening)}`, count])} /></span>
     </div>
   );
 }
@@ -228,7 +229,7 @@ function DebitLine({ row: r, pick }: { row: BankDebitRow; pick: ReactNode }) {
         amount={<Amount value={r.amount} sign="−" currency={r.currency} />} />
       {(extra || r.bill) && (
         <span style={{ fontSize: 12, color: r.state === 'unmatched' || r.state === 'maybe' ? 'var(--warning)' : 'var(--fg-3)', overflowWrap: 'anywhere' }}>
-          {r.bill && <><ObjId value={r.bill.place_object_id} mono={false} style={{ fontSize: 12 }} />{extra && SEP}</>}
+          {r.bill && <><ObjId value={r.bill.place_object_id} />{extra && SEP}</>}
           {extra}
         </span>
       )}
@@ -245,13 +246,13 @@ function BankRowLine({ row: r, pick }: { row: BankRow; pick: ReactNode }) {
     <div style={{ padding: '8px 0', borderBottom: '1px solid var(--border-1)', display: 'flex', flexDirection: 'column', gap: 2 }}>
       <LedgerRow
         ident={r.invoice
-          ? <><span style={{ color: 'var(--fg-1)', fontWeight: 600 }}>Rechnung {r.invoice.number}</span></>
+          ? <><span style={{ color: 'var(--fg-1)', fontWeight: 600 }}>Rechnung <IdentText text={String(r.invoice.number)} /></span></>
           : <span style={{ color: 'var(--fg-1)' }}>{r.debtor ?? 'Unbekannt'}</span>}
         date={day(r.day)}
         amount={<Amount value={r.amount} currency={r.currency} />} />
       {(extra || r.invoice) && (
         <span style={{ fontSize: 12, color: r.state === 'unmatched' || r.state === 'maybe' ? 'var(--warning)' : 'var(--fg-3)', overflowWrap: 'anywhere' }}>
-          {r.invoice && <>Auftrag <ObjId value={r.invoice.order_object_id} mono={false} style={{ fontSize: 12 }} />{extra && SEP}</>}
+          {r.invoice && <>Auftrag <ObjId value={r.invoice.order_object_id} />{extra && SEP}</>}
           {extra}
         </span>
       )}

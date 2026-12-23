@@ -16,8 +16,8 @@ import type { Article } from '@/types';
  * ohne Fassung – Rückverfolgung, Sicherheit, Reifegrad und die erste Fassung kommen an seinem Datensatz.
  * `initial` füllt aus einem Vorschlag vor («Entwurf öffnen»).
  */
-export function NewArticle({ initial, proposal, onSaved, onBack }: {
-  onSaved: (a: Article) => void; onBack: () => void;
+export function NewArticle({ initial, proposal, onSaved }: {
+  onSaved: (a: Article) => void;
   initial?: Record<string, string> | null;
   proposal?: Proposal | null;
 }) {
@@ -28,7 +28,6 @@ export function NewArticle({ initial, proposal, onSaved, onBack }: {
     <div className="flex-1 flex flex-col min-h-0">
       <DetailHeader type="article" title={name.trim() || null} placeholder="Neuer Artikel"
         objectIdText={NOTHING} objectIdHint="Die Objektnummer entsteht beim Anlegen."
-        onBack={onBack}
         actions={<HeaderAction label="Anlegen" disabled={busy || !name.trim()}
           hint={name.trim() ? undefined : 'Es fehlt: Name.'} onClick={() => void create()} />} />
       <div style={DETAIL_PANE}>

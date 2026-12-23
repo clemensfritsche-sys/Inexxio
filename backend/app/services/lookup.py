@@ -7,13 +7,30 @@ Tippen nicht, wonach er sucht – er sucht einfach.
 Darum steht die Bedingung hier und nicht je Endpunkt: wer «100000743» tippt, findet den
 Datensatz an jeder Stelle, an der man sucht (Testnotiz #738).
 
+**Eine Nummer mit Abständen ist dieselbe Nummer** (U56): «100 000 216», «100'000'216» und ein Teil davon
+finden wie «100000216» (``plain``) – die Oberfläche zeigt sie in Dreiergruppen (``lib/ident.ts``).
+
 **Was gesucht werden darf, entscheidet weiterhin der Aufrufer.** Dieses Modul liefert die
 Bedingung, nicht die Erlaubnis.
 """
 
+import re
 from typing import Any
 
 from sqlalchemy import String, func, or_
+
+#: Was zwischen den Ziffern stehen darf: jede Art Leerzeichen und Apostroph, ein Punkt vor drei Ziffern.
+_GAPS = re.compile(r"[\s'’‘ʼ]|\.(?=\d{3}(?!\d))")
+#: Eine Nummer oder ein Teil davon, auch mit ihrer Fassung («100000202-2», R4).
+_NUMBER = re.compile(r"(\d+)(?:-\d*)?", re.ASCII)
+
+
+def plain(query: Any) -> str:
+    """►► **Die Eingabe als Nummer ohne Abstände** ◄◄ – was keine Nummer ist, bleibt, wie es ist (Spiegel von
+    ``lib/ident.plainNr``)."""
+    text = str(query or "").strip()
+    bare = _GAPS.sub("", text)
+    return bare if _NUMBER.fullmatch(bare) else text
 
 
 def matches(query: str, object_id_col: Any, *name_cols: Any):
@@ -24,12 +41,13 @@ def matches(query: str, object_id_col: Any, *name_cols: Any):
 
     Die Nummer wird als **Text** verglichen: gesucht wird nach einem *Teil* («00787»),
     nicht nach einem Wert. Ein Gleichheitsvergleich träfe nur die volle neunstellige
-    Zahl – und die tippt niemand ab.
+    Zahl – und die tippt niemand ab. Mit einer Fassung («100000202-2») zählt die Nummer davor.
     """
     q = (query or "").strip()
     if not q:
         return True
     like = f"%{q.lower()}%"
-    tests = [func.cast(object_id_col, String).like(f"%{q}%")]
+    number = _NUMBER.fullmatch(plain(q))
+    tests = [func.cast(object_id_col, String).like(f"%{number.group(1) if number else q}%")]
     tests += [func.lower(func.coalesce(c, "")).like(like) for c in name_cols]
     return or_(*tests)

@@ -13,7 +13,9 @@ import { ErrorText, Quiet } from '@/components/erp/hints';
 import { ObjId } from '@/components/erp/obj-id';
 import { Skeleton } from '@/components/erp/skeleton';
 import { Amount, LedgerRow } from '@/components/erp/ui/ledger';
-import { Field, SelectField } from '@/components/form/field';
+import { IdentText } from '@/components/erp/ident-text';
+import { IbanField } from '@/components/erp/iban-field';
+import { SelectField } from '@/components/form/field';
 import { BankRow } from './company-bank-line';
 import { TakeoverPart } from './company-takeover';
 
@@ -83,7 +85,7 @@ function Account({ account: a, company }: { account: BankAccount; company: numbe
           date={a.until ? `Stand ${day(a.until)}` : 'noch kein Auszug'}
           amount={a.balance != null ? <Amount value={a.balance} currency={a.currency} /> : ''} />
       </button>
-      <span className="ix-tnum" style={{ fontSize: 12, color: 'var(--fg-3)', paddingLeft: 17 }}>{a.iban}</span>
+      <span className="ix-tnum" style={{ fontSize: 12, color: 'var(--fg-3)', paddingLeft: 17 }}><IdentText text={a.iban} /></span>
       {a.gaps.map((g) => <span key={g} style={{ fontSize: 12.5, color: 'var(--warning)', paddingLeft: 17 }}>{g}</span>)}
       {open && <Opened account={a} company={company} />}
     </div>
@@ -110,7 +112,7 @@ function Opened({ account: a, company }: { account: BankAccount; company: number
       {!month ? <Quiet>Keine Zeilen.</Quiet> : !lines ? <Skeleton rows={3} /> : <div>{lines.map((l) => <BankRow key={l.id} line={l} currency={a.currency} company={company} />)}</div>}
       {!!lines?.length && (
         <span style={{ fontSize: 12, color: 'var(--fg-3)', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          Kontoauszug {[...new Set(lines.map((l) => l.document))].map((d) => <ObjId key={d} value={d} mono={false} style={{ fontSize: 12 }} />)}
+          Kontoauszug {[...new Set(lines.map((l) => l.document))].map((d) => <ObjId key={d} value={d} />)}
         </span>
       )}
       {a.closed_on ? <Quiet>Aufgelöst am {day(a.closed_on)}</Quiet> : <Remove account={a} company={company} />}
@@ -156,7 +158,7 @@ function AddAccount({ company, onDone }: { company: number; onDone: () => void }
   };
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 420 }}>
-      <Field name="iban" label="IBAN" value={iban} onChange={setIban} required maxLength={50} autoFocus
+      <IbanField value={iban} onChange={setIban} required autoFocus
         info="Wie sie im Kontoauszug steht, nicht die QR-IBAN." error={field === 'iban' ? error : null} />
       <Segmented value={currency} onChange={setCurrency} options={[{ value: 'CHF', label: 'CHF' }, { value: 'EUR', label: 'EUR' }]} />
       {error && field !== 'iban' && <ErrorText msg={error} />}

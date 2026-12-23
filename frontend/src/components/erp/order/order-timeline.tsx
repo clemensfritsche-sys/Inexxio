@@ -95,7 +95,7 @@ export function Row({ word, nr, badge, date, amount, meta, struck, children }: {
         <span className="erp-tl-left">
           <ChevronRight size={13} className="erp-tl-chev" aria-hidden style={able ? undefined : { visibility: 'hidden' }} />
           <span className="erp-tl-word">{word}</span>
-          {nr != null && <span className="erp-tl-nr"><ObjId value={nr} mono={false} /></span>}
+          {nr != null && <span className="erp-tl-nr"><ObjId value={nr} /></span>}
           {badge && <StatusBadge cfg={badge} size={10} />}
         </span>
         <span className="erp-tl-right">
@@ -164,11 +164,11 @@ function AcceptRow({ yes }: { yes: Acceptance }) {
       date={yes.at.slice(0, 10)} meta={<>von <strong style={{ color: 'var(--fg-1)' }}>{yes.name}</strong> {yes.via_word}</>}>
       {extra && (
         <span style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'baseline' }}>
-          {yes.document_object_id != null && <span>Beleg <ObjId value={yes.document_object_id} mono={false} /></span>}
+          {yes.document_object_id != null && <span>Beleg <ObjId value={yes.document_object_id} /></span>}
           {/* Welche AGB galten: die Fassung, die die angenommene Offerte nannte (Inhaber 20.12.2026). */}
           {yes.agb_object_id != null && (
             <span data-tip="Die AGB, die die angenommene Offerte nannte">
-              AGB vom {day(yes.agb_valid_from)} <ObjId value={yes.agb_object_id} mono={false} /></span>
+              AGB vom {day(yes.agb_valid_from)} <ObjId value={yes.agb_object_id} /></span>
           )}
         </span>
       )}
@@ -239,7 +239,7 @@ function EventBody({ order, money, e, undo, meta }: {
   return (
     <>
       {meta.length > 0 && <span>{meta.join(SEP)}</span>}
-      {receipt != null && <span>Quittung <ObjId value={receipt} mono={false} /></span>}
+      {receipt != null && <span>Quittung <ObjId value={receipt} /></span>}
       {e.confirmed_at && !undone && <span>Bestätigung gesendet am {day(e.confirmed_at)}</span>}
       {undo && <span>Gegengebucht am {day(undo.doc_date)}{undo.reason ? ` – «${undo.reason}»` : ''}</span>}
       {e.card_pending && (
@@ -291,7 +291,7 @@ function InvoiceBody({ order, money, inv }: { order: Order; money: Money; inv: I
       {(inv.reminders ?? []).map((r) => (
         <span key={r.level} style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
           <Mail size={12} aria-hidden style={{ alignSelf: 'center', color: 'var(--fg-3)' }} />
-          {r.word} {r.document_object_id != null && <ObjId value={r.document_object_id} mono={false} />}
+          {r.word} {r.document_object_id != null && <ObjId value={r.document_object_id} />}
           <span style={{ color: 'var(--fg-3)' }}>neue Frist bis {day(r.pay_until)}</span>
         </span>
       ))}

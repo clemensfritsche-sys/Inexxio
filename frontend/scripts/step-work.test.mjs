@@ -8,7 +8,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { load } from './lib/source.mjs';
+import { files, load, read } from './lib/source.mjs';
 
 const w = await load('lib/step-work.ts', {});
 const React = (await import('react')).default;
@@ -131,4 +131,41 @@ test('ein Prüfmittel fragt nur eine Messung – nie ein Ja/Nein, Text, Foto ode
   const asks = (form) => renderToStaticMarkup(React.createElement(AnswerForm, { order: 1, lot: false, drafts: {},
     onChange() {}, remoteOk: false, points: [{ j: 0, form, ask: 'Mass', sample: 1 }] })).includes('Prüfmittel');
   assert.deepEqual(['number', 'yesno', 'text', 'photo', 'signature'].filter(asks), ['number']);
+});
+
+// ── Bahn mit Ziel (U59) ──────────────────────────────────────────────────────
+
+test('die Bahn sagt, was fehlt – und nichts, wenn der Server es annimmt', async () => {
+  const a = await load('lib/check-answers.ts', {});
+  const point = (j, form, ask, more = {}) => ({ j, form, ask, by: 'doer', count: null, ...more });
+  const yes = point(0, 'yesno', 'Naht i. O.?');
+  const photo = point(1, 'photo', 'Typenschild');
+  const sign = point(2, 'signature', 'Abnahme');
+  assert.deepEqual(a.missingAnswers([yes, photo, sign], {}, false), ['«Naht i. O.?»', 'Foto zu «Typenschild»', '«Abnahme»']);
+  assert.deepEqual(a.missingAnswers([yes, photo, sign], {
+    0: { values: ['nein'] }, 1: { values: [], document: 100000123 }, 2: { values: ['Meier'], image: 'data:…' },
+  }, false), []);
+  assert.deepEqual(a.missingAnswers([sign], { 2: { values: ['Meier'] } }, false), ['Unterschrift zu «Abnahme»']);
+
+  assert.deepEqual(w.missingUses({ uses: [{ j: 0, name: 'Rohr' }, { j: 1, name: 'Presse' }] }, { 0: { pieces: [1] } }), ['Presse scannen']);
+  assert.equal(w.lockText([]), null);
+  assert.equal(w.lockText(['«Spaltmass»']), 'Noch: «Spaltmass»');
+  assert.equal(w.lockText(['Rohr scannen', '«Spaltmass»']), 'Zuerst: Rohr scannen');
+});
+
+test('ein Schieber, eine Grundlage: Zug nur in lib/wave, Bahn nur über lib/use-slide', () => {
+  const own = files().filter((f) => /onPointerMove|'pointermove'/.test(read(f)) && /slide|swipe/i.test(f) && f !== 'lib/use-slide.ts');
+  assert.deepEqual(own, [], 'eigener Zug am Griff statt lib/use-slide');
+  for (const f of ['components/erp/ui/slide-rail.tsx', 'components/erp/time/time-swipe.tsx']) assert.match(read(f), /useSlide\(/);
+});
+
+test('die Bahn: ihr Ziel ist ein echter Knopf, gesperrt sagt er es an', async () => {
+  const { SlideRail } = await load('components/erp/ui/slide-rail.tsx', {
+    '@/lib/use-slide': 'export const useSlide = () => ({ rail: { current: null }, grip: { current: null }, to() {}, nudge() {} });',
+  });
+  const html = (p) => renderToStaticMarkup(React.createElement(SlideRail, { label: 'Malen erledigen', busy: false, failed: false, onDone() {}, ...p }));
+  assert.match(html({}), /<button type="button"[^>]*aria-label="Malen erledigen"[^>]*aria-disabled="false"/);
+  const lock = html({ lock: 'Noch: «Spaltmass»' });
+  assert.ok(lock.includes('data-state="lock"') && lock.includes('Noch: «Spaltmass»') && lock.includes('aria-disabled="true"'));
+  assert.match(html({ busy: true }), /Wird gespeichert/);
 });

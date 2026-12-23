@@ -12,6 +12,7 @@ import { joined, SEP } from '@/lib/words';
 import { NOTHING, day, formatWhen } from '@/lib/when';
 import { formatAmount } from '@/lib/utils';
 import { Card, DetailBody, DetailHeader, ReadField, RecordPane, TodoChip } from '@/components/erp/detail-frame';
+import { IdentText } from '@/components/erp/ident-text';
 import { DocumentField } from '@/components/erp/document-field';
 import { GateLock } from '@/components/erp/gate-lock';
 import { HistoryCard } from '@/components/erp/history';
@@ -34,7 +35,7 @@ import type { Piece } from '@/types';
  * Los), woher (Lieferant, Kunde, gefunden), was es kostete (Einstand), wo es ist (die Kette der Halter) – und was man
  * mit ihm tun kann: umlagern, sperren, verschrotten (ab einem Verlust mit der zweiten Person, T12). ◄◄◄
  */
-export function PieceDetail({ objectId, isAdmin, me, onBack }: { objectId: number; isAdmin: boolean; me: number | null; onBack: () => void }) {
+export function PieceDetail({ objectId, isAdmin, me }: { objectId: number; isAdmin: boolean; me: number | null }) {
   const query = useQuery({
     queryKey: qk.piece(objectId),
     queryFn: ({ signal }) => api.piece(objectId, { signal }),
@@ -45,20 +46,20 @@ export function PieceDetail({ objectId, isAdmin, me, onBack }: { objectId: numbe
       ? <div className="flex-1 flex items-center justify-center text-sm" style={{ color: 'var(--danger)' }}>{query.error.message}</div>
       : <DetailSkeleton />;
   }
-  return <PiecePage key={objectId} piece={query.data} isAdmin={isAdmin} me={me} onBack={onBack} />;
+  return <PiecePage key={objectId} piece={query.data} isAdmin={isAdmin} me={me} />;
 }
 
 /** Was «Starten» vorbelegt: das Stück – und an einem, das uns gehört, mich («Für», änderbar). */
 const startOf = (piece: Piece, me: number | null): Record<string, string> =>
   ({ piece: String(piece.object_id), ...(me && piece.owner?.object_id === piece.company?.object_id ? { party: String(me) } : {}) });
 
-function PiecePage({ piece, isAdmin, me, onBack }: { piece: Piece; isAdmin: boolean; me: number | null; onBack: () => void }) {
+function PiecePage({ piece, isAdmin, me }: { piece: Piece; isAdmin: boolean; me: number | null }) {
   const qc = useQueryClient();
   const put = (p: Piece) => qc.setQueryData(qk.piece(p.object_id), p);
   const label = useAction('Etikett nicht gedruckt.');
   return (
     <div className="flex-1 flex flex-col min-h-0">
-      <DetailHeader type="piece" title={piece.name} objectId={piece.object_id} onBack={onBack}
+      <DetailHeader type="piece" title={piece.name} objectId={piece.object_id}
         status={pieceStatus(piece.state)}
         actions={(
           <Steady>
@@ -108,7 +109,7 @@ function Facts({ piece }: { piece: Piece }) {
   return (
     <div className="kt-grid2">
       <ReadField label="Artikel" value={<span><ObjId value={piece.article.object_id} /> {piece.article.name}</span>} />
-      <ReadField label="Fassung" value={piece.version_nr} mono
+      <ReadField label="Fassung" value={<IdentText text={piece.version_nr} />} mono
         autoHint="Nach dieser Fassung entstand das Stück – sie bleibt seine (R25)." />
       {piece.version_locked && (
         <ReadField label="Fassung gesperrt" value="Zählt nicht als Bestand"
@@ -298,7 +299,7 @@ function Links({ piece }: { piece: Piece }) {
               <div key={k} style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', fontSize: 12.5 }}>
                 {l.piece ? <span><ObjId value={l.piece.object_id} /> {l.piece.name}</span> : <span>am Auftrag</span>}
                 <span style={{ color: 'var(--fg-3)' }}>
-                  {[l.quantity != null ? `${Number(l.quantity)} ${l.unit}` : 'belegt', `Auftrag ${String(l.order.object_id).padStart(9, '0')}`].join(SEP)}
+                  {l.quantity != null ? `${Number(l.quantity)} ${l.unit}` : 'belegt'}{SEP}Auftrag <ObjId value={l.order.object_id} />
                 </span>
                 <span style={{ color: 'var(--fg-3)', fontSize: 11.5 }} data-tip={w.title}>{w.text}</span>
               </div>

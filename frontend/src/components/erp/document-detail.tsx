@@ -90,22 +90,19 @@ export function DocumentPaper({ url, mime, html, filename, objectId, file, wide 
  * die Chips (`children`), darunter das Feld für einen weiteren Datensatz, darunter `after`.
  */
 export function RefEditor({ count, onAdd, children, after }: {
-  /** Wie viele schon da sind – das Feld sagt dann «Weiterer Datensatz». */
+  /** Wie viele schon da sind – das Feld heisst dann «Weitere Referenz». */
   count: number;
   onAdd: (objectId: number, label: string) => void;
   children?: React.ReactNode;
   after?: React.ReactNode;
 }) {
   return (
-    <div>
-      <Label>Referenz</Label>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {children}
-        <ObjectSelect<TargetOption> value={null} find={findTargets}
-          placeholder={count ? 'Weiterer Datensatz – Nummer oder Name' : 'Datensatz – Nummer oder Name'}
-          onChange={(id, opt) => { if (id) onAdd(id, opt?.name ?? String(id)); }} />
-        {after}
-      </div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      {children}
+      <ObjectSelect<TargetOption> label={count ? 'Weitere Referenz' : 'Referenz'} value={null} find={findTargets}
+        placeholder="Nummer oder Name"
+        onChange={(id, opt) => { if (id) onAdd(id, opt?.name ?? String(id)); }} />
+      {after}
     </div>
   );
 }
@@ -115,7 +112,7 @@ export function RefEditor({ count, onAdd, children, after }: {
  * die Referenzen. «Löschen» steht erst da, wenn das Dokument nirgends mehr hängt – vorher
  * nennt der Hover den Grund (Regel 8, `can` als Satz vom Server).
  */
-export function DocumentDetail({ objectId, onBack }: { objectId: number; onBack: () => void }) {
+export function DocumentDetail({ objectId }: { objectId: number }) {
   const qc = useQueryClient();
   const query = useQuery({
     queryKey: qk.document(objectId),
@@ -152,7 +149,7 @@ export function DocumentDetail({ objectId, onBack }: { objectId: number; onBack:
   return (
     <div className="flex-1 flex flex-col min-h-0">
       <DetailHeader type="document" title={`${doc.art}${SEP}${doc.name}`} objectId={doc.object_id}
-        status={documentStatus(doc)} onBack={onBack}
+        status={documentStatus(doc)}
         actions={!deleted && (
           <>
             {/* Ein Papier aus der Vorlage speichert man am Papier selbst («Als PDF speichern»). */}

@@ -7,7 +7,7 @@ import { Communication } from '@/components/erp/communication';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import type { CompanySettings, CompanySettingsUpdate, Todo } from '@/types';
-import { DetailBody, Card, RecordPane, DetailHeader, ReadField, SectionSep, TileRow, TileStack, TodoAt, WhenSeen } from '@/components/erp/detail-frame';
+import { CallLink, DetailBody, Card, RecordPane, DetailHeader, ReadField, SectionSep, TileRow, TileStack, TodoAt, WhenSeen } from '@/components/erp/detail-frame';
 import { HistoryCard } from '@/components/erp/history';
 import { Segmented } from '@/components/erp/controls';
 import { DocumentTiles } from '@/components/erp/documents';
@@ -41,6 +41,8 @@ import { COMPANY_COUNTRIES, COUNTRY_CURRENCY, TAX_IDS, TAX_IDS_DEFAULT, lookup }
 import dynamic from 'next/dynamic';
 import { DetailSkeleton } from '@/components/erp/skeleton';
 import { ErrorText, Quiet } from '@/components/erp/hints';
+import { IdentText } from '@/components/erp/ident-text';
+import { IbanField } from '@/components/erp/iban-field';
 
 // Die Statistik lädt erst, wenn der Reiter offen ist (Karte und Diagramme).
 const SiteStats = dynamic(() => import('@/components/erp/site-stats').then((m) => m.SiteStats),
@@ -151,13 +153,12 @@ function buildForm(s: CompanySettings): OrgForm {
  * derselbe Feldsatz (kein «Hauptsitz»). **Wenige Felder, dafür Pflicht**: nur was ein Beleg,
  * das Impressum oder eine Regel nennt; die Währung folgt dem Land, die Website dem Deployment.
  */
-export function OrganizationDetail({ record, isAdmin, onBack, todo }: {
+export function OrganizationDetail({ record, isAdmin, todo }: {
   record: CompanySettings;
   /** Was zu tun ist – die Zahl am Symbol (fehlende Feiertage). */
   todo?: Todo | null;
   /** Eine **eigene** Gesellschaft ändert nur ein Admin; eine fremde jedes Personal. */
   isAdmin: boolean;
-  onBack: () => void;
 }) {
   // ►►► **Der Datensatz ist eine Query, das Formular nicht** – es wird EINMAL befüllt; ein
   // anderer Datensatz ist ein neues Bauteil (`key`). ◄◄◄
@@ -274,12 +275,13 @@ export function OrganizationDetail({ record, isAdmin, onBack, todo }: {
       <DetailHeader
         // Der Name trägt die Rechtsform – fertig vom Server (`sites.legal_name`).
         type="organization" title={organizationName(base)}
-        objectId={record.object_id} onBack={onBack} todo={todo}
+        objectId={record.object_id} todo={todo}
         // Der Zustand, nicht der Typ: Freigegeben · Inaktiv.
         status={organizationStatus(record)}
         // **Betreiber der Website: ein Stern in der Kopfzeile** – eine Rolle, keine Angabe.
         // Gesetzt: Tatsache; nicht gesetzt: leiser Knopf.
         actions={<>
+          {!own && <CallLink phone={base.phone} />}
           {own && isAdmin && (isOperator ? (
             <span className="erp-idbtn erp-idbtn-flag" data-tip="Betreiber der Website – nennt das Impressum und trägt die Systemkonfiguration"
               data-tip-pos="bottom" style={{ cursor: 'default' }}>
@@ -392,9 +394,7 @@ export function OrganizationDetail({ record, isAdmin, onBack, todo }: {
           {/* EINE Zahl: die IBAN (liest auch die QR-Rechnung, `services/qrbill`). */}
           {own && <Card title="Bankverbindung" icon={CreditCard}>
             <BankCard name={form.company_name} iban={form.iban} />
-            <Field name="iban" label="IBAN" value={form.iban} onChange={str('iban')}
-              placeholder="CH00 0000 0000 0000 0000 0"
-              required onEnter={saveNow} />
+            <IbanField value={form.iban} onChange={str('iban')} required onEnter={saveNow} />
           </Card>}
 
           </TileStack>
@@ -461,13 +461,12 @@ function CompanyHistory({ company, own }: { company: number; own: boolean }) {
 
 /** Die IBAN als Karte – dieselbe Zahl wie im Feld darunter, in Vierergruppen. */
 function BankCard({ name, iban }: { name: string; iban: string }) {
-  const plain = iban.replace(/\s/g, '');
-  if (!plain) return null;
+  if (!iban.trim()) return null;
   return (
     <div className="erp-card" aria-hidden>
       <svg viewBox="0 0 400 168" preserveAspectRatio="xMaxYMin slice"><path d="M262 -8 326 62H420" /></svg>
       <span style={{ fontSize: 14, fontWeight: 600 }}>{name}</span>
-      <b className="ix-tnum">{plain.replace(/(.{4})(?=.)/g, '$1 ')}</b>
+      <b className="ix-tnum"><IdentText text={iban} /></b>
     </div>
   );
 }

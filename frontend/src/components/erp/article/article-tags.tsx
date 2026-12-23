@@ -5,8 +5,7 @@ import { X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { addTags } from '@/lib/article-draft';
 import { useDebouncedQuery } from '@/lib/queries';
-import { Label } from '@/components/erp/controls';
-import { ErrorText } from '@/components/erp/hints';
+import { FieldFrame } from '@/components/form/field';
 import { CHIP, HIT, LIST } from '@/components/erp/communication/people';
 
 /**
@@ -28,11 +27,12 @@ export function ArticleTags({ label, value, onChange, at, readOnly }: {
   const offered = (hints.data ?? []).filter((t) => !value.some((v) => v.toLowerCase() === t.toLowerCase())).slice(0, 8);
   const take = (word: string) => { onChange(addTags(value, word)); setTyped(''); };
   const wrong = value.map((_, i) => at(`content.spec.${i}`));
+  const problem = at('content.spec');
   return (
-    <div>
-      <Label>{label}</Label>
-      <div style={{ position: 'relative', display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center',
-        minHeight: 38, padding: '6px 8px', borderRadius: 'var(--r)', background: 'var(--bg-2)' }}>
+    <FieldFrame label={label} note={problem ? { text: problem, tone: 'danger' } : null}>
+      {(id) => <div className={readOnly ? undefined : 'kt-box'} data-empty={value.length || typed ? undefined : true}
+        aria-invalid={problem ? true : undefined}
+        style={{ position: 'relative', display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
         {value.map((t, i) => (
           <span key={t} style={{ ...CHIP, padding: readOnly ? '0 10px' : '0 4px 0 10px',
             outline: wrong[i] ? '1px solid var(--danger)' : undefined }} data-tip={wrong[i] ?? undefined}>
@@ -46,7 +46,7 @@ export function ArticleTags({ label, value, onChange, at, readOnly }: {
           </span>
         ))}
         {!readOnly && (
-          <input value={typed} aria-label={label} maxLength={500}
+          <input id={id} value={typed} maxLength={500}
             placeholder={value.length ? 'weiteres Merkmal …' : 'z. B. S355 – Enter macht ein Merkmal'}
             onChange={(e) => { const v = e.target.value; if (v.includes(',')) take(v); else setTyped(v); }}
             onKeyDown={(e) => {
@@ -54,8 +54,8 @@ export function ArticleTags({ label, value, onChange, at, readOnly }: {
               if (e.key === 'Backspace' && !typed && value.length) onChange(value.slice(0, -1));
             }}
             onFocus={() => setOpen(true)} onBlur={() => { setOpen(false); if (typed.trim()) take(typed); }}
-            style={{ flex: 1, minWidth: 140, border: 0, outline: 'none', background: 'transparent', fontSize: 14,
-              color: 'var(--fg-1)', height: 26 }} />
+            style={{ flex: 1, minWidth: 140, border: 0, outline: 'none', background: 'transparent', fontSize: 16,
+              color: 'var(--fg-1)', height: 32 }} />
         )}
         {readOnly && !value.length && <span style={{ fontSize: 13, color: 'var(--fg-3)' }}>Keine Merkmale</span>}
         {open && offered.length > 0 && (
@@ -66,8 +66,7 @@ export function ArticleTags({ label, value, onChange, at, readOnly }: {
             ))}
           </div>
         )}
-      </div>
-      {at('content.spec') && <ErrorText msg={at('content.spec')!} />}
-    </div>
+      </div>}
+    </FieldFrame>
   );
 }

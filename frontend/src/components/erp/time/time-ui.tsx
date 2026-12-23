@@ -123,7 +123,7 @@ export const ROW_FORM: CSSProperties = {
 
 /**
  * **Ein Feld der Zeiterfassung** – das eine Feld (`form/field.FieldFrame`) in fester Breite,
- * Zahlen tabellarisch. `bad`: der Wert stimmt nicht – leer «· fehlt», sonst «· ungültig».
+ * Zahlen tabellarisch. `bad`: der Wert stimmt nicht – leer «| fehlt», sonst «| ungültig».
  * Ein Tag ist `DayField` (`form/field`), kein `TimeField`.
  */
 export function TimeField({ id, name, label, value, onChange, info, bad, placeholder, width, onEnter, clock, error }: {

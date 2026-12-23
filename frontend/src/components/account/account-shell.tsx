@@ -12,13 +12,14 @@
 
 import { useEffect, useState } from 'react';
 import type { UserProfile, UserProfileUpdate } from '@/types';
-import { userDisplayName } from '@/lib/utils';
+import { userDisplayName, formatObjectId } from '@/lib/utils';
 import { isStaff } from '@/lib/record-status';
 import { useProfileCompletion } from '@/lib/use-profile-completion';
 import { ProfileSection } from './sections/profile-section';
 import { SecuritySection } from './sections/security-section';
 import { PaySection, useFormerPay } from './sections/pay-section';
 import { Skeleton } from '@/components/erp/skeleton';
+import { IdentText } from '@/components/erp/ident-text';
 import { useT, type T } from '@/lib/lang';
 import { SEP } from '@/lib/words';
 
@@ -94,7 +95,7 @@ export function AccountShell({ profile, isLoading, onSave }: Props) {
 
   const name = userDisplayName(profile);
   const word = name || t('Mein Konto');
-  const number = profile.object_id != null ? String(profile.object_id).padStart(9, '0').replace(/(\d{3})(?=\d)/g, '$1 ') : '';
+  const number = profile.object_id != null ? formatObjectId(profile.object_id) : '';
   const next = completion.missing[0];
   const tone = completion.percentage === 100 ? 'var(--success)' : 'var(--fg-1)';
 
@@ -109,7 +110,7 @@ export function AccountShell({ profile, isLoading, onSave }: Props) {
         <Avatar profile={profile} name={name} />
         <p className="kt-meta">
           <span>{profile.email}</span>
-          {number && <>{SEP}<span>{t('Benutzernummer')} <b>{number}</b></span></>}
+          {number && <>{SEP}<span>{t('Benutzernummer')} <b><IdentText text={number} /></b></span></>}
         </p>
         {next && (
           <p className="kt-todo">

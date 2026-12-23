@@ -124,11 +124,13 @@ function OnshapePart({ articleId, form, set, at, readOnly }: {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <Field name="onshape" label={W.onshape} value={url} onChange={setUrl} maxLength={500} readOnly={readOnly}
         placeholder="https://cad.onshape.com/documents/…" info="Der Link des Part Studios – freiwillig."
-        error={at('content.onshape') ?? at('content.onshape.url')}
-        aside={!readOnly && url.trim() ? (
-          <button type="button" className="erp-actbtn erp-actbtn-neutral" disabled={reading.busy} onClick={() => read()}>
-            <Search size={14} aria-hidden /> Lesen
-          </button>) : undefined} />
+        error={at('content.onshape') ?? at('content.onshape.url')} />
+      {!readOnly && url.trim() && (
+        <button type="button" className="erp-actbtn erp-actbtn-neutral" style={{ justifySelf: 'start', alignSelf: 'flex-start' }}
+          disabled={reading.busy} onClick={() => read()}>
+          <Search size={14} aria-hidden /> Lesen
+        </button>
+      )}
       {reading.error && <ErrorText msg={reading.error} />}
       {look && !readOnly && (
         <div style={GRID}>

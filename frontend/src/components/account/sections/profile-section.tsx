@@ -87,7 +87,7 @@ export function ProfileSection({ profile, isStaff, onSave }: Props) {
   function set<K extends keyof Form>(key: K, value: Form[K]) {
     setForm((prev) => ({ ...prev, [key]: value }));
   }
-  // «· fehlt» steht, solange ein Pflichtfeld leer ist. **Was Pflicht ist, sagt der Server**
+  // «| fehlt» steht, solange ein Pflichtfeld leer ist. **Was Pflicht ist, sagt der Server**
   // (`people.required_fields`) – das Konto spiegelt es, es entscheidet nicht.
   const needed = (k: keyof Form) => (profile.required_fields ?? []).includes(k);
 

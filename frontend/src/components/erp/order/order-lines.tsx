@@ -18,9 +18,10 @@ import { findPiece } from '@/components/erp/piece/piece-ui';
 import { ObjId } from '@/components/erp/obj-id';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { Amount } from '@/components/erp/ui/ledger';
+import { IdentText } from '@/components/erp/ident-text';
 import { Field } from '@/components/form/field';
 import { SaveStatusIndicator } from '@/components/form/save-status';
-import { formatAmount } from '@/lib/utils';
+import { formatAmount, formatObjectId } from '@/lib/utils';
 import { useOrderFinish } from './order-finish';
 import { useMoneyForm } from './order-form';
 import type { MoneyLine, OrderMoney } from '@/types';
@@ -235,7 +236,7 @@ function CustomsFields({ form, set, money, at, onEnter }: {
             { value: 'more', label: 'andere …', tip: 'Ein anderes Land wählen' }]} />
         {more && (
           <div style={{ marginTop: 8, maxWidth: 'min(100%, 320px)' }}>
-            <SearchSelect value={FIRST.includes(form.origin) ? '' : form.origin} onChange={(origin) => set({ origin })}
+            <SearchSelect label="Land" value={FIRST.includes(form.origin) ? '' : form.origin} onChange={(origin) => set({ origin })}
               options={countries} placeholder="Land suchen …" />
           </div>
         )}
@@ -304,7 +305,7 @@ function LinePieces({ order, line, below = false }: {
         ))}
         {unbilled.map((p) => (
           <button key={p} type="button" className="erp-linkbtn" disabled={act.busy} data-tip="Geliefert, auf keiner Position – dazu"
-            onClick={() => put(() => api.linePiece(order, line.id, p))}>+ {String(p).padStart(9, '0')}</button>
+            onClick={() => put(() => api.linePiece(order, line.id, p))}>+ <IdentText text={formatObjectId(p)} /></button>
         ))}
       </div>
       {act.error && <ErrorText msg={act.error} />}
@@ -437,14 +438,14 @@ function LineRow({ line: l, currency, rates, onOpen }: {
 }) {
   const zero = l.zero_reason ? `${SEP}${lookup(ZERO_REASONS, l.zero_reason) ?? l.zero_reason}` : '';
   const extension = l.warranty_piece != null ? `${SEP}Garantie + ${l.warranty_months} Monate${SEP}Stück ${l.warranty_piece}` : '';
-  const claim = l.claim_piece != null ? `${SEP}Garantiefall ${String(l.claim_piece).padStart(9, '0')}` : '';
+  const claim = l.claim_piece != null ? `${SEP}Garantiefall ${formatObjectId(l.claim_piece)}` : '';
   const pieces = l.pieces?.length ? `${SEP}${l.pieces.length} Stück` : '';
   const customs = l.customs ? [l.hs_code && `Zolltarif ${l.hs_code}`, l.origin && `Ursprung ${l.origin}`].filter(Boolean).map((x) => `${SEP}${x}`).join('') : '';
   const body = (
     <>
       <span className="erp-line-text">
         <span style={{ color: 'var(--fg-3)', marginRight: 8 }} className="ix-tnum">{l.pos}</span>{l.text || <Quiet>ohne Bezeichnung</Quiet>}
-        <span className="erp-line-meta ix-tnum">{l.quantity} {l.unit} × {formatAmount(l.price)}{rates ? `${SEP}${l.tax_word}` : ''}{zero}{extension}{claim}{pieces}{customs}</span>
+        <span className="erp-line-meta ix-tnum">{l.quantity} {l.unit} × {formatAmount(l.price)}{rates ? `${SEP}${l.tax_word}` : ''}{zero}<IdentText text={extension + claim} />{pieces}{customs}</span>
         {l.problem && <span className="erp-line-problem"><TriangleAlert size={12} aria-hidden /> {l.problem}</span>}
       </span>
       <Amount value={l.net} currency={currency} />

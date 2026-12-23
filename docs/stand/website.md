@@ -11,6 +11,12 @@ Eigenes Teilprojekt (Astro 7, Node ≥ 22.12), getrennt vom ERP. **Zuerst lesen:
 später»). Der ursprüngliche Auftrag liegt in `docs/history/2026-10-04-website-auftrag.md`.
 - **Eine Quelle**: `website/src/config/site.mjs`; Texte setzen Werte mit `{{schlüssel}}` ein.
   Was nicht feststeht, steht nicht da (keine Platzhalter-Vermerke).
+- **Menü und Kontakt unter 1200 px – EINE Fläche** (`components/MobileMenu.astro`, `scripts/menu.ts`; Form und Bewegung aus
+  `frontend/src/lib/wave.ts`, demselben Kern wie im ERP): das Menü-Symbol im Kopf (Striche werden zum Kreuz) und der **Körper am
+  rechten Rand** (`scripts/rim.ts`, nur Website: Mail, Menü, Anrufen im roten Fuss) öffnen dasselbe Menü. Der Körper erscheint,
+  sobald `data-hero` aus dem Bild ist, weicht über Anfrage und Fuss und beim Tippen und stupst einmal je Sitzung. Innen: vier
+  Bereiche mit Bild, nur einer mit Unterseiten gleitet hinein (zurück: Pfeil, Wischen, Esc); unten fest Anfrage und Anrufen. Alles
+  aus `navigation`; ohne JavaScript über `#menue` (`:target`). Wächter `scripts/menu-rules.mjs` (in `check-site`).
 - **Gestaltung v4** (Regeln und Liste der Bausteine: `docs/design-system/README.md` §6):
   Startseite aus `components/home/*`. Die drei Bereiche, ihre Unterseiten, «Über uns», Service, Karriere und Ratgeber haben je ein
   eigenes Layout aus denselben Bausteinen (es gibt keine Bereichs-/Unterseiten-Vorlage mehr):

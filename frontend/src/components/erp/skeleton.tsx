@@ -8,19 +8,29 @@ import type { CSSProperties } from 'react';
  *
  * Kein «Lädt …», kein Kreisel: die Fläche zeigt schon ihre Form (Zeilen, eine Liste, eine
  * Karte), damit nichts springt, wenn die Antwort da ist. Der Schimmer ist `.erp-skel`
- * (`globals.css`, bei «weniger Bewegung» still). Drei Formen:
+ * (`globals.css`, bei «weniger Bewegung» still). Vier Formen:
  *
  * - `lines` – Textzeilen (Verlauf, Protokoll, eine Karte)
- * - `rows`  – Listenzeilen mit Symbol (Feed, Nummern)
+ * - `rows`  – Listenzeilen mit Symbol (Nummern, der Kopf eines Datensatzes)
+ * - `tiles` – die weissen Kacheln der Liste (Feed)
  * - `block` – eine Fläche bestimmter Höhe (Karte, Bild)
  */
-export function Skeleton({ lines, rows, block, label = 'Wird geladen', style }: {
-  lines?: number; rows?: number; block?: number; label?: string; style?: CSSProperties;
+export function Skeleton({ lines, rows, tiles, block, label = 'Wird geladen', style }: {
+  lines?: number; rows?: number; tiles?: number; block?: number; label?: string; style?: CSSProperties;
 }) {
   return (
     <div role="status" aria-busy="true" aria-label={label}
-      style={{ display: 'flex', flexDirection: 'column', gap: rows ? 14 : 8, ...style }}>
+      style={{ display: 'flex', flexDirection: 'column', gap: rows ? 14 : tiles ? 6 : 8, ...style }}>
       {block != null && <span className="erp-skel" style={{ height: block, borderRadius: 'var(--r)' }} />}
+      {Array.from({ length: tiles ?? 0 }, (_, i) => (
+        <div key={i} className="erp-tile" aria-hidden>
+          <span className="erp-skel" style={{ width: 36, height: 36, borderRadius: 'var(--r)', flex: 'none' }} />
+          <span className="erp-tile-text">
+            <span className="erp-skel" style={{ height: 11, width: `${70 - (i % 3) * 12}%` }} />
+            <span className="erp-skel" style={{ height: 9, width: `${42 - (i % 2) * 10}%` }} />
+          </span>
+        </div>
+      ))}
       {Array.from({ length: rows ?? 0 }, (_, i) => (
         <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <span className="erp-skel" style={{ width: 28, height: 28, borderRadius: 'var(--r)', flex: 'none' }} />
@@ -30,7 +40,7 @@ export function Skeleton({ lines, rows, block, label = 'Wird geladen', style }: 
           </div>
         </div>
       ))}
-      {Array.from({ length: lines ?? (rows || block != null ? 0 : 3) }, (_, i) => (
+      {Array.from({ length: lines ?? (rows || tiles || block != null ? 0 : 3) }, (_, i) => (
         <span key={i} className="erp-skel" style={{ height: 12, width: `${92 - (i % 3) * 18}%` }} />
       ))}
     </div>

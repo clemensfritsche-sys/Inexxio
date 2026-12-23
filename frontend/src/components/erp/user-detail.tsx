@@ -11,7 +11,7 @@ import { ROLE_CFG, isStaff, userStatus } from '@/lib/record-status';
 import { ROLES, lookup } from '@/lib/vocab';
 import { api } from '@/lib/api';
 import { Deadlines } from '@/components/erp/deadlines';
-import { Card, RecordPane, DetailBody, DetailHeader, ReadField, TodoAt, TodoChip } from '@/components/erp/detail-frame';
+import { CallLink, Card, RecordPane, DetailBody, DetailHeader, ReadField, TodoAt, TodoChip } from '@/components/erp/detail-frame';
 import { DocumentTiles } from '@/components/erp/documents';
 import { TimeCard } from '@/components/erp/time/time-card';
 import { PayCard, useFormerPay } from '@/components/erp/pay/pay-card';
@@ -215,7 +215,7 @@ function ProfileForm({ record, isAdmin, own, todo, children }: {
     setForm((prev) => ({ ...prev, [key]: value }));
   }
   const str = (k: StrKey) => (canEdit ? (val: string) => setForm((prev) => ({ ...prev, [k]: val })) : undefined);
-  // **Pflicht sagt der Server** (`people.required_fields`) – hier nur die Markierung «· fehlt».
+  // **Pflicht sagt der Server** (`people.required_fields`) – hier nur die Markierung «| fehlt».
   const needed = (k: StrKey) => (record.required_fields ?? []).includes(k);
   const staff = isStaff(record.role);
 
@@ -331,10 +331,9 @@ function passkeyLabel(count: number | null | undefined): string {
   return n === 0 ? 'Keiner eingerichtet' : `${n} Gerät${n === 1 ? '' : 'e'}`;
 }
 
-export function UserDetail({ record, isAdmin, onBack, me, todo }: {
+export function UserDetail({ record, isAdmin, me, todo }: {
   record: UserProfile;
   isAdmin: boolean;
-  onBack: () => void;
   /** Wer gerade arbeitet – Absender einer neuen Nachricht. */
   me?: { object_id: number; name: string } | null;
   /** Was zu tun ist – die Zahl am Symbol (wie im Feed), dazu je Abschnitt. */
@@ -354,8 +353,8 @@ export function UserDetail({ record, isAdmin, onBack, me, todo }: {
       {/* Kopf – die EINE Anatomie aller Datensatz-Fenster (`DetailHeader`). */}
       <DetailHeader
         type="user" title={hasName ? name : null} placeholder="Kein Name"
-        objectId={id} onBack={onBack}
-        status={rc}
+        objectId={id}
+        status={rc} actions={id !== me?.object_id && <CallLink phone={record.phone} />}
         photoUrl={record.photo_url} initials={initials} todo={todo}
       />
 

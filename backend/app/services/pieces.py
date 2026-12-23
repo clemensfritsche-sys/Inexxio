@@ -35,7 +35,7 @@ from ..domain.errors import Conflict, Invalid, NotFound
 from ..domain.number import decimal as decimal_of
 from ..models import (Article, CompanySettings, Document, DocumentRef, Order, OrderPiece, Piece, PieceMark, PieceMove,
                       UserProfile, Version, Voucher, VoucherLine)
-from . import articles, documents, objects, record_labels, sites, versions
+from . import articles, documents, lookup, objects, record_labels, sites, versions
 
 CERTIFICATE_FIELD = "piece.certificate"
 SCRAP_FIELD = "piece.scrap"
@@ -275,8 +275,9 @@ def search(db: Session, q: str, purpose: str) -> list[Seen]:
         return []
     rows = record_labels.pieces_query(db, q).order_by(Piece.id.desc()).limit(SEARCH_READ).all()
     hits = [s for s in facts_of(db, rows).values() if s.state != "scrapped"]
+    nr = lookup.plain(q)
     first = (lambda s: s.free) if purpose == "grip" else (lambda s: s.facts.asset)
-    hits.sort(key=lambda s: (str(s.piece.object_id) != q, not first(s)))
+    hits.sort(key=lambda s: (str(s.piece.object_id) != nr, not first(s)))
     return hits[:SEARCH_LIMIT]
 
 

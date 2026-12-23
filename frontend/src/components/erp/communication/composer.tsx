@@ -19,7 +19,9 @@ import { MAIL_OFFERED, paperBody, staysHome, takeMail, type InvoiceDraft, type R
 import { AttachedRows, Concerns } from '@/components/erp/communication/attached';
 import { MailPreview } from '@/components/erp/communication/preview';
 import { GREETING, REPLY_PREFIX } from '@/lib/vocab';
-import { greetingFor, openGap, withoutGreeting } from '@/lib/mail-draft';
+import { greetingFor, openGap, takeAsk, withoutGreeting } from '@/lib/mail-draft';
+import { useNarrow } from '@/lib/use-narrow';
+import { ComposeFrame } from '@/components/erp/communication/compose-frame';
 import { SEP } from '@/lib/words';
 import { when, whenTitle } from '@/lib/when';
 
@@ -435,6 +437,8 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   useEffect(() => {
     const take = () => {
       const m = takeMail(person.object_id);
+      // «Schreiben» aus der Liste: die Eingabe geht auf, wie sie ist.
+      if (!m && takeAsk(person.object_id)) { setOpen(true); setTimeout(() => jumpTo(textRef.current, 'nearest'), 0); }
       if (!m) return;
       setEdit(false); setError(null); setOpen(true);
       round.current += 1;
@@ -688,10 +692,17 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   useEffect(() => () => sendingRef.current(null), []);
   useEffect(() => { if (open) textRef.current?.focus(); }, [open]);
 
-  if (!open && !body && !held) {
-    const hint = reply ? `Antworten an ${reply.sender.name} …` : `Nachricht an ${person.name} …`;
+  // **Am Handy schreibt man in einem Blatt** (U56); zu heisst dort zu – der Entwurf bleibt und steht als Zeile da.
+  const narrow = useNarrow();
+  const close = () => {
+    setOpen(false);
+    // Nur die Anrede, die von selbst kam, ist kein Entwurf.
+    if (to.length === 1 && !withoutGreeting(body, to[0].name).trim()) patch({ body: '' });
+  };
+  if (!open && (narrow || (!body && !held))) {
+    const hint = held ? 'Wird gesendet …' : body ? `Entwurf: ${body.replace(/\s+/g, ' ').trim()}` : reply ? `Antworten an ${reply.sender.name} …` : `Nachricht an ${person.name} …`;
     return (
-      <button type="button" data-compose="" onClick={() => setOpen(true)}
+      <button type="button" data-compose="" disabled={!!held} onClick={() => setOpen(true)}
         style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, height: 52,
           padding: '0 10px 0 16px', background: 'var(--bg-2)', border: 0,
           borderRadius: 'var(--r)', cursor: 'text', textAlign: 'left', font: 'inherit', minWidth: 0 }}>
@@ -707,8 +718,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     );
   }
 
-  return (
-    <>
+  const form = (
     <form onSubmit={(e) => { e.preventDefault(); void send(); }}
       onKeyDown={(e) => { if (e.key === 'Escape' && !body && !held) setOpen(false); }}
       style={{ background: 'var(--bg-1)', border: '1px solid var(--border-1)', borderRadius: 'var(--r)',
@@ -763,6 +773,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
       {mode === 'email' && kind !== 'mail' && <Greeting to={to} />}
       <label htmlFor="msg-body" className="sr-only">Text</label>
       <textarea id="msg-body" ref={textRef} value={body} onChange={(e) => patch({ body: e.target.value })} rows={3}
+        className="erp-compose-text"
         // **Die Anrede steht schon da** (T3 Nr. 39) – bei einer Mail an eine Person, änderbar; der
         // Gruss am Schluss steht darunter, ebenso änderbar (`Closing`).
         onFocus={() => { if (!body && mode === 'email' && kind === 'mail' && to.length === 1) patch({ body: greetingFor(to[0].name) }); }}
@@ -770,7 +781,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
           : mode === 'internal' ? `Notiz oder Frage zu ${person.name} – nur intern sichtbar. Eine Objektnummer wird zum Link.`
             : `Nachricht an ${to[0]?.name ?? person.name} …`}
         style={{ width: '100%', border: 0, outline: 'none', resize: 'vertical', font: 'inherit',
-          fontSize: 14, padding: '10px 0', minHeight: 64, maxHeight: '50vh', background: 'transparent',
+          fontSize: 14, padding: '10px 0', minHeight: 64, background: 'transparent',
           // Das Feld wächst mit dem Text – ein Entwurf steht ganz da.
           fieldSizing: 'content' }} />
       {mode === 'email' && channel?.mail && (
@@ -783,7 +794,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
           {meta.newsletter.footer} <span style={{ textDecoration: 'underline' }}>{meta.newsletter.unsubscribe}</span></p>
       )}
       {(error || writer.error) && <p role="alert" style={{ color: 'var(--danger)', fontSize: 13, margin: '0 0 8px' }}>{error || writer.error}</p>}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+      <div className="erp-compose-acts" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <button type="button" aria-label={mode === 'internal' ? 'Erinnerung' : 'Später'}
           data-tip={mode === 'internal' ? 'Erinnerung' : 'Später senden'}
           onClick={() => setLater(later ? null : 'tomorrow')}
@@ -817,6 +828,10 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
       </div>
       </fieldset>
     </form>
+  );
+  return (
+    <>
+    {narrow ? <ComposeFrame title={reply ? `Antwort an ${reply.sender.name}` : `Nachricht an ${person.name}`} onClose={close}>{form}</ComposeFrame> : form}
     {preview !== null && <MailPreview html={preview.html} papers={preview.papers} onClose={() => setPreview(null)} />}
     </>
   );

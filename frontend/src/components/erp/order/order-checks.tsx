@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { Camera, ShieldCheck } from 'lucide-react';
+import { Camera } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAction } from '@/lib/use-action';
 import { CHECK_WORDS, lookup } from '@/lib/vocab';
@@ -11,9 +11,12 @@ import { Label } from '@/components/erp/controls';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { SignaturePad } from '@/components/erp/signature-pad';
-import { ActionButton, ACT_H, Steady } from '@/components/erp/ui/action';
+import { ActionButton } from '@/components/erp/ui/action';
+import { SlideRail } from '@/components/erp/ui/slide-rail';
 import { findPiece } from '@/components/erp/piece/piece-ui';
-import { answersOut, consequence, pointsFor, valuesNeeded, type AnswerDraft } from '@/lib/check-answers';
+import { answersOut, consequence, missingAnswers, pointsFor, valuesNeeded, type AnswerDraft } from '@/lib/check-answers';
+import { formatObjectId } from '@/lib/utils';
+import { lockText } from '@/lib/step-work';
 import type { OrderStep, OrderSteps as Steps } from '@/types';
 
 type Point = OrderStep['checks'][number];
@@ -114,7 +117,7 @@ function PhotoInput({ order, p, d, onChange }: { order: number; p: Point; d: Ans
     <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
       <input ref={input} type="file" accept="image/*" capture="environment" hidden onChange={(e) => pick(e.target.files)} />
       <ActionButton icon={Camera} label={d.document ? 'Anderes Foto' : 'Foto'} disabled={act.busy} onClick={() => input.current?.click()} />
-      {d.document != null && <Quiet>Foto {String(d.document).padStart(9, '0')} abgelegt</Quiet>}
+      {d.document != null && <Quiet>{`Foto ${formatObjectId(d.document)} abgelegt`}</Quiet>}
       {act.error && <ErrorText msg={act.error} />}
     </div>
   );
@@ -128,17 +131,16 @@ export function SecondCheck({ order, step, piece, data, onDone }: {
   const act = useAction('Nicht geprüft.');
   const points = pointsFor(step, true);
   const lot = isLot(data, piece);
+  const missing = missingAnswers(points, drafts, lot);
   return (
     <div className="erp-box">
       <AnswerForm order={order} points={points} lot={lot} drafts={drafts} onChange={setDrafts} remoteOk
         pass={step.units.find((u) => (u.piece ?? null) === piece)?.passes || 1} unit={piece == null ? 'der Auftrag' : undefined} />
-      <Steady>
-        <ActionButton icon={ShieldCheck} label="Geprüft" tone="primary" height={ACT_H.main} disabled={act.busy}
-          onClick={() => void act.run(async () => {
-            await api.stepCheck(order, step.n, { piece, answers: answersOut(points, drafts, lot) });
-            onDone();
-          })} />
-      </Steady>
+      <SlideRail label={`${step.what} geprüft`} lock={lockText(missing)} busy={act.busy} failed={!!act.error}
+        onDone={() => void act.run(async () => {
+          await api.stepCheck(order, step.n, { piece, answers: answersOut(points, drafts, lot) });
+          onDone();
+        })} />
       {act.error && <ErrorText msg={act.error} />}
     </div>
   );

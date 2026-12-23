@@ -11,6 +11,7 @@ import type { ScanCandidate } from '@/lib/scan';
 import type { StatusCfg } from '@/lib/status-tone';
 import type { Article, CompanySettings, DocumentSummary, ErpRecordType, Order, Tasks, Todo, TodoItem, Template, UserProfile } from '@/types';
 import { SEP } from '@/lib/words';
+import { identMatch } from '@/lib/ident';
 
 /**
  * ►►► **Die Listen des ERP-Feeds – als Queries, zusammengeführt zu EINER Zeilenfolge.** ◄◄◄
@@ -106,10 +107,10 @@ function rowSearchText(row: Row): string {
 /**
  * **Die EINE Suchregel des Feeds.** Sie gilt für die Liste **und** für die Vorschläge im
  * Scanner – derselbe Aufruf, sonst fände die eine Suche etwas, das die andere nicht kennt.
- * `needle` kommt bereits in Kleinschreibung.
+ * Eine Nummer findet sie mit und ohne Abstände (`lib/ident`).
  */
 export function feedMatch(row: Row, needle: string): boolean {
-  return rowSearchText(row).includes(needle);
+  return identMatch(rowSearchText(row), needle);
 }
 
 /** Ein Datensatz als Scanner-Vorschlag: Nummer + «Typ · Name». */

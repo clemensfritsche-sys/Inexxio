@@ -72,7 +72,7 @@ function linkify(text: string): ReactNode[] {
       const core = url.slice(0, url.length - tail.length);
       out.push(<A key={k} href={core.startsWith('www.') ? `https://${core}` : core}>{core}</A>, tail);
     } else if (mail) out.push(<A key={k} href={`mailto:${mail}`}>{mail}</A>);
-    else if (nr) out.push(<ObjId key={k} value={Number(nr)} mono={false} />);
+    else if (nr) out.push(<ObjId key={k} value={Number(nr)} />);
   }
   out.push(text.slice(last));
   return out;
@@ -351,7 +351,7 @@ function MailFoot({ m }: { m: Message }) {
                    padding: '2px 8px', borderRadius: 'var(--r)', background: 'var(--bg-3)', color: 'var(--fg-1)',
                    font: 'inherit', cursor: 'pointer' }}>
           <FileCheck size={12} style={{ flex: 'none', color: 'var(--success)' }} />
-          <ObjId value={f.document_object_id} still style={{ flex: 'none' }} />
+          <ObjId value={f.document_object_id} still />
           <span className="truncate">{f.document_name}</span>
         </button>
       ) : (

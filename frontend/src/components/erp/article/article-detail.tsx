@@ -13,6 +13,7 @@ import { formatWhen, day } from '@/lib/when';
 import { ARTICLE_WORDS, lookup } from '@/lib/vocab';
 import { WORDS, SEP } from '@/lib/words';
 import { Card, DetailBody, DetailHeader, RecordPane } from '@/components/erp/detail-frame';
+import { IdentText } from '@/components/erp/ident-text';
 import { StatusBadge } from '@/components/erp/fields';
 import { HistoryCard } from '@/components/erp/history';
 import { ErrorText, Quiet } from '@/components/erp/hints';
@@ -34,8 +35,8 @@ import type { Article, ArticleVersion } from '@/types';
  * ►►► **Ein Artikel** – was wir bauen, kaufen oder nutzen, mit Fassungen (Neubau E8, Zielbild Teil 3). ◄◄◄ Der
  * Datensatz ist eine Query; die Seite füllt sich einmal. `initial` ist die Zeile des Feeds – dieselbe Form.
  */
-export function ArticleDetail({ objectId, initial, onBack }: {
-  objectId: number; initial?: Article | null; onBack: () => void;
+export function ArticleDetail({ objectId, initial }: {
+  objectId: number; initial?: Article | null;
 }) {
   const query = useQuery({
     queryKey: qk.article(objectId),
@@ -48,7 +49,7 @@ export function ArticleDetail({ objectId, initial, onBack }: {
       ? <div className="flex-1 flex items-center justify-center text-sm" style={{ color: 'var(--danger)' }}>{query.error.message}</div>
       : <DetailSkeleton />;
   }
-  return <ArticlePage key={objectId} article={query.data} onBack={onBack} />;
+  return <ArticlePage key={objectId} article={query.data} />;
 }
 
 /** Was am Entwurf eines Artikels eingegeben ist: Inhalt, Wechsel, Name. */
@@ -56,7 +57,7 @@ interface Draft { form: ArticleForm; change: ChangeForm; name: string }
 
 /** Die Seite: Kopf (Name, Nummer, gültige Fassung); sobald eine Fassung gilt, zuerst der **Bestand** – danach fragt man
  *  täglich, geändert wird selten –, dann Entwurf, Fassungen, Stammdaten, Verlauf. */
-function ArticlePage({ article, onBack }: { article: Article; onBack: () => void }) {
+function ArticlePage({ article }: { article: Article }) {
   const qc = useQueryClient();
   const nav = useErpNav();
   const id = article.object_id;
@@ -95,7 +96,7 @@ function ArticlePage({ article, onBack }: { article: Article; onBack: () => void
   return (
     <div className="flex-1 flex flex-col min-h-0">
       <DetailHeader type="article" title={(free ? name.trim() : article.name) || null} placeholder="Ohne Name"
-        objectId={id} onBack={onBack} status={articleStatus(article) ?? undefined}
+        objectId={id} status={articleStatus(article) ?? undefined}
         right={<SaveStatusIndicator status={status} errorMsg={errorMsg} />}
         actions={valid && (
           <span className="ix-tnum" style={{ fontSize: 13, color: 'var(--fg-3)' }}
@@ -204,7 +205,7 @@ function VersionRow({ v, busy, onOpen, onConfirm, onLabel, onRewrite }: {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '10px 0', borderBottom: '1px solid var(--border-1)' }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, minWidth: 0, flexWrap: 'wrap' }}>
-        <span className="ix-tnum" style={{ flex: 'none', fontWeight: 600, fontSize: 13, color: 'var(--fg-1)' }}>{v.version_nr}</span>
+        <span className="ix-tnum" style={{ flex: 'none', fontWeight: 600, fontSize: 13, color: 'var(--fg-1)' }}><IdentText text={v.version_nr} /></span>
         {state && <StatusBadge cfg={state} />}
         <span style={{ flex: '1 1 220px', minWidth: 0, fontSize: 13, color: 'var(--fg-2)', overflowWrap: 'anywhere' }}>
           <span style={{ color: 'var(--fg-1)' }}>{v.name}</span>{SEP}{v.reason}

@@ -3,9 +3,10 @@
  *  - ab 8 px Scroll `is-scrolled` (über der Bühne wird der Kopf dann zu Glas)
  *  - Kachelreihen (Hauptpunkte, Sprache, Konto): öffnen beim Zeigen und per Klick auf den
  *    Pfeil, schliessen erst beim Verlassen der Karte; Esc schliesst und gibt den Fokus zurück
- *  - Mobil-Menü (<details>): Scroll-Sperre, Esc, je Punkt eine aufklappende Reihe Karten
- *    (höchstens eine offen), schliesst bei Klick auf einen Link
+ *  - das Menü unter 1200 px: menu.ts
  */
+import { initMenu } from './menu';
+
 type Disclosure = { root: HTMLElement; toggle: HTMLButtonElement | null };
 
 function initDisclosures(header: HTMLElement): void {
@@ -59,47 +60,6 @@ function initDisclosures(header: HTMLElement): void {
   });
 }
 
-function initMobile(header: HTMLElement, menu: HTMLDetailsElement): void {
-  const root = document.documentElement;
-  const groups = Array.from(menu.querySelectorAll<HTMLElement>('[data-mg]'));
-  // Höchstens EIN Punkt offen; beim Öffnen des Menüs sind alle zu.
-  const show = (id: string) => {
-    for (const g of groups) {
-      const open = g.dataset.mg === id;
-      g.classList.toggle('is-open', open);
-      g.querySelector('[data-mg-toggle]')?.setAttribute('aria-expanded', String(open));
-    }
-  };
-  const sync = () => {
-    root.classList.toggle('menu-open', menu.open);
-    if (!menu.open) show('');
-  };
-  menu.addEventListener('toggle', sync);
-  // Ein Punkt klappt seine Karten auf, statt die Seite zu öffnen (ohne JS bleibt es ein Link).
-  menu.addEventListener('click', (e) => {
-    const target = e.target as Element;
-    const toggle = target.closest<HTMLElement>('[data-mg-toggle]');
-    const group = toggle?.closest<HTMLElement>('[data-mg]');
-    if (toggle && group) {
-      e.preventDefault();
-      show(group.classList.contains('is-open') ? '' : group.dataset.mg ?? '');
-      return;
-    }
-    if (target.closest('a') && !e.defaultPrevented) menu.open = false;
-  });
-  menu.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && menu.open) {
-      menu.open = false;
-      menu.querySelector<HTMLElement>('summary')?.focus();
-    }
-  });
-  const wide = window.matchMedia('(min-width: 1200px)');
-  wide.addEventListener('change', () => {
-    if (wide.matches) menu.open = false;
-  });
-  sync();
-}
-
 export function initHeader(): void {
   const header = document.querySelector<HTMLElement>('[data-header]');
   // Einmal je Kopf: im Konto/ERP kann ihn React nach einem Seitenwechsel neu einsetzen –
@@ -122,6 +82,5 @@ export function initHeader(): void {
   }, { passive: true });
   onScroll();
 
-  const menu = header.querySelector<HTMLDetailsElement>('[data-mnav]');
-  if (menu) initMobile(header, menu);
+  initMenu(header);
 }

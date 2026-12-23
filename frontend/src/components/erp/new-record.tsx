@@ -29,8 +29,8 @@ import { ROLE_CFG, isStaff } from '@/lib/record-status';
  * im Browser – erst dann entstehen Objektnummer und Datensatz. Ein Vorschlag der KI füllt alles
  * vor; jedes Feld bleibt änderbar. Personal-Rollen vergibt nur ein Admin.
  */
-export function NewPerson({ isAdmin, initial, proposal, onSaved, onBack }: {
-  isAdmin: boolean; onSaved: (u: UserProfile) => void; onBack: () => void;
+export function NewPerson({ isAdmin, initial, proposal, onSaved }: {
+  isAdmin: boolean; onSaved: (u: UserProfile) => void;
   /** Vorausgefüllt aus einem Vorschlag («Entwurf öffnen») – Spaltennamen wie die API. */
   initial?: Record<string, string> | null;
   /** Der ganze Vorschlag – für die Anschriften (eine Liste, kein Text) und was hier keinen Platz hat. */
@@ -90,7 +90,6 @@ export function NewPerson({ isAdmin, initial, proposal, onSaved, onBack }: {
     <div className="flex-1 flex flex-col min-h-0">
       <DetailHeader type="user" title={title || null} placeholder="Neue Person"
         objectIdText={NOTHING} objectIdHint="Die Objektnummer entsteht beim Anlegen."
-        onBack={onBack}
         actions={<HeaderAction label="Anlegen" disabled={busy || missing.length > 0}
           hint={missing.length ? `Es fehlt: ${missing.join(', ')}.` : undefined}
           onClick={() => void create()} />} />
@@ -174,8 +173,8 @@ function roleOf(raw: string | undefined, isAdmin: boolean): UserRole {
  * Gesellschaften. ◄◄◄ Name und Rechtsform sind Pflicht: «Muster» ist keine Rechtsperson,
  * «Muster AG» ist eine. Alles Weitere pflegt man danach an ihrem Datensatz.
  */
-export function NewCompany({ isAdmin, initial, proposal, onSaved, onBack }: {
-  isAdmin: boolean; onSaved: (c: CompanySettings) => void; onBack: () => void;
+export function NewCompany({ isAdmin, initial, proposal, onSaved }: {
+  isAdmin: boolean; onSaved: (c: CompanySettings) => void;
   /** Vorausgefüllt aus einem Vorschlag («Entwurf öffnen») – Spaltennamen wie die API. */
   initial?: Record<string, string> | null;
   proposal?: Proposal | null;
@@ -199,7 +198,6 @@ export function NewCompany({ isAdmin, initial, proposal, onSaved, onBack }: {
     <div className="flex-1 flex flex-col min-h-0">
       <DetailHeader type="organization" title={name.trim() || null} placeholder="Neue Firma"
         objectIdText={NOTHING} objectIdHint="Die Objektnummer entsteht beim Anlegen."
-        onBack={onBack}
         actions={<HeaderAction label="Anlegen" disabled={busy || missing.length > 0}
           hint={missing.length ? `Es fehlt: ${missing.join(', ')}.` : undefined}
           onClick={() => void create()} />} />

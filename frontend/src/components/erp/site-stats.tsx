@@ -221,17 +221,18 @@ function Countries({ s }: { s: Stats }) {
   const outside = s.countries.filter((c) => c.key && !WORLD.paths[c.key]);
   const list = s.countries.slice(0, 8);
   return (
-    <Card wide icon={Globe} title="Woher – auf der Karte" info="Je Land: je dunkler, desto mehr Besuche; ein roter Punkt zeigt die Anfragen. Das Land kommt aus der Adresse (gespeichert wird nur das Land). Oben rechts: Welt oder Europa.">
+    <Card wide icon={Globe} title="Woher – auf der Karte" info="Je Land: je dunkler, desto mehr Besuche; ein roter Punkt zeigt die Anfragen. Das Land kommt aus der Adresse (gespeichert wird nur das Land). Darunter: Welt oder Europa.">
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 20, alignItems: 'start' }}>
-        <div style={{ borderRadius: 'var(--r)', overflow: 'hidden', gridColumn: '1 / -1' }}>
+        <div style={{ gridColumn: '1 / -1', minWidth: 0 }}>
           <GeoMap label="Weltkarte der Besuche" zoomable
             fill={(code) => (by[code]?.visits ? 'var(--accent)' : 'var(--bg-4)')}
-            opacity={(code) => (by[code]?.visits ? 0.18 + 0.82 * Math.sqrt(by[code].visits / max) : 1)}
+            opacity={(code) => (by[code]?.visits ? 0.3 + 0.7 * Math.sqrt(by[code].visits / max) : 1)}
+            stroke={(code) => (by[code]?.visits ? 'var(--map-gap)' : undefined)}
             tip={(code) => `${countryName(code)}${SEP}${n(by[code]?.visits ?? 0)} Besuche${SEP}${n(by[code]?.inquiries ?? 0)} Anfragen`}>
             {(unit) => s.countries.filter((c) => c.inquiries > 0 && WORLD.centers[c.key]).map((c) => {
               const [cx, cy] = WORLD.centers[c.key];
               return <circle key={c.key} cx={cx} cy={cy} r={(3 + Math.sqrt(c.inquiries) * 2) * unit}
-                fill="var(--inexxio-red)" stroke="var(--bg-1)" strokeWidth={0.8} vectorEffect="non-scaling-stroke"
+                fill="var(--inexxio-red)" stroke="var(--map-gap)" strokeWidth={0.8} vectorEffect="non-scaling-stroke"
                 data-tip={`${countryName(c.key)}${SEP}${n(c.inquiries)} Anfrage${c.inquiries > 1 ? 'n' : ''}`} />;
             })}
           </GeoMap>

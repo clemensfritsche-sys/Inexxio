@@ -26,6 +26,7 @@ import type { Creatable } from '@/components/erp/feed-panel';
 import type { ErpRecordType, Talk, TalkFile } from '@/types';
 import { errorText } from '@/lib/use-action';
 import { useDialog } from '@/lib/use-dialog';
+import { PullBar } from '@/components/erp/ui/wave-sheet';
 import { SEP } from '@/lib/words';
 
 /** Der Datensatz, der beim Sagen offen ist – der erste Hinweis für die KI (nur seine Nummer). */
@@ -67,12 +68,15 @@ type Phase =
  * Schliessen (daneben tippen, Esc) geht immer, **ausser solange eine Aufnahme noch nicht Text ist**. Antwortet die KI
  * erst nach dem Schliessen, meldet es sich.
  */
-export function CaptureSheet({ hint, onClose, onCreate, host }: {
+export function CaptureSheet({ hint, onClose, onCreate, host, onNeeds }: {
   hint: CaptureHint | null;
   onClose: () => void;
   onCreate: (type: Creatable) => void;
   /** Wo die Stecknadel zeigt (Vorgabe: dieses Fenster). */
   host?: PinHost;
+  /** **In der Wölbung am Handy** (`ui/wave-sheet`): Fläche, Griff und Schliessen kommen von ihr – hier steht nur der Inhalt.
+   *  Gemeldet wird, was sie wissen muss: gerade nicht schliessbar (Aufnahme) · beiseite (die Stecknadel zeigt). */
+  onNeeds?: (needs: { hold: boolean; away: boolean }) => void;
 }) {
   const [phase, setPhase] = useState<Phase>({ k: 'idle' });
   const [talkId, setTalkId] = useState<number | null>(null);
@@ -98,6 +102,11 @@ export function CaptureSheet({ hint, onClose, onCreate, host }: {
   // Escape schliesst (nicht während eines Diktats und nicht beim Zeigen der Stecknadel), Fokus
   // zurück, Tab im Kreis – das eine Verhalten (`lib/use-dialog`).
   const dialog = useDialog(picking ? null : dismiss, { focus: 'none' });
+
+  const needs = useRef(onNeeds);
+  needs.current = onNeeds;
+  useEffect(() => { needs.current?.({ hold: locked, away: picking }); }, [locked, picking]);
+  useEffect(() => () => needs.current?.({ hold: false, away: false }), []);
 
   const { pin, forget } = usePin({ host, hint, setPicking, setPlace, setAbout, setHomeless });
   const keep = (t: Talk) => { client.setQueryData(qk.talk(t.id), t); setTalkId(t.id); };
@@ -153,30 +162,40 @@ export function CaptureSheet({ hint, onClose, onCreate, host }: {
 
   // Beim Zeigen tritt das «+» nur beiseite (unsichtbar, nicht ausgehängt) – der getippte Text,
   // die Aufnahme, das Warten bleiben, wie sie sind.
+  const body = (
+    <div className="erp-capture-body erp-scroll">
+      {talk && <TalkView talk={talk} phase={phase} locked={locked} onBack={overview} onLeave={onClose}
+        onChanged={() => void client.invalidateQueries({ queryKey: qk.talk(talk.id) })} />}
+      {!talk && phase.k === 'working' && <Skeleton steps={phase.steps} said={phase.said} />}
+      <Composer phase={phase} focus={!onNeeds} draft={draft} setDraft={setDraft} about={talk ? null : about}
+        talk={talk?.id ?? null} spoken={spoken}
+        onDropPlace={dropPlace} onSend={send} onPin={pin} onHalt={talkId ? halt : undefined}
+        onRecord={() => { setProblem(''); spoken.begin(); setPhase({ k: 'dictating' }); }} />
+      {!talk && <HintLine about={about} onDrop={phase.k === 'idle' && about ? () => setAbout(null) : undefined} />}
+      {homeless && <p className="erp-capture-hint" style={{ marginTop: -6 }}>{homeless}</p>}
+      {problem && <p role="alert" className="erp-capture-problem"><AlertCircle size={15} aria-hidden />{problem}</p>}
+      {spoken.missing && <Missing why={spoken.missing.why} busy={spoken.busy} onAgain={spoken.again} onLeave={spoken.leave} />}
+      {/* `inert`: auch mit der Tastatur geht hier nichts zu, solange eine Aufnahme noch nicht Text ist. */}
+      <div className="erp-capture-rest" aria-disabled={phase.k !== 'idle' || locked || undefined} inert={phase.k !== 'idle' || locked}>
+        <TalkList current={talkId} onTalk={(t) => { keep(t); setPhase({ k: 'idle' }); }} />
+        {!talk && <CreateTiles onCreate={onCreate} />}
+      </div>
+    </div>
+  );
+  if (onNeeds) {
+    return (
+      <div ref={dialog.ref} onKeyDown={dialog.onKeyDown} role="dialog" aria-modal="true" aria-label="Assistent"
+        className="erp-capture-in" {...{ [PIN_UI]: 'true' }}>{body}</div>
+    );
+  }
   return createPortal(
     <div className="erp-capture-scrim" onClick={dismiss}
       style={picking ? { visibility: 'hidden', pointerEvents: 'none' } : undefined}>
       <div ref={dialog.ref} onKeyDown={dialog.onKeyDown}
         role="dialog" aria-modal="true" aria-label="Assistent" className="erp-capture-sheet"
         {...{ [PIN_UI]: 'true' }} onClick={(e) => e.stopPropagation()}>
-        <div className="erp-capture-body">
-          {talk && <TalkView talk={talk} phase={phase} locked={locked} onBack={overview} onLeave={onClose}
-            onChanged={() => void client.invalidateQueries({ queryKey: qk.talk(talk.id) })} />}
-          {!talk && phase.k === 'working' && <Skeleton steps={phase.steps} said={phase.said} />}
-          <Composer phase={phase} draft={draft} setDraft={setDraft} about={talk ? null : about}
-            talk={talk?.id ?? null} spoken={spoken}
-            onDropPlace={dropPlace} onSend={send} onPin={pin} onHalt={talkId ? halt : undefined}
-            onRecord={() => { setProblem(''); spoken.begin(); setPhase({ k: 'dictating' }); }} />
-          {!talk && <HintLine about={about} onDrop={phase.k === 'idle' && about ? () => setAbout(null) : undefined} />}
-          {homeless && <p className="erp-capture-hint" style={{ marginTop: -6 }}>{homeless}</p>}
-          {problem && <p role="alert" className="erp-capture-problem"><AlertCircle size={15} aria-hidden />{problem}</p>}
-          {spoken.missing && <Missing why={spoken.missing.why} busy={spoken.busy} onAgain={spoken.again} onLeave={spoken.leave} />}
-          {/* `inert`: auch mit der Tastatur geht hier nichts zu, solange eine Aufnahme noch nicht Text ist. */}
-          <div className="erp-capture-rest" aria-disabled={phase.k !== 'idle' || locked || undefined} inert={phase.k !== 'idle' || locked}>
-            <TalkList current={talkId} onTalk={(t) => { keep(t); setPhase({ k: 'idle' }); }} />
-            {!talk && <CreateTiles onCreate={onCreate} />}
-          </div>
-        </div>
+        <PullBar sheet={() => dialog.ref.current} onClose={dismiss} />
+        {body}
       </div>
     </div>,
     document.body,
@@ -346,8 +365,10 @@ function HintLine({ about, onDrop }: { about: CaptureHint | null; onDrop?: () =>
  * solange eine Aufnahme oder Tondatei abgeschrieben wird. Darunter die Leiste: 📷 📄 📌 … 🎤 ➤ – beim Diktieren ✕, Zeit,
  * Pegel, ■; während die KI antwortet ist ➤ der Stopp. Dateien kommen auch mit Ctrl+V oder per Hineinziehen. ◄◄
  */
-function Composer({ phase, draft, setDraft, about, talk, spoken, onDropPlace, onSend, onPin, onHalt, onRecord }: {
-  phase: Phase; draft: Draft; setDraft: (f: (d: Draft) => Draft) => void; about: CaptureHint | null;
+function Composer({ phase, focus, draft, setDraft, about, talk, spoken, onDropPlace, onSend, onPin, onHalt, onRecord }: {
+  phase: Phase; draft: Draft;
+  /** Gleich tippen können – am Handy nicht: die Tastatur nähme die halbe Fläche, dabei will man oft diktieren oder scannen. */
+  focus: boolean; setDraft: (f: (d: Draft) => Draft) => void; about: CaptureHint | null;
   talk: number | null; spoken: Spoken; onDropPlace: () => void;
   onSend: (text: string, files: TalkFile[]) => Promise<boolean>; onPin: () => void; onHalt?: () => void;
   onRecord: () => void;
@@ -427,7 +448,7 @@ function Composer({ phase, draft, setDraft, about, talk, spoken, onDropPlace, on
       )}
       <span role="status" className="sr-only">{spoken.busy ? 'Schreibt ab …' : ''}</span>
       <TextArea name="capture" value={spoken.preview ?? draft.text} onChange={(text) => setDraft((d) => ({ ...d, text }))} readOnly={dictating}
-        autoFocus rows={2} placeholder={dictating ? 'Sprechen …' : talk ? 'Antworten …' : 'Was gibt’s? Schreiben oder diktieren …'}
+        autoFocus={focus} rows={2} placeholder={dictating ? 'Sprechen …' : talk ? 'Antworten …' : 'Was gibt’s? Schreiben oder diktieren …'}
         aria-label="Was ich dem Assistenten sage" className="erp-composer-input"
         onPaste={(e) => {
           if (!e.clipboardData.files.length) return;

@@ -18,6 +18,7 @@ import { linesOf, linesOut } from '@/lib/order-draft-lines';
 import { Removals } from './new-order-removals';
 import { FIRST_UNIT, NewOrderLines } from './new-order-lines';
 import { ProposalLeft } from '@/components/erp/capture/proposal-left';
+import { IdentText } from '@/components/erp/ident-text';
 import { leftOver, type Proposal } from '@/lib/proposal';
 import { findArticles, findOrders, findPeople, type Choice as Found } from '@/lib/find';
 import type { Order } from '@/types';
@@ -52,8 +53,8 @@ const idOf = (raw: string | undefined): number | null => (Number(raw) > 0 ? Numb
  * das Gerät und was herauskommt; mit vorhandenen gleich eines, wer mag. «Starten» an einer Frist füllt vor (`deadline`). Die Gesellschaft ist die der handelnden Person; alles Weitere am Datensatz.
  * `initial` füllt aus einem Vorschlag vor («Entwurf öffnen»).
  */
-export function NewOrder({ initial, proposal, onSaved, onBack }: {
-  onSaved: (o: Order) => void; onBack: () => void;
+export function NewOrder({ initial, proposal, onSaved }: {
+  onSaved: (o: Order) => void;
   initial?: Record<string, string> | null;
   /** Der ganze Vorschlag – für das, was hier keinen Platz hat. */
   proposal?: Proposal | null;
@@ -110,7 +111,6 @@ export function NewOrder({ initial, proposal, onSaved, onBack }: {
     <div className="flex-1 flex flex-col min-h-0">
       <DetailHeader type="order" title={title.trim() || null} placeholder="Neuer Auftrag"
         objectIdText={NOTHING} objectIdHint="Die Objektnummer entsteht beim Anlegen."
-        onBack={onBack}
         actions={<HeaderAction label="Anlegen" disabled={busy || missing.length > 0}
           hint={missing.length ? `Es fehlt: ${missing.join(', ')}.` : undefined}
           onClick={() => void create()} />} />
@@ -118,19 +118,13 @@ export function NewOrder({ initial, proposal, onSaved, onBack }: {
         <DetailBody>
           {error && <ErrorText msg={error} />}
           <ProposalLeft items={lost} missing={missing} />
-          {deadline && <Quiet>Für die Frist aus dem Dokument {formatObjectId(deadline)} – solange der Auftrag läuft, ruht sie.</Quiet>}
+          {deadline && <Quiet>Für die Frist aus dem Dokument <IdentText text={formatObjectId(deadline)} /> – solange der Auftrag läuft, ruht sie.</Quiet>}
           <Card title="Auftrag">
             <div className="kt-grid2">
-              <div>
-                <Label missing={!template}>Vorlage</Label>
-                <ObjectSelect<Choice> value={template} find={findTemplates} required
-                  placeholder="Vorlage – Nummer oder Name" onChange={(id) => setTemplate(id)} />
-              </div>
-              <div>
-                <Label missing={!party}>Für</Label>
-                <ObjectSelect<Choice> value={party} find={findPeople} kind="user" scanLabel="Person" required
-                  placeholder="Person – Nummer oder Name" onChange={(id) => setParty(id)} />
-              </div>
+              <ObjectSelect<Choice> label="Vorlage" value={template} find={findTemplates} required
+                placeholder="Nummer oder Name" onChange={(id) => setTemplate(id)} />
+              <ObjectSelect<Choice> label="Für" value={party} find={findPeople} kind="user" scanLabel="Person" required
+                placeholder="Nummer oder Name" onChange={(id) => setParty(id)} />
               <Field name="title" label="Titel" value={title} onChange={setTitle} maxLength={200}
                 placeholder="Kran Halle 2 prüfen" />
               <DayField name="due" label="Fertig bis" value={due} onChange={setDue} />
@@ -143,37 +137,25 @@ export function NewOrder({ initial, proposal, onSaved, onBack }: {
                 </div>
               )}
               {initial?.belongs_to && (
-                <div>
-                  <Label>Gehört zu</Label>
-                  <ObjectSelect<Choice> value={belongs} find={findOrders} emptyOption="Keinem Auftrag"
-                    placeholder="Auftrag – Nummer oder Name" onChange={(id) => setBelongs(id)} />
-                </div>
+                <ObjectSelect<Choice> label="Gehört zu" value={belongs} find={findOrders} emptyOption="Keinem Auftrag"
+                  placeholder="Nummer oder Name" onChange={(id) => setBelongs(id)} />
               )}
               {initial?.company && (
-                <div>
-                  <Label>Unsere Gesellschaft</Label>
-                  <ObjectSelect<Choice> value={company} find={findOwn} emptyOption="Meine Gesellschaft"
-                    placeholder="Gesellschaft – Nummer oder Name" onChange={(id) => setCompany(id)} />
-                </div>
+                <ObjectSelect<Choice> label="Unsere Gesellschaft" value={company} find={findOwn} emptyOption="Meine Gesellschaft"
+                  placeholder="Nummer oder Name" onChange={(id) => setCompany(id)} />
               )}
               {makes && (
-                <div>
-                  <Label missing={!article}>Artikel</Label>
-                  <ObjectSelect<Choice> value={article} find={findArticles} required
-                    placeholder="Artikel – Nummer oder Name" onChange={(id) => setArticle(id)} />
-                </div>
+                <ObjectSelect<Choice> label="Artikel" value={article} find={findArticles} required
+                  placeholder="Nummer oder Name" onChange={(id) => setArticle(id)} />
               )}
               {makes && (
                 <Field name="count" label="Neue Stücke" value={count} onChange={setCount} decimals={0} required
                   info="So viele Stücke entstehen mit dem Auftrag am Artikel (1–500) – Herkunft «Im Auftrag entstanden»." />
               )}
               {(takes || from) && (
-                <div>
-                  <Label missing={from && !piece}>{from ? 'Gerät' : 'Stück'}</Label>
-                  <ObjectSelect<Choice> value={piece} find={findPiece} kind="object" scanLabel="Stück" required={from}
-                    placeholder="Stück – Nummer oder Name" emptyOption={from ? undefined : 'Später am Auftrag greifen'}
-                    onChange={(id) => { setPiece(id); setOut(NO_REMOVALS); }} />
-                </div>
+                <ObjectSelect<Choice> label={from ? 'Gerät' : 'Stück'} value={piece} find={findPiece} kind="object" scanLabel="Stück" required={from}
+                  placeholder="Nummer oder Name" emptyOption={from ? undefined : 'Später am Auftrag greifen'}
+                  onChange={(id) => { setPiece(id); setOut(NO_REMOVALS); }} />
               )}
             </div>
             {from && piece && <Removals device={piece} draft={out} onChange={setOut} findArticles={findArticles} />}

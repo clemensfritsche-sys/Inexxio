@@ -7,7 +7,7 @@ import { useAction } from '@/lib/use-action';
 import { formatObjectId } from '@/lib/utils';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { FieldFrame } from '@/components/form/field';
-import { useErpNav } from '@/components/erp/obj-id';
+import { useErpNav, ObjId } from '@/components/erp/obj-id';
 import { DraftSheet, type DraftSeed } from '@/components/erp/document-draft';
 import type { DocumentDetail, DocumentProposal, DocumentTarget } from '@/types';
 import { findDocuments, type Choice } from '@/lib/find';
@@ -27,9 +27,9 @@ export function DocumentField({ value, label, field, required = !!field, target,
   /** Was im Feld steht – «Rechnung», «AGB» … */
   label: string;
   /** **Die Beschriftung in einem Formular** – dann hat das Feld die Form jedes Feldes daneben
-   *  (`.kt-input`, «· fehlt», solange leer); ohne steht es als Zelle in einer Zeile. */
+   *  (`.kt-input`, «| fehlt», solange leer); ohne steht es als Zelle in einer Zeile. */
   field?: string;
-  /** Pflicht (Vorgabe: mit Beschriftung) – ein freiwilliges Dokument zeigt kein «· fehlt». */
+  /** Pflicht (Vorgabe: mit Beschriftung) – ein freiwilliges Dokument zeigt kein «| fehlt». */
   required?: boolean;
   target: DocumentTarget & { label?: string; lock?: string };
   seed?: Omit<DraftSeed, 'target'>;
@@ -57,27 +57,27 @@ export function DocumentField({ value, label, field, required = !!field, target,
   }
 
   const chosen = value && !changing;
+  const change = chosen && !disabled && (
+    <button type="button" onClick={() => setChanging(true)}
+      style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer',
+               font: 'inherit', fontSize: 13, color: 'var(--accent-ink)' }}>ändern</button>
+  );
   const body = (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
       {chosen ? (
-        <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        // Mit Beschriftung steht das gewählte Dokument im Rahmen jedes Feldes, «ändern» in dessen Linie.
+        <span className={field && !disabled ? 'kt-box' : undefined} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <button type="button" onClick={() => nav?.(value)} disabled={!nav}
             data-tip={`Pflichtfeld – ändern ja, leeren nie`}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 'var(--r)',
-                     border: '1px solid var(--border-2)', background: 'var(--bg-1)', cursor: nav ? 'pointer' : 'default',
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, borderRadius: 'var(--r)',
+                     ...(field ? { border: 0, padding: 0, minHeight: 32, background: 'none' } : { border: '1px solid var(--border-2)', padding: '4px 10px', background: 'var(--bg-1)' }), cursor: nav ? 'pointer' : 'default',
                      font: '500 13px var(--font-body)', color: 'var(--fg-1)' }}>
             <FileText size={13} style={{ color: 'var(--fg-3)' }} />
-            <span className="erp-objid" style={{ font: '500 13px var(--font-mono)', fontVariantNumeric: 'tabular-nums' }}>
-              {formatObjectId(value)}
-            </span>
+            <ObjId value={value} still />
             {label}
             <Lock size={12} style={{ color: 'var(--fg-4)' }} />
           </button>
-          {!disabled && (
-            <button type="button" onClick={() => setChanging(true)}
-              style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer',
-                       fontSize: 12.5, color: 'var(--accent-ink)' }}>ändern</button>
-          )}
+          {!field && change}
         </span>
       ) : (
         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', minWidth: 0 }}>
@@ -108,7 +108,7 @@ export function DocumentField({ value, label, field, required = !!field, target,
     </div>
   );
   // Gewählt steht die Beschriftung darüber wie bei jedem Feld; leer trägt die Suche sie selbst.
-  return field && chosen ? <FieldFrame label={field}>{() => body}</FieldFrame> : body;
+  return field && chosen ? <FieldFrame label={field} aside={change}>{() => body}</FieldFrame> : body;
 }
 
 /** Was die KI für ein Feld ablas – aus dem Entwurf (`DocumentProposal`) oder beim Wählen. */

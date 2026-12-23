@@ -6,7 +6,6 @@ import { api } from '@/lib/api';
 import { useDocumentsOf } from '@/lib/queries';
 import { day } from '@/lib/when';
 import { Card } from '@/components/erp/detail-frame';
-import { Label } from '@/components/erp/controls';
 import { DocumentField } from '@/components/erp/document-field';
 import { ErrorText } from '@/components/erp/hints';
 
@@ -44,8 +43,7 @@ export function LegalTexts({ company, isAdmin, updates }: { company: number; isA
           const newer = updates[t.kind];
           return (
             <div key={t.kind} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <Label>{t.label}</Label>
-              <DocumentField value={value} label={t.label} disabled={!isAdmin}
+              <DocumentField value={value} label={t.label} field={t.label} required={false} disabled={!isAdmin}
                 target={{ object_id: company, part: null, field: t.field, extra: {}, label: 'Gesellschaft', lock: t.label }}
                 seed={{ art: t.label }}
                 />

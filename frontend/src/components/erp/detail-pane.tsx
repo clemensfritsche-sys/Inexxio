@@ -41,8 +41,6 @@ export interface DetailHandlers {
   /** Ein Datensatz ist angelegt (Person, Firma, Dokument) – öffnen. */
   onCreated: (type: ErpRecordType, objectId: number | null | undefined) => void;
   onOpen: (sel: { type: ErpRecordType; objectId: number }) => void;
-  onCancelCreate: () => void;
-  onBack: () => void;
   onReset: () => void;
 }
 
@@ -52,8 +50,11 @@ export interface DetailHandlers {
  * Oberfläche: der Boundary zeigt eine erholbare Meldung und setzt sich beim Wechsel der
  * Auswahl zurück. Im Entwurf führt keine Nummer weg – er lebt nur im Browser.
  */
-export function DetailPane({ show, creating, sel, activeRow, seeds, isAdmin, me, todos, h }: {
+export function DetailPane({ show, behind, creating, sel, activeRow, seeds, isAdmin, me, todos, h }: {
+  /** Am Handy: ist etwas offen? Sonst ist die Liste die ganze Seite. */
   show: boolean;
+  /** Die Liste liegt gerade darüber – dann ist hier nichts zu bedienen. */
+  behind: boolean;
   creating: Creatable | null;
   /** Was ein Entwurf schon mitbringt – aus «+» (Foto, Datei) oder einem Handgriff
    *  («Entwurf öffnen»); `no` zählt je Anlage hoch, damit ein neuer Entwurf neu beginnt. */
@@ -75,38 +76,38 @@ export function DetailPane({ show, creating, sel, activeRow, seeds, isAdmin, me,
     return () => window.removeEventListener(HANDGRIFF_TAKEN, bump);
   }, []);
   // Nach «Nicht mehr nötig» zurück zur Liste – die Karte ist weg, der Entwurf auch.
-  const origin = seeds.handgriff ? { handgriff: seeds.handgriff, onDropped: h.onCancelCreate } : null;
+  const origin = seeds.handgriff ? { handgriff: seeds.handgriff, onDropped: h.onReset } : null;
   const live = creating ? null : activeRow;
   const row = live && { ...live, key: `${live.key}:${taken}` } as Row;
   // Dokument, Vorlage und Auftrag holen sich selbst (über ihre Nummer) – auch ausserhalb der Liste.
   const byNumber = sel && SELF_LOADING.includes(sel.type) ? sel : null;
   const hasDetail = creating !== null || activeRow !== null || byNumber !== null;
   return (
-    <div id={DETAIL_HOST} className={cn('relative flex-1 overflow-hidden flex-col', show ? 'flex' : 'hidden md:flex')}>
+    <div id={DETAIL_HOST} inert={behind} className={cn('relative flex-1 overflow-hidden flex-col', show ? 'flex' : 'hidden md:flex')}>
       <ErrorBoundary resetKey={creating ?? (sel ? `${sel.type}-${sel.objectId}` : 'none')} onReset={h.onReset}>
-       <DetailClose.Provider value={creating ? h.onCancelCreate : h.onReset}>
+       <DetailClose.Provider value={h.onReset}>
         <ErpNavContext.Provider value={null}>
          <DraftOrigin.Provider value={origin}>
           {creating === 'person' && (
-            <NewPerson key={`new-person-${seeds.no}`} isAdmin={isAdmin} initial={seeds.record} proposal={seeds.proposal} onSaved={(u) => h.onCreated('user', u.object_id)} onBack={h.onCancelCreate} />
+            <NewPerson key={`new-person-${seeds.no}`} isAdmin={isAdmin} initial={seeds.record} proposal={seeds.proposal} onSaved={(u) => h.onCreated('user', u.object_id)} />
           )}
           {creating === 'company' && (
-            <NewCompany key={`new-company-${seeds.no}`} isAdmin={isAdmin} initial={seeds.record} proposal={seeds.proposal} onSaved={(c) => h.onCreated('organization', c.object_id)} onBack={h.onCancelCreate} />
+            <NewCompany key={`new-company-${seeds.no}`} isAdmin={isAdmin} initial={seeds.record} proposal={seeds.proposal} onSaved={(c) => h.onCreated('organization', c.object_id)} />
           )}
           {creating === 'template' && (
             <NewTemplate key={`new-template-${seeds.no}`} initial={seeds.record} proposal={seeds.proposal}
-              onSaved={(t) => h.onCreated('template', t.object_id)} onBack={h.onCancelCreate} />
+              onSaved={(t) => h.onCreated('template', t.object_id)} />
           )}
           {creating === 'article' && (
             <NewArticle key={`new-article-${seeds.no}`} initial={seeds.record} proposal={seeds.proposal}
-              onSaved={(a) => h.onCreated('article', a.object_id)} onBack={h.onCancelCreate} />
+              onSaved={(a) => h.onCreated('article', a.object_id)} />
           )}
           {creating === 'order' && (
             <NewOrder key={`new-order-${seeds.no}`} initial={seeds.record} proposal={seeds.proposal}
-              onSaved={(o) => h.onCreated('order', o.object_id)} onBack={h.onCancelCreate} />
+              onSaved={(o) => h.onCreated('order', o.object_id)} />
           )}
           {creating === 'document' && (
-            <DocumentDraft key={`new-document-${seeds.no}`} seed={seeds.draft ?? undefined} onCancel={h.onCancelCreate}
+            <DocumentDraft key={`new-document-${seeds.no}`} seed={seeds.draft ?? undefined}
               onFiled={(d) => h.onCreated('document', d.object_id)}
               onOpen={(oid) => h.onOpen({ type: 'document', objectId: oid })} />
           )}
@@ -114,35 +115,35 @@ export function DetailPane({ show, creating, sel, activeRow, seeds, isAdmin, me,
         </ErpNavContext.Provider>
         {row?.type === 'user' && (
           <UserDetail key={row.key} record={row.data} isAdmin={isAdmin}
-            onBack={h.onBack} me={me} todo={todoOf(row.data.object_id)} />
+            me={me} todo={todoOf(row.data.object_id)} />
         )}
         {!creating && sel?.type === 'document' && (
-          <DocumentDetail key={`d-${sel.objectId}:${taken}`} objectId={sel.objectId} onBack={h.onBack} />
+          <DocumentDetail key={`d-${sel.objectId}:${taken}`} objectId={sel.objectId} />
         )}
         {!creating && sel?.type === 'template' && (
           <TemplateDetail key={`t-${sel.objectId}:${taken}`} objectId={sel.objectId}
-            initial={row?.type === 'template' ? row.data : null} onBack={h.onBack} />
+            initial={row?.type === 'template' ? row.data : null} />
         )}
         {!creating && sel?.type === 'article' && (
           <ArticleDetail key={`a-${sel.objectId}:${taken}`} objectId={sel.objectId}
-            initial={row?.type === 'article' ? row.data : null} onBack={h.onBack} />
+            initial={row?.type === 'article' ? row.data : null} />
         )}
         {!creating && sel?.type === 'piece' && (
-          <PieceDetail key={`p-${sel.objectId}:${taken}`} objectId={sel.objectId} isAdmin={isAdmin} me={me?.object_id ?? null} onBack={h.onBack} />
+          <PieceDetail key={`p-${sel.objectId}:${taken}`} objectId={sel.objectId} isAdmin={isAdmin} me={me?.object_id ?? null} />
         )}
         {!creating && sel?.type === 'order' && (
           <OrderDetail key={`o-${sel.objectId}:${taken}`} objectId={sel.objectId} isAdmin={isAdmin}
-            todo={todoOf(sel.objectId)} onBack={h.onBack} />
+            todo={todoOf(sel.objectId)} />
         )}
         {row?.type === 'organization' && (
           <OrganizationDetail key={row.key} record={row.data} isAdmin={isAdmin}
-            todo={todoOf(row.data.object_id)} onBack={h.onBack} />
+            todo={todoOf(row.data.object_id)} />
         )}
         {/* Gewählt, aber die Zeile ist noch nicht da (eben angelegt, die Liste lädt nach). */}
         {!hasDetail && sel && <DetailSkeleton />}
         {!hasDetail && !sel && (
           // Mittig, solange es Platz hat (`my-auto`) – mit `justify-center` stünde bei viel Inhalt der Anfang über dem Rand.
-          <div className="flex-1 flex flex-col items-center bg-bg-2 overflow-y-auto px-8 py-9">
+          <div className="erp-scroll flex-1 flex flex-col items-center bg-bg-2 overflow-y-auto px-8 py-9">
             <div className="my-auto w-full flex flex-col items-center"><Now /></div>
           </div>
         )}

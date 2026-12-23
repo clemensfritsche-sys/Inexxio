@@ -193,14 +193,10 @@ export function PaymentForm({ order, money, onDone }: { order: Order; money: Mon
         <Segmented value={method} onChange={setMethod} options={HAND_METHODS} />
         {at('method') && <ErrorText msg={at('method')!} />}
       </div>
-      <div>
-        <Label>Bezahlt von</Label>
-        <ObjectSelect<Choice> value={payer ?? party.object_id}
-          selected={payer == null ? { object_id: party.object_id, name: party.name ?? '' } : undefined}
-          find={findPayers} placeholder="Person oder Firma – Nummer oder Name"
-          onChange={(id) => setPayer(id == null || id === party.object_id ? null : id)} />
-        {at('payer') && <ErrorText msg={at('payer')!} />}
-      </div>
+      <ObjectSelect<Choice> label="Bezahlt von" value={payer ?? party.object_id}
+        selected={payer == null ? { object_id: party.object_id, name: party.name ?? '' } : undefined}
+        find={findPayers} placeholder="Nummer oder Name"
+        onChange={(id) => setPayer(id == null || id === party.object_id ? null : id)} error={at('payer')} />
       <Field name="reference" label="Referenz" value={reference} onChange={setReference} maxLength={80}
         placeholder="Referenz der Bank" error={at('reference')} onEnter={() => void save()}
         info="Die Referenz der Gutschrift – eine Referenz gehört zu genau einer Zahlung." />
@@ -285,14 +281,10 @@ export function RefundForm({ order, money, onDone }: { order: Order; money: Mone
         <Segmented value={method} onChange={setMethod} options={HAND_METHODS} tip={CARD_REFUND} />
         {at('method') && <ErrorText msg={at('method')!} />}
       </div>
-      <div>
-        <Label>An</Label>
-        <ObjectSelect<Choice> value={payee ?? preset.object_id}
-          selected={payee == null ? { object_id: preset.object_id, name: preset.name ?? '' } : undefined}
-          find={findPayers} placeholder="Person oder Firma – Nummer oder Name"
-          onChange={(id) => setPayee(id == null || id === preset.object_id ? null : id)} />
-        {at('payee') && <ErrorText msg={at('payee')!} />}
-      </div>
+      <ObjectSelect<Choice> label="An" value={payee ?? preset.object_id}
+        selected={payee == null ? { object_id: preset.object_id, name: preset.name ?? '' } : undefined}
+        find={findPayers} placeholder="Nummer oder Name"
+        onChange={(id) => setPayee(id == null || id === preset.object_id ? null : id)} error={at('payee')} />
       <Field name="reference" label="Referenz" value={reference} onChange={setReference} maxLength={80}
         placeholder="Referenz der Bank" error={at('reference')} onEnter={() => void save()} />
       {refusal && !['amount', 'chf', 'day', 'method', 'payee', 'reference'].includes(refusal.field ?? '') && <ErrorText msg={refusal.msg} />}

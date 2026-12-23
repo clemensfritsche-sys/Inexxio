@@ -88,18 +88,20 @@ const f = (name: string) => `${id}-${name}`;
 
     <div class="iform__steps">
     <div class="iform__step iform__step--1">
-      <div class="iform__ask-box">
-        <label class="visually-hidden" for={f('message')}>{T.about}</label>
-        <textarea class="textarea iform__ask" id={f('message')} name="message" rows="2" required placeholder={T.placeholder} maxlength={L.message} aria-describedby={f('message-error')}></textarea>
-        <div class="iform__tools">
-          <label class="iform__attach" for={f('photos')}>
-            <Icon name="camera" size={18} /> {T.attach} <span class="iform__opt">{T.optional}</span>
-            <input class="iform__attach-input" id={f('photos')} name="photos" type="file" multiple accept={inquiry.photos.accept} aria-describedby={`${f('photos-hint')} ${f('photos-error')}`} />
-          </label>
-          <button type="button" class="iform__send" data-step-next aria-label={T.next} title={T.next}><Icon name="send" size={22} /></button>
+      <div class="field">
+        <label class="field__label" for={f('message')}>{T.about}</label>
+        <div class="field__box iform__ask-box">
+          <textarea class="iform__ask" id={f('message')} name="message" rows="2" required placeholder={T.placeholder} maxlength={L.message} aria-describedby={f('message-error')}></textarea>
+          <div class="iform__tools">
+            <label class="iform__attach" for={f('photos')}>
+              <Icon name="camera" size={18} /> {T.attach} <span class="iform__opt">{T.optional}</span>
+              <input class="iform__attach-input" id={f('photos')} name="photos" type="file" multiple accept={inquiry.photos.accept} aria-describedby={`${f('photos-hint')} ${f('photos-error')}`} />
+            </label>
+            <button type="button" class="iform__send" data-step-next aria-label={T.next} title={T.next}><Icon name="send" size={22} /></button>
+          </div>
         </div>
+        <p class="field__error" id={f('message-error')} data-error-for="message" hidden></p>
       </div>
-      <p class="field__error" id={f('message-error')} data-error-for="message" hidden></p>
       <p class="visually-hidden" id={f('photos-hint')}>{T.photosHint.replace('{max}', String(inquiry.photos.max)).replace('{mb}', String(inquiry.photos.maxTotalBytes / 1024 / 1024))}</p>
       <ul class="iform__files" data-file-list hidden></ul>
       <p class="field__error" id={f('photos-error')} data-error-for="photos" hidden></p>
@@ -110,12 +112,12 @@ const f = (name: string) => `${id}-${name}`;
       <div class="iform__row">
         <div class="field">
           <label class="field__label" for={f('name')}>{T.name}</label>
-          <input class="input" id={f('name')} name="name" type="text" required maxlength={L.name} autocomplete="name" aria-describedby={f('name-error')} />
+          <input class="input" id={f('name')} name="name" type="text" required maxlength={L.name} autocomplete="name" aria-describedby={f('name-error')} placeholder=" " />
           <p class="field__error" id={f('name-error')} data-error-for="name" hidden></p>
         </div>
         <div class="field">
           <label class="field__label" for={f('email')}>{T.email}</label>
-          <input class="input" id={f('email')} name="email" type="email" maxlength={L.email} autocomplete="email" required aria-describedby={f('email-error')} />
+          <input class="input" id={f('email')} name="email" type="email" maxlength={L.email} autocomplete="email" required aria-describedby={f('email-error')} placeholder=" " />
           <p class="field__error" id={f('email-error')} data-error-for="email" hidden></p>
           <p class="field__hint" data-mail-hint data-text={T.mailHint} aria-live="polite" hidden></p>
         </div>
@@ -123,12 +125,12 @@ const f = (name: string) => `${id}-${name}`;
       <div class="iform__row">
         <div class="field">
           <label class="field__label" for={f('phone')}>{T.phone} <span class="field__opt">{T.optional}</span></label>
-          <input class="input" id={f('phone')} name="phone" type="tel" maxlength={L.phone} autocomplete="tel" aria-describedby={f('phone-error')} />
+          <input class="input" id={f('phone')} name="phone" type="tel" maxlength={L.phone} autocomplete="tel" aria-describedby={f('phone-error')} placeholder=" " />
           <p class="field__error" id={f('phone-error')} data-error-for="phone" hidden></p>
         </div>
         <div class="field">
           <label class="field__label" for={f('company')}>{T.company} <span class="field__opt">{T.optional}</span></label>
-          <input class="input" id={f('company')} name="company" type="text" maxlength={L.company} autocomplete="organization" />
+          <input class="input" id={f('company')} name="company" type="text" maxlength={L.company} autocomplete="organization" placeholder=" " />
         </div>
       </div>
 

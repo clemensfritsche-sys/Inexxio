@@ -324,33 +324,26 @@ export function AcceptForm({ order, onDone }: { order: Order; onDone: () => void
     <div style={FORM}>
       <Field name="name" label="Wer hat zugesagt" value={name} onChange={setName} maxLength={200} required
         error={at('name')} onEnter={() => void save()} info="Der Name, wie die Person ihn gesagt oder geschrieben hat." />
-      <div>
-        <Label>Person</Label>
-        <ObjectSelect<Choice> value={person ?? party.object_id}
-          selected={person == null ? { object_id: party.object_id, name: party.name ?? '' } : undefined}
-          find={findPeople} placeholder="Person – Nummer oder Name"
-          onChange={(id) => setPerson(id == null || id === party.object_id ? null : id)} />
-        {at('person') && <ErrorText msg={at('person')!} />}
-      </div>
+      <ObjectSelect<Choice> label="Person" value={person ?? party.object_id}
+        selected={person == null ? { object_id: party.object_id, name: party.name ?? '' } : undefined}
+        find={findPeople} placeholder="Nummer oder Name"
+        onChange={(id) => setPerson(id == null || id === party.object_id ? null : id)} error={at('person')} />
       <div>
         <Label missing={!via}>Wie</Label>
         <Segmented value={via} onChange={setVia} options={HAND_WAYS} />
         {at('via') && <ErrorText msg={at('via')!} />}
       </div>
-      <div>
-        <Label>Beleg (optional)</Label>
-        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-          <span style={{ flex: 1, minWidth: 0 }}>
-            <ObjectSelect<Choice> value={doc?.object_id ?? null} selected={doc} find={findDocuments} kind="object"
-              placeholder="Die unterschriebene Bestellung – Nummer oder Name"
-              onChange={(id, opt) => setDoc(id == null ? null : opt ?? { object_id: id, name: String(id) })} />
-          </span>
-          <button type="button" aria-label="Neues ablegen" data-tip="Neues ablegen – Datei, Scan oder Verfassen"
-            onClick={() => setDrafting(true)}
-            style={{ border: 0, background: 'none', padding: 4, cursor: 'pointer', color: 'var(--fg-3)', display: 'inline-flex' }}>
-            <FilePlus size={16} /></button>
-        </div>
-        {at('document') && <ErrorText msg={at('document')!} />}
+      <div style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}>
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <ObjectSelect<Choice> label="Beleg (optional)" value={doc?.object_id ?? null} selected={doc} find={findDocuments} kind="object"
+            placeholder="Die unterschriebene Bestellung" error={at('document')}
+            onChange={(id, opt) => setDoc(id == null ? null : opt ?? { object_id: id, name: String(id) })} />
+        </span>
+        <button type="button" aria-label="Neues ablegen" data-tip="Neues ablegen – Datei, Scan oder Verfassen"
+          onClick={() => setDrafting(true)}
+          style={{ border: 0, background: 'none', width: 44, height: 52, marginTop: 8, cursor: 'pointer', color: 'var(--fg-3)',
+            display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+          <FilePlus size={16} /></button>
       </div>
       {refusal && !['name', 'person', 'via', 'document'].includes(refusal.field ?? '') && <ErrorText msg={refusal.msg} />}
       <div style={ROW}>

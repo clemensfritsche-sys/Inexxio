@@ -26,9 +26,9 @@ function UseLine({ base, u, may, error, onChange, onRemove }: {
   return (
     <div data-field={base} style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
       <div style={{ flex: '1 1 240px', minWidth: 0 }}>
-        <ObjectSelect<Choice> value={u.article} find={findArticles} required disabled={!may}
+        <ObjectSelect<Choice> label="Artikel" value={u.article} find={findArticles} required disabled={!may}
           selected={article ? { object_id: article.object_id, name: article.name } : null}
-          placeholder="Artikel – Nummer oder Name" error={msg('article') ?? msg('')}
+          placeholder="Nummer oder Name" error={msg('article') ?? msg('')}
           onChange={(id) => onChange({ ...u, article: id })} />
       </div>
       {/* Steht an einem Betriebsmittel noch eine Menge, bleibt das Feld – sonst liesse sie sich nicht leeren. */}

@@ -126,7 +126,7 @@ function Elsewhere({ rows }: { rows: NonNullable<NonNullable<Money['expenses']>[
       <span className="ix-micro is-quiet" data-tip="Gehört zu diesem Auftrag; die Rechnung ist am genannten Auftrag gebucht und wird dort bezahlt">
         Aus Rechnungen an anderen Aufträgen</span>
       {rows.map((r) => (
-        <LedgerRow key={r.line} ident={<span style={{ display: 'inline-flex', gap: 6, alignItems: 'baseline' }}><ObjId value={r.order} mono={false} /> {r.text}</span>}
+        <LedgerRow key={r.line} ident={<span style={{ display: 'inline-flex', gap: 6, alignItems: 'baseline' }}><ObjId value={r.order} /> {r.text}</span>}
           meta={joined([r.party.name, r.number ? `Rechnung ${r.number}` : null])} amount={<Amount value={r.chf} currency={HOME} />} />
       ))}
     </div>
@@ -202,7 +202,7 @@ function VoucherBody({ v }: { v: ExpenseVoucher }) {
           <BillRow key={b.id} v={v} lines={b.lines} e={v.events.find((e) => e.id === b.id && e.can_reverse)}
             ident={<span style={{ display: 'inline-flex', gap: 6, alignItems: 'baseline' }}>
               {b.kind === 'import' ? 'Einfuhr' : 'Rechnung'} {b.number}
-              {b.document_object_id != null && <ObjId value={b.document_object_id} mono={false} />}
+              {b.document_object_id != null && <ObjId value={b.document_object_id} />}
             </span>}
             meta={joined([`Journal ${b.journal_no}`, b.due_on ? `fällig ${day(b.due_on)}` : null,
               b.pay_reference ? `Ref. ${b.pay_reference}` : null, b.reason, b.rate_line, b.acquisition])}
@@ -250,7 +250,7 @@ function PositionRow({ v, line: l }: { v: ExpenseVoucher; line: Position }) {
   const move = async (order: number | null) => { if (await run(() => api.moveBillLine(v.voucher, l.line, order))) setOpen(false); };
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingLeft: 16 }}>
-      <LedgerRow ident={l.text} meta={l.order ? <>zu <ObjId value={l.order.object_id} mono={false} /></> : l.word}
+      <LedgerRow ident={l.text} meta={l.order ? <>zu <ObjId value={l.order.object_id} /></> : l.word}
         actions={v.may_move && !open ? (
           <button type="button" className="erp-linkbtn" data-tip="Nur die Kosten wandern – Rechnung und Zahlung bleiben hier"
             onClick={() => setOpen(true)}>Anderer Auftrag</button>) : undefined}

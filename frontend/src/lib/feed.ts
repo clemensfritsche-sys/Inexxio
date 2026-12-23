@@ -233,28 +233,26 @@ export function nextOffset(last: readonly unknown[], pages: readonly (readonly u
   return last.length < FEED_PAGE ? undefined : pages.reduce((n, p) => n + p.length, 0);
 }
 
-/**
- * **Eine getippte Objektnummer** (B14): neun Ziffern im Nummernkreis, Apostroph, Punkt und Leerzeichen
- * dazwischen erlaubt – sonst `null`. Findet die Suche nichts, bietet der Feed «<Nr> öffnen» an; ob es sie
- * gibt, sagt der Server beim Öffnen.
- */
-export function typedNumber(search: string): number | null {
-  const bare = search.trim().replace(/[\s'’.]/g, '');
-  if (!/^\d{9}$/.test(bare)) return null;
-  const n = Number(bare);
-  return n >= 100000001 ? n : null;
-}
+/** So viele Datensätze stehen höchstens unter «Zu tun»: die eine Aufgabe und was sonst ein rotes Zeichen trägt. */
+export const TODO_ROWS = 3;
 
 /**
  * ►► **Was zuoberst steht** – ohne Suche: der **eigene Datensatz** (dort wird gestempelt, Inhaber 23.12.2026; auch
- * im Filter «Person»), darunter ohne Filter die eine Aufgabe. Jeder Datensatz steht genau einmal da: eine Zeile
- * rückt nach oben, sie wird nicht kopiert. ◄◄
+ * im Filter «Person»), darunter ohne Filter «Zu tun» (U56): die eine Aufgabe, dann was sonst ein Zeichen trägt, höchstens
+ * {@link TODO_ROWS}. Jeder Datensatz steht genau einmal da: eine Zeile rückt nach oben, sie wird nicht kopiert. ◄◄
  */
 export function pinnedRows<R extends { type: string; objectId: number | null }>(
-  rows: R[], at: { me: number | null; task: number | null; filter: string | null; search: string },
-): { own: R | null; task: R | null; rest: R[] } {
+  rows: R[], at: { me: number | null; task: number | null; filter: string | null; search: string;
+    /** Trägt dieser Datensatz ein rotes Zeichen? */
+    marked?: (nr: number) => boolean },
+): { own: R | null; task: R | null; marked: R[]; rest: R[] } {
   const find = (nr: number | null) => (nr == null ? null : rows.find((r) => r.objectId === nr) ?? null);
   const own = !at.search && (!at.filter || at.filter === 'user') ? find(at.me) : null;
-  const task = !at.search && !at.filter && at.task !== at.me ? find(at.task) : null;
-  return { own, task, rest: own || task ? rows.filter((r) => r !== own && r !== task) : rows };
+  const open = !at.search && !at.filter;
+  const task = open && at.task !== at.me ? find(at.task) : null;
+  const first = at.task != null && at.task !== at.me ? 1 : 0;   // auch wenn ihr Datensatz noch nicht geladen ist
+  const marked = open && at.marked
+    ? rows.filter((r) => r !== own && r !== task && r.objectId != null && at.marked?.(r.objectId)).slice(0, TODO_ROWS - first) : [];
+  const up = new Set<R | null>([own, task, ...marked]);
+  return { own, task, marked, rest: own || task || marked.length ? rows.filter((r) => !up.has(r)) : rows };
 }

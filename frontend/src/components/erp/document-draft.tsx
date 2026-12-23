@@ -8,6 +8,8 @@ import { api } from '@/lib/api';
 import { jumpTo } from '@/lib/jump';
 import { useAction } from '@/lib/use-action';
 import { useDialog } from '@/lib/use-dialog';
+import { PullBar } from '@/components/erp/ui/wave-sheet';
+import { IdentText } from '@/components/erp/ident-text';
 import { Card, DETAIL_HOST, DETAIL_PANE, DetailBody, DetailClose, DetailHeader, HeaderAction } from '@/components/erp/detail-frame';
 import { ErrorText } from '@/components/erp/hints';
 import { Label } from '@/components/erp/controls';
@@ -79,11 +81,10 @@ interface DraftRef { object_id: number; label: string; target?: DocumentTarget; 
  * und füllt **Art, Name und Referenz** vor; das sind gewöhnliche Felder, ohne KI tippt sie der
  * Mensch. «Freigeben» legt das Dokument an – erst dann gibt es eine Nummer (Regel 2).
  */
-export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
+export function DocumentDraft({ seed, onFiled, onOpen }: {
   seed?: DraftSeed;
   /** Freigegeben – mit dem Vorschlag, aus dem ein Modul seine Felder vorbelegt. */
   onFiled: (doc: DocumentDetail, proposal: DocumentProposal | null) => void;
-  onCancel: () => void;
   /** Dieselbe Datei gibt es schon – das vorhandene Dokument öffnen. */
   onOpen?: (objectId: number) => void;
 }) {
@@ -241,7 +242,6 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
     <div className="flex-1 flex flex-col min-h-0">
       <DetailHeader type="document" title={art || name ? `${art || '…'}${SEP}${name || '…'}` : null}
         placeholder="Neues Dokument" objectIdText={NOTHING} objectIdHint="Die Nummer entsteht mit der Freigabe."
-        onBack={onCancel}
         actions={<HeaderAction label={busy ? 'Freigeben…' : 'Freigeben'} disabled={!ready} hint={why} onClick={release} />} />
       {/* Dieselbe Seite wie das Dokument danach (`document-detail`): Fläche, Abschnitt «Dokument»
           breit, Abschnitt «Bezug» – kein eigener Rahmen für den Entwurf. */}
@@ -310,7 +310,7 @@ function Existing({ doc, settles, onTake }: { doc: DocumentDetail; settles: bool
       <FileText size={20} style={{ color: 'var(--accent)' }} />
       <div style={{ flex: 1, minWidth: 'min(100%, 200px)' }}>
         <div style={{ font: '700 15px var(--font-body)', color: 'var(--fg-1)' }}>Diese Datei gibt es schon</div>
-        <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>{doc.art}{SEP}{doc.name}{SEP}{formatObjectId(doc.object_id)}</div>
+        <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>{doc.art}{SEP}{doc.name}{SEP}<IdentText text={formatObjectId(doc.object_id)} /></div>
         {settles && <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>Der Vorschlag ist damit erledigt.</div>}
       </div>
       <HeaderAction label={settles ? 'Vorhandenes nehmen' : 'Öffnen'} onClick={onTake} />
@@ -328,23 +328,20 @@ interface SignerRef { object_id: number; name: string }
  */
 function Signers({ signers, onChange }: { signers: SignerRef[]; onChange: (s: SignerRef[]) => void }) {
   return (
-    <div>
-      <Label>Unterschreiben</Label>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {signers.length > 0 && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            {signers.map((x) => (
-              <RefChip key={x.object_id} objectId={x.object_id} label={x.name}
-                onRemove={() => onChange(signers.filter((y) => y.object_id !== x.object_id))} />
-            ))}
-          </div>
-        )}
-        <ObjectSelect<SignerRef> value={null} find={(q) => api.searchPeople(q, 20)}
-          placeholder="Person – Nummer oder Name (niemand: leer lassen)"
-          onChange={(id, opt) => {
-            if (id && !signers.some((x) => x.object_id === id)) onChange([...signers, { object_id: id, name: opt?.name ?? String(id) }]);
-          }} />
-      </div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <ObjectSelect<SignerRef> label="Unterschreiben" value={null} find={(q) => api.searchPeople(q, 20)}
+        placeholder="Person, oder leer lassen"
+        onChange={(id, opt) => {
+          if (id && !signers.some((x) => x.object_id === id)) onChange([...signers, { object_id: id, name: opt?.name ?? String(id) }]);
+        }} />
+      {signers.length > 0 && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          {signers.map((x) => (
+            <RefChip key={x.object_id} objectId={x.object_id} label={x.name}
+              onRemove={() => onChange(signers.filter((y) => y.object_id !== x.object_id))} />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -407,10 +404,10 @@ function Pages({ files }: { files: Blob[] }) {
  * **Derselbe Entwurf über einer anderen Seite** – wenn er aus einem Modul, einer Mail oder
  * der Zeiterfassung kommt. Kein zweites Interface: der Rahmen ist neu, der Inhalt derselbe.
  */
-export function DraftSheet(props: React.ComponentProps<typeof DocumentDraft>) {
+export function DraftSheet({ onCancel, ...draft }: React.ComponentProps<typeof DocumentDraft> & { onCancel: () => void }) {
   // An `body` gehängt: ein Vorfahr mit `transform` (eine Modul-Karte) machte aus «fixed» sonst
   // «in der Karte».
-  return <Sheet label="Neues Dokument" onClose={props.onCancel}><DocumentDraft {...props} /></Sheet>;
+  return <Sheet label="Neues Dokument" onClose={onCancel}><DocumentDraft {...draft} /></Sheet>;
 }
 
 /** **Ein Blatt im einen Fenster** – Entwurf, Vorschau eines Papiers. ◄◄◄ Es liegt genau dort, wo
@@ -426,13 +423,11 @@ export function Sheet({ label, onClose, children }: {
   const host = document.getElementById(DETAIL_HOST);
   return createPortal(
     <div ref={dialog.ref} onKeyDown={dialog.onKeyDown} role="dialog" aria-modal="true" aria-label={label}
-      tabIndex={-1}
-      style={{ position: host ? 'absolute' : 'fixed', inset: 0, zIndex: 55, display: 'flex', flexDirection: 'column',
-               outline: 'none', background: 'var(--bg-1)', paddingTop: host ? 0 : 'env(safe-area-inset-top, 0px)' }}>
-      <button type="button" className="erp-idbtn" onClick={onClose} aria-label="Schliessen"
-        data-tip="Schliessen" data-tip-pos="left"
-        style={{ position: 'absolute', top: host ? 12 : 'calc(env(safe-area-inset-top, 0px) + 12px)', right: 12, zIndex: 1 }}>
-        <X size={15} />
+      tabIndex={-1} className={host ? 'erp-sheet' : 'erp-sheet is-page'}>
+      <PullBar sheet={() => dialog.ref.current} onClose={onClose} />
+      <button type="button" className="erp-idbtn erp-sheet-x" onClick={onClose} aria-label="Schliessen"
+        data-tip="Schliessen" data-tip-pos="left">
+        <X size={16} />
       </button>
       {/* Das Blatt hat sein eigenes ✕ – das des Kopfs schlösse den Datensatz darunter. */}
       <DetailClose.Provider value={null}>{children}</DetailClose.Provider>

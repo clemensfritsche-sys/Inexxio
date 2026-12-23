@@ -287,11 +287,22 @@ test('die Wächter erkennen ihre Bug-Form', () => {
   assert.equal(unnamed(sample('const a = <div role="dialog" aria-label="Scannen" />;')).length, 0);
 });
 
-test('inneres Scrollen im ERP geht nie ans Fenster weiter (B7)', () => {
+/** Was `overscroll-behavior` trägt – je Regel ihre Auswahl. */
+const overscroll = (css) => [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{[^{}]*overscroll-behavior:[^{}]*\}/g)].map((m) => m[1].trim());
+
+test('inneres Scrollen im ERP geht nie ans Fenster weiter (B7) – und nur echte Scrollflächen halten es fest (U57)', () => {
   const css = readFileSync(new URL('../src/app/globals.css', import.meta.url), 'utf8');
-  assert.match(css, /\.erp-area, \.erp-area \*[^{]*\{\s*overscroll-behavior: contain;/);
-  const page = readFileSync(new URL('../src/app/(erp)/erp/page.tsx', import.meta.url), 'utf8');
-  assert.match(page, /className="erp-area"/, 'die Fläche des ERP trägt erp-area');
+  const rules = overscroll(css);
+  for (const surface of ['.erp-scroll', '[data-record-pane]', '[role="dialog"]']) {
+    assert.ok(rules.some((r) => r.split(',').some((x) => x.trim() === surface)), `${surface} hält das Scrollen`);
+  }
+  // Auf jedem Element fing es auch gekürzte Kästen (`overflow: hidden`): darüber liess sich nicht mehr wischen.
+  assert.deepEqual(rules.filter((r) => /\*/.test(r)), []);
+  assert.deepEqual(overscroll('.erp-area, .erp-area * { overscroll-behavior: contain; }').filter((r) => /\*/.test(r)).length, 1);
+  // Die Fläche der Liste und die des Schreibens heissen so.
+  for (const f of ['feed-panel.tsx', 'communication/compose-frame.tsx', 'capture/capture-sheet.tsx']) {
+    assert.match(readFileSync(new URL(`../src/components/erp/${f}`, import.meta.url), 'utf8'), /erp-scroll/, f);
+  }
 });
 
 /** Glas, das der Build still wegwirft: steht `-webkit-` NACH der Norm, behält er nur die Safari-Form (23.12.2026). */

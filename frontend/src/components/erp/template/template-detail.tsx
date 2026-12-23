@@ -31,8 +31,8 @@ import type { Template, TemplateVersion } from '@/types';
  * eine Query; die Seite füllt sich einmal (der Name speichert selbst). `initial` ist die
  * Zeile des Feeds – dieselbe Form wie die Antwort.
  */
-export function TemplateDetail({ objectId, initial, onBack }: {
-  objectId: number; initial?: Template | null; onBack: () => void;
+export function TemplateDetail({ objectId, initial }: {
+  objectId: number; initial?: Template | null;
 }) {
   const query = useQuery({
     queryKey: qk.template(objectId),
@@ -45,11 +45,11 @@ export function TemplateDetail({ objectId, initial, onBack }: {
       ? <div className="flex-1 flex items-center justify-center text-sm" style={{ color: 'var(--danger)' }}>{query.error.message}</div>
       : <DetailSkeleton />;
   }
-  return <TemplatePage key={objectId} template={query.data} onBack={onBack} />;
+  return <TemplatePage key={objectId} template={query.data} />;
 }
 
 /** Die Seite: Kopf (Name, Nummer, jüngste Fassung), Ablauf (mit dem Namen), Fassungen, Verlauf. */
-function TemplatePage({ template, onBack }: { template: Template; onBack: () => void }) {
+function TemplatePage({ template }: { template: Template }) {
   const qc = useQueryClient();
   const id = template.object_id;
   const put = (t: Template) => qc.setQueryData(qk.template(id), t);
@@ -78,7 +78,7 @@ function TemplatePage({ template, onBack }: { template: Template; onBack: () => 
   return (
     <div className="flex-1 flex flex-col min-h-0">
       <DetailHeader type="template" title={shown || null} placeholder="Ohne Name"
-        objectId={id} onBack={onBack} status={templateStatus(template) ?? undefined}
+        objectId={id} status={templateStatus(template) ?? undefined}
         right={<SaveStatusIndicator status={status} errorMsg={errorMsg} />}
         actions={(valid || waiting) && (
           <span className="ix-tnum" style={{ fontSize: 13, color: 'var(--fg-3)' }}

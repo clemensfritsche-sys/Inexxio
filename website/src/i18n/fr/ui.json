@@ -5,15 +5,12 @@
   "Alles zu {label}": "Tout sur {label}",
   "Übersicht und alle Leistungen": "Vue d'ensemble et toutes les prestations",
   "Mit E-Mail-Link, Google oder Passkey – ohne Passwort.": "Par lien e-mail, Google ou passkey – sans mot de passe.",
-  "Mein Profil": "Mon profil",
-  "Person, Firma und Adressbuch an einem Ort.": "Personne, entreprise et carnet d'adresses au même endroit.",
   "Auf diesem Gerät abmelden.": "Se déconnecter sur cet appareil.",
   "Mein Konto": "Mon compte",
   "Angemeldet": "Connecté",
   "zur Startseite": "vers l'accueil",
   "{phone} anrufen": "Appeler le {phone}",
   "Hauptnavigation": "Navigation principale",
-  "Hauptnavigation (mobil)": "Navigation principale (mobile)",
   "Untermenü {label}": "Sous-menu {label}",
   "Sprache: {name}": "Langue: {name}",
   "Aktuelle Sprache": "Langue actuelle",
@@ -93,5 +90,8 @@
   "Genf": "Genève",
   "Meinten Sie {mail}?": "Vouliez-vous dire {mail}?",
   "Fussnoten": "Notes",
-  "Zurück zur Stelle {n}": "Retour au renvoi {n}"
+  "Zurück zur Stelle {n}": "Retour au renvoi {n}",
+  "Anfrage": "Demande",
+  "Konto": "Compte",
+  "Sprache": "Langue"
 }

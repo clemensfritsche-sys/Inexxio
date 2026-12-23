@@ -176,16 +176,6 @@ test('B22: ein Klick auf die offene Zeile schliesst – erst nach 500 ms, nie im
   assert.equal(rowClick(false, 1000, 9000), 'open');         // eine andere Zeile, oder am Handy die Liste
 });
 
-test('B14: eine getippte Objektnummer – neun Ziffern im Kreis, mit oder ohne Trennzeichen', async () => {
-  const { typedNumber } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
-  assert.equal(typedNumber("100'000'248"), 100000248);
-  assert.equal(typedNumber(' 100000248 '), 100000248);
-  assert.equal(typedNumber('100.000.248'), 100000248);
-  assert.equal(typedNumber('100000000'), null);
-  assert.equal(typedNumber('10000024'), null);
-  assert.equal(typedNumber('Schraube 100000248'), null);
-});
-
 test('zuoberst steht der eigene Datensatz, darunter die Aufgabe – jede Zeile genau einmal', () => {
   const rows = [{ type: 'order', objectId: 9 }, { type: 'article', objectId: 5 }, { type: 'user', objectId: 3 }, { type: 'user', objectId: 2 }];
   const at = (over) => {
@@ -200,4 +190,20 @@ test('zuoberst steht der eigene Datensatz, darunter die Aufgabe – jede Zeile g
   assert.deepEqual(at({ filter: 'order' }), [null, null, [9, 5, 3, 2]]);   // ein anderer Filter zeigt nur seine Art
   assert.deepEqual(at({ search: 'kran' }), [null, null, [9, 5, 3, 2]]);    // die Suche ordnet niemand um
   assert.deepEqual(at({ me: null, task: null }), [null, null, [9, 5, 3, 2]]);
+});
+
+test('«Zu tun»: die Aufgabe, dann was ein Zeichen trägt – höchstens drei, keine Zeile doppelt (U56)', () => {
+  const rows = [1, 2, 3, 4, 5, 6].map((n) => ({ type: 'order', objectId: n }));
+  const at = (over) => {
+    const p = pinnedRows(rows, { me: null, task: 4, filter: null, search: '', marked: (nr) => nr !== 6, ...over });
+    const all = [p.own, p.task, ...p.marked, ...p.rest].filter(Boolean).map((r) => r.objectId);
+    assert.deepEqual([...all].sort(), [1, 2, 3, 4, 5, 6]);
+    return [p.task?.objectId ?? null, p.marked.map((r) => r.objectId)];
+  };
+  assert.deepEqual(at({}), [4, [1, 2]]);
+  assert.deepEqual(at({ task: null }), [null, [1, 2, 3]]);
+  assert.deepEqual(at({ task: 99 }), [null, [1, 2]]);          // ihr Datensatz ist noch nicht geladen – sie zählt trotzdem
+  assert.deepEqual(at({ me: 1 }), [4, [2, 3]]);
+  assert.deepEqual(at({ filter: 'order' }), [null, []]);
+  assert.deepEqual(at({ search: 'kran' }), [null, []]);
 });

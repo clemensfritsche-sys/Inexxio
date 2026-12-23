@@ -16,8 +16,8 @@ import type { Template } from '@/types';
  * der Name; angelegt wird sie ohne Fassung – Start, Schluss und die erste Fassung kommen an ihrem
  * Datensatz. `initial` füllt aus einem Vorschlag vor («Entwurf öffnen»).
  */
-export function NewTemplate({ initial, proposal, onSaved, onBack }: {
-  onSaved: (t: Template) => void; onBack: () => void;
+export function NewTemplate({ initial, proposal, onSaved }: {
+  onSaved: (t: Template) => void;
   initial?: Record<string, string> | null;
   proposal?: Proposal | null;
 }) {
@@ -30,7 +30,6 @@ export function NewTemplate({ initial, proposal, onSaved, onBack }: {
     <div className="flex-1 flex flex-col min-h-0">
       <DetailHeader type="template" title={name.trim() || null} placeholder="Neue Vorlage"
         objectIdText={NOTHING} objectIdHint="Die Objektnummer entsteht beim Anlegen."
-        onBack={onBack}
         actions={<HeaderAction label="Anlegen" disabled={busy || !name.trim()}
           hint={name.trim() ? undefined : 'Es fehlt: Name.'} onClick={() => void create()} />} />
       <div style={DETAIL_PANE}>

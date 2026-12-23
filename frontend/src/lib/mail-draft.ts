@@ -133,6 +133,21 @@ export function takeMail(person: number): MailDraft | null {
   return d;
 }
 
+/** ►► **«Schreiben» aus der Liste** (Zeile zur Seite): die Eingabe dieser Person geht auf, sobald sie da ist – leer oder
+ *  mit dem, was dort schon steht. Kein Entwurf, der einen angefangenen ersetzt. ◄◄ */
+let asked: { person: number; at: number } | null = null;
+export function askCompose(person: number): void {
+  asked = { person, at: Date.now() };
+  window.dispatchEvent(new Event(MAIL_OFFERED));
+}
+/** Soll die Eingabe dieser Person aufgehen? Genau einmal, und nur, solange man darauf wartet (15 s). */
+export function takeAsk(person: number): boolean {
+  if (asked?.person !== person) return false;
+  const fresh = Date.now() - asked.at < 15_000;
+  asked = null;
+  return fresh;
+}
+
 function read(): MailDraft | null {
   try {
     const raw = sessionStorage.getItem(KEY);

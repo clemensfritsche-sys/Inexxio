@@ -55,9 +55,6 @@ export interface FieldSpec {
   currency?: string;
 }
 
-/** Die Farbe des Feldes – dieselben drei Lagen wie `inputClass` (components/erp/controls). */
-type FieldTone = 'normal' | 'warn' | 'read';
-
 export interface FieldNote { text: string; tone: 'danger' | 'warning' | 'quiet' }
 
 type FieldElement = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
@@ -69,7 +66,6 @@ interface FieldState {
   issue: string | null;
   /** Die eine Meldung unter dem Feld, oder nichts. */
   note: FieldNote | null;
-  tone: FieldTone;
   /** Was an das Element geht: Wert, Änderung, Enter, Tastatur am Handy. */
   control: {
     value: string;
@@ -80,9 +76,13 @@ interface FieldState {
     onBlur?: () => void;
     inputMode?: 'tel' | 'email' | 'decimal' | 'numeric';
     autoComplete?: 'off';
-    'aria-invalid'?: true;
-  };
+  } & FieldMarks;
+  /** Dasselbe für eine Auswahl (`<select>`) – ohne, was nur ein Textfeld kennt. */
+  select: { value: string; onChange?: (e: ChangeEvent<FieldElement>) => void } & FieldMarks;
 }
+
+/** Was die Linie des Feldes sagt (`.kt-input` in `globals.css`): leer, abgewiesen, oder nur ein Hinweis zum Format. */
+interface FieldMarks { 'data-empty'?: true; 'data-soft'?: true; 'aria-invalid'?: true }
 
 /**
  * **Weiche Format-Prüfung** für Telefon und E-Mail – **melden statt blockieren**: jede strenge
@@ -153,23 +153,29 @@ export function useField(spec: FieldSpec, focus?: { editing: boolean; set: (edit
   const note: FieldNote | null = error ? { text: error, tone: 'danger' }
     : issue ? { text: issue, tone: 'warning' }
       : hint ? { text: hint, tone: 'quiet' } : null;
+  const marks: FieldMarks = {
+    ...(!value.trim() ? { 'data-empty': true as const } : null),
+    ...(issue || error ? { 'aria-invalid': true as const } : null),
+    ...(issue && !error ? { 'data-soft': true as const } : null),
+  };
+  const change = onChange ? (e: ChangeEvent<FieldElement>) => onChange(decimals === undefined ? e.target.value
+    : numericOnly(e.target.value, { decimals, signed })) : undefined;
   return {
     empty,
     issue,
     note,
-    tone: empty || issue || error ? 'warn' : readOnly ? 'read' : 'normal',
     control: {
       value: shown,
       readOnly,
-      onChange: onChange ? (e) => onChange(decimals === undefined ? e.target.value
-        : numericOnly(e.target.value, { decimals, signed })) : undefined,
+      onChange: change,
       onKeyDown: (e) => {
         if (e.key === 'Enter' && !readOnly && onEnter) { e.preventDefault(); onEnter(e.currentTarget); }
       },
       ...(amount && focus ? { onFocus: () => focus.set(true), onBlur: () => focus.set(false) } : null),
       inputMode: keyboard(type, decimals, signed),
       ...(decimals !== undefined ? { autoComplete: 'off' as const } : null),
-      ...(issue || error ? { 'aria-invalid': true as const } : null),
+      ...marks,
     },
+    select: { value: shown, onChange: change, ...marks },
   };
 }

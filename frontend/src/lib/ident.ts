@@ -1,0 +1,104 @@
+/**
+ * ►►► **Kennungen lesbar: Objektnummer in Dreiergruppen, IBAN in Vierergruppen** (U56). ◄◄◄
+ *
+ * Gespeichert, gesendet und in Zeichenketten (`formatObjectId`, Dateinamen, Links, Onshape) stehen sie **ohne**
+ * Abstände; erst die Ausgabe gruppiert sie. ►► Der Abstand ist dort CSS, kein Zeichen (`components/erp/ident-text`,
+ * `.ix-id`) ◄◄: Markieren und Kopieren, die Suche des Browsers und der Screenreader sehen «100000216» – ohne einen
+ * Eingriff in die Zwischenablage. Echte Abstände gibt es nur, wo ein Eingabefeld den Text hält (`groupNr`,
+ * `groupIban`); dort kopiert das IBAN-Feld ohne sie (`iban-field`).
+ *
+ * Ohne Imports, damit `scripts/ident.test.mjs` die echte Quelle prüft. Server: `services/lookup.plain`, `domain/iban`.
+ */
+
+/** Eine Objektnummer (100000001–999999999), mit ihrer Fassung («-3») – nie ein Teil von etwas Längerem. */
+const NR = String.raw`[1-9]\d{8}(?:-\d+)?(?![\w'’]|[.,]\d)`;
+/** Eine IBAN, kompakt oder schon gruppiert. Der Rest am Ende trägt eine Ziffer – «… 3201 EUR» gehört nicht dazu. */
+const IBAN = String.raw`[A-Z]{2}\d{2}(?:[ \u00a0]?[A-Z0-9]{4}){2,7}(?:[ \u00a0]?(?=[A-Z]{0,2}\d)[A-Z0-9]{1,3})?(?!\w)`;
+/** Was davor stehen darf, wird mitgelesen statt zurückgeschaut: ältere iPhones kennen `(?<!…)` nicht. */
+const EITHER = new RegExp(String.raw`(^|[^\w.'’-])(?:(${NR})|(${IBAN}))`, 'g');
+
+/** Was zwischen den Ziffern stehen darf: jede Art Leerzeichen und Apostroph, ein Punkt vor drei Ziffern. */
+const GAPS = /[\s'’‘ʼ]|\.(?=\d{3}(?!\d))/g;
+
+const byThree = (nr: string) => [nr.slice(0, 3), nr.slice(3, 6), nr.slice(6)];
+const byFour = (iban: string) => iban.match(/.{1,4}/g) ?? [];
+
+/** Ein Text in Stücken: gewöhnlicher Text, oder eine Kennung als ihre Gruppen. */
+export type IdentPart = string | string[];
+
+export function identParts(text: string): IdentPart[] {
+  const out: IdentPart[] = [];
+  let last = 0;
+  for (const m of text.matchAll(EITHER)) {
+    const at = m.index + m[1].length;
+    if (at > last) out.push(text.slice(last, at));
+    out.push(m[2] ? byThree(m[2]) : byFour(plainIban(m[3])));
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
+
+/** Derselbe Text mit echten, geschützten Abständen – nur für den Wert eines Eingabefelds, das nichts anderes kann. */
+export function groupNr(text: string): string {
+  return identParts(text).map((p) => (typeof p === 'string' ? p : p.join('\u00a0'))).join('');
+}
+
+/** ►► **Was jemand als Nummer tippt oder einfügt, ohne die Abstände** ◄◄ – «100 000 216», «100'000'216» und ein Teil
+ *  davon («000 216»); anderer Text bleibt, wie er ist. */
+export function plainNr(text: string): string {
+  const t = text.trim();
+  const bare = t.replace(GAPS, '');
+  return /^\d+(-\d*)?$/.test(bare) ? bare : t;
+}
+
+/** Trifft die Suche diesen Text? So wie getippt oder als Nummer ohne Abstände – die eine Regel jeder Liste. */
+export function identMatch(text: string, query: string): boolean {
+  const hay = text.toLowerCase();
+  const q = query.trim().toLowerCase();
+  return hay.includes(q) || hay.includes(plainNr(q));
+}
+
+/**
+ * **Eine getippte Objektnummer** (B14): neun Ziffern im Nummernkreis, mit oder ohne Abstände – sonst `null`. Findet
+ * die Suche nichts, bietet der Feed «‹Nr› öffnen» an; ob es sie gibt, sagt der Server beim Öffnen.
+ */
+export function typedNumber(search: string): number | null {
+  const bare = plainNr(search);
+  if (!/^\d{9}$/.test(bare)) return null;
+  const n = Number(bare);
+  return n >= 100000001 ? n : null;
+}
+
+// ─── IBAN ────────────────────────────────────────────────────────────────────
+
+/** Ohne Abstände, gross – so wird sie gespeichert und gesendet. */
+export function plainIban(text: string): string {
+  return text.replace(/[\s.-]/g, '').toUpperCase();
+}
+
+/** «CH93 0076 2011 6238 5295 7» – im Eingabefeld. */
+export function groupIban(text: string): string {
+  return byFour(plainIban(text)).join(' ');
+}
+
+/** Wie der Browser eine Eingabe nennt (`InputEvent.inputType`) – nur das Löschen zählt hier. */
+type Kind = string | undefined;
+
+/**
+ * ►► **Ein Tastendruck im IBAN-Feld**: der Wert ohne Abstände und wo die Schreibmarke im gruppierten Text steht – sie
+ * bleibt hinter demselben Zeichen, auch mitten in der Nummer. ◄◄ Wer nur einen Abstand löscht, löscht das Zeichen
+ * daneben mit: sonst käme der Abstand zurück und die Taste täte nichts.
+ */
+export function typeIban(before: string, raw: string, caret: number, kind?: Kind): { value: string; caret: number } {
+  let left = plainIban(raw.slice(0, caret));
+  let right = plainIban(raw.slice(caret));
+  if (kind?.startsWith('delete') && left + right === plainIban(before) && raw.length < groupIban(before).length) {
+    if (kind.endsWith('Forward')) right = right.slice(1); else left = left.slice(0, -1);
+  }
+  const value = left + right;
+  const gaps = Math.floor(Math.max(0, left.length - 1) / 4);
+  // Am Ende einer vollen Gruppe steht die Marke hinter dem Abstand, sobald es weitergeht – dort tippt man weiter.
+  const step = left.length > 0 && left.length % 4 === 0 && right && kind?.startsWith('insert') ? 1 : 0;
+  return { value, caret: left.length + gaps + step };
+}

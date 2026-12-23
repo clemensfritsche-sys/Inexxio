@@ -117,6 +117,16 @@ export function materialUnscanned(step: Pick<OrderStep, 'uses'>, drafts: Record<
   return step.uses.some((u) => !u.asset && (drafts[u.j]?.pieces.length ?? 0) > 0 && !drafts[u.j].scanned);
 }
 
+/** Material oder Betriebsmittel, das noch keine Quelle hat – «welches Stück?» (`services/uses.prepare`). */
+export function missingUses(step: Pick<OrderStep, 'uses'>, drafts: Record<number, UseDraft>): string[] {
+  return step.uses.filter((u) => !drafts[u.j]?.pieces.length).map((u) => `${u.name} scannen`);
+}
+
+/** ►► **Was auf der gesperrten Bahn steht** (U59): was als Erstes kommt. ◄◄ `null` = frei. */
+export function lockText(missing: string[]): string | null {
+  return missing.length ? `${missing.length > 1 ? 'Zuerst' : 'Noch'}: ${missing[0]}` : null;
+}
+
 /** Die Entnahmen für `stepDone` – nur Einträge mit Quelle; der eine Grund «Warum ohne Scan?» steht an jeder, die nicht
  *  gescannt ist. Was fehlt, sagt der Server. */
 export function usesOut(drafts: Record<number, UseDraft>, reason: string | null) {

@@ -7,12 +7,14 @@ import { feedKey } from '@/lib/feed';
 import { useAction } from '@/lib/use-action';
 import { joined } from '@/lib/words';
 import { planned, sinceDay } from '@/lib/when';
+import { formatObjectId } from '@/lib/utils';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { useErpNav } from '@/components/erp/obj-id';
 import { Skeleton } from '@/components/erp/skeleton';
 import { ActionButton, Steady } from '@/components/erp/ui/action';
 import { Haltung } from '@/components/erp/haltung';
 import { hasContent, useWeek, Week } from '@/components/erp/week';
+import { IdentText } from '@/components/erp/ident-text';
 import type { NowTask, NowView } from '@/types';
 
 /**
@@ -76,7 +78,7 @@ function TaskRow({ t, strong = false }: { t: NowTask; strong?: boolean }) {
       data-tip={strong ? undefined : t.why || undefined}>
       {strong ? <Hand size={16} aria-hidden /> : null}
       <span style={{ minWidth: 0, flex: '1 1 auto' }}>
-        <span className="erp-now-name">{String(t.object_id).padStart(9, '0')} {t.name ?? ''}</span>
+        <span className="erp-now-name"><IdentText text={formatObjectId(t.object_id)} /> {t.name ?? ''}</span>
         {meta && <span className="erp-now-meta">{meta}</span>}
       </span>
       <ChevronRight size={16} aria-hidden />

@@ -10,6 +10,9 @@ import { FieldAction, inputCls } from '@/components/erp/controls';
 import { ErrorText } from '@/components/erp/hints';
 import { FieldFrame } from '@/components/form/field';
 import { enterHit, holdClick, unchosen } from '@/lib/unchosen';
+import { IdentText } from '@/components/erp/ident-text';
+import { groupNr, identMatch } from '@/lib/ident';
+import { NOTHING } from '@/lib/when';
 import { SEP } from '@/lib/words';
 
 /**
@@ -141,7 +144,7 @@ function liftSoon(el: Element) {
 }
 
 export function SearchSelect({ label, value, onChange, options, required, placeholder,
-                               search, emptyOption, action }: {
+                               search, emptyOption, action, error, disabled }: {
   label?: string; value: string; onChange: (v: string) => void;
   options: SelectOption[]; required?: boolean; placeholder?: string;
   /**
@@ -159,6 +162,10 @@ export function SearchSelect({ label, value, onChange, options, required, placeh
    * wie beim Scanner (`candidates` ↔ `suggest`).
    */
   search?: (query: string) => Promise<SelectOption[]>;
+  /** Die Abweisung des Servers an diesem Feld. */
+  error?: string | null;
+  /** Nur lesen: der Wert steht als Text da wie bei jedem Feld. */
+  disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -180,7 +187,8 @@ export function SearchSelect({ label, value, onChange, options, required, placeh
     const timer = setTimeout(() => setTold(true), TELL_WAIT);
     return () => clearTimeout(timer);
   }, [left]);
-  const problem = told && left ? unchosen(query, value !== '' && selected ? optionText(selected) : null) : null;
+  const problem = told && left ? unchosen(query, value !== '' && selected ? optionText(selected) : null) : error || null;
+  const shown = selected ? groupNr(optionText(selected)) : '';
 
   // Entprellt, mit Veralterungs-Schutz – die eine Suche des Hauses (`useSearch`).
   const { hits: found, pending } = useSearch(query, search);
@@ -208,7 +216,7 @@ export function SearchSelect({ label, value, onChange, options, required, placeh
     // Serverseitig ist die Antwort die Liste (kein zweiter Filter); die Leer-Zeile bleibt
     // als Rücknahme immer erreichbar.
     ? (q ? [...empty, ...found] : ordered)
-    : (q ? ordered.filter((o) => optionText(o).toLowerCase().includes(q)) : ordered);
+    : (q ? ordered.filter((o) => identMatch(optionText(o), q)) : ordered);
 
   // Gewählt ist gewählt: die Liste zu, und das Feld gibt den Fokus ab (am Handy geht die Tastatur).
   function pick(v: string) { onChange(v); setOpen(false); setQuery(''); input.current?.blur(); }
@@ -234,17 +242,19 @@ export function SearchSelect({ label, value, onChange, options, required, placeh
       <input
         id={id}
         ref={input}
-        value={open || left ? query : (selected ? optionText(selected) : '')}
+        value={disabled ? shown || NOTHING : open || left ? query : shown}
+        readOnly={disabled}
+        aria-invalid={problem ? true : undefined}
         onKeyDown={onKey}
         placeholder={placeholder ?? '— wählen —'}
-        onFocus={opened}
+        onFocus={disabled ? undefined : opened}
         // Schon im Fokus (nach einer Wahl, nach «daneben»): ein Tipp öffnet die Liste wieder.
-        onClick={() => { if (!open) setOpen(true); }}
+        onClick={() => { if (!open && !disabled) setOpen(true); }}
         onChange={(e) => { setQuery(e.target.value); if (!open) setOpen(true); }}
         className={label ? 'kt-input' : inputCls}
-        style={{ paddingRight: label ? 48 : action ? 34 : 28 }}
+        style={disabled ? undefined : { paddingRight: label ? 48 : action ? 34 : 28 }}
       />
-      {action ? (
+      {disabled ? null : action ? (
         // Die Liste schliesst, bevor die Aktion läuft – sie steht INNERHALB des Feldes,
         // also greift der Klick-daneben-Schliesser nicht.
         <FieldAction {...action}
@@ -257,7 +267,7 @@ export function SearchSelect({ label, value, onChange, options, required, placeh
 
   return (
     <div ref={ref} style={{ position: 'relative' }}>
-      {label ? <FieldFrame label={label} mark={required && !value && 'missing'}
+      {label ? <FieldFrame label={label} mark={required && !value && !disabled && 'missing'}
         note={problem ? { text: problem, tone: 'danger' } : null}>{control}</FieldFrame> : <>{control()}{problem && <ErrorText msg={problem} />}</>}
       {open && box && createPortal(
         // `onMouseDown`: der Druck auf eine Zeile nimmt dem Feld den Fokus nicht – sonst ginge am
@@ -286,10 +296,10 @@ export function SearchSelect({ label, value, onChange, options, required, placeh
  * des Scanners (`components/scan/scan-dialog.tsx`). Ohne `name` eine schlichte Zeile.
  */
 export function OptionRow({ option }: { option: SelectOption }) {
-  if (!option.name) return <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{option.label}</span>;
+  if (!option.name) return <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}><IdentText text={option.label} /></span>;
   return (
     <>
-      <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, fontVariantNumeric: 'tabular-nums', flex: 'none' }}>{option.label}</span>
+      <span className="ix-tnum" style={{ fontWeight: 600, flex: 'none' }}><IdentText text={option.label} /></span>
       <span style={{ opacity: .75, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{option.name}</span>
     </>
   );

@@ -25,7 +25,6 @@ freigeben» nimmt ihn im Aufruf entgegen, «Prüfen» (``check``) sagt vorher L�
 from __future__ import annotations
 
 import html
-import re
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Optional
@@ -49,8 +48,6 @@ NAME = func.coalesce(
     select(Version.name).where(Version.thing_object_id == Article.object_id)
     .order_by(Version.n.desc()).limit(1).correlate(Article).scalar_subquery(),
     Article.name)
-
-_VERSION_NR = re.compile(r"^\s*(\d+)\s*-\s*\d+\s*$")
 
 
 def step_part(n: int) -> str:
@@ -81,8 +78,7 @@ def name_of(db: Session, found: Article) -> str:
 
 def listing(db: Session, q: str = "", limit: int = 200, offset: int = 0) -> list[Article]:
     """Die Artikel, der jüngste zuerst – mit ``q`` nur, was Nummer oder Name trifft («100000245-2» sucht 100000245)."""
-    hit = _VERSION_NR.match(q or "")
-    return (db.query(Article).filter(lookup.matches(hit.group(1) if hit else q, Article.object_id, NAME))
+    return (db.query(Article).filter(lookup.matches(q, Article.object_id, NAME))
             .order_by(Article.id.desc()).offset(offset).limit(limit).all())
 
 

@@ -2,14 +2,16 @@
 
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, ChevronDown, ExternalLink, Hand, Home, Undo2, X, type LucideIcon } from 'lucide-react';
+import { ChevronDown, ExternalLink, Hand, Home, Phone, Undo2, X, type LucideIcon } from 'lucide-react';
 import type { StatusCfg } from '@/lib/status-tone';
 import { TYPE_META } from '@/lib/erp-record';
 import type { ErpRecordType, Todo, TodoItem } from '@/types';
 import { PAGE_TOP, UNFOLD, jumpTo } from '@/lib/jump';
 import { TodoContext, jumpToTodo, sectionItems, todoTip, useTodoAt } from '@/lib/todo';
 import { formatObjectId } from '@/lib/utils';
-import { webHref } from '@/lib/web-link';
+import { telHref, webHref } from '@/lib/web-link';
+import { SEP } from '@/lib/words';
+import { IdentText } from '@/components/erp/ident-text';
 import { InfoHint } from '@/components/erp/hints';
 import { StatusBadge } from '@/components/erp/fields';
 import { ActionButton } from '@/components/erp/ui/action';
@@ -122,12 +124,6 @@ function FoldMarks({ object, parts }: { object: number; parts?: string[] }) {
 const DETAIL_MAXW = 1040;
 /** Die Kachelseite nutzt mehr Breite: ihre Abschnitte stehen nebeneinander. */
 const TILES_MAXW = 1240;
-
-/**
- * ►►► **Die Höhe des Kopfs – EINE Zahl für Feed und Datensatz.** ◄◄◄ Der Kopf des Feeds (Suche,
- * Filter) und der Kopf eines Datensatzes sind gleich hoch; ihre Linien treffen sich ohne Versatz.
- */
-export const ERP_HEAD_H = 125;
 
 /**
  * Der Inhalt eines Datensatz-Reiters: **zentriert, auf {@link DETAIL_MAXW} begrenzt** – und der
@@ -319,7 +315,7 @@ function IconMark({ corner, size, bg, tip, children, onClick }: {
       onClick={onClick ? (e) => { e.stopPropagation(); onClick(); } : undefined}
       onKeyDown={onClick ? (e) => { if (e.key === 'Enter') onClick(); } : undefined}
       style={{
-        position: 'absolute', right: -3, [corner]: -3, cursor: onClick ? 'pointer' : undefined, zIndex: 1,
+        position: 'absolute', right: -5, [corner]: -5, cursor: onClick ? 'pointer' : undefined, zIndex: 1,
         minWidth: size, height: size, padding: '0 3px', borderRadius: 999,
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         background: bg, color: '#fff', font: `700 ${Math.round(size * 0.66)}px/1 var(--font-body)`,
@@ -423,13 +419,15 @@ export function SectionSep({ label, jump, icon, anchor }: {
 }
 
 /**
- * **Das Symbol eines Datensatzes — EINE Komponente für Feed und Detail-Kopf.** Alles aus
- * `TYPE_META`, nur die Grösse variiert; ein Benutzer ist rund. Eine eigene Gesellschaft ist ein
+ * **Das Symbol eines Datensatzes — EINE Komponente für Feed und Detail-Kopf.** Welches, sagt
+ * `TYPE_META`; die Fläche ist im Kopf schwarz, in der Liste grau, auf der gewählten Zeile weiss (`.erp-recicon`,
+ * U56) – Farbe bleibt für das, was zu tun ist. Ein Benutzer ist rund, eine eigene Gesellschaft trägt ein
  * Zeichen am Symbol, kein Textlabel.
  */
 export function RecordIcon({ type, size, photoUrl, initials, own, todo, onTodo }: {
   type: ErpRecordType;
-  size: number;
+  /** Ohne Angabe füllt es seinen Platz (im Kopf: `.erp-head-icon`). */
+  size?: number;
   photoUrl?: string | null;
   initials?: string;
   /** Eine **unserer** Gesellschaften – ein Zeichen am Symbol, kein Text daneben. */
@@ -442,21 +440,20 @@ export function RecordIcon({ type, size, photoUrl, initials, own, todo, onTodo }
   const meta = TYPE_META[type];
   const Icon = meta.icon;
   const round = type === 'user';
-  const mark = Math.max(14, Math.round(size * 0.4));
+  const px = size ?? 48;
+  const mark = Math.max(16, Math.round(px * 0.4));
   return (
-    <div style={{ position: 'relative', width: size, height: size, flex: 'none' }}>
-      <div style={{
+    <div style={{ position: 'relative', width: size ?? '100%', height: size ?? '100%', flex: 'none' }}>
+      <div className="erp-recicon" data-photo={photoUrl ? '' : undefined} style={{
         width: '100%', height: '100%', overflow: 'hidden',
         borderRadius: round ? '50%' : 'var(--r)',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
-        background: photoUrl ? 'transparent' : meta.bg,
-        color: meta.fg,
-        font: `700 ${Math.round(size * 0.34)}px var(--font-body)`,
+        font: `700 ${Math.round(px * 0.34)}px var(--font-body)`,
       }}>
         {photoUrl
           // eslint-disable-next-line @next/next/no-img-element
           ? <img src={photoUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-          : initials || <Icon size={Math.round(size * 0.46)} />}
+          : initials || <Icon size={Math.round(px * 0.46)} />}
       </div>
       {own && (
         <IconMark corner="bottom" size={mark} bg="var(--accent)"
@@ -475,8 +472,8 @@ export function RecordIcon({ type, size, photoUrl, initials, own, todo, onTodo }
 }
 
 /**
- * **Den Datensatz schliessen** – das ✕ oben rechts im Kopf am breiten Bildschirm (am Handy steht «Zurück»). Der
- * Feed setzt es (`detail-pane`); ein zweiter Klick auf die Zeile schliesst weiterhin. Kein Escape: es schlösse
+ * **Den Datensatz schliessen** – das ✕ oben rechts im Kopf am breiten Bildschirm. Am Handy führen die Wölbung am linken
+ * Rand und die Zurück-Geste zur Liste (`ui/wave-sheet`, `lib/use-back`). Der Feed setzt es (`detail-pane`); ein zweiter Klick auf die Zeile schliesst weiterhin. Kein Escape: es schlösse
  * eine halb getippte Eingabe mit.
  */
 export const DetailClose = createContext<(() => void) | null>(null);
@@ -484,15 +481,17 @@ export const DetailClose = createContext<(() => void) | null>(null);
 /**
  * **Der EINE Kopf jedes Datensatz-Fensters** – dieselbe Aussage wie im Feed:
  *
- *     [Symbol]  TYP (Eyebrow)
- *               **Name**
- *               Objektnummer · Symbol-Aktionen · Status-Aktionen        [Status rechts]
+ *     [Symbol]  **Name**                                        [rechts, ✕]
+ *               Art  Objektnummer  Zustand  Aktionen
+ *
+ * **Zwei Zeilen, auch am Handy** (U56): die Art steht dort im Symbol, ein langer Name kürzt sich (ein Tipp zeigt ihn
+ * ganz), der eine rote Knopf bekommt seine eigene Zeile. Alle Masse stehen in `globals.css` («Der Kopf»).
  */
 export function DetailHeader({
   type, photoUrl, initials, todo, title, placeholder = 'Ohne Bezeichnung',
-  objectId, objectIdText, objectIdHint, actions, status, right, onBack, children,
+  objectId, objectIdText, objectIdHint, actions, status, right, children,
 }: {
-  /** **Der Datensatztyp — und sonst nichts**: Symbol, Farbe und Eyebrow aus `TYPE_META`. */
+  /** **Der Datensatztyp — und sonst nichts**: Symbol und Wort aus `TYPE_META`. */
   type: ErpRecordType;
   /** Rundes Foto statt des Symbol-Kastens (Benutzer). Die Geometrie steht hier. */
   photoUrl?: string | null;
@@ -514,44 +513,32 @@ export function DetailHeader({
   status?: StatusCfg;
   /** Rechte Spalte NEBEN dem Status (Speicher-Anzeige). */
   right?: ReactNode;
-  onBack?: () => void;
   /** Banner unter der Kopfzeile. */
   children?: ReactNode;
 }) {
   const meta = TYPE_META[type];
   const close = useContext(DetailClose);
   return (
-    <div className="erp-head" style={DH.head}>
-      {/* Das Band ist so hoch wie der Kopf des Feeds (`ERP_HEAD_H`); der Inhalt steht in der Mitte. */}
-      <div style={DH.band}>
-      {onBack && (
-        <button onClick={onBack} className="flex items-center gap-1 text-sm mb-3 md:hidden" style={{ color: 'var(--accent)' }}>
-          <ArrowLeft size={15} /> Zurück
-        </button>
-      )}
-      {/* Die Anordnung (Symbol · Eyebrow · Status · Name · Nummer) steht in `globals.css`
-          (`.erp-head-top`): schmal bekommt der Name die ganze Breite und bricht um. */}
+    <div className="erp-head">
       <div className="erp-head-top">
         <div className="erp-head-icon">
-          <RecordIcon type={type} size={56} photoUrl={photoUrl} initials={initials}
+          <RecordIcon type={type} photoUrl={photoUrl} initials={initials}
             todo={todo}
             onTodo={todo ? () => jumpToTodo(todo.items) : undefined} />
         </div>
-        <div className="erp-head-text">
-          <div className="erp-head-eyebrow" style={{ ...DH.eyebrow, color: meta.fg }}>{meta.label}</div>
-          <h1 className="erp-head-title" style={{ ...DH.title, ...(title ? null : DH.titleEmpty) }}>{title ?? placeholder}</h1>
-          <div className="erp-head-sub" style={DH.sub}>
-            <span style={DH.subN} data-tip={objectIdHint} data-tip-pos="bottom">
-              {objectIdText ?? formatObjectId(objectId)}
-            </span>
-            {actions}
-          </div>
+        <h1 className={title ? 'erp-head-title' : 'erp-head-title is-empty'} data-tip={title ?? undefined}
+          data-tip-pos="bottom">{title ? <IdentText text={title} /> : placeholder}</h1>
+        <div className="erp-head-sub">
+          <span className="erp-head-type">{meta.label}</span>
+          <span className="ix-tnum" data-tip={objectIdHint} data-tip-pos="bottom">
+            {objectIdText ?? <IdentText text={formatObjectId(objectId)} />}
+          </span>
+          {status && <StatusBadge cfg={status} size={11.5} />}
+          {actions}
         </div>
-        {(right || status || close) && (
+        {(right || close) && (
           <div className="erp-head-right">
             {right}
-            {/* Etwas grösser als im Feed: eine der drei Hauptaussagen des Kopfs. */}
-            {status && <StatusBadge cfg={status} size={11.5} />}
             {close && (
               <button type="button" className="erp-idbtn erp-head-close" aria-label="Schliessen" data-tip="Schliessen"
                 data-tip-pos="bottom" onClick={close}><X size={16} aria-hidden /></button>
@@ -560,11 +547,17 @@ export function DetailHeader({
         )}
       </div>
       {children}
-      </div>
       {/* Der Platz der Sprungleiste – `RecordPane` legt sie hierher; leer nimmt er keinen Raum. */}
       <div className="erp-head-jump" />
     </div>
   );
+}
+
+/** **Anrufen – im Kopf von Person und Firma**, wenn eine Nummer da ist; dieselbe Handlung wie die Zeile in der Liste. */
+export function CallLink({ phone }: { phone: string | null | undefined }) {
+  if (!phone?.trim()) return null;
+  return <a className="erp-idbtn" href={telHref(phone)} aria-label="Anrufen" data-tip={`Anrufen${SEP}${phone}`} data-tip-pos="bottom">
+    <Phone size={14} aria-hidden /></a>;
 }
 
 /** Status-Aktion in der Kopf-Aktionszeile – **exakt so hoch wie die 28-px-Symbolknöpfe**,
@@ -582,31 +575,3 @@ export function HeaderAction({ label, hint, disabled, onClick }: {
     </button>
   );
 }
-
-const DH: Record<string, React.CSSProperties> = {
-  head: {
-    // Weiss mit Haarlinie; der unterstrichene Eintrag der Sprungleiste liegt auf dieser Linie.
-    // So hoch wie der Kopf des Feeds – mit oder ohne Sprungleiste (sie steht unten im Kopf).
-    padding: '0 clamp(16px, 4vw, 32px)', borderBottom: '1px solid var(--border-1)',
-    background: 'var(--bg-1)', flexShrink: 0, minHeight: ERP_HEAD_H, boxSizing: 'border-box',
-    display: 'flex', flexDirection: 'column',
-  },
-  band: {
-    flex: 1, padding: '14px 0', boxSizing: 'border-box',
-    display: 'flex', flexDirection: 'column', justifyContent: 'center',
-  },
-  eyebrow: {
-    font: 'var(--overline)', letterSpacing: 'var(--tracking-overline)',
-    // Die Farbe ist die der Datensatz-Art (`TYPE_META.fg`) – Rot steht nie in einer Überschrift.
-    textTransform: 'uppercase',
-  },
-  title: {
-    // **Einzelangaben, KEINE `font`-Kurzschreibweise**: fällt die Überschreibung `titleEmpty`
-    // weg, setzt React die Longhand auf `''` – aus einer Kurzschreibweise käme der Wert nicht zurück.
-    fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 26,
-    letterSpacing: '-.03em', margin: 0, lineHeight: 1.05, color: 'var(--fg-1)',
-  },
-  titleEmpty: { color: 'var(--fg-4)', fontStyle: 'italic', fontWeight: 700 },
-  sub: { display: 'flex', alignItems: 'center', gap: 9, flexWrap: 'wrap', minWidth: 0 },
-  subN: { fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums', color: 'var(--fg-3)', fontSize: 13 },
-};

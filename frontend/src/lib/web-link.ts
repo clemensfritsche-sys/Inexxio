@@ -6,3 +6,6 @@ export function webHref(value: string | null | undefined): string | null {
   const v = value?.trim();
   return v && /^https?:\/\/[^\s/]/i.test(v) ? v : null;
 }
+
+/** Eine Telefonnummer als Link – ohne die Abstände, die sie nur lesbar machen. */
+export const telHref = (phone: string): string => `tel:${phone.replace(/[^\d+]/g, '')}`;

@@ -28,6 +28,7 @@ import { onSought, sought } from '@/lib/jump';
 import { qk } from '@/lib/queries';
 import { formatWhen, whenDay, whenTime, whenTitle } from '@/lib/when';
 import { ObjId } from '@/components/erp/obj-id';
+import { IdentText } from '@/components/erp/ident-text';
 import type { ChangeBlock, HistoryEntry, Message } from '@/types';
 import { Entry, MessageRow, SendingRow, type Sending } from '@/components/erp/communication/timeline';
 import { Pinned } from '@/components/erp/pinned';
@@ -149,7 +150,7 @@ export function HistoryCard({ objectId, children }: { objectId: number; children
   useEffect(() => { if (want?.startsWith('message:')) setKind('message'); }, [want]);
   return (
     <Card title="Verlauf" icon={HistoryIcon} jump wide right={<HistoryFilter kind={kind} onChange={setKind} />}
-      fold={{ line: data ? lastLine(entriesOf(data.pages)) : 'Nachrichten, Dokumente, Änderungen', parts: ['handgriffe'] }}>
+      fold={{ line: data ? <IdentText text={lastLine(entriesOf(data.pages))} /> : 'Nachrichten, Dokumente, Änderungen', parts: ['handgriffe'] }}>
       {children ? children(kind) : <><NoteLine objectId={objectId} /><History objectId={objectId} kind={kind} /></>}
     </Card>
   );

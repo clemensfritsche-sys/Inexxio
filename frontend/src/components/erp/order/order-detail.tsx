@@ -13,6 +13,7 @@ import { jumpToPart } from '@/lib/jump';
 import { orderSections, type OrderSection } from '@/lib/order-sections';
 import { joined, WORDS } from '@/lib/words';
 import { Card, DetailBody, DetailHeader, FoldPage, ReadField, RecordPane, TodoAt } from '@/components/erp/detail-frame';
+import { IdentText } from '@/components/erp/ident-text';
 import { HistoryCard } from '@/components/erp/history';
 import { OrderPieces } from '@/components/erp/piece/order-pieces';
 import { ObjId } from '@/components/erp/obj-id';
@@ -37,8 +38,8 @@ import type { Order, Todo } from '@/types';
  * selbst). **Nie aus der Zeile des Feeds vorgefüllt**: die Liste ist dünn (ohne Firma, Schloss
  * von T2, `may_buyer`) – sonst stünde 60 s «Privat» und kein Schloss da (Chrome-Befund B19).
  */
-export function OrderDetail({ objectId, isAdmin, todo, onBack }: {
-  objectId: number; isAdmin: boolean; todo?: Todo | null; onBack: () => void;
+export function OrderDetail({ objectId, isAdmin, todo }: {
+  objectId: number; isAdmin: boolean; todo?: Todo | null;
 }) {
   const query = useQuery({
     queryKey: qk.order(objectId),
@@ -50,13 +51,13 @@ export function OrderDetail({ objectId, isAdmin, todo, onBack }: {
       ? <div className="flex-1 flex items-center justify-center text-sm" style={{ color: 'var(--danger)' }}>{query.error.message}</div>
       : <DetailSkeleton />;
   }
-  return <OrderPage key={objectId} order={query.data} isAdmin={isAdmin} todo={todo} onBack={onBack} />;
+  return <OrderPage key={objectId} order={query.data} isAdmin={isAdmin} todo={todo} />;
 }
 
 interface OrderForm { title: string; not_before: string; due: string }
 
 /** Die Seite: Kopf mit Türen, Terminen und dem einen roten Knopf, dann die Abschnitte – die Arbeit zuerst (`lib/order-sections`). */
-function OrderPage({ order, isAdmin, todo, onBack }: { order: Order; isAdmin: boolean; todo?: Todo | null; onBack: () => void }) {
+function OrderPage({ order, isAdmin, todo }: { order: Order; isAdmin: boolean; todo?: Todo | null }) {
   const qc = useQueryClient();
   const id = order.object_id;
   const [form, setForm] = useState<OrderForm>({
@@ -100,7 +101,7 @@ function OrderPage({ order, isAdmin, todo, onBack }: { order: Order; isAdmin: bo
             <DayField name="due" label="Fertig bis" value={form.due} onChange={set('due')} min={form.not_before || undefined}
               info="Termin am Schluss. Ist er vorbei und der Auftrag nicht fertig, wird daraus eine Aufgabe." />
           </TodoAt>
-          <ReadField label="Gesellschaft" value={<ObjId value={order.company.object_id} mono={false} label={order.company.name} />} />
+          <ReadField label="Gesellschaft" value={<ObjId value={order.company.object_id} label={order.company.name} />} />
           <BelongsTo order={order} />
         </div>
       </Card>
@@ -110,7 +111,7 @@ function OrderPage({ order, isAdmin, todo, onBack }: { order: Order; isAdmin: bo
   return (
     <div className="flex-1 flex flex-col min-h-0">
       <DetailHeader type="order" title={orderName({ title: form.title, party: order.party })}
-        placeholder="Ohne Titel" objectId={id} todo={todo} onBack={onBack}
+        placeholder="Ohne Titel" objectId={id} todo={todo}
         status={orderStatus(order) ?? undefined}
         actions={<Doors order={order} />}
         right={<>
@@ -157,15 +158,15 @@ function Flow({ order }: { order: Order }) {
   const billing = order.billing && order.billing in TEMPLATE_WORDS.billing
     ? TEMPLATE_WORDS.billing[order.billing as keyof typeof TEMPLATE_WORDS.billing] : null;
   return (
-    <Card title="Ablauf" jump fold={{ line: joined([order.version_nr, order.template.name, billing]) }}>
+    <Card title="Ablauf" jump fold={{ line: <IdentText text={joined([order.version_nr, order.template.name, billing])} /> }}>
       <div className="kt-grid2">
         <ReadField label="Vorlage" value={<>
           <ObjId value={order.template.object_id} label={order.version_nr} />
           {order.template.name && <span style={{ marginLeft: 8 }}>{order.template.name}</span>}
         </>} />
         <ReadField label="Verrechnung" value={billing ?? NOTHING} />
-        {order.device && <ReadField label="Ausgebaut aus" value={<ObjId value={order.device.object_id} mono={false} label={order.device.name || undefined} />} />}
-        {order.deadline && <ReadField label="Für die Frist aus" value={<ObjId value={order.deadline.object_id} mono={false} label={order.deadline.name || undefined} />}
+        {order.device && <ReadField label="Ausgebaut aus" value={<ObjId value={order.device.object_id} label={order.device.name || undefined} />} />}
+        {order.deadline && <ReadField label="Für die Frist aus" value={<ObjId value={order.deadline.object_id} label={order.deadline.name || undefined} />}
           autoHint="Solange dieser Auftrag läuft, ruht die Frist. Erledigt ist sie mit dem neuen Dokument." />}
       </div>
     </Card>
@@ -218,7 +219,7 @@ function Doors({ order }: { order: Order }) {
   return (
     <>
       <span style={quiet}>für</span>
-      <ObjId value={order.party.object_id} mono={false} label={order.party.name || undefined} />
+      <ObjId value={order.party.object_id} label={order.party.name || undefined} />
       <span style={quiet}>nach</span>
       <ObjId value={order.template.object_id} label={order.version_nr} />
       {order.due && <span style={quiet} data-tip={day(order.due)}>fertig bis {dayInText(order.due)}</span>}

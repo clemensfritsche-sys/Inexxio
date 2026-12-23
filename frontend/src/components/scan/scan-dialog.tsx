@@ -10,6 +10,7 @@ import { SCAN_RECORD_TYPE, TYPE_META } from '@/lib/erp-record';
 import { useBarcodeScanner } from '@/components/scan/use-barcode-scanner';
 import { OptionRow } from '@/components/erp/search-select';
 import { formatObjectId } from '@/lib/utils';
+import { identMatch } from '@/lib/ident';
 import { useSearch } from '@/lib/use-search';
 import { useDialog } from '@/lib/use-dialog';
 
@@ -141,7 +142,7 @@ export function ScanDialog({ steps, onComplete, onClose, reading = objectCodes }
     // Ohne Kamera steht gleich da, was dieser Schritt annimmt – eine Verifikation nennt ihre Nummer nie von sich aus.
     if (!q) return cameraLive ? [] : (step?.candidates ?? []).slice(0, SUGGEST_MAX);
     return offersFor(step)
-      .filter((c) => formatObjectId(c.objectId).includes(q) || c.label.toLowerCase().includes(q))
+      .filter((c) => identMatch(`${formatObjectId(c.objectId)} ${c.label}`, q))
       .slice(0, SUGGEST_MAX);
   }, [query, step, cameraLive]);
 

@@ -14,8 +14,8 @@ import { SEP } from '@/lib/words';
  * Formen tragen sie:
  *
  * - **`Field` · `SelectField` · `DayField`** – **die eine Form eines Feldes** (wie im Konto):
- *   Beschriftung mit dem Feld verbunden, graue Fläche ohne Rahmen, «· fehlt», höchstens eine
- *   Meldung; nur lesen sieht aus wie Text. `FieldFrame` gibt dieselbe Beschriftung einem Feld,
+ *   Beschriftung in der oberen Linie des Rahmens und mit dem Feld verbunden, «| fehlt», höchstens
+ *   eine Meldung; nur lesen sieht aus wie Text. `FieldFrame` gibt dieselbe Beschriftung einem Feld,
  *   das kein Text ist. **Jedes beschriftete Feld steht so** (Wächter `scripts/field.test.mjs`).
  * - **`Input` · `Select` · `TextArea`** – dieselbe Logik **ohne Beschriftung**, Klasse und Stil
  *   vom Aufrufer: eine Zelle in einer Zeile (Menge, Preis), ein Wert auf dem Beleg, der aussieht
@@ -38,20 +38,22 @@ function Note({ note }: { note: FieldNote | null }) {
 
 /**
  * ►►► **Der Rahmen jedes Feldes – EINE Form im ganzen ERP und im Konto** (Inhaber 06.12.2026). ◄◄◄
- * Die Beschriftung (13 px, `fg-3`) ist mit ihrem Feld verbunden (`htmlFor`); darunter die graue
- * Fläche ohne Rahmen (`.kt-input`, beim Tippen weiss mit dunkler Linie), darunter höchstens eine
- * Meldung. **Ein Pflichtwert, der fehlt, sagt «· fehlt»** in Rot an der Beschriftung – nur
+ * Die Beschriftung (13 px, `fg-3`) sitzt in der oberen Linie, immer sichtbar, mit ihrem Feld verbunden
+ * (`htmlFor`); die Fläche ist weiss, die Linie gefüllt hell und leer kräftig (U60), darunter höchstens
+ * eine Meldung. **Ein Pflichtwert, der fehlt, sagt «| fehlt»** in Rot an der Beschriftung – nur
  * solange das Feld leer ist; ein `*` gibt es nicht. `info` ist der Satz im Hover (ⓘ).
  *
- * Für ein Feld, das kein Text ist (Referenz, Adresssuche, Auswahl mit Suche, Dokument), gibt
- * `FieldFrame` dieselbe Beschriftung; die Kinder bekommen die `id`, die ihr Element trägt.
+ * Für ein Feld, das kein Text ist (Referenz, Adresssuche, Auswahl mit Suche, Dokument, Chips), gibt
+ * `FieldFrame` dieselbe Beschriftung; die Kinder bekommen die `id`, die ihr Element trägt. In die Linie
+ * rückt sie von selbst, sobald ein Rahmen darin steht (`.kt-input` oder `.kt-box`, `globals.css`);
+ * über Knöpfen und über Text zum Lesen steht sie darüber.
  */
 export function FieldFrame({ id: given, label, mark, info, aside, note, children }: {
   label: string; id?: string;
-  /** Das Wort an der Beschriftung: `missing` = «· fehlt», `invalid` = «· ungültig». */
+  /** Das Wort an der Beschriftung: `missing` = «| fehlt», `invalid` = «| ungültig». */
   mark?: 'missing' | 'invalid' | null | false;
   info?: string; note?: FieldNote | null;
-  /** Rechts in der Zeile der Beschriftung – eine kleine Handlung am Feld (z. B. «Feld entfernen»). */
+  /** Rechts in der Zeile der Beschriftung – ein Wort: der Stand («Gespeichert») oder eine leise Handlung («Ändern»). */
   aside?: ReactNode;
   children: (id: string) => ReactNode;
 }) {
@@ -65,7 +67,7 @@ export function FieldFrame({ id: given, label, mark, info, aside, note, children
           {label}{mark && <em>{SEP}{mark === 'invalid' ? t('ungültig') : t('fehlt')}</em>}
         </label>
         {info && <InfoHint text={info} />}
-        {aside && <span style={{ marginLeft: 'auto', display: 'inline-flex' }}>{aside}</span>}
+        {aside && <span className="kt-f-aside">{aside}</span>}
       </div>
       {children(id)}
       <Note note={note ?? null} />
@@ -130,8 +132,7 @@ export function SelectField({ label, options, info, ...spec }: SelectFieldProps)
   return (
     <FieldFrame label={label} info={info} note={f.note} mark={f.empty && 'missing'}>
       {(fid) => (
-        <select id={fid} name={spec.name} value={f.control.value} onChange={f.control.onChange}
-          className="kt-input kt-select">
+        <select id={fid} name={spec.name} {...f.select} className="kt-input kt-select">
           {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
       )}
@@ -202,7 +203,7 @@ function useDay({ name, value, onChange, onEnter, required, readOnly, min, max, 
 
 /**
  * ►►► **Das Datumsfeld – EINES für jeden Tag** (Geburtstag, Wiederholung, Termin, Rechnung). ◄◄◄
- * Die Logik ist `useDay`; ungültig sagt die Beschriftung «· ungültig».
+ * Die Logik ist `useDay`; ungültig sagt die Beschriftung «| ungültig».
  */
 export function DayField({ label, id, info, placeholder, autoComplete = 'off', ...spec }: DayFieldProps) {
   const t = useT();
@@ -212,7 +213,8 @@ export function DayField({ label, id, info, placeholder, autoComplete = 'off', .
       mark={invalid ? 'invalid' : f.empty && !spec.readOnly && 'missing'}>
       {(fid) => (
         <input id={fid} name={spec.name} className="kt-input" placeholder={spec.readOnly ? undefined : placeholder ?? t('TT.MM.JJJJ')}
-          autoComplete={autoComplete} onBlur={onBlur} {...f.control} inputMode="numeric" />
+          autoComplete={autoComplete} onBlur={onBlur} {...f.control} aria-invalid={invalid || f.control['aria-invalid']}
+          inputMode="numeric" />
       )}
     </FieldFrame>
   );
@@ -236,7 +238,7 @@ export function Select({ name, value, onChange, required, error, children, ...lo
   Omit<FieldSpec, 'type' | 'readOnly' | 'onEnter' | 'hint'> & Look<SelectHTMLAttributes<HTMLSelectElement>> & { children: ReactNode }) {
   const f = useField({ name, value, onChange, required, error });
   return (
-    <select required={required} {...look} value={f.control.value} onChange={f.control.onChange}>
+    <select required={required} {...look} {...f.select}>
       {children}
     </select>
   );
