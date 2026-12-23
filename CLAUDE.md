@@ -309,7 +309,7 @@ der eine laute Akzent** (nie in Überschriften), **Slate (`accent`) die leise St
 Anfrage, Glas nur, was schwebt (Kopfleiste, Handy-Leiste, Knöpfe auf Fotos), nie im ERP. Wörter: kein
 «Fixpreis», keine «Werkstatt». ERP: Struktur vor Fläche (Haarlinien statt
 Schatten), **ein Datensatz ist eine weisse Seite aus denselben Abschnitten wie das Konto** (`Card` =
-`.kt-sec`, Felder grau ohne Rahmen; keine Reiter, die Sprungleiste des Kontos mittig darüber); **das Unternehmen ist als Erstes eine Seite aus weissen Kacheln auf Grau** (`DetailBody tiles`, README §7), **Art-Farben** `--type-*` (Symbol, Überschrift des Kopfs,
+`.kt-sec`, Felder grau ohne Rahmen; keine Reiter, die Sprungleiste des Kontos mittig darüber), **Art-Farben** `--type-*` (Symbol, Überschrift des Kopfs,
 gewählte Feed-Zeile), Status als Etikett mit Wort, Lucide-Symbole statt Text, tabellarische Zahlen,
 Infotexte im Hover, 8-px-Raster, Inter / Inter Tight. **Die Alt-Palette ist weg** (`slate-*`,
 `blue-*`, `gray-*`, `brand-*`, `#2563eb`: 0 Vorkommen), ebenso Dunkelmodus und die v4-Mockups.

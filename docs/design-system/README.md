@@ -183,14 +183,6 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
   «Abbrechen», kein «Verwerfen»** im Kopf: einen Entwurf verlässt man wie jeden Datensatz, ein Blatt
   über der Seite (`Sheet`) schliesst sich selbst mit ×. **Neben der Liste schliesst ein ✕ im Kopf den Datensatz**
   (ab 768 px, `DetailClose`; am Handy «Zurück»); Escape tut nichts. Wächter `frontend/scripts/record-page.test.mjs`.
-- **Die Kachelseite** (Inhaber 23.12.2026, zuerst nur das Unternehmen): dieselben Abschnitte (`Card`), jeder als weisse
-  Kachel auf Grau-200, 8 px, ohne Rahmen und Schatten, Titel 20 px darüber (`RecordPane tiles` · `DetailBody tiles`, Klassen
-  `.erp-tiles`; Breite 1240 px). Nebeneinander in `TileRow` («5-7», «7-5», «4-4-4», schmal untereinander), mehrere in einer Spalte
-  `TileStack`. **Genau eine schwarze Kachel** (`Card dark`) mit dem Wichtigsten; gestrichelt (`Card dashed`), wo etwas fehlt und
-  angeboten wird. **Rot ist hier auch Akzent**: der eine Hauptknopf, Fortschritt, Ring – nie in einer Überschrift; was überfällig
-  ist, trägt immer sein Wort. Zahlen gross in ganzen Franken, die Rappen stehen im Abschnitt. Kein Glas, kein Dunkelmodus. Der
-  Anfang der Seite (`company-overview`) ist nur Auskunft: jede Zahl aus der Abfrage ihres Abschnitts, ein Klick springt dorthin.
-  Person, Artikel, Auftrag, Stück und Dokument stehen noch in der weissen Seite.
 - **Der Auftrag: zuerst die Arbeit** (Klickprüfung H15, Inhaber 22.12.2026): Schritte, Stücke, Schluss, Geld, Ausgaben,
   Kosten, dann das Nachschlagen; ist jeder Schritt fertig, rückt der Schluss nach oben, danach das Geld
   (`lib/order-sections`). Dieselbe Seite für alle, bestimmt **einmal beim Öffnen** – ein Neuladen ordnet nie um.

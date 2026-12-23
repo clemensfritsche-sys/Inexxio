@@ -165,9 +165,6 @@ Skill `inexxio-design-system`.
   Bild (`WhenSeen`, die Statistik der Website). Keine Karte in der Karte, kein Untertitel. Eine Detail-Ansicht hat **eine**
   Breite (`detail-frame.DETAIL_MAXW`, 1040 = Konto); eine Kürzungsgrenze an einer Zeile ist etwas
   anderes. Kopf des Feeds und Kopf des Datensatzes sind gleich hoch (`ERP_HEAD_H`).
-- **Ausnahme Unternehmen: die Kachelseite** (`RecordPane tiles` + `DetailBody tiles`, 1240 px; `TileRow` · `TileStack`, `Card dark` ·
-  `dashed`; Design-System §7). `company-overview.tsx` steht an einer eigenen Gesellschaft zuoberst (Überblick, was kommt und geht –
-  `lib/money-weeks` –, zu tun, MWST, Lohn, Bank): nur Auskunft aus den Abfragen der Abschnitte, ein Klick springt (`jumpToPart`).
 - **Art-Farben** (`--type-*`, gelesen nur über `lib/erp-record.TYPE_META`): Symbol, Überschrift im
   Kopf, gewählte Zeile im Feed, aktiver Filter. Der Kopf bleibt weiss.
 - **Alt-Palette: 0 Vorkommen** (`slate-*`, `blue-*`, `gray-*`, `brand-*`, `#2563eb`, auch
