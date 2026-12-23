@@ -4,7 +4,7 @@ Stand 18.12.2026 · reine Konzeptarbeit, das Repo ist nur gelesen. Grundlage: r1
 Schluss), r13-experten (V2, V6, V7, V8 «später», V9, V10), r13-bau (Tore), r12-treuhand (M1, M2, M5, A1, A7, J2, J3),
 r9-synthese (K13), r12-entscheide, CLAUDE.md «Die Wiederholung» und «Zahlung», `domain/loop.py`, `services/loop.py`,
 `services/consumption.py` (`_free`, `free_numbers`), `domain/voucher.py` (`SERVICE_DATE_LABEL`),
-`docs/konzept/wiederkehr.md`.
+`docs/history/konzept/wiederkehr.md`.
 
 Runde: **VS** Vertrieb/Servicegeschäft Maschinenbau · **TH** Treuhänder/MWST · **PA** Softwarearchitekt ·
 **WM** Werkstattmeister · **PD** Produkt-Design · **RT** Red Team. **G1** robust · **G2** einfach · **G3** günstig.

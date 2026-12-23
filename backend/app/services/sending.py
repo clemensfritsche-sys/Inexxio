@@ -1,5 +1,5 @@
 """►►► **Senden – Dokumente gehen in einer Mail hinaus** (Änderungsakte U20, Durchlauf 2,
-``docs/konzept/senden-bauplan.md``). ◄◄◄
+``docs/history/konzept/senden-bauplan.md``). ◄◄◄
 
 Es gibt EINE Eingabe: die Mail an einer Person (``communication.create``). Was sie hinausträgt,
 sagt sie selbst:

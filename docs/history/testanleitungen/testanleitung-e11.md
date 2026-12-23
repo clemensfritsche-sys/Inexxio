@@ -1,6 +1,6 @@
 # Testanleitung E11 «Prüfen» (Dev)
 
-Nur auf https://inexxio-dev.web.app. Baut auf E10a auf (`docs/testanleitung-e10.md`): Vorlage mit Schritten, Auftrag
+Nur auf https://inexxio-dev.web.app. Baut auf E10a auf (`docs/history/testanleitungen/testanleitung-e10.md`): Vorlage mit Schritten, Auftrag
 mit Stücken, «Nehmen».
 
 Du brauchst:

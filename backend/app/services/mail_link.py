@@ -1,4 +1,4 @@
-"""►►► **Der Link einer Mail** (Änderungsakte U20, ``docs/konzept/senden-bauplan.md``). ◄◄◄
+"""►►► **Der Link einer Mail** (Änderungsakte U20, ``docs/history/konzept/senden-bauplan.md``). ◄◄◄
 
 * **Ein Link gehört zur Mail**, nicht zum Dokument: je Mail höchstens einer (``mail_links``),
   ohne Ablauf. Er öffnet EINE Seite mit den Dokumenten der Mail – eins oder mehrere.

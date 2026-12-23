@@ -1,6 +1,6 @@
 # Wiederkehrende Aufträge – Runde 2: die Schlaufe (08.11.2026)
 
-Projektakte `docs/konzept/wiederkehr.md` (Bauplan §8, Runde 2 = Schritte 3–7). Soll vorher
+Projektakte `docs/history/konzept/wiederkehr.md` (Bauplan §8, Runde 2 = Schritte 3–7). Soll vorher
 notiert in `SYSTEM_LOGIC.md` §5.10 (W1–W9).
 
 ## Was gebaut wurde

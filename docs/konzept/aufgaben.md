@@ -9,7 +9,7 @@
 > Diese Akte ist die **eine** Quelle für Ziel, Regeln, Entscheide und Plan des Projekts «Aufgaben». Was
 > hier nicht steht, ist nicht entschieden. Der Weg dahin (Fassungen 1–11, verworfene Anläufe) steht in
 > der Git-Geschichte dieser Datei. Vorgänger: `docs/konzept/lernende-firma.md` §3 («feste Zuständigkeit
-> kommt mit dem Projekt «Aufgaben»»), `docs/konzept/wiederkehr.md` O18.
+> kommt mit dem Projekt «Aufgaben»»), `docs/history/konzept/wiederkehr.md` O18.
 
 ## 0 · Die ganze Funktion
 

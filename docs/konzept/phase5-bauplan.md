@@ -9,7 +9,7 @@
 > `docs/konzept/lernende-firma.md` (§6 Phase 5). Mockup und Konzept (Runde 14):
 > https://claude.ai/artifact/8jAy56JQ1jEESPwgRHPSSK
 > **Ersetzt**, sobald gebaut: Erfassung, Vorschläge, «Stimmt so», das Zeichen am Feld und die
-> Hinweise aus `docs/konzept/phase3-bauplan.md`. Das Log, die Tür `services/ai.py`, der Deckel,
+> Hinweise aus `docs/history/konzept/phase3-bauplan.md`. Das Log, die Tür `services/ai.py`, der Deckel,
 > die Sprache (Phase 4) und das Lernen bleiben.
 
 ## 1 · Ziel
