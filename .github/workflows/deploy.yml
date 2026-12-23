@@ -243,8 +243,9 @@ jobs:
       # (app/core/database.py), je Instanz also 10 × WEB_WORKERS. Bei max_instances × 10
       # muss das unter dem Limit von Cloud SQL bleiben (db-f1-micro 25, db-g1-small 50,
       # je abzüglich 3 Reserve) – während eines Rollouts laufen alte und neue Revision kurz
-      # nebeneinander. `--timeout 300s`: über Firebase Hosting endet jede Anfrage nach 60 s; nur das
-      # Gespräch mit der KI läuft direkt am Dienst (BACKEND_URL) und darf länger.
+      # nebeneinander. `--timeout 900s`: über Firebase Hosting endet jede Anfrage nach 60 s; nur das
+      # Gespräch mit der KI und das Diktat (ein WebSocket, bis 10 Minuten offen) laufen direkt am
+      # Dienst (BACKEND_URL) und dürfen länger.
       # `--allow-unauthenticated`: Firebase Hosting leitet `/api/**` nur an
       # einen öffentlichen Dienst weiter; wer etwas darf, prüft das Backend bei jeder Anfrage.
       - name: Deploy to Cloud Run
@@ -258,9 +259,6 @@ jobs:
           # Bedeutungs-Zahlen der KI (backend/app/services/memory.py) – Vertex AI im eigenen
           # Projekt, angemeldet über das Konto des Dienstes; einmal infra/setup-vertex.sh.
           vars="$vars,VERTEX_PROJECT=${{ inputs.gcp_project }}"
-          # Die Stücke einer Aufnahme (backend/app/services/recordings.py): eigener Bucket ohne
-          # Soft Delete, 1 Tag; einmal infra/setup-sprache.sh. Fehlt er, bleiben sie in der DB.
-          vars="$vars,RECORDINGS_BUCKET=${{ inputs.gcp_project }}-recordings"
           # Die direkte Adresse des Dienstes (backend/app/services/talk.py): dort läuft das Gespräch
           # mit der KI live, ohne die 60 s, nach denen Firebase Hosting abbricht. Beim allerersten
           # Deploy gibt es sie noch nicht – dann läuft es über das Hosting (kürzer, sonst gleich).
@@ -284,7 +282,7 @@ jobs:
             --max-instances "${{ inputs.max_instances }}" \
             --cpu "${{ inputs.cpu }}" \
             --memory "${{ inputs.memory }}" \
-            --timeout 300s \
+            --timeout 900s \
             --concurrency 80 \
             --quiet
 
@@ -374,15 +372,15 @@ jobs:
 
       # Die Browser-Schutzregel (CSP) nennt den eigenen Dienst genau statt «*.a.run.app»: dort
       # kann jeder einen Dienst betreiben, an den eine eingeschleuste Seite Daten schicken könnte.
-      # (Das Gespräch mit der KI läuft direkt an dieser Adresse, BACKEND_URL.)
+      # (Das Gespräch mit der KI und das Diktat, wss, laufen direkt an dieser Adresse, BACKEND_URL.)
       - name: CSP auf den eigenen Dienst einschränken
         run: |
           url=$(gcloud run services describe "${{ inputs.service }}" --project "${{ inputs.gcp_project }}" \
                   --region "${{ inputs.region }}" --format='value(status.url)')
           [ -n "$url" ] || { echo "::error::Die Adresse von ${{ inputs.service }} ist nicht lesbar."; exit 1; }
-          jq --arg u "$url" '(.hosting.headers[].headers[] | select(.key == "Content-Security-Policy") | .value) |= gsub("https://\\*\\.a\\.run\\.app"; $u)' firebase.json > firebase.tmp.json
+          jq --arg u "$url" --arg w "wss://${url#https://}" '(.hosting.headers[].headers[] | select(.key == "Content-Security-Policy") | .value) |= (gsub("https://\\*\\.a\\.run\\.app"; $u) | gsub("wss://\\*\\.a\\.run\\.app"; $w))' firebase.json > firebase.tmp.json
           mv firebase.tmp.json firebase.json
-          jq -e --arg u "$url" '[.hosting.headers[].headers[] | select(.key == "Content-Security-Policy") | .value] | all(contains($u) and (contains("*.a.run.app") | not))' firebase.json
+          jq -e --arg u "$url" --arg w "wss://${url#https://}" '[.hosting.headers[].headers[] | select(.key == "Content-Security-Policy") | .value] | all(contains($u) and contains($w) and (contains("*.a.run.app") | not))' firebase.json
 
       - name: Deploy to Firebase Hosting
         run: firebase deploy --only hosting --project "${{ inputs.gcp_project }}" --non-interactive

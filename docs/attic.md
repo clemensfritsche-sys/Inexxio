@@ -16,6 +16,18 @@ steckt – damit ein Wiederaufbau bei der Entscheidung anfängt und nicht bei de
 > **Entscheidungsprotokoll** wertvoll, nicht als Vorlage: die Fragen sind dieselben, die
 > Antworten müssen neu gegeben werden.
 
+## Aufnahmen in Stücken (23.12.2026)
+
+`services/recordings.py`, `models/recording_chunk.py`, `lib/recorder.ts`, `lib/transcribe.ts`, Takt `voice`, Bucket
+`<projekt>-recordings` (`infra/setup-sprache.sh`); letzte Fassung: Commit `31a18a13`. Eine Aufnahme ging alle 30 s als Stück hoch und
+wurde nach dem Stopp je 5 Minuten abgeschrieben – bis drei Stunden lang, auch wenn der Browser zuging.
+
+**Warum weg:** der Text kam erst nach dem Stopp, oft nach Minuten. Lange Aufnahmen braucht es nicht (Inhaber, 23.12.2026); für kurze ist
+live schneller und viel einfacher. **Der Preis:** geht der Browser mitten im Diktat zu, bleibt, was schon als Text dastand; der Rest ist weg.
+
+**Zurück nur so:** wenn jemand Sitzungen von mehr als neun Minuten aufnehmen will – dann eine Tondatei am Stück (Google liest sie aus
+einem Bucket), nicht wieder eigene Stücke. Die Ereignisse `recording.*` bleiben im Log und stehen nicht im Verlauf.
+
 ## Vorschläge aus Mails (22.12.2026)
 
 `services/follow.py`, Aufgabe `follow` in `services/ai.py`; letzte Fassung: Commit `c96434d3`. Die KI las im Takt jede neue Mail

@@ -131,7 +131,7 @@ class _Ki:
         monkeypatch.setattr(ai, "_client", lambda *a: None)
         monkeypatch.setattr(ai, "_turn", self.turn)
 
-    def turn(self, client, on_text, *, messages, **kw):
+    def turn(self, client, on_text, on_step=None, *, messages, **kw):
         n = int(messages[0]["content"][1]["text"].split()[1])
         self.asked.append(n)
         got = self.said.get(n, f"Text {n}")

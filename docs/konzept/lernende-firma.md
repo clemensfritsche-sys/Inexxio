@@ -218,7 +218,7 @@ gelöscht) · skaliert (Seiten, Indizes, Bedeutungssuche in der eigenen Datenban
 | 1 | **Das Log** | gebaut (06.11.2026) |
 | 2 | **Fundament:** Feld-Baustein · Prüfsumme im Log · Kommunikation skalierbar · Notiz an jedem Datensatz · ein Verlauf · der Takt | gebaut (06.11.2026) |
 | 3 | **KI:** Lesen · Erfassen · Ablegen · Vorschläge · Angeheftetes · Lernen (Wissen + Erfahrung) · Deckel | gebaut (07.11.2026; Bauplan `docs/history/konzept/phase3-bauplan.md`) |
-| 4 | **Sprache:** Aufnehmen · Gemini · der Takt legt ab | gebaut (07.11.2026; Bauplan `docs/konzept/phase4-bauplan.md`) |
+| 4 | **Sprache:** Aufnehmen · Gemini · der Takt legt ab | ersetzt durch das Diktieren live (23.12.2026); gebaut war (07.11.2026; Bauplan `docs/konzept/phase4-bauplan.md`) |
 | 5 | **Der Assistent:** Gespräch und Handgriff statt Erfassung und Vorschlag · Speichern an einer Stelle · Probelauf · Wissen bei jedem Öffnen · im Wissen suchen – nicht rückwärtskompatibel | gebaut (08.11.2026; Bauplan `docs/konzept/phase5-bauplan.md`) |
 | danach | Lektionen (ab ~100 Fällen) · Fragen im Erfassen · Projekt «Aufgaben» (Zuständigkeit je Prozessschritt) | offen |
 | später | Suche in Inhalten · Website-Messung (BigQuery) · MCP-Zugang (nur für Clemens) | offen |

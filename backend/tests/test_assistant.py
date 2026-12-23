@@ -25,7 +25,7 @@ from app.core.auth import ACTING, get_current_user
 from app.core.database import AMBIENT, get_db
 from app.main import app
 from app.models import Log, Message, UserProfile
-from app.services import ai, handgriff, proposal_view, talk, tasks
+from app.services import ai, handgriff, log as logsvc, proposal_view, talk, tasks
 from tests import factories
 from tests.runner import session
 from tests.test_ai_core import _Block, _Script, _answer, _ready
@@ -224,6 +224,8 @@ def test_drop_and_the_conversation_closes(db, api, house, monkeypatch):
     hid = t["handgriffe"][0]["id"]
     assert api.as_(staff).post(f"/api/v1/erp/assistant/handgriffe/{hid}/drop").status_code == 200
     assert t["id"] not in talk.open_ids(db, staff)
+    mine = {m["id"]: m["open"] for m in api.as_(staff).get("/api/v1/erp/assistant/talks").json()}
+    assert mine.get(t["id"]) is False, "zählt nicht mehr, bleibt aber erreichbar (die KI fragte vielleicht zurück)"
     assert api.as_(staff).post(f"/api/v1/erp/assistant/handgriffe/{hid}/run", json={"rev": 0}).status_code == 409
 
 
@@ -371,6 +373,33 @@ def test_the_ai_reads_what_every_staff_member_sees(db, house):
     assert not any(k.startswith("GET /api/v1/erp/assistant") for k in keys)
 
 
+def test_only_recent_talks_stay_and_only_mine(db, house):
+    """Bug-Formen: ein Gespräch verschwand, sobald nichts offen war; die Liste wüchse ewig; fremde ständen darin."""
+    boss, staff, _firm = house
+    ids = [talk.say(db, staff, f"Frage {n}") for n in range(talk.RECENT + 2)]
+    for tid in ids:
+        logsvc.event(db, "talk", staff.object_id, {"talk": tid, "by": "ai", "text": "Antwort"})
+    talk.say(db, boss, "Vom Chef")
+    db.flush()
+    assert [t.id for t in talk.mine(db, staff) if not t.open] == ids[::-1][:talk.RECENT]
+
+
+def test_the_admin_asks_for_the_books_and_nobody_else(db, house, own_company):
+    """Inhaber, 23.12.2026: die KI nennt dem Admin Zahlen aus Bank und Buchhaltung – durch dieselbe Route, als er.
+    Bug-Formen: ein Mitarbeiter liest sie über die KI · der Lohn geht mit auf · eine Datei zum Herunterladen."""
+    boss, staff, _firm = house
+    oid = own_company.object_id
+    for part in ("bank", "vat", "ledger", "year", "result"):
+        path = f"/api/v1/erp/companies/{oid}/{part}"
+        got = handgriff.look(path, viewer=boss, db=db)
+        assert got.ok and got.data, (part, got.detail)
+        for who in (staff, None):
+            assert handgriff.look(path, viewer=who, db=db).status == 403, (part, who)
+    keys = [o.key for o in handgriff.reads()]
+    assert not [k for k in keys if "/companies/{object_id}/pay/" in k or k.endswith("/companies/{object_id}/pay")], "der Lohnlauf"
+    assert not [k for k in keys if k.endswith((".csv", ".pdf", ".xml", ".zip"))]
+
+
 def test_the_answer_streams_its_steps(db, api, house, monkeypatch):
     """Live wie bei Claude: je Schritt eine Zeile, am Ende das Gespräch; jeder Zug im Log mit
     seiner Dauer."""
@@ -479,7 +508,7 @@ def test_proposals_from_claude_stand_at_their_record_not_in_the_plus(db, house):
                                  home=staff.object_id, mcp=grant)
     assert hid, out.detail
 
-    assert talk.open_list(db, staff) == []
+    assert talk.mine(db, staff) == []
     with pytest.raises(NotFound):
         talk.assert_may(db, grant, staff)
     assert [h.id for h in handgriff.open_at(db, firm.object_id, staff)] == [hid]

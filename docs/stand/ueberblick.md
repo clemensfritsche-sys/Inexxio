@@ -82,9 +82,9 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   in der Liste anklickbar. **Die KI liest nie die rohe Datei**, nur die Zusammenfassung
   (`step.summary`: Teil, Teile, Masse, weitere Angaben). Am Artikel holt «STEP holen» das Teil aus
   **Onshape** als solches Dokument (E8).
-- **Der Assistent** (Bauplan-Phasen 3–5): das «+» als Gespräch wie bei Claude (Schreiben, Aufnehmen im
+- **Der Assistent** (Bauplan-Phasen 3–5): das «+» als Gespräch wie bei Claude (Schreiben, Diktieren im
   Feld, Foto, Datei, Stecknadel; auch auf der Website für Personal); die Antwort live, Wort für
-  Wort, als Markdown; Diktieren ins Feld mit Auto-Stopp nach 30 s Stille; die KI bereitet Vorschläge vor – alles, was
+  Wort, als Markdown; beim Diktieren steht der Text da, während man spricht, Tondateien werden Text; die KI bereitet Vorschläge vor – alles, was
   das ERP kann, mit Probelauf; im Gespräch nur
   «Öffnen», übernommen nur von der Person am Datensatz, genau einmal; «Entwurf» in der Mail; im Wissen
   suchen nach Bedeutung; Deckel in Franken (siehe «Der Assistent»); Rückmeldungen zur Software

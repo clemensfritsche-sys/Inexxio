@@ -236,7 +236,7 @@ def test_the_open_list_asks_for_no_current_values(db, house, monkeypatch):  # no
     tid = talk.say(db, staff, "Notiz bitte.")
     _prepare(db, staff, MESSAGES, _note(firm.object_id), mcp=None, talk=tid)
     monkeypatch.setattr(handgriff, "current", lambda *a, **k: pytest.fail("kein Abruf für die Liste"))
-    assert [t.id for t in talk.open_list(db, staff)] == [tid]
+    assert [t.id for t in talk.mine(db, staff)] == [tid]
 
 
 # ─── Der Entwurf einer Mail und die Aufträge eines Kunden ──────────────────────────────
