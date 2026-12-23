@@ -70,7 +70,7 @@ SELECT h.id AS ref_id, d.at, h.object_id,
   FROM log h
   JOIN log d ON d.event = 'handgriff.done' AND (d.payload ->> 'handgriff')::bigint = h.id
  WHERE h.event = 'handgriff'
-   AND NOT (h.payload ->> 'path') ~ ANY(CAST(:private AS text[]))"""
+   AND NOT (h.payload ->> 'path') ~ :private"""
 
 #: Notizen (Wissen an einem Datensatz) – Betreff und Text, am Datensatz, an dem sie hängen.
 _NOTES = """
@@ -104,10 +104,11 @@ def _missing(db: Session, kind: str, limit: int) -> list[Any]:
                                   "tries": tick.TRIES, "private": _private()}).all()
 
 
-def _private() -> list[str]:
-    """Die Muster der privaten Handlungen – sie werden nie Wissen (auch keine alten Zahlen)."""
+def _private() -> str:
+    """Die privaten Handlungen als EIN Muster – sie werden nie Wissen (auch keine alten Zahlen). Eines, nicht
+    vierzig: geprüft wird es an jedem Vorschlag."""
     from . import handgriff
-    return handgriff.private_patterns() or ["^$"]
+    return "|".join(handgriff.private_patterns() or ["^$"])
 
 
 def remember(db: Session, kind: str, ref_id: int, body: str, at: datetime, *,
@@ -172,7 +173,7 @@ def _where(db: Session, rows: list[Any]) -> dict[tuple[str, int], int]:
     cases = [r.ref_id for r in rows if r.kind == "handgriff"]
     if cases:
         for hid, oid in db.execute(text("SELECT id, object_id FROM log WHERE id = ANY(:ids) "
-                                        "AND NOT (payload ->> 'path') ~ ANY(CAST(:private AS text[]))"),
+                                        "AND NOT (payload ->> 'path') ~ :private"),
                                    {"ids": cases, "private": _private()}):
             out[("handgriff", hid)] = oid
     docs = [r.ref_id for r in rows if r.kind == "document"]

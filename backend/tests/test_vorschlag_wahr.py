@@ -107,6 +107,20 @@ def test_a_proposal_belongs_to_one_person(db, house):  # noqa: F811
         handgriff.assert_may(db, mail, boss)
 
 
+def test_open_and_place_read_the_indexes(db):
+    """Bug-Form: ``event IN (…)`` bzw. die Nummer als Text trafen keinen Index – bei 4'000 Vorschlägen dauerte jedes
+    Öffnen eines Datensatzes Sekunden."""
+    from sqlalchemy import text
+    db.execute(text("SET LOCAL enable_seqscan = off"))
+
+    def plan(sql):
+        return "\n".join(r[0] for r in db.execute(text(f"EXPLAIN {sql}")))
+    found = plan(f"SELECT 1 FROM log h WHERE h.event = 'handgriff' AND h.id = 1 AND {handgriff.OPEN_SQL}")
+    assert "ix_log_handgriff_done" in found and "ix_log_handgriff_dropped" in found, found
+    found = plan(f"SELECT {handgriff.PLACE_SQL} FROM log h WHERE h.id = 1")
+    assert "ix_log_handgriff_done" in found, found
+
+
 # ─── Nichts fällt still weg ────────────────────────────────────────────────────────────
 
 def test_an_unknown_field_is_refused_and_names_the_real_ones(db, house):  # noqa: F811

@@ -578,7 +578,7 @@ def call(person_id: int, steps: list[Step], *, probe: bool, results: Optional[di
 def _taken(db: Session, hid: int) -> bool:
     """Sperre auf diesen Handgriff (bis zum Ende der Transaktion), dann: ist er noch offen?"""
     locks.xact(db, locks.HANDGRIFF, hid)
-    return bool(db.execute(text(f"SELECT NOT {OPEN_SQL} FROM (SELECT CAST(:h AS bigint) AS id) h"),
+    return bool(db.execute(text(f"SELECT NOT ({OPEN_SQL}) FROM (SELECT CAST(:h AS bigint) AS id) h"),
                            {"h": hid}).scalar())
 
 
@@ -645,16 +645,20 @@ class Handgriff:
 
 #: ►► **Offen und privat als SQL** – dieselben Regeln wie ``Handgriff.is_open`` und
 #: ``Handgriff.private``, für Abfragen über die Log-Zeile ``h`` eines Handgriffs. ◄◄
-OPEN_SQL = """NOT EXISTS (SELECT 1 FROM log x WHERE x.event IN ('handgriff.done', 'handgriff.dropped')
-                     AND (x.payload ->> 'handgriff')::bigint = h.id)"""
+#: Je Ereignis EIN ``NOT EXISTS`` mit der Nummer als Zahl: nur so greifen ``ix_log_handgriff_done`` und
+#: ``…_dropped`` (Wächter ``test_vorschlag_wahr``) – sonst wächst jedes Öffnen mit der Zahl aller Vorschläge.
+OPEN_SQL = """NOT EXISTS (SELECT 1 FROM log x WHERE x.event = 'handgriff.done'
+                     AND (x.payload ->> 'handgriff')::bigint = h.id)
+         AND NOT EXISTS (SELECT 1 FROM log y WHERE y.event = 'handgriff.dropped'
+                     AND (y.payload ->> 'handgriff')::bigint = h.id)"""
 PRIVATE_SQL = "(h.payload ->> 'talk' IS NOT NULL OR h.payload ->> 'mcp' IS NOT NULL)"
 #: ►► **Wo ein Handgriff steht** – am Datensatz, den er betrifft. Zeigt sein Pfad auf einen
 #: Datensatz, den ein anderer Vorschlag erst anlegt (``/records/{$handgriff:n}/addresses``), steht
 #: er dort, sobald der angelegt ist – vorher dort, wo er vorbereitet wurde. ◄◄
 PLACE_SQL = r"""COALESCE((SELECT (p.payload ->> 'result')::bigint FROM log p
                     WHERE p.event = 'handgriff.done' AND p.payload ->> 'result' IS NOT NULL
-                      AND p.payload ->> 'handgriff'
-                          = substring(h.payload ->> 'path' from '\{\$handgriff:(\d+)\}')
+                      AND (p.payload ->> 'handgriff')::bigint
+                          = substring(h.payload ->> 'path' from '\{\$handgriff:(\d+)\}')::bigint
                     LIMIT 1), h.object_id)"""
 
 
