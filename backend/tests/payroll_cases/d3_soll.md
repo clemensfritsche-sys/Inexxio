@@ -66,7 +66,7 @@
 | 7 Basen, Abzüge | wie 2a; Höchstlöhne ALV/UVG kumuliert mit den Beschäftigungstagen 30/360 **bis A** (§1.8); BVG `× days_360 ÷ 30`. | [P] |
 | 8 QST | §1.7 | |
 | 9 nach Netto | bestätigte Spesen (§1.5), Pauschale anteilig, Vorschuss/Rückzahlung von Hand. | [P] 2b §1.6 |
-| 10 Auszahlung | `< 0` → Halt «Die Auszahlung wäre negativ.» (gebaut). Ein Abzug nach §1.3/§1.4 ist eine **Verrechnung** mit der Lohnforderung: Warnung **«Abzug nur bis zum pfändbaren Betrag (OR 323b Abs. 2) – Existenzminimum prüfen.»**, wenn ein solcher Abzug in der Abrechnung steht. | [G] OR 323b; [E] |
+| 10 Auszahlung | `< 0` → Halt «Die Auszahlung wäre negativ, es fehlen CHF X. Ausweg: …» (2a §5.2). Ein Abzug nach §1.3/§1.4 ist eine **Verrechnung** mit der Lohnforderung: Warnung **«Abzug nur bis zum pfändbaren Betrag (OR 323b Abs. 2) – Existenzminimum prüfen.»**, wenn ein solcher Abzug in der Abrechnung steht. | [G] OR 323b; [E] |
 
 **Zeile auf dem Papier** (Beispiele): «Monatslohn 1.–10.3.2027 · 6'700.00 × 10/31» · «13. Monatslohn anteilig Jan–März
 · 15'561.30 ÷ 12» · «Ferienentschädigung 34:00 h × 39.4118» · «Ferien zu viel bezogen −17:00 h × 39.4118» ·
@@ -113,9 +113,9 @@ liest nur den Saldo am Ende von A.
 ### 1.7 Quellensteuer im Austrittsmonat (KS 45, SG)
 
 - Satzbestimmend wie 2a §1.8 Schritt 5: **periodische** Teile × 30 ÷ `days_360(1., A)`, dann die **aperiodischen**
-  (nur der 13. anteilig) **unverändert** dazu [Q] KS 45. **Ferienentschädigung, Überstunden und Minusstunden sind
-  periodisch** (Lohnausweis-Ziffern 1, 2, 7 periodisch, 3, 4, 5 aperiodisch, im Zweifel periodisch – KS 45 FAQ
-  2026 *(Gegenrechnung 15.12.2026)*). Die Periode der QST-Abrechnung richtet sich nach den Sätzen (SG vierteljährlich).
+  (13. anteilig, Ferienentschädigung, Überstunden, Minusstunden) **unverändert** dazu [Q] KS 45 Ziffer 6.6: «Überzeit-
+  entschädigungen» und «Entschädigungen von nicht bezogenen Ferienguthaben» stehen dort **namentlich** als aperiodisch
+  *(R2, 24.12.2026 – die Gegenrechnung vom 15.12. las die allgemeine Regel der FAQ nach Ziffern des Lohnausweises)*. Die Periode der QST-Abrechnung richtet sich nach den Sätzen (SG vierteljährlich).
   Familienzulagen sind periodisch und werden mitgerechnet [Q].
 - QST-Abrechnung der Periode: Mutation **A** mit Datum A, Zahltagsperiode 1.–A (gebaut: Spalten 51.2.11). Das ist
   zugleich die Abmeldung beim Steueramt – **keine eigene Aufgabe** [E].
@@ -154,8 +154,8 @@ liest nur den Saldo am Ende von A.
 
 | Lohnart | Wort | ± | AHV | ALV | UVG | QST | 13. | LA | R | Bau |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `holiday_pay` | Ferienentschädigung / Ferien zu viel bezogen | **±** | ja | ja | ja | **P** | nein | 1 | ja | 3 |
-| `time_debit` | Minusstunden | − | ja | ja | ja | **P** | nein | 1 | ja | 3 (neu) |
+| `holiday_pay` | Ferienentschädigung / Ferien zu viel bezogen | **±** | ja | ja | ja | **A** | nein | 1 | ja | 3 |
+| `time_debit` | Minusstunden | − | ja | ja | ja | **A** | nein | 1 | ja | 3 (neu) |
 | `back_pay_prior` | Nachzahlung Vorjahr | + | ja | ja | ja | A | nein | **4** | nein | 2a |
 
 `kinds_problem` bleibt: jede Lohnart mit `built` ∈ {2a, 2b, 3}.
@@ -405,7 +405,7 @@ Nachlauf.
 | Nachlauf mit QST-pflichtiger Zeile | «Nachtrag nach dem Austritt für eine Quellensteuer-Person – nicht gebaut (Steueramt SG).» |
 | Nachlauf in einem anderen Jahr | «Nachtrag für 2027 nach dem Jahreswechsel – nicht gebaut.» |
 | Nachlauf mit Rückforderung | «Der Nachtrag ergibt eine Rückforderung von 120.35 – Rechnung an die Person von Hand.» |
-| Auszahlung < 0 (gebaut) | «Die Auszahlung wäre negativ.» |
+| Auszahlung < 0 (gebaut) | «Die Auszahlung wäre negativ, es fehlen CHF X. Ausweg: …» (2a §5.2) |
 | Mutterschaft im Austrittsmonat (gebaut, 2b) | wie 2b |
 
 ---
@@ -555,9 +555,9 @@ Tage 20/30 (Lohn), 20 (30/360). Stundensatz 5'200 × 13 ÷ 2'210 = **30.588235**
 - Lohn = 5'200 × 20/30 = 3'466.6667 → **3'466.65**
 - Ferienentschädigung = 8.5 × 30.588235 = **260.00** (exakt)
 - 13. = (3 × 5'200 + 3'466.65) ÷ 12 = 19'066.65 ÷ 12 = 1'588.8875 → **1'588.90**
-- satzbestimmend = periodisch (3'466.65 + 260.00) × 30 ÷ 20 = 5'589.975 + aperiodisch 1'588.90 = **7'178.875**
-  → 7'178 → Stufe ab 7'151: **11.39 %** (Ferienentschädigung ist periodisch, KS 45 FAQ 2026 *(Gegenrechnung 15.12.2026)*)
-- QST = 5'315.55 × 11.39 % = 605.4411 → **605.45**
+- satzbestimmend = periodisch 3'466.65 × 30 ÷ 20 = 5'199.975 + aperiodisch (260.00 + 1'588.90) = **7'048.875**
+  → 7'048 → Stufe ab 7'001: **11.23 %** (Ferienentschädigung ist aperiodisch, KS 45 Ziffer 6.6)
+- QST = 5'315.55 × 11.23 % = 596.9363 → **596.95**
 - BVG 225 × 20/30 = **150.00**; Firma 260 × 20/30 = 173.3333 → **173.33**
 
 | Zeile | Basis | Satz | Betrag |
@@ -570,17 +570,17 @@ Tage 20/30 (Lohn), 20 (30/360). Stundensatz 5'200 × 13 ÷ 2'210 = **30.588235**
 | ALV | 5'315.55 | 1.10 % | −58.45 (58.471) |
 | NBU | 5'315.55 | 1.25 % | −66.45 (66.4444) |
 | BVG 20/30 | 225.00 × 20/30 | | −150.00 |
-| Quellensteuer SG A0N | 5'315.55 (satzbest. 7'178.88) | 11.39 % | −605.45 (605.4411) |
-| **Abzüge** | | | **−1'162.05** |
-| **Auszahlung** | | | **4'153.50** |
+| Quellensteuer SG A0N | 5'315.55 (satzbest. 7'048.88) | 11.23 % | −596.95 (596.9363) |
+| **Abzüge** | | | **−1'153.55** |
+| **Auszahlung** | | | **4'162.00** |
 
 Firma: AHV 281.70 · VK 10.15 · ALV 58.45 · FAK 85.05 · BU 47.85 · BVG 173.33 = **656.53**.
 **QST-Abrechnung SG 2. Quartal 2027** (Zeile der Person): Bruttolohn 5'315.55 · Zulagen 0.00 · satzbestimmend
-7'178.88 · A0N · 0 Kinder · 11.39 % · 605.45 · Mutation **A 20.4.2027** · Zahltagsperiode 1.4.–20.4.2027;
-Provision 1 % = round5(6.0545) 6.05 → abzuliefern 599.40 (wenn sie die einzige Person der Periode ist).
+7'048.88 · A0N · 0 Kinder · 11.23 % · 596.95 · Mutation **A 20.4.2027** · Zahltagsperiode 1.4.–20.4.2027;
+Provision 1 % = round5(5.9695) 5.95 → abzuliefern 591.00 (wenn sie die einzige Person der Periode ist).
 **Lohnausweis 2027**: E 01.01.–20.04.2027 · Ziffer 1 = 15'600.00 + 5'315.55 = 20'915.55 → **20'916** · 9 = 3 × 397.80
-+ 406.60 = 1'600.00 → **1'600** · 10.1 = 3 × 225 + 150 = **825** · 11 = **18'491** · 12 = 3 × 461.25 + 605.45 =
-1'989.20 → **1'989** *(Gegenrechnung 15.12.2026)*.
++ 406.60 = 1'600.00 → **1'600** · 10.1 = 3 × 225 + 150 = **825** · 11 = **18'491** · 12 = 3 × 461.25 + 596.95 =
+1'980.70 → **1'981**.
 
 ### H6 · Lohnausweis, ganzes Jahr
 Grundperson, ganzes Jahr 2027, keine Absenz. Januar–November Grundabrechnung; Dezember: Monatslohn 6'700.00 + 13.

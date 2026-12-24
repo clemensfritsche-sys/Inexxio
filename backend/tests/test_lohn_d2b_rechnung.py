@@ -393,7 +393,7 @@ def test_negative_payout_still_halts():
     t = time_in(date(2027, 4, 1), absence("unbezahlt", date(2027, 4, 1), date(2027, 4, 30)))
     with pytest.raises(pr.Halt) as e:
         slip(date(2027, 5, 1), t)
-    assert e.value.sentence == "Die Auszahlung wäre negativ."
+    assert e.value.sentence.startswith("Die Auszahlung wäre negativ, es fehlen CHF 312.40. Ausweg: ")
 
 
 # ═══ Katalog und Zählung (§1.0, §1.10) ════════════════════════════════════════════════════
