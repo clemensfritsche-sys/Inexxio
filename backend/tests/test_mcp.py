@@ -134,10 +134,13 @@ def test_only_staff_and_only_registered_return_addresses(db, make_person):
     with pytest.raises(mcp.Problem):
         mcp.ask({"client_id": client_id, "redirect_uri": "https://boese.example/cb",
                  "response_type": "code", "code_challenge": challenge, "code_challenge_method": "S256"})
-    for bad in ("http://boese.example/cb", "https://boese.example/cb", "https://claude.ai.boese.example/cb"):
+    for bad in ("http://boese.example/cb", "https://boese.example/cb", "https://claude.ai.boese.example/cb",
+                "https://claude.ai/anderswo", "https://docs.claude.com/api/mcp/auth_callback",
+                REDIRECT + "?x=1", "http://claude.ai/api/mcp/auth_callback"):
         with pytest.raises(mcp.Problem):
             mcp.register({"redirect_uris": [bad]})
-    assert mcp.register({"redirect_uris": ["http://localhost:33418/callback"]})["client_id"]
+    for good in ("http://localhost:33418/callback", "https://claude.com/api/mcp/auth_callback"):
+        assert mcp.register({"redirect_uris": [good]})["client_id"]
     with pytest.raises(mcp.Problem):
         _code(make_person("user"), client_id, challenge)
 

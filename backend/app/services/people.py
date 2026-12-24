@@ -292,6 +292,14 @@ def get(db: Session, object_id: int) -> UserProfile:
     return person
 
 
+def has_admin(db: Session, besides: Optional[UserProfile] = None) -> bool:
+    """Gibt es einen Admin (ausser ``besides``)? Die eine Frage für «der erste» und «der letzte»."""
+    query = db.query(UserProfile.id).filter(UserProfile.role == policy.ADMIN_ROLE)
+    if besides is not None:
+        query = query.filter(UserProfile.id != besides.id)
+    return query.first() is not None
+
+
 def by_email(db: Session, email: Optional[str]) -> Optional[UserProfile]:
     """Die Person zu dieser E-Mail – ohne Rücksicht auf Gross-/Kleinschreibung."""
     key = normalize_email(email)

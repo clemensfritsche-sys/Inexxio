@@ -116,6 +116,8 @@
   2.1 über die bestehende Anmeldung, **ohne Tabelle**:
   Client-Kennung, Code und Zugang sind signiert (`core/signed`), der Code (PKCE S256) gilt genau
   einmal (`mcp.grant`, eindeutiger Index), getrennt ist getrennt (`mcp.revoked`); nur Personal.
+  Zurück geht es nur zu den zwei Adressen von Claude (`mcp.CLAUDE_CALLBACKS`) oder auf den eigenen Rechner; ohne `LINK_SECRET`
+  wird nichts signiert. «Überall abmelden» trennt alle Verbindungen, auch einen noch nicht eingelösten Code.
   **Offen** ist eine Verbindung, solange sie nicht getrennt und zuletzt (Erlauben oder jüngste
   Erneuerung) vor höchstens 30 Tagen benutzt ist (`mcp._OPEN`, dieselbe Abfrage für Liste und jede
   Anfrage) – trennt jemand in Claude selbst, fällt sie so von selbst weg. Gesehen und getrennt im

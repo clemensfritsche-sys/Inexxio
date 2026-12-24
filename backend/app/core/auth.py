@@ -4,10 +4,14 @@
 dieser E-Mail), auf eine neue E-Mail umgestellt und zum Admin befördert wird nur mit
 ``email_verified`` im Token. Magic Link und Google bestätigen die Adresse; eine Anmeldung mit
 Passkey trägt die Angaben des bestehenden Firebase-Kontos und findet die Person über die UID.
+
+**Eine Anmeldung läuft ab** (``assert_login``): nach ``policy.login_days`` Tagen und mit «Überall
+abmelden» (``sessions_since``). Gezählt ab ``auth_time`` – dem Augenblick der Anmeldung, den ein
+erneuertes Token behält.
 """
 
 from contextvars import ContextVar
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 import firebase_admin
@@ -23,7 +27,7 @@ from ..models import UserProfile
 from ..services import people
 from ..domain import policy
 from ..domain.errors import Forbidden, Unauthorized
-from . import report
+from . import clock, report
 
 settings = get_settings()
 security = HTTPBearer(auto_error=False)
@@ -37,6 +41,9 @@ _firebase_initialized = False
 #: Der Satz für jede Abweisung einer unbestätigten Adresse.
 UNVERIFIED = ("Die E-Mail-Adresse «{email}» ist nicht bestätigt – bitte über den "
               "Anmeldelink per E-Mail anmelden.")
+
+#: Der Code einer Anmeldung, die nicht mehr gilt – die Oberfläche meldet ab und führt zur Anmeldung.
+LOGIN_AGAIN = "login_again"
 
 
 def _init_firebase() -> None:
@@ -60,15 +67,22 @@ def _verified(decoded: dict) -> bool:
     return decoded.get("email_verified") is True
 
 
-def _is_initial_admin(email: str) -> bool:
+def is_initial_admin(email: str) -> bool:
+    """Ist das die Adresse des ersten Admins (``initial_admin_email``)?"""
     return bool(settings.initial_admin_email
                 and people.normalize_email(email) == people.normalize_email(settings.initial_admin_email))
 
 
+def _founds(db: Session, email: str) -> bool:
+    """►► **Von selbst Admin wird nur ``initial_admin_email`` – und nur, solange es gar keinen Admin gibt.** ◄◄
+    Danach vergibt jede Rolle ein Admin im ERP, auch die dieser Adresse."""
+    return is_initial_admin(email) and not people.has_admin(db)
+
+
 def _create_user(db: Session, uid: str, email: str, decoded: dict) -> UserProfile:
     """Eine neue Person zur bestätigten Adresse (``people.ensure``). ``user`` = darf nicht ins
-    ERP; Admin wird nur ``initial_admin_email``."""
-    role = policy.ADMIN_ROLE if _is_initial_admin(email) else policy.USER_ROLE
+    ERP; Admin wird nur der erste (``_founds``)."""
+    role = policy.ADMIN_ROLE if _founds(db, email) else policy.USER_ROLE
     name = (decoded.get("name") or "").strip().split(maxsplit=1)
     user = people.ensure(db, email, uid=uid, role=role,
                          first=name[0] if name else None,
@@ -87,9 +101,7 @@ def _verify_firebase_token(token: str) -> dict:
 
 def _resolve_user(db: Session, uid: str, email: str, decoded: dict) -> UserProfile:
     """Die Person zu dieser Anmeldung: über die UID, sonst über die **bestätigte** E-Mail
-    (eine intern angelegte Person, ein Firebase-Reset), sonst neu – ebenfalls nur bestätigt.
-    Eine deaktivierte Person bekommt 403, nie ein frisches Profil (das verwaiste ihre
-    Historie)."""
+    (eine intern angelegte Person, ein Firebase-Reset), sonst neu – ebenfalls nur bestätigt."""
     user = db.query(UserProfile).filter(UserProfile.firebase_uid == uid).first()
     if user is None:
         if not email or not _verified(decoded):
@@ -108,12 +120,23 @@ def _login_time(decoded: dict) -> Optional[datetime]:
     return datetime.fromtimestamp(int(at), timezone.utc) if isinstance(at, (int, float)) else None
 
 
+def assert_login(user: UserProfile, decoded: dict) -> None:
+    """►►► **Gilt diese Anmeldung noch?** ◄◄◄ Nicht mehr nach «Überall abmelden» und nicht mehr nach
+    ``policy.login_days`` Kalendertagen; ohne Zeitpunkt der Anmeldung nie. 401 mit ``LOGIN_AGAIN``:
+    ein erneuertes Token hilft nicht, nur eine neue Anmeldung."""
+    at = _login_time(decoded)
+    if at is not None and user.sessions_since is not None and at < user.sessions_since:
+        raise Unauthorized("Sie wurden überall abgemeldet. Bitte neu anmelden.", code=LOGIN_AGAIN)
+    if at is None or clock.local_day(at) + timedelta(days=policy.login_days(user)) <= clock.today():
+        raise Unauthorized("Bitte neu anmelden.", code=LOGIN_AGAIN)
+
+
 def _sync_user_profile(db: Session, user: UserProfile, email: str, decoded: dict) -> None:
     """Rolle, E-Mail, Bild, Anmeldeweg und letzte Anmeldung wie im Token – geschrieben nur bei
     einer Änderung. Befördert und umgestellt wird nur mit bestätigter Adresse."""
     changed = False
     verified = _verified(decoded)
-    if not policy.is_admin(user) and verified and _is_initial_admin(email):
+    if not policy.is_admin(user) and verified and _founds(db, email):
         user.role = policy.ADMIN_ROLE
         changed = True
     # Die Anmelde-E-Mail ändert das Konto über einen Bestätigungslink an die NEUE Adresse
@@ -150,7 +173,7 @@ def get_current_user(
     credentials_: HTTPAuthorizationCredentials = Depends(security),
     db: Session = DB,
 ) -> UserProfile:
-    """Die angemeldete Person. Nur ein ungültiges Token ist 401 – ein Fehler beim Anlegen oder
+    """Die angemeldete Person. Nur ein ungültiges Token oder eine abgelaufene Anmeldung ist 401 – ein Fehler beim Anlegen oder
     Abgleichen bleibt ein Serverfehler."""
     acting = ACTING.get()
     if acting is not None:
@@ -179,6 +202,7 @@ def person_of(db: Session, token: str) -> UserProfile:
     # Token die Person selbst, danach die Person in der Oberfläche.
     act(db, "system", None, "login")
     user = _resolve_user(db, uid, email, decoded)
+    assert_login(user, decoded)
     act(db, "person", user.object_id, "login")
     _sync_user_profile(db, user, email, decoded)
     act(db, "person", user.object_id, "ui")

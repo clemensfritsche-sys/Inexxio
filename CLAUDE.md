@@ -137,8 +137,8 @@ Das eine Log für alles, die eine Ablage für jede Datei, die Vertraulichkeit.
 
 ### CRM, Kommunikation, Mail, Newsletter → `docs/stand/crm-und-mail.md`
 Personen, Firmen, Adressbuch, Nachrichten im Verlauf, Gmail je Gesellschaft, Rundschreiben und Newsletter.
-- **Die Rolle ist der Zugang** (`domain/policy.RULES`; im Frontend nur `isStaff()` und `isAdmin()`); Admin wird nur
-  `initial_admin_email`.
+- **Die Rolle ist der Zugang** (`domain/policy.RULES`; im Frontend nur `isStaff()` und `isAdmin()`); von selbst Admin wird nur
+  `initial_admin_email`, solange es keinen gibt.
 - **Jede Mail des Hauses geht durch `services/outbox`**, wird beim Anlegen gebaut und geht genau einmal hinaus.
 - **Eine Firma entsteht nur über `sites.resolve`** (Schlüssel UID bzw. Name), eine Person über `people.ensure` oder die Anlegemaske.
 - **Newsletter nur mit Einwilligung als Nachweis** (append-only); das ERP meldet niemanden an.
@@ -335,7 +335,7 @@ Eine unbekannte Tailwind-Klasse oder CSS-Variable erzeugt still nichts – hinse
   Funktionen des Logs und je Tabelle ihr Zeilen-Trigger; eine Tabelle, die `domain/log.OBJECT`
   nicht kennt, hält den Start an), den Betreiber als Datensatz
   und die Rechtstexte als Dokumente (`main.lifespan`). Er löscht nichts und ernennt niemanden
-  – Admin wird nur `initial_admin_email`, beim Login (`core/auth`).
+  – von selbst Admin wird nur `initial_admin_email`, beim Login, solange es keinen gibt (`core/auth`).
 - **Neue Tabelle** = voller Spaltensatz in der Migration (inkl. geerbter `is_active`,
   `created_at`, `updated_at`); Datenänderungen stehen in der Migration selbst.
   **Zwei-Deploy-Regel für Drops**: erst das Mapping weg, im Folge-Deploy die Spalte (Liste in
@@ -373,13 +373,13 @@ Eine unbekannte Tailwind-Klasse oder CSS-Variable erzeugt still nichts – hinse
 Adressen – Anmeldung, Karten; `connect-src` nennt den eigenen Cloud-Run-Dienst genau, der Deploy
 setzt ihn statt `*.a.run.app` ein – dort läuft das Gespräch mit der KI live; `unsafe-inline`/
 `unsafe-eval` bleiben, solange Next-Export, Google Maps und der Scanner sie brauchen); Firebase-Anmeldung,
-Passkeys serverseitig (`services/passkey.py`); Secrets nur im Google Secret Manager. **Jede
+Passkeys serverseitig (`services/passkey.py`), eine Anmeldung läuft ab (`core/auth.assert_login`); Secrets nur im Google Secret Manager. **Jede
 Änderung** steht im Log (`log`, von der Datenbank selbst geschrieben, mit Handelndem und
 Vorgang), jeder KI-Aufruf auch (`ai.call`, Handelnder `ai` im Namen der Person); geöffnete
 Dokumente (`document.read`, `document.viewed`) ebenso. Das Log ist
 unveränderlich und je Tag versiegelt; Schwärzen (Datenschutz) nur über `log.redact`. Hochgeladene Dateien, die nicht Bild oder PDF sind, kommen mit
 `Content-Security-Policy: sandbox`.
-**Vorgemerkt, nicht gebaut:** TOTP-MFA für Admins, Session-Timeout, Brute-Force-Sperre.
+**Vorgemerkt, nicht gebaut:** TOTP-MFA für Admins, Brute-Force-Sperre.
 CH DSG + DSGVO: **keine Cookies, kein Einwilligungs-Dialog**; die **eigene Statistik der Website**
 speichert keine IP und legt nichts auf dem Gerät ab (`docs/stand/website.md`). Buchungsbelege unveränderlich (10 Jahre).
 
