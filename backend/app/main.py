@@ -1,5 +1,6 @@
 import logging
 import re
+import time
 import traceback
 from contextlib import asynccontextmanager
 
@@ -11,7 +12,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.requests import HTTPConnection
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, OperationalError
 
 from .core.config import get_settings
 from .domain.errors import Invalid, Rejected, rejected
@@ -50,8 +51,8 @@ def _log_secrets() -> dict[str, list[str]]:
 
 def _sync_database_rules(db) -> None:
     """**Zeiteinträge sind append-only, und jede Änderung steht im Log – das steht in der
-    Datenbank.** Die Trigger werden bei jedem Start aus der Fachschicht neu geschrieben
-    (``log.append_only_sql`` · ``log.triggers_sql``): kommt eine neue Tabelle ins Modell, gilt
+    Datenbank.** Die Trigger folgen bei jedem Start aus der Fachschicht
+    (``log.append_only_sql`` · ``log.triggers_sql``) – geschrieben wird nur, wer nicht genau so dasteht: kommt eine neue Tabelle ins Modell, gilt
     es ab dem nächsten Start auch unten, ohne dass jemand an eine Migration denken muss. Scheitert das (auch: eine Tabelle, von der das Log nicht weiss, an welchem
     Ding sie hängt), startet der Dienst nicht."""
     db.execute(text(log_domain.append_only_sql()))
@@ -96,16 +97,41 @@ def _seal(db) -> None:
         report.info(f"Log versiegelt: {done} Tag(e)")
 
 
-def _startup() -> None:
-    """Was aus dem Code folgt – das Schema baut allein die Migration (``start.sh``)."""
+#: So oft versucht der Start, die Regeln zu schreiben, und so viele Sekunden dazwischen (zusammen gut eine Minute –
+#: Cloud Run gibt einem Start vier).
+RULES_TRIES, RULES_PAUSE = 30, 2.0
+
+
+def _write_rules() -> None:
+    """Die Regeln der Datenbank in einer Transaktion: ganz oder gar nicht."""
     db = system_session("start")
     try:
         # einmal zur Zeit je Datenbank: Worker und Instanzen warten aufeinander
         locks.xact(db, locks.STARTUP)
+        locks.brief(db)
         _sync_database_rules(db)
         db.commit()
     finally:
         db.close()
+
+
+def _rules() -> None:
+    """►► **Der Start hält das laufende ERP nie auf.** ◄◄ Ist ein Trigger zu schreiben und braucht jemand die Tabelle gerade
+    (die KI antwortet in einem Gespräch), gibt er nach kurzer Zeit nach (``locks.BRIEF``) und versucht es wieder. Wird sie
+    nicht frei, startet der Dienst nicht – die bisherige Revision läuft weiter."""
+    for left in reversed(range(RULES_TRIES)):
+        try:
+            return _write_rules()
+        except OperationalError as exc:
+            if not left or not locks.gave_way(exc):
+                raise
+            report.info("Start: eine Tabelle ist gerade gesperrt – neuer Versuch", left=left)
+            time.sleep(RULES_PAUSE)
+
+
+def _startup() -> None:
+    """Was aus dem Code folgt – das Schema baut allein die Migration (``start.sh``)."""
+    _rules()
     _seed("Betreiber", _ensure_operator)
     _seed("Rechtstexte", _adopt_documents)
     _seed("Siegel des Logs", _seal)

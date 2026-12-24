@@ -3,6 +3,7 @@
 * **bis zum Ende der Transaktion** (``xact``): Start, ein Handgriff, ein Gespräch.
 * **über Commits hinweg** (``hold`` · ``let_go``): eine Aufgabe des Takts –
   siehe unten.
+* **kurz** (``brief``): was am Schema schreibt (Start, Migration), wartet auf eine Tabelle nur einen Augenblick.
 * **eine Zeile** (``person``): eine Person zur Zeit – Zeiterfassung, Verträge, Personalangaben und
   Zeilen von Hand derselben Person laufen nacheinander, nie gegeneinander.
 
@@ -55,6 +56,22 @@ def xact(db: Any, space: int, number: Optional[int] = None, wait: bool = True) -
     else:
         got = db.execute(text(f"SELECT {fn}(:s, :k)"), {"s": space, "k": key(number)}).scalar()
     return True if wait else bool(got)
+
+
+#: ►► **So lange wartet, wer am Schema schreibt, auf eine Tabelle** ◄◄ (Start · Migration, ``alembic/env.py``). Kurz, weil
+#: sich hinter ihm jeder anstellt, der die Tabelle nur lesen will – und kürzer als die Suche der Datenbank nach einem
+#: Deadlock (1 s), damit er nachgibt und nie eine laufende Anfrage abbricht. Danach: alles zurück, später noch einmal.
+BRIEF = "500ms"
+
+
+def brief(db: Any) -> None:
+    """Ab hier wartet diese Transaktion auf jede Sperre höchstens ``BRIEF``."""
+    db.execute(text(f"SET LOCAL lock_timeout = '{BRIEF}'"))
+
+
+def gave_way(exc: Exception) -> bool:
+    """Scheiterte es nur an einer Sperre (Wartegrenze oder Deadlock)? – dann lohnt sich ein neuer Versuch."""
+    return getattr(getattr(exc, "orig", None), "pgcode", None) in ("55P03", "40P01")
 
 
 def person(db: Any, person_id: int) -> None:

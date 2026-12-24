@@ -105,8 +105,7 @@ def append_only_sql() -> str:
 
     Der Schutz sitzt **unter** jeder
     Anwendung (Reparaturskript, Migration, ein ``UPDATE`` von Hand). Eine Korrektur ist eine
-    neue Zeile, die die alte ersetzt. Idempotent: ``CREATE OR REPLACE`` plus
-    ``DROP TRIGGER IF EXISTS``; ohne Tabelle nichts."""
+    neue Zeile, die die alte ersetzt. Idempotent (``_trigger``); ohne Tabelle nichts."""
     parts = [
         "CREATE OR REPLACE FUNCTION append_only() RETURNS trigger AS $fn$ "
         "BEGIN RAISE EXCEPTION '«%» wird nie geändert oder gelöscht – "
@@ -114,15 +113,32 @@ def append_only_sql() -> str:
         "END; $fn$ LANGUAGE plpgsql;",
     ]
     for table in APPEND_ONLY:
-        parts.append(
-            f"IF to_regclass('public.{table}') IS NOT NULL THEN "
-            f"DROP TRIGGER IF EXISTS trg_{table}_append_only ON {table}; "
-            f"CREATE TRIGGER trg_{table}_append_only BEFORE UPDATE OR DELETE ON {table} "
-            f"FOR EACH ROW EXECUTE FUNCTION append_only(); END IF;")
+        parts.append(_if_there(table, _trigger(
+            f"trg_{table}_append_only", "BEFORE DELETE OR UPDATE", table, "ROW EXECUTE FUNCTION append_only()")))
     # Die frühere Funktion der Zeiterfassung trägt keinen Trigger mehr.
     parts.append("DROP FUNCTION IF EXISTS time_append_only();")
     return "DO $guard$ BEGIN EXECUTE $q$" + parts[0] + "$q$; " + " ".join(parts[1:]) + \
         " END $guard$;"
+
+
+def _trigger(name: str, when: str, table: str, what: str) -> str:
+    """►►► **Ein Trigger wird nur geschrieben, wenn er nicht genau so dasteht.** ◄◄◄ Ihn zu schreiben sperrt die Tabelle:
+    der Start hielte jeden an, der sie ändern will, solange irgendeine offene Transaktion sie geändert hat. Verglichen
+    wird, was die Datenbank selbst über ihn sagt (``pg_get_triggerdef``, eingeschaltet), nie ein Merker: ein fehlender,
+    veränderter oder abgeschalteter Trigger wird immer geheilt. Darum stehen Anlass und Tabelle in der Schreibweise von
+    PostgreSQL (``DELETE OR UPDATE``, ``public.``); wiche sie ab, würde bei jedem Start neu geschrieben. ``OR REPLACE``
+    statt weg und neu: so liest jeder weiter, während er geschrieben wird."""
+    body = f"TRIGGER {name} {when} ON public.{table} FOR EACH {what}"
+    return (f"IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = to_regclass('public.{table}') "
+            f"AND tgname = '{name}' AND tgenabled = 'O' AND pg_get_triggerdef(oid) = {_literal('CREATE ' + body)}) THEN "
+            f"CREATE OR REPLACE {body}; END IF;")
+
+
+def _if_there(table: str, sql: str) -> str:
+    """Nur, wo die Tabelle steht (Befund 6): nach einem Drop startet die Revision davor trotzdem – der Rückfallweg
+    bleibt offen."""
+    return f"IF to_regclass('public.{table}') IS NOT NULL THEN {sql} END IF;"
+
 
 #: Tabellen ohne Zeilen-Trigger – mit Grund.
 EXEMPT = {
@@ -565,14 +581,9 @@ $fn$;
 
 
 def _immutable_sql(table: str) -> str:
-    return f"""
-DROP TRIGGER IF EXISTS {IMMUTABLE_TRIGGER} ON {table};
-CREATE TRIGGER {IMMUTABLE_TRIGGER} BEFORE UPDATE OR DELETE ON {table}
-  FOR EACH ROW EXECUTE FUNCTION log_immutable();
-DROP TRIGGER IF EXISTS {IMMUTABLE_TRUNCATE} ON {table};
-CREATE TRIGGER {IMMUTABLE_TRUNCATE} BEFORE TRUNCATE ON {table}
-  FOR EACH STATEMENT EXECUTE FUNCTION log_immutable();
-"""
+    return "\n".join((
+        _trigger(IMMUTABLE_TRIGGER, "BEFORE DELETE OR UPDATE", table, "ROW EXECUTE FUNCTION log_immutable()"),
+        _trigger(IMMUTABLE_TRUNCATE, "BEFORE TRUNCATE", table, "STATEMENT EXECUTE FUNCTION log_immutable()")))
 
 
 def triggers_sql(secrets: dict[str, list[str]]) -> str:
@@ -583,21 +594,13 @@ def triggers_sql(secrets: dict[str, list[str]]) -> str:
     if gap:
         raise RuntimeError(f"Log: an welchem Ding hängen {', '.join(gap)}? "
                            f"(domain/log.OBJECT)")
-    parts = [FUNCTIONS_SQL, _immutable_sql("log"), _immutable_sql("log_seal")]
-    rows = []
+    rows = [_immutable_sql("log"), _immutable_sql("log_seal")]
     for table in sorted(secrets):
         if table in EXEMPT:
             continue
         query = OBJECT[table] or ""
         hidden = "{" + ",".join(sorted(secrets[table])) + "}"
-        # Nur, wo die Tabelle steht (Befund 6): nach einem Drop startet die Revision davor
-        # trotzdem – der Rückfallweg bleibt offen. Dieselbe Bauart wie ``append_only_sql``.
-        rows.append(
-            f"IF to_regclass('public.{table}') IS NOT NULL THEN\n"
-            f"  DROP TRIGGER IF EXISTS {ROW_TRIGGER} ON {table};\n"
-            f"  CREATE TRIGGER {ROW_TRIGGER} AFTER INSERT OR UPDATE OR DELETE ON {table}\n"
-            f"    FOR EACH ROW EXECUTE FUNCTION log_row({_literal(query)}, {_literal(hidden)});\n"
-            f"END IF;")
-    if rows:
-        parts.append("DO $rows$ BEGIN\n" + "\n".join(rows) + "\nEND $rows$;")
-    return "\n".join(parts)
+        rows.append(_if_there(table, _trigger(
+            ROW_TRIGGER, "AFTER INSERT OR DELETE OR UPDATE", table,
+            f"ROW EXECUTE FUNCTION log_row({_literal(query)}, {_literal(hidden)})")))
+    return FUNCTIONS_SQL + "\nDO $rows$ BEGIN\n" + "\n".join(rows) + "\nEND $rows$;"

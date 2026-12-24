@@ -17,6 +17,7 @@ from app.core.config import get_settings  # noqa: E402
 config.set_main_option("sqlalchemy.url", get_settings().database_url.replace("%", "%%"))
 
 # Import all models so Alembic can detect them for autogenerate
+from app.core import locks  # noqa: E402
 from app.core.database import Base  # noqa: E402 — must come after path setup
 import app.models  # noqa: F401,E402 – füllt die Metadaten
 
@@ -72,6 +73,9 @@ def run_migrations_online() -> None:
             connection.execute(text("SELECT set_config('inexxio.actor', :a, false)"), {
                 "a": json.dumps({"kind": "system", "id": None, "source": "migration",
                                  "request": str(uuid.uuid4())})})
+            # **Eine Migration hält das laufende ERP nie auf**: auf eine Tabelle, die gerade jemand braucht, wartet sie nur
+            # kurz. Dann fällt der ganze Lauf zurück (er ist EINE Transaktion), und ``start.sh`` versucht es wieder.
+            connection.execute(text(f"SET lock_timeout = '{locks.BRIEF}'"))
             connection.commit()
         context.configure(
             connection=connection,

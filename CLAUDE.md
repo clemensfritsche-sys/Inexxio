@@ -333,7 +333,7 @@ Eine unbekannte Tailwind-Klasse oder CSS-Variable erzeugt still nichts – hinse
 - **Der Start schreibt nur, was aus dem Code folgt**: die Trigger aus der Fachschicht
   (`log.append_only_sql` (Liste `log.APPEND_ONLY`), `log.triggers_sql` – die
   Funktionen des Logs und je Tabelle ihr Zeilen-Trigger; eine Tabelle, die `domain/log.OBJECT`
-  nicht kennt, hält den Start an), den Betreiber als Datensatz
+  nicht kennt, hält den Start an; geschrieben wird nur, was nicht genau so dasteht), den Betreiber als Datensatz
   und die Rechtstexte als Dokumente (`main.lifespan`). Er löscht nichts und ernennt niemanden
   – von selbst Admin wird nur `initial_admin_email`, beim Login, solange es keinen gibt (`core/auth`).
 - **Neue Tabelle** = voller Spaltensatz in der Migration (inkl. geerbter `is_active`,

@@ -45,11 +45,14 @@ alembic revision --autogenerate -m "description"     # neue Migration
   Einzige Ausnahme: «Can't locate revision» (die DB steht auf einer neueren Revision, etwa
   nach einem Revert) – dann startet er mit Warnung. **Es gibt keine Start-Netze**: kein
   `create_all`, keine Spalten-/Index-Netze, keine Daten-Reparaturen.
+- **Start und Migration halten das laufende ERP nie auf**: auf eine Tabelle, die gerade jemand braucht, warten sie nur
+  `locks.BRIEF` (500 ms), geben nach und versuchen es wieder (`main._rules`, die Schleife in `start.sh`, je gut eine
+  Minute); wird sie nicht frei, startet der Dienst nicht. Darum speichert keine Migration selbst (Wächter `test_startup`).
 - **Basis `161`**: `alembic/versions/161_baseline.py` führt `161_baseline.sql` aus (das Schema
   bis 161, eingefroren aus `pg_dump --schema-only`, nie von Hand ändern). Eine DB, die schon
   auf 161 steht, bekommt nichts; die nächste Migration ist `162`.
 - **Der Start** (`main.lifespan`, unter einem Advisory-Lock): die Trigger aus der
-  Fachschicht neu schreiben – `log.append_only_sql` (jede Tabelle aus `log.APPEND_ONLY`: Zeiterfassung, Personalangaben, Lohn-Sätze) und
+  Fachschicht, geschrieben nur, wer nicht genau so dasteht (`log._trigger`, verglichen mit `pg_get_triggerdef`) – `log.append_only_sql` (jede Tabelle aus `log.APPEND_ONLY`: Zeiterfassung, Personalangaben, Lohn-Sätze) und
   `log.triggers_sql` (die Funktionen des Logs, `log`/`log_seal` unveränderlich, je Tabelle
   der Zeilen-Trigger `trg_log_row`); scheitert das, startet er nicht. Danach, je in eigener
   Sitzung (Handelnder: das System, `start`) und nur mit Warnung bei Fehlschlag: der Betreiber
