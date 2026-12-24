@@ -40,6 +40,7 @@ from sqlalchemy import and_, func, or_, text
 from sqlalchemy.orm import Session
 
 from ..core import clock, locks
+from ..core import reading as reading_once
 from ..domain import competences as comp
 from ..domain import cost_kinds as ck
 from ..domain import currency as cur
@@ -758,8 +759,7 @@ def bills_of(db: Session, voucher: Voucher, today: Optional[date] = None) -> lis
     firsts = [min(aimed.get(e.id, Decimal(0)), c) for e, c in zip(bills, whole)]
     claims = money.open_per_invoice([c - f for c, f in zip(whole, firsts)], payments.balance_of(db, voucher).open)
     opens = [o if g > 0 else Decimal(0) for g, o in zip(grosses, claims)]
-    papers = {d.id: d.object_id for d in db.query(Document).filter(
-        Document.id.in_([e.document_id for e in bills]))} if bills else {}
+    papers = payments.papers_of(db, bills)
     code = voucher.currency
     return [{"id": e.id, "kind": e.kind, "word": money.EVENT_WORDS[e.kind], "acquisition": _acquisition(lines[e.id]),
              "number": e.supplier_number, "journal_no": e.journal_no,
@@ -810,7 +810,7 @@ def voucher_view(db: Session, voucher: Voucher, viewer: Optional[UserProfile]) -
     b = payments.balance_of(db, voucher)
     bills = bills_of(db, voucher, today)
     allowed = viewer is not None and policy.may(viewer, "money.payment")
-    named = record_labels.labels(db, [voucher.party_object_id]).get(voucher.party_object_id)
+    named = payments.names_of(db, [voucher.party_object_id]).get(voucher.party_object_id)
     open_due = [x["due_on"] for x in bills if Decimal(x["open"]) > money.TOLERANCE]
     state = "overpaid" if b.overpaid else "paid" if not b.owed else (
         "due" if any(x["state"] == "due" for x in bills) else "open")
@@ -973,7 +973,13 @@ def place_view(db: Session, place: int, viewer: Optional[UserProfile], *, at_ord
     """►► **Der Teil «Ausgaben» an einem Auftrag** – je Lieferant eine Zeile, die Dokumente, die auf das Buchen
     warten, und ob «Lieferantenrechnung buchen» geht (Recht «Büro» oder Admin). ◄◄"""
     where = place_of(db, place, at_order=at_order)
-    return {"vouchers": [voucher_view(db, v, viewer) for v in vouchers_at(db, where)],
+    # Ein Lesedurchgang: Buchungen, Zeilen, Papiere und Erklärungen aller Belege je in einer Abfrage.
+    with reading_once.once():
+        rows = vouchers_at(db, where)
+        reading_once.expect("voucher", (v.id for v in rows))
+        reading_once.expect("record", (v.party_object_id for v in rows))
+        vouchers = [voucher_view(db, v, viewer) for v in rows]
+    return {"vouchers": vouchers,
             "documents": documents_at(db, place, viewer),
             "imports": documents_at(db, place, viewer, IMPORT_ART),
             "landed": landed_of(db, place) if at_order else None,

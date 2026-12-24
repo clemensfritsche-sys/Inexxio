@@ -40,7 +40,7 @@ DIFFERENCE = "Unterschied zu den Einzelheiten der Sammelbuchung"
 @dataclass(frozen=True)
 class Line:
     """Eine Zeile des Auszugs. ``amount`` mit Vorzeichen (Minus = Belastung) in der Währung des Kontos; ``key`` derselbe
-    Schlüssel, mit dem eine Zahlung aus der Bankdatei gebucht ist (``camt.key_of``)."""
+    Schlüssel, mit dem eine Zahlung aus der Bankdatei gebucht ist (``camt.numbered``)."""
 
     entry: str
     key: str
@@ -121,7 +121,7 @@ def _signed(amount: Decimal, side: Optional[str]) -> Decimal:
     return -amount if side == "DBIT" else amount
 
 
-def _entry_lines(entry: ET.Element, currency: str, seen: Counter[str], keys: Counter[str]) -> list[Line]:
+def _entry_lines(entry: ET.Element, rows: Sequence[camt.Credit | camt.Debit], currency: str, keys: Counter[str]) -> list[Line]:
     """►► **Die Zeilen einer Buchung** – zusammen immer genau ihr Betrag. ◄◄"""
     total, side = camt.amount_in(camt.child(entry, "Amt")), camt.text(entry, "CdtDbtInd")
     booked_on = camt.date_in(entry, "BookgDt", "ValDt")
@@ -130,28 +130,25 @@ def _entry_lines(entry: ET.Element, currency: str, seen: Counter[str], keys: Cou
     if total[1] and total[1] != currency:
         raise Invalid(f"Eine Buchung vom {clock.day(booked_on)} ist in {total[1]}, das Konto in {currency}.", field="file")
     whole, back = _signed(total[0], side), camt.is_reversal(entry)
-    # Bei einem Storno ist die Gegenpartei die der ursprünglichen Buchung – also der anderen Seite.
-    role = side if not back else "DBIT" if side == "CRDT" else "CRDT"
-    rows = list(camt.rows_of(entry, role, seen))
     txs: list[Optional[ET.Element]] = [*camt.details(entry)] or [None]
-    mark = camt.text(entry, "AcctSvcrRef") or rows[0].key.partition(camt.AGAIN)[0]
+    first = min(r.key for r in rows)                 # nie «die erste der Datei»: die Reihenfolge kann ändern
+    mark = camt.text(entry, "AcctSvcrRef") or first
     fact = f"{mark}|{booked_on}|{whole}{'|R' if back else ''}"
     keys[fact] += 1
     ident = hashlib.sha256(f"{fact}|{keys[fact]}".encode()).hexdigest()
     end = "-R" if back else ""
 
     def line(row: camt.Credit | camt.Debit, tx: Optional[ET.Element], amount: Decimal) -> Line:
-        party = row.creditor if isinstance(row, camt.Debit) else row.debtor
-        return Line(ident, row.key + end, booked_on, row.day, amount, row.reference, party, _text_of(entry, tx), back)
+        return Line(ident, row.key + end, booked_on, row.day, amount, row.reference, camt.party_name(row), _text_of(entry, tx), back)
 
     if len(rows) == 1:
         return [line(rows[0], txs[0], whole)]
     if any(r.currency != currency for r in rows):
-        return [Line(ident, rows[0].key + end, booked_on, rows[0].day, whole, None, None, _text_of(entry, None), back)]
+        return [Line(ident, first + end, booked_on, rows[0].day, whole, None, None, _text_of(entry, None), back)]
     out = [line(r, tx, _signed(r.amount, camt.text(tx, "CdtDbtInd") or side)) for r, tx in zip(rows, txs)]
     rest = whole - sum((x.amount for x in out), Decimal(0))
     if rest:
-        out.append(Line(ident, f"{rows[0].key}-D{end}", booked_on, rows[0].day, rest, None, None, DIFFERENCE, back))
+        out.append(Line(ident, f"{first}-D{end}", booked_on, rows[0].day, rest, None, None, DIFFERENCE, back))
     return out
 
 
@@ -161,9 +158,10 @@ def _statement(root: ET.Element, stmt: ET.Element) -> Statement:
         raise Invalid("Der Kontoauszug nennt keinen Anfangs- und Schlussstand (OPBD, CLBD) – im E-Banking den Kontoauszug "
                       "camt.053 mit Salden wählen.", field="file")
     currency = camt.text(stmt, "Acct", "Ccy") or last.currency
-    seen, back, keys = Counter[str](), Counter[str](), Counter[str]()
+    keys = Counter[str]()
+    rows = {id(e): r for e, r in camt.numbered(stmt)}
     lines = tuple(x for e in camt.children(stmt, "Ntry") if camt.is_booked(e)
-                  for x in _entry_lines(e, currency, back if camt.is_reversal(e) else seen, keys) if x.amount)
+                  for x in _entry_lines(e, rows.get(id(e), []), currency, keys) if x.amount)
     span, days = camt.child(stmt, "FrToDt"), [x.booked_on for x in lines]
     end = last.day or _moment(span, "ToDtTm") or max(days, default=None)
     start = _moment(span, "FrDtTm") or min(days, default=None) or end

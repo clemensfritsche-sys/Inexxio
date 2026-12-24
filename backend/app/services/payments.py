@@ -35,12 +35,12 @@ from typing import Any, Callable, Iterable, Optional
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from ..core import clock, locks, report
+from ..core import clock, locks, reading, report
 from ..core.config import payment_service_ready
 from ..domain import communication as dc
 from ..domain import competences as comp
 from ..domain import currency as cur
-from ..domain import gates, money, number, pay_reference, policy
+from ..domain import camt, gates, money, number, pay_reference, policy
 from ..domain.errors import Conflict, Forbidden, Invalid, NotFound
 from ..models import Document, MoneyEvent, MoneyLine, Offer, Order, UserProfile, Voucher
 from . import a4, documents, fx, journal, log, objects, periods, qrbill, record_labels, sites
@@ -246,7 +246,7 @@ def reference_problem(db: Session, company: int, reference: Optional[str]) -> Op
                                          MoneyEvent.reference == reference).first())
     if known is None:
         return None
-    return (f"Die Referenz «{reference}» ist schon gebucht – Zahlung vom {clock.day(known.doc_date)}, "
+    return (f"Die Referenz «{camt.shown_key(reference) or 'der Bank'}» ist schon gebucht – Zahlung vom {clock.day(known.doc_date)}, "
             f"Journal Nr. {known.journal_no}.")
 
 
@@ -618,8 +618,8 @@ def _receipt_credited(db: Session, event: MoneyEvent) -> Optional[str]:
     ``None``."""
     if event.kind != money.PAYMENT:
         return None
-    back = (db.query(MoneyEvent).filter(MoneyEvent.credits_id == event.id, MoneyEvent.kind == money.REFUND)
-            .order_by(MoneyEvent.id).first())
+    back = reading.one("event", "credited", event.id, lambda ids: {e.credits_id: e for e in db.query(MoneyEvent).filter(
+        MoneyEvent.credits_id.in_(ids), MoneyEvent.kind == money.REFUND).order_by(MoneyEvent.id.desc())})
     if back is None:
         return None
     paper = db.get(Document, back.document_id) if back.document_id else None
@@ -652,7 +652,8 @@ def reverse_problem(db: Session, event: MoneyEvent) -> Optional[str]:
     if credited is not None:
         return (f"Die {word} (Journal Nr. {event.journal_no}) hat schon ihre Gutschrift zur Quittung "
                 f"{credited} – sie bleibt; was falsch ist, korrigiert eine neue Zahlung.")
-    done = db.query(MoneyEvent).filter(MoneyEvent.reverses_id == event.id).first()
+    done = reading.one("event", "offset", event.id, lambda ids: {
+        e.reverses_id: e for e in db.query(MoneyEvent).filter(MoneyEvent.reverses_id.in_(ids))})
     if done is not None:
         return (f"Die {word} (Journal Nr. {event.journal_no}) ist schon gegengebucht "
                 f"(Journal Nr. {done.journal_no}).")
@@ -1422,6 +1423,23 @@ tasks.source(lambda db, staff, now: _refund_tasks(db))
 # Was der Abschnitt «Geld» zeigt
 # ---------------------------------------------------------------------------
 
+def papers_of(db: Session, events: list[MoneyEvent]) -> dict[int, int]:
+    """Je Papier dieser Geldereignisse seine Nummer (``documents.id`` → Objektnummer)."""
+    ids = {e.document_id for e in events if e.document_id}
+    reading.expect("document", ids)
+    found = {i: reading.one("document", "number", i, lambda wanted: dict(
+        db.query(Document.id, Document.object_id).filter(Document.id.in_(wanted)).all())) for i in ids}
+    return {i: nr for i, nr in found.items() if nr is not None}
+
+
+def names_of(db: Session, object_ids: Iterable[int]) -> dict[int, record_labels.Record]:
+    """``record_labels.labels`` – in einem Lesedurchgang einmal für alle Belege."""
+    ids = set(object_ids)
+    reading.expect("record", ids)
+    found = {i: reading.one("record", "label", i, lambda wanted: record_labels.labels(db, wanted)) for i in ids}
+    return {i: row for i, row in found.items() if row is not None}
+
+
 def events_out(db: Session, voucher: Optional[Voucher], viewer: Optional[UserProfile] = None
                ) -> list[dict[str, Any]]:
     """Die Geldereignisse eines Belegs als Liste: Art, Datum, Brutto, Weg, Zahler, Referenz, Grund,
@@ -1431,13 +1449,12 @@ def events_out(db: Session, voucher: Optional[Voucher], viewer: Optional[UserPro
     lines = _lines_by_event(db, events)
     by_id = {e.id: e for e in events}
     undone = {e.reverses_id: e.id for e in events if e.reverses_id}
-    papers = {d.id: d.object_id for d in db.query(Document).filter(
-        Document.id.in_([e.document_id for e in events if e.document_id]))} if events else {}
-    names = record_labels.labels(db, {e.payer_object_id for e in events if e.payer_object_id})
+    papers = papers_of(db, events)
+    names = names_of(db, {e.payer_object_id for e in events if e.payer_object_id})
     allowed = viewer is not None and policy.may(viewer, "money.payment")
     card = _card_rows(db, voucher, events, allowed)
-    sent = confirmed(db, voucher)
     outgoing = voucher is not None and voucher.direction == money.OUT
+    sent = {} if outgoing else confirmed(db, voucher)
     out = []
     for e in events:
         payer = e.payer_object_id
@@ -1450,7 +1467,7 @@ def events_out(db: Session, voucher: Optional[Voucher], viewer: Optional[UserPro
                     "minus": e.kind in money.MINUS,
                     "payer": {"object_id": payer, "name": names[payer].name if payer in names else None}
                     if payer else None,
-                    "reference": e.reference, "reason": e.reason,
+                    "reference": camt.shown_key(e.reference), "reason": e.reason,
                     "document_object_id": papers.get(e.document_id) if e.document_id else None,
                     "reverses": e.reverses_id if e.reverses_id in by_id else None,
                     "reversed_by": undone.get(e.id),

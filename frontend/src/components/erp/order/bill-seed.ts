@@ -62,6 +62,15 @@ export function doubtsLeft(doubts: Record<string, string>, patch: Partial<BillFo
   return left.length === Object.keys(doubts).length ? doubts : Object.fromEntries(left);
 }
 
+/** Wie ein Feld der Abweisung in der Maske heisst, wo es anders heisst als am Server. */
+const FORM_NAME: Record<string, keyof BillForm> = { due_on: 'due', pay_reference: 'payRef', cost_kind: 'costKind' };
+
+/** Trifft die Änderung das abgewiesene Feld (`lines.0.price` → `lines`)? Dann ist sein Satz überholt. */
+export function answers(field: string | null | undefined, patch: Partial<BillForm>): boolean {
+  const head = field?.split('.')[0] ?? '';
+  return (FORM_NAME[head] ?? head) in patch;
+}
+
 /** Wo ein Feld der Abweisung in der Maske steht (`data-at`, sonst `name`) – vom Genauen zum Ganzen: `lines.0.price` → `lines.0` → `lines`. */
 export function spot(root: ParentNode | null, field: string): Element | null {
   for (let at = field; at; at = at.slice(0, Math.max(0, at.lastIndexOf('.')))) {
