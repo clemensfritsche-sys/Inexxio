@@ -20,6 +20,10 @@ from ..models import Message
 from . import record_labels
 
 _VISIT = "day::text || visitor"
+#: Die Zeilen der Auswertung – ohne ältere, deren Seite keine Seite der Website ist («//…», ``site_stats.clean_path``).
+_HITS = """(SELECT id, created_at, day, kind, visitor, path, lang, entry, ref_host, utm_source, country, device, message_id,
+        CASE WHEN entry_path NOT LIKE '//%' THEN entry_path END AS entry_path
+   FROM site_hits WHERE path NOT LIKE '//%') AS hits"""
 
 
 def _rows(db: Session, sql: str, s: date, e: date) -> list[Any]:
@@ -33,7 +37,7 @@ def _totals(db: Session, s: date, e: date) -> dict[str, int]:
                count(*) FILTER (WHERE kind = 'inquiry') AS inquiries,
                count(*) FILTER (WHERE kind = 'call') AS calls,
                count(*) FILTER (WHERE kind = 'mail') AS mails
-        FROM site_hits WHERE day BETWEEN :s AND :e""", s, e)[0]
+        FROM {_HITS} WHERE day BETWEEN :s AND :e""", s, e)[0]
     return {k: int(getattr(r, k) or 0) for k in ("visits", "views", "inquiries", "calls", "mails")}
 
 
@@ -42,7 +46,7 @@ def _series(db: Session, s: date, e: date) -> list[dict]:
         SELECT day, count(DISTINCT {_VISIT}) FILTER (WHERE kind = 'view') AS visits,
                count(*) FILTER (WHERE kind = 'inquiry') AS inquiries,
                count(*) FILTER (WHERE kind = 'call') AS calls
-        FROM site_hits WHERE day BETWEEN :s AND :e GROUP BY day""", s, e)}
+        FROM {_HITS} WHERE day BETWEEN :s AND :e GROUP BY day""", s, e)}
     out, d = [], s
     while d <= e:
         r = got.get(d)
@@ -59,12 +63,12 @@ def _sources(db: Session, s: date, e: date) -> list[dict]:
     def slot(so: src.Source) -> dict:
         return acc.setdefault(so.key, {"key": so.key, "label": so.label, "channel": so.channel,
                                        "visits": 0, "inquiries": 0, "calls": 0})
-    for r in _rows(db, f"""SELECT ref_host, utm_source, count(DISTINCT {_VISIT}) AS n FROM site_hits
+    for r in _rows(db, f"""SELECT ref_host, utm_source, count(DISTINCT {_VISIT}) AS n FROM {_HITS}
                            WHERE kind = 'view' AND entry AND day BETWEEN :s AND :e
                            GROUP BY 1, 2""", s, e):
         slot(src.source_of(r.ref_host, r.utm_source))["visits"] += int(r.n)
-    for r in _rows(db, """SELECT ref_host, utm_source, entry_path IS NULL AS lost, kind, count(*) AS n
-                          FROM site_hits WHERE kind IN ('inquiry', 'call') AND day BETWEEN :s AND :e
+    for r in _rows(db, f"""SELECT ref_host, utm_source, entry_path IS NULL AS lost, kind, count(*) AS n
+                          FROM {_HITS} WHERE kind IN ('inquiry', 'call') AND day BETWEEN :s AND :e
                           GROUP BY 1, 2, 3, 4""", s, e):
         so = src.UNKNOWN if r.lost else src.source_of(r.ref_host, r.utm_source)
         slot(so)["inquiries" if r.kind == "inquiry" else "calls"] += int(r.n)
@@ -73,8 +77,8 @@ def _sources(db: Session, s: date, e: date) -> list[dict]:
 
 def _pages(db: Session, s: date, e: date) -> list[dict]:
     """Je Seite: Besuche, Einstiege, Anrufe – und Anfragen, deren Besuch hier begann."""
-    led = {r.entry_path: int(r.n) for r in _rows(db, """
-        SELECT entry_path, count(*) AS n FROM site_hits
+    led = {r.entry_path: int(r.n) for r in _rows(db, f"""
+        SELECT entry_path, count(*) AS n FROM {_HITS}
         WHERE kind = 'inquiry' AND entry_path IS NOT NULL AND day BETWEEN :s AND :e GROUP BY 1""", s, e)}
     rows = _rows(db, f"""
         SELECT path, count(DISTINCT {_VISIT}) FILTER (WHERE kind = 'view') AS visits,
@@ -82,7 +86,7 @@ def _pages(db: Session, s: date, e: date) -> list[dict]:
                count(DISTINCT {_VISIT}) FILTER (WHERE kind = 'view' AND entry) AS entries,
                count(*) FILTER (WHERE kind = 'call') AS calls,
                count(*) FILTER (WHERE kind = 'inquiry') AS sent
-        FROM site_hits WHERE day BETWEEN :s AND :e AND kind IN ('view', 'call', 'inquiry')
+        FROM {_HITS} WHERE day BETWEEN :s AND :e AND kind IN ('view', 'call', 'inquiry')
         GROUP BY path""", s, e)
     out = [{"path": r.path, "visits": int(r.visits), "entries": int(r.entries),
             "calls": int(r.calls), "inquiries": led.get(r.path, 0), "sent": int(r.sent)}
@@ -96,15 +100,15 @@ def _split(db: Session, column: str, s: date, e: date) -> list[dict]:
     rows = _rows(db, f"""
         SELECT {column} AS k, count(DISTINCT {_VISIT}) FILTER (WHERE kind = 'view') AS visits,
                count(*) FILTER (WHERE kind = 'inquiry') AS inquiries
-        FROM site_hits WHERE day BETWEEN :s AND :e AND kind IN ('view', 'inquiry')
+        FROM {_HITS} WHERE day BETWEEN :s AND :e AND kind IN ('view', 'inquiry')
         GROUP BY 1""", s, e)
     return sorted(({"key": r.k or "", "visits": int(r.visits), "inquiries": int(r.inquiries)} for r in rows),
                   key=lambda x: (-x["visits"], -x["inquiries"], x["key"]))
 
 
 def _inquiries(db: Session, s: date, e: date) -> list[dict]:
-    rows = _rows(db, """SELECT created_at, message_id, ref_host, utm_source, entry_path, path, country
-                        FROM site_hits WHERE kind = 'inquiry' AND day BETWEEN :s AND :e
+    rows = _rows(db, f"""SELECT created_at, message_id, ref_host, utm_source, entry_path, path, country
+                        FROM {_HITS} WHERE kind = 'inquiry' AND day BETWEEN :s AND :e
                         ORDER BY id DESC LIMIT 50""", s, e)
     senders = {m.id: m.sender_object_id for m in db.query(Message).filter(
         Message.id.in_([r.message_id for r in rows if r.message_id])).all()}

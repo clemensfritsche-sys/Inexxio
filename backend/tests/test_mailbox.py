@@ -72,6 +72,23 @@ def test_an_unknown_sender_becomes_a_contact_and_the_mail_is_open(world):
     assert out.sender.object_id == lea.object_id and out.to == [] and out.open
 
 
+def test_a_mail_to_many_links_only_whom_we_know(world):
+    """Mehr als 20 Empfänger: keine Personen daraus – der Absender und wer schon da ist, stehen an der Mail."""
+    db, staff, box = world
+    known = _person(db, "user", email="bekannt@kunde.example")
+    many = [f"m{i}@viele.example" for i in range(mb.MANY)]
+
+    def made() -> int:
+        return db.query(UserProfile).filter(UserProfile.email.like("%@viele.example")).count()
+    raw = _gmail("Rund Brief <rund@brief.example>", to=", ".join([COMPANY, known.email, *many]))
+    assert mb.ingest(db, box, raw)
+    out = _one(db, raw["id"])
+    assert made() == 0 and [p.object_id for p in out.to] == [known.object_id]
+    assert db.query(UserProfile).filter(UserProfile.email == "rund@brief.example").count() == 1
+    assert mb.ingest(db, box, _gmail("rund@brief.example", to=", ".join(many)))
+    assert made() == mb.MANY, "bis 20 wie immer"
+
+
 def test_what_we_send_from_gmail_is_ours_and_captures_the_recipient(world):
     db, staff, box = world
     raw = _gmail(f"Inexxio <{COMPANY}>", to="Neu Kunde <neu@kunde.ch>", labels=("SENT",))

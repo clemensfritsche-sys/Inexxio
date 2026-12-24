@@ -97,7 +97,8 @@
   `infra/setup-gmail-push.sh`). Der Takt holt alle 5 Minuten als Netz ab und sendet Fälliges
   (Rundschreiben, Newsletter); **der Browser gleicht nichts ab** – das offene ERP fragt nur, ob
   etwas Neues da ist (`GET /erp/messages/latest`, jede Minute). Ein unbekannter
-  Absender wird Person (`people.ensure`), Massenpost nicht; eine eigene Adresse ist nie eine
+  Absender wird Person (`people.ensure`), Massenpost nicht; eine Mail an mehr als 20 Adressen legt keine Empfänger an (verknüpft
+  werden die bekannten, `mailbox._recipients`); eine eigene Adresse ist nie eine
   Person; eine Mail, die sich nicht verarbeiten lässt, wird übersprungen (Log). Senden: jede
   Mail genau einmal (einzeln gesperrt, sofort festgeschrieben), nur über ein verbundenes
   Postfach; **die Kennung vergibt Gmail** (eine eigene `Message-ID` ersetzt es beim Senden, gemessen

@@ -42,7 +42,7 @@ from ..core import outside, signed
 from ..core.config import get_settings
 from ..domain import communication as dc
 from ..models import Mailbox, Message, MessageParty, UserProfile
-from .people import by_object_id, ensure, normalize_email
+from .people import by_email, by_object_id, ensure, normalize_email
 from ..domain.errors import Conflict, Forbidden, Invalid, NotFound, Unavailable
 from ..domain import policy
 from . import login_link
@@ -572,12 +572,7 @@ def ingest(db: Session, mb: Mailbox, raw: dict[str, Any],
     text, quote = login_link.without_code(text), login_link.without_code(quote)
     sender = (ensure(db, sender_addr, name).object_id if inbound
               else ours.get(sender_addr) or dc.company_of(mb.channel))
-    roles: dict[str, list[int]] = {"to": [], "cc": [], "bcc": [], "about": []}
-    for role in ("to", "cc"):
-        for n, addr in getaddresses([head.get(role, "")]):
-            addr = normalize_email(addr)
-            if addr and "@" in addr and addr not in ours:
-                roles[role].append(ensure(db, addr, n).object_id)
+    roles = _recipients(db, head, ours)
     msg = Message(
         sender_object_id=sender, channel=mb.channel,
         subject=dc.subject_line(head.get("subject")) or dc.NO_SUBJECT,
@@ -591,6 +586,27 @@ def ingest(db: Session, mb: Mailbox, raw: dict[str, Any],
     except IntegrityError:
         return False        # ein paralleler Abgleich war schneller – dieselbe Mail
     return True
+
+
+#: Eine Mail an mehr Empfänger legt keine Personen an – verknüpft werden die, die es schon gibt.
+MANY = 20
+
+
+def _recipients(db: Session, head: dict[str, str], ours: dict[str, Optional[int]]) -> dict[str, list[int]]:
+    """An und Cc als Personen – ohne unsere eigenen Adressen; eine unbekannte wird Person, ausser es sind mehr als
+    ``MANY``."""
+    found = {role: [(normalize_email(a), n) for n, a in getaddresses([head.get(role, "")])] for role in ("to", "cc")}
+    found = {role: [(a, n) for a, n in pairs if a and "@" in a and a not in ours] for role, pairs in found.items()}
+    count = len({a for pairs in found.values() for a, _ in pairs})
+    roles: dict[str, list[int]] = {"to": [], "cc": [], "bcc": [], "about": []}
+    for role, pairs in found.items():
+        for addr, name in pairs:
+            person = ensure(db, addr, name) if count <= MANY else by_email(db, addr)
+            if person is not None and person.object_id:
+                roles[role].append(person.object_id)
+    if count > MANY:
+        report.info(f"MAILBOX mail to {count} addresses: only known people linked")
+    return roles
 
 
 def _bounced(db: Session, back: Bounce) -> bool:
