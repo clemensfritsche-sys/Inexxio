@@ -429,3 +429,39 @@ def test_after_a_there_is_no_slip(db, leaving_h1, clock):  # noqa: F811
     clock["t"] = at(2027, 4, 12)
     assert anna not in payroll.employees(db, company.object_id, date(2027, 4, 1))
     assert anna in payroll.employees(db, company.object_id, MARCH)
+
+
+def _raise_from_april(db, admin, anna):
+    employment.add_contract(db, admin, anna, ContractIn(
+        valid_from=date(2027, 4, 1), weekly_minutes=2550, workdays=[0, 1, 2, 3, 4],
+        monthly_wage=D("7000.00"), function="Schlosser"))
+    db.flush()
+
+
+def test_a_planned_raise_after_the_exit_is_no_re_entry(db, office, clock):  # noqa: F811
+    """Lohnerhöhung ab 1.4. steht schon im System, dann endet die Anstellung am 10.3. Bug-Form: der Vertrag ab
+    April galt als Wiedereintritt – kein Austritt, und der Lohn lief weiter."""
+    company, admin, anna = office
+    clock["t"] = at(2027, 1, 4)
+    _raise_from_april(db, admin, anna)
+    april = date(2027, 4, 1)
+    assert time_book.contract_on(time_book.load(db, anna), april).monthly_wage == D("7000.00")
+    value = {"by": "fixed_end", "requested_exit": "2027-03-10"}
+    assert "Der Vertrag ab 1.4.2027 fällt damit weg." in leaving.preview(
+        db, anna, value, date(2027, 1, 4))["hints"]
+    _notice(db, admin, anna, date(2027, 1, 4), **value)
+    book = time_book.load(db, anna)
+    assert leaving.exit_day(db, anna) == A
+    assert time_book.contract_on(book, april) is None
+    assert [c.monthly_wage for c in book.contracts] == [D("6700.00")]
+
+
+def test_a_real_re_entry_stays(db, leaving_h1, clock):  # noqa: F811
+    company, admin, anna = leaving_h1
+    april = date(2027, 4, 1)
+    employment.add_contract(db, admin, anna, ContractIn(
+        valid_from=april, weekly_minutes=2550, workdays=[0, 1, 2, 3, 4],
+        monthly_wage=D("7000.00"), function="Schlosser", service_from=april))
+    db.flush()
+    assert leaving.exit_day(db, anna) is None
+    assert time_book.contract_on(time_book.load(db, anna), april).monthly_wage == D("7000.00")
