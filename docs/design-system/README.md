@@ -245,7 +245,8 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
   `scripts/menu.ts`). Senkrecht scrollt **eine** Fläche (`.erp-scroll`), das ERP hat keinen Fuss, Schreiben öffnet ein Blatt über
   den ganzen Bildschirm. **Zurück schliesst die oberste Ebene** (`lib/use-back`); eine angefangene Anlage fragt vorher (`erp/page.leave`), eine
   unberührte nicht. **Gewählt ist überall schwarz** (`.erp-seg`, `.erp-pick`, `.erp-choice-tile`; nur die Zeile der Liste ist hellgrau). Gesten sind immer der zweite Weg, Tippen genügt:
-  Zeile zur Seite = ihre Knöpfe, Liste nach unten = neu laden, Blatt nach unten = schliessen.
+  Zeile zur Seite = ihre Knöpfe, Liste nach unten = neu laden, Blatt nach unten = schliessen (`lib/use-pull-down`, auch die Anmeldung). **Ein Griff
+  steht nur, wo sich das Blatt wirklich ziehen lässt.**
 - **Einen Schritt erledigt die Bahn mit Ziel** (`ui/slide-rail`): den Griff bis zum Haken schieben oder den Haken antippen; fehlt
   etwas, ist sie gesperrt und sagt es. Kommen und Gehen nutzen dieselbe Grundlage (`lib/use-slide`).
 - **Karten sind randlos:** kein Kasten, kein Meer, Länder ohne Daten hellgrau.
