@@ -2,7 +2,7 @@
  * ►►► **Eine abgelegte Datei öffnet sich nie mit Skripten** – auch über unsere Adresse nicht. ◄◄◄
  *
  * Das Backend schickt ein HTML-Papier mit `sandbox`; Firebase Hosting ersetzt die Kopfzeile aber durch die eigene
- * (`firebase.json`), und die Regel der Website erlaubt Skripte. Darum hat `/api/v1/attachments/**` seine eigene – und sie steht NACH der allgemeinen: die letzte gewinnt.
+ * (`firebase.json`), und die Regel der Website erlaubt Skripte. Darum haben abgelegte Dateien ihre eigene – und sie steht NACH der allgemeinen: die letzte gewinnt.
  *
  *     node --test scripts/hosting.test.mjs
  */
@@ -11,8 +11,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const FILES = '/api/v1/attachments/**';
 const config = JSON.parse(readFileSync(new URL('../../firebase.json', import.meta.url), 'utf8'));
+/** Das Muster aller abgelegten Dateien – aus dem einen Weg des Backends (`api.attachmentBlob`), nicht von Hand. */
+const FILES = '/api/v1/attachments/{token}'.replace('{token}', '**');
 
 /** Die Richtlinie, die für eine abgelegte Datei gilt – `null`, wenn die der Website gewinnt. */
 function policy(blocks) {
