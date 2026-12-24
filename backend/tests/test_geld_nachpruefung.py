@@ -261,3 +261,36 @@ def test_the_missing_iban_is_said_before_the_mail_is_written(db, staff):
     assert replacing.preview(db, staff, order.object_id, data)["halt"] is None      # nichts mehr zu fordern
 
 
+
+
+def test_many_overpaid_orders_cost_no_more_reads(db, staff, monkeypatch):
+    """Bug-Form: vier Abfragen je überzahltem Beleg – in einer Datenbank mit vielen liefen die Aufgaben davon."""
+    from sqlalchemy import event
+
+    from app.core import reading
+    _day(monkeypatch, date(2027, 2, 1))
+
+    def cost() -> int:
+        db.flush()
+        seen = [0]
+
+        def count(*_a, **_k):
+            seen[0] += 1
+        event.listen(db.get_bind(), "before_cursor_execute", count)
+        try:
+            with reading.once():
+                payments._refund_tasks(db)
+        finally:
+            event.remove(db.get_bind(), "before_cursor_execute", count)
+        return seen[0]
+
+    def overpaid() -> None:
+        order = _order(db, staff)
+        _bill(db, staff, order)
+        _pay(db, staff, order, "1500")
+
+    overpaid()
+    one = cost()
+    for _ in range(3):
+        overpaid()
+    assert cost() == one

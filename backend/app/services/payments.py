@@ -1075,6 +1075,7 @@ def _refund_tasks(db: Session) -> list[tasks.Task]:
     out = []
     rows = db.execute(text(_REFUND_SQL), {"tolerance": money.TOLERANCE}).mappings().all()
     vouchers = {v.id: v for v in db.query(Voucher).filter(Voucher.id.in_([r["voucher"] for r in rows]))} if rows else {}
+    reading.expect("voucher", vouchers)               # ihre Ereignisse und Zeilen liest der Durchgang zusammen
     for r in rows:
         voucher = vouchers[r["voucher"]]
         if not r["cancelled"] and not _invoiced(db, voucher):
