@@ -29,7 +29,7 @@ from ..domain.money import HOME_CURRENCY
 from ..domain.errors import Conflict, Invalid, NotFound, Rejected
 from ..models import Document, Order, OrderPiece, Piece, Template, UserProfile, Version
 from ..schemas.money import LineIn
-from . import lookup, objects, people, sites, templates, versions
+from . import access, lookup, objects, people, sites, templates, versions
 from . import money as beleg
 
 
@@ -154,10 +154,11 @@ def below(db: Session, object_id: int) -> set[int]:
     return out
 
 
-def _deadline(db: Session, number: Optional[int]) -> Optional[int]:
+def _deadline(db: Session, actor: UserProfile, number: Optional[int]) -> Optional[int]:
+    """Das Dokument, dessen Frist der Auftrag erledigt – nur eines, das ``actor`` sehen darf."""
     if number is None:
         return None
-    doc = db.query(Document).filter(Document.object_id == number, Document.deleted_at.is_(None)).one_or_none()
+    doc = access.visible(db.query(Document).filter(Document.object_id == number, Document.deleted_at.is_(None)), actor).one_or_none()
     if doc is None or doc.valid_until is None:
         raise Invalid(f"«{objects.obj_nr(number)}» ist kein Dokument mit «gültig bis».", field="deadline")
     return doc.id
@@ -192,7 +193,7 @@ def create(db: Session, actor: UserProfile, data: dict[str, Any]) -> Order:
                   party_object_id=party.object_id, company_object_id=company,
                   title=_text(data.get("title")), business=business,
                   not_before=data.get("not_before"), due=data.get("due"),
-                  belongs_to=belongs, deadline_document_id=_deadline(db, data.get("deadline")),
+                  belongs_to=belongs, deadline_document_id=_deadline(db, actor, data.get("deadline")),
                   created_by=actor.id)
     db.add(order)
     db.flush()

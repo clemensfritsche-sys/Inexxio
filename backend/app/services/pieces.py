@@ -566,7 +566,7 @@ def receive(db: Session, actor: UserProfile, found: Article, inc: Incoming, *, m
                     count, content)
     holder = _target(db, inc.holder) if inc.holder is not None else dp.Holder(firm.object_id, "organization", own=True)
     if inc.certificate is not None:
-        documents.by_object_id(db, inc.certificate)
+        documents.readable(db, inc.certificate, actor)
     out = []
     for oid in objects.next_object_ids(db, count, "piece"):
         p = Piece(object_id=oid, article_object_id=found.object_id, version_n=version.n, content=content, lot=lot,
