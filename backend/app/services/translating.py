@@ -128,6 +128,18 @@ def lock_of(db: Session, doc: Document) -> Optional[list[int]]:
     return list(doc.viewers or []) if access.closed(db, [doc]) else None
 
 
+def locked(db: Session, doc: Document, wanted: Optional[list[int]], actor: UserProfile) -> Optional[list[int]]:
+    """Das Schloss der Übersetzung: das gewünschte – ohne Wunsch das des Originals. Wer das Original nicht sieht, darf auch nicht
+    in ihrem stehen (``lock_of``)."""
+    lock = lock_of(db, doc)
+    if lock is None or wanted is None:
+        return wanted if lock is None else lock
+    if set(wanted) - {*lock, actor.object_id}:
+        raise Invalid(f"Das Original «{objects.obj_nr(doc.object_id)}» ist vertraulich – die Übersetzung sehen nur Personen, die auch "
+                      "das Original sehen.", field="viewers")
+    return wanted
+
+
 def note(doc: Document, lang: str) -> str:
     """Der Satz zuoberst: was es ist, und welches Dokument gilt."""
     with tongue.speaking(lang):

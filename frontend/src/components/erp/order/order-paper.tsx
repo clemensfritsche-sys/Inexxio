@@ -71,7 +71,7 @@ export function useOfferPaper(order: Order): (paper?: PaperMail) => void {
  */
 export function useSendReceipt(order: Order): (receipt: number) => void {
   const nav = useErpNav();
-  const mail = useOrderMoney(order.object_id)?.mail;
+  const mail = useOrderMoney(order.object_id)?.receipt_mail;
   return (receipt) => {
     const party = order.party;
     const name = orderName({ title: order.title ?? null, party }) ?? `Auftrag ${order.object_id}`;

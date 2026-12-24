@@ -41,7 +41,8 @@ export function currentLang() {
 }
 
 /** Eine Seite ausserhalb der Website (Konto, Anmeldung, Rechtstexte) in der Sprache dieser Seite: «/agb», «/agb?lang=fr»
- *  (dort liest es `frontend/src/lib/lang.ts`). */
+ *  (dort liest es `frontend/src/lib/lang.ts`).
+ *  @param {string} href */
 export function appHref(href) {
   const { code } = currentLang();
   return code === SOURCE ? href : `${href}?lang=${code}`;

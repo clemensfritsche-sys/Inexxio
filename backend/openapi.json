@@ -32823,7 +32823,7 @@
             "type": "string",
             "maxLength": 20000,
             "title": "Body",
-            "description": "Der Text.",
+            "description": "Der Text. Bei einer E-Mail in der Sprache des Papiers, das sie trägt, sonst in der der Person (`language` im Datensatz): Kopf, Anrede und Gruss stehen in ihr.",
             "default": ""
           },
           "at": {
@@ -33475,6 +33475,17 @@
               }
             ],
             "description": "Womit eine Mail zu einem Papier dieses Auftrags beginnt."
+          },
+          "receipt_mail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MailWordsOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Dasselbe für die Mail mit der Quittung – in deren Sprache."
           },
           "lines": {
             "items": {

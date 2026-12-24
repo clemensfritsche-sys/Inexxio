@@ -115,7 +115,7 @@ class MessageIn(BaseModel):
     bcc: list[int] = Field(default_factory=list, description="Blindkopie: Objektnummern von Personen.")
     about: list[int] = Field(default_factory=list, description="«Betrifft»: Objektnummern beliebiger Datensätze (Auftrag, Artikel, Firma …) – dort steht die Nachricht im Verlauf.")
     subject: Optional[str] = Field(None, max_length=255, description="Betreff = das Anliegen (ohne «Re:»). Pflicht, ausser bei einer Notiz.")
-    body: str = Field("", max_length=20000, description="Der Text.")
+    body: str = Field("", max_length=20000, description="Der Text. Bei einer E-Mail in der Sprache des Papiers, das sie trägt, sonst in der der Person (`language` im Datensatz): Kopf, Anrede und Gruss stehen in ihr.")
     #: Leer heisst «jetzt»; in der Zukunft ist es eine Erinnerung bzw. später gesendet.
     at: Optional[datetime] = Field(None, description="Zeitpunkt; leer = jetzt, in der Zukunft = Erinnerung bzw. später senden.")
     #: **Nur bei einem Gespräch** (``live``): «wurde angerufen» – dann ist der Kontakt im

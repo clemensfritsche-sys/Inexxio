@@ -784,6 +784,7 @@ class MoneyOut(BaseModel):
                           "in dieser Sprache schreiben; das ERP übersetzt sie nicht.")
     language_hint: Optional[str] = Field(None, description="Der Hinweis dazu – nur, wenn die Sprache nicht Deutsch ist.")
     mail: Optional[MailWordsOut] = Field(None, description="Womit eine Mail zu einem Papier dieses Auftrags beginnt.")
+    receipt_mail: Optional[MailWordsOut] = Field(None, description="Dasselbe für die Mail mit der Quittung – in deren Sprache.")
     lines: list[LineOut] = []
     #: Je Art einer Position die wählbaren Steuercodes (der erste ist der Vorschlag) – Schlüssel die Art,
     #: bei der Arbeit «work:workshop» bzw. «work:site».

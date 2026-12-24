@@ -109,6 +109,10 @@ Stand: 09.11.2026
 | U76 | Beginn der MWST-Pflicht und erstes Geschäftsjahr | MWST ab 1.1.2027 (von der ESTV bestätigt); das erste Geschäftsjahr endet am 31.12.2027 | umgesetzt am 24.12.2026 |
 | U77 | Kern: Pakete nach der Rundum-Prüfung (24.12.2026) | **Bauen**: Paket 1 (Papiere ohne Skripte zeigen, kurze Wartezeiten, Produktion startet von Hand), Paket 2 soweit sinnvoll (`docs/history/2026-12-24-kern-pakete.md`) | umgesetzt am 24.12.2026 |
 | U78 | Anmeldung am Handy (24.12.2026) | **Gebaut**: das Blatt lässt sich nach unten wegwischen (Griff, Bild und Titel); ein Griff steht nur, wo das geht | umgesetzt am 24.12.2026 |
+| U79 | Google und Bing (24.12.2026) | **Bauen**: Maps-Link und Öffnungszeiten (Mo–Fr 07:30–17:00) am Datensatz der Gesellschaft, sichtbar auf der Website und in den Angaben für Suchmaschinen; IndexNow beim Release. Die fünf alten Wix-Adressen werden **nicht** umgeleitet; das Google-Profil von HS Steiner wurde übernommen, es gibt nur eines | umgesetzt am 24.12.2026 |
+| U80 | Logos und Bilder mit Text (24.12.2026) | **Variante A**: Unterzeile und «ehemals» je Sprache auf Papieren, in Mails, im Fuss und auf den Vorschaubildern | umgesetzt am 24.12.2026 |
+| U81 | Nummer auf gescannten Dokumenten (24.12.2026) | **Variante A**: nur im Dateinamen beim Herunterladen, bei Vertraulichem nur die Nummer; die Datei selbst wird nie gestempelt | umgesetzt am 24.12.2026 |
+| U82 | Sprache der Dokumente (24.12.2026) | **Variante C**: was an Kunden geht, gibt es in de, fr, en und it. Ein Papier hat genau eine Sprache, fest ab dem Ausstellen; Lohn, Bücher und Internes bleiben deutsch; Positionen übersetzt niemand von selbst; bei Rechtstexten gilt die deutsche Fassung. Der Inhaber liest die Übersetzungen gegen, bevor sie in Produktion gehen | umgesetzt am 24.12.2026, Gegenlesen offen |
 
 ## 3. Vorschläge: Entscheid offen
 

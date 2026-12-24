@@ -12999,7 +12999,7 @@ export interface components {
             subject?: string | null;
             /**
              * Body
-             * @description Der Text.
+             * @description Der Text. Bei einer E-Mail in der Sprache des Papiers, das sie trägt, sonst in der der Person (`language` im Datensatz): Kopf, Anrede und Gruss stehen in ihr.
              * @default
              */
             body: string;
@@ -13348,6 +13348,8 @@ export interface components {
             language_hint?: string | null;
             /** @description Womit eine Mail zu einem Papier dieses Auftrags beginnt. */
             mail?: components["schemas"]["MailWordsOut"] | null;
+            /** @description Dasselbe für die Mail mit der Quittung – in deren Sprache. */
+            receipt_mail?: components["schemas"]["MailWordsOut"] | null;
             /**
              * Lines
              * @default []

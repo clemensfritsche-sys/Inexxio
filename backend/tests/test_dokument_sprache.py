@@ -113,6 +113,9 @@ def test_a_translation_is_a_document_of_its_own(db, client, monkeypatch):
     new = _file(client, out["html"], translates=str(doc["object_id"]), name=out["name"])
     assert doc["object_id"] in [r["object_id"] for r in new["refs"]] and new["language"] == "fr", "(b)"
     assert new["locked"] and not new["may_translate"], "(f)"
+    wider = client.http.post(DOCS, files=[("files", ("v.html", out["html"].encode(), "text/html"))], data={
+        "art": "Vertrag", "name": "Weiter", "source": "compose", "refs": "[]", "translates": str(doc["object_id"]), "viewers": f"[{client.staff.object_id}, 999999999]"})
+    assert wider.status_code == 400 and wider.json()["field"] == "viewers", "(f): ein weiteres Schloss als das Original"
     r = client.http.post(f"{DOCS}/compose", json={"translate": new["object_id"], "language": "en"})
     assert r.status_code == 400 and r.json()["field"] == "translate" and nr in r.json()["detail"], "(e)"
     answer[0] = _french(intro=["Prix CHF 1'300 dès le 01.03.2027."])

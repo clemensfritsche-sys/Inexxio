@@ -155,7 +155,7 @@
   "Unsere Rechnung {invoice} über {amount} ist leider immer noch offen. Bitte bezahlen Sie sie in den nächsten 10 Tagen.\n\nGibt es ein Problem? Dann rufen Sie uns gerne an.": "Unfortunately, our invoice {invoice} for {amount} is still open. Please pay it within the next 10 days.\n\nIs there a problem? Then please give us a call.",
   "Unsere Rechnung {invoice} über {amount} ist trotz zwei Mahnungen noch offen. Bitte bezahlen Sie sie in den nächsten 10 Tagen, sonst müssen wir die Betreibung einleiten.\n\nRufen Sie uns an, dann finden wir eine Lösung.": "Our invoice {invoice} for {amount} is still open despite two reminders. Please pay it within the next 10 days, otherwise we will have to start debt enforcement proceedings.\n\nGive us a call and we will find a solution.",
   "Guten Tag {name}": "Hello {name}",
-  "Gerne stelle ich Ihnen unsere Rechnung zu «{name}». Herzlichen Dank für Ihren Auftrag.": "Please find our invoice for «{name}». Thank you very much for your order.",
+  "Gerne stelle ich Ihnen unsere Rechnung zu «{name}». Herzlichen Dank für Ihren Auftrag.": "Please find enclosed our invoice for «{name}». Thank you very much for your order.",
   "Gerne sende ich Ihnen unsere Offerte zu «{name}». Sie können sie über den Link gleich annehmen.": "I am pleased to send you our quote for «{name}». You can accept it directly via the link.",
   "Gerne stelle ich Ihnen die vereinbarte Anzahlung zu «{name}». Herzlichen Dank für Ihren Auftrag.": "I am pleased to send you the invoice for the agreed deposit for «{name}». Thank you very much for your order.",
   "Gerne stelle ich Ihnen unsere Teilrechnung zu «{name}». Herzlichen Dank für Ihren Auftrag.": "I am pleased to send you our partial invoice for «{name}». Thank you very much for your order.",

@@ -6,17 +6,18 @@ from __future__ import annotations
 
 import html
 import re
+from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-from app.core import report
+from app.core import clock, report
 from app.domain import papers, tongue
 from app.domain.errors import Invalid
 from app.schemas.money import CreditIn, ServiceIn
-from app.services import a4, credits, documents, invoices, mail_link, offers, sending
+from app.services import a4, credits, documents, invoices, mail_link, offers, payments, sending
 from app.services import money as beleg
 from tests.factories import party
 from tests.papers_every_kind import every_paper
@@ -173,3 +174,14 @@ def test_the_whole_mail_speaks_the_language_of_its_paper(db, staff):  # noqa: F8
     assert sending.mail_language(db, person, [scan]) == mail_link.language_of(db, person)
     assert sending.mail_language(db, person, [bill, SimpleNamespace(language=None, mime="text/html")]) \
         == mail_link.language_of(db, person), "zwei Sprachen: die der Person"
+
+
+def test_the_mail_of_a_receipt_speaks_like_the_receipt(db, staff):  # noqa: F811
+    """Bug-Form: die Quittung ist deutsch, der Beleg wechselt auf Französisch – ihre Mail begann «Bonjour» unter deutschem Kopf."""
+    order = _order(db, staff, "de")
+    beleg.voucher_of(db, order)
+    payments.record(db, staff, beleg.voucher_of(db, order), day=clock.today(), amount=Decimal("100.00"), method="bank")
+    beleg.set_language(db, order.object_id, "fr")
+    view = beleg.view(db, order.object_id, staff)
+    assert view["mail"]["receipt"] == "Quittance" and view["receipt_mail"]["receipt"] == "Quittung"
+    assert view["receipt_mail"]["hello"].startswith("Guten Tag")

@@ -34,7 +34,7 @@ from ..domain import countries, hs, incoterms, money, number, papers, policy, to
 from ..domain import communication as dc
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..domain.tongue import say
-from ..models import Cancellation, MoneyEvent, MoneyLine, Order, Version, Voucher, VoucherLine
+from ..models import Cancellation, Document, MoneyEvent, MoneyLine, Order, Version, Voucher, VoucherLine
 from ..schemas.money import LineIn, LinePatch
 from . import address, address_book, objects, people, sites
 
@@ -399,15 +399,28 @@ def set_language(db: Session, order_nr: int, language: str) -> Voucher:
     return voucher
 
 
+def receipt_language(db: Session, voucher: Optional[Voucher]) -> Optional[str]:
+    """Die Sprache der jüngsten Quittung – sie steht schon, ihre Mail spricht wie sie, auch wenn der Beleg seither wechselte."""
+    from . import payments
+    found = payments.receipts(db, voucher) if voucher is not None else []
+    if not found:
+        return None
+    doc = db.query(Document).filter(Document.object_id == int(found[-1]["number"])).first()
+    return tongue.of(doc.language) if doc is not None else None
+
+
 def language_view(db: Session, order: Order, voucher: Optional[Voucher]) -> dict[str, Any]:
     """Die Sprache, der Hinweis für die Positionen (nur, wenn nicht Deutsch) und die Texte der Mails dazu."""
     lang = voucher.language if voucher is not None else party_language(db, order)
     foreign = lang != tongue.SOURCE
     u = people.by_object_id(db, order.party_object_id)
-    with tongue.speaking(lang):
-        mail = {"hello": say(dc.greeting("{name}"), name=people.name(u) if u is not None else ""),
-                "receipt": say("Quittung"), "leads": {k: say(x) for k, x in papers.MAIL_LEADS.items()}}
-    return {"language": lang, "mail": mail,
+
+    def words_in(spoken: str) -> dict[str, Any]:
+        with tongue.speaking(spoken):
+            return {"hello": say(dc.greeting("{name}"), name=people.name(u) if u is not None else ""),
+                    "receipt": say("Quittung"), "leads": {k: say(x) for k, x in papers.MAIL_LEADS.items()}}
+
+    return {"language": lang, "mail": words_in(lang), "receipt_mail": words_in(receipt_language(db, voucher) or lang),
             "language_hint": f"Positionen bitte auf {tongue.NAMES[lang]} schreiben." if foreign else None}
 
 

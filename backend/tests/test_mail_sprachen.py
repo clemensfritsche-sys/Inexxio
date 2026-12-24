@@ -43,7 +43,10 @@ def test_head_button_and_closing_follow_the_recipient(db, lang):
     und der Nur-Text-Teil trägt denselben Gruss."""
     staff = senden._staff(db)
     to = _speaking(db, lang)
-    data = _mail(db, staff, [to], documents=[senden._doc(db, staff).object_id])
+    paper = senden._doc(db, staff)
+    paper.language = lang                     # das Papier spricht wie die Person – weicht es ab: test_geld_sprachen
+    db.flush()
+    data = _mail(db, staff, [to], documents=[paper.object_id])
     shown = communication.preview(db, data, staff)
     msg = communication.create(db, data, staff)
     head, button, closing, _ = SAYS[lang]
@@ -86,7 +89,7 @@ def test_the_draft_says_what_will_go_out(db):
     """Der Gruss, den der Entwurf zeigt, ist der, der hinausgeht."""
     staff = senden._staff(db)
     fr = _speaking(db, "fr")
-    letter = communication.letter(db, senden._channel(db, staff), [fr.object_id])
+    letter = communication.letter(db, senden._channel(db, staff), [fr.object_id], [], None, staff)
     msg = communication.create(db, _mail(db, staff, [fr]), staff)
     assert letter.language == "fr" and letter.hello == "Bonjour" and letter.closing in msg.html
 

@@ -430,11 +430,15 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   const { data: ends } = useQuery({ queryKey: ['mail-letter', channel?.key, reach, carried, invoice?.order.object_id], enabled: lettered,
     queryFn: () => api.mailLetter(channel?.key ?? '', reach, carried, invoice?.order.object_id), placeholderData: keepPreviousData });
   const hello = ends?.hello ?? GREETING;
-  // Stand die deutsche Anrede schon allein da, bevor die Antwort kam, folgt sie nach.
+  // Steht nur die Anrede da, die von selbst kam, folgt sie der Sprache und der Person – was jemand schrieb, bleibt.
+  const greeted = useRef({ hello: GREETING, name: '' });
+  const only = to.length === 1 ? to[0].name : '';
   useEffect(() => {
-    setDraft((d) => (hello !== GREETING && d.to.length === 1 && d.body && !withoutGreeting(d.body, d.to[0].name).trim()
-      ? { ...d, body: greetingFor(d.to[0].name, hello) } : d));
-  }, [hello]);
+    const was = greeted.current;
+    greeted.current = { hello, name: only };
+    setDraft((d) => (only && d.body && [was.name, only].some((n) => n && !withoutGreeting(d.body, n, was.hello).trim())
+      ? { ...d, body: greetingFor(only, hello) } : d));
+  }, [hello, only]);
   // Eine Antwort trägt den Betreff ihres Anliegens fest – so erledigt sie es. Hat die Mail
   // keinen, wird er getippt. Eine Mail, die ein Papier stellt, heisst wie das Papier («Rechnung
   // 100000207») – den Betreff setzt der Server mit der Nummer (Inhaber 20.12.2026).

@@ -225,7 +225,7 @@ def file_document(
         translating.assert_original(source_of)
         wanted = [*wanted, docs.RefIn(object_id=source_of.object_id)]
         said = {**(said or {}), translating.ORIGINAL: source_of.object_id}
-        lock_ids = lock_ids if lock_ids is not None else translating.lock_of(db, source_of)
+        lock_ids = translating.locked(db, source_of, lock_ids, user)
     raw, mime, filename = _upload(files)
     doc, existed = docs.file(db, raw=raw, filename=filename, mime=mime, art=art, name=name,
                              source=source, refs=wanted, actor=user, text=text or None,
