@@ -260,11 +260,14 @@ def _tasks(db: Session) -> list[tasks.Task]:
     if vr.next_start(vat_returns.FIRST) > clock.today():
         return []
     firms = [c for c in sites.selectable_companies(db) if address.iso2(c.country) in ("CH", "LI")]
-    todo = [("vat-return", nr, first) for nr, quarters in open_quarters(db, firms).items() for first in quarters]
-    todo += [("vat-pay", nr, first) for nr, quarters in unpaid(db, [c.object_id for c in firms]).items() for first in quarters]
-    return [tasks.Task(key=f"{kind}:{nr}:{vr.quarter_of(first)}", object_id=nr, part=SECTION,
-                       since=tasks.start_of(vr.next_start(first)), competence=None, rule="costs",
-                       timing=task_order.deadline(vr.due_day(first))) for kind, nr, first in todo]
+    todo = [_task(f"vat-return:{nr}:", nr, first) for nr, quarters in open_quarters(db, firms).items() for first in quarters]
+    return todo + [_task(f"vat-pay:{nr}:", nr, first) for nr, quarters in unpaid(db, [c.object_id for c in firms]).items()
+                   for first in quarters]
+
+
+def _task(key: str, nr: int, first: date) -> tasks.Task:
+    return tasks.Task(key=f"{key}{vr.quarter_of(first)}", object_id=nr, part=SECTION, since=tasks.start_of(vr.next_start(first)),
+                      competence=None, rule="costs", timing=task_order.deadline(vr.due_day(first)))
 
 
 tasks.source(lambda db, staff, now: _tasks(db))
