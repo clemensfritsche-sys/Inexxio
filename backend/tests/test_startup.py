@@ -254,7 +254,7 @@ def test_a_migration_waits_only_briefly():
 
 
 @pytest.mark.parametrize("fails, said, tries, runs", [
-    (2, "psycopg2.errors.LockNotAvailable", 3, True), (99, "psycopg2.errors.LockNotAvailable", 20, False),
+    (2, "psycopg2.errors.LockNotAvailable", 3, True), (99, "psycopg2.errors.LockNotAvailable", 10, False),
     (99, "psycopg2.errors.UndefinedColumn", 1, False), (99, "Can't locate revision identified by 'x'", 1, True)],
     ids=["gesperrt, dann frei", "bleibt gesperrt", "echter Fehler", "Datenbank neuer als der Code"])
 def test_start_sh_tries_again_only_for_a_lock(tmp_path, fails, said, tries, runs):

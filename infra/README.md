@@ -42,9 +42,6 @@ Je Umgebung, alles in **europe-west6 (Zürich)**:
    Request: Frontend (Typen, Lint, Tests, Build), Backend (ruff, generierte
    Dateien), Backend-Tests in zwei Teilen (pytest gegen PostgreSQL, das Schema bauen die Migrationen) und Website (Tests, Astro,
    Abdrucke, Build) laufen parallel. Aus dem Deploy aufgerufen baut es nicht selbst.
-   **Ein Deploy hält das laufende ERP nicht an**: Migration und Start warten auf eine gesperrte Tabelle je Versuch nur eine
-   halbe Sekunde (`core/locks.BRIEF`) und versuchen es gut eine Minute lang wieder. Wird sie nicht frei, ist der Deploy rot
-   und die bisherige Revision läuft weiter: später noch einmal starten.
 2. Prod: **Freigabe** (Environment `production`).
 3. **Build** (`deploy.yml`): Website und Frontend mit den Werten der Umgebung, zusammengeführt
    zur Hosting-Ausgabe (Artefakt); dev mit `X-Robots-Tag: noindex`, prod mit dem
@@ -52,6 +49,10 @@ Je Umgebung, alles in **europe-west6 (Zürich)**:
 4. **Backend**: Bild bauen (die GeoIP-Tabelle je Monat aus dem Cache), Cloud Run, danach
    **steht die Datenbank auf dem Stand des Codes?** (`scripts/check-schema.sh` liest
    `/health` → `schema`, `revision`, `head`). Sonst rot.
+   **Ein Deploy hält das laufende ERP nicht an**: Migration und Start warten auf eine gesperrte Tabelle je Versuch nur eine
+   halbe Sekunde (`core/locks.BRIEF`) und versuchen es rund eine Minute lang wieder. Wird sie nicht frei, ist der Deploy rot
+   und die bisherige Revision läuft weiter: später noch einmal starten.
+   Dafür braucht es PostgreSQL ab 14 (`CREATE OR REPLACE TRIGGER`).
 5. **Hosting**: genau die Ausgabe aus 3 nach Firebase Hosting.
 6. **Takt** (neben dem Hosting, nach dem Backend): der Cloud-Scheduler-Job `inexxio-tick`
    angelegt oder nachgeführt (siehe «Der Takt»). Scheitert er, geht das Hosting trotzdem

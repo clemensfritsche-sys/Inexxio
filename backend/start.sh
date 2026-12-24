@@ -11,14 +11,14 @@
 
 # Braucht gerade jemand eine Tabelle, die eine Migration ändern will, gibt sie nach kurzer Zeit nach (``alembic/env.py``,
 # ``lock_timeout``) – das laufende ERP steht nie still. Dann ist nichts geschehen, und es folgt ein neuer Versuch;
-# erst wenn die Tabelle über alle Versuche (gut eine Minute) nicht frei wird, startet er nicht.
+# erst wenn die Tabelle über alle Versuche (rund eine halbe Minute – Cloud Run gibt dem ganzen Start vier Minuten) nicht frei wird, startet er nicht.
 
 echo "=== Inexxio Backend Startup ==="
 
 MIGRATION_LOG=/tmp/migration.log
 
 echo "Running Alembic migrations..."
-for LEFT in $(seq 19 -1 0); do
+for LEFT in $(seq 9 -1 0); do
     alembic upgrade head > "$MIGRATION_LOG" 2>&1
     ALEMBIC_EXIT=$?
     cat "$MIGRATION_LOG"

@@ -97,9 +97,9 @@ def _seal(db) -> None:
         report.info(f"Log versiegelt: {done} Tag(e)")
 
 
-#: So oft versucht der Start, die Regeln zu schreiben, und so viele Sekunden dazwischen (zusammen gut eine Minute –
-#: Cloud Run gibt einem Start vier).
-RULES_TRIES, RULES_PAUSE = 30, 2.0
+#: So oft versucht der Start, die Regeln zu schreiben, und so viele Sekunden dazwischen (zusammen rund 40 Sekunden –
+#: Cloud Run gibt einem Start vier Minuten).
+RULES_TRIES, RULES_PAUSE = 15, 2.0
 
 
 def _write_rules() -> None:
