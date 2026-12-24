@@ -26,9 +26,3 @@ class OnshapeLook(BaseModel):
     versions: list[OnshapeVersion]
     version: str = Field(description="Die gelesene Version (ohne Wahl die neueste).")
     parts: list[OnshapePart]
-
-
-class OnshapeStepIn(BaseModel):
-    url: str = Field(max_length=500, description="Link des Part Studios in Onshape.")
-    version: str = Field(max_length=24, description="Kennung der Version.")
-    part: str = Field(max_length=40, description="Kennung des Teils.")

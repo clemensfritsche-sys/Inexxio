@@ -68,8 +68,8 @@ Scanner:   OpenCV.js (Paket @techstark/opencv-js, als /vendor/opencv-<Version>.j
 3D:        OpenCascade (Paket occt-import-js, LGPL, als /vendor/occt-import-js-<Version>/
            ausgeliefert) + Three.js, geladen erst, wenn ein 3D-Modell geöffnet wird
 Onshape:   API-Schlüssel des Unternehmenskontos (ONSHAPE_ACCESS_KEY · _SECRET_KEY, Secret
-           Manager). services/onshape liest ein Teil und holt seine STEP-Datei
-           (GET /erp/onshape · POST /erp/onshape/step); am Artikel (E8): Teil wählen, «STEP holen»
+           Manager). services/onshape liest ein Teil (GET /erp/onshape) und holt seine
+           STEP-Datei (POST /erp/articles/{nr}/step); am Artikel (E8): Teil wählen, «STEP holen»
            als Dokument «3D-Modell», nach der Freigabe schreibt articles die Artikelnummer ans Teil
            (onshape.write_number nach dem Speichern; scheitert es, steht es im Verlauf). Der
            Schlüssel braucht dafür das Recht «Write»

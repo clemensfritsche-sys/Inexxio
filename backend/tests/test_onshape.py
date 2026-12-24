@@ -111,7 +111,7 @@ def test_without_key_there_is_no_onshape(monkeypatch):
 
 
 def test_the_ai_never_reads_onshape():
-    """Die Route liefert die rohe STEP-Datei – die KI liest nur die Zusammenfassung eines Dokuments."""
+    """Ein Teil wählt der Mensch am Artikel; die KI liest nur, was danach im ERP steht."""
     paths = {o.path for o in (*handgriff.operations(), *handgriff.reads())}
     assert not [p for p in paths if "/onshape" in p]
 
