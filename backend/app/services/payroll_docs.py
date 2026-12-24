@@ -17,7 +17,6 @@ from typing import Optional
 from ..core import clock
 from ..domain import currency
 from ..domain import iban as ib
-from ..domain.leaving import short
 from ..domain.words import joined
 from ..domain import payroll as pr
 from . import a4, a4_flow
@@ -28,6 +27,11 @@ MONTHS = clock.MONTHS
 
 def chf(x: Optional[str | Decimal]) -> str:
     return "" if x is None else currency.shown(Decimal(x), "CHF")
+
+
+def deducted(x: str | Decimal) -> str:
+    """Ein Abzug mit seinem Zeichen – «−461.68»; was zurückkommt (Nachlauf, Nachtrag), steht ohne Minus da."""
+    return chf(-Decimal(x) or Decimal(0))
 
 
 def month_word(month: date) -> str:
@@ -68,8 +72,8 @@ def _lines(slip: dict) -> Table:
             rows.append(row(ln["word"], f"nicht pflichtig bis 31.12.{until.year - 1}"))
             continue
         rows.append(row(ln["word"], ln["note"], chf(ln["base"]) if ln["base"] else "", f'{ln["rate"]} %' if ln["rate"] else "",
-                        "−" + chf(ln["amount"])))
-    rows.append(row("Total Abzüge", amount="−" + chf(slip["total_deductions"]), strong=True))
+                        deducted(ln["amount"])))
+    rows.append(row("Total Abzüge", amount=deducted(slip["total_deductions"]), strong=True))
     rows.append(row("Nettolohn", amount=chf(slip["net"]), strong=True))
     rows += [row(ln["word"], ln["note"], amount=chf(ln["amount"])) for ln in slip["after_net"]]
     rows.append(row("Auszahlung", amount=chf(slip["payout"]), strong=True))
@@ -119,7 +123,7 @@ def slip_html(slip: dict, head: Head, *, month: date, pay: date) -> str:
     final = slip.get("final") or slip.get("late")
     if final:
         a = date.fromisoformat(final["exit_day"])
-        facts.insert(1, ("Austritt", short(a)))
+        facts.insert(1, ("Austritt", f"{a:%d.%m.%Y}"))
     doc = a4.Doc(word=slip_word(slip), number="", numbered=True,
                  to=head.person,
                  facts=[(a, b) for a, b in facts if b], day=f"{pay:%d.%m.%Y}",
@@ -180,8 +184,8 @@ def qst_html(*, canton: str, label: str, start: date, end: date, employer: str, 
                         ("Arbeitgeberin", employer),
                         ("Abrechnungsnummer", debtor or "noch keine")],
                  day=f"{clock.today():%d.%m.%Y}", currency="CHF",
-                 sums=[("Total Quellensteuer", chf(total)),
-                       (f"abzüglich {commission_pct:.2f} % Bezugsprovision", "−" + chf(provision))],
+                 sums=[("Total Quellensteuer", chf(total))]
+                 + ([(f"abzüglich {commission_pct:.2f} % Bezugsprovision", deducted(provision))] if provision else []),
                  total=chf(due), total_label="Ablieferungspflichtig", sender=sender)
     return a4_flow.render(doc, [Table(cols, body, size=11, gap=8)])
 
