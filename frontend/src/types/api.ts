@@ -1284,26 +1284,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/erp/onshape/step": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Step
-         * @description Die STEP-Datei eines Teils aus einer Version – für den Dokument-Entwurf, nicht gespeichert.
-         */
-        post: operations["step_api_v1_erp_onshape_step_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/public/document/{token}": {
         parameters: {
             query?: never;
@@ -13969,24 +13949,6 @@ export interface components {
              */
             mass_kg?: number | null;
         };
-        /** OnshapeStepIn */
-        OnshapeStepIn: {
-            /**
-             * Url
-             * @description Link des Part Studios in Onshape.
-             */
-            url: string;
-            /**
-             * Version
-             * @description Kennung der Version.
-             */
-            version: string;
-            /**
-             * Part
-             * @description Kennung des Teils.
-             */
-            part: string;
-        };
         /** OnshapeVersion */
         OnshapeVersion: {
             /** Id */
@@ -22122,39 +22084,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OnshapeLook"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    step_api_v1_erp_onshape_step_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["OnshapeStepIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

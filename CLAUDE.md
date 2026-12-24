@@ -68,8 +68,8 @@ Scanner:   OpenCV.js (Paket @techstark/opencv-js, als /vendor/opencv-<Version>.j
 3D:        OpenCascade (Paket occt-import-js, LGPL, als /vendor/occt-import-js-<Version>/
            ausgeliefert) + Three.js, geladen erst, wenn ein 3D-Modell geöffnet wird
 Onshape:   API-Schlüssel des Unternehmenskontos (ONSHAPE_ACCESS_KEY · _SECRET_KEY, Secret
-           Manager). services/onshape liest ein Teil und holt seine STEP-Datei
-           (GET /erp/onshape · POST /erp/onshape/step); am Artikel (E8): Teil wählen, «STEP holen»
+           Manager). services/onshape liest ein Teil (GET /erp/onshape) und holt seine
+           STEP-Datei (POST /erp/articles/{nr}/step); am Artikel (E8): Teil wählen, «STEP holen»
            als Dokument «3D-Modell», nach der Freigabe schreibt articles die Artikelnummer ans Teil
            (onshape.write_number nach dem Speichern; scheitert es, steht es im Verlauf). Der
            Schlüssel braucht dafür das Recht «Write»
@@ -346,8 +346,9 @@ Eine unbekannte Tailwind-Klasse oder CSS-Variable erzeugt still nichts – hinse
 ## Tests und CI
 - Das Gate steht **einmal** in `.github/workflows/quality.yml`: auf jedem Push eines
   Feature-Branches und vor Dev- **und** Prod-Deploy (nicht auf Pull Requests – der Release-PR
-  wäre ein dritter Lauf desselben Codes); drei Jobs parallel
-  (mit pip-/npm-Cache). Frontend `type-check` · `lint` (ESLint trägt die Hausregeln: Datum
+  wäre ein dritter Lauf desselben Codes); die Jobs laufen parallel
+  (mit pip-/npm-Cache), die Backend-Tests in zwei Teilen mit je eigener Datenbank – welche Datei wo läuft,
+  rechnet `tests/parts.py` aus der Dateiliste. Frontend `type-check` · `lint` (ESLint trägt die Hausregeln: Datum
   nur über `lib/when`, Rollen nur über `isStaff`, kein `disabled={busy}` an Feldern) ·
   `npm test` · Build; Backend `ruff check` (nur F-Regeln, `backend/ruff.toml`), `pytest
   tests/ -rs` mit `INEXXIO_REQUIRE_DB=1` (ohne DB ein Fehler, kein stiller Skip; das Schema
@@ -421,18 +422,16 @@ speichert keine IP und legt nichts auf dem Gerät ab (`docs/stand/website.md`). 
    Cloud-Umgebung nicht pushen und sind auf dem Remote nicht nachweisbar.
 
 ## Lokale Entwicklung
+Schritt für Schritt, auch was die Anmeldung lokal braucht: `README.md`. Kurz:
 ```bash
-# Backend
-cd backend && pip install --require-hashes -r requirements.lock
-uvicorn app.main:app --reload --port 8000
+docker compose up -d                          # PostgreSQL 16 mit pgvector (Migration 170), Datenbank inexxio_local
+cp .env.example backend/.env                  # gelesen wird backend/.env
+cd backend && pip install --require-hashes -r requirements.lock && alembic upgrade head
+cd backend && uvicorn app.main:app --reload --port 8000
 
 # Website, danach Frontend (ohne Website-Build sind Kopf/Fuss Platzhalter)
 cd website && npm install && npm run build
 cd frontend && npm install && npm run dev
-
-# Datenbank
-createdb inexxio_local
-cd backend && alembic upgrade head
 ```
 
 ## Deployment
@@ -440,7 +439,7 @@ cd backend && alembic upgrade head
   Artefakt **gleichzeitig** → erst wenn beide grün: Backend nach Cloud Run + `check-schema.sh` →
   Hosting genau dieses Artefakts); `deploy-dev.yml` und `deploy-prod.yml` rufen ihn nur mit den
   Werten ihrer Umgebung auf (Prod nach der Freigabe). Die umgerechneten Bilder der Website liegen
-  im Zwischenspeicher (`actions/cache`, `website/node_modules/.astro`). Rund 4–5 Minuten.
+  im Zwischenspeicher (`actions/cache`, `website/node_modules/.astro`). Wie lange er dauert, bestimmen die Backend-Tests.
 - **Staging (Dev)**: Push auf `develop`. Cloud Run `inexxio-backend-dev` (europe-west6, min 0 / max 2),
   Firebase Hosting `inexxio-dev` → https://inexxio-dev.web.app; nie indexiert (X-Robots-Tag).
 - **Produktion (Prod)**: Release-PR `develop` → `main` (Regel 7), dann manuelle Freigabe (Environment `production`); setzt den

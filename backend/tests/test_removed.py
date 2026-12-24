@@ -63,11 +63,12 @@ GONE_NAMES = (
 )
 
 #: ►► **Routen, die es nicht mehr gibt** – der alte Kern (E1): Aufträge mit Schritten und
-#: Beleg, Instanzen, Orte, Zahlungen-Liste, die Artikelnummer nach Onshape, und auf der Seite einer
+#: Beleg, Instanzen, Orte, Zahlungen-Liste, die Artikelnummer nach Onshape,
+#: die STEP-Datei ohne Artikel (sie kommt am Artikel, ``articles.fetch_step``), und auf der Seite einer
 #: Mail das Annehmen, Ablehnen und Bezahlen eines Belegs. Ein Pfad zählt, wenn er so beginnt. ◄◄
 GONE_ROUTES = (
     "/api/v1/erp/instances", "/api/v1/erp/places",
-    "/api/v1/erp/payments", "/api/v1/erp/onshape/number",
+    "/api/v1/erp/payments", "/api/v1/erp/onshape/number", "/api/v1/erp/onshape/step",
     "/api/v1/public/document/{token}/{nr}/agree", "/api/v1/public/document/{token}/{nr}/reject",
     "/api/v1/public/document/{token}/{nr}/payment",
 )

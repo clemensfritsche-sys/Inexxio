@@ -6,7 +6,10 @@ jeder Job, der ausrollt, hängt am Gate.
 
 import pathlib
 
+import pytest
 import yaml
+
+from tests import parts
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / ".github" / "workflows"
@@ -77,6 +80,27 @@ def test_the_backend_tests_run_against_a_required_database():
     assert "DATABASE_URL" in env, "Der Test-Schritt bekommt keine DATABASE_URL."
     assert str(env.get("INEXXIO_REQUIRE_DB")) == "1", "Die Datenbank ist nicht Pflicht."
     assert "-rs" in steps[0]["run"], "Skips laufen ohne Grund durch (-rs fehlt)."
+
+
+def _missing(gate: list[str]) -> set[str]:
+    """Testdateien, die in keinem dieser Teile laufen."""
+    ran = set().union(*(parts.files_of(p) for p in gate))
+    return {p.name for p in set(parts.all_files()) - ran}
+
+
+def test_the_parts_of_the_gate_run_every_test_file():
+    """Bug-Formen: ein Teil fehlt in ``quality.yml``; der Schritt reicht den Teil nicht weiter (dann
+    liefe alles doppelt); eine Datei gehört zu keinem oder zu zwei Teilen."""
+    job = next(j for j in _load("quality.yml")["jobs"].values() if "pytest" in _runs(j))
+    gate = job["strategy"]["matrix"]["part"]
+    step = next(s for s in job["steps"] if "pytest" in s.get("run", ""))
+    assert step["env"]["INEXXIO_TEST_PART"] == "${{ matrix.part }}"
+    assert _missing(gate) == set()
+    assert sum(len(parts.files_of(p)) for p in gate) == len(parts.all_files()), "Eine Datei läuft doppelt."
+    assert _missing(gate[1:]), "Fehlt ein Teil, fällt es hier nicht auf."
+    for wrong in ("0/2", "3/2", "1", "a/b"):
+        with pytest.raises(ValueError):
+            parts.files_of(wrong)
 
 
 def test_the_gate_checks_frontend_lint_build_and_python():

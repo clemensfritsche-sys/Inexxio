@@ -22,7 +22,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const js = ts.transpileModule(readFileSync(resolve(here, '../src/lib/feed.ts'), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
 }).outputText;
-const { pinnedRows, touchedBy, areaKey, DETAILS, feedKey, DATA_CHANGED, FEED_PAGE, nextOffset } = await import(
+const { feedWaits, pinnedRows, touchedBy, areaKey, DETAILS, feedKey, DATA_CHANGED, FEED_PAGE, nextOffset } = await import(
   `data:text/javascript;base64,${Buffer.from(js).toString('base64')}`
 );
 // Nur die Listen des Feeds (ihr Schlüssel beginnt mit «feed»).
@@ -206,4 +206,13 @@ test('«Zu tun»: die Aufgabe, dann was ein Zeichen trägt – höchstens drei, 
   assert.deepEqual(at({ me: 1 }), [4, [2, 3]]);
   assert.deepEqual(at({ filter: 'order' }), [null, []]);
   assert.deepEqual(at({ search: 'kran' }), [null, []]);
+});
+
+test('auf «Zu tun» wartet nur die Liste, die es zuoberst zeigt', () => {
+  const at = (over) => feedWaits({ loading: false, tasksPending: true, filter: null, search: '', ...over });
+  assert.equal(at({}), true);                            // sonst rutschen die Zeilen, wenn die Aufgaben kommen
+  assert.equal(at({ tasksPending: false }), false);      // Antwort, Fehler oder Zeit um
+  assert.equal(at({ filter: 'order' }), false);
+  assert.equal(at({ search: 'kran' }), false);
+  assert.equal(at({ loading: true, tasksPending: false }), true);
 });

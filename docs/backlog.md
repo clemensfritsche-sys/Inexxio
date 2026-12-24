@@ -6,12 +6,11 @@ gehört hierher, bis er behoben ist.
 
 ## Drops (Zwei-Deploy-Regel, `PENDING_DROP`)
 - Tabelle `recording_chunks` (`PENDING_DROP_TABLES`): sobald Produktion Migration 262 hat; sie ist leer.
-- `mailboxes.picture`: sobald Produktion Migration 261 hat. Dann auch prüfen, ob das Google-Recht `userinfo.profile`
-  wegfallen soll (ändert den Zustimmungsdialog, jedes Postfach neu verbinden).
 
 ## Wartet auf einen Auslöser
 | Was | Auslöser |
 |---|---|
+| Google-Recht `userinfo.profile` weglassen (`mailbox.SCOPES`, niemand liest es mehr) – ändert den Zustimmungsdialog | die Postfächer werden ohnehin neu verbunden |
 | HEIC lesen (iPhone-Fotos als Datei): braucht eine Bibliothek mit eigenem Maschinencode, die nur in einem eigenen Prozess laufen dürfte (wie PDFium) | wenn jemand HEIC-Dateien wirklich ablegt; der Scanner und das Foto im «+» liefern JPEG |
 | Ein PDF, dessen erstes Lesen scheiterte, holt der Takt nicht nach (`pages._DUE` überspringt `text IS NULL`), erst das Öffnen | wenn ein Dokument deshalb nicht gefunden wird |
 | Die erste Datei im Portal der ESTV hochladen und jede Ziffer mit dem ERP vergleichen, bevor man einreicht (Schema und Nummern sind gegen eCH-0217 geprüft, das Portal selbst nicht) | vor der ersten Einreichung (Q1 2027, bis 31.5.2027) |

@@ -143,8 +143,8 @@ def _routes(reading: bool) -> tuple[Operation, ...]:
         if not isinstance(route, APIRoute) or not methods or (methods <= {"GET"}) != reading:
             continue
         # Das Gespräch selbst, die Anmeldung von Claude, der Zugang einer Person (Passkeys,
-        # Verbindungen) und Onshape (liefert die rohe STEP-Datei – die KI liest nur die
-        # Zusammenfassung eines Dokuments; «Nummer nach Onshape» an einer Fassung geht nach
+        # Verbindungen) und Onshape (ein fremder Dienst, gelesen beim Wählen eines
+        # Teils am Artikel; «Nummer nach Onshape» an einer Fassung geht nach
         # aussen und lässt sich nicht proben) sind keine Handlungen der KI.
         if route.endpoint.__module__.endswith(("routers.assistant", "routers.mcp", "routers.access",
                                                "routers.passkey", "routers.onshape",

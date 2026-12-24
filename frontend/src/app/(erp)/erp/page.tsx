@@ -17,7 +17,7 @@ import { useBack, useBackHost } from '@/lib/use-back';
 import { useNarrow } from '@/lib/use-narrow';
 import { askCompose } from '@/lib/mail-draft';
 import { WaveSheet } from '@/components/erp/ui/wave-sheet';
-import { rowClick } from '@/lib/feed';
+import { feedWaits, rowClick } from '@/lib/feed';
 import { type Row, feedMatch, isPaged, rowTitle, toCandidate, useFeedLists } from '@/lib/use-feed-lists';
 import { jumpWhenThere } from '@/lib/jump';
 import { useMailSync } from '@/lib/use-mail-sync';
@@ -303,7 +303,8 @@ export default function ErpPage() {
               icon={<List size={20} aria-hidden />} className="erp-listcol" style={LIST_COLORS}>
             <FeedPanel narrow={narrow} search={search} query={query} onSearch={setSearch}
               typeFilter={typeFilter} onTypeFilter={setTypeFilter} rows={filtered} count={count}
-              loading={feed.loading} pending={!!search.trim() && (!current || feed.searching)}
+              loading={feedWaits({ loading: feed.loading, tasksPending: feed.tasksPending, filter: typeFilter, search })}
+              pending={!!search.trim() && (!current || feed.searching)}
               onNumber={(nr) => void openByObjectId(nr)} more={more} onMore={loadMore}
               isSelected={(r) => !creating && !!sel && sel.type === r.type && sel.objectId === r.objectId}
               onSelect={(r) => {
