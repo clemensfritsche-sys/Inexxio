@@ -460,3 +460,36 @@ def test_a_scan_signed_by_hand_replaces_the_original_with_references_only(db):
     back = next(r for r in old if r.object_id == scan.object_id)
     documents.detach(db, doc, back.id)
     assert _row(db, doc, me, me).actions == ["sign"], "(f)"
+
+
+def test_a_signature_by_the_link_is_confirmed_by_mail(db):
+    """Auf der Seite unterschrieben: eine Mail an die hinterlegte Adresse, vom selben Postfach, mit dem Schloss des Dokuments –
+    im ERP unterschrieben keine (dort ist die Person angemeldet)."""
+    from app.routers import public_documents
+    from app.schemas.documents import SignIn
+    staff, signer = _person(db), _person(db, "user", "Hans")
+    signer.language = "en"
+    doc = _composed(db, staff, signer)
+    (msg,) = _send(db, doc, [signer], staff)
+    link = db.query(MailLink).filter(MailLink.message_id == msg.id).one()
+    last = db.query(Message.id).order_by(Message.id.desc()).first()[0]
+    public_documents.sign(link.token, doc.object_id, SignIn(image=_png()), db=db, login=None)
+    [mail] = db.query(Message).filter(Message.id > last).all()
+    assert mail.outgoing and mail.channel == msg.channel and mail.viewers is None
+    assert str(doc.object_id) in mail.subject and "was signed on" in mail.body and signer.display_name in mail.body
+    with pytest.raises(Rejected):
+        signing.sign_by_link(db, link, doc, signer.object_id, _png())
+    assert db.query(Message).filter(Message.id > mail.id).count() == 0
+    signer.last_name = "Verschlossen"                          # anderer Block, sonst wäre es dasselbe Papier
+    db.flush()
+    locked = _composed(db, staff, signer)
+    locked.viewers = [staff.object_id, signer.object_id]
+    db.flush()
+    (ask,) = _send(db, locked, [signer], staff)
+    link = db.query(MailLink).filter(MailLink.message_id == ask.id).one()
+    signing.sign_by_link(db, link, locked, signer.object_id, _png())
+    [mail] = db.query(Message).filter(Message.id > ask.id).all()
+    assert mail.viewers == locked.viewers
+    here = _composed(db, staff, staff)
+    signing.sign_here(db, here, staff, _png())
+    assert db.query(Message).filter(Message.id > mail.id).count() == 0

@@ -514,13 +514,21 @@ def assert_link(db: Session, offer: Offer, login: Optional[UserProfile]) -> None
 def accept_by_link(db: Session, doc: Document, *, name: Any, person: Optional[int],
                    login: Optional[UserProfile] = None) -> Acceptance:
     """►► **«Offerte annehmen»** auf ``/dokument`` – wer den Link hat, mit seinem Namen (Pflicht);
-    angemeldetes Personal nie für die Kundschaft (``assert_link``). ◄◄"""
+    angemeldetes Personal nie für die Kundschaft (``assert_link``). ◄◄ Die Partei des Belegs bekommt gleich eine
+    Bestätigung an ihre hinterlegte Adresse (``acknowledge``)."""
+    from ..domain import communication as dc
+    from . import acknowledge
     offer = offer_of_document(db, doc)
     if offer is None:
         raise Conflict(f"Das Dokument {objects.obj_nr(doc.object_id)} ist keine Offerte.",
                        code="not_offer")
     assert_link(db, offer, login)
-    return _accept(db, None, offer, name=given_name(name), person=person, via=money.LINK, document=None)
+    row = _accept(db, None, offer, name=given_name(name), person=person, via=money.LINK, document=None)
+    voucher = db.get(Voucher, offer.voucher_id)
+    acknowledge.send(db, acknowledge.ACCEPTED, channel=dc.company(voucher.company_object_id), to=voucher.party_object_id,
+                     nr=number_of(db, offer.id), name=row.name, at=row.at, about=[beleg_place(db, voucher), doc.object_id],
+                     viewers=doc.viewers)
+    return row
 
 
 def accept_by_hand(db: Session, actor: UserProfile, order_nr: int, data: Any) -> Acceptance:

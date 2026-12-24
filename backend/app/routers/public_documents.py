@@ -87,9 +87,9 @@ def view(token: str, db: Session = DB, login: Optional[UserProfile] = LOGIN):
 @router.post("/{token}/{nr}/sign", response_model=PublicMail, dependencies=[public("link")])
 def sign(token: str, nr: int, data: SignIn, db: Session = DB,
          login: Optional[UserProfile] = LOGIN):
-    """**Unterschreiben** – endgültig."""
+    """**Unterschreiben** – endgültig; die Person bekommt gleich eine Bestätigung per Mail."""
     seen = _Seen(db, token, login)
-    signing.sign(db, seen.doc(nr), seen.person, data.image)
+    signing.sign_by_link(db, seen.link, seen.doc(nr), seen.person, data.image)
     db.flush()
     return _page(db, seen)
 

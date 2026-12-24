@@ -31,7 +31,7 @@ from sqlalchemy.orm import Session
 
 from ..core import clock
 from ..domain import documents as dd
-from ..models import Document, DocumentSignature, UserProfile
+from ..models import Document, DocumentSignature, MailLink, Message, UserProfile
 from . import a4, documents, people
 from ..domain.errors import Conflict, Gone, Invalid, TooLarge
 
@@ -160,6 +160,17 @@ def sign(db: Session, doc: Document, person: Optional[int], image_data_url: str)
     image = png(image_data_url)
     sig.image, sig.signed_at, sig.sha256 = image, clock.utcnow(), doc.sha256
     db.flush()
+
+
+def sign_by_link(db: Session, link: MailLink, doc: Document, person: Optional[int], image_data_url: str) -> None:
+    """►► **Unterschreiben auf ``/dokument``** – wie ``sign``; wer unterschrieb, bekommt gleich eine Bestätigung an die bei uns
+    hinterlegte Adresse, vom selben Postfach wie die Mail mit dem Link (``acknowledge``). ◄◄"""
+    from . import acknowledge, objects
+    sign(db, doc, person, image_data_url)
+    sig = next(s for s in documents.signatures_of(db, [doc.id])[doc.id] if s.person_object_id == person)
+    acknowledge.send(db, acknowledge.SIGNED, channel=db.get(Message, link.message_id).channel, to=person,
+                     nr=objects.obj_nr(doc.object_id), art=doc.art, name=sig.name, at=sig.signed_at,
+                     about=[doc.object_id], viewers=doc.viewers)
 
 
 def sign_here(db: Session, doc: Document, me: UserProfile, image_data_url: str) -> None:

@@ -37,7 +37,8 @@
   Papier hat und die Mail bekommt** (`signing.ask`, nur mit E-Mail); **Am Dokument steht EINE Liste der Blöcke**
   (`signing.signers`: offen · angefragt · unterschrieben · abgelehnt, je Zeile die Handlung): «Anfragen» legt eine
   Mail an genau diese Person an (das Dokument darin), «Unterschreiben» ist mein eigener Block gleich im ERP (`POST
-  /auth/me/documents/{nr}/sign`, nie ein Vorschlag der KI); «Unterschriebenes Papier ablegen» scannt das von Hand
+  /auth/me/documents/{nr}/sign`, nie ein Vorschlag der KI); wer über den Link der Mail unterschreibt, bekommt gleich eine
+  Bestätigung an die hinterlegte Adresse (`services/acknowledge`, mit dem Schloss des Dokuments); «Unterschriebenes Papier ablegen» scannt das von Hand
   gezeichnete Papier – **der Scan löst das Original ab** (`replaces`, `documents.replace`): er übernimmt dessen
   Referenzen (ausser Pflichtfeldern) und Schloss, das Original hängt an ihm («hängt an <Nr>», keine Handlung mehr,
   offene Bitten zählen nicht, alte Links unterschreiben nicht); wird diese Referenz entfernt, ist alles wie vorher.
